@@ -49,7 +49,6 @@ struct FileEntry {
 /// The type index entries a `search_candidates` call reads and adds to.
 pub(crate) struct TypeIndexCache {
     store: Rc<dyn Store>,
-    salt: [u8; 16],
     gluing: bool,
     files: HashMap<usize, FileEntry>,
     tally: [usize; 3],
@@ -71,7 +70,6 @@ impl Elaborator {
         }
         let store = self.options.check_cache.clone()?;
         Some(TypeIndexCache {
-            salt: store.salt(),
             store,
             gluing: self.gluing(),
             files: HashMap::default(),
@@ -95,9 +93,10 @@ impl Elaborator {
         else {
             return self.type_index(ty);
         };
-        let file = cache.files.entry(f).or_insert_with(|| {
-            self.read_type_index_entry(&*cache.store, cache.salt, cache.gluing, f)
-        });
+        let file = cache
+            .files
+            .entry(f)
+            .or_insert_with(|| self.read_type_index_entry(&*cache.store, cache.gluing, f));
         let key = item.stable_key(g);
         let mut index = crate::search::syntactic_index(ty);
         if let Some(extras) = file.items.get(&key)
@@ -150,13 +149,7 @@ impl Elaborator {
 
     /// Library file `f`'s entry, as far as it can be read; an empty one
     /// (to be written) if there is none or it isn't usable.
-    fn read_type_index_entry(
-        &self,
-        store: &dyn Store,
-        salt: [u8; 16],
-        gluing: bool,
-        f: usize,
-    ) -> FileEntry {
+    fn read_type_index_entry(&self, store: &dyn Store, gluing: bool, f: usize) -> FileEntry {
         let unit = format!("tix.{}", self.cache_unit(f));
         let key = self.library_key(f);
         let mut entry = FileEntry {
@@ -169,6 +162,7 @@ impl Elaborator {
         let Some(bytes) = store.read(&entry.unit, &entry.key) else {
             return entry;
         };
+        let salt = store.salt(&entry.unit);
         match self.parse_type_index_entry(&bytes, &entry.key, salt, gluing, store) {
             Ok(items) => entry.items = items,
             Err(Bad(why)) => {
@@ -251,7 +245,13 @@ impl Elaborator {
                 w.usize(*c);
             }
         }
-        seal(&file.key, cache.salt, &stamp, &[], &w.bytes)
+        seal(
+            &file.key,
+            cache.store.salt(&file.unit),
+            &stamp,
+            &[],
+            &w.bytes,
+        )
     }
 
     /// The names `folded` has beyond `written`.

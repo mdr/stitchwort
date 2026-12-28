@@ -30,12 +30,12 @@
 //! | `match_laws_first` | a proof's `match` whose arms failed, with the laws of the goal's records taken out before propositions are kept (`matching/laws_first.rs`, SW-8752) |
 //! | `row_order` | the whole body, checked or failed, with each row it worked out given its abilities at once in a written row's order (`rows_in_order`, SW-7986); a rescue is the second body kept, a fail the first run again and kept |
 //! | `rows_joined` | the whole body, with a list, `if` or `match` whose items, or a record whose fields, are functions with different abilities given a type that has them all, or with a named function that said what a call's row is taken as a lambda (`rows_joined`, SW-8109, SW-7737, SW-8721) |
-//! | `rows_known` | the whole body, after it failed, with the rows it used before they were known given their abilities from the start, or taken from the place they are used in (`rows_known`, SW-8537) |
+//! | `rows_known` | the whole body, after it failed, with the rows it used before they were known given their abilities from the start, or taken from the place they are used in (`rows_known`, SW-8537); also a theorem once it has failed for good, its proof checked against its statement read again, where that moved a computation between such rows (`statement_again.rs`, SW-8756) |
 //! | `checked_further` | the whole body, statement or type declaration, with each tactic that failed trying further (`further.rs`, SW-8340) |
 //! | `lambdas_held` | an application with nested lambdas, each held for its own application's expected type, after it failed with the inner ones waiting for the outermost (`check::waiting_for_the_outermost`, SW-8584) |
 //! | `holes_by_arguments` | a call with an argument written `_`, each later argument compared with its parameter's type by the arguments of the two calls (`check::holes_by_arguments`, SW-8621) |
 //! | `cases_followed` | the whole body, once it has failed for good because a `cases` ran out, with each that did following the program from the start (`cases_followed.rs`, SW-8771) |
-//! | `last_check` | the whole body, once it has failed for good, with what the checks before only noted: a type that had to be left unchecked was refused (SW-8922), or a scrutinee is where only its equation reaches, with fields taken (SW-8921) (`last_check.rs`) |
+//! | `last_check` | the whole body, once it has failed for good, with what the checks before only noted: a type that had to be left unchecked was refused (SW-8922), or a scrutinee is where only its equation reaches, with fields taken (SW-8921); or a lambda failed with its type not known yet, which then waits for what says it (SW-3437, SW-3901, SW-3309, SW-3673) (`last_check.rs`) |
 //! | `no_early_looks` | a theorem from its body, once it has failed after an early look inside calls proved a `cases`, without such looks (`cases_followed.rs`, SW-8870) |
 //! | `no_fields_taken` | a theorem from its body, once it has failed after a `match` found its scrutinee by taking the fields of written-out records, without that search (`cases_followed.rs`, `matching/fields.rs`, SW-8915) |
 //! | `test_partial` | a test, checked as a `Bool`, as a partial computation of one, if its error is that it isn't total (`Kind::Partial`; `lib.rs`, D1183; not counted) |
@@ -72,8 +72,9 @@
 //! 3. without looks either, if the last one made one (`NoEarlyLooks`);
 //! 4. following the program, if all its errors are that a `cases` ran out
 //!    (`CasesFollowed`): a quarter of the steps the last took; or with
-//!    what the checks before only noted (`LastCheck`): all its steps, and
-//!    only if there was any. Never both;
+//!    what the checks before only noted (`LastCheck`): all its steps,
+//!    but as many as the last took if it is made for lambdas, and only if there
+//!    was any. Never both;
 //! 5. for what a goal asks, for the message (`SaidWhere`): a quarter too;
 //! 6. for the other branches of `if`s, for the message (`BothBranches`): as
 //!    many as it took.

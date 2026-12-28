@@ -27,19 +27,54 @@
 //! be found before what proves some theorems now (nested `match`es, say), and
 //! change their terms.
 //!
-//! **What it costs.** A whole check, with all its steps, for a declaration that
-//! fails with something noted. It isn't made beside the check for a `cases`
-//! that ran out ([`crate::cases_followed`]), so a failing body has no more whole
-//! checks than before.
+//! **A lambda whose type was fixed later** (SW-3901, SW-3437, SW-3309,
+//! SW-3673). The arguments of a call are checked in order, so a lambda is
+//! checked before what only a later argument says of its type, or only the
+//! abilities of the place the call is in. What in it needs that waits in the
+//! queue, but not all can: a proof search in it, or a record pattern, fails. In
+//! the last check:
+//!
+//! - a lambda that failed so, or has one in it that did, waits for the arguments
+//!   after it ([`LastCheck::waits`]);
+//! - a call of a function that performs abilities, given a lambda, takes their
+//!   arguments from its place's row first ([`LastCheck::rows_first`]);
+//! - a lambda without parameter types that is applied where it is written takes
+//!   them from all its arguments ([`LastCheck::arguments_first`]);
+//! - a tuple pattern on a proof whose proposition isn't known fails, also where
+//!   that unknown is one that pruning made ([`LastCheck::takes_pruned`]), and
+//!   its lambda waits. In an earlier check it is taken for a pair, which no
+//!   proof is.
+//!
+//! In an earlier check each would change the order in which unknowns are solved,
+//! and with it terms, or refuse what goes by such a lambda's failure
+//! (docs/proposals/postpone-fixed-point.md, §3). None is done beside the first
+//! two notes above, whose last check is as it was without.
+//!
+//! None of the first three is tried again without at the place where it is
+//! done, and a lambda noted is checked only once in its call. With more known,
+//! though, such a check can come to what fails twice at every level elsewhere
+//! (the lines after a `let`, say). So one made for lambdas may take
+//! the steps that the check before took, or [`LEAST`] if that is more: where it
+//! runs out the first error is reported, with a note that says so.
+//!
+//! **What it costs.** A whole check, with all its steps but where it is made for
+//! lambdas, for a declaration that fails with something noted. It isn't made
+//! beside the check for a `cases` that ran out ([`crate::cases_followed`]), so a
+//! failing body has no more whole checks than before.
 
 use std::cell::{Cell, RefCell};
 
+use stitchwort_core::collections::HashSet;
 use stitchwort_core::globals::KernelMark;
 use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::cases_followed::BodyBefore;
 use crate::check::Result;
 use crate::{Elaborator, retries, undo};
+
+/// The steps that a last check made for lambdas may take however few the check
+/// before did, having failed early: about a quarter of a second.
+const LEAST: u64 = 5_000_000;
 
 /// `state::Decl::last_check`.
 #[derive(Default)]
@@ -51,6 +86,11 @@ pub(crate) struct LastCheck {
     /// Whether a scrutinee was found with fields taken that only its equation
     /// reaches.
     fields: Cell<bool>,
+    /// The lambdas that failed while something in their type was unknown, the
+    /// applied ones that didn't have all their arguments' types, and the
+    /// lambdas and patterns that met an unknown that only pruning made in the
+    /// place of a proposition.
+    lambdas: RefCell<HashSet<Span>>,
     /// Whether this is the last check.
     on: Cell<bool>,
 }
@@ -60,6 +100,7 @@ impl LastCheck {
         self.unchecked.borrow().is_empty()
             && !self.refused.get()
             && !self.fields.get()
+            && self.lambdas.borrow().is_empty()
             && !self.on.get()
     }
 
@@ -70,6 +111,7 @@ impl LastCheck {
     pub(crate) fn begin(&self, fields: bool) {
         self.unchecked.borrow_mut().clear();
         self.refused.set(false);
+        self.lambdas.borrow_mut().clear();
         self.on.set(false);
         if fields {
             self.fields.set(false);
@@ -111,6 +153,51 @@ impl LastCheck {
         self.on.get()
     }
 
+    /// Notes a lambda that is to have more of its type known in the last check.
+    pub(crate) fn note_lambda(&self, at: Span) {
+        self.lambdas.borrow_mut().insert(at);
+    }
+
+    /// Whether this is the last check, made only for lambdas.
+    fn for_lambdas(&self) -> bool {
+        self.on.get() && !self.refused.get() && !self.fields.get()
+    }
+
+    /// Whether an unknown that pruning made in the place of a proposition, met by
+    /// the lambda or the pattern at `at`, is taken for one; else that is noted.
+    pub(crate) fn takes_pruned(&self, at: Span) -> bool {
+        if !self.on.get() {
+            self.note_lambda(at);
+        }
+        self.for_lambdas()
+    }
+
+    /// Whether the lambda at `at`, an argument whose type has unknowns, waits
+    /// for the arguments after it: what was noted is it or in it. The outermost
+    /// waits first, so that one after another they have their types at once.
+    pub(crate) fn waits(&self, at: Span) -> bool {
+        self.for_lambdas()
+            && (self.lambdas.borrow().iter()).any(|noted| crate::lift::within(at, *noted))
+    }
+
+    /// Whether a lambda that failed in place, not noted before, is to wait
+    /// after all: an earlier check may have ended before it came to it.
+    pub(crate) fn may_wait(&self) -> bool {
+        self.for_lambdas()
+    }
+
+    /// Whether a call takes the arguments of its abilities from the row of its
+    /// place before its own arguments are checked.
+    pub(crate) fn rows_first(&self) -> bool {
+        self.for_lambdas()
+    }
+
+    /// Whether a lambda applied where it is written takes its parameters' types
+    /// from all its arguments.
+    pub(crate) fn arguments_first(&self) -> bool {
+        self.for_lambdas()
+    }
+
     /// Whether that is noted, and not to be used in this check.
     pub(crate) fn noted_fields(&self) -> bool {
         self.fields.get() && !self.on.get()
@@ -121,7 +208,10 @@ impl Elaborator {
     /// Whether the body that failed with `first` for good is to be checked once
     /// more ([the module](self)).
     pub(crate) fn has_last_check(&self, first: &Diagnostic) -> bool {
-        (self.decl.last_check.refused.get() || self.decl.last_check.fields.get())
+        let noted = &self.decl.last_check;
+        (noted.refused.get()
+            || noted.fields.get()
+            || !noted.lambdas.borrow().is_empty())
             && !undo::fatal(first)
             && !first.is_certain()
             // [`Elaborator::cases_followed`]'s.
@@ -139,7 +229,12 @@ impl Elaborator {
         attempt: impl FnOnce(&mut Self) -> Result<T>,
     ) -> Result<T> {
         self.decl.last_check.on.set(true);
-        let limits = self.kernel.machine.budget.limits();
+        let budget = &self.kernel.machine.budget;
+        let mut limits = budget.limits();
+        if self.decl.last_check.for_lambdas() {
+            let took = budget.total_work().saturating_sub(at_start.work);
+            limits.work = limits.work.min(took.max(LEAST));
+        }
         let site = retries::Site::LastCheck;
         let again = self.check_again(first, at_start, start, limits, site, |e| {
             if e.decl.last_check.fields.get() {

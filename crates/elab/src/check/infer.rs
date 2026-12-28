@@ -1254,7 +1254,9 @@ fn row_as_record(span: Span) -> Diagnostic {
 /// for the leading arguments that are names, fields or calls, whose types
 /// don't wait for the type expected of them as a literal's do, and that
 /// perform nothing. `None` where there are none, or that fails: the
-/// lambda is then elaborated alone, as any other head.
+/// lambda is then elaborated alone, as any other head. If the declaration
+/// fails, it is checked once more with the arguments of any other form taken
+/// first too ([`crate::last_check`]).
 #[inline(never)]
 pub(super) fn in_place_lambda(
     cx: &mut Ctx,
@@ -1270,11 +1272,23 @@ pub(super) fn in_place_lambda(
     }
     let (names, _) = curried_lambda(lambda);
     let mut values = Vec::new();
+    // Whether an argument is among them that is only taken in the last check.
+    let mut others = false;
     for arg in args.iter().take(names.len()) {
         match arg {
             Arg::Explicit(e @ (Expr::Var(_) | Expr::Field(..) | Expr::App(..)))
                 if !effects::may_perform(cx, e)? || effects::unsure(cx, e)? =>
             {
+                values.push(*e);
+            }
+            Arg::Explicit(e)
+                if !matches!(e, Expr::Hole(_) | Expr::Goal(_)) && !effects::may_perform(cx, e)? =>
+            {
+                if !cx.e.decl.last_check.arguments_first() {
+                    cx.e.decl.last_check.note_lambda(lambda.span());
+                    break;
+                }
+                others = true;
                 values.push(*e);
             }
             _ => break,
@@ -1283,7 +1297,7 @@ pub(super) fn in_place_lambda(
     if values.is_empty() {
         return Ok(None);
     }
-    crate::undo::attempt(cx, |cx| {
+    let given = |cx: &mut Ctx| {
         let mut terms = Vec::new();
         let mut types = Vec::new();
         for value in &values {
@@ -1306,7 +1320,12 @@ pub(super) fn in_place_lambda(
             [] => Ok((term, ty)),
             rest => apply_args(cx, (term, ty), rest),
         }
-    })
+    };
+    if others {
+        // Alone it was refused in the check before.
+        return given(cx).map(Some);
+    }
+    crate::undo::attempt(cx, given)
 }
 
 /// [`infer_app_with`] of a name that isn't a variable, before it's looked

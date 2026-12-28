@@ -240,27 +240,27 @@ theorem commaHangs ∀ (kinds: Text → Tok) (inset: Nat) (outer: List (Option N
 
 --| Each item of a broken bracket hangs as an element laid at `inset` (`ItemHangs`), seated after the separator before
 --| it: after a waiting comment only if the code before it, the opener or the item before, ends with one (`seat`).
-def ItemsHang (kinds: Text → Tok) (inset: Nat) (bare arm before seat: Bool) (at: Nat): List Expr → Prop
+def ItemsHang (kinds: Text → Tok) (inset: Nat) (bare: Bool) (site: Site) (before seat: Bool) (at: Nat): List Expr → Prop
   | [] => True
   | [item, ..rest] =>
-    ItemHangs kinds (item.el (firstAround bare arm before at)) inset seat item.trails
-      ∧ ItemsHang kinds inset False arm item.trails item.trails (at + item.size) rest
+    ItemHangs kinds (item.el (firstAround bare site before at)) inset seat item.trails
+      ∧ ItemsHang kinds inset False site item.trails item.trails (at + item.size) rest
 
 --| Whether the last item ends with a trailing comment: the opener if there is none.
 def lastTrails (seat: Bool) (items: List Expr): Bool := items.foldLeft seat (_ item => item.trails)
 
 --| A broken bracket's items (`brokenItems`), each after its separator, a comma after each but the last.
-theorem brokenItemsHang ∀ (kinds: Text → Tok) (bare arm first before seat: Bool) (at inset: Nat)
+theorem brokenItemsHang ∀ (kinds: Text → Tok) (bare: Bool) (site: Site) (first before seat: Bool) (at inset: Nat)
     (outer: List (Option Nat)) (top: Option Nat) (item: Expr) (rest: List Expr)
     (comma: kinds "," = Comma)
     (bound: (inForce outer top < inset) = True)
-    (each: ItemsHang kinds inset bare arm before seat at [item, ..rest]):
+    (each: ItemsHang kinds inset bare site before seat at [item, ..rest]):
     HangLaysAll kinds
-      (brokenItems bare arm first before at [item, ..rest])
+      (brokenItems bare site first before at [item, ..rest])
       inset
       (ItemGap outer top seat)
       (ItemEnd inset outer top (lastTrails seat [item, ..rest])) :=
-  let doc := item.el (firstAround bare arm before at)
+  let doc := item.el (firstAround bare site before at)
   match rest, each with
     | [], (el, _) =>
       hangsTwo
@@ -268,15 +268,15 @@ theorem brokenItemsHang ∀ (kinds: Text → Tok) (bare arm first before seat: B
         (itemHangs kinds doc inset outer top seat item.trails el)
     | [next, ..more], (el, others) =>
       hangsCons
-        [doc, Closing ",", ..brokenItems False arm False item.trails (at + item.size) [next, ..more]]
+        [doc, Closing ",", ..brokenItems False site False item.trails (at + item.size) [next, ..more]]
         (sepSeats kinds first inset outer top seat bound)
         (hangsCons
-          [Closing ",", ..brokenItems False arm False item.trails (at + item.size) [next, ..more]]
+          [Closing ",", ..brokenItems False site False item.trails (at + item.size) [next, ..more]]
           (itemHangs kinds doc inset outer top seat item.trails el)
           (hangsCons
-            (brokenItems False arm False item.trails (at + item.size) [next, ..more])
+            (brokenItems False site False item.trails (at + item.size) [next, ..more])
             (commaHangs kinds inset outer top item.trails comma bound)
-            (brokenItemsHang kinds False arm False item.trails item.trails
+            (brokenItemsHang kinds False site False item.trails item.trails
               (at + item.size)
               inset
               outer
@@ -314,11 +314,11 @@ theorem cellCommaHangs ∀ (kinds: Text → Tok) (doc: Doc) (inset: Nat) (outer:
       (commaHangs kinds inset outer top trails comma bound))
 
 --| The cells after a filled list's first, each after a fill's separator.
-theorem sepsCellsHang ∀ (kinds: Text → Tok) (arm seat: Bool) (at inset: Nat) (outer: List (Option Nat))
+theorem sepsCellsHang ∀ (kinds: Text → Tok) (site: Site) (seat: Bool) (at inset: Nat) (outer: List (Option Nat))
     (top: Option Nat) (item: Expr) (rest: List Expr)
     (comma: kinds "," = Comma)
     (bound: (inForce outer top < inset) = True)
-    (each: ItemsHang kinds inset False arm seat seat at [item, ..rest])
+    (each: ItemsHang kinds inset False site seat seat at [item, ..rest])
     (place: Place) (trace: List Event) (next: Place → List Event → Prop)
     (holds: ItemGap outer top seat place (hangOf kinds trace))
     (after: ∀ (left: Place) (later: List Event) => ItemEnd inset outer top
@@ -326,8 +326,8 @@ theorem sepsCellsHang ∀ (kinds: Text → Tok) (arm seat: Bool) (at inset: Nat)
       left
       (hangOf kinds later)
       → next left later):
-    SepsLay (cells False arm seat at [item, ..rest]) inset place trace next :=
-  let doc := item.el (firstAround False arm seat at)
+    SepsLay (cells False site seat at [item, ..rest]) inset place trace next :=
+  let doc := item.el (firstAround False site seat at)
   let seated := lineSeats kinds inset outer top seat bound
   match rest, each with
     | [], (el, _) =>
@@ -342,17 +342,17 @@ theorem sepsCellsHang ∀ (kinds: Text → Tok) (arm seat: Bool) (at inset: Nat)
       seated place _ trace
         (middle between =>
           Lays (Doc.concat [doc, Closing ","]) inset middle between (left later =>
-            SepsLay (cells False arm item.trails (at + item.size) [following, ..more]) inset left later next))
+            SepsLay (cells False site item.trails (at + item.size) [following, ..more]) inset left later next))
         byComputing
         holds
         (hangsAfter (middle between ready =>
           cellCommaHangs kinds doc inset outer top seat item.trails comma bound el middle _ between
             (left later =>
-              SepsLay (cells False arm item.trails (at + item.size) [following, ..more]) inset left later next)
+              SepsLay (cells False site item.trails (at + item.size) [following, ..more]) inset left later next)
             byComputing
             ready
             (hangsAfter (left later gap =>
-              sepsCellsHang kinds arm item.trails
+              sepsCellsHang kinds site item.trails
                 (at + item.size)
                 inset
                 outer
@@ -370,18 +370,18 @@ theorem sepsCellsHang ∀ (kinds: Text → Tok) (arm seat: Bool) (at inset: Nat)
 
 --| A filled list's cells (`cells`) in their `Fill`: the first where the opener left off, each later one after a
 --| separator, a comma after each but the last.
-theorem fillCellsHang ∀ (kinds: Text → Tok) (bare arm before seat: Bool) (at inset: Nat) (outer: List (Option Nat))
-    (top: Option Nat) (item: Expr) (rest: List Expr)
+theorem fillCellsHang ∀ (kinds: Text → Tok) (bare: Bool) (site: Site) (before seat: Bool) (at inset: Nat)
+    (outer: List (Option Nat)) (top: Option Nat) (item: Expr) (rest: List Expr)
     (comma: kinds "," = Comma)
     (bound: (inForce outer top < inset) = True)
-    (each: ItemsHang kinds inset bare arm before seat at [item, ..rest]):
+    (each: ItemsHang kinds inset bare site before seat at [item, ..rest]):
     HangLays kinds
-      (Fill (cells bare arm before at [item, ..rest]))
+      (Fill (cells bare site before at [item, ..rest]))
       inset
       (ItemGap outer top seat)
       (ItemEnd inset outer top (lastTrails seat [item, ..rest])) :=
   hangsBy (place trace next holds after =>
-    let doc := item.el (firstAround bare arm before at)
+    let doc := item.el (firstAround bare site before at)
     let ready := gapSeat inset outer top seat place (hangOf kinds trace) bound holds
     match rest, each with
       | [], (el, _) =>
@@ -393,11 +393,11 @@ theorem fillCellsHang ∀ (kinds: Text → Tok) (bare arm before seat: Bool) (at
       | [following, ..more], (el, others) =>
         cellCommaHangs kinds doc inset outer top seat item.trails comma bound el place _ trace
           (left later =>
-            SepsLay (cells False arm item.trails (at + item.size) [following, ..more]) inset left later next)
+            SepsLay (cells False site item.trails (at + item.size) [following, ..more]) inset left later next)
           byComputing
           ready
           (hangsAfter (left later gap =>
-            sepsCellsHang kinds arm item.trails
+            sepsCellsHang kinds site item.trails
               (at + item.size)
               inset
               outer
@@ -766,18 +766,18 @@ theorem bracketContentHangs ∀ (kinds: Text → Tok) (list: Bool) (open: Word) 
     (each: ItemsHang kinds
       (indent + 2)
       (list && items.all Expr.plainItem)
-      around.inArm
+      around.site
       open.trails
       open.trails
       (around.at + 1)
       items)
     (filledKeys: allKeysFrom
       (around.at + 1)
-      (cells (list && items.all Expr.plainItem) around.inArm open.trails (around.at + 1) items)
+      (cells (list && items.all Expr.plainItem) around.site open.trails (around.at + 1) items)
       = True)
     (brokenKeys: allKeysFrom
       (around.at + 1)
-      (brokenItems (list && items.all Expr.plainItem) around.inArm True open.trails (around.at + 1) items)
+      (brokenItems (list && items.all Expr.plainItem) around.site True open.trails (around.at + 1) items)
       = True)
     (closeBefore: lastTrails open.trails items = True → (ListOf open items False close).trailsBeforeClose = True):
     ElHangs kinds
@@ -839,18 +839,18 @@ theorem bracketContentHangs ∀ (kinds: Text → Tok) (list: Bool) (open: Word) 
             (hangsConcat (hangsTwo opening (hangsPre closing gapReady))) place _ trace next byComputing entered
               (hangsAfter after)
           | [item, ..rest], each, filledKeys, brokenKeys, closeBefore =>
-            let cellDocs := cells bare around.inArm open.trails low [item, ..rest]
-            let brokenDocs := brokenItems bare around.inArm True open.trails low [item, ..rest]
+            let cellDocs := cells bare around.site open.trails low [item, ..rest]
+            let brokenDocs := brokenItems bare around.site True open.trails low [item, ..rest]
             let filled: HangLays kinds (Nest 2 (Fill cellDocs)) indent openDone contentsDone :=
               hangsNest
                 (hangsMarked origin flag filledKeys
-                  (fillCellsHang kinds bare around.inArm open.trails open.trails low inset outer top item rest comma
+                  (fillCellsHang kinds bare around.site open.trails open.trails low inset outer top item rest comma
                       inner each))
             let broken: HangLays kinds (Nest 2 (Doc.concat brokenDocs)) indent openDone contentsDone :=
               hangsNest
                 (hangsConcat
                   (allHangsMarked low origin flag brokenKeys
-                    (brokenItemsHang kinds bare around.inArm True open.trails open.trails low inset outer top item rest
+                    (brokenItemsHang kinds bare around.site True open.trails open.trails low inset outer top item rest
                         comma inner each)))
             match fill: list
               && !(ListOf open [item, ..rest] False close).holdsTrailingComment
@@ -895,18 +895,18 @@ theorem commaBracketHangs ∀ (kinds: Text → Tok) (list: Bool) (open: Word) (i
     (each: ItemsHang kinds
       (indent + 2)
       (list && items.all Expr.plainItem)
-      around.inArm
+      around.site
       open.trails
       open.trails
       (around.at + 1)
       items)
     (filledKeys: allKeysFrom
       (around.at + 1)
-      (cells (list && items.all Expr.plainItem) around.inArm open.trails (around.at + 1) items)
+      (cells (list && items.all Expr.plainItem) around.site open.trails (around.at + 1) items)
       = True)
     (brokenKeys: allKeysFrom
       (around.at + 1)
-      (brokenItems (list && items.all Expr.plainItem) around.inArm True open.trails (around.at + 1) items)
+      (brokenItems (list && items.all Expr.plainItem) around.site True open.trails (around.at + 1) items)
       = True)
     (closeBefore: lastTrails open.trails items = True → (ListOf open items False close).trailsBeforeClose = True):
     ElHangs kinds
@@ -938,7 +938,7 @@ def ItemsHangFrom (kinds: Text → Tok) (list: Bool) (open: Word) (items: List E
   ∀ (indent: Nat) => ItemsHang kinds
     (indent + 2)
     (list && items.all Expr.plainItem)
-    around.inArm
+    around.site
     open.trails
     open.trails
     (around.at + 1)
@@ -957,11 +957,11 @@ theorem listHangs ∀ (kinds: Text → Tok) (open: Word) (items: List Expr) (tra
     (each: ItemsHangFrom kinds True open items around)
     (filledKeys: allKeysFrom
       (around.at + 1)
-      (cells (items.all Expr.plainItem) around.inArm open.trails (around.at + 1) items)
+      (cells (items.all Expr.plainItem) around.site open.trails (around.at + 1) items)
       = True)
     (brokenKeys: allKeysFrom
       (around.at + 1)
-      (brokenItems (items.all Expr.plainItem) around.inArm True open.trails (around.at + 1) items)
+      (brokenItems (items.all Expr.plainItem) around.site True open.trails (around.at + 1) items)
       = True)
     (closeBefore: lastTrails open.trails items = True → (ListOf open items False close).trailsBeforeClose = True):
     ElHangs kinds
@@ -997,8 +997,8 @@ theorem tupleHangs ∀ (kinds: Text → Tok) (open: Word) (items: List Expr) (tr
     (comma: kinds "," = Comma)
     (bare: open.leading around around.at = [])
     (each: ItemsHangFrom kinds False open items around)
-    (filledKeys: allKeysFrom (around.at + 1) (cells False around.inArm open.trails (around.at + 1) items) = True)
-    (brokenKeys: allKeysFrom (around.at + 1) (brokenItems False around.inArm True open.trails (around.at + 1) items)
+    (filledKeys: allKeysFrom (around.at + 1) (cells False around.site open.trails (around.at + 1) items) = True)
+    (brokenKeys: allKeysFrom (around.at + 1) (brokenItems False around.site True open.trails (around.at + 1) items)
       = True)
     (closeBefore: lastTrails open.trails items = True → (ListOf open items False close).trailsBeforeClose = True):
     ElHangs kinds
@@ -1132,18 +1132,18 @@ theorem groupedBracketHangs ∀ (kinds: Text → Tok) (list: Bool) (open: Word) 
     (each: ItemsHang kinds
       (indent + 2)
       (list && items.all Expr.plainItem)
-      around.inArm
+      around.site
       open.trails
       open.trails
       (around.at + 1)
       items)
     (filledKeys: allKeysFrom
       (around.at + 1)
-      (cells (list && items.all Expr.plainItem) around.inArm open.trails (around.at + 1) items)
+      (cells (list && items.all Expr.plainItem) around.site open.trails (around.at + 1) items)
       = True)
     (brokenKeys: allKeysFrom
       (around.at + 1)
-      (brokenItems (list && items.all Expr.plainItem) around.inArm True open.trails (around.at + 1) items)
+      (brokenItems (list && items.all Expr.plainItem) around.site True open.trails (around.at + 1) items)
       = True)
     (closeBefore: lastTrails open.trails items = True → (ListOf open items False close).trailsBeforeClose = True):
     ElHangs kinds

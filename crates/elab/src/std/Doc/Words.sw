@@ -281,6 +281,7 @@ def Doc.words: Doc → List Text
   | Nest _ inner |
       Align inner |
       AlignInset inner |
+      FromLine _ inner |
       Displaced inner |
       Group inner _ |
       NarrowGroup _ inner _ |
@@ -307,6 +308,7 @@ def Doc.Proofs.Uniform: Doc → Prop
   | Nest _ inner |
       Align inner |
       AlignInset inner |
+      FromLine _ inner |
       Displaced inner |
       Group inner _ |
       NarrowGroup _ inner _ |
@@ -570,7 +572,7 @@ theorem Doc.Proofs.stepWords ∀ (printer: Printer) (cmd: Cmd) (rest: List Cmd) 
               byComputing
               (rewrite repeatedly [newlineWords])
         | Blank, steps, _ => rewrite repeatedly [steps, wordSteps]
-        | Nest _ _ | Align _ | AlignInset _, steps, _ => rewrite repeatedly [steps]
+        | Nest _ _ | Align _ | AlignInset _ | FromLine _ _, steps, _ => rewrite repeatedly [steps]
         | Displaced inner, steps, _ => rewrite repeatedly [steps, displaceWords]
         | OneLineBelow _ | Flatten _, steps, _ => rewrite repeatedly [steps]
         | LineSuffix comment, steps, _ => rewrite repeatedly [steps, wordSteps, List.appendAssoc]
@@ -603,7 +605,7 @@ theorem Doc.Proofs.stepUniform ∀ (printer: Printer) (cmd: Cmd) (rest: List Cmd
         | HardLine | Mark _ | CloserLine _ | LineStart, steps, _ => rewrite repeatedly [steps]
         | LineStartHere, steps, _ => rewrite steps then byFacts [eitherUniform]
         | Blank, steps, _ => rewrite repeatedly [steps]
-        | Nest _ _ | Align _ | AlignInset _ | Displaced _, steps, uniform => rewrite steps then byFacts
+        | Nest _ _ | Align _ | AlignInset _ | FromLine _ _ | Displaced _, steps, uniform => rewrite steps then byFacts
         | OneLineBelow inner, steps, uniform => rewrite steps then byFacts
         | Flatten inner, steps, uniform => rewrite steps then byFacts
         | LineSuffix comment, steps, _ => rewrite repeatedly [steps]
@@ -658,6 +660,8 @@ theorem Doc.Proofs.readingLighter ∀ (printer: Printer) (cmd: Cmd) (rest: List 
         | Align inner, steps => rewrite steps then stepLighter printer 0 (Print indent mode (Align inner)) rest
         | AlignInset inner, steps =>
           rewrite steps then stepLighter printer 0 (Print indent mode (AlignInset inner)) rest
+        | FromLine slack inner, steps =>
+          rewrite steps then stepLighter printer 0 (Print indent mode (FromLine slack inner)) rest
         | Displaced inner, steps => rewrite steps then stepLighter printer 0 (Print indent mode (Displaced inner)) rest
         | OneLineBelow inner, steps =>
           rewrite steps then stepLighter printer 0 (Print indent mode (OneLineBelow inner)) rest
@@ -762,6 +766,7 @@ def Doc.Proofs.Marked (closer suffix: Text → Prop): Doc → Prop
   | Nest _ inner |
       Align inner |
       AlignInset inner |
+      FromLine _ inner |
       Displaced inner |
       Group inner _ |
       NarrowGroup _ inner _ |
@@ -874,7 +879,7 @@ theorem Doc.Proofs.stepMarked ∀ (closer suffix: Text → Prop) (printer: Print
         | HardLine | Mark _ | CloserLine _ | LineStart, steps, _ => rewrite repeatedly [steps]
         | LineStartHere, steps, _ => rewrite steps then byFacts [eitherMarked]
         | Blank, steps, _ => rewrite repeatedly [steps]
-        | Nest _ _ | Align _ | AlignInset _ | Displaced _, steps, uniform => rewrite steps then byFacts
+        | Nest _ _ | Align _ | AlignInset _ | FromLine _ _ | Displaced _, steps, uniform => rewrite steps then byFacts
         | OneLineBelow inner, steps, uniform => rewrite steps then byFacts
         | Flatten inner, steps, uniform => rewrite steps then byFacts
         | LineSuffix comment, steps, _ => rewrite repeatedly [steps]
@@ -1025,7 +1030,7 @@ theorem Doc.Proofs.stepQuiet ∀ (closer suffix: Text → Prop) (printer: Printe
               waits
               (newlineQuiet suffix printer indent)
         | Blank, steps, _ => rewrite steps then blankQuiet suffix printer waits
-        | Nest _ _ | Align _ | AlignInset _, steps, _ => rewrite steps then waits
+        | Nest _ _ | Align _ | AlignInset _ | FromLine _ _, steps, _ => rewrite steps then waits
         | Displaced inner, steps, _ => rewrite steps then displaceQuiet suffix printer indent waits
         | OneLineBelow _ | Flatten _, steps, _ => rewrite steps then waits
         | LineSuffix comment, steps, isSuffix =>

@@ -258,7 +258,12 @@ fn define_group_by(
             &own,
             d,
         );
-        crate::saturate::explain(d, &expanded)
+        let notes = d.notes.len();
+        let d = crate::saturate::explain(d, &expanded);
+        if d.notes.len() > notes {
+            return d;
+        }
+        crate::passed_whole::explain(&ev, &members, d)
     })
 }
 

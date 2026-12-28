@@ -546,8 +546,8 @@ theorem chainedSnoc ∀ (step: Bool → Bool → Doc → Prop) (before middle tr
 -- A call's arguments.
 
 --| Where a call's argument stands, after the element before it.
-def argAround (arm: Bool) (previous: Expr) (at: Nat): Around :=
-  { before = previous.trails, hoisted = False, item = False, at, inArm = arm }
+def argAround (site: Site) (previous: Expr) (at: Nat): Around :=
+  { before = previous.trails, hoisted = False, item = False, at, site }
 
 --| A call's last argument.
 def lastArg (argument: Expr) (rest: List Expr): Expr := rest.foldLeft argument (_ next => next)
@@ -560,16 +560,16 @@ def HangsFor (kinds: Text → Tok) (noted before trails: Bool) (doc: Doc): Prop 
 --| What a call's arguments ask, each after the one before (`previous`, the function at first): each hangs as an
 --| element, its first word where `startFor` says for the comments above it, and the last's hug, if it has one, as
 --| well.
-def ArgsHang (kinds: Text → Tok) (arm: Bool) (previous: Expr) (at: Nat): List Expr → Prop
+def ArgsHang (kinds: Text → Tok) (site: Site) (previous: Expr) (at: Nat): List Expr → Prop
   | [] => True
   | [argument] =>
     HangsFor kinds argument.noted previous.trails argument.trails
-      (lastArgument argument (argAround arm previous at)).fst
-      ∧ (∀ (opened: Doc) => (lastArgument argument (argAround arm previous at)).snd = Some opened
+      (lastArgument argument (argAround site previous at)).fst
+      ∧ (∀ (opened: Doc) => (lastArgument argument (argAround site previous at)).snd = Some opened
         → HangsFor kinds argument.noted previous.trails argument.trails opened)
   | [argument, ..rest] =>
-    HangsFor kinds argument.noted previous.trails argument.trails (argument.el (argAround arm previous at))
-      ∧ ArgsHang kinds arm argument (at + argument.size) rest
+    HangsFor kinds argument.noted previous.trails argument.trails (argument.el (argAround site previous at))
+      ∧ ArgsHang kinds site argument (at + argument.size) rest
 
 --| An argument's document in a call's chain: it hangs, its first word where `startFor` says, with no comments above
 --| it where no comment sits between the call's elements (`between`).
@@ -612,19 +612,19 @@ theorem partHangsFor ∀ (kinds: Text → Tok) (doc: Doc) (indent: Nat) (before 
 --|
 --| Proof idea: by the arguments, as `argumentDocs` builds its documents; the last gives the last document and its
 --| hug.
-theorem argumentDocsHang ∀ (kinds: Text → Tok) (arm: Bool) (previous: Expr) (at: Nat) (argument: Expr)
+theorem argumentDocsHang ∀ (kinds: Text → Tok) (site: Site) (previous: Expr) (at: Nat) (argument: Expr)
     (rest: List Expr) (between: Bool)
     (quiet: between = False → commentBetween previous [argument, ..rest] = False)
-    (facts: ArgsHang kinds arm previous at [argument, ..rest]):
+    (facts: ArgsHang kinds site previous at [argument, ..rest]):
     ∃ (fronted: Bool) => Chained
       (ArgStep kinds between)
       previous.trails
       fronted
-      (argumentDocs arm previous at [argument, ..rest]).fst
+      (argumentDocs site previous at [argument, ..rest]).fst
       ∧ ArgStep kinds between fronted
         (lastArg argument rest).trails
-        ((argumentDocs arm previous at [argument, ..rest]).snd.getOrElse (Nothing, None)).fst
-      ∧ (∀ (opened: Doc) => ((argumentDocs arm previous at [argument, ..rest]).snd.getOrElse (Nothing, None)).snd
+        ((argumentDocs site previous at [argument, ..rest]).snd.getOrElse (Nothing, None)).fst
+      ∧ (∀ (opened: Doc) => ((argumentDocs site previous at [argument, ..rest]).snd.getOrElse (Nothing, None)).snd
         = Some opened
         → ∃ (noted: Bool) => HangsFor kinds noted fronted (lastArg argument rest).trails opened) :=
   let unnoted: between = False → argument.noted = False := none =>
@@ -634,7 +634,7 @@ theorem argumentDocsHang ∀ (kinds: Text → Tok) (arm: Bool) (previous: Expr) 
       (previous.trails, byComputing, (argument.noted, last, unnoted), opened same => (argument.noted, hug opened same))
     | [following, ..more], (first, others) =>
       let (fronted, chain, last, hug) :=
-        argumentDocsHang kinds arm argument
+        argumentDocsHang kinds site argument
           (at + argument.size)
           following
           more
@@ -651,29 +651,29 @@ theorem argumentDocsHang ∀ (kinds: Text → Tok) (arm: Bool) (previous: Expr) 
 --|
 --| Proof idea: by the arguments, as `keptFront` counts them; where it stops, the rest are all of
 --| `argumentDocsHang`'s chain.
-theorem keptArgsHang ∀ (kinds: Text → Tok) (arm: Bool) (previous: Expr) (at: Nat) (argument: Expr)
+theorem keptArgsHang ∀ (kinds: Text → Tok) (site: Site) (previous: Expr) (at: Nat) (argument: Expr)
     (rest: List Expr) (betweenFront: Bool)
     (quiet: betweenFront = False
       → commentBetween previous ([argument, ..rest].take (keptFront previous [argument, ..rest])) = False)
-    (facts: ArgsHang kinds arm previous at [argument, ..rest]):
+    (facts: ArgsHang kinds site previous at [argument, ..rest]):
     ∃ (kept: Bool) => Chained
       (ArgStep kinds betweenFront)
       previous.trails
       kept
-      (((argumentDocs arm previous at [argument, ..rest]).fst
-        ++ [((argumentDocs arm previous at [argument, ..rest]).snd.getOrElse (Nothing, None)).fst]).take
+      (((argumentDocs site previous at [argument, ..rest]).fst
+        ++ [((argumentDocs site previous at [argument, ..rest]).snd.getOrElse (Nothing, None)).fst]).take
         (keptFront previous [argument, ..rest]))
       ∧ Chained
         (ArgStep kinds True)
         kept
         (lastArg argument rest).trails
-        (((argumentDocs arm previous at [argument, ..rest]).fst
-          ++ [((argumentDocs arm previous at [argument, ..rest]).snd.getOrElse (Nothing, None)).fst]).drop
+        (((argumentDocs site previous at [argument, ..rest]).fst
+          ++ [((argumentDocs site previous at [argument, ..rest]).snd.getOrElse (Nothing, None)).fst]).drop
           (keptFront previous [argument, ..rest])) :=
   match keeps: argument.simple && !previous.trails with
     | False =>
       let (fronted, chain, last, _) :=
-        argumentDocsHang kinds arm previous at argument rest True (never => (Bool.trueNotFalse never).impossible) facts
+        argumentDocsHang kinds site previous at argument rest True (never => (Bool.trueNotFalse never).impossible) facts
       (
         previous.trails,
         byComputing,
@@ -690,7 +690,7 @@ theorem keptArgsHang ∀ (kinds: Text → Tok) (arm: Bool) (previous: Expr) (at:
         )
         | [following, ..more], (first, others) =>
           let (kept, keptChain, restChain) :=
-            keptArgsHang kinds arm argument
+            keptArgsHang kinds site argument
               (at + argument.size)
               following
               more
@@ -708,9 +708,9 @@ theorem appDocsIs ∀ (head: Expr) (arguments: List Expr) (around: Around):
         (commentBetween head arguments)
         (commentBetween head (arguments.take (keptFront head arguments)))
         (head.el around)
-        (argumentDocs around.inArm head (around.at + head.size) arguments).fst
-        ((argumentDocs around.inArm head (around.at + head.size) arguments).snd.getOrElse (Nothing, None)).fst
-        ((argumentDocs around.inArm head (around.at + head.size) arguments).snd.getOrElse (Nothing, None)).snd :=
+        (argumentDocs around.site head (around.at + head.size) arguments).fst
+        ((argumentDocs around.site head (around.at + head.size) arguments).snd.getOrElse (Nothing, None)).fst
+        ((argumentDocs around.site head (around.at + head.size) arguments).snd.getOrElse (Nothing, None)).snd :=
   rewrite Nat.addComm 1 (keptFront head arguments)
 
 --| A call's parts (`appDocs`) as one element, the fold after them as after its function's first word.
@@ -721,7 +721,7 @@ theorem appDocsIs ∀ (head: Expr) (arguments: List Expr) (around: Around):
 --| nothing; filling lines, only where no comment sits between the elements, so it has none above it.
 theorem appDocsHangs ∀ (kinds: Text → Tok) (head argument: Expr) (rest: List Expr) (around: Around) (indent column: Nat)
     (headHangs: ∀ (inset: Nat) => ElHangs kinds (head.el around) inset column False head.trails wordStart)
-    (facts: ArgsHang kinds around.inArm head (around.at + head.size) [argument, ..rest]):
+    (facts: ArgsHang kinds around.site head (around.at + head.size) [argument, ..rest]):
     ElHangs kinds
       (appDocs head [argument, ..rest] around).doc
       indent
@@ -730,7 +730,7 @@ theorem appDocsHangs ∀ (kinds: Text → Tok) (head argument: Expr) (rest: List
       (lastArg argument rest).trails
       wordStart :=
   let arguments := [argument, ..rest]
-  let docs := argumentDocs around.inArm head (around.at + head.size) arguments
+  let docs := argumentDocs around.site head (around.at + head.size) arguments
   let front := docs.fst
   let lastDoc := (docs.snd.getOrElse (Nothing, None)).fst
   let hug := (docs.snd.getOrElse (Nothing, None)).snd
@@ -739,7 +739,7 @@ theorem appDocsHangs ∀ (kinds: Text → Tok) (head argument: Expr) (rest: List
   let between := commentBetween head arguments
   let betweenFront := commentBetween head (arguments.take k)
   let (fronted, chain, last, hugs) :=
-    argumentDocsHang kinds around.inArm head (around.at + head.size) argument rest between (none => none) facts
+    argumentDocsHang kinds around.site head (around.at + head.size) argument rest between (none => none) facts
   let all := chainedSnoc (ArgStep kinds between) head.trails fronted trails front lastDoc chain last
   let spacedOf: ∀ (quiet before after: Bool) (docs: List Doc) (chained: Chained
     (ArgStep kinds quiet)
@@ -770,7 +770,7 @@ theorem appDocsHangs ∀ (kinds: Text → Tok) (head argument: Expr) (rest: List
         (before middle doc (noted, hangs, unnoted) => rewrite unnoted none at hangs then hangs (indent + 4))
         chained
   let (kept, keptChain, restChain) :=
-    keptArgsHang kinds around.inArm head (around.at + head.size) argument rest betweenFront (none => none) facts
+    keptArgsHang kinds around.site head (around.at + head.size) argument rest betweenFront (none => none) facts
   let lined: ∀ (more: Nat) => LinedArgs kinds (indent + more) kept trails ((front ++ [lastDoc]).drop k) := more =>
     chainedWeaker
       (ArgStep kinds True)
@@ -826,7 +826,7 @@ theorem appElHangs ∀ (kinds: Text → Tok) (head argument: Expr) (rest: List E
       False
       head.trails
       wordStart)
-    (facts: ArgsHang kinds around.inArm head (around.at + head.size) [argument, ..rest]):
+    (facts: ArgsHang kinds around.site head (around.at + head.size) [argument, ..rest]):
     ElHangs kinds
       (Expr.el (App head [argument, ..rest]) around)
       indent

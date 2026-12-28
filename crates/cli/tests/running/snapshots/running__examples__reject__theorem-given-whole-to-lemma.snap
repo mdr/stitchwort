@@ -1,0 +1,32 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TERMINATION] Error: can't show that `recEq` terminates
+    ╭─[ reject/theorem-given-whole-to-lemma.sw:13:43 ]
+    │
+ 13 │   | Succ k => Eq.cong Succ (applyEq (x => recEq x) k)
+    │                                           ───┬───  
+    │                                              ╰───── this recursive call might not terminate: the 1st argument, `x`, isn't seen as smaller than `n`
+    │ 
+    │ Note 1: `applyEq` is given `recEq` for every `x`, and may use it at the very value being proved, so the proof could rest on itself. Give it only what it needs: the fact at one smaller value (`recEq k`, for a `k` that a pattern binds); or, with a `decreasing` measure on `recEq`, the fact for smaller values only (`x small => …`, `applyEq` taking a function whose second argument is a proof that `x` is smaller)
+    │ 
+    │ Note 2: however the recursive calls are repeated, some argument must get smaller (a part of a pattern-matched constructor); an argument passed on unchanged, or rebuilt from its own pattern, is no smaller
+    │ 
+    │ Note 3: non-terminating definitions are rejected. In order of preference: a `decreasing` measure; a `fuel: Nat` argument computed from a real bound, with a proof it is enough; fuel that fails explicitly when it runs out; `{Partial}` in the result type only for a process meant to go on indefinitely or whose termination can't be proved
+────╯
+[E-TERMINATION] Error: `never` is used here without all its arguments
+    ╭─[ reject/theorem-given-whole-to-lemma.sw:19:20 ]
+    │
+ 19 │   | Succ k => next never k
+    │                    ──┬──  
+    │                      ╰──── `never` takes 1 argument; it's given none here
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           n = 0
+    │         `n = n + 1` is false at those values:
+    │           left:  0
+    │           right: 1
+    │ 
+    │ Note 2: `next` is given `never` for every `x`, and may use it at the very value being proved, so the proof could rest on itself. Give it only what it needs: the fact at one smaller value (`never k`, for a `k` that a pattern binds); or, with a `decreasing` measure on `never`, the fact for smaller values only (`x small => …`, `next` taking a function whose second argument is a proof that `x` is smaller)
+────╯

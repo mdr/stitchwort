@@ -89,11 +89,11 @@ a comment after it on its line. **Defined:** `Trivia` (Syntax/Token.sw:292).
 **Word.** The tree's token: its text and its `Comments`. The tree keeps nothing of columns, line starts or
 blank-line counts beyond a flag. **Defined:** `Word` (Syntax/Expr.sw:33), `Comments = { above, after,
 blankBefore }` (Syntax/Expr.sw:30). A fixed token such as `:=` is held as its comments only and made a word on
-demand by `fixedWord` (Fmt/Rules.sw:90). Example: in `f x -- note`, the word `x` has `after = Some "-- note"`.
+demand by `fixedWord` (Fmt/Rules.sw:148). Example: in `f x -- note`, the word `x` has `after = Some "-- note"`.
 
 **Words of a tree.** `Expr.words` / `Decl.words` list a tree's tokens in order, with no commas (the tree
 doesn't keep them). Comparing leaves to words is how the proofs say "the printed text has the tree's comments
-where they belong". **Defined:** `Expr.words` (Fmt/Rules.sw:164), `Decl.words` (Fmt/Predicates.sw:38); `Expr.kinds`
+where they belong". **Defined:** `Expr.words` (Fmt/Rules.sw:217), `Decl.words` (Fmt/Predicates.sw:38); `Expr.kinds`
 (Fmt/Kinds.sw:40) lists kinds with commas in.
 
 **Item.** A leaf as the parser reads it: with whether it is glued to the previous token, its bracket depth and
@@ -157,7 +157,7 @@ comment. **Defined:** `homedBack` (Fmt/Predicates.sw:50), `Expr.homed` (Fmt/Elem
 
 **Trails, noted.** A word *trails* if a comment follows it on its line; it is *noted* if own-line comments are
 above it. `Expr.trails` asks whether a comment ends the expression's line, reading from the back past closers
-(`trailsBack`). **Defined:** `Word.trails` (Fmt/Rules.sw:92), `Word.noted` (Fmt/Rules.sw:94), `trailsBack` (Fmt/Rules.sw:312).
+(`trailsBack`). **Defined:** `Word.trails` (Fmt/Rules.sw:150), `Word.noted` (Fmt/Rules.sw:152), `trailsBack` (Fmt/Rules.sw:370).
 
 **Quiet.** Four words about quiet. (a) A *word* is quiet when it has no comment and no blank line
 above it: `Word.quiet` (Fmt/ExprHangProofs.sw:31); an *expression* is quiet when all its words are
@@ -210,7 +210,7 @@ first), the type's or value's column, whether the next leaf starts an item, whet
 (`SourceFile.hung`, Fmt/OutputStatements.sw:154). "Read back over hung lines" is the parser reading such leaves
 (Syntax/ReadBackHung.sw). The many `…Hang…` names (`HangsFor`, `ItemHangs`, `DeclHangs`) are the printer's side:
 "this element, laid by the rules, ends up satisfying the line rule". **Defined:** `DeclHangs`
-(Fmt/DeclHangProofs.sw:894), `printedHangs1` (Fmt/DeclFactsProofs.sw:143).
+(Fmt/DeclHangProofs.sw:897), `printedHangs1` (Fmt/DeclFactsProofs.sw:145).
 
 **Element.** In the printer proofs, a node of the tree that is laid out as one unit: an atom, a bracket, a
 call's argument, an operator chain. `DeclElements` says every element of a declaration's type and value meets
@@ -226,7 +226,7 @@ stands, so a theorem about `Lays` holds at every width. **Defined:** `Doc.Proofs
 a break that follows a waiting comment (`Broken`), or with a trailing comment waiting (`Held`). It carries the
 *comment floor* (the least indentation of lines up to the next code, after an own-line comment) and *marks* (the
 opener's indentation, remembered for a closer comments put on a line of its own). **Defined:** `Doc.Proofs.Place`
-(crates/elab/src/std/Doc/Places.sw:55), `Mark` and `CloserLine` constructors (crates/elab/src/std/Doc/Doc.sw:97).
+(crates/elab/src/std/Doc/Places.sw:55), `Mark` and `CloserLine` constructors (crates/elab/src/std/Doc/Doc.sw:103).
 
 **Led.** An element with own-line comments above its first token: those comments start the line, and the
 first token starts the line after them. **Defined:** `Led` (Fmt/ElementsApp.sw:20), `LedAt` (Fmt/ElementsKeys.sw:381).
@@ -239,7 +239,7 @@ line with a comment, whether its first token's own-line comments are printed by 
 and so on. **Defined:** `Around` (Fmt/Rules.sw:62).
 
 **Hug.** A call's last argument opening downwards from the call's line (`f (` … `)`): the call document carries
-a second form, the hug. **Defined:** `Applied = { doc, hug }` (Fmt/Rules.sw:693).
+a second form, the hug. **Defined:** `Applied = { doc, hug }` (Fmt/Rules.sw:757).
 
 ## Properties of a tree
 
@@ -298,13 +298,13 @@ satisfying `pre`, the document may print and leave a position satisfying `post`.
 closers and trailing comments are of the kinds the rules write (`Marked`), and its words are the texts.
 `Expr.spelt`/`Decl.spelt` are the texts the rules print for a tree. **Defined:** `Spells` (Fmt/SpellProofs.sw:27),
 `Expr.spelt` (Fmt/SpellProofs.sw:374); Std's `Uniform` and `Marked` in crates/elab/src/std/Doc/Words.sw (lines
-306 and 757). Proved of slice 1 by `printedSpells` (Fmt/SpellProofs.sw:1587).
+307 and 763). Proved of slice 1 by `printedSpells` (Fmt/SpellProofs.sw:1600).
 
 **Joins, Follows.** `Joins` says what the printer puts next to what: each printed piece may stand after the one
 before. `Follows kinds word next` is the caller's relation: `word` still lexes as itself before `next`. A
 `Passes` triple takes an edge satisfying `pre` to one satisfying `post`. **Defined:** `Doc.Proofs.Joins`
 (crates/elab/src/std/Doc/Joins.sw:124), `Follows` (Fmt/PrintLexProofs.sw:49), `Passes` (Fmt/JoinProofs.sw:265);
-proved by `printLexes1` (Fmt/JoinProofs.sw:2348).
+proved by `printLexes1` (Fmt/JoinProofs.sw:2356).
 
 **Touches, Seam.** Which printed words touch the piece before them (no space or break between). A *seam* is
 where the printer is: at a line start, after pieces on the line, or with a trailing comment waiting.

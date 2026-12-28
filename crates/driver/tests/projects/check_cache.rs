@@ -3699,7 +3699,7 @@ fn with_forged_equations(
         through(&store, false)(s);
         let (unit, to) = s.elab.equations_entry_of("A.sw").expect("an entry");
         let forged = (s.elab)
-            .equations_entry_forged(&bytes, &from, &to, rename)
+            .equations_entry_forged(&unit, &bytes, &from, &to, rename)
             .expect("a forged entry");
         store.write(&unit, &to, &forged);
     });

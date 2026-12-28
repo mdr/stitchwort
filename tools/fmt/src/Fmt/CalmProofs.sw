@@ -277,7 +277,7 @@ theorem openingKept ∀ (open close: Word) (around: Around) (item: Bool)
 
 --| An expression's words begin with its first token, which its calm expression's begin with, calmed.
 --|
---| Proof idea: Induction on the expression; a node's first word is its first child's, so each arm takes it from the child's and appends the rest.
+--| Proof idea: Induction on the expression; a node's first word is its first child's, so each site takes it from the child's and appends the rest.
 theorem wordsFirst ∀ (expr: Expr) (item: Bool)
     (within: expr.within1 = True):
     ∃ (first: Word) (rest later: List Word) => expr.words = [first, ..rest]
@@ -674,65 +674,68 @@ theorem bracketAlike ∀ (open open' close close': Word) (items items': List Exp
 --| The filled cells and the broken lines of a bracket, as the items' elements make them.
 --|
 --| Proof idea: Induction on the items; each cell is its item's element (the hypothesis) and a comma, and the later cells stand after the item's size (`sizeCalm`).
-theorem cellsKept ∀ (bare arm before: Bool) (at: Nat) (items: List Expr)
+theorem cellsKept ∀ (bare: Bool) (site: Site) (before: Bool) (at: Nat) (items: List Expr)
     (each: AllElKept items)
     (good: allGood items = True):
-    cells bare arm before at (calmList (!bare) items) = cells bare arm before at items :=
+    cells bare site before at (calmList (!bare) items) = cells bare site before at items :=
   match items, each with
     | [], _ => byComputing
-    | [item], (first, _) => Eq.cong (doc => [doc]) (first (firstAround bare arm before at))
+    | [item], (first, _) => Eq.cong (doc => [doc]) (first (firstAround bare site before at))
     | [item, ..rest], (first, others) =>
       List.consEqOfEq
-        (Doc.concat [(item.calm (!bare)).el (firstAround bare arm before at), Closing ","])
-        (Doc.concat [item.el (firstAround bare arm before at), Closing ","])
-        (cells False arm (item.calm (!bare)).trails (at + (item.calm (!bare)).size) (calmAll True rest))
-        (cells False arm item.trails (at + item.size) rest)
+        (Doc.concat [(item.calm (!bare)).el (firstAround bare site before at), Closing ","])
+        (Doc.concat [item.el (firstAround bare site before at), Closing ","])
+        (cells False site (item.calm (!bare)).trails (at + (item.calm (!bare)).size) (calmAll True rest))
+        (cells False site item.trails (at + item.size) rest)
         (concatCong
-          [(item.calm (!bare)).el (firstAround bare arm before at), Closing ","]
-          [item.el (firstAround bare arm before at), Closing ","]
-          (list2 (first (firstAround bare arm before at)) byComputing))
+          [(item.calm (!bare)).el (firstAround bare site before at), Closing ","]
+          [item.el (firstAround bare site before at), Closing ","]
+          (list2 (first (firstAround bare site before at)) byComputing))
         (rewrite calmAllList rest,
             sizeCalm (!bare) (goodWithin item (allGoodHead rest good)),
             trailsCalm (!bare) (goodWithin item (allGoodHead rest good)) then
-          cellsKept False arm item.trails (at + item.size) rest others (allGoodTail rest good))
+          cellsKept False site item.trails (at + item.size) rest others (allGoodTail rest good))
 
 --| A broken bracket's lines are the same for the calm items.
 --|
 --| Proof idea: As `cellsKept`, with a separator before each item.
-theorem brokenItemsKept ∀ (bare arm first before: Bool) (at: Nat) (items: List Expr)
+theorem brokenItemsKept ∀ (bare: Bool) (site: Site) (first before: Bool) (at: Nat) (items: List Expr)
     (each: AllElKept items)
     (good: allGood items = True):
-    brokenItems bare arm first before at (calmList (!bare) items) = brokenItems bare arm first before at items :=
+    brokenItems bare site first before at (calmList (!bare) items) = brokenItems bare site first before at items :=
   match items, each with
     | [], _ => byComputing
-    | [item], (kept, _) => list2 byComputing (kept (firstAround bare arm before at))
+    | [item], (kept, _) => list2 byComputing (kept (firstAround bare site before at))
     | [item, ..rest], (kept, others) =>
       List.consEqOfEq
         (if first then SoftLine else Line)
         (if first then SoftLine else Line)
         [
-          (item.calm (!bare)).el (firstAround bare arm before at),
+          (item.calm (!bare)).el (firstAround bare site before at),
           Closing ",",
-          ..brokenItems False arm False (item.calm (!bare)).trails (at + (item.calm (!bare)).size) (calmAll True rest)
+          ..brokenItems False site False (item.calm (!bare)).trails (at + (item.calm (!bare)).size) (calmAll True rest)
         ]
         [
-          item.el (firstAround bare arm before at),
+          item.el (firstAround bare site before at),
           Closing ",",
-          ..brokenItems False arm False item.trails (at + item.size) rest
+          ..brokenItems False site False item.trails (at + item.size) rest
         ]
         byComputing
         (List.consEqOfEq _ _ _ _
-          (kept (firstAround bare arm before at))
+          (kept (firstAround bare site before at))
           (List.consEqOfEq
             (Closing ",")
             (Closing ",")
-            (brokenItems False arm False (item.calm (!bare)).trails (at + (item.calm (!bare)).size) (calmAll True rest))
-            (brokenItems False arm False item.trails (at + item.size) rest)
+            (brokenItems False site False
+              (item.calm (!bare)).trails
+              (at + (item.calm (!bare)).size)
+              (calmAll True rest))
+            (brokenItems False site False item.trails (at + item.size) rest)
             byComputing
             (rewrite calmAllList rest,
                 sizeCalm (!bare) (goodWithin item (allGoodHead rest good)),
                 trailsCalm (!bare) (goodWithin item (allGoodHead rest good)) then
-              brokenItemsKept False arm False item.trails (at + item.size) rest others (allGoodTail rest good))))
+              brokenItemsKept False site False item.trails (at + item.size) rest others (allGoodTail rest good))))
 
 --| `bracketContent` with what it reads of the items worked out beforehand: whether there are none, whether all are
 --| plain values, whether a comment is held inside, the opener and closer, and the lines the items make filled or
@@ -753,8 +756,8 @@ theorem bracketIs ∀ (list: Bool) (open: Word) (items: List Expr) (close: Word)
         (close.leaf
           (around.next (ListOf open items False close).trailsBeforeClose ((ListOf open items False close).size - 1))
           around.at)
-        (cells (list && items.all Expr.plainItem) around.inArm open.trails (around.at + 1) items)
-        (brokenItems (list && items.all Expr.plainItem) around.inArm True open.trails (around.at + 1) items) :=
+        (cells (list && items.all Expr.plainItem) around.site open.trails (around.at + 1) items)
+        (brokenItems (list && items.all Expr.plainItem) around.site True open.trails (around.at + 1) items) :=
   byComputing
 
 theorem bracketFromCong ∀ (list empty empty' plain plain' holds holds': Bool)
@@ -820,17 +823,17 @@ theorem bracketKept ∀ (list: Bool) (open: Word) (items: List Expr) (close: Wor
   let closer' := (close.kept False True).leaf (around.next after.trailsBeforeClose (after.size - 1)) around.at
   let closer := close.leaf (around.next before.trailsBeforeClose (before.size - 1)) around.at
   let filled' :=
-    cells (list && calmed.all Expr.plainItem) around.inArm (open.kept item False).trails (around.at + 1) calmed
-  let filled := cells bare around.inArm open.trails (around.at + 1) items
+    cells (list && calmed.all Expr.plainItem) around.site (open.kept item False).trails (around.at + 1) calmed
+  let filled := cells bare around.site open.trails (around.at + 1) items
   let broken' :=
     brokenItems
       (list && calmed.all Expr.plainItem)
-      around.inArm
+      around.site
       True
       (open.kept item False).trails
       (around.at + 1)
       calmed
-  let broken := brokenItems bare around.inArm True open.trails (around.at + 1) items
+  let broken := brokenItems bare around.site True open.trails (around.at + 1) items
   calc bracketContent list (open.kept item False) calmed (close.kept False True) around
     _ = bracketFrom list calmed.isEmpty
         (calmed.all Expr.plainItem)
@@ -865,9 +868,9 @@ theorem bracketKept ∀ (list: Bool) (open: Word) (items: List Expr) (close: Wor
         (openingKept open close around item same)
         closeSame
         (rewrite pickPlain bare items (allGoodWithin items good), pickList bare items then
-          cellsKept bare around.inArm open.trails (around.at + 1) items each good)
+          cellsKept bare around.site open.trails (around.at + 1) items each good)
         (rewrite pickPlain bare items (allGoodWithin items good), pickList bare items then
-          brokenItemsKept bare around.inArm True open.trails (around.at + 1) items each good)
+          brokenItemsKept bare around.site True open.trails (around.at + 1) items each good)
     _ = bracketContent list open items close around := (bracketIs list open items close around).flipped
 
 -- Calls.
@@ -1312,10 +1315,10 @@ theorem lastArgumentKept ∀ (argument: Expr) (around: Around)
 --|
 --| Proof idea: Induction on the arguments; each is its element (`elCalm`) after the one before (same trailing
 --| comment, `trailsCalm`), and the last is `lastArgumentKept`.
-theorem argumentDocsKept ∀ (arm: Bool) (previous previous': Expr) (at: Nat) (arguments: List Expr)
+theorem argumentDocsKept ∀ (site: Site) (previous previous': Expr) (at: Nat) (arguments: List Expr)
     (sameTrails: previous'.trails = previous.trails)
     (good: allGood arguments = True):
-    argumentDocs arm previous' at (calmAll False arguments) = argumentDocs arm previous at arguments :=
+    argumentDocs site previous' at (calmAll False arguments) = argumentDocs site previous at arguments :=
   match arguments with
     | [] => byComputing
     | [argument] =>
@@ -1323,20 +1326,18 @@ theorem argumentDocsKept ∀ (arm: Bool) (previous previous': Expr) (at: Nat) (a
         Eq.cong
           (last => ([], Some last))
           (lastArgumentKept argument
-            { before = previous.trails, hoisted = False, item = False, at, inArm = arm }
+            { before = previous.trails, hoisted = False, item = False, at, site }
             (allGoodHead [] good))
     | [argument, ..rest] =>
       rewrite sameTrails,
           sizeCalm False (goodWithin argument (allGoodHead rest good)),
-          argumentDocsKept arm argument
+          argumentDocsKept site argument
             (argument.calm False)
             (at + argument.size)
             rest
             (trailsCalm False (goodWithin argument (allGoodHead rest good)))
             (allGoodTail rest good),
-          elCalm argument
-            { before = previous.trails, hoisted = False, item = False, at, inArm = arm }
-            (allGoodHead rest good)
+          elCalm argument { before = previous.trails, hoisted = False, item = False, at, site } (allGoodHead rest good)
 
 theorem takeWithin ∀ (items: List Expr) (count: Nat)
     (within: allWithin1 items = True):
@@ -1357,7 +1358,7 @@ theorem appKept ∀ (head: Expr) (arguments: List Expr) (around: Around)
   let sameTrails := trailsCalm around.item (goodWithin head headGood)
   rewrite elCalm head around headGood,
       sizeCalm around.item (goodWithin head headGood),
-      argumentDocsKept around.inArm head
+      argumentDocsKept around.site head
         (head.calm around.item)
         (around.at + head.size)
         arguments
@@ -1477,9 +1478,26 @@ theorem layoutBodyCalm ∀ (value: Expr) (item: Bool)
         | InfixArrow => byComputing
     | Prefix operator operand => byComputing
 
+--| Calming a slice 1 element keeps where its parts put their lines.
+theorem intoCalm ∀ (value: Expr) (item: Bool) (place: BlockPlace)
+    (within: value.within1 = True):
+    place.into (value.calm item) = place.into value :=
+  match value with
+    | Atom _ _ | Tuple _ _ _ _ | ListOf _ _ _ _ | App _ _ => byComputing
+    | Infix kind left operator right =>
+      match kind with
+        | InfixBinary => byComputing
+        | InfixArrow => byComputing
+    | Paren open inner close =>
+      match place with
+        | AtBlock => intoCalm inner False InParen within
+        | InParen => intoCalm inner False InParen within
+        | Deeper => intoCalm inner False Deeper within
+    | Prefix operator operand => intoCalm operand False place (Bool.andLeft within)
+
 --| `defDoc` of a header with no parameters, written out.
 def plainDef (keyword: Comments) (name: Word) (colon: Comments) (result: Expr) (colonEq: Comments) (value: Expr): Doc :=
-  let start: Around := { before = False, hoisted = True, item = False, at = 0, inArm = False }
+  let start: Around := { before = False, hoisted = True, item = False, at = 0, site = Site.header }
   let keywordWord := fixedWord "def" keyword
   let colonWord := fixedWord ":" colon
   let assign := fixedWord ":=" colonEq
@@ -1494,7 +1512,7 @@ def plainDef (keyword: Comments) (name: Word) (colon: Comments) (result: Expr) (
       || colonWord.trails
       || (result.words.reverse.drop 1 |> .any Word.trails)
       || (value.layoutBody && (lastCode headWords).trails)
-  let body := bodyAfter value assign (start.next assign.trails (4 + result.size))
+  let body := bodyAfter value assign ((start.next assign.trails (4 + result.size)).body value)
   defFrom headerDoc
     (headerDoc.forcesBreak || inside)
     (assign.leaf (start.next result.trails (3 + result.size)) (3 + result.size))
@@ -1590,8 +1608,9 @@ theorem plainDefKept ∀ (keyword: Comments) (name: Word) (colon: Comments) (res
       (colonEq.kept False False)
       (value.calm False)
       = plainDef keyword name colon result colonEq value :=
-  let start: Around := { before = False, hoisted = True, item = False, at = 0, inArm = False }
+  let start: Around := { before = False, hoisted = True, item = False, at = 0, site = Site.header }
   let within := goodWithin result resultGood
+  let valueWithin := goodWithin value valueGood
   let colonWord := fixedWord ":" colon
   let assign := fixedWord ":=" colonEq
   let typeEq := elCalm result (start.next colonWord.trails 3) resultGood
@@ -1618,10 +1637,16 @@ theorem plainDefKept ∀ (keyword: Comments) (name: Word) (colon: Comments) (res
       (Eq.cong (size => 4 + size) (sizeCalm False within))
   let bodyEq :=
     Eq.trans
-      (Eq.cong (around => bodyAfter (value.calm False) (fixedWord ":=" (colonEq.kept False False)) around) aroundEq)
+      (Eq.cong
+        (around => bodyAfter (value.calm False) (fixedWord ":=" (colonEq.kept False False)) around)
+        (Eq.trans
+          (Eq.cong (.body (value.calm False)) aroundEq)
+          (Eq.cong
+            (place => { start.next assign.trails (4 + result.size) | site = { Site.body | place } })
+            (intoCalm value False AtBlock valueWithin))))
       (bodyAfterKept value assign
         (fixedWord ":=" (colonEq.kept False False))
-        (start.next assign.trails (4 + result.size))
+        ((start.next assign.trails (4 + result.size)).body value)
         valueGood
         byComputing)
   let assignEq: (fixedWord ":=" (colonEq.kept False False)).leaf

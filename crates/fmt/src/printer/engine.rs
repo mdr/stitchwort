@@ -53,6 +53,13 @@ pub enum Doc {
     /// block the element opens there (`a` then `→ b` in column 4 after `a`
     /// in column 8).
     Displaced(Box<Doc>),
+    /// A construct whose later lines may not be left of the line it starts
+    /// on: an `if`'s `else`, a `calc`'s steps. Where that line is a deeper
+    /// continuation line (a `rewrite`'s last rule, then the `if`), the
+    /// contents are indented from it instead. The number is how far left of
+    /// that line their indentation may be all the same (1 for a `calc`,
+    /// whose steps are 2 further in).
+    FromLine(usize, Box<Doc>),
     /// Printed flat if it fits, otherwise with every line in it broken. The
     /// flag says it holds a hard break, so it never prints flat.
     Group(Box<Doc>, bool),
@@ -100,7 +107,8 @@ pub enum Doc {
     /// on). It doesn't break the groups around it: what follows its closing
     /// `"""` stays on that line. `least` is the least indentation of any
     /// non-blank line after the first, over the whole literal (one with
-    /// `${…}` holes is several tokens, each its own `TextBlock`): no piece
+    /// `${…}` holes is several tokens, each its own `TextBlock`), less one
+    /// for a line that a `${` starts, which can't be in column 0: no piece
     /// moves left past it, so the pieces all move together.
     TextBlock {
         text: String,
@@ -142,6 +150,10 @@ impl Doc {
 
     pub fn displaced(doc: Doc) -> Doc {
         Doc::Displaced(Box::new(doc))
+    }
+
+    pub fn from_line(slack: usize, doc: Doc) -> Doc {
+        Doc::FromLine(slack, Box::new(doc))
     }
 
     pub fn nest(indent: usize, doc: Doc) -> Doc {
@@ -214,6 +226,7 @@ impl Doc {
             Doc::IfBroken { broken, flat, .. } => broken.forces_break() && flat.forces_break(),
             Doc::OneLineBelow(_) => true,
             Doc::Nest(_, doc)
+            | Doc::FromLine(_, doc)
             | Doc::Align(doc)
             | Doc::AlignInset(doc)
             | Doc::Displaced(doc)
@@ -244,6 +257,7 @@ pub fn expanded_size(doc: &Doc) -> u64 {
     fn size(doc: &Doc, seen: &mut BTreeMap<*const Doc, u64>) -> u64 {
         let children: u64 = match doc {
             Doc::Nest(_, inner)
+            | Doc::FromLine(_, inner)
             | Doc::Align(inner)
             | Doc::AlignInset(inner)
             | Doc::Displaced(inner)
@@ -310,6 +324,10 @@ fn dump_into(doc: &Doc, out: &mut String, shared: &mut BTreeMap<*const Doc, usiz
         Doc::Blank => out.push_str("Blank\n"),
         Doc::Nest(indent, inner) => {
             out.push_str(&format!("Nest {indent}\n"));
+            dump_into(inner, out, shared);
+        }
+        Doc::FromLine(slack, inner) => {
+            out.push_str(&format!("FromLine {slack}\n"));
             dump_into(inner, out, shared);
         }
         Doc::Align(inner) => one(out, shared, "Align", inner),
@@ -536,6 +554,17 @@ impl Printer {
                     } else {
                         indent
                     };
+                    stack.push(Cmd::Doc(column, mode, inner));
+                }
+                Doc::FromLine(slack, inner) => {
+                    // A waiting comment ends this line: the contents start
+                    // the next one.
+                    let line = if self.at_line_start || self.suffixes.is_empty() {
+                        self.line_indent
+                    } else {
+                        self.continuation(indent)
+                    };
+                    let column = if indent + slack < line { line } else { indent };
                     stack.push(Cmd::Doc(column, mode, inner));
                 }
                 Doc::Shared(inner, _) => stack.push(Cmd::Doc(indent, mode, inner)),
@@ -891,9 +920,10 @@ fn fits_in(next: &[Cmd<'_>], rest: &[Cmd<'_>], left: usize, at: &Measure<'_>) ->
             }
             Doc::Mark(_) => {}
             Doc::Nest(more, inner) => stack.push((indent + more, mode, inner)),
-            Doc::Align(inner) | Doc::AlignInset(inner) | Doc::Displaced(inner) => {
-                stack.push((indent, mode, inner))
-            }
+            Doc::FromLine(_, inner)
+            | Doc::Align(inner)
+            | Doc::AlignInset(inner)
+            | Doc::Displaced(inner) => stack.push((indent, mode, inner)),
             Doc::Shared(inner, _) => stack.push((indent, mode, inner)),
             Doc::Flat(inner) => stack.push((indent, Mode::Flat, inner)),
             Doc::OneLineBelow(_) => return true,

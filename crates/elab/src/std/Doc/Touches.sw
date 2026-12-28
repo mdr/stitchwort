@@ -119,7 +119,7 @@ def Doc.Proofs.Touches (doc: Doc) (seam: Seam) (trace: List Touch) (next: Seam �
     | Line => SepTouches seam trace next
     | SoftLine => next seam trace ∧ next Begun (trace ++ seam.ending)
     | HardLine | LineStart | LineStartHere | CloserLine _ => next Begun (trace ++ seam.ending)
-    | Nest _ inner | Align inner | AlignInset inner => Touches inner seam trace next
+    | Nest _ inner | Align inner | AlignInset inner | FromLine _ inner => Touches inner seam trace next
     | Displaced inner => DisplacedTouches seam trace (start written => Touches inner start written next)
     | Group inner _ | NarrowGroup _ inner _ | IdGroup _ inner _ => Touches inner seam trace next
     | IfBroken _ broken flat => Touches broken seam trace next ∧ Touches flat seam trace next
@@ -217,7 +217,7 @@ theorem Doc.Proofs.touchesWeaker ∀ (doc: Doc) (seam: Seam) (trace: List Touch)
     | Line, touches => sepTouchesWeaker seam trace strong weak implies touches
     | SoftLine, Both flat broken => ((implies _ _ flat), (implies _ _ broken))
     | HardLine | LineStart | LineStartHere | CloserLine _, touches => implies _ _ touches
-    | Nest _ inner | Align inner | AlignInset inner, touches =>
+    | Nest _ inner | Align inner | AlignInset inner | FromLine _ inner, touches =>
       touchesWeaker inner seam trace strong weak implies touches
     | Displaced inner, touches =>
       match seam, touches with
@@ -1064,7 +1064,7 @@ theorem Doc.Proofs.stepTouches ∀ (spec: Seam → List Touch → Prop) (printer
                 newlineSeams (seam trace => StackTouches spec rest seam trace) printer indent sound touches
         | Blank, steps, touches =>
           rewrite steps then blankSeams (seam trace => StackTouches spec rest seam trace) printer sound touches
-        | Nest _ _ | Align _ | AlignInset _, steps, touches => rewrite steps then (sound, touches)
+        | Nest _ _ | Align _ | AlignInset _ | FromLine _ _, steps, touches => rewrite steps then (sound, touches)
         | Displaced inner, steps, touches =>
           rewrite steps then
             displaceSeams

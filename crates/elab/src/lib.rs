@@ -101,6 +101,7 @@ mod library;
 mod library_needs;
 #[cfg(test)]
 mod library_tests;
+pub mod library_wait;
 mod lift;
 pub mod lint;
 mod lint_arbitrary_fuel;
@@ -160,6 +161,7 @@ mod omega;
 mod omega_search;
 mod opaque;
 mod partial;
+mod passed_whole;
 mod patlet;
 mod pipe;
 mod probe;
@@ -204,6 +206,7 @@ mod signature_types;
 mod silent;
 mod size_measure;
 mod state;
+mod statement_again;
 mod subset;
 mod term_util;
 pub mod timings;
@@ -5561,6 +5564,10 @@ impl Elaborator {
         if ids.len() < members.len() {
             return out;
         }
+        // What the statement is read again with if the proof fails, which
+        // only the proof tells (`statement_again.rs`).
+        let statement_rows = self.statement_rows(members);
+        let deferred = deferred && statement_rows.is_empty();
         // `Delay` and its constants: signatures without equations in the
         // prelude, which the kernel admits as primitives.
         if let [(item, Decl::Signature { name: n, .. }, [])] = members
@@ -5858,6 +5865,17 @@ impl Elaborator {
                     false => self.cases_followed(first, &before, start.clone(), attempt),
                 }
             });
+            // Not at a type it was given for its proof, which has other rows.
+            let checked = checked.or_else(|first| {
+                if !retyped.is_empty() {
+                    return Err(first);
+                }
+                let theorem = (*id, signature, equations);
+                let rows = &statement_rows;
+                let again = self.statement_again(theorem, rows, first, &before, start.clone())?;
+                settled = Some(Ok(()));
+                Ok(again)
+            });
             let checked = checked.map_err(|first| {
                 self.said_where(first, &before, start.clone(), |e| {
                     e.in_body_of(*id, &ids, |e| e.lifted_body(*id, def_name, equations))
@@ -5873,7 +5891,7 @@ impl Elaborator {
             }
             match checked {
                 Ok((body, joined)) => {
-                    if self.decl.cases_followed.may_start_over() {
+                    if settled.is_none() && self.decl.cases_followed.may_start_over() {
                         let group: Vec<_> = std::iter::once((*id, body.clone()))
                             .chain(joined.iter().cloned())
                             .collect();
@@ -10508,8 +10526,11 @@ fn proof_data(cx: &Ctx, ty: &Value) -> Option<DataId> {
     }
 }
 
-/// Whether `ty` (forced) is an unknown whose own type is `Prop`.
-pub(crate) fn prop_unknown(cx: &Ctx, ty: &Value) -> bool {
+/// Whether `ty` (forced), the type of what the pattern or lambda at `at` takes,
+/// is an unknown whose own type is `Prop`. One that pruning made is only taken
+/// for that in the last check of the body, and `at` noted before
+/// ([`last_check`]).
+pub(crate) fn prop_unknown(cx: &Ctx, ty: &Value, at: Span) -> bool {
     let Value::Neutral(Head::Meta(m), spine) = ty else {
         return false;
     };
@@ -10518,7 +10539,8 @@ pub(crate) fn prop_unknown(cx: &Ctx, ty: &Value) -> bool {
         cx.metas().meta_type(*m),
         Some((t, arity)) if arity == spine.len()
             && matches!(force(&g, t.clone()), Ok(Value::Sort(Sort::Prop)))
-    )
+    ) || (cx.metas().pruned_proposition(*m) == Some(spine.len())
+        && cx.e.decl.last_check.takes_pruned(at))
 }
 
 fn check_tree(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> {
@@ -10821,7 +10843,7 @@ fn case_tree_start(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<CaseStart>
             // At an unknown proposition a pair can't be right: the tuple
             // fails here, and an argument that does is checked again once
             // the later arguments have fixed the unknown.
-            if *tuple && prop_unknown(cx, &ty) {
+            if *tuple && prop_unknown(cx, &ty, *pattern) {
                 return Err(tuple_at_unknown_prop(cx, *pattern, &ty));
             }
             // A tuple pattern on a proof of `∃` is `Witness` written shorter:

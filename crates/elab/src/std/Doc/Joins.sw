@@ -131,7 +131,7 @@ def Doc.Proofs.Joins (follows: Text → Text → Prop) (doc: Doc) (edge: Edge) (
   | LineStart | LineStartHere => StartJoins edge next
   | Mark _ => next edge
   | CloserLine _ => next (Plain None)
-  | Nest _ inner | Align inner | AlignInset inner => Joins follows inner edge next
+  | Nest _ inner | Align inner | AlignInset inner | FromLine _ inner => Joins follows inner edge next
   | Displaced inner => DisplacedJoins edge (start => Joins follows inner start next)
   | Group inner _ | NarrowGroup _ inner _ | IdGroup _ inner _ => Joins follows inner edge next
   | IfBroken _ broken flat => Joins follows broken edge next ∧ Joins follows flat edge next
@@ -257,7 +257,8 @@ theorem Doc.Proofs.joinsWeaker ∀ (follows: Text → Text → Prop) (doc: Doc) 
     | LineStart | LineStartHere, joins => startWeaker edge strong weak implies joins
     | Mark key, joins => implies edge joins
     | CloserLine key, joins => implies _ joins
-    | Nest _ inner | Align inner | AlignInset inner, joins => joinsWeaker follows inner edge strong weak implies joins
+    | Nest _ inner | Align inner | AlignInset inner | FromLine _ inner, joins =>
+      joinsWeaker follows inner edge strong weak implies joins
     | Displaced inner, joins =>
       match edge, joins with
         | Plain touching, joins => joinsWeaker follows inner (Plain touching) strong weak implies joins
@@ -1248,7 +1249,7 @@ theorem Doc.Proofs.stepJoins ∀ (follows: Text → Text → Prop) (printer: Pri
                   (startBreak (edge => StackJoins follows rest edge) printer.edge joins)
         | Blank, steps, joins =>
           rewrite steps then blankHolds follows (edge => StackJoins follows rest edge) printer sound joins
-        | Nest _ _ | Align _ | AlignInset _, steps, joins => rewrite steps then (sound, joins)
+        | Nest _ _ | Align _ | AlignInset _ | FromLine _ _, steps, joins => rewrite steps then (sound, joins)
         | Displaced inner, steps, joins =>
           rewrite steps then
             displaceHolds follows

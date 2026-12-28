@@ -84,7 +84,7 @@ theorem unnotedPlain ∀ [expr: Expr] [around: Around]
   match lead: expr.lead, unnoted with
     | { text, comments = { above = [], after, blankBefore } }, _ =>
       match around, single with
-        | { before, hoisted, item = False, at, inArm }, _ => cases hoisted then byComputing
+        | { before, hoisted, item = False, at, site }, _ => cases hoisted then byComputing
     | { text, comments = { above = [note, ..rest], after, blankBefore } }, never => (Bool.trueNotFalse never).impossible
 
 -- The node kinds.
@@ -296,7 +296,7 @@ theorem tupleAny ∀ (open: Word) (items: List Expr) (trailing: Bool) (close: Wo
               (expr held => held.left)
               (deep + 2)
               bare
-              around.inArm
+              around.site
               open.trails
               (around.at + 1)
               items
@@ -304,8 +304,8 @@ theorem tupleAny ∀ (open: Word) (items: List Expr) (trailing: Bool) (close: Wo
               itemsLexical
               itemsSound
               facts)
-          (anyCellsKeys items (around.at + 1) bare around.inArm open.trails (around.at + 1) within (Nat.leRefl _))
-          (anyBrokenKeys items (around.at + 1) bare around.inArm True open.trails (around.at + 1) within (Nat.leRefl _))
+          (anyCellsKeys items (around.at + 1) bare around.site open.trails (around.at + 1) within (Nat.leRefl _))
+          (anyBrokenKeys items (around.at + 1) bare around.site True open.trails (around.at + 1) within (Nat.leRefl _))
           (edgeCloseBefore open items close opens within itemsLexical))
   (hangs, level first around plain => hangs around plain)
 
@@ -345,7 +345,7 @@ theorem listAny ∀ (open: Word) (items: List Expr) (trailing: Bool) (close: Wor
               (expr held => held.left)
               (deep + 2)
               bare
-              around.inArm
+              around.site
               open.trails
               (around.at + 1)
               items
@@ -353,8 +353,8 @@ theorem listAny ∀ (open: Word) (items: List Expr) (trailing: Bool) (close: Wor
               itemsLexical
               itemsSound
               facts)
-          (anyCellsKeys items (around.at + 1) bare around.inArm open.trails (around.at + 1) within (Nat.leRefl _))
-          (anyBrokenKeys items (around.at + 1) bare around.inArm True open.trails (around.at + 1) within (Nat.leRefl _))
+          (anyCellsKeys items (around.at + 1) bare around.site open.trails (around.at + 1) within (Nat.leRefl _))
+          (anyBrokenKeys items (around.at + 1) bare around.site True open.trails (around.at + 1) within (Nat.leRefl _))
           (edgeCloseBefore open items close opens within itemsLexical))
   (hangs, level first around plain => hangs around plain)
 
@@ -452,7 +452,7 @@ theorem hugLastHangs ∀ (list: Bool) (open: Word) (items: List Expr) (close: Wo
                 (expr held => held.left)
                 (indent + 2)
                 bare
-                around.inArm
+                around.site
                 open.trails
                 (around.at + 1)
                 items
@@ -460,11 +460,11 @@ theorem hugLastHangs ∀ (list: Bool) (open: Word) (items: List Expr) (close: Wo
                 lexical
                 sound
                 facts)
-              (anyCellsKeys items (around.at + 1) bare around.inArm open.trails (around.at + 1) within (Nat.leRefl _))
+              (anyCellsKeys items (around.at + 1) bare around.site open.trails (around.at + 1) within (Nat.leRefl _))
               (anyBrokenKeys items
                 (around.at + 1)
                 bare
-                around.inArm
+                around.site
                 True
                 open.trails
                 (around.at + 1)
@@ -477,20 +477,20 @@ theorem hugLastHangs ∀ (list: Bool) (open: Word) (items: List Expr) (close: Wo
   )
 
 --| A call's last argument that can hug (a tuple or list) hangs as `lastArgument` writes it, and opened.
-theorem bracketLastHangs ∀ (arm: Bool) (previous: Expr) (at: Nat) (argument: Expr)
+theorem bracketLastHangs ∀ (site: Site) (previous: Expr) (at: Nat) (argument: Expr)
     (facts: BracketFacts argument)
     (within: argument.within1 = True)
     (lexical: argument.lexical = True)
     (sound: argument.sound = True)
     (opens: argument.opensBracket = True):
-    LastHangs arm previous at argument :=
+    LastHangs site previous at argument :=
   match argument, within, opens with
     | Atom _ _ | Paren _ _ _ | App _ _ | Infix InfixBinary _ _ _ | Infix InfixArrow _ _ _ | Prefix _ _, _, never =>
       (Bool.falseNotTrue never).impossible
     | Tuple open items trailing close, within, _ =>
       let isClose: close.text = ")" := DecEq.sound (Bool.andLeft (Bool.andRight lexical))
       hugLastHangs False open items close
-        (argAround arm previous at)
+        (argAround site previous at)
         (Tuple open items trailing close).trails
         byComputing
         byComputing
@@ -506,7 +506,7 @@ theorem bracketLastHangs ∀ (arm: Bool) (previous: Expr) (at: Nat) (argument: E
     | ListOf open items trailing close, within, _ =>
       let isClose: close.text = "]" := DecEq.sound (Bool.andLeft (Bool.andRight lexical))
       hugLastHangs True open items close
-        (argAround arm previous at)
+        (argAround site previous at)
         (ListOf open items trailing close).trails
         byComputing
         byComputing
@@ -521,22 +521,22 @@ theorem bracketLastHangs ∀ (arm: Bool) (previous: Expr) (at: Nat) (argument: E
         (bracketTrails open items trailing close (rewrite isClose)).flipped
 
 --| What a call's arguments ask, from their facts (`argsLed`): each led, the last as `lastArgument` writes it.
-theorem appArgsHang ∀ (arm: Bool) (head: Expr) (at: Nat) (arguments: List Expr)
+theorem appArgsHang ∀ (site: Site) (head: Expr) (at: Nat) (arguments: List Expr)
     (within: allWithin1 arguments = True)
     (lexical: allLexical arguments = True)
     (sound: allSound arguments = True)
     (facts: AllAnyFacts arguments)
     (brackets: AllBracketFacts arguments):
-    ArgsHang lexKind arm head at arguments :=
+    ArgsHang lexKind site head at arguments :=
   let led: Led ArgFacts := expr around inset held exprWithin exprLexical exprSound hoisted item =>
     ledHangs around inset exprWithin exprLexical exprSound held.left hoisted item
   argsLed ArgFacts AllArgFacts
     (expr more both => ((both.left.left, both.right.left), (both.left.right, both.right.right)))
     led
-    arm
+    site
     (previous at last held lastWithin lastLexical lastSound =>
-      lastLed ArgFacts led arm previous at last held lastWithin lastLexical lastSound (opens =>
-        bracketLastHangs arm previous at last held.right lastWithin lastLexical lastSound opens))
+      lastLed ArgFacts led site previous at last held lastWithin lastLexical lastSound (opens =>
+        bracketLastHangs site previous at last held.right lastWithin lastLexical lastSound opens))
     head
     at
     arguments
@@ -585,7 +585,7 @@ theorem appAny ∀ (head: Expr) (arguments: List Expr)
                   head.trails
                   wordStart
                   (anyHangsOf headFacts { around | hoisted = True } byComputing inset seat))
-              (appArgsHang around.inArm head
+              (appArgsHang around.site head
                 (around.at + head.size)
                 [argument, ..rest]
                 (Bool.andRight within)
@@ -1110,8 +1110,8 @@ theorem anyHug ∀ (value: Expr) (around: Around)
               (Bool.andLeft sound)
               (Bool.andLeft homed)
               (Bool.andLeft (Bool.andRight shaped))
-          let facts: ArgsHang lexKind inside.inArm head (inside.at + head.size) [argument, ..rest] :=
-            appArgsHang inside.inArm head
+          let facts: ArgsHang lexKind inside.site head (inside.at + head.size) [argument, ..rest] :=
+            appArgsHang inside.site head
               (inside.at + head.size)
               [argument, ..rest]
               (Bool.andRight within)
@@ -1150,21 +1150,21 @@ theorem anyHug ∀ (value: Expr) (around: Around)
         Prefix _ _, _ => open never => cases
 
 --| A slice 1 type hangs as `DeclElements` asks, where it stands in a declaration.
-theorem anyType ∀ (result: Expr) (before: Bool) (at: Nat) (inArm: Bool)
+theorem anyType ∀ (result: Expr) (before: Bool) (at: Nat) (site: Site)
     (within: result.within1 = True)
     (lexical: result.lexical = True)
     (sound: result.sound = True)
     (homed: result.homed = True)
     (shaped: result.shaped = True):
     ElHangs lexKind
-      (result.el { before, hoisted = False, item = False, at, inArm })
+      (result.el { before, hoisted = False, item = False, at, site })
       4
       4
       before
       result.trails
       (startFor result.noted) :=
   anyElHangs result
-    { before, hoisted = False, item = False, at, inArm }
+    { before, hoisted = False, item = False, at, site }
     4
     within
     lexical
@@ -1176,17 +1176,17 @@ theorem anyType ∀ (result: Expr) (before: Bool) (at: Nat) (inArm: Bool)
 
 --| A slice 1 value with no comment waiting and none above its first token lays on the `:=`'s line, and so does its
 --| hug, if it has one.
-theorem anyOnLine ∀ (value: Expr) (at: Nat) (inArm: Bool)
+theorem anyOnLine ∀ (value: Expr) (at: Nat) (site: Site)
     (within: value.within1 = True)
     (lexical: value.lexical = True)
     (sound: value.sound = True)
     (homed: value.homed = True)
     (shaped: value.shaped = True)
     (unnoted: value.noted = False):
-    OnLine lexKind (plainBody value { before = False, hoisted = False, item = False, at, inArm })
-      ∧ (∀ (open: Doc) => value.callHug { before = False, hoisted = True, item = False, at, inArm } = Some open
+    OnLine lexKind (plainBody value { before = False, hoisted = False, item = False, at, site })
+      ∧ (∀ (open: Doc) => value.callHug { before = False, hoisted = True, item = False, at, site } = Some open
         → OnLine lexKind open) :=
-  let around: Around := { before = False, hoisted = False, item = False, at, inArm }
+  let around: Around := { before = False, hoisted = False, item = False, at, site }
   let facts := anyFacts value within lexical sound homed shaped
   let leadUnnoted: value.lead.noted = False := calc value.lead.noted
     _ = value.noted := (Eq.cong Word.noted (firstWordLead value within)).flipped
@@ -1200,14 +1200,14 @@ theorem anyOnLine ∀ (value: Expr) (at: Nat) (inArm: Bool)
 
 --| A slice 1 value lays as a body, below the `:=` and on its line when no comment waits and it has none above its
 --| first token.
-theorem anyBody ∀ (value: Expr) (before: Bool) (at: Nat) (inArm: Bool)
+theorem anyBody ∀ (value: Expr) (before: Bool) (at: Nat) (site: Site)
     (within: value.within1 = True)
     (lexical: value.lexical = True)
     (sound: value.sound = True)
     (homed: value.homed = True)
     (shaped: value.shaped = True):
-    BodyLays lexKind value { before, hoisted = False, item = False, at, inArm } before :=
-  let around: Around := { before, hoisted = False, item = False, at, inArm }
+    BodyLays lexKind value { before, hoisted = False, item = False, at, site } before :=
+  let around: Around := { before, hoisted = False, item = False, at, site }
   (
     (
       value.trails,
@@ -1215,7 +1215,7 @@ theorem anyBody ∀ (value: Expr) (before: Bool) (at: Nat) (inArm: Bool)
         anyElHangs value around 2 within lexical sound homed shaped byComputing byComputing
     ),
     waiting unnoted =>
-      match before, waiting with | False, _ => anyOnLine value at inArm within lexical sound homed shaped unnoted
+      match before, waiting with | False, _ => anyOnLine value at site within lexical sound homed shaped unnoted
   )
 
 -- The declaration.
@@ -1248,7 +1248,7 @@ theorem declElements1 ∀ (decl: Decl)
           header.result.trails,
           anyType header.result header.colon.after.isSome
             (0 + 3)
-            False
+            Site.header
             typeWithin
             typeLexical
             typeSound
@@ -1257,7 +1257,7 @@ theorem declElements1 ∀ (decl: Decl)
         ),
         anyBody value colonEq.after.isSome
           (0 + (4 + header.result.size))
-          False
+          { Site.body | place = AtBlock.into value }
           valueWithin
           valueLexical
           valueSound

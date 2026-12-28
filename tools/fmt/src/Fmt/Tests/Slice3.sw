@@ -38,3 +38,28 @@ test "a later block line starting with `-` is outside the slice" :=
 test "an own-line comment between an expression `let`'s `:=` and its value keeps the value at the block's column and the body after the `;`" :=
   formats "def bracketed: Nat :=\n  (let x :=\n  -- c\n  1; x)\n\ndef plain: Nat :=\n  let x :=\n  -- c\n  1; x\n"
       "def bracketed: Nat :=\n  (let x :=\n  -- c\n  1; x)\n\ndef plain: Nat :=\n  let x :=\n  -- c\n  1; x\n"
+
+test "a comment that makes the end of a `let`'s value a block puts the `;` on a line of its own, as the Rust formatter does (SW-8960, SW-8971)" :=
+  formats
+      "def a (n: Nat): Nat :=\n  let y := match a with | None => -- c\n          1\n    ; y + 1\n\ndef b (n: Nat): Nat := g (let y := x => -- c\n          1\n     ; y + 1)\n\ndef c (n: Nat): Nat := g (let y := if c then 1 else -- c\n          2\n     ; y + 1)\n\ndef d (n: Nat): Nat :=\n  let y :=\n        -- c\n        match a with\n          | None =>\n            let v := 1\n            v\n    ; y + 1\n"
+      "def a (n: Nat): Nat :=\n  let y :=\n      match a with\n        | None => -- c\n          1\n    ;\n  y + 1\n\ndef b (n: Nat): Nat :=\n  g\n    (let y :=\n         x => -- c\n           1\n       ;\n     y + 1)\n\ndef c (n: Nat): Nat :=\n  g\n    (let y :=\n         if c then 1 else -- c\n           2\n       ;\n     y + 1)\n\ndef d (n: Nat): Nat :=\n  let y :=\n      -- c\n      match a with\n        | None =>\n          let v := 1\n          v\n    ;\n  y + 1\n"
+
+test "in a header, a commented value stays on the `:=` line, and one that holds a `let` does anywhere (SW-8971)" :=
+  formats
+      "theorem a ∀ (n: Nat): (let y := x => f a -- c\n      (x => x); y = 1) := h\n\ndef b (n: Nat): Nat :=\n  let y := x => f a -- c\n      (let z := 1; z); y\n"
+      "theorem a ∀ (n: Nat):\n    (let y := x => f a -- c\n      (x => x); y = 1) :=\n  h\n\ndef b (n: Nat): Nat := let y := x => f a -- c\n  (let z := 1; z); y\n"
+
+test "a call hugs no lambda with a comment before its `=>` (SW-8971)" :=
+  formats "def a: Nat := f a (x\n    -- c\n    => x)\n" "def a: Nat :=\n  f a\n    (x\n      -- c\n      =>\n      x)\n"
+
+test "a comment after a theorem's name comes after the `∀` put there (SW-8971)" :=
+  formats "theorem a -- c\n    (n: Nat): P := h\n" "theorem a ∀ -- c\n    (n: Nat):\n    P :=\n  h\n"
+
+test "an `if` in a block keeps its `else` at or right of the line it starts on (SW-8971)" :=
+  formats "def f: Nat :=\n  let -- c\n    y := if a then 1 else if b then 2 else 3;\n  y + 1\n"
+      "def f: Nat :=\n  let -- c\n    y := if a then 1\n    else if b then 2\n    else 3;\n  y + 1\n"
+
+test "a comment before the comma doesn't displace the next matched expression (SW-8971)" :=
+  formats
+      "def f: Nat :=\n  (match longNamelongNamelongNamelongName a, -- c\n    longNamelongNamelongNamelongName b with\n    | Some n, _ => n\n    | None, _ => 2)\n"
+      "def f: Nat :=\n  (match longNamelongNamelongNamelongName a, -- c\n      longNamelongNamelongNamelongName b with\n    | Some n, _ => n\n    | None, _ => 2)\n"

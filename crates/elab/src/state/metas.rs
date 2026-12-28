@@ -40,6 +40,11 @@ pub struct Meta {
     /// to refuse pairing values whose types plainly differ (SW-919), so it
     /// may be missing.
     pub ty: Option<(Value, usize)>,
+    /// For an unknown that pruning put in the place of an unknown proposition,
+    /// how many arguments it is applied to. Its type isn't recorded in
+    /// [`Meta::ty`], which unification reads: only the last check of a body
+    /// goes by it ([`crate::prop_unknown`], SW-3673).
+    pub pruned_proposition: Option<usize>,
     /// How many variables the context [`Meta::ty`] is a value in has, where
     /// whoever recorded the type said (`Ctx::fresh_meta_of`): the level to
     /// read it back at. It can be more than the arguments counted in `ty`,
@@ -393,6 +398,7 @@ impl MetaStore {
             instance: None,
             mark: std::cell::Cell::new(None),
             fallbacks: Vec::new(),
+            pruned_proposition: None,
             subject: None,
         });
         metas.len() - 1
@@ -544,6 +550,17 @@ impl MetaStore {
             self.looked_at(m);
         }
         self.metas.borrow()[m].ty.clone()
+    }
+
+    /// See [`Meta::pruned_proposition`].
+    pub(crate) fn pruned_proposition(&self, m: usize) -> Option<usize> {
+        self.metas.borrow()[m].pruned_proposition
+    }
+
+    /// Records that `m`, just made, is a proposition once applied to `arity`
+    /// arguments (see [`Meta::pruned_proposition`]).
+    pub(crate) fn set_pruned_proposition(&self, m: usize, arity: usize) {
+        self.metas.borrow_mut()[m].pruned_proposition = Some(arity);
     }
 
     /// Records which arguments metavariable `m` may ignore (see

@@ -63,8 +63,8 @@ impl Store for OverLibrary {
         self.library.kernel()
     }
 
-    fn salt(&self) -> [u8; 16] {
-        self.library.salt()
+    fn salt(&self, unit: &str) -> [u8; 16] {
+        self.library.salt(unit)
     }
 
     fn read(&self, unit: &str, key: &Key) -> Option<Vec<u8>> {

@@ -328,7 +328,7 @@ def Links (kinds: Text → Tok) (led: Bool) (level: Option Nat) (first: Bool) (e
           ∧ Links kinds next level False right (around.next operator.trails (left.size + 1)) trails
       else LinkEl kinds led around.before trails (expr.el around)
     | Match _ _ _ _ =>
-      LinkEl kinds led around.before trails (expr.el (if first then { around | inArm = True } else around))
+      LinkEl kinds led around.before trails (expr.el (if first then { around | site = around.site.inArm } else around))
     | _ => LinkEl kinds led around.before trails (expr.el around)
 
 --| What a chain of two operands and their operator asks (`chainLinks`'s facts), the first operand `led` or not.
@@ -420,7 +420,9 @@ theorem linkDocsForm ∀ (kinds: Text → Tok) (led: Bool) (level: Option Nat) (
         | False, hangs =>
           (Expr.el (Infix InfixArrow left operator right) around, [], trails, byComputing, hangs, tailNil kinds trails)
     | Match keyword scrutinees withKeyword arms, hangs => (
-      Expr.el (Match keyword scrutinees withKeyword arms) (if first then { around | inArm = True } else around),
+      Expr.el
+        (Match keyword scrutinees withKeyword arms)
+        (if first then { around | site = around.site.inArm } else around),
       [],
       trails,
       byComputing,

@@ -28,29 +28,29 @@ def Led (facts: Expr → Prop): Prop :=
 
 --| What a call asks of its last argument (`ArgsHang`'s last clause): it hangs as `lastArgument` writes it, and its
 --| hug, if it has one.
-def LastHangs (arm: Bool) (previous: Expr) (at: Nat) (argument: Expr): Prop :=
+def LastHangs (site: Site) (previous: Expr) (at: Nat) (argument: Expr): Prop :=
   HangsFor lexKind argument.noted previous.trails argument.trails
-    (lastArgument argument (argAround arm previous at)).fst
-    ∧ (∀ (opened: Doc) => (lastArgument argument (argAround arm previous at)).snd = Some opened
+    (lastArgument argument (argAround site previous at)).fst
+    ∧ (∀ (opened: Doc) => (lastArgument argument (argAround site previous at)).snd = Some opened
       → HangsFor lexKind argument.noted previous.trails argument.trails opened)
 
 --| A last argument that hugs nothing is its element: `Led` gives it. A tuple or list hugs (`huggedBracket`), and
 --| what it asks is `bracket`.
 theorem lastLed ∀ (facts: Expr → Prop)
     (led: Led facts)
-    (arm: Bool) (previous: Expr) (at: Nat) (argument: Expr) (held: facts argument)
+    (site: Site) (previous: Expr) (at: Nat) (argument: Expr) (held: facts argument)
     (within: argument.within1 = True)
     (lexical: argument.lexical = True)
     (sound: argument.sound = True)
-    (bracket: argument.opensBracket = True → LastHangs arm previous at argument):
-    LastHangs arm previous at argument :=
+    (bracket: argument.opensBracket = True → LastHangs site previous at argument):
+    LastHangs site previous at argument :=
   let plain: HangsFor lexKind argument.noted previous.trails argument.trails
-    (argument.el (argAround arm previous at)) :=
-    inset => led argument (argAround arm previous at) inset held within lexical sound byComputing byComputing
+    (argument.el (argAround site previous at)) :=
+    inset => led argument (argAround site previous at) inset held within lexical sound byComputing byComputing
   match argument, within with
     | Atom _ _, _ => (plain, opened never => cases)
     | Paren open inner close, within =>
-      rewrite parenLast open inner close (argAround arm previous at) within then (plain, opened never => cases)
+      rewrite parenLast open inner close (argAround site previous at) within then (plain, opened never => cases)
     | App _ _ | Infix InfixBinary _ _ _ | Infix InfixArrow _ _ _ | Prefix _ _, _ => (plain, opened never => cases)
     | Tuple _ _ _ _ | ListOf _ _ _ _, _ => bracket byComputing
 
@@ -58,17 +58,17 @@ theorem lastLed ∀ (facts: Expr → Prop)
 --| last as `lastArgument` writes it (`last`).
 theorem argsLed ∀ (facts: Expr → Prop) (all: List Expr → Prop)
     (split: ∀ (expr: Expr) (rest: List Expr) => all [expr, ..rest] → facts expr ∧ all rest)
-    (led: Led facts) (arm: Bool)
+    (led: Led facts) (site: Site)
     (last: ∀ (previous: Expr) (at: Nat) (argument: Expr) => facts argument
       → argument.within1 = True
       → argument.lexical = True
       → argument.sound = True
-      → LastHangs arm previous at argument)
+      → LastHangs site previous at argument)
     (previous: Expr) (at: Nat) (arguments: List Expr)
     (within: allWithin1 arguments = True)
     (lexical: allLexical arguments = True)
     (sound: allSound arguments = True) (held: all arguments):
-    ArgsHang lexKind arm previous at arguments :=
+    ArgsHang lexKind site previous at arguments :=
   match arguments with
     | [] => byComputing
     | [argument] =>
@@ -82,7 +82,7 @@ theorem argsLed ∀ (facts: Expr → Prop) (all: List Expr → Prop)
       (
         inset =>
           led argument
-            (argAround arm previous at)
+            (argAround site previous at)
             inset
             first
             (Bool.andLeft within)
@@ -90,7 +90,7 @@ theorem argsLed ∀ (facts: Expr → Prop) (all: List Expr → Prop)
             (Bool.andLeft sound)
             byComputing
             byComputing,
-        argsLed facts all split led arm last argument
+        argsLed facts all split led site last argument
           (at + argument.size)
           [next, ..more]
           (Bool.andRight within)

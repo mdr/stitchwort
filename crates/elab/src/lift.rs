@@ -4233,7 +4233,7 @@ impl Elaborator {
                 // Shown by the printer as `(match s with …)`: nothing to
                 // reword.
                 inline_helpers += 1;
-                if let Some((owner, _)) = bare.rsplit_once(".%match")
+                if let Some(owner) = crate::equations::written_owner(&self.ev(), &bare)
                     && !in_statement(span)
                     && !owners.iter().any(|o| o == owner)
                 {
@@ -4250,7 +4250,7 @@ impl Elaborator {
                 // but the case waits there whatever the text says.
                 if waits_at.contains(&span)
                     && !in_statement(span)
-                    && let Some((owner, _)) = bare.rsplit_once(".%match")
+                    && let Some(owner) = crate::equations::written_owner(&self.ev(), &bare)
                     && let Some(offer) = self.reify_offer(owner)
                 {
                     if !offers.iter().any(|(o, _)| o == owner) {
@@ -4272,7 +4272,7 @@ impl Elaborator {
             }
             if inline
                 && !in_statement(span)
-                && let Some((owner, _)) = bare.rsplit_once(".%match")
+                && let Some(owner) = crate::equations::written_owner(&self.ev(), &bare)
                 && !owners.iter().any(|o| o == owner)
             {
                 owners.push(owner.to_string());

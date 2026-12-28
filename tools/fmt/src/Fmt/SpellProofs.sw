@@ -697,47 +697,52 @@ theorem spellsSeparator ∀ (first: Bool): Spells (if first then SoftLine else L
 --| A filled list's cells spell its items, a comma after each but the last.
 --|
 --| Proof idea: Induction on the items.
-theorem cellsSpells ∀ (bare arm before: Bool) (at: Nat) (items: List Expr)
+theorem cellsSpells ∀ (bare: Bool) (site: Site) (before: Bool) (at: Nat) (items: List Expr)
     (within: allWithin1 items = True)
     (sound: allSound items = True)
     (each: AllElSpells items):
-    SpellsAll (cells bare arm before at items) (commaSpelt items) :=
+    SpellsAll (cells bare site before at items) (commaSpelt items) :=
   match items, each with
     | [], _ => spellsNil
     | [item], (first, _) =>
-      spellsLast (first (Bool.andLeft within) (Bool.andLeft sound) (firstAround bare arm before at))
+      spellsLast (first (Bool.andLeft within) (Bool.andLeft sound) (firstAround bare site before at))
     | [item, ..rest], (first, others) =>
       spellsAllSame
         (spellsCons
           (spellsConcat
             (spellsCons
-              (first (Bool.andLeft within) (Bool.andLeft sound) (firstAround bare arm before at))
+              (first (Bool.andLeft within) (Bool.andLeft sound) (firstAround bare site before at))
               (spellsLast spellsComma)))
-          (cellsSpells False arm item.trails (at + item.size) rest (Bool.andRight within) (Bool.andRight sound) others))
+          (cellsSpells False site item.trails
+            (at + item.size)
+            rest
+            (Bool.andRight within)
+            (Bool.andRight sound)
+            others))
         (List.appendAssoc (item.spelt False) [","] (commaSpelt rest))
 
 --| A broken bracket's lines spell its items, a comma after each but the last.
 --|
 --| Proof idea: Induction on the items, a separator before each.
-theorem brokenItemsSpells ∀ (bare arm first before: Bool) (at: Nat) (items: List Expr)
+theorem brokenItemsSpells ∀ (bare: Bool) (site: Site) (first before: Bool) (at: Nat) (items: List Expr)
     (within: allWithin1 items = True)
     (sound: allSound items = True)
     (each: AllElSpells items):
-    SpellsAll (brokenItems bare arm first before at items) (commaSpelt items) :=
+    SpellsAll (brokenItems bare site first before at items) (commaSpelt items) :=
   match items, each with
     | [], _ => spellsNil
     | [item], (kept, _) =>
       spellsCons
         (spellsSeparator first)
-        (spellsLast (kept (Bool.andLeft within) (Bool.andLeft sound) (firstAround bare arm before at)))
+        (spellsLast (kept (Bool.andLeft within) (Bool.andLeft sound) (firstAround bare site before at)))
     | [item, ..rest], (kept, others) =>
       spellsCons
         (spellsSeparator first)
         (spellsAllSame
           (spellsCons
-            (kept (Bool.andLeft within) (Bool.andLeft sound) (firstAround bare arm before at))
+            (kept (Bool.andLeft within) (Bool.andLeft sound) (firstAround bare site before at))
             (spellsCons spellsComma
-              (brokenItemsSpells False arm False item.trails
+              (brokenItemsSpells False site False item.trails
                 (at + item.size)
                 rest
                 (Bool.andRight within)
@@ -812,8 +817,8 @@ theorem bracketContentSpells ∀ (list: Bool) [open: Word] [items: List Expr] [c
       (close.leaf
         (around.next (ListOf open items False close).trailsBeforeClose ((ListOf open items False close).size - 1))
         around.at)
-      (cells (list && items.all Expr.plainItem) around.inArm open.trails (around.at + 1) items)
-      (brokenItems (list && items.all Expr.plainItem) around.inArm True open.trails (around.at + 1) items)
+      (cells (list && items.all Expr.plainItem) around.site open.trails (around.at + 1) items)
+      (brokenItems (list && items.all Expr.plainItem) around.site True open.trails (around.at + 1) items)
       (open.spelledAt around.hoisted)
       (commaSpelt items)
       (close.spelledAt False)
@@ -822,10 +827,10 @@ theorem bracketContentSpells ∀ (list: Bool) [open: Word] [items: List Expr] [c
         (around.next (ListOf open items False close).trailsBeforeClose ((ListOf open items False close).size - 1))
         around.at
         closeSound)
-      (cellsSpells (list && items.all Expr.plainItem) around.inArm open.trails (around.at + 1) items within sound each)
+      (cellsSpells (list && items.all Expr.plainItem) around.site open.trails (around.at + 1) items within sound each)
       (brokenItemsSpells
         (list && items.all Expr.plainItem)
-        around.inArm
+        around.site
         True
         open.trails
         (around.at + 1)
@@ -1049,24 +1054,24 @@ theorem argsSpellsEq ∀ (made made': (List Doc, Option (Doc, Option Doc))) (fro
     ArgsSpells made front last :=
   rewrite same then spells
 
-theorem argumentDocsConsTest ∀ (arm: Bool) (previous argument next: Expr) (at: Nat) (more: List Expr):
-    argumentDocs arm previous at [argument, next, ..more]
+theorem argumentDocsConsTest ∀ (site: Site) (previous argument next: Expr) (at: Nat) (more: List Expr):
+    argumentDocs site previous at [argument, next, ..more]
       = (
         [
-          argument.el { before = previous.trails, hoisted = False, item = False, at, inArm = arm },
-          ..(argumentDocs arm argument (at + argument.size) [next, ..more]).fst
+          argument.el { before = previous.trails, hoisted = False, item = False, at, site },
+          ..(argumentDocs site argument (at + argument.size) [next, ..more]).fst
         ],
-        (argumentDocs arm argument (at + argument.size) [next, ..more]).snd
+        (argumentDocs site argument (at + argument.size) [next, ..more]).snd
       ) :=
   byComputing
 
 --| A call's arguments spell their texts, split into the documents before the last and the last.
 --|
 --| Proof idea: Induction on the arguments; each stands after the one before.
-theorem argumentDocsSpells ∀ (arm: Bool) (previous: Expr) (at: Nat) (arguments: List Expr)
+theorem argumentDocsSpells ∀ (site: Site) (previous: Expr) (at: Nat) (arguments: List Expr)
     (within: allWithin1 arguments = True)
     (sound: allSound arguments = True):
-    ∃ (front last: List Text) => ArgsSpells (argumentDocs arm previous at arguments) front last
+    ∃ (front last: List Text) => ArgsSpells (argumentDocs site previous at arguments) front last
       ∧ front ++ last = argumentsSpelt arguments :=
   match arguments with
     | [] => ([], [], ((spellsNil, byComputing), byComputing))
@@ -1077,7 +1082,7 @@ theorem argumentDocsSpells ∀ (arm: Bool) (previous: Expr) (at: Nat) (arguments
         (
           spellsNil,
           lastArgumentSpells argument
-            { before = previous.trails, hoisted = False, item = False, at, inArm = arm }
+            { before = previous.trails, hoisted = False, item = False, at, site }
             (Bool.andLeft within)
             (Bool.andLeft sound)
         ),
@@ -1086,15 +1091,19 @@ theorem argumentDocsSpells ∀ (arm: Bool) (previous: Expr) (at: Nat) (arguments
     )
     | [argument, next, ..more] =>
       let (frontTexts, lastTexts, (docsSpells, lastSpells), texts) :=
-        argumentDocsSpells arm argument (at + argument.size) [next, ..more] (Bool.andRight within) (Bool.andRight sound)
+        argumentDocsSpells site argument
+          (at + argument.size)
+          [next, ..more]
+          (Bool.andRight within)
+          (Bool.andRight sound)
       (
         argument.spelt False ++ frontTexts,
         lastTexts,
         (
-          (argsSpellsEq _ _ _ _ (argumentDocsConsTest arm previous argument next at more) (
+          (argsSpellsEq _ _ _ _ (argumentDocsConsTest site previous argument next at more) (
             (spellsCons
               (elSpells argument
-                { before = previous.trails, hoisted = False, item = False, at, inArm = arm }
+                { before = previous.trails, hoisted = False, item = False, at, site }
                 (Bool.andLeft within)
                 (Bool.andLeft sound))
               docsSpells),
@@ -1119,9 +1128,9 @@ theorem appDocsIsOneFirst ∀ (head: Expr) (arguments: List Expr) (around: Aroun
         (commentBetween head arguments)
         (commentBetween head (arguments.take (1 + keptFront head arguments - 1)))
         (head.el around)
-        (argumentDocs around.inArm head (around.at + head.size) arguments).fst
-        ((argumentDocs around.inArm head (around.at + head.size) arguments).snd.getOrElse (Nothing, None)).fst
-        ((argumentDocs around.inArm head (around.at + head.size) arguments).snd.getOrElse (Nothing, None)).snd :=
+        (argumentDocs around.site head (around.at + head.size) arguments).fst
+        ((argumentDocs around.site head (around.at + head.size) arguments).snd.getOrElse (Nothing, None)).fst
+        ((argumentDocs around.site head (around.at + head.size) arguments).snd.getOrElse (Nothing, None)).snd :=
   byComputing
 
 --| A call spells its function and its arguments.
@@ -1134,8 +1143,8 @@ theorem appDocsSpells ∀ (head: Expr) (arguments: List Expr) (around: Around)
     (sound: allSound arguments = True):
     AppSpells (appDocs head arguments around) (head.spelt around.hoisted ++ argumentsSpelt arguments) :=
   let (frontTexts, lastTexts, (frontSpells, lastSpells), texts) :=
-    argumentDocsSpells around.inArm head (around.at + head.size) arguments within sound
-  let picked := pickSpells (argumentDocs around.inArm head (around.at + head.size) arguments).snd lastTexts lastSpells
+    argumentDocsSpells around.site head (around.at + head.size) arguments within sound
+  let picked := pickSpells (argumentDocs around.site head (around.at + head.size) arguments).snd lastTexts lastSpells
   rewrite <- texts, appDocsIsOneFirst head arguments around then
     appFromSpells
       (around.at + 1)
@@ -1143,9 +1152,9 @@ theorem appDocsSpells ∀ (head: Expr) (arguments: List Expr) (around: Around)
       (commentBetween head arguments)
       (commentBetween head (arguments.take (1 + keptFront head arguments - 1)))
       (head.el around)
-      ((argumentDocs around.inArm head (around.at + head.size) arguments).snd.getOrElse (Nothing, None)).fst
-      (argumentDocs around.inArm head (around.at + head.size) arguments).fst
-      ((argumentDocs around.inArm head (around.at + head.size) arguments).snd.getOrElse (Nothing, None)).snd
+      ((argumentDocs around.site head (around.at + head.size) arguments).snd.getOrElse (Nothing, None)).fst
+      (argumentDocs around.site head (around.at + head.size) arguments).fst
+      ((argumentDocs around.site head (around.at + head.size) arguments).snd.getOrElse (Nothing, None)).snd
       (head.spelt around.hoisted)
       frontTexts
       lastTexts
@@ -1494,12 +1503,16 @@ theorem plainDefSpells ∀ (keyword: Comments) (name: Word) (colon: Comments) (r
         ++ result.spelt False)
         ++ (fixedWord ":=" colonEq).spelledAt False
         ++ value.spelt False) :=
-  let start: Around := { before = False, hoisted = True, item = False, at = 0, inArm = False }
+  let start: Around := { before = False, hoisted = True, item = False, at = 0, site = Site.header }
   let colonWord := fixedWord ":" colon
   let assign := fixedWord ":=" colonEq
   let typeSpells := elSpells result (start.next colonWord.trails 3) resultWithin resultSound
   let bodySpells :=
-    bodyAfterSpells value assign (start.next assign.trails (4 + result.size)) valueWithin valueSound byComputing
+    bodyAfterSpells value assign
+      ((start.next assign.trails (4 + result.size)).body value)
+      valueWithin
+      valueSound
+      byComputing
   let headSpells: Spells
     (spaced (headDocs start [fixedWord "def" keyword, name]))
     ((fixedWord "def" keyword).spelledAt True ++ name.spelledAt False) :=

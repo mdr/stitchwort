@@ -966,10 +966,10 @@ Opus, 18 November 2026. Slice 3 (the layout core) on top of slices 1 and 2.
 |---|---|---|
 | `blockDoc` (each line at the block's column, a blank line above a later line kept), `Statement.el` | `src/Fmt/Rules.sw` | `block` |
 | `letDoc`: the line up to `:=` in an `IdGroup` keyed by the `let`'s token count + 1, the value by `bodyAfter`; an expression `let`'s value on the `:=` line unless a comment or block puts it below | `src/Fmt/Rules.sw` | `let_line` with `expr_let` |
-| `letInDoc`: `let x := e; body` in an `Align`, a `Line` after the `;` (a comment below the `:=`: no `Align`, a space after the `;`, `Let.valueBelow`; SW-4922) | `src/Fmt/Rules.sw` | `sequence` for `LetExpr` |
+| `letInDoc`: `let x := e; body` in an `Align`, a `Line` after the `;` (a comment below the `:=`: no `Align`, a space after the `;`, `Let.valueBelow`; SW-4922; a value that is a block of its own: the `;` starts a line, `Expr.ownBlock`; SW-8960) | `src/Fmt/Rules.sw` | `sequence` for `LetExpr` |
 | `ifDoc`, `ifClauses`: one clause a line, each a group, `else if` flattened unless a comment puts the `if` below its `else`, a `BreakParent` for three or more clauses | `src/Fmt/Rules.sw` | `if_` |
 | `matchParts` (the doc and the `:=` hug), `armLines`, `Arm.el`, `armDoc`, `guardDocs`, `Pattern.el` (a constructor pattern as a call of plain arguments, `_` joined to the item before it) | `src/Fmt/Rules.sw` | `alternatives`, `arm`, `app` for `PatternCtor`, `fill_items` |
-| `Around.inArm` (`arm_depth > 0`): set for an arm's contents and for a `match` an operator chain starts with | `src/Fmt/Rules.sw` | `arm_depth` |
+| `Around.site`, a `Site`: `arm` (`arm_depth > 0`), set for an arm's contents and for a `match` an operator chain starts with; `inHeader`, set in a declaration's header; `place`, the `BlockPlace` | `src/Fmt/Rules.sw` | `arm_depth`, `in_header`, `place` |
 | Where a block may stand: `Expr.after` (`join`'s block rule), `parenDoc`, `huggedBlock`, `chainLinks`'s right operand, `bodyAfter` (always below); `parenDoc` aligns a bracketed `if`; `lambdaBoth`'s `semi`; `defDoc`'s `layoutBody` comment rule | `src/Fmt/Rules.sw` | `join`, `paren`, `last_argument`, `chain`, `body_after`, `lambda_both`, `decl` |
 | `within3`, `Tok.within3`, `Decl.printed3`, `SourceFile.printed3`; `formatWithin` now covers slices 1 to 3 and refuses with `outside slice 3` | `src/Fmt/Slice3.sw` | |
 | One file loop for every slice: `SourceFile.printedBy printed` and `printDecls printed`; `printDecls2` is gone | `src/Fmt/Slice1.sw` | `print_file_seeing` |
@@ -1003,7 +1003,7 @@ What keeps the rest of the sample out [measured with `dev tree --print`, my own 
 ### For the proof lanes
 
 - **The F1 tree is unchanged.**
-- **Columns the read-back proofs need (K3b).** Every rule that puts a block somewhere starts it on a line of its own at +2 from the indentation in force (`Expr.after`, `parenDoc`, `huggedBlock`, `chainLinks`, `bodyAfter`'s below), or after a `Line` at +2 in a group the block forces broken (an `if` branch, a lambda's body), so a block's first line and its later lines (`HardLine`, no `Nest` of its own) start at the same column, which is right of the enclosing limit. Arms are at +2 from the indentation in force, not from the `match` keyword (a `match` hugging `:=` has its keyword at column 14 and its arms at 2); they read back because `|` can't begin an expression, as a continued line. A `match` inside an arm, or opening an operator chain, puts even a single arm on its own line (`inArm`): on the `with` line, the next outer arm would read as its own. `else` and `then` lines are at the `if`'s indentation in force, which inside brackets is the `if`'s column (`Align`); after `:=` or `=>` and as a block's line a broken `if` starts its line (`bodyAfter` gives it only flat or below), so the two agree; after an operator it doesn't, and its `else` lines, left of the `if`, read back as continued lines (`else` can't begin an expression). An expression `let`'s body is at the `let`'s column (`Align`), after a line ending in `;`.
+- **Columns the read-back proofs need (K3b).** Every rule that puts a block somewhere starts it on a line of its own at +2 from the indentation in force (`Expr.after`, `parenDoc`, `huggedBlock`, `chainLinks`, `bodyAfter`'s below), or after a `Line` at +2 in a group the block forces broken (an `if` branch, a lambda's body), so a block's first line and its later lines (`HardLine`, no `Nest` of its own) start at the same column, which is right of the enclosing limit. Arms are at +2 from the indentation in force, not from the `match` keyword (a `match` hugging `:=` has its keyword at column 14 and its arms at 2); they read back because `|` can't begin an expression, as a continued line. A `match` inside an arm, or opening an operator chain, puts even a single arm on its own line (`Site.arm`): on the `with` line, the next outer arm would read as its own. `else` and `then` lines are at the `if`'s indentation in force, which inside brackets is the `if`'s column (`Align`); after `:=` or `=>` and as a block's line a broken `if` starts its line (`bodyAfter` gives it only flat or below), so the two agree; after an operator it doesn't, and its `else` lines, left of the `if`, read back as continued lines (`else` can't begin an expression). An expression `let`'s body is at the `let`'s column (`Align`), after a line ending in `;`.
 - **Comment placement's bar.** The arms' `|` hold own-line comments as any token does (printed above the arm at the arms' column, a blank line above kept, `item`); no new comment placement.
 - P1 to P4 change nothing new in slice 3: no theorem headers or rows inside blocks beyond slice 2's.
 - `bodyAfter` builds a `match` value once and takes its hug from the same parts; a call's hug is still built twice, as before.
@@ -1093,7 +1093,7 @@ Opus, 18 November 2026. The declarations around definitions, and a definition's 
 | `namespaceDoc`: the keyword, a space, the name | `src/Fmt/Rules.sw` | `join` (no rule of its own) |
 | `importDoc`, `importItemDocs`, `ImportItem.el`: `import M (` then the items as a comma bracket, flat if it fits, else one a line at 2 and `)` alone; an item framed as a node (a comment before it displaces it); `(..)` as one item | `src/Fmt/Rules.sw` | `import`, `comma_bracket` |
 | `testDoc`: `test "name"` in an `IdGroup` (a comment after `test` breaks it), then `:=` and the body by `bodyAfter` | `src/Fmt/Rules.sw` | `decl` with a head and a body |
-| `defArmsDoc`: the header as `defDoc`'s, built inside the arms' depth (`inArm`), then `armLines` at 2, one arm a line | `src/Fmt/Rules.sw` | `decl` with `Arms` |
+| `defArmsDoc`: the header as `defDoc`'s, built inside the arms' depth (`Site.inArm`), then `armLines` at 2, one arm a line | `src/Fmt/Rules.sw` | `decl` with `Arms` |
 | `within5a`, `Tok.within5a` (slice 4a's, `namespace`, `import`, `test`, `..`, text and character literals), `Decl.doc5a`, `Decl.printed5a`, `SourceFile.printed5a`; `formatWithin` moves here from `Slice4a.sw` and refuses with `outside slice 5a` | `src/Fmt/Slice5a.sw` | |
 | `Decl.firstComments` covers `namespace`, `import` and `test` | `src/Fmt/Slice1.sw` | `print_file_seeing` |
 | `Fmt.Twin --stage s5a`, `dev/fmt-twin s5a` | `src/Fmt/Twin.sw`, `dev/fmt-twin` | |
@@ -1247,7 +1247,7 @@ Opus, 18 November 2026. The proof steps, on top of slices 1 to 5a, 4b and 4c: SW
 | Piece | Where | Rust counterpart |
 |---|---|---|
 | `rewriteDoc`, `ruleDocs`, `targetDocs`, `RewriteRule.el`: `rewrite rules at h then body` flat if it fits; else the body below at 2, and the rules one a line at 4 with `then` after the last when they don't fit on the `rewrite` line; without `then`, several rules as before one and a single rule joined by spaces; `<-` glued, a space after it; `at h` stays with the last rule | `src/Fmt/Rules.sw` | `rewrite`, `join` for `RewriteRule` |
-| `ruleSetDoc`, `brokenRules`: `repeatedly [a, <- b]` as a comma bracket, flat or one rule a line at 2, never filled | `src/Fmt/Rules.sw` | `comma_bracket` for `RewriteRules` |
+| `ruleSetDoc`, `brokenRules`: `repeatedly [a, <- b]` as a comma bracket, flat or one rule a line at 2, never filled; framed by its `[`, so a comment above that isn't inside it | `src/Fmt/Rules.sw` | `comma_bracket` for `RewriteRules` |
 | `calcDoc`, `stepLines`, `CalcStep.el`: `calc e0` then each step on a line at 2 (a blank line above one kept); `_ R e := proof` with the proof as after a declaration's `:=`; a `calc` joins the `:=` line when its first line fits (a new arm in `bodyAfter`'s `lambda` choice, so it gets no `OneLineBelow`), goes below an arm's `=>`, and is a layout body for the header | `src/Fmt/Rules.sw` | `calc`, `calc_step`, `body_after`, `arm` |
 | `cases then t`, `arithmetic [h]`, `algebra [h]` (and the keywords alone) | `src/Fmt/Rules.sw` | `join` |
 | `↔` by `chain` with no level (nothing flattens into it) | `src/Fmt/Rules.sw` | `chain` for `Iff` |
@@ -1279,7 +1279,7 @@ What keeps the rest out [measured, as SW-3990's count]: of 1,930 declarations ou
 
 - **The F1 tree is unchanged.**
 - **Columns.** A broken `rewrite` puts its body at 2 from the `rewrite`'s line and later rules at 4; a broken `repeatedly` set puts its rules at 2 from that (6) and `]` at 4. `calc` steps are at 2 from the `calc`'s line, a step's broken proof at 2 from the step. A broken `↔` puts `↔` at 2. `cases then`, facts and `at h` never break between their tokens.
-- **Comment placement.** A `repeatedly` set's `[` and `]` are a bracket pair as a list's. A `calc` step is an item (a blank line above it kept), framed by its `_`; a rule is framed by its first token, as the `RewriteRule` node is in Rust's tree.
+- **Comment placement.** A `repeatedly` set's `[` and `]` are a bracket pair as a list's. A `calc` step is an item (a blank line above it kept), framed by its `_`; a rule is framed by its first token, as the `RewriteRule` node is in Rust's tree, and a `repeatedly` set by its `[`.
 - **Edits to existing rules** are new arms only: `Expr.words`, `Expr.el`, `Expr.layoutBody`, `armDoc` and `bodyAfter`'s `lambda` match.
 
 ## Read-back, first part (SW-3969, Opus, 18 November 2026)
@@ -2162,3 +2162,27 @@ The Rust parser's SW-3689, here: once there is a first step, a `_` that starts a
 - `isWord` no longer has `_`: `atomRest` reads it, so nothing in slice 1's proofs meets it.
 
 `_` as an expression is outside the slices, so a program with such an argument is read and then refused, as before with another message.
+
+## Comments in and around an expression `let` (SW-8971, Opus, 28 December 2026)
+
+The Rust formatter's SW-8960, here, with the older differences on commented programs.
+
+- **A value that is a block of its own** (`Expr.ownBlock`): a comment makes it one, or makes what it ends in one, so on the `:=` line it would take the `;`. It goes below the `:=` at +2, and the `;` starts a line at +2 from the `let`, left of the block (`LetRole.OwnBlock`, `letInDoc`). `Expr.endings` lists what an expression ends in, form by form, so that the walk down them (`commentEnds`) is on a list and structural.
+- **`Site` takes the place of `inArm`.** Whether a line at the `let`'s column would end a block depends on where the `let` stands: `BlockPlace` says whether that is a block's own column, just inside a bracket, or further right, and `Site.inHeader` that no block holds it. `BlockPlace.into` carries it down through the forms that start with an element of their own, and is idempotent, so a crossing made twice does no harm. Slice 1's proofs only pass it along: a header's is `Site.header`, a body's `Site.body`.
+- **In a header, and for a value that holds a `let`**, a commented lambda or `if` stays on the `:=` line (`Expr.startsBelow`), as in Rust.
+- **A call hugs no lambda with a comment before its `=>`**: `lambdaBoth`'s opened form has its head in a `Flatten`.
+- **A comment that ends the line of a theorem's name** comes after the `∀` that `withForall` puts there.
+
+**What the theorems say about this.** `formatKeepsProgram1`, `formatIdempotent1` and `formatAccepts1` are as they were, and so is slice 1's text; the proofs changed only where they name a surroundings' field. The layouts above are slices 2 to 6a's, which have no theorem.
+
+## `FromLine`: an `if` or a `calc` right of its construct's indentation (SW-8971, Opus, 28 December 2026)
+
+Rust's `Doc::FromLine` (SW-8964), here. After a comment or a broken `rewrite` a line may start right of the indentation in force; an `else` or a `calc` step laid at that indentation is then left of the line its `if` or `calc` starts on, and ends the block there.
+
+- **In `Std.Doc`**: `FromLine slack inner` lays `inner` at the indentation of the line it starts on, if that is more than `slack` columns deeper than the one in force (`deeperLine`, `Printer.lineFrom`). The printer stays as it was, only the indentation changes, and a place knows its line's indentation, so `Puts` and `Lays` need no case split: `Place.lineFrom` is the line, and `lineFromPlace` says that it is the printer's. Everywhere else it is its contents, as `Nest` is. No theorem's statement changed or gained a condition.
+- **In the rules**: `clausesDoc` for an `if` at its block's column (slack 0; deeper than that an `else` may be left of its line), `calcDoc` and `calcHug` for a `calc` (slack 1: its steps go 2 further in).
+- **A comma is no closer**: the element after `a, -- c` in a `match`'s head, an arm's patterns or a row's abilities isn't `Displaced` (`scrutineeDocs`, `patternDocs`, `rowItems`). It was, and its later lines were indented differently from Rust's.
+
+Slice 1 has no `if`, `calc`, `match` or row, so its text and the top theorems are as they were.
+
+Checked [run]: `--stage text` against `stitchwort fmt` on the generated programs of SW-8958 to SW-8964 and the library's files, 61,760 that both format: no text differs. `dev/fmt-twin engine` on the goldens: 848 of 864 declarations matched, 0 mismatched, 16 with a `TextBlock`.

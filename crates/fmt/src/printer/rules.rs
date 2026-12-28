@@ -24,6 +24,19 @@ use crate::spacing::{Gap, Pair, Role, gap};
 /// on one line (S14, S15, D3605).
 const TYPE_WIDTH: usize = 80;
 
+/// Where the lines go that a construct breaks into, against the column of the
+/// block it stands in: a line at that column or left of it ends what the
+/// parser is reading, and one that is deeper may start a block.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Place {
+    /// At the block's column: a body, or what ends one on its line.
+    Block,
+    /// The same, in brackets.
+    Paren,
+    /// Deeper: a call's argument, an operand, a header.
+    Inside,
+}
+
 pub(crate) struct Rules<'a> {
     /// The file's comments as rule N places them ([`crate::tidy`]): no
     /// comma has one, and a closer or record update's `|` has no trailing
@@ -49,8 +62,10 @@ pub(crate) struct Rules<'a> {
     defer_trailing: Option<usize>,
     /// Set while calls must not hug their last argument.
     no_hug: bool,
-    /// The token where the `let` header of the expression `let` being printed starts.
-    expr_let: Option<usize>,
+    /// The token where the `let` header of the expression `let` being printed
+    /// starts, and whether its value is a block of its own
+    /// ([`Self::let_value_own_block`]).
+    expr_let: Option<(usize, bool)>,
     /// The first token of an expression `let`'s value whose own comment
     /// breaks lines: its lambda body or `if` branches stay at the value's
     /// column, where the parser still reads the `let`'s `;`.
@@ -59,6 +74,7 @@ pub(crate) struct Rules<'a> {
     /// built: no block encloses it, so a line there that starts deeper than
     /// the declaration opens one.
     in_header: bool,
+    place: Place,
     /// How many alternatives (arms, clauses) the node being built is in.
     arm_depth: usize,
     /// Each call's hug (S23), by its first token, for a body after `:=`
@@ -82,6 +98,9 @@ pub(crate) struct Rules<'a> {
     /// Closing brackets that must start a line to keep a comment waiting
     /// before them inside their brackets (SW-4911).
     force_closer_line: BTreeSet<usize>,
+    /// The `_`s in a `calc` step, outside brackets, with a relation after
+    /// them: one that started a line would be the next step to the parser.
+    step_like: BTreeSet<usize>,
     /// The first node whose shape no rule expects, and what was expected.
     unexpected: Option<String>,
 }
@@ -128,6 +147,33 @@ fn balanced_fill(items: Vec<Doc>, first: bool) -> Doc {
     let mut head = items;
     let tail = head.split_off(moved);
     Doc::concat([Doc::Fill(head), Doc::Line, Doc::Fill(tail)])
+}
+
+/// The `_`s that would read as a `calc` step at the start of a line
+/// ([`Rules::step_like`]), in the `calc`s in `node`.
+fn step_like_holes(node: Node<'_>, tokens: &[Token], found: &mut BTreeSet<usize>) {
+    if node.kind() == NodeKind::CalcStep {
+        let range = node.token_range();
+        let mut depth = 0;
+        for i in range.start + 1..range.end - 1 {
+            let tok = &tokens[i].tok;
+            if opener(tok) {
+                depth += 1;
+            } else if closer(tok) {
+                depth -= 1;
+            } else if depth == 0
+                && *tok == Tok::Underscore
+                && matches!(level(&tokens[i + 1].tok), Some(0 | 4))
+            {
+                found.insert(i);
+            }
+        }
+    }
+    for child in node.children() {
+        if let Element::Node(child) = child {
+            step_like_holes(child, tokens, found);
+        }
+    }
 }
 
 fn closer(tok: &Tok) -> bool {
@@ -191,7 +237,12 @@ impl<'a> Rules<'a> {
                 commented_pair[o] = Some(o);
             }
         }
+        let mut step_like = BTreeSet::new();
+        for decl in file.decls() {
+            step_like_holes(decl, tokens, &mut step_like);
+        }
         Rules {
+            step_like,
             commented_pair,
             force_closer_line: BTreeSet::new(),
             trivia,
@@ -206,6 +257,7 @@ impl<'a> Rules<'a> {
             expr_let: None,
             safe_let_value: None,
             in_header: false,
+            place: Place::Block,
             arm_depth: 0,
             hugs: BTreeMap::new(),
             match_hugs: BTreeMap::new(),
@@ -423,7 +475,9 @@ impl<'a> Rules<'a> {
     }
 
     /// The least indentation of a non-blank line after the first in token
-    /// `j`'s text, or `usize::MAX` if it has none.
+    /// `j`'s text, or `usize::MAX` if it has none. A line that a `${`
+    /// starts counts one column less: the `${` is a token of its own, which
+    /// in column 0 would end the declaration.
     fn piece_least(&self, j: usize) -> usize {
         let text = &self.src[token_text_range(&self.tokens[j])];
         let last = text.split('\n').count() - 1;
@@ -432,8 +486,11 @@ impl<'a> Rules<'a> {
             .enumerate()
             .skip(1)
             .filter(|&(k, line)| (hole && k == last) || !line.trim_matches([' ', '\r']).is_empty())
-            .map(|(_, line)| line)
-            .map(|line| line.len() - line.trim_start_matches(' ').len())
+            .map(|(k, line)| {
+                let text = line.trim_start_matches(' ');
+                let starts_with_hole = hole && k == last && text.is_empty();
+                (line.len() - text.len()).saturating_sub(usize::from(starts_with_hole))
+            })
             .min()
             .unwrap_or(usize::MAX)
     }
@@ -631,6 +688,33 @@ impl<'a> Rules<'a> {
 
     pub(crate) fn node(&mut self, node: Node<'_>) -> Doc {
         use NodeKind::*;
+        let place = match node.kind() {
+            // An arm's body on the arm's line is deeper than the block.
+            Arm | HandlerClause | InductArm if self.before_semi(Element::Node(node)) => {
+                Place::Inside
+            }
+            Def | Theorem | Instance | Test | Block | Arm | HandlerClause | InductArm => {
+                Place::Block
+            }
+            Paren if self.place == Place::Block => Place::Paren,
+            Paren | LetExpr | Let | If | IfLine | LetElse | Rewrite | Forall | Exists | Lambda
+            | Match | Handle | Reify | Induct | ClauseLambda | Calc | Cases | Walk | Facts
+            | Prefix => self.place,
+            _ => Place::Inside,
+        };
+        self.placed(place, |rules| rules.node_in(node))
+    }
+
+    /// `build` with [`Self::place`] set.
+    fn placed<T>(&mut self, place: Place, build: impl FnOnce(&mut Self) -> T) -> T {
+        let saved = std::mem::replace(&mut self.place, place);
+        let built = build(self);
+        self.place = saved;
+        built
+    }
+
+    fn node_in(&mut self, node: Node<'_>) -> Doc {
+        use NodeKind::*;
         match node.kind() {
             Def | Theorem | Instance | Test | Rules => self.decl(node),
             DataType => self.data_type(node),
@@ -822,7 +906,9 @@ impl<'a> Rules<'a> {
         let arms_follow = usize::from(arms.is_some());
         self.arm_depth += arms_follow;
         self.in_header = true;
-        let header = self.header(&head, &params, result, unfolding);
+        let header = self.placed(Place::Inside, |rules| {
+            rules.header(&head, &params, result, unfolding)
+        });
         self.in_header = false;
         self.arm_depth -= arms_follow;
         // A comment ending a line inside a parameter or the result type
@@ -881,7 +967,7 @@ impl<'a> Rules<'a> {
         if let Some(decreasing) = decreasing {
             // S11: the measure on its own line at 4, `:=` alone below.
             self.in_header = true;
-            let measure = self.el(decreasing);
+            let measure = self.placed(Place::Inside, |rules| rules.el(decreasing));
             self.in_header = false;
             parts.push(Doc::nest(4, Doc::concat([Doc::HardLine, measure])));
             if let Some(unfolding) = unfolding_below {
@@ -1200,6 +1286,13 @@ impl<'a> Rules<'a> {
             .is_some_and(|t| t.tok == Tok::Semi)
     }
 
+    /// Whether the element may not start a line where a body goes: it ends a
+    /// `let`'s value ([`Self::before_semi`]), or would read as a `calc` step
+    /// there ([`Self::step_like`]).
+    fn stays_on_line(&self, el: Element<'_>) -> bool {
+        self.before_semi(el) || self.step_like.contains(&Self::first(el))
+    }
+
     /// Whether the element's last tokens are a block's: after an expression
     /// `let`'s value that ends so, only a `;` on a line of its own, left of
     /// the block, is the `let`'s (SW-8952).
@@ -1251,7 +1344,8 @@ impl<'a> Rules<'a> {
         {
             return (below.clone(), below);
         }
-        let stays = value.last().is_some_and(|&el| self.before_semi(el));
+        let stays = value.last().is_some_and(|&el| self.before_semi(el))
+            || value.first().is_some_and(|&el| self.stays_on_line(el));
         let mut options = vec![Doc::flat(Doc::concat([Doc::text(" "), doc.clone()]))];
         if let [el] = value {
             let el = *el;
@@ -1780,6 +1874,20 @@ impl<'a> Rules<'a> {
         (a..=b).any(|i| self.trivia[i].trailing.is_some() || !self.trivia[i].leading.is_empty())
     }
 
+    /// What follows a `let`'s `:=`; nothing where it has none.
+    fn let_value<'n>(&self, node: Node<'n>) -> Vec<Element<'n>> {
+        node.children()
+            .skip_while(|&el| !self.is_tok(el, &Tok::ColonEq))
+            .skip(1)
+            .collect()
+    }
+
+    /// Whether an element holds an expression `let`.
+    fn holds_let(el: Element<'_>) -> bool {
+        matches!(el, Element::Node(node) if node.kind() == NodeKind::LetExpr
+            || node.children().any(Self::holds_let))
+    }
+
     /// Whether an expression `let`'s value is one whose own comment break
     /// the parser reads as a new block: a lambda's body after `=>`, or an
     /// `if`'s branch. Other values already break over comments on the
@@ -1788,7 +1896,132 @@ impl<'a> Rules<'a> {
         matches!(value, [el] if matches!(
             Self::kind(*el),
             Some(NodeKind::Lambda | NodeKind::If)
-        )) && value.iter().any(|&el| self.holds_comment(el))
+        ) && self.holds_comment(*el))
+    }
+
+    /// Whether an expression `let`'s value is printed as a block of its own,
+    /// below the `:=`, with the `;` on a line left of it: where the value
+    /// starts below for a comment, but would be a block there that takes the
+    /// `;`, since it ends in a block or the `let` stands deeper than the
+    /// block around it (SW-8960).
+    fn let_value_own_block(&self, value: &[Element<'_>]) -> bool {
+        let [el] = value else {
+            return false;
+        };
+        let below = self.has_leading(*el)
+            || (self.let_value_breaks_over_comment(value)
+                && !Self::holds_let(*el)
+                && !self.in_header);
+        (Self::kind(*el) != Some(NodeKind::Block) || self.has_leading(*el))
+            && (self.ends_line_with_comment_before(Self::first(*el))
+                || (below
+                    && (self.ends_in_block(*el)
+                        || (self.place == Place::Inside && self.takes_semi(*el)))))
+    }
+
+    /// Whether a comment puts what `el` ends in on a line of its own after a
+    /// `=>`, `then`, `else`, `:=` or `;`, where it is a block to the parser
+    /// and takes the `;` after it. `safe_lambda` leaves out a lambda's own
+    /// `=>`: its body starts at the value's column ([`Self::safe_let_value`]).
+    /// Before a value that ends in a block of several lines, whose `;` has a
+    /// line of its own, only a comment on the `let`'s line counts: what
+    /// follows it would start in the `;`'s column.
+    fn comment_before_end(&self, el: Element<'_>, safe_lambda: bool) -> bool {
+        let block = self.ends_in_block(el);
+        let (mut el, mut safe) = (el, safe_lambda);
+        while let Element::Node(node) = el {
+            if block
+                && !matches!(
+                    node.kind(),
+                    NodeKind::Lambda
+                        | NodeKind::Forall
+                        | NodeKind::Exists
+                        | NodeKind::Rewrite
+                        | NodeKind::Cases
+                        | NodeKind::Walk
+                        | NodeKind::Facts
+                        | NodeKind::Prefix
+                )
+            {
+                return false;
+            }
+            let children: Vec<Element> = node.children().collect();
+            let [.., before, last] = children[..] else {
+                return false;
+            };
+            let opens = matches!(
+                self.tok(before),
+                Some(Tok::FatArrow | Tok::KwThen | Tok::KwElse | Tok::ColonEq | Tok::Semi)
+            );
+            if opens
+                && Self::kind(last) != Some(NodeKind::Block)
+                && !(safe && node.kind() == NodeKind::Lambda)
+                && (self.has_leading(last) || self.ends_line_with_comment_before(Self::first(last)))
+            {
+                // A quantifier's body goes below at 2 for a comment above it.
+                let deeper = matches!(node.kind(), NodeKind::Forall | NodeKind::Exists)
+                    && self.has_leading(last);
+                return if block {
+                    !deeper
+                } else {
+                    self.takes_semi(last)
+                };
+            }
+            safe = false;
+            el = last;
+        }
+        false
+    }
+
+    /// Whether a `;` after the element, where that is a block's line, goes on
+    /// with it as a sequence. The parser looks for one only after a whole
+    /// expression, which a `calc` step without a proof and a `rewrite`'s last
+    /// rule aren't.
+    fn takes_semi(&self, el: Element<'_>) -> bool {
+        use NodeKind::*;
+        let Element::Node(node) = el else {
+            return true;
+        };
+        let children: Vec<Element> = node.children().collect();
+        let Some(&last) = children.last() else {
+            return true;
+        };
+        let has = |tok: &Tok| children.iter().any(|&child| self.is_tok(child, tok));
+        let whole = match node.kind() {
+            Lambda | Forall | Exists | If | LetExpr | Match | Handle | Reify | Induct
+            | ClauseLambda | Arm | HandlerClause | InductArm | Calc => {
+                return self.takes_semi(last);
+            }
+            Rewrite | Cases | Walk | Facts if has(&Tok::KwThen) => return self.takes_semi(last),
+            CalcStep if has(&Tok::ColonEq) => return self.takes_semi(last),
+            Rewrite | RewriteRule | RewriteRules | CalcStep => false,
+            _ => true,
+        };
+        let open = matches!(
+            Self::kind(last),
+            Some(
+                Lambda
+                    | Forall
+                    | Exists
+                    | If
+                    | LetExpr
+                    | Match
+                    | Handle
+                    | Reify
+                    | Induct
+                    | ClauseLambda
+                    | Calc
+                    | Rewrite
+                    | Cases
+                    | Walk
+                    | Facts
+                    | Arrow
+                    | FunctionType
+                    | RewriteRule
+                    | RewriteRules
+            )
+        );
+        if open { self.takes_semi(last) } else { whole }
     }
 
     /// Whether an expression `let`'s value starts below its `:=` because a
@@ -1796,14 +2029,7 @@ impl<'a> Rules<'a> {
     /// the parser would read a block and lose the `;` after the value
     /// (SW-4917, SW-5204, SW-5367).
     fn let_value_comment_below(&self, node: Node<'_>) -> bool {
-        let children: Vec<Element> = node.children().collect();
-        let Some(assign) = children
-            .iter()
-            .position(|&el| self.is_tok(el, &Tok::ColonEq))
-        else {
-            return false;
-        };
-        let value = &children[assign + 1..];
+        let value = &self.let_value(node)[..];
         value.first().is_some_and(|&el| self.has_leading(el))
             || self.let_value_breaks_over_comment(value)
     }
@@ -1819,16 +2045,28 @@ impl<'a> Rules<'a> {
         };
         // As a header (S6): a value after a `let` line that broke goes below.
         let head = self.join(&children[..=assign]);
+        // Read before the value is built: a `let` in the value sets it too.
+        let expr_let = self
+            .expr_let
+            .filter(|&(start, _)| start == node.token_range().start);
+        if let Some((_, true)) = expr_let {
+            // The `;`'s line is 2 in from the `let`'s ([`Self::sequence`]).
+            let value = self.placed(Place::Block, |rules| rules.join(&children[assign + 1..]));
+            let value = Doc::nest(2, Doc::concat([Doc::HardLine, value]));
+            return Doc::concat([head, value]);
+        }
         let (below, choice) = self.body_after_in(&children[assign + 1..], true, false);
         // An expression `let`'s value never goes below a header that broke:
         // a value starting a line is a block, where the `;` after it
         // would be a sequence's, not the `let`'s.
-        if self.expr_let == Some(node.token_range().start) {
+        if expr_let.is_some() {
             // Not even when the value itself breaks over a comment: it
             // starts on the `:=` line and goes on below.
             let value = &children[assign + 1..];
             let comment_below = value.first().is_some_and(|&el| self.has_leading(el));
-            let comment_inside = self.let_value_breaks_over_comment(value);
+            // A value that holds a `let` of its own stays on the `:=` line.
+            let comment_inside = self.let_value_breaks_over_comment(value)
+                && !value.iter().any(|&el| Self::holds_let(el));
             let starts_below = comment_below
                 || value.first().is_some_and(|&el| {
                     let first = Self::first(el);
@@ -2262,9 +2500,16 @@ impl<'a> Rules<'a> {
         if self.has_leading(children[arrow + 1]) || self.block_after_plain_arrow(&children, arrow) {
             return below;
         }
-        let inline = Doc::concat([head, space, body]);
+        // A block after a comment that ends the `=>` line goes 2 in, right of a
+        // `;` that has a line of its own after it ([`Self::sequence`]).
+        let block = Self::kind(children[arrow + 1]) == Some(NodeKind::Block);
+        let inline = if block && self.before_semi(children[arrow + 1]) {
+            Doc::concat([head, Doc::nest(2, Doc::concat([space, body]))])
+        } else {
+            Doc::concat([head, space, body])
+        };
         let mut options = vec![Doc::flat(inline.clone()), inline];
-        if !self.before_semi(children[arrow + 1]) {
+        if !self.stays_on_line(children[arrow + 1]) {
             options.push(below);
         }
         Doc::Choice(options)
@@ -2293,12 +2538,44 @@ impl<'a> Rules<'a> {
         // Inside another `let`'s value, a body on a line of its own would
         // take that `let`'s `;`.
         let body_stays = self.before_semi(Element::Node(node));
+        let mut own_block = false;
+        if node.kind() == NodeKind::LetExpr
+            && let Some(&Element::Node(header)) = children.first()
+            && header.kind() == NodeKind::Let
+        {
+            let value = self.let_value(header);
+            own_block = self.let_value_own_block(&value)
+                || value
+                    .last()
+                    .is_some_and(|&el| self.comment_before_end(el, let_below && !self.in_header));
+        }
+        let let_below = let_below && !own_block;
+        // The `;` goes on a line of its own, and the header 2 further in.
+        let semi_apart =
+            node.kind() == NodeKind::LetExpr && (own_block || self.ends_in_block(children[0]));
+        // The lines of a `let` that isn't lined up after its bracket go at the
+        // block's column.
+        let place = if (semi_apart && !own_block) || (body_stays && !let_below) {
+            Place::Inside
+        } else if let_below && (self.in_header || self.place == Place::Paren) {
+            Place::Block
+        } else {
+            self.place
+        };
+        let body_place = if body_stays {
+            Place::Inside
+        } else if node.kind() == NodeKind::Seq {
+            // Where it breaks, each part starts a line and so a block.
+            Place::Block
+        } else {
+            self.place
+        };
         let mut parts = Vec::new();
         for (k, &el) in children.iter().enumerate() {
             if k == 1
                 && node.kind() == NodeKind::LetExpr
                 && self.is_tok(el, &Tok::Semi)
-                && self.ends_in_block(children[0])
+                && semi_apart
             {
                 let header = Doc::concat(std::mem::take(&mut parts));
                 let semi = self.el(el);
@@ -2332,9 +2609,11 @@ impl<'a> Rules<'a> {
                 && node.kind() == NodeKind::LetExpr
                 && let Element::Node(header) = el
             {
-                self.expr_let = Some(header.token_range().start);
+                self.expr_let = Some((header.token_range().start, own_block));
+                parts.push(self.placed(place, |rules| rules.el(el)));
+                continue;
             }
-            parts.push(self.el(el));
+            parts.push(self.placed(body_place, |rules| rules.el(el)));
         }
         let parts = Doc::concat(parts);
         // A `let` body may continue at the `let`'s own column; a plain
@@ -2434,7 +2713,8 @@ impl<'a> Rules<'a> {
         // would end as a sequence of its own (a `let` value's, `x => b; e`):
         // it stays after `=>` and breaks inside itself.
         let end = node.token_range().end;
-        if self.tokens.get(end).is_some_and(|t| t.tok == Tok::Semi)
+        if (self.tokens.get(end).is_some_and(|t| t.tok == Tok::Semi)
+            || self.step_like.contains(&Self::first(children[arrow + 1])))
             && Self::kind(children[arrow + 1]) != Some(NodeKind::Block)
         {
             if self.safe_let_value == Some(node.token_range().start) {
@@ -2490,10 +2770,15 @@ impl<'a> Rules<'a> {
                 head.push(Doc::text(" "));
             }
             head.push(self.join(&children[..=then]));
-            let branch = self.join(&children[then + 1..els]);
+            let branch = self.placed(Place::Block, |rules| rules.join(&children[then + 1..els]));
+            let then_sep = if self.stays_on_line(children[then + 1]) {
+                Doc::text(" ")
+            } else {
+                branch_sep()
+            };
             clauses.push(Doc::group(Doc::concat([
                 Doc::concat(head),
-                Doc::nest(2, Doc::concat([branch_sep(), branch])),
+                Doc::nest(2, Doc::concat([then_sep, branch])),
             ])));
             let other = children[els + 1];
             // An `if` that a comment puts on the line after its `else`
@@ -2509,8 +2794,15 @@ impl<'a> Rules<'a> {
                 _ => {
                     let else_doc = self.el(children[els]);
                     let stays =
-                        self.before_semi(other) && Self::kind(other) != Some(NodeKind::Block);
-                    let branch = self.el(other);
+                        self.stays_on_line(other) && Self::kind(other) != Some(NodeKind::Block);
+                    // On the `else`'s line and nested, its lines are right of
+                    // the block's column.
+                    let place = if safe && !starts_line {
+                        Place::Inside
+                    } else {
+                        self.place
+                    };
+                    let branch = self.placed(place, |rules| rules.el(other));
                     clauses.push(Doc::group(if stays && !safe {
                         Doc::concat([else_doc, Doc::text(" "), branch])
                     } else {
@@ -2531,7 +2823,13 @@ impl<'a> Rules<'a> {
             }
             parts.push(clause);
         }
-        Doc::group(Doc::concat(parts))
+        let doc = Doc::group(Doc::concat(parts));
+        // Deeper than the block's column an `else` may be left of its line.
+        if self.place == Place::Block {
+            Doc::from_line(0, doc)
+        } else {
+            doc
+        }
     }
 
     /// An `if` line, `if c then e` with no `else` (docs/proposals/early-exit.md
@@ -2642,7 +2940,7 @@ impl<'a> Rules<'a> {
             );
         if below {
             let body = self.join(value);
-            if self.before_semi(value[0]) && !self.has_leading(value[0]) {
+            if self.stays_on_line(value[0]) && !self.has_leading(value[0]) {
                 return Doc::concat([head, Doc::text(" "), body]);
             }
             return Doc::concat([head, Doc::nest(2, Doc::concat([Doc::HardLine, body]))]);
@@ -2674,9 +2972,9 @@ impl<'a> Rules<'a> {
         let steps = Doc::nest(2, Doc::concat(lines));
         self.calc_hugs.insert(
             node.token_range().start,
-            Doc::concat([Doc::flat(head.clone()), steps.clone()]),
+            Doc::from_line(1, Doc::concat([Doc::flat(head.clone()), steps.clone()])),
         );
-        Doc::concat([head, steps])
+        Doc::from_line(1, Doc::concat([head, steps]))
     }
 
     /// `_ R e := proof` (S35): on one line if it fits, otherwise the proof
@@ -2762,7 +3060,7 @@ impl<'a> Rules<'a> {
         let then_doc = self.el(children[then_at]);
         let body_stays = children[then_at + 1..]
             .last()
-            .is_some_and(|&el| self.before_semi(el) && Self::kind(el) != Some(NodeKind::Block));
+            .is_some_and(|&el| self.stays_on_line(el) && Self::kind(el) != Some(NodeKind::Block));
         let body = self.join(&children[then_at + 1..]);
         let rules = Doc::group(Doc::concat([
             keyword,

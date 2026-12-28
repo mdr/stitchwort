@@ -23,6 +23,7 @@ pub mod fixes;
 pub mod float_gate;
 pub mod hash_snapshot;
 pub mod hint_quote;
+pub mod library_cache;
 pub mod library_fill;
 pub mod lint;
 pub mod lint_fix;

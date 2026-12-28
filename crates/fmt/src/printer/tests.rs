@@ -456,6 +456,25 @@ fn a_line_of_a_text_block_that_only_holds_the_start_of_a_hole_moves_with_the_res
 }
 
 #[test]
+fn a_hole_that_starts_a_line_of_a_text_block_never_moves_to_column_0() {
+    // In column 0 the `${` would end the declaration, so the block stops one
+    // column short of it (SW-8973); its lines keep their places relative to
+    // each other, so the text is the same.
+    let text = "def f: String :=\n      g \"\"\"\n  a\n ${x}\n  \n ${y} b\r\n  c\"\"\"\n";
+    let gate = gate(text).unwrap();
+    assert_eq!(gate.check, Ok(()));
+    assert_eq!(
+        gate.text,
+        "def f: String := g \"\"\"\n  a\n ${x}\n  \n ${y} b\r\n  c\"\"\"\n"
+    );
+    // A line whose text comes before its hole can be in column 0.
+    check(
+        "def f: String :=\n      g \"\"\"\n a ${x}\n  ${y}\"\"\"\n",
+        "def f: String := g \"\"\"\na ${x}\n ${y}\"\"\"\n",
+    );
+}
+
+#[test]
 fn an_arm_opens_a_comma_bracket_on_its_line() {
     // S21 with S31: the opener ends the arm's line.
     let a = long(40);
@@ -1783,5 +1802,53 @@ fn what_ends_a_lets_value_before_its_semicolon_starts_no_line() {
     check(
         "def f (n: Nat): Nat :=\n  let y := match a with\n    | None =>\n      let z := 1\n      z\n   ; y + 1\n",
         "def f (n: Nat): Nat :=\n  let y := match a with\n      | None =>\n        let z := 1\n        z\n    ;\n  y + 1\n",
+    );
+}
+
+#[test]
+fn an_else_and_calc_steps_are_not_left_of_a_continuation_line_they_start_on() {
+    // S19, S35 (SW-8964).
+    let (a, b, c) = (long(40), long(40), long(60));
+    check(
+        &format!(
+            "def f (n: Nat): Nat :=\n  let y := rewrite {a}, <- {b}, {c} then if c then 1 else if d then 2 else 0;\n  y + 1\n"
+        ),
+        &format!(
+            "def f (n: Nat): Nat :=\n  let y := rewrite {a},\n      <- {b},\n      {c} then if c then 1\n      else if d then 2\n      else 0;\n  y + 1\n"
+        ),
+    );
+    check(
+        &format!(
+            "def f (n: Nat): Nat :=\n  let y := rewrite {a}, <- {b}, {c} then calc a\n    _ = b := h\n    _ = c := k;\n  y + 1\n"
+        ),
+        &format!(
+            "def f (n: Nat): Nat :=\n  let y := rewrite {a},\n      <- {b},\n      {c} then calc a\n        _ = b := h\n        _ = c := k;\n  y + 1\n"
+        ),
+    );
+}
+
+#[test]
+fn a_hole_with_a_relation_after_it_starts_no_line_in_a_calc_step() {
+    // S35 (SW-8964): on a line of its own `_ = k` would be the next step.
+    check(
+        "theorem t ∀ (h: P): P := calc a\n  _ = b := _ -- c\n    = k\n  _ = c := h\n",
+        "theorem t ∀ (h: P): P := calc a\n  _ = b := _ -- c\n    = k\n  _ = c := h\n",
+    );
+}
+
+#[test]
+fn a_lets_value_that_a_comment_makes_a_block_has_its_semicolon_on_a_line_of_its_own() {
+    // S18 (SW-8960).
+    check(
+        "def f (n: Nat): Nat :=\n  let y := match a with | None => -- c\n          1\n    ; y + 1\n",
+        "def f (n: Nat): Nat :=\n  let y :=\n      match a with\n        | None => -- c\n          1\n    ;\n  y + 1\n",
+    );
+    check(
+        "def f (n: Nat): Nat := g (let y := x => -- c\n          1\n     ; y + 1)\n",
+        "def f (n: Nat): Nat :=\n  g\n    (let y :=\n         x => -- c\n           1\n       ;\n     y + 1)\n",
+    );
+    check(
+        "def f (n: Nat): Nat := g (let y := if c then 1 else -- c\n          2\n     ; y + 1)\n",
+        "def f (n: Nat): Nat :=\n  g\n    (let y :=\n         if c then 1 else -- c\n           2\n       ;\n     y + 1)\n",
     );
 }

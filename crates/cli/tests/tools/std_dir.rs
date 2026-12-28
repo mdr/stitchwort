@@ -659,7 +659,7 @@ fn a_new_type_in_a_library_file_has_an_order() {
 }
 
 /// Copies the directory `from` to `to`, recursively.
-fn copy_tree(from: &Path, to: &Path) {
+pub(crate) fn copy_tree(from: &Path, to: &Path) {
     std::fs::create_dir_all(to).unwrap();
     for entry in std::fs::read_dir(from).unwrap().flatten() {
         let (source, target) = (entry.path(), to.join(entry.file_name()));

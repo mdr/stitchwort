@@ -1600,7 +1600,7 @@ impl Store for ScanMemory {
         "scan-memory"
     }
 
-    fn salt(&self) -> [u8; 16] {
+    fn salt(&self, _unit: &str) -> [u8; 16] {
         [0; 16]
     }
 
@@ -1656,7 +1656,7 @@ impl Scan {
         let (unit, key) = scan_unit(project);
         let salted = |store: &dyn Store| {
             let mut k = key;
-            k.copy_from_slice(blake3::hash(&store.salt()).as_bytes());
+            k.copy_from_slice(blake3::hash(&store.salt(&unit)).as_bytes());
             k
         };
         let stored = cache.and_then(|c| c.read(&unit, &salted(c)));

@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/lambda-applied-to-literals-wrong.sw:6:48 ]
+   │
+ 6 │ def both: Nat := ((a) (b) => a.length + b) [1] [True]
+   │                                                ───┬──  
+   │                                                   ╰──── expected `Nat`, but this has type `List Bool`
+───╯

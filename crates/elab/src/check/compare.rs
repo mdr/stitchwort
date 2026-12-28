@@ -2528,6 +2528,66 @@ pub(crate) fn propagate_comp(
     }
 }
 
+/// [`propagate_comp`] in the last check of a body ([`crate::last_check`]), for
+/// a call with a lambda among its arguments in a place with the abilities of
+/// `row`: the arguments of the abilities it performs are compared with the
+/// row's before its own arguments are checked. Lifting the call into the row
+/// compares them in any case, but after them, too late for the record pattern
+/// in `Parse.one "a number" (match some | { value = Num n, .. } => n)`.
+///
+/// `None`, with nothing changed, if the row says nothing that isn't known, or
+/// where [`propagate_comp`] doesn't apply. If the application fails, that is
+/// its error: it isn't tried without, so that calls in each other's lambdas
+/// aren't each checked twice.
+#[inline(never)]
+pub(crate) fn propagate_row(
+    cx: &mut Ctx,
+    head: &(Term, Value),
+    args: &[Arg],
+    expected: Option<&Value>,
+    row: &effects::Row,
+) -> Result<Option<(Term, Value)>> {
+    let lambda =
+        |arg: &Arg| matches!(arg, Arg::Explicit(value) if crate::numbers::has_lambda(value));
+    if !cx.e.decl.last_check.rows_first() || !args.iter().any(lambda) {
+        return Ok(None);
+    }
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let applied = propagated_row(cx, head, args, expected, row)?;
+    if applied.is_none() {
+        snapshot.restore(cx);
+    }
+    Ok(applied)
+}
+
+/// [`propagate_row`], which undoes what this did where it gives `None`.
+fn propagated_row(
+    cx: &mut Ctx,
+    head: &(Term, Value),
+    args: &[Arg],
+    expected: Option<&Value>,
+    row: &effects::Row,
+) -> Result<Option<(Term, Value)>> {
+    let Some((written, mut supply, ..)) = written_result(cx, &head.1, args, false)? else {
+        return Ok(None);
+    };
+    let Some((performed, value)) = effects::comp_parts(cx, &written)? else {
+        return Ok(None);
+    };
+    if !effects::arguments_from_row(cx, &performed, row)? {
+        return Ok(None);
+    }
+    if let Some(expected) = expected
+        && !cx.unify(&value, expected)?
+    {
+        return Ok(None);
+    }
+    let (term, found) = apply_args_with(cx, head.clone(), args, &mut supply)?;
+    let (term, found) = insert_with(cx, term, found, &mut supply)?;
+    // Else the types as elaborated didn't line up with the walk's.
+    Ok(supply.is_empty().then_some((term, found)))
+}
+
 /// `W-LAMBDA-SHADOW` (docs/proposals/lambda-syntax.md §7.2): a lambda with two
 /// or more parameters whose first is a plain name that, in the scope around
 /// the lambda, is a function: `map x => …` where `map (x => …)` was probably

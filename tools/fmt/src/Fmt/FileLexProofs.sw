@@ -368,7 +368,7 @@ theorem seamedOfTail ∀ (pieces front: List Piece) (kind first: Tok) (start tex
 theorem plainDefLeads ∀ (keyword: Comments) (name: Word) (colon: Comments) (result: Expr)
     (colonEq: Comments) (value: Expr):
     Leads "def" (plainDef keyword name colon result colonEq value) :=
-  let start: Around := { before = False, hoisted = True, item = False, at = 0, inArm = False }
+  let start: Around := { before = False, hoisted = True, item = False, at = 0, site = Site.header }
   let keywordWord := fixedWord "def" keyword
   let colonWord := fixedWord ":" colon
   let assign := fixedWord ":=" colonEq
@@ -383,7 +383,7 @@ theorem plainDefLeads ∀ (keyword: Comments) (name: Word) (colon: Comments) (re
       || colonWord.trails
       || (result.words.reverse.drop 1 |> .any Word.trails)
       || (value.layoutBody && (lastCode headWords).trails)
-  let body := bodyAfter value assign (start.next assign.trails (4 + result.size))
+  let body := bodyAfter value assign ((start.next assign.trails (4 + result.size)).body value)
   let assignLeaf := assign.leaf (start.next result.trails (3 + result.size)) (3 + result.size)
   let keywordLeads: Leads "def" (keywordWord.leaf start 0) :=
     leadsConcat "def" (Doc.text "def") keywordWord.trailing byComputing
