@@ -3637,6 +3637,7 @@ fn report_goals(session: &Session, reported: &[Diagnostic]) {
                 (!gaps.is_empty()).then(|| Dependent {
                     name: d.name.clone(),
                     goals: gaps,
+                    why: d.why.clone(),
                 })
             })
             .collect()
@@ -3652,7 +3653,7 @@ fn report_goals(session: &Session, reported: &[Diagnostic]) {
         let width = blocked.iter().map(|b| b.name.len()).max().unwrap_or(0);
         const SHOWN: usize = 20;
         for b in blocked.iter().take(SHOWN) {
-            eprintln!("  {:width$}  needs {}", b.name, needs(&b.goals));
+            eprintln!("  {:width$}  {}", b.name, b.why.in_words(&needs(&b.goals)));
         }
         if blocked.len() > SHOWN {
             eprintln!(

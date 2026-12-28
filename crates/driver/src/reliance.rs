@@ -16,6 +16,7 @@ use std::collections::BTreeSet;
 
 use serde::Serialize;
 use stitchwort_core::DefId;
+use stitchwort_elab::HeldBack;
 use stitchwort_syntax::{Diagnostic, Severity};
 
 use crate::audit::Generated;
@@ -124,6 +125,8 @@ pub fn until(gaps: &[GoalPlace]) -> String {
 pub struct Dependent {
     pub name: String,
     pub goals: Vec<GoalPlace>,
+    /// Of one that waits: whether something it uses does.
+    pub why: Waits,
 }
 
 /// One open goal, as `stitchwort goal` lists it.
@@ -201,40 +204,67 @@ pub struct WaitingForError {
     pub why: Waits,
 }
 
-/// Why a declaration waits for one with an error.
+/// Why a declaration waits for one with an error, or for an open goal.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Waits {
-    /// It uses that one, or something that does.
+    /// It uses that one, or something that does; or it relies on the goal.
     Needs,
     /// It is checked together with this one, which has the error or needs
-    /// what has, and wasn't seen to use it (`FailedDecl::held_back`).
+    /// what has, and wasn't seen to use it (`stitchwort_elab::HeldBack`).
     Together(String),
     /// It uses the first, which waits for the second in that way.
     NeedsTogether(String, String),
 }
 
+impl Waits {
+    /// Why `name` waits, which `held` says if nothing it uses does.
+    fn new(name: &str, held: Option<&HeldBack>) -> Waits {
+        match held {
+            None => Waits::Needs,
+            // `name` has its namespace before its own name.
+            Some(held) if name == held.name || name.ends_with(&format!(".{}", held.name)) => {
+                Waits::Together(held.with.clone())
+            }
+            Some(held) => Waits::NeedsTogether(held.name.clone(), held.with.clone()),
+        }
+    }
+
+    /// What follows the name of a declaration that waits for `needs`: "needs
+    /// `half`'s goal (src/a.sw:5:29)".
+    pub fn in_words(&self, needs: &str) -> String {
+        match self {
+            Waits::Needs => format!("needs {needs}"),
+            Waits::Together(with) => {
+                format!("is checked together with `{with}`, which needs {needs}")
+            }
+            Waits::NeedsTogether(used, with) => format!(
+                "needs `{used}`, which is checked together with `{with}`, which needs {needs}"
+            ),
+        }
+    }
+}
+
 impl WaitingForError {
     /// What follows its name in the list: "needs `broken` (src/a.sw:5:29)".
     pub fn in_words(&self) -> String {
-        // Two definitions checked together often have one short name:
-        // `Box.size` and `Tree.size`.
-        let together = |with: &str| {
-            if with != self.needs.declaration {
-                let needs = self.needs.describe();
-                return format!("checked together with `{with}`, which needs {needs}");
-            }
-            match self.needs.place().as_str() {
-                "" => format!("checked together with `{with}`"),
-                place => format!("checked together with `{with}` ({place})"),
-            }
+        let (Waits::Together(with) | Waits::NeedsTogether(_, with)) = &self.why else {
+            return self.why.in_words(&self.needs.describe());
         };
-        match &self.why {
-            Waits::Needs => format!("needs {}", self.needs.describe()),
-            Waits::Together(with) => format!("is {}", together(with)),
-            Waits::NeedsTogether(used, with) => {
-                format!("needs `{used}`, which is {}", together(with))
-            }
+        if *with != self.needs.declaration {
+            return self.why.in_words(&self.needs.describe());
         }
+        // The one it is checked together with has the error. Both names are
+        // whole, since such definitions often share the last part: `Box.size`
+        // and `Tree.size`.
+        let used = match &self.why {
+            Waits::NeedsTogether(used, _) => format!("needs `{used}`, which "),
+            _ => String::new(),
+        };
+        let at = match self.needs.place().as_str() {
+            "" => String::new(),
+            place => format!(" ({place})"),
+        };
+        format!("{used}is checked together with `{with}`{at}")
     }
 }
 
@@ -302,12 +332,10 @@ impl Session {
                         theorem: f.theorem,
                         test: f.test,
                         needs,
-                        why: match &f.held_back {
-                            None => Waits::Needs,
-                            Some(held) if f.held_itself().is_some() => {
-                                Waits::Together(held.with.clone())
-                            }
-                            Some(held) => {
+                        why: match (&f.held_back, f.held_itself()) {
+                            (None, _) => Waits::Needs,
+                            (Some(held), Some(_)) => Waits::Together(held.with.clone()),
+                            (Some(held), None) => {
                                 Waits::NeedsTogether(held.name.clone(), held.with.clone())
                             }
                         },
@@ -347,7 +375,7 @@ impl Session {
                     line: Some(gap.line),
                     column: Some(gap.column),
                 },
-                why: Waits::Needs,
+                why: d.why,
                 name: d.name,
             });
         }
@@ -502,6 +530,7 @@ impl Session {
         let dependents = |list: Vec<(String, BTreeSet<DefId>)>| -> Vec<Dependent> {
             list.into_iter()
                 .map(|(name, goals)| Dependent {
+                    why: Waits::new(&name, self.elab.held_waiting(&name)),
                     name,
                     goals: self.goal_places(&goals),
                 })

@@ -369,6 +369,49 @@ fn a_theorem_about_what_was_not_checked_waits() {
     );
 }
 
+/// SW-9010: the same where what is wrong is an error that stands in for its
+/// statement, or an open goal: only what uses it is said to need it.
+#[test]
+fn only_what_uses_it_is_said_to_need_a_stand_in_or_a_goal() {
+    let sizes = |proof: &str| {
+        format!(
+            "namespace Sizes\n\nimport Base (bad)\n\n{SIZED}\
+             def goal: Nat := ?\n\n\
+             def Box.size: Box → Nat\n  | MkBox n =>\n    let ok: {proof} := byComputing\n    \
+             [Leaf].map (tree => tree.size) |> .length\n\n\
+             {TREE_SIZE}\
+             def two: Nat := Leaf.size\n\n\
+             theorem leaf: Leaf.size = 0 := byComputing\n"
+        )
+    };
+    let (has, waiting) = waiting_beside_a_bad_one(&sizes("bad = 0"));
+    assert_eq!(has, ["Base.bad"]);
+    let needs = "needs `bad` (proj/base.sw:3:17)";
+    let together = format!("checked together with `Box.size`, which {needs}");
+    let user = format!("needs `Tree.size`, which is {together}");
+    let expected = [
+        ("Sizes.Box.size", needs.to_string()),
+        ("Sizes.Tree.size", format!("is {together}")),
+        ("Sizes.leaf", user.clone()),
+        ("Sizes.two", user),
+    ]
+    .map(|(name, why)| (name.to_string(), why));
+    assert_eq!(waiting, expected);
+
+    let text = sizes("goal = 0");
+    let base = "namespace Base\n\ndef bad: Nat := 1\n";
+    let files = [("base.sw", base), ("sizes.sw", text.as_str())];
+    let (session, _) = load_target(&files, &Target::Everything);
+    let blocked = session.reliance(&[]).blocked;
+    let why = |name: &str| {
+        let d = blocked.iter().find(|d| d.name == name);
+        d.map(|d| d.why.in_words("it"))
+    };
+    let together = "is checked together with `Box.size`, which needs it";
+    assert_eq!(why("Sizes.Box.size").as_deref(), Some("needs it"));
+    assert_eq!(why("Sizes.Tree.size").as_deref(), Some(together));
+}
+
 /// SW-9012: the declaration that a dot call uses has the error itself, so it
 /// isn't said to depend on one with an error: `size` on `Tree.size`.
 #[test]

@@ -1989,6 +1989,98 @@ impl Elaborator {
         self.session.failed_decls.iter().find(|f| f.key() == key)
     }
 
+    /// Those of `with_error`, members of `component`, that `item` is or uses.
+    fn failures_reached(
+        &self,
+        item: usize,
+        component: &[usize],
+        outcome: &crate::guessed_links::Outcome,
+        with_error: &[usize],
+    ) -> Vec<usize> {
+        if with_error.contains(&item) {
+            return vec![item];
+        }
+        let mut reached = self.really_reached(item, component, outcome);
+        reached.retain(|j| with_error.contains(j));
+        reached
+    }
+
+    fn held_with(&self, item: usize, with: usize) -> crate::HeldBack {
+        crate::HeldBack {
+            name: self.unit.module.shown_name(item),
+            with: self.unit.module.shown_name(with),
+        }
+    }
+
+    /// Notes which of `component`, whose members `waiting` had to stop at an
+    /// open goal or at one with an error that stands in for its statement,
+    /// wait though nothing they use does ([`Elaborator::held_waiting`]): one
+    /// checked together with those, or, of a component that is one
+    /// declaration, one that uses such a one and nothing else that waits.
+    /// `used` are the definitions it was refused for using.
+    fn note_held_waiting(
+        &mut self,
+        component: &[usize],
+        outcome: &crate::guessed_links::Outcome,
+        waiting: &[usize],
+        used: &[DefId],
+    ) {
+        let namespace = self.unit.module.namespace.clone().unwrap_or_default();
+        for &i in component {
+            let defs = self.unit.module.item_defs.get(&i);
+            let defs = defs.cloned().unwrap_or_default();
+            let mut paths: Vec<String> = (defs.iter())
+                .map(|id| self.kernel.def(*id).path().to_string())
+                .collect();
+            if paths.is_empty() {
+                paths.extend(self.unit.module.item_keys.get(&i).cloned());
+            }
+            (self.session.held_waiting).retain(|(_, path, _)| !paths.contains(path));
+            if outcome.finished.contains(&i) {
+                continue;
+            }
+            let held = if component.len() > 1 {
+                (self.failures_reached(i, component, outcome, waiting))
+                    .is_empty()
+                    .then(|| waiting.first().map(|with| self.held_with(i, *with)))
+                    .flatten()
+            } else {
+                self.held_by_what_it_uses(i, used)
+            };
+            for path in paths {
+                if let Some(held) = &held {
+                    let entry = (namespace.clone(), path, held.clone());
+                    self.session.held_waiting.push(entry);
+                }
+            }
+        }
+    }
+
+    /// Why what `item` uses waits, if nothing that uses does, for each that
+    /// it names and each of `used`.
+    fn held_by_what_it_uses(&self, item: usize, used: &[DefId]) -> Option<crate::HeldBack> {
+        let module = &self.unit.module;
+        let named = (module.items[item].deps.iter())
+            .filter(|dep| dep.speculative.is_none())
+            .filter(|dep| module.items[dep.item].status == Status::Unfinished)
+            .filter_map(|dep| module.item_defs.get(&dep.item))
+            .flatten()
+            .copied();
+        let mut found = None;
+        for id in named.chain(used.iter().copied()) {
+            // An assumption stands for what has the goal or the error.
+            if self.kernel.def(id).assumption().is_some() {
+                return None;
+            }
+            if self.blocked_on(id).is_empty() {
+                continue;
+            }
+            let held = self.held_waiting(self.kernel.def(id).path())?;
+            found.get_or_insert(held);
+        }
+        found.cloned()
+    }
+
     /// Records where the errors of `component`, which failed with `found`,
     /// come from, and, if it is a test that only failed because of what it
     /// uses, that it is a broken test (D3523). `used_failed` are the keys
@@ -2118,17 +2210,10 @@ impl Elaborator {
             if outcome.finished.contains(&i) {
                 continue;
             }
-            // The members with an error that it uses.
-            let reached = match with_error.contains(&i) {
-                true => vec![i],
-                false => {
-                    let mut reached = self.really_reached(i, component, outcome);
-                    reached.retain(|j| with_error.contains(j));
-                    reached
-                }
-            };
             let failed_itself = (found.iter())
                 .any(|(at, d)| *at == items[i].position && d.severity == Severity::Error);
+            // The members with an error that it uses.
+            let reached = self.failures_reached(i, component, outcome, &with_error);
             let with = match reached.is_empty() && !failed_itself {
                 true => with_error.first().copied(),
                 false => None,
@@ -2152,10 +2237,7 @@ impl Elaborator {
                 _ => source.clone(),
             };
             let held_back = match with {
-                Some(with) => Some(crate::HeldBack {
-                    name: self.unit.module.shown_name(i),
-                    with: self.unit.module.shown_name(with),
-                }),
+                Some(with) => Some(self.held_with(i, with)),
                 None => held.clone(),
             };
             self.unit.module.error_sources.insert(i, source.clone());
@@ -4196,9 +4278,14 @@ impl Elaborator {
                 .any(|(at, d)| *at == items[i].position && d.severity == Severity::Error)
         };
         outcome.finished.retain(|i| !has_error(*i));
-        if !failed || unfinished {
+        if !failed {
             outcome.finished.clear();
         }
+        let with_error: Vec<usize> = component
+            .iter()
+            .copied()
+            .filter(|i| has_error(*i))
+            .collect();
         let finished_relying = !outcome.finished.is_empty()
             && self.mark_relying(&outcome.finished, defs_before, datas_before);
         for &i in component {
@@ -4271,6 +4358,10 @@ impl Elaborator {
             // Stuck on a goal, or using what waits for one: waiting
             // for the same goals, so a chain of uses names the goal at
             // its end.
+            self.note_held_waiting(component, &outcome, &with_error, &used_unfinished);
+            let waiting: Vec<usize> = (component.iter().copied())
+                .filter(|i| !outcome.finished.contains(i))
+                .collect();
             let mut blocked = self.decl.stuck_on_goal.borrow().clone();
             for id in used_unfinished {
                 if self.kernel.def(id).assumption().is_some() {
@@ -4290,17 +4381,17 @@ impl Elaborator {
                 .find(|id| id.0 < self.unit.module.first_def && self.is_error_stand_in(**id))
                 .map(|id| self.kernel.def(*id).path().to_string());
             if let Some(key) = elsewhere {
-                for &i in component {
+                for &i in &waiting {
                     self.unit.module.waits_elsewhere.insert(i, key.clone());
                 }
             }
             let blocked: Rc<[DefId]> = blocked.into();
             if !blocked.is_empty() {
-                for &i in component {
+                for &i in &waiting {
                     self.unit.module.waiting.insert(i, blocked.clone());
                 }
             }
-            self.mark_unfinished(component, defs_before, datas_before, &blocked);
+            self.mark_unfinished(&waiting, defs_before, datas_before, &blocked);
         }
         // A component that failed leaves nothing behind for the next,
         // and anything it left declared is failed, so later uses fail
