@@ -1311,3 +1311,92 @@ def point: Nat := Nat.partitionPoint (low := 0) (high := 10) (n => n < 4)
         }
     });
 }
+
+/// Arms an earlier one overlaps. `pick`, `candidates` and `finGuard` have
+/// had an equation all along, one right side stating every case; `g5`,
+/// `nested` and `deep` hold a `match` that isn't the last step, lifted once
+/// for each case of the earlier arm (SW-4299).
+const OVERLAPPED: &str = r#"
+import Std (Bool, Eq, Fin, List, Nat, Option)
+
+def pick (xs: List Nat): Nat := match xs with
+  | [x, .._] if x > 3 => x
+  | _ => 4
+
+def candidates (here: Option (Pair Nat Nat)) (open: List Nat): List Nat := match here with
+  | Some (2, _) => [2]
+  | _ =>
+    def fits (shape: Nat): Bool := open.any (d => d == shape)
+    [1].filter (fits)
+
+def finGuard: Fin 1 → Nat
+  | i if i == FZero => 3
+  | FZero => 4
+
+def g5 (xs: List Nat): Nat := match xs with
+  | [a, b, ..r] if a > b => g5 r
+  | [a, ..r] => 1 + (match a with | 0 => 0 | Succ k => g5 r)
+  | [] => 0
+
+def nested: ((Nat, Nat), Nat) → Nat
+  | ((1, 2), 3) => 6
+  | (p, n) => n + (match p with | (a, b) => a + b)
+
+def deep (xs: List Nat): Nat := match xs with
+  | [a, b, ..r] if a > b => deep r
+  | [a, ..r] => 1 + (match a with | 0 => 0 | Succ k => 2 + (match k with | 0 => 5 | Succ _ => deep r))
+  | [] => 0
+"#;
+
+#[test]
+fn an_overlapped_arm_with_a_match_that_isnt_last_has_its_equation() {
+    with_source(OVERLAPPED.to_string(), |s| {
+        assert_eq!(
+            generated(s, "pick.eq2"),
+            "(xs: List Nat) → (notArm1: ∀ (x: Nat) (tail: List Nat) => xs = [x, ..tail] → \
+             (3 < x) = False) → pick xs = 4"
+        );
+        assert_eq!(
+            generated(s, "candidates.eq2"),
+            "(open: List Nat) → (here: Option (Nat, Nat)) → \
+             (notArm1: ∀ (snd: Nat) => here ≠ Some (2, snd)) → \
+             candidates here open = [1].filter (candidates.fits open)"
+        );
+        let fin = generated(s, "finGuard.eq2");
+        assert!(
+            fin.starts_with("(notArm1: ") && fin.ends_with(" = 4"),
+            "{fin}"
+        );
+        let g5 = generated(s, "g5.eq2");
+        assert!(
+            g5.starts_with(
+                "(a: Nat) → (r: List Nat) → (notArm1: ∀ (b: Nat) (r1: List Nat) => \
+                 r = [b, ..r1] → (b < a) = False) → g5 [a, ..r] = 1 + "
+            ),
+            "{g5}"
+        );
+        generated(s, "g5.induct");
+        generated(s, "nested.eq2");
+        generated(s, "deep.eq2");
+        generated(s, "deep.induct");
+    });
+}
+
+/// The note about `(match …)` names the definition as written, not the
+/// equation its `match` was lifted again for.
+#[test]
+fn the_note_about_an_equations_match_names_the_definition() {
+    std::thread::Builder::new()
+        .stack_size(STACK)
+        .spawn(|| {
+            let mut session = Session::for_stack(STACK);
+            let source = format!("{OVERLAPPED}\ndef wrong: Nat := g5.eq2\n");
+            let errors = session.load("t.sw", &source).expect_err("it fails");
+            let notes = format!("{errors:#?}");
+            assert!(notes.contains("inside `g5`: source has no name"), "{notes}");
+            assert!(notes.contains("write `g5.name`"), "{notes}");
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}

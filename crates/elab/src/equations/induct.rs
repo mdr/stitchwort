@@ -116,6 +116,8 @@ use super::*;
 use stitchwort_core::Ev;
 use stitchwort_core::ProofMark;
 
+mod parts;
+
 /// One recursive call in a case's right side: `f`'s arguments, and the
 /// decrease proof it was made with (`decreasing`). A call inside a lifted
 /// `match` that isn't in tail position (G2) is under that `match`'s
@@ -126,6 +128,9 @@ struct Ih {
     under: Vec<(Name, Icit, Term)>,
     args: Vec<(Term, Icit)>,
     proof: Option<Term>,
+    /// The theorem that proves it, where `f.induct`'s own call under the
+    /// binders isn't seen to terminate (`parts.rs`).
+    part: Option<DefId>,
 }
 
 /// One case of `f.induct`: a branch below row `row`, or the row itself.
@@ -348,6 +353,7 @@ fn calls(
                 under: Vec::new(),
                 args: ys,
                 proof,
+                part: None,
             });
             return Ok(());
         }
@@ -755,6 +761,7 @@ impl HelperWalk<'_> {
                         under,
                         args: ih.args,
                         proof,
+                        part: None,
                     });
                 }
                 Ok(())
@@ -891,6 +898,97 @@ struct Splitters {
     elim_proof_icits: Vec<Icit>,
 }
 
+/// Where a case's variables go in a statement over `f.induct`'s: the ones
+/// that are fixed parameters are those, and the others stand from level
+/// `at` on, in their order.
+struct Placed {
+    /// The case's variables that are fixed parameters, with which.
+    fixed_of: HashMap<usize, usize>,
+    /// How many of the case's variables before each are kept.
+    newpos: Vec<usize>,
+    kept: usize,
+    /// How many variables the case has.
+    of: usize,
+    at: usize,
+}
+
+impl Placed {
+    fn new(lay: &Layout, case: &Case, at: usize) -> Placed {
+        let mut fixed_of: HashMap<usize, usize> = HashMap::default();
+        for (i, (t, _)) in case.lhs.iter().enumerate() {
+            if let (Role::Fixed(f), Term::Var(ix)) = (&lay.roles[i], t.strip_loc()) {
+                fixed_of.insert(case.tk - 1 - ix, *f);
+            }
+        }
+        let of = case.binders.len();
+        let mut newpos = vec![0; of];
+        let mut kept = 0;
+        for (l, slot) in newpos.iter_mut().enumerate() {
+            *slot = kept;
+            if !fixed_of.contains_key(&l) {
+                kept += 1;
+            }
+        }
+        Placed {
+            fixed_of,
+            newpos,
+            kept,
+            of,
+            at,
+        }
+    }
+
+    /// A term under the first `from` of the case's variables, or under all
+    /// of them and `from - of` of an induction hypothesis's own (G2), at
+    /// `to`, whose last variables are the hypothesis's.
+    fn term(&self, g: &Ev, t: &Term, from: usize, to: usize) -> R<Term> {
+        let own = from.saturating_sub(self.of);
+        remap(g, t, from, to, &|l| {
+            Some(Term::Var(
+                to - 1
+                    - if l >= self.of {
+                        to - own + (l - self.of)
+                    } else {
+                        match self.fixed_of.get(&l) {
+                            Some(f) => *f,
+                            None => self.at + self.newpos[l],
+                        }
+                    },
+            ))
+        })?
+        .ok_or_else(|| Stop::Skip("a case's statement couldn't be read".into()))
+    }
+
+    /// The case's variables that aren't fixed parameters.
+    fn binders(&self, g: &Ev, case: &Case) -> R<Vec<Binder>> {
+        let mut out = Vec::new();
+        for (l, (x, icit, ty)) in case.binders.iter().enumerate() {
+            if self.fixed_of.contains_key(&l) {
+                continue;
+            }
+            out.push(Binder {
+                name: x.clone(),
+                icit: *icit,
+                ty: self.term(g, ty, l, self.at + self.newpos[l])?,
+            });
+        }
+        Ok(out)
+    }
+
+    /// The induction hypothesis `ih`'s own binders, the first at `depth`.
+    fn under(&self, g: &Ev, ih: &Ih, depth: usize) -> R<Vec<Binder>> {
+        (ih.under.iter().enumerate())
+            .map(|(j, (x, icit, ty))| {
+                Ok(Binder {
+                    name: x.clone(),
+                    icit: *icit,
+                    ty: self.term(g, ty, self.of + j, depth + j)?,
+                })
+            })
+            .collect()
+    }
+}
+
 impl Elaborator {
     /// `f.induct` for the definition `d` whose equations were just made
     /// (`shapes` and `leaves` by row), or the reason it isn't, recorded as
@@ -916,7 +1014,22 @@ impl Elaborator {
         }
         let mark = self.kernel.mark();
         d.mark_rec.set(true);
-        let result = self.attempt(|e| e.make_induct(d, shapes, leaves, helpers));
+        let mut result = self.attempt(|e| e.make_induct(d, shapes, leaves, helpers, false));
+        // A structural recursion on a part a lifted `match` binds isn't seen
+        // to get smaller under a hypothesis's binders: once more, with such
+        // hypotheses proved by theorems that split it (`parts.rs`).
+        if let Err(Stop::Error(e)) = &result
+            && e.kind == stitchwort_syntax::Kind::NoDescent
+            && !matches!(d.kind, Kind::Decreasing { .. })
+        {
+            self.rewind_globals(&mark);
+            helpers.clear();
+            match self.attempt(|e| e.make_induct(d, shapes, leaves, helpers, true)) {
+                Ok(()) => result = Ok(()),
+                Err(Stop::Error(e)) if crate::undo::fatal(&e) => result = Err(Stop::Error(e)),
+                Err(_) => {}
+            }
+        }
         d.mark_rec.set(false);
         match result {
             Ok(()) => {}
@@ -1110,7 +1223,12 @@ impl Elaborator {
                             Some(p) => Some(p.shift(g, by, nu)?),
                             None => None,
                         };
-                        ihs.push(Ih { under, args, proof });
+                        ihs.push(Ih {
+                            under,
+                            args,
+                            proof,
+                            part: None,
+                        });
                     }
                 }
                 calls(g, d, &cur, (depth, 0), &[], &mut ihs)?;
@@ -1150,12 +1268,16 @@ impl Elaborator {
         Ok((cases, unstated))
     }
 
+    /// `f.induct`, declared and checked. `with_parts`: an induction hypothesis
+    /// about what a lifted `match` binds is proved by a theorem of its own
+    /// (`parts.rs`); it is an error if there is none such.
     fn make_induct(
         &mut self,
         d: &Def,
         shapes: &[std::result::Result<Shape, String>],
         leaves: &[Option<Found>],
         helpers: &mut HashMap<DefId, Rc<Helper>>,
+        with_parts: bool,
     ) -> R<()> {
         let none = || Stop::Skip("the core's logic isn't loaded yet".into());
         let elim_proof = self
@@ -1170,7 +1292,7 @@ impl Elaborator {
                 .map(|b| b.icit)
                 .collect(),
         };
-        let (cases, unstated) = self.induct_cases(d, shapes, leaves, helpers)?;
+        let (mut cases, unstated) = self.induct_cases(d, shapes, leaves, helpers)?;
         if cases.iter().all(|c| c.ihs.is_empty()) {
             // Its only calls are in premises whose calls couldn't be
             // stated, or (a call only in a proof) it isn't recursive after
@@ -1310,6 +1432,24 @@ impl Elaborator {
             span,
         )?;
         let mut splits = Splits::default();
+        let mut members: Vec<(DefId, Term)> = Vec::new();
+        if with_parts {
+            for case in &mut cases {
+                for q in 0..case.ihs.len() {
+                    let n = members.len() + 1;
+                    let ih = &case.ihs[q];
+                    let made =
+                        self.induct_part(d, &lay, id, &params[..base], case, ih, n, &mut splits)?;
+                    if let Some((part, body)) = made {
+                        case.ihs[q].part = Some(part);
+                        members.push((part, body));
+                    }
+                }
+            }
+            if members.is_empty() {
+                return skip("no hypothesis is about what a lifted `match` binds");
+            }
+        }
         let mut row_proofs: HashMap<usize, RowProof> = HashMap::default();
         for k in 0..d.rows.len() {
             let mine: Vec<(usize, &Case)> = cases
@@ -1334,6 +1474,7 @@ impl Elaborator {
         }
         let q = lay.prefix();
         let mut made: Vec<DefId> = splits.made();
+        made.extend(members.iter().map(|(part, _)| *part));
         let mut walk = Tree {
             e: self,
             d,
@@ -1375,7 +1516,8 @@ impl Elaborator {
             let display = name.to_string();
             self.decreasing_theorem(id, &display, params, conclusion, measure, more, span, tree)?;
         } else {
-            kernel::define_group(&mut self.kernel, &self.tables, &[(id, lams(&names, tree))])?;
+            members.insert(0, (id, lams(&names, tree)));
+            kernel::define_group(&mut self.kernel, &self.tables, &members)?;
         }
         if let Some(item) = self.unit.module.item {
             self.unit.module.note_def(id, item);
@@ -1414,86 +1556,14 @@ impl Elaborator {
     /// and the right side.
     fn induct_case_type(&self, d: &Def, lay: &Layout, case: &Case, at: usize) -> R<Term> {
         let g = &self.ev();
-        // The row's variables that are fixed parameters.
-        let mut fixed_of: HashMap<usize, usize> = HashMap::default();
-        for (i, (t, _)) in case.lhs.iter().enumerate() {
-            if let (Role::Fixed(f), Term::Var(ix)) = (&lay.roles[i], t.strip_loc()) {
-                fixed_of.insert(case.tk - 1 - ix, *f);
-            }
-        }
-        let b = case.binders.len();
-        let mut newpos = vec![0; b];
-        let mut kept = 0;
-        for (l, slot) in newpos.iter_mut().enumerate() {
-            *slot = kept;
-            if !fixed_of.contains_key(&l) {
-                kept += 1;
-            }
-        }
-        // A term of the case's context (`from` of its binders) at `to`.
-        let move_to = |t: &Term, from: usize, to: usize| -> R<Term> {
-            remap(g, t, from, to, &|l| {
-                Some(match fixed_of.get(&l) {
-                    Some(f) => Term::Var(to - 1 - f),
-                    None => Term::Var(to - 1 - (at + newpos[l])),
-                })
-            })?
-            .ok_or_else(|| Stop::Skip("a case's statement couldn't be read".into()))
-        };
-        let mut binders: Vec<Binder> = Vec::new();
-        for (l, (x, icit, ty)) in case.binders.iter().enumerate() {
-            if fixed_of.contains_key(&l) {
-                continue;
-            }
-            binders.push(Binder {
-                name: x.clone(),
-                icit: *icit,
-                ty: move_to(ty, l, at + newpos[l])?,
-            });
-        }
-        // A term of the case's context and `from - b` of an induction
-        // hypothesis's own binders (G2), at `to`.
-        let move_under = |t: &Term, from: usize, to: usize| -> R<Term> {
-            let k = from - b;
-            remap(g, t, from, to, &|l| {
-                Some(if l >= b {
-                    Term::Var(to - 1 - (to - k + (l - b)))
-                } else {
-                    match fixed_of.get(&l) {
-                        Some(f) => Term::Var(to - 1 - f),
-                        None => Term::Var(to - 1 - (at + newpos[l])),
-                    }
-                })
-            })?
-            .ok_or_else(|| Stop::Skip("a case's statement couldn't be read".into()))
-        };
-        let depth0 = at + kept;
+        let place = Placed::new(lay, case, at);
+        let mut binders = place.binders(g, case)?;
+        let depth0 = at + place.kept;
         let several = case.ihs.len() > 1;
         for (q, ih) in case.ihs.iter().enumerate() {
             let depth = depth0 + q;
-            let k = ih.under.len();
-            let mut under: Vec<Binder> = Vec::new();
-            for (j, (x, icit, ty)) in ih.under.iter().enumerate() {
-                under.push(Binder {
-                    name: x.clone(),
-                    icit: *icit,
-                    ty: move_under(ty, b + j, depth + j)?,
-                });
-            }
-            let ty = self.induct_motive_at(
-                d,
-                lay,
-                depth + k,
-                &|i, depth| move_under(&ih.args[i].0, b + k, depth),
-                &|depth| {
-                    let mut call = Term::Def(d.f);
-                    for (a, icit) in &ih.args {
-                        call = Term::app_icit(call, move_under(a, b + k, depth)?, *icit);
-                    }
-                    Ok(call)
-                },
-            )?;
-            let ty = pis(&under, ty);
+            let under = place.under(g, ih, depth)?;
+            let goal = self.induct_ih_goal(d, lay, &place, ih, depth + under.len())?;
             let name = if several {
                 format!("ih{}", q + 1)
             } else {
@@ -1502,7 +1572,7 @@ impl Elaborator {
             binders.push(Binder {
                 name: name.into(),
                 icit: Icit::Explicit,
-                ty,
+                ty: pis(&under, goal),
             });
         }
         let depth = depth0 + case.ihs.len();
@@ -1510,8 +1580,8 @@ impl Elaborator {
             d,
             lay,
             depth,
-            &|i, depth| move_to(&case.lhs[i].0, case.tk, depth),
-            &|depth| move_to(&case.rhs, b, depth),
+            &|i, depth| place.term(g, &case.lhs[i].0, case.tk, depth),
+            &|depth| place.term(g, &case.rhs, place.of, depth),
         )?;
         Ok(pis(&binders, conclusion))
     }
@@ -1898,10 +1968,10 @@ impl Elaborator {
             // doesn't use.
             let k = ih.under.len();
             let var = |level: usize| Term::Var(depth + k - 1 - level);
-            let mut call = if lay.decreasing {
-                var(lay.params())
-            } else {
-                Term::Def(id)
+            let mut call = match ih.part {
+                Some(part) => Term::Def(part),
+                None if lay.decreasing => var(lay.params()),
+                None => Term::Def(id),
             };
             for i in 0..n {
                 if let Role::Fixed(f) = lay.roles[i] {
@@ -1912,9 +1982,22 @@ impl Elaborator {
             for k in 0..lay.cases {
                 call = Term::app(call, var(lay.case(k)));
             }
-            for i in 0..n {
-                if matches!(lay.roles[i], Role::Other(_)) {
-                    call = Term::app_icit(call, ih.args[i].0.clone(), ih.args[i].1);
+            if ih.part.is_some() {
+                // The theorem takes the case's variables, then the
+                // hypothesis's.
+                for (l, (_, icit, _)) in case.binders.iter().enumerate() {
+                    if !fixed_of.contains(&l) {
+                        call = Term::app_icit(call, var(q + l), *icit);
+                    }
+                }
+                for (j, (_, icit, _)) in ih.under.iter().enumerate() {
+                    call = Term::app_icit(call, var(depth + j), *icit);
+                }
+            } else {
+                for i in 0..n {
+                    if matches!(lay.roles[i], Role::Other(_)) {
+                        call = Term::app_icit(call, ih.args[i].0.clone(), ih.args[i].1);
+                    }
                 }
             }
             if let Some(p) = &ih.proof {

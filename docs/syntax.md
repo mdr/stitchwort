@@ -1992,7 +1992,10 @@ take by `rewrite`, `match` or `cases`, and `countFresh.eq2.ifFalse (b) (rest)
   own, but its branches do, stated in the arm's variables with the overlap
   hypothesis: `explode.eq3.some (depth) (left) (right) (notArm2: …) (inLeft)
   (isSome: explode (depth + 1) left = Some inLeft): explode depth (Pair left
-  right) = Some (…)`.
+  right) = Some (…)`. Where the `match` isn't the arm's last step (`[a, ..r]
+  => 1 + (match a with | 0 => 0 | Succ k => f r)`), the arm has its own
+  equation as usual, with the overlap hypothesis
+  (`examples/accept/equation-overlapped-nontail-match.sw`).
 - **Not generated** for a branch (`E-NO-EQUATION`, with the reason): one
   that computes on the proof of an `if`'s `else`. A `then` branch that
   computes on its proof gets its equation through the uniqueness of proofs:
@@ -2104,7 +2107,11 @@ ignores the motive's last argument.
   keeps its decrease proof, carried along the premises, so the proof may
   use the `match h:`'s equation `h` or rely on the `match` having refined
   its variable (`[_, ..rest] => f rest [decreasing := arithmetic]`)
-  (`examples/accept/function-induct-nontail-match.sw`). Local definitions
+  (`examples/accept/function-induct-nontail-match.sw`). The call may recurse
+  on what the alternative binds, a part of a part (`[a, ..r] => 1 + (match r
+  with | [] => 0 | [c, ..s] => f s)`, with `ih: (c: Nat) → (s: List Nat) → r
+  = [c, ..s] → motive s (f s)`;
+  `examples/accept/function-induct-nontail-part.sw`). Local definitions
   that call each other aren't followed
   (`examples/reject/match-induct-nontail-cycle.sw`).
 - **Not generated** (`E-NO-EQUATION` with the reason, and in `doc`'s list): a
