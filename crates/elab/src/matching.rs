@@ -4479,6 +4479,10 @@ fn unconfirmed_now(
     };
     let Some(bound) = bound else {
         as_written::report(as_written::Outcome::Unchecked, span);
+        // Without the late search another way of reading may find one that binds.
+        if written.late {
+            crate::unfold_path::count_late(1);
+        }
         return fail(cx, cause);
     };
     crate::undo::recovered(cx);

@@ -120,9 +120,20 @@ pub(crate) fn kept_late() -> u64 {
     KEPT_LATE.with(Cell::get)
 }
 
+/// Puts [`kept_late`] back to `before`, after a search for a message.
+pub(crate) fn put_back_kept_late(before: u64) {
+    KEPT_LATE.with(|k| k.set(before));
+}
+
+/// Counts `results` of the late search in [`kept_late`] alone: those of an
+/// arm that isn't checked again, or one that couldn't be used.
+pub(crate) fn count_late(results: u64) {
+    KEPT_LATE.with(|k| k.set(k.get() + results));
+}
+
 /// Counts a result of the late search that the `match` kept.
 pub(crate) fn note_late(cx: &Ctx) {
-    KEPT_LATE.with(|k| k.set(k.get() + 1));
+    count_late(1);
     if LATE.get() == Late::Allowed {
         LATE.set(Late::Used);
         cx.g().machine.budget.tighten(LATE_STEPS);

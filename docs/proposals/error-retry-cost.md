@@ -1625,7 +1625,8 @@ machine].
 **What is built.** Nothing is skipped for a message, a code or a name.
 
 - An arm with a goal of up to 1,000,000 nodes is kept, if checking it took at least twice the steps of
-  reading that. Six such goals are kept at most, and equal ones once.
+  reading that. All the arms kept hold 8,000,000 nodes at most between them, their hypotheses
+  included and equal goals counted once; past that the oldest go.
 - An arm that kept nothing of a partial unfold is known with that search off too. It counts the same
   thing as `unfold_path::retried`, which already tries no second way where nothing was kept.
 - The body isn't checked again with its propositions settled if what failed can't differ then. A

@@ -480,7 +480,7 @@ impl<'e> Ctx<'e> {
         };
         if !self.e.decl.settle_propositions.get() {
             self.e.decl.proposition_waited.set(true);
-            return Ok(!self.e.decl.proposition_differs.get() && self.restating_differs(s));
+            return Ok(self.restating_differs(s));
         }
         let (equation, g, level) = (s.equation, self.g(), self.level());
         let prop = self.eval(&s.prop.shift(&g, level - s.base, 0)?)?;

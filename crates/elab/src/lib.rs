@@ -10850,16 +10850,10 @@ fn enter_branch<'e>(
     let refined = cx.refined(x, &value, split_goal)?;
     let goal = refined.goal.clone();
     let saved_values = cx.narrow_refined(refined);
-    let differs = cx.e.decl.proposition_differs.replace(false);
     let restated = cx.restate(x)?;
     let stated = !cx.e.decl.settle_propositions.get() && cx.stated.iter().any(|s| s.matched == x);
     let alone = (stated && known_arms::nothing_open(cx) && matching::proves(cx, &goal))
         .then(|| cx.e.attempt.drafts.borrow().len());
-    let restating = Restating {
-        restated,
-        alone,
-        differs,
-    };
     let mut field_env = params.to_vec();
     for ((_, field_ty), (name, field)) in ctor.fields.iter().zip(names.iter().zip(&fields)) {
         let ty = eval(&g, &field_env, field_ty)?;
@@ -10868,6 +10862,12 @@ fn enter_branch<'e>(
     }
     cx.e.decl.leaf_log.borrow_mut().path.push(c as u32);
     let saved_split = arm_display::enter_split(cx, split_start, x, &value, base);
+    // Last, as only a branch that is entered puts it back.
+    let restating = Restating {
+        restated,
+        alone,
+        differs: cx.e.decl.proposition_differs.replace(false),
+    };
     Ok(Some(Box::new(OpenBranch {
         names,
         mark,

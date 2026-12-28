@@ -32,7 +32,8 @@
 //!
 //! A question of a handler's program may have hundreds of thousands of nodes.
 //! Reading one that large takes about as many steps, so it is read only for an
-//! arm that took at least twice as many, and few are kept ([`MOST_LARGE`]).
+//! arm that took at least twice as many, and all that are kept have a limit too
+//! ([`MOST_HELD`]).
 //!
 //! Not kept:
 //! - an arm whose goal or hypotheses mention an unknown, or a definition
@@ -64,6 +65,7 @@
 
 use std::cell::{Cell, RefCell};
 
+use stitchwort_core::collections::HashSet;
 use stitchwort_core::value::quote_folded_at_most;
 use stitchwort_core::{Icit, Term, Value};
 use stitchwort_syntax::ast::Expr;
@@ -91,9 +93,10 @@ const MOST_KEPT: usize = 256;
 /// the program then (SW-8883).
 const LARGEST: u64 = 1_000_000;
 
-/// How many different goals of more than [`QUESTION_NODES`] nodes are kept at
-/// a time, about 50 MB each: a failed `match` leaves its arms the goal it had.
-const MOST_LARGE: usize = 6;
+/// How many nodes the questions of all the arms kept have between them, a goal
+/// that several share counted once: some 700 MB. The oldest arms are dropped
+/// past that.
+const MOST_HELD: u64 = 8_000_000;
 
 /// The most steps an arm not checked again counts for: past any limit, and so
 /// few that no number of them overflows.
@@ -437,16 +440,28 @@ pub(crate) fn known(cx: &Ctx, at: At, body: &Expr, goal: &Value) -> Option<Diagn
     let question = crate::cases_failed::question_of(cx, goal, largest.max(QUESTION_NODES))?;
     let body = format!("{body:?}");
     let failed = arms.failed.borrow();
+    // The goals compared, many arms having the same one.
+    let mut goals: Vec<(*const Term, bool)> = Vec::new();
     let arm = (failed.iter()).find(|arm| {
         here(arm)
             && arm.body == body
             && arm.around.same(&around)
-            && arm.question.same(&question)
+            && arm.question.same_variables(&question)
             && same_waiting(&arm.waiting, &waiting)
+            && {
+                let goal = arm.question.goal();
+                let known = goals.iter().find(|(at, _)| *at == goal);
+                known.map(|(_, same)| *same).unwrap_or_else(|| {
+                    let same = arm.question.same_goal(&question);
+                    goals.push((goal, same));
+                    same
+                })
+            }
     })?;
     for _ in 0..arm.kept {
         crate::unfold_path::note_kept();
     }
+    crate::unfold_path::count_late(arm.kept_late);
     cx.e.decl.further.repeat(&arm.further);
     let rescued = &cx.e.decl.holes_rescued;
     rescued.set(rescued.get() + arm.rescued);
@@ -511,12 +526,7 @@ pub(crate) fn keep(cx: &Ctx, at: At, body: &Expr, goal: &Value, error: &Diagnost
     let Some(mut question) = crate::cases_failed::question_of(cx, goal, most) else {
         return not_kept("not kept: its goal or hypotheses can't be compared");
     };
-    if question.nodes() > QUESTION_NODES {
-        let failed = cx.e.decl.known_arms.failed.borrow();
-        (failed.iter())
-            .filter(|old| old.question.nodes() > QUESTION_NODES)
-            .any(|old| question.share_goal(&old.question));
-    }
+    (cx.e.decl.known_arms.failed.borrow().iter()).any(|old| question.share_goal(&old.question));
     let body = format!("{body:?}");
     let unfold_path = crate::unfold_path::searches();
     let arm = FailedArm {
@@ -549,30 +559,27 @@ pub(crate) fn keep(cx: &Ctx, at: At, body: &Expr, goal: &Value, error: &Diagnost
     if failed.len() == MOST_KEPT {
         failed.remove(0);
     }
-    let large = arm.question.nodes() > QUESTION_NODES;
     failed.push(arm);
-    if large {
-        drop_old_goals(&mut failed);
+    while failed.len() > 1 && held(&failed) > MOST_HELD {
+        failed.remove(0);
     }
 }
 
-/// Drops the oldest arms with large goals while there are more of those than
-/// [`MOST_LARGE`].
-fn drop_old_goals(failed: &mut Vec<FailedArm>) {
-    let is_large = |arm: &FailedArm| arm.question.nodes() > QUESTION_NODES;
-    loop {
-        let mut goals: Vec<_> = (failed.iter())
-            .filter(|arm| is_large(arm))
-            .map(|arm| arm.question.goal())
-            .collect();
-        let oldest = goals[0];
-        goals.sort();
-        goals.dedup();
-        if goals.len() <= MOST_LARGE {
-            return;
-        }
-        failed.retain(|arm| arm.question.goal() != oldest);
-    }
+/// How many nodes the questions of `arms` hold ([`MOST_HELD`]).
+fn held(arms: &[FailedArm]) -> u64 {
+    held_by((arms.iter()).flat_map(|arm| {
+        std::iter::once(&arm.question).chain(arm.waiting.iter().map(|(.., question)| question))
+    }))
+}
+
+fn held_by<'q>(questions: impl Iterator<Item = &'q Question>) -> u64 {
+    let mut goals = HashSet::default();
+    questions
+        .map(|question| match goals.insert(question.goal()) {
+            true => question.nodes(),
+            false => question.nodes() - question.goal_nodes(),
+        })
+        .sum()
 }
 
 /// Whether the arm's check solved an unknown made before it: read back
@@ -1042,6 +1049,51 @@ mod tests {
         assert_eq!(arms.whole_left(), 0);
         arms.change_pools(Pool::PastSeals);
         assert_eq!(arms.whole_left(), WHOLE_STEPS - 5);
+    }
+
+    fn span() -> Span {
+        let mut sources = stitchwort_syntax::SourceMap::new();
+        Span::point(sources.add("test", ""), 0)
+    }
+
+    /// An arm that isn't checked again gives back how many results of the
+    /// searches it kept: the arm around it is kept with them, and so isn't
+    /// known to fail with those searches off (SW-8883).
+    #[test]
+    fn an_arm_known_to_fail_gives_back_what_it_kept_of_the_searches() {
+        let e = crate::Elaborator::test_elaborator();
+        let cx = Ctx::new(&e, span());
+        let (at, body) = ((span(), span(), false), Expr::Prop(span()));
+        let goal = Value::Sort(stitchwort_core::Sort::Type(0));
+        let began = began(&cx);
+        e.kernel.machine.budget.spend(WORTH_KEEPING).unwrap();
+        crate::unfold_path::note_kept();
+        crate::unfold_path::count_late(2);
+        let error = Diagnostic::error("E-TYPE-MISMATCH", "");
+        keep(&cx, at, &body, &goal, &error, &began);
+        e.decl.known_arms.fate.set(Fate::Undone);
+        let before = (crate::unfold_path::kept(), crate::unfold_path::kept_late());
+        assert!(known(&cx, at, &body, &goal).is_some());
+        let after = (crate::unfold_path::kept(), crate::unfold_path::kept_late());
+        assert_eq!(after, (before.0 + 1, before.1 + 2));
+        let arms = e.decl.known_arms.failed.borrow();
+        assert!(arms[0].same_searches(arms[0].unfold_path));
+        assert!(!arms[0].same_searches((false, false)));
+    }
+
+    /// Arms with one goal still hold their hypotheses each (SW-8883).
+    #[test]
+    fn a_shared_goal_is_counted_once_and_the_hypotheses_of_each_arm() {
+        let e = crate::Elaborator::test_elaborator();
+        let mut cx = Ctx::new(&e, span());
+        let ty = |n| Value::Sort(stitchwort_core::Sort::Type(n));
+        cx.bind_hidden("x".into(), ty(3));
+        let ask = |cx: &Ctx| crate::cases_failed::question(cx, &ty(0)).unwrap();
+        let (first, mut second) = (ask(&cx), ask(&cx));
+        assert_eq!((first.goal_nodes(), first.nodes()), (1, 2));
+        assert_eq!(held_by([&first, &second].into_iter()), 4);
+        assert!(second.share_goal(&first));
+        assert_eq!(held_by([&first, &second].into_iter()), 3);
     }
 
     /// SW-8535: nor do those that split a case too large to write out, from

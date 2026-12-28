@@ -92,8 +92,9 @@ pub(crate) struct Question {
     /// Shared by the arms of `match`es that left the goal alone
     /// ([`Question::share_goal`]).
     goal: Rc<Term>,
-    /// How many nodes all its terms have.
+    /// How many nodes all its terms have, and the goal alone.
     nodes: u64,
+    goal_nodes: u64,
     variables: Vec<Variable>,
 }
 
@@ -120,6 +121,11 @@ impl Question {
         self.nodes
     }
 
+    /// How many nodes the goal alone has.
+    pub(crate) fn goal_nodes(&self) -> u64 {
+        self.goal_nodes
+    }
+
     /// Where the goal is kept.
     pub(crate) fn goal(&self) -> *const Term {
         Rc::as_ptr(&self.goal)
@@ -127,7 +133,7 @@ impl Question {
 
     /// Takes `other`'s copy of the goal, if it is the same. Whether it did.
     pub(crate) fn share_goal(&mut self, other: &Question) -> bool {
-        let same = same_term(&self.goal, &other.goal);
+        let same = self.same_goal(other);
         if same {
             self.goal = other.goal.clone();
         }
@@ -135,8 +141,15 @@ impl Question {
     }
 
     pub(crate) fn same(&self, other: &Question) -> bool {
+        self.same_variables(other) && self.same_goal(other)
+    }
+
+    pub(crate) fn same_goal(&self, other: &Question) -> bool {
+        Rc::ptr_eq(&self.goal, &other.goal) || same_term(&self.goal, &other.goal)
+    }
+
+    pub(crate) fn same_variables(&self, other: &Question) -> bool {
         self.variables.len() == other.variables.len()
-            && same_term(&self.goal, &other.goal)
             && (self.variables.iter().zip(&other.variables)).all(|(a, b)| {
                 a.name == b.name
                     && same_term(&a.ty, &b.ty)
@@ -234,6 +247,7 @@ pub(crate) fn question_of(cx: &Ctx, goal: &Value, most: u64) -> Option<Question>
         let Some(goal) = read(goal)? else {
             return Ok(None);
         };
+        let goal_nodes = lasts(&goal, defs).1;
         let mut variables = Vec::with_capacity(cx.level());
         for l in 0..cx.level() {
             let Some(ty) = read(&cx.types[l])? else {
@@ -258,6 +272,7 @@ pub(crate) fn question_of(cx: &Ctx, goal: &Value, most: u64) -> Option<Question>
         Ok(Some(Question {
             goal: Rc::new(goal),
             nodes: read_so_far,
+            goal_nodes,
             variables,
         }))
     })

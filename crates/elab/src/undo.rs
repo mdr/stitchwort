@@ -234,6 +234,7 @@ pub(crate) struct LeftForRetries {
     rewrites: crate::rewrite::SecondTries,
     hole_log: Option<usize>,
     unfold_kept: u64,
+    unfold_kept_late: u64,
 }
 
 impl LeftForRetries {
@@ -254,6 +255,7 @@ impl LeftForRetries {
             rewrites: decl.rewrite_places.borrow().second_tries(),
             hole_log: decl.hole_log.borrow().as_ref().map(Vec::len),
             unfold_kept: crate::unfold_path::kept(),
+            unfold_kept_late: crate::unfold_path::kept_late(),
         }
     }
 
@@ -277,6 +279,7 @@ impl LeftForRetries {
             log.truncate(before);
         }
         crate::unfold_path::put_back_kept(self.unfold_kept);
+        crate::unfold_path::put_back_kept_late(self.unfold_kept_late);
     }
 }
 
@@ -998,10 +1001,13 @@ mod tests {
         decl.holes_rescued.set(1);
         let kept = crate::unfold_path::kept();
         crate::unfold_path::note_kept();
+        let kept_late = crate::unfold_path::kept_late();
+        crate::unfold_path::count_late(1);
         left.put_back(&cx);
         assert_eq!(decl.lambda_waits.get(), LambdaWaits::Allowed);
         assert_eq!(decl.holes_rescued.get(), 0);
         assert_eq!(crate::unfold_path::kept(), kept);
+        assert_eq!(crate::unfold_path::kept_late(), kept_late);
         // What the program put off itself stays.
         assert!(LambdaWaits::put_off(&cx));
         LeftForRetries::note(&cx).put_back(&cx);
