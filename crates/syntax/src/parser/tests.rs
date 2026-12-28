@@ -23,7 +23,10 @@ fn recover_to_restores_the_modes() {
             in_list: true,
             limit: Some(4),
             allow: Some(1),
-            calc_depth: 3,
+            calc_steps: Some(CalcSteps::At {
+                column: 4,
+                depth: 1,
+            }),
             rewrite_rule: Some(1),
             guard_start: Some(2),
             rewrite_at: true,

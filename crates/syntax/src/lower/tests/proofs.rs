@@ -532,3 +532,59 @@ fn a_cost_of_a_bound_is_a_let_with_the_costs_type() {
             .is_ok()
     );
 }
+
+/// SW-3689: once a `calc` has a step, a `_` starting a line right of the
+/// steps' column is an argument in the step above, as on that step's line.
+#[test]
+fn a_hole_right_of_the_calc_steps_is_an_argument() {
+    use crate::equivalence::shape;
+    for (lines, one_line) in [
+        (
+            "def t: P := calc a\n  _ = b := Eq.trans\n    _\n    h\n  _ = c := k\n",
+            "def t: P := calc a\n  _ = b := Eq.trans _ h\n  _ = c := k\n",
+        ),
+        (
+            "def t: P := calc a\n  _ = b :=\n    f\n      _ _\n      _\n",
+            "def t: P := calc a\n  _ = b := f _ _ _\n",
+        ),
+        // In brackets, also before a relation.
+        (
+            "def t: P := calc a\n  _ = b := f (g\n    _) (h:\n      _ = b)\n",
+            "def t: P := calc a\n  _ = b := f (g _) (h: _ = b)\n",
+        ),
+        // In a step's expression.
+        (
+            "def t: P := calc a\n  _ = f\n    _ x := h\n",
+            "def t: P := calc a\n  _ = f _ x := h\n",
+        ),
+        // Of an inner `calc`'s step; then the outer one's next step.
+        (
+            "def t: P := calc a\n  _ = b := calc a\n    _ = x := f\n      _\n    _ = b := h\n  _ = c := g\n    _\n",
+            "def t: P := calc a\n  _ = b := calc a\n    _ = x := f _\n    _ = b := h\n  _ = c := g _\n",
+        ),
+    ] {
+        assert_eq!(shape(&parse(lines)), shape(&parse(one_line)), "{lines}");
+    }
+}
+
+/// A `_` right of the steps with a relation after it is a step indented
+/// wrongly, and said to be one, not read as an argument.
+#[test]
+fn a_calc_step_right_of_the_others_is_reported() {
+    for relation in ["=", "<=", "<", ">=", ">", "<->", "=="] {
+        for proof in ["", " := f x", " := g (h x)"] {
+            let text = format!("def t: P := calc a\n  _ = b{proof}\n    _ {relation} c := k\n");
+            assert_eq!(
+                first_error(&text),
+                "this step isn't lined up with the steps above it",
+                "{text}"
+            );
+        }
+    }
+    // Left of the others, whatever follows.
+    let text = "def t: P := calc a\n    _ = b := f\n  _\n";
+    assert_eq!(
+        first_error(text),
+        "this step isn't lined up with the steps above it"
+    );
+}

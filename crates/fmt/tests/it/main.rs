@@ -3,6 +3,7 @@
 mod api;
 mod fuzz;
 mod golden;
+mod let_values;
 mod repo;
 mod support;
 

@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: this step isn't lined up with the steps above it
+   ╭─[ reject/calc-step-further-right.sw:9:5 ]
+   │
+ 9 │     _ = c := bc
+   │     ┬  
+   │     ╰── here
+   │ 
+   │ Note: every step's `_` stands in the column of the first step's; further right, a line starting with `_` goes on with the step above, unless a relation such as `=` follows the `_`
+───╯
