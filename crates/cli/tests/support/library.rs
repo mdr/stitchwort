@@ -1,5 +1,6 @@
 //! The standard library from a check cache that the tests share, for a test
-//! of what a command does with its own files. With `--no-cache` each run
+//! of what a command does with its own files. (Not the user's, which no test
+//! reads or writes.) With `--no-cache` each run
 //! checks the library files it uses from source: most of the run's time, and
 //! minutes for the larger ones when several do so side by side.
 //!

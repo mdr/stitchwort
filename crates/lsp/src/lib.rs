@@ -4473,6 +4473,15 @@ impl Store for GatedCache {
     fn salt(&self, unit: &str) -> [u8; 16] {
         self.inner.salt(unit)
     }
+    fn peek(&self, unit: &str, key: &Key) -> Option<Vec<u8>> {
+        let found = self.inner.peek(unit, key);
+        if let (Some(_), Some(progress)) = (&found, &self.library)
+            && unit.starts_with("std.")
+        {
+            progress.looked_up(unit, true);
+        }
+        found
+    }
     fn read(&self, unit: &str, key: &Key) -> Option<Vec<u8>> {
         let found = self.inner.read(unit, key);
         if let Some(progress) = &self.library

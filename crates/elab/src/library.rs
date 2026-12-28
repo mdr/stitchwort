@@ -1706,11 +1706,14 @@ pub(crate) struct LibraryState {
     pub uncached: BTreeSet<usize>,
 }
 
-/// Library file keys already worked out, for the modes they were made under.
+/// Library file keys already worked out, by the modes they were made under:
+/// the session's, and those of the entries that hold more than its own.
 #[derive(Default)]
 pub(crate) struct KeyMemo {
-    pub modes: String,
-    pub keys: stitchwort_core::collections::HashMap<usize, crate::cache::Key>,
+    pub keys: stitchwort_core::collections::HashMap<
+        String,
+        stitchwort_core::collections::HashMap<usize, crate::cache::Key>,
+    >,
 }
 
 /// What a nested load sets aside and puts back: the outer unit

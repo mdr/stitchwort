@@ -61,6 +61,19 @@ impl Elaborator {
     /// session as it is now (its options, switches and navigation, before
     /// anything loads) against the library `index`.
     pub fn core_cache_key(&self, core: &str, index: &LibraryIndex) -> CoreKey {
+        self.core_cache_key_tagged(core, index, self.nav_tag())
+    }
+
+    /// The keys of the entries that hold all that the one for
+    /// [`Self::core_cache_key`] would and more, to replay where there is none
+    /// for that.
+    pub fn fuller_core_cache_keys(&self, core: &str, index: &LibraryIndex) -> Vec<CoreKey> {
+        (self.fuller_nav_tags().iter())
+            .map(|tag| self.core_cache_key_tagged(core, index, tag))
+            .collect()
+    }
+
+    fn core_cache_key_tagged(&self, core: &str, index: &LibraryIndex, tag: &str) -> CoreKey {
         let g = &self.ev();
         let builtins = g.env.builtins();
         // Not `modes`: the compact text it reads is registered by the core.
@@ -69,7 +82,7 @@ impl Elaborator {
             !builtins.disable_natives,
             !builtins.disable_compact_text,
             self.options.cache_key(),
-            self.nav_tag(),
+            tag,
         );
         let interface =
             library_interface_of(Some(blake3::hash(core.as_bytes()).as_bytes()), Some(index));
@@ -86,7 +99,7 @@ impl Elaborator {
         CoreKey {
             key: *h.finalize().as_bytes(),
             interface,
-            unit: format!("core{}", self.nav_tag()),
+            unit: format!("core{tag}"),
         }
     }
 
@@ -114,6 +127,8 @@ impl Elaborator {
         let log = self.scope.log.take().unwrap_or_default();
         let entry = if self.kernel.machine.budget.cancelled() {
             Err("cancelled".to_string())
+        } else if !switches::keeps_the_library() {
+            Err("a switch is set that its key doesn't hold".to_string())
         } else {
             self.encode_core(&capture, &log, store, key, file, warnings)
         };
@@ -201,16 +216,24 @@ impl Elaborator {
     /// Loads the core, file `file`, from its entry in `store`, into this
     /// session, which has loaded nothing yet: through the kernel's checking
     /// calls with `recheck`, its trusted admission otherwise. Only this
-    /// build's own exact entry for `key` is used.
+    /// build's own exact entry for `key` is used, or where that is missing the
+    /// first there is of `fuller` ([`Self::fuller_core_cache_keys`]).
     pub fn replay_core(
         &mut self,
         store: &dyn Store,
         key: &CoreKey,
+        fuller: &[CoreKey],
         file: FileId,
         recheck: bool,
     ) -> CoreReplay {
         let frame = crate::timings::enabled().then(|| crate::timings::begin(&self.ev()));
-        let replay = self.replay_core_untimed(store, key, file, recheck);
+        let mut replay = self.replay_core_untimed(store, key, file, recheck);
+        for key in fuller {
+            if !matches!(replay, CoreReplay::Miss(_)) {
+                break;
+            }
+            replay = self.replay_core_untimed(store, key, file, recheck);
+        }
         if let Some(frame) = frame {
             let label = match &replay {
                 CoreReplay::Hit(_) => "core (cached)",

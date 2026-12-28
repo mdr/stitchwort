@@ -622,7 +622,7 @@ impl Elaborator {
         k.part(b"stitchwort check cache: proof record");
         k.part(&FORMAT.to_le_bytes());
         k.part(&RECORD_FORMAT.to_le_bytes());
-        k.part(self.modes().as_bytes());
+        k.part(self.namespace_modes().as_bytes());
         k.part(&self.library_interface());
         k.part(store.compiler().as_bytes());
         k.part(ns.as_bytes());

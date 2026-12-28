@@ -269,7 +269,7 @@ impl Elaborator {
         part(b"stitchwort check cache: definition record");
         part(&FORMAT.to_le_bytes());
         part(&DEF_RECORD_FORMAT.to_le_bytes());
-        part(self.modes().as_bytes());
+        part(self.namespace_modes().as_bytes());
         part(&self.library_interface());
         part(store.compiler().as_bytes());
         part(ns.as_bytes());

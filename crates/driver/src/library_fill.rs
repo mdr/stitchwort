@@ -132,6 +132,10 @@ impl Store for FillStore {
         found
     }
 
+    fn peek(&self, unit: &str, key: &Key) -> Option<Vec<u8>> {
+        (self.claims.peek(unit, key)).inspect(|_| self.shared.note(unit))
+    }
+
     fn read_others(&self, unit: &str, key: &Key) -> Vec<Vec<u8>> {
         self.claims.read_others(unit, key)
     }

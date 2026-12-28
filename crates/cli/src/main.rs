@@ -5225,21 +5225,20 @@ fn std_cache_command(out: &Path) -> ExitCode {
     }
 }
 
-/// `dev warm-server-tests`: the two caches side by side, since they share
-/// nothing and each is one thread's work.
+/// `dev warm-server-tests`.
 fn warm_server_tests(tmp: &Path) -> ExitCode {
-    fill_test_caches(tmp, 2, &SERVER_TEST_CACHES)
+    fill_test_caches(tmp, 1, &[SERVER_TEST_CACHE])
 }
 
 /// `dev warm-tests`: the longest first, so that none is left to run alone.
 fn warm_tests(tmp: &Path, jobs: usize) -> ExitCode {
-    let mut caches = SERVER_TEST_CACHES.to_vec();
-    caches.extend([
+    let caches = [
+        SERVER_TEST_CACHE,
         TestCache::Shared("search-cache", LibraryReader::Search),
         TestCache::Driver(16, false),
         TestCache::Driver(16, true),
         TestCache::Driver(2, false),
-    ]);
+    ];
     fill_test_caches(tmp, jobs, &caches)
 }
 
@@ -5257,10 +5256,8 @@ enum TestCache {
     Driver(usize, bool),
 }
 
-const SERVER_TEST_CACHES: [TestCache; 2] = [
-    TestCache::Shared("lsp-check-cache", LibraryReader::Editor),
-    TestCache::Shared("goal-cache", LibraryReader::Goal),
-];
+/// The language server's, whose entries `stitchwort goal` reads too.
+const SERVER_TEST_CACHE: TestCache = TestCache::Shared("lsp-check-cache", LibraryReader::Editor);
 
 impl TestCache {
     fn name(self) -> String {
