@@ -149,7 +149,6 @@ Main.refused.%match1 5251b5679957cd32dea4615d61d3fa05c1ad60e7c0a341c2b9a2cbb0f08
 Main.refused.eq.ok 0c201d70f1f2715999377be9389acd46f792bc8e441bb324e1914ddfe3b82e15
 Main.refused.eq.err 902d032039d2f8e5da614fcd58c6f02d3c06f1c6faffb262fe1b53663ea42d01
 Main.test "what is wrong, for whoever sent it and for a log" 7f5d9b55ecc31fb0b9f4a8886bdc9c86a8dbe479a29e715f1fe90148effc8936
-Main.test "the line that a client's log has".%match1 250bf24928d8c0cf12821f8bbc19e82ed35294063f6a39000d050676885737a2
-Main.test "the line that a client's log has".%match2 8e531a4d5549286f244c4ad651e838a332254e36382f749a8b56710f350e7aca
-Main.test "the line that a client's log has" f5f8bc02d7081505b4f72bddf4bad1c7e21e8ff0605a3a7e1ffac7758545324e
+Main.test "the line that a client's log has".%match1 8e531a4d5549286f244c4ad651e838a332254e36382f749a8b56710f350e7aca
+Main.test "the line that a client's log has" dad206f28d0cef5aa4cfa133cfc19a6437766b4a5e932bd22ca9d2e124babc6a
 Main.test "what isn't read, or can't be seen" 4b484f72fdf5b827ea2161107bd8808f9bb6453c53e2a7abf08b37a780d768cf

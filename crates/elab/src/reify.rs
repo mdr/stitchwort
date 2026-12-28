@@ -202,7 +202,7 @@ fn computation(cx: &mut Ctx, thunk: &Expr) -> Result<(Term, Value, Row)> {
 
 /// `e`, when `thunk` is `() => e` (a lambda whose one parameter is the unit
 /// pattern, which the parser writes as a one-alternative `match`).
-fn lambda_body(thunk: &Expr) -> Option<&Expr> {
+pub(crate) fn lambda_body(thunk: &Expr) -> Option<&Expr> {
     let Expr::Lam(names, body, _) = thunk else {
         return None;
     };

@@ -3,9 +3,54 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-TYPE-MISMATCH] Error: type mismatch
-   ╭─[ reject/thunk-of-a-function.sw:9:3 ]
-   │
- 9 │   given
-   │   ──┬──  
-   │     ╰──── expected `holds (_ => run ())`, but this has type `holds run`
-───╯
+    ╭─[ reject/thunk-of-a-function.sw:10:3 ]
+    │
+ 10 │   given
+    │   ──┬──  
+    │     ╰──── expected `holds (_ => run ())`, but this has type `holds run`
+    │ 
+    │ Note: a thunk that only runs `run` isn't equal to it by computing, but `Function.thunkEta run` proves that it is: `rewrite Function.thunkEta run then …`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/thunk-of-a-function.sw:14:3 ]
+    │
+ 14 │   given
+    │   ──┬──  
+    │     ╰──── expected `holds run`, but this has type `holds (_ => run ())`
+    │ 
+    │ Note: a thunk that only runs `run` isn't equal to it by computing, but `Function.thunkEta run` proves that it is: `rewrite <- Function.thunkEta run then …`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/thunk-of-a-function.sw:17:3 ]
+    │
+ 17 │   given
+    │   ──┬──  
+    │     ╰──── expected `holds (_ => make 1 ())`, but this has type `holds (make 1)`
+    │ 
+    │ Note: a thunk that only runs `make 1` isn't equal to it by computing, but `Function.thunkEta (make 1)` proves that it is: `rewrite Function.thunkEta (make 1) then …`
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/thunk-of-a-function.sw:19:71 ]
+    │
+ 19 │ theorem equal ∀ (run: () → {Throw Text} Nat): (() => run ()) = run := byComputing
+    │                                                                       ─────┬─────  
+    │                                                                            ╰─────── `_ => run ()` and `run` aren't equal
+    │ 
+    │ Note 1: a thunk that only runs `run` isn't equal to it by computing, but `Function.thunkEta run` proves that it is: `rewrite Function.thunkEta run then …`
+    │ 
+    │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/thunk-of-a-function.sw:21:116 ]
+    │
+ 21 │ theorem another ∀ (holds: (() → Nat) → Nat → Prop) (run: () → Nat) (given: holds run 1): holds (() => run ()) 2 := given
+    │                                                                                                                    ──┬──  
+    │                                                                                                                      ╰──── expected `holds run 2`, but this has type `holds run 1`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/thunk-of-a-function.sw:25:3 ]
+    │
+ 25 │   given
+    │   ──┬──  
+    │     ╰──── expected `holds (n _ => make n ())`, but this has type `holds make`
+────╯

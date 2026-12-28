@@ -1757,7 +1757,7 @@ theorem doubleIsTimesTwo: double = (n => 2 * n) := Quot.funext Nat (n => Nat) do
 Quot.sound
 ```
 
-`Function.ext` is that theorem with the function types inferred from the goal, for functions whose result type doesn't depend on the argument. It needs only the pointwise proof, and it proves equations about composites (`∘`, see "Composition" in the functions chapter) the same way: the composite unfolds to a lambda, so each side is checked at a general argument. `Function.leftInverse` states the common case, `g ∘ f = id` from `g (f x) = x`.
+`Function.ext` is that theorem with the function types inferred from the goal, for functions whose result type doesn't depend on the argument. It needs only the pointwise proof, and it proves equations about composites (`∘`, see "Composition" in the functions chapter) the same way: the composite unfolds to a lambda, so each side is checked at a general argument. `Function.leftInverse` states the common case, `g ∘ f = id` from `g (f x) = x`. `Function.thunkEta run` is another: `(() => run ()) = run`, for a program `run` with any abilities. The two aren't equal by computing, so a theorem about `run` proves the same of `() => run ()` with `rewrite Function.thunkEta run then …`.
 
 <!-- snippet: proofs.sw#ext -->
 ```stitchwort

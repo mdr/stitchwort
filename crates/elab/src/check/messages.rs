@@ -499,6 +499,9 @@ impl<'e> Ctx<'e> {
         if let Some(form) = &form {
             (expected_shown, found_shown) = form.shown.clone();
         }
+        let thunk = (form.is_none())
+            .then(|| self.thunk_note(expected, found, (&expected_shown, &found_shown)))
+            .flatten();
         let alike = expected_shown == found_shown;
         let showing = |also| match &form {
             Some(form) => (
@@ -587,6 +590,10 @@ impl<'e> Ctx<'e> {
                     format!("expected `{expected_shown}`, but this has type `{found_shown}`"),
                 ),
             },
+        };
+        let d = match thunk {
+            Some(note) => d.with_note(note),
+            None => d,
         };
         let records = crate::record_difference::note(self, expected, found);
         let records_said = records.is_some();
@@ -842,6 +849,36 @@ impl<'e> Ctx<'e> {
         form(true)
             .filter(|form| form.shown.0 == form.shown.1)
             .or_else(|| form(false))
+    }
+
+    /// For two sides, as `shown`, that differ only in `() => run ()` against
+    /// `run`: the library's theorem that the two are equal, found by its mark
+    /// ([`crate::attributes::THUNK_ETA`]), and the `rewrite` that makes `a`
+    /// the other. Error path only.
+    fn thunk_note(&self, a: &Value, b: &Value, shown: (&str, &str)) -> Option<String> {
+        if !(shown.0.contains("=>") || shown.1.contains("=>"))
+            || self.e.only_tested()
+            || self.e.decl.known_arms.failure_undone()
+        {
+            return None;
+        }
+        let g = self.g();
+        let read = |side| pretty::shown(&g, self.level(), side).ok();
+        let (run, lambda_first) = pretty::thunk_apart(&g, &read(a)?, &read(b)?)?;
+        let marked = (self.e.library_index()?).marked(crate::attributes::THUNK_ETA);
+        let (theorem, _) = marked.first()?;
+        let theorem = theorem.strip_prefix("Std.").unwrap_or(theorem);
+        let back = if lambda_first { "" } else { "<- " };
+        let run = self.show_term(&run);
+        // A call or a lambda, as an argument.
+        let given = match run.contains(' ') {
+            true => format!("({run})"),
+            false => run.clone(),
+        };
+        Some(format!(
+            "a thunk that only runs `{run}` isn't equal to it by computing, but \
+             `{theorem} {given}` proves that it is: `rewrite {back}{theorem} {given} then …`"
+        ))
     }
 
     /// Where two sides that print the same first differ, shown with what
@@ -2083,6 +2120,13 @@ pub(crate) fn refl_error(cx: &Ctx, a: &Value, b: &Value) -> Diagnostic {
             error = error.with_note(note);
         }
     }
+    let error = match form
+        .is_none()
+        .then(|| cx.thunk_note(a, b, (&side_a, &side_b)))
+    {
+        Some(Some(note)) => error.with_note(note),
+        _ => error,
+    };
     let error = error.with_generic_note(
         "`byComputing` proves `a = b` only when both sides compute to the same value",
     );
