@@ -28,7 +28,9 @@
 //! further in alone. Of the rules in force one may differ: the partial unfold
 //! may be off now and have been on when the arm failed, if the arm kept
 //! nothing of it ([`FailedArm::same_searches`]), as then it would be checked
-//! the same.
+//! the same. Without that a proof with a wrong test under two `match`es and
+//! five more took 39 M steps for 30 M, and one of a real service 1,604 M for
+//! 1,123 M (`failed_arm_cost/later.sw`, SW-8925).
 //!
 //! A question of a handler's program may have hundreds of thousands of nodes.
 //! Reading one that large takes about as many steps, so it is read only for an

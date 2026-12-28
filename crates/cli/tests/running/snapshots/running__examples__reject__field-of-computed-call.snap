@@ -1,0 +1,34 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nosuch`
+    ╭─[ reject/field-of-computed-call.sw:14:61 ]
+    │
+ 14 │ def byName (n: Nat): {Ask} Nat := into (askTwice n) (v => v.nosuch 1)
+    │                                                             ───┬──  
+    │                                                                ╰──── looked in `Nat`
+────╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nosuch`
+    ╭─[ reject/field-of-computed-call.sw:16:106 ]
+    │
+ 16 │ def computed (quiet: Bool) (n: Nat): {Ask} Nat := into ((if quiet then askTwice else askOnce) n) (v => v.nosuch 1)
+    │                                                                                                          ───┬──  
+    │                                                                                                             ╰──── looked in `Nat`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/field-of-computed-call.sw:18:115 ]
+    │
+ 18 │ def wrongArgument (quiet: Bool) (n: Nat): {Ask} Nat := into ((if quiet then askTwice else askOnce) n) (v => v.max "a")
+    │                                                                                                                   ─┬─  
+    │                                                                                                                    ╰─── expected `Nat`, but this has type `Text`
+────╯
+[E-ABILITY] Error: this lambda may perform `Ask`, but its parameter is a plain function, which can't use an ability
+    ╭─[ reject/field-of-computed-call.sw:22:56 ]
+    │
+ 22 │   into ((if quiet then askTwice else askOnce) n) (v => v.max (Ask.ask ()))
+    │                                                        ┬  
+    │                                                        ╰── this is inside a lambda for a plain function, so it can't perform `Ask`
+    │ 
+    │ Note: adding `Ask` to the enclosing function's type doesn't help: call the ability outside the lambda, or pass the lambda to a parameter whose type has a row (`a → {Ask | e} b`)
+────╯
