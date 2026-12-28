@@ -74952,7 +74952,7 @@
     {
       "id": 7822,
       "title": "Std's seven hand-written equality instances could be derived or share one key-based helper",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -74962,7 +74962,7 @@
       "epic": "microservice",
       "body": "Found while building D4187 (derived == for types with checked fields).",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -80718,7 +80718,7 @@
     {
       "id": 8162,
       "title": "Prove that a text Date.read accepts is that date's own text",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -80726,9 +80726,9 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "The converse of Date.readText; today tested on 14 refused texts. JSON and Sql columns may want it. From SW-8143.",
+      "body": "The converse of Date.readText; today tested on 14 refused texts. JSON and Sql columns may want it. From SW-8143.\n\nLane started 06:13 28 Dec with SW-8173, SW-8477 and SW-7822, Opus, est. 90 min",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -80904,7 +80904,7 @@
     {
       "id": 8173,
       "title": "Date.textIsTen and Date.civilTextIsTen belong in Date/Laws.sw, not Instant/Laws.sw",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -80914,7 +80914,7 @@
       "epic": "std-library",
       "body": "From SW-8144.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -86251,7 +86251,7 @@
     {
       "id": 8477,
       "title": "Prove that Sql.foldedFor's translate of only the needed letters decides the same as folding the whole text",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -86261,7 +86261,7 @@
       "epic": "microservice",
       "body": "From SW-8450: argued in docs/proposals/sql-library.md and compared on PostgreSQL.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
