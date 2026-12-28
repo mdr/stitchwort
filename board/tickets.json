@@ -92633,7 +92633,7 @@
     {
       "id": 8819,
       "title": "One arm of a match has failed for good and another runs out of steps: the user sees only E-RESOURCE (stops_arms in matching.rs)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92643,9 +92643,13 @@
       "epic": "diagnostics",
       "body": "From SW-8807, 27 Dec: keep-8807/F.sw at a limit of 9,000,000. The note needs other words than SW-8807's. Also: with 3 wrong laws the first pass finds the mistake at the right line and lambdas_held replaces it with a worse error (see SW-8740).\n\nA wrong arm beside one that ran out is reported in place of E-RESOURCE, with a note that not everything has been checked. With SW-8823.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": [
-        "0f4fe77ac8"
+        "0f4fe77ac8",
+        "39208e6a3f",
+        "7de7b0bc9b",
+        "d1b0942f8f",
+        "8c5c9055a0"
       ]
     },
     {
@@ -92702,7 +92706,7 @@
     {
       "id": 8823,
       "title": "Undoing a try drops the errors of the other wrong arms, so some mistakes show only once the first is mended",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92712,11 +92716,13 @@
       "epic": "diagnostics",
       "body": "From SW-8796, 27 Dec: mended there only where its new mark applies; 5 of 4,800 random definitions now report one or two mistakes more.\n\n0f4fe77ac8, read by the orchestrator. The other arms' errors go with the main error (Detail::beside) when its try is undone, and are told once the definition has failed; only arms wrong both ways. 650 random definitions, 1,223 wrong arms: not told 171 -> 34, false ones 1 -> 1 (the same), none twice. Back with the lane for three checks (equality of diagnostics, copying, lifted_body) and the merge with batch 94 and SW-8848. For batch 95.\n\n39208e6a3f, with batch 94 and SW-8848 merged in, read by the orchestrator. No decision compares whole errors (found by taking PartialEq away); an error beside another is kept once (unit test over 20 levels); a body with a syntax error tells its wrong arm too. Not told now: 19 of 1,223 (171 before the lane), one false extra as before. Also mended: beside a certain error, which ends the check before anything is run, an arm that only needs a run was told as wrong; SW-8848 made that more common. Model result: Opus, worked, 65 + 49 min (est. 60 + 35).\n\nExamples suite with soundness on 39208e6a3f: 5 of 5. Merged into batch 95.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": [
         "0f4fe77ac8",
         "d1b0942f8f",
-        "39208e6a3f"
+        "39208e6a3f",
+        "7de7b0bc9b",
+        "8c5c9055a0"
       ]
     },
     {
@@ -93545,7 +93551,7 @@
     {
       "id": 8870,
       "title": "cases splits the unknown rest of a program again and again: pottery's shownReads := rule => cases loses three tries of 20 M steps before the one that closes it in 1.65 M",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93558,7 +93564,11 @@
       "updated": "2026-12-28",
       "commits": [
         "c6dd5c1895",
-        "06b3b58e55"
+        "06b3b58e55",
+        "76adcb052b",
+        "64f07e023e",
+        "b8712d047f",
+        "0e4b42b6f4"
       ]
     },
     {
@@ -93606,7 +93616,7 @@
     {
       "id": 8873,
       "title": "A handler that only reads and whose answer can fail (rows.map .view with {Fail}) isn't proved by rule => cases; the form that is, room => room.view, gets the hint L-METHOD-SECTION, which breaks the proof",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93616,11 +93626,13 @@
       "epic": "proof-automation",
       "body": "From trial 18 (SW-8864), 27 Dec; docs/reviews/SW-8864-trial-18-bookings.md, programs in /private/tmp/claude-550/s/318779087158/scratchpad/trial-18/small. Finding 2: reads.sw, reads-lambda.sw. Best that cases or Sql.Steps.mapThen takes either form; at the least no hint there. A proof mustn't make somebody reshape a program.\n\nStarted 16:50 on 27 Dec, Opus, est. 50 min, stop at 75, with SW-8877; lane/SW-8873 from batch 93.\n\nCause: rows.map .view is List.map at {Fail}, moved as a whole into the program's row; with room => room.view each call is moved. The two are equal by induction only. Making the section elaborate as the lambda (A) refuses theorems accepted today (bySection, byName): not done, would be Matt's. The orchestrator's call: moving a loop's goal by proved equations, tried only after a law or cases has failed (B), with a mark for the library alone; its page comes from this lane (docs/reviews/SW-8873-moved-loops.md). Now only the hint L-METHOD-SECTION is left out where the two aren't the same.\n\nThe hints L-METHOD-SECTION and L-COMPOSE are quiet where the row round the lambda has more in it than the functions perform (e591eafb8a, e6d7371855); example suite queued. The gap itself stays open: docs/reviews/SW-8873-moved-loops.md has the design, its five equations proved, est. 2.5 h, first a pilot by hand. rule => cases alone proves neither form; with the lambda, rule => cases then Sql.Steps.mapThen (room => cases) (views => cases) does.\n\nOption B started 20:19 on 27 Dec, Opus, est. 150 min (pilot by hand 25 first), stop at 225; lane/SW-8873-move from batch 94.\n\nOption B is built: 50010677fa, read by the orchestrator. Five equations (Std.Effect.translateMap, ForEach, FilterMap, FlatMap, FoldLeft), found by a library-only mark @[loop.moved] (name provisional). Tried only in the second check of a declaration that has failed (further.rs), so nothing accepted changes. Passes now: .view, Room.view, forEach, nested, moved twice; by name 5.7 M steps for Sql.Steps.map (lambda 0.5 M). cases then law: 149 M steps, 13 s. A law whose item isn't proved costs more to refuse: 32 -> 71 M, 34 -> 87 M, 1.5 -> 15.7 M. Orchestrator's call: cases then law doesn't try the moved loop before splitting further, since a proof that passes today would get another term. Model result: Opus, worked, 67 min (est. 150).\n\nExamples suite with soundness on 08c64f048f (with batch 94): 5 of 5. Merged into batch 95. Its check needs: hash_stability::prelude with five new names, the tutorial of the new example.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": [
         "e591eafb8a",
         "e6d7371855",
-        "50010677fa"
+        "50010677fa",
+        "0ed897b1fd",
+        "fa877c3e4f"
       ]
     },
     {
@@ -93889,7 +93901,7 @@
     {
       "id": 8888,
       "title": "When cases fails, the failure that names a part nothing can prove should be reported before one that is only stuck, however the steps fall",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93899,9 +93911,13 @@
       "epic": "diagnostics",
       "body": "From SW-8866, 27 Dec: examples/reject/sql-only-reads-writes.sw has two possible errors. The good one is E-CASES-BUDGET at the first cases, with the note that nothing proves rule {…}, since rule is a variable; the worse is E-CASES at the second cases, only stuck. Which one comes changed with a cheaper search for a law's note (SW-8866), and changes when the trace of cases is on (SW-8889). Runs with the trace on show the last tries of cases near their shared limit of 40,000,000 steps (38,763,762 in 70 tries), so it is close; what tips it isn't known. Choose by what a failure says, not by which try ran out.\n\nFrom SW-8866, 27 Dec: a call that a search opens keeps its value, so whoever comes next has it for less; steps set apart don't undo that. So steps alone can't make this example's error firm: choose by what a failure says.\n\nAlso, by reading: when a later try runs out of the shared 40,000,000, the error still says 'more than 20,000,000 evaluation steps'.\n\n7671702046, read by the orchestrator. The error is chosen once all tries have failed, by a mark (CasesFailure: Unprovable, Open, RanOut), in cases_says.rs; the kind, which callers go by, stays. 'Nothing proves' goes first only where it is certain (settled). Under limits varied by 3 to 6 % the example gives the same error each time. The base also gave the good error at each setting tried, so what fails before is the smaller slow_failures test. Contains SW-8870. Model result: Opus, worked, 95 min (est. 70), 25 of them waiting for builds.\n\nExamples suite with soundness on acd9c3c843 (7671702046 with batch 95 and SW-8870): 5 of 5. Goes into batch 95 with SW-8870, once Overmind's runs of 06b3b58e55 are in.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": [
-        "7671702046"
+        "7671702046",
+        "d9df088d1f",
+        "02d3d5c892",
+        "a2143c3b50",
+        "21881fd660"
       ]
     },
     {
