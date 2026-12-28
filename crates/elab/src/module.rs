@@ -4319,6 +4319,27 @@ impl Elaborator {
         found
     }
 
+    /// The errors for the headers (parameters or universe) of the data types
+    /// `component` that mention one of them: a header may only mention what's
+    /// finished before the group. Each with the item it's about.
+    pub(crate) fn header_uses(&self, component: &[usize]) -> Vec<(usize, Diagnostic)> {
+        let mut found = Vec::new();
+        for &i in component {
+            let mut reported = Vec::new();
+            for dep in &self.unit.module.items[i].deps {
+                if dep.in_header
+                    && dep.speculative.is_none()
+                    && component.contains(&dep.item)
+                    && !reported.contains(&dep.item)
+                {
+                    reported.push(dep.item);
+                    found.push((i, self.mutual_header(i, dep.item, dep.span)));
+                }
+            }
+        }
+        found
+    }
+
     fn check_component(
         &mut self,
         items: &[Item],
@@ -4385,29 +4406,20 @@ impl Elaborator {
             return;
         }
         if component.len() > 1 && kinds.iter().any(|k| *k != Kind::Def) && !all_data {
-            diagnostics.push((first.position, self.mixed_cycle(component)));
+            let found = self.mixed_group(items, component);
+            diagnostics.extend(found.into_iter().map(|(i, d)| {
+                let d = self.explain_lifted(d);
+                (
+                    items[i].position,
+                    self.name_misplaced_core_item(&items[i], d),
+                )
+            }));
             return;
         }
         if component.len() > 1 && all_data {
-            // A header (parameters or universe) may only mention what's
-            // finished before the group.
-            let mut refused = false;
-            for &i in component {
-                let mut reported = Vec::new();
-                for dep in self.unit.module.items[i].deps.clone() {
-                    if dep.in_header
-                        && dep.speculative.is_none()
-                        && self.unit.module.in_current(dep.item)
-                        && !reported.contains(&dep.item)
-                    {
-                        reported.push(dep.item);
-                        diagnostics
-                            .push((items[i].position, self.mutual_header(i, dep.item, dep.span)));
-                        refused = true;
-                    }
-                }
-            }
-            if refused {
+            let refused = self.header_uses(component);
+            if !refused.is_empty() {
+                diagnostics.extend((refused.into_iter()).map(|(i, d)| (items[i].position, d)));
                 return;
             }
             let members: Vec<(Option<usize>, &Decl)> = component
@@ -4557,16 +4569,15 @@ impl Elaborator {
         names.join(", ")
     }
 
-    /// A path of references from `from` to `to`, through the component
-    /// being checked: the items along it, starting with `from` and ending
-    /// with `to`.
-    fn path_within(&self, from: usize, to: usize) -> Vec<usize> {
+    /// A path of references from `from` to `to`, through `component`: the
+    /// items along it, starting with `from` and ending with `to`.
+    fn path_within(&self, component: &[usize], from: usize, to: usize) -> Vec<usize> {
         let mut parent: HashMap<usize, usize> = HashMap::default();
         let mut queue = std::collections::VecDeque::from([from]);
         while let Some(i) = queue.pop_front() {
             for dep in &self.unit.module.items[i].deps {
                 let j = dep.item;
-                if !self.unit.module.in_current(j) || parent.contains_key(&j) || j == from {
+                if !component.contains(&j) || parent.contains_key(&j) || j == from {
                     continue;
                 }
                 parent.insert(j, i);
@@ -4613,7 +4624,7 @@ impl Elaborator {
         let cycle = match back {
             Some(back) => {
                 let mut cycle = vec![first];
-                cycle.extend(self.path_within(back, first));
+                cycle.extend(self.path_within(component, back, first));
                 cycle
             }
             None => vec![first, first],
@@ -4661,7 +4672,7 @@ impl Elaborator {
         let cycle = match back {
             Some(back) => {
                 let mut cycle = vec![first];
-                cycle.extend(self.path_within(back, first));
+                cycle.extend(self.path_within(component, back, first));
                 cycle
             }
             None => vec![first, first],
@@ -4708,17 +4719,17 @@ impl Elaborator {
     }
 
     /// The error for a cycle that mixes data types and definitions, or
-    /// includes an ability.
-    fn mixed_cycle(&self, component: &[usize]) -> Diagnostic {
+    /// includes an ability; `real` if no guess is needed to make it.
+    pub(crate) fn mixed_cycle(&self, component: &[usize], real: bool) -> Diagnostic {
         let items = &self.unit.module.items;
         let first = component[0];
         let back = items[first]
             .deps
             .iter()
-            .find(|d| d.item != first && self.unit.module.in_current(d.item))
+            .find(|d| d.item != first && component.contains(&d.item))
             .map_or(first, |d| d.item);
         let mut cycle = vec![first];
-        cycle.extend(self.path_within(back, first));
+        cycle.extend(self.path_within(component, back, first));
         let names = listed(component.iter().map(|i| &items[*i].name));
         let ability = component.iter().any(|i| items[*i].kind == Kind::Ability);
         let mut d = if ability {
@@ -4745,7 +4756,7 @@ impl Elaborator {
             );
         }
         d = d.with_note(self.describe_path(&cycle));
-        if let Some(note) = self.speculative_note(component) {
+        if !real && let Some(note) = self.speculative_note(component) {
             return d.with_note(note).with_note(
                 "the dependency may be artificial: dot notation can only be resolved once types \
                  are known, so this program may not really be defining a type and a function \
@@ -4789,7 +4800,7 @@ impl Elaborator {
     fn mutual_header(&self, item: usize, other: usize, span: Span) -> Diagnostic {
         let items = &self.unit.module.items;
         let (name, other_name) = (&items[item].name, &items[other].name);
-        let path = self.path_within(other, item);
+        let path = self.path_within(&self.unit.module.current, other, item);
         let mut d = Diagnostic::error(
             "E-MUTUAL-SIGNATURE",
             format!(
@@ -4828,7 +4839,7 @@ impl Elaborator {
             .with_label(span, format!("`{name}` is used here, in its own type"))
             .with_note("a definition's type can only mention definitions that are finished");
         }
-        let path = self.path_within(other, item);
+        let path = self.path_within(&self.unit.module.current, other, item);
         Diagnostic::error(
             "E-MUTUAL-SIGNATURE",
             format!("`{name}`'s type mentions `{other_name}`, which is defined together with it"),

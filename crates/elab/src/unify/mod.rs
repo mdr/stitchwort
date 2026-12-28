@@ -417,7 +417,11 @@ fn sets_aside(g: &Unifier<'_>, level: usize, a: &Value, b: &Value) -> Result<boo
     if g.attempt.waiting.borrow().is_none() || g.attempt.pending.borrow().is_empty() {
         return Ok(false);
     }
-    if !(on_pending(g, level, a)? || on_pending(g, level, b)?) {
+    if !(on_pending(g, level, a)?
+        || on_pending(g, level, b)?
+        || solved_once_filled(g, level, a, b)?
+        || solved_once_filled(g, level, b, a)?)
+    {
         return Ok(false);
     }
     if let Some(w) = g.attempt.waiting.borrow_mut().as_mut() {
@@ -472,6 +476,70 @@ fn on_pending(g: &Unifier<'_>, level: usize, v: &Value) -> Result<bool> {
         }
     }
     Ok(false)
+}
+
+/// Whether `unknown`, an unknown applied to distinct variables, fails to be
+/// solved as `other` only for what the queue's placeholders are applied to:
+/// `?b p a` against `(x: p) → a` whose `a` is written with the placeholder of
+/// `{ proof = x }`, made under a `k => …` that `?b` is outside of
+/// (`Eq.cong (k => ((x: p) => k { proof = x }))`). A placeholder is applied
+/// to every variable in scope and is frozen, so it can't be pruned of `k`;
+/// filled, it is a term that need not mention it (SW-6466).
+///
+/// Nothing else that keeps an unknown from being solved waits: `?f (?g x)`
+/// against a value with a placeholder in it isn't decided by filling that,
+/// and its failure tells the caller to look for `?f` elsewhere first, as an
+/// argument that `byComputing` proves does (SW-6497).
+fn solved_once_filled(
+    g: &Unifier<'_>,
+    level: usize,
+    unknown: &Value,
+    other: &Value,
+) -> Result<bool> {
+    let Value::Neutral(Head::Meta(m), spine) = force(g, unknown.clone())? else {
+        return Ok(false);
+    };
+    if frozen(g, m) {
+        return Ok(false);
+    }
+    let mut scope = Vec::new();
+    for elim in &spine {
+        let Elim::App(arg, _) = elim else {
+            return Ok(false);
+        };
+        match force(g, arg.clone())? {
+            Value::Neutral(Head::Var(l, _, _), s) if s.is_empty() && !scope.contains(&l) => {
+                scope.push(l);
+            }
+            _ => return Ok(false),
+        }
+    }
+    let Some(other) = quote_at_most(g, level, other, KNOWN_CAP)? else {
+        return Ok(false);
+    };
+    // `subterms` visits a placeholder's arguments straight after it.
+    let mut within_placeholders = false;
+    let mut subterms = other.subterms();
+    while let Some((t, under)) = subterms.next() {
+        let escapes = |t: &Term, under: usize| match t {
+            Term::Var(ix) | Term::Case(ix, ..) | Term::NumCase(ix, ..) if *ix >= under => {
+                !scope.contains(&(level - 1 - (ix - under)))
+            }
+            _ => false,
+        };
+        match t.spine().0 {
+            Term::Meta(p) if pending(g, *p) && frozen(g, *p) => {
+                within_placeholders |= t.subterms().any(|(t, inner)| escapes(t, under + inner));
+                for _ in 1..t.subterms().count() {
+                    subterms.next();
+                }
+            }
+            Term::Meta(n) if *n == m => return Ok(false),
+            _ if escapes(t, under) => return Ok(false),
+            _ => {}
+        }
+    }
+    Ok(within_placeholders)
 }
 
 /// Whether `v` is a call stuck on an unknown the queue still has to

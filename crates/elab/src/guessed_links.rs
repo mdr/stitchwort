@@ -27,6 +27,12 @@
 //! tried if it is refused: so whether a guess joins two definitions changes
 //! nothing about those that check together.
 //!
+//! Data types and definitions are never checked together, so a group with
+//! both is checked in parts at once ([`Elaborator::mixed_group`]): the types
+//! that surely use each other are one part, checked as a group of types. A
+//! part that has both, by links that are no guess or that the check of a
+//! part found, is refused.
+//!
 //! Untrusted: the kernel admits a definition only when all it refers to is
 //! finished or in its own group (`admissible`), and decides termination from
 //! the submitted bodies.
@@ -36,7 +42,7 @@ use std::cell::{Cell, RefCell};
 use stitchwort_syntax::ast::Decl;
 use stitchwort_syntax::{Diagnostic, Kind, Severity};
 
-use crate::module::Item;
+use crate::module::{Item, Kind as ItemKind};
 use crate::{Elaborator, undo};
 
 /// How the check of a component as one group went, and of its parts, in the
@@ -113,6 +119,37 @@ impl Elaborator {
         }
     }
 
+    /// Checks the component `component`, which has data types and definitions
+    /// in it, in the parts it really has ([the module](self)). The
+    /// diagnostics, each with the item it's about.
+    pub(crate) fn mixed_group(
+        &mut self,
+        items: &[Item],
+        component: &[usize],
+    ) -> Vec<(usize, Diagnostic)> {
+        let info = &self.unit.module;
+        let splits = (component.iter()).all(|i| {
+            let item = &info.items[*i];
+            matches!(item.kind, ItemKind::Data | ItemKind::Def)
+                && !item.synonym
+                && !info.marked.contains_key(i)
+                && !matches!(items[*i].decl, Decl::Rules { .. })
+        });
+        if !splits {
+            return vec![(component[0], self.mixed_cycle(component, false))];
+        }
+        let members: Vec<(usize, &Decl, &[Decl])> = (component.iter())
+            .map(|&i| (i, items[i].decl, items[i].equations))
+            .collect();
+        let (sure, guessed) = self.links_within(component);
+        self.ensure_named_times(&members);
+        self.unit.module.parts.checking = true;
+        let found = self.checked_in_parts(items, &members, sure, guessed);
+        self.unit.module.parts.checking = false;
+        self.unit.module.parts.asked.take();
+        found
+    }
+
     /// Checks `members` in parts, given the links between them, by place in
     /// `members`: those they surely have, and those that are guesses.
     fn checked_in_parts(
@@ -142,7 +179,15 @@ impl Elaborator {
                 }
                 let own: Vec<_> = part.iter().map(|&i| members[i]).collect();
                 let own_items: Vec<usize> = own.iter().map(|m| m.0).collect();
-                let refused = self.signature_uses(items, &own_items);
+                let types = (own_items.iter())
+                    .filter(|i| self.unit.module.items[**i].kind == ItemKind::Data)
+                    .count();
+                let refused = match types {
+                    0 => self.signature_uses(items, &own_items),
+                    1 if part.len() == 1 => Vec::new(),
+                    _ if types == part.len() => self.header_uses(&own_items),
+                    _ => vec![(own_items[0], self.mixed_cycle(&own_items, true))],
+                };
                 if !refused.is_empty() {
                     out.extend(refused);
                     return out;
@@ -153,7 +198,10 @@ impl Elaborator {
                         .any(|links| links[part[0]].contains(&part[0]));
                 let start = self.mark_within();
                 self.unit.module.parts.asked.take();
-                let found = self.group(&own, recursive);
+                let found = match types {
+                    0 => self.group(&own, recursive),
+                    _ => self.types_part(&own),
+                };
                 let asked: Vec<usize> = (self.unit.module.parts.asked.take().iter())
                     .filter_map(|item| members.iter().position(|m| m.0 == *item))
                     .filter(|place| !part.contains(place))
@@ -187,6 +235,19 @@ impl Elaborator {
                 return out;
             }
         }
+        out
+    }
+
+    /// Checks the data types `own`, a part, as the group they are.
+    fn types_part(&mut self, own: &[(usize, &Decl, &[Decl])]) -> Vec<(usize, Diagnostic)> {
+        let types: Vec<(Option<usize>, &Decl)> = own.iter().map(|m| (Some(m.0), m.1)).collect();
+        let first = own[0].0;
+        let found = self.data_group(&types);
+        let mut out: Vec<(usize, Diagnostic)> = (self.unit.warnings.drain(..))
+            .chain(self.attempt.lambda_warnings.take())
+            .map(|w| (first, w))
+            .collect();
+        out.extend((found.into_iter()).map(|(i, d)| (i.unwrap_or(first), d)));
         out
     }
 

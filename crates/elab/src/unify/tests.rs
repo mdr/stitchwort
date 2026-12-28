@@ -1778,6 +1778,36 @@ fn only_pending_unknowns_make_a_comparison_wait() {
     ));
 }
 
+/// An unknown that can't be solved only because a placeholder is applied to
+/// a variable out of its scope waits for that placeholder; one that can't be
+/// solved for another reason doesn't (SW-6466, SW-6497).
+#[test]
+fn an_unknown_waits_only_for_what_a_placeholder_is_applied_to() {
+    let fresh = Fresh::default();
+    let g = &fresh.unifier();
+    let (p, placeholder) = meta(g, &[0, 1]);
+    g.store.mirrors.set(p, None, None);
+    let pending = pending_of(&[p]);
+    let answer = |a: &Value, b: &Value| unify_waiting(g, 2, a, b, &pending).unwrap();
+    let (m, unknown) = meta(g, &[0]);
+    // `?m x` against `?p x y = x`: `y` is only an argument of `?p`.
+    let inside = eq(placeholder.clone(), Value::var_unmarked(0));
+    assert!(matches!(answer(&unknown, &inside), Answer::Blocked(_)));
+    assert!(matches!(answer(&inside, &unknown), Answer::Blocked(_)));
+    // `?p x y = y` mentions `y` whatever `?p` is.
+    let outside = eq(placeholder.clone(), Value::var_unmarked(1));
+    assert!(matches!(answer(&unknown, &outside), Answer::No));
+    // `?p x y = ?m x` mentions `?m` itself.
+    let itself = eq(placeholder, unknown.clone());
+    assert!(matches!(answer(&unknown, &itself), Answer::No));
+    // `?f (?g x)` isn't an unknown applied to variables.
+    let (f, _) = meta(g, &[]);
+    let argument = Elim::App(unknown.clone(), Icit::Explicit);
+    let nested = Value::Neutral(Head::Meta(f), std::iter::once(argument).collect());
+    assert!(matches!(answer(&nested, &inside), Answer::No));
+    assert!(g.meta_solution(m).is_none() && g.meta_solution(p).is_none());
+}
+
 /// Stage 6: a comparison nested in a pair answers for itself, so it is
 /// the outer pair that waits: `unify` inside `unify_waiting` sets nothing
 /// aside, and leaves the waiting state as it found it.
