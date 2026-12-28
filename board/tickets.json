@@ -74952,7 +74952,7 @@
     {
       "id": 7822,
       "title": "Std's seven hand-written equality instances could be derived or share one key-based helper",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -74963,7 +74963,11 @@
       "body": "Found while building D4187 (derived == for types with checked fields).\n\n28 Dec: DecEq.byKey exists and each of the seven becomes one line (docs/reviews/SW-7822-instances-by-key.patch.txt); the whole library checks. Orchestrator's call: do it, in a lane that builds: Bytes.decEq, Bytes.find, Bytes.startsWith and Crypto.sameBytes must be pinned again in crates/rt/src/natives.rs, 1,384 hashes move, goals show x.value == y.value. One message says y.value.equal y.value where it said y == y: see whether that can stay as it was. Rat is an eighth.\n\ne20a4ac493, in batch 100, reviewed. Array, Byte, Fin, Mod, SafeInt, SafeNat, Vec; Rat keeps its own (a pair as key is over twice as slow). Four natives pinned again: only the Byte instance they use moved, its test is the same. Model result: Opus, worked, 58 min (est. 40).",
       "created": "2026-12-24",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "f8fb0887aa",
+        "e20a4ac493",
+        "84f7314736"
+      ]
     },
     {
       "id": 7823,
@@ -91668,7 +91672,7 @@
     {
       "id": 8765,
       "title": "A receiver that doesn't fit the goal: the error shows Few (xs.filter (x => _c.holds x)) with an unsolved _c, and not the list that clashes",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91679,7 +91683,9 @@
       "body": "From SW-8754, shape 17, 27 Dec. By name, Few.kept few ..., the message shows ys.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "bd5c94c11f"
+      ]
     },
     {
       "id": 8766,
@@ -91989,7 +91995,7 @@
     {
       "id": 8782,
       "title": "MetaStore::restore leaves what an undone attempt wrote (a fallback; by reading, a recorded type and instance too) when no unknown was made after the mark",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92000,7 +92006,9 @@
       "body": "From SW-8755 and its review, 27 Dec. Shown by a throwaway test, scratchpad keep-8755/undo-with-throwaway-test.rs. Mending it could refuse programs accepted today: see SW-8774, Matt's.\n\nLane started 06:10 28 Dec with SW-8756, SW-8775, SW-8804 and SW-8765, Opus, est. 90 min\n\nIn batch 100. The subject of an older unknown is undone; the fallback is D4252's. Model result (with 8756, 8804, 8765; 8775 written up): Opus, worked, 102 + 5 min (est. 90), five snapshots missed at first.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "13f9ef4dee"
+      ]
     },
     {
       "id": 8783,
@@ -92394,7 +92402,7 @@
     {
       "id": 8804,
       "title": "E-AMBIGUOUS for two imported extension functions (dot.rs, about line 2027) may advise a full name that isn't found beside a type named like the project; and where a law carries a proof over, the useful note comes last of six, after advice that doesn't help there",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92405,7 +92413,10 @@
       "body": "From SW-8790, 27 Dec; the first not tried.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "db1e5a6270",
+        "453e0c6e31"
+      ]
     },
     {
       "id": 8805,
@@ -93055,7 +93066,7 @@
     {
       "id": 8840,
       "title": "In the editor an error in nested dot calls still doubles with each level: 7.7 M steps at 12 levels against 0.75 M in check",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93066,12 +93077,15 @@
       "body": "From SW-8780, 27 Dec: with navigation on, a receiver that fails leaves pending_refs and pending_local_types, so its error isn't kept (undo.rs, left_only_warnings). References can be kept as warnings are; types may mention unknowns that the undo drops, so they'd be printed first. At 4 levels it costs a fifth more. Test: steps with check --index, and hover and go-to-definition on the failing line.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "ea9f6f7fb6",
+        "cd7cec17cf"
+      ]
     },
     {
       "id": 8841,
       "title": "An error in calls nested in lambdas, lf (xs.map (x => (..).length)), is very dear: 409,280 steps at 2 levels, no verdict in a minute at 4",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93082,7 +93096,12 @@
       "body": "From SW-8780, 27 Dec: other retries fire there, lambda_late and propagate_failed.\n\nLane started 05:45 28 Dec with SW-8840 and SW-8901, Opus, est. 90 min\n\ndba41cd6be, in batch 100, reviewed; example suite 5 of 5 on it. A failing lambda's or receiver's error is kept and given again only where exactly the same is asked; no success is kept. 8 levels: not done in 60 s before, 187,909 steps now. Model result (with SW-8840, SW-8901): Opus, worked, 110 min (est. 90).",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "94ce536c12",
+        "dba41cd6be",
+        "ea9f6f7fb6",
+        "814ea79bc0"
+      ]
     },
     {
       "id": 8842,
@@ -94191,7 +94210,7 @@
     {
       "id": 8901,
       "title": "Small finds of SW-8823: arms after one that ran out are never checked (no steps are left); a first arm that is wrong can fix the type of a match with no expected type, so the right arms are blamed",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94202,7 +94221,11 @@
       "body": "From SW-8823's lane, 27 Dec.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "195e6cd505",
+        "ea9f6f7fb6",
+        "42991a4379"
+      ]
     },
     {
       "id": 8902,
@@ -94746,7 +94769,7 @@
     {
       "id": 8932,
       "title": "After a wrong let value the lines below aren't checked, so their mistakes go untold: the largest gap left in task wrong-arms",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94757,12 +94780,16 @@
       "body": "From SW-8920's lane, 28 Dec: of 6,843 mistakes 917 are still untold with mistakes in conditions too; in the worst definitions read, most are behind a wrong let. The way: the last look of both_branches.rs goes on with the name's type where it is written or known, and says nothing that hangs on the value or on an unknown type. Also an if line with a wrong condition tells only the condition.\n\nLane started 05:58 28 Dec with SW-8933, Opus, est. 90 min, on SW-8920's branch\n\nIn batch 100, reviewed. Mistakes below a wrong let, an if line with a wrong condition, and in an arm compared with a wrong one's type are told: of 6,843 made-up mistakes 260 go untold, 901 before; no right line blamed; everything new runs only after a failure. My example suite: one more snapshot, a true second mistake, recorded. Model result (with 8933): Opus, worked, 142 min (est. 90).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "4d5fabc6e5",
+        "f8fb0887aa",
+        "7f7c300e72"
+      ]
     },
     {
       "id": 8933,
       "title": "A right guard k if k < 3 => 1 in a performing match nested in an argument is blamed: a condition after a pattern can't perform operations",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94773,7 +94800,9 @@
       "body": "From SW-8920's lane, 28 Dec; old. a2 in keep-8920/typed2.sw (scratchpad). Also: behind a wrong guard a right arm is compared with a wrong arm's type where no other check contradicts it (task wrong-arms, seed 5361), so that one error is told twice on its line.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "dd8af98b00"
+      ]
     },
     {
       "id": 8934,
@@ -94930,7 +94959,7 @@
     {
       "id": 8943,
       "title": "The fields of Ctx that a kept error must be compared by are not checked by the compiler: take Ctx apart field by field in known_arms::around, as modes does with Decl",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94941,7 +94970,10 @@
       "body": "From SW-8841's report. known_arms keeps the errors of arms, lambdas and receivers and gives them again where the same is asked. A new field of Ctx that changes errors, and isn't compared, would give a wrong error or refuse a right program. modes(cx) takes Decl apart without a .., so a new field doesn't compile until somebody decides; do the same for Ctx.\n\nIn batch 100, reviewed: only makes the comparison stricter. 12 fields an error can depend on weren't compared; now every field of Ctx is named, so a new one won't compile until decided on. No program was found that showed a wrong error. Model result: Opus, worked, 67 min (est. 40).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "17dcf9d52f",
+        "535f4c1dd9"
+      ]
     },
     {
       "id": 8944,
@@ -95154,7 +95186,7 @@
     {
       "id": 8957,
       "title": "A wrong proof gets another error when the library comes from the cache: cases-then-moved-loop-item-open.sw, E-CASES-BUDGET cold, E-CASES warm, new in batch 100",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95165,7 +95197,10 @@
       "body": "Found by batch 100's check, 28 Dec. Batches 98 and 99 give E-CASES-BUDGET both ways. Whether a right program can be refused by it isn't known. Batch 100 waits for the cause.\n\n1ae7228ace and 195e6cd505, in batch 100, reviewed. Two old faults: two memos (performs, result_heads) charged their steps to whoever filled them first, and known_arms::taken was stopped at 0, which the library's steps hid when it was checked in the run. And batch 100's look at the arms after one that ran out (SW-8901) was also made at a cases' own alternatives, where its notes weren't undone. The example's wrong proof takes 250 M steps again, 674 M in batch 100. No right program was found that it refused. Overmind's small program led to it. Model result: Opus, worked, 71 min (est. 45).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "195e6cd505",
+        "1ae7228ace"
+      ]
     },
     {
       "id": 8958,
