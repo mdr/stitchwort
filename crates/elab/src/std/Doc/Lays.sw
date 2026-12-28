@@ -140,6 +140,7 @@ def Doc.Proofs.Lays (doc: Doc) (indent: Nat) (place: Place) (trace: List Event) 
     | Nest more inner => Lays inner (indent + more) place trace next
     | Align inner => AlignHolds indent place (column => Lays inner column place trace next)
     | AlignInset inner => AlignHolds (indent + 2) place (column => Lays inner column place trace next)
+    | FromLine slack inner => Lays inner (deeperLine slack indent (place.lineFrom indent)) place trace next
     | Displaced inner => DisplacedHolds indent place (column start => Lays inner column start trace next)
     | Group inner _ | NarrowGroup _ inner _ | IdGroup _ inner _ => Lays inner indent place trace next
     | IfBroken _ broken flat => Lays broken indent place trace next ∧ Lays flat indent place trace next
@@ -298,6 +299,8 @@ theorem Doc.Proofs.laysWeaker ∀ (doc: Doc) (indent: Nat) (place: Place) (trace
     | LineStartHere, lays => herePutsWeaker indent place trace strong weak implies lays
     | Mark _ | CloserLine _, lays => implies _ _ lays
     | Nest more inner, lays => laysWeaker inner (indent + more) place trace strong weak implies lays
+    | FromLine slack inner, lays =>
+      laysWeaker inner (deeperLine slack indent (place.lineFrom indent)) place trace strong weak implies lays
     | Align inner, lays =>
       match place, lays with
         | AtStart at carry, lays => laysWeaker inner indent (AtStart at carry) trace strong weak implies lays
@@ -901,6 +904,8 @@ theorem Doc.Proofs.laysPuts ∀ (doc: Doc) (indent: Nat) (place: Place) (laid pr
     | Mark key, lays => onward _ _ _ (carryTracks place (place.carry.mark key place.indent) laid printed tracks) lays
     | CloserLine key, lays => onward _ _ _ (closerTracks place key indent laid printed tracks) lays
     | Nest more inner, lays => laysPuts inner (indent + more) place laid printed next put onward tracks lays
+    | FromLine slack inner, lays =>
+      laysPuts inner (deeperLine slack indent (place.lineFrom indent)) place laid printed next put onward tracks lays
     | Align inner, lays =>
       match place, tracks, lays with
         | AtStart at carry, tracks, lays =>

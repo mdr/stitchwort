@@ -226,7 +226,7 @@ theorem plainDefSteps ∀ (keyword: Comments) (name: Word) (colon: Comments) (re
       (Fits True Free)
       ([Free, Free, Free] ++ result.spacing False ++ [Free] ++ value.spacing False)
       (Ends value.trails) :=
-  let start: Around := { before = False, hoisted = True, item = False, at = 0, inArm = False }
+  let start: Around := { before = False, hoisted = True, item = False, at = 0, site = Site.header }
   let keywordWord := fixedWord "def" keyword
   let colonWord := fixedWord ":" colon
   let assign := fixedWord ":=" colonEq
@@ -274,7 +274,7 @@ theorem plainDefSteps ∀ (keyword: Comments) (name: Word) (colon: Comments) (re
           (Ends True)
           colonSteps
           (typedSteps colonWord.trails typeDoc (result.spacing False) typeSteps)))
-  let around := start.next assign.trails (4 + result.size)
+  let around := (start.next assign.trails (4 + result.size)).body value
   let body := bodyAfter value assign around
   let (belowSteps, choiceSteps) :=
     bodySteps value assign around valueWithin valueShaped valueLexical valueJoins (elements value)

@@ -92,7 +92,9 @@ def DeclElements (kinds: Text → Tok): Decl → Prop
       header.colon.after.isSome
       trails
       (startFor header.result.noted))
-      ∧ BodyLays kinds value (declStart.next colonEq.after.isSome (4 + header.result.size)) colonEq.after.isSome
+      ∧ BodyLays kinds value
+        ((declStart.next colonEq.after.isSome (4 + header.result.size)).body value)
+        colonEq.after.isSome
   | _ => False
 
 --| `DeclHangs` from the tree facts and `DeclElements`: the trailing comments from `sound` (`trailsOfSound`), the
@@ -191,14 +193,14 @@ theorem appFromHug ∀ (kinds: Text → Tok) (id keep: Nat) (between betweenFron
 --| A call's hug (`appDocs`') hangs as its function's element, given its arguments' facts.
 theorem appDocsHug ∀ (kinds: Text → Tok) (head argument: Expr) (rest: List Expr) (around: Around) (indent column: Nat)
     (headHangs: ElHangs kinds (head.el around) indent column False head.trails wordStart)
-    (facts: ArgsHang kinds around.inArm head (around.at + head.size) [argument, ..rest]) (opened: Doc)
+    (facts: ArgsHang kinds around.site head (around.at + head.size) [argument, ..rest]) (opened: Doc)
     (same: (appDocs head [argument, ..rest] around).hug = Some opened):
     ElHangs kinds opened indent column False (lastArg argument rest).trails wordStart :=
-  let docs := argumentDocs around.inArm head (around.at + head.size) [argument, ..rest]
+  let docs := argumentDocs around.site head (around.at + head.size) [argument, ..rest]
   let hug := (docs.snd.getOrElse (Nothing, None)).snd
   let trails := (lastArg argument rest).trails
   let (fronted, chain, _, hugs) :=
-    argumentDocsHang kinds around.inArm head
+    argumentDocsHang kinds around.site head
       (around.at + head.size)
       argument
       rest

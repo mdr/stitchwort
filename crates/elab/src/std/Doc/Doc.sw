@@ -37,6 +37,12 @@ type Doc =
   --| followed by a line at its block's column ends the block instead of
   --| continuing the sequence.
   | AlignInset (inner: Doc)
+  --| The contents, with line breaks indented to the line this starts on, if
+  --| that line is more than `slack` columns right of the indentation in
+  --| force. A block puts its first line there, and a later line left of it
+  --| would end the block: the `else` of an `if` that starts one, or a
+  --| `calc`'s steps, which are written 2 further in.
+  | FromLine (slack: Nat) (inner: Doc)
   --| An element a comment moves to a line of its own: its continuation
   --| lines are indented from where its first line lands, not from the
   --| construct that holds it, since a line left of that first line would
@@ -143,7 +149,8 @@ def Doc.forcesBreak: Doc → Bool
   | HardLine | LineStart | LineStartHere | CloserLine _ | BreakParent | OneLineBelow _ => True
   | Group _ hard | NarrowGroup _ _ hard | IdGroup _ _ hard => hard
   | IfBroken _ broken flat => broken.forcesBreak && flat.forcesBreak
-  | Nest _ inner | Align inner | AlignInset inner | Displaced inner | Flatten inner => inner.forcesBreak
+  | Nest _ inner | Align inner | AlignInset inner | FromLine _ inner | Displaced inner | Flatten inner =>
+    inner.forcesBreak
   | Concat docs | Fill docs => Doc.anyForcesBreak docs
   | Choice options => Doc.allForceBreak options
   | _ => False
@@ -166,6 +173,7 @@ def Doc.size: Doc → Nat
       NarrowGroup _ inner _ |
       Align inner |
       AlignInset inner |
+      FromLine _ inner |
       Displaced inner |
       IdGroup _ inner _ => 1 + inner.size
   | IfBroken _ broken flat => 1 + broken.size + flat.size

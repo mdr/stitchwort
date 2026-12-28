@@ -1200,10 +1200,11 @@ theorem itemTrails ∀ (seen: List Word) [item: Expr] [edge: Edge]
 --|
 --| Proof idea: Induction on the items; each line break leaves no token on the line, so the item may start there, and
 --| the words seen so far end with a comment exactly when the last item does (`seenAppend`).
-theorem brokenRestPasses ∀ (kinds: Text → Tok) (seen: List Word) (items: List Expr) (bare arm before: Bool) (at: Nat)
+theorem brokenRestPasses ∀ (kinds: Text → Tok) (seen: List Word) (items: List Expr) (bare: Bool) (site: Site)
+    (before: Bool) (at: Nat)
     (each: EachEl kinds items):
     PassesAll kinds
-      (brokenItems bare arm False before at items)
+      (brokenItems bare site False before at items)
       (Ended (trailsBack seen.reverse))
       (Ended (trailsBack (seen ++ itemsWords items).reverse)) :=
   match items, each with
@@ -1214,14 +1215,14 @@ theorem brokenRestPasses ∀ (kinds: Text → Tok) (seen: List Word) (items: Lis
       passesTwo
         (passesLine kinds (trailsBack seen.reverse))
         (passesFrom
-          (passesTo (passes (firstAround bare arm before at)) (edge ended => itemTrails seen ended))
+          (passesTo (passes (firstAround bare site before at)) (edge ended => itemTrails seen ended))
           (edge gapped => gappedReadyTrue kinds (trailsBack seen.reverse) item.lead.text gapped))
     | [item, second, ..more], (passes, rest) =>
       passesCons
         (passesLine kinds (trailsBack seen.reverse))
         (passesCons
           (passesFrom
-            (passesTo (passes (firstAround bare arm before at)) (edge ended =>
+            (passesTo (passes (firstAround bare site before at)) (edge ended =>
               endedWeaker item.trails _ (seenAppend seen item.words) edge ended))
             (edge gapped => gappedReadyTrue kinds (trailsBack seen.reverse) item.lead.text gapped))
           (passesCons
@@ -1231,7 +1232,7 @@ theorem brokenRestPasses ∀ (kinds: Text → Tok) (seen: List Word) (items: Lis
                 (seen ++ item.words)
                 [second, ..more]
                 False
-                arm
+                site
                 item.trails
                 (at + item.size)
                 rest)))
@@ -1240,11 +1241,12 @@ theorem openTrails ∀ (open: Word) (closer: isCloserText open.text = False): tr
   rewrite closer, Bool.orFalse open.trails
 
 --| A broken bracket's items: the first on a line of its own after the opener, the rest after commas.
-theorem brokenPasses ∀ (kinds: Text → Tok) (open: Word) (items: List Expr) (bare arm before: Bool) (at: Nat)
+theorem brokenPasses ∀ (kinds: Text → Tok) (open: Word) (items: List Expr) (bare: Bool) (site: Site)
+    (before: Bool) (at: Nat)
     (notCloser: isCloserText open.text = False)
     (each: EachEl kinds items):
     PassesAll kinds
-      (brokenItems bare arm True before at items)
+      (brokenItems bare site True before at items)
       (Free kinds open.trails)
       (Ended (trailsBack ([open] ++ itemsWords items).reverse)) :=
   match items, each with
@@ -1254,14 +1256,14 @@ theorem brokenPasses ∀ (kinds: Text → Tok) (open: Word) (items: List Expr) (
       passesTwo
         (passesSoft kinds (Free kinds open.trails) (Free kinds open.trails) (edge free => free) byComputing)
         (passesFrom
-          (passesTo (passes (firstAround bare arm before at)) (edge ended => itemTrails [open] ended))
+          (passesTo (passes (firstAround bare site before at)) (edge ended => itemTrails [open] ended))
           (edge free => freeReadyTrue kinds open.trails item.lead.text edge free))
     | [item, second, ..more], (passes, rest) =>
       passesCons
         (passesSoft kinds (Free kinds open.trails) (Free kinds open.trails) (edge free => free) byComputing)
         (passesCons
           (passesFrom
-            (passesTo (passes (firstAround bare arm before at)) (edge ended =>
+            (passesTo (passes (firstAround bare site before at)) (edge ended =>
               endedWeaker item.trails _ (seenAppend [open] item.words) edge ended))
             (edge free => freeReadyTrue kinds open.trails item.lead.text edge free))
           (passesCons
@@ -1271,7 +1273,7 @@ theorem brokenPasses ∀ (kinds: Text → Tok) (open: Word) (items: List Expr) (
                 ([open] ++ item.words)
                 [second, ..more]
                 False
-                arm
+                site
                 item.trails
                 (at + item.size)
                 rest)))
@@ -1279,17 +1281,17 @@ theorem brokenPasses ∀ (kinds: Text → Tok) (open: Word) (items: List Expr) (
 --| A filled list's cells after the first, each after a space or a line break.
 --|
 --| Proof idea: Induction on the items, as `brokenRestPasses`, with `SepsJoin`'s separator before each cell.
-theorem sepsCellsJoin ∀ (kinds: Text → Tok) (seen: List Word) (items: List Expr) (arm before: Bool) (at: Nat)
+theorem sepsCellsJoin ∀ (kinds: Text → Tok) (seen: List Word) (items: List Expr) (site: Site) (before: Bool) (at: Nat)
     (each: EachEl kinds items)
     (edge: Edge) (next: Edge → Prop)
     (ended: Ended (trailsBack seen.reverse) edge)
     (after: ∀ (left: Edge) => Ended (trailsBack (seen ++ itemsWords items).reverse) left → next left):
-    SepsJoin (Follows kinds) (cells False arm before at items) edge next :=
+    SepsJoin (Follows kinds) (cells False site before at items) edge next :=
   match items, each with
     | [], _ => after edge (rewrite List.appendNil seen then ended)
     | [item], (passes, _) => passesLine kinds (trailsBack seen.reverse) edge _ ended (middle gapped =>
       passes
-        (firstAround False arm before at)
+        (firstAround False site before at)
         middle _
         (gappedReadyTrue kinds (trailsBack seen.reverse) item.lead.text gapped)
         (left itemEnded => after left (itemTrails seen itemEnded)))
@@ -1298,7 +1300,7 @@ theorem sepsCellsJoin ∀ (kinds: Text → Tok) (seen: List Word) (items: List E
         passesConcat
           (passesTwo
             (passesFrom
-              (passesTo (passes (firstAround False arm before at)) (edge ended =>
+              (passesTo (passes (firstAround False site before at)) (edge ended =>
                 endedWeaker item.trails _ (seenAppend seen item.words) edge ended))
               (edge gapped => gappedReadyTrue kinds (trailsBack seen.reverse) item.lead.text gapped))
             (commaPasses kinds (trailsBack (seen ++ item.words).reverse)))
@@ -1308,7 +1310,7 @@ theorem sepsCellsJoin ∀ (kinds: Text → Tok) (seen: List Word) (items: List E
             sepsCellsJoin kinds
               (seen ++ item.words)
               [second, ..more]
-              arm
+              site
               item.trails
               (at + item.size)
               rest
@@ -1321,11 +1323,12 @@ theorem sepsCellsJoin ∀ (kinds: Text → Tok) (seen: List Word) (items: List E
                     lastEnded))))
 
 --| A filled list's cells: the first after the opener, each later one after a space or a line break.
-theorem cellsPasses ∀ (kinds: Text → Tok) (open: Word) (items: List Expr) (bare arm before: Bool) (at: Nat)
+theorem cellsPasses ∀ (kinds: Text → Tok) (open: Word) (items: List Expr) (bare: Bool) (site: Site)
+    (before: Bool) (at: Nat)
     (notCloser: isCloserText open.text = False)
     (each: EachEl kinds items):
     Passes kinds
-      (Fill (cells bare arm before at items))
+      (Fill (cells bare site before at items))
       (Free kinds open.trails)
       (Ended (trailsBack ([open] ++ itemsWords items).reverse)) :=
   edge next free after =>
@@ -1334,7 +1337,7 @@ theorem cellsPasses ∀ (kinds: Text → Tok) (open: Word) (items: List Expr) (b
         after edge (rewrite List.appendNil [open], openTrails open notCloser then freeEnded kinds open.trails edge free)
       | [item], (passes, _) =>
         passes
-          (firstAround bare arm before at)
+          (firstAround bare site before at)
           edge _
           (freeReadyTrue kinds open.trails item.lead.text edge free)
           (left ended => after left (itemTrails [open] ended))
@@ -1342,7 +1345,7 @@ theorem cellsPasses ∀ (kinds: Text → Tok) (open: Word) (items: List Expr) (b
         passesConcat
           (passesTwo
             (passesFrom
-              (passesTo (passes (firstAround bare arm before at)) (edge ended =>
+              (passesTo (passes (firstAround bare site before at)) (edge ended =>
                 endedWeaker item.trails _ (seenAppend [open] item.words) edge ended))
               (edge free => freeReadyTrue kinds open.trails item.lead.text edge free))
             (commaPasses kinds (trailsBack ([open] ++ item.words).reverse)))
@@ -1352,7 +1355,7 @@ theorem cellsPasses ∀ (kinds: Text → Tok) (open: Word) (items: List Expr) (b
             sepsCellsJoin kinds
               ([open] ++ item.words)
               [second, ..more]
-              arm
+              site
               item.trails
               (at + item.size)
               rest
@@ -1417,7 +1420,7 @@ theorem bracketContentPasses ∀ (kinds: Text → Tok) (list: Bool) (open: Word)
       (closerEnds kinds [open, ..itemsWords items] close closeAround around.at closer byComputing (before =>
         rewrite beforeCloseIs open items close at before then before))
       (edge ended => rewrite beforeCloseIs open items close then ended)
-  let broken := brokenItems (list && items.all Expr.plainItem) around.inArm True open.trails (around.at + 1) items
+  let broken := brokenItems (list && items.all Expr.plainItem) around.site True open.trails (around.at + 1) items
   let brokenPass: PassesAll kinds
     [open.opening around close, Nest 2 (Doc.concat broken), SoftLine, close.leaf closeAround around.at]
     (Ready kinds True open.text)
@@ -1427,7 +1430,7 @@ theorem bracketContentPasses ∀ (kinds: Text → Tok) (list: Bool) (open: Word)
         (passesConcat
           (brokenPasses kinds open items
             (list && items.all Expr.plainItem)
-            around.inArm
+            around.site
             open.trails
             (around.at + 1)
             notCloser
@@ -1445,7 +1448,7 @@ theorem bracketContentPasses ∀ (kinds: Text → Tok) (list: Bool) (open: Word)
         match filled: list && !whole.holdsTrailingComment && items.all Expr.plainItem with
           | True =>
             let fill :=
-              Nest 2 (Fill (cells (list && items.all Expr.plainItem) around.inArm open.trails (around.at + 1) items))
+              Nest 2 (Fill (cells (list && items.all Expr.plainItem) around.site open.trails (around.at + 1) items))
             passesConcat
               [docs := [open.opening around close, fill, close.leaf closeAround around.at]]
               (passesCons prefixPass
@@ -1453,7 +1456,7 @@ theorem bracketContentPasses ∀ (kinds: Text → Tok) (list: Bool) (open: Word)
                   (passesNest 2
                     (cellsPasses kinds open items
                       (list && items.all Expr.plainItem)
-                      around.inArm
+                      around.site
                       open.trails
                       (around.at + 1)
                       notCloser
@@ -1765,7 +1768,7 @@ theorem lastArgumentPasses ∀ (kinds: Text → Tok) (argument: Expr) (around: A
 --| hug passes as it does; and one document before the last for each argument but one.
 --|
 --| Proof idea: Induction on the arguments (`argumentDocsConsTest`), the words seen so far growing by each argument's.
-theorem argumentsSeq ∀ (kinds: Text → Tok) (arm: Bool) (previous: Expr) (at: Nat)
+theorem argumentsSeq ∀ (kinds: Text → Tok) (site: Site) (previous: Expr) (at: Nat)
     (arguments: List Expr) (seen: List Word)
     (filled: arguments ≠ [])
     (within: allWithin1 arguments = True)
@@ -1773,17 +1776,17 @@ theorem argumentsSeq ∀ (kinds: Text → Tok) (arm: Bool) (previous: Expr) (at:
     PassesSeq kinds
       (Gapped True)
       (Ended (trailsBack (seen ++ itemsWords arguments).reverse))
-      ((argumentDocs arm previous at arguments).fst
-        ++ [((argumentDocs arm previous at arguments).snd.getOrElse (Nothing, None)).fst])
+      ((argumentDocs site previous at arguments).fst
+        ++ [((argumentDocs site previous at arguments).snd.getOrElse (Nothing, None)).fst])
       ∧ HugPasses kinds
-        ((argumentDocs arm previous at arguments).snd.getOrElse (Nothing, None)).snd
+        ((argumentDocs site previous at arguments).snd.getOrElse (Nothing, None)).snd
         (Gapped True)
         (Ended (trailsBack (seen ++ itemsWords arguments).reverse))
-      ∧ (argumentDocs arm previous at arguments).fst.length + 1 = arguments.length :=
+      ∧ (argumentDocs site previous at arguments).fst.length + 1 = arguments.length :=
   match arguments, joinable with
     | [], _ => (filled byComputing).impossible
     | [argument], (joins, _) =>
-      let place := { before = previous.trails, hoisted = False, item = False, at, inArm = arm }
+      let place := { before = previous.trails, hoisted = False, item = False, at, site }
       let (lastPass, hugPass) := lastArgumentPasses kinds argument place (Bool.andLeft within) joins
       (
         passesFrom (passesTo lastPass (edge ended => itemTrails seen ended)) (edge gapped =>
@@ -1800,10 +1803,10 @@ theorem argumentsSeq ∀ (kinds: Text → Tok) (arm: Bool) (previous: Expr) (at:
         byComputing
       )
     | [argument, next, ..more], (joins, rest) =>
-      let place := { before = previous.trails, hoisted = False, item = False, at, inArm = arm }
-      let later := argumentDocs arm argument (at + argument.size) [next, ..more]
+      let place := { before = previous.trails, hoisted = False, item = False, at, site }
+      let later := argumentDocs site argument (at + argument.size) [next, ..more]
       let (seq, hugs, length) :=
-        argumentsSeq kinds arm argument
+        argumentsSeq kinds site argument
           (at + argument.size)
           [next, ..more]
           (seen ++ argument.words)
@@ -1839,11 +1842,11 @@ theorem appPasses ∀ (kinds: Text → Tok) (head: Expr) (arguments: List Expr) 
       (Ended (trailsBack (head.words ++ itemsWords arguments).reverse)) :=
   let pre := Ready kinds True head.lead.text
   let post := Ended (trailsBack (head.words ++ itemsWords arguments).reverse)
-  let results := argumentDocs around.inArm head (around.at + head.size) arguments
+  let results := argumentDocs around.site head (around.at + head.size) arguments
   let front := results.fst
   let lastDoc := (results.snd.getOrElse (Nothing, None)).fst
   let (seq, hugs, length) :=
-    argumentsSeq kinds around.inArm head (around.at + head.size) arguments head.words filled within joinable
+    argumentsSeq kinds around.site head (around.at + head.size) arguments head.words filled within joinable
   let short: 1 + keptFront head arguments ≤ ([head.el around, ..front] ++ [lastDoc]).length :=
     rewrite List.lengthAppend front [lastDoc] then arithmetic [keptShort head arguments]
   rewrite appDocsIsOneFirst head arguments around then
@@ -2076,11 +2079,11 @@ theorem callHugPasses ∀ (kinds: Text → Tok) (value: Expr) (inside: Around)
     | App head arguments, (headJoins, each, filled) =>
       let pre := Ready kinds True head.lead.text
       let post := Ended (trailsBack (head.words ++ itemsWords arguments).reverse)
-      let results := argumentDocs inside.inArm head (inside.at + head.size) arguments
+      let results := argumentDocs inside.site head (inside.at + head.size) arguments
       let front := results.fst
       let lastDoc := (results.snd.getOrElse (Nothing, None)).fst
       let (seq, hugs, _) :=
-        argumentsSeq kinds inside.inArm head
+        argumentsSeq kinds inside.site head
           (inside.at + head.size)
           arguments
           head.words
@@ -2240,7 +2243,7 @@ theorem plainDefPasses ∀ (kinds: Text → Tok) (keyword: Comments) (name: Word
     (assignJoins: WordJoins (fixedWord ":=" colonEq))
     (valueJoins: Joinable kinds value) (ends: ∀ (edge: Edge) => Ended value.trails edge → post edge):
     Passes kinds (plainDef keyword name colon result colonEq value) (Ready kinds True "def") post :=
-  let start: Around := { before = False, hoisted = True, item = False, at = 0, inArm = False }
+  let start: Around := { before = False, hoisted = True, item = False, at = 0, site = Site.header }
   let keywordWord := fixedWord "def" keyword
   let colonWord := fixedWord ":" colon
   let assign := fixedWord ":=" colonEq
@@ -2268,9 +2271,14 @@ theorem plainDefPasses ∀ (kinds: Text → Tok) (keyword: Comments) (name: Word
     typedPasses kinds colonWord.trails typeDoc result.lead.text typePass
   let headerPass: Passes kinds headerDoc (Ready kinds True "def") (Ended True) :=
     passesConcat (passesCons headPass (passesCons colonPass typedPass))
-  let body := bodyAfter value assign (start.next assign.trails (4 + result.size))
+  let body := bodyAfter value assign ((start.next assign.trails (4 + result.size)).body value)
   let (belowPass, choicePass) :=
-    bodyAfterPasses kinds value assign (start.next assign.trails (4 + result.size)) post valueWithin valueJoins ends
+    bodyAfterPasses kinds value assign
+      ((start.next assign.trails (4 + result.size)).body value)
+      post
+      valueWithin
+      valueJoins
+      ends
   let assignLeaf := assign.leaf (start.next result.trails (3 + result.size)) (3 + result.size)
   let breaks :=
     headerDoc.forcesBreak

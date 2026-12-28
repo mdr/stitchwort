@@ -22,6 +22,7 @@ def keysFrom (low: Nat): Doc → Bool
   | Nest _ inner |
       Align inner |
       AlignInset inner |
+      FromLine _ inner |
       Displaced inner |
       Group inner _ |
       NarrowGroup _ inner _ |
@@ -195,6 +196,8 @@ theorem framed ∀ (low: Nat) (origin: Carry) [doc: Doc] (indent: Nat) (place: P
     | Mark key, high, lays => cases place then lays (keptMark [carry := place.carry] place.indent high kept)
     | CloserLine key, high, lays => lays (keptCloserLine low key indent origin place high kept)
     | Nest more inner, inside, lays => framed low origin (indent + more) place trace next inside kept lays
+    | FromLine slack inner, inside, lays =>
+      framed low origin (deeperLine slack indent (place.lineFrom indent)) place trace next inside kept lays
     | Align inner, inside, lays =>
       match place, kept, lays with
         | AtStart at carry, kept, lays => framed low origin indent (AtStart at carry) trace next inside kept lays

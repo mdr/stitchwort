@@ -162,7 +162,7 @@ def Doc.tell (doc: Doc) (spot: Spot): Telling := match doc with
   | HardLine | LineStart | LineStartHere => Telling.quiet Spot.lineStart
   | Mark _ => Telling.quiet spot
   | CloserLine _ => Telling.quiet Spot.lineStart
-  | Nest _ inner | Align inner | AlignInset inner => inner.tell spot
+  | Nest _ inner | Align inner | AlignInset inner | FromLine _ inner => inner.tell spot
   | Displaced inner => inner.tell spot.displaced
   | Group inner _ | NarrowGroup _ inner _ | IdGroup _ inner _ => inner.tell spot
   | IfBroken _ broken flat => (broken.tell spot).merge (flat.tell spot)
@@ -762,6 +762,8 @@ theorem Doc.Proofs.laysTold ∀ (doc: Doc) (indent: Nat) (spot: Spot) (place: Pl
     | CloserLine key, lays =>
       (lays, heardQuiet Spot.lineStart (place.closerLine key indent) trace (closerLineStarts place key indent))
     | Nest more inner, lays => laysTold inner (indent + more) spot place trace next admits lays
+    | FromLine slack inner, lays =>
+      laysTold inner (deeperLine slack indent (place.lineFrom indent)) spot place trace next admits lays
     | Align inner, lays =>
       match place, lays with
         | AtStart at carry, lays => laysTold inner indent spot (AtStart at carry) trace next admits lays

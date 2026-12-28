@@ -16,6 +16,7 @@ def Doc.steps: Doc → Nat
   | Nest _ inner |
       Align inner |
       AlignInset inner |
+      FromLine _ inner |
       Displaced inner |
       Group inner _ |
       NarrowGroup _ inner _ |
@@ -49,6 +50,7 @@ theorem Doc.Proofs.stepsPositive ∀ (doc: Doc): 1 ≤ doc.steps := match doc wi
   | Nest _ _ |
       Align _ |
       AlignInset _ |
+      FromLine _ _ |
       Displaced _ |
       Group _ _ |
       NarrowGroup _ _ _ |
@@ -163,6 +165,7 @@ theorem Doc.Proofs.stepLighter ∀ (printer: Printer) (total: Nat) (cmd: Cmd) (r
             Nest _ _ |
             Align _ |
             AlignInset _ |
+            FromLine _ _ |
             Displaced _ |
             OneLineBelow _ |
             Flatten _ |
@@ -224,6 +227,7 @@ theorem Doc.Proofs.sizePositive ∀ (doc: Doc): 1 ≤ doc.size := match doc with
   | Nest _ _ |
       Align _ |
       AlignInset _ |
+      FromLine _ _ |
       Displaced _ |
       Group _ _ |
       NarrowGroup _ _ _ |
@@ -252,6 +256,7 @@ theorem Doc.Proofs.stepsUnderSize ∀ (doc: Doc): doc.steps ≤ 2 * doc.size := 
       IdGroup _ inner _ |
       Align inner |
       AlignInset inner |
+      FromLine _ inner |
       Displaced inner =>
     let inside := stepsUnderSize inner
     arithmetic
@@ -427,7 +432,7 @@ theorem Doc.Proofs.fitsFromEnough ∀ (fuel extra width: Nat) (modes: List (Nat,
                 lineIndent
                 suffix
                 (arithmetic)
-            | Align inner | AlignInset inner | Displaced inner =>
+            | Align inner | AlignInset inner | FromLine _ inner | Displaced inner =>
               rewrite fitsFromEnough more extra width modes
                 [(indent, mode, inner), ..stack]
                 rest
@@ -632,6 +637,7 @@ theorem Doc.Proofs.stepWeight ∀ (printer: Printer) (total: Nat) (cmd: Cmd) (re
             Nest _ _ |
             Align _ |
             AlignInset _ |
+            FromLine _ _ |
             Displaced _ |
             OneLineBelow _ |
             Flatten _ |
