@@ -9,6 +9,9 @@
 //! - an argument of a data type (or a definition whose result is a type)
 //!   whose parameter is a type (`List a`, `Or p q`);
 //!
+//! - an argument of a variable that the signature itself binds with a written
+//!   kind, where that kind takes a type (`f a`, for `f: Type → Type`);
+//!
 //! - an argument of an unknown capitalised name (`NonEmptyList a`, not
 //!   imported), so the signature's error is that name's;
 //!
@@ -26,6 +29,9 @@
 //! or by position where the parameter is a type (`sizeAt a xs`), counts
 //! neither way: it doesn't bind the name, so a misspelling there is still an
 //! unknown name, but a name that its other uses bind is bound.
+//!
+//! A value that a bound variable is applied to (`p x`, for `p: a → Prop`)
+//! isn't bound: it must be named, and the error says how.
 //!
 //! Anywhere else (e.g. `length xs` with `xs` unbound, or `Dial (highest + 1)`)
 //! it stays an unknown name, so a misspelt value doesn't silently become a
@@ -62,6 +68,9 @@ pub struct AutoBound {
     /// partial row (docs/proposals/partial-stage-3.md §2.2, D1214;
     /// docs/proposals/partial-handlers.md §4, D1255).
     pub indexed_rows: Vec<String>,
+    /// The unknown names given to a bound variable whose kind takes a value
+    /// there, each with that value's type, where it is a name.
+    applied: Vec<(Name, String)>,
 }
 
 /// `d`, a failure elaborating the signature, with a note if it's a type
@@ -90,6 +99,23 @@ pub(crate) struct AutoFrame {
 }
 
 impl AutoBound {
+    /// `d`, a failure elaborating the signature, with a note if it's a name
+    /// unknown where a bound variable takes a value.
+    pub(crate) fn explain_applied(&self, d: Diagnostic) -> Diagnostic {
+        if d.unknown_name_data().is_none() {
+            return d;
+        }
+        let at = d.labels.first().map(|l| l.span);
+        match self.applied.iter().find(|(name, _)| Some(name.span) == at) {
+            Some((name, ty)) => d.with_note(format!(
+                "if `{0}` stands for any `{ty}`, write `[{0}: {ty}]` before the parameters that \
+                 use it: only a type is bound automatically here",
+                name.text
+            )),
+            None => d,
+        }
+    }
+
     pub(crate) fn frame(&self) -> AutoFrame {
         AutoFrame {
             values: self.values.clone(),
@@ -150,8 +176,9 @@ pub fn auto_bound(e: &Elaborator, ty: &Expr) -> Result<AutoBound> {
 /// scope (a local definition's): those mean what they already mean
 /// (docs/proposals/syntax-conveniences.md §3.1).
 pub fn auto_bound_in(e: &Elaborator, ty: &Expr, mut bound: Vec<String>) -> Result<AutoBound> {
-    let mut uses = Vec::new();
-    walk(e, ty, &mut bound, true, &mut uses)?;
+    let mut found = Found::default();
+    walk(e, ty, &mut bound, true, &mut found)?;
+    let Found { uses, applied, .. } = found;
     let mut names: Vec<Name> = Vec::new();
     let mut shadowing: Vec<Name> = Vec::new();
     for use_ in &uses {
@@ -203,7 +230,32 @@ pub fn auto_bound_in(e: &Elaborator, ty: &Expr, mut bound: Vec<String>) -> Resul
         shadowing,
         values,
         indexed_rows,
+        applied,
     })
+}
+
+/// What a walk over a signature finds.
+#[derive(Default)]
+struct Found {
+    uses: Vec<Use>,
+    /// The parameters of each variable in scope that the signature binds with
+    /// a written kind (`f: Type → Type`), with its place in `bound`.
+    kinds: Vec<(usize, Params)>,
+    /// [`AutoBound::applied`].
+    applied: Vec<(Name, String)>,
+}
+
+impl Found {
+    /// The parameters of `head`, if it is a variable bound with a written
+    /// kind.
+    fn kind_of(&self, head: &Expr, bound: &[String]) -> Option<Params> {
+        let Expr::Var(name) = head else {
+            return None;
+        };
+        let at = bound.iter().rposition(|b| *b == name.text)?;
+        let (_, params) = self.kinds.iter().find(|(place, _)| *place == at)?;
+        Some(params.clone())
+    }
 }
 
 /// A use of a name that's a candidate for binding.
@@ -238,13 +290,70 @@ enum Position {
 }
 
 /// The explicit parameters of a type or function: each with its name, where
-/// an argument may give it by name, and whether it's a type (`None` for an
-/// index).
-type Params = Vec<(Option<String>, Option<bool>)>;
+/// an argument may give it by name, and what it takes.
+type Params = Vec<(Option<String>, Takes)>;
+
+/// What a parameter takes.
+#[derive(Clone)]
+enum Takes {
+    Type,
+    Value,
+    /// An index of an indexed family.
+    Index,
+    /// A value, for a bound variable's parameter: with its type, where that
+    /// is a name.
+    ValueOfBound(Option<String>),
+}
+
+impl Takes {
+    fn of(ty: &Term) -> Takes {
+        match is_sort(ty) {
+            true => Takes::Type,
+            false => Takes::Value,
+        }
+    }
+}
+
+/// The explicit parameters that the written kind `ty` gives a variable; none
+/// if what it makes isn't a type.
+fn written_kind(mut ty: &Expr) -> Option<Params> {
+    let mut params = Vec::new();
+    let mut add = |name: Option<&Name>, dom: &Expr| {
+        let takes = match dom {
+            Expr::Type(..) | Expr::Prop(_) => Takes::Type,
+            Expr::Var(ty) => Takes::ValueOfBound(Some(ty.text.clone())),
+            _ => Takes::ValueOfBound(None),
+        };
+        params.push((name.map(|n| n.text.clone()), takes));
+    };
+    loop {
+        match ty {
+            Expr::Pi {
+                name,
+                implicit,
+                auto,
+                dom,
+                cod,
+                ..
+            } => {
+                if !implicit && !auto {
+                    add(Some(name), dom);
+                }
+                ty = cod;
+            }
+            Expr::Arrow(dom, cod) => {
+                add(None, dom);
+                ty = cod;
+            }
+            Expr::Type(..) | Expr::Prop(_) => return Some(params),
+            _ => return None,
+        }
+    }
+}
 
 /// The explicit parameters of the type-former `head` (a data type, an
-/// ability, or a definition whose result is a type): for each, whether it's
-/// a type, and for a definition's, its name (a data type's parameters are
+/// ability, or a definition whose result is a type): for each, what it
+/// takes, and for a definition's, its name (a data type's parameters are
 /// given by position). `None` if `head` isn't one. `is_type` says a type is
 /// expected where `head` is applied: there a `new` type's name, which is
 /// its constructor's too, means the type, as it does when the signature is
@@ -273,15 +382,15 @@ fn type_former(e: &Elaborator, head: &Expr, bound: &[String], is_type: bool) -> 
         }
         _ => return None,
     };
-    // The indices come after the parameters: `None` marks an index. An
+    // The indices come after the parameters. An
     // `auto` parameter is given by name, if at all (`auto_param`).
     Some(
         data.params()
             .iter()
             .enumerate()
             .filter(|(k, _)| data.auto_params().get(*k) != Some(&true))
-            .map(|(_, (_, ty))| (None, Some(is_sort(ty))))
-            .chain(data.indices().iter().map(|_| (None, None)))
+            .map(|(_, (_, ty))| (None, Takes::of(ty)))
+            .chain(data.indices().iter().map(|_| (None, Takes::Index)))
             .collect(),
     )
 }
@@ -301,13 +410,13 @@ fn function_params(e: &Elaborator, head: &Expr, bound: &[String]) -> Params {
     }
 }
 
-/// The explicit parameters of a definition of type `ty`, each with whether
-/// it's a type, and the type of its result.
+/// The explicit parameters of a definition of type `ty`, and the type of its
+/// result.
 fn explicit_params(mut ty: &Term) -> (Params, &Term) {
     let mut params = Vec::new();
     while let Term::Pi(x, icit, dom, cod, _) = ty.strip_loc() {
         if *icit == Icit::Explicit {
-            params.push((Some(x.to_string()), Some(is_sort(dom))));
+            params.push((Some(x.to_string()), Takes::of(dom)));
         }
         ty = cod;
     }
@@ -344,25 +453,25 @@ fn walk_index(
     e: &Elaborator,
     expr: &Expr,
     bound: &mut Vec<String>,
-    uses: &mut Vec<Use>,
+    found: &mut Found,
 ) -> Result<()> {
     e.kernel.machine.budget.nesting(crate::check::PASS)?;
     match expr {
-        Expr::Var(_) => walk_at(e, expr, bound, Position::Index, uses),
+        Expr::Var(_) => walk_at(e, expr, bound, Position::Index, found),
         Expr::App(a, b) | Expr::Binary(_, a, b, _) => {
-            walk_index(e, a, bound, uses)?;
-            walk_index(e, b, bound, uses)
+            walk_index(e, a, bound, found)?;
+            walk_index(e, b, bound, found)
         }
         // A list literal is `Cons`/`Nil` applications: its elements and
         // spread tail are indices just as `Cons x xs`'s arguments are.
         Expr::List(items, _) => {
             for item in items {
-                walk_index(e, item, bound, uses)?;
+                walk_index(e, item, bound, found)?;
             }
             Ok(())
         }
-        Expr::Spread(list, _) => walk_index(e, list, bound, uses),
-        _ => walk_at(e, expr, bound, Position::Value, uses),
+        Expr::Spread(list, _) => walk_index(e, list, bound, found),
+        _ => walk_at(e, expr, bound, Position::Value, found),
     }
 }
 
@@ -371,7 +480,7 @@ fn walk(
     expr: &Expr,
     bound: &mut Vec<String>,
     is_type: bool,
-    uses: &mut Vec<Use>,
+    found: &mut Found,
 ) -> Result<()> {
     walk_at(
         e,
@@ -382,7 +491,7 @@ fn walk(
         } else {
             Position::Value
         },
-        uses,
+        found,
     )
 }
 
@@ -391,7 +500,7 @@ fn walk_at(
     expr: &Expr,
     bound: &mut Vec<String>,
     position: Position,
-    uses: &mut Vec<Use>,
+    found: &mut Found,
 ) -> Result<()> {
     e.kernel.machine.budget.nesting(crate::check::PASS)?;
     let is_type = position == Position::Type;
@@ -421,7 +530,7 @@ fn walk_at(
                 position => position,
             };
             if candidate && (module || unknown) {
-                uses.push(Use {
+                found.uses.push(Use {
                     name: name.clone(),
                     position,
                     module,
@@ -437,7 +546,8 @@ fn walk_at(
                 head = f;
             }
             args.reverse();
-            let params = type_former(e, head, bound, is_type);
+            let params =
+                (found.kind_of(head, bound)).or_else(|| type_former(e, head, bound, is_type));
             // An unknown capitalised head (`NonEmptyList a`, not imported)
             // is most likely a type: its arguments count as types, so the
             // signature's error is the head's unknown name, not one at a
@@ -451,12 +561,12 @@ fn walk_at(
                 && matches!(e.resolve(&name.text), Resolved::Missing)
             {
                 for arg in args {
-                    walk_at(e, arg, bound, Position::Type, uses)?;
+                    walk_at(e, arg, bound, Position::Type, found)?;
                 }
                 return Ok(());
             }
             if params.is_none() {
-                walk(e, head, bound, false, uses)?;
+                walk(e, head, bound, false, found)?;
             }
             // Each argument's parameter, filled as a call fills them
             // (docs/proposals/named-arguments.md §4.2): `(x := e)` takes the
@@ -466,7 +576,7 @@ fn walk_at(
             let params = params.unwrap_or_else(|| function_params(e, head, bound));
             let mut filled = vec![false; params.len()];
             for arg in args {
-                let (found, arg) = match arg {
+                let (param, arg) = match arg {
                     // Only an unknown name: a named alternative of the
                     // module's, `[ord := descending]`, is just that.
                     Expr::NamedArg(x, value, _, Bracket::Square)
@@ -474,7 +584,7 @@ fn walk_at(
                             if matches!(e.resolve(&v.text), Resolved::Missing))
                             && auto_param(e, head, &x.text, bound) =>
                     {
-                        walk_at(e, value, bound, Position::ValueArg, uses)?;
+                        walk_at(e, value, bound, Position::ValueArg, found)?;
                         continue;
                     }
                     Expr::NamedArg(x, value, _, Bracket::Round) => (
@@ -486,51 +596,62 @@ fn walk_at(
                     Expr::NamedArg(..) => (None, arg),
                     _ => (filled.iter().position(|f| !f), arg),
                 };
-                if let Some(k) = found {
+                if let Some(k) = param {
                     filled[k] = true;
                 }
-                let position = match found.map(|k| params[k].1) {
-                    Some(Some(true)) if is_former => Position::Type,
-                    Some(Some(true)) => Position::Given,
-                    Some(Some(false)) if is_former && matches!(arg, Expr::Var(_)) => {
+                let position = match param.map(|k| &params[k].1) {
+                    Some(Takes::Type) if is_former => Position::Type,
+                    Some(Takes::Type) => Position::Given,
+                    Some(Takes::Value) if is_former && matches!(arg, Expr::Var(_)) => {
                         Position::ValueArg
                     }
-                    Some(None) => {
-                        walk_index(e, arg, bound, uses)?;
+                    Some(Takes::Index) => {
+                        walk_index(e, arg, bound, found)?;
                         continue;
+                    }
+                    Some(Takes::ValueOfBound(Some(ty))) => {
+                        if let Expr::Var(name) = arg {
+                            found.applied.push((name.clone(), ty.clone()));
+                        }
+                        Position::Value
                     }
                     _ => Position::Value,
                 };
-                walk_at(e, arg, bound, position, uses)?;
+                walk_at(e, arg, bound, position, found)?;
             }
         }
         Expr::Pi { name, dom, cod, .. } => {
-            walk(e, dom, bound, true, uses)?;
+            walk(e, dom, bound, true, found)?;
             let before = bound.len();
             bound.push(name.text.clone());
-            walk(e, cod, bound, true, uses)?;
+            let kinds = found.kinds.len();
+            if let Some(params) = written_kind(dom) {
+                found.kinds.push((before, params));
+            }
+            walk(e, cod, bound, true, found)?;
+            found.kinds.truncate(kinds);
             bound.truncate(before);
         }
         Expr::Arrow(a, b) => {
-            walk(e, a, bound, true, uses)?;
-            walk(e, b, bound, true, uses)?;
+            walk(e, a, bound, true, found)?;
+            walk(e, b, bound, true, found)?;
         }
         Expr::Lam(names, body, _) => {
             let before = bound.len();
             bound.extend(names.iter().map(|n| n.text.clone()));
-            walk(e, body, bound, false, uses)?;
+            walk(e, body, bound, false, found)?;
             bound.truncate(before);
         }
         Expr::TypedLam(name, _, ty, body, _) => {
-            walk(e, ty, bound, true, uses)?;
+            walk(e, ty, bound, true, found)?;
             let before = bound.len();
             bound.push(name.text.clone());
-            walk(e, body, bound, false, uses)?;
+            walk(e, body, bound, false, found)?;
             bound.truncate(before);
         }
         Expr::Binary(_, a, b, _) => {
-            walk(e, a, bound, false, uses)?;
-            walk(e, b, bound, false, uses)?;
+            walk(e, a, bound, false, found)?;
+            walk(e, b, bound, false, found)?;
         }
         Expr::If {
             binder,
@@ -540,11 +661,11 @@ fn walk_at(
             ..
         } => {
             // With a binder, the condition is a proposition: a type position.
-            walk(e, cond, bound, binder.is_some(), uses)?;
+            walk(e, cond, bound, binder.is_some(), found)?;
             let before = bound.len();
             bound.extend(binder.iter().map(|n| n.text.clone()));
-            walk(e, then, bound, false, uses)?;
-            walk(e, otherwise, bound, false, uses)?;
+            walk(e, then, bound, false, found)?;
+            walk(e, otherwise, bound, false, found)?;
             bound.truncate(before);
         }
         // Whichever its reading, its binder is never a name to bind: below
@@ -556,16 +677,16 @@ fn walk_at(
             rest,
             ..
         } => {
-            walk(e, cond, bound, binder.is_some(), uses)?;
+            walk(e, cond, bound, binder.is_some(), found)?;
             let before = bound.len();
             bound.extend(binder.iter().map(|n| n.text.clone()));
-            walk(e, then, bound, false, uses)?;
-            walk(e, rest, bound, false, uses)?;
+            walk(e, then, bound, false, found)?;
+            walk(e, rest, bound, false, found)?;
             bound.truncate(before);
         }
         Expr::Ann(x, ty, _) => {
-            walk(e, x, bound, false, uses)?;
-            walk(e, ty, bound, true, uses)?;
+            walk(e, x, bound, false, found)?;
+            walk(e, ty, bound, true, found)?;
         }
         // The components are types or values, as the tuple is; auto-bound
         // names are only sought where it is a type.
@@ -574,58 +695,58 @@ fn walk_at(
                 Position::Type | Position::Given => position,
                 _ => Position::Value,
             };
-            walk_at(e, a, bound, position, uses)?;
-            walk_at(e, b, bound, position, uses)?;
+            walk_at(e, a, bound, position, found)?;
+            walk_at(e, b, bound, position, found)?;
         }
-        Expr::Spread(list, _) => walk(e, list, bound, false, uses)?,
+        Expr::Spread(list, _) => walk(e, list, bound, false, found)?,
         Expr::List(items, _) => {
             for item in items {
-                walk(e, item, bound, false, uses)?;
+                walk(e, item, bound, false, found)?;
             }
         }
         Expr::Record { base, fields, .. } => {
             if let Some(base) = base {
-                walk(e, base, bound, false, uses)?;
+                walk(e, base, bound, false, found)?;
             }
             for (_, value) in fields {
-                walk(e, value, bound, false, uses)?;
+                walk(e, value, bound, false, found)?;
             }
         }
         Expr::CtorFields { base, fields, .. } => {
             if let Some(base) = base {
-                walk(e, base, bound, false, uses)?;
+                walk(e, base, bound, false, found)?;
             }
             for (_, value) in fields {
-                walk(e, value, bound, false, uses)?;
+                walk(e, value, bound, false, found)?;
             }
         }
-        Expr::Field(x, _, _) => walk(e, x, bound, false, uses)?,
+        Expr::Field(x, _, _) => walk(e, x, bound, false, found)?,
         Expr::Omega { facts, .. } | Expr::Ring { facts, .. } => {
             for fact in facts {
-                walk(e, fact, bound, false, uses)?;
+                walk(e, fact, bound, false, found)?;
             }
         }
         Expr::Cases { body, .. } => {
             if let Some(body) = body {
-                walk(e, body, bound, false, uses)?;
+                walk(e, body, bound, false, found)?;
             }
         }
         Expr::Walk(w) => {
             for item in w.items.iter().chain(&w.body) {
-                walk(e, item, bound, false, uses)?;
+                walk(e, item, bound, false, found)?;
             }
         }
         Expr::Facts(f) => {
             for item in f.items.iter().chain(&f.body) {
-                walk(e, item, bound, false, uses)?;
+                walk(e, item, bound, false, found)?;
             }
         }
         Expr::Calc { first, steps, .. } => {
-            walk(e, first, bound, false, uses)?;
+            walk(e, first, bound, false, found)?;
             for step in steps {
-                walk(e, &step.rhs, bound, false, uses)?;
+                walk(e, &step.rhs, bound, false, found)?;
                 if let Some(proof) = &step.proof {
-                    walk(e, proof, bound, false, uses)?;
+                    walk(e, proof, bound, false, found)?;
                 }
             }
         }
@@ -636,21 +757,21 @@ fn walk_at(
             ..
         } => {
             for rule in rules {
-                walk(e, &rule.proof, bound, false, uses)?;
+                walk(e, &rule.proof, bound, false, found)?;
             }
             if let Some(target) = target {
-                walk(e, target, bound, false, uses)?;
+                walk(e, target, bound, false, found)?;
             }
             if let Some(body) = body {
-                walk(e, body, bound, false, uses)?;
+                walk(e, body, bound, false, found)?;
             }
         }
         Expr::NamedArg(_, value, _, Bracket::Square) => {
-            walk_at(e, value, bound, Position::Given, uses)?
+            walk_at(e, value, bound, Position::Given, found)?
         }
-        Expr::NamedArg(_, value, _, _) => walk(e, value, bound, false, uses)?,
+        Expr::NamedArg(_, value, _, _) => walk(e, value, bound, false, found)?,
         Expr::Neg(x, _, _) | Expr::Bracketed(x, _) | Expr::Interpolated(x, _) => {
-            walk(e, x, bound, false, uses)?
+            walk(e, x, bound, false, found)?
         }
         Expr::Num(..)
         | Expr::Float(..)
@@ -666,24 +787,24 @@ fn walk_at(
         // `{State s | e} b`: `e` is a row variable, bound like a type.
         Expr::Effect(row, ty) => {
             for ability in &row.abilities {
-                walk(e, ability, bound, true, uses)?;
+                walk(e, ability, bound, true, found)?;
             }
             if let Some(tail) = &row.tail
                 && !row.open_tail()
             {
-                let before = uses.len();
-                walk(e, &Expr::Var(tail.clone()), bound, true, uses)?;
+                let before = found.uses.len();
+                walk(e, &Expr::Var(tail.clone()), bound, true, found)?;
                 let partial = row
                     .abilities
                     .iter()
                     .any(|a| matches!(a, Expr::Var(n) if n.text == "Partial"));
                 if !partial {
-                    for u in &mut uses[before..] {
+                    for u in &mut found.uses[before..] {
                         u.row_tail = true;
                     }
                 }
             }
-            walk(e, ty, bound, true, uses)?;
+            walk(e, ty, bound, true, found)?;
         }
         Expr::Let {
             name,
@@ -693,11 +814,11 @@ fn walk_at(
             ..
         } => {
             if let Some(ty) = ty {
-                walk(e, ty, bound, true, uses)?;
+                walk(e, ty, bound, true, found)?;
             }
-            walk(e, value, bound, false, uses)?;
+            walk(e, value, bound, false, found)?;
             bound.push(name.text.clone());
-            walk(e, body, bound, false, uses)?;
+            walk(e, body, bound, false, found)?;
             bound.pop();
         }
         Expr::LocalDefs { defs, body, .. } => {
@@ -707,18 +828,18 @@ fn walk_at(
                     bound.push(name.text.clone());
                 }
             }
-            walk(e, body, bound, false, uses)?;
+            walk(e, body, bound, false, found)?;
             bound.truncate(before);
         }
         Expr::Seq(a, b) | Expr::Pipe(a, b) => {
-            walk(e, a, bound, false, uses)?;
-            walk(e, b, bound, false, uses)?;
+            walk(e, a, bound, false, found)?;
+            walk(e, b, bound, false, found)?;
         }
         Expr::Match {
             scrutinees, alts, ..
         } => {
             for s in scrutinees {
-                walk(e, &s.expr, bound, false, uses)?;
+                walk(e, &s.expr, bound, false, found)?;
             }
             for alt in alts {
                 let before = bound.len();
@@ -726,21 +847,21 @@ fn walk_at(
                     pattern_vars(p, bound);
                 }
                 if let Some(guard) = &alt.guard {
-                    walk(e, &guard.cond, bound, false, uses)?;
+                    walk(e, &guard.cond, bound, false, found)?;
                     bound.extend(guard.binder.iter().map(|h| h.text.clone()));
                 }
                 if let Some(body) = &alt.body {
-                    walk(e, body, bound, false, uses)?;
+                    walk(e, body, bound, false, found)?;
                 }
                 bound.truncate(before);
             }
         }
         Expr::Induct { call, alts, .. } => {
-            walk(e, call, bound, false, uses)?;
+            walk(e, call, bound, false, found)?;
             for alt in alts {
                 let before = bound.len();
                 bound.extend(alt.binders.iter().map(|b| b.text.clone()));
-                walk(e, &alt.body, bound, false, uses)?;
+                walk(e, &alt.body, bound, false, found)?;
                 bound.truncate(before);
             }
         }
@@ -750,7 +871,7 @@ fn walk_at(
             clauses,
             ..
         } => {
-            walk(e, body, bound, false, uses)?;
+            walk(e, body, bound, false, found)?;
             for clause in clauses {
                 let before = bound.len();
                 let body = match clause {
@@ -764,7 +885,7 @@ fn walk_at(
                         body
                     }
                 };
-                walk(e, body, bound, false, uses)?;
+                walk(e, body, bound, false, found)?;
                 bound.truncate(before);
             }
         }

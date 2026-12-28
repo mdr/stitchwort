@@ -6368,7 +6368,7 @@ impl Elaborator {
         }
         let with_notes = |e: &Self, d: Diagnostic| {
             let at = d.labels.first().map(|l| l.span);
-            let d = e.explain_shadowing(&auto.shadowing, d);
+            let d = e.explain_shadowing(&auto.shadowing, auto.explain_applied(d));
             // The name the error is at has its note already.
             (auto.shadowing.iter())
                 .filter(|n| Some(n.span) != at)
