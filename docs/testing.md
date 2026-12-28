@@ -266,6 +266,8 @@ So use `NAME` for the examples a change touches; expect the first run after a co
 
 **Re-checking just the examples a message change touches.** `task test:examples:mentioning -- 'TEXT'` (`dev/examples-mentioning`) finds the example message snapshots under `crates/cli/tests/running/snapshots/` (and any other `snapshots` folder under `crates/` that uses the examples tests' `__examples__` naming; currently only that one) whose content contains `TEXT`, turns each file name back into its example's name the way `crates/cli/tests/running/examples.rs` names snapshots, prints the examples it chose, and runs only those through the CLI's example tests with `EXAMPLES=<comma-separated names>`, `STITCHWORT_TEST_THREADS=2`, `NEXTEST_TEST_THREADS=2` and `nice -n 19`. `TEXT` is one fixed string, not a regular expression, and must not contain a comma (`EXAMPLES` splits on it). With no match it says so and exits 0 without running a test. A snapshot naming no current example is listed and skipped (a stale snapshot). `UPDATE=1 task test:examples:mentioning -- 'TEXT'` re-records them with `INSTA_UPDATE=always` and lists the changed `.snap` files; that is the lane-sized alternative to the whole examples sweep when a message or note changes.
 
+**A new lint changes the snapshot of every `-- expect-warning` example it fires on**, not only its own example's: their snapshots hold every warning and hint. Lint them with the new compiler, `task example:run NAME=a,b UPDATE=1` for those it fires on, and either accept the new line or, where the example shouldn't have it, mend the example.
+
 **Seeing which std hashes a change moved.** Re-record only the prelude snapshot, then diff it:
 
 ```sh
