@@ -3544,7 +3544,7 @@ impl Elaborator {
     /// must have the same parameters and universe, which the kernel checks
     /// once, for the whole group. The diagnostics, each with the item it's
     /// about.
-    fn data_group(
+    pub(crate) fn data_group(
         &mut self,
         members: &[(Option<usize>, &Decl)],
     ) -> Vec<(Option<usize>, Diagnostic)> {
