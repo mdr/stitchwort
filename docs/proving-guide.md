@@ -12,8 +12,8 @@ and syntax.md disagree, syntax.md is right: fix the guide.
 
 | Your work | Read (size) |
 |---|---|
-| Library lemmas | [library.md](proving/library.md) (5 KB), [statements.md](proving/statements.md) (12 KB), [cheap-proofs.md](proving/cheap-proofs.md) (4 KB) |
-| An AoC day | [statements.md](proving/statements.md) (12 KB), [order-of-work.md](proving/order-of-work.md) (11 KB), [induction.md](proving/induction.md) (7 KB); [cost-bounds.md](proving/cost-bounds.md) (5 KB) for a bound on running time |
+| Library lemmas | [library.md](proving/library.md) (5 KB), [statements.md](proving/statements.md) (12 KB), [misleading-statements.md](proving/misleading-statements.md) (8 KB), [cheap-proofs.md](proving/cheap-proofs.md) (4 KB) |
+| An AoC day | [statements.md](proving/statements.md) (12 KB), [misleading-statements.md](proving/misleading-statements.md) (8 KB), [order-of-work.md](proving/order-of-work.md) (11 KB), [induction.md](proving/induction.md) (7 KB); [cost-bounds.md](proving/cost-bounds.md) (5 KB) for a bound on running time |
 | The formatter | [walking.md](proving/walking.md) (3 KB), [reify.md](proving/reify.md) (2 KB), [decisions.md](proving/decisions.md) (4 KB), [several-cases.md](proving/several-cases.md) (3 KB), [cheap-proofs.md](proving/cheap-proofs.md) (4 KB) |
 | Services and databases | [reify.md](proving/reify.md) (2 KB), [equal-computations.md](proving/equal-computations.md) (5 KB), [laws-across-abilities.md](proposals/laws-across-abilities.md) (22 KB) |
 | Any, when it comes up | [errors.md](proving/errors.md) (21 KB) at an error; [performance.md](proving/performance.md) (6 KB) when a check is slow; [behaviours.md](proving/behaviours.md) (11 KB) when something acts oddly; [small-proofs.md](proving/small-proofs.md) (12 KB) to shorten a proof; [tactics.md](proving/tactics.md) (9 KB) on how a tactic works; [finding-lemmas.md](proving/finding-lemmas.md) (9 KB) on search; [rules.md](proving/rules.md) (4 KB) for the reasons behind the rules |
@@ -41,6 +41,8 @@ If you break one, say so in the report. Reasons and examples:
 ### Writing statements
 
 In full, with examples: [statements.md](proving/statements.md).
+What a statement can check and still not say:
+[misleading-statements.md](proving/misleading-statements.md).
 
 - Use the operators: `a ∧ b`, `a ∨ b`, `¬p`, `a ↔ b`, `x ≠ y`, `∀ (x: T) => p`,
   `∃ (x: T) => p`.
