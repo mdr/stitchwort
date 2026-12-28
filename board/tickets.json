@@ -1,5 +1,5 @@
 {
-  "next": 8939,
+  "next": 8943,
   "tickets": [
     {
       "id": 47,
@@ -82219,9 +82219,9 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "From SW-8106 and both newcomers' trials. A library cache shared between folders, keyed as the project cache is, or a library checked when the compiler is built and shipped with it. See SW-2160, SW-2161, SW-4406.",
+      "body": "From SW-8106 and both newcomers' trials. A library cache shared between folders, keyed as the project cache is, or a library checked when the compiler is built and shipped with it. See SW-2160, SW-2161, SW-4406.\n\nAsked of Matt as D4259, 28 Dec.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -94771,7 +94771,7 @@
     {
       "id": 8938,
       "title": "Review December's agent feedback: what costs lanes the most time, and what would mend it",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94779,7 +94779,71 @@
         "impact:medium"
       ],
       "epic": "dev-loop-speed",
-      "body": "D3673: a paper lane reviews docs/agent-feedback and proposes instruction changes for Matt to approve. 1,431 lines for December so far. Report: docs/reviews/SW-8938-agent-feedback.md.",
+      "body": "D3673: a paper lane reviews docs/agent-feedback and proposes instruction changes for Matt to approve. 1,431 lines for December so far. Report: docs/reviews/SW-8938-agent-feedback.md.\n\nf6fcbe317a. SW-7347 had covered December to the 19th. Asked of Matt: D4258 (rules in one file), D4259 (SW-8249). Taken: SW-8939 to SW-8942. Model result: Opus, worked, 5 min (est. 45).",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8939,
+      "title": "task lane:check and task lane:ready: one place in the build queue for a lane's last build and checks, and a folder handed over built, with its state written down",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:high"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Proposals 1 and 2 of docs/reviews/SW-8938-agent-feedback.md. Waiting for builds cost lanes 2,990 stated minutes in nine days.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8940,
+      "title": "The lanes' brief, saved shell and build queue move from the scratchpad into the repo (dev/briefs/lane.md, dev/), with a closing task that keeps the probes a ticket names",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Proposals 9 and 10 (the orchestrator's part). CLAUDE.md and the agents' files wait for D4258.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8941,
+      "title": "A short core for the proving guide, about 15 KB, and pages beside it by kind of lane",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Proposal 8, with the corrections named there. The line in CLAUDE.md waits for D4258.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8942,
+      "title": "Debug switches for what lanes keep building for: where a message is made or left out, a retry that replaces an error, which failure a cases hands on, steps of each comparison; and task test:one and test:ready say what a run will cost",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Proposals 6 and 7.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
