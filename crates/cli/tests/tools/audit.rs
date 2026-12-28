@@ -205,6 +205,29 @@ fn the_vacuity_warning_names_the_hypothesis_that_rejected_the_inputs() {
     );
 }
 
+/// SW-5561: where the hypothesis that rejected the inputs is about a list
+/// computed from one the theorem takes, the warning says to state it for any
+/// list; not where it is about the theorem's own list, or a number.
+#[test]
+fn the_vacuity_warning_suggests_any_list_for_a_computed_one() {
+    let source = "import Std (List, Nat)\n\n\
+                  theorem filtered ∀ (xs: List Nat) (h: (xs.filter (x => x > 5)).sum = 3): \
+                  xs = xs := byComputing\n\n\
+                  theorem own ∀ (xs: List Nat) (h: xs.sum + 1 = 0): xs = xs := byComputing\n\n\
+                  theorem number ∀ (n: Nat) (h: (n + 1) * 2 = 0): n = n := byComputing\n";
+    let (_, out) = audit_file("computed-list", source, &[]);
+    assert_eq!(out.matches("the theorem is vacuous").count(), 3, "{out}");
+    assert_eq!(out.matches("try stating it").count(), 1, "{out}");
+    assert!(
+        out.contains(
+            "`(xs.filter (x => 5 < x)).sum = 3`: if they contradict each other, the theorem is \
+             vacuous; if they don't, try stating it for any list in place of \
+             `xs.filter (x => 5 < x)`, and giving it that one where you use it\n"
+        ),
+        "{out}"
+    );
+}
+
 /// Hypotheses that are easy to meet, but not by records made apart: a claim of
 /// the list, and a point inside it (SW-5245).
 #[test]
@@ -308,6 +331,12 @@ fn a_spec_of_a_computation_that_gives_no_result_warns() {
         "asksSpec",
     ];
     assert_eq!(warned(&out), expected, "{out}");
+    // These all checked: none has a counterexample (SW-9037).
+    assert!(!out.contains("counterexample"), "{out}");
+    assert!(
+        out.contains("✓ smallSpec\n    axioms: none\n    search: none in"),
+        "{out}"
+    );
     assert!(
         out.contains(
             "! neverSpec\n    warn: no input made `never text` give a result (0 of 1500 cases): \
