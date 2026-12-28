@@ -1,0 +1,49 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ABILITY] Error: this may perform `IO`, which isn't allowed here
+    ╭─[ reject/ability-inside-catches.sw:18:7 ]
+    │
+ 18 │       IO.print "a"
+    │       ──────┬─────  
+    │             ╰─────── `IO` isn't in the abilities of the enclosing function or handler
+    │ 
+    │ Note: add `IO` to the function's type (`-> {IO …} …`), or handle it
+────╯
+[E-ABILITY] Error: this may perform `IO`, which isn't allowed here
+    ╭─[ reject/ability-inside-catches.sw:28:13 ]
+    │
+ 28 │             IO.print "b"
+    │             ──────┬─────  
+    │                   ╰─────── `IO` isn't in the abilities of the enclosing function or handler
+    │ 
+    │ Note: add `IO` to the function's type (`-> {IO …} …`), or handle it
+────╯
+[E-ABILITY] Error: this may perform `IO`, which isn't allowed here
+    ╭─[ reject/ability-inside-catches.sw:36:7 ]
+    │
+ 36 │       IO.print "c"
+    │       ──────┬─────  
+    │             ╰─────── `IO` isn't in the abilities of the enclosing function or handler
+    │ 
+    │ Note: add `IO` to the function's type (`-> {IO …} …`), or handle it
+────╯
+[E-ABILITY] Error: this may perform `State`, which isn't allowed here
+    ╭─[ reject/ability-inside-catches.sw:49:7 ]
+    │
+ 49 │       State.modify (s => s + b)
+    │       ────────────┬───────────  
+    │                   ╰───────────── `State` isn't in the abilities of the enclosing function or handler
+    │ 
+    │ Note: add `State` to the function's type (`-> {State Nat} …`), or handle it
+────╯
+[E-ABILITY] Error: this may perform `Ask`, which isn't allowed here
+    ╭─[ reject/ability-inside-catches.sw:55:34 ]
+    │
+ 55 │       Fail.ensure (x > 2) "not ${ask()}"
+    │                                  ──┬──  
+    │                                    ╰──── `Ask` isn't in the abilities of the enclosing function or handler
+    │ 
+    │ Note: add `Ask` to the function's type (`-> {Ask …} …`), or handle it
+────╯

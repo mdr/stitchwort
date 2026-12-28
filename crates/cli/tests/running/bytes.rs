@@ -146,7 +146,13 @@ fn too_long_is_out_of_resources(flag: &str) {
     let output = command.fresh_output();
     let (out, err) = (text(&output.stdout), text(&output.stderr));
     assert_eq!(out, "1048576\n", "{flag}: {err}");
-    assert!(err.contains("E-RESOURCE"), "{flag}: {err}");
+    assert!(
+        err.starts_with(
+            "[E-RESOURCE] Error: ran out of resources: it needed a `Bytes` of 4,613,734,400 \
+             bytes, more than a `Bytes` can hold"
+        ),
+        "{flag}: {err}"
+    );
     assert!(
         !err.contains("internal error") && !err.contains("panicked"),
         "{flag}: {err}"

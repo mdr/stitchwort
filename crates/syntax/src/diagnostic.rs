@@ -278,6 +278,11 @@ pub struct Detail {
     /// ability performed: which it is, for the advice to a `main`, whose
     /// type can't have it (SW-8651).
     pub refused_ability: Option<RefusedAbility>,
+    /// For `E-ABILITY` at a call that performs what a lambda in it does: where
+    /// in the lambda that is. The label is moved there once the declaration's
+    /// errors are finished ([`Diagnostic::mark_performer`]), for the reasons
+    /// [`Detail::false_of`] gives.
+    pub performed_at: Option<PerformedAt>,
     /// For `E-UNKNOWN-NAME` when an import would bring the name in: the
     /// import to add, for the editor's quick fix.
     pub import: Option<SuggestedImport>,
@@ -602,6 +607,14 @@ pub struct RefusedAbility {
     pub advice: usize,
 }
 
+/// [`Detail::performed_at`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PerformedAt {
+    /// The call that is refused, where the label is at first.
+    pub call: Span,
+    pub at: Span,
+}
+
 /// A counterexample the search found, as the note shows it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Counterexample {
@@ -656,6 +669,24 @@ impl Diagnostic {
             label.span = of.argument;
             label.message = "the condition that is false is about this".to_string();
         }
+    }
+
+    /// Moves the label at a call that performs an ability it may not to where
+    /// a lambda in it performs that ([`Detail::performed_at`]), if known.
+    pub fn mark_performer(&mut self) {
+        let Some(inside) = self.performed_at() else {
+            return;
+        };
+        if let Some(label) = self.labels.first_mut()
+            && label.span == inside.call
+        {
+            label.span = inside.at;
+        }
+    }
+
+    /// [`Detail::performed_at`].
+    pub fn performed_at(&self) -> Option<PerformedAt> {
+        self.detail.as_ref()?.performed_at
     }
 
     pub fn goal_data(&self) -> Option<&GoalData> {

@@ -4202,6 +4202,7 @@ impl Elaborator {
                 }
                 crate::retries::report_first(d, &checking, advice);
                 d.mark_argument();
+                d.mark_performer();
                 if d.labels.is_empty() {
                     let span = decl_spans[*position];
                     *d = d.clone().with_label(span, "while checking this");

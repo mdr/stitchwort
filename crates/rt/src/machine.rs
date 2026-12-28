@@ -546,12 +546,18 @@ impl State {
     ) -> Result<()> {
         match cost {
             Ok(cost) => self.charge(cost),
-            Err(prims::BytesRefused::TooLong) => Err(ResourceError::Work),
+            Err(prims::BytesRefused::TooLong(bytes)) => Err(ResourceError::BytesTooLong(bytes)),
             Err(prims::BytesRefused::UnprovedByte) => {
                 self.reached = code;
                 Err(ResourceError::Unreachable)
             }
         }
+    }
+
+    /// Charges an `Array.replicate` its `cost` ([`prims::replicate_cost`]).
+    fn charge_replicate(&mut self, cost: u64) -> Result<()> {
+        self.charge(cost)
+            .map_err(|_| prims::replicate_refused(cost, self.limits.steps))
     }
 
     /// Puts `args` on top of the registers, for `apply`, `enter` or
@@ -756,7 +762,7 @@ impl State {
                 GlobalKind::Native(op) => {
                     let at = self.regs.len() - n;
                     if let PrimOp::Array(ArrayNative::Replicate) = op
-                        && let Err(e) = self.charge(prims::replicate_cost(&self.regs[at]))
+                        && let Err(e) = self.charge_replicate(prims::replicate_cost(&self.regs[at]))
                     {
                         self.regs.truncate(at);
                         return Err(e);
@@ -1484,7 +1490,7 @@ fn run(program: &Program, image: &Image, st: &mut State, mut pending: Pending) -
                     // would rather than asking for the memory.
                     if let PrimOp::Array(ArrayNative::Replicate) = op {
                         save!();
-                        st.charge(prims::replicate_cost(&reg!(o[0])))?;
+                        st.charge_replicate(prims::replicate_cost(&reg!(o[0])))?;
                     }
                     if let PrimOp::Bytes(BytesNative::Pbkdf2HmacSha256) = op {
                         save!();

@@ -60,6 +60,12 @@ pub enum ResourceError {
     /// message it is running out of steps, as the definition the operation
     /// replaces would.
     TextTooLong(Option<u64>),
+    /// As [`ResourceError::TextTooLong`], for a `Bytes` of this many bytes.
+    BytesTooLong(u64),
+    /// A running program needed an array whose making takes more steps than
+    /// the whole limit, at one an element: how many elements, where that is
+    /// known. An array has no longest length of its own.
+    ArrayTooLong(Option<u64>),
     /// The wall-clock deadline the host set ([`Budget::set_deadline`]) passed
     /// while the operation was running. Like running out of stack, an
     /// attempt inside the operation passes it on rather than taking it as
@@ -118,7 +124,10 @@ impl ResourceError {
     /// [`ResourceError::IllTyped`]).
     pub fn limit(&self) -> Option<Limit> {
         Some(match self {
-            ResourceError::Work | ResourceError::TextTooLong(_) => Limit::Work,
+            ResourceError::Work
+            | ResourceError::TextTooLong(_)
+            | ResourceError::BytesTooLong(_)
+            | ResourceError::ArrayTooLong(_) => Limit::Work,
             ResourceError::Depth => Limit::Depth,
             ResourceError::Nesting(_) => Limit::Nesting,
             ResourceError::Size(_) => Limit::Size,
@@ -137,6 +146,8 @@ impl ResourceError {
             ResourceError::Nesting(pass) => format!("nesting ({pass})"),
             ResourceError::Size(_) => "size".to_owned(),
             ResourceError::TextTooLong(_) => "text length".to_owned(),
+            ResourceError::BytesTooLong(_) => "bytes length".to_owned(),
+            ResourceError::ArrayTooLong(_) => "array length".to_owned(),
             ResourceError::Deadline => "deadline".to_owned(),
             ResourceError::Cancelled => "cancelled".to_owned(),
             ResourceError::Unreachable => "unreachable".to_owned(),
@@ -366,6 +377,25 @@ impl fmt::Display for ResourceError {
             }
             ResourceError::TextTooLong(None) => {
                 "it needed a text of more characters than a text can hold"
+            }
+            ResourceError::BytesTooLong(bytes) => {
+                return write!(
+                    f,
+                    "it needed a `Bytes` of {} bytes, more than a `Bytes` can hold",
+                    with_commas(*bytes)
+                );
+            }
+            ResourceError::ArrayTooLong(Some(elements)) => {
+                return write!(
+                    f,
+                    "it needed an array of {} elements, which takes more evaluation steps than \
+                     allowed",
+                    with_commas(*elements)
+                );
+            }
+            ResourceError::ArrayTooLong(None) => {
+                "it needed an array of so many elements that making it takes more evaluation \
+                 steps than allowed"
             }
             ResourceError::Deadline => "it took longer than the time allowed",
             ResourceError::Cancelled => "the check was cancelled",
@@ -2129,6 +2159,9 @@ mod tests {
             (ResourceError::Size(7), Limit::Size),
             (ResourceError::TextTooLong(Some(7)), Limit::Work),
             (ResourceError::TextTooLong(None), Limit::Work),
+            (ResourceError::BytesTooLong(7), Limit::Work),
+            (ResourceError::ArrayTooLong(Some(7)), Limit::Work),
+            (ResourceError::ArrayTooLong(None), Limit::Work),
             (ResourceError::Deadline, Limit::Deadline),
             (ResourceError::Cancelled, Limit::Cancelled),
         ];
@@ -2171,6 +2204,24 @@ mod tests {
     }
 
     #[test]
+    fn bytes_or_an_array_too_long_say_how_long() {
+        assert_eq!(
+            ResourceError::BytesTooLong(5_000_000_000).to_string(),
+            "it needed a `Bytes` of 5,000,000,000 bytes, more than a `Bytes` can hold"
+        );
+        assert_eq!(
+            ResourceError::ArrayTooLong(Some(100_000_000_000)).to_string(),
+            "it needed an array of 100,000,000,000 elements, which takes more evaluation steps \
+             than allowed"
+        );
+        assert_eq!(
+            ResourceError::ArrayTooLong(None).to_string(),
+            "it needed an array of so many elements that making it takes more evaluation steps \
+             than allowed"
+        );
+    }
+
+    #[test]
     fn the_resource_kinds_are_named() {
         assert_eq!(ResourceError::Work.kind(), "steps");
         assert_eq!(ResourceError::Depth.kind(), "depth");
@@ -2180,6 +2231,8 @@ mod tests {
         );
         assert_eq!(ResourceError::Size(1).kind(), "size");
         assert_eq!(ResourceError::TextTooLong(None).kind(), "text length");
+        assert_eq!(ResourceError::BytesTooLong(1).kind(), "bytes length");
+        assert_eq!(ResourceError::ArrayTooLong(None).kind(), "array length");
         assert_eq!(ResourceError::Deadline.kind(), "deadline");
         assert_eq!(ResourceError::Cancelled.kind(), "cancelled");
     }
