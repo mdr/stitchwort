@@ -62,6 +62,34 @@ class T(unittest.TestCase):
         self.assertIn("stopped or crashed (second)", lines[0])
         self.assertNotIn(" 0 stopped", lines[-1])
 
+    def test_statements_are_counted_by_form(self):
+        """A second reading is counted as the difference between the two, and
+        only of what the first accepts."""
+        metrics = "print('retries total: x fires=9 rescues=9 rows_known fires={} rescues={} fails=0')"
+        extra = "text = open(sys.argv[-1]).read()\nif 'computing' in sys.argv[-1] and {}: refuse()"
+        old = self.compiler("\n".join([metrics.format(1, 0), extra.format("'written' in sys.argv[-1]")]))
+        new = self.compiler("\n".join([metrics.format(2, 1), extra.format("'definition' in sys.argv[-1]")]))
+        code, lines, error = self.run_on(
+            "--family", "statements", "--only", "^own / name / (alone|definition|written): computing$", old, new
+        )
+        self.assertEqual(code, 1, error)
+        self.assertEqual(lines[0], "own / name / definition: computing: only the second refuses it: "
+                                   "[E-TYPE-MISMATCH] Error: type mismatch")
+        rows = {line[:46].strip(): line[46:].split() for line in lines[2:-1]}
+        #                                 made both first second neither met kept
+        self.assertEqual(rows["all"], ["3", "1", "1", "1", "0", "2", "2"])
+        self.assertEqual(rows["written: computing"], ["1", "0", "0", "1", "0", "0", "0"])
+        self.assertIn("3 programs: 1 accepted by both, 0 refused by both, 2 by one, 0 stopped", lines[-1])
+
+    def test_every_statement_is_a_program_of_its_own(self):
+        sys.path.insert(0, str(SCRIPT.parent))
+        import made_up_statements
+
+        made = list(made_up_statements.programs())
+        self.assertEqual(len({name for name, _ in made}), len(made))
+        for name, source in made:
+            self.assertNotRegex(source, r"<\w+>|∀~|\b(ARGS|ARMS|ROW|ROWOF|ITEM|E|W|L)\b", name)
+
 
 if __name__ == "__main__":
     unittest.main()
