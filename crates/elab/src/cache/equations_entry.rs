@@ -44,6 +44,15 @@ type Result<T> = std::result::Result<T, Diagnostic>;
 /// The prefix of an equations entry's unit, before the file's own unit.
 const UNIT_PREFIX: &str = "eqs.";
 
+/// The segments of an entry, by definition key, and what they are sealed
+/// with.
+#[derive(Default)]
+struct Segments {
+    segments: HashMap<String, (Vec<u8>, Hit)>,
+    key: Key,
+    salt: [u8; 16],
+}
+
 impl Elaborator {
     /// Makes the deferred equations of `keys`, the definitions of file `f`
     /// (0 the core) in source order, from the check cache where it holds
@@ -63,6 +72,11 @@ impl Elaborator {
         let read = self.read_equations_entry(&*store, &unit, &key);
         let mut changed = read.is_none();
         let mut segments = read.unwrap_or_default();
+        // What an entry that holds more than this session's has, looked for
+        // when the session's own lacks one. Its segments are sealed under its
+        // key, so none is written here.
+        let mut fuller: Option<Segments> = None;
+        let mut from_fuller = false;
         let mut made = HashMap::default();
         stitchwort_core::budget::within(self, |elab| {
             for k in keys {
@@ -85,6 +99,19 @@ impl Elaborator {
                             debug(&format!("{unit}: `{k}`'s equations: a miss: {why}"));
                         }
                     }
+                } else {
+                    let fuller =
+                        fuller.get_or_insert_with(|| elab.fuller_equations_entry(&*store, f));
+                    if let Some((bytes, hit)) = fuller.segments.get(k)
+                        && elab
+                            .replay_equations_segment(k, bytes, &fuller.key, fuller.salt, *hit)
+                            .is_ok()
+                    {
+                        elab.session.cache_stats.equation_hits += 1;
+                        elab.session.cache_stats.equation_rechecked += usize::from(hit.recheck);
+                        from_fuller = true;
+                        continue;
+                    }
                 }
                 elab.session.cache_stats.equation_misses += 1;
                 changed |= segments.remove(k).is_some();
@@ -96,6 +123,10 @@ impl Elaborator {
             }
             Ok::<(), Diagnostic>(())
         })?;
+        // Nothing to keep beside the entry that had them all.
+        if from_fuller && segments.is_empty() && made.is_empty() {
+            changed = false;
+        }
         if keep
             && (changed || !made.is_empty())
             && !self.carried_anything()
@@ -221,6 +252,20 @@ impl Elaborator {
         });
         self.commit(capture.transaction);
         made.map(|()| segment)
+    }
+
+    /// The segments of file `f`'s equations entry that holds more than this
+    /// session's own (`fuller_library_entry`); none if there is no such entry.
+    fn fuller_equations_entry(&self, store: &dyn Store, f: usize) -> Segments {
+        (self.fuller_library_entry(store, UNIT_PREFIX, f))
+            .and_then(|(unit, key, ..)| {
+                Some(Segments {
+                    segments: self.read_equations_entry(store, &unit, &key)?,
+                    key,
+                    salt: store.salt(&unit),
+                })
+            })
+            .unwrap_or_default()
     }
 
     /// The segments of the equations entry `unit` at `key`, by definition

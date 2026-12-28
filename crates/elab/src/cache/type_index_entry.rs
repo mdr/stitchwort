@@ -163,6 +163,12 @@ impl Elaborator {
             changed: false,
         };
         let Some(bytes) = store.read(&entry.unit, &entry.key) else {
+            if let Some((unit, key, bytes, _)) = self.fuller_library_entry(store, "tix.", f) {
+                let salt = store.salt(&unit);
+                if let Ok(items) = self.parse_type_index_entry(&bytes, &key, salt, gluing, store) {
+                    entry.items = items;
+                }
+            }
             return entry;
         };
         let salt = store.salt(&entry.unit);

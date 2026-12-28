@@ -32,9 +32,11 @@ fn folder(name: &str) -> PathBuf {
 
 /// Runs `stitchwort goal ARGS` in `cwd`: (exit code, stdout, stderr).
 fn goal(cwd: &Path, args: &[&str]) -> (i32, String, String) {
-    let cache = Path::new(env!("CARGO_TARGET_TMPDIR")).join("goal-cache");
+    // The language server's tests' (`shared_cache` in lsp.rs), whose entries
+    // hold more than this command needs.
+    let cache = Path::new(env!("CARGO_TARGET_TMPDIR")).join("lsp-check-cache");
     // Full already when nextest runs this (`dev/warm-server-tests`).
-    fill_library_cache(&cache, 64 << 20, LibraryReader::Goal).unwrap();
+    fill_library_cache(&cache, 64 << 20, LibraryReader::Editor).unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
         .arg("goal")
         .args(args)

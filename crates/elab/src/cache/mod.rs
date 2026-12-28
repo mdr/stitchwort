@@ -184,7 +184,16 @@ pub trait Store {
     /// are kept (the library's may be in another than a project's): an entry
     /// written with another is a miss.
     fn salt(&self, unit: &str) -> [u8; 16];
+    /// The entry for `unit` and `key`. For a library file, whoever is told
+    /// that there is none elaborates it, and a store may act on that (say
+    /// that the library is being checked, or have others wait for the entry).
     fn read(&self, unit: &str, key: &Key) -> Option<Vec<u8>>;
+    /// [`Self::read`] by one who has somewhere else to look if there is none.
+    /// A store that acts on a missing entry, or is around another store,
+    /// has its own.
+    fn peek(&self, unit: &str, key: &Key) -> Option<Vec<u8>> {
+        self.read(unit, key)
+    }
     /// The entries other builds wrote for `unit` and `key`, newest first:
     /// the candidates for a carried-over hit. None by default.
     fn read_others(&self, _unit: &str, _key: &Key) -> Vec<Vec<u8>> {
@@ -642,6 +651,8 @@ pub(crate) struct Before {
     /// How many locals, binders, outline items, parameters and named
     /// arguments navigation held.
     nav: Option<(usize, usize, usize, usize, usize)>,
+    /// [`Elaborator::navigation_facts`].
+    nav_facts: usize,
 }
 
 /// A unit's write-set (docs/proposals/elaborator-state.md §4.8.3): the keys
@@ -901,9 +912,19 @@ impl Elaborator {
     /// carried over, preferring one this kernel side accepted (which needs
     /// no re-check) to one another kernel side did.
     fn cache_read(&self, store: &dyn Store, unit: &str, key: &Key) -> Option<(Vec<u8>, Hit)> {
+        self.cache_choose(store, unit, key, store.read(unit, key))
+    }
+
+    /// [`Self::cache_read`], where `own` is what `store` has under `key`.
+    fn cache_choose(
+        &self,
+        store: &dyn Store,
+        unit: &str,
+        key: &Key,
+        own: Option<Vec<u8>>,
+    ) -> Option<(Vec<u8>, Hit)> {
         let salt = store.salt(unit);
         let mut why = None;
-        let own = store.read(unit, key);
         if let Some(bytes) = own {
             match open(&bytes, key, salt).and_then(|(stamp, ..)| self.usable(&stamp, store)) {
                 Ok(hit) => return Some((bytes, hit)),
@@ -1032,13 +1053,16 @@ impl Elaborator {
     /// The name of the unit an entry is for: the library file, and whether
     /// navigation is recorded (an entry made without it can't give it).
     fn cache_unit(&self, f: usize) -> String {
+        self.cache_unit_tagged(f, self.nav_tag())
+    }
+
+    fn cache_unit_tagged(&self, f: usize, tag: &str) -> String {
         let index = self.library_index().expect("a library is installed");
         let path = index.files[f]
             .path
             .trim_end_matches(".sw")
             .replace('/', ".");
-        let nav = self.nav_tag();
-        format!("std.{path}{nav}")
+        format!("std.{path}{tag}")
     }
 
     /// The key of library file `f` (§4.2), and of the files it needs.
@@ -1050,8 +1074,13 @@ impl Elaborator {
     /// covers the file's own text and the keys of the files it needs, so a
     /// change to a file's text changes the key of every file that reaches it.
     fn library_keys(&self, roots: &BTreeSet<usize>) -> HashMap<usize, Key> {
+        self.library_keys_tagged(roots, self.nav_tag())
+    }
+
+    /// [`Self::library_keys`], of a session that records what `tag` says.
+    fn library_keys_tagged(&self, roots: &BTreeSet<usize>, tag: &str) -> HashMap<usize, Key> {
         let index = self.library_index().expect("a library is installed");
-        let modes = self.modes();
+        let modes = self.modes_tagged(tag);
         let memo = self
             .session
             .library
@@ -1060,11 +1089,7 @@ impl Elaborator {
             .keys
             .clone();
         let mut memo = memo.lock().unwrap();
-        if memo.modes != modes {
-            memo.modes = modes.clone();
-            memo.keys.clear();
-        }
-        let keys = &mut memo.keys;
+        let keys = memo.keys.entry(modes.clone()).or_default();
         // Dependencies first: the edges never form a cycle (the index is
         // checked), so a work list in post-order ends.
         let mut stack: Vec<(usize, bool)> = roots.iter().map(|&f| (f, false)).collect();
@@ -1097,13 +1122,17 @@ impl Elaborator {
 
     /// Everything else that changes what elaborating a library file gives.
     fn modes(&self) -> String {
+        self.modes_tagged(self.nav_tag())
+    }
+
+    fn modes_tagged(&self, tag: &str) -> String {
         let g = &self.ev();
         format!(
             "natives {} compact {} {} nav {:?} lints {}",
             !g.env.builtins().disable_natives,
             g.env.builtins().compact_literals().is_some(),
             self.options.cache_key(),
-            self.nav_tag(),
+            tag,
             crate::lint::lints_switch(),
         )
     }
@@ -1137,6 +1166,39 @@ impl Elaborator {
         }
     }
 
+    /// The tags of the entries of the library that hold all that this
+    /// session's do and more (the editor's, which record positions and types
+    /// too), the fullest first: it reads them where there is none of its own,
+    /// and leaves out what it doesn't record. A project's namespaces have
+    /// digests that other keys hold, so they are read under their own tag
+    /// only.
+    fn fuller_nav_tags(&self) -> &'static [&'static str] {
+        match self.nav_tag() {
+            "" => &["+nav+ty", "+nav"],
+            "+nav" => &["+nav+ty"],
+            _ => &[],
+        }
+    }
+
+    /// The entry of library file `f`, or with `prefix` one of the units
+    /// beside it, that holds more than this session's own would
+    /// ([`Self::fuller_nav_tags`]), with its unit and key. Exact hits only.
+    fn fuller_library_entry(
+        &self,
+        store: &dyn Store,
+        prefix: &str,
+        f: usize,
+    ) -> Option<(String, Key, Vec<u8>, Hit)> {
+        self.fuller_nav_tags().iter().find_map(|tag| {
+            let unit = format!("{prefix}{}", self.cache_unit_tagged(f, tag));
+            let key = self.library_keys_tagged(&BTreeSet::from([f]), tag)[&f];
+            let bytes = store.peek(&unit, &key)?;
+            let (stamp, ..) = open(&bytes, &key, store.salt(&unit)).ok()?;
+            let hit = self.exact_hit(&stamp, store).ok()?;
+            Some((unit, key, bytes, hit))
+        })
+    }
+
     /// Before library file `f` loads: whether to try the cache, and if
     /// so, its unit and key.
     pub(crate) fn cache_lookup(&self, f: usize) -> Option<(String, Key)> {
@@ -1152,7 +1214,8 @@ impl Elaborator {
         else {
             return false;
         };
-        (store.read(&unit, &key)).is_some_and(|bytes| open(&bytes, &key, store.salt(&unit)).is_ok())
+        (store.peek(&unit, &key)).is_some_and(|bytes| open(&bytes, &key, store.salt(&unit)).is_ok())
+            || self.fuller_library_entry(&**store, "", f).is_some()
     }
 
     /// Loads library file `f` from the entry for `key`, if there is one and
@@ -1160,7 +1223,22 @@ impl Elaborator {
     /// nothing has changed).
     pub(crate) fn load_from_cache(&mut self, f: usize, unit: &str, key: &Key) -> bool {
         let store = self.options.check_cache.clone().expect("a cache is set");
-        let Some((bytes, hit)) = self.cache_read(&*store, unit, key) else {
+        let elsewhere = !self.fuller_nav_tags().is_empty();
+        let own = elsewhere.then(|| store.peek(unit, key)).flatten();
+        if own.is_none()
+            && let Some((unit, key, bytes, hit)) = self.fuller_library_entry(&*store, "", f)
+        {
+            match self.replay(&bytes, &key, store.salt(&unit), hit) {
+                Ok(()) => {
+                    self.session.cache_stats.hits += 1;
+                    self.session.cache_stats.rechecked += usize::from(hit.recheck);
+                    return true;
+                }
+                Err(Bad(why)) => debug(&format!("{unit}: a miss: {why}")),
+            }
+        }
+        let own = own.or_else(|| store.read(unit, key));
+        let Some((bytes, hit)) = self.cache_choose(&*store, unit, key, own) else {
             if !self.options.replay_only {
                 self.session.cache_stats.misses += 1;
             }
@@ -1222,9 +1300,15 @@ impl Elaborator {
         self.with_journal(|journal, logs| journal.commit(t, logs));
     }
 
+    /// How many facts navigation keeps by position; 0 without it.
+    fn navigation_facts(&self) -> usize {
+        (self.present.nav.as_ref()).map_or(0, |nav| nav.borrow().facts_by_position())
+    }
+
     /// What a unit's load is compared against.
     fn snapshot(&self) -> Before {
         Before {
+            nav_facts: self.navigation_facts(),
             defs: self.kernel.env.def_count(),
             datas: self.kernel.env.data_count(),
             tables: self.tables.mark(self.ids()),
@@ -3157,7 +3241,8 @@ struct UnitOut {
     /// The files a span may be in, by their names in entries.
     file_names: HashMap<FileId, String>,
     /// The unit's own files: what navigation recorded in them is the
-    /// unit's.
+    /// unit's. None for an equations segment that added nothing to that: its
+    /// file's entry has it.
     own_files: HashSet<FileId>,
     /// A library file (whose navigation entry holds what the walk over its
     /// syntax found) rather than a project namespace (whose syntax is
@@ -3513,9 +3598,13 @@ impl Elaborator {
                 })
                 .collect(),
         };
+        let mut own_files = HashSet::from_iter([index.files[f].id]);
+        if !digest && self.navigation_facts() == capture.before.nav_facts {
+            own_files.clear();
+        }
         let unit = UnitOut {
             file_names: self.std_file_names(),
-            own_files: HashSet::from_iter([index.files[f].id]),
+            own_files,
             library: true,
             interface: false,
             core: false,
@@ -5426,7 +5515,7 @@ impl Elaborator {
         bound.sort();
         body.refs.n_defs = n_defs;
         body.refs.n_datas = n_datas;
-        let rest = read_tables(&mut body, library_files, early.len())?;
+        let mut rest = read_tables(&mut body, library_files, early.len())?;
         // Part B: the proofs of the theorems read without one above, in
         // their order, each with its group; their nodes come after part A's.
         let part_b = body.r.blob()?;
@@ -5462,8 +5551,16 @@ impl Elaborator {
                 return bad("a term refers to a declaration the entry doesn't have");
             }
         }
-        if rest.nav.is_some() != self.present.nav.is_some() {
-            return bad("navigation recorded or not");
+        // An entry read may hold more than this session records
+        // (`fuller_nav_tags`), never less.
+        match (&self.present.nav, &mut rest.nav) {
+            (None, recorded) => *recorded = None,
+            (Some(_), None) => return bad("navigation not recorded"),
+            (Some(nav), Some(recorded)) if !nav.borrow().exprs => {
+                recorded.exprs = Vec::new();
+                recorded.expr_unfolded = Vec::new();
+            }
+            (Some(_), Some(_)) => {}
         }
         // Every ability a name refers to is one there will be.
         let abilities: HashSet<DataId> = self

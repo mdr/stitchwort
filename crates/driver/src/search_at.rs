@@ -2467,6 +2467,9 @@ impl stitchwort_elab::cache::Store for Gated {
     fn read(&self, unit: &str, key: &stitchwort_elab::cache::Key) -> Option<Vec<u8>> {
         self.inner.read(unit, key)
     }
+    fn peek(&self, unit: &str, key: &stitchwort_elab::cache::Key) -> Option<Vec<u8>> {
+        self.inner.peek(unit, key)
+    }
     fn write(&self, unit: &str, key: &stitchwort_elab::cache::Key, entry: &[u8]) {
         if self.writable.get() {
             self.inner.write(unit, key, entry);

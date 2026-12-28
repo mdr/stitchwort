@@ -236,6 +236,49 @@ fn the_cache_flags_keep_their_meaning() {
     }
 }
 
+/// `check` reads the library that a command recording positions left
+/// (`check --index`, as the editor), and says what it says with entries of its
+/// own: warnings, an error and lints. The other way round, the command that
+/// records positions checks the library again (SW-8974).
+#[test]
+fn a_check_reads_the_entries_that_hold_positions_too_and_not_the_other_way_round() {
+    let program = "import Std (List)\n\ndef five: List Nat := List.range 1 5\n\n\
+                   def wrong: Nat := five\n";
+    let index = ["check", "--index", "index.json", "--timings", "probe.sw"];
+    let without_times = |ran: &Ran| {
+        let said = ran
+            .said
+            .lines()
+            .take_while(|line| !line.starts_with("unit "));
+        said.map(str::to_string).collect::<Vec<_>>()
+    };
+    let positions_first = Scratch::new("positions-first");
+    let left = positions_first.run("one", program, &index);
+    let loaded = left.files("cache miss");
+    assert!(loaded > 0, "{}", left.said);
+    let entries = positions_first.entries();
+    let after = positions_first.run("two", program, &CHECK);
+    assert_eq!(after.files("cache miss"), 0, "{}", after.said);
+    assert_eq!(after.files("cached"), loaded, "{}", after.said);
+    assert_eq!(positions_first.entries(), entries);
+
+    let check_first = Scratch::new("check-first");
+    let own = check_first.run("one", program, &CHECK);
+    assert_eq!(own.files("cache miss"), loaded, "{}", own.said);
+    assert!(own.said.contains("E-TYPE-MISMATCH"), "{}", own.said);
+    assert_eq!(without_times(&after), without_times(&own));
+    let indexed = check_first.run("two", program, &index);
+    assert_eq!(indexed.files("cache miss"), loaded, "{}", indexed.said);
+    let read = |scratch: &Scratch, project: &str| {
+        std::fs::read_to_string(scratch.0.join(project).join("index.json")).unwrap()
+    };
+    assert_eq!(read(&check_first, "two"), read(&positions_first, "one"));
+    for scratch in [&positions_first, &check_first] {
+        let lints = scratch.run("three", program, &["lint", "probe.sw"]);
+        assert!(lints.said.contains("as the range"), "{}", lints.said);
+    }
+}
+
 /// Where the shared folder can't be made (no home folder, or one that can't
 /// be written to), the project's own cache has the library, and the command
 /// says nothing about it.

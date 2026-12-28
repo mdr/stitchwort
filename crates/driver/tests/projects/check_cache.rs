@@ -1093,6 +1093,56 @@ fn navigation_has_entries_of_its_own() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A session with no entry of its own reads one that holds more, the
+/// editor's where a command checks: it gives what it gives from source, and
+/// writes nothing (SW-8974). The editor never reads one that holds less.
+#[test]
+fn a_session_reads_the_entries_that_hold_more_than_its_own() {
+    let source = small_program();
+    let editor = |cache: Option<&Path>| {
+        with_stack(STACK, || {
+            let mut session = Session::editor_for_stack(STACK);
+            if let Some(dir) = cache {
+                session.use_check_cache(dir);
+            }
+            finish_run(session, &source)
+        })
+    };
+    let dir = temp_dir("fuller");
+    let fresh = editor(Some(&dir));
+    assert!(fresh.stats.written > 0);
+    let left = entries(&dir);
+    for nav in [false, true] {
+        let from_source = run(&source, nav, None);
+        let read = run(&source, nav, Some(&dir));
+        assert_eq!(
+            (read.stats.hits, read.stats.misses, read.stats.refused),
+            (from_source.loaded, 0, 0),
+            "nav {nav}"
+        );
+        assert!(
+            read.dump == from_source.dump,
+            "nav {nav}: the editor's entries changed the result: {}",
+            first_difference(&from_source.dump, &read.dump)
+        );
+    }
+    assert_eq!(entries(&dir), left);
+
+    let less = temp_dir("less");
+    run(&source, false, Some(&less));
+    run(&source, true, Some(&less));
+    let after = editor(Some(&less));
+    assert_eq!(after.stats.hits, 0, "an entry that holds less was used");
+    assert!(
+        after.dump == fresh.dump,
+        "{}",
+        first_difference(&fresh.dump, &after.dump)
+    );
+    for d in [&dir, &less] {
+        let _ = std::fs::remove_dir_all(d);
+    }
+}
+
 /// A session whose core isn't the library index's copy of it keys on the
 /// core it elaborated (docs/proposals/check-cache-trust.md §2.2, M1): it
 /// replays nothing written under the standard core, and then finds its own.
@@ -3634,6 +3684,81 @@ fn deferred_equations_replay_from_the_cache_unchanged() {
     assert_eq!((w.refused, w.equation_rechecked), (0, 0), "{w:?}");
 }
 
+/// [`through`], in a session that records what the editor's does.
+fn recording(store: &MemoryStore) -> impl FnOnce(&mut Session) + Send + '_ {
+    move |s| {
+        s.elab.enable_navigation();
+        s.elab.enable_expression_types();
+        through(store, false)(s);
+    }
+}
+
+/// The lines of a dump that navigation recorded.
+fn navigation(dump: &str) -> Vec<&str> {
+    dump.lines().filter(|l| l.starts_with("nav ")).collect()
+}
+
+/// Making equations records no navigation, so the editor's segments hold
+/// none, rather than all of their file's each (SW-8974).
+#[test]
+fn an_equations_segment_holds_no_navigation() {
+    let dirs = [temp_dir("eqs-editor"), temp_dir("eqs-command")];
+    let make = |editor: bool, dir: &Path| {
+        with_equations(EQUATIONS_FILE, |s| {
+            if editor {
+                s.elab.enable_navigation();
+                s.elab.enable_expression_types();
+            }
+            s.use_check_cache(dir);
+        })
+    };
+    let (_, made, m) = make(true, &dirs[0]);
+    let (_, replayed, r) = make(true, &dirs[0]);
+    assert_eq!((m.equation_hits, r.equation_misses), (0, 0));
+    assert!(navigation(&made).iter().any(|l| l.starts_with("nav expr ")));
+    assert_eq!(navigation(&replayed), navigation(&made));
+
+    make(false, &dirs[1]);
+    let [editor, command] = dirs.each_ref().map(|dir| -> u64 {
+        (std::fs::read_dir(dir.join("check")).expect("the cache's folder"))
+            .map(|entry| entry.expect("an entry"))
+            .filter(|entry| entry.file_name().to_string_lossy().contains("eqs."))
+            .map(|entry| entry.metadata().expect("its size").len())
+            .sum()
+    });
+    assert!(
+        command > 0 && editor < command + command / 10,
+        "{editor} bytes where a command's take {command}"
+    );
+    for dir in &dirs {
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+/// A session with no equations entry of its own replays the editor's, and
+/// writes none; it makes afresh only those that the editor's lacks
+/// (SW-8974).
+#[test]
+fn deferred_equations_replay_from_an_entry_that_holds_more() {
+    let (_, fresh, _) = with_equations(EQUATIONS_FILE, |_| ());
+    let store = MemoryStore::default();
+    let (_, _, c) = with_equations(EQUATIONS_FILE, recording(&store));
+    let (_, read, r) = with_equations(EQUATIONS_FILE, through(&store, false));
+    assert!(read == fresh, "{}", first_difference(&fresh, &read));
+    assert_eq!(
+        (
+            r.equation_hits,
+            r.equation_misses,
+            r.equation_entries_written,
+            r.refused
+        ),
+        (c.equation_misses, 0, 0, 0),
+        "{r:?}"
+    );
+    let (_, _, e) = with_equations(EQUATIONS_FILE, recording(&store));
+    assert_eq!((e.equation_misses, e.equation_entries_written), (0, 0));
+}
+
 #[test]
 fn recheck_sends_replayed_equations_through_the_kernel() {
     let (_, fresh, _) = with_equations(EQUATIONS_FILE, |_| ());
@@ -3866,6 +3991,25 @@ fn type_indexes_replay_from_the_cache_unchanged() {
         ),
         (c.type_index_misses, 0, 0),
         "{w:?}"
+    );
+}
+
+/// As the equations: from the editor's entries where there is none (SW-8974).
+#[test]
+fn type_indexes_replay_from_an_entry_that_holds_more() {
+    let (fresh, _) = candidate_indexes(TYPE_INDEX_FILE, |_| ());
+    let store = MemoryStore::default();
+    let (_, c) = candidate_indexes(TYPE_INDEX_FILE, |s| recording(&store)(s));
+    let (read, r) = candidate_indexes(TYPE_INDEX_FILE, |s| through(&store, false)(s));
+    assert_eq!(read, fresh);
+    assert_eq!(
+        (
+            r.type_index_hits,
+            r.type_index_misses,
+            r.type_index_entries_written
+        ),
+        (c.type_index_misses, 0, 0),
+        "{r:?}"
     );
 }
 

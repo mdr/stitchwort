@@ -12,8 +12,9 @@
 //!   library's name indexes, and beside them there is one folder for each
 //!   compiler and library, `BUILD-INTERFACE`, with a file `UNIT-KEY` for each
 //!   library file checked. The editor's have positions to navigate by, and
-//!   are units of their own (`std.List.Sort+nav+ty`): it doesn't read the
-//!   command line's, nor the command line its.
+//!   are units of their own (`std.List.Sort+nav+ty`), since it can't use one
+//!   without them. A command reads them where it has none of its own, and
+//!   leaves the positions out (`Elaborator::load_from_cache`).
 //! - **What finds an entry.** `BUILD` is the fingerprint of everything the
 //!   compiler is built from ([`crate::driver::FINGERPRINT`]), `INTERFACE` the
 //!   core's text and the names that the library's files declare

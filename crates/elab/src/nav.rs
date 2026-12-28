@@ -112,6 +112,19 @@ impl Recorder {
     /// as what its name is `now`, as the index reads it: whether the file
     /// had loaded when the reference was noted depends on what else the
     /// run loaded first (SW-255).
+    /// How many facts are kept by position. Those that an entry writes are
+    /// all of a file's, whenever they were recorded.
+    pub(crate) fn facts_by_position(&self) -> usize {
+        self.refs.iter().count()
+            + self.operators.iter().count()
+            + self.expr_types.len()
+            + self.expr_unfolded.len()
+            + self.call_defaults.len()
+            + self.local_types.len()
+            + self.local_unfolded.len()
+            + self.field_spans.len()
+    }
+
     pub(crate) fn dump(&self, out: &mut String, now: &dyn Fn(&str) -> Option<Global>) {
         let span = |s: Span| format!("@{}:{}-{}", s.file.index(), s.start, s.end);
         let mut lines: Vec<String> = self

@@ -1121,6 +1121,10 @@ impl Store for WorkerStore {
         self.claims.read(unit, key)
     }
 
+    fn peek(&self, unit: &str, key: &Key) -> Option<Vec<u8>> {
+        self.claims.peek(unit, key)
+    }
+
     fn read_others(&self, unit: &str, key: &Key) -> Vec<Vec<u8>> {
         self.claims.read_others(unit, key)
     }
