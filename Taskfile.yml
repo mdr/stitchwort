@@ -47,7 +47,9 @@ vars:
   # Stitchwort check caches (aoc, games/rogue, tools/fmt) are cloned copy-on-write: on macOS
   # by APFS clones (/bin/cp -c; the Nix cp has no -c), elsewhere by
   # --reflink=auto, which copies plainly where the file system can't clone
-  # (Overmind runs NixOS, which has no /bin/cp: SW-5507).
+  # (Overmind runs NixOS, which has no /bin/cp: SW-5507). They hold what was
+  # checked of those projects; the library is in the user's cache folder, for
+  # every checkout (docs/projects.md, "The library's cache").
   LANE_SETUP: |
     {{.KACHE_CONFIG_SETUP}}
     for d in aoc/.stitchwort games/rogue/.stitchwort tools/fmt/.stitchwort; do

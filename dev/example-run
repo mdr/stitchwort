@@ -150,6 +150,8 @@ class Compiler:
         # Megabytes and seconds for one command, and what each took of them.
         self.limits = limits
         self.took = []
+        # Named, or a project's checks would be kept in a new folder beside it
+        # under examples/. So the library is there too.
         self.cache = ROOT / ".stitchwort/cache"
         # What .cargo/config.toml sets for the tests, and nothing else that
         # changes what is printed.

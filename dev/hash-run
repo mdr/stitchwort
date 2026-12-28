@@ -65,15 +65,18 @@ def matching(names):
     return [str(p.relative_to(ROOT)) for p in chosen], unknown
 
 
-def ask(compiler, std_dir, cache, how, targets):
-    """What `dev hashes` says of each target, by target, and its exit code."""
-    kept = {k: v for k, v in os.environ.items() if not k.startswith("STITCHWORT_")}
+def ask(compiler, std_dir, how, targets):
+    """What `dev hashes` says of each target, by target, and its exit code.
+    What it checks of the library is kept with the user's other folders', by
+    compiler and library, so a base compiler's is there for every checkout."""
+    kept = {k: v for k, v in os.environ.items()
+            if not k.startswith("STITCHWORT_") or k == "STITCHWORT_LIBRARY_CACHE"}
     env = kept | {
         "STITCHWORT_JOBS": os.environ.get("STITCHWORT_JOBS", "2"),
         "STITCHWORT_STD_DIR": str(std_dir),
     }
     ran = subprocess.run(
-        [str(compiler), "dev", "hashes", how, "--cache-dir", str(cache), *targets],
+        [str(compiler), "dev", "hashes", how, *targets],
         cwd=ROOT, env=env, text=True, encoding="utf-8",
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
     )
@@ -138,13 +141,11 @@ def main():
             refuse(f"{path} is older than its sources ({built.named(newer)})", stale)
 
     os.nice(19)
-    cache = ROOT / ".stitchwort/cache"
     before = {}
     if args.base:
         # First, since recording would change what it is compared with.
-        before, _ = ask(args.base.resolve(), base_std.resolve(), cache / "base",
-                        "--compare", targets)
-    now, code = ask(path, (args.std_dir or ROOT / "crates/elab/src/std").resolve(), cache,
+        before, _ = ask(args.base.resolve(), base_std.resolve(), "--compare", targets)
+    now, code = ask(path, (args.std_dir or ROOT / "crates/elab/src/std").resolve(),
                     "--write" if args.update else "--compare", targets)
     for target in targets:
         print(now[target])
