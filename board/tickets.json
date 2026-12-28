@@ -96060,7 +96060,7 @@
     {
       "id": 9003,
       "title": "With several workers up to 8 library files get another digest from run to run (Sql.Totals, List.Time): perhaps load order decides which entry holds a .time function",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96071,7 +96071,11 @@
       "body": "Found by SW-8975, 28 Dec; there before it. With one worker all 330 agree. A digest that varies makes others' entries miss.\n\nlane/SW-9003 at 99983c3ac7, diff read by the orchestrator, no fault found; merge only when Overmind's run of the whole library with the third mend is the same as before (hash --std, accepted). Three causes: a .time function in the entry of the first file that named it; instances in the order of session numbers; an abstract type's home listing every sealed definition loaded so far.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "99983c3ac7",
+        "a88bc78867",
+        "88f1370ba5"
+      ]
     },
     {
       "id": 9004,
@@ -96176,7 +96180,7 @@
     {
       "id": 9010,
       "title": "In a group that waits for a def with an error, or for an open goal, every member is still said to need it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96187,12 +96191,14 @@
       "body": "Found by SW-8995, 28 Dec: another path (waiting, not FailedDecl). To see it, give Box.size a let ok: bad = 0 := byComputing where bad has an error.\n\n4d4405b065, reviewed. A member finished in a part of its own no longer waits; the lane has no test of that case.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "4d4405b065"
+      ]
     },
     {
       "id": 9011,
       "title": "False E-REFL about a definition whose group failed: Leaf.size = 0 in the same namespace says that Tree.size Leaf and 0 aren't equal, where it should wait",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96203,12 +96209,14 @@
       "body": "Found by SW-8995, 28 Dec; on its base too. Program: scratchpad lane-8995/p/sizes.sw (copied to keep-8995-sizes.sw).\n\n4ad3f873d8, reviewed, waiting for its check. An error whose words use a definition of the same namespace that failed is put down to it, though the link was only guessed. Model result (with 9010, 9012, 9014): Opus, worked, 64 min (est. 45), mostly rebuilds.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "4ad3f873d8"
+      ]
     },
     {
       "id": 9012,
       "title": "Small finds of SW-8995: a failed group checked in parts might finish more members; E-USES-FAILED can say size depends on Tree.size when they are one; matches_shown, printed_matches and draft_note decide from a message's text",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96219,12 +96227,14 @@
       "body": "28 Dec.\n\n9f98fea1d5, reviewed: the label only. Left out: matches_shown, printed_matches and draft_note (seven codes, 26 snapshots, every place that words an error would carry the fact), and checking a failed group in parts.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "9f98fea1d5"
+      ]
     },
     {
       "id": 9013,
       "title": "The first tests after a compiler change wait minutes while one of them fills the test library cache on one thread, and nextest's limit cuts them off",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96235,12 +96245,16 @@
       "body": "Found on Overmind, 28 Dec: target/test-std-cache/<stack size> is filled by one process on one thread (14 min there), while the others wait for its lock; six failed_arm_cost:: tests were cut off at 10 min and take 10 to 40 s once it is full. The rewrite:: tests use another stack size and fill a second folder. The server tests have a setup step that fills theirs before the limits count (dev/warm-server-tests). Ideas: such a step for these, several threads, one folder for every stack size if what is kept doesn't depend on it.\n\nlane/SW-9013 at 9ee8a270bf, diff read. The library is checked once, for a 64 MiB stack, by up to four workers, longest chain first, and re-keyed for the other stacks. Nothing is cut off any more (7 were); the first tests after a compiler change still wait 7 to 9 min on Overmind, set by one chain of files. Orchestrator's call: nextest's limit of 30 min for modules that load the whole library stays. Asked for before merging: the workers heed STITCHWORT_TEST_THREADS.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "d679c139d4",
+        "9ee8a270bf",
+        "320d2a9184"
+      ]
     },
     {
       "id": 9014,
       "title": "NoSuchTool.nothing, where the type has no such method, says only 'unknown name': say that Refusal has no nothing; and W-NO-EFFECT's advice to bind a call with let 'if it's meant for later' is wrong for a call that performs, which the let runs",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96251,7 +96265,9 @@
       "body": "Found by SW-7909, 28 Dec.\n\n0c4633f22f, reviewed, all three parts.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "0c4633f22f"
+      ]
     },
     {
       "id": 9015,
