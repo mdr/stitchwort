@@ -1,5 +1,5 @@
 {
-  "next": 8998,
+  "next": 8999,
   "tickets": [
     {
       "id": 47,
@@ -72774,7 +72774,7 @@
     {
       "id": 7688,
       "title": "A bare lambda passed where the parameter's type is an unknown is refused, so every parameter needs a type",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -72783,7 +72783,7 @@
       "epic": "microservice",
       "body": "Finding 4 of docs/proposals/routing.md: most of candidate B's extra length. Compare SW-3379 (postponement).",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -95861,7 +95861,7 @@
     {
       "id": 8993,
       "title": "Two identical thunks aren't equal: (() => three n) = (() => three n) fails byComputing, as the left one becomes a match on its argument and the right one doesn't",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95869,7 +95869,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-7972. With the left side's type written it checks. A service's proof meets it easily. The mend may move hashes.",
+      "body": "Found by SW-7972. With the left side's type written it checks. A service's proof meets it easily. The mend may move hashes.\n\nd16cb464b0, reviewed, waiting for its check. () => e is read with a parameter of type () where no type is expected, so it's the plain lambda. Seven library definitions lose a match on (). Model result (with 8994 and SW-7972's cache test): Opus, worked, 59 min (est. 60).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -95877,7 +95877,7 @@
     {
       "id": 8994,
       "title": "A library lemma that a function from () is its own thunk, (() => run ()) = run, named by the mismatch message where that is all that differs",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95885,7 +95885,7 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "From SW-7972: Function.ext with a match proves it, and rewrite with it works both ways. The name is the orchestrator's provisional call.",
+      "body": "From SW-7972: Function.ext with a match proves it, and rewrite with it works both ways. The name is the orchestrator's provisional call.\n\n7ebeefe919, reviewed, waiting for its check: Function.thunkEta, found by the message through the library-only mark @[thunk.eta]. Both names are the orchestrator's provisional call.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -95934,6 +95934,22 @@
       ],
       "epic": "diagnostics",
       "body": "Left by SW-8989, 28 Dec. It is in the generated prelude, so changing it moves many extraction snapshots.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8998,
+      "title": "Some (() => three n) = Some (() => three n) is refused: the types of this function's parameters aren't known here, though () gives the type; the same for the inner thunk of () => () => …",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-8993, 28 Dec; refused before it too.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
