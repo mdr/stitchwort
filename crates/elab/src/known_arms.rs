@@ -1182,7 +1182,7 @@ fn around(cx: &Ctx, (goal, once): (&Value, bool)) -> Option<Around> {
 #[derive(PartialEq, Eq)]
 pub(crate) struct Modes {
     counts: [usize; 14],
-    switches: [bool; 19],
+    switches: [bool; 20],
     holes_retry: HolesRetry,
     check: crate::further::Check,
     /// Expressions, by address: one of the arm's own is still allocated, and
@@ -1282,6 +1282,10 @@ pub(crate) fn modes(cx: &Ctx) -> Option<Modes> {
         local_helpers: _,
         in_instance_signature: _,
         generating_unsealed: _,
+        declaring_type: _,
+        // The same for an arm each time: where its own tactics' `then`s are.
+        then_body: _,
+        running_afresh,
         failed_part: _,
         auto_equation: _,
         auto_equation_failed: _,
@@ -1385,6 +1389,7 @@ pub(crate) fn modes(cx: &Ctx) -> Option<Modes> {
             in_arm_probe.get(),
             in_left_out_trial.get(),
             total_rows_only.get(),
+            running_afresh.get(),
             errors_only.get() > 0,
             coverage_only.get() > 0,
             cx.parts_as_written,

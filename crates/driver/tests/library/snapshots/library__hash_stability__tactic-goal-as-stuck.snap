@@ -1,0 +1,11 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.pick 9f3892379861435a742c2ba389c468cdf358ac47645a8ca92bda88bb57f18506
+Main.pick.eq1 f2cceeb4ea0cc3fbd7db9dcd63833e66576e2b93c067aec5b7b98736a3bf4d23
+Main.pick.eq2 003ee6952ce65501254817896ba96c69a97052815e77ba6562a73aec58da641e
+Main.pickBoth bbc16df34bbb3217643c8993393c817a794e1f3bba4a00ec76d269efd5514904
+Main.pickIs 01efa294026c10ae61bd1784bf78f73d3a020aa876b75f9cd49b2c8abed97e34
+Main.pickIs.%match1 92d4b017edb4e817232c96882a06aa146cafc0b56b9a9afa8de3c3eb8beb30b8
+Main.byRule faeb8d164c780c1f2f2fce1cb11240535b9ccf228884efe26480e52f5ccaf4c6

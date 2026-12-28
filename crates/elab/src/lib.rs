@@ -3555,7 +3555,7 @@ impl Elaborator {
             if item.is_some() {
                 self.unit.module.item = item;
             }
-            match self.stated_further(|e| e.data_header(decl)) {
+            match self.declaring_type(decl, |e| e.stated_further(|e| e.data_header(decl))) {
                 Ok((params, indices, sort)) => {
                     headers.push((params, sort));
                     member_indices.push(indices);
@@ -3634,7 +3634,9 @@ impl Elaborator {
             if item.is_some() {
                 self.unit.module.item = item;
             }
-            match self.stated_further(|e| e.data_ctors(decl, *d, &group_interfaces)) {
+            match self.declaring_type(decl, |e| {
+                e.stated_further(|e| e.data_ctors(decl, *d, &group_interfaces))
+            }) {
                 Ok(ctors) => defined.push((*d, ctors)),
                 Err(d) => out.push((item, d)),
             }

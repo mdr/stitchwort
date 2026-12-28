@@ -1072,7 +1072,7 @@ fn rewrite_repeatedly_once(
         for step in steps {
             term = Term::transport(step.motive, term, step.proof, ProofMark::Unknown);
         }
-        note_unused(cx, written, &rules, &trail);
+        note_unused(cx, written, &rules, &trail, None);
         let closer = body
             .as_ref()
             .map_or(Closer::Computing, |b| Closer::Body(b.span()));
@@ -1103,7 +1103,11 @@ fn rewrite_repeatedly_once(
             written_goal.as_ref(),
         )?,
     };
-    note_unused(cx, written, &rules, &trail);
+    let closed = match closer {
+        Closer::Body(_) => None,
+        _ => Some(&base),
+    };
+    note_unused(cx, written, &rules, &trail, closed);
     record_expansion(cx, expr, &rules, &trail, closer);
     let mut term = base;
     for step in steps.into_iter().rev() {
@@ -1246,15 +1250,28 @@ pub(crate) const UNUSED_RULE: &str = "L-REWRITE-UNUSED";
 /// `L-REWRITE-UNUSED` for each written rule (or set) none of
 /// whose rules applied. A call checked more than once (in each case of
 /// `cases then`) warns about a rule only if it applied in none of them.
+///
+/// `closed` is the proof one of the call's own closers found. Where no rule
+/// applied, a rule that is a hypothesis this proof uses isn't unused: with
+/// `k: f (a * a) = c` and the goal `f (square a) = c`, `rewrite repeatedly
+/// [k]` proves the goal by `k` as it is, before looking for its left side
+/// in what the goal computes to, and without `k` there is no call left.
+/// Where another rule applied, the call closes by `k` without listing it.
 fn note_unused(
     cx: &Ctx,
     written: &[RewriteRule],
     rules: &[Listed],
     trail: &[(usize, Value, Option<Value>)],
+    closed: Option<&Term>,
 ) {
     let mut applied = vec![false; written.len()];
     for (index, _, _) in trail {
         applied[rules[*index].origin] = true;
+    }
+    if let (true, Some(proof)) = (trail.is_empty(), closed) {
+        for (applied, rule) in applied.iter_mut().zip(written) {
+            *applied = uses_rule(cx, proof, rule);
+        }
     }
     let mut fired = cx.e.attempt.fired_rules.borrow_mut();
     let mut warnings = cx.e.attempt.lambda_warnings.borrow_mut();
@@ -1293,6 +1310,27 @@ fn note_unused(
                 ),
         );
     }
+}
+
+/// Whether `proof`, a term in `cx`, uses the hypothesis that `rule` is, or
+/// is a part or an instance of (`k`, `k.left`, `k x`).
+fn uses_rule(cx: &Ctx, proof: &Term, rule: &RewriteRule) -> bool {
+    let mut head = &rule.proof;
+    let name = loop {
+        match head {
+            Expr::Var(name) => break name,
+            Expr::App(inner, _) | Expr::Bracketed(inner, _) | Expr::Field(inner, ..) => {
+                head = inner;
+            }
+            _ => return false,
+        }
+    };
+    let Some(level) = cx.lookup(&name.text) else {
+        return false;
+    };
+    proof
+        .subterms()
+        .any(|(t, under)| matches!(t, Term::Var(i) if *i == under + cx.level() - 1 - level))
 }
 
 fn restore(cx: &mut Ctx, snapshot: Snapshot, errors: usize) {

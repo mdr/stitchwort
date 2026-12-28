@@ -658,6 +658,80 @@ fn a_new_type_in_a_library_file_has_an_order() {
     let _ = std::fs::remove_dir_all(&scratch);
 }
 
+/// In the library, where an abstract type's home is its own namespace, a
+/// `type` declared in the home reads the representation in its parameters,
+/// indices and fields, as a `def`'s signature there does (SW-6858). Another
+/// namespace uses such a type as it does such a `def`, and neither its
+/// theorems nor its own types may read the representation.
+#[test]
+fn a_type_in_an_abstract_type_s_home_reads_its_representation() {
+    let scratch = scratch_dir("type-in-abstract-home");
+    let std = scratch.join("std");
+    copy_tree(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std"),
+        &std,
+    );
+    std::fs::create_dir_all(std.join("Probe")).unwrap();
+    let write = |file: &str, text: &str| std::fs::write(std.join("Probe").join(file), text);
+    write(
+        "Dial.sw",
+        "--| A number out of sight.\nabstract type Dial = { turns: Nat }\n\n\
+         --| The same turns, as a definition.\n\
+         def Dial.alike (a b: Dial) (same: a.turns = b.turns): Nat := 0\n\n\
+         --| The same turns, as a record.\n\
+         type Dial.Alike (a b: Dial): Prop = { same: a.turns = b.turns, again: b.turns = a.turns }\n\n\
+         --| A parameter that reads the turns.\n\
+         type Dial.Tagged (a b: Dial) (same: a.turns = b.turns) = { tag: Nat }\n\n\
+         --| An index and a constructor's field that read them.\n\
+         type Dial.Still: (a: Dial) → (none: a.turns = 0) → Prop =\n  \
+         | Still (a: Dial) (none: a.turns = 0): Dial.Still a none\n",
+    )
+    .unwrap();
+    write(
+        "Reader.sw",
+        "--| Outside, the record's field is what the definition asks for.\n\
+         def Reader.use (a b: Dial) (alike: Dial.Alike a b): Nat := Dial.alike a b alike.same\n",
+    )
+    .unwrap();
+    let check = |file: &str| {
+        let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+            .arg("--std-dir")
+            .arg(&std)
+            .args(["check", "--std", file, "--no-cache"])
+            .env("STITCHWORT_JOBS", "2")
+            .current_dir(&scratch)
+            .stdin(Stdio::null())
+            .output()
+            .expect("run stitchwort");
+        let text = String::from_utf8_lossy(&output.stdout).to_string()
+            + &String::from_utf8_lossy(&output.stderr);
+        (output.status.success(), text)
+    };
+    for file in ["Probe/Dial.sw", "Probe/Reader.sw"] {
+        let (ok, text) = check(file);
+        assert!(ok, "{file}: {text}");
+    }
+    let outside = [
+        "type Reader.Alike (a b: Dial): Prop = { same: a.turns = b.turns }",
+        "type Reader.Tagged (a: Dial) (none: a.turns = 0) = { tag: Nat }",
+        "type Reader.Still: (a: Dial) → (none: a.turns = 0) → Prop = | Never (no: Void)",
+        "def Reader.alike (a b: Dial) (same: a.turns = b.turns): Nat := 0",
+        "theorem Reader.same ∀ (a b: Dial) (alike: Dial.Alike a b): a.turns = b.turns := alike.same",
+    ];
+    for declaration in outside {
+        write("Reader.sw", &format!("--| Outside.\n{declaration}\n")).unwrap();
+        let (ok, text) = check("Probe/Reader.sw");
+        assert!(!ok, "{declaration}: {text}");
+        assert!(
+            text.contains(
+                "[E-ABSTRACT] Error: `Dial` is abstract: its field `turns` can't be read"
+            ),
+            "{declaration}: {text}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&scratch);
+}
+
 /// Copies the directory `from` to `to`, recursively.
 pub(crate) fn copy_tree(from: &Path, to: &Path) {
     std::fs::create_dir_all(to).unwrap();

@@ -20,3 +20,12 @@ expression: warnings
     │ 
     │ Note: take it out of the list: a rule that isn't used hides which ones the proof needs
 ────╯
+[L-REWRITE-UNUSED] Warning: `k` never applied
+    ╭─[ accept/rewrite-repeatedly-unused.sw:20:26 ]
+    │
+ 20 │   rewrite repeatedly [j, k]
+    │                          ┬  
+    │                          ╰── the goal never had a place this rewrites
+    │ 
+    │ Note: take it out of the list: a rule that isn't used hides which ones the proof needs
+────╯
