@@ -1,5 +1,5 @@
 {
-  "next": 9008,
+  "next": 9010,
   "tickets": [
     {
       "id": 47,
@@ -81007,7 +81007,7 @@
     {
       "id": 8175,
       "title": "A connect ends early when the program is asked to stop",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -81015,7 +81015,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "Neither the name lookup nor the library's connect_timeout can watch the stop pipe; it needs our own non-blocking connect, with new unsafe code. Found by SW-7985.",
+      "body": "Neither the name lookup nor the library's connect_timeout can watch the stop pipe; it needs our own non-blocking connect, with new unsafe code. Found by SW-7985.\n\n34de7290ce, a342b025fe, cd35e2268e, reviewed, waiting for its tests on macOS. Orchestrator's call: a connect follows send's rule, going on at a stop but no longer than Net.stopCleanly allows, then TimedOut; not ended at the signal, since the request in hand may need it. A name lookup still runs to the connect's own limit. No new unsafe.",
       "created": "2026-12-24",
       "updated": "2026-12-28",
       "commits": []
@@ -86656,7 +86656,7 @@
     {
       "id": 8496,
       "title": "Sql.CheckText.reserved copies the lexer's keywords: a small Rust test that keeps the two the same",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -86664,7 +86664,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "From SW-8441.",
+      "body": "From SW-8441.\n\n52e6551a1f, a42fb36d7b, reviewed, waiting for its check. The lists are the same today.",
       "created": "2026-12-25",
       "updated": "2026-12-28",
       "commits": []
@@ -95967,7 +95967,7 @@
     {
       "id": 8999,
       "title": "timeout N stitchwort run --js loses the program's last output: node gets SIGTERM twice, from the group and from stitchwort, and the second ends it at once",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95975,7 +95975,7 @@
         "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "Found by SW-7664 on Overmind, 28 Dec; the same before its change.",
+      "body": "Found by SW-7664 on Overmind, 28 Dec; the same before its change.\n\nb79f4390db, reviewed, waiting for its tests on macOS. A second signal within 200 ms counts as the first one again: output lost in 3 of 12 runs before, 0 of 20 now. Model result (with 9001, 8175, 8496): Opus on Overmind, worked, under 60 min (est. 75).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -95999,7 +95999,7 @@
     {
       "id": 9001,
       "title": "A killed run --js leaves its temporary folder behind",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96007,7 +96007,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Found by SW-7664 by reading the code, 28 Dec; not measured.",
+      "body": "Found by SW-7664 by reading the code, 28 Dec; not measured.\n\n3e14514463, reviewed, waiting for its tests on macOS. Node removes the folder, known by device and inode, only when stitchwort is gone. It still stays if node is killed too, or stitchwort before node starts.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -96104,6 +96104,38 @@
       ],
       "epic": "diagnostics",
       "body": "Found by SW-8998's lane, 28 Dec.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9008,
+      "title": "A signal while a program writes a large block may cut the block off",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "effects-native",
+      "body": "Read in the code by SW-8999's lane, 28 Dec, not measured; there before it. Show it first.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9009,
+      "title": "Net.scripted models neither the limit that a stop puts on connect nor send's",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "Found by SW-8175, 28 Dec.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
