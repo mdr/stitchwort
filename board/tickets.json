@@ -1,5 +1,5 @@
 {
-  "next": 8952,
+  "next": 8955,
   "tickets": [
     {
       "id": 47,
@@ -18172,7 +18172,7 @@
     {
       "id": 3689,
       "title": "[Opus] Parser sharp edge (SW-3683): any line starting with _ at a column right of a calc's indent is read as the next calc step, so a user-written _ argument at the start of a continuation line inside a step's proof misparses ('this step isn't lined up'). Decide the rule (steps start with _ only at the steps' column?) and fix with examples",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -18184,7 +18184,7 @@
       "epic": "syntax-language",
       "body": "Triage (D3799, 2026-11-29): Rule must be decided; repro on ticket. Size S. Evidence: not run\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-3689.sw` Saw: [E-PARSE] Error: this step isn't lined up with the steps above it ... here (at the `_` continuation line under Eq.trans) Expected: a user-written `_` argument at the start of a continuation line in a calc step's proof should parse as an argument, not a calc step Note: Reproduced the reported misparse with `Eq.trans` split over two lines.\n\nProbe (SW-3689.sw):\n\n```\nimport Std (Eq, Nat)\n\ntheorem undergo ∀ (a b: Nat) (h: a = b): a = b := calc a\n  _ = b := Eq.trans\n    _\n    h\n```",
       "created": "2026-11-16",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -71513,13 +71513,13 @@
     {
       "id": 7610,
       "title": "A theorem's implicit type variable becomes E-UNKNOWN-NAME once it's also written in an explicit [a := a]",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
-      "body": "From SW-3382 (docs/proposals/deriving-from-shape.md, section 7). Adding [a: Type] fixes it; cause not isolated. Reproduce first.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
+      "body": "From SW-3382 (docs/proposals/deriving-from-shape.md, section 7). Adding [a: Type] fixes it; cause not isolated. Reproduce first.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\n05b7ac64cd, in batch 101, reviewed. A type given in an argument, by name or by place, neither binds a name nor keeps it from being bound; also in tuples, rows, hypotheses and nested foralls.",
       "created": "2026-12-23",
       "updated": "2026-12-28",
       "commits": []
@@ -94794,7 +94794,7 @@
     {
       "id": 8935,
       "title": "E-INTERNAL on a new type of a proposition: type Small (n: Nat) = new (n < 3) fails with 'deriving Show … this is a bug in the compiler'",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94802,7 +94802,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-8931, 28 Dec, batch 97's compiler. Either derive nothing for a proof, or a message that says what may stand there.",
+      "body": "Found by SW-8931, 28 Dec, batch 97's compiler. Either derive nothing for a proof, or a message that says what may stand there.\n\n2ad6305fb0, in batch 101, reviewed. Accepted: a new type of a proof shows as its constructor's name and proofs take no part in its order; @[json] on one is refused with advice (it panicked). Model result (with 7610): Opus, worked, 31 min (est. 40).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -95067,6 +95067,54 @@
       ],
       "epic": "dev-loop-speed",
       "body": "Found by Overmind, 28 Dec, comparing batches 92 to 98. A guess, not checked: the order in which the workers take the files. First test: the same compiler three times with one job and three times with eight.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8952,
+      "title": "stitchwort fmt fails on accepted source: let y: Nat := match … whose last arm is itself a match, ended by a semicolon, gives 'the output doesn't parse'",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "Found by SW-8929's lane, confirmed 28 Dec with batch 99: let y: Nat := match a with | Some n => n | None => match b with | Some m => m | None => 0; then a line. The file is left unchanged. The self-hosted formatter too, as far as its slices reach.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8953,
+      "title": "type T (n: Nat) = new Nat, theorem x (s: T n): n = n: told E-NOT-A-TYPE, 'T is a constructor, so it isn't a type', where the reason is that n needs [n: Nat]",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-8935's lane, 28 Dec.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8954,
+      "title": "The pre-commit hook's 90 s limit is too short for big merges",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Found on Overmind by SW-8929's lane, 28 Dec; the merge check takes 68 s on Speedwell under load.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
