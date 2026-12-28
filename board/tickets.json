@@ -93932,7 +93932,7 @@
     {
       "id": 8889,
       "title": "STITCHWORT_TRACE_CASES can change which error is reported: making a case's text (case_path::shown) leaves something behind though Budget::unseen gives its steps back",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -93964,7 +93964,7 @@
     {
       "id": 8891,
       "title": "Hints that take steps from the attempt round them: W-NO-EFFECT, note_composition, note_moved_lambda; give them steps of their own, and running out means no hint",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93980,7 +93980,7 @@
     {
       "id": 8892,
       "title": "rewrite::a_list_sorted_as_asked… allows 380,000 steps but passes at 100,000: it no longer catches the slowdown it was written for (SW-8578)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94294,7 +94294,7 @@
     {
       "id": 8910,
       "title": "arm_display::case_note is worked out at every failing arm and mostly thrown away (22 to 24 % of the 136 s of SW-8883's proof): only for a reported error",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94422,7 +94422,7 @@
     {
       "id": 8918,
       "title": "cases_says::settled doesn't tell number literals apart: with rule 0 known and rule 1 wanted it says 'didn't find' where nothing proves it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
