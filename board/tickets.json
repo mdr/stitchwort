@@ -1,5 +1,5 @@
 {
-  "next": 8916,
+  "next": 8917,
   "tickets": [
     {
       "id": 47,
@@ -93885,7 +93885,7 @@
     {
       "id": 8887,
       "title": "A circle of library files is reported as E-INTERNAL, the loader's reference analysis missed this use: name the files of the circle",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93893,7 +93893,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8876, 27 Dec: SumLaws.sw needs Keyed.sw, which needs ExistingLaws.sw; a law in ExistingLaws.sw that used SumLaws.sw closed the circle.\n\nLane started 00:25 28 Dec with SW-8897, Opus, est. 50 min",
+      "body": "From SW-8876, 27 Dec: SumLaws.sw needs Keyed.sw, which needs ExistingLaws.sw; a law in ExistingLaws.sw that used SumLaws.sw closed the circle.\n\nLane started 00:25 28 Dec with SW-8897, Opus, est. 50 min\n\ncf6bc7af0a, in batch 96: E-NAMESPACE-CYCLE with every file in order, also where only checking a dot call finds the circle. Model result: Opus, worked, 36 min (est. 50).",
       "created": "2026-12-27",
       "updated": "2026-12-28",
       "commits": []
@@ -94053,7 +94053,7 @@
     {
       "id": 8897,
       "title": "Small finds of SW-8869: Expand on a file outside a project uses no cache (do as members_at does); in a project an unused import from a broken library file is probably still silent; searches could stop storing entries for unsaved text",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94061,7 +94061,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8869's lane, 27 Dec; the second is not tested.",
+      "body": "From SW-8869's lane, 27 Dec; the second is not tested.\n\ncf6bc7af0a, in batch 96: a (Expand, context and Split on in a loose file use the folder's cache) and b (it was silent; now told) done; c left alone: the entry for unsaved text is what lets the next key typed skip a recheck, three are kept per namespace.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
       "commits": []
@@ -94343,7 +94343,7 @@
     {
       "id": 8915,
       "title": "match's late search also with several scrutinees, and where the field stands in a hypothesis: four right proofs refused today; and messages print the field taken",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -94351,7 +94351,23 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "The recommendation of docs/proposals/reading-back-a-field.md (SW-8799); its five theorems are the tests, in docs/reviews/SW-8799-written-out-field.sw.txt, and rewritesAfter must keep passing.",
+      "body": "The recommendation of docs/proposals/reading-back-a-field.md (SW-8799); its five theorems are the tests, in docs/reviews/SW-8799-written-out-field.sw.txt, and rewritesAfter must keep passing.\n\nLane started 01:02 28 Dec, Opus, est. 60 min",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8916,
+      "title": "Expand, context, splits and dot completion on a loose file in a folder without a check cache check the library from source: use the user's shared cache, as proof and type searches do",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8897, 28 Dec.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
