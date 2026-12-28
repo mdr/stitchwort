@@ -302,10 +302,10 @@ fn under_lams(term: Term, depth: usize, wrap: &dyn Fn(Term, usize) -> Term) -> T
 pub(crate) struct Preadmitted {
     pub locals: HashMap<String, Resolved>,
     pub matches: Vec<PreadmittedMatch>,
-    /// The lifted proofs admitted early, with the `match`es holding them
-    /// ([`Draft::proof`]): kept for their numbers, as the next attempt
-    /// doesn't elaborate them again; or alone, and then called where it does
-    /// ([`crate::last_check`]).
+    /// The lifted proofs admitted early ([`Draft::proof`]), with the helpers
+    /// that need them, or alone ([`crate::last_check`]). The next attempt
+    /// calls one where it elaborates it again (in a `let`'s value, say:
+    /// [`lift_proof`]); one in a `match` admitted is kept for its number.
     pub proofs: Vec<PreadmittedMatch>,
     /// The decisions of `match`es used as tests admitted early
     /// ([`Draft::decision`]), by where the test is: the next attempt, which
@@ -623,9 +623,8 @@ pub(crate) fn lift_proof(cx: &Ctx, proof: Term, goal: &Value) -> Result<Term> {
     {
         return Ok(proof);
     }
-    if cx.e.decl.last_check.finishes()
-        && let Some(call) = admitted_here(cx, goal, |p| &p.proofs)?
-    {
+    // Admitted early for a helper that uses the `let` it is in, say.
+    if let Some(call) = admitted_here(cx, goal, |p| &p.proofs)? {
         return Ok(call);
     }
     let quoted = cx.quote_folded(goal)?;
@@ -3204,6 +3203,21 @@ impl Elaborator {
             );
         }
         Ok(body)
+    }
+
+    /// `draft`'s body and type as its helper has them, with the unsolved
+    /// metavariables `keep` allows left in place: with the `let`s of its
+    /// context that it uses re-created ([`Elaborator::unrefine_body`]), so
+    /// what their values mention is in them, as `draft.body` doesn't show.
+    pub(crate) fn as_lifted(
+        &self,
+        draft: &Draft,
+        keep: &dyn Fn(usize) -> bool,
+    ) -> Result<[Term; 2]> {
+        Ok([
+            self.unrefine_body(draft, &draft.body, keep)?,
+            self.unrefine(draft, &draft.goal, draft.env.len(), keep)?,
+        ])
     }
 
     /// The captures of each draft, ordered (§2.1): the least sets closed
