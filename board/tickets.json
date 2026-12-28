@@ -91783,7 +91783,7 @@
     {
       "id": 8772,
       "title": "auto on a range needs arithmetic's library loaded, and the error doesn't say so; a failing clamp ends in E-CASES-BUDGET after 60 M steps without naming the end that is wrong; a clamp in a hypothesis isn't read after cases; E-REFL's note suggests rewrite %tested, which nobody can write",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91791,7 +91791,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8752, 27 Dec. auto fails on (if b then 5 else 80) in 0 ..< 100 too. Seen once, not looked into: cases can't split t.toList where an 'if h:' proof is inside a law over Text.\n\nLane started 01:25 28 Dec, Opus, est. 60 min\n\nf752634975: five of six mended (auto on ranges, an if in a range, a clamp's wrong end named in 5.8 M steps instead of 75.6 M, a clamp in a fact, the note's unwritable name). hash --std the same. 80 min (est. 60). Back with the lane: can value-first refuse a proof that goes number by number today? Suite running.",
+      "body": "From SW-8752, 27 Dec. auto fails on (if b then 5 else 80) in 0 ..< 100 too. Seen once, not looked into: cases can't split t.toList where an 'if h:' proof is inside a law over Text.\n\nLane started 01:25 28 Dec, Opus, est. 60 min\n\nf752634975: five of six mended (auto on ranges, an if in a range, a clamp's wrong end named in 5.8 M steps instead of 75.6 M, a clamp in a fact, the note's unwritable name). hash --std the same. 80 min (est. 60). Back with the lane: can value-first refuse a proof that goes number by number today? Suite running.\n\nae0bad18f1: the doubt was right, a program accepted before was refused by f752634975 (a range of 110 with 36 cases closed by hypotheses); now a try of its own after the first, its steps apart; the program is an accept example. Suite running.\n\nIn batch 97, suite 5/5 on ae0bad18f1. Model result: Opus, needed fixes (refused a program accepted before; it had named the doubt itself), 80 + 24 min (est. 60 + 25).",
       "created": "2026-12-27",
       "updated": "2026-12-28",
       "commits": []
@@ -91936,7 +91936,7 @@
     {
       "id": 8781,
       "title": "A row can print as {Client, Fail, Throw Nat, Sql db | {Clock}} when moves are shown: print one flat row. And E-PARSE says 'a interface's parameter'",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91946,7 +91946,7 @@
       "epic": "diagnostics",
       "body": "From SW-8770, 27 Dec. Also from there: a STITCHWORT_TRACE_MISMATCH that prints both sides of a mismatch would save a lane a rebuild.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -93223,7 +93223,7 @@
     {
       "id": 8851,
       "title": "Small finds of SW-8831: '1 diagnostics in 1 namespace not shown'; in the editor a name lost to a syntax error may still get another library's import suggested",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93233,7 +93233,7 @@
       "epic": "diagnostics",
       "body": "27 Dec. The second is by reading only. For editor tests, name LiveProject::new_loading_on_demand in docs/testing.md; and task snap:examples NAME=... also runs tests beyond the named example (7 min).",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -94359,7 +94359,7 @@
     {
       "id": 8916,
       "title": "Expand, context, splits and dot completion on a loose file in a folder without a check cache check the library from source: use the user's shared cache, as proof and type searches do",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -94367,7 +94367,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8897, 28 Dec.",
+      "body": "From SW-8897, 28 Dec.\n\nLane started 03:11 28 Dec with SW-8781 and SW-8851, Opus, est. 60 min",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
