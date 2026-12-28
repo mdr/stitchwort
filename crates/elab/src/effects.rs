@@ -131,6 +131,20 @@ pub struct Recursion {
     pub req_data: DataId,
     /// The members' names, for messages.
     pub names: Vec<String>,
+    /// The members' request functions, in the same order.
+    pub requests: Vec<DefId>,
+    /// Whether, since this was last cleared, a recursive call was given an
+    /// argument's default, or was found where nothing can run it: what one
+    /// that leaves an argument out comes to, with the defaults and without.
+    pub may_leave_out: std::cell::Cell<bool>,
+}
+
+impl Recursion {
+    /// The name of the member `id` is the request function of.
+    pub fn member(&self, id: DefId) -> Option<&str> {
+        let at = self.requests.iter().position(|r| *r == id)?;
+        Some(&self.names[at])
+    }
 }
 
 #[derive(Clone)]
@@ -1773,7 +1787,10 @@ pub(crate) fn show_row(cx: &Ctx, row: &Row) -> String {
 /// nothing can answer its requests (docs/proposals/partial.md §7.3.4).
 pub(crate) fn escape(cx: &Ctx) -> Diagnostic {
     let names = match &cx.e.decl.recursion {
-        Some(rec) => rec.names.clone(),
+        Some(rec) => {
+            rec.may_leave_out.set(true);
+            rec.names.clone()
+        }
         None => Vec::new(),
     };
     let shown = names

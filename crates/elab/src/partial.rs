@@ -30,18 +30,19 @@
 //! Untrusted: a mistake here makes a program rejected or wrong, not the
 //! logic inconsistent.
 
+use std::cell::Cell;
 use std::rc::Rc;
 use stitchwort_core::ProofMark;
 
 use crate::check::quote_internal;
-use crate::guessed_links::Apart;
+use crate::guessed_links::Whole;
 use crate::kernel;
 use stitchwort_core::partial::Primitive;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{Elim, Head, Spine, Value, eval, force};
 use stitchwort_core::{DataId, DefId, Icit, Name, Sort, Term};
 use stitchwort_syntax::ast::Decl;
-use stitchwort_syntax::{Diagnostic, Span};
+use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::module::Phase;
 use crate::term_util::apps;
@@ -187,14 +188,12 @@ impl Elaborator {
     }
 
     /// A recursive group whose members are partial and total, which stage 1
-    /// refuses (docs/proposals/partial.md §9.3). `guess` says that the cycle
-    /// may be only a guess at what a dot call means.
+    /// refuses (docs/proposals/partial.md §9.3).
     pub(crate) fn mixed_partial(
         &self,
         members: &[(usize, &Decl, &[Decl])],
         ids: &[DefId],
         partial: &[bool],
-        guess: bool,
     ) -> Diagnostic {
         let named = |want: bool| -> Vec<String> {
             members
@@ -240,16 +239,6 @@ impl Elaborator {
                 );
             }
         }
-        // The guess that takes a total member back to a partial one.
-        let items: Vec<usize> = members.iter().map(|m| m.0).collect();
-        let is_partial =
-            |item: usize| (items.iter().position(|&i| i == item)).is_some_and(|k| partial[k]);
-        if guess
-            && let Some(note) =
-                self.speculative_note_from(&items, |from, to| !is_partial(from) && is_partial(to))
-        {
-            d = d.with_note(note);
-        }
         d.with_note(
             "a recursive group must be all `Partial` or all total: split the cycle, so that the \
              total definitions don't refer back to the partial ones, or make them all `Partial`",
@@ -258,26 +247,97 @@ impl Elaborator {
 
     /// Elaborates a recursive group of partial definitions, already
     /// declared as `ids` (pending), into the declarations listed at the top
-    /// of this file. The diagnostics, each with the item it's about. With
-    /// `apart`, as [`Self::bodies_and_equations`].
+    /// of this file. The diagnostics, each with the item it's about.
     pub(crate) fn partial_group(
         &mut self,
         members: &[(usize, &Decl, &[Decl])],
         ids: &[DefId],
-        apart: Option<&mut Apart>,
     ) -> Vec<(usize, Diagnostic)> {
         let first_item = members[0].0;
-        match self.describe_group(members, ids, apart) {
+        self.unit.module.parts.whole.set(Whole::Partial);
+        match self.describe_group(members, ids) {
             Ok(errors) => errors,
-            Err(d) => vec![(first_item, d)],
+            Err(d) => {
+                self.unit.module.parts.whole.set(Whole::Refused);
+                vec![(first_item, d)]
+            }
         }
+    }
+
+    /// The body of the description `desc`, `equations`, with the helpers
+    /// that wait for it, while the members `ids` are named by their request
+    /// functions `requests`.
+    ///
+    /// A request function has its member's parameters, but no defaults at
+    /// first: a recursive call may give a defaulted argument by position, or
+    /// leave it out for a function that takes it, which a call of a function
+    /// with defaults can't. A body that fails so is checked once more with
+    /// them, for the recursive calls that leave an argument to its default.
+    fn described_body(
+        &mut self,
+        ids: &[DefId],
+        requests: &[DefId],
+        desc: DefId,
+        def_name: &stitchwort_syntax::ast::Name,
+        equations: &[Decl],
+    ) -> Result<(Term, Vec<(DefId, Term)>)> {
+        let warnings = self.unit.warnings.len();
+        let defaults: Vec<_> = (requests.iter().zip(ids))
+            .filter_map(|(r, id)| Some((*r, self.tables.param_defaults.get(id)?.clone())))
+            .collect();
+        if let Some(recursion) = &self.decl.recursion {
+            recursion.may_leave_out.set(false);
+        }
+        let first = match self.described_body_once(desc, def_name, equations) {
+            Err(d)
+                if !defaults.is_empty() && !crate::undo::fatal(&d) && d.kind != Kind::OpenGoal =>
+            {
+                d
+            }
+            result => return result,
+        };
+        self.forget_failed_run();
+        self.unit.warnings.truncate(warnings);
+        self.attempt.lambda_warnings.take();
+        self.attempt.branch_errors.take();
+        // They hold answers for calls without the defaults.
+        self.decl.performs_memo.take();
+        self.caches.forget_dot_calls();
+        for (request, table) in &defaults {
+            (self.tables.param_defaults).insert(&self.session.owners, *request, table.clone());
+        }
+        let again = self.described_body_once(desc, def_name, equations);
+        for (request, _) in &defaults {
+            (self.tables.param_defaults).remove(&self.session.owners, request);
+        }
+        let left_out = (self.decl.recursion.as_ref()).is_some_and(|r| r.may_leave_out.get());
+        match again {
+            Err(d) if !left_out && !crate::undo::fatal(&d) => Err(first),
+            again => again,
+        }
+    }
+
+    fn described_body_once(
+        &mut self,
+        desc: DefId,
+        def_name: &stitchwort_syntax::ast::Name,
+        equations: &[Decl],
+    ) -> Result<(Term, Vec<(DefId, Term)>)> {
+        let key = self.declaration_key(def_name)?;
+        // A `match` in the body is lifted to a helper, as in an ordinary
+        // definition (`lift.rs`); the helper calls the member through its
+        // request function, so it needn't wait for this body.
+        self.with_local_retries(&key, def_name, |e| {
+            let term = e.body_term(desc, def_name, equations)?;
+            let joined = e.lift_seeing(&key, true, crate::lift::Reach::Named(Some(&term)))?;
+            Ok((e.finish(&term, 0)?, joined))
+        })
     }
 
     fn describe_group(
         &mut self,
         members: &[(usize, &Decl, &[Decl])],
         ids: &[DefId],
-        apart: Option<&mut Apart>,
     ) -> Result<Vec<(usize, Diagnostic)>> {
         let g = &self.ev();
         // Tying a group needs the three primitives. Without them, either
@@ -546,6 +606,8 @@ impl Elaborator {
             },
             req_data: req,
             names: infos.iter().map(|m| m.name.clone()).collect(),
+            requests: recurs.clone(),
+            may_leave_out: Cell::new(false),
         });
         let mut out = Vec::new();
         let mut bodies = Vec::new();
@@ -556,18 +618,7 @@ impl Elaborator {
             };
             self.unit.module.item = Some(item);
             self.unit.module.phase = Phase::Body;
-            // A `match` in the body is lifted to a helper, as in an ordinary
-            // definition (`lift.rs`); the helper calls the member through
-            // its request function, so it needn't wait for this body.
-            let lifted = self.declaration_key(def_name).and_then(|key| {
-                self.with_local_retries(&key, def_name, |e| {
-                    let term = e.body_term(*desc, def_name, equations)?;
-                    let joined =
-                        e.lift_seeing(&key, true, crate::lift::Reach::Named(Some(&term)))?;
-                    Ok((e.finish(&term, 0)?, joined))
-                })
-            });
-            match lifted {
+            match self.described_body(ids, &recurs, *desc, def_name, equations) {
                 Ok((body, joined)) => {
                     pending_helpers.extend(joined);
                     bodies.push(body);
@@ -583,19 +634,11 @@ impl Elaborator {
         if !out.is_empty() {
             return Ok(out);
         }
-        if let Some(apart) = apart
-            && apart.meets(
-                bodies
-                    .iter()
-                    .chain(pending_helpers.iter().map(|(_, body)| body)),
-            )
-        {
-            return Ok(out);
-        }
         // Every reference to a member passes the fixed parameters on
         // unchanged.
         for ((&(item, _, _), body), m) in members.iter().zip(&bodies).zip(&infos) {
             if let Some(d) = self.nonuniform(body, &recurs, &infos, f, m) {
+                self.unit.module.parts.whole.set(Whole::Refused);
                 out.push((item, d));
             }
         }

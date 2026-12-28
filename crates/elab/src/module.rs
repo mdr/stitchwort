@@ -321,6 +321,8 @@ pub(crate) struct ModuleState {
     /// scope, whichever way the declaration is checked
     /// ([`Elaborator::means_nothing_anywhere`]).
     pub unbound: Rc<HashSet<Span>>,
+    /// How the component being checked is split (`guessed_links.rs`).
+    pub parts: crate::guessed_links::Parts,
 }
 
 /// What an instance may need of its module's other instances
@@ -388,9 +390,9 @@ impl ModuleState {
 }
 
 /// A declaration, with its equations if it's a signature.
-struct Item<'m> {
-    decl: &'m Decl,
-    equations: &'m [Decl],
+pub(crate) struct Item<'m> {
+    pub(crate) decl: &'m Decl,
+    pub(crate) equations: &'m [Decl],
     position: usize,
 }
 
@@ -4277,6 +4279,46 @@ impl Elaborator {
         ))
     }
 
+    /// The errors for the signatures of `component` that mention one of its
+    /// other definitions, or their own: a signature may only mention what's
+    /// finished before it. Each with the item it's about.
+    pub(crate) fn signature_uses(
+        &self,
+        items: &[Item],
+        component: &[usize],
+    ) -> Vec<(usize, Diagnostic)> {
+        let mut found = Vec::new();
+        for &i in component {
+            let mut reported = Vec::new();
+            for dep in &self.unit.module.items[i].deps {
+                // Once for each sibling, at its first use.
+                if !dep.in_header
+                    || dep.speculative.is_some()
+                    || !component.contains(&dep.item)
+                    || reported.contains(&dep.item)
+                {
+                    continue;
+                }
+                reported.push(dep.item);
+                let d = if in_default(items[i].decl, dep.span) {
+                    let names = &self.unit.module.items;
+                    default_uses(&names[i].name, &names[dep.item].name, dep.span)
+                } else {
+                    let d = self.mutual_signature(i, dep.item, dep.span);
+                    match items[i].decl {
+                        Decl::Signature { ty, .. } => match crate::autobind::auto_bound(self, ty) {
+                            Ok(auto) => self.explain_shadowing(&auto.shadowing, d),
+                            Err(_) => d,
+                        },
+                        _ => d,
+                    }
+                };
+                found.push((i, d));
+            }
+        }
+        found
+    }
+
     fn check_component(
         &mut self,
         items: &[Item],
@@ -4392,48 +4434,7 @@ impl Elaborator {
             return;
         }
         if kinds[0] == Kind::Def && recursive {
-            // A signature may only mention what's finished before it.
-            let mut refused = false;
-            for &i in component {
-                let mut reported = Vec::new();
-                for dep in self.unit.module.items[i].deps.clone() {
-                    // Once for each sibling, at its first use.
-                    if dep.in_header
-                        && dep.speculative.is_none()
-                        && self.unit.module.in_current(dep.item)
-                        && !reported.contains(&dep.item)
-                    {
-                        reported.push(dep.item);
-                        let d = if in_default(items[i].decl, dep.span) {
-                            let names = &self.unit.module.items;
-                            default_uses(&names[i].name, &names[dep.item].name, dep.span)
-                        } else {
-                            let d = self.mutual_signature(i, dep.item, dep.span);
-                            match items[i].decl {
-                                Decl::Signature { ty, .. } => {
-                                    match crate::autobind::auto_bound(self, ty) {
-                                        Ok(auto) => self.explain_shadowing(&auto.shadowing, d),
-                                        Err(_) => d,
-                                    }
-                                }
-                                _ => d,
-                            }
-                        };
-                        diagnostics.push((items[i].position, d));
-                        refused = true;
-                    }
-                }
-            }
-            if refused {
-                return;
-            }
-            let members: Vec<(usize, &Decl, &[Decl])> = component
-                .iter()
-                .map(|i| (*i, items[*i].decl, items[*i].equations))
-                .collect();
-            // The time functions they name (`f.time`), made on demand.
-            self.ensure_named_times(&members);
-            let found = self.group(&members, true);
+            let found = self.recursive_group(items, component);
             diagnostics.extend(found.into_iter().map(|(i, d)| {
                 let d = self.explain_lifted(d);
                 (
@@ -4767,21 +4768,11 @@ impl Elaborator {
     /// Why a component may exist only because of dot notation: the first
     /// speculative reference between its members, as a note.
     pub(crate) fn speculative_note(&self, component: &[usize]) -> Option<String> {
-        self.speculative_note_from(component, |_, _| true)
-    }
-
-    /// [`Self::speculative_note`], for the first speculative reference from
-    /// member `i` to member `j` that `wanted(i, j)` accepts.
-    pub(crate) fn speculative_note_from(
-        &self,
-        component: &[usize],
-        wanted: impl Fn(usize, usize) -> bool,
-    ) -> Option<String> {
         let items = &self.unit.module.items;
         component.iter().find_map(|&i| {
             items[i].deps.iter().find_map(|d| {
                 let why = d.speculative.as_ref()?;
-                (component.contains(&d.item) && wanted(i, d.item)).then(|| {
+                component.contains(&d.item).then(|| {
                     format!(
                         "in `{}`, {why}, so `{}` and `{}` are checked together; write the full \
                          name, as in `T.f x`, or write the receiver's type, to say which function \
@@ -4923,6 +4914,9 @@ impl Elaborator {
             return goals::uses_unfinished(Some(name.span));
         }
         if self.unit.module.in_current(item) {
+            if self.unit.module.parts.checking {
+                self.unit.module.parts.asked.borrow_mut().push(item);
+            }
             let current = self.unit.module.item.unwrap_or(item);
             let owner = &self.unit.module.items[current].name;
             return match self.unit.module.phase {

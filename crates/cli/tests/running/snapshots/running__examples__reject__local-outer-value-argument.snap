@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `n`
+   ╭─[ reject/local-outer-value-argument.sw:5:16 ]
+   │
+ 5 │   def go (y: p n): p n := y
+   │                ┬  
+   │                ╰── not in scope
+───╯
