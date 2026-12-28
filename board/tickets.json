@@ -1,5 +1,5 @@
 {
-  "next": 9013,
+  "next": 9014,
   "tickets": [
     {
       "id": 47,
@@ -96207,6 +96207,22 @@
       ],
       "epic": "diagnostics",
       "body": "28 Dec.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9013,
+      "title": "The first tests after a compiler change wait minutes while one of them fills the test library cache on one thread, and nextest's limit cuts them off",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:high"
+      ],
+      "epic": "test-infra",
+      "body": "Found on Overmind, 28 Dec: target/test-std-cache/<stack size> is filled by one process on one thread (14 min there), while the others wait for its lock; six failed_arm_cost:: tests were cut off at 10 min and take 10 to 40 s once it is full. The rewrite:: tests use another stack size and fill a second folder. The server tests have a setup step that fills theirs before the limits count (dev/warm-server-tests). Ideas: such a step for these, several threads, one folder for every stack size if what is kept doesn't depend on it.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
