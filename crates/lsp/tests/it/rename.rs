@@ -9,7 +9,7 @@ use stitchwort_lsp::{Inline, MemoryProject, Options};
 
 use crate::common;
 
-const STACK: usize = 256 * 1024 * 1024;
+use crate::common::STACK;
 const SHOP_URI: &str = "file:///memory/proj/src/shop.sw";
 const REPORT_URI: &str = "file:///memory/proj/src/report.sw";
 

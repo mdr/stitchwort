@@ -8,7 +8,7 @@ use stitchwort_lsp::{Inline, Memory, MemoryProject, Options};
 
 use crate::common;
 
-const STACK: usize = 256 * 1024 * 1024;
+use crate::common::STACK;
 const URI: &str = "file:///memory/proj/src/Demo.sw";
 
 fn cached_memory() -> Arc<Memory> {

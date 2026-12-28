@@ -150,7 +150,8 @@ patch folder here, not from upstream docs. Costs and the limits' reasons:
   no release binary; a binary older or newer than the std (the "prelude doesn't
   declare ..." or another internal error; run `task build`); and 90 s in all
   (`HOOK_BUDGET` seconds, in the environment, changes it).
-- `dev/hooks/cargo-check-merge`: `cargo check -p CRATE...` for the crates under
+- `dev/hooks/cargo-check-merge`: `cargo check --all-targets -p CRATE...` (so
+  the tests compile too, 6 s more for the elaborator, SW-8928) for the crates under
   `crates/` whose `.rs` files a merge changes (the index against `HEAD`), with
   the flake's toolchain, capped at 90 s (let through with a warning). Two hooks
   run it, because git runs `pre-merge-commit` only for a merge without

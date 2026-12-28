@@ -333,19 +333,11 @@ slow-timeout = { period = "60s", terminate-after = 40 }
 
 [[profile.default.scripts]]
 filter = """
-package(stitchwort-cli) & binary(server) & (test(/^goal_at::/) | test(/^lsp::(an_include_goes_to_its_file_and_is_a_link|a_missing_include_has_no_link_or_definition|a_project_s_library_navigation_is_right_as_soon_as_it_is_checked|library_navigation_survives_later_namespace_answers|context_at_in_a_projects_file_reads_the_editors_text|type_search_from_a_file_gives_the_name_and_its_import|type_search_in_a_projects_file_reads_the_editors_text|a_code_action_at_a_goal_offers_what_closes_it|a_code_action_at_a_goal_in_a_project_offers_what_closes_it|a_code_action_edit_names_its_document_version_when_the_client_can_use_it|a_cancelled_proof_search_frees_its_worker|shutdown_during_a_proof_search_is_prompt|lints_are_warnings_or_hints_with_their_fixes|convertible_and_proved_equal_lint_fixes_are_commands|an_unused_pattern_hint_offers_underscore_as_a_command|an_edit_during_a_cold_library_load_leaves_the_project_working|a_startup_fill_gives_the_same_diagnostics|shutdown_during_a_startup_fill_writes_nothing_partial|an_error_held_back_is_shown_until_an_edit_or_the_answer)$/))
+package(stitchwort-cli) & binary(server) & (test(/^goal_at::/) | test(/^lsp::(an_include_goes_to_its_file_and_is_a_link|aoc_navigation_matches_check_index|workspace_symbols_cover_namespaces_not_checked_yet|a_newer_edit_cancels_the_check_running|a_search_after_one_cancelled_in_a_cold_load_finds_the_proof|a_missing_include_has_no_link_or_definition|a_project_s_library_navigation_is_right_as_soon_as_it_is_checked|library_navigation_survives_later_namespace_answers|context_at_in_a_projects_file_reads_the_editors_text|type_search_from_a_file_gives_the_name_and_its_import|type_search_in_a_projects_file_reads_the_editors_text|a_code_action_at_a_goal_offers_what_closes_it|a_code_action_at_a_goal_in_a_project_offers_what_closes_it|a_code_action_edit_names_its_document_version_when_the_client_can_use_it|a_cancelled_proof_search_frees_its_worker|shutdown_during_a_proof_search_is_prompt|lints_are_warnings_or_hints_with_their_fixes|convertible_and_proved_equal_lint_fixes_are_commands|an_unused_pattern_hint_offers_underscore_as_a_command|an_edit_during_a_cold_library_load_leaves_the_project_working|a_startup_fill_gives_the_same_diagnostics|shutdown_during_a_startup_fill_writes_nothing_partial|an_error_held_back_is_shown_until_an_edit_or_the_answer)$/))
 """
 setup = "warm-server-tests"
 
 [test-groups]
-# crates/cli/tests/lsp.rs keeps one warm copy of the AoC project under
-# CARGO_TARGET_TMPDIR, deleted and rebuilt by whichever test gets there first
-# (a OnceLock per process under `cargo test`, but one per test here). Only the
-# tests that call its `aoc()` are in the group (the other `lsp` tests use
-# folders of their own, named by the process id): a new test that calls
-# `aoc()` must be added to the filter below.
-lsp-aoc-copy = { max-threads = 1 }
-
 # The corpus sweeps: tests that check every example, std file or AoC day (or a
 # tier's sample of them) on a pool of their own (`par_map`, up to
 # STITCHWORT_TEST_THREADS threads, each with a large stack and a session of its
@@ -369,10 +361,6 @@ lsp-sessions = { max-threads = 3 }
 [[profile.default.overrides]]
 filter = "package(stitchwort-lsp) & ((binary(it) & test(/^features::/)) | (binary(it) & test(/^memory::/)))"
 test-group = "lsp-sessions"
-
-[[profile.default.overrides]]
-filter = "package(stitchwort-cli) & binary(server) & test(/^lsp::(aoc_navigation_matches_check_index|workspace_symbols_cover_namespaces_not_checked_yet|a_newer_edit_cancels_the_check_running)$/)"
-test-group = "lsp-aoc-copy"
 
 # resources' running_out_at_any_point_only_ever_means_no_answer was here for
 # its 6.7 GB (31 Oct 2026): macOS's allocator kept the blocks its sessions
@@ -419,8 +407,7 @@ test-group = "corpus-sweeps"
 # profile.
 [[profile.default.overrides]]
 filter = """
-(package(stitchwort-cli) & binary(server) & test(/^lsp::(a_newer_edit_cancels_the_check_running|aoc_navigation_matches_check_index)$/))
-| (package(stitchwort-cli) & binary(running) & test(=aoc_answers::every_day_from_the_whole_projects_cache))
+(package(stitchwort-cli) & binary(running) & test(=aoc_answers::every_day_from_the_whole_projects_cache))
 | (package(stitchwort-driver) & binary(elaboration) & test(=operators::primitive_and_uniform_lowering_agree_on_the_library_and_aoc))
 | (package(stitchwort-web) & test(=project::tests::every_aoc_day_checks_passes_its_tests_and_runs_on_its_example))
 """

@@ -1,10 +1,9 @@
 //! `W-DOC-LINK` (docs/proposals/documentation.md §7, D2149, D2153, SW-1042):
-//! which doc links resolve, and that the library has no broken one.
+//! which doc links resolve. That the library has no broken one is a part of
+//! `std_library::the_library_warnings_names_and_builtins_are_as_stated`.
 
-use stitchwort_driver::driver::{Session, with_stack};
+use stitchwort_driver::driver::Session;
 use stitchwort_syntax::Diagnostic;
-
-const STACK: usize = 16 * 1024 * 1024;
 
 /// The `W-DOC-LINK` warnings of `text` loaded as a file.
 fn link_warnings(text: &str) -> Vec<Diagnostic> {
@@ -23,22 +22,6 @@ fn messages(text: &str) -> Vec<String> {
         .into_iter()
         .map(|w| w.into_data().message)
         .collect()
-}
-
-/// The library's docs have no broken link: loading every library file (which
-/// warns of a `W-DOC-LINK` in a file, which a library with none keeps clean)
-/// and the core leaves none.
-#[test]
-fn the_library_has_no_broken_doc_links() {
-    with_stack(STACK, || {
-        let session = Session::eager_from_source_for_stack(STACK);
-        let found: Vec<_> = (session.warnings.iter())
-            .chain(session.elab.library_warnings())
-            .filter(|w| w.code == "W-DOC-LINK")
-            .map(|w| w.message.as_str())
-            .collect();
-        assert!(found.is_empty(), "{found:#?}");
-    });
 }
 
 /// A library file with a broken link still loads, and its warning is the

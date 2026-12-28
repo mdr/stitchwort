@@ -301,9 +301,9 @@ fn temp_dir(name: &str) -> PathBuf {
     dir.canonicalize().unwrap()
 }
 
-/// [`shared_cache`], full. A test that calls this, [`use_shared_cache`] or
-/// [`fill_project`] is named in `.config/nextest.toml`'s setup step, so that
-/// it doesn't spend its own time filling the cache
+/// [`shared_cache`], full. A test that calls this, [`use_shared_cache`],
+/// [`fill_project`] or [`part_of_aoc`] is named in `.config/nextest.toml`'s
+/// setup step, so that it doesn't spend its own time filling the cache
 /// ([`the_tests_that_need_the_library_are_in_the_setup_step`]).
 fn full_cache() -> PathBuf {
     let cache = shared_cache();
@@ -354,9 +354,14 @@ fn the_tests_that_need_the_library_are_in_the_setup_step() {
     for test in source.split("\n#[test]\n").skip(1) {
         let test = test.split("\n}\n").next().unwrap();
         let name = test.split(['(', ' ']).nth(1).unwrap();
-        let needs = ["use_shared_cache(&dir)", "full_cache()", " fill_project("]
-            .iter()
-            .any(|call| test.contains(call));
+        let needs = [
+            "use_shared_cache(&dir)",
+            "full_cache()",
+            " fill_project(",
+            " part_of_aoc(",
+        ]
+        .iter()
+        .any(|call| test.contains(call));
         if needs
             && !step.contains(name)
             && name != "the_tests_that_need_the_library_are_in_the_setup_step"
@@ -414,10 +419,32 @@ fn copy_dir(from: &Path, to: &Path) {
     }
 }
 
+/// A project in a new folder with the library's entries in its check cache
+/// and these files of the AoC project: those at `paths` in it, each a file or
+/// a folder. For a test that wants a real program's files and not every day of
+/// the project, which takes minutes to check.
+fn part_of_aoc(name: &str, paths: &[&str]) -> PathBuf {
+    let dir = temp_dir(name);
+    let from = repo().join("aoc");
+    std::fs::copy(from.join("stitchwort.yaml"), dir.join("stitchwort.yaml")).unwrap();
+    for path in paths {
+        let (from, to) = (from.join(path), dir.join(path));
+        if from.is_dir() {
+            copy_dir(&from, &to);
+        } else {
+            std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+            std::fs::copy(&from, &to).unwrap();
+        }
+    }
+    use_shared_cache(&dir);
+    dir
+}
+
 /// A copy of the AoC project, with its check cache warm. The server never
-/// writes the files (edits are unsaved), so the tests share it; the cache
-/// is kept between runs (in Cargo's temporary folder for tests), since a
-/// cold check of the library takes seconds.
+/// writes the files (edits are unsaved), and the cache is kept between runs
+/// (in Cargo's temporary folder for tests). Checking it takes minutes after a
+/// change to the compiler, so it is only for the benchmark
+/// ([`latency_on_aoc`]): a test takes [`part_of_aoc`].
 fn aoc() -> PathBuf {
     static COPY: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
     COPY.get_or_init(|| {
@@ -438,6 +465,7 @@ fn aoc() -> PathBuf {
 }
 
 use crate::diagnostics::{error_codes_json as codes, errors_json};
+use crate::library::{FRESH, Fresh as _};
 
 /// The codes of the errors and open goals (severity 3), without lint hints.
 fn codes_with_goals(diagnostics: &[Value]) -> Vec<String> {
@@ -1091,14 +1119,12 @@ fn several_notes_are_numbered_like_the_command_line() {
 struct IndexJson(Value);
 
 impl IndexJson {
-    /// The index of `project`'s namespaces `namespaces` (and what they use).
-    fn of(project: &Path, namespaces: &[&str]) -> IndexJson {
+    /// The index of `project`.
+    fn of(project: &Path) -> IndexJson {
         let out = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
-            .args(["check", "--index", "-", "--project"])
+            .args(["check", FRESH, "--index", "-", "--project"])
             .arg(project)
-            .args(namespaces)
-            .output()
-            .unwrap();
+            .fresh_output();
         IndexJson(serde_json::from_slice(&out.stdout).expect("an index"))
     }
 
@@ -1268,29 +1294,23 @@ fn place(project: &Path, location: &Value) -> String {
     }
 }
 
-/// On the AoC project: every name in two namespaces' files has the
+/// On two days of the AoC project: every name in their files has the
 /// definition and hover type `check --index` gives; references and the
 /// outline agree; and editing a file updates its diagnostics and those of
 /// the namespaces that use it, from unsaved text.
 #[test]
 fn aoc_navigation_matches_check_index() {
-    let project = aoc();
-    // The two days and everything that uses them, which holds every
-    // reference the editor can find to their names. (Indexing the whole
-    // project would check all of AoC with navigation, to compare three files.)
-    let index = IndexJson::of(
-        &project,
+    // Day 1 with all that uses it, and day 5's program with what it uses.
+    let project = part_of_aoc(
+        "aoc-navigation",
         &[
-            "Aoc.Year2025.Day01",
-            "Aoc.Year2025.Day01.Proofs",
-            "Aoc.Year2025.Day01.Spec",
-            "Aoc.Year2025.Day01.Tests",
-            "Aoc.Year2025.Day05",
-            "Aoc.Year2025.Day05.Proofs",
-            "Aoc.Year2025.Day05.Spec",
-            "Aoc.Year2025.Day05.Tests",
+            "src/Aoc/Year2025/Day01",
+            "inputs/2025/day01.txt",
+            "src/Aoc/Year2025/Day05/Day05.sw",
+            "src/Aoc/Common/Range.sw",
         ],
     );
+    let index = IndexJson::of(&project);
     let mut client = Client::start();
     let files = [
         "src/Aoc/Year2025/Day01/Day01.sw",
@@ -1303,11 +1323,8 @@ fn aoc_navigation_matches_check_index() {
         &std::fs::read_to_string(project.join(files[0])).unwrap(),
     );
     assert_eq!(client.diagnostics(&first, 1), Vec::<Value>::new());
-    // Wait for the rest of the project (checked in the background, after
-    // the namespaces that use `Aoc.Year2025.Day01`). On a cold cache this is
-    // the whole project elaborated once more: the editor's entries (with
-    // expression types) aren't the ones `check` warmed, so some proofs take
-    // seconds each (about 100 s in all, measured; SW-1050).
+    // Wait for the namespaces that use `Aoc.Year2025.Day01`, which are
+    // checked in the background.
     let last = uri(&project.join(files[1]));
     client.diagnostics_within(&last, 0, None, WAIT);
 
@@ -1464,9 +1481,12 @@ fn aoc_navigation_matches_check_index() {
 /// with its name, container and place.
 #[test]
 fn workspace_symbols_cover_namespaces_not_checked_yet() {
-    let project = aoc();
-    let mut client = Client::start();
     let path = "src/Aoc/Year2025/Day01/Day01.sw";
+    let project = part_of_aoc("aoc-symbols", &[path, "src/Aoc/Year2025/Day08/Day08.sw"]);
+    // The rest of the project isn't checked at all while the test asks.
+    let mut options = options();
+    options.sweep_quiet = WAIT;
+    let mut client = Client::start_with(options);
     let first = uri(&project.join(path));
     client.open(
         &first,
@@ -1633,7 +1653,9 @@ fn implicit_lambda_parameters_hover_with_their_types() {
 /// then must stop it too (SW-5591).
 #[test]
 fn a_newer_edit_cancels_the_check_running() {
-    let project = aoc();
+    let day = |part: &str| format!("src/Aoc/Year2025/Day04/{part}");
+    let (program, spec, proofs) = (day("Day04.sw"), day("Spec"), day("Proofs"));
+    let project = part_of_aoc("aoc-edit", &[&program, &spec, &proofs]);
     let path = project.join("src/Aoc/Year2025/Day04/Proofs/Rounds.sw");
     let text = std::fs::read_to_string(&path).unwrap();
     let uri = uri(&path);
@@ -3566,10 +3588,9 @@ fn shutdown_during_a_proof_search_is_prompt() {
 }
 
 /// Opens `SWAP` in a lone file whose shared library cache (the user-level
-/// one, here a new empty folder) is cold, starts the search, and waits
-/// until it is running (loading the library).
-fn start_search_in_cold_load(name: &str) -> (Client, String, RequestId, PathBuf, PathBuf) {
-    let cache = temp_dir(&format!("{name}-cache"));
+/// one) is `cache`, starts the search, and waits until it is running (loading
+/// the library).
+fn start_search_over(name: &str, cache: &Path) -> (Client, String, RequestId, PathBuf) {
     let dir = temp_dir(name);
     let file = dir.join("swap.sw");
     std::fs::write(&file, SWAP).unwrap();
@@ -3579,7 +3600,7 @@ fn start_search_in_cold_load(name: &str) -> (Client, String, RequestId, PathBuf,
     options.search_wanted = 1;
     options.search_time = Duration::from_secs(120);
     let peak = options.search_peak.clone();
-    let disk = Disk::with_lone_cache(cache.clone());
+    let disk = Disk::with_lone_cache(cache.to_path_buf());
     let mut client = Client::start_on(options, json!({}), disk);
     client.open(&uri, SWAP);
     client.diagnostics(&uri, 1);
@@ -3589,7 +3610,14 @@ fn start_search_in_cold_load(name: &str) -> (Client, String, RequestId, PathBuf,
         assert!(Instant::now() < deadline, "the search never ran");
         std::thread::sleep(Duration::from_millis(10));
     }
-    // Into the load: it takes about 40 s.
+    (client, uri, search, dir)
+}
+
+/// [`start_search_over`] an empty cache, and into the load, which takes
+/// minutes.
+fn start_search_in_cold_load(name: &str) -> (Client, String, RequestId, PathBuf, PathBuf) {
+    let cache = temp_dir(&format!("{name}-cache"));
+    let (client, uri, search, dir) = start_search_over(name, &cache);
     std::thread::sleep(Duration::from_secs(3));
     (client, uri, search, dir, cache)
 }
@@ -3630,18 +3658,68 @@ fn shutdown_during_a_search_s_cold_library_load_is_prompt() {
 
 /// A search after one cancelled during a cold load works: the cancelled
 /// load left no half-built session, and no entry the next load trusts
-/// wrongly (SW-7158).
+/// wrongly (SW-7158). Cold here is a few files without their entries, as in
+/// [`an_edit_during_a_cold_library_load_leaves_the_project_working`]: the
+/// cancel is sent when the first of them has been checked, and the next
+/// search has the others to check.
 #[test]
 fn a_search_after_one_cancelled_in_a_cold_load_finds_the_proof() {
-    let (mut client, uri, search, dir, cache) = start_search_in_cold_load("cold-then-search");
+    let project = temp_dir("cold-then-search-cache");
+    let _ = full_cache();
+    use_shared_cache(&project);
+    let cache = project.join(".stitchwort/cache");
+    let missing = take_out_library_files(&cache.join("check"));
+    let (mut client, uri, search, dir) = start_search_over("cold-then-search", &cache);
+    wait_for_the_first(&missing);
     client.notify("$/cancelRequest", json!({"id": search}));
     assert_eq!(client.response(&search), Err(-32800));
+    assert!(
+        missing.iter().any(|entry| !entry.exists()),
+        "the library was loaded before the cancel"
+    );
     let again = swap_search(&mut client, &uri);
     let found = client.response(&again).expect("a result");
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
-    let _ = std::fs::remove_dir_all(&cache);
     assert!(!found.is_null(), "the search found nothing");
+    assert!(
+        missing.iter().all(|entry| entry.exists()),
+        "the second search didn't load the whole library"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&project);
+}
+
+/// Removes the entries of a few library files that the tests' programs don't
+/// use from the check cache folder `check`, so that loading the library has
+/// something to check, for seconds: the paths they had.
+fn take_out_library_files(check: &Path) -> Vec<PathBuf> {
+    let missing: Vec<PathBuf> = library_entries(check)
+        .into_iter()
+        .filter(|name| {
+            ["Abort", "Clock", "Vec"]
+                .iter()
+                .any(|n| name.contains(&format!("-std.{n}.")))
+        })
+        .map(|name| check.join(name))
+        .collect();
+    assert!(missing.len() > 1, "{missing:?}");
+    for entry in &missing {
+        std::fs::remove_file(entry).unwrap();
+    }
+    missing
+}
+
+/// Waits until the first of the files [`take_out_library_files`] took out has
+/// been checked: the load is under way, with others to come.
+fn wait_for_the_first(missing: &[PathBuf]) {
+    let started = Instant::now();
+    while !missing.iter().any(|entry| entry.exists()) {
+        assert!(
+            started.elapsed() < Duration::from_secs(180),
+            "the load ended before it checked any of the missing library files"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
 }
 
 /// Searches for several documents run at most `search_workers` at a time.
@@ -4242,32 +4320,12 @@ fn shutdown_during_a_cold_library_load_is_prompt() {
 #[test]
 fn an_edit_during_a_cold_library_load_leaves_the_project_working() {
     let dir = fill_project("cold-library-edit", Slowness::Theorems(1));
-    let check = dir.join(".stitchwort/cache/check");
-    let missing: Vec<PathBuf> = library_entries(&check)
-        .into_iter()
-        .filter(|name| {
-            ["Abort", "Clock", "Vec"]
-                .iter()
-                .any(|n| name.contains(&format!("-std.{n}.")))
-        })
-        .map(|name| check.join(name))
-        .collect();
-    assert!(missing.len() > 1, "{missing:?}");
-    for entry in &missing {
-        std::fs::remove_file(entry).unwrap();
-    }
+    let missing = take_out_library_files(&dir.join(".stitchwort/cache/check"));
     let mut client = Client::start_with(Options::new(STACK));
     let broken = dir.join("src/Broken/Broken.sw");
     let text = std::fs::read_to_string(&broken).unwrap();
     client.open(&uri(&broken), &text);
-    let started = Instant::now();
-    while !missing.iter().any(|entry| entry.exists()) {
-        assert!(
-            started.elapsed() < Duration::from_secs(180),
-            "the load ended before it checked any of the missing library files"
-        );
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    wait_for_the_first(&missing);
     client.change(&uri(&broken), 2, &format!("{text}\n"));
     assert!(
         missing.iter().any(|entry| !entry.exists()),

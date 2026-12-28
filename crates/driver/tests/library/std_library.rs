@@ -121,16 +121,13 @@ fn standard_index() -> std::sync::Arc<LibraryIndex> {
 
 /// Every name the branch equations' guard lemmas name is a standard
 /// declaration, once the whole library is loaded (F22).
-#[test]
-fn every_guard_lemma_resolves_after_the_library_loads() {
-    with_session(STACK, Session::eager_from_source_for_stack, |session| {
-        for name in stitchwort_elab::guard_lemma_names() {
-            assert!(
-                session.elab.lookup_def(name).is_some(),
-                "`{name}` doesn't resolve"
-            );
-        }
-    });
+fn every_guard_lemma_resolves_after_the_library_loads(session: &Session) {
+    for name in stitchwort_elab::guard_lemma_names() {
+        assert!(
+            session.elab.lookup_def(name).is_some(),
+            "`{name}` doesn't resolve"
+        );
+    }
 }
 
 /// Every name the index holds, the core's included, starts `Std.`, which
@@ -167,7 +164,15 @@ fn library_files_do_not_form_a_cycle() {
 #[test]
 fn the_library_warnings_names_and_builtins_are_as_stated() {
     type Part = (&'static str, fn(&Session));
-    const PARTS: [Part; 6] = [
+    const PARTS: [Part; 8] = [
+        (
+            "every_guard_lemma_resolves_after_the_library_loads",
+            every_guard_lemma_resolves_after_the_library_loads,
+        ),
+        (
+            "the_library_has_no_broken_doc_links",
+            the_library_has_no_broken_doc_links,
+        ),
         (
             "the_library_warnings_stay_within_their_pins",
             crate::warning_pins::the_library_warnings_stay_within_their_pins,
@@ -210,6 +215,18 @@ fn the_library_warnings_names_and_builtins_are_as_stated() {
             .collect();
         assert!(failed.is_empty(), "failed, as said above: {failed:#?}");
     });
+}
+
+/// The library's docs have no broken link: loading every library file (which
+/// warns of a `W-DOC-LINK` in a file, which a library with none keeps clean)
+/// and the core leaves none.
+fn the_library_has_no_broken_doc_links(session: &Session) {
+    let found: Vec<_> = (session.warnings.iter())
+        .chain(session.elab.library_warnings())
+        .filter(|w| w.code == "W-DOC-LINK")
+        .map(|w| w.message.as_str())
+        .collect();
+    assert!(found.is_empty(), "{found:#?}");
 }
 
 fn the_index_holds_exactly_the_names_an_eager_load_makes(session: &Session) {
