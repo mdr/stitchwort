@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `q`
+   ╭─[ reject/auto-bind-only-named.sw:5:45 ]
+   │
+ 5 │ theorem misspelt ∀ (xs: List a): size [a := q] xs = 0 := byComputing
+   │                                             ┬  
+   │                                             ╰── not in scope
+───╯
