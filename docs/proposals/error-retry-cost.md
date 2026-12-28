@@ -1487,17 +1487,13 @@ for the editor. It needs no marks (`unavoidable.rs`) and no bound by steps.
 
 - The steps grow as the square of the depth: each level is tried as plain code, all the way
   down, before it is run.
-- With code navigation on (the language server, `check --index`) a receiver that failed may
-  have noted what its names refer to and the types of its parts, and then its error isn't kept.
-  The steps still double there, from a lower start: 705,551 at 8 levels (2,605,241 before),
-  2,198,987 at 10 and 7,699,895 at 12, where a plain `check` takes 746,693 [measured with
-  `check --index`]. The references could be kept with the error and noted again. The types may
-  mention unknowns that are undone, so they would have to be printed first.
+- With code navigation on (the language server, `check --index`) the steps still doubled: section
+  28 mends that.
 - Nor is it kept for a receiver that had several wrong arms or drafted a helper before it
   failed, which can still double. A `match` with one wrong arm at each level doesn't: 602,117
   steps to 131,346 at 6 levels [measured].
 - With each call in a lambda given to the last (`lf (xs.map (x => (…).length))`), other retries
-  fire at each level too: 576,479 steps to 409,280 at only 2 levels [measured].
+  fire at each level too: section 28.
 
 ## 22. What a signature rules out in every way (27 December 2026)
 
@@ -1813,3 +1809,51 @@ is 715 and 532, and none. No definition has more left untold than with batch 99.
 
 - *An argument whose check ends early*, at a name that isn't in scope, keeps the first check's errors in the
   arms the last one didn't run, so a right arm there may still be blamed.
+
+## 28. A mistake in nested lambdas (28 December 2026)
+
+SW-8841. In `lf (xs.map (x => (lf (xs.map (y => (xs.take "a").length))).length))` a lambda is checked
+where it stands, again after what is expected of its call (`lambda_late`), and both again with that
+propagated into the call and without, as plain code and run. So each level took four to six times the
+steps of the one inside it.
+
+**What is built.** The error of a lambda, and of a dot call's receiver, is kept for the attempt at the body
+and given again wherever the same is asked (`known_arms::failing_once`). No retry is cut: each still
+fires, and finds the error at once. The same is asked if all that a known arm compares is the same
+(section 25), and the expected type.
+
+- *It is given in the last way too*, where an arm's error is given only in one that is undone. So a failure is
+  kept only if it left nothing but its error, once undone: no helper, no warning, no other arm's error, no
+  note on a row outside it or seed for one.
+- *Unknowns are compared by what they are*, not by number: a lambda is mostly checked against `Nat → {?e} ?b`,
+  with others each time. All that is recorded of an unknown by its number is compared, or has to be
+  nothing (`cases_failed::Unknown`). An error that prints an unknown isn't kept.
+- *An error that a run may mend* (`told_if_run`, section 27), or that is of an ability, isn't kept. A receiver's
+  is known only under the same row around it, which is what sets that mark.
+- *One that no run can avoid* (`unavoidable.rs`) is marked again where it is given, as about a receiver looked at
+  now. With its old number nothing heeded it, and the steps went up.
+
+Steps [measured]; "–" is no verdict in a minute:
+
+| | 2 levels | 4, before | after | 8, before | after | 16, after |
+|---|---|---|---|---|---|---|
+| `lf (xs.map (x => (…).length))` | 29,174 to 17,381 | 415,842 | 50,322 | – | 187,909 | 1,704,068 |
+| `lf (xs.flatMap (x => …))` | 18,546 to 11,429 | 132,274 | 26,916 | 4,652,602 | 108,009 | 545,311 |
+| `xs.foldLeft [] (acc x => acc ++ …)` | 20,829 to 15,797 | 279,505 | 61,213 | 37,437,553 | 221,561 | 924,593 |
+
+**In an editor** (SW-8840). A failing receiver has noted what its names refer to and the types of its parts. These
+are kept with its error and noted again, the types printed before their unknowns are undone. The dot
+calls of section 21 at 12 levels take 748,732 steps with `check --index`, as with a plain check, for
+7,763,705, and the index is the same to the byte.
+
+**After an arm that ran out** (SW-8901). Such an arm ends the check, so mistakes in the arms after it
+weren't told. Each is looked at once with steps of its own, at most 5 million and 20 million for a `match`
+(`arms_after_stop.rs`). The check has failed whatever they are, so nothing is accepted or refused for it.
+
+**What is left.**
+
+- The steps grow as the square of the depth or a little more: a check inside is asked in a few modes.
+- A *right* program whose lambdas perform takes four times the steps for each level: 3,158, 13,062 and
+  55,199 at 1 to 3. Its retries fail with errors of abilities, which aren't kept.
+- Not looked at after an arm that ran out: the arms of a type with indices, those after a guard, and the
+  `else` of an `if`.

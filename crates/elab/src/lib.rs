@@ -10694,7 +10694,7 @@ fn check_case_tree(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> {
             _ => check_tree(cx, subtree, &entry.goal),
         };
         if let Err(stop) = leave_branch(cx, entry, result, &mut checked) {
-            return Err(branches_after_stop(cx, (*x, branches), &split, c + 1, stop));
+            return Err(branches_after_stop(cx, *x, branches, &split, c + 1, stop));
         }
     }
     branches_checked(cx, *x, *span, split.d, checked)
@@ -10706,7 +10706,8 @@ fn check_case_tree(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> {
 #[inline(never)]
 fn branches_after_stop(
     cx: &mut Ctx,
-    (x, branches): (usize, &[(Vec<Option<Name>>, Tree)]),
+    x: usize,
+    branches: &[(Vec<Option<Name>>, Tree)],
     split: &CaseSplit,
     next: usize,
     stop: Diagnostic,

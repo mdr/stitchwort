@@ -62,6 +62,10 @@
 //!   arm in which such a try ran out of steps isn't kept: it may be allowed
 //!   more the next time.
 //!
+//! **Lambdas and receivers** ([`failing_once`], SW-8841) are kept too, for a
+//! smaller price. Their errors are given in every way, the last too, so only
+//! where the failure left nothing else.
+//!
 //! The next attempt at the body starts with none ([`KnownArms::clear`]): it
 //! follows other rules, or has helpers admitted that this one hadn't.
 

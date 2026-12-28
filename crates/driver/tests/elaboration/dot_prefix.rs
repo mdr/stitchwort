@@ -219,7 +219,7 @@ def more (xs: List Nat): {Ask} List Nat := [Ask.ask (), ..xs]
 /// propagated and without, and run: its error, and that of a receiver, is known
 /// from the first where the same is asked again (SW-8841), also where the type
 /// expected has unknowns in it. Checked each time, 4 levels of the first took
-/// 380,500 steps, and 8 weren't done in a minute.
+/// 415,842 steps, and 8 weren't done in a minute.
 #[test]
 fn an_error_deep_inside_nested_lambdas_is_cheap() {
     let mut session = Session::new();
