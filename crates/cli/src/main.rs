@@ -539,8 +539,8 @@ enum DevCommand {
     /// test:warm`). Prints what it filled and how long it took
     WarmTests {
         tmp: PathBuf,
-        /// How many to fill at a time, each on one thread and in up to
-        /// 1.5 GB
+        /// How many to fill at a time: the language server's on one thread,
+        /// the others by up to four, one after the other
         #[arg(long, default_value_t = 2)]
         jobs: usize,
     },
@@ -3637,6 +3637,7 @@ fn report_goals(session: &Session, reported: &[Diagnostic]) {
                 (!gaps.is_empty()).then(|| Dependent {
                     name: d.name.clone(),
                     goals: gaps,
+                    why: d.why.clone(),
                 })
             })
             .collect()
@@ -3652,7 +3653,7 @@ fn report_goals(session: &Session, reported: &[Diagnostic]) {
         let width = blocked.iter().map(|b| b.name.len()).max().unwrap_or(0);
         const SHOWN: usize = 20;
         for b in blocked.iter().take(SHOWN) {
-            eprintln!("  {:width$}  needs {}", b.name, needs(&b.goals));
+            eprintln!("  {:width$}  {}", b.name, b.why.in_words(&needs(&b.goals)));
         }
         if blocked.len() > SHOWN {
             eprintln!(

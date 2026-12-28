@@ -543,6 +543,30 @@ pub fn share_library_entries(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Writes the entries of `from` in `to` under other keys, those that `to`
+/// lacks: each `(unit, key in from, key in to)`. For the tests' caches, where
+/// the two keys differ in the session's stack alone
+/// (`crate::driver::fill_test_std_cache` says why the entries don't). An
+/// entry that `from` lacks is left out.
+pub(crate) fn copy_under_keys(
+    from: &CheckCache,
+    to: &CheckCache,
+    entries: impl IntoIterator<Item = (String, Key, Key)>,
+) {
+    for (unit, from_key, to_key) in entries {
+        if to.peek(&unit, &to_key).is_some() {
+            continue;
+        }
+        let copy = from.peek(&unit, &from_key).and_then(|entry| {
+            let (from, to) = (from.salt(&unit), to.salt(&unit));
+            stitchwort_elab::cache::rekey(&entry, (&from_key, from), (&to_key, to))
+        });
+        if let Some(copy) = copy {
+            to.write(&unit, &to_key, &copy);
+        }
+    }
+}
+
 static LIBRARY_MISSES: std::sync::Mutex<Option<LibraryMisses>> = std::sync::Mutex::new(None);
 
 /// Library files a check cache had no entry for, and when to say so.
@@ -1072,8 +1096,8 @@ fn random_salt() -> [u8; 16] {
 ///   ([`LibraryBundle::decode`]), so its `left_out` isn't used either.
 /// - **Any order:** its files replay with a hit each in any order that
 ///   loads a file's needs first (a program's files, then the rest), since
-///   no entry holds a time function another file could have made by then
-///   ([`with_time_functions_apart`]).
+///   no entry holds a time function of another file's definition, which
+///   its makers confirm ([`with_time_functions_apart`]).
 /// - **In parts:** so a host can fetch a program's files' entries before
 ///   the rest: the playground's `pkg/std.cache/` is the bundle's
 ///   [`index`](LibraryBundle::index) and a file per entry
@@ -1552,11 +1576,11 @@ fn library_bundle_with(
 /// canonical order, with each entry that holds another file's time function
 /// (`f.time`) rewritten to depend on it instead, so that the bundle's
 /// files replay in any order that loads a file's needs first: a program's
-/// files before the rest of the library, say. As written, `f.time` is in
-/// the entry of whichever file named it first; a reader that loads another
-/// file naming it before that one makes `f.time` itself, and the holder's
-/// entry would then miss in every such session, since a bundle is read
-/// only (`Elaborator::set_time_functions_apart`).
+/// files before the rest of the library, say. No library file's entry is
+/// written holding one (SW-9003), so none should be rewritten: this
+/// confirms it. A reader that made `f.time` itself would miss such an entry
+/// every time, since a bundle is read only
+/// (`Elaborator::set_time_functions_apart`).
 ///
 /// `load` loads the library in `session` as the bundle's maker did and
 /// says whether it loaded; `uncacheable` is how many files the maker
@@ -2147,6 +2171,42 @@ mod tests {
         json["format"] = 2.into();
         assert!(LibraryBundle::from_index(&json.to_string()).is_none());
         assert!(LibraryBundle::from_index("{}").is_none());
+    }
+
+    /// A list literal of more items than the stack has room for is built in
+    /// chunks (`LITERAL_BYTES` in `crates/elab/src/check.rs`: 2,400 bytes of
+    /// the limit an item, 655 items at 2 MiB). The library has none near
+    /// that, which is why the test std cache may hold one session's entries
+    /// for another's stack (`Session::fill_test_std_cache_ahead`). A comma
+    /// right inside a literal's brackets counts here, in a comment too, and
+    /// one inside an item's own brackets doesn't.
+    #[test]
+    fn no_list_literal_of_the_library_depends_on_the_stack() {
+        const MOST: usize = 500;
+        let core = ("the core", stitchwort_elab::prelude());
+        for (path, text) in std::iter::once(&core).chain(stitchwort_elab::library_files()) {
+            // The brackets open, each with the commas right inside it.
+            let mut open: Vec<(char, usize)> = Vec::new();
+            for c in text.chars() {
+                match c {
+                    '[' => open.push((']', 0)),
+                    '(' => open.push((')', 0)),
+                    ',' => open.last_mut().into_iter().for_each(|(_, n)| *n += 1),
+                    // One that closes nothing is of a text or a comment.
+                    ')' | ']' if open.last().is_some_and(|(close, _)| *close == c) => {
+                        let commas = open.pop().map_or(0, |(_, n)| n);
+                        let items = if c == ']' { commas + 1 } else { 0 };
+                        assert!(
+                            items <= MOST,
+                            "{path} has a list literal of {items} items: over 655 it is another \
+                             term at 2 MiB of stack than at 64 MiB, and \
+                             `Session::fill_test_std_cache_ahead` must not share its entry"
+                        );
+                    }
+                    _ => {}
+                }
+            }
+        }
     }
 
     /// The tests' folders of the library: every kind of entry that a search

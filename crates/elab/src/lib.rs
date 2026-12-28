@@ -733,11 +733,8 @@ impl stitchwort_core::Shown for Elaborator {
 
     fn note_failed_mentioned(&self, def: DefId) {
         self.decl.failed_mentioned.set(true);
-        // One of another namespace's: the declaration waits for it.
-        let path = self.kernel.def(def).name().to_string();
-        if !self.unit.module.names.contains(&path) {
-            crate::module::note_failed_used(&path);
-        }
+        // The declaration waits for it, if that is all that is wrong.
+        crate::module::note_failed_used(self.kernel.def(def).name());
     }
 
     /// A definition that relies on an open goal and computes, so a term
@@ -1841,9 +1838,18 @@ impl Elaborator {
         }
     }
 
-    /// Forgets [`Self::broken_tests`] and [`Self::failed_decls`]: a host
-    /// does, before it loads a project.
+    /// Why the declaration whose definition has the path `name`, which waits
+    /// for an open goal or for one with an error, waits though nothing it
+    /// uses does. `None` if something it uses does.
+    pub fn held_waiting(&self, name: &str) -> Option<&HeldBack> {
+        let entry = (self.session.held_waiting.iter()).find(|(_, path, _)| path == name)?;
+        Some(&entry.2)
+    }
+
+    /// Forgets [`Self::broken_tests`], [`Self::failed_decls`] and
+    /// [`Self::held_waiting`]: a host does, before it loads a project.
     pub fn clear_broken_tests(&mut self) {
+        self.session.held_waiting.clear();
         self.session.failed_decls.clear();
         self.session.broken_tests.clear();
     }
@@ -1853,6 +1859,7 @@ impl Elaborator {
     /// that rewinds past some namespaces and checks them again does, so
     /// the logs describe each namespace's latest check only.
     pub fn retain_broken_tests(&mut self, keep: impl Fn(&str) -> bool) {
+        (self.session.held_waiting).retain(|(namespace, _, _)| keep(namespace));
         self.session.failed_decls.retain(|f| keep(&f.namespace));
         self.session.broken_tests.retain(|t| keep(&t.namespace));
     }

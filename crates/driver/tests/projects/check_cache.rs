@@ -172,6 +172,14 @@ impl Source {
 /// files it loaded.
 struct Run {
     dump: String,
+    /// The dump by name and the declarations' hashes ([`dump_by_name`]),
+    /// and the definitions' paths in the order they were made; of a target
+    /// ([`target_run`]) neither.
+    by_name: String,
+    made: Vec<String>,
+    /// The steps taken outside every operation, which `--timings` adds to
+    /// each declaration checked after them; of a target 0.
+    steps_outside: u64,
     stats: Stats,
     loaded: usize,
     /// What the session's journal did and holds at the end.
@@ -227,17 +235,29 @@ fn finish_run(mut session: Session, source: &Source) -> Run {
             .map(|_| ()),
         Source::Library => session.elab.load_all_libraries(),
     };
+    let steps_outside = {
+        let budget = &session.elab.ev().machine.budget;
+        let all = budget.total_work();
+        let _op = budget.operation(stitchwort_core::Limits::for_stack(STACK));
+        all - budget.total_work()
+    };
     let mut dump = canonical_dump(&session.elab);
     let diagnostics = match &result {
         Ok(()) => session.warnings.clone(),
         Err(ds) => ds.clone(),
     };
-    dump.push_str(&format!("accepted {}\n", result.is_ok()));
-    for d in &diagnostics {
-        dump.push_str(&render(&session.sources, d, false));
+    let mut by_name = dump_by_name(&session);
+    for dump in [&mut dump, &mut by_name] {
+        dump.push_str(&format!("accepted {}\n", result.is_ok()));
+        for d in &diagnostics {
+            dump.push_str(&render(&session.sources, d, false));
+        }
     }
     Run {
         dump,
+        by_name,
+        made: made(&session),
+        steps_outside,
         stats: session.elab.check_cache_stats(),
         loaded: session.elab.loaded_library_files().len(),
         journal: session.elab.journal_stats(),
@@ -280,11 +300,8 @@ pub(crate) fn assert_cache_changes_nothing(source: &Source, nav: bool) {
         (fresh.loaded, 0),
         "{n}: a library file loaded wasn't written"
     );
-    assert!(
-        warm.dump == fresh.dump,
-        "{n} (nav {nav}): loading from the cache changed the result: {}",
-        first_difference(&fresh.dump, &warm.dump)
-    );
+    let what = format!("{n} (nav {nav}): loading from the cache changed the result");
+    assert_same_but_for_times(&what, &fresh, &warm);
     assert_eq!(
         (warm.stats.hits, warm.stats.misses),
         (fresh.loaded, 0),
@@ -709,28 +726,30 @@ theorem foldCost ∀ (xs: List Nat):
   arithmetic [h]
 ";
 
-/// A time function is made by the first unit that names it, so the entry
-/// of `Bag/Time.sw` written by a run that loaded nothing else naming
-/// `List.foldLeft.time` holds it. A later run that loads `List/Time.sw`
-/// first has made it already: replaying that entry beside it gave
-/// `List.foldLeft.time` two identities, and `arithmetic` couldn't use the
-/// lemma about one on a goal about the other (SW-5727).
+/// `Bag/Time.sw` and `List/Time.sw` both name `List.foldLeft.time`, and
+/// neither needs the other. An entry of `Bag/Time.sw` that holds it, written
+/// by a run that loaded nothing else naming it, gives it two identities
+/// beside the one a later run has made for `List/Time.sw`, and `arithmetic`
+/// couldn't use the lemma about one on a goal about the other (SW-5727). So
+/// it is in neither's entry (SW-9003), and the later run reads the first's.
 #[test]
 fn a_time_function_in_an_entry_is_not_made_twice() {
     let one = Source::File("one.sw".to_string(), BAG_TIME.to_string());
     let both = Source::File("both.sw".to_string(), BAG_AND_LIST_TIME.to_string());
     let dir = temp_dir("time-twice");
     let accepted = |run: &Run| run.dump.contains("accepted true\n");
-    assert!(accepted(&run(&both, false, None)), "checks without a cache");
-    assert!(accepted(&run(&one, false, Some(&dir))));
+    let fresh = run(&both, false, None);
+    assert!(accepted(&fresh), "checks without a cache");
+    let first = run(&one, false, Some(&dir));
+    assert!(accepted(&first));
     let after = run(&both, false, Some(&dir));
     assert!(
         accepted(&after),
         "after a run that wrote `Bag/Time.sw`'s entry:\n{}",
         after.dump.rsplit("accepted ").next().unwrap_or_default()
     );
-    // The entries written since depend on the time function instead of
-    // holding it, and load whether or not the session has made it.
+    assert_eq!(after.stats.hits, first.loaded, "an entry was refused");
+    // The entries load whether or not the session has made it.
     for source in [&both, &one] {
         let warm = run(source, false, Some(&dir));
         assert!(accepted(&warm), "{}", source.name());
@@ -742,6 +761,47 @@ fn a_time_function_in_an_entry_is_not_made_twice() {
         );
     }
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// `List.foldLeft.time`, which `Bag/Time.sw` was the first to name, is in no
+/// library file's entry (SW-9003), and a program read from the cache that
+/// names it finds it all the same, itself or in `Bag/Time.sw`'s lemmas: with
+/// the hash and the answer it has from the library's source, in a command's
+/// session and in the editor's.
+#[test]
+fn a_time_function_in_no_entry_is_found_by_every_reader() {
+    let one = Source::File("one.sw".to_string(), BAG_TIME.to_string());
+    let names = format!(
+        "{}\ndef cost (xs: List Nat): Nat := List.foldLeft.time xs 0 (acc x => acc + x) (acc x => 1)\n\n\
+         theorem costSame: cost [1, 2, 3] = cost [4, 5, 6] := byComputing\n",
+        BAG_TIME.replace("(Bag)", "(Bag, List, Nat)")
+    );
+    let names = Source::File("names.sw".to_string(), names);
+    let makes: [fn(usize) -> Session; 2] = [Session::for_stack, Session::editor_for_stack];
+    for make in makes {
+        let load = |source: &Source, cache: Option<&Path>| {
+            with_stack(STACK, || {
+                let mut session = make(STACK);
+                if let Some(cache) = cache {
+                    session.use_check_cache(cache);
+                }
+                finish_run(session, source)
+            })
+        };
+        let dir = temp_dir("time-readers");
+        load(&one, Some(&dir));
+        let fresh = load(&names, None);
+        assert!(fresh.dump.contains("accepted true\n"), "{}", fresh.dump);
+        assert!(fresh.by_name.contains("hash def Std.List.foldLeft.time "));
+        let read = load(&names, Some(&dir));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!((read.stats.hits, read.stats.misses), (read.loaded, 0));
+        assert_same_but_for_times("from the cache", &fresh, &read);
+        // Making the time functions, 13,471 steps here, is an operation of
+        // its own, so no declaration is charged. Reading entries leaves a
+        // few steps outside every operation all the same (144; SW-8951).
+        assert!(read.steps_outside < 1_000, "{}", read.steps_outside);
+    }
 }
 
 /// What a program makes (its declarations, listed by the hash snapshots)
@@ -762,11 +822,7 @@ fn what_a_program_declares_does_not_depend_on_the_cache() {
     );
     for source in [&both, &both] {
         let warm = run(source, false, Some(&dir));
-        assert!(
-            fresh.dump == warm.dump,
-            "{}",
-            first_difference(&fresh.dump, &warm.dump)
-        );
+        assert_same_but_for_times("from the cache", &fresh, &warm);
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -866,11 +922,11 @@ fn bundle_of(source: &Source) -> std::sync::Arc<LibraryBundle> {
 /// A bundle can't be rewritten as a cache directory is, so a reader that
 /// makes `List.foldLeft.time` before the entry holding it arrives (it
 /// loads `List/Time.sw`, which the bundle's maker didn't) misses that
-/// entry every time. `with_time_functions_apart` rewrites the entry to
-/// depend on the time function, and it then loads in that reader too
-/// (SW-5807).
+/// entry every time (SW-5807). No entry is made holding one (SW-9003):
+/// `with_time_functions_apart` finds none to rewrite, and every entry loads
+/// in that reader too.
 #[test]
-fn a_bundle_rewritten_holds_no_other_files_time_function() {
+fn a_bundle_holds_no_other_files_time_function() {
     let one = Source::File("one.sw".to_string(), BAG_TIME.to_string());
     let both = Source::File("both.sw".to_string(), BAG_AND_LIST_TIME.to_string());
     let reads = |bundle: &Arc<LibraryBundle>, source: &Source, apart: bool| {
@@ -883,35 +939,29 @@ fn a_bundle_rewritten_holds_no_other_files_time_function() {
     };
     let accepted = |run: &Run| run.dump.contains("accepted true\n");
     let made = bundle_of(&one);
-    let before = reads(&made, &both, false);
-    assert!(accepted(&before));
-    assert!(before.stats.hits < made.len(), "{:?}", before.stats);
-    let (rewritten, entries) = with_stack(STACK, || {
+    // Every entry loads for `both`; its misses are the files that `one`
+    // doesn't load.
+    let read = reads(&made, &both, false);
+    assert!(accepted(&read));
+    assert_eq!(
+        (read.stats.hits, read.stats.misses),
+        (made.len(), read.loaded - made.len())
+    );
+    let (confirmed, entries) = with_stack(STACK, || {
         let session = Session::for_stack(STACK);
         with_time_functions_apart(made.clone(), session, 0, |session| {
             session.load("one.sw", BAG_TIME).is_ok()
         })
         .unwrap()
     });
-    assert_eq!(rewritten.len(), made.len());
-    assert!(entries > 0);
-    // Every entry now loads for `both`; its misses are the files that
-    // `one` doesn't load.
-    let after = reads(&rewritten, &both, false);
-    assert!(accepted(&after));
-    assert_eq!(
-        (after.stats.hits, after.stats.misses),
-        (made.len(), after.loaded - made.len())
-    );
-    // And the bundle's maker still reads all of it, with no entry left
-    // that holds another file's time function.
+    assert_eq!((confirmed.len(), entries), (made.len(), 0));
+    // And the bundle's maker reads all of it, none a miss for holding
+    // another file's time function.
     for apart in [false, true] {
-        let again = reads(&rewritten, &one, apart);
+        let again = reads(&made, &one, apart);
         assert!(accepted(&again));
         assert_eq!((again.stats.hits, again.stats.misses), (made.len(), 0));
     }
-    // Which the bundle as made had.
-    assert!(reads(&made, &one, true).stats.misses > 0);
 }
 
 #[test]
@@ -1879,6 +1929,9 @@ fn target_run(
     }
     let run = Run {
         dump,
+        by_name: String::new(),
+        made: Vec::new(),
+        steps_outside: 0,
         stats: session.elab.check_cache_stats(),
         loaded: session.elab.loaded_library_files().len(),
         journal: session.elab.journal_stats(),
@@ -1915,15 +1968,51 @@ fn run_target_by_name(
 /// whether it was accepted and its diagnostics; and the definitions' paths
 /// in the order they were made.
 fn named(session: &Session, errors: Option<&Vec<Diagnostic>>) -> (String, Vec<String>) {
-    let mut dump = canonical_dump_by_name(&session.elab);
-    dump.push_str(&hashes_by_path(session));
+    let mut dump = dump_by_name(session);
     let diagnostics = errors.unwrap_or(&session.warnings);
     let index = index_json(session, errors.is_some(), None, "", diagnostics);
     dump.push_str(&index_by_name(&index));
-    let made = (session.elab.ev().env.defs().iter())
+    (dump, made(session))
+}
+
+/// What the session holds with everything named rather than numbered, and
+/// every declaration's content hash.
+fn dump_by_name(session: &Session) -> String {
+    let mut dump = canonical_dump_by_name(&session.elab);
+    dump.push_str(&hashes_by_path(session));
+    dump
+}
+
+/// The definitions' paths, in the order they were made.
+fn made(session: &Session) -> Vec<String> {
+    (session.elab.ev().env.defs().iter())
         .map(|d| d.path().to_string())
-        .collect();
-    (dump, made)
+        .collect()
+}
+
+/// Whether two runs gave the same but for where time functions stand among
+/// the definitions: those that a library file's entry depends on are made
+/// before the file is replayed, and as they are asked for when it is
+/// elaborated (`Elaborator::times_asked`).
+fn assert_same_but_for_times(what: &str, fresh: &Run, other: &Run) {
+    if fresh.dump == other.dump {
+        return;
+    }
+    assert!(
+        fresh.by_name == other.by_name,
+        "{what}: {}",
+        lines_apart(&fresh.by_name, &other.by_name)
+    );
+    let others = |run: &Run| -> Vec<String> {
+        let time = |path: &str| {
+            path.ends_with(".time") || path.ends_with(".failTime") || path.contains(".%copy")
+        };
+        (run.made.iter().filter(|p| !time(p)).cloned()).collect()
+    };
+    assert!(
+        others(fresh) == others(other),
+        "{what}: definitions that aren't time functions are in another order"
+    );
 }
 
 /// Every declaration's content hash, sorted by its path.

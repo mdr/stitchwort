@@ -3718,12 +3718,7 @@ pub(crate) fn method_name(cx: &Ctx, name: &AstName) -> Option<(Expr, AstName)> {
     let crate::scope::Resolved::Found { global, rest, .. } = cx.e.resolve(&text) else {
         return None;
     };
-    let whole = match global {
-        Global::Ctor(d, c) => !takes_fields(cx, d, c),
-        Global::Def(_) => true,
-        _ => false,
-    };
-    if !whole || rest.len() != 1 {
+    if !is_whole_value(cx, global) || rest.len() != 1 {
         return None;
     }
     let part = |text: &str| AstName {
@@ -3736,6 +3731,65 @@ pub(crate) fn method_name(cx: &Ctx, name: &AstName) -> Option<(Expr, AstName)> {
         if matches!(crate::effects::def_performs_after(cx, id, 0), Ok(true)));
     let found = runs || matches!(target(cx, &receiver, &field), Ok(Some(_)));
     found.then_some((receiver, field))
+}
+
+/// Whether `global` alone is a value that a method may be called on: a
+/// constructor without explicit fields, or a definition.
+fn is_whole_value(cx: &Ctx, global: Global) -> bool {
+    match global {
+        Global::Ctor(d, c) => !takes_fields(cx, d, c),
+        Global::Def(_) => true,
+        _ => false,
+    }
+}
+
+/// `e`, the error for the unknown name `name`, in the words of a dot call
+/// that finds nothing if `name` is `C.f` where `C` is a value and its type
+/// has no `f`: so `NoSuchTool.nothing` says what `r.nothing` says. Not where
+/// `e` knows more, such as an import to add, nor for a function `C`, whose
+/// `f` may be a local definition misspelt. The code and what else `e`
+/// carries stay an unknown name's, for whoever decides from them.
+pub(crate) fn no_such_method(cx: &Ctx, name: &AstName, mut e: Diagnostic) -> Diagnostic {
+    if !name.text.contains('.') || !e.notes.is_empty() {
+        return e;
+    }
+    let Some(text) = crate::bound_names::outside(cx, &name.text) else {
+        return e;
+    };
+    let Some((receiver, field)) = text.rsplit_once('.') else {
+        return e;
+    };
+    let whole = matches!(cx.e.resolve(receiver), crate::scope::Resolved::Found { global, rest, .. }
+        if rest.is_empty() && is_whole_value(cx, global));
+    if !whole {
+        return e;
+    }
+    let part = |text: &str| AstName {
+        text: text.to_string(),
+        span: name.span,
+    };
+    let (receiver, mut field) = (Expr::Var(part(receiver)), part(field));
+    // Only the part after the dot, unless the name isn't written out there.
+    if (name.span.end - name.span.start) as usize == name.text.len() {
+        field.span.start = name.span.end - field.text.len() as u32;
+    }
+    let Ok(Some(ty)) = type_read_off(cx, &receiver) else {
+        return e;
+    };
+    if matches!(force(&cx.g(), ty.clone()), Err(_) | Ok(Value::Pi(..))) {
+        return e;
+    }
+    if let Err(found) = find_in_view(cx, &receiver, &field, Ty::Value(ty), false, true)
+        && !crate::undo::fatal(&found)
+    {
+        let replacement = found.replacement_data().map(str::to_string);
+        let found = found.into_data();
+        e.message = found.message;
+        e.labels = found.labels;
+        e.notes = found.notes;
+        e.detail_mut().replacement = replacement;
+    }
+    e
 }
 
 /// The type that [`annotation_type`] reads off `ty`, evaluated.

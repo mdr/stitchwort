@@ -20,12 +20,14 @@ expression: output
     │ 
     │ Note: for the field's value here, write `Sql.the .room`
 ────╯
-[E-TYPE-MISMATCH] Error: type mismatch
-    ╭─[ reject/sql-two-keys-as-one.sw:19:70 ]
+[E-INSTANCE-NONE] Error: no `Sql.GroupKey` instance for `_ → _`
+    ╭─[ reject/sql-two-keys-as-one.sw:20:43 ]
     │
- 19 │ def bareSecond: Text := (bookings.all |> .groupByAll (Sql.the .room, .id) Sql.count).key
-    │                                                                      ─┬─  
-    │                                                                       ╰─── this is a function, and nothing says yet what type is expected here
+ 20 │ def bareSecond: {Sql Model, Fail} Nat := (bookings.all |> .groupByAll (Sql.the .room, .id) Sql.count |> .fetch).length
+    │                                           ─────────────────────────────┬───────────────┬────────────  
+    │                                                                        ╰────────────────────────────── this needs `Sql.GroupKey (_ → _) Booking _k`
+    │                                                                                        │              
+    │                                                                                        ╰────────────── this is a function that reads the field
     │ 
     │ Note: for the field's value here, write `Sql.the .id`
 ────╯

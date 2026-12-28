@@ -520,6 +520,8 @@ impl Elaborator {
             library: false,
             interface: false,
             core: false,
+            apart: Rc::default(),
+            times: Vec::new(),
             digest: false,
             record: Some(RecordOut {
                 origin: pending.origin,

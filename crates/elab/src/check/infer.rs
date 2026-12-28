@@ -1153,15 +1153,15 @@ pub(super) fn infer_app_with(
     }
     cx.e.note_name(name);
     match cx.e.named(&name.text) {
-        None => Err(cx.e.not_found_with(
-            name,
-            &cx.scope_names(),
-            crate::scope::CallSite {
+        None => {
+            let call = crate::scope::CallSite {
                 argc: call_argument_count(args),
                 proof: cx.body_wants_proof(),
                 value: false,
-            },
-        )),
+            };
+            let e = cx.e.not_found_with(name, &cx.scope_names(), call);
+            Err(crate::dot::no_such_method(cx, name, e))
+        }
         Some((Global::Def(id), _)) => {
             let head = (Term::Def(*id), crate::kernel::def_ty(&cx.g(), *id)?);
             apply_named_head(cx, head, args, fill, name.span).map_err(|e| {

@@ -11,6 +11,7 @@
 //! false (§5.3). The mark is in no content hash; the home is a table row,
 //! so it is in the declaring unit's interface digest.
 
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use stitchwort_core::budget::ResourceError;
@@ -214,12 +215,16 @@ impl Elaborator {
     /// home's sealed definitions admitted before it, which it unfolds
     /// (§6a rule 1), so that inside the home everything computes as if
     /// nothing were sealed. Empty outside a home.
+    ///
+    /// In a library file, only those of the files it needs, in an order that
+    /// the source gives: what else the session has loaded, which the file
+    /// can't mention, would otherwise be in its check cache entry (SW-9003).
     pub(crate) fn sealed_before(&self, id: DefId, ids: &[DefId]) -> Vec<DefId> {
         let g = self.ev();
         let Some(home) = self.sealing_home(g.def(id).path()) else {
             return Vec::new();
         };
-        (g.env.def_ids())
+        let mut sealed: Vec<DefId> = (g.env.def_ids())
             .filter(|&other| {
                 other != id
                     && !ids.contains(&other)
@@ -227,7 +232,17 @@ impl Elaborator {
                     && self.is_sealed(other)
                     && under(g.def(other).path(), home)
             })
-            .collect()
+            .collect();
+        if let Some(lib) = &self.session.library
+            && let Some(&file) = lib.stack.last()
+        {
+            let needed = (lib.index).closure(&BTreeSet::from([file]), &|_| false);
+            let owner = |id: &DefId| lib.index.owner_of_path(g.def(*id).path());
+            // The core is file 0, which no file lists as needed.
+            sealed.retain(|id| owner(id).is_none_or(|f| f == 0 || needed.contains(&f)));
+            sealed.sort_by_key(|id| (owner(id), *id));
+        }
+        sealed
     }
 
     /// Whether `id` is a theorem written in `home`, not one generated for a

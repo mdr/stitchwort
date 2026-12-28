@@ -805,8 +805,9 @@ tasks:
       After a change to the compiler or the library, whichever test first needs
       the library checks it, for minutes, and those beside it wait or check it
       too. This fills the five caches first (docs/testing.md, "The test std
-      cache"), JOBS of them at a time, each on one thread and in up to 1.5 GB;
-      a full one is found so in under a second. It needs the test binaries'
+      cache"), JOBS of them at a time: the language server's on one thread, in
+      up to 1.5 GB, and the others by up to four, one after the other. A full
+      one is found so in under a second. It needs the test binaries'
       compiler, target/release/stitchwort, and builds nothing. For one test by
       name, don't: it checks only the library files that it uses.
     vars:

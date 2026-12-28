@@ -4248,7 +4248,8 @@ pub fn library_bundle_from(
     drop(session);
     let bundle = Arc::new(recorder.finish(left_out));
     // The page loads a program's library files before the rest, so no
-    // entry may hold a time function another file could make first.
+    // entry may hold a time function another file could make first: none
+    // is written holding one, which this confirms.
     let left_out = bundle.left_out.clone();
     let (bundle, rewritten) = stitchwort_driver::check_cache::with_time_functions_apart(
         bundle,

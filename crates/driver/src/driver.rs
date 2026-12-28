@@ -819,7 +819,9 @@ const TEST_STD_CACHE_GRACE: std::time::Duration = std::time::Duration::from_secs
 /// binary is in (`target/release/deps/x` gives `target/`), or in the
 /// temporary folder if that is not found. The stack is part of the cache's
 /// key, and a unit's entries for other keys are evicted when it is
-/// written, so each stack has a folder of its own.
+/// written, so each stack has a folder of its own. The library is checked
+/// for one of them, and the others get its entries under their own keys
+/// ([`Session::fill_test_std_cache_ahead`]).
 #[doc(hidden)]
 pub fn test_std_cache_dir(stack: usize) -> std::path::PathBuf {
     let target = std::env::current_exe().ok().and_then(|exe| {
@@ -858,7 +860,8 @@ fn cache_stamp() -> &'static str {
 /// check the whole library itself, all at once (a sweep's eight workers
 /// included): ten times the work, on the cores that the other tests need.
 /// The first process takes an advisory lock beside the cache directory and
-/// loads; the others wait for it, then replay what it wrote. A marker beside
+/// fills it, with several workers ([`Session::fill_test_std_cache_ahead`]);
+/// the others wait for it, then replay what it wrote. A marker beside
 /// the cache, holding the build's fingerprint, tells later processes (and
 /// the holder's own next sessions) that the cache is full, so replays don't
 /// queue for the lock.
@@ -1017,11 +1020,57 @@ pub fn fill_test_std_cache(stack: usize, navigation: bool) -> std::result::Resul
             Session::for_stack(stack)
         };
         session.use_test_std_cache_in_every_tier();
+        session.fill_test_std_cache_ahead(navigation);
         (session.elab.load_all_libraries())
             .map_err(|_| "the standard library doesn't check".to_string())
     })?;
     turn.finish();
     Ok(true)
+}
+
+/// The stack of the sessions that check the library for the test std cache,
+/// whatever stack the session that asks for it has: the command line's, whose
+/// folder `search-cache` has links to.
+const TEST_FILL_STACK: usize = 64 << 20;
+
+/// Checks the whole library into the test std cache's folder for
+/// [`TEST_FILL_STACK`], with as many workers as `check` takes but at most
+/// four (`library_fill`), each of which comes to hold about 1.3 GB; and no
+/// more than [`test_threads`], so that a run told to be light on the machine
+/// is. `STITCHWORT_JOBS` isn't asked: `.cargo/config.toml` sets it for every
+/// test, where it is for the many commands that tests run side by side, and
+/// here the other tests wait.
+fn check_library_for_tests(navigation: bool) {
+    // A session has started, so it can be read.
+    let Ok(index) = LibraryIndex::standard(TEST_FILL_STACK) else {
+        return;
+    };
+    let cache = test_std_cache_dir(Limits::for_stack(TEST_FILL_STACK).stack);
+    // One at a time: with navigation and without are filled by turns of their
+    // own, and together they would hold twice the memory.
+    let alone = std::fs::OpenOptions::new()
+        .create(true)
+        .write(true)
+        .truncate(false)
+        .open(cache.with_file_name("filling.lock"));
+    let _alone = alone.ok().filter(|file| file.lock().is_ok());
+    let help = crate::library_fill::Help {
+        workers: crate::parallel::auto_jobs().min(test_threads()),
+        stack: TEST_FILL_STACK,
+        make_session: Arc::new(move || {
+            if navigation {
+                Session::navigable_for_stack(TEST_FILL_STACK)
+            } else {
+                Session::for_stack(TEST_FILL_STACK)
+            }
+        }),
+        make_store: Arc::new(move || {
+            let store = crate::check_cache::CheckCache::with_grace(&cache, TEST_STD_CACHE_GRACE);
+            std::rc::Rc::new(store)
+        }),
+    };
+    let files = (1..index.files.len()).collect();
+    crate::library_fill::fill_and_wait(&index, &files, &help);
 }
 
 /// What [`TestCacheTurn`] names the lock and the marker of a part of the test
@@ -1776,6 +1825,9 @@ impl Session {
         // every test in every process would otherwise check it at once.
         let _turn = (eager && matches!(std_cache, StdCache::Test))
             .then(|| TestCacheTurn::take(&test_std_cache_dir(session.elab.options.limits.stack)));
+        if _turn.as_ref().is_some_and(TestCacheTurn::is_filling) {
+            session.fill_test_std_cache_ahead(false);
+        }
         if eager && let Err(diagnostics) = session.elab.load_all_libraries() {
             return Err(StartFault::broken(
                 std::mem::take(&mut session.sources),
@@ -1800,6 +1852,56 @@ impl Session {
     pub fn use_test_std_cache(&mut self) {
         if tier() != Tier::All {
             self.use_test_std_cache_in_every_tier();
+        }
+    }
+
+    /// Puts the whole library's entries in this session's folder of the test
+    /// std cache, for whoever has the turn to fill it ([`TestCacheTurn`]),
+    /// before the session loads the library: so it replays the library in a
+    /// cold cache as in a full one.
+    ///
+    /// The library is checked once, by sessions with [`TEST_FILL_STACK`], and
+    /// their entries are written again under the keys of a session with
+    /// another stack. The stack is in the key, but the entries are the same
+    /// but for that: running out of it fails a check, and a failed file has
+    /// no entry; and what else is decided by it, whether a list literal is
+    /// built in chunks, is decided the same for every literal of the library
+    /// from a stack of 2 MiB up (`check_cache::tests::
+    /// no_list_literal_of_the_library_depends_on_the_stack`). With less than
+    /// that the session checks the library itself.
+    ///
+    /// What isn't there afterwards (a file that doesn't check) is the
+    /// session's to check and report.
+    fn fill_test_std_cache_ahead(&mut self, navigation: bool) {
+        use crate::check_cache::{CheckCache, copy_under_keys};
+        use stitchwort_elab::cache::Store;
+        let own = self.elab.options.limits.stack;
+        if own < Limits::default().stack {
+            return;
+        }
+        let shared = Limits::for_stack(TEST_FILL_STACK).stack;
+        let from = CheckCache::with_grace(&test_std_cache_dir(shared), TEST_STD_CACHE_GRACE);
+        let entries = self.elab.library_entries_at_stack(shared);
+        // This session's folder is the caller's turn already.
+        let turn = (own != shared)
+            .then(|| TestCacheTurn::take(&test_std_cache_part(TEST_FILL_STACK, navigation)));
+        if turn.as_ref().is_none_or(TestCacheTurn::is_filling) {
+            let full = || (entries.iter()).all(|(unit, key)| from.peek(unit, key).is_some());
+            if !full() {
+                check_library_for_tests(navigation);
+            }
+            if let Some(turn) = turn
+                && full()
+            {
+                turn.finish();
+            }
+        }
+        if own != shared {
+            let to = CheckCache::with_grace(&test_std_cache_dir(own), TEST_STD_CACHE_GRACE);
+            let own = self.elab.library_entries_at_stack(own);
+            let both = (entries.into_iter().zip(own))
+                .map(|((unit, shared_key), (_, own_key))| (unit, shared_key, own_key));
+            copy_under_keys(&from, &to, both);
         }
     }
 

@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ABILITY] Error: this may perform `State`, which isn't allowed here
+    ╭─[ reject/let-runs-call-any-ability.sw:14:12 ]
+    │
+ 14 │   let n := next ()
+    │            ───┬───  
+    │               ╰───── `State` isn't in the abilities of the enclosing function or handler
+    │ 
+    │ Note 1: add `State` to the function's type (`-> {State Nat} …`), or handle it
+    │ 
+    │ Note 2: a `let` runs the call it is given: for a handler to handle `State`, write the call inside the handler
+────╯
