@@ -3435,19 +3435,20 @@ fn call(
             continue;
         }
         if !cx.unify(&rty, &dom)? {
-            let span = recv.span();
-            let e = Diagnostic::error(
+            let (wanted, has) = (cx.show(&dom), cx.show(&rty));
+            let mut e = Diagnostic::error(
                 "E-TYPE-MISMATCH",
                 format!("{} doesn't fit `{key}`'s parameter", shown(recv)),
             )
             .with_label(
-                span,
-                format!(
-                    "`{key}` expects `{}` here, but this has type `{}`",
-                    cx.show(&dom),
-                    cx.show(&rty)
-                ),
+                recv.span(),
+                format!("`{key}` expects `{wanted}` here, but this has type `{has}`"),
             );
+            // An error that knew the unknown from the goal is then the one
+            // reported (`check::compare`).
+            if cx.shows_unknown(&[&wanted, &has], &[&dom, &rty]) {
+                e = e.with_unknown_shown();
+            }
             return Err(cx.with_other_abilities_help(e, &[&rty]));
         }
         // The receiver's value is computed only if the result type needs it
