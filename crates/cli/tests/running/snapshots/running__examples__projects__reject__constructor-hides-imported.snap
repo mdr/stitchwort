@@ -1,0 +1,24 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: this pattern is an `Option`, but other patterns here are `N.Cells.Cell`
+    ╭─[ constructor-hides-imported/src/use.sw:10:5 ]
+    │
+ 10 │   | Some n => n
+    │     ───┬──  
+    │        ╰──── this pattern is an `Option`, but other patterns here are `N.Cells.Cell`
+    │ 
+    │ Note: `None` here means `N.Cells.Cell.None`, which hides the `None` of `Option`: write `Option.None` for that one
+────╯
+[E-TYPE-MISMATCH] Error: these patterns match a `N.Cells.Cell`, but the argument has type `Option Nat`
+    ╭─[ constructor-hides-imported/src/use.sw:12:34 ]
+    │
+ 12 │ ╭─▶ def only (o: Option Nat): Nat := match o with
+    ┆ ┆   
+ 14 │ ├─▶   | _ => 1
+    │ │                
+    │ ╰──────────────── these patterns match a `N.Cells.Cell`, but the argument has type `Option Nat`
+    │     
+    │     Note: `None` here means `N.Cells.Cell.None`, which hides the `None` of `Option`: write `Option.None` for that one
+────╯
