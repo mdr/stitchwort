@@ -1355,8 +1355,8 @@ impl Session {
     /// (a file on its own named `name`, loaded into this session, a fresh
     /// one) made, as an edit: the range it replaces and its text
     /// ([`stitchwort_elab::expand_call`]), or why it can't be expanded.
-    /// The file is checked, without the check cache. None if no checked
-    /// call is there.
+    /// The file is checked; a check cache gives only the library. None if no
+    /// checked call is there.
     pub fn expansion_at_text(
         &mut self,
         name: &str,

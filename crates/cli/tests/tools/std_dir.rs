@@ -294,8 +294,9 @@ fn a_library_file_that_does_not_parse_is_named_to_the_program_that_uses_it() {
 
 /// A library file with errors is told of by every check of something that
 /// builds on it (SW-8827): of a file that imports a name from it and doesn't
-/// use it, for which nothing loads the library file, and of a namespace that
-/// was checked before beside another one, which had the errors. What doesn't
+/// use it, for which nothing loads the library file, alone or in a project
+/// (SW-8897), and of a namespace that was checked before beside another one,
+/// which had the errors. What doesn't
 /// import from the file checks as before.
 #[test]
 fn a_library_file_with_errors_is_told_of_by_every_check_that_builds_on_it() {
@@ -324,6 +325,14 @@ fn a_library_file_with_errors_is_told_of_by_every_check_that_builds_on_it() {
     }
     let unused = "import Std.Vec (shiftRight)\n\ndef three: Nat := 3\n";
     std::fs::write(scratch.join("unused.sw"), unused).unwrap();
+    let idle = scratch.join("idle/src");
+    std::fs::create_dir_all(&idle).unwrap();
+    std::fs::write(scratch.join("idle/stitchwort.yaml"), "sources: [src]\n").unwrap();
+    // An import that ends at the left margin, and one of a sound file.
+    let text = "namespace Idle.A\n\nimport Std.Vec (\n  shiftRight\n)\n\ndef three: Nat := 3\n";
+    std::fs::write(idle.join("A.sw"), text).unwrap();
+    let text = "namespace Idle.B\n\nimport Std (Vec)\n\ndef four: Nat := 4\n";
+    std::fs::write(idle.join("B.sw"), text).unwrap();
     let other = "import Std (Vec)\n\ndef rows (row: Vec Nat 3): List Nat := row.toList\n";
     std::fs::write(scratch.join("other.sw"), other).unwrap();
     let cache = scratch.join("cache").display().to_string();
@@ -342,13 +351,17 @@ fn a_library_file_with_errors_is_told_of_by_every_check_that_builds_on_it() {
     };
 
     std::fs::write(&file, format!("{whole}{hole}")).unwrap();
-    let broken: [(&str, &[&str]); 5] = [
+    let broken: [(&str, &[&str]); 8] = [
         (".", &["unused.sw"]),
         // Again, with the cache the first one left.
         (".", &["unused.sw"]),
         ("shop", &[]),
         ("shop", &["Shop.B"]),
         ("shop", &["Shop.A"]),
+        ("idle", &[]),
+        // Again, with the namespace's own entry there.
+        ("idle", &[]),
+        ("idle", &["Idle.A"]),
     ];
     for (folder, target) in broken {
         let (status, stderr) = check(folder, target);
@@ -358,11 +371,13 @@ fn a_library_file_with_errors_is_told_of_by_every_check_that_builds_on_it() {
         }
         assert!(!stderr.contains("checked "), "{target:?}:\n{stderr}");
     }
-    let (status, stderr) = check(".", &["other.sw"]);
-    assert_eq!(status, Some(0), "{stderr}");
+    for (folder, target) in [(".", "other.sw"), ("idle", "Idle.B")] {
+        let (status, stderr) = check(folder, &[target]);
+        assert_eq!(status, Some(0), "{target}:\n{stderr}");
+    }
 
     std::fs::write(&file, &whole).unwrap();
-    let sound: [(&str, &[&str]); 2] = [(".", &["unused.sw"]), ("shop", &[])];
+    let sound: [(&str, &[&str]); 3] = [(".", &["unused.sw"]), ("shop", &[]), ("idle", &[])];
     for (folder, target) in sound {
         let (status, stderr) = check(folder, target);
         assert_eq!(status, Some(0), "{target:?}:\n{stderr}");

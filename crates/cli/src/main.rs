@@ -4109,30 +4109,34 @@ fn load_file_into(
     }
 }
 
-/// Checks the library files that the file at `path`, just checked in
-/// `session`, imports from without using what they declare: nothing else
-/// would tell of their errors, and the file would pass for one that builds on
-/// a sound library. With all of the library in the check cache there is
-/// nothing to check. `Err` once the errors are reported, with whether they are
-/// that a check was stopped early.
+/// Checks the library files that `files`, just checked in `session`, import
+/// from without using what they declare: nothing else would tell of their
+/// errors, and the files would pass for ones that build on a sound library.
+/// With all of the library in the check cache (`cache`, for the folder
+/// `base`) there is nothing to check. `Err` once the errors are reported, with
+/// whether they are that a check was stopped early.
 fn check_unused_imports(
     session: &Session,
-    path: &str,
+    files: &[FileId],
     navigation: bool,
     cache: &CacheArgs,
+    base: &Path,
 ) -> Result<(), bool> {
-    let shown = Path::new(path).display().to_string();
-    let file = (session.sources.iter())
-        .filter(|(_, source)| source.name == shown)
-        .last();
-    let unchecked = file.map_or_else(Vec::new, |(file, _)| session.unchecked_imports(file));
     let mut result = Ok(());
-    for library_file in unchecked {
-        // Not in the file's own session, which its index is written from.
-        let mut session = new_session(navigation);
-        use_cache(&mut session, cache, Path::new("."));
+    // Not in the files' own session, which their index is written from. One
+    // for them all, so that what several need is checked once, until one has
+    // errors: a session tells of those only once.
+    let mut checking = None;
+    for (library_file, file) in session.unchecked_imports(files) {
+        let path = &session.sources.get(file).name;
+        let mut session = checking.take().unwrap_or_else(|| {
+            let mut session = new_session(navigation);
+            use_cache(&mut session, cache, base);
+            session
+        });
         let name = [library_file];
         let Err(errors) = session.elab.check_library_targets(&name) else {
+            checking = Some(session);
             continue;
         };
         report(&session.sources, &errors);
@@ -4438,7 +4442,12 @@ fn check(
             let (lint_failed, lint_line) = lint_summary(&reported, loaded);
             ok &= loaded && goals == 0 && !lint_failed;
             let imports = if loaded && !lint_mode() && !(expand || expand_walk || expand_facts) {
-                check_unused_imports(&session, path, index.is_some(), cache)
+                let shown = Path::new(path).display().to_string();
+                let file = (session.sources.iter())
+                    .filter(|(_, source)| source.name == shown)
+                    .last();
+                let file: Vec<FileId> = file.map(|(file, _)| file).into_iter().collect();
+                check_unused_imports(&session, &file, index.is_some(), cache, Path::new("."))
             } else {
                 Ok(())
             };
@@ -4614,7 +4623,7 @@ fn check(
     let goals = goals_open(&reported);
     report_goals(&session, &reported);
     report_only_verdicts(&session, only, &reported);
-    let stopped = if let Some(diagnostic) = stopped_early(&reported) {
+    let mut stopped = if let Some(diagnostic) = stopped_early(&reported) {
         report_stopped_early_diagnostic(diagnostic);
         true
     } else {
@@ -4626,6 +4635,16 @@ fn check(
     }
     let (lint_failed, lint_line) = lint_summary(&reported, checked.is_some());
     let mut ok = checked.is_some() && goals == 0;
+    if ok && !lint_mode() && !(expand || expand_walk || expand_facts) {
+        let asked = files_asked_for(&session.sources, library, &target);
+        let navigation = index.is_some();
+        if let Err(ran_out) =
+            check_unused_imports(&session, &asked, navigation, cache, &project.dir)
+        {
+            ok = false;
+            stopped |= ran_out;
+        }
+    }
     if let (true, Some((count, theorems))) = (ok, checked) {
         let plural = if count == 1 { "" } else { "s" };
         match theorems {
@@ -4772,8 +4791,8 @@ fn search_counterexamples(
     false_ == 0
 }
 
-/// The project files whose namespaces `target` names, which the `--expand`
-/// options may write: not the library's, which are the first `library` of
+/// The project files whose namespaces `target` names, which are those that the
+/// `--expand` options may write: not the library's, which are the first `library` of
 /// `sources`, nor those of namespaces checked only because one named uses
 /// them.
 fn files_asked_for(sources: &SourceMap, library: usize, target: &Target) -> Vec<FileId> {

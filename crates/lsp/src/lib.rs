@@ -1443,12 +1443,13 @@ fn expand_action(
             .and_then(|(found, _)| found)
         }
         None => {
-            let mut session = search_session(server);
-            watch_cancel(&mut session, cancel);
+            let mut session = lone_file_session(server, source, &target.path, cancel);
             let name = (target.path.file_name())
                 .and_then(|n| n.to_str())
                 .unwrap_or("file.sw");
-            session.expansion_at_text(name, &text, at)
+            let found = session.expansion_at_text(name, &text, at);
+            note_lone_file_search(&session);
+            found
         }
     };
     let Some(Ok((range, new_text))) = found else {
@@ -6853,11 +6854,7 @@ fn with_context<R>(
             .map(|(found, _)| found)
         }
         None => {
-            // A fresh session loads only the library files the file uses
-            // (about 0.17 s); a kept one, with all of it loaded, took about
-            // 1 s and found no context (SW-1807).
-            let mut session = search_session(server);
-            watch_cancel(&mut session, cancel);
+            let mut session = lone_file_session(server, source, &target.path, cancel);
             let name = target
                 .path
                 .file_name()
@@ -6889,6 +6886,28 @@ fn search_session(server: &Options) -> Session {
     library_session(server)
 }
 
+/// A session for a question about a place in the file at `path`, on its own,
+/// which costs a check of the file: it reads the library from the folder's
+/// check cache when there is one, as a project's file does from the
+/// project's. A new one loads only the library files the file uses (about
+/// 0.17 s); a kept one, with all of it loaded, took about 1 s and found no
+/// context or members (SW-1807).
+fn lone_file_session(
+    server: &Options,
+    source: &dyn Source,
+    path: &Path,
+    cancel: Arc<AtomicBool>,
+) -> Session {
+    let mut session = search_session(server);
+    watch_cancel(&mut session, cancel);
+    if server.library.get().is_none()
+        && let Some(dir) = path.parent().and_then(|dir| source.file_cache(dir))
+    {
+        session.use_check_cache(&dir);
+    }
+    session
+}
+
 /// A session with the library loaded that a search thread keeps between the
 /// searches of projects' files, rewound to just after the load: a rewound
 /// session gives what a fresh one does (`rewind.rs`), and loading the
@@ -6915,7 +6934,7 @@ struct Warm {
 thread_local! {
     static WARM: std::cell::RefCell<Option<Warm>> = const { std::cell::RefCell::new(None) };
     /// The library-file counts of the calling thread's last lone-file
-    /// context or member completion, for tests.
+    /// context, member completion or expansion, for tests.
     static LONE_FILE_COUNTS: std::cell::Cell<Option<(usize, usize)>> =
         const { std::cell::Cell::new(None) };
 }
@@ -6946,9 +6965,9 @@ pub fn warm_search_file_counts() -> Option<(usize, usize)> {
     })
 }
 
-/// How many files the calling thread's last lone-file `stitchwort/contextAt`
-/// or member completion replayed from its check cache and how many it checked,
-/// as `(hits, misses)`, once it has run. For tests of where those requests get
+/// How many files the calling thread's last lone-file `stitchwort/contextAt`,
+/// member completion or "Expand rewrite repeatedly" replayed from its check
+/// cache and how many it checked, as `(hits, misses)`, once it has run. For tests of where those requests get
 /// the library.
 #[doc(hidden)]
 pub fn lone_file_search_counts() -> Option<(usize, usize)> {
@@ -7160,9 +7179,7 @@ fn with_cached_session<T>(
 }
 
 /// The completion items after the `.` at byte `dot` of the document
-/// `target` ([`SearchKind::Members`]). It costs a check of the file, so a
-/// file on its own reads the library from its folder's check cache when
-/// there is one, as a project's file does from the project's.
+/// `target` ([`SearchKind::Members`]). It costs a check of the file.
 fn members_at(
     server: &Options,
     source: &dyn Source,
@@ -7206,17 +7223,8 @@ fn members_at(
                     })
                 }
                 None => {
-                    // A fresh session loads only the library files the file
-                    // uses (about 0.17 s); a kept one, with all of it loaded,
-                    // took about 1 s and found no members (SW-1807).
-                    let mut session = search_session(server);
-                    watch_cancel(&mut session, cancel.clone());
-                    if server.library.get().is_none()
-                        && let Some(dir) =
-                            target.path.parent().and_then(|dir| source.file_cache(dir))
-                    {
-                        session.use_check_cache(&dir);
-                    }
+                    let mut session =
+                        lone_file_session(server, source, &target.path, cancel.clone());
                     let name = target
                         .path
                         .file_name()
