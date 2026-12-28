@@ -1,5 +1,5 @@
 {
-  "next": 8974,
+  "next": 8976,
   "tickets": [
     {
       "id": 47,
@@ -82221,7 +82221,7 @@
     {
       "id": 8249,
       "title": "The first command in every new project folder checks the whole library: 100 s of CPU, 2 to 5 minutes on a busy machine; goal --at does it a second time",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -82229,7 +82229,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "From SW-8106 and both newcomers' trials. A library cache shared between folders, keyed as the project cache is, or a library checked when the compiler is built and shipped with it. See SW-2160, SW-2161, SW-4406.\n\nAsked of Matt as D4259, 28 Dec.\n\nD4259: yes (Matt, 28 Dec). check, test, doc, hash and lint keep the checked library in one cache in the user's folder; a project keeps only its own results; compiler versions side by side; finished files kept when a run is stopped; a progress line after ten seconds. Opus lane from 12:06 in W/SW-8657, est. 90 min.",
+      "body": "From SW-8106 and both newcomers' trials. A library cache shared between folders, keyed as the project cache is, or a library checked when the compiler is built and shipped with it. See SW-2160, SW-2161, SW-4406.\n\nAsked of Matt as D4259, 28 Dec.\n\nD4259: yes (Matt, 28 Dec). check, test, doc, hash and lint keep the checked library in one cache in the user's folder; a project keeps only its own results; compiler versions side by side; finished files kept when a run is stopped; a progress line after ten seconds. Opus lane from 12:06 in W/SW-8657, est. 90 min.\n\ne6a21b1f92, in batch 102, reviewed. ~/.cache/stitchwort/library, a folder for each compiler build and library interface; each entry's key and stamp are compared on every read. The first check in a second folder: 0.43 s of processor time, 16.3 s before (a program that needs 107 library files). The ten most recently used folders are kept, about 2 GB at most. Provisional, mine: the limit of ten, the variable STITCHWORT_LIBRARY_CACHE (0 for none). The example suite runs with the batch. Model result: Opus, worked, 44 min after the folder was free (est. 90).",
       "created": "2026-12-24",
       "updated": "2026-12-28",
       "commits": []
@@ -95413,7 +95413,7 @@
     {
       "id": 8971,
       "title": "The self-hosted formatter follows SW-8964's layouts: comments in a let's value (existing document forms), then FromLine for if and calc on a deeper line (std Doc and its proofs)",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -95421,7 +95421,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "The two formatters behave the same (Matt, 20 Nov). Slices 1 and 2 don't differ. Also 1,587 of 34,731 programs with comments where they already differed before SW-8964 (SW-8966 has 31 of an earlier set).\n\nPaused 12:37, 28 Dec: Matt set the limit to two working lanes on Speedwell. Folder W/SW-8644, branch lane/SW-8971; the agent goes on when a place is free.",
+      "body": "The two formatters behave the same (Matt, 20 Nov). Slices 1 and 2 don't differ. Also 1,587 of 34,731 programs with comments where they already differed before SW-8964 (SW-8966 has 31 of an earlier set).\n\nPaused 12:37, 28 Dec: Matt set the limit to two working lanes on Speedwell. Folder W/SW-8644, branch lane/SW-8971; the agent goes on when a place is free.\n\nGoes on from 13:20, 28 Dec.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -95454,6 +95454,38 @@
       ],
       "epic": "syntax-language",
       "body": "fuzz::the_formatter_never_panics_and_is_idempotent, case 9607 in batch 101 and case 18635 in batch 102: 'expected ${, but reached the end of the declaration'. Batch 99 has it too; new examples only changed which programs the test draws. The program: scratchpad keep-fmt-text/whole.sw (a \"\"\" text with ${ x + 1 }, a carriage return and spaces, put into the middle of a name in a theorem's type). Small versions tried on 28 Dec don't show it, so shrink it first. The file is left unchanged.\n\nGiven to Overmind's lane, 28 Dec 13:10 (branch lane/SW-8973, base batch-102).",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8974,
+      "title": "check, test and the other commands read the library entries that the editor wrote (they hold positions as well), so the first check after using the editor doesn't check the library again",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Left by SW-8249, 28 Dec: the two write units of their own in one folder.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8975,
+      "title": "Simplify our own tools now that the library has one cache: worktree:new's cloning, test:warm and dev warm-tests, dev/hash-run, dev/example-run, the tests' support/library.rs; dev/measure-state line 90 no longer makes a cold run",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:medium"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "List from SW-8249's lane, 28 Dec. dev/measure-state is the urgent one: its cold figures are now warm.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
