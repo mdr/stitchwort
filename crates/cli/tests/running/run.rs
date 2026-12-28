@@ -1427,6 +1427,63 @@ fn written_after_a_signal_to_the_group() -> usize {
     said.matches('b').count()
 }
 
+/// A text of two million letters is more than a pipe holds, so the program is
+/// still writing it when the signal comes: a reader that takes the rest in
+/// time finds all of it, and a line printed before it, on every runner.
+/// (SW-9008: `--js` cut it off at once, the others after 0.2 s.) The writing
+/// has half a second, so a machine too busy to give the reader its turn in
+/// that is given another try.
+#[cfg(unix)]
+#[test]
+fn a_signal_does_not_cut_off_a_large_text() {
+    let path = source_file(
+        "large-text.sw",
+        "import Std (IO, Nat, Text)\n\n\
+         def spin: Nat -> Nat -> Nat\n  \
+           | 0, acc => acc\n  \
+           | Succ n, acc => spin n (acc + 1)\n\n\
+         def main(): {IO} () :=\n  \
+           IO.print \"first\"\n  \
+           IO.print (Text.repeat \"b\" 2000000)\n  \
+           IO.print (Nat.toText (spin 100000000000 0))\n",
+    );
+    let whole = "first\n".len() + 2_000_001;
+    for runner in ["--native", "--machine", "--js"] {
+        if runner == "--native" && !cfg!(feature = "native") {
+            continue;
+        }
+        let mut written = Vec::new();
+        while written.len() < 4 && written.last() != Some(&whole) {
+            written.push(written_when_signalled_part_way(runner, &path));
+        }
+        assert_eq!(written.last(), Some(&whole), "{runner}: {written:?}");
+    }
+}
+
+/// How many bytes of a run's output its reader finds that takes the first
+/// 100,000, signals the run, and takes the rest 350 ms later.
+#[cfg(unix)]
+fn written_when_signalled_part_way(runner: &str, path: &Path) -> usize {
+    use std::io::Read;
+    use std::os::unix::process::CommandExt;
+    let mut run = Group(spawn(
+        common::cli_with("run", &[runner])
+            .args(["--cache-dir", CACHE])
+            .arg(path)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .process_group(0),
+    ));
+    let mut output = run.0.stdout.take().unwrap();
+    let mut said = vec![0; 100_000];
+    output.read_exact(&mut said).expect("the text's beginning");
+    nix::sys::signal::killpg(run.id(), nix::sys::signal::Signal::SIGTERM).expect("signal the run");
+    std::thread::sleep(Duration::from_millis(350));
+    output.read_to_end(&mut said).expect("the rest");
+    said.len()
+}
+
 #[cfg(unix)]
 #[test]
 fn sigterm_keeps_the_output_so_far_native() {

@@ -45,7 +45,7 @@ use stitchwort_core::ResourceError;
 use crate::effect::EffectCounts;
 use crate::host::table::{HostState, MAX_DEPTH, Wire};
 use crate::host::{
-    NoTerminal, RunError, Terminal, read_all, read_bytes, read_line, trace, write_text,
+    NoTerminal, RunError, Terminal, read_all, read_bytes, read_line, trace, write_line, write_text,
 };
 use crate::ir::{Ability, MainRow, Program, Shapes};
 use crate::machine::Machine;
@@ -1219,10 +1219,7 @@ impl<'t, E: Executor> Runner<'t, E> {
             // `print`, `readLine` and `readAll` leave keys mode first (D1260).
             self.terminal.keys_mode(false, output)?;
             let text = crate::prims::text_of(&field()).clone();
-            output
-                .write_all(text.to_str().as_bytes())
-                .and_then(|()| output.write_all(b"\n"))
-                .map_err(RunError::Write)?;
+            write_line(output, &text.to_str())?;
             Value::Tag(s.unit)
         } else if tag == s.read_line {
             self.before_read(ReadNeed::Line, output)?;
