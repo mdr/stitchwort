@@ -3715,6 +3715,17 @@ pub(crate) fn marked_unrun(cx: &Ctx, ty: &Value, e: Diagnostic) -> Diagnostic {
     }
 }
 
+/// `e`, a mismatch of something of type `found`, marked if that has a
+/// computation in it which a run might have taken out
+/// ([`Diagnostic::with_awaits_run`]).
+pub(crate) fn marked_awaiting(cx: &Ctx, found: &Value, e: Diagnostic) -> Diagnostic {
+    let holds = || holds_computation(cx, found).unwrap_or(false);
+    match crate::known_arms::uncounted_note(cx.e, holds) {
+        true => e.with_awaits_run(),
+        false => e,
+    }
+}
+
 /// A parameter of a call's head, for [`param_types`].
 pub(crate) struct ParamSlot {
     pub(crate) name: Name,
@@ -7136,6 +7147,7 @@ fn as_plain(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<Plain
             let snapshot = crate::undo::Snapshot::take(cx);
             let began = crate::unavoidable::Began::now(cx);
             let found = check(cx, expr, t);
+            let others = snapshot.others(cx);
             let said = snapshot
                 .restore_saying_all(cx, |other| crate::unavoidable::unavoidable(began, other));
             return match found {
@@ -7143,7 +7155,7 @@ fn as_plain(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<Plain
                 Err(e) if crate::undo::fatal(&e) => Err(e),
                 Err(e) if crate::unavoidable::unavoidable(began, &e) => {
                     said.again(cx);
-                    Err(crate::unavoidable::beside(began, e))
+                    Err(crate::unavoidable::beside(began, e, others))
                 }
                 Err(_) => Ok(Plain::Fails),
             };

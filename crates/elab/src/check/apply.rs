@@ -913,7 +913,8 @@ pub(super) fn piped_arg(
     (term, ty) = insert_with(cx, term, ty, supply)?;
     let (dom, cod) = function_parts(cx, &ty)?;
     if !cx.unify(&piped.ty, &dom)? {
-        return Err(piped_mismatch(cx, piped, &dom));
+        let e = piped_mismatch(cx, piped, &dom);
+        return Err(effects::marked_awaiting(cx, &piped.ty, e));
     }
     ty = cod.apply_lazy(&cx.g(), || eval(&cx.g(), &cx.env, &piped.term))?;
     term = Term::app(term, piped.term.clone());

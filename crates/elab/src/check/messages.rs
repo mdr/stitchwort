@@ -360,6 +360,7 @@ impl<'e> Ctx<'e> {
         let before = store.label_subscripts.replace(true);
         let d = self.mismatch_worded(term, expected, found);
         store.label_subscripts.set(before);
+        let d = effects::marked_awaiting(self, found, d);
         match self.safe_number_note(expected, found) {
             Some(note) => d.with_note(note),
             None => d,

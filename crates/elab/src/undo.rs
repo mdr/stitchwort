@@ -341,9 +341,44 @@ impl Said {
 /// are at a place where another way, which failed with `second`, found one too.
 /// An arm that the other way got past isn't wrong by itself.
 pub(crate) fn wrong_too(first: Diagnostic, second: &Diagnostic) -> Diagnostic {
-    first.keep_beside(|other| {
-        (std::iter::once(second).chain(second.beside())).any(|e| same_place(e, other))
-    })
+    first.keep_beside(|other| found_too(other, std::iter::once(second).chain(second.beside())))
+}
+
+/// [`wrong_too`], where what the second way did isn't undone: it noted errors
+/// too, after the first `noted` of them. Of those, one told beside `first`
+/// already isn't told twice, and one that may come only of the type another
+/// arm gave isn't told, as `first` knew more.
+#[cold]
+pub(crate) fn wrong_too_noted(
+    cx: &Ctx,
+    first: Diagnostic,
+    second: &Diagnostic,
+    noted: usize,
+) -> Diagnostic {
+    let mut errors = cx.e.attempt.branch_errors.borrow_mut();
+    let later = errors.get_mut(noted..).unwrap_or_default();
+    let first = first.keep_beside(|other| {
+        let found = std::iter::once(second).chain(&*later);
+        let found = found.flat_map(|e| std::iter::once(e).chain(e.beside()));
+        found_too(other, found.filter(|e| !e.is_untold()))
+    });
+    for e in later {
+        let told = |e: &Diagnostic| first.beside().iter().any(|told| same_place(told, e));
+        if e.has_type_from_arm() || told(e) {
+            e.mark_untold();
+        }
+    }
+    first
+}
+
+/// Whether `e` is at a place where another way found one of the errors
+/// `second`. Where all that is wrong may be that a computation wasn't run,
+/// not one that may come only of the type another arm gave.
+pub(crate) fn found_too<'d>(
+    e: &Diagnostic,
+    mut second: impl Iterator<Item = &'d Diagnostic>,
+) -> bool {
+    second.any(|other| same_place(other, e) && !(e.awaits_run() && other.has_type_from_arm()))
 }
 
 /// Whether one of two errors is at a part of what the other is at.

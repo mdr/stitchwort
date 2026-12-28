@@ -14,3 +14,14 @@ expression: output
     │ 
     │ Note 2: a comparison between variables doesn't compute; `arithmetic` proves it when it follows from the order's laws
 ────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/guard-refinement-data-not-taken.sw:15:12 ]
+    │
+ 15 │     | n => byComputing
+    │            ─────┬─────  
+    │                 ╰─────── `1 <= weight (p n) (t n)` and `True` aren't equal
+    │ 
+    │ Note 1: (see the note above: "`byComputing` proves `a =…")
+    │ 
+    │ Note 2: a comparison between variables doesn't compute; `arithmetic` proves it when it follows from the order's laws
+────╯

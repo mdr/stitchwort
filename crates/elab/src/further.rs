@@ -337,6 +337,28 @@ impl Checks {
     }
 }
 
+/// All the errors of a check that failed with `e` and `others`, unless it
+/// stopped before it came to every arm.
+fn all_errors(e: Option<&Diagnostic>, others: &[Diagnostic]) -> Option<Vec<Diagnostic>> {
+    let e = e.filter(|e| !undo::stops_arms(e))?;
+    let all = std::iter::once(e).chain(others);
+    let all = all.flat_map(|e| std::iter::once(e).chain(e.beside()));
+    Some(all.filter(|e| !e.is_untold()).cloned().collect())
+}
+
+/// Has those of the noted `errors` not told that are to be `dropped`, and
+/// drops those beside them.
+fn drop_errors(errors: &mut [Diagnostic], dropped: impl Fn(&Diagnostic) -> bool) {
+    for e in errors {
+        if dropped(e) {
+            e.mark_untold();
+        }
+        if !e.beside().is_empty() {
+            *e = e.clone().keep_beside(|other| !dropped(other));
+        }
+    }
+}
+
 /// What there was before a check, to go back to before another.
 pub(crate) struct Before {
     warnings: usize,
@@ -402,6 +424,10 @@ impl Elaborator {
         self.decl.further.begin(Check::First);
         let first = attempt(self);
         let left = self.decl.further.left_some();
+        let first = match first {
+            Err(e) if e.is_certain() => Err(self.without_what_it_may_mend(&before, e)),
+            first => first,
+        };
         self.decl.further.begin(Check::Outside);
         let e = match first {
             Err(e)
@@ -415,7 +441,7 @@ impl Elaborator {
             first => return first,
         };
         let spent = steps(self).saturating_sub(work);
-        let aside = self.set_aside(&before);
+        let mut aside = self.set_aside(&before);
         self.forget_check(&before);
         let fired = retries::fire(retries::Site::CheckedFurther, None, &e);
         let telling = progress::retrying(self, &e);
@@ -442,6 +468,19 @@ impl Elaborator {
             };
             !undo::stops_arms(again) && unrun(again, others) < unrun(&e, &aside.branches)
         });
+        // The first's errors that a run may have mended and the second hasn't:
+        // of its own, `e`, and of other arms.
+        let mended = {
+            let others = self.attempt.branch_errors.borrow();
+            let others = others.get(before.branch_errors..).unwrap_or_default();
+            all_errors(second.as_ref().err(), others)
+        };
+        let mended = |first: &Diagnostic| {
+            (mended.as_ref())
+                .is_some_and(|second| first.awaits_run() && !undo::found_too(first, second.iter()))
+        };
+        let ran = ran || (second.as_ref()).is_err() && mended(&e);
+        drop_errors(&mut aside.branches, mended);
         // An undecided one is made again in full, both checks.
         if second.is_ok() || ended || elsewhere || clearer || ran || self.failed_part_undecided() {
             // Where the tactics that failed have their proofs now, the first
@@ -460,13 +499,29 @@ impl Elaborator {
                 let others = others.get(before.branch_errors..).unwrap_or_default();
                 undo::wrong_too(e, &again.with_beside(others.to_vec()))
             }
-            _ => e.keep_beside(|other| !other.is_unrun()),
+            _ => e.keep_beside(|other| !other.awaits_run()),
         };
+        if ran_out.is_some() {
+            drop_errors(&mut aside.branches, Diagnostic::awaits_run);
+        }
         self.put_back(&before, aside);
         if e.kind == Kind::Resource(Limit::Depth) {
             self.kernel.machine.budget.too_much_pending();
         }
         retries::with_ran_out(Err(e), ran_out)
+    }
+
+    /// `e`, a certain error, which ends the first check with no second. Drops
+    /// the errors of other arms that a second might have mended.
+    #[cold]
+    fn without_what_it_may_mend(&self, before: &Before, e: Diagnostic) -> Diagnostic {
+        let stands = |other: &Diagnostic| {
+            other.is_certain() || !other.awaits_run() && !self.decl.further.may_mend(other)
+        };
+        let mut others = self.attempt.branch_errors.borrow_mut();
+        let own = others.get_mut(before.branch_errors..).unwrap_or_default();
+        drop_errors(own, |other| !stands(other));
+        e.keep_beside(stands)
     }
 
     pub(crate) fn before_check(&self) -> Before {

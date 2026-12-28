@@ -1721,9 +1721,10 @@ pub(super) fn performing_special(
             PureFirst::Done((term, _)) => Ok(Some(term)),
             PureFirst::Run(plain_error) => {
                 let _noted = (plain_error.as_ref()).map(|e| crate::progress::retrying(cx.e, e));
+                let noted = cx.e.attempt.branch_errors.borrow().len();
                 run_after_plain(cx, expr, Some(expected), plain_error.as_ref())
                     .map(|(term, _)| Some(term))
-                    .map_err(|e| PureFirst::error(plain_error, e))
+                    .map_err(|e| PureFirst::error(cx, plain_error, e, noted))
             }
         };
     }
@@ -1891,6 +1892,7 @@ fn lambda_type_unknown(cx: &Ctx, names: &[AstName]) -> Diagnostic {
         "a function's parameters take their types from the type expected where it is written, \
          and nothing has said what that is yet: what comes after it isn't looked at first",
     )
+    .with_parameters_unknown()
 }
 
 /// A lambda checked against `expected`, which isn't a function type: an
@@ -4047,10 +4049,12 @@ pub(super) fn check_if_branches(
             &mut CheckedBranch {
                 run: branch(0, heads[0], then),
                 hides_proof: false,
+                spans: || vec![then.span()],
             },
             &mut CheckedBranch {
                 run: branch(1, heads[1], otherwise),
                 hides_proof: false,
+                spans: || vec![otherwise.span()],
             },
             expected,
             named,
@@ -4118,6 +4122,9 @@ pub(crate) trait IfBranch {
     fn as_expr(&self) -> Option<&Expr> {
         None
     }
+
+    /// Where the code of the branch is written.
+    fn spans(&self) -> Vec<Span>;
 }
 
 impl IfBranch for &Expr {
@@ -4128,21 +4135,34 @@ impl IfBranch for &Expr {
     fn as_expr(&self) -> Option<&Expr> {
         Some(self)
     }
+
+    fn spans(&self) -> Vec<Span> {
+        vec![self.span()]
+    }
 }
 
-/// A branch checked by `run`.
-pub(crate) struct CheckedBranch<F> {
+/// A branch checked by `run`, written at `spans`.
+pub(crate) struct CheckedBranch<F, S> {
     pub run: F,
     pub hides_proof: bool,
+    pub spans: S,
 }
 
-impl<F: FnMut(&mut Ctx, &Value) -> Result<Term>> IfBranch for CheckedBranch<F> {
+impl<F, S> IfBranch for CheckedBranch<F, S>
+where
+    F: FnMut(&mut Ctx, &Value) -> Result<Term>,
+    S: Fn() -> Vec<Span>,
+{
     fn check(&mut self, cx: &mut Ctx, expected: &Value) -> Result<Term> {
         (self.run)(cx, expected)
     }
 
     fn hides_proof(&self) -> bool {
         self.hides_proof
+    }
+
+    fn spans(&self) -> Vec<Span> {
+        (self.spans)()
     }
 }
 
@@ -4617,8 +4637,14 @@ pub(super) fn proof_if(
             ))
         };
     let written_not = Term::app(Term::Def(not), prop.clone());
-    let then = branch(cx, prop_value, prop.clone(), then)?;
-    let otherwise = branch(cx, not_prop, written_not, otherwise)?;
+    let (then, otherwise) =
+        crate::both_branches::check(cx, named, then, otherwise, &mut |cx, first, body| {
+            let (fact, written) = match first {
+                true => (&prop_value, &prop),
+                false => (&not_prop, &written_not),
+            };
+            branch(cx, fact.clone(), written.clone(), body)
+        })?;
     let elim = builtin_def(cx, Builtin::ElimDecProof)?;
     let head = Term::app_icit(
         Term::app_icit(Term::Def(elim), prop, Icit::Implicit),
@@ -4749,9 +4775,13 @@ pub(super) fn check_if_in(
                         let test = crate::silent::Place::Test;
                         let (then, otherwise) =
                             crate::silent::under(cx, test, cond_expr, &cond, |cx| {
-                                let then = branch(cx, "_", unit.clone(), None, then)?;
-                                let otherwise = branch(cx, "_", unit.clone(), None, otherwise)?;
-                                Ok::<_, Diagnostic>((then, otherwise))
+                                crate::both_branches::check(
+                                    cx,
+                                    named,
+                                    then,
+                                    otherwise,
+                                    &mut |cx, _, body| branch(cx, "_", unit.clone(), None, body),
+                                )
                             })?;
                         let ite = builtin_def(cx, Builtin::IfThenElse)?;
                         let head =
@@ -4782,6 +4812,7 @@ pub(super) fn check_if_in(
                     let queued = cx.e.obligations_queued();
                     let goals = cx.e.pending_goals();
                     let before = crate::undo::Snapshot::take(cx);
+                    let noted = cx.e.attempt.branch_errors.borrow().len();
                     let first = counted(cx, |d| &d.plain_bool_ifs, |cx| plain(cx, then, otherwise));
                     let mut unfound = None;
                     let wanted = match &first {
@@ -4796,7 +4827,10 @@ pub(super) fn check_if_in(
                                 unfound.is_some()
                             }
                         }
-                        Err(e) => !crate::undo::fatal(e) && wants_test_fact(e),
+                        Err(e) => {
+                            let other = crate::both_branches::wants_fact_too(cx, noted, e);
+                            !crate::undo::fatal(e) && (wants_test_fact(e) || other)
+                        }
                     };
                     if !wanted {
                         return first;
@@ -4816,6 +4850,7 @@ pub(super) fn check_if_in(
                         Err(retry) => note_retry_failed(cx, unfound, retry),
                     }
                     let again = counted(cx, |d| &d.plain_bool_ifs, |cx| plain(cx, then, otherwise));
+                    crate::both_branches::wrong_with_fact_too(cx, noted, with_fact.as_ref());
                     // An `arithmetic` that fails with the test's fact too is
                     // reported as it failed with it: its facts then list the
                     // test's, not "none in scope".
@@ -4838,12 +4873,14 @@ pub(super) fn check_if_in(
                 // `if a && b`: the branches may use its proof, `a ∧ b`.
                 crate::logic::Condition::Conjunction { prop, decision, .. } => (prop, decision),
             };
-            decided_if(cx, "_", prop, decision, result_ty, &branch, then, otherwise)
+            decided_if(
+                cx, "_", prop, decision, result_ty, &branch, then, otherwise, named,
+            )
         }
         Some(h) => {
             let (prop, decision) = if_h_condition(cx, h, cond)?;
             decided_if(
-                cx, &h.text, prop, decision, result_ty, &branch, then, otherwise,
+                cx, &h.text, prop, decision, result_ty, &branch, then, otherwise, named,
             )
         }
     }
@@ -4853,7 +4890,7 @@ pub(super) fn check_if_in(
 /// `if`'s test would have helped: a proof field or an `[auto]` argument, or
 /// the `auto` term, that found nothing, or an `arithmetic` that couldn't
 /// prove its goal from the facts in scope.
-pub(super) fn wants_test_fact(e: &Diagnostic) -> bool {
+pub(crate) fn wants_test_fact(e: &Diagnostic) -> bool {
     matches!(
         e.code,
         "E-RECORD-FIELD"
@@ -4914,13 +4951,14 @@ pub(super) fn bool_if_as_match(
         span: then.span().to(otherwise.span()),
         kind: MatchKind::Match,
     };
+    let noted = cx.e.attempt.branch_errors.borrow().len();
     let mut unfound = None;
     let kept = crate::undo::transaction(cx, |cx| {
         let term = match check(cx, &expr, named) {
             Ok(term) => term,
             Err(e) if crate::undo::fatal(&e) => return Err(e),
             Err(e) => {
-                *failed = Some(e);
+                *failed = Some(crate::both_branches::with_others(cx, noted, e));
                 return Ok(None);
             }
         };
@@ -4978,6 +5016,7 @@ pub(super) fn decided_if(
     branch: &dyn Fn(&mut Ctx, &str, Value, Option<Term>, &mut dyn IfBranch) -> Result<Term>,
     then: &mut dyn IfBranch,
     otherwise: &mut dyn IfBranch,
+    named: &Value,
 ) -> Result<Term> {
     // The branches' assumptions need the proposition's value (that's what
     // a proof in them is about); `Not prop` reuses it rather than
@@ -4987,8 +5026,14 @@ pub(super) fn decided_if(
     let not_prop =
         stitchwort_core::value::apply(&cx.g(), cx.eval(&Term::Def(not))?, prop_value.clone())?;
     let written_not = Term::app(Term::Def(not), prop.clone());
-    let then = branch(cx, name, prop_value, Some(prop.clone()), then)?;
-    let otherwise = branch(cx, name, not_prop, Some(written_not), otherwise)?;
+    let (then, otherwise) =
+        crate::both_branches::check(cx, named, then, otherwise, &mut |cx, first, body| {
+            let (fact, written) = match first {
+                true => (&prop_value, &prop),
+                false => (&not_prop, &written_not),
+            };
+            branch(cx, name, fact.clone(), Some(written.clone()), body)
+        })?;
     let elim = builtin_def(cx, Builtin::ElimDec)?;
     let head = Term::app_icit(
         Term::app_icit(Term::Def(elim), prop, Icit::Implicit),
