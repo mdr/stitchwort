@@ -1,5 +1,5 @@
 {
-  "next": 8945,
+  "next": 8949,
   "tickets": [
     {
       "id": 47,
@@ -3094,7 +3094,7 @@
     {
       "id": 1543,
       "title": "readsMap over { field = p() |> f } fails inside Parse.nat even with implicits named (day 16)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -31448,7 +31448,7 @@
     {
       "id": 5243,
       "title": "rewrite can't find a % term that has been computed away: 'rewrite rows, columns' fails with found no a % …, where Eq.trans of two Eq.cong works",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -74952,7 +74952,7 @@
     {
       "id": 7822,
       "title": "Std's seven hand-written equality instances could be derived or share one key-based helper",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -74960,7 +74960,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "Found while building D4187 (derived == for types with checked fields).\n\n28 Dec: DecEq.byKey exists and each of the seven becomes one line (docs/reviews/SW-7822-instances-by-key.patch.txt); the whole library checks. Orchestrator's call: do it, in a lane that builds: Bytes.decEq, Bytes.find, Bytes.startsWith and Crypto.sameBytes must be pinned again in crates/rt/src/natives.rs, 1,384 hashes move, goals show x.value == y.value. One message says y.value.equal y.value where it said y == y: see whether that can stay as it was. Rat is an eighth.",
+      "body": "Found while building D4187 (derived == for types with checked fields).\n\n28 Dec: DecEq.byKey exists and each of the seven becomes one line (docs/reviews/SW-7822-instances-by-key.patch.txt); the whole library checks. Orchestrator's call: do it, in a lane that builds: Bytes.decEq, Bytes.find, Bytes.startsWith and Crypto.sameBytes must be pinned again in crates/rt/src/natives.rs, 1,384 hashes move, goals show x.value == y.value. One message says y.value.equal y.value where it said y == y: see whether that can stay as it was. Rat is an eighth.\n\ne20a4ac493, in batch 100, reviewed. Array, Byte, Fin, Mod, SafeInt, SafeNat, Vec; Rat keeps its own (a pair as key is over twice as slow). Four natives pinned again: only the Byte instance they use moved, its test is the same. Model result: Opus, worked, 58 min (est. 40).",
       "created": "2026-12-24",
       "updated": "2026-12-28",
       "commits": []
@@ -94886,7 +94886,7 @@
     {
       "id": 8943,
       "title": "The fields of Ctx that a kept error must be compared by are not checked by the compiler: take Ctx apart field by field in known_arms::around, as modes does with Decl",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94894,7 +94894,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8841's report. known_arms keeps the errors of arms, lambdas and receivers and gives them again where the same is asked. A new field of Ctx that changes errors, and isn't compared, would give a wrong error or refuse a right program. modes(cx) takes Decl apart without a .., so a new field doesn't compile until somebody decides; do the same for Ctx.",
+      "body": "From SW-8841's report. known_arms keeps the errors of arms, lambdas and receivers and gives them again where the same is asked. A new field of Ctx that changes errors, and isn't compared, would give a wrong error or refuse a right program. modes(cx) takes Decl apart without a .., so a new field doesn't compile until somebody decides; do the same for Ctx.\n\nIn batch 100, reviewed: only makes the comparison stricter. 12 fields an error can depend on weren't compared; now every field of Ctx is named, so a new one won't compile until decided on. No program was found that showed a wrong error. Model result: Opus, worked, 67 min (est. 40).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -94911,6 +94911,70 @@
       ],
       "epic": "diagnostics",
       "body": "crates/elab/src/arms_after_stop.rs names them. Example: examples/reject/wrong-arm-after-one-that-ran-out.sw.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8945,
+      "title": "dev/quiet_test.py: test_a_command_that_cannot_run_closes_the_window failed once in a batch's check (exit 75, busy, instead of 127), three runs alone pass",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "28 Dec, 08:47, load about 35. Either the test's window can be taken for another's when the machine is slow, or run gives up a window of its own.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8946,
+      "title": "known_arms: Decl's fields marked 'only a message reads it' are skipped by modes, but a kept lambda or receiver error is told: compare them too (written_expected first)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8943, 28 Dec. No program shows a fault yet.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8947,
+      "title": "if h: n == 3 && (xs.map (x => pr n arithmetic)).length == 2, where arithmetic fails, is told only as 'if h: P needs a proposition, which can't perform operations'",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8943, 28 Dec; the same with batch 97's and 98's compilers.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8948,
+      "title": "E-AUTO-STUCK shows a decision's insides for a type compared by a list key: (y == y) = True := byDecision on Vec says it can't decide (Std.List.decEq …).holds, not y.toList == y.toList",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-7822, 28 Dec; a user's own type with a list as key has it with the old library too. Either keep the goal's term from before it is evaluated, or use the printing rule of E-REFL's notes (equation_decided_by in crates/core/src/pretty.rs). The same notes print y.equal y where goals print y == y. Program: docs/reviews/SW-7822-probes/auto-stuck-by-key.sw once the lane's folder is closed.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
