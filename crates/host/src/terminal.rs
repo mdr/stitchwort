@@ -17,6 +17,7 @@
 
 use std::io::{self, IsTerminal, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
@@ -240,40 +241,115 @@ const LAST_OUTPUT_LIMIT: Duration = Duration::from_millis(500);
 /// `run --js` (`SAME_REQUEST_MS` in `crates/js/src/run.rs`).
 const SAME_REQUEST: Duration = Duration::from_millis(200);
 
-/// Has what the program printed written, from the signal thread: what is
-/// held, and before it a write the main thread has begun. That thread holds
-/// [`PENDING`] through its write, so waiting for the lock is waiting for the
-/// write: a block larger than the pipe holds goes out as fast as its reader
-/// takes it (SW-9008). A second signal ends the wait at once.
-fn flush_program_output() {
-    // On a thread of its own, waited for only so long: either write can
-    // wait for ever, when standard output is a pipe that is full and nobody
-    // reads, and the signal must still end the process.
-    let (done, finished) = std::sync::mpsc::channel();
-    let hurried = done.clone();
-    let started = std::thread::Builder::new()
-        .name("last output".into())
-        .spawn(move || {
-            let _ = ProgramOutput::drain(&mut ProgramOutput::pending());
-            let _ = done.send(());
+/// What the thread that ends the process waits for ([`last_writes`]).
+enum Note {
+    /// One of the streams has all that it was given.
+    Written,
+    /// A second signal: wait no longer.
+    Hurry,
+}
+
+/// That the process is ending, for whichever thread takes the next signal:
+/// two may be waiting for one, [`wait_for`]'s and [`last_writes`]'s, and the
+/// system gives it to either.
+struct Ending {
+    /// When the signal that ends the process came.
+    asked: Instant,
+    notes: Sender<Note>,
+}
+
+impl Ending {
+    /// Begins the end that a signal at `asked` asks for, with what will be
+    /// noted of it. `None` if it has begun already: then this is a second
+    /// signal, which is noted, unless it is the first one again
+    /// ([`SAME_REQUEST`]).
+    fn begin(
+        ending: &Mutex<Option<Ending>>,
+        asked: Instant,
+    ) -> Option<(Sender<Note>, Receiver<Note>)> {
+        let mut ending = ending
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(begun) = &*ending {
+            if asked.saturating_duration_since(begun.asked) > SAME_REQUEST {
+                let _ = begun.notes.send(Note::Hurry);
+            }
+            return None;
+        }
+        let (notes, noted) = channel();
+        *ending = Some(Ending {
+            asked,
+            notes: notes.clone(),
         });
-    if started.is_err() {
-        return;
+        Some((notes, noted))
     }
-    let since = Instant::now();
+}
+
+/// The end of this process, once it has begun.
+static ENDING: Mutex<Option<Ending>> = Mutex::new(None);
+
+/// Has what the program printed written before a signal ends the process,
+/// and then `message`, for standard error, if there is one: what is held of
+/// standard output, and before it a write to either stream that the program
+/// has begun. A write holds its stream's lock ([`PENDING`], and Rust's own
+/// for standard error), so waiting for the lock is waiting for the write: a
+/// text larger than a pipe holds goes out as fast as its reader takes it
+/// (SW-9008, SW-9040). [`LAST_OUTPUT_LIMIT`] is for both together, and a
+/// second signal ends the wait at once.
+fn last_writes(message: Option<String>, notes: &Sender<Note>, noted: &Receiver<Note>) {
+    // Each on a thread of its own, waited for only so long: any of these
+    // writes can wait for ever, when its stream is a pipe that is full and
+    // nobody reads, and the signal must still end the process.
+    let writer = |name: &str, write: Box<dyn FnOnce() + Send>| {
+        let notes = notes.clone();
+        std::thread::Builder::new()
+            .name(name.into())
+            .spawn(move || {
+                write();
+                let _ = notes.send(Note::Written);
+            })
+            .is_ok()
+    };
+    let begun = [
+        writer(
+            "last output",
+            Box::new(|| {
+                let _ = ProgramOutput::drain(&mut ProgramOutput::pending());
+            }),
+        ),
+        writer(
+            "last errors",
+            Box::new(move || {
+                let mut errors = io::stderr().lock();
+                if let Some(message) = message {
+                    let _ = writeln!(errors, "{message}");
+                }
+            }),
+        ),
+    ];
     let signals = crate::interrupt::heeded_signals();
     // Without this thread the limit still holds.
     let _ = std::thread::Builder::new()
         .name("second signal".into())
         .spawn(move || {
             while signals.wait().is_ok() {
-                if since.elapsed() > SAME_REQUEST {
-                    let _ = hurried.send(());
-                    return;
-                }
+                Ending::begin(&ENDING, Instant::now());
             }
         });
-    let _ = finished.recv_timeout(LAST_OUTPUT_LIMIT);
+    let writes = begun.into_iter().filter(|begun| *begun).count();
+    wait_for_writes(noted, writes, LAST_OUTPUT_LIMIT);
+}
+
+/// Waits for `writes` streams to be written, for at most `limit` in all, or
+/// until a second signal.
+fn wait_for_writes(noted: &Receiver<Note>, writes: usize, limit: Duration) {
+    let since = Instant::now();
+    for _ in 0..writes {
+        let left = limit.saturating_sub(since.elapsed());
+        if !matches!(noted.recv_timeout(left), Ok(Note::Written)) {
+            return;
+        }
+    }
 }
 
 /// Undoes `saved`, as far as it can: errors are ignored, since there's
@@ -331,18 +407,18 @@ pub fn catch_signals() {
     }));
 }
 
-/// Ends the process by `caught`, after writing out what the program
-/// printed, putting the terminal back and cleaning up. Whichever thread
-/// calls it first does it; another waits for the end.
-fn end_by(caught: signal::Signal) -> ! {
-    static ENDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-    if ENDING.swap(true, std::sync::atomic::Ordering::SeqCst) {
+/// Ends the process by `caught`, which came at `asked`, after writing out
+/// what the program printed and `message`, putting the terminal back and
+/// cleaning up. Whichever thread calls it first does it; another has a
+/// second signal, which hurries the first, and waits for the end.
+fn end_by(caught: signal::Signal, asked: Instant, message: Option<String>) -> ! {
+    let Some((notes, noted)) = Ending::begin(&ENDING, asked) else {
         loop {
             std::thread::park();
         }
-    }
+    };
     // First, so it lands before the screen is put back.
-    flush_program_output();
+    last_writes(message, &notes, &noted);
     restore();
     if let Ok(hook) = ON_SIGNAL.try_lock()
         && let Some(report) = &*hook
@@ -369,6 +445,7 @@ fn wait_for(set: SigSet) -> bool {
         .name("signals".into())
         .spawn(move || {
             let Ok(caught) = set.wait() else { return };
+            let asked = Instant::now();
             // A program that asked for a clean stop
             // (`stitchwort_rt::host::stop`) has now been told, and has its
             // time limit to return from `main`, which ends the process with
@@ -380,25 +457,22 @@ fn wait_for(set: SigSet) -> bool {
                         .name("stop-limit".into())
                         .spawn(move || {
                             std::thread::sleep(stitchwort_rt::host::stop::end_after(limit));
-                            // An ordinary thread, so it may write: which
-                            // request outlived the limit, in the
+                            // Which request outlived the limit, in the
                             // program's own words for it.
-                            if let Some(what) = stitchwort_rt::host::stop::still_doing() {
-                                use std::io::Write as _;
-                                let _ = writeln!(
-                                    io::stderr(),
+                            let message = stitchwort_rt::host::stop::still_doing().map(|what| {
+                                format!(
                                     "asked to stop {limit:?} ago, and still answering {what}: ended"
-                                );
-                            }
-                            end_by(caught);
+                                )
+                            });
+                            end_by(caught, asked, message);
                         });
                 if timer.is_ok()
                     && let Ok(second) = set.wait()
                 {
-                    end_by(second);
+                    end_by(second, Instant::now(), None);
                 }
             }
-            end_by(caught);
+            end_by(caught, asked, None);
         });
     if started.is_err() {
         // Without the thread nothing would see the signals: unblock them.
@@ -484,4 +558,25 @@ fn keys_settings(before: &Termios) -> Termios {
     // shell's terminal in keys mode.
     keys.control_chars[SpecialCharacterIndices::VSUSP as usize] = termios::_POSIX_VDISABLE;
     keys
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Whichever thread takes a second signal, the one that ends the process
+    /// waits no longer (SW-9040); a copy of the first signal changes nothing.
+    #[test]
+    fn a_second_signal_hurries_the_end_the_first_began() {
+        let ending = Mutex::new(None);
+        let asked = Instant::now();
+        let (_notes, noted) = Ending::begin(&ending, asked).expect("the first begins it");
+        assert!(Ending::begin(&ending, asked + SAME_REQUEST).is_none());
+        assert!(noted.try_recv().is_err(), "the same request again");
+        let later = asked + SAME_REQUEST + Duration::from_millis(1);
+        assert!(Ending::begin(&ending, later).is_none());
+        let since = Instant::now();
+        wait_for_writes(&noted, 2, Duration::from_secs(60));
+        assert!(since.elapsed() < Duration::from_secs(30));
+    }
 }
