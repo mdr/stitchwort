@@ -1755,7 +1755,9 @@ impl Elaborator {
                 (keys.iter()).find_map(|k| Some((*k, import_of(&unit.module.imports, k)?)))
             });
             let label = |key: &str| match short(key) {
-                used if used == broken => format!("`{broken}` has an error"),
+                used if used == broken || self.failed_as(key).is_some_and(|f| f.own) => {
+                    format!("`{broken}` has an error")
+                }
                 used => match self.failed_as(key).and_then(|f| f.held_itself()) {
                     Some(held) if held.with == broken => {
                         format!("`{used}` is checked together with `{broken}`, which has an error")

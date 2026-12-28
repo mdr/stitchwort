@@ -321,6 +321,24 @@ fn a_guessed_link_to_an_error_is_not_said_to_be_needed() {
     );
 }
 
+/// SW-9012: the declaration that a dot call uses has the error itself, so it
+/// isn't said to depend on one with an error: `size` on `Tree.size`.
+#[test]
+fn a_failed_definition_is_not_said_to_depend_on_itself() {
+    // One with a default has no stand-in, so what uses it waits for it.
+    let lib = "namespace Lib\n\ntype Kind =\n  | Red\n\n\
+        def Kind.size (k: Kind) (extra: Nat := 1): Nat := \"no\"\n";
+    let day = "namespace Day\n\nimport Lib (..)\n\ndef one: Nat := Red.size\n";
+    let (_, result) = load_target(&[("lib.sw", lib), ("day.sw", day)], &Target::Everything);
+    let errors = result.err().unwrap();
+    let labels: Vec<&str> = (errors.iter())
+        .filter(|d| d.code == "E-USES-FAILED")
+        .flat_map(|d| &d.labels)
+        .map(|l| l.message.as_str())
+        .collect();
+    assert_eq!(labels, ["`Kind.size` has an error", "the error is here"]);
+}
+
 /// SW-2971: a theorem or test that doesn't parse is still one: `audit`
 /// fails the theorem and `test` fails the test, rather than neither
 /// reporting it.
