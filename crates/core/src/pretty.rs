@@ -1194,16 +1194,23 @@ pub fn differ_only_in_hidden(g: &Ev, a: &Term, b: &Term) -> bool {
 /// [`COMPARED`] layers, or if the two are then the same.
 pub fn in_one_form(g: &Ev, a: &Term, b: &Term, names: bool) -> Option<(Term, Term)> {
     with_operation(g, || {
-        let mut form = OneForm {
-            g,
-            names,
-            layers: COMPARED,
-            changed: false,
-        };
+        let mut form = OneForm::new(g, names);
         let (a, b) = form.go(a, b)?;
         // `() => f ()` and `f` aren't equal by computing: where nothing else
         // differs, that is what there is to show.
         (form.changed && !same_term(&a, &b)).then_some((a, b))
+    })
+}
+
+/// The first `f` that one of `a` and `b` has where the other has
+/// `() => f ()`, if that is all that differs between the two, and whether `a`
+/// has the lambda. `None` too where that `f` is under a binder of theirs, or
+/// past [`COMPARED`] layers.
+pub fn thunk_apart(g: &Ev, a: &Term, b: &Term) -> Option<(Term, bool)> {
+    with_operation(g, || {
+        let mut form = OneForm::new(g, false);
+        let (a, b) = form.go(a, b)?;
+        form.thunk?.filter(|_| same_term(&a, &b))
     })
 }
 
@@ -1223,9 +1230,25 @@ struct OneForm<'g> {
     names: bool,
     layers: usize,
     changed: bool,
+    /// How many binders of the two are around what is compared.
+    under: usize,
+    /// The first `f` that was `() => f ()` on one side, and whether that was
+    /// the first side; `None` inside if it is under a binder.
+    thunk: Option<Option<(Term, bool)>>,
 }
 
-impl OneForm<'_> {
+impl<'g> OneForm<'g> {
+    fn new(g: &'g Ev<'g>, names: bool) -> OneForm<'g> {
+        OneForm {
+            g,
+            names,
+            layers: COMPARED,
+            changed: false,
+            under: 0,
+            thunk: None,
+        }
+    }
+
     /// `None` where there are too many layers.
     fn go(&mut self, a: &Term, b: &Term) -> Option<(Term, Term)> {
         self.layers = self.layers.checked_sub(1)?;
@@ -1235,21 +1258,21 @@ impl OneForm<'_> {
         let (x, y) = (bare(a), bare(b));
         Some(match (x, y) {
             (Term::Lam(n, i, s, p), Term::Lam(m, j, t, q)) if i == j => {
-                let (s, t) = self.pair(s, t)?;
+                let (s, t) = self.pair_under(s, t)?;
                 let m = self.name(n, m);
                 (Term::Lam(n.clone(), *i, s, *p), Term::Lam(m, *j, t, *q))
             }
             (Term::Lam(..), Term::Lam(..)) => (x.clone(), y.clone()),
             (Term::Lam(..), _) => match self.applied(x) {
-                Some(f) if same_head(&f, y) => {
-                    self.changed = true;
+                Some((f, thunk)) if same_head(&f, y) => {
+                    self.found(&f, thunk, true);
                     self.go(&f, y)?
                 }
                 _ => (x.clone(), y.clone()),
             },
             (_, Term::Lam(..)) => match self.applied(y) {
-                Some(f) if same_head(x, &f) => {
-                    self.changed = true;
+                Some((f, thunk)) if same_head(x, &f) => {
+                    self.found(&f, thunk, false);
                     self.go(x, &f)?
                 }
                 _ => (x.clone(), y.clone()),
@@ -1259,13 +1282,13 @@ impl OneForm<'_> {
                 (Term::App(f, s, *i), Term::App(h, t, *j))
             }
             (Term::Pi(n, i, d, c, p), Term::Pi(m, j, e, k, q)) if i == j => {
-                let ((d, e), (c, k)) = (self.pair(d, e)?, self.pair(c, k)?);
+                let ((d, e), (c, k)) = (self.pair(d, e)?, self.pair_under(c, k)?);
                 let m = self.name(n, m);
                 (Term::Pi(n.clone(), *i, d, c, *p), Term::Pi(m, *j, e, k, *q))
             }
             (Term::Let(n, d, v, s, o, p), Term::Let(m, e, w, t, r, q)) => {
                 let ((d, e), (v, w)) = (self.pair(d, e)?, self.pair(v, w)?);
-                let (s, t) = self.pair(s, t)?;
+                let (s, t) = self.pair_under(s, t)?;
                 let m = self.name(n, m);
                 (
                     Term::Let(n.clone(), d, v, s, *o, *p),
@@ -1299,6 +1322,14 @@ impl OneForm<'_> {
         Some((Rc::new(a), Rc::new(b)))
     }
 
+    /// [`Self::pair`] of what is under a binder of each.
+    fn pair_under(&mut self, a: &Rc<Term>, b: &Rc<Term>) -> Option<(Rc<Term>, Rc<Term>)> {
+        self.under += 1;
+        let pair = self.pair(a, b);
+        self.under -= 1;
+        pair
+    }
+
     #[allow(clippy::type_complexity)]
     fn pairs(
         &mut self,
@@ -1318,14 +1349,30 @@ impl OneForm<'_> {
         first.clone()
     }
 
-    /// The `f` of a lambda `x y => f x y`, or of `() => f ()`.
-    fn applied(&self, lambda: &Term) -> Option<Term> {
+    /// Notes that one side, the `first` or the other, has a lambda for `f`: a
+    /// `thunk` if it gives `f` a `()` and not its own parameter, `Some(false)`
+    /// if it has other parameters too, and so isn't `() => f ()`.
+    fn found(&mut self, f: &Term, thunk: Option<bool>, first: bool) {
+        self.changed = true;
+        if let Some(alone) = thunk
+            && self.thunk.is_none()
+        {
+            let shown = alone && self.under == 0;
+            self.thunk = Some(shown.then(|| (f.clone(), first)));
+        }
+    }
+
+    /// The `f` of a lambda `x y => f x y`, or of `() => f ()`, and, if it
+    /// gives `f` a `()`, whether it has that parameter alone.
+    fn applied(&self, lambda: &Term) -> Option<(Term, Option<bool>)> {
+        let mut thunk = false;
         let mut binders = Vec::new();
         let mut body = bare(lambda);
         while let Term::Lam(_, icit, inner, _) = body {
             binders.push(*icit);
             body = bare(inner);
         }
+        let alone = binders.len() == 1;
         let mut function = body.clone();
         for binder in binders.into_iter().rev() {
             let Term::App(f, arg, icit) = bare(&function) else {
@@ -1333,7 +1380,10 @@ impl OneForm<'_> {
             };
             let own = match bare(arg) {
                 Term::Var(0) => true,
-                Term::Ctor(d, 0, _) => is(self.g, Builtin::UnitType, *d),
+                Term::Ctor(d, 0, _) if is(self.g, Builtin::UnitType, *d) => {
+                    thunk = true;
+                    true
+                }
                 _ => false,
             };
             if !own || binder != *icit || f.mentions(0) {
@@ -1341,7 +1391,7 @@ impl OneForm<'_> {
             }
             function = f.unshift(self.g).ok()?;
         }
-        Some(function)
+        Some((function, thunk.then_some(alone)))
     }
 }
 

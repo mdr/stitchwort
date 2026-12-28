@@ -132,6 +132,11 @@ pub(crate) const GIVEN: &str = "audit.given";
 /// ([`crate::moved_loop`]). The name is provisional.
 pub(crate) const LOOP_MOVED: &str = "loop.moved";
 
+/// `@[thunk.eta]`, in the standard library only: the theorem is
+/// `(() => run ()) = run`, for any `run`, named by the message where that is
+/// all that two sides differ in (`Ctx::thunk_note`). The name is provisional.
+pub(crate) const THUNK_ETA: &str = "thunk.eta";
+
 /// `@[auto.help "TEXT"]`, in the standard library only: a note for an error
 /// that says an automatic argument of a call of the definition can't be
 /// settled, a proof that stays undecided or an instance that doesn't fit the
@@ -385,6 +390,13 @@ pub(crate) const REGISTRY: &[Spec] = &[
               others, later and each by itself, as a server does, so for \
               `L-SPLIT-TRANSACTION` a check that only decides whether it starts is not a read \
               that their writes rest on",
+    },
+    Spec {
+        name: THUNK_ETA,
+        targets: &[Target::Theorem],
+        argument: "",
+        doc: "in the standard library only: the equation `(() => run ()) = run`, which the \
+              message names where two sides differ in nothing else",
     },
     Spec {
         name: LOOP_MOVED,
@@ -970,6 +982,9 @@ impl Elaborator {
             self.library_only(a)?;
         }
         if let Some((a, _)) = checked.get(LOOP_MOVED) {
+            self.library_only(a)?;
+        }
+        if let Some((a, _)) = checked.get(THUNK_ETA) {
             self.library_only(a)?;
         }
         Ok(DefinitionAttributes {

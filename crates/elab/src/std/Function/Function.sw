@@ -18,6 +18,15 @@ theorem Function.involutionInjective ∀ (f: a → a) (h: ∀ (x: a) => f (f x) 
 --| the argument; the dependent form stays `Quot.funext`.
 theorem Function.ext ∀ [f g: a → b] (h: ∀ (x: a) => f x = g x): f = g := Quot.funext _ _ _ _ h
 
+--| A thunk that only runs `run` is `run`. The two aren't equal by computing,
+--| since a `()` that isn't known doesn't compute to `()`, so a fact about the
+--| one is carried to the other by a rewrite: with `h: holds run`,
+--| `rewrite Function.thunkEta run then h` proves `holds (() => run ())`, and
+--| `rewrite <- Function.thunkEta run then …` goes the other way. `run` may
+--| perform any abilities, or none.
+@[thunk.eta]
+theorem Function.thunkEta ∀ (run: () → {e} a): (() => run ()) = run := Function.ext (match | () => byComputing)
+
 --| A left inverse, as an equation of functions: if `g (f x) = x` for every
 --| `x`, then `g ∘ f` is `id`. `factor ∘ distribute = id` is
 --| `Function.leftInverse factorDistribute`.
