@@ -18,7 +18,7 @@
 use crate::check::quote_or_written;
 use stitchwort_core::budget::ResourceError;
 use stitchwort_core::registry::Builtin;
-use stitchwort_core::value::{Head, eval, force};
+use stitchwort_core::value::{Head, Spine, eval, force};
 use stitchwort_core::{Ev, Name, Term, Value};
 use stitchwort_syntax::Span;
 
@@ -360,6 +360,217 @@ pub(crate) fn ops_row(g: &Ev, op: Value, res: Value) -> std::result::Result<Valu
         return Err(RowFault::NoAbilities);
     }
     Ok(Value::Ctor(data, ctor, vec![op, res].into()))
+}
+
+/// How many rows, each the tail of the one before, a row is written out with
+/// as they are ([`flat_row`]).
+const NESTED_AS_THEY_ARE: usize = 1;
+
+/// `row`, written as one row where it ends in a row that ends in another, and
+/// so on: `{State Nat | r}`, with `r` solved by `{Fail | s}` and `s` by `{Fail |
+/// t}`. `None` for any other value, and for a row that ends in one other at
+/// most, as in a handler inside one handler, which is left as it always was.
+///
+/// The value of `{A | r}` is `Ops (Plus A (rowOp r)) (PlusRes [A] [rowOp r] …
+/// (rowRes r))`, which mentions `r` three times, so the term for a call under
+/// `n` handlers whose rows end in each other had 3ⁿ parts (SW-7643). Written as
+/// one row it has about n². The two are the same by computation, `rowOp (Ops op
+/// res)` being `op`.
+pub(crate) fn flat_row(g: &Ev, row: &Value) -> std::result::Result<Option<Value>, ResourceError> {
+    let Some((data, ctor)) = g.env.registry().ctor(Builtin::RowOps) else {
+        return Ok(None);
+    };
+    // Any other value is no row, and is left unforced.
+    match row {
+        Value::Ctor(d, c, _) if (*d, *c) == (data, ctor) => {}
+        Value::Neutral(Head::Meta(_), _) => {}
+        _ => return Ok(None),
+    }
+    Ok(flat_fields(g, row, NESTED_AS_THEY_ARE)?
+        .map(|(op, res)| Value::Ctor(data, ctor, vec![op, res].into())))
+}
+
+/// `rowOp tail` and `rowRes tail`, for a row that ends in `tail`, where that row
+/// is to be written as one ([`flat_row`]).
+pub(crate) fn flat_tail(
+    g: &Ev,
+    tail: &Value,
+) -> std::result::Result<Option<(Value, Value)>, ResourceError> {
+    flat_fields(g, tail, NESTED_AS_THEY_ARE - 1)
+}
+
+/// A row that ends in an unknown not solved yet, `{A | ?e}`: the row with the
+/// variable `level` in its place, and the unknown.
+pub(crate) fn open_end(
+    g: &Ev,
+    level: usize,
+    row: &Value,
+) -> std::result::Result<Option<(Value, Value)>, ResourceError> {
+    use stitchwort_core::value::Elim;
+    let registry = g.env.registry();
+    let (Some(ops), Some(plus), Some(plus_res), Some(row_op), Some(row_res)) = (
+        registry.ctor(Builtin::RowOps),
+        registry.data(Builtin::Plus),
+        registry.def(Builtin::PlusRes),
+        registry.def(Builtin::RowOp),
+        registry.def(Builtin::RowRes),
+    ) else {
+        return Ok(None);
+    };
+    let (mut op, mut res) = match row {
+        Value::Ctor(d, c, fields) if (*d, *c) == ops => match &fields[..] {
+            [op, res] => (op.clone(), res.clone()),
+            _ => return Ok(None),
+        },
+        _ => return Ok(None),
+    };
+    let mut labels = Vec::new();
+    while let Value::Data(d, args) = &op
+        && *d == plus
+    {
+        let (label, rest) = (args[0].clone(), args[1].clone());
+        let (label_res, rest_res) = match &res {
+            Value::Neutral(Head::Def(d), spine) if *d == plus_res => match &spine[..] {
+                [_, _, Elim::App(label, _), Elim::App(rest, _)] => (label.clone(), rest.clone()),
+                _ => return Ok(None),
+            },
+            _ => return Ok(None),
+        };
+        labels.push((label, label_res));
+        (op, res) = (rest, rest_res);
+    }
+    let end = |v: &Value, of| match v {
+        Value::Call(d, spine, _) | Value::Neutral(Head::Def(d), spine) if *d == of => {
+            match &spine[..] {
+                [Elim::App(end, _)] => Some(end.clone()),
+                _ => None,
+            }
+        }
+        _ => None,
+    };
+    let (Some(end), Some(end_res)) = (end(&op, row_op), end(&res, row_res)) else {
+        return Ok(None);
+    };
+    let end = force(g, end)?;
+    match (&end, force(g, end_res)?) {
+        (Value::Neutral(Head::Meta(m), _), Value::Neutral(Head::Meta(n), _)) if *m == n => {}
+        _ => return Ok(None),
+    }
+    let of = |def, v: Value| {
+        stitchwort_core::value::apply(g, Value::Neutral(Head::Def(def), Spine::new()), v)
+    };
+    let var = Value::var_unmarked(level);
+    let (op, res) = with_labels(
+        plus,
+        plus_res,
+        labels,
+        of(row_op, var.clone())?,
+        of(row_res, var)?,
+    );
+    Ok(Some((Value::Ctor(ops.0, ops.1, vec![op, res].into()), end)))
+}
+
+/// `Plus A (Plus B … op)` and `PlusRes resA (PlusRes resB … res)`, for the
+/// operations and results of `labels`.
+fn with_labels(
+    plus: stitchwort_core::DataId,
+    plus_res: stitchwort_core::DefId,
+    labels: Vec<(Value, Value)>,
+    mut op: Value,
+    mut res: Value,
+) -> (Value, Value) {
+    use stitchwort_core::Icit;
+    use stitchwort_core::value::Elim;
+    for (label, label_res) in labels.into_iter().rev() {
+        let spine = vec![
+            Elim::App(label.clone(), Icit::Implicit),
+            Elim::App(op.clone(), Icit::Implicit),
+            Elim::App(label_res, Icit::Explicit),
+            Elim::App(res, Icit::Explicit),
+        ];
+        res = Value::Neutral(Head::Def(plus_res), spine.into_iter().collect::<Spine>());
+        op = Value::Data(plus, vec![label, op].into());
+    }
+    (op, res)
+}
+
+/// The operations and results of `row` written as one, if more than `allowed`
+/// rows in it are the tail of the one before.
+fn flat_fields(
+    g: &Ev,
+    row: &Value,
+    allowed: usize,
+) -> std::result::Result<Option<(Value, Value)>, ResourceError> {
+    use stitchwort_core::value::Elim;
+    let registry = g.env.registry();
+    let (Some(ops), Some(plus), Some(plus_res), Some(row_op), Some(row_res)) = (
+        registry.ctor(Builtin::RowOps),
+        registry.data(Builtin::Plus),
+        registry.def(Builtin::PlusRes),
+        registry.def(Builtin::RowOp),
+        registry.def(Builtin::RowRes),
+    ) else {
+        return Ok(None);
+    };
+    let fields = |row: &Value| {
+        Ok::<_, ResourceError>(match force(g, row.clone())? {
+            Value::Ctor(d, c, fields) if (d, c) == ops => match &fields[..] {
+                [op, res] => Some((op.clone(), res.clone())),
+                _ => None,
+            },
+            _ => None,
+        })
+    };
+    // `rowOp row` or `rowRes row`, for `row` an `Ops`: its field, and so on,
+    // counted in `nested`. Nothing is forced, as that would take the step
+    // uncounted, and write the end, `rowOp Empty`, another way.
+    let through = |mut v: Value, of, second: bool, nested: &mut usize| {
+        loop {
+            let inner = match &v {
+                Value::Call(d, spine, _) | Value::Neutral(Head::Def(d), spine) if *d == of => {
+                    match &spine[..] {
+                        [Elim::App(row, _)] => fields(row)?,
+                        _ => None,
+                    }
+                }
+                _ => None,
+            };
+            let Some((op, res)) = inner else {
+                return Ok::<_, ResourceError>(v);
+            };
+            v = if second { res } else { op };
+            *nested += 1;
+        }
+    };
+    let Some((mut op, mut res)) = fields(row)? else {
+        return Ok(None);
+    };
+    let (mut nested, mut nested_res) = (0, 0);
+    let mut labels = Vec::new();
+    loop {
+        op = through(op, row_op, false, &mut nested)?;
+        res = through(res, row_res, true, &mut nested_res)?;
+        let (label, rest) = match &op {
+            Value::Data(d, args) if *d == plus => match &args[..] {
+                [label, rest] => (label.clone(), rest.clone()),
+                _ => return Ok(None),
+            },
+            _ => break,
+        };
+        let (label_res, rest_res) = match &res {
+            Value::Neutral(Head::Def(d), spine) if *d == plus_res => match &spine[..] {
+                [_, _, Elim::App(label, _), Elim::App(rest, _)] => (label.clone(), rest.clone()),
+                _ => return Ok(None),
+            },
+            _ => return Ok(None),
+        };
+        labels.push((label, label_res));
+        (op, res) = (rest, rest_res);
+    }
+    if nested <= allowed || nested != nested_res {
+        return Ok(None);
+    }
+    Ok(Some(with_labels(plus, plus_res, labels, op, res)))
 }
 
 /// [`empty_row`], for the elaborator: an error if the prelude lacks it.
@@ -1044,6 +1255,53 @@ mod tests {
             let (meta, left) = comp_in(g, nat(g));
             assert!(unify(g, 0, &left, &comp).unwrap());
             assert!(solved_with(g, meta, Builtin::RowOps));
+        });
+    }
+
+    /// A row that ends in a row that ends in another is written as one: the same
+    /// row, whose size doesn't triple with each. One that ends in one other
+    /// stays as it is, and so does the empty row at the end (SW-7643).
+    #[test]
+    fn rows_that_end_in_each_other_are_written_as_one() {
+        with_core(|e| {
+            let g = &e.unifier();
+            let registry = g.env.registry();
+            let nat = Rc::new(Term::Data(registry.data(Builtin::Nat).unwrap(), Vec::new()));
+            let def = |b| Term::Def(registry.def(b).unwrap());
+            let row = |nested: usize| {
+                let (data, empty) = registry.ctor(Builtin::RowEmpty).unwrap();
+                let (_, ops) = registry.ctor(Builtin::RowOps).unwrap();
+                let plus = registry.data(Builtin::Plus).unwrap();
+                let mut row = Term::Ctor(data, empty, Vec::new());
+                for _ in 0..=nested {
+                    let rest = Term::app_icit(def(Builtin::RowOp), row.clone(), Icit::Explicit);
+                    let op = Term::Data(plus, vec![nat.clone(), Rc::new(rest.clone())]);
+                    let res_nat =
+                        Term::Lam("o".into(), Icit::Explicit, nat.clone(), ProofMark::Unknown);
+                    let mut res =
+                        Term::app_icit(def(Builtin::PlusRes), nat.as_ref().clone(), Icit::Implicit);
+                    res = Term::app_icit(res, rest, Icit::Implicit);
+                    res = Term::app_icit(res, res_nat, Icit::Explicit);
+                    let rest_res = Term::app_icit(def(Builtin::RowRes), row, Icit::Explicit);
+                    res = Term::app_icit(res, rest_res, Icit::Explicit);
+                    row = Term::Ctor(data, ops, vec![Rc::new(op), Rc::new(res)]);
+                }
+                eval(g, &[], &row).unwrap()
+            };
+            g.machine.glue.set(true);
+            for nested in 0..=NESTED_AS_THEY_ARE {
+                assert!(flat_row(g, &row(nested)).unwrap().is_none(), "{nested}");
+            }
+            let size = |nested: usize| {
+                let row = row(nested);
+                let flat = flat_row(g, &row).unwrap().expect("written as one");
+                assert!(stitchwort_core::value::conv(g, 0, &row, &flat).unwrap());
+                assert!(flat_row(g, &flat).unwrap().is_none(), "written as one once");
+                let term = stitchwort_core::value::quote_as_written(g, 0, &flat).unwrap();
+                term.subterms().count()
+            };
+            let (four, eight) = (size(4), size(8));
+            assert!(eight < four * 4, "{four} nodes, then {eight}");
         });
     }
 

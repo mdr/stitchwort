@@ -1914,3 +1914,51 @@ steps before and 28,649 after (`--seed 544`). The most that any one takes went f
 - *An arm that wasn't run* beside a certain error isn't told, as before, and a line below can now show such an
   error sooner. In one of the 2,000 definitions (`--seed 59`) six mistakes that were told first are told only once
   a `n.nope` below a wrong `let` is mended. With that `let` right, batch 99 leaves out the same six.
+
+## 30. Catches inside catches (28 December 2026)
+
+SW-7643. `num (Fail.toResult (() => …))` as the value of a `let`, in the block of a function given to
+another such call, took 4.5 times the steps with each level: 80,154 for one, 39.9 M for five (14 s).
+
+**The cause** is in two parts, each of which multiplies.
+
+- *The same code tried again.* Whether a call in an unfinished row performs is found by elaborating it as a
+  plain call and undoing that (`effects::as_plain`). The function given to it is checked in that try, in the
+  try of the call around it (`num (…)`), and when the call is run.
+- *A row that ends in a row.* The value of `{A | r}` mentions `r` three times. The row of an inner handler
+  ends in the row of the one around it, so it was written, compared and computed 3ⁿ times over.
+
+A wrapper whose row is written, `def caught (f: () → {State Nat, Fail} Nat): {State Nat} Result Nat Text`,
+has neither, and grew by a constant with each level.
+
+**The change.**
+
+- *Known to be no plain value* (`known_arms::not_plain_once`). A try made inside another try leaves what it
+  found, that the code isn't a plain value, for the tries after it. The question is the one of a failed arm:
+  the code, everything in scope, what is expected, the rules in force and the proofs waiting. What a try
+  notes of the rows of lambdas outlives its undoing, so it is kept with the answer and left again. A try that
+  left anything else isn't kept, and neither is one that succeeded.
+- *One row* (`rows::flat_row`). A row whose tail is a solved row that ends in another is written as one,
+  wherever a row is made, solved, compared or put into a term. The two are equal by computation. A row that
+  ends in only one other stays as it was, so the terms of a handler inside one handler don't change.
+- *An end computed once* (`unify::solve::rename_row`). A row unknown solved by `{A | ?e}` has the solution
+  `(r => {A | r}) ?e`, so that looking at it computes `?e` once, not three times.
+
+**Measured**, steps of `body` (`docs/reviews/SW-7581-probes/seqg.py N nest`):
+
+| Levels | Steps before | after | Nodes of the term before | after |
+|---|---:|---:|---:|---:|
+| 1 | 80,154 | 67,661 | 2,770 | 2,770 |
+| 2 | 400,947 | 282,793 | 8,912 | 8,726 |
+| 3 | 1,899,302 | 838,229 | 26,664 | 19,872 |
+| 4 | 8,785,508 | 1,845,242 | 79,246 | 28,974 |
+| 5 | 39,916,724 | 3,406,498 | 236,318 | 40,718 |
+| 6 | 178,743,818 | 5,626,294 | 706,860 | 55,390 |
+| 8 | over 60 s | 12,547,304 | | 94,662 |
+| 10 | | 23,834,048 | | 149,078 |
+
+They now grow as about the cube of the depth: a level is tried once for each level around it, and its row
+is as long as the depth.
+
+**What it costs.** Of 17 examples with handlers, 444 definitions and tests, the steps went from 50.93 M to
+50.44 M. 33 of them rose by 4 to 44 steps, at most 0.43%: a row solved by an open one is a function applied.

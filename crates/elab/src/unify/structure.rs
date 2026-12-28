@@ -3,6 +3,21 @@
 
 use super::*;
 
+/// Two rows of abilities, each written as one row, if either ends in rows that
+/// end in others ([`flat_row`](crate::rows::flat_row)): compared as they are, the
+/// tail would be compared three times at each (SW-7643).
+#[inline(never)]
+fn rows_as_one(g: &Unifier<'_>, a: &Value, b: &Value) -> Result<Option<[Value; 2]>> {
+    let as_one = |row: &Value| crate::rows::flat_row(g, row);
+    Ok(match (as_one(a)?, as_one(b)?) {
+        (None, None) => None,
+        (x, y) => Some([
+            x.unwrap_or_else(|| a.clone()),
+            y.unwrap_or_else(|| b.clone()),
+        ]),
+    })
+}
+
 /// [`unify_step`] after the rules for two calls of one definition: the
 /// rules that look at `a` and `b` as they are, then those that force them,
 /// then their shapes. Each part is out of line, so that this frame, under
@@ -255,6 +270,10 @@ pub(super) fn unify_shapes(
         (Value::Ctor(d1, c1, a1), Value::Ctor(d2, c2, a2)) => {
             if d1 != d2 || c1 != c2 || a1.len() != a2.len() {
                 return Ok(false);
+            }
+            if let Some([x, y]) = rows_as_one(g, a, b)? {
+                work.push(Task::Values(level, x, y));
+                return Ok(true);
             }
             for (k, (x, y)) in a1.iter().zip(a2.iter()).enumerate().rev() {
                 work.push(if proof_field(g, *d1, *c1, k) {
