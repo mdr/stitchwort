@@ -301,7 +301,7 @@ The runner knows whether keys mode is on, because `keysMode` is its own operatio
 | `Fail` unhandled, `E-IO`, `E-RESOURCE` | `toIO`'s `return` clause doesn't run. These are `Err` results of `run_main`, so a guard value restores as the function returns | The worker exits, the main thread restores |
 | A Rust panic (an internal bug) | The guard's `Drop` restores (the workspace uses the default `panic = "unwind"`) | Not applicable |
 | Ctrl-C, Ctrl-\, `kill`, closed terminal | The runner blocks `SIGINT`, `SIGTERM`, `SIGHUP` and `SIGQUIT` before starting any thread, and a waiting thread restores (if keys mode is on) and exits with 130 (`SigSet::wait`, as in the prototype) | The main thread's handlers restore, then re-raise the signal |
-| `kill -9`, a crash of the runner itself | Can't be caught. The user types `reset` | Same |
+| `kill -9`, a crash of the runner itself | Can't be caught. The user types `reset` | If Node is killed, the same. If `stitchwort` is, Node's main thread sees the end of a pipe that only `stitchwort` held open, restores, writes out what the program had printed and ends (SW-7664) |
 
 Ctrl-C works even while the program is busy computing and not reading keys, because `ISIG` stays on. That's the main reason for D1248: a `Partial` game loop with a bug that never reads a key can still be stopped.
 

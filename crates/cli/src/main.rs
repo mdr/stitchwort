@@ -9212,16 +9212,18 @@ fn run_main_js(session: &mut Session, main: Main) -> ExitCode {
         eprintln!("error: can't write the JavaScript program: {err}");
         return ExitCode::FAILURE;
     }
-    let status = match std::process::Command::new("node")
-        .arg(&launcher)
-        .arg(&error_file)
-        .args(stitchwort_rt::host::args())
-        .spawn()
-        .and_then(|mut node| {
-            #[cfg(unix)]
-            stitchwort_cli::node_wait::set_node(node.id());
-            node.wait()
-        }) {
+    let mut node = std::process::Command::new("node");
+    node.arg(&launcher);
+    // Kept until Node has ended. Without it the run is as good, but for
+    // outliving a `stitchwort` that is killed.
+    #[cfg(unix)]
+    let _tie = stitchwort_cli::node_wait::tie(&mut node).ok();
+    node.arg(&error_file).args(stitchwort_rt::host::args());
+    let status = match node.spawn().and_then(|mut node| {
+        #[cfg(unix)]
+        stitchwort_cli::node_wait::set_node(node.id());
+        node.wait()
+    }) {
         Ok(status) => status,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
             eprintln!(

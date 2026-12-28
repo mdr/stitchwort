@@ -1,9 +1,43 @@
 //! `run --js`'s side of the terminal (docs/proposals/terminal-io.md §4.7, §5):
-//! waiting for Node, which puts the terminal back itself.
+//! waiting for Node, which puts the terminal back itself, and having it end
+//! if this process is gone.
 
+use std::fs::File;
+use std::io;
+use std::os::fd::{AsRawFd, OwnedFd};
+use std::os::unix::fs::MetadataExt;
+use std::process::Command;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use nix::sys::signal::{self, SigSet, Signal};
+use rustix::io::{FdFlags, fcntl_setfd};
+
+/// What [`tie`] ties Node to this process with. Dropping it ends the run.
+#[must_use]
+pub struct Tie {
+    _read: File,
+    _write: io::PipeWriter,
+}
+
+/// Has `node`, whose last argument is the launcher so far, end soon after
+/// this process does, however that is, `SIGKILL` included: Node inherits
+/// the read end of a pipe whose write end only this process has, and the
+/// operating system closes that with the process. (Linux's parent-death
+/// signal follows the thread that started the child rather than the process,
+/// and macOS has none.) Start `node`, and no other program, while the result
+/// lives.
+pub fn tie(node: &mut Command) -> io::Result<Tie> {
+    let (read, write) = io::pipe()?;
+    let read = File::from(OwnedFd::from(read));
+    let inode = read.metadata()?.ino();
+    fcntl_setfd(&read, FdFlags::empty())?;
+    let option = stitchwort_js::run::PARENT_PIPE;
+    node.arg(format!("{option}{}:{inode}", read.as_raw_fd()));
+    Ok(Tie {
+        _read: read,
+        _write: write,
+    })
+}
 
 /// The pid of the Node process of `run --js`, once started (0 before).
 static NODE: AtomicU32 = AtomicU32::new(0);
