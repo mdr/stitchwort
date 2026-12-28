@@ -205,6 +205,9 @@ pub(crate) struct ProofPending {
     includes_from: usize,
     /// Replayed from a record: nothing to write.
     replayed: bool,
+    /// The proof is of the statement read again (`statement_again.rs`), so
+    /// `statement_hashes` aren't of what it proves.
+    of_another_statement: std::cell::Cell<bool>,
     /// How many library files were loaded before the proofs: a proof that
     /// loads one isn't recorded (the key covers only the reach).
     library_loaded: usize,
@@ -379,6 +382,7 @@ impl Elaborator {
             scope_logs: self.scope.positions(),
             includes_from: self.unit.include_trace.borrow().len(),
             replayed: false,
+            of_another_statement: std::cell::Cell::new(false),
             library_loaded: self.loaded_library_files().len(),
             skip,
             found: None,
@@ -434,6 +438,14 @@ impl Elaborator {
             .is_some_and(|p| p.replayed)
     }
 
+    /// The proof being checked is of the statement read again: it gets no
+    /// record, whose key has the statement as first read.
+    pub(crate) fn proof_not_recorded(&self) {
+        if let Some(pending) = &self.unit.module.proof_pending {
+            pending.of_another_statement.set(true);
+        }
+    }
+
     pub(crate) fn note_proof_diagnostics(&self, found: &[(usize, Diagnostic)]) {
         let Some(pending) = &self.unit.module.proof_pending else {
             return;
@@ -472,6 +484,10 @@ impl Elaborator {
         };
         if !checked {
             return none_now(self, "checking the proof now fails or leaves a goal");
+        }
+        if pending.of_another_statement.get() {
+            self.session.cache_stats.proof_uncacheable += 1;
+            return none_now(self, "the proof is of its statement read again");
         }
         let Some(warnings) = pending.warnings.borrow_mut().take() else {
             return none_now(self, "checking the proof now gives an error");

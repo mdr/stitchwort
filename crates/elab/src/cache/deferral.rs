@@ -40,6 +40,11 @@ impl Elaborator {
     /// full check's (SW-4757, SW-4761). A `decreasing` theorem then declares
     /// no `%step` or `%go`, which the digest leaves out anyway (parallel-
     /// checking.md 11.4).
+    ///
+    /// One more thing is known only once the theorem is stated, so
+    /// `Elaborator::group_checked` adds it: a statement that would be read
+    /// again if its proof failed isn't settled without the proof
+    /// (`statement_again.rs`).
     pub(crate) fn defers_proofs(&self, members: &[(usize, &Decl, &[Decl])]) -> bool {
         let Some(ns) = self.unit.module.namespace.as_deref() else {
             return false;
