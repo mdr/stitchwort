@@ -4354,7 +4354,10 @@ fn result_head(cx: &Ctx, id: DefId) -> Result<Option<DataId>> {
     }
     let paused = e.kernel.env.pause_reads();
     let saved = crate::reads::take();
-    let head = result_head_unrecorded(cx, id);
+    // As if it took no steps, for the first to ask has no fewer left than the
+    // next (SW-8957).
+    let budget = &e.kernel.machine.budget;
+    let head = budget.unseen(budget.limits(), || result_head_unrecorded(cx, id));
     if let Some(saved) = saved {
         crate::reads::resume(saved);
     }

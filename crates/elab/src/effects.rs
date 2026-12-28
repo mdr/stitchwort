@@ -5145,10 +5145,15 @@ fn def_after(cx: &Ctx, id: DefId, explicit: usize) -> Result<After> {
         crate::reads::note_row(stitchwort_core::globals::HashKey::Def(id));
         return Ok(known);
     }
-    let found = after(cx, crate::kernel::def_ty(&g, id)?, explicit)?;
-    if g.def(id).state() == stitchwort_core::globals::State::Final {
-        cx.e.caches.performs.borrow_mut().insert(key, found);
+    let find = || after(cx, crate::kernel::def_ty(&g, id)?, explicit);
+    if g.def(id).state() != stitchwort_core::globals::State::Final {
+        return find();
     }
+    // As if it took no steps: who asks first would run out sooner than who asks
+    // next, and with the library checked in this run nobody is first (SW-8957).
+    let budget = &g.machine.budget;
+    let found = budget.unseen(budget.limits(), find)?;
+    cx.e.caches.performs.borrow_mut().insert(key, found);
     Ok(found)
 }
 

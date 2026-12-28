@@ -1,0 +1,17 @@
+import Std (List, Nat, Option, Bool, Bag)
+
+def less (a b: Nat) [auto fits: b <= a]: Nat := a - b
+def keep (n: Nat) (h: [7].toBag.take 7 = (Bag.empty: Bag Nat)): Nat := n
+def same (a b: Nat) (h: a = b): Nat := a
+
+def f (xs: List Nat) (n: Nat): Nat := match n with
+  | 0 => 1
+  | Succ k =>
+    let a := match f xs k with
+      | 0 => 1
+      | Succ j => j
+    def scaled (x: Nat): Nat := x * a
+    def weight (x: Nat): Nat := x
+    match xs.minBy weight with
+      | None => scaled 0
+      | Some chosen => scaled chosen

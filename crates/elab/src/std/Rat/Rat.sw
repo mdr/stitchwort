@@ -308,8 +308,7 @@ def Rat.mul (x y: Rat): Rat :=
   Rat.fraction (x.num * y.num) (x.den * y.den) [positive := Nat.mulPos x.den y.den x.denPos y.denPos]
 
 --| `==` on rationals: equal exactly when their numerators and denominators are.
--- Not `DecEq.byKey` of the two as a pair: that builds two pairs for each test,
--- which takes over twice as long to run.
+-- Written by hand: `Rat`'s proof fields depend on its data.
 instance Rat.instDecEq: DecEq Rat := {
   decide = x y =>
     if sameNum: x.num = y.num then
