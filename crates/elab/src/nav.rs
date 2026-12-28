@@ -40,8 +40,8 @@ pub(crate) struct Recorder {
     pub(crate) ref_log: Vec<(Span, Option<Noted>)>,
     /// The types of local variables where they're used, not yet printed
     /// (the metavariables in them are solved by the end of the
-    /// declaration): the span, the type, and the names of the context.
-    pub(crate) pending: Vec<(Span, Value, Vec<Name>, bool)>,
+    /// declaration): the span, the type, and whether it is an expression's.
+    pub(crate) pending: Vec<(Span, PendingType, bool)>,
     /// The printed types, by the whole span of the written name (shortened to
     /// its first component for a use like `x.f`, as the walk spans it): a
     /// made-up node sharing a written name's start has a span of its own
@@ -210,7 +210,7 @@ pub(crate) struct NavMark {
     outline: usize,
     params: usize,
     named: usize,
-    pending: Vec<(Span, Value, Vec<Name>, bool)>,
+    pending: Vec<(Span, PendingType, bool)>,
     exprs: bool,
     generated: usize,
 }
@@ -381,6 +381,29 @@ impl Logs for Recorder {
             + self.operators.distinct_keys()
             + self.texts.distinct_keys()
     }
+}
+
+/// A type noted, to be printed at the end of the declaration.
+#[derive(Clone)]
+pub(crate) enum PendingType {
+    /// Of the context with those names.
+    Value(Value, Vec<Name>),
+    /// Printed already, as its unknowns are gone ([`LeftForEditor`]); and, if
+    /// it is an outermost `Not`, written as `p → Void`.
+    Shown(String, Option<String>),
+}
+
+impl PendingType {
+    fn of(cx: &Ctx, ty: &Value) -> PendingType {
+        PendingType::Value(ty.clone(), cx.names.clone())
+    }
+}
+
+/// The references and types that some code had noted when it failed, to be
+/// noted again where it isn't elaborated again but known to fail.
+pub(crate) struct LeftForEditor {
+    refs: Vec<(Span, Noted)>,
+    types: Vec<(Span, PendingType, bool)>,
 }
 
 #[derive(Clone)]
@@ -609,7 +632,7 @@ impl Elaborator {
         if let Some(nav) = &self.present.nav {
             let mut nav = nav.borrow_mut();
             if nav.exprs && nav.generated == 0 {
-                nav.pending.push((span, ty.clone(), cx.names.clone(), true));
+                nav.pending.push((span, PendingType::of(cx, ty), true));
             }
         }
     }
@@ -928,7 +951,7 @@ impl Elaborator {
             let mut nav = nav.borrow_mut();
             if nav.generated == 0 && !hidden(name) {
                 nav.pending
-                    .push((use_span(name), ty.clone(), cx.names.clone(), false));
+                    .push((use_span(name), PendingType::of(cx, ty), false));
                 // In an arm with or-pattern alternatives the body is checked
                 // once for each, and the type here is the last's: the
                 // alternative's own binder gets its type as well.
@@ -945,7 +968,7 @@ impl Elaborator {
                     .flatten();
                 drop(goals);
                 if let Some(at) = binder {
-                    nav.pending.push((at, ty.clone(), cx.names.clone(), false));
+                    nav.pending.push((at, PendingType::of(cx, ty), false));
                 }
             }
         }
@@ -965,7 +988,7 @@ impl Elaborator {
         }
         for &(level, at) in binders {
             nav.pending
-                .push((at, cx.types[level].clone(), cx.names.clone(), false));
+                .push((at, PendingType::of(cx, &cx.types[level]), false));
         }
     }
 
@@ -976,7 +999,7 @@ impl Elaborator {
             let mut nav = nav.borrow_mut();
             if nav.generated == 0 && !hidden(name) {
                 nav.pending
-                    .push((name.span, ty.clone(), cx.names.clone(), false));
+                    .push((name.span, PendingType::of(cx, ty), false));
             }
         }
     }
@@ -988,7 +1011,8 @@ impl Elaborator {
         if let Some(nav) = &self.present.nav {
             let mut nav = nav.borrow_mut();
             if nav.generated == 0 {
-                nav.pending.push((name.span, ty.clone(), names, false));
+                nav.pending
+                    .push((name.span, PendingType::Value(ty.clone(), names), false));
                 if nav.locals.iter().any(|l| l.span == name.span) {
                     return;
                 }
@@ -1028,6 +1052,73 @@ impl Elaborator {
         }
     }
 
+    /// The type noted, printed; and written as `p → Void` if it is a `Not`.
+    ///
+    /// Also called between a declaration's operations, where nothing
+    /// would limit the printer's evaluation or its depth (SW-1430):
+    /// each type is printed within limits of its own, and no deeper
+    /// than the operation running allows, if there is one. Running
+    /// out shows `…` and, unlike an attempt's, isn't passed on, so a
+    /// check doesn't depend on whether navigation is on.
+    fn shown_type(&self, ty: PendingType) -> (String, Option<String>) {
+        let (ty, names) = match ty {
+            PendingType::Value(ty, names) => (ty, names),
+            PendingType::Shown(text, unfolded) => return (text, unfolded),
+        };
+        let g = &self.ev();
+        let budget = &self.kernel.machine.budget;
+        let saved = budget.start_attempt(self.options.limits);
+        let text = pretty::value_for_message_in(g, self, &names, &ty);
+        let unfolded = value_not_unfolded(g, &names, &ty);
+        budget.restore(saved);
+        (text, unfolded)
+    }
+
+    /// What has been noted since there were `refs` changes to references and
+    /// `types` types pending, before that is undone. The types are printed, as
+    /// the unknowns in them are undone too; what the printer notes of a message
+    /// (a failed definition in it, an open goal, an unknown) is taken back,
+    /// since this is none.
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn left_for_editor(&self, refs: usize, types: usize) -> Option<LeftForEditor> {
+        // Not borrowed while printing, as in [`Self::flush_navigation`].
+        let mut left = {
+            let nav = self.present.nav.as_ref()?.borrow();
+            let changed = nav.ref_log.get(refs..).unwrap_or_default();
+            LeftForEditor {
+                refs: (changed.iter())
+                    .filter_map(|(at, _)| Some((*at, nav.refs.get(at)?.clone())))
+                    .collect(),
+                types: nav.pending.get(types..).unwrap_or_default().to_vec(),
+            }
+        };
+        self.shown_unnoted(|| {
+            self.printing_as_checked(|| {
+                for (_, ty, _) in &mut left.types {
+                    if let PendingType::Value(..) = ty {
+                        let (text, unfolded) = self.shown_type(ty.clone());
+                        *ty = PendingType::Shown(text, unfolded);
+                    }
+                }
+            });
+        });
+        Some(left)
+    }
+
+    /// Notes again what code that is known to fail had noted.
+    pub(crate) fn note_left(&self, left: &LeftForEditor) {
+        for (at, noted) in &left.refs {
+            self.note(*at, noted.clone());
+        }
+        if let Some(nav) = &self.present.nav {
+            let mut nav = nav.borrow_mut();
+            if nav.generated == 0 {
+                nav.pending.extend(left.types.iter().cloned());
+            }
+        }
+    }
+
     /// Prints the types noted, while the metavariables in them still have
     /// their solutions.
     pub(crate) fn flush_navigation(&self) {
@@ -1041,20 +1132,9 @@ impl Elaborator {
             nav.ref_log.clear();
             std::mem::take(&mut nav.pending)
         };
-        let g = &self.ev();
         self.printing_as_checked(|| {
-            for (span, ty, names, expr) in pending {
-                // Also called between a declaration's operations, where nothing
-                // would limit the printer's evaluation or its depth (SW-1430):
-                // each type is printed within limits of its own, and no deeper
-                // than the operation running allows, if there is one. Running
-                // out shows `…` and, unlike an attempt's, isn't passed on, so a
-                // check doesn't depend on whether navigation is on.
-                let budget = &self.kernel.machine.budget;
-                let saved = budget.start_attempt(self.options.limits);
-                let text = pretty::value_for_message_in(g, self, &names, &ty);
-                let unfolded = value_not_unfolded(g, &names, &ty);
-                budget.restore(saved);
+            for (span, ty, expr) in pending {
+                let (text, unfolded) = self.shown_type(ty);
                 let mut nav = nav.borrow_mut();
                 if expr {
                     nav.expr_types.insert(span, text);
@@ -3098,7 +3178,9 @@ mod tests {
         let mut sources = SourceMap::new();
         let at = Span::point(sources.add("test", ""), 0);
         let nav = e.present.nav.as_ref().expect("navigation on");
-        nav.borrow_mut().pending.push((at, ty, Vec::new(), true));
+        nav.borrow_mut()
+            .pending
+            .push((at, PendingType::Value(ty, Vec::new()), true));
         e.flush_navigation();
         let nav = e.present.nav.as_ref().expect("navigation on").borrow();
         let shown = nav.expr_types.get(&at).expect("the type printed");

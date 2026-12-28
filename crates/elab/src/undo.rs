@@ -51,6 +51,8 @@
 //! what makes it end. A site that retries without a bound needs its own
 //! argument that it ends.
 
+use std::rc::Rc;
+
 use stitchwort_core::Value;
 use stitchwort_syntax::{Diagnostic, Kind, Limit, Span};
 
@@ -126,15 +128,25 @@ impl Snapshot {
     /// Whether what failed since the snapshot was taken left nothing that is
     /// read after a failure but its error and warnings: no helper drafted, no
     /// error of another arm, no open goal or step of a probe, no expression
-    /// built that a note tells of, and nothing for the editor.
+    /// built that a note tells of. What it left for the editor is
+    /// [`Self::left_for_editor`].
     pub(crate) fn left_only_warnings(&self, cx: &Ctx) -> bool {
         !self.drafted_since(cx)
             && self.attempt.branch_errors() == cx.e.attempt.branch_errors.borrow().len()
             && self.goals == cx.e.pending_goals()
             && self.steps == cx.e.pending_steps()
             && self.made == cx.e.decl.builds.borrow().made.len()
-            && self.local_types == cx.e.pending_local_types()
-            && self.refs == cx.e.pending_refs()
+    }
+
+    /// What has been noted for the editor since the snapshot was taken, with
+    /// code navigation on.
+    pub(crate) fn left_for_editor(&self, cx: &Ctx) -> Option<Rc<crate::nav::LeftForEditor>> {
+        (cx.e.left_for_editor(self.refs, self.local_types)).map(Rc::new)
+    }
+
+    /// Whether nothing was warned of since the snapshot was taken.
+    pub(crate) fn warned_nothing(&self, cx: &Ctx) -> bool {
+        self.attempt.warnings() == cx.e.attempt.lambda_warnings.borrow().len()
     }
 
     /// Undoes everything done since the snapshot was taken.
@@ -623,8 +635,6 @@ pub(crate) fn unify_by_unknown_thunks(cx: &mut Ctx, a: &Value, b: &Value) -> Res
 
 #[cfg(test)]
 mod tests {
-    use std::rc::Rc;
-
     use stitchwort_core::budget::Limits;
     use stitchwort_core::value::{Elim, Head};
     use stitchwort_core::{Icit, ResourceError, Sort};

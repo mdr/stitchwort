@@ -1608,6 +1608,28 @@ impl Elaborator {
         }
     }
 
+    /// `print`, whose text is no message: what the printer notes of one is
+    /// taken back.
+    pub(crate) fn shown_unnoted<T>(&self, print: impl FnOnce() -> T) -> T {
+        let shown = || {
+            let goals = self.goals.borrow();
+            (goals.unknown_shown.get(), goals.error_hole_shown.get())
+        };
+        let (unknown, error_hole) = shown();
+        // Set, so that the printer doesn't look for failed definitions.
+        let mentioned = self.decl.failed_mentioned.replace(true);
+        let stuck = self.decl.stuck_on_goal.borrow().clone();
+        let matches = self.decl.matches_shown.borrow().len();
+        let out = print();
+        self.decl.failed_mentioned.set(mentioned);
+        self.decl.stuck_on_goal.replace(stuck);
+        self.decl.matches_shown.borrow_mut().truncate(matches);
+        let goals = self.goals.borrow();
+        goals.unknown_shown.set(unknown);
+        goals.error_hole_shown.set(error_hole);
+        out
+    }
+
     /// Whether a message showed an error hole since the last call.
     pub(crate) fn take_error_hole_shown(&self) -> bool {
         self.goals.borrow().error_hole_shown.replace(false)
