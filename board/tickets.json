@@ -1,5 +1,5 @@
 {
-  "next": 8932,
+  "next": 8934,
   "tickets": [
     {
       "id": 47,
@@ -94668,6 +94668,38 @@
       ],
       "epic": "test-infra",
       "body": "28 Dec: 285 open tickets are bugs, the oldest from early November; on 17 Dec four of a handful of old tickets proved moot. Report: docs/reviews/SW-8931-old-bugs.md. Closing them is the orchestrator's.\n\nLane started 05:44 28 Dec, Opus, est. 90 min",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8932,
+      "title": "After a wrong let value the lines below aren't checked, so their mistakes go untold: the largest gap left in task wrong-arms",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:high"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8920's lane, 28 Dec: of 6,843 mistakes 917 are still untold with mistakes in conditions too; in the worst definitions read, most are behind a wrong let. The way: the last look of both_branches.rs goes on with the name's type where it is written or known, and says nothing that hangs on the value or on an unknown type. Also an if line with a wrong condition tells only the condition.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8933,
+      "title": "A right guard k if k < 3 => 1 in a performing match nested in an argument is blamed: a condition after a pattern can't perform operations",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8920's lane, 28 Dec; old. a2 in keep-8920/typed2.sw (scratchpad). Also: behind a wrong guard a right arm is compared with a wrong arm's type where no other check contradicts it (task wrong-arms, seed 5361), so that one error is told twice on its line.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
