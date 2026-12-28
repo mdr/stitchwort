@@ -3257,7 +3257,7 @@ pub(crate) fn prefix_form<'a>(
                 Err(_) => Ok(None),
             }
         })();
-        let said = snapshot.restore_saying(cx);
+        let mut said = snapshot.restore_saying(cx);
         match found {
             Ok(found) => {
                 cx.e.caches.dot_heads.borrow_mut().insert(key, found);
@@ -3266,7 +3266,7 @@ pub(crate) fn prefix_form<'a>(
                 };
                 found
             }
-            Err(e) if crate::undo::fatal(&e) => return Err(e),
+            Err(e) if crate::undo::fatal(&e) => return Err(said.with(e)),
             Err(_) => {
                 mark_failed(cx, key, None);
                 if let Some(e) = fails {
@@ -4022,6 +4022,7 @@ fn call_or_block(
     let snapshot = crate::undo::Snapshot::take(cx);
     match crate::check::apply_args(cx, head, &full) {
         Err(e) if !crate::undo::fatal(&e) && !recursive => {
+            let e = e.with_beside(snapshot.others(cx));
             mark_failed(cx, key, Some(e.clone()));
             let said = snapshot.restore_saying(cx);
             let done = as_dot_notation(cx, recv, field, args, Some(e), None);

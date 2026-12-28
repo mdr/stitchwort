@@ -448,6 +448,93 @@ fn a_failed_group_publishes_nothing() {
     assert_eq!(r.err(), Some("E-FAILED-DEPENDENCY"));
 }
 
+/// All that a refusal could leave behind of a member of a refused group.
+fn record(g: &Kernel, id: DefId) -> String {
+    let admission = g.def(id).admission_for_tests();
+    format!("{admission}, hash {}", hash_of(g, id).is_some())
+}
+
+/// `define_group_or_leave` refuses what `define_group` does, with the same
+/// error, and leaves the members as they were: another body is then accepted,
+/// with the hash it has where nothing was refused before it.
+#[test]
+fn a_refused_group_that_is_left_can_be_given_other_bodies() {
+    let mut p = Prelude::new();
+    let ids = declare_all(&mut p, &["even", "odd"]);
+    let (even, odd) = (ids[0], ids[1]);
+    let good = even_odd_bodies(&p, even, odd);
+    let call = |f: DefId, n: usize| app(Term::Def(f), [v(n)]);
+    let ill_typed = vec![(even, lam("n", ty())), (odd, good[1].1.clone())];
+    let endless = vec![
+        (even, on_nat(p.nat, p.num(1), call(odd, 1))),
+        (odd, on_nat(p.nat, p.num(0), call(even, 1))),
+    ];
+    let before = [record(&p.g, even), record(&p.g, odd)];
+    for (members, work, expected) in [
+        (&ill_typed, None, "E-TYPE-MISMATCH"),
+        (&endless, None, "E-TERMINATION"),
+        (&good, Some(5), "E-RESOURCE"),
+    ] {
+        let limits = Limits {
+            work: work.unwrap_or(Limits::default().work),
+            ..Limits::default()
+        };
+        let saved = p.g.machine.budget.start(limits);
+        let refused = check::define_group_or_leave(&mut p.g, members);
+        p.g.machine.budget.restore(saved);
+        assert_eq!(code(refused), expected);
+        assert_eq!(
+            [record(&p.g, even), record(&p.g, odd)],
+            before,
+            "{expected}"
+        );
+    }
+    // Nothing else can use a member meanwhile.
+    let ty = nats_to_nat(&p, 1);
+    let uses = define(&mut p.g, "uses", ty, lam("n", call(even, 0)));
+    assert_eq!(uses.err(), Some("E-MALFORMED"));
+    define_group(&mut p.g, &good).expect("another body is accepted");
+
+    let mut fresh = Prelude::new();
+    let ids = declare_all(&mut fresh, &["even", "odd"]);
+    let good = even_odd_bodies(&fresh, ids[0], ids[1]);
+    define_group(&mut fresh.g, &good).expect("accepted");
+    assert_eq!(hash_of(&p.g, even), hash_of(&fresh.g, ids[0]));
+    assert_eq!(hash_of(&p.g, odd), hash_of(&fresh.g, ids[1]));
+}
+
+/// The re-check of the proof marks in reference builds can run out where the
+/// kernel's own check didn't: here on the sort of a parameter's long type,
+/// which the kernel worked out where the type was defined.
+#[test]
+fn a_group_whose_marks_cannot_be_checked_again_is_left_too() {
+    let mut p = Prelude::new();
+    let long = arrow(nats_to_nat(&p, 300), p.nat_ty());
+    let named = define(&mut p.g, "Long", ty(), long).expect("Long");
+    let f = declare(&mut p.g, "f", Term::Def(named));
+    let before = record(&p.g, f);
+    let body = vec![(f, lam("g", p.num(0)))];
+    // With one step more each time: first the kernel's own check runs out,
+    // and then, once that has enough, the other.
+    let mut again = 0;
+    for work in 1..100_000 {
+        let saved = p.g.machine.budget.start(Limits {
+            work,
+            ..Limits::default()
+        });
+        let checked = check::define_group_or_leave(&mut p.g, &body);
+        p.g.machine.budget.restore(saved);
+        let Err(refused) = checked else {
+            break;
+        };
+        assert_eq!(refused.code, "E-RESOURCE", "with {work} steps");
+        assert_eq!(record(&p.g, f), before, "with {work} steps");
+        again += usize::from((refused.notes.iter()).any(|n| n.contains("re-checked the proof")));
+    }
+    assert_eq!(p.g.def(f).state(), State::Final);
+    assert!(again > 0, "the re-check never ran out");
+}
+
 /// `f a b c` whose calls go to `g` with the three arguments in every order
 /// and `a` replaced by a part of it, and `g` passing them back unchanged:
 /// terminating, but with dozens of graphs in the closure.

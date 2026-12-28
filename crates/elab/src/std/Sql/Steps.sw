@@ -2,7 +2,17 @@
 -- whose operations keeps the rule, whatever state it finds, keeps it. A file
 -- of its own, so that only the proofs that use it load it.
 namespace Sql
-import Effect (Effects, AlwaysIn, CompIn)
+-- The last five for the compiler, which moves a loop by them (`Effect/Moved.sw`).
+import Effect (
+  Effects,
+  AlwaysIn,
+  CompIn,
+  translateMap,
+  translateForEach,
+  translateFilterMap,
+  translateFlatMap,
+  translateFoldLeft
+)
 import Effect.AlwaysTreeOf (AlwaysCall)
 import Sql.Answer (Known, Broken)
 import Sql.Mark (Begin, Commit, TakeBack, Spoil, Unmeant)
@@ -514,10 +524,10 @@ theorem Sql.Steps.mapThen ∀ [failing: Bool] [rule: db → Prop] [xs: List a]
 --| A program that is a `forEach`. A loop that writes keeps the rule when what
 --| it does with any one element does, from any state that keeps it.
 --|
---| Where the function performs less than the program, `{Sql db, Fail}` say, give
---| the loop a lambda, `jobs.forEach (job => note job)`: with `jobs.forEach note`
---| the loop itself has the smaller row, and is moved as a whole. The same goes for
---| the other loops here.
+--| The loop may be given its function by name, `jobs.forEach note`, also where that
+--| performs less than the program, `{Sql db, Fail}` say. The loop then has the
+--| smaller row itself and is moved as a whole, which the compiler undoes where the
+--| law wouldn't fit. The same goes for the other loops here.
 theorem Sql.Steps.forEach ∀ [failing: Bool] [rule: db → Prop] [xs: List a] [f: a → {Sql db, Fail, Throw r} ()]
     (each: ∀ (x: a) => Sql.Stepping.Steps failing rule (() => f x)):
     Sql.Stepping.Steps failing rule (() => xs.forEach f) :=

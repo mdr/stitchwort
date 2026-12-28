@@ -1113,6 +1113,7 @@ The line for your handler depends on its shape:
 | goes on after the transaction | `rule => cases then Sql.StepsWithClock.transactionThen cases (found => cases)` |
 | ends with the transaction | `rule => cases then Sql.StepsWithClock.transaction cases` |
 | has no transaction | `rule => cases` |
+| maps what it read by a function that may fail, `Http.ok (rows.map .view)` | `rule => cases then Sql.StepsWithClock.mapThen (row => cases) (views => cases)` |
 
 For a handler that doesn't read the clock, leave `WithClock` out of all the names. If others in the service do read it, its proof is `.withClock.keeps before`. [sql-only-reads.sw](../../examples/accept/sql-only-reads.sw) has a handler of each kind, and one with two transactions.
 

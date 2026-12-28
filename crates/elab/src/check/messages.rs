@@ -893,7 +893,10 @@ impl<'e> Ctx<'e> {
         found: &Value,
     ) -> Diagnostic {
         match self.moved_on_one_side(expected, found) {
-            Some(moved) => d.with_note(moved_note(&moved)),
+            Some(moved) => {
+                let tried = crate::moved_loop::tried_moved(self, expected);
+                d.with_note(moved_note(&moved, tried))
+            }
             None => d,
         }
     }
@@ -2176,8 +2179,9 @@ fn moves_note(cx: &Ctx, moves: &pretty::MovesApart, sides: [&str; 2]) -> String 
 }
 
 /// The note for two types that differ in a program that only one of them
-/// moves to more abilities, which isn't printed.
-fn moved_note(moved: &pretty::MovedOnOneSide) -> String {
+/// moves to more abilities, which isn't printed. How to write it with nothing
+/// moved is left out of a loop that is `tried` so anyway.
+fn moved_note(moved: &pretty::MovedOnOneSide, tried: bool) -> String {
     let pretty::MovedOnOneSide {
         call,
         from,
@@ -2189,6 +2193,13 @@ fn moved_note(moved: &pretty::MovedOnOneSide) -> String {
         true => ("expected", "found"),
         false => ("found", "expected"),
     };
+    let differs = format!(
+        "`{call}` is written for `{from}`, and the {moves} type has it moved to `{to}`, which \
+         isn't printed; the {other} type is about a program that isn't moved"
+    );
+    if tried {
+        return differs;
+    }
     let way = match function {
         // Its type may name `to` already: the call has the function's row.
         Some(pretty::FunctionByName {
@@ -2208,10 +2219,8 @@ fn moved_note(moved: &pretty::MovedOnOneSide) -> String {
         None => format!("Name `{to}` in the program's own type"),
     };
     format!(
-        "`{call}` is written for `{from}`, and the {moves} type has it moved to `{to}`, which \
-         isn't printed; the {other} type is about a program that isn't moved. {way} and nothing \
-         is moved, or prove the fact at `{from}`, where such a law fits it, and carry it over to \
-         `{to}`"
+        "{differs}. {way} and nothing is moved, or prove the fact at `{from}`, where such a law \
+         fits it, and carry it over to `{to}`"
     )
 }
 

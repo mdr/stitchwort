@@ -68,6 +68,7 @@ impl Elaborator {
                             !matches!(self.scope.get(&key), None | Some((Global::Failed, _)));
                         registered.contains(&at)
                             && !self.scope.import_used(at)
+                            && !(library && self.is_moved_loop(&key))
                             && (declared || (library && self.scope.is_namespace(&key)))
                     })
                     .collect();

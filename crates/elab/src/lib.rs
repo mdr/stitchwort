@@ -128,6 +128,7 @@ mod membership;
 pub mod metrics;
 mod missing;
 mod module;
+mod moved_loop;
 mod named;
 mod nav;
 mod nested_match;
@@ -145,6 +146,7 @@ pub use nav::{NavIndex, NavRef, NavSymbol, NavTarget, ScopeName, std_source};
 mod case_path;
 mod cases;
 mod cases_failed;
+mod cases_says;
 mod facts;
 mod failed_part;
 pub mod false_part;
@@ -167,6 +169,7 @@ mod reads;
 mod records;
 mod redundant;
 mod reify;
+mod rest_count;
 pub mod retries;
 mod rewind;
 mod rewrite;
@@ -5231,16 +5234,25 @@ impl Elaborator {
         let checked = self.in_body_of(id, ids, |e| e.lifted_body(id, name, equations));
         let shown = self.take_error_hole_shown();
         self.attempt.lambda_warnings.take();
-        let branches = self.attempt.branch_errors.take();
-        let Err(d) = checked else {
+        let mut branches = self.attempt.branch_errors.take();
+        let Err(mut d) = checked else {
             return Vec::new();
         };
-        if undo::fatal(&d) {
-            return vec![d];
+        let fatal = undo::fatal(&d);
+        if shown {
+            // The others may be about the gap too.
+            d.take_beside();
         }
-        if shown || d.code == goals::UNFINISHED {
+        if !fatal && (shown || d.code == goals::UNFINISHED) {
             return Vec::new();
         }
+        if fatal {
+            branches.clear();
+        }
+        let beside = retries::take_beside(&mut d);
+        let told: Vec<&Diagnostic> = branches.iter().chain(retries::told(&d)).collect();
+        let beside = (self.decl.said_where).without_follow_ups(&told, beside);
+        branches.extend(beside);
         let mut out = vec![d];
         for b in branches {
             let at = b.labels.first().map(|l| l.span);
@@ -5617,6 +5629,12 @@ impl Elaborator {
         self.begin_proof_time(members);
         let mut bodies: Vec<(DefId, Term)> = Vec::new();
         let mut helpers: Vec<(DefId, Term)> = Vec::new();
+        // Whether `cases` may look inside calls early (`cases_followed.rs`).
+        let mut looks = matches!(members, [(_, Decl::Signature { theorem: true, .. }, _)]);
+        // The check of a body that is made again without.
+        let mut started_over = None;
+        // What the kernel said of the group, if that was before its turn below.
+        let mut settled = None;
         self.decl.local_helpers.clear();
         self.decl.preadmitted.borrow_mut().clear();
         // Where the bodies begin again when a member is given another type
@@ -5645,7 +5663,7 @@ impl Elaborator {
             self.caches.cost_wanted.borrow_mut().clear();
             let mut start = self.kernel.mark();
             self.keep_declared();
-            let before = self.before_body();
+            let before = self.before_body(looks);
             let mut checked =
                 self.in_body_of(*id, &ids, |e| e.lifted_body(*id, def_name, equations));
             // A body that failed at a `M.cost` whose time functions aren't
@@ -5666,6 +5684,15 @@ impl Elaborator {
                 if let Some(fired) = fired {
                     fired.outcome(&checked);
                 }
+            }
+            // Before its type is changed for what it failed with.
+            if let Err(first) = &checked
+                && self.starts_over(first, &before, start.clone())
+            {
+                started_over = Some(retries::fire(retries::Site::NoEarlyLooks, None, first));
+                looks = false;
+                index = 0;
+                continue;
             }
             // A body that moves a computation in its bare row `{e}` into a
             // handler's row needs `e` total: checked again with it
@@ -5743,6 +5770,14 @@ impl Elaborator {
                     Err(e) => checked = Err(e),
                 }
             }
+            if let Err(first) = &checked
+                && self.starts_over(first, &before, start.clone())
+            {
+                started_over = Some(retries::fire(retries::Site::NoEarlyLooks, None, first));
+                looks = false;
+                index = 0;
+                continue;
+            }
             // The declaration has failed for good.
             let checked = checked.or_else(|first| {
                 self.cases_followed(first, &before, start.clone(), |e| {
@@ -5750,12 +5785,32 @@ impl Elaborator {
                 })
             });
             let checked = checked.map_err(|first| {
-                self.said_where(first, &before, start, |e| {
+                self.said_where(first, &before, start.clone(), |e| {
                     e.in_body_of(*id, &ids, |e| e.lifted_body(*id, def_name, equations))
                 })
             });
+            if let Some(again) = started_over.take() {
+                again.outcome(&checked);
+            }
             match checked {
                 Ok((body, joined)) => {
+                    if self.decl.cases_followed.looked() {
+                        let group: Vec<_> = std::iter::once((*id, body.clone()))
+                            .chain(joined.iter().cloned())
+                            .collect();
+                        let (kernel, tables) = (&mut self.kernel, &self.tables);
+                        match kernel::define_group_or_leave(kernel, tables, &group) {
+                            Ok(()) => settled = Some(Ok(())),
+                            Err(d) if self.starts_over(&d, &before, start) => {
+                                let site = retries::Site::NoEarlyLooks;
+                                started_over = Some(retries::fire(site, None, &d));
+                                looks = false;
+                                index = 0;
+                                continue;
+                            }
+                            Err(d) => settled = Some(Err(d)),
+                        }
+                    }
                     bodies.push((*id, body));
                     helpers.extend(joined);
                     if let Some((_, Some(at))) = retyped.iter().find(|(r, _)| r == id) {
@@ -5764,11 +5819,23 @@ impl Elaborator {
                             .insert(&self.session.owners, *id, *at);
                     }
                 }
-                Err(d) => {
+                Err(mut d) => {
+                    let start = out.len();
+                    let mut others = self.attempt.branch_errors.take();
+                    let mut beside = retries::take_beside(&mut d);
+                    beside.extend(others.iter_mut().flat_map(Diagnostic::take_beside));
+                    if d.is_certain() {
+                        // It ended the check before anything was run, so an
+                        // arm that fails for want of that may be right.
+                        others.retain(|e| !e.is_unrun());
+                        beside.retain(|e| !e.is_unrun());
+                    }
+                    let told: Vec<&Diagnostic> = others.iter().chain(retries::told(&d)).collect();
+                    let beside = (self.decl.said_where).without_follow_ups(&told, beside);
                     out.push((item, d));
                     // The other bad branches of the case it failed in.
                     let mut seen: Vec<Span> = Vec::new();
-                    for d in self.attempt.branch_errors.take() {
+                    for d in others {
                         let at = d.labels.first().map(|l| l.span);
                         // The same error in another alternative of an
                         // or-pattern's arm is one error, in both.
@@ -5793,6 +5860,23 @@ impl Elaborator {
                             out.push((item, d));
                         }
                     }
+                    // Those of a try that was undone may be about what is
+                    // reported already, in other words.
+                    for d in beside {
+                        if out
+                            .iter_mut()
+                            .any(|(_, o)| same_in_another_alternative(o, &d))
+                        {
+                            continue;
+                        }
+                        let repeated = out.iter().skip(start).any(|(_, o)| {
+                            let first = o.detail.as_ref().and_then(|d| d.failed_first.as_ref());
+                            undo::same_place(first.unwrap_or(o), &d)
+                        });
+                        if !repeated {
+                            out.push((item, d));
+                        }
+                    }
                 }
             }
             out.extend(
@@ -5803,6 +5887,7 @@ impl Elaborator {
                     .map(|w| (item, w)),
             );
         }
+        self.decl.cases_followed.no_more_looks();
         if !deferred && bodies.len() < members.len() {
             return out;
         }
@@ -5812,7 +5897,9 @@ impl Elaborator {
         // what a dot call means: the kernel gets the groups the checked
         // bodies really make. One declaration stays one group with its
         // helpers.
-        let defined = if deferred {
+        let defined = if let Some(settled) = settled {
+            settled
+        } else if deferred {
             // Each member is final once stated, so a mutual group is
             // settled one member at a time. The deferral rule left out
             // everything `leave_stated` refuses but a statement that
@@ -8856,7 +8943,7 @@ impl FailedArms {
 fn branch_failed(cx: &Ctx, error: Diagnostic, failed: &mut Vec<Diagnostic>) -> Result<()> {
     if crate::undo::stops_arms(&error) || cx.g().machine.budget.exhausted().is_some() {
         cx.e.decl.failed_arms.borrow_mut().last = None;
-        return Err(error);
+        return Err(retries::stopped_beside(cx, error, std::mem::take(failed)));
     }
     {
         // The leaf's error with the arm's notes on it, as far as can be

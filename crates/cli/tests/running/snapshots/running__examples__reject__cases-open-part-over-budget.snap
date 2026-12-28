@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CASES-BUDGET] Error: a part of this proof stayed open, and then `cases` made more than 64 cases without closing them all
+    ╭─[ reject/cases-open-part-over-budget.sw:10:56 ]
+    │
+ 10 │     rule ys ∧ mix a b c d e f g = mix g f e d c b a := cases
+    │                                                        ──┬──  
+    │                                                          ╰──── this `cases`
+    │ 
+    │ Note 1: the open part: rule ys
+    │ 
+    │ Note 2: nothing proves `rule ys`: `rule` is a variable, so only a fact about `rule` can, and what is in scope is about another value, `before: rule xs`
+    │ 
+    │ Note 3: it is in the case a = False, b = False, c = False, d = False, e = False, f = False, g = False
+────╯

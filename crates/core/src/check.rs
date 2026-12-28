@@ -3380,21 +3380,31 @@ pub fn define_def(g: &mut Kernel, id: DefId, body: &Term) -> Result<()> {
 /// - Termination is decided for the whole group at once, from every call
 ///   between any two members.
 pub fn define_group(g: &mut Kernel, members: &[(DefId, Term)]) -> Result<()> {
-    in_kernel_modes(g, |g| install_group(g, members, false, admit_group))
+    in_kernel_modes(g, |g| install_group(g, members, false, false, admit_group))
+}
+
+/// [`define_group`], except that a refusal leaves every member as it was,
+/// pending, so that the caller can give it another body. What is accepted is
+/// the same.
+pub fn define_group_or_leave(g: &mut Kernel, members: &[(DefId, Term)]) -> Result<()> {
+    in_kernel_modes(g, |g| install_group(g, members, false, true, admit_group))
 }
 
 /// [`define_group`] with `bodies` deciding the bodies to install (`trusted`
 /// when they come from a cache replay): the
 /// checked ones ([`admit_group`]), or for the check cache the trusted ones
-/// ([`admit_trusted_group`]). Everything else a final definition records
-/// (its arity, group, transparency set, `lift_leaf`, `recursive`) is worked
+/// ([`admit_trusted_group`]). A refusal with `leave`, as of every trusted
+/// group, leaves the members as they were. Everything else a final definition
+/// records (its arity, group, transparency set, `lift_leaf`, `recursive`) is worked
 /// out here, the same either way.
 fn install_group(
     g: &mut Kernel,
     members: &[(DefId, Term)],
     trusted: bool,
+    leave: bool,
     bodies: impl FnOnce(&Ev, &[(DefId, Term)]) -> Result<Vec<Term>>,
 ) -> Result<()> {
+    let leave = leave || trusted;
     // Refused before anything changes: an empty group, or an id that isn't
     // a definition at all.
     if members.is_empty() {
@@ -3410,30 +3420,41 @@ fn install_group(
         ));
     }
     let ids: Rc<[DefId]> = members.iter().map(|(id, _)| *id).collect();
-    // What a refusal of a trusted group puts back. Taken before anything
+    // What a refusal that leaves the group puts back. Taken before anything
     // changes, so a member listed twice gets the same record twice.
-    let before: Vec<_> = if trusted {
-        ids.iter()
-            .map(|id| {
-                let def = g.env.def(*id);
-                (*id, def.arity, def.group.clone(), def.transparent.clone())
-            })
-            .collect()
-    } else {
-        Vec::new()
+    let before: Vec<_> = match leave {
+        true => ids.iter().map(|id| g.env.def(*id).clone()).collect(),
+        false => Vec::new(),
+    };
+    let put_back = |g: &mut Kernel| {
+        for (id, before) in ids.iter().zip(&before) {
+            let def = &mut g.env.defs_mut()[id.0];
+            // The recording of what was read goes on.
+            let read = def.read.get();
+            *def = before.clone();
+            def.read.set(read);
+            // Nothing was derived from the refused body either.
+            #[cfg(feature = "reference")]
+            if before.state == State::Pending {
+                let (key, caches) = (crate::globals::HashKey::Def(*id), &g.caches);
+                assert!(
+                    !caches.hashes.borrow().contains_key(&key)
+                        && !caches.proofless.borrow().contains_key(&key)
+                        && !(caches.reliance.borrow())
+                            .contains_key(&crate::assumption::Decl::Def(*id)),
+                    "internal error: something is kept of `{}`, which is pending",
+                    before.name
+                );
+            }
+        }
     };
     // From here on, a refusal leaves every member that was pending failed,
-    // except for a trusted group (a cache replay), which leaves every
-    // member as it was: the caller then elaborates and checks the members
-    // itself, on a kernel where the replay changed nothing.
+    // unless it is to leave every member as it was: a trusted group's (a
+    // cache replay) caller then elaborates and checks the members itself, on
+    // a kernel where the replay changed nothing.
     let fail = |g: &mut Kernel, e: Diagnostic| {
-        if trusted {
-            for (id, arity, group, transparent) in &before {
-                let def = &mut g.env.defs_mut()[id.0];
-                def.arity = *arity;
-                def.group.clone_from(group);
-                def.transparent = transparent.clone();
-            }
+        if leave {
+            put_back(g);
         } else {
             for id in ids.iter() {
                 let def = &mut g.env.defs_mut()[id.0];
@@ -3506,6 +3527,10 @@ fn install_group(
             {
                 // Refused whole, as if admission had failed: no member
                 // stays installed with marks the validator couldn't check.
+                if leave {
+                    put_back(g);
+                    return Err(e);
+                }
                 for id in ids.iter() {
                     let def = &mut g.env.defs_mut()[id.0];
                     def.state = State::Failed;
@@ -5051,7 +5076,7 @@ fn admit_stated_marked(
 /// members elaborated and checked instead (SW-6416).
 pub fn admit_trusted_group(g: &mut Kernel, members: &[(DefId, Term)]) -> Result<()> {
     in_kernel_modes(g, |g| {
-        install_group(g, members, true, |g, members| {
+        install_group(g, members, true, true, |g, members| {
             let ids: Vec<DefId> = members.iter().map(|(id, _)| *id).collect();
             let mut bodies = Vec::with_capacity(members.len());
             for (id, body) in members {
@@ -5246,7 +5271,8 @@ pub fn fail_admitted(g: &mut Kernel, id: DefId) {
 }
 
 /// Marks every pending declaration failed. For an elaborator that gives up
-/// on a declaration before submitting its body or constructors: failing is
+/// on a declaration before submitting its body or constructors, or after a
+/// refusal that left it pending ([`define_group_or_leave`]): failing is
 /// always safe, and it stops later declarations tripping over a pending one.
 pub fn abandon_pending(g: &mut Kernel) {
     in_kernel_modes(g, |g| {

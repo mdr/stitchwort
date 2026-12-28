@@ -1,0 +1,48 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[L-UNUSED-ABILITY] Hint: `Client` is declared but never performed
+    ╭─[ reject/law-for-a-loop-of-ones-own.sw:37:32 ]
+    │
+ 37 │ def noteAll (jobs: List Job): {Client, Clock, Sql Shop, Fail} () := each jobs note
+    │                                ───┬──  
+    │                                   ╰──── nothing here performs `Client`
+    │ 
+    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+────╯
+[L-UNUSED-ABILITY] Hint: `Clock` is declared but never performed
+    ╭─[ reject/law-for-a-loop-of-ones-own.sw:37:40 ]
+    │
+ 37 │ def noteAll (jobs: List Job): {Client, Clock, Sql Shop, Fail} () := each jobs note
+    │                                        ──┬──  
+    │                                          ╰──── nothing here performs `Clock`
+    │ 
+    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/law-for-a-loop-of-ones-own.sw:43:3 ]
+    │
+ 43 │   eachSteps _ _ (job => noteSteps job)
+    │   ─────────────────┬─────────────────  
+    │                    ╰─────────────────── expected `Sql.WorkerSteps rule (_ => noteAll jobs)`, but this has type `Sql.WorkerSteps rule (_ => each _jobs _act)`
+    │ 
+    │ Note 1: `_jobs` is this call's `_` for `jobs`, not worked out
+    │ 
+    │ Note 2: `_act` is this call's `_` for `act`, not worked out
+    │ 
+    │ Note 3: `each jobs note` is written for `{Fail, Sql Shop}`, and the expected type has it moved to `{Fail, Clock, Client, Sql Shop}`, which isn't printed; the found type is about a program that isn't moved. It has the abilities of `note`, which is given by its name: write the lambda `job => note job` in its place, and nothing is moved, or prove the fact at `{Fail, Sql Shop}`, where such a law fits it, and carry it over to `{Fail, Clock, Client, Sql Shop}`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/law-for-a-loop-of-ones-own.sw:51:3 ]
+    │
+ 51 │   eachSteps _ _ (job => noteSteps job)
+    │   ─────────────────┬─────────────────  
+    │                    ╰─────────────────── expected `Sql.WorkerSteps rule (_ => noteStored jobs)`, but this has type `Sql.WorkerSteps rule (_ => each _jobs _act)`
+    │ 
+    │ Note 1: `_jobs` is this call's `_` for `jobs`, not worked out
+    │ 
+    │ Note 2: `_act` is this call's `_` for `act`, not worked out
+    │ 
+    │ Note 3: `noteStored jobs` is written for `{Fail, Sql Shop}`, and the expected type has it moved to `{Fail, Clock, Client, Sql Shop}`, which isn't printed; the found type is about a program that isn't moved. Name `{Fail, Clock, Client, Sql Shop}` in the program's own type, and in its body write the lambda `job => note job` in place of `note`, and nothing is moved, or prove the fact at `{Fail, Sql Shop}`, where such a law fits it, and carry it over to `{Fail, Clock, Client, Sql Shop}`
+────╯

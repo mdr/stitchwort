@@ -1,0 +1,9 @@
+import Std (Bool, List, Nat)
+
+--| Zero, found by two to the `n` additions.
+def slowZero (n: Nat) (b: Bool): Nat := match n with
+  | 0 => 0
+  | Succ m => slowZero m b + slowZero m (!b)
+
+theorem inTheGoal (rule: List Nat → Prop) (xs ys: List Nat) (before: rule xs) (b: Bool):
+    rule ys ∧ (if b then slowZero DOUBLINGS b else 0) = 0 := cases

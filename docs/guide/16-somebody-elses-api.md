@@ -577,7 +577,7 @@ At a write, the fact about it does the work. `(settles order Unsure None).step` 
 
 `answeredSteps`, in the file, takes the answer the same way. Where the API answered with a payment, it names the two things that `hear` decides by, the order's number and the payment's status, and `cases about, status then …` gives the same line to each case that writes.
 
-`round` reads the orders that wait, and goes over them. `Sql.WorkerSteps.filterMap` is the law for such a loop: if what is done with any one order keeps the rule, the loop does. There is one for `map` and for `forEach` too, and `Sql.WorkerSteps.bind` joins two parts that each have a proof. Give a loop a lambda, `orders.forEach (order => note order)`. Where `note` only uses the database, `orders.forEach note` runs the same, but the whole loop then has `note`'s abilities and not the worker's, and the law doesn't fit it.
+`round` reads the orders that wait, and goes over them. `Sql.WorkerSteps.filterMap` is the law for such a loop: if what is done with any one order keeps the rule, the loop does. There is one for `map` and for `forEach` too, and `Sql.WorkerSteps.bind` joins two parts that each have a proof. They fit `orders.forEach (order => note order)` and `orders.forEach note` alike, also where `note` only uses the database and the worker does more.
 
 `roundKeepsPaid` says it with chapter 15's `Sql.keeps`: others may write between any two steps of the round, if what they write keeps the rule too.
 

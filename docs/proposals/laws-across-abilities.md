@@ -360,8 +360,9 @@ try the siblings there in the same way.
 **A loop over a named function** is the same thing once more.
 `jobs.forEach note`, with a `note` that only uses the database, is a loop in
 `note`'s row that is moved as a whole; `jobs.forEach (job => note job)` is a
-loop in the program's row. The laws are about the second, and their docs and
-chapter 16 now say to write it.
+loop in the program's row. The laws are about the second. Since SW-8873 they can
+be used for the first too: the compiler moves the loop by a proved equation where
+a law doesn't fit ([SW-8873-moved-loops.md](../reviews/SW-8873-moved-loops.md)).
 
 ## 10. One law of each kind (SW-8783)
 

@@ -447,6 +447,23 @@ impl Def {
     pub fn set_arity_unchecked_for_tests(&mut self, arity: usize) {
         self.arity = arity;
     }
+
+    /// What submitting a group writes in a member, shown: for tests that a
+    /// refusal put it back.
+    #[cfg(feature = "test-bypass")]
+    pub fn admission_for_tests(&self) -> String {
+        format!(
+            "{:?}, body {}, arity {}, group {:?}, transparent {:?}, lift {} {}, recursive {}",
+            self.state,
+            self.body.is_some(),
+            self.arity,
+            self.group,
+            self.transparent,
+            self.lift_leaf,
+            self.bare_lift_leaf,
+            self.recursive,
+        )
+    }
 }
 
 /// A decision procedure for an exported function's proof parameter `param`,

@@ -181,6 +181,43 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 27 Dec 2026
 
+### `cases` looks inside calls before it splits an unknown program again (SW-8870)
+
+Steps of the checker, measured (`check --timings=all`, `STITCHWORT_TRACE_CASES`).
+
+- **Problem:** `shownReads := rule => cases` in the guide's `pottery.sw` took 62.7 M steps. Three
+  tries (`∨` first, the same under binders, `last, closing`) each took all their 20 M, and the
+  fourth, which looks inside calls, closed the goal in 1.65 M. The three had split the call of the
+  handler as data and then, up to 29 times on the way to one case, what was left of it
+  (`rest y = Call o rest`), which has no end. The second such split came after 1.0 to 3.2 M steps.
+- **Change:** where the first try would make a second such split, it stops, and the try that looks
+  inside calls is made at once, in at most 5 M steps, apart from the declaration's. If that fails,
+  every try is made as before, the first from the start and with all its steps.
+- **Why not only stop:** `alwaysNought` in `cases-unknown-program.sw` is closed by a try that goes
+  on past the second split, so a rule that ended tries there would refuse it.
+- **A proof found another way** can be one that the theorem fails with: the kernel refuses the type
+  of a split (`noughtInside`, same file), or `t` calls the theorem itself where the other try never
+  needed `t` (`itself`). So a theorem that fails after a look closed a `cases` is checked again
+  without looks, with all its steps (`no_early_looks` in the retry counts). Looks are made only in a
+  theorem in no group with others, which can be checked again whole.
+- **Measured**, before and after:
+
+  | Proof | Before | After |
+  |---|---:|---:|
+  | `pottery.sw`, `shownReads` | 62.65 M | 3.38 M |
+  | `cases-looks-inside-early.sw`, `shownReads` | 62.10 M | 3.33 M |
+  | `cases-no-operations-left.sw`, `refusedAsCallerRefuses` | 33.31 M | 3.63 M |
+  | `cases-inside-a-helper.sw`, `onlyNoToken` | 27.73 M | 0.86 M |
+  | `cases-inside-a-helper.sw`, `onlyUnknownToken` | 28.58 M | 0.85 M |
+  | `cases-inside-a-helper.sw`, `refusedAsVersionOfRefuses` | 33.70 M | 38.97 M |
+
+  The last is a look that fails: 5 M steps of time, which don't count towards the declaration's
+  limit. A theorem that fails both ways takes the steps of both. Among the guide's services and the accepted
+  `cases-`, `sql-keeps` and `sql-steps` examples, 100 files, no other theorem met a second such
+  split, and no try that met one closed its goal.
+- **Not measured:** `tools/fmt`, AoC, the roguelike and the trials. `STITCHWORT_CASES_RESTS=count`
+  prints each try that met one and whether it closed its goal.
+
 ### The search for a law that fits asks first whether one can (SW-8866)
 
 Steps of the checker, measured.

@@ -127,16 +127,24 @@ pub(crate) enum Pool {
     Large,
     /// Those that go under a goal's binders before they split.
     Binders,
+    /// Those that look inside calls early.
+    Early,
 }
 
 /// How many [`Pool`]s there are.
-const POOLS: usize = 3;
+const POOLS: usize = 4;
 
 /// The evaluation steps that the tries of `cases` which split what a program
 /// tests whole ([`crate::cases`]) and fail may take between them in one
 /// attempt at a body: two that run out. The declaration's own limits don't
 /// count them. The tries of each [`Pool`] have as many again.
 pub(crate) const WHOLE_STEPS: u64 = 40_000_000;
+
+/// [`WHOLE_STEPS`], or the part of them that a run of `cases` in fewer or more
+/// has ([`crate::cases_says::of_the_last_tries`]).
+pub(crate) fn whole_steps() -> u64 {
+    crate::cases_says::of_the_last_tries(WHOLE_STEPS)
+}
 
 /// The evaluation steps taken so far, without those of [`uncounted`].
 pub(crate) fn taken(e: &crate::Elaborator) -> u64 {
@@ -186,6 +194,14 @@ pub(crate) fn count_again(e: &crate::Elaborator, since: u64) {
     let took = steps(e).saturating_sub(since).min(MOST_STEPS);
     let saved = &e.decl.known_arms.saved;
     saved.set(saved.get().saturating_add(took));
+}
+
+/// Leaves out all that was taken since [`taken`] was `before`, some of it left
+/// out already perhaps.
+pub(crate) fn leave_out_since(e: &crate::Elaborator, before: u64) {
+    let all = e.kernel.machine.budget.total_work();
+    let noted = &e.decl.known_arms.noted;
+    noted.set(all.saturating_sub(before));
 }
 
 struct FailedArm {
@@ -260,7 +276,7 @@ impl KnownArms {
 
     /// What is left of [`WHOLE_STEPS`].
     pub(crate) fn whole_left(&self) -> u64 {
-        WHOLE_STEPS.saturating_sub(self.whole.get())
+        whole_steps().saturating_sub(self.whole.get())
     }
 
     /// Takes `steps` from [`KnownArms::whole_left`]: those of such a try that

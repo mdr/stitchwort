@@ -1,0 +1,12 @@
+import Std (Option, Result, Text, Throw)
+
+type Refusal = | NoToken | UnknownToken
+
+def caller (header: Option Text): {Throw Refusal} Text :=
+  let Some ("Bearer " ++ token) := header else Throw.throw NoToken
+  if token == "s3cret" then "ada" else Throw.throw NoToken
+
+theorem onlyNoToken ∀ (header: Option Text) (refusal: Refusal)
+    (turnedAway: Throw.toResult (() => caller header) = Err refusal):
+    refusal = NoToken :=
+  cases
