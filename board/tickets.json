@@ -94454,7 +94454,7 @@
     {
       "id": 8920,
       "title": "A wrong condition or guard hides the mistakes behind it: with if n.nope then n + \"a\" else nothing only the condition is told; a wrong guard hides its own arm and those after it",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -94462,7 +94462,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Found by task wrong-arms (SW-8914), 28 Dec: with mistakes in conditions and guards too, 40 % of the mistakes aren't told, against 15 % with mistakes in arms and branches only (SW-8899's compiler). SW-8899 did the like for the branches of an if. Also seen: definitions with errors often take twice or three times the steps since SW-8899, at worst 2,738 to 64,448.",
+      "body": "Found by task wrong-arms (SW-8914), 28 Dec: with mistakes in conditions and guards too, 40 % of the mistakes aren't told, against 15 % with mistakes in arms and branches only (SW-8899's compiler). SW-8899 did the like for the branches of an if. Also seen: definitions with errors often take twice or three times the steps since SW-8899, at worst 2,738 to 64,448.\n\nLane started 04:54 28 Dec with SW-8924 and SW-8925, Opus, est. 90 min",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -94518,7 +94518,7 @@
     {
       "id": 8924,
       "title": "into CALL (v => v.nosuch 1), the call not judged: still E-ABILITY about the lambda, where the judged form says the type has no field nosuch",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -94534,7 +94534,7 @@
     {
       "id": 8925,
       "title": "Of the rules by which an arm known to fail isn't checked again (known_arms.rs), 'by searches' is almost never met: once in 535 failing programs, AoC, fmt and the roguelike; take it out, or write the program it is for",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
