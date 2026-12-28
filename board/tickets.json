@@ -1,5 +1,5 @@
 {
-  "next": 8931,
+  "next": 8932,
   "tickets": [
     {
       "id": 47,
@@ -94652,6 +94652,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8916's lane, 28 Dec, on a loaded machine. See where the time goes: probably the whole library is loaded. The tests are with SW-8867's lane.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8931,
+      "title": "Check the old open bugs against the newest compiler: which are gone, which are real, which are cheap to mend",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "28 Dec: 285 open tickets are bugs, the oldest from early November; on 17 Dec four of a handful of old tickets proved moot. Report: docs/reviews/SW-8931-old-bugs.md. Closing them is the orchestrator's.\n\nLane started 05:44 28 Dec, Opus, est. 90 min",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
