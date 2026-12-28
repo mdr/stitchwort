@@ -4436,12 +4436,20 @@ impl Elaborator {
     /// decide), with what the first attempt left for the messages; the goals
     /// and the types noted for the editor are the second's, as in
     /// [`Self::settle_retried`].
+    ///
+    /// There is no second attempt where it would only fail again (SW-8883):
+    /// where nothing that the first one failed for would be settled or
+    /// restated as something else ([`Restating`],
+    /// `Decl::proposition_differs`), and the first left nothing for a second
+    /// to begin with ([`Self::left_for_attempts`]).
     fn propositions_retried<T>(
         &mut self,
         mut attempt: impl FnMut(&mut Self) -> Result<T>,
     ) -> Result<T> {
         let outer_on = self.decl.settle_propositions.replace(false);
         let outer_waited = self.decl.proposition_waited.replace(false);
+        let outer_differs = self.decl.proposition_differs.replace(false);
+        let before = (known_arms::steps(self), self.left_for_attempts());
         let warnings = self.unit.warnings.len();
         let lambda_warnings = self.attempt.lambda_warnings.borrow().len();
         let branch_errors = self.attempt.branch_errors.borrow().len();
@@ -4451,6 +4459,7 @@ impl Elaborator {
         );
         let first = attempt(self);
         let waited = self.decl.proposition_waited.replace(outer_waited);
+        let differs = self.decl.proposition_differs.replace(outer_differs);
         let first_error = match first {
             Err(e) if waited && !undo::fatal(&e) && e.code != goals::UNFINISHED => e,
             first => {
@@ -4458,6 +4467,11 @@ impl Elaborator {
                 return first;
             }
         };
+        if !differs && before.1 == self.left_for_attempts() {
+            self.decl.settle_propositions.set(outer_on);
+            known_arms::count_again(self, before.0);
+            return Err(first_error);
+        }
         // Pending since `attempt`'s first `clear_metas`, so all its own.
         self.drop_goals_since(0);
         self.drop_local_types_since(0);
@@ -4479,6 +4493,7 @@ impl Elaborator {
         let again = fired.finish(again);
         self.decl.settle_propositions.set(outer_on);
         self.decl.proposition_waited.set(outer_waited);
+        self.decl.proposition_differs.set(outer_differs);
         match again {
             // Settled, `most ≤ 100000` is `300000 ≤ 100000`: that it is false
             // says more than that it couldn't be decided.
@@ -4502,6 +4517,17 @@ impl Elaborator {
             }
             again => again,
         }
+    }
+
+    /// How much there is of what one attempt at a body leaves for the next one
+    /// to begin with: helpers admitted, facts it may build, and further tries that
+    /// ran out of the steps they were allowed, which grow.
+    fn left_for_attempts(&self) -> (usize, usize, u64) {
+        (
+            self.decl.preadmitted.borrow().len(),
+            self.decl.builds.borrow().allowed.len(),
+            self.decl.further.times_ran_out(),
+        )
     }
 
     /// Runs `attempt`, the elaboration of a body, with variables a call's
@@ -10595,6 +10621,11 @@ fn check_case_tree(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> {
 struct CheckedBranches {
     out: Vec<Branch>,
     failed: Vec<Diagnostic>,
+    /// Whether the first to fail does so in a body's second attempt too
+    /// ([`Restating::note`]), and whether something was noted before them all
+    /// that may be another there.
+    fails_in_both: bool,
+    before: Option<bool>,
 }
 
 /// [`check_case_tree`]'s term, once every branch is checked.
@@ -10607,7 +10638,15 @@ fn branches_checked(
     d: DataId,
     checked: Box<CheckedBranches>,
 ) -> Result<Term> {
-    let CheckedBranches { out, failed } = *checked;
+    let CheckedBranches {
+        out,
+        failed,
+        fails_in_both,
+        before,
+    } = *checked;
+    if fails_in_both && let Some(before) = before {
+        cx.e.decl.proposition_differs.set(before);
+    }
     report_failed_branches(cx, failed)?;
     Ok(Term::Loc(
         span,
@@ -10754,6 +10793,59 @@ struct OpenBranch<'e> {
     saved_values: check::Values,
     saved_split: arm_display::SplitGuard<'e>,
     goal: Value,
+    restating: Restating,
+}
+
+/// What is known, while a branch is checked in a body's first attempt, of
+/// whether the attempt with propositions restated would fail too
+/// ([`Elaborator::propositions_retried`]). [`state::Decl::proposition_differs`]
+/// is of the branch alone meanwhile.
+struct Restating {
+    /// Whether the branch would have a hypothesis that says something else
+    /// ([`check::Ctx::restate`]).
+    restated: bool,
+    /// Where the branch is a proof, of a named proposition's `match`, and
+    /// nothing around it waits for anything, how many helpers were drafted when
+    /// it began. What is found of it is then its own: no other branch can
+    /// change it, nor be changed by it.
+    alone: Option<usize>,
+    /// What was noted before the branch, and in those before it.
+    differs: bool,
+}
+
+impl Restating {
+    /// The branch is checked, with `result`.
+    ///
+    /// A restated one that passes with nothing left open may have another
+    /// proof in the second attempt, or none, but what failed elsewhere fails
+    /// the same. And if the first branch to fail would be the same in both,
+    /// the `match` fails in both with its error, whatever comes of the others.
+    /// Only in the first of the two checks ([`further`]): the second reads
+    /// the errors of all.
+    fn note(self, cx: &Ctx, result: &Result<Term>, checked: &mut CheckedBranches) {
+        let decl = &cx.e.decl;
+        if decl.settle_propositions.get() {
+            decl.proposition_differs.set(self.differs);
+            return;
+        }
+        let passed = || {
+            result.is_ok()
+                && self.alone == Some(cx.e.attempt.drafts.borrow().len())
+                && known_arms::nothing_open(cx)
+        };
+        let own = decl.proposition_differs.get() || (self.restated && !passed());
+        checked.before.get_or_insert(self.differs);
+        if let Err(e) = result
+            && checked.failed.is_empty()
+            && !own
+            && self.alone.is_some()
+            && decl.further.check() == further::Check::First
+            && !undo::fatal(e)
+        {
+            checked.fails_in_both = true;
+        }
+        decl.proposition_differs.set(own || self.differs);
+    }
 }
 
 /// Opens constructor `c`'s branch of a [`Tree::Case`]: binds its fields and
@@ -10801,7 +10893,10 @@ fn enter_branch<'e>(
     let refined = cx.refined(x, &value, split_goal)?;
     let goal = refined.goal.clone();
     let saved_values = cx.narrow_refined(refined);
-    cx.restate(x)?;
+    let restated = cx.restate(x)?;
+    let stated = !cx.e.decl.settle_propositions.get() && cx.stated.iter().any(|s| s.matched == x);
+    let alone = (stated && known_arms::nothing_open(cx) && matching::proves(cx, &goal))
+        .then(|| cx.e.attempt.drafts.borrow().len());
     let mut field_env = params.to_vec();
     for ((_, field_ty), (name, field)) in ctor.fields.iter().zip(names.iter().zip(&fields)) {
         let ty = eval(&g, &field_env, field_ty)?;
@@ -10810,12 +10905,19 @@ fn enter_branch<'e>(
     }
     cx.e.decl.leaf_log.borrow_mut().path.push(c as u32);
     let saved_split = arm_display::enter_split(cx, split_start, x, &value, base);
+    // Last, as only a branch that is entered puts it back.
+    let restating = Restating {
+        restated,
+        alone,
+        differs: cx.e.decl.proposition_differs.replace(false),
+    };
     Ok(Some(Box::new(OpenBranch {
         names,
         mark,
         saved_values,
         saved_split,
         goal,
+        restating,
     })))
 }
 
@@ -10862,7 +10964,9 @@ fn leave_branch(
         saved_values,
         saved_split,
         goal: _,
+        restating,
     } = *entry;
+    restating.note(cx, &result, checked);
     drop(saved_split);
     cx.e.decl.leaf_log.borrow_mut().path.pop();
     cx.reset(mark);

@@ -1,5 +1,9 @@
 use super::*;
 
+/// The steps in which [`Ctx::restating_differs`] is found out: many times what
+/// comparing a test with itself takes.
+const RESTATING_STEPS: u64 = 100_000;
+
 /// A context kept past its use, to show something of it later: its
 /// variables, their names and the statement.
 pub(crate) struct KeptCtx {
@@ -467,13 +471,16 @@ impl<'e> Ctx<'e> {
     /// Only in a body's second attempt
     /// (`Elaborator::propositions_retried`), so a `match` that checks with
     /// the equation keeps it.
-    pub(crate) fn restate(&mut self, x: usize) -> Result<()> {
+    ///
+    /// Gives whether the second attempt would give `h` another type, where this
+    /// is the first.
+    pub(crate) fn restate(&mut self, x: usize) -> Result<bool> {
         let Some(s) = self.stated.iter().rev().find(|s| s.matched == x) else {
-            return Ok(());
+            return Ok(false);
         };
         if !self.e.decl.settle_propositions.get() {
             self.e.decl.proposition_waited.set(true);
-            return Ok(());
+            return Ok(self.restating_differs(s));
         }
         let (equation, g, level) = (s.equation, self.g(), self.level());
         let prop = self.eval(&s.prop.shift(&g, level - s.base, 0)?)?;
@@ -487,7 +494,22 @@ impl<'e> Ctx<'e> {
             }
             self.change_wholesale();
         }
-        Ok(())
+        Ok(false)
+    }
+
+    /// Whether [`Ctx::restate`] would give the equation of `s` another type in
+    /// the second attempt, or that isn't found out in a few steps.
+    fn restating_differs(&self, s: &super::Stated) -> bool {
+        let (g, level) = (self.g(), self.level());
+        let of = &self.types[s.equation];
+        let same = crate::cases_failed::aside_within(self, RESTATING_STEPS, || {
+            let prop = self.eval(&s.prop.shift(&g, level - s.base, 0)?)?;
+            Ok(Some(
+                !stitchwort_core::value::conv(&g, level, of, &prop)?
+                    || stitchwort_core::value::alike_values(of, &prop),
+            ))
+        });
+        same != Some(true)
     }
 
     /// Binds variable 0, hidden, with the closed type `ty`, which holds no

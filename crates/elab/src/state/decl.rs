@@ -195,6 +195,9 @@ pub(crate) struct Decl {
     /// in the body attempt being elaborated, also in parts of it later
     /// undone.
     pub(crate) proposition_waited: Cell<bool>,
+    /// Whether settling them, or restating a proposition, would have changed
+    /// anything in that attempt, or that wasn't found out.
+    pub(crate) proposition_differs: Cell<bool>,
     /// Above zero while an application is elaborated again after its
     /// result type, compared with its expected type by the arguments of the
     /// two calls (the plain comparison having failed), was used first and
@@ -778,6 +781,7 @@ impl Decl {
             variable_plans,
             settle_propositions,
             proposition_waited,
+            proposition_differs,
             no_argument_propagation,
             no_holding,
             holes_by_arguments,
@@ -896,6 +900,7 @@ impl Decl {
             ("variable_plans", variable_plans.get() == 0),
             ("settle_propositions", !settle_propositions.get()),
             ("proposition_waited", !proposition_waited.get()),
+            ("proposition_differs", !proposition_differs.get()),
             (
                 "no_argument_propagation",
                 no_argument_propagation.get() == 0,

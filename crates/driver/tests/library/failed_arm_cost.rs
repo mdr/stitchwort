@@ -49,6 +49,14 @@ const STALE_TEST: [&str; 2] = ["pieces > row.pieces + 1", "pieces > row.pieces"]
 /// the declaration was checked a second time though nothing in it asked for it.
 const STALE_LIMIT: u64 = 25_000_000;
 
+/// The same with a named test of `most` after the wrong one.
+const NAMED: &str = include_str!("failed_arm_cost/named.sw");
+
+/// The most steps that change may add there: 23 M after SW-8883, 49 M before,
+/// when the declaration was checked a second time with `pieces ≥ most` restated,
+/// though the arms fail for the test before it.
+const NAMED_LIMIT: u64 = 35_000_000;
+
 /// A session with the whole library loaded: only the steps of the programs
 /// here are bounded, so no load may have a library file's in it, whose number
 /// depends on whether the tests' cache had the file.
@@ -131,6 +139,16 @@ fn a_match_on_a_test_since_changed_is_refused_in_one_check() {
     assert!(
         added < STALE_LIMIT,
         "the change adds {added} steps to {right}, over {STALE_LIMIT} (45 M before SW-8809)"
+    );
+}
+
+#[test]
+fn a_named_test_after_the_wrong_one_is_no_reason_to_check_again() {
+    let (right, added, errors) = cost(NAMED, STALE_TEST);
+    assert_eq!(errors, ["E-TYPE-MISMATCH: type mismatch"]);
+    assert!(
+        added < NAMED_LIMIT,
+        "the change adds {added} steps to {right}, over {NAMED_LIMIT} (49 M before SW-8883)"
     );
 }
 

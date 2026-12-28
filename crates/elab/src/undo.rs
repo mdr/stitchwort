@@ -225,6 +225,7 @@ pub(crate) struct LeftForRetries {
     holes_retry_skipped: bool,
     variable_plans: usize,
     proposition_waited: bool,
+    proposition_differs: bool,
     equation_wanted: Vec<Span>,
     outer_rows: crate::effects::OuterRows,
     moved_open: Option<Vec<crate::effects::RowSeed>>,
@@ -233,6 +234,7 @@ pub(crate) struct LeftForRetries {
     rewrites: crate::rewrite::SecondTries,
     hole_log: Option<usize>,
     unfold_kept: u64,
+    unfold_kept_late: u64,
 }
 
 impl LeftForRetries {
@@ -244,6 +246,7 @@ impl LeftForRetries {
             holes_retry_skipped: decl.holes_retry_skipped.get(),
             variable_plans: decl.variable_plans.get(),
             proposition_waited: decl.proposition_waited.get(),
+            proposition_differs: decl.proposition_differs.get(),
             equation_wanted: decl.equation_wanted.borrow().clone(),
             outer_rows: decl.outer_rows.get(),
             moved_open: decl.moved_open.borrow().clone(),
@@ -252,6 +255,7 @@ impl LeftForRetries {
             rewrites: decl.rewrite_places.borrow().second_tries(),
             hole_log: decl.hole_log.borrow().as_ref().map(Vec::len),
             unfold_kept: crate::unfold_path::kept(),
+            unfold_kept_late: crate::unfold_path::kept_late(),
         }
     }
 
@@ -264,6 +268,7 @@ impl LeftForRetries {
         decl.holes_retry_skipped.set(self.holes_retry_skipped);
         decl.variable_plans.set(self.variable_plans);
         decl.proposition_waited.set(self.proposition_waited);
+        decl.proposition_differs.set(self.proposition_differs);
         decl.equation_wanted.replace(self.equation_wanted);
         decl.outer_rows.set(self.outer_rows);
         decl.moved_open.replace(self.moved_open);
@@ -274,6 +279,7 @@ impl LeftForRetries {
             log.truncate(before);
         }
         crate::unfold_path::put_back_kept(self.unfold_kept);
+        crate::unfold_path::put_back_kept_late(self.unfold_kept_late);
     }
 }
 
@@ -1030,10 +1036,13 @@ mod tests {
         decl.holes_rescued.set(1);
         let kept = crate::unfold_path::kept();
         crate::unfold_path::note_kept();
+        let kept_late = crate::unfold_path::kept_late();
+        crate::unfold_path::count_late(1);
         left.put_back(&cx);
         assert_eq!(decl.lambda_waits.get(), LambdaWaits::Allowed);
         assert_eq!(decl.holes_rescued.get(), 0);
         assert_eq!(crate::unfold_path::kept(), kept);
+        assert_eq!(crate::unfold_path::kept_late(), kept_late);
         // What the program put off itself stays.
         assert!(LambdaWaits::put_off(&cx));
         LeftForRetries::note(&cx).put_back(&cx);

@@ -1653,3 +1653,50 @@ None is told twice.
   value is right.
 - *A body with a syntax error*, and statements, aren't checked the last time.
 - *An `if` checked with the last look's steps used up* tells its first branch only.
+
+## 25. A `match` on the wrong query, with a large goal (27 December 2026)
+
+SW-8883. A proof about a service matches on one query where the handler asks another
+(`movedKeeps`, trial 18's C1). Each way of checking it fails, but the check went on: stopped
+at 332 s and 2,000 M steps in one run, over 600 s and 4,000 M in the trial. It ends by itself
+now, with its errors at the arms: 136 s and 1,500 M steps for the theorem [measured, on a busy
+machine].
+
+**What the time went on.** Three things, each a multiple of the one before.
+
+- *Arms weren't remembered.* Known arms (SW-8326, the cure for 2ⁿ checks under `n` nested `match`es)
+  compare a goal by its term, up to 200,000 nodes. This goal has 629,440, as the program after four
+  queries is written out in it. So no slow arm was kept and each level doubled the work.
+- *Nor were they with the partial unfold off.* The way without it checked every arm again, though most
+  had kept nothing of a partial unfold and were asked the same.
+- *The whole body was checked twice*, the second time with named conditions restated. The one that
+  would be restated, `… ≥ mostToCome`, is in an arm after the wrong `match`, which fails already.
+
+**What is built.** Nothing is skipped for a message, a code or a name.
+
+- An arm with a goal of up to 1,000,000 nodes is kept, if checking it took at least twice the steps of
+  reading that. All the arms kept hold 8,000,000 nodes at most between them, their hypotheses
+  included and equal goals counted once; past that the oldest go.
+- An arm that kept nothing of a partial unfold is known with that search off too. It counts the same
+  thing as `unfold_path::retried`, which already tries no second way where nothing was kept.
+- The body isn't checked again with its propositions settled if what failed can't differ then. A
+  proposition counts unless it is restated the same; or its arm is a proof that passed, with nothing
+  open around it; or the first arm of the `match` around it to fail does so with no such proposition
+  in it, as the `match` then fails in both. Nor may the first check have left the second a helper,
+  a fact it may build, or a further try that ran out of steps.
+
+**What reads a failure that is skipped.** An arm answered from memory fails only where its failure is
+undone, as before; its last way is still checked in full, for the error and the helpers drafted. The
+notes it left are given again, now with whether it had a proposition that differs. In the second of the
+two checks with tactics trying further (`further.rs`) the errors of all arms are read, so there
+the rule about the first arm to fail isn't used.
+
+**What is left** in those 136 s: the first way, and the last way of each `match` in full, of which
+about half is comparing at the failing arms and about a quarter wording which case an arm is in
+(`arm_display::case_note`), a note worked out for every way and mostly thrown away.
+
+**The shadow** ([the patch](../reviews/SW-8883-shadow.patch.txt)) only counts what would be skipped, and
+checks it all the same. Nothing it would have skipped passed: in the 1,429 accept examples, the
+library and trials 14 and 15, where nothing was skipped at all, so they say little; and in 392 reject
+examples with a `match`, 40 examples with two arms swapped, and trial 14 with a wrong test in one
+proof, where a few arms and bodies were.
