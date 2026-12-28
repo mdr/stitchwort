@@ -1249,10 +1249,90 @@ impl Drop for Group {
 /// `run --js` killed with `SIGKILL`, which it can't act on, takes Node with
 /// it, though the program computes without a pause. Node has the other end
 /// of standard output, so that ends when Node does. (SW-7664: Node ran on
-/// for good.)
+/// for good.) And Node removes the folder that `stitchwort` had made for the
+/// run (SW-9001: it stayed).
 #[cfg(unix)]
 #[test]
 fn node_ends_when_a_js_run_is_killed() {
+    let temporary = Temporary::new("killed");
+    kill_a_js_run(&temporary.0, || {
+        assert_eq!(names(&temporary.0).len(), 1, "the run's folder");
+    });
+    assert_eq!(names(&temporary.0), Vec::<String>::new());
+}
+
+/// Node removes that folder alone: not a folder, or what a link leads to,
+/// that has come to be at its path, though it holds files of the same names.
+#[cfg(unix)]
+#[test]
+fn a_killed_js_run_leaves_a_folder_that_is_not_its_own() {
+    for link in [false, true] {
+        let temporary = Temporary::new(if link { "killed-link" } else { "killed-folder" });
+        let other = temporary.0.join("other");
+        kill_a_js_run(&temporary.0, || {
+            let made = temporary.0.join(&names(&temporary.0)[0]);
+            let files = names(&made);
+            assert!(files.contains(&"program.mjs".to_string()), "{files:?}");
+            std::fs::rename(&made, temporary.0.join("moved")).unwrap();
+            std::fs::create_dir(&other).unwrap();
+            for name in ["program.mjs", "run.mjs", "error.txt"] {
+                std::fs::write(other.join(name), "somebody else's").unwrap();
+            }
+            if link {
+                std::os::unix::fs::symlink(&other, &made).unwrap();
+            } else {
+                std::fs::rename(&other, &made).unwrap();
+                std::os::unix::fs::symlink(&made, &other).unwrap();
+            }
+        });
+        assert_eq!(
+            names(&other),
+            ["error.txt", "program.mjs", "run.mjs"],
+            "a link: {link}"
+        );
+        assert_eq!(names(&temporary.0).len(), 3, "a link: {link}");
+    }
+}
+
+/// A fresh folder for the temporary files of one test's run, removed when
+/// this is dropped.
+#[cfg(unix)]
+struct Temporary(PathBuf);
+
+#[cfg(unix)]
+impl Temporary {
+    fn new(name: &str) -> Temporary {
+        let name = format!("run-js-{name}-{}", std::process::id());
+        let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("make the test's folder");
+        Temporary(dir)
+    }
+}
+
+#[cfg(unix)]
+impl Drop for Temporary {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// The names in `folder`, in order.
+#[cfg(unix)]
+fn names(folder: &Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(folder)
+        .expect("read the folder")
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    names
+}
+
+/// Runs a program that prints a line and then computes, with `run --js` and
+/// `temporary` for its temporary files; does `before` once it computes;
+/// kills `stitchwort`; and waits for Node to end, the line written out.
+#[cfg(unix)]
+fn kill_a_js_run(temporary: &Path, before: impl FnOnce()) {
     use std::os::unix::process::CommandExt;
     let path = source_file(
         "killed.sw",
@@ -1269,12 +1349,14 @@ fn node_ends_when_a_js_run_is_killed() {
         common::cli_with("run", &["--js"])
             .args(["--cache-dir", CACHE])
             .arg(&path)
+            .env("TMPDIR", temporary)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .process_group(0),
     ));
     run.wait_until_started();
+    before();
     let mut output = run.0.stdout.take().unwrap();
     let (send, ended) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
