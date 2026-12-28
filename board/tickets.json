@@ -1,5 +1,5 @@
 {
-  "next": 8973,
+  "next": 8974,
   "tickets": [
     {
       "id": 47,
@@ -51776,7 +51776,7 @@
     {
       "id": 6480,
       "title": "Conversion unfolds a big Nat literal into Succs: proving solvePart2Correct (aoc 2026 Day08 Proofs/Correct.sw, 1ce033643) directly from Parameters.farPasswordCorrect { p | first = p.first + 100000000000000 } gives E-RESOURCE ('recursed more deeply … while unfolding Parameters.length'); with a variable shift it checks at once. The literal should stay a numeral (AoC 2018 session)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -51784,7 +51784,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Still there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
+      "body": "Still there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\nGiven to Overmind's lane, 28 Dec 13:10 (branch lane/SW-6480, base batch-102).",
       "created": "2026-12-10",
       "updated": "2026-12-28",
       "commits": []
@@ -95438,6 +95438,22 @@
       ],
       "epic": "syntax-language",
       "body": "Left by SW-8964, 28 Dec: 2 of 34,298 random programs. The file is left unchanged.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8973,
+      "title": "stitchwort fmt: a multi-line text with ${...} in the middle of a declaration is printed as text that doesn't parse (found by the random test, which fails on it)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "fuzz::the_formatter_never_panics_and_is_idempotent, case 9607 in batch 101 and case 18635 in batch 102: 'expected ${, but reached the end of the declaration'. Batch 99 has it too; new examples only changed which programs the test draws. The program: scratchpad keep-fmt-text/whole.sw (a \"\"\" text with ${ x + 1 }, a carriage return and spaces, put into the middle of a name in a theorem's type). Small versions tried on 28 Dec don't show it, so shrink it first. The file is left unchanged.\n\nGiven to Overmind's lane, 28 Dec 13:10 (branch lane/SW-8973, base batch-102).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
