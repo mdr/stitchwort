@@ -1852,7 +1852,8 @@ weren't told. Each is looked at once with steps of its own, at most 5 million an
 
 **What is left.**
 
-- The steps grow as the square of the depth or a little more: a check inside is asked in a few modes.
+- From 8 levels to 16 the steps grow 4 to 5 times for `flatMap` and `foldLeft`, about the square of the
+  depth, but 9 times for `map`, about its cube. Why `map` is dearer wasn't looked into.
 - A *right* program whose lambdas perform takes four times the steps for each level: 3,158, 13,062 and
   55,199 at 1 to 3. Its retries fail with errors of abilities, which aren't kept.
 - Not looked at after an arm that ran out: the arms of a type with indices, those after a guard, and the
