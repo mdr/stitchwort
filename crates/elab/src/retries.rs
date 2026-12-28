@@ -348,6 +348,8 @@ pub(crate) fn stopped_beside(
 /// out and there are any, the first stays with it, to be reported in its place
 /// ([`report_first`]). Where `d` isn't to be told
 /// ([`stitchwort_syntax::Detail::untold`]), the first of them takes its place.
+// Depth: one level. Only an error for running out has a `failed_first`, and that
+// is one of the program's, which isn't such an error.
 pub(crate) fn take_beside(d: &mut Diagnostic) -> Vec<Diagnostic> {
     let mut beside = d.take_told_beside();
     if d.is_untold() && !beside.is_empty() {
