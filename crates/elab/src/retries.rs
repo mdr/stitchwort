@@ -275,7 +275,7 @@ thread_local! {
 /// same on every run. Not a deadline, which its host asked for and reports in
 /// its own words (`proof_time.rs`), nor a cancelled check, which reports
 /// nothing.
-fn said_beside(e: &Diagnostic) -> bool {
+pub(crate) fn said_beside(e: &Diagnostic) -> bool {
     matches!(
         e.kind,
         Kind::Resource(Limit::Work | Limit::Depth | Limit::Nesting | Limit::Size)

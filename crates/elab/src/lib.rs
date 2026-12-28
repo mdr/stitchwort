@@ -61,6 +61,7 @@ mod container_recursion;
 mod cost;
 pub use congruence::std_congruence_failures;
 pub use derive_index::made_with_a_type;
+mod arms_after_stop;
 mod arrow_forall;
 #[cfg(test)]
 mod body_reads_tests;
@@ -10615,9 +10616,39 @@ fn check_case_tree(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> {
             }
             _ => check_tree(cx, subtree, &entry.goal),
         };
-        leave_branch(cx, entry, result, &mut checked)?;
+        if let Err(stop) = leave_branch(cx, entry, result, &mut checked) {
+            return Err(branches_after_stop(cx, (*x, branches), &split, c + 1, stop));
+        }
     }
     branches_checked(cx, *x, *span, split.d, checked)
+}
+
+/// `stop`, which ended [`check_case_tree`] at the branch before `next`, with
+/// the errors of the branches from there on ([`arms_after_stop`]).
+#[cold]
+#[inline(never)]
+fn branches_after_stop(
+    cx: &mut Ctx,
+    (x, branches): (usize, &[(Vec<Option<Name>>, Tree)]),
+    split: &CaseSplit,
+    next: usize,
+    stop: Diagnostic,
+) -> Diagnostic {
+    arms_after_stop::looked_at(cx, stop, next..branches.len(), &mut |cx, c| {
+        let Some(entry) = enter_branch(cx, x, branches, split, c)? else {
+            return Ok(());
+        };
+        let subtree = &branches[c].1;
+        let result = match subtree {
+            Tree::Missing { .. } | Tree::Guard { .. } => {
+                check_branch_missing(cx, subtree, &entry.goal)
+            }
+            _ => check_tree(cx, subtree, &entry.goal),
+        };
+        let mut checked = CheckedBranches::default();
+        leave_branch(cx, entry, result, &mut checked)?;
+        checked.failed.pop().map_or(Ok(()), Err)
+    })
 }
 
 /// The branches [`check_case_tree`] has checked so far, boxed, as the next
@@ -11016,6 +11047,85 @@ fn num_case_mismatch(cx: &Ctx, span: Span, other: &Value) -> Diagnostic {
     e
 }
 
+/// What the default arm of a split of the variable `x` by the numbers of `arms`
+/// knows of it: only that it is none of them (as the kernel does: a number case
+/// on it with no others takes its default; docs/proposals/literal-match-facts.md).
+/// If its type mentions the variable, the programmer may have expected more.
+/// `None` where the variable has a value.
+#[inline(never)]
+fn default_number(cx: &Ctx, x: usize, arms: &[(BigUint, Tree)]) -> Option<Value> {
+    let g = cx.g();
+    let Value::Neutral(Head::Var(l, known, _), spine) = &cx.env[x] else {
+        return None;
+    };
+    if *l != x || !spine.is_empty() {
+        return None;
+    }
+    let mut numbers: Vec<BigUint> = arms.iter().map(|(k, _)| k.clone()).collect();
+    numbers.extend(known.numbers(&g).iter().cloned());
+    numbers.sort_unstable();
+    numbers.dedup();
+    Some(Value::Neutral(
+        Head::Var(x, Apart::new(&g, numbers.into()), ProofMark::Unknown),
+        Spine::new(),
+    ))
+}
+
+/// The goal of a split, for its arms to substitute in, and what its arms are
+/// shown by.
+type NumberSplit<'s> = (
+    &'s Value,
+    &'s (Option<Rc<arm_display::Split>>, Rc<arm_display::Root>),
+);
+
+/// The arm numbered `index` of a split by numbers of the variable `x`, whose
+/// `value` in it is substituted into the goal and the whole context (as the
+/// kernel does). With no `value` the arm is checked against `goal`.
+fn check_number(
+    cx: &mut Ctx,
+    (x, index, value): (usize, usize, Option<&Value>),
+    arm: &Tree,
+    goal: &Value,
+    (split_goal, split_start): NumberSplit,
+) -> Result<Term> {
+    cx.e.decl.leaf_log.borrow_mut().path.push(index as u32);
+    let result = if let Some(value) = value {
+        let refined = cx.refined(x, value, split_goal)?;
+        let arm_goal = refined.goal.clone();
+        let saved_values = cx.narrow_refined(refined);
+        let saved_split = arm_display::enter_split(cx, split_start, x, value, cx.level());
+        let result = check_tree(cx, arm, &arm_goal);
+        drop(saved_split);
+        cx.restore_values(saved_values);
+        result
+    } else {
+        check_tree(cx, arm, goal)
+    };
+    cx.e.decl.leaf_log.borrow_mut().path.pop();
+    result
+}
+
+/// `stop`, which ended [`check_num_case_tree`] at the arm before `next`, with
+/// the errors of the arms from there on ([`arms_after_stop`]).
+#[cold]
+#[inline(never)]
+fn numbers_after_stop(
+    cx: &mut Ctx,
+    (x, arms, default): (usize, &[(BigUint, Tree)], &Tree),
+    goal: &Value,
+    split: NumberSplit,
+    next: usize,
+    stop: Diagnostic,
+) -> Diagnostic {
+    arms_after_stop::looked_at(cx, stop, next..arms.len() + 1, &mut |cx, i| {
+        let (value, arm) = match arms.get(i) {
+            Some((key, arm)) => (Some(Value::Nat(Rc::new(key.clone()))), arm),
+            None => (default_number(cx, x, arms), default),
+        };
+        check_number(cx, (x, i, value.as_ref()), arm, goal, split).map(|_| ())
+    })
+}
+
 /// A split by numbers ([`Tree::NumCase`]).
 #[inline(never)]
 fn check_num_case_tree(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> {
@@ -11042,26 +11152,22 @@ fn check_num_case_tree(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> 
             let mut out = Vec::new();
             let mut failed = Vec::new();
             for (arm_index, (key, subtree)) in arms.iter().enumerate() {
-                // In this arm, the matched variable *is* the number, so it's
-                // substituted into the goal and the whole context (as the
-                // kernel does).
                 let value = Value::Nat(Rc::new(key.clone()));
-                let refined = cx.refined(*x, &value, &split_goal)?;
-                let arm_goal = refined.goal.clone();
-                let saved_values = cx.narrow_refined(refined);
-                cx.e.decl.leaf_log.borrow_mut().path.push(arm_index as u32);
-                let saved_split =
-                    arm_display::enter_split(cx, &split_start, *x, &value, cx.level());
-                let result = check_tree(cx, subtree, &arm_goal);
-                drop(saved_split);
-                cx.e.decl.leaf_log.borrow_mut().path.pop();
-                cx.restore_values(saved_values);
+                let at = (*x, arm_index, Some(&value));
+                let result = check_number(cx, at, subtree, goal, (&split_goal, &split_start));
                 match result {
                     Ok(body) => out.push(NumArm {
                         value: Rc::new(key.clone()),
                         body: Rc::new(body),
                     }),
-                    Err(e) => branch_failed(cx, e, &mut failed)?,
+                    Err(e) => {
+                        if let Err(stop) = branch_failed(cx, e, &mut failed) {
+                            let split = (&split_goal, &split_start);
+                            let numbers = (*x, arms.as_slice(), &**default);
+                            let next = arm_index + 1;
+                            return Err(numbers_after_stop(cx, numbers, goal, split, next, stop));
+                        }
+                    }
                 }
             }
             // The variable as the default arm shows it: `n✝` unless that arm
@@ -11075,35 +11181,9 @@ fn check_num_case_tree(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> 
             }
             .or_else(|| cx.name_of_level(*x).map(str::to_string))
             .unwrap_or_else(|| format!("{}✝", cx.names[*x]));
-            // The default knows only that the variable is none of the arms'
-            // numbers (as the kernel does: a number case on it with no
-            // others takes its default; docs/proposals/literal-match-facts.md).
-            // If its type mentions the variable, the programmer may have
-            // expected more.
-            cx.e.decl.leaf_log.borrow_mut().path.push(arms.len() as u32);
-            let default = match &cx.env[*x] {
-                Value::Neutral(Head::Var(l, known, _), spine) if l == x && spine.is_empty() => {
-                    let mut numbers: Vec<BigUint> = arms.iter().map(|(k, _)| k.clone()).collect();
-                    numbers.extend(known.numbers(&g).iter().cloned());
-                    numbers.sort_unstable();
-                    numbers.dedup();
-                    let value = Value::Neutral(
-                        Head::Var(*x, Apart::new(&g, numbers.into()), ProofMark::Unknown),
-                        Spine::new(),
-                    );
-                    let refined = cx.refined(*x, &value, &split_goal)?;
-                    let default_goal = refined.goal.clone();
-                    let saved_values = cx.narrow_refined(refined);
-                    let saved_split =
-                        arm_display::enter_split(cx, &split_start, *x, &value, cx.level());
-                    let result = check_tree(cx, default, &default_goal);
-                    drop(saved_split);
-                    cx.restore_values(saved_values);
-                    result
-                }
-                _ => check_tree(cx, default, goal),
-            };
-            cx.e.decl.leaf_log.borrow_mut().path.pop();
+            let value = default_number(cx, *x, arms);
+            let at = (*x, arms.len(), value.as_ref());
+            let default = check_number(cx, at, default, goal, (&split_goal, &split_start));
             let default = default.map_err(|d| {
                 let ix = cx.level() - 1 - x;
                 let mentioned = |v: &Value| cx.quote_unfolded(v).is_ok_and(|t| t.mentions(ix));

@@ -339,6 +339,23 @@ impl KnownArms {
     }
 }
 
+/// `f`, with [`WHOLE_STEPS`] of its own, and none taken of those of the attempt
+/// at the body: for a look at code that only words an error.
+pub(crate) fn with_whole_steps_afresh<'e, T>(
+    cx: &mut Ctx<'e>,
+    f: impl FnOnce(&mut Ctx<'e>) -> T,
+) -> T {
+    let arms = &cx.e.decl.known_arms;
+    let (whole, resting) = (arms.whole.take(), arms.resting());
+    arms.resting.iter().for_each(|resting| resting.set(0));
+    let out = f(cx);
+    arms.whole.set(whole);
+    for (now, before) in arms.resting.iter().zip(resting) {
+        now.set(before);
+    }
+    out
+}
+
 /// `f`, where what it does is undone if it fails, as `fate` says.
 pub(crate) fn undone_if_failed<'e, T>(
     cx: &mut Ctx<'e>,
