@@ -80718,7 +80718,7 @@
     {
       "id": 8162,
       "title": "Prove that a text Date.read accepts is that date's own text",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -80729,7 +80729,11 @@
       "body": "The converse of Date.readText; today tested on 14 refused texts. JSON and Sql columns may want it. From SW-8143.\n\nLane started 06:13 28 Dec with SW-8173, SW-8477 and SW-7822, Opus, est. 90 min\n\nModel result (four tickets, one left with a patch): Opus, worked, 40 min (est. 90).",
       "created": "2026-12-24",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "2872d7fb56",
+        "052c789e8b",
+        "09b8dab5fd"
+      ]
     },
     {
       "id": 8163,
@@ -80904,7 +80908,7 @@
     {
       "id": 8173,
       "title": "Date.textIsTen and Date.civilTextIsTen belong in Date/Laws.sw, not Instant/Laws.sw",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -80915,7 +80919,9 @@
       "body": "From SW-8144.",
       "created": "2026-12-24",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "a1eaabc1e8"
+      ]
     },
     {
       "id": 8174,
@@ -86251,7 +86257,7 @@
     {
       "id": 8477,
       "title": "Prove that Sql.foldedFor's translate of only the needed letters decides the same as folding the whole text",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86262,7 +86268,10 @@
       "body": "From SW-8450: argued in docs/proposals/sql-library.md and compared on PostgreSQL.",
       "created": "2026-12-25",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "2872d7fb56",
+        "ec49e30927"
+      ]
     },
     {
       "id": 8478,
@@ -88780,7 +88789,7 @@
     {
       "id": 8614,
       "title": "The cut-short time analysis test and the digest pin take 238 s together under load, nearly all the first",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88791,7 +88800,10 @@
       "body": "From SW-8590.",
       "created": "2026-12-26",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "49f0faabff",
+        "566c6637c9"
+      ]
     },
     {
       "id": 8615,
@@ -91810,7 +91822,7 @@
     {
       "id": 8773,
       "title": "Small test tools: task example:run should ignore the 'still checking' note, which appears on a loaded machine; dev/run-test stops a whole group for one name that matches nothing; stitchwort test keeps every file's results, 4.6 GB for 14 guide programs",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91821,7 +91833,9 @@
       "body": "From SW-8766's lane and batch 86's check, 27 Dec. Routes written out still cost four to seven times what _ does (error-retry-cost.md, section 15).\n\nTwo of the three are done: example:run leaves the clock's notes out (SW-8885), and test frees each file's session (SW-8907). Left: dev/run-test stops a whole group for one name that matches nothing.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "6caa075464"
+      ]
     },
     {
       "id": 8774,
@@ -93531,7 +93545,7 @@
     {
       "id": 8867,
       "title": "Three lsp:: tests check a whole copy of the AoC project: a_newer_edit_cancels took 556 s of its 600 under load",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93542,7 +93556,11 @@
       "body": "From SW-8835, 27 Dec: also aoc_navigation and workspace_symbols_cover. A small project would show the same.\n\nlsp::aoc_navigation_matches_check_index timed out at 600 s in batch 93's check (load 20 to 30), the first batch whose list has all of lsp::; to be run alone.\n\nAlone, aoc_navigation_matches_check_index passes in 114 s (batch 93, 19:10): the timeout was load. ver94 runs it apart.\n\nBatch 96's check, load 20 to 45, the slowest single tests (s): lsp::a_search_after_one_cancelled_in_a_cold_load 318, features::context_and_members_of_a_file_on_its_own_replay 272, hash_stability::prelude 252, lsp::a_newer_edit_cancels_the_check_running 231, check_cache::the_index_is_the_same_from_the_cache_for_the_example_projects 228, faults::a_code_action_right_after_an_edits_diagnostics 215, std_library::the_library_warnings_names_and_builtins 215, lower::the_library_s_determined_fields 213, faults::a_configuration_read_that_always_panics 202, search_at_bench::stage_two 182, parallel::statements_first_a_false_promise 165, search_bench::every_conclusion 164, parallel::statements_first_odd_shapes 153, digest::an_analysis_cut_short 148. Two live_freshness tests take 260 each (SW-8916's lane).\n\nLane started 04:10 28 Dec with SW-8614, SW-8768, SW-8773 and SW-8928, Opus, est. 90 min\n\nIn batch 99: ten tests of 100 to 700 s take 4 to 21 s, five more from 25 to 45 % less. Shown failing with the fault put back: five. The two parallel:: tests no longer have library files checked from source by several jobs (the warm step does that). Model result (five tickets): Opus, worked, 119 min (est. 90).",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "fa47c2ed4f",
+        "6d975753b6",
+        "639cdbc876"
+      ]
     },
     {
       "id": 8868,
@@ -94382,7 +94400,7 @@
     {
       "id": 8913,
       "title": "In a match, an untyped lambda arm after a wrong arm is told 'the type of k isn't known here', though the wrong arm would have given the type; and n + (if c then twice else twice) 2 in a let's match is still blamed",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94393,7 +94411,9 @@
       "body": "From SW-8899, 28 Dec. The if case is handled there (both_branches.rs, mark_type_from_arm).\n\nSW-8922's lane had a first patch and probes before Overmind took it: scratchpad keep-8913 (untyped-lambda-arm.patch, k*.sw; k6.sw's b1 has a second form, in a let). Compare with lane/SW-8929.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "d17aeb492e"
+      ]
     },
     {
       "id": 8914,
@@ -94494,7 +94514,7 @@
     {
       "id": 8919,
       "title": "An arm answered from memory doesn't tell the match around it that the late search was used (Late::Used), so late_retried may not try again without it; and the late search's other gaps",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94505,12 +94525,14 @@
       "body": "From SW-8883's second round, 28 Dec, by reading: there since before that change; the last way is still checked in full. SW-8915's lane found more by reading in the late search of SW-8550 and SW-8789: see its report. Could refuse a proof that passes without the search: look for a program first.\n\nFrom SW-8915's lane, by reading (no program found): unfold_path.rs:130, only the outermost match is made again, so a later failure isn't covered, and matching.rs:3031 can refine hypotheses; line 148, running out of anything but its steps or depth gets no second try; line 117, the first try may use half of the steps left and the second gets only the rest; line 168, if both fail the first error is returned.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "176ec2fab8"
+      ]
     },
     {
       "id": 8920,
       "title": "A wrong condition or guard hides the mistakes behind it: with if n.nope then n + \"a\" else nothing only the condition is told; a wrong guard hides its own arm and those after it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94521,12 +94543,14 @@
       "body": "Found by task wrong-arms (SW-8914), 28 Dec: with mistakes in conditions and guards too, 40 % of the mistakes aren't told, against 15 % with mistakes in arms and branches only (SW-8899's compiler). SW-8899 did the like for the branches of an if. Also seen: definitions with errors often take twice or three times the steps since SW-8899, at worst 2,738 to 64,448.\n\nLane started 04:54 28 Dec with SW-8924 and SW-8925, Opus, est. 90 min\n\n6747675920, in batch 99, suite 5/5. task wrong-arms, 6,843 mistakes, conditions too: untold 2,773 to 917, right lines blamed 15 both (two more in seed 242, which is SW-8929's). Wrong definitions 44.5 to 55.0 M steps in all, the worst ratio 157 (1,038 to 162,555). Model result (three tickets): Opus, worked, 63 min (est. 90).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "6747675920"
+      ]
     },
     {
       "id": 8921,
       "title": "A right proof whose one scrutinee is only in a hypothesis and the other found by its field is still refused (oneEach, after SW-8915)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94537,12 +94561,14 @@
       "body": "From SW-8915's lane, 28 Dec. With the record written out it passes through the retry with a hidden equation; that retry isn't made here, probably because its own test compares the arm's goal without taking fields. The program: import Std (Bool, Nat, Eq)\ntype Point = { x: Nat, y: Nat }\n\ntype Line = { from: Point, to: Point }\n\ntype Pair = { line: Line, same: line.from = line.to }\n\ndef dot (p: Point): Line := { from = p, to = p }\n\ndef asked (f: Nat -> Bool) (p: Point): Bool := f p.x\n\ndef other (f: Nat -> Bool) (p: Point): Bool := f p.y\n\ndef on (b: Bool): Bool := b.not\n\ndef run (b: Bool) (k: Line -> Bool) (p: Point): Nat := match b.not with\n  | True => match k (dot p) with\n    | True => 5\n    | False => 6\n  | False => 5\n\ndef run2 (b: Bool) (k j: Line -> Bool) (p: Point): Nat := match b.not with\n  | True => match k (dot p) with\n    | True => match j (dot p) with\n      | True => 5\n      | False => 5\n    | False => 5\n  | False => 5\n\ntheorem oneEach ∀ (b: Bool) (p: Point) (f: Nat -> Bool) (h: other f p = True):\n    run2 b (l => f l.from.x) (l => f l.from.y) p = 5 :=\n  match on b with\n    | True => match asked f p, other f p with\n      | True, True => byComputing\n      | False, True => byComputing\n      | _, False => arithmetic\n    | False => byComputing",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "6cdc55375d"
+      ]
     },
     {
       "id": 8922,
       "title": "cases can't split a list's length where an if h: proof stands inside a law that is a record's field: E-CASES, the kernel refuses the helper with a type mismatch",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94553,7 +94579,9 @@
       "body": "The sixth of SW-8772, reproduced 28 Dec: type Reader = { read: List Nat → Option Nat, law: ∀ (t: List Nat) => t = [] → read t = None }; def initial: Reader := { read = t => if h: 0 < t.length then Some (t.getLt 0) else None, law = t => cases }. As a def and a theorem it checks; a match on t first gets round it. Probably in matching*.rs.\n\nLane started 04:06 28 Dec with SW-8921, SW-8919 and SW-8913, Opus, est. 90 min\n\n6cdc55375d, in batch 99, suite 5/5: a last check of a body that has failed for good (last_check.rs), with a type that had to be left unchecked finished first. Model result (three tickets): Opus, worked, 99 min (est. 90).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "2332b250ca"
+      ]
     },
     {
       "id": 8923,
@@ -94574,7 +94602,7 @@
     {
       "id": 8924,
       "title": "into CALL (v => v.nosuch 1), the call not judged: still E-ABILITY about the lambda, where the judged form says the type has no field nosuch",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94585,12 +94613,15 @@
       "body": "From SW-8779's lane, 28 Dec; before that change too.\n\nOvermind, 28 Dec: awaits_run on lambda_not_allowed's error may keep a test from being checked again as one that may fail (that way goes by Kind::Ability). Its program passes all the same with this change (keep-8924/t.sw, batch 98 and 83a6dc504d), so not shown; mended with SW-8929 by a mark for telling only. Batch 99 waits for that.\n\nShown, 28 Dec: batch 99 refuses a right test (keep-8924/le10.sw; E-INSTANCE-NONE for {Fail} Nat) that batch 98 accepts: the second check's error is handed on, which isn't of kind Ability, so the test isn't tried as one that may fail. Batch 99 is held until SW-8929's mend (a mark for telling only) is in; both tests become accept examples.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "8a55a3d9ba",
+        "e1e980582e"
+      ]
     },
     {
       "id": 8925,
       "title": "Of the rules by which an arm known to fail isn't checked again (known_arms.rs), 'by searches' is almost never met: once in 535 failing programs, AoC, fmt and the roguelike; take it out, or write the program it is for",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94601,7 +94632,9 @@
       "body": "From Overmind's shadow of SW-8883, 28 Dec: 116 skips by size, 1 of a whole body, by searches only std/Graph/Components.sw:206:17 in AoC. A rule that must be kept right (its review found the late results uncounted) and saves nothing measured. Before taking it out: compare movedKeeps' steps and the slow_failures tests without it.\n\nThe rule stays: movedKeeps takes 1,123 M steps with it, 1,604 M without; a test now needs it (failed_arm_cost/later.sw).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "83a6dc504d"
+      ]
     },
     {
       "id": 8926,
@@ -94622,7 +94655,7 @@
     {
       "id": 8927,
       "title": "Small finds of SW-8852's lane: Sql.outcomeCalling has no help pointing to Sql.outcomeCallingNoClock (the same trap as SW-8547); L-METHOD-SECTION fires twice in Sql/Totals.sw (lines 175, 222)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94633,12 +94666,14 @@
       "body": "28 Dec. The help is @[auto.help], as SW-8547 did for outcomeAtFrom.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "cbb336c909"
+      ]
     },
     {
       "id": 8928,
       "title": "The merge hook's cargo check doesn't compile tests: two lanes that merge without a conflict can leave the unit tests broken (batch 97: Manner without ranges)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94649,12 +94684,14 @@
       "body": "28 Dec: SW-8915's test helper built a Manner and SW-8772 added a field; found 25 min later by the batch check, whose test build failed. cargo check --tests -p stitchwort-elab in the merge hook, or in the merge task alone, if it takes well under a minute.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "2ca132f2aa"
+      ]
     },
     {
       "id": 8929,
       "title": "A match or an if as the value of let y: Nat := … with one wrong arm: the right arms that perform are told that the ability isn't in the function's row, though it is",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94665,7 +94702,14 @@
       "body": "Overmind, 28 Dec, 20,000 random definitions with batch 96's compiler (task wrong-arms, seeds 100613, 104989; --seed N --count 1 makes each again): E-ABILITY 'Ask isn't in the abilities of the enclosing function' with {Ask} in its type, or 'expected Nat, but this has type {Ask} Nat'. Without the wrong arm all of it passes. Probably the way that allows performing fails by the wrong arm, and the errors are taken from the way that doesn't. 84 of 19,094 definitions still blame a right line (batch 95: about 1,700); most are this. Also 111713: the first arm of a match that is an argument has the wrong type, and it is taken for all arms though the function wants a Nat. SW-8913's second half is probably the same.\n\nWith SW-8913, a lane on Overmind from 04:31 28 Dec, est. 90 min\n\nd17aeb492e on lane/SW-8929 (Overmind): right lines blamed 13 to 0 on 3,000 definitions, 111713 and SW-8913 too. Not merged yet: the lane checks whether the new awaits_run marks can keep a later way from being tried; the same is asked of SW-8920's mark in lambda_not_allowed.\n\n3b7d010bd3, in batch 99, reviewed: awaits_run decides as before, a new mark told_if_run is for telling alone; 780 made-up programs (task same-accepted) judged alike by batch 97 and this. 3,000 random definitions: right lines blamed 15 to 0. Overmind's full checks run until about 09:15. Model result (with SW-8913): Opus on Overmind, worked, needed one mend (a mark that decided), 91 + 40 min (est. 90).\n\nOvermind on 3b7d010bd3, 28 Dec: fmt, AoC, roguelike pass (steps level); 15,000 random definitions: 77 right lines blamed to 1 (113276: the error is at the block's start, one line above the marked one), 6,254 untold to 6,146, same verdicts.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "052c789e8b",
+        "3b7d010bd3",
+        "f0e81dcbac",
+        "8a55a3d9ba",
+        "d17aeb492e",
+        "6055950810"
+      ]
     },
     {
       "id": 8930,
