@@ -782,7 +782,9 @@ own tickets as described in [board/README.md](../board/README.md).
   [proving-guide.md](proving-guide.md) first: its rules (never weaken a
   statement, prove against a spec in the problem's words, report "not
   proved" honestly), workflow, tools, common errors and performance traps.
-  A lane brief that hands out proofs links it.
+  Its first table names the pages under `docs/proving/` to read for each
+  kind of work. A lane brief that hands out proofs links the guide and
+  names those pages.
 - A lane that writes or reviews docs or comments follows
   [syntax.md, "What to write"](syntax.md#what-to-write), and its brief
   links it. The standard library is documented in full, and application code
@@ -976,9 +978,10 @@ added after a lane missed it and a batch failed:
   call sites, statements with operators (CLAUDE.md, "Lane agents").
 - **A new AoC day** (Opus, D2427) asks for the gap analysis in its friction
   notes: a newcomer's view, and what would have shortened each step.
-- **Proofs** link [proving-guide.md](proving-guide.md).
 - **Every build lane** points at `dev/briefs/lane.md` and its own `STATE.md`,
   and doesn't repeat them.
+- **Proofs** link [proving-guide.md](proving-guide.md) and name the pages
+  that its first table gives for the work.
 - **Design notes and reviews** point at `dev/briefs/` ("Paper lanes" above)
   and ask for few D questions.
 
