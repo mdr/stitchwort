@@ -54,14 +54,20 @@ pub(crate) fn call_like(expr: &Expr) -> bool {
 /// of type `ty`, unless its type is unknown or a computation. A number
 /// literal waiting for its type (K4, D2126) is pure whatever that type
 /// turns out to be: a numeral is never a computation.
-pub(crate) fn check_value(cx: &Ctx, expr: &Expr, term: &Term, ty: &Value) -> Result<()> {
+pub(crate) fn check_value(cx: &mut Ctx, expr: &Expr, term: &Term, ty: &Value) -> Result<()> {
     if !applies(expr) {
         return Ok(());
     }
+    crate::undo::for_a_hint(cx, |cx| check_dropped(cx, expr, term, ty))?;
+    Ok(())
+}
+
+/// [`check_value`] of a line it is for.
+fn check_dropped(cx: &Ctx, expr: &Expr, term: &Term, ty: &Value) -> Result<()> {
     let forced = force(&cx.g(), ty.clone())?;
     if matches!(forced, Value::Neutral(Head::Meta(_), _)) {
         if crate::queue::waiting_literal(cx.e, term) {
-            return warn(cx, expr, &forced);
+            return warn_dropped(cx, expr, &forced);
         }
         return Ok(());
     }
@@ -70,7 +76,7 @@ pub(crate) fn check_value(cx: &Ctx, expr: &Expr, term: &Term, ty: &Value) -> Res
     if crate::effects::comp_parts(cx, &forced)?.is_some() {
         return warn_with(cx, expr, UNRUN.to_string());
     }
-    warn(cx, expr, &forced)
+    warn_dropped(cx, expr, &forced)
 }
 
 /// Whether `expr`, which may perform only through calls whose result is in
@@ -80,6 +86,11 @@ pub(crate) fn pure_as_plain_calls(cx: &mut Ctx, expr: &Expr) -> Result<Option<Va
     if !applies(expr) || !call_like(expr) || !without_statements(expr) {
         return Ok(None);
     }
+    Ok(crate::undo::for_a_hint(cx, |cx| type_as_plain_calls(cx, expr))?.flatten())
+}
+
+/// [`pure_as_plain_calls`] of a line it is for.
+fn type_as_plain_calls(cx: &mut Ctx, expr: &Expr) -> Result<Option<Value>> {
     if !crate::effects::performs_only_in_bare_rows(cx, expr, None)? {
         return Ok(None);
     }
@@ -171,10 +182,16 @@ fn without_statements(expr: &Expr) -> bool {
 
 /// Records the warning for the statement line `expr`, whose value, of type
 /// `ty` (forced), is dropped. Once per line.
-pub(crate) fn warn(cx: &Ctx, expr: &Expr, ty: &Value) -> Result<()> {
+pub(crate) fn warn(cx: &mut Ctx, expr: &Expr, ty: &Value) -> Result<()> {
     if !applies(expr) {
         return Ok(());
     }
+    crate::undo::for_a_hint(cx, |cx| warn_dropped(cx, expr, ty))?;
+    Ok(())
+}
+
+/// [`warn`] of a line it is for.
+fn warn_dropped(cx: &Ctx, expr: &Expr, ty: &Value) -> Result<()> {
     let note = match ty {
         Value::Pi(_, Icit::Explicit, dom, _, _) => {
             let unit = builtin_data(cx, Builtin::UnitType).ok();
@@ -237,14 +254,17 @@ fn warn_with(cx: &Ctx, expr: &Expr, note: String) -> Result<()> {
 /// Whether the statement line `expr`, of type `ty`, is a function missing
 /// explicit arguments (a call that stops short, or a function named alone):
 /// the line after it may be meant as its argument (SW-950).
-pub(crate) fn missing_arguments(cx: &Ctx, expr: &Expr, ty: &Value) -> Result<bool> {
+pub(crate) fn missing_arguments(cx: &mut Ctx, expr: &Expr, ty: &Value) -> Result<bool> {
     if !applies(expr) || !call_like(expr) {
         return Ok(false);
     }
-    Ok(matches!(
-        force(&cx.g(), ty.clone())?,
-        Value::Pi(_, Icit::Explicit, ..)
-    ))
+    let missing = crate::undo::for_a_hint(cx, |cx| {
+        Ok(matches!(
+            force(&cx.g(), ty.clone())?,
+            Value::Pi(_, Icit::Explicit, ..)
+        ))
+    })?;
+    Ok(missing.unwrap_or(false))
 }
 
 /// `e`, an error in the statement after the line `first`, which is a

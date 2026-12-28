@@ -2923,11 +2923,13 @@ pub(crate) fn auto_finds_given(cx: &mut Ctx, name: &ast::Name, goal: &Value) -> 
     {
         return Ok(false);
     }
-    let found = crate::undo::attempt(cx, |cx| {
-        crate::auto::prove(cx, goal, 0)?;
-        Ok(())
+    let found = crate::undo::for_a_hint(cx, |cx| {
+        crate::undo::attempt(cx, |cx| {
+            crate::auto::prove(cx, goal, 0)?;
+            Ok(())
+        })
     })?;
-    Ok(found.is_some())
+    Ok(found.flatten().is_some())
 }
 
 /// If `goal`, an obligation that couldn't be proved, is a recursive call's

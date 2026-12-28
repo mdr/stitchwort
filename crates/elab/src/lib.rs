@@ -9543,10 +9543,13 @@ fn note_written_arm(
     later: &[Span],
 ) -> Result<()> {
     let bound: Vec<usize> = aliases.iter().map(|&(_, level)| level).collect();
-    let why = match impossible_reason(cx, &bound)? {
-        Some(why) if fills_in(cx, goal)? => Some(why),
-        _ => None,
-    };
+    let why = undo::for_a_hint(cx, |cx| {
+        Ok(match impossible_reason(cx, &bound)? {
+            Some(why) if fills_in(cx, goal)? => Some(why),
+            _ => None,
+        })
+    })?
+    .flatten();
     families::note_arm_case(cx, span, alternatives, why, later);
     Ok(())
 }
@@ -9899,26 +9902,25 @@ fn deletable(cx: &mut Ctx, recheck: &Recheck, deleted: &[Span]) -> Result<bool> 
     let decl = &cx.e.decl;
     decl.coverage_only.set(decl.coverage_only.get() + 1);
     decl.errors_only.set(decl.errors_only.get() + 1);
-    let result = (cx.e.compile_top(
-        cx,
-        &rows,
-        recheck.columns,
-        recheck.types,
-        recheck.skip,
-        recheck.span,
-    ))
-    .and_then(|tree| check_tree_from(cx, recheck.start, &tree, recheck.goal));
+    let result = undo::for_a_hint(cx, |cx| {
+        let checked = (cx.e.compile_top(
+            cx,
+            &rows,
+            recheck.columns,
+            recheck.types,
+            recheck.skip,
+            recheck.span,
+        ))
+        .and_then(|tree| check_tree_from(cx, recheck.start, &tree, recheck.goal));
+        snapshot.restore(cx);
+        checked.map(drop)
+    });
     let decl = &cx.e.decl;
     decl.coverage_only.set(decl.coverage_only.get() - 1);
     decl.errors_only.set(decl.errors_only.get() - 1);
     cx.e.decl.arm_reach.replace(reach);
-    snapshot.restore(cx);
     match result {
-        Ok(_) => Ok(true),
-        Err(e) if undo::recoverable(cx, &e) => {
-            undo::recovered(cx);
-            Ok(false)
-        }
+        Ok(checked) => Ok(checked.is_some()),
         Err(e) if undo::fatal(&e) => Err(e),
         Err(_) => Ok(false),
     }

@@ -95,7 +95,8 @@ pub(crate) fn note_foldable(cx: &mut Ctx, name: &Name, ty: &Value, body: &Expr) 
         && let Expr::Var(var) = &**elem
         && var.text == name.text
         && var.span != name.span
-        && matches!(element_type(cx, range, ty), Some(true))
+        && crate::undo::for_a_hint(cx, |cx| Ok(element_type(cx, range, ty)))
+            .is_ok_and(|same| same.flatten() == Some(true))
     {
         cx.e.note_lint_foldable(name.span);
     }
@@ -255,7 +256,10 @@ pub(crate) fn note_for_lint(cx: &mut Ctx, expr: &Expr, expected: &Value) {
     }
     let open_result = m.form == crate::lint::MemberForm::Contains
         && matches!(&expected, Ok(Value::Neutral(Head::Meta(_), _)));
-    if open_result || !type_known(cx, m.container) {
+    if open_result
+        || !crate::undo::for_a_hint(cx, |cx| Ok(type_known(cx, m.container)))
+            .is_ok_and(|known| known == Some(true))
+    {
         cx.e.note_lint_open_membership(expr.span());
     }
 }

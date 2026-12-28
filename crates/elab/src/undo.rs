@@ -469,6 +469,50 @@ pub(crate) fn recovered(cx: &Ctx) {
     cx.g().machine.budget.take_too_large();
 }
 
+/// The most evaluation steps [`for_a_hint`] may take: about a second.
+const HINT_STEPS: u64 = 10_000_000;
+
+/// Runs `look`, which finds out whether code that is being checked earns a
+/// hint or a warning, and which undoes what it did to the attempt itself
+/// ([`Snapshot`]). It has steps of its own, so that neither a limit around it
+/// nor what checks the code another way goes by it; `None` if they run out,
+/// which is no reason to refuse the code.
+pub(crate) fn for_a_hint<'e, T>(
+    cx: &mut Ctx<'e>,
+    look: impl FnOnce(&mut Ctx<'e>) -> Result<T>,
+) -> Result<Option<T>> {
+    let left = LeftForRetries::note(cx);
+    let further = cx.e.decl.further.noted_so_far();
+    let budget = &cx.e.kernel.machine.budget;
+    let limits = stitchwort_core::Limits {
+        work: hint_steps(),
+        ..budget.limits()
+    };
+    let found = budget.aside(limits, || look(cx));
+    left.put_back(cx);
+    cx.e.decl.further.put_back(further);
+    match found {
+        Ok(found) => Ok(Some(found)),
+        Err(e) if e.is_resource() => {
+            recovered(cx);
+            Ok(None)
+        }
+        Err(e) => Err(e),
+    }
+}
+
+/// [`HINT_STEPS`], or in a test build `STITCHWORT_TEST_HINT_STEPS`: a hint that
+/// runs out is otherwise hard to build.
+fn hint_steps() -> u64 {
+    #[cfg(feature = "test-bypass")]
+    if let Some(steps) =
+        (std::env::var("STITCHWORT_TEST_HINT_STEPS").ok()).and_then(|s| s.parse().ok())
+    {
+        return steps;
+    }
+    HINT_STEPS
+}
+
 /// Runs `f`, undoing everything it did unless it gives `Ok(Some(_))`.
 /// `Ok(None)` means this way didn't work, so another may be tried; other
 /// errors are passed on, after undoing, except running out of resources,
