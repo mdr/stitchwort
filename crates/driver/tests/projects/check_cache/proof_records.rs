@@ -775,9 +775,9 @@ fn a_proof_whose_middle_helper_waits_for_the_first_is_replayed() {
 }
 
 /// As `def_records`' test of the same, through a proof record: a proof
-/// whose `auto` argument only `arithmetic` proves is elaborated again,
-/// and fails as in a fresh check, once the namespace's only use of
-/// `arithmetic` is deleted; before, the proof replayed (SW-7318).
+/// whose `auto` argument only `arithmetic` proves is elaborated again once
+/// the namespace's only use of `arithmetic` is deleted; before, the proof
+/// was replayed (SW-7318).
 #[test]
 fn deleting_the_namespaces_only_arithmetic_misses_a_proof_auto_proved_by_it() {
     super::def_records::deleting_the_only_arithmetic_is_a_miss(

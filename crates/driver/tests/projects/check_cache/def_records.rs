@@ -526,12 +526,13 @@ fn removing_or_changing_a_spec_takes_the_fact_away() {
     clean(&dir, &cache);
 }
 
-/// Whether `auto` may use `arithmetic` is decided by the whole namespace:
-/// by whether anything in it uses `arithmetic`. `P.A` is `per`, whose
-/// `auto` argument only `arithmetic` proves at the call in `caller`, then
-/// `caller`, then the namespace's only `arithmetic` theorem. With that
-/// theorem deleted, a warm check must fail at `caller` as a fresh one
-/// does, and `--verify-cache` find nothing stale (SW-7318).
+/// Whether `auto` uses `arithmetic` at once or only in a second check
+/// (SW-8772) is decided by the whole namespace: by whether anything in it
+/// uses `arithmetic`. `P.A` is `per`, whose `auto` argument only
+/// `arithmetic` proves at the call in `caller`, then `caller`, then the
+/// namespace's only `arithmetic` theorem. With that theorem deleted, a warm
+/// check must elaborate `caller` again and give what a fresh one gives, and
+/// `--verify-cache` find nothing stale (SW-7318).
 ///
 /// `P.B`, which `P.A` imports, uses `arithmetic` throughout: its library
 /// stays loaded whatever `P.A` holds, so nothing refuses `caller`'s record
@@ -555,8 +556,10 @@ pub(super) fn deleting_the_only_arithmetic_is_a_miss(name: &str, caller: &str) {
     assert!(cold.dump.contains("accepted true"), "{}", cold.dump);
     write_file(&dir, "src/P/A.sw", &format!("{start}{caller}"));
     let fresh = run_baseline(&source, false);
-    assert!(fresh.dump.contains("E-AUTO-STUCK"), "{}", fresh.dump);
+    assert!(fresh.dump.contains("accepted true"), "{}", fresh.dump);
     let warm = run(&source, false, Some(&cache));
+    let missed = warm.stats.def_misses + warm.stats.proof_misses;
+    assert!(missed > 0, "its record was used: {:?}", warm.stats);
     assert!(
         warm.dump == fresh.dump,
         "the cache changed the result: {}",
@@ -574,7 +577,7 @@ pub(super) fn deleting_the_only_arithmetic_is_a_miss(name: &str, caller: &str) {
 
 /// A definition whose `auto` argument `arithmetic` proved is elaborated
 /// again once the namespace's only `arithmetic` is deleted elsewhere in
-/// it; before, its record replayed and the check passed (SW-7318).
+/// it; before, its record was replayed (SW-7318).
 #[test]
 fn deleting_the_namespaces_only_arithmetic_misses_a_definition_auto_proved_by_it() {
     deleting_the_only_arithmetic_is_a_miss(

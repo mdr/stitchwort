@@ -227,7 +227,7 @@ impl Elaborator {
             let def = g.def(h);
             let (binders, _) = split_pis(def.ty(), Some(n));
             let Some(body) = def
-                .body()
+                .computing_body()
                 .filter(|_| def.arity() == n && binders.len() == n)
             else {
                 return Err(why());
@@ -492,7 +492,7 @@ fn call_end(g: &Ev, call: &Term, depth: usize) -> R<Option<Term>> {
         return Ok(None);
     };
     let def = g.def(*h);
-    let Some(mut tree) = def.body().filter(|_| def.arity() == args.len()) else {
+    let Some(mut tree) = def.computing_body().filter(|_| def.arity() == args.len()) else {
         return Ok(None);
     };
     for _ in 0..args.len() {
