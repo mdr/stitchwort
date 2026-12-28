@@ -5,9 +5,10 @@
 //! and steps at exactly the machine's points (D1253).
 
 use crate::common::*;
+use stitchwort_core::ResourceError;
 use stitchwort_driver::driver::with_stack;
 use stitchwort_native::n1::{Options, compile, stack_for};
-use stitchwort_rt::host::NoTerminal;
+use stitchwort_rt::host::{NoTerminal, RunError};
 use stitchwort_rt::{Limits, alloc_trace, run_main_native};
 
 #[test]
@@ -254,9 +255,10 @@ fn arithmetic_agrees_at_the_edges_of_a_word() {
 }
 
 /// `Text.repeat` and `Array.replicate` with a count that would need more
-/// memory than exists run out of steps in native code as on the machine
-/// (they are charged before the result is built), called directly or as
-/// function values, and small counts still agree.
+/// memory than exists end in native code as on the machine, before the
+/// result is built, called directly or as function values: the text as too
+/// long, the array (and an empty text's copies) as out of steps. Small
+/// counts still agree.
 #[test]
 fn a_huge_repeat_or_replicate_runs_out_of_steps_natively() {
     let program = |body: &str| {
@@ -277,15 +279,32 @@ fn a_huge_repeat_or_replicate_runs_out_of_steps_natively() {
         "18446744073709551615",
         "4611686018427387904",
     ] {
+        let characters = count.parse().ok().filter(|&n| n != u64::MAX);
+        let too_long = RunError::Resource(ResourceError::TextTooLong(characters)).to_string();
+        let out_of_steps = "out of steps".to_string();
         let bodies = [
-            format!("  IO.print (Nat.toText (Text.length (Text.repeat \"a\" {count})))"),
-            format!("  IO.print (Nat.toText (Text.length (Text.repeat \"\" {count})))"),
-            format!(
-                "  IO.print (Nat.toText (Array.size (Array.replicate (count := {count}) \"a\")))"
+            (
+                format!("  IO.print (Nat.toText (Text.length (Text.repeat \"a\" {count})))"),
+                too_long.clone(),
             ),
-            format!("  IO.print (Nat.toText (Text.length (applied (Text.repeat \"a\") {count})))"),
+            (
+                format!("  IO.print (Nat.toText (Text.length (Text.repeat \"\" {count})))"),
+                out_of_steps.clone(),
+            ),
+            (
+                format!(
+                    "  IO.print (Nat.toText (Array.size (Array.replicate (count := {count}) \"a\")))"
+                ),
+                out_of_steps,
+            ),
+            (
+                format!(
+                    "  IO.print (Nat.toText (Text.length (applied (Text.repeat \"a\") {count})))"
+                ),
+                too_long,
+            ),
         ];
-        for body in bodies {
+        for (body, error) in bodies {
             let source = program(&body);
             with_stack(STACK, move || {
                 let (program, limits) = lowered(&source);
@@ -297,13 +316,13 @@ fn a_huge_repeat_or_replicate_runs_out_of_steps_natively() {
                 let (native, notes) = native(&program, limits, false);
                 assert!(ran_natively(&notes), "nothing ran natively: {notes:#?}");
                 assert_eq!(native, machine, "{source}");
-                assert_eq!(native.1, Err("out of steps".to_string()), "{source}");
+                assert_eq!(native.1, Err(error), "{source}");
             });
         }
     }
 }
 
-/// A native that runs out of steps as the second step of an
+/// A native that ends the run as the second step of an
 /// over-application (`choose items count`, where `choose items` is a
 /// `Text.repeat`): the apply stub releases nothing that an earlier step was
 /// given, so `items` is counted down as often as on the machine. (SW-8052:
@@ -334,7 +353,8 @@ def main(): {IO} () :=
         let native = alloc_trace::finish();
         assert!(ran_natively(&notes), "nothing ran natively: {notes:#?}");
         assert_eq!(native_ran, machine_ran);
-        assert_eq!(native_ran.1, Err("out of steps".to_string()));
+        let too_long = RunError::Resource(ResourceError::TextTooLong(None));
+        assert_eq!(native_ran.1, Err(too_long.to_string()));
         for event in ["alloc", "dec", "free"] {
             assert_eq!(
                 native.count(event),

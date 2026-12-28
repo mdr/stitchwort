@@ -32,7 +32,7 @@ use std::fmt::Write;
 use stitchwort_core::backend::View;
 use stitchwort_core::partial::Primitive;
 use stitchwort_core::registry::Builtin;
-use stitchwort_core::{DataId, Limits, Term};
+use stitchwort_core::{DataId, Limits, ResourceError, Term};
 use stitchwort_syntax::Diagnostic;
 
 use super::{
@@ -262,6 +262,10 @@ pub fn generate_program_with(
             .replace("@EXIT_STATUS@", &EXIT_STATUS.to_string())
             .replace("@EXIT_UNREACHABLE@", &EXIT_UNREACHABLE.to_string())
             .replace("@EXIT_RESOURCE@", &EXIT_RESOURCE.to_string())
+            .replace(
+                "@TEXT_TOO_LONG@",
+                &ResourceError::TextTooLong(None).to_string(),
+            )
             .replace(
                 "@COUNT_OPERATION@",
                 if counters {
@@ -1211,6 +1215,11 @@ import { execFileSync as __execFileSync } from "node:child_process";
       : "; the deepest calls were of " + top.map(([name, n]) => "`" + name.replace(/^\$/, "").replace(/\$d/g, ".").replace(/\$p/g, "'") + "` (" + n + " of the last 64 frames)").join(", ");
   };
 
+  // What V8 throws for a string longer than it can hold, or repeated a
+  // number of times past any length. It doesn't say how long.
+  const textTooLong = (e) =>
+    e instanceof RangeError && (e.message === "Invalid string length" || e.message.startsWith("Invalid count value"));
+
   let code = 0;
   let message = "";
   try {
@@ -1237,7 +1246,7 @@ import { execFileSync as __execFileSync } from "node:child_process";
       message = e.message;
     } else if (e instanceof RangeError || (e instanceof Error && e.name === "InternalError")) {
       code = @EXIT_RESOURCE@;
-      message = e.message + depthNote(e);
+      message = textTooLong(e) ? "@TEXT_TOO_LONG@" : e.message + depthNote(e);
     } else if (e instanceof Error && (e.name === "Unreachable" || e.message === "unreachable")) {
       code = @EXIT_UNREACHABLE@;
       message = e.at ?? "";

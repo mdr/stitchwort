@@ -538,6 +538,10 @@ pub const OUT_OF_FRAMES: u64 = 2;
 /// Reached code with nothing to run, in the body [`Context::reached`]
 /// names: [`ResourceError::Unreachable`].
 pub const UNREACHABLE: u64 = 3;
+/// A text longer than a text can hold, of the characters
+/// [`Context::reached`] says ([`u64::MAX`] where that isn't known):
+/// [`ResourceError::TextTooLong`].
+pub const TEXT_TOO_LONG: u64 = 4;
 
 /// What native code shares with the runtime, by pointer, as every
 /// function's first argument. `repr(C)`: compiled code reads and writes the
@@ -588,7 +592,7 @@ pub struct Context {
     /// The run's freed cells, lent for the call ([`crate::cell_cache`]).
     pub cells: CellCache,
     /// With [`UNREACHABLE`]: the body (as the image numbers them) that
-    /// stopped.
+    /// stopped. With [`TEXT_TOO_LONG`]: the text's characters.
     pub reached: u64,
     /// The run's ticks: compiled code takes one the limit allows itself,
     /// and calls [`sw_prim`] to refuse one.
@@ -627,6 +631,9 @@ impl Context {
             OK => Ok(()),
             OUT_OF_STEPS => Err(ResourceError::Work),
             UNREACHABLE => Err(ResourceError::Unreachable),
+            TEXT_TOO_LONG => Err(ResourceError::TextTooLong(
+                Some(self.reached).filter(|&characters| characters != u64::MAX),
+            )),
             _ => Err(ResourceError::Depth),
         }
     }
@@ -2123,7 +2130,8 @@ pub unsafe extern "C" fn sw_prim(
 /// the context counts their words ([`crate::prims::number_cost`]), as the
 /// machine does, before the result is built, so a huge count runs out of
 /// steps rather than asking for the memory. False if that is over the limit: the context then has
-/// [`OUT_OF_STEPS`], with all the steps used.
+/// [`OUT_OF_STEPS`], with all the steps used. False too, with
+/// [`TEXT_TOO_LONG`], for a text longer than a text can hold.
 ///
 /// The steps in the context must be current: compiled code writes them out
 /// before a call that can charge (and reads them back after).
@@ -2151,9 +2159,25 @@ fn charge_prim(context: &mut Context, shapes: &Shapes, op: PrimOp, args: &[&Valu
         // as out of steps.
         PrimOp::Bytes(BytesNative::Pbkdf2HmacSha256) => crate::crypto::steps(args[2]),
         PrimOp::Array(ArrayNative::Replicate) => crate::prims::replicate_cost(args[0]),
-        PrimOp::Text(TextNative::TextRepeat) => crate::prims::text_repeat_cost(args[0], args[1]),
-        PrimOp::Text(TextNative::TextAppend | TextNative::TextJoin | TextNative::TextConcat) => {
-            crate::prims::text_build_cost(shapes, op, args, context.number_words != 0)
+        PrimOp::Text(
+            t @ (TextNative::TextRepeat
+            | TextNative::TextAppend
+            | TextNative::TextJoin
+            | TextNative::TextConcat),
+        ) => {
+            let cost = match t {
+                TextNative::TextRepeat => crate::prims::text_repeat_cost(args[0], args[1]),
+                _ => crate::prims::text_build_cost(shapes, op, args, context.number_words != 0),
+            };
+            match cost {
+                Ok(cost) => cost,
+                Err(crate::prims::TextTooLong(characters)) => {
+                    context.steps = context.step_limit;
+                    context.reached = characters.unwrap_or(u64::MAX);
+                    context.error = TEXT_TOO_LONG;
+                    return false;
+                }
+            }
         }
         _ if context.number_words != 0 => crate::prims::number_cost(op, args),
         _ => return true,

@@ -345,7 +345,13 @@ def main () : {IO} () :=
     assert_eq!(js.status.code(), Some(2), "{}", text(&js.stderr));
     assert_eq!(text(&js.stdout), "before\n");
     let stderr = text(&js.stderr);
-    assert!(stderr.contains("[E-RESOURCE]"), "{stderr}");
+    assert!(
+        stderr.contains(
+            "[E-RESOURCE] Error: ran out of resources: it needed a text of more characters than a \
+             text can hold (in Node.js)"
+        ),
+        "{stderr}"
+    );
     assert!(stderr.contains("while running this program"), "{stderr}");
 }
 

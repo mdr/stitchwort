@@ -189,6 +189,16 @@ impl From<ResourceError> for RunError {
 /// The next line of input without its line ending, or `None` at the end.
 /// `lines` counts the lines read so far.
 pub fn read_line(input: &mut impl BufRead, lines: &mut usize) -> Result<Option<String>, RunError> {
+    read_line_within(input, lines, crate::text::MAX_LEN)
+}
+
+/// [`read_line`], for texts of at most `most` characters: a longer line ends
+/// the run as any other text too long to hold does.
+fn read_line_within(
+    input: &mut impl BufRead,
+    lines: &mut usize,
+    most: usize,
+) -> Result<Option<String>, RunError> {
     let mut bytes = Vec::new();
     if input
         .read_until(b'\n', &mut bytes)
@@ -204,9 +214,43 @@ pub fn read_line(input: &mut impl BufRead, lines: &mut usize) -> Result<Option<S
             bytes.pop();
         }
     }
-    String::from_utf8(bytes)
-        .map(Some)
-        .map_err(|_| RunError::InvalidUtf8 { line: *lines })
+    let line = String::from_utf8(bytes).map_err(|_| RunError::InvalidUtf8 { line: *lines })?;
+    // A character is at least a byte, so nearly every line is let through
+    // uncounted.
+    if line.len() > most {
+        let characters = line.chars().count();
+        if characters > most {
+            return Err(ResourceError::TextTooLong(Some(characters as u64)).into());
+        }
+    }
+    Ok(Some(line))
+}
+
+#[cfg(test)]
+mod read_line_tests {
+    use super::*;
+
+    #[test]
+    fn a_line_longer_than_a_text_is_refused_by_its_characters() {
+        let read = |input: &str| {
+            let mut lines = 0;
+            read_line_within(&mut input.as_bytes(), &mut lines, 4).map_err(|e| e.to_string())
+        };
+        assert_eq!(read("abcd\r\nrest"), Ok(Some("abcd".to_string())));
+        // Eight bytes, but four characters.
+        assert_eq!(
+            read("\u{e9}\u{e9}\u{e9}\u{e9}\n"),
+            Ok(Some("\u{e9}\u{e9}\u{e9}\u{e9}".to_string()))
+        );
+        assert_eq!(
+            read("abcde\nrest"),
+            Err(
+                "ran out of resources: it needed a text of 5 characters, more than a text can \
+                 hold"
+                    .to_string()
+            )
+        );
+    }
 }
 
 /// What `IO.console` reports (docs/proposals/terminal-io.md §4.2).
