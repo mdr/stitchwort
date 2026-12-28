@@ -234,11 +234,14 @@ fn lint_summary(reported: &[Diagnostic], counted: bool) -> (bool, Option<String>
 
 /// A session for the compiler thread.
 fn new_session(navigation: bool) -> Session {
-    started(if navigation {
+    let session = started(if navigation {
         Session::try_navigable_for_stack(STACK)
     } else {
         Session::try_for_stack(STACK)
-    })
+    });
+    #[cfg(test)]
+    session_tests::count(&session);
+    session
 }
 
 /// Whether the run was given `--json` (set by `main`).
@@ -2544,6 +2547,7 @@ fn run(mut cli: Cli) -> ExitCode {
             &TestOutput {
                 only: only.as_deref(),
                 json,
+                more_follow: false,
             },
         ),
         Command::Test {
@@ -2575,6 +2579,7 @@ fn run(mut cli: Cli) -> ExitCode {
             &TestOutput {
                 only: only.as_deref(),
                 json,
+                more_follow: false,
             },
         ),
         Command::Run {
@@ -4104,30 +4109,34 @@ fn load_file_into(
     }
 }
 
-/// Checks the library files that the file at `path`, just checked in
-/// `session`, imports from without using what they declare: nothing else
-/// would tell of their errors, and the file would pass for one that builds on
-/// a sound library. With all of the library in the check cache there is
-/// nothing to check. `Err` once the errors are reported, with whether they are
-/// that a check was stopped early.
+/// Checks the library files that `files`, just checked in `session`, import
+/// from without using what they declare: nothing else would tell of their
+/// errors, and the files would pass for ones that build on a sound library.
+/// With all of the library in the check cache (`cache`, for the folder
+/// `base`) there is nothing to check. `Err` once the errors are reported, with
+/// whether they are that a check was stopped early.
 fn check_unused_imports(
     session: &Session,
-    path: &str,
+    files: &[FileId],
     navigation: bool,
     cache: &CacheArgs,
+    base: &Path,
 ) -> Result<(), bool> {
-    let shown = Path::new(path).display().to_string();
-    let file = (session.sources.iter())
-        .filter(|(_, source)| source.name == shown)
-        .last();
-    let unchecked = file.map_or_else(Vec::new, |(file, _)| session.unchecked_imports(file));
     let mut result = Ok(());
-    for library_file in unchecked {
-        // Not in the file's own session, which its index is written from.
-        let mut session = new_session(navigation);
-        use_cache(&mut session, cache, Path::new("."));
+    // Not in the files' own session, which their index is written from. One
+    // for them all, so that what several need is checked once, until one has
+    // errors: a session tells of those only once.
+    let mut checking = None;
+    for (library_file, file) in session.unchecked_imports(files) {
+        let path = &session.sources.get(file).name;
+        let mut session = checking.take().unwrap_or_else(|| {
+            let mut session = new_session(navigation);
+            use_cache(&mut session, cache, base);
+            session
+        });
         let name = [library_file];
         let Err(errors) = session.elab.check_library_targets(&name) else {
+            checking = Some(session);
             continue;
         };
         report(&session.sources, &errors);
@@ -4433,7 +4442,12 @@ fn check(
             let (lint_failed, lint_line) = lint_summary(&reported, loaded);
             ok &= loaded && goals == 0 && !lint_failed;
             let imports = if loaded && !lint_mode() && !(expand || expand_walk || expand_facts) {
-                check_unused_imports(&session, path, index.is_some(), cache)
+                let shown = Path::new(path).display().to_string();
+                let file = (session.sources.iter())
+                    .filter(|(_, source)| source.name == shown)
+                    .last();
+                let file: Vec<FileId> = file.map(|(file, _)| file).into_iter().collect();
+                check_unused_imports(&session, &file, index.is_some(), cache, Path::new("."))
             } else {
                 Ok(())
             };
@@ -4609,7 +4623,7 @@ fn check(
     let goals = goals_open(&reported);
     report_goals(&session, &reported);
     report_only_verdicts(&session, only, &reported);
-    let stopped = if let Some(diagnostic) = stopped_early(&reported) {
+    let mut stopped = if let Some(diagnostic) = stopped_early(&reported) {
         report_stopped_early_diagnostic(diagnostic);
         true
     } else {
@@ -4621,6 +4635,16 @@ fn check(
     }
     let (lint_failed, lint_line) = lint_summary(&reported, checked.is_some());
     let mut ok = checked.is_some() && goals == 0;
+    if ok && !lint_mode() && !(expand || expand_walk || expand_facts) {
+        let asked = files_asked_for(&session.sources, library, &target);
+        let navigation = index.is_some();
+        if let Err(ran_out) =
+            check_unused_imports(&session, &asked, navigation, cache, &project.dir)
+        {
+            ok = false;
+            stopped |= ran_out;
+        }
+    }
     if let (true, Some((count, theorems))) = (ok, checked) {
         let plural = if count == 1 { "" } else { "s" };
         match theorems {
@@ -4767,8 +4791,8 @@ fn search_counterexamples(
     false_ == 0
 }
 
-/// The project files whose namespaces `target` names, which the `--expand`
-/// options may write: not the library's, which are the first `library` of
+/// The project files whose namespaces `target` names, which are those that the
+/// `--expand` options may write: not the library's, which are the first `library` of
 /// `sources`, nor those of namespaces checked only because one named uses
 /// them.
 fn files_asked_for(sources: &SourceMap, library: usize, target: &Target) -> Vec<FileId> {
@@ -5279,11 +5303,13 @@ fn fill_test_caches(tmp: &Path, jobs: usize, caches: &[TestCache]) -> ExitCode {
     }
 }
 
-/// Ends with a session that's no longer needed without freeing it: the
-/// process is about to exit, which frees everything at once, and taking a
-/// checked project's terms and values apart one by one took about 2% of a
-/// `check` (docs/proposals/proof-check-speed.md). Nothing in a session
-/// needs dropping to be written out (the caches are written as they go).
+/// Ends with a command's last session without freeing it: the process is
+/// about to exit, which frees everything at once, and taking a checked
+/// project's terms and values apart one by one took about 2% of a `check`
+/// (docs/proposals/proof-check-speed.md). A command that goes on to another
+/// file drops the session instead, or the memory of all its files adds up.
+/// Nothing in a session needs dropping to be written out (the caches are
+/// written as they go).
 fn discard(session: Session) {
     std::mem::forget(session);
 }
@@ -5424,6 +5450,8 @@ fn verified(cache: &Cache, json: bool) -> bool {
 struct TestOutput<'a> {
     only: Option<&'a str>,
     json: bool,
+    /// More files are tested after this one, so its session is freed.
+    more_follow: bool,
 }
 
 impl TestOutput<'_> {
@@ -5523,7 +5551,7 @@ fn test(
             *merged = Some((true, 0, Vec::new()));
         }
         let mut ok = true;
-        for target in targets {
+        for (i, target) in targets.iter().enumerate() {
             let code = test(
                 std::slice::from_ref(target),
                 cache,
@@ -5531,7 +5559,10 @@ fn test(
                 reference,
                 native,
                 verify_cache,
-                output,
+                &TestOutput {
+                    more_follow: i + 1 < targets.len(),
+                    ..*output
+                },
             );
             ok &= code == ExitCode::SUCCESS;
         }
@@ -5598,7 +5629,11 @@ fn test(
             // didn't run.
             let goals = goals_open(&reported);
             report_goals(&session, &reported);
-            discard(session);
+            if output.more_follow {
+                drop(session);
+            } else {
+                discard(session);
+            }
             let none = output.only.is_some_and(|name| {
                 let none = results.is_empty();
                 if none {
@@ -5678,7 +5713,11 @@ fn test(
             };
             let goals = goals_open(&reported);
             report_goals(&session, &reported);
-            discard(session);
+            if output.more_follow {
+                drop(session);
+            } else {
+                discard(session);
+            }
             // A target that matched no tests (a typo, a namespace without
             // any) must never look like a pass.
             let none = match (target_name.as_deref(), output.only) {
@@ -10495,5 +10534,66 @@ fn tree_command(
         ExitCode::FAILURE
     } else {
         ExitCode::SUCCESS
+    }
+}
+
+#[cfg(test)]
+mod session_tests {
+    use std::cell::RefCell;
+    use std::sync::atomic::AtomicBool;
+    use std::sync::{Arc, Weak};
+
+    use super::*;
+
+    thread_local! {
+        /// For each session [`new_session`] made on this thread, a flag that
+        /// lives as long as the session does.
+        static MADE: RefCell<Vec<Weak<AtomicBool>>> = const { RefCell::new(Vec::new()) };
+    }
+
+    /// Gives `session` its flag: the one that cancels its checks, which
+    /// nothing in a command sets or watches.
+    pub(super) fn count(session: &Session) {
+        let flag = Arc::new(AtomicBool::new(false));
+        MADE.with_borrow_mut(|made| made.push(Arc::downgrade(&flag)));
+        session.elab.kernel.machine.budget.set_cancel_flag(flag);
+    }
+
+    /// How many sessions were made on this thread, and how many are alive.
+    fn made_and_alive() -> (usize, usize) {
+        MADE.with_borrow(|made| {
+            let alive = made.iter().filter(|flag| flag.strong_count() > 0);
+            (made.len(), alive.count())
+        })
+    }
+
+    /// SW-8907: 15 files took 6 GB, since each file's session was kept, as
+    /// the last one is, whose process is about to exit.
+    #[test]
+    fn test_of_several_files_keeps_only_the_last_session() {
+        let dir = std::env::temp_dir().join(format!("stitchwort-sessions-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("make the folder");
+        let files = ["a.sw", "b.sw", "c.sw"].map(|name| {
+            let file = dir.join(name);
+            std::fs::write(&file, "test \"one\" := 1 + 1 == 2\n").expect("write");
+            file.display().to_string()
+        });
+        let cache = CacheArgs {
+            no_cache: true,
+            no_project_cache: false,
+            cache_dir: None,
+        };
+        let output = TestOutput {
+            only: None,
+            json: false,
+            more_follow: false,
+        };
+        let (passed, counts) = stitchwort_host::with_stack(STACK, || {
+            let code = test(&files, &cache, None, false, None, false, &output);
+            (code == ExitCode::SUCCESS, made_and_alive())
+        });
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(passed);
+        assert_eq!(counts, (3, 1), "sessions made, and still alive");
     }
 }

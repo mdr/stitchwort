@@ -19,6 +19,20 @@ use stitchwort_syntax::{
     parse_module_within, parse_result_type_within,
 };
 
+/// The parts of `text` that start with `import` at the left margin, each to
+/// the next line there that starts something else.
+fn import_lines(text: &str) -> String {
+    let mut inside = false;
+    (text.split_inclusive('\n'))
+        .filter(|line| {
+            if !line.starts_with([' ', '\t', '\r', '\n', ')']) {
+                inside = line.starts_with("import");
+            }
+            inside
+        })
+        .collect()
+}
+
 /// The code of `W-DOC-LINK`, a warning the library treats specially.
 const DOC_LINK: &str = "W-DOC-LINK";
 
@@ -1928,14 +1942,35 @@ impl Session {
         }
     }
 
-    /// The library files that `file`, loaded without errors, imports from by
-    /// name and that this check hasn't looked at, since the file uses nothing
+    /// The library files that `files`, loaded without errors, import from by
+    /// name and that this check hasn't looked at, since the files use nothing
     /// they declare, nor an earlier one that found no errors
-    /// ([`stitchwort_elab::Elaborator::unchecked_imports`]).
-    pub fn unchecked_imports(&self, file: FileId) -> Vec<String> {
-        let text = &self.sources.get(file).text;
-        let (module, _) = parse_module_recovering(file, text, self.elab.options.limits.stack);
-        self.elab.unchecked_imports(&module)
+    /// ([`stitchwort_elab::Elaborator::unchecked_imports`]): each with the
+    /// first of `files` that imports from it.
+    pub fn unchecked_imports(&self, files: &[FileId]) -> Vec<(String, FileId)> {
+        let stack = self.elab.options.limits.stack;
+        let imports =
+            |file: FileId, text: &str| parse_module_recovering(file, text, stack).0.imports;
+        // A project has hundreds of files, nearly always with nothing to
+        // find, so only their import lines are parsed, and each library file
+        // is looked up once.
+        let all: Vec<_> = (files.iter())
+            .flat_map(|&file| imports(file, &import_lines(&self.sources.get(file).text)))
+            .collect();
+        let mut left = self.elab.unchecked_imports(&all);
+        let mut found = Vec::new();
+        for &file in files {
+            if left.is_empty() {
+                break;
+            }
+            // The whole text: a line of a comment or a string may look like
+            // an import.
+            let own = (self.elab).unchecked_imports(&imports(file, &self.sources.get(file).text));
+            let (its, others) = left.into_iter().partition(|path| own.contains(path));
+            left = others;
+            found.extend((its as Vec<String>).into_iter().map(|path| (path, file)));
+        }
+        found
     }
 
     /// Loads several files of one namespace as one module: for tests, until

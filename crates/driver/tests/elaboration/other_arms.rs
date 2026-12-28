@@ -120,3 +120,139 @@ fn not_an_arm_that_is_right_once_it_is_run() {
       | _ => y + 1)",
     );
 }
+
+/// The branches of an `if`, which stops at the first wrong one: the other is
+/// checked once the definition has failed (SW-8899). `n.nope` ends the search,
+/// `n + "a"` doesn't.
+#[test]
+fn of_both_branches_of_an_if() {
+    each_wrong_arm_once(
+        "def both (c: Bool) (n: Nat): Nat :=
+  if c
+    then n + \"a\" -- wrong
+    else if h: n < 3
+      then n.nope -- wrong
+      else \"b\" -- wrong
+
+def inside (c: Bool) (f: Nat → Nat) (n: Nat): Nat :=
+  (if c then f else f) (match n with
+    | 0 => \"zero\" -- wrong
+    | _ => if c
+      then 3
+      else \"b\") -- wrong
+
+def value (n: Nat): Nat :=
+  let y := if n < 2
+    then n.nope -- wrong
+    else n + \"a\" -- wrong
+  y
+
+def receiver (c: Bool) (xs: List Nat): Nat :=
+  if c
+    then (xs.map (x => x.nope)).length -- wrong
+    else \"b\" -- wrong
+
+theorem same (n: Nat): n = n :=
+  if n < 3
+    then n -- wrong
+    else \"b\" -- wrong",
+    );
+}
+
+/// The arms below a guarded one are the `else` of its guard.
+#[test]
+fn of_the_arms_below_a_guard() {
+    each_wrong_arm_once(
+        "def guarded (n: Nat): Nat :=
+  match n with
+    | k if k < 3 => \"a\" -- wrong
+    | k if k < 5 => k + 1
+    | k if k < 7 => k.nope -- wrong
+    | _ => n + \"b\" -- wrong",
+    );
+}
+
+/// The other branch is right: by itself, once it is run, with the fact of a
+/// plain test, or once the first says what its type is.
+#[test]
+fn not_a_right_branch_of_an_if() {
+    each_wrong_arm_once(
+        "def plain (c: Bool) (n: Nat): Nat :=
+  if c
+    then \"a\" -- wrong
+    else n
+
+def asked (c: Bool) (n: Nat): {Ask} Nat :=
+  if c
+    then \"a\" -- wrong
+    else ((if c then twice else twice) 2).max n
+
+def after (c: Bool) (f: Nat → Nat) (n: Nat): {Ask} Nat :=
+  match n with
+    | 0 => if c
+      then \"a\" -- wrong
+      else twice n
+    | k if k < 3 => match n with
+      | k if k < 3 => 1 + (n + \"b\") -- wrong
+      | _ => f ((if c then twice else twice) 1 + 1)
+    | _ => 1
+
+def fact (xs: List Nat) (n: Nat): Nat :=
+  if n != 0 && True
+    then n.nope -- wrong
+    else if n == 0
+      then 1
+      else 10 / n
+
+def typed (c: Bool) (n: Nat): Nat :=
+  let g := if c
+    then ((k: Nat) => k.nope) -- wrong
+    else (k => k.max 2)
+  g n",
+    );
+}
+
+/// Beside an unknown name nothing is run: a sum with a call that wasn't, or
+/// the call as an argument, may be right (SW-8904).
+#[test]
+fn not_a_sum_that_was_not_run_beside_a_certain_error() {
+    each_wrong_arm_once(
+        "def asked (c: Bool) (f: Nat → Nat) (n: Nat): {Ask} Nat :=
+  match n with
+    | 0 => nothing -- wrong
+    | 1 => (if c then twice else twice) 1 + 1
+    | 2 => f ((if c then twice else twice) 1)
+    | 3 => n + \"a\" -- wrong
+    | 4 => (if c then twice else twice) 1 |> f
+    | 5 => if (if c then twice else twice) 1 < 3
+      then 1
+      else 2
+    | _ => n",
+    );
+}
+
+/// With no type expected of it, a `match` has the type that its first arm
+/// gives it, here a wrong one, and the others are then compared with that. A
+/// way that knows the type, and one that runs the last arm, find nothing wrong
+/// with it (SW-8900).
+#[test]
+fn not_an_arm_compared_with_the_type_of_a_wrong_one() {
+    each_wrong_arm_once(
+        "def run (h: () → {e} Nat): {e} Nat := h ()
+
+def given (h: Nat → {e} Nat): {e} Nat := h 2
+
+def plainly (c: Bool) (f: Nat → Nat) (n: Nat): Nat :=
+  f (match n with
+    | 0 => \"a\" -- wrong
+    | 1 => (if c then given else given) (x => x + 1)
+    | _ => given (x => x + 1))
+
+def below (c: Bool) (f: Nat → Nat) (n: Nat): Nat :=
+  f (match n with
+    | 0 => if c
+      then \"a\" -- wrong
+      else (run (() => (if c then f else f) n)).max 2
+    | _ => f ((if c then run else run) (() => n)))",
+    );
+}

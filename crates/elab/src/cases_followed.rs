@@ -147,6 +147,7 @@ impl Elaborator {
     pub(crate) fn before_body(&self, looks: bool) -> BodyBefore {
         self.decl.cases_followed.begin(looks);
         self.decl.said_where.forget();
+        self.decl.both_branches.forget();
         BodyBefore {
             before: self.before_check(),
             local_helpers: self.decl.local_helpers.clone(),
@@ -247,5 +248,39 @@ impl Elaborator {
         }
         self.put_back(before, aside);
         Err(first)
+    }
+
+    /// `attempt`, the check of a body that failed with `first` for good, once
+    /// more, only for what `read` finds in it to say: in at most `most` steps,
+    /// and with what the first check left put back after. Where the
+    /// declaration's time or stack ends it, the first error is still the one
+    /// to report.
+    pub(crate) fn look_again<T, R>(
+        &mut self,
+        first: &Diagnostic,
+        at_start: &BodyBefore,
+        start: KernelMark,
+        (most, site): (u64, retries::Site),
+        attempt: impl FnOnce(&mut Self) -> Result<T>,
+        read: impl FnOnce(&mut Self, Result<T>) -> R,
+    ) -> R {
+        let before = &at_start.before;
+        let mut limits = self.kernel.machine.budget.limits();
+        limits.work = limits.work.min(most);
+        let helpers = self.decl.local_helpers.clone();
+        let aside = self.set_aside(before);
+        self.forget_check(before);
+        self.keep_nothing_since(start);
+        self.forget_failed_run();
+        (self.decl.local_helpers).clone_from(&at_start.local_helpers);
+        let fired = retries::fire(site, None, first);
+        let saved = self.kernel.machine.budget.start_attempt(limits);
+        let second = attempt(self);
+        self.kernel.machine.budget.restore_attempt(saved);
+        fired.outcome(&second);
+        self.decl.local_helpers = helpers;
+        let found = read(self, second);
+        self.put_back(before, aside);
+        found
     }
 }

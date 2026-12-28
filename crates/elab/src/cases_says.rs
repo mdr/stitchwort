@@ -12,10 +12,13 @@
 //!    failed too.
 //! 2. A case left open, with nothing left to split ([`CasesFailure::Open`]):
 //!    what the latest such try says.
-//! 3. Running out of cases or steps ([`CasesFailure::RanOut`]).
+//! 3. Running out of cases or steps ([`CasesFailure::RanOut`]). Of several, the
+//!    first that names a part it left open before ([`CasesFailure::RanOutOpen`]),
+//!    also before a case left open whose goal wasn't all known
+//!    ([`CasesFailure::OpenUnknown`]).
 //!
-//! 1 is chosen here ([`Failures::report`]), once every try has failed. 2 and 3
-//! are told apart as the tries go (`cases::later_error`, `cases::all_tries`).
+//! 1, and which of 3, is chosen here ([`Failures::report`]), once every try has
+//! failed. 2 and 3 are told apart as the tries go (`cases::later_error`, `cases::all_tries`).
 //!
 //! Only the words are chosen. What the callers of a `cases` go by, and which
 //! try is made next, is the error's *kind*, so the kind stays that of the error
@@ -37,15 +40,18 @@ use crate::check::{Ctx, Result};
 #[derive(Default)]
 pub(crate) struct Failures {
     unprovable: RefCell<Option<Diagnostic>>,
+    ran_out_open: RefCell<Option<Diagnostic>>,
 }
 
 impl Failures {
     /// A try failed with `error`.
     pub(crate) fn note(&self, error: &Diagnostic) {
-        let mut unprovable = self.unprovable.borrow_mut();
-        if unprovable.is_none() && error.cases_failure() == Some(CasesFailure::Unprovable) {
-            *unprovable = Some(error.clone());
-        }
+        let first = match error.cases_failure() {
+            Some(CasesFailure::Unprovable) => &self.unprovable,
+            Some(CasesFailure::RanOutOpen) => &self.ran_out_open,
+            _ => return,
+        };
+        first.borrow_mut().get_or_insert_with(|| error.clone());
     }
 
     /// The error to report where the tries came to `error`.
@@ -53,8 +59,13 @@ impl Failures {
         if crate::undo::fatal(&error) || error.cases_failure().is_none() {
             return error;
         }
-        match self.unprovable.take() {
-            Some(unprovable) => unprovable.with_kind(error.kind),
+        let says_little = matches!(
+            error.cases_failure(),
+            Some(CasesFailure::RanOut | CasesFailure::OpenUnknown)
+        );
+        let ran_out_open = self.ran_out_open.take().filter(|_| says_little);
+        match self.unprovable.take().or(ran_out_open) {
+            Some(telling) => telling.with_kind(error.kind),
             None => error,
         }
     }
@@ -64,9 +75,78 @@ impl Failures {
 /// type.
 const DEPTH: usize = 16;
 
-/// Whether no split can lead to a proof of `part`, in every case it makes: a
+/// What [`settled`] finds of the proofs of a part of an open case's goal.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Proof {
+    /// There is none.
+    None,
+    /// There is none, unless what a computation gave in this case is something
+    /// that it never gives: a lemma might say so, and no split does.
+    OnlyIfImpossible,
+    /// Not known: there may be one that `cases` didn't find.
+    Maybe,
+}
+
+impl Proof {
+    /// Whether nothing that `cases` does leads to one.
+    pub(crate) fn settled(self) -> bool {
+        self != Proof::Maybe
+    }
+}
+
+/// A part of an open case's goal that is a call of a variable, `rule m`, and
+/// what its note says of it.
+pub(crate) struct ByVariable {
+    /// The part, and the level of the variable.
+    pub(crate) part: Value,
+    pub(crate) predicate: usize,
+    /// The part and the variable as they are shown.
+    pub(crate) shown: String,
+    pub(crate) name: String,
+    /// A fact in scope about the variable: what it is called, and what it says.
+    pub(crate) fact: String,
+    /// The definition that asks this of every such variable.
+    pub(crate) asked_by: Option<String>,
+}
+
+impl ByVariable {
+    /// The note on the part, which claims no more than `proof` says.
+    pub(crate) fn note(&self, proof: Proof) -> String {
+        let ByVariable {
+            shown, name, fact, ..
+        } = self;
+        let about_another = format!(
+            "`{name}` is a variable, so only a fact about `{name}` can, and what is in scope is \
+             about another value, `{fact}`"
+        );
+        let note = match proof {
+            Proof::None => format!("nothing proves `{shown}`: {about_another}"),
+            Proof::OnlyIfImpossible => format!(
+                "nothing proves `{shown}`, unless this case can't happen: {about_another}. The \
+                 case says what a computation gave, and only a theorem about that computation \
+                 could show that it never does"
+            ),
+            Proof::Maybe => format!(
+                "`cases` didn't find a proof of `{shown}`: `{name}` is a variable, so one has to \
+                 come from a fact about `{name}`, such as `{fact}` if the two are about the same \
+                 value, or from facts that can't all be true"
+            ),
+        };
+        match &self.asked_by {
+            Some(definition) => format!(
+                "{note}. `{definition}` asks this of every `{name}`: `stitchwort doc {definition}` \
+                 says when that can be proved"
+            ),
+            None => note,
+        }
+    }
+}
+
+/// Whether a split can lead to a proof of `part`, where it is a
 /// part of an open case's goal that is `P a`, with `P` the variable at level
 /// `predicate`, which is no fact in scope.
+///
+/// If not, there is none in some case that the splits make.
 ///
 /// Only a fact about `P` proves that, since `P` may be anything, such as "is
 /// not `a`". So it is certain where nothing speaks against that `P`:
@@ -85,15 +165,21 @@ const DEPTH: usize = 16;
 /// computation waits for nothing that `cases` can split, or the case wouldn't
 /// have been left open: so however much is split, `a` stays unknown.
 ///
+/// A lemma may say more of the computation, even that it never gives what the case
+/// says, which `cases` can't find: [`Proof::OnlyIfImpossible`].
+///
 /// `facts` are the levels of the variables that can be referred to.
-pub(crate) fn settled(cx: &Ctx, part: &Value, predicate: usize, facts: &[usize]) -> Result<bool> {
+pub(crate) fn settled(cx: &Ctx, part: &Value, predicate: usize, facts: &[usize]) -> Result<Proof> {
     let g = cx.g();
     let mut known = Vec::new();
+    let mut computed = false;
     for level in (0..cx.level()).filter(|&l| crate::cases::is_equation(cx, l)) {
         if let Value::Eq(_, a, b) = force(&g, cx.types[level].clone())? {
             for side in [&a, &b] {
-                if let Seen::Unknown(level, path) = seen(&g, side)? {
-                    known.push((level, path));
+                match seen(&g, side)? {
+                    Seen::Unknown(level, path) => known.push((level, path)),
+                    Seen::Other => computed = true,
+                    Seen::Made(..) => {}
                 }
             }
         }
@@ -106,14 +192,14 @@ pub(crate) fn settled(cx: &Ctx, part: &Value, predicate: usize, facts: &[usize])
         } else if !crate::cases::is_equation(cx, level)
             && (crate::cases::is_proposition(cx, ty)? || !free(cx, ty)?)
         {
-            return Ok(false);
+            return Ok(Proof::Maybe);
         }
     }
     let Some(wanted) = arguments(&g, part, predicate)? else {
-        return Ok(false);
+        return Ok(Proof::Maybe);
     };
     if !crate::seals::waits_at(cx, part)?.is_empty() {
-        return Ok(false);
+        return Ok(Proof::Maybe);
     }
     let look = Look { cx, known };
     for given in &given {
@@ -122,10 +208,13 @@ pub(crate) fn settled(cx: &Ctx, part: &Value, predicate: usize, facts: &[usize])
             differ = differ || look.apart(a, b, DEPTH)?;
         }
         if !differ {
-            return Ok(false);
+            return Ok(Proof::Maybe);
         }
     }
-    Ok(true)
+    Ok(match computed {
+        true => Proof::OnlyIfImpossible,
+        false => Proof::None,
+    })
 }
 
 /// Whether a variable of type `ty` may be something whatever the other variables
@@ -480,6 +569,20 @@ mod tests {
     fn without_such_a_part_the_error_is_the_one_the_tries_came_to() {
         let noted = [&ran_out("a"), &open("b")];
         assert_eq!(reported(&noted, open("c")), ("c".to_string(), Kind::Other));
+    }
+
+    #[test]
+    fn running_out_after_a_part_stayed_open_is_said_before_running_out() {
+        let part = ran_out("part").with_cases_failure(CasesFailure::RanOutOpen);
+        let unknown = open("unknown").with_cases_failure(CasesFailure::OpenUnknown);
+        for (last, told, kind) in [
+            (ran_out("a"), "part", Kind::CasesBudget),
+            (unknown, "part", Kind::Other),
+            (open("known"), "known", Kind::Other),
+        ] {
+            let noted = [&ran_out("b"), &part];
+            assert_eq!(reported(&noted, last), (told.to_string(), kind));
+        }
     }
 
     #[test]

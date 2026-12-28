@@ -2720,6 +2720,39 @@ fn a_rewrite_repeatedly_call_expands_into_its_steps() {
     });
 }
 
+/// "Expand rewrite repeatedly" in a file on its own reads the library from the
+/// folder's check cache, and checks the file itself each time, whose steps
+/// nothing else gives (SW-8897).
+#[test]
+fn expand_in_a_file_on_its_own_replays_the_library() {
+    big_stack(|| {
+        let text = "namespace Demo\n\nimport Std (Eq, List, Nat)\n\n\
+                    rules appends := [List.appendAssoc, List.appendNil]\n\n\
+                    theorem regroup ∀ (xs ys zs: List Nat): ((xs ++ ys) ++ zs) ++ [] = \
+                    xs ++ (ys ++ zs) := rewrite repeatedly [appends]\n";
+        let _ = common::cached_memory(STACK);
+        let folder = stitchwort_driver::driver::test_std_cache_dir(STACK).join("lsp");
+        let memory = Arc::new(Memory::with_cache(folder));
+        let mut s = Session::open_in(text, json!({}), Options::new(STACK), memory);
+        let at = text.lines().nth(6).unwrap().find("repeatedly").unwrap();
+        for _ in 0..2 {
+            let at = json!({"line": 6, "character": at});
+            let actions = s.request_any(
+                "textDocument/codeAction",
+                json!({"textDocument": {"uri": URI}, "range": {"start": at, "end": at},
+                       "context": {"diagnostics": []}}),
+            );
+            let expand = (actions.as_array().into_iter().flatten())
+                .find(|a| a["title"] == "Expand rewrite repeatedly")
+                .unwrap_or_else(|| panic!("not offered: {actions}"));
+            assert!(expand.to_string().contains("List.appendAssoc"), "{expand}");
+            let (hits, misses) =
+                stitchwort_lsp::lone_file_search_counts().expect("no session of its own");
+            assert!(hits > 0 && misses == 0, "{hits} hits, {misses} misses");
+        }
+    });
+}
+
 /// A call that folds a definition (`<- double`) has no `rewrite` steps to
 /// stand for it: the action isn't offered, rather than offering a chain
 /// that doesn't prove the theorem (SW-3662).

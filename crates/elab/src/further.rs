@@ -73,7 +73,7 @@
 use std::cell::{Cell, RefCell};
 
 use stitchwort_core::globals::KernelMark;
-use stitchwort_syntax::{Diagnostic, Kind, Limit, Span};
+use stitchwort_syntax::{CasesFailure, Diagnostic, Kind, Limit, Span};
 
 use crate::Elaborator;
 use crate::check::Result;
@@ -233,6 +233,11 @@ impl Checks {
         self.ran_out.set(self.ran_out.get() + 1);
     }
 
+    /// How many did.
+    pub(crate) fn times_ran_out(&self) -> u64 {
+        self.ran_out.get()
+    }
+
     pub(crate) fn arm_began(&self) -> ArmBegan {
         ArmBegan {
             tries: self.tries.borrow().len(),
@@ -337,6 +342,38 @@ impl Checks {
     }
 }
 
+/// Whether `first` says that a `cases` left a goal with an unknown open, and
+/// `again` the same of a goal that is all known.
+fn goal_known(first: &Diagnostic, again: &Diagnostic) -> bool {
+    first.cases_failure() == Some(CasesFailure::OpenUnknown)
+        && matches!(
+            again.cases_failure(),
+            Some(CasesFailure::Open | CasesFailure::Unprovable | CasesFailure::RanOutOpen)
+        )
+}
+
+/// All the errors of a check that failed with `e` and `others`, unless it
+/// stopped before it came to every arm.
+fn all_errors(e: Option<&Diagnostic>, others: &[Diagnostic]) -> Option<Vec<Diagnostic>> {
+    let e = e.filter(|e| !undo::stops_arms(e))?;
+    let all = std::iter::once(e).chain(others);
+    let all = all.flat_map(|e| std::iter::once(e).chain(e.beside()));
+    Some(all.filter(|e| !e.is_untold()).cloned().collect())
+}
+
+/// Has those of the noted `errors` not told that are to be `dropped`, and
+/// drops those beside them.
+fn drop_errors(errors: &mut [Diagnostic], dropped: impl Fn(&Diagnostic) -> bool) {
+    for e in errors {
+        if dropped(e) {
+            e.mark_untold();
+        }
+        if !e.beside().is_empty() {
+            *e = e.clone().keep_beside(|other| !dropped(other));
+        }
+    }
+}
+
 /// What there was before a check, to go back to before another.
 pub(crate) struct Before {
     warnings: usize,
@@ -375,7 +412,10 @@ impl Elaborator {
     /// a further try succeeded and each tactic they are at has its proof now:
     /// then what is wrong is elsewhere, be it that the steps ran out, and the
     /// second check found it. Or unless the second says the same better
-    /// ([`Checks::says_more`]). Or unless the first is that a computation
+    /// ([`Checks::says_more`]). Or unless the first is of a `cases` on a goal with
+    /// an unknown in it, and the second found one that is all known open: a law
+    /// that fits only in the second knows what it asks of an item (SW-8902). Or
+    /// unless the first is that a computation
     /// isn't what its place needs, because a call that can't be judged was
     /// taken to perform nothing, and the second ran it
     /// ([`stitchwort_syntax::Detail::unrun`]).
@@ -402,6 +442,10 @@ impl Elaborator {
         self.decl.further.begin(Check::First);
         let first = attempt(self);
         let left = self.decl.further.left_some();
+        let first = match first {
+            Err(e) if e.is_certain() => Err(self.without_what_it_may_mend(&before, e)),
+            first => first,
+        };
         self.decl.further.begin(Check::Outside);
         let e = match first {
             Err(e)
@@ -415,7 +459,7 @@ impl Elaborator {
             first => return first,
         };
         let spent = steps(self).saturating_sub(work);
-        let aside = self.set_aside(&before);
+        let mut aside = self.set_aside(&before);
         self.forget_check(&before);
         let fired = retries::fire(retries::Site::CheckedFurther, None, &e);
         let telling = progress::retrying(self, &e);
@@ -442,6 +486,19 @@ impl Elaborator {
             };
             !undo::stops_arms(again) && unrun(again, others) < unrun(&e, &aside.branches)
         });
+        // The first's errors that a run may have mended and the second hasn't:
+        // of its own, `e`, and of other arms.
+        let mended = {
+            let others = self.attempt.branch_errors.borrow();
+            let others = others.get(before.branch_errors..).unwrap_or_default();
+            all_errors(second.as_ref().err(), others)
+        };
+        let mended = |first: &Diagnostic| {
+            (mended.as_ref())
+                .is_some_and(|second| first.awaits_run() && !undo::found_too(first, second.iter()))
+        };
+        let ran = ran || (second.as_ref()).is_err() && mended(&e);
+        drop_errors(&mut aside.branches, mended);
         // An undecided one is made again in full, both checks.
         if second.is_ok() || ended || elsewhere || clearer || ran || self.failed_part_undecided() {
             // Where the tactics that failed have their proofs now, the first
@@ -452,7 +509,10 @@ impl Elaborator {
             };
         }
         let ran_out = retries::ran_out(&second);
-        let e = match second {
+        let said = (second.as_ref().err())
+            .filter(|again| goal_known(&e, again))
+            .cloned();
+        let mut e = match second {
             // The second got past an arm that isn't among its errors, as by
             // running a computation that the first left as written.
             Err(again) if ran_out.is_none() => {
@@ -460,13 +520,34 @@ impl Elaborator {
                 let others = others.get(before.branch_errors..).unwrap_or_default();
                 undo::wrong_too(e, &again.with_beside(others.to_vec()))
             }
-            _ => e.keep_beside(|other| !other.is_unrun()),
+            _ => e.keep_beside(|other| !other.awaits_run()),
         };
+        // Only the words: what comes next goes by the first's kind and arms.
+        if let Some(mut said) = said {
+            said.take_beside();
+            e = said.with_kind(e.kind).with_beside(e.take_beside());
+        }
+        if ran_out.is_some() {
+            drop_errors(&mut aside.branches, Diagnostic::awaits_run);
+        }
         self.put_back(&before, aside);
         if e.kind == Kind::Resource(Limit::Depth) {
             self.kernel.machine.budget.too_much_pending();
         }
         retries::with_ran_out(Err(e), ran_out)
+    }
+
+    /// `e`, a certain error, which ends the first check with no second. Drops
+    /// the errors of other arms that a second might have mended.
+    #[cold]
+    fn without_what_it_may_mend(&self, before: &Before, e: Diagnostic) -> Diagnostic {
+        let stands = |other: &Diagnostic| {
+            other.is_certain() || !other.awaits_run() && !self.decl.further.may_mend(other)
+        };
+        let mut others = self.attempt.branch_errors.borrow_mut();
+        let own = others.get_mut(before.branch_errors..).unwrap_or_default();
+        drop_errors(own, |other| !stands(other));
+        e.keep_beside(stands)
     }
 
     pub(crate) fn before_check(&self) -> Before {

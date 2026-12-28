@@ -588,6 +588,12 @@ pub(crate) fn check_match_named(
     }
 }
 
+/// Whether `goal` is a proposition, as far as a few steps tell.
+pub(crate) fn proves(cx: &Ctx, goal: &Value) -> bool {
+    crate::cases_failed::aside_within(cx, 100_000, || Ok(Some(near::proposition(cx, goal)?)))
+        == Some(true)
+}
+
 /// A `match`, lifted (§4.4): first with the unknowns of `goal` kept from
 /// depending on the variables matched ([`apart_from_matched`]), where it
 /// has any, then against `goal` as it is. An error says where the goal has
@@ -4473,6 +4479,10 @@ fn unconfirmed_now(
     };
     let Some(bound) = bound else {
         as_written::report(as_written::Outcome::Unchecked, span);
+        // Without the late search another way of reading may find one that binds.
+        if written.late {
+            crate::unfold_path::count_late(1);
+        }
         return fail(cx, cause);
     };
     crate::undo::recovered(cx);
