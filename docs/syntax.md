@@ -1992,7 +1992,10 @@ take by `rewrite`, `match` or `cases`, and `countFresh.eq2.ifFalse (b) (rest)
   own, but its branches do, stated in the arm's variables with the overlap
   hypothesis: `explode.eq3.some (depth) (left) (right) (notArm2: …) (inLeft)
   (isSome: explode (depth + 1) left = Some inLeft): explode depth (Pair left
-  right) = Some (…)`.
+  right) = Some (…)`. Where the `match` isn't the arm's last step (`[a, ..r]
+  => 1 + (match a with | 0 => 0 | Succ k => f r)`), the arm has its own
+  equation as usual, with the overlap hypothesis
+  (`examples/accept/equation-overlapped-nontail-match.sw`).
 - **Not generated** for a branch (`E-NO-EQUATION`, with the reason): one
   that computes on the proof of an `if`'s `else`. A `then` branch that
   computes on its proof gets its equation through the uniqueness of proofs:

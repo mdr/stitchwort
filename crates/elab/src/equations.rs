@@ -96,6 +96,7 @@ use crate::term_util::apps;
 use crate::{Elaborator, Global, Result, kernel};
 
 mod induct;
+mod overlapped;
 
 /// The variable the probe's body is: [`probe`] records the context it's
 /// checked in.
@@ -2371,6 +2372,9 @@ struct Def {
     /// argument, so a branch's right side says the proofs its calls were
     /// made with ([`unmark`] drops them).
     mark_rec: std::cell::Cell<bool>,
+    /// The right sides elaborated again in their arms' own variables, by
+    /// row, each in its shape's context (`overlapped.rs`).
+    rhs_again: std::cell::RefCell<HashMap<usize, Term>>,
 }
 
 impl Def {
@@ -2820,6 +2824,7 @@ impl Elaborator {
             columns,
             alt_names: false,
             mark_rec: std::cell::Cell::new(false),
+            rhs_again: Default::default(),
         };
         if body_form {
             // A `:=` body is one leaf, the whole tree.
@@ -2934,10 +2939,15 @@ impl Elaborator {
             if own {
                 let skipped = self.tables.equation_skips.count();
                 let cache = &mut helpers;
-                self.one_equation(d, k, row.suffix(), &shapes, |e, d, shape, shapes| {
-                    e.equation(d, k, shape, shapes, span, cache)
-                })?;
-                if self.tables.equation_skips.count() != skipped {
+                let again = self.one_equation(
+                    d,
+                    k,
+                    row.suffix(),
+                    &shapes,
+                    |e, d, shape, shapes| e.equation(d, k, shape, shapes, span, cache),
+                    Some(span),
+                )?;
+                if again || self.tables.equation_skips.count() != skipped {
                     helpers.clear();
                 }
             }
@@ -2954,9 +2964,16 @@ impl Elaborator {
                 let suffix = format!("{}.{}", row.suffix, path_suffix(path));
                 let skipped = self.tables.equation_skips.count();
                 let cache = &mut helpers;
-                self.one_equation(d, k, suffix.clone(), &shapes, |e, d, shape, shapes| {
-                    e.branch_equation(d, k, shape, shapes, path, &suffix, cache, span)
-                })?;
+                self.one_equation(
+                    d,
+                    k,
+                    suffix.clone(),
+                    &shapes,
+                    |e, d, shape, shapes| {
+                        e.branch_equation(d, k, shape, shapes, path, &suffix, cache, span)
+                    },
+                    None,
+                )?;
                 // A failed attempt is undone, hidden lemmas it declared
                 // included: the helpers' are made again when next needed.
                 if self.tables.equation_skips.count() != skipped {
@@ -2969,7 +2986,10 @@ impl Elaborator {
     }
 
     /// Makes one equation of row `k` named `suffix` with `make`, or records
-    /// why not.
+    /// why not. For the row's own equation, `again` is the definition's span:
+    /// where `make` is refused, its right side is read once more in the arm's
+    /// own variables (`overlapped.rs`). Whether that made it, `make`'s own
+    /// attempt undone.
     fn one_equation(
         &mut self,
         d: &Def,
@@ -2977,7 +2997,8 @@ impl Elaborator {
         suffix: String,
         shapes: &[std::result::Result<Shape, String>],
         make: impl FnOnce(&mut Self, &Def, &Shape, &[std::result::Result<Shape, String>]) -> R<()>,
-    ) -> Result<()> {
+        again: Option<Span>,
+    ) -> Result<bool> {
         let name = (d.f, suffix);
         if self.scope.get(&format!("{}.{}", d.key, name.1)).is_some() {
             // Reserved names are refused where they're declared; a clash
@@ -2987,7 +3008,7 @@ impl Elaborator {
                 name.1,
                 "the name is already declared".to_string(),
             ));
-            return Ok(());
+            return Ok(false);
         }
         let shape = match &shapes[k] {
             Ok(s) => s,
@@ -2995,25 +3016,34 @@ impl Elaborator {
                 self.tables
                     .equation_skips
                     .push((name.0, name.1, why.clone()));
-                return Ok(());
+                return Ok(false);
             }
         };
-        let mark = self.kernel.mark();
-        match self.attempt(|e| make(e, d, shape, shapes)) {
-            Ok(()) => {}
-            Err(Stop::Skip(why)) => {
-                self.rewind_globals(&mark);
-                self.tables.equation_skips.push((name.0, name.1, why));
-            }
-            Err(Stop::Error(e)) if crate::undo::fatal(&e) => return Err(e),
-            Err(Stop::Error(e)) => {
-                self.rewind_globals(&mark);
-                self.tables
-                    .equation_skips
-                    .push((name.0, name.1, kernel_refusal(&e)));
-            }
+        let Some(why) = self.made_or_undone(|e| make(e, d, shape, shapes))? else {
+            return Ok(false);
+        };
+        if let Some(span) = again
+            && (self.made_or_undone(|e| e.overlapped_equation(d, k, shape, shapes, span))?)
+                .is_none()
+        {
+            return Ok(true);
         }
-        Ok(())
+        self.tables.equation_skips.push((name.0, name.1, why));
+        Ok(false)
+    }
+
+    /// Runs `make`; where it doesn't make its equation, what it declared is
+    /// undone, and why it didn't is given.
+    fn made_or_undone(&mut self, make: impl FnOnce(&mut Self) -> R<()>) -> Result<Option<String>> {
+        let mark = self.kernel.mark();
+        let why = match self.attempt(make) {
+            Ok(()) => return Ok(None),
+            Err(Stop::Skip(why)) => why,
+            Err(Stop::Error(e)) if crate::undo::fatal(&e) => return Err(e),
+            Err(Stop::Error(e)) => kernel_refusal(&e),
+        };
+        self.rewind_globals(&mark);
+        Ok(Some(why))
     }
 
     /// `f`, with a step, size and frame budget of its own ([`ATTEMPT`]):
@@ -3195,10 +3225,9 @@ impl Elaborator {
         })
     }
 
-    /// [`Self::probe_row`]'s shape, and for a guarded row its condition
-    /// elaborated in the arm's context ([`guard_condition`]).
-    #[allow(clippy::type_complexity)]
-    fn probe_row_in(&mut self, d: &Def, row: &Row, span: Span) -> R<(Shape, Option<GuardTerms>)> {
+    /// What the probe saw at `row`'s arm, its patterns compiled again on the
+    /// definition's parameters.
+    fn probe_arm(&mut self, d: &Def, row: &Row, span: Span) -> R<Probed> {
         let n = d.binders.len();
         // The predicate `%P: (params) → Prop` the goal applies to the
         // parameters, so the goal at the leaf shows what they are there.
@@ -3333,9 +3362,15 @@ impl Elaborator {
             Ok(None) => return skip("its patterns aren't a match on its parameters"),
             Err(e) => return Err(Stop::Error(e)),
         }
-        let Some(Probed { saved, goal }) = found else {
-            return skip("its arm is never reached");
-        };
+        found.ok_or_else(|| Stop::Skip("its arm is never reached".into()))
+    }
+
+    /// [`Self::probe_row`]'s shape, and for a guarded row its condition
+    /// elaborated in the arm's context ([`guard_condition`]).
+    #[allow(clippy::type_complexity)]
+    fn probe_row_in(&mut self, d: &Def, row: &Row, span: Span) -> R<(Shape, Option<GuardTerms>)> {
+        let n = d.binders.len();
+        let Probed { saved, goal } = self.probe_arm(d, row, span)?;
         let cx = saved.ctx(self);
         let g = &self.ev();
         let depth = cx.level();
@@ -5002,6 +5037,7 @@ impl Elaborator {
             columns: cols.to_vec(),
             alt_names: true,
             mark_rec: std::cell::Cell::new(false),
+            rhs_again: Default::default(),
         };
         let arms: Vec<SourceArm> = alts
             .iter()
@@ -5321,6 +5357,9 @@ impl Elaborator {
     /// leaves that mentions only what the arm's patterns bind; `None` if
     /// each leaf's body mentions what that leaf refined (SW-1071).
     fn right_side(&self, d: &Def, k: usize, shape: &Shape) -> R<(Option<Term>, usize)> {
+        if let Some(rhs) = d.rhs_again.borrow().get(&k) {
+            return Ok((Some(rhs.clone()), rhs.subterms().count()));
+        }
         match self.seek(d, k, shape)?.found {
             Found::Rhs(t, size) => Ok((Some(t), size)),
             Found::TooLarge(size, arm_size) => skip(too_large_to_read(size, arm_size)),
@@ -8592,6 +8631,19 @@ pub fn is_equation_name(name: &str) -> bool {
             p.starts_with(|c: char| c.is_ascii_lowercase())
                 && p.chars().all(|c| c.is_ascii_alphanumeric())
         })
+}
+
+/// The definition of the source that the lifted `match` `helper` is in: `f`
+/// of `f.%match1`, and of `f.eq2.%match1`, made again for an equation
+/// (`overlapped.rs`).
+pub(crate) fn written_owner<'a>(g: &stitchwort_core::Ev, helper: &'a str) -> Option<&'a str> {
+    let (owner, _) = helper.rsplit_once(".%match")?;
+    let again = owner.rsplit_once(".eq").filter(|(f, n)| {
+        !n.is_empty()
+            && n.chars().all(|c| c.is_ascii_digit())
+            && g.env.defs().iter().any(|d| &**d.name() == *f)
+    });
+    Some(again.map_or(owner, |(f, _)| f))
 }
 
 /// Whether `name` is a definition's generated functional induction,
