@@ -52,7 +52,7 @@ use crate::value::Value;
 /// Every `Text` native, in declaration order, so that `op as usize` is its
 /// place.
 const _: () = assert!(TextNative::TextJoinWith as usize + 1 == TEXT_NATIVES.len());
-const TEXT_NATIVES: [TextNative; 24] = [
+const TEXT_NATIVES: [TextNative; 23] = [
     TextNative::TextToList,
     TextNative::TextFromList,
     TextNative::TextAppend,
@@ -75,7 +75,6 @@ const TEXT_NATIVES: [TextNative; 24] = [
     TextNative::TextGetOr,
     TextNative::TextGetLt,
     TextNative::TextSlice,
-    TextNative::TextConcat,
     TextNative::TextJoinWith,
 ];
 

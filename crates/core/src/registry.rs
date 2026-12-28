@@ -89,7 +89,6 @@ const LIBRARY: &[Builtin] = &[
     Builtin::TextGetOr,
     Builtin::TextGetLt,
     Builtin::TextSlice,
-    Builtin::TextConcat,
     Builtin::TextContains,
     Builtin::TextSplit,
     Builtin::TextJoin,
@@ -524,7 +523,6 @@ builtins! {
     TextGetOr = "Text.getOr": Def,
     TextGetLt = "Text.getLt": Def,
     TextSlice = "Text.slice": Def,
-    TextConcat = "Text.concat": Def,
     // `Array` (std/Array/Array.sw): one buffer at run time, its operations
     // natives bound by content hash (crates/rt/src/natives.rs)
     Array = "Array": Data,

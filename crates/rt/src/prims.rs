@@ -808,9 +808,9 @@ fn text(s: &Shapes, op: PrimOp, t: TextNative, args: &[&Value]) -> Value {
             list(s, parts)
         }
         // `Text.join texts separator`.
-        TextJoin => joined_texts(s, args[0], Some(&Text::from_chars(&[char_of(args[1])]))),
+        TextJoin => joined_texts(s, args[0], &Text::from_chars(&[char_of(args[1])])),
         // `Text.joinWith texts separator`.
-        TextJoinWith => joined_texts(s, args[0], Some(text_of(args[1]))),
+        TextJoinWith => joined_texts(s, args[0], text_of(args[1])),
         NatToText => nat_to_text(args[0]),
         TextToNat => match digits(&text_of(args[0]).to_str()) {
             None => Value::Tag(s.none),
@@ -842,16 +842,14 @@ fn text(s: &Shapes, op: PrimOp, t: TextNative, args: &[&Value]) -> Value {
             let end = start + to.saturating_sub(from).min(t.len() - start);
             Value::text(t.slice(start, end))
         }
-        // `Text.concat texts`, which is `Text.joinWith texts ""`.
-        TextConcat => joined_texts(s, args[0], None),
         TextFold => bad(op, args[0]),
     }
 }
 
 /// The texts of the list `texts`, with `separator` between each two.
-fn joined_texts(s: &Shapes, texts: &Value, separator: Option<&Text>) -> Value {
+fn joined_texts(s: &Shapes, texts: &Value, separator: &Text) -> Value {
     let parts: smallvec::SmallVec<[&Text; 8]> = items(s, texts).map(text_of).collect();
-    Value::text(Text::join(parts.iter().copied(), separator))
+    Value::text(Text::join(parts.iter().copied(), Some(separator)))
 }
 
 // ----------------------------------------------------------------- bytes
@@ -1291,7 +1289,7 @@ pub fn text_repeat_cost(text: &Value, count: &Value) -> Result<u64, TextTooLong>
 }
 
 /// The steps a text-building native ([`TextNative::joins`]: `++`,
-/// `Text.join`, `Text.joinWith`, `Text.concat`) is charged beyond its own:
+/// `Text.join`, `Text.joinWith`) is charged beyond its own:
 /// with `by_size` ([`crate::Limits::number_words`], on only in the
 /// counterexample search) a step per eight characters of the result, as a
 /// big number's words are (SW-1897: forty doublings of a text ask for a
@@ -1312,7 +1310,6 @@ pub fn text_build_cost(
         }
         TextNative::TextJoin => 1,
         TextNative::TextJoinWith => text_of(args[1]).len() as u64,
-        TextNative::TextConcat => 0,
         _ => return Ok(0),
     };
     let lengths = items(s, args[0]).map(|part| text_of(part).len() as u64);
