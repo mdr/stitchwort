@@ -1,5 +1,5 @@
 {
-  "next": 8964,
+  "next": 8967,
   "tickets": [
     {
       "id": 47,
@@ -95170,7 +95170,7 @@
     {
       "id": 8958,
       "title": "The self-hosted formatter prints text that doesn't parse for a let whose value ends in a nested match, a long else or rewrite … then match before its semicolon, and says nothing (Fmt.Twin --stage text, status 0)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95178,7 +95178,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "The Rust formatter's fault SW-8952, in tools/fmt. By the lane's reading the fix needs 'a semicolon follows' passed down through Around, built in 43 places; ten files, mostly proofs.",
+      "body": "The Rust formatter's fault SW-8952, in tools/fmt. By the lane's reading the fix needs 'a semicolon follows' passed down through Around, built in 43 places; ten files, mostly proofs.\n\n3fcf46ef59, in batch 101, reviewed. No theorem failed: the top theorems are about slice 1's driver, which refuses every let, if, match and rewrite. The text came from Fmt.Later.formatWithin (slices 1 to 6a, no theorem), which stitchwort fmt doesn't use. Against Rust on 16,216 programs: 3,658 differed before, none now; 31 of 6,000 with comments still do, 4 of them don't parse. Not taken up: the lane's idea that formatWithin reads its output back; Matt's aim is proof, not a check at run time, and task fmt:twin shows a difference. Model result (with 8959): Opus, worked, 44 min (est. 90).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -95186,7 +95186,7 @@
     {
       "id": 8959,
       "title": "The self-hosted parser has the old calc rule: an argument _ that starts a line in a step's proof is refused",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95194,7 +95194,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "SW-3689's rule, for tools/fmt: needs the steps' column and the token after the _, which Item doesn't carry, so the calc proofs change. examples/accept/calc-hole-on-its-line.sw is a difference in task fmt:twin until then.",
+      "body": "SW-3689's rule, for tools/fmt: needs the steps' column and the token after the _, which Item doesn't carry, so the calc proofs change. examples/accept/calc-hole-on-its-line.sw is a difference in task fmt:twin until then.\n\nbe4cf02f07, in batch 101, reviewed. 5,000 random calc programs give Rust's tree, 4,273 before.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -95202,7 +95202,7 @@
     {
       "id": 8960,
       "title": "stitchwort fmt still fails with a comment inside a bracketed let's if or lambda value, and with one between the last => and a body at the block's column",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -95259,6 +95259,54 @@
       ],
       "epic": "proof-automation",
       "body": "Left by SW-7329, 28 Dec: docs/reviews/SW-7329-probes/let-calling-the-owner.sw.txt.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8964,
+      "title": "stitchwort fmt fails on three more shapes: a let's value that is a rewrite with broken rules and then a calc; _ followed by a comment in a calc's proof with = on the next line; an expression let inside another's value (expr_let overwritten, read from the code)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "Found by SW-8958, 28 Dec. 20 of 4,000 random programs without comments and 40 of 6,000 with them print text that doesn't parse. The file is left unchanged.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8965,
+      "title": "Slice 6a could take let values that end in a lambda inside something else (keepsLine refuses them): 546 more of 16,216 programs would match Rust, none differ",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-8958, 28 Dec. What a slice covers is Matt's (D3688, D3704): not started, to be asked with the next question about the slices. With comments, differences went from 31 to 36 of 6,000.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8966,
+      "title": "The self-hosted formatter: 31 of 6,000 random programs with comments are laid out differently from Rust, 4 of them don't parse; it lacks SW-5472's rule (a let in a declaration's type)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "Left by SW-8958, 28 Dec (r03610, r03865, r03979, r05031 don't parse).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
