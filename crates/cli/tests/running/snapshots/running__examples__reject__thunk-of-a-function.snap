@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/thunk-of-a-function.sw:9:3 ]
+   │
+ 9 │   given
+   │   ──┬──  
+   │     ╰──── expected `holds (_ => run ())`, but this has type `holds run`
+───╯
