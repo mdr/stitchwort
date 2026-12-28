@@ -213,8 +213,13 @@ pub enum CasesFailure {
     Unprovable,
     /// A case is left open, with nothing left to split.
     Open,
+    /// As [`CasesFailure::Open`], of a goal that wasn't all known: what it says is
+    /// about what an unknown might be, and nothing that the proof is to show.
+    OpenUnknown,
     /// It ran out of its cases or steps.
     RanOut,
+    /// As [`CasesFailure::RanOut`], and it names a part that was left open before.
+    RanOutOpen,
 }
 
 /// The index data of a [`Diagnostic`] (its `detail`).

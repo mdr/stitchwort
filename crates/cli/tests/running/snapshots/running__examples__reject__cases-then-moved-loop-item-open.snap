@@ -1,0 +1,30 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[L-UNUSED-ABILITY] Hint: `Throw` is declared but never performed
+    ╭─[ reject/cases-then-moved-loop-item-open.sw:21:31 ]
+    │
+ 21 │ def saved: {Sql Office, Fail, Throw ApiError} Response := Http.ok (Rooms.table.all.fetch.map .save)
+    │                               ───────┬──────  
+    │                                      ╰──────── nothing here performs `Throw`
+    │ 
+    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+────╯
+[E-CASES-BUDGET] Error: a part of this proof stayed open, and then `cases` took more than 20,000,000 evaluation steps without closing every case
+    ╭─[ reject/cases-then-moved-loop-item-open.sw:23:60 ]
+    │
+ 23 │ theorem savedReads: Sql.OnlyReads (() => saved) := rule => cases then Sql.Steps.mapThen (room => cases) (names => cases)
+    │                                                            ──────────────────────────────┬─────────┬───────────────────  
+    │                                                                                          ╰─────────────────────────────── this `cases`
+    │                                                                                                    │                     
+    │                                                                                                    ╰───────────────────── the open part is in this `cases`
+    │ 
+    │ Note 1: what that `cases` is asked to prove: Sql.Stepping.Steps False (x => rule x) (_ => room.save)
+    │ 
+    │ Note 2: the open part: rule { rooms = [{ id = id✝, name = MkText chars✝ }] }
+    │ 
+    │ Note 3: `cases` didn't find a proof of `rule { rooms = [{ id = id✝, name = MkText chars✝ }] }`: `rule` is a variable, so one has to come from a fact about `rule`, such as `hypothesis 2 (unnamed): rule now` if the two are about the same value, or from facts that can't all be true. `Sql.OnlyReads` asks this of every `rule`: `stitchwort doc Sql.OnlyReads` says when that can be proved
+    │ 
+    │ Note 4: it is in the case now.rooms = [], Sql.fitsBigint id✝.toInt = True, List.any chars✝ (x => x.code.equal 0) = False, room = { id = id✝, name = MkText chars✝ } (fallback), name✝ = MkText chars✝ (fallback)
+────╯

@@ -27,13 +27,15 @@ expression: output
       │ │                                                                                                                
       │ ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────── this `match`
       │     
-      │     Note 1: the open part: rule { couriers = couriers✝ }
+      │     Note 1: what that `cases` is asked to prove is about what `rename` does
       │     
-      │     Note 2: nothing proves `rule { couriers = couriers✝ }`: `rule` is a variable, so only a fact about `rule` can, and what is in scope is about another value, `hypothesis 2 (unnamed): rule now`. `Sql.OnlyReads` asks this of every `rule`: `stitchwort doc Sql.OnlyReads` says when that can be proved
+      │     Note 2: the open part: rule { couriers = couriers✝ }
       │     
-      │     Note 3: it is in the case List.head (way.arrange (List.filter now✝.couriers (Sql.Condition.holds …))) = Some value✝¹, (match Sql.Table.setRefusal Couriers.table [Sql.to (.name) name] with …) = Ok { couriers = couriers✝ }, value✝ = { couriers = couriers✝ } (fallback)
+      │     Note 3: nothing proves `rule { couriers = couriers✝ }`, unless this case can't happen: `rule` is a variable, so only a fact about `rule` can, and what is in scope is about another value, `hypothesis 2 (unnamed): rule now`. The case says what a computation gave, and only a theorem about that computation could show that it never does. `Sql.OnlyReads` asks this of every `rule`: `stitchwort doc Sql.OnlyReads` says when that can be proved
       │     
-      │     Note 4: `(match …)` is the `match` marked "this `match`" above, inside `Sql.transactionWith` and `Sql.Table.setThat`, library definitions: source has no name for it. Prove this from the library's theorems about them (`stitchwort search Sql.transactionWith` finds some), rather than by computing into the definition
+      │     Note 4: it is in the case List.head (way.arrange (List.filter now✝.couriers (Sql.Condition.holds …))) = Some value✝¹, (match Sql.Table.setRefusal Couriers.table [Sql.to (.name) name] with …) = Ok { couriers = couriers✝ }, value✝ = { couriers = couriers✝ } (fallback)
       │     
-      │     Note 5: two different `(match …)` appear here, which print alike but are different hidden functions; two such functions are equal only when they split the same value and every branch gives the same result, and neither calls the definition it's written in; to prove something about both, name the step as a `def` and use it in both places
+      │     Note 5: `(match …)` is the `match` marked "this `match`" above, inside `Sql.transactionWith` and `Sql.Table.setThat`, library definitions: source has no name for it. Prove this from the library's theorems about them (`stitchwort search Sql.transactionWith` finds some), rather than by computing into the definition
+      │     
+      │     Note 6: two different `(match …)` appear here, which print alike but are different hidden functions; two such functions are equal only when they split the same value and every branch gives the same result, and neither calls the definition it's written in; to prove something about both, name the step as a `def` and use it in both places
 ──────╯

@@ -73,7 +73,7 @@
 use std::cell::{Cell, RefCell};
 
 use stitchwort_core::globals::KernelMark;
-use stitchwort_syntax::{Diagnostic, Kind, Limit, Span};
+use stitchwort_syntax::{CasesFailure, Diagnostic, Kind, Limit, Span};
 
 use crate::Elaborator;
 use crate::check::Result;
@@ -337,6 +337,16 @@ impl Checks {
     }
 }
 
+/// Whether `first` says that a `cases` left a goal with an unknown open, and
+/// `again` the same of a goal that is all known.
+fn goal_known(first: &Diagnostic, again: &Diagnostic) -> bool {
+    first.cases_failure() == Some(CasesFailure::OpenUnknown)
+        && matches!(
+            again.cases_failure(),
+            Some(CasesFailure::Open | CasesFailure::Unprovable | CasesFailure::RanOutOpen)
+        )
+}
+
 /// What there was before a check, to go back to before another.
 pub(crate) struct Before {
     warnings: usize,
@@ -375,7 +385,10 @@ impl Elaborator {
     /// a further try succeeded and each tactic they are at has its proof now:
     /// then what is wrong is elsewhere, be it that the steps ran out, and the
     /// second check found it. Or unless the second says the same better
-    /// ([`Checks::says_more`]). Or unless the first is that a computation
+    /// ([`Checks::says_more`]). Or unless the first is of a `cases` on a goal with
+    /// an unknown in it, and the second found one that is all known open: a law
+    /// that fits only in the second knows what it asks of an item (SW-8902). Or
+    /// unless the first is that a computation
     /// isn't what its place needs, because a call that can't be judged was
     /// taken to perform nothing, and the second ran it
     /// ([`stitchwort_syntax::Detail::unrun`]).
@@ -452,7 +465,10 @@ impl Elaborator {
             };
         }
         let ran_out = retries::ran_out(&second);
-        let e = match second {
+        let said = (second.as_ref().err())
+            .filter(|again| goal_known(&e, again))
+            .cloned();
+        let mut e = match second {
             // The second got past an arm that isn't among its errors, as by
             // running a computation that the first left as written.
             Err(again) if ran_out.is_none() => {
@@ -462,6 +478,11 @@ impl Elaborator {
             }
             _ => e.keep_beside(|other| !other.is_unrun()),
         };
+        // Only the words: what comes next goes by the first's kind and arms.
+        if let Some(mut said) = said {
+            said.take_beside();
+            e = said.with_kind(e.kind).with_beside(e.take_beside());
+        }
         self.put_back(&before, aside);
         if e.kind == Kind::Resource(Limit::Depth) {
             self.kernel.machine.budget.too_much_pending();

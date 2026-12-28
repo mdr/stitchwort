@@ -1,0 +1,49 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CASES] Error: `cases` found nothing to split on, and nothing closes the goal
+   ╭─[ reject/cases-says-what-it-knows.sw:8:75 ]
+   │
+ 8 │ theorem another ∀ (rule: Nat → Prop) (n m: Nat) (kept: rule n): rule m := cases
+   │                                                                           ──┬──  
+   │                                                                             ╰──── this `cases`
+   │ 
+   │ Note 1: goal: rule m
+   │ 
+   │ Note 2: nothing proves `rule m`: `rule` is a variable, so only a fact about `rule` can, and what is in scope is about another value, `kept: rule n`
+   │ 
+   │ Note 3: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+───╯
+[E-CASES] Error: `cases` found nothing to split on, and nothing closes the goal
+    ╭─[ reject/cases-says-what-it-knows.sw:11:102 ]
+    │
+ 11 │ theorem bothWays ∀ (rule: Nat → Prop) (n m: Nat) (kept: rule n) (up: n ≤ m) (down: m ≤ n): rule m := cases
+    │                                                                                                      ──┬──  
+    │                                                                                                        ╰──── this `cases`
+    │ 
+    │ Note 1: up: n ≤ m
+    │ 
+    │ Note 2: down: m ≤ n
+    │ 
+    │ Note 3: goal: rule m
+    │ 
+    │ Note 4: `cases` didn't find a proof of `rule m`: `rule` is a variable, so one has to come from a fact about `rule`, such as `kept: rule n` if the two are about the same value, or from facts that can't all be true
+    │ 
+    │ Note 5: (see the note above: "the goal isn't stuck…")
+────╯
+[E-CASES] Error: `cases` couldn't close the case it reached by the splits odd (double n) = True
+    ╭─[ reject/cases-says-what-it-knows.sw:23:113 ]
+    │
+ 23 │ theorem neverOdd ∀ (rule: Nat → Prop) (n k m: Nat) (kept: rule k): if odd (double n) then rule m else rule k := cases
+    │                                                                                                                 ──┬──  
+    │                                                                                                                   ╰──── this `cases`
+    │ 
+    │ Note 1: goal: rule m
+    │ 
+    │ Note 2: nothing proves `rule m`, unless this case can't happen: `rule` is a variable, so only a fact about `rule` can, and what is in scope is about another value, `kept: rule k`. The case says what a computation gave, and only a theorem about that computation could show that it never does
+    │ 
+    │ Note 3: (see the note above: "the goal isn't stuck…")
+    │ 
+    │ Note 4: 1 other case was closed (1 by a hypothesis)
+────╯
