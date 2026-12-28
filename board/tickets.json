@@ -1,5 +1,5 @@
 {
-  "next": 9014,
+  "next": 9015,
   "tickets": [
     {
       "id": 47,
@@ -16667,7 +16667,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From the SW-3429 retest (main binary, 15 Nov 2026). Postponement stage 7's rule 1 (proof searches last) landed and fixes `rflUnderHole` and both SW-971 shapes (omega-before-later.sw checks). Rule 2 (docs/proposals/postponement.md:3319-3327, case 4: a failed `rewrite`/`cases`/`omega` inside a lambda waits on any unsolved unknown) is still missing.\n\nRepro: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/sw3429/item3-lambda-before-later.sw (docs/proposals/postponement/stage7/lambda-before-later.sw with `Option.someInjective found` updated for the implicit-argument signature). The failing part:\n\n```stitchwort\nimport Std (Eq, List, Nat, Option, Void)\n\ndef next (n: Nat): Option Nat := Some (n + 1)\n\ntheorem eachStep ∀ (f: Nat → Option Nat)\n    (each: (x: Nat) → (y: Nat) → f x = Some y → x < y) (xs: List Nat)\n    (ran: List.map xs f = List.map xs next) (x y: Nat)\n    (h: f x = Some y):\n    x < y :=\n  each x y h\n\ndef lambdaFirst (xs: List Nat) (x y: Nat) (h: next x = Some y): Nat :=\n  let fact := eachStep _ (a b found => rewrite <- Option.someInjective found in omega) xs rfl x y h\n  0\n```\n\n`nice -n 19 target/release/stitchwort check FILE` gives `E-OMEGA: omega needs to know the goal ... the goal still has unknowns the compiler hasn't worked out` at the `omega`. Expected: it checks (as it does as a theorem's body, where the after-expected path retries): the lambda's proof search should wait for `_` (`f`), which `rfl` for `ran` fixes later.\n\nFix direction: rule 2 of the stage 7 design: a failed search (`rewrite`, `cases`, `omega`, `ring`) waits on any unsolved unknown, not only the queue's. Opus (elaborator).\n\nTriage (D3799, 2026-11-29): Postponement rule 2 missing Size M. Evidence: Inline repro lambdaFirst on ticket; E-OMEGA on main 15 Nov (SW-3429 retest)\n\nDone with SW-3901 on lane/SW-3901, reviewed, for batch 102.",
+      "body": "From the SW-3429 retest (main binary, 15 Nov 2026). Postponement stage 7's rule 1 (proof searches last) landed and fixes `rflUnderHole` and both SW-971 shapes (omega-before-later.sw checks). Rule 2 (docs/proposals/postponement.md:3319-3327, case 4: a failed `rewrite`/`cases`/`omega` inside a lambda waits on any unsolved unknown) is still missing.\n\nRepro: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/sw3429/item3-lambda-before-later.sw (docs/proposals/postponement/stage7/lambda-before-later.sw with `Option.someInjective found` updated for the implicit-argument signature). The failing part:\n\n```stitchwort\nimport Std (Eq, List, Nat, Option, Void)\n\ndef next (n: Nat): Option Nat := Some (n + 1)\n\ntheorem eachStep ∀ (f: Nat → Option Nat)\n    (each: (x: Nat) → (y: Nat) → f x = Some y → x < y) (xs: List Nat)\n    (ran: List.map xs f = List.map xs next) (x y: Nat)\n    (h: f x = Some y):\n    x < y :=\n  each x y h\n\ndef lambdaFirst (xs: List Nat) (x y: Nat) (h: next x = Some y): Nat :=\n  let fact := eachStep _ (a b found => rewrite <- Option.someInjective found in omega) xs rfl x y h\n  0\n```\n\n`nice -n 19 target/release/stitchwort check FILE` gives `E-OMEGA: omega needs to know the goal ... the goal still has unknowns the compiler hasn't worked out` at the `omega`. Expected: it checks (as it does as a theorem's body, where the after-expected path retries): the lambda's proof search should wait for `_` (`f`), which `rfl` for `ran` fixes later.\n\nFix direction: rule 2 of the stage 7 design: a failed search (`rewrite`, `cases`, `omega`, `ring`) waits on any unsolved unknown, not only the queue's. Opus (elaborator).\n\nTriage (D3799, 2026-11-29): Postponement rule 2 missing Size M. Evidence: Inline repro lambdaFirst on ticket; E-OMEGA on main 15 Nov (SW-3429 retest)\n\nDone with SW-3901 on lane/SW-3901, reviewed, for batch 102.\n\nIts last check costs the SW-8621 test's program 1.01 million steps (4.90 to 5.92 million), once, after the body has failed for good (measured on Overmind, 28 Dec). Accepted, orchestrator's call: it is capped by design, and only failing definitions pay. The test's limit is now 6.5 million; the fault it guards against adds 2.7.",
       "created": "2026-11-15",
       "updated": "2026-12-28",
       "commits": [
@@ -76415,7 +76415,7 @@
     {
       "id": 7909,
       "title": "A method called on a constructor, NoSuchTool.refuse, isn't run where r.refuse is: whether a call performs is read from its receiver's type, which isn't read off a constructor",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -76423,7 +76423,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "The cause behind SW-7845, which only improved the message. Fixing it changes which programs are accepted, and could change what one means that passes the computation on unrun: look for such a program first, and ask Matt if there is one.\n\nWaits for D4261 (asked 28 Dec). A program exists whose meaning changes: let c := NoSuchTool.refuse, then 5, gives 5 today, where r.refuse fails; and let c := NoSuchTool.refuse, run later in Fail.toResult, would be refused. One use in the repo of 44 has such a method, SW-7845's own example. Cause: receiver_type_in in crates/elab/src/dot.rs looks up definitions only; call_result handles constructors with explicit fields. Mend: the same for those without.\n\nD4261 yes (Matt, 28 Dec): \"it'd be insane to keep the current behaviour, this didn't need a decision from me\". Always run it, as for a variable; the few programs that relied on the skip may change or be refused. Next on Speedwell.",
+      "body": "The cause behind SW-7845, which only improved the message. Fixing it changes which programs are accepted, and could change what one means that passes the computation on unrun: look for such a program first, and ask Matt if there is one.\n\nWaits for D4261 (asked 28 Dec). A program exists whose meaning changes: let c := NoSuchTool.refuse, then 5, gives 5 today, where r.refuse fails; and let c := NoSuchTool.refuse, run later in Fail.toResult, would be refused. One use in the repo of 44 has such a method, SW-7845's own example. Cause: receiver_type_in in crates/elab/src/dot.rs looks up definitions only; call_result handles constructors with explicit fields. Mend: the same for those without.\n\nD4261 yes (Matt, 28 Dec): \"it'd be insane to keep the current behaviour, this didn't need a decision from me\". Always run it, as for a variable; the few programs that relied on the skip may change or be refused. Next on Speedwell.\n\n4c9900f0b3, reviewed, waiting for its check. C.f is read as one name, and what performs was looked up by that name; dot::method_name now reads it as the dot call it is, for constructors without explicit fields and for definitions with a capital (Closed.enter), which had the same fault. A declared C.f still wins. No library hash moved. A refused let says that it runs the call. Model result: Opus, worked, 40 min (est. 40).",
       "created": "2026-12-24",
       "updated": "2026-12-28",
       "commits": []
@@ -96166,7 +96166,7 @@
     {
       "id": 9010,
       "title": "In a group that waits for a def with an error, or for an open goal, every member is still said to need it",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96182,7 +96182,7 @@
     {
       "id": 9011,
       "title": "False E-REFL about a definition whose group failed: Leaf.size = 0 in the same namespace says that Tree.size Leaf and 0 aren't equal, where it should wait",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96198,7 +96198,7 @@
     {
       "id": 9012,
       "title": "Small finds of SW-8995: a failed group checked in parts might finish more members; E-USES-FAILED can say size depends on Tree.size when they are one; matches_shown, printed_matches and draft_note decide from a message's text",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96223,6 +96223,22 @@
       ],
       "epic": "test-infra",
       "body": "Found on Overmind, 28 Dec: target/test-std-cache/<stack size> is filled by one process on one thread (14 min there), while the others wait for its lock; six failed_arm_cost:: tests were cut off at 10 min and take 10 to 40 s once it is full. The rewrite:: tests use another stack size and fill a second folder. The server tests have a setup step that fills theirs before the limits count (dev/warm-server-tests). Ideas: such a step for these, several threads, one folder for every stack size if what is kept doesn't depend on it.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9014,
+      "title": "NoSuchTool.nothing, where the type has no such method, says only 'unknown name': say that Refusal has no nothing; and W-NO-EFFECT's advice to bind a call with let 'if it's meant for later' is wrong for a call that performs, which the let runs",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-7909, 28 Dec.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
