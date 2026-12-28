@@ -493,7 +493,7 @@ pub(super) enum Task {
 // was solved. A call's stuck unfolding is made again once anything is solved
 // (`Kept::stuck_at` in the kernel's `value.rs`, SW-8755), but a value already
 // taken out of one, a definition stuck on its arguments, stays as it was, and
-// `stale` and `afresh` mend that only a few calls deep. Once anything is taken
+// `stale` and `afresh` mend that only where `stale` looks. Once anything is taken
 // back every unfolding is made anew (`MetaStore::meta_epoch`), so the same
 // solutions can then give another answer, and a pair found different before has
 // to be compared again:
