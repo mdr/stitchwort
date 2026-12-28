@@ -38,7 +38,7 @@
 //! | `no_fields_taken` | a theorem from its body, once it has failed after a `match` found its scrutinee by taking the fields of written-out records, without that search (`cases_followed.rs`, `matching/fields.rs`, SW-8915) |
 //! | `loop_moved` | a law that failed against a goal waiting for a loop moved whole into a larger row, against the goal with the move inside the loop (`moved_loop.rs`, SW-8873) |
 //! | `said_where` | the body as far as a `match` that the error is in an arm of, once it has failed for good, to say what the goal asks there; it always "fails" (`said_where.rs`, SW-8872) |
-//! | `both_branches` | the body, once it has failed for good in a branch of an `if`, for the mistakes in the other branch (`both_branches.rs`, SW-8899) |
+//! | `both_branches` | the body, once it has failed for good in a branch of an `if`, for the mistakes in the other branch (`both_branches.rs`, SW-8899), or in an argument whose first arm gave it its type, for those against the parameter's (SW-8929) |
 //!
 //! For each, a count of fires (the first attempt failed, the second ran),
 //! rescues (the second succeeded) and fails-again (it failed too); for

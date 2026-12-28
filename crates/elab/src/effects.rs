@@ -3750,16 +3750,24 @@ pub fn is_comp_type(cx: &Ctx, ty: &Value) -> Result<bool> {
 /// marked if that is a computation left as written
 /// ([`Diagnostic::with_unrun`]). Only where the declaration has a call that
 /// can't be judged before it is elaborated: every other computation is run
-/// where its result is wanted.
+/// where its result is wanted. Elsewhere it is marked as one that waits for a
+/// run, if the row around allows what the computation performs
+/// ([`RowAround`]).
 pub(crate) fn marked_unrun(cx: &Ctx, ty: &Value, e: Diagnostic) -> Diagnostic {
     if cx.e.decl.further.met_unjudged() && is_comp_type(cx, ty).unwrap_or(false) {
-        e.with_unrun()
-    } else {
-        e
+        return e.with_unrun();
+    }
+    let allowed = |around: &RowAround| {
+        comp_parts_aside(cx, ty)
+            .is_some_and(|(row, _)| row.labels.iter().all(|l| around.allows(cx, l.ability)))
+    };
+    match &cx.row_around {
+        Some(around) if allowed(around) => e.with_awaits_run(),
+        _ => e,
     }
 }
 
-/// The most steps [`marked_awaiting`] may take.
+/// The most steps [`look_aside`] may take.
 const AWAITING_WORK: u64 = 10_000;
 
 /// `e`, a mismatch of something of type `found`, marked if that has a
@@ -3771,6 +3779,15 @@ const AWAITING_WORK: u64 = 10_000;
 /// beside another, and told once that one is mended, where an unmarked one
 /// could blame an arm that is right.
 pub(crate) fn marked_awaiting(cx: &Ctx, found: &Value, e: Diagnostic) -> Diagnostic {
+    match look_aside(cx, || holds_computation(cx, found)) {
+        Some(false) => e,
+        _ => e.with_awaits_run(),
+    }
+}
+
+/// `look`, for the words of an error, with a small limit of its own and no
+/// step of the declaration's. Nothing if it ran out or failed.
+fn look_aside<T>(cx: &Ctx, look: impl FnOnce() -> Result<T>) -> Option<T> {
     let limits = stitchwort_core::Limits {
         work: AWAITING_WORK,
         size: 10_000,
@@ -3778,12 +3795,13 @@ pub(crate) fn marked_awaiting(cx: &Ctx, found: &Value, e: Diagnostic) -> Diagnos
         ..stitchwort_core::Limits::default()
     };
     let budget = &cx.g().machine.budget;
-    let look = || budget.limited_work(AWAITING_WORK, || holds_computation(cx, found));
-    let holds = || !matches!(budget.aside(limits, look), Ok(Some(false)));
-    match crate::known_arms::uncounted_note(cx.e, holds) {
-        true => e.with_awaits_run(),
-        false => e,
-    }
+    let look = || budget.limited_work(AWAITING_WORK, look);
+    crate::known_arms::uncounted_note(cx.e, || budget.aside(limits, look).ok().flatten())
+}
+
+/// [`comp_parts`] for the words of an error ([`look_aside`]).
+pub(crate) fn comp_parts_aside(cx: &Ctx, ty: &Value) -> Option<(Row, Value)> {
+    look_aside(cx, || comp_parts(cx, ty)).flatten()
 }
 
 /// A parameter of a call's head, for [`param_types`].
@@ -7563,7 +7581,7 @@ fn comp_app_at(
     // Arguments that go to parameters of computation type are passed, not
     // run (stage 0 of docs/proposals/effect-polymorphism.md).
     let passed = passed_args(cx, head, &args, 0)?;
-    let param_types = call_param_types(cx, head, &args, 0)?.unwrap_or_default();
+    let mut param_types = call_param_types(cx, head, &args, 0)?.unwrap_or_default();
     // The head, then effectful arguments, run first, left to right, into
     // variables.
     let head = match head {
@@ -7594,12 +7612,19 @@ fn comp_app_at(
             span: operand.span(),
         }));
     }
+    // A computed function's type isn't asked for: an argument of it is
+    // inferred.
+    let computed = !matches!(&head, Expr::Var(_) | Expr::Field(..));
+    if computed && cx.e.decl.both_branches.looking() {
+        param_types = computed_param_types(cx, &head, &args);
+    }
     for (i, (arg, &passed)) in args.iter().zip(&passed).enumerate().skip(owned.len()) {
         if passed {
             owned.push((*arg).clone());
             continue;
         }
         let param = param_types.get(i).and_then(Option::as_ref);
+        let by_another = cx.e.decl.both_branches.times_by_another();
         let ran = match arg {
             Expr::NamedArg(name, value, span, bracket) => {
                 run_argument(cx, value, param, row, &mut bound, places)
@@ -7607,6 +7632,11 @@ fn comp_app_at(
             }
             other => run_argument(cx, other, param, row, &mut bound, places),
         };
+        if let Err(e) = &ran
+            && computed
+        {
+            crate::both_branches::note_untyped(cx, arg_value(arg), by_another, e);
+        }
         owned.push(ran.map_err(|e| thunk_hint(cx, arg_value(arg), param, e))?);
     }
 
@@ -8530,7 +8560,29 @@ fn run_argument(
                 span: e.span(),
             }));
         }
-        return run_first(cx, e, row, bound);
+        let Some(param) = param.filter(|_| ends_in_branches(e)) else {
+            return run_first(cx, e, row, bound);
+        };
+        // The type of a `match` that is run first is its first arm's, not the
+        // parameter's, and so are the terms of accepted programs. The check
+        // for messages has the parameter's, or a wrong first arm would have
+        // the right ones blamed.
+        if cx.e.decl.both_branches.looking()
+            && may_perform(cx, e)?
+            && !mentions_slot_variables(cx, places.level, param)?
+            && !unsettled(cx, param)?
+        {
+            let c = comp_check(cx, e, row, param)?;
+            let name = format!("%{}", cx.level());
+            bound.push(hold(cx, row, &name, c, param.clone())?);
+            return Ok(Expr::Var(AstName {
+                text: name,
+                span: e.span(),
+            }));
+        }
+        let by_another = cx.e.decl.both_branches.times_by_another();
+        return run_first(cx, e, row, bound)
+            .inspect_err(|error| crate::both_branches::note_untyped(cx, e, by_another, error));
     }
     let bool_ty = Value::Data(data(cx, Builtin::Bool)?, Vec::new().into());
     let c = comp_check(cx, e, row, &bool_ty)?;
@@ -8540,6 +8592,48 @@ fn run_argument(
         text: name,
         span: e.span(),
     }))
+}
+
+/// Whether `e` is a `match` or an `if`, or a block, which may end in one: its
+/// type, where none is expected, is the one its first arm gives.
+fn ends_in_branches(e: &Expr) -> bool {
+    match e {
+        Expr::Bracketed(inner, _) => ends_in_branches(inner),
+        Expr::Match { .. }
+        | Expr::If { .. }
+        | Expr::IfLine { .. }
+        | Expr::Let { .. }
+        | Expr::Seq(..)
+        | Expr::LocalDefs { .. } => true,
+        _ => false,
+    }
+}
+
+/// The types of the parameters that `args` go to in a call of `head`, a
+/// function that is computed (`(if c then f else g) x`), where they mention
+/// nothing that isn't known: by inferring `head`, which is undone. Only for
+/// the check for messages ([`crate::both_branches`]).
+#[cold]
+#[inline(never)]
+fn computed_param_types(cx: &mut Ctx, head: &Expr, args: &[&Expr]) -> Vec<Option<Value>> {
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let level = cx.level();
+    let written = |cx: &Ctx, ty: &Value| -> Result<Option<Term>> {
+        if mentions_slot_variables(cx, level, ty)? || unsettled(cx, ty)? {
+            return Ok(None);
+        }
+        let term = cx.quote_or_written(ty)?;
+        cx.e.zonk_keeping(&term, level, &|_| false).map(Some)
+    };
+    let types = infer(cx, head).and_then(|(_, ty)| {
+        let slots = pi_slots(cx, ty)?;
+        (param_types(&slots, args, 0, None).into_iter())
+            .map(|slot| slot.map_or(Ok(None), |slot| written(cx, &slot.ty)))
+            .collect::<Result<Vec<_>>>()
+    });
+    snapshot.restore(cx);
+    let types = types.unwrap_or_default().into_iter();
+    (types.map(|ty| ty.and_then(|ty| cx.eval(&ty).ok()))).collect()
 }
 
 /// [`run_argument`] for an `e` that can't be judged ([`unsure`]). Where it

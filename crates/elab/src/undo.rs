@@ -345,9 +345,59 @@ impl Said {
 
 /// `first`, the error one way failed with, with those errors beside it that
 /// are at a place where another way, which failed with `second`, found one too.
-/// An arm that the other way got past isn't wrong by itself.
+/// An arm that the other way got past isn't wrong by itself. Where the first
+/// refused a computation and the other ran it, and found what is wrong in the
+/// code around it (the arms of a `match` on it), that is told instead.
 pub(crate) fn wrong_too(first: Diagnostic, second: &Diagnostic) -> Diagnostic {
-    first.keep_beside(|other| found_too(other, std::iter::once(second).chain(second.beside())))
+    let found = std::iter::once(second).chain(second.beside());
+    past_beside(first, found.clone()).keep_beside(|other| found_too(other, found.clone()))
+}
+
+/// `first`, with [`found_past`] in place of each error beside it that has any.
+pub(crate) fn past_beside<'d>(
+    first: Diagnostic,
+    second: impl Iterator<Item = &'d Diagnostic> + Clone,
+) -> Diagnostic {
+    let inside = std::cell::RefCell::new(Vec::<Diagnostic>::new());
+    let first = first.keep_beside(|other| {
+        let here = found_past(other, second.clone());
+        let ran = !here.is_empty();
+        inside.borrow_mut().extend(here);
+        !ran
+    });
+    let mut inside = inside.into_inner();
+    inside.retain(|e| !first.beside().iter().any(|told| same_place(told, e)));
+    first.with_beside(inside)
+}
+
+/// The errors of `second` in the code that `e` is at, if `e` refused a
+/// computation there and the way that found `second` ran it. None if that way
+/// refused it too, or an ability it has, or found an error that may come only
+/// of the type another arm gave.
+pub(crate) fn found_past<'d>(
+    e: &Diagnostic,
+    second: impl Iterator<Item = &'d Diagnostic>,
+) -> Vec<Diagnostic> {
+    if !e.awaits_run() {
+        return Vec::new();
+    }
+    let here: Vec<&Diagnostic> = second
+        .filter(|other| !other.is_untold() && same_place(other, e))
+        .collect();
+    let ran = here.iter().all(|other| {
+        !performs(other) && !other.has_type_from_arm() && other.primary_span() != e.primary_span()
+    });
+    match ran {
+        true => (here.into_iter())
+            .map(|other| other.clone().keep_beside(|_| false))
+            .collect(),
+        false => Vec::new(),
+    }
+}
+
+/// Whether `e` is that something performs, or is a computation.
+fn performs(e: &Diagnostic) -> bool {
+    e.awaits_run() || e.kind == Kind::Ability
 }
 
 /// [`wrong_too`], where what the second way did isn't undone: it noted errors
@@ -390,7 +440,6 @@ pub(crate) fn wrong_too_noted(
 pub(crate) fn told_by_run(plain: Diagnostic, mut run: Diagnostic) -> Diagnostic {
     let mut found = run.take_beside();
     found.push(run);
-    let performs = |e: &Diagnostic| e.awaits_run() || e.kind == Kind::Ability;
     let same = |e: &Diagnostic| {
         let run = found.iter().filter(|run| performs(run) || !performs(e));
         found_too(e, run)
@@ -420,9 +469,7 @@ pub(crate) fn found_too<'d>(
     mut second: impl Iterator<Item = &'d Diagnostic>,
 ) -> bool {
     second.any(|other| {
-        !other.is_untold()
-            && same_place(other, e)
-            && !(e.awaits_run() && other.has_type_from_arm())
+        !other.is_untold() && same_place(other, e) && !(e.awaits_run() && other.has_type_from_arm())
     })
 }
 

@@ -364,7 +364,7 @@ fn all_errors(e: Option<&Diagnostic>, others: &[Diagnostic]) -> Option<Vec<Diagn
 
 /// Has those of the noted `errors` not told that are to be `dropped`, and
 /// drops those beside them.
-fn drop_errors(errors: &mut [Diagnostic], dropped: impl Fn(&Diagnostic) -> bool) {
+pub(crate) fn drop_errors(errors: &mut [Diagnostic], dropped: impl Fn(&Diagnostic) -> bool) {
     for e in errors {
         if dropped(e) {
             e.mark_untold();
@@ -494,6 +494,14 @@ impl Elaborator {
             let others = others.get(before.branch_errors..).unwrap_or_default();
             all_errors(second.as_ref().err(), others)
         };
+        let found = mended.as_deref().unwrap_or_default();
+        for e in &mut aside.branches {
+            let past = undo::found_past(e, found.iter());
+            if !past.is_empty() {
+                e.mark_untold();
+            }
+            *e = undo::past_beside(e.clone(), found.iter()).with_beside(past);
+        }
         let mended = |first: &Diagnostic| {
             (mended.as_ref())
                 .is_some_and(|second| first.awaits_run() && !undo::found_too(first, second.iter()))
@@ -547,6 +555,12 @@ impl Elaborator {
         };
         let mut others = self.attempt.branch_errors.borrow_mut();
         let own = others.get_mut(before.branch_errors..).unwrap_or_default();
+        self.decl.both_branches.not_run(
+            (own.iter()
+                .flat_map(|other| std::iter::once(other).chain(other.beside())))
+            .chain(e.beside())
+            .filter(|other| !stands(other)),
+        );
         drop_errors(own, |other| !stands(other));
         e.keep_beside(stands)
     }
