@@ -4733,6 +4733,7 @@ impl Elaborator {
         self.attempt.branch_errors.borrow_mut().truncate(others);
         build::start_attempt(self);
         self.decl.known_arms.clear();
+        self.decl.locals_waiting.clear();
         self.decl.preadmitted.borrow().deferred.set(false);
     }
 
@@ -5227,7 +5228,9 @@ impl Elaborator {
                 Ok(_) | Err(_) if declining(self) => {}
                 Ok(_) | Err(_) if marks(self) => {}
                 Ok(p) => {
-                    let d = local::unfinished(d, &p.waiting, owner);
+                    let mut waiting = p.waiting;
+                    waiting.append(&mut self.decl.locals_waiting);
+                    let d = local::unfinished(d, &waiting, owner);
                     return Err(lift::draft_note(d, p.left, owner));
                 }
                 Err(early) => {

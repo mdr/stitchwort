@@ -1844,6 +1844,12 @@ fn partial_in_total(cx: &Ctx, term: &Term) -> Diagnostic {
     // A function that is partial only because a callback it was given is
     // (`List.map xs collatzSteps`): name the callback.
     let delay = cx.g().env.builtins().primitive_id(Primitive::Delay);
+    // In a partial group's own bodies a member's name stands for its request
+    // function, which nobody wrote.
+    let written = |id: DefId| -> String {
+        let member = cx.e.decl.recursion.as_ref().and_then(|r| r.member(id));
+        member.map_or_else(|| cx.g().def(id).name().to_string(), str::to_string)
+    };
     let partial_callback = args.iter().find_map(|arg| match arg.strip_loc() {
         Term::Def(id)
             if delay.is_some_and(|delay| {
@@ -1854,26 +1860,25 @@ fn partial_in_total(cx: &Ctx, term: &Term) -> Diagnostic {
                     .any(|(t, _)| matches!(t, Term::Def(d) if *d == delay))
             }) =>
         {
-            Some(cx.g().def(*id).name().to_string())
+            Some(written(*id))
         }
         _ => None,
     });
     let label = match (head, partial_callback) {
         (Term::Def(id), Some(callback)) => format!(
             "`{}` is partial here because its callback `{callback}` is",
-            cx.g().def(*id).name()
+            written(*id)
         ),
         // A function whose rows may be partial (D1214, D1255), such as a
         // handler given a partial program: partial because of what it was
         // given.
         (Term::Def(id), None) if has_divergence_index(cx, *id) => format!(
             "`{}` is partial here because a function it's given is",
-            cx.g().def(*id).name()
+            written(*id)
         ),
-        (Term::Def(id), None) => format!(
-            "`{}` is `Partial`: it might not finish",
-            cx.g().def(*id).name()
-        ),
+        (Term::Def(id), None) => {
+            format!("`{}` is `Partial`: it might not finish", written(*id))
+        }
         // A parameter, or a local helper that runs partial code.
         (Term::Var(ix), _)
             if let Some(name) = cx.name_of_level(cx.level().saturating_sub(ix + 1)) =>

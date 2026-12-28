@@ -2394,10 +2394,11 @@ impl Elaborator {
                 });
             }
             if join && let Some(called) = pending {
-                let why = waits_for(
-                    &self.name_waited_for(called, owner),
-                    &self.relative_to_root(owner),
-                );
+                let called = self.name_waited_for(called, owner);
+                let why = waits_for(&called, &self.relative_to_root(owner));
+                let locals = (members.iter()).filter_map(|(i, _)| drafts[*i].local.as_ref());
+                (self.decl.locals_waiting)
+                    .extend(locals.map(|local| (local.name.clone(), called.clone())));
                 let matches = (members.iter()).filter(|(i, _)| drafts[*i].local.is_none());
                 (self.decl.matches_waiting).extend(matches.map(|(_, id)| (*id, why.clone())));
                 joined_ids.extend(ids);

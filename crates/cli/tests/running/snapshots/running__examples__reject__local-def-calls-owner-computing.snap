@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/local-def-calls-owner-computing.sw:14:24 ]
+    │
+ 14 │     let ok: f 0 = 0 := byComputing
+    │                        ─────┬─────  
+    │                             ╰─────── `f 0` and `0` aren't equal
+    │ 
+    │ Note 1: `byComputing` proves `a = b` only when both sides compute to the same value
+    │ 
+    │ Note 2: `f` calls `r`, so it's defined together with `r` and doesn't compute while `r` is checked; a fact about it needs `r` finished: state it as a top-level theorem about `r.f`
+────╯
