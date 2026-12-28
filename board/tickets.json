@@ -1,5 +1,5 @@
 {
-  "next": 8926,
+  "next": 8928,
   "tickets": [
     {
       "id": 47,
@@ -94342,7 +94342,7 @@
     {
       "id": 8913,
       "title": "In a match, an untyped lambda arm after a wrong arm is told 'the type of k isn't known here', though the wrong arm would have given the type; and n + (if c then twice else twice) 2 in a let's match is still blamed",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -94438,7 +94438,7 @@
     {
       "id": 8919,
       "title": "An arm answered from memory doesn't tell the match around it that the late search was used (Late::Used), so late_retried may not try again without it; and the late search's other gaps",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -94470,7 +94470,7 @@
     {
       "id": 8921,
       "title": "A right proof whose one scrutinee is only in a hypothesis and the other found by its field is still refused (oneEach, after SW-8915)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -94486,7 +94486,7 @@
     {
       "id": 8922,
       "title": "cases can't split a list's length where an if h: proof stands inside a law that is a record's field: E-CASES, the kernel refuses the helper with a type mismatch",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -94494,7 +94494,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "The sixth of SW-8772, reproduced 28 Dec: type Reader = { read: List Nat → Option Nat, law: ∀ (t: List Nat) => t = [] → read t = None }; def initial: Reader := { read = t => if h: 0 < t.length then Some (t.getLt 0) else None, law = t => cases }. As a def and a theorem it checks; a match on t first gets round it. Probably in matching*.rs.",
+      "body": "The sixth of SW-8772, reproduced 28 Dec: type Reader = { read: List Nat → Option Nat, law: ∀ (t: List Nat) => t = [] → read t = None }; def initial: Reader := { read = t => if h: 0 < t.length then Some (t.getLt 0) else None, law = t => cases }. As a def and a theorem it checks; a match on t first gets round it. Probably in matching*.rs.\n\nLane started 04:06 28 Dec with SW-8921, SW-8919 and SW-8913, Opus, est. 90 min",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -94543,6 +94543,38 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From Overmind's shadow of SW-8883, 28 Dec: 116 skips by size, 1 of a whole body, by searches only std/Graph/Components.sw:206:17 in AoC. A rule that must be kept right (its review found the late results uncounted) and saves nothing measured. Before taking it out: compare movedKeeps' steps and the slow_failures tests without it.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8926,
+      "title": "byComputing as an argument can settle type unknowns that the next argument or the expected type would settle rightly: what is left of the bare (.value) in Sql.Ranked.apartThrough",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8852's lane, 28 Dec: in apartThrough (.value) byComputing in the second argument makes the two types equal before the section is read, so the error is 'expected RiderId, but this has type Nat'.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8927,
+      "title": "Small finds of SW-8852's lane: Sql.outcomeCalling has no help pointing to Sql.outcomeCallingNoClock (the same trap as SW-8547); L-METHOD-SECTION fires twice in Sql/Totals.sw (lines 175, 222)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "28 Dec. The help is @[auto.help], as SW-8547 did for outcomeAtFrom.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
