@@ -1,5 +1,5 @@
 {
-  "next": 8970,
+  "next": 8971,
   "tickets": [
     {
       "id": 47,
@@ -7899,9 +7899,9 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/proposals/postpone-fixed-point.md. No behaviour change. Targeted checks of std, the two examples, the 7 AoC files' namespaces. 75 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it; postponement stage 7 rules landed earlier but not this measurement.\n\nTriage (D3799, 2026-11-29): Measurement only, guard on snapshots Size M. Evidence: No commit names it",
+      "body": "From docs/proposals/postpone-fixed-point.md. No behaviour change. Targeted checks of std, the two examples, the 7 AoC files' namespaces. 75 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it; postponement stage 7 rules landed earlier but not this measurement.\n\nTriage (D3799, 2026-11-29): Measurement only, guard on snapshots Size M. Evidence: No commit names it\n\n28 Dec: SW-3901's lane says that case 4 of docs/proposals/postpone-fixed-point.md checks now; see what is left once batch 102 is in.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -7917,9 +7917,9 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/proposals/postpone-fixed-point.md. After SW-2063 and D2930. Case 4 accept example; lambda-after-expected-unfolded.sw to accept if it checks; queue unit tests; snap:hashes, hash_stability. Closes SW-963 (2). 60-90 min.\n11 Nov 2026: lambda-after-expected-unfolded.sw now checks (SW-2864's instance guess picks the fold's Add dictionary) and moved to accept/; this ticket no longer needs to move it.\n\nAudit note (22 Nov): Audit 22 Nov: still open; the instance-guess example lambda-after-expected-unfolded.sw (SW-2864) is already accepted, as its body says.\n\nTriage (D3799, 2026-11-29): Postponement stage 1; closes SW-963 (2) Size L. Evidence: Waits on SW-2063 and D2930",
+      "body": "From docs/proposals/postpone-fixed-point.md. After SW-2063 and D2930. Case 4 accept example; lambda-after-expected-unfolded.sw to accept if it checks; queue unit tests; snap:hashes, hash_stability. Closes SW-963 (2). 60-90 min.\n11 Nov 2026: lambda-after-expected-unfolded.sw now checks (SW-2864's instance guess picks the fold's Add dictionary) and moved to accept/; this ticket no longer needs to move it.\n\nAudit note (22 Nov): Audit 22 Nov: still open; the instance-guess example lambda-after-expected-unfolded.sw (SW-2864) is already accepted, as its body says.\n\nTriage (D3799, 2026-11-29): Postponement stage 1; closes SW-963 (2) Size L. Evidence: Waits on SW-2063 and D2930\n\n28 Dec: SW-3901's lane says that case 4 of docs/proposals/postpone-fixed-point.md checks now; see what is left once batch 102 is in.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -7935,9 +7935,9 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/proposals/postpone-fixed-point.md. After SW-2064 and D2931 (an exception to the lane test budget) [rec: yes]. 30-45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; waits on SW-2064 (and D2931).\n\nTriage (D3799, 2026-11-29): Corpus check for design B Size M. Evidence: Waits on SW-2064",
+      "body": "From docs/proposals/postpone-fixed-point.md. After SW-2064 and D2931 (an exception to the lane test budget) [rec: yes]. 30-45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; waits on SW-2064 (and D2931).\n\nTriage (D3799, 2026-11-29): Corpus check for design B Size M. Evidence: Waits on SW-2064\n\n28 Dec: SW-3901's lane says that case 4 of docs/proposals/postpone-fixed-point.md checks now; see what is left once batch 102 is in.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -15812,7 +15812,7 @@
     {
       "id": 3309,
       "title": "[Opus] A clause lambda with a record pattern passed to Parse.one fails with E-CANNOT-INFER: the ability argument t is known only from the enclosing row after the call (Parse.one \"a number\" (match some | { value = Num n, .. } => n)); settle t from the enclosing function's row earlier (with SW-3305/SW-3307) (SW-3283 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -15822,7 +15822,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "Triage (D3799, 2026-11-29): E-CANNOT-INFER for Parse.one with clause lambda Size M. Evidence: Inline repro on ticket from SW-3283\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
+      "body": "Triage (D3799, 2026-11-29): E-CANNOT-INFER for Parse.one with clause lambda Size M. Evidence: Inline repro on ticket from SW-3283\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\nDone with SW-3901 on lane/SW-3901, reviewed, for batch 102.",
       "created": "2026-11-15",
       "updated": "2026-12-28",
       "commits": []
@@ -16650,7 +16650,7 @@
     {
       "id": 3437,
       "title": "[Opus] A proof search inside a lambda still runs before a later argument fixes its type (postponement rule 2): lambdaFirst in a let fails E-OMEGA (SW-963 item 2; SW-3429)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -16661,7 +16661,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From the SW-3429 retest (main binary, 15 Nov 2026). Postponement stage 7's rule 1 (proof searches last) landed and fixes `rflUnderHole` and both SW-971 shapes (omega-before-later.sw checks). Rule 2 (docs/proposals/postponement.md:3319-3327, case 4: a failed `rewrite`/`cases`/`omega` inside a lambda waits on any unsolved unknown) is still missing.\n\nRepro: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/sw3429/item3-lambda-before-later.sw (docs/proposals/postponement/stage7/lambda-before-later.sw with `Option.someInjective found` updated for the implicit-argument signature). The failing part:\n\n```stitchwort\nimport Std (Eq, List, Nat, Option, Void)\n\ndef next (n: Nat): Option Nat := Some (n + 1)\n\ntheorem eachStep ∀ (f: Nat → Option Nat)\n    (each: (x: Nat) → (y: Nat) → f x = Some y → x < y) (xs: List Nat)\n    (ran: List.map xs f = List.map xs next) (x y: Nat)\n    (h: f x = Some y):\n    x < y :=\n  each x y h\n\ndef lambdaFirst (xs: List Nat) (x y: Nat) (h: next x = Some y): Nat :=\n  let fact := eachStep _ (a b found => rewrite <- Option.someInjective found in omega) xs rfl x y h\n  0\n```\n\n`nice -n 19 target/release/stitchwort check FILE` gives `E-OMEGA: omega needs to know the goal ... the goal still has unknowns the compiler hasn't worked out` at the `omega`. Expected: it checks (as it does as a theorem's body, where the after-expected path retries): the lambda's proof search should wait for `_` (`f`), which `rfl` for `ran` fixes later.\n\nFix direction: rule 2 of the stage 7 design: a failed search (`rewrite`, `cases`, `omega`, `ring`) waits on any unsolved unknown, not only the queue's. Opus (elaborator).\n\nTriage (D3799, 2026-11-29): Postponement rule 2 missing Size M. Evidence: Inline repro lambdaFirst on ticket; E-OMEGA on main 15 Nov (SW-3429 retest)",
+      "body": "From the SW-3429 retest (main binary, 15 Nov 2026). Postponement stage 7's rule 1 (proof searches last) landed and fixes `rflUnderHole` and both SW-971 shapes (omega-before-later.sw checks). Rule 2 (docs/proposals/postponement.md:3319-3327, case 4: a failed `rewrite`/`cases`/`omega` inside a lambda waits on any unsolved unknown) is still missing.\n\nRepro: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/sw3429/item3-lambda-before-later.sw (docs/proposals/postponement/stage7/lambda-before-later.sw with `Option.someInjective found` updated for the implicit-argument signature). The failing part:\n\n```stitchwort\nimport Std (Eq, List, Nat, Option, Void)\n\ndef next (n: Nat): Option Nat := Some (n + 1)\n\ntheorem eachStep ∀ (f: Nat → Option Nat)\n    (each: (x: Nat) → (y: Nat) → f x = Some y → x < y) (xs: List Nat)\n    (ran: List.map xs f = List.map xs next) (x y: Nat)\n    (h: f x = Some y):\n    x < y :=\n  each x y h\n\ndef lambdaFirst (xs: List Nat) (x y: Nat) (h: next x = Some y): Nat :=\n  let fact := eachStep _ (a b found => rewrite <- Option.someInjective found in omega) xs rfl x y h\n  0\n```\n\n`nice -n 19 target/release/stitchwort check FILE` gives `E-OMEGA: omega needs to know the goal ... the goal still has unknowns the compiler hasn't worked out` at the `omega`. Expected: it checks (as it does as a theorem's body, where the after-expected path retries): the lambda's proof search should wait for `_` (`f`), which `rfl` for `ran` fixes later.\n\nFix direction: rule 2 of the stage 7 design: a failed search (`rewrite`, `cases`, `omega`, `ring`) waits on any unsolved unknown, not only the queue's. Opus (elaborator).\n\nTriage (D3799, 2026-11-29): Postponement rule 2 missing Size M. Evidence: Inline repro lambdaFirst on ticket; E-OMEGA on main 15 Nov (SW-3429 retest)\n\nDone with SW-3901 on lane/SW-3901, reviewed, for batch 102.",
       "created": "2026-11-15",
       "updated": "2026-12-28",
       "commits": []
@@ -18138,7 +18138,7 @@
     {
       "id": 3673,
       "title": "[Opus] prop_unknown misses metas made by pruning (unify.rs:3257 has no recorded type), so a tuple lambda nested in another lambda still commits to Pair (SW-3670 finding 2): give the pruned meta a type or decide from the variable's sort; also the lambda_arg recheck catches any E-CANNOT-INFER and costs 2^n on nested failures: narrow it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -18148,7 +18148,7 @@
         "state:confirmed"
       ],
       "epic": "elaborator-kernel",
-      "body": "Triage (D3799, 2026-11-29): prop_unknown misses pruned metas Size M. Evidence: No commit named it\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `check repro/probes/SW-3673.sw` Saw: [E-TYPE-MISMATCH] expected `(_, _q)`, but this has type `p ∧ q` Expected: accepted: the nested lambda's Prop unknown stays Prop, not Pair Note: Exact program from the SW-3566 review's finding 2.\n\nProbe (SW-3673.sw):\n\n```\ndef applyP [p q: Prop] (f: p → q) (x: p): q := f x\n\ntheorem inner (p q: Prop) (h: p ∧ q): q := applyP (x => applyP ((_, b) => b) x) h\n```",
+      "body": "Triage (D3799, 2026-11-29): prop_unknown misses pruned metas Size M. Evidence: No commit named it\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `check repro/probes/SW-3673.sw` Saw: [E-TYPE-MISMATCH] expected `(_, _q)`, but this has type `p ∧ q` Expected: accepted: the nested lambda's Prop unknown stays Prop, not Pair Note: Exact program from the SW-3566 review's finding 2.\n\nProbe (SW-3673.sw):\n\n```\ndef applyP [p q: Prop] (f: p → q) (x: p): q := f x\n\ntheorem inner (p q: Prop) (h: p ∧ q): q := applyP (x => applyP ((_, b) => b) x) h\n```\n\nDone with SW-3901 on lane/SW-3901, reviewed, for batch 102.",
       "created": "2026-11-16",
       "updated": "2026-12-28",
       "commits": []
@@ -19759,7 +19759,7 @@
     {
       "id": 3901,
       "title": "[Opus] An untyped lambda applied on the spot, ((a) (b) => a.length + b.length) [1] [True], fails with E-CANNOT-INFER on b.length: the body is checked before the arguments give the parameters' types (SW-3890 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -19769,7 +19769,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "\n\nAudit note (22 Nov): 22 Nov: SW-3890 (merged) made a lambda applied to arguments infer each parameter's type for typed parameters; this untyped case is the remainder.\n\nTriage (D3799, 2026-11-29): Untyped lambda applied on the spot Size M. Evidence: Inline expression on ticket; SW-3890 covered typed parameters only",
+      "body": "\n\nAudit note (22 Nov): 22 Nov: SW-3890 (merged) made a lambda applied to arguments infer each parameter's type for typed parameters; this untyped case is the remainder.\n\nTriage (D3799, 2026-11-29): Untyped lambda applied on the spot Size M. Evidence: Inline expression on ticket; SW-3890 covered typed parameters only\n\nlane/SW-3901 53a9e3cdf1 (2a60a65ebc SW-3437, 239fcfd376 SW-3901, b36409325b SW-3309, 53a9e3cdf1 SW-3673), reviewed, for batch 102. All four programs check. The last check of a body that failed for good now lets a lambda wait for the arguments after it; if it fails too, the first error is told. 2,385 programs: none accepted by one compiler only. Wrong nested applied lambdas double in cost a level up to a cap of 5 M steps. Library hashes and the example suite not run: for the batch's check. Model result (all four): Opus, worked, 102 min (est. 90).",
       "created": "2026-11-17",
       "updated": "2026-12-28",
       "commits": []
@@ -95355,6 +95355,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Found by SW-8957, 28 Dec.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8970,
+      "title": "A wrong proof search inside nested lambdas grows 5 to 6 times a level (64 M steps at 8 deep), and nested Parse lambdas take 69 M at 16 deep",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "Found by SW-3901, 28 Dec; the same before that change. Waits with the other performance tickets.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
