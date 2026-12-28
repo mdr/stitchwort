@@ -8,7 +8,9 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use stitchwort_driver::driver::{Session, with_stack};
 use stitchwort_driver::live::{LiveFile, LiveProject, Progress};
 
-const STACK: usize = 64 * 1024 * 1024;
+// The stack of the check cache's tests: with it, and with navigation, `task
+// test:warm` has filled the test std cache.
+use crate::check_cache::STACK;
 
 const ALPHA: &str = "namespace Alpha
 

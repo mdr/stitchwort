@@ -12,6 +12,8 @@ use std::process::{Command, Output, Stdio};
 
 use stitchwort_cli::driver::{all_tier, par_map, tier_sample_by};
 
+use crate::library::RunCache;
+
 /// A new, empty directory.
 fn temp_dir(name: &str) -> PathBuf {
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -156,16 +158,17 @@ fn example_projects() -> Vec<PathBuf> {
 fn the_index_is_the_same_from_the_cache_for_the_example_projects() {
     let projects = example_projects();
     par_map(1024 * 1024, &projects, |project| {
-        let cache = temp_dir("examples");
-        let warm = assert_index_unchanged(project, &cache, &[]);
+        // The library's entries, which another project's run may have
+        // written, and none of a project's.
+        let cache = RunCache::new();
+        let warm = assert_index_unchanged(project, cache.dir(), &[]);
         if warm.status.success() {
             assert!(
-                namespace_entries(&cache) > 0,
+                namespace_entries(cache.dir()) > 0,
                 "{}: no namespace was cached",
                 project.display()
             );
         }
-        let _ = std::fs::remove_dir_all(&cache);
     });
 }
 

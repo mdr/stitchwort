@@ -26,7 +26,7 @@ use stitchwort_lsp::Options;
 
 use crate::common;
 
-const STACK: usize = 256 * 1024 * 1024;
+use crate::common::STACK;
 
 fn big_stack(body: impl FnOnce() + Send + 'static) {
     std::thread::Builder::new()

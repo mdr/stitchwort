@@ -4222,9 +4222,25 @@ pub fn project_library_files(
 /// instead: the keys didn't match, and the bundle would save nothing.
 /// The `String` says what it holds.
 pub fn library_bundle(options: &Options) -> Result<(Vec<u8>, String), String> {
+    library_bundle_from(options, None)
+}
+
+/// [`library_bundle`], taking what the check cache folder `entries` holds of
+/// this build's from there: only the library files it lacks are checked.
+#[doc(hidden)]
+pub fn library_bundle_from(
+    options: &Options,
+    entries: Option<&Path>,
+) -> Result<(Vec<u8>, String), String> {
     let mut session = session_for(options);
     let recorder = Rc::new(BundleRecorder::default());
-    session.elab.set_check_cache(recorder.clone());
+    session.elab.set_check_cache(match entries {
+        Some(folder) => Rc::new(RecordedFrom {
+            recorder: recorder.clone(),
+            entries: CheckCache::at(folder),
+        }),
+        None => recorder.clone(),
+    });
     let left_out = session.elab.load_libraries_that_check();
     let made = session.elab.check_cache_stats();
     drop(session);
@@ -4259,6 +4275,38 @@ pub fn library_bundle(options: &Options) -> Result<(Vec<u8>, String), String> {
         ));
     }
     Ok((bundle.encode(), summary))
+}
+
+/// A [`BundleRecorder`] that has what a check cache folder holds: an entry
+/// read there is sealed as the bundle's are, and recorded.
+struct RecordedFrom {
+    recorder: Rc<BundleRecorder>,
+    entries: CheckCache,
+}
+
+impl Store for RecordedFrom {
+    fn compiler(&self) -> &str {
+        self.recorder.compiler()
+    }
+
+    fn salt(&self) -> [u8; 16] {
+        self.recorder.salt()
+    }
+
+    fn read(&self, unit: &str, key: &Key) -> Option<Vec<u8>> {
+        let entry = self.entries.read(unit, key)?;
+        let entry = stitchwort_elab::cache::reseal(&entry, key, self.entries.salt(), self.salt())?;
+        self.recorder.write(unit, key, &entry);
+        Some(entry)
+    }
+
+    fn keeps(&self, unit: &str) -> bool {
+        self.recorder.keeps(unit)
+    }
+
+    fn write(&self, unit: &str, key: &Key, entry: &[u8]) {
+        self.recorder.write(unit, key, entry);
+    }
 }
 
 /// The check cache, written only while every file of the project is as on

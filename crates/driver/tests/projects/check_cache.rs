@@ -117,7 +117,7 @@ fn std_seed() -> &'static Path {
 
 /// Copies the seed's entries (and its header, so the salt is shared) into
 /// `dir`. Copies, not links: tests corrupt entries in place.
-fn seed_std(dir: &Path) {
+pub(crate) fn seed_std(dir: &Path) {
     let from = std_seed().join("check");
     let to = dir.join("check");
     std::fs::create_dir_all(&to).unwrap();

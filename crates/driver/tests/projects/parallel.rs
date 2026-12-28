@@ -10,7 +10,7 @@
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use stitchwort_driver::check_cache::{CheckCache, MemoryStore};
+use stitchwort_driver::check_cache::{CheckCache, LibraryOnly, MemoryStore};
 use stitchwort_driver::driver::{Session, with_stack};
 use stitchwort_driver::nav::index_json;
 use stitchwort_driver::parallel::{Fill, Jobs, fill};
@@ -19,16 +19,19 @@ use stitchwort_driver::project::{
     project_sources,
 };
 use stitchwort_driver::render::render;
-use stitchwort_elab::cache::{Stats, Store, canonical_dump, canonical_dump_without_proofs};
+use stitchwort_elab::cache::{Key, Stats, Store, canonical_dump, canonical_dump_without_proofs};
 use stitchwort_elab::timings;
 
-use crate::check_cache::STACK;
+use crate::check_cache::{STACK, seed_std};
 
 /// Where a check keeps its entries.
 #[derive(Clone)]
 enum Kept {
     Dir(PathBuf),
     Memory(MemoryStore),
+    /// In memory, over the library's entries of a folder
+    /// ([`library_cache`]), which is only read.
+    MemoryOver(MemoryStore, PathBuf),
 }
 
 impl Kept {
@@ -36,7 +39,40 @@ impl Kept {
         match self {
             Kept::Dir(dir) => Rc::new(CheckCache::at(dir)),
             Kept::Memory(memory) => Rc::new(memory.clone()),
+            Kept::MemoryOver(memory, library) => Rc::new(OverLibrary {
+                memory: memory.clone(),
+                library: LibraryOnly(CheckCache::at(library)),
+            }),
         }
+    }
+}
+
+/// [`Kept::MemoryOver`]'s store. It seals entries as the folder does, so that
+/// a session reads both.
+struct OverLibrary {
+    memory: MemoryStore,
+    library: LibraryOnly,
+}
+
+impl Store for OverLibrary {
+    fn compiler(&self) -> &str {
+        self.library.compiler()
+    }
+
+    fn kernel(&self) -> &str {
+        self.library.kernel()
+    }
+
+    fn salt(&self) -> [u8; 16] {
+        self.library.salt()
+    }
+
+    fn read(&self, unit: &str, key: &Key) -> Option<Vec<u8>> {
+        (self.memory.read(unit, key)).or_else(|| self.library.read(unit, key))
+    }
+
+    fn write(&self, unit: &str, key: &Key, entry: &[u8]) {
+        self.memory.write(unit, key, entry);
     }
 }
 
@@ -173,6 +209,18 @@ fn temp_dir(name: &str) -> PathBuf {
         std::process::id()
     ));
     std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+/// A new directory whose cache has the library's entries and no other, for a
+/// test about a project's namespaces that checks it many times: without them
+/// each check into a new folder checks the library files it uses first, which
+/// is nearly all of its time. Every such folder has the same salt.
+///
+/// Not for a test of how a fill checks the library's files.
+fn library_cache(name: &str) -> PathBuf {
+    let dir = temp_dir(name);
+    seed_std(&dir);
     dir
 }
 
@@ -1502,14 +1550,14 @@ fn statements_first_a_false_promise_never_reaches_a_checked_and_a_fixed_proof_is
         Some(7),
     ] {
         // 1. the false promise
-        let one = temp_dir("probe-one");
+        let one = library_cache("probe-one");
         let seq_broken = check(&broken, &Kept::Dir(one.clone()), 1, None, Load::Diagnostics);
         assert!(
             seq_broken.report.starts_with("accepted false"),
             "{}",
             seq_broken.report
         );
-        let dir = salted_like(&one, "probe-par");
+        let dir = library_cache("probe-par");
         let par = check_with(
             &broken,
             &Kept::Dir(dir.clone()),
@@ -1524,7 +1572,7 @@ fn statements_first_a_false_promise_never_reaches_a_checked_and_a_fixed_proof_is
             wrote_above += 1;
         }
         // 2. the statement changed to a true one, over the same cache: one job and four
-        let fresh = salted_like(&one, "probe-fresh");
+        let fresh = library_cache("probe-fresh");
         let seq_fixed = check(
             &fixed,
             &Kept::Dir(fresh.clone()),
@@ -1566,7 +1614,7 @@ fn statements_first_a_false_promise_never_reaches_a_checked_and_a_fixed_proof_is
         let again5 = check(&broken, &Kept::Dir(d5.clone()), 1, None, Load::Everything);
         let seq_all = check(
             &broken,
-            &Kept::Dir(temp_dir("probe-x")),
+            &Kept::Dir(library_cache("probe-x")),
             1,
             None,
             Load::Everything,
@@ -1578,7 +1626,7 @@ fn statements_first_a_false_promise_never_reaches_a_checked_and_a_fixed_proof_is
         );
 
         // 3. a true statement with a wrong proof, then fixed: reused, and as a fresh check
-        let one_w = temp_dir("probe-w-one");
+        let one_w = library_cache("probe-w-one");
         let seq_w = check(
             &wrong_proof,
             &Kept::Dir(one_w.clone()),
@@ -1591,7 +1639,7 @@ fn statements_first_a_false_promise_never_reaches_a_checked_and_a_fixed_proof_is
             "{}",
             seq_w.report
         );
-        let dir_w = salted_like(&one_w, "probe-w-par");
+        let dir_w = library_cache("probe-w-par");
         let par_w = check_with(
             &wrong_proof,
             &Kept::Dir(dir_w.clone()),
@@ -1602,7 +1650,7 @@ fn statements_first_a_false_promise_never_reaches_a_checked_and_a_fixed_proof_is
         );
         assert_eq!(seq_w.report, par_w.report, "seed {seed:?}");
         let above_w = has_entry(&dir_w, "Par.Uses");
-        let fresh_r = salted_like(&one_w, "probe-r-fresh");
+        let fresh_r = library_cache("probe-r-fresh");
         let seq_r = check(
             &right_proof,
             &Kept::Dir(fresh_r.clone()),
@@ -1686,10 +1734,10 @@ fn statements_first_odd_shapes_report_as_one_job() {
     for (what, facts, uses) in cases {
         let mut files = stage3_project(facts, "sources: [src]\ncheck:\n  open-goals: warn\n");
         append_to_uses(&mut files, uses);
-        let one = temp_dir("probe-shape-one");
+        let one = library_cache("probe-shape-one");
         let sequential = check(&files, &Kept::Dir(one.clone()), 1, None, Load::Diagnostics);
         for seed in [None, Some(1), Some(2)] {
-            let four = salted_like(&one, "probe-shape-four");
+            let four = library_cache("probe-shape-four");
             let parallel = check_with(
                 &files,
                 &Kept::Dir(four.clone()),
@@ -1703,7 +1751,7 @@ fn statements_first_odd_shapes_report_as_one_job() {
                 includes(&entries(&four), &entries(&one)),
                 "{what}, seed {seed:?}"
             );
-            let memory = Kept::Memory(MemoryStore::default());
+            let memory = Kept::MemoryOver(MemoryStore::default(), one.clone());
             let in_memory = check_with(&files, &memory, 4, seed, Load::Diagnostics, true);
             assert_eq!(
                 sequential.report, in_memory.report,
@@ -1737,13 +1785,13 @@ fn statements_first_odd_shapes_report_as_one_job() {
 #[test]
 fn statements_first_schedules_rewind_and_load_interface_entries() {
     let files = stage3_project("", CONFIG);
-    let one = temp_dir("probe-rw-one");
+    let one = library_cache("probe-rw-one");
     let sequential = check(&files, &Kept::Dir(one.clone()), 1, None, Load::Everything);
     let expected = entries(&one);
     let (mut rewinds, mut hits) = (0, 0);
     for jobs in [2, 3] {
         for seed in std::iter::once(None).chain((0..20).map(Some)) {
-            let dir = salted_like(&one, "probe-rw");
+            let dir = library_cache("probe-rw");
             let p = check_with(
                 &files,
                 &Kept::Dir(dir.clone()),
