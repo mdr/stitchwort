@@ -1,5 +1,5 @@
 {
-  "next": 9041,
+  "next": 9043,
   "tickets": [
     {
       "id": 47,
@@ -17189,7 +17189,7 @@
     {
       "id": 3542,
       "title": "[DeepSeek] Messages: E-NONEXHAUSTIVE prints its '| Blue => ?' line above the error box and says 'alternative' where other errors say 'arm' (from SW-3539, helpful-errors.md)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -17200,12 +17200,14 @@
       "body": "Triage (D3799, 2026-11-29): Confirmed in the snapshot. Size S. Evidence: crates/cli/tests/running/snapshots/running__examples__reject__match-nonexhaustive.snap still prints the arm line above the box and says 'alternative'\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-11-16",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "3ce0c976c0"
+      ]
     },
     {
       "id": 3543,
       "title": "[DeepSeek] Messages: An unclosed '(' error doesn't point at the bracket that's still open (from SW-3539, helpful-errors.md)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -17213,15 +17215,17 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): Unclosed ( error doesn't point at the open bracket. Size S. Evidence: running__examples__reject__recover-open-call-paren.snap points at the line end, not the open bracket\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
+      "body": "Triage (D3799, 2026-11-29): Unclosed ( error doesn't point at the open bracket. Size S. Evidence: running__examples__reject__recover-open-call-paren.snap points at the line end, not the open bracket\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md\n\nOn batch-115, with SW-3544, 3542, 9038, 5436, 7787 and 7533. Model result: Opus, worked, 55 min (est. 60).",
       "created": "2026-11-16",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "e9a734eb9f"
+      ]
     },
     {
       "id": 3544,
       "title": "[DeepSeek] Messages: The '::' error says it found ':' (from SW-3539, helpful-errors.md)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -17232,7 +17236,9 @@
       "body": "Triage (D3799, 2026-11-29): Wording only; cosmetic. Size S. Evidence: running__examples__reject__list-cons-colons.snap still says 'found `:`' (with a note)\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-11-16",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "b7eaddf1c3"
+      ]
     },
     {
       "id": 3554,
@@ -18930,7 +18936,7 @@
     {
       "id": 3793,
       "title": "[Sonnet] Messages from SW-3790: foldLeft with arguments swapped says 'this is a function, but the expected type is _'; a let before arithmetic gave E-RESOURCE on the whole theorem header with no step; byComputing on a conjunction should suggest the tuple",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -32781,7 +32787,7 @@
     {
       "id": 5314,
       "title": "E-ARITY when a type's name is passed without its arguments (Monad Option): suggest the lambda a => Option a (lawful-monad P10)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -35100,7 +35106,7 @@
     {
       "id": 5436,
       "title": "Hidden-constructor messages: a match whose arms use a constructor hidden by the file's own type says only 'these patterns match a Turn, but the argument has type Either Nat Text' (no note on which name hid which); importing a type whose constructor hides a prelude one (Cell.None) gives no W-CTOR-HIDES; import Std.Key (Key) says 'Key has no Key' instead of suggesting import Std (Key)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -35112,7 +35118,9 @@
       "body": "From SW-5434's probes (1 Dec 2026), F1-F3 in its report.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-01",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "d80c1c424f"
+      ]
     },
     {
       "id": 5437,
@@ -70318,7 +70326,7 @@
     {
       "id": 7533,
       "title": "axioms FILE NAME: a short name (slowConstant) says there's no definition; it needs Prog.slowConstant in full, or the message should suggest it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -70328,7 +70336,9 @@
       "body": "From SW-4998's lane.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-23",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "94aae722eb"
+      ]
     },
     {
       "id": 7534,
@@ -74463,7 +74473,7 @@
     {
       "id": 7787,
       "title": "x.eq on a definition is E-UNKNOWN-NAME 'no such equation': say that a method named eq exists; [auto eq: Eq a] could suggest DecEq",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -74473,7 +74483,9 @@
       "body": "Findings 1 and 2 of docs/proposals/typed-database.md.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-23",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "880a1e6fd0"
+      ]
     },
     {
       "id": 7788,
@@ -74875,7 +74887,7 @@
     {
       "id": 7813,
       "title": "An unknown name declared in a sibling namespace of the project gets no import suggestion; the suggestion is printed twice (note and try:); a proof field with a default gets no hint to leave it out",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96333,7 +96345,7 @@
     {
       "id": 9018,
       "title": "E-ABILITY for IO says 'or handle it' without saying how: name IO.simulate; and NoSuchTool.nothing has another code (E-UNKNOWN-NAME) than r.nothing (E-UNKNOWN-FIELD)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96669,7 +96681,7 @@
     {
       "id": 9038,
       "title": "rewrite h then ? can say 'the proof checks without this rewrite, drop the rewrite', which is false: ? checks against anything",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96680,7 +96692,9 @@
       "body": "rewrite.rs, without_rewrite. Found by SW-9036, 28 Dec. docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "ccd530ca8c"
+      ]
     },
     {
       "id": 9039,
@@ -96710,6 +96724,38 @@
       ],
       "epic": "effects-native",
       "body": "Both from reading, SW-9008, 28 Dec: show the first before mending it. The second costs at most 0.5 s.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9041,
+      "title": "W-CTOR-HIDES doesn't fire when an imported type hides a constructor, only for the file's own type",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-5436, 28 Dec. A new warning: count its firings over the projects first.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9042,
+      "title": "Eq a written as an ability or law gets no suggestion: say that the interface is DecEq",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Left by SW-7787, 28 Dec: the table's wording ('isn't a Stitchwort name') would be false, since Std.Eq is a namespace.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
