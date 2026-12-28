@@ -74,12 +74,14 @@ use std::rc::Rc;
 
 use stitchwort_core::collections::HashSet;
 use stitchwort_core::value::quote_folded_at_most;
-use stitchwort_core::{Icit, Term, Value};
+use stitchwort_core::{Icit, Name, Term, Value};
 use stitchwort_syntax::ast::Expr;
 use stitchwort_syntax::{Diagnostic, Kind, Span, Unavoidable};
 
 use crate::cases_failed::{QUESTION_NODES, Question};
-use crate::check::{Ctx, Result};
+use crate::check::{Ctx, ReadByChecks, Result, Statement};
+use crate::signature_types::SignedBy;
+use crate::silent::Silent;
 use crate::state::{Decl, HolesRetry, LambdaWaits};
 
 /// The evaluation steps a failed arm took for it to be kept: more than
@@ -241,8 +243,6 @@ struct FailedArm {
     at: At,
     /// Whether it is no arm but an expression that fails [once](failing_once).
     once: bool,
-    /// For a receiver that does, the row around it ([`row_of`]).
-    row: RowRead,
     /// The arm's right-hand side, printed: its shape and every span, without
     /// the nodes' identities.
     body: String,
@@ -294,7 +294,6 @@ impl FailedArm {
     fn same(&self, other: &FailedArm) -> bool {
         self.at == other.at
             && self.once == other.once
-            && self.row == other.row
             && self.unfold_path == other.unfold_path
             && self.second_tries == other.second_tries
             && self.body == other.body
@@ -559,18 +558,6 @@ fn again_here(cx: &Ctx, error: Diagnostic) -> Diagnostic {
     }
 }
 
-/// [`crate::effects::RowAround::read`].
-type RowRead = Option<(Vec<usize>, bool)>;
-
-/// What code checked against `goal` sees of the row around it: a lambda nothing,
-/// as its body is in a row of its own ([`Ctx::in_lambda`]).
-fn row_of(cx: &Ctx, goal: &Value) -> RowRead {
-    match goal {
-        Value::Pi(..) => None,
-        _ => crate::effects::RowAround::read(cx),
-    }
-}
-
 /// What stands for the goal of code that nothing is expected of.
 fn no_goal() -> Value {
     Value::Sort(stitchwort_core::Sort::Prop)
@@ -587,14 +574,9 @@ fn known_where(
     let arms = &cx.e.decl.known_arms;
     let unfold_path = crate::unfold_path::searches();
     let second_tries = cx.e.decl.rewrite_places.borrow().second_tries_left();
-    let row = match fate {
-        Some(_) => None,
-        None => row_of(cx, goal),
-    };
     let here = |arm: &FailedArm| {
         arm.at == at
             && arm.once == fate.is_none()
-            && (fate.is_some() || arm.row == row)
             && arm.second_tries >= second_tries
             && arm.same_searches(unfold_path)
             && match fate {
@@ -614,7 +596,7 @@ fn known_where(
         return None;
     }
     let waiting = waiting_autos(cx, &autos(cx))?;
-    let around = around(cx)?;
+    let around = around(cx, (goal, fate.is_none()))?;
     // One larger than all of those is none of them.
     let most = largest.max(QUESTION_NODES);
     let question = match fate {
@@ -788,7 +770,7 @@ fn keep_ended(
     let Some(waiting) = waiting_autos(cx, &began.autos) else {
         return not_kept("not kept: an automatic argument can't be compared");
     };
-    let Some(around) = around(cx) else {
+    let Some(around) = around(cx, (goal, once)) else {
         return not_kept("not kept: its context can't be compared");
     };
     // Reading it takes about two steps a node: no more than the arm's check.
@@ -819,7 +801,6 @@ fn keep_ended(
     let arm = FailedArm {
         at,
         once,
-        row: if once { row_of(cx, goal) } else { None },
         body,
         unfold_path,
         kept,
@@ -970,6 +951,32 @@ struct Around {
     scrutinees: [Vec<Scrutinee>; 3],
     /// [`Ctx::stated`].
     stated: Vec<(Term, [usize; 3])>,
+    /// Display names, which errors show.
+    names: Vec<Name>,
+    scope: Vec<(String, usize)>,
+    /// Which variables a `let` bound: a tactic leaves those alone. The type and
+    /// the value it gave are in the question, but for a proof's value.
+    lets: Vec<bool>,
+    /// The statement as written, which errors show.
+    goal: Option<(usize, Rc<Term>)>,
+    statement: Option<Rc<Statement>>,
+    tree_start: usize,
+    /// [`Ctx::silent`] and what is around it: a note on an error is about one.
+    silent: Vec<Silent>,
+    partial_helpers: Vec<(usize, Span)>,
+    /// What is sure of an error, by [`Ctx::signed`].
+    signed: Vec<(usize, SignedBy)>,
+    /// The facts of `guard_facts` as written.
+    guard_written: Vec<(usize, Term)>,
+    /// [`Ctx::named_condition`] and [`Ctx::statement_arms`].
+    named_condition: bool,
+    statement_arms: bool,
+    /// [`crate::effects::RowAround::read`]: it decides whether an error waits
+    /// for the run. A lambda kept by itself sees nothing of it, as its body is in
+    /// a row of its own ([`Ctx::in_lambda`]).
+    row: Option<(Vec<usize>, bool)>,
+    /// Where an error is that says nothing of where.
+    span: Span,
 }
 
 /// An entry of [`Ctx::scrutinees`].
@@ -988,6 +995,34 @@ impl Around {
                 })
         };
         self.modes == other.modes
+            && self.span == other.span
+            && self.row == other.row
+            && (self.named_condition, self.statement_arms, self.tree_start)
+                == (
+                    other.named_condition,
+                    other.statement_arms,
+                    other.tree_start,
+                )
+            && self.lets == other.lets
+            && self.scope == other.scope
+            && self.names == other.names
+            && self.partial_helpers == other.partial_helpers
+            && self.signed == other.signed
+            && match (&self.goal, &other.goal) {
+                (None, None) => true,
+                (Some((n, a)), Some((m, b))) => n == m && (Rc::ptr_eq(a, b) || same_term(a, b)),
+                _ => false,
+            }
+            && match (&self.statement, &other.statement) {
+                (None, None) => true,
+                (Some(a), Some(b)) => Rc::ptr_eq(a, b) || a.same(b),
+                _ => false,
+            }
+            && self.silent.len() == other.silent.len()
+            && (self.silent.iter().zip(&other.silent)).all(|(a, b)| a.same(b))
+            && self.guard_written.len() == other.guard_written.len()
+            && (self.guard_written.iter().zip(&other.guard_written))
+                .all(|(a, b)| a.0 == b.0 && same_term(&a.1, &b.1))
             && self.kinds == other.kinds
             && self.order == other.order
             && self.guard_facts == other.guard_facts
@@ -1004,19 +1039,31 @@ impl Around {
     }
 }
 
-/// `None` where that can't be told from what another check would read.
-fn around(cx: &Ctx) -> Option<Around> {
-    // In a `cases`' alternative, which counts how each one ended; with local
-    // definitions in scope, which stand for unknowns made afresh; or while
-    // an automatic argument is proved.
-    if cx.cases.is_some()
-        || cx.has_locals()
-        || cx.open_types.is_some()
-        || cx.auto_call.is_some()
-        || cx.written_goal.is_some()
-    {
-        return None;
-    }
+/// `None` where that can't be told from what another check would read. It is of
+/// a check against `goal`, and `once` as in [`FailedArm`].
+fn around(cx: &Ctx, (goal, once): (&Value, bool)) -> Option<Around> {
+    let ReadByChecks {
+        names,
+        written,
+        scope,
+        kinds,
+        lets,
+        goal: stated_goal,
+        order,
+        tree_start,
+        scrutinees,
+        stated,
+        silent,
+        named_condition,
+        guard_facts,
+        partial_helpers,
+        signed,
+        guard_written,
+        statement,
+        statement_arms,
+        row_around,
+        span,
+    } = cx.read_by_checks()?;
     let defs = cx.e.decl.failed_cases.borrow().defs;
     // With the solutions of its unknowns in it: these terms are kept as they
     // were elaborated, `a > b` with the unknown for its type that comparing
@@ -1035,7 +1082,7 @@ fn around(cx: &Ctx) -> Option<Around> {
         })?;
         lasts(&solved).then_some(solved)
     };
-    let written = (cx.written.iter().enumerate())
+    let written = (written.iter().enumerate())
         .map(|(l, w)| match w {
             None => Some(None),
             Some(crate::dot::Written::Here(t)) => Some(Some((lasting(t, l)?, Vec::new()))),
@@ -1060,28 +1107,50 @@ fn around(cx: &Ctx) -> Option<Around> {
             }
         })
         .collect::<Option<Vec<_>>>()?;
-    let scrutinees = |of: &[Scrutinee]| {
+    let all_lasting = |of: &[Scrutinee]| {
         (of.iter())
             .map(|(base, t, at, level, equation)| {
                 Some((*base, lasting(t, *base)?, *at, *level, *equation))
             })
             .collect::<Option<Vec<_>>>()
     };
-    let stated = (cx.stated.iter())
+    let stated = (stated.iter())
         .map(|s| Some((lasting(&s.prop, s.base)?, [s.base, s.matched, s.equation])))
         .collect::<Option<Vec<_>>>()?;
     Some(Around {
         modes: modes(cx)?,
         written,
-        kinds: cx.kinds.to_vec(),
-        order: cx.order.clone(),
-        guard_facts: cx.guard_facts.clone(),
+        kinds: kinds.to_vec(),
+        order: order.to_vec(),
+        guard_facts: guard_facts.to_vec(),
         scrutinees: [
-            scrutinees(&cx.scrutinees)?,
-            scrutinees(&cx.unread_scrutinees)?,
-            scrutinees(&cx.uncomputed_scrutinees)?,
+            all_lasting(scrutinees[0])?,
+            all_lasting(scrutinees[1])?,
+            all_lasting(scrutinees[2])?,
         ],
         stated,
+        names: names.to_vec(),
+        scope: scope.to_vec(),
+        lets: lets.iter().map(Option::is_some).collect(),
+        goal: stated_goal.clone(),
+        statement: statement.clone(),
+        tree_start,
+        silent: match silent {
+            None => Vec::new(),
+            Some(silent) => silent.lasting(&lasting)?,
+        },
+        partial_helpers: partial_helpers.to_vec(),
+        signed: signed.iter().map(|(l, s)| (*l, s.by())).collect(),
+        guard_written: (guard_written.iter())
+            .map(|(l, t)| Some((*l, lasting(t, *l)?)))
+            .collect::<Option<_>>()?,
+        named_condition,
+        statement_arms,
+        row: match goal {
+            Value::Pi(..) if once => None,
+            _ => row_around,
+        },
+        span,
     })
 }
 
@@ -1403,6 +1472,66 @@ mod tests {
         );
         assert!(made.is_ok());
         assert_eq!(tries, 2);
+    }
+
+    /// An error kept is given again only where every field of the context that
+    /// a check or its message goes by is the same (SW-8943). Each of these alone
+    /// makes it another.
+    #[test]
+    fn a_kept_error_is_only_given_in_the_same_context() {
+        type Change = fn(&mut Ctx);
+        let changes: [(&str, Change); 14] = [
+            ("nothing", |_| ()),
+            ("named_condition", |cx| cx.named_condition = true),
+            ("statement_arms", |cx| cx.statement_arms = true),
+            ("tree_start", |cx| cx.tree_start = 1),
+            ("span", |cx| cx.span = Span::NOWHERE),
+            ("goal", |cx| cx.goal = Some((0, Rc::new(Term::Refl)))),
+            ("statement", |cx| {
+                cx.statement = Some(Rc::new(Statement {
+                    term: Rc::new(Term::Refl),
+                    level: 0,
+                    at: span(),
+                    outer: None,
+                }));
+            }),
+            ("partial_helpers", |cx| cx.partial_helpers.push((0, span()))),
+            ("guard_written", |cx| {
+                cx.guard_written.push((0, Rc::new(Term::Refl)));
+            }),
+            ("signed", |cx| cx.sign_parameter(&no_goal())),
+            ("scope", |cx| cx.alias("y", 0)),
+            ("silent", |cx| {
+                let place = crate::silent::Place::Left;
+                crate::silent::enter(cx, place, &Expr::Prop(span()), &Term::Refl);
+            }),
+            ("row_around", |cx| {
+                let row = crate::effects::Row::empty();
+                cx.row_around = Some(Rc::new(crate::effects::RowAround::of(&row)));
+            }),
+            ("by_computing_field", |cx| {
+                cx.by_computing_field = Some("law".to_string());
+            }),
+        ];
+        let e = crate::Elaborator::test_elaborator();
+        let mut cx = Ctx::new(&e, span());
+        let kind = Value::Sort(stitchwort_core::Sort::Type(0));
+        cx.bind("x", kind.clone());
+        let (at, body) = ((span(), span(), false), Expr::Prop(span()));
+        let began = began(&cx);
+        e.kernel.machine.budget.spend(WORTH_KEEPING).unwrap();
+        let error = Diagnostic::error("E-TYPE-MISMATCH", "");
+        keep(&cx, at, &body, &kind, &error, &began);
+        e.decl.known_arms.fate.set(Fate::Undone);
+        let given = changes.into_iter().filter(|(_, change)| {
+            let mut cx = Ctx::new(&e, span());
+            cx.bind("x", kind.clone());
+            change(&mut cx);
+            known(&cx, at, &body, &kind).is_some()
+        });
+        let given: Vec<&str> = given.map(|(field, _)| field).collect();
+        e.decl.known_arms.fate.set(Fate::Kept);
+        assert_eq!(given, ["nothing"], "given though these differ");
     }
 
     /// Arms with one goal still hold their hypotheses each (SW-8883).

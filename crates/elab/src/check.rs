@@ -398,6 +398,27 @@ pub(crate) struct Statement {
 }
 
 impl Statement {
+    /// Whether it is the same, by its terms. They are made of the declaration's
+    /// signature, which no way of checking the body elaborates again.
+    pub(crate) fn same(&self, other: &Statement) -> bool {
+        let Statement {
+            term,
+            level,
+            at,
+            outer,
+        } = self;
+        (*level, *at) == (other.level, other.at)
+            && (Rc::ptr_eq(term, &other.term)
+                || stitchwort_core::value::same_term(term, &other.term))
+            && match (outer, &other.outer) {
+                (None, None) => true,
+                (Some(a), Some(b)) => Rc::ptr_eq(a, b) || a.same(b),
+                _ => false,
+            }
+    }
+}
+
+impl Statement {
     /// The same statement, checked against the expression at `at`.
     pub(crate) fn at(&self, at: Span) -> Statement {
         Statement {
@@ -827,7 +848,7 @@ mod apply;
 mod checking;
 mod compare;
 mod ctx;
-pub(crate) use ctx::KeptCtx;
+pub(crate) use ctx::{KeptCtx, ReadByChecks};
 mod infer;
 pub(crate) mod made_up;
 mod messages;

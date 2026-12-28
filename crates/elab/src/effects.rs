@@ -173,10 +173,11 @@ impl RowAround {
     /// the same mark the same errors.
     pub(crate) fn read(cx: &Ctx) -> Option<(Vec<usize>, bool)> {
         cx.row_around.as_ref().map(|row| {
-            let mut abilities = row.abilities.clone();
+            let RowAround { abilities, tail } = &**row;
+            let mut abilities = abilities.clone();
             abilities.sort_unstable();
             let open = |tail: &Value| is_unknown(cx, tail).unwrap_or(true);
-            (abilities, row.tail.as_ref().is_some_and(open))
+            (abilities, tail.as_ref().is_some_and(open))
         })
     }
 

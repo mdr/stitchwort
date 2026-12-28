@@ -27,7 +27,7 @@ use crate::check::Result;
 use crate::logic::Logic;
 
 /// Where a condition is that says nothing to a proof under it.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Place {
     /// The left side of an `&&` or `||` on `Bool`s; the proof is in the
     /// right side.
@@ -40,7 +40,7 @@ pub(crate) enum Place {
 }
 
 /// How a `Bool` on the left of `&&` or `||` can be written as a proposition.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum Rewording {
     /// `!(a < b)`: the opposite comparison.
     Opposite,
@@ -64,6 +64,67 @@ pub(crate) struct Silent {
     /// [`known_without_name`] of it.
     known_without_name: bool,
     around: Option<Rc<Silent>>,
+}
+
+impl Silent {
+    /// It and those around it, with what `lasting` makes of each condition in
+    /// the context of so many variables; `None` if that is nothing.
+    pub(crate) fn lasting(
+        &self,
+        lasting: &dyn Fn(&Term, usize) -> Option<Term>,
+    ) -> Option<Vec<Silent>> {
+        let mut all = Vec::new();
+        let mut next = Some(self);
+        while let Some(silent) = next {
+            let Silent {
+                place,
+                named,
+                condition,
+                vars,
+                written,
+                rewording,
+                known_without_name,
+                around,
+            } = silent;
+            all.push(Silent {
+                place: *place,
+                named: *named,
+                condition: lasting(condition, *vars)?,
+                vars: *vars,
+                written: written.clone(),
+                rewording: *rewording,
+                known_without_name: *known_without_name,
+                around: None,
+            });
+            next = around.as_deref();
+        }
+        Some(all)
+    }
+
+    /// Whether a note on it says the same as one on `other`, but for those
+    /// around them.
+    pub(crate) fn same(&self, other: &Silent) -> bool {
+        let Silent {
+            place,
+            named,
+            condition,
+            vars,
+            written,
+            rewording,
+            known_without_name,
+            around: _,
+        } = self;
+        (place, named, vars, written, rewording, known_without_name)
+            == (
+                &other.place,
+                &other.named,
+                &other.vars,
+                &other.written,
+                &other.rewording,
+                &other.known_without_name,
+            )
+            && stitchwort_core::value::same_term(condition, &other.condition)
+    }
 }
 
 /// `f`, checking what is under `condition` (elaborated from `expr` in `cx`).
