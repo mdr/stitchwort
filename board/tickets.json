@@ -94359,7 +94359,7 @@
     {
       "id": 8913,
       "title": "In a match, an untyped lambda arm after a wrong arm is told 'the type of k isn't known here', though the wrong arm would have given the type; and n + (if c then twice else twice) 2 in a let's match is still blamed",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94627,7 +94627,7 @@
     {
       "id": 8929,
       "title": "A match or an if as the value of let y: Nat := … with one wrong arm: the right arms that perform are told that the ability isn't in the function's row, though it is",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94635,7 +94635,7 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "Overmind, 28 Dec, 20,000 random definitions with batch 96's compiler (task wrong-arms, seeds 100613, 104989; --seed N --count 1 makes each again): E-ABILITY 'Ask isn't in the abilities of the enclosing function' with {Ask} in its type, or 'expected Nat, but this has type {Ask} Nat'. Without the wrong arm all of it passes. Probably the way that allows performing fails by the wrong arm, and the errors are taken from the way that doesn't. 84 of 19,094 definitions still blame a right line (batch 95: about 1,700); most are this. Also 111713: the first arm of a match that is an argument has the wrong type, and it is taken for all arms though the function wants a Nat. SW-8913's second half is probably the same.\n\nWith SW-8913, a lane on Overmind from 04:31 28 Dec, est. 90 min\n\nd17aeb492e on lane/SW-8929 (Overmind): right lines blamed 13 to 0 on 3,000 definitions, 111713 and SW-8913 too. Not merged yet: the lane checks whether the new awaits_run marks can keep a later way from being tried; the same is asked of SW-8920's mark in lambda_not_allowed.",
+      "body": "Overmind, 28 Dec, 20,000 random definitions with batch 96's compiler (task wrong-arms, seeds 100613, 104989; --seed N --count 1 makes each again): E-ABILITY 'Ask isn't in the abilities of the enclosing function' with {Ask} in its type, or 'expected Nat, but this has type {Ask} Nat'. Without the wrong arm all of it passes. Probably the way that allows performing fails by the wrong arm, and the errors are taken from the way that doesn't. 84 of 19,094 definitions still blame a right line (batch 95: about 1,700); most are this. Also 111713: the first arm of a match that is an argument has the wrong type, and it is taken for all arms though the function wants a Nat. SW-8913's second half is probably the same.\n\nWith SW-8913, a lane on Overmind from 04:31 28 Dec, est. 90 min\n\nd17aeb492e on lane/SW-8929 (Overmind): right lines blamed 13 to 0 on 3,000 definitions, 111713 and SW-8913 too. Not merged yet: the lane checks whether the new awaits_run marks can keep a later way from being tried; the same is asked of SW-8920's mark in lambda_not_allowed.\n\n3b7d010bd3, in batch 99, reviewed: awaits_run decides as before, a new mark told_if_run is for telling alone; 780 made-up programs (task same-accepted) judged alike by batch 97 and this. 3,000 random definitions: right lines blamed 15 to 0. Overmind's full checks run until about 09:15. Model result (with SW-8913): Opus on Overmind, worked, needed one mend (a mark that decided), 91 + 40 min (est. 90).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
