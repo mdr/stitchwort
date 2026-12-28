@@ -184,10 +184,22 @@ pub(crate) fn whole_steps() -> u64 {
     crate::cases_says::of_the_last_tries(WHOLE_STEPS)
 }
 
-/// The evaluation steps taken so far, without those of [`uncounted`].
+/// What [`taken`] counts from. The budget's count leaves out the steps of an
+/// operation while another runs inside it, and those left out of [`taken`] may
+/// be among them: counted from 0, there would be fewer than none. Stopped at 0
+/// it would depend on what was checked before the declaration, the library if
+/// it isn't from the cache, and so would each limit set by it (SW-8957).
+const TAKEN_FROM: u64 = 1 << 62;
+
+/// The evaluation steps taken so far, without those of [`uncounted`], from
+/// [`TAKEN_FROM`]: only the difference of two such counts says anything.
 pub(crate) fn taken(e: &crate::Elaborator) -> u64 {
-    let all = e.kernel.machine.budget.total_work();
-    all.saturating_sub(e.decl.known_arms.noted.get())
+    counted(e.kernel.machine.budget.total_work()).saturating_sub(e.decl.known_arms.noted.get())
+}
+
+/// The budget's count `all`, from [`TAKEN_FROM`].
+fn counted(all: u64) -> u64 {
+    all.saturating_add(TAKEN_FROM)
 }
 
 /// `f`, whose steps [`taken`] and [`steps`] leave out: work that only words
@@ -218,10 +230,11 @@ pub(crate) fn leave_out(e: &crate::Elaborator, before: u64) {
     noted.set(noted.get().saturating_add(own));
 }
 
-/// The evaluation steps taken so far, those of the arms not checked again
-/// counted as if they had been. Whatever sets a limit by the steps something
-/// took reads this and not the budget's own count, or what checks with every
-/// arm checked would run out where some are known to fail.
+/// The evaluation steps taken so far, from where [`taken`] counts, those of
+/// the arms not checked again counted as if they had been. Whatever sets a
+/// limit by the steps something took reads this and not the budget's own count,
+/// or what checks with every arm checked would run out where some are known to
+/// fail.
 pub(crate) fn steps(e: &crate::Elaborator) -> u64 {
     taken(e).saturating_add(e.decl.known_arms.saved.get())
 }
@@ -237,7 +250,7 @@ pub(crate) fn count_again(e: &crate::Elaborator, since: u64) {
 /// Leaves out all that was taken since [`taken`] was `before`, some of it left
 /// out already perhaps.
 pub(crate) fn leave_out_since(e: &crate::Elaborator, before: u64) {
-    let all = e.kernel.machine.budget.total_work();
+    let all = counted(e.kernel.machine.budget.total_work());
     let noted = &e.decl.known_arms.noted;
     noted.set(all.saturating_sub(before));
 }
@@ -1420,6 +1433,32 @@ mod tests {
         assert_eq!(arms.whole_left(), 0);
         arms.change_pools(Pool::PastSeals);
         assert_eq!(arms.whole_left(), WHOLE_STEPS - 5);
+    }
+
+    /// SW-8957: what was checked before a declaration, as the library is where
+    /// it isn't from the cache, makes no difference to how much of its steps is
+    /// counted, though more are left out than the budget's count has while an
+    /// operation runs inside another.
+    #[test]
+    fn steps_count_the_same_whatever_was_checked_before() {
+        let counted = |before: u64| {
+            let e = crate::Elaborator::test_elaborator();
+            let budget = &e.kernel.machine.budget;
+            let taking = |steps: u64| {
+                let _operation = budget.operation(stitchwort_core::Limits::default());
+                budget.spend(steps).unwrap();
+            };
+            taking(before);
+            let _outer = budget.operation(stitchwort_core::Limits::default());
+            let began = budget.total_work();
+            budget.spend(5_000).unwrap();
+            leave_out(&e, began);
+            let _inner = budget.operation(stitchwort_core::Limits::default());
+            let from = steps(&e);
+            budget.spend(100).unwrap();
+            steps(&e) - from
+        };
+        assert_eq!((counted(0), counted(1_000_000)), (100, 100));
     }
 
     fn span() -> Span {
