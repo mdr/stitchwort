@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-UNREACHABLE] Warning: this case can't happen
+    ╭─[ accept/match-taken-field-fails-after.sw:33:5 ]
+    │
+ 33 │     | False => arithmetic
+    │     ──────────┬──────────  
+    │               ╰──────────── here `hb` is `False = True`, which can't hold
+    │ 
+    │ Note: the arm can be deleted
+────╯
+[W-UNREACHABLE] Warning: this case can't happen
+    ╭─[ accept/match-taken-field-fails-after.sw:60:13 ]
+    │
+ 60 │             | False => arithmetic
+    │             ──────────┬──────────  
+    │                       ╰──────────── here `h` is `False = True`, which can't hold
+    │ 
+    │ Note: the arm can be deleted
+────╯

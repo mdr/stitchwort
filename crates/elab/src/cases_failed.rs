@@ -26,6 +26,8 @@
 //!   the next time, or a definition made since the declaration's check
 //!   began: a retry makes its helpers afresh, under the same numbers;
 //! - a try that failed in fewer than [`WORTH_KEEPING`] steps;
+//! - any from a check in which a `match` took fields, once the body is checked
+//!   without that ([`crate::cases_followed`]): a split takes them too;
 //! - one that used up what an attempt at the body has for tries of its kind
 //!   (`KnownArms::whole_left`): the next attempt has them afresh, and it may
 //!   get further.
@@ -173,6 +175,11 @@ impl FailedCases {
         self.tries.clear();
         self.defs = defs;
     }
+
+    /// The next check of the body isn't to go by these tries.
+    pub(crate) fn forget_tries(&mut self) {
+        self.tries.clear();
+    }
 }
 
 /// What the try `asked` of the goal gave when it was made before, with
@@ -302,5 +309,48 @@ pub(crate) fn aside<T>(cx: &Ctx, read: impl FnOnce() -> Result<Option<T>>) -> Op
             crate::undo::recovered(cx);
             None
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Elaborator;
+    use crate::cases_followed::Ways;
+
+    /// A split of a `cases` can take fields too, so a try that failed in a
+    /// check where a `match` took some says nothing of the check without them.
+    /// One from a check started over for an early look alone is still known
+    /// (SW-8915).
+    #[test]
+    fn a_failed_try_is_forgotten_with_the_fields_a_check_took() {
+        let known_after = |note: fn(&Elaborator)| {
+            let mut e = Elaborator::test_elaborator();
+            let mut sources = stitchwort_syntax::SourceMap::new();
+            let span = Span::point(sources.add("test", ""), 0);
+            let asked = Asked {
+                span,
+                way: Way::usual(),
+            };
+            let goal = Value::Sort(stitchwort_core::Sort::Type(0));
+            let error = Diagnostic::error("E-TYPE-MISMATCH", "");
+            let start = e.kernel.mark();
+            let before = e.before_body(Ways::all_if(true));
+            let found = Found {
+                error: error.clone(),
+                marks: Marks::default(),
+                out_of_cases: false,
+                split_or: false,
+                wants: Wants::default(),
+                whole: 0,
+            };
+            keep(&Ctx::new(&e, span), asked, &goal, found, 0);
+            assert!(known(&Ctx::new(&e, span), asked, &goal).is_some());
+            note(&e);
+            assert!(e.starts_over(&error, &before, start));
+            known(&Ctx::new(&e, span), asked, &goal).is_some()
+        };
+        assert!(!known_after(|e| e.decl.cases_followed.note_fields()));
+        assert!(known_after(|e| e.decl.cases_followed.note_look()));
     }
 }

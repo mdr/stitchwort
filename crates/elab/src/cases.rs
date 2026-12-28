@@ -363,6 +363,23 @@ pub(crate) struct Way {
 }
 
 impl Way {
+    /// A usual try, for tests.
+    #[cfg(test)]
+    pub(crate) fn usual() -> Way {
+        Way {
+            thrifty: false,
+            or_first: false,
+            last: Last::No,
+            manner: Manner {
+                reads: Reads::Inside,
+                seals: Seals::Briefly,
+                large: false,
+                binders: false,
+            },
+            early: Early::No,
+        }
+    }
+
     /// Whether a try that fails takes its steps from a pool of so many for
     /// each attempt at a body ([`crate::known_arms::KnownArms::whole_left`]).
     fn pooled(self) -> bool {
