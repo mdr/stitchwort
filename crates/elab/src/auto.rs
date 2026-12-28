@@ -3940,6 +3940,24 @@ fn decide_unglued(cx: &mut Ctx, prop: &Value, depth: usize) -> Result<Term> {
         return Ok(term);
     }
     let shown = cx.show(prop);
+    // A type of data, such as a record of operations with their laws: there
+    // is nothing to decide.
+    if let Value::Data(d, _) = force(&cx.g(), prop.clone())?
+        && cx.g().data(d).sort() != stitchwort_core::Sort::Prop
+    {
+        return Err(cx
+            .error(
+                "E-AUTO-NONE",
+                format!("no value of type `{shown}` in scope"),
+                "the compiler needs a value of this type",
+            )
+            .with_kind(Kind::NoInstance)
+            .with_generic_note(
+                "an `auto` argument whose type is neither a proposition nor an interface is a \
+                 variable in scope that has the type: give the argument by name \
+                 (`[name := value]`), or bind the value with a `let` first",
+            ));
+    }
     let mut error = cx
         .error(
             "E-AUTO-NONE",

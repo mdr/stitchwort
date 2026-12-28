@@ -759,11 +759,12 @@ def main(): {IO} () :=
     assert!(took.as_secs() < 120, "took {took:?}");
 }
 
-/// `Text.repeat` with a count that would need more memory than exists is
-/// charged before the text is built, so it runs out of steps like the
-/// definition's loop instead of panicking or asking for the memory.
+/// `Text.repeat` with a count that would need more memory than exists ends
+/// the run before the text is built, instead of panicking or asking for the
+/// memory: as a text too long to hold, or, for the empty text, out of steps
+/// like the definition's loop.
 #[test]
-fn text_repeat_with_a_huge_count_runs_out_of_steps() {
+fn text_repeat_with_a_huge_count_ends_the_run() {
     for count in [
         "18446744073709551616",
         "18446744073709551615",
@@ -787,20 +788,27 @@ def main(): {{IO}} () := IO.print (Nat.toText (Text.length (Text.repeat "{text}"
                 b"",
             );
             assert_eq!(out, "", "{text:?} {count}");
-            let error = result.expect_err("runs out of steps");
-            assert!(
-                error.contains("evaluation steps"),
-                "{text:?} {count}: {error}"
-            );
+            let error = result.expect_err("ends the run");
+            let expected = match (text, count) {
+                ("", _) => "evaluation steps",
+                ("a", "4611686018427387904") => {
+                    "4,611,686,018,427,387,904 characters, more than a text can hold"
+                }
+                (_, "4611686018427387904") => {
+                    "13,835,058,055,282,163,712 characters, more than a text can hold"
+                }
+                _ => "a text of more characters than a text can hold",
+            };
+            assert!(error.contains(expected), "{text:?} {count}: {error}");
         }
     }
 }
 
-/// A result longer than a text can hold (2^32 - 1 characters) runs out of
-/// steps, however many it is given, rather than coming back cut short:
-/// here 2^32 characters cost 2^32 steps, well inside the limit.
+/// A result longer than a text can hold (2^32 - 1 characters) ends the run,
+/// however many steps it is given, rather than coming back cut short: here
+/// 2^32 characters cost 2^32 steps, well inside the limit.
 #[test]
-fn text_repeat_past_the_longest_text_runs_out_of_steps() {
+fn text_repeat_past_the_longest_text_says_how_long_it_is() {
     let (out, result) = on_the_machine_with(
         r#"
 import Std (Nat, Text, IO)
@@ -816,8 +824,11 @@ def main(): {IO} () := IO.print (Nat.toText (Text.length (Text.repeat "ab" 21474
         b"",
     );
     assert_eq!(out, "");
-    let error = result.expect_err("runs out of steps");
-    assert!(error.contains("evaluation steps"), "{error}");
+    let error = result.expect_err("ends the run");
+    assert!(
+        error.contains("a text of 4,294,967,296 characters, more than a text can hold"),
+        "{error}"
+    );
 }
 
 /// `Parse.many` is linear in what it reads: 20,000 digits (AoC 2024 day

@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-NONE] Error: no value of type `Monoid Nat` in scope
+    ╭─[ reject/auto-value-not-in-scope.sw:14:17 ]
+    │
+ 14 │ def six: Nat := twice 3
+    │                 ───┬───  
+    │                    ╰───── the compiler needs a value of this type
+    │ 
+    │ Note: an `auto` argument whose type is neither a proposition nor an interface is a variable in scope that has the type: give the argument by name (`[name := value]`), or bind the value with a `let` first
+────╯

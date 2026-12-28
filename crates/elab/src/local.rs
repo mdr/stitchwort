@@ -976,7 +976,7 @@ impl Elaborator {
     /// Definition `id`, still being checked with the one whose key is
     /// `owner`, as this module writes it: for a helper or a local
     /// definition, the one it is in.
-    fn name_waited_for(&self, id: stitchwort_core::DefId, owner: &str) -> String {
+    pub(crate) fn name_waited_for(&self, id: stitchwort_core::DefId, owner: &str) -> String {
         let name: &str = self.kernel.def(id).name();
         let name = name.split_once(".%").map_or(name, |(around, _)| around);
         let inside = name.starts_with(&format!("{owner}."));

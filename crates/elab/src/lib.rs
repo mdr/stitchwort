@@ -2105,6 +2105,7 @@ impl Elaborator {
     pub(crate) fn glued<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
         self.decl.reset();
         self.decl.matches_shown.take();
+        self.decl.matches_waiting.clear();
         if self.options.clear_caches_per_declaration {
             self.caches.clear();
         } else {
@@ -2391,6 +2392,7 @@ impl Elaborator {
         decl.local_helpers.retain(|(_, id, _)| live(id));
         decl.owner_helpers.get_mut().retain(live);
         decl.matches_shown.get_mut().retain(|(_, id)| live(id));
+        decl.matches_waiting.retain(|(id, _)| live(id));
         decl.case_lines.get_mut().forget_from(defs);
         decl.stuck_on_goal.get_mut().retain(live);
         for contexts in decl.wanted_equation.get_mut().values_mut() {

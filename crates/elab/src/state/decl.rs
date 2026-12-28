@@ -497,6 +497,11 @@ pub(crate) struct Decl {
     /// [`Self::stuck_on_goal`] (the messages are explained after the
     /// declaration is done), and emptied as the next one starts.
     pub(crate) matches_shown: RefCell<Vec<(String, DefId)>>,
+    /// The helpers of the declaration's `match`es that call it, or one
+    /// defined together with it, so that they are defined with it too: each
+    /// with what a message about it says of that (`lift::waits_for`). Kept
+    /// between declarations as [`Self::matches_shown`] is.
+    pub(crate) matches_waiting: Vec<(DefId, String)>,
     /// The characters whose patterns became number patterns (by span), so
     /// a missing case can be reported as characters. Cleared with the rest of
     /// the declaration's state ([`Decl::reset`]).
@@ -746,8 +751,10 @@ impl Decl {
         let failed_mentioned = self.failed_mentioned.get();
         let stuck_on_goal = self.stuck_on_goal.take();
         let matches_shown = self.matches_shown.take();
+        let matches_waiting = std::mem::take(&mut self.matches_waiting);
         *self = Decl {
             matches_shown: RefCell::new(matches_shown),
+            matches_waiting,
             failed_mentioned: Cell::new(failed_mentioned),
             stuck_on_goal: RefCell::new(stuck_on_goal),
             ..Decl::default()
@@ -760,6 +767,7 @@ impl Decl {
         self.failed_mentioned.set(false);
         self.stuck_on_goal.take();
         self.matches_shown.take();
+        self.matches_waiting.clear();
     }
 
     /// The first field that isn't empty, if any: none should be between
@@ -770,6 +778,7 @@ impl Decl {
             failed_mentioned: _,
             stuck_on_goal: _,
             matches_shown: _,
+            matches_waiting: _,
             sides_capture,
             arm_reach,
             failed_arms,

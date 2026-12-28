@@ -349,8 +349,8 @@ impl Text {
             return self.clone();
         }
         let len = self.len().saturating_mul(n);
-        // Callers charge `prims::text_repeat_cost` first, which runs out of
-        // steps before a result this long.
+        // Callers ask `prims::text_repeat_cost` first, which refuses a
+        // result this long.
         assert!(
             len <= u32::MAX as usize,
             "internal error: a text of {len} characters, more than a text can hold"

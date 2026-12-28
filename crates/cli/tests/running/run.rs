@@ -1276,7 +1276,10 @@ fn a_repeat_past_memory_ends_native_code_as_it_ends_the_machine() {
     assert_eq!(stdout(&machine), "first line\n2\n", "{}", stderr(&machine));
     assert_eq!(machine.status.code(), Some(2));
     assert!(
-        stderr(&machine).starts_with("[E-RESOURCE] Error: ran out of resources: "),
+        stderr(&machine).starts_with(
+            "[E-RESOURCE] Error: ran out of resources: it needed a text of more characters than a \
+             text can hold"
+        ),
         "{}",
         stderr(&machine)
     );

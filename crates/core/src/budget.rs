@@ -54,6 +54,12 @@ pub enum ResourceError {
     /// A value too large to turn back into a term or print: the most nodes
     /// a read-back may write ([`Limits::size`]).
     Size(u64),
+    /// A running program needed a text longer than a text can hold: how many
+    /// characters, where that is known. The runtime finds this out before it
+    /// builds the text, whatever the step limit; to everything but the
+    /// message it is running out of steps, as the definition the operation
+    /// replaces would.
+    TextTooLong(Option<u64>),
     /// The wall-clock deadline the host set ([`Budget::set_deadline`]) passed
     /// while the operation was running. Like running out of stack, an
     /// attempt inside the operation passes it on rather than taking it as
@@ -112,7 +118,7 @@ impl ResourceError {
     /// [`ResourceError::IllTyped`]).
     pub fn limit(&self) -> Option<Limit> {
         Some(match self {
-            ResourceError::Work => Limit::Work,
+            ResourceError::Work | ResourceError::TextTooLong(_) => Limit::Work,
             ResourceError::Depth => Limit::Depth,
             ResourceError::Nesting(_) => Limit::Nesting,
             ResourceError::Size(_) => Limit::Size,
@@ -130,6 +136,7 @@ impl ResourceError {
             ResourceError::Depth => "depth".to_owned(),
             ResourceError::Nesting(pass) => format!("nesting ({pass})"),
             ResourceError::Size(_) => "size".to_owned(),
+            ResourceError::TextTooLong(_) => "text length".to_owned(),
             ResourceError::Deadline => "deadline".to_owned(),
             ResourceError::Cancelled => "cancelled".to_owned(),
             ResourceError::Unreachable => "unreachable".to_owned(),
@@ -349,6 +356,16 @@ impl fmt::Display for ResourceError {
                     "{TOO_LARGE_TO_WRITE_OUT} (over {} parts)",
                     with_commas(*limit)
                 );
+            }
+            ResourceError::TextTooLong(Some(characters)) => {
+                return write!(
+                    f,
+                    "it needed a text of {} characters, more than a text can hold",
+                    with_commas(*characters)
+                );
+            }
+            ResourceError::TextTooLong(None) => {
+                "it needed a text of more characters than a text can hold"
             }
             ResourceError::Deadline => "it took longer than the time allowed",
             ResourceError::Cancelled => "the check was cancelled",
@@ -2110,6 +2127,8 @@ mod tests {
             (ResourceError::Depth, Limit::Depth),
             (ResourceError::Nesting("print"), Limit::Nesting),
             (ResourceError::Size(7), Limit::Size),
+            (ResourceError::TextTooLong(Some(7)), Limit::Work),
+            (ResourceError::TextTooLong(None), Limit::Work),
             (ResourceError::Deadline, Limit::Deadline),
             (ResourceError::Cancelled, Limit::Cancelled),
         ];
@@ -2140,6 +2159,18 @@ mod tests {
     }
 
     #[test]
+    fn a_text_too_long_says_how_long_where_that_is_known() {
+        assert_eq!(
+            ResourceError::TextTooLong(Some(6_000_000_000)).to_string(),
+            "it needed a text of 6,000,000,000 characters, more than a text can hold"
+        );
+        assert_eq!(
+            ResourceError::TextTooLong(None).to_string(),
+            "it needed a text of more characters than a text can hold"
+        );
+    }
+
+    #[test]
     fn the_resource_kinds_are_named() {
         assert_eq!(ResourceError::Work.kind(), "steps");
         assert_eq!(ResourceError::Depth.kind(), "depth");
@@ -2148,6 +2179,7 @@ mod tests {
             "nesting (elaborator)"
         );
         assert_eq!(ResourceError::Size(1).kind(), "size");
+        assert_eq!(ResourceError::TextTooLong(None).kind(), "text length");
         assert_eq!(ResourceError::Deadline.kind(), "deadline");
         assert_eq!(ResourceError::Cancelled.kind(), "cancelled");
     }

@@ -1,0 +1,78 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: json
+---
+[
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "n",
+          "type": "Nat"
+        }
+      ],
+      "lemma": "def countGoal1 (n: Nat): {Partial} Nat := ?",
+      "target": "{Partial} Nat"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "n: Nat\n⊢ {Partial} Nat",
+        "range": [
+          3,
+          52,
+          3,
+          53
+        ]
+      }
+    ],
+    "message": "in `count`",
+    "notes": [],
+    "range": [
+      3,
+      52,
+      3,
+      53
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "n",
+          "type": "Nat"
+        }
+      ],
+      "lemma": "def printingGoal1 (n: Nat): {IO, Partial} Nat := ?",
+      "target": "{IO, Partial} Nat"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "n: Nat\n⊢ {IO, Partial} Nat",
+        "range": [
+          7,
+          17,
+          7,
+          18
+        ]
+      }
+    ],
+    "message": "in `printing`",
+    "notes": [],
+    "range": [
+      7,
+      17,
+      7,
+      18
+    ],
+    "severity": "goal"
+  }
+]
