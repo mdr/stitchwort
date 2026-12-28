@@ -267,6 +267,9 @@ pub struct Detail {
     /// written, that a side of the case's goal or a value split on waits at,
     /// however the message shows it.
     pub waits_at: Vec<Span>,
+    /// The local definitions, by name, that a side this shows calls. One that
+    /// waits for the definition it is in doesn't compute, which a note says.
+    pub locals_shown: Vec<String>,
     /// For an error that a `cases` made of a case, or of running out: which it
     /// is, for choosing among those of its tries.
     pub cases_failure: Option<CasesFailure>,
@@ -787,6 +790,21 @@ impl Diagnostic {
             self.detail_mut().waits_at.extend(matches);
         }
         self
+    }
+
+    /// Adds to [`Detail::locals_shown`].
+    pub fn with_locals_shown(mut self, names: impl IntoIterator<Item = String>) -> Self {
+        let mut names = names.into_iter().peekable();
+        if names.peek().is_some() {
+            self.detail_mut().locals_shown.extend(names);
+        }
+        self
+    }
+
+    /// The local definitions a side it shows calls
+    /// ([`Detail::locals_shown`]).
+    pub fn locals_shown(&self) -> &[String] {
+        self.detail.as_ref().map_or(&[], |d| &d.locals_shown)
     }
 
     /// What it says, if it is of a `cases` that failed

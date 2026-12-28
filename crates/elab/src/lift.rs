@@ -1110,6 +1110,7 @@ pub(crate) fn unfinished_local(span: Span, name: &str) -> Diagnostic {
         format!("the local definition `{name}` is needed before it is finished"),
     )
     .with_kind(Kind::LocalUnfinished)
+    .with_locals_shown([name.to_string()])
     .with_label(span, "defined here")
     .with_note(
         "a `match` inside an expression is made into a definition of its own, and a \

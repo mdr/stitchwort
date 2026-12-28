@@ -666,6 +666,7 @@ impl stitchwort_core::Shown for Elaborator {
     )> {
         let labels = self.attempt.store.print_labels.borrow();
         let label = labels.iter().find(|l| found(l))?;
+        self.note_local_shown(&label.name);
         Some((
             label.name.clone(),
             label.levels.len(),
