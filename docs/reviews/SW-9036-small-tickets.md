@@ -4,8 +4,11 @@
 don't work on what is already fixed.
 
 **How.** Each ticket's program was written small and run with the compiler of
-c4c50324be and its library, a few hours older than this branch. The code was
-read on this branch (7ff98d80b9). Counts are by a text script over the
+c4c50324be and its library, three and a half hours older than this branch
+(7ff98d80b9), where the code was read. The single-file probes were then run
+again with lane SW-8815's last build (e8b786dd3d with that lane's changes) and
+this branch's library: every output was the same. The counts in `aoc/` copies,
+the trial's service and `lint --fix` on a project are from the older one only. Counts are by a text script over the
 library, `aoc/`, `games/rogue`, `tools/fmt` and `apps/`, except where it says
 that programs were run. "Not traced" means that I saw it fixed and didn't look
 for the commit.
