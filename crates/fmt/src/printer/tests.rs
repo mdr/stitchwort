@@ -456,6 +456,25 @@ fn a_line_of_a_text_block_that_only_holds_the_start_of_a_hole_moves_with_the_res
 }
 
 #[test]
+fn a_hole_that_starts_a_line_of_a_text_block_never_moves_to_column_0() {
+    // In column 0 the `${` would end the declaration, so the block stops one
+    // column short of it (SW-8973); its lines keep their places relative to
+    // each other, so the text is the same.
+    let text = "def f: String :=\n      g \"\"\"\n  a\n ${x}\n  \n ${y} b\r\n  c\"\"\"\n";
+    let gate = gate(text).unwrap();
+    assert_eq!(gate.check, Ok(()));
+    assert_eq!(
+        gate.text,
+        "def f: String := g \"\"\"\n  a\n ${x}\n  \n ${y} b\r\n  c\"\"\"\n"
+    );
+    // A line whose text comes before its hole can be in column 0.
+    check(
+        "def f: String :=\n      g \"\"\"\n a ${x}\n  ${y}\"\"\"\n",
+        "def f: String := g \"\"\"\na ${x}\n ${y}\"\"\"\n",
+    );
+}
+
+#[test]
 fn an_arm_opens_a_comma_bracket_on_its_line() {
     // S21 with S31: the opener ends the arm's line.
     let a = long(40);
