@@ -107,21 +107,6 @@ theorem Instant.minusPlus ∀ (instant: Instant) (length: Duration): (instant.pl
   let same: instant.sinceEpoch + length.micros.toInt - length.micros.toInt = instant.sinceEpoch := arithmetic
   Eq.cong (sinceEpoch => ({ sinceEpoch }: Instant)) same
 
---| The text of a date in the years 1 to 9999 is ten characters.
-theorem Date.textIsTen ∀ (date: Date)
-    (inRange: 1 ≤ date.year ∧ date.year ≤ 9999):
-    ∃ (a b c d e f g h i j: Char) => date.text = Text.fromList [a, b, c, d, e, f, g, h, i, j] :=
-  Date.civilTextIsTen date.year date.month date.day inRange
-
-theorem Date.civilTextIsTen ∀ (year: Int) (month day: Nat)
-    (inRange: 1 ≤ year ∧ year ≤ 9999):
-    ∃ (a b c d e f g h i j: Char) => Date.civilText year month day = Text.fromList [a, b, c, d, e, f, g, h, i, j] :=
-  match year with
-    | OfNat count =>
-      let small: (count ≤ 9999) = True := arithmetic
-      (_, _, _, _, _, _, _, _, _, _, rewrite small)
-    | NegSucc _ => arithmetic
-
 --| What may follow the digits of a time: a `Z` or a sign, which the
 --| reader of a fraction stops at.
 type Instant.Stops (ending: List Char): Prop = {

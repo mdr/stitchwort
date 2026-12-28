@@ -420,6 +420,21 @@ theorem Date.readText ∀ (date: Date) (inRange: 1 ≤ date.year ∧ date.year �
     inRange
     (Date.March.dayInMonth date.year date.month date.day (Date.civilIsDay date))
 
+--| The text of a date in the years 1 to 9999 is ten characters.
+theorem Date.textIsTen ∀ (date: Date)
+    (inRange: 1 ≤ date.year ∧ date.year ≤ 9999):
+    ∃ (a b c d e f g h i j: Char) => date.text = Text.fromList [a, b, c, d, e, f, g, h, i, j] :=
+  Date.civilTextIsTen date.year date.month date.day inRange
+
+theorem Date.civilTextIsTen ∀ (year: Int) (month day: Nat)
+    (inRange: 1 ≤ year ∧ year ≤ 9999):
+    ∃ (a b c d e f g h i j: Char) => Date.civilText year month day = Text.fromList [a, b, c, d, e, f, g, h, i, j] :=
+  match year with
+    | OfNat count =>
+      let small: (count ≤ 9999) = True := arithmetic
+      (_, _, _, _, _, _, _, _, _, _, rewrite small)
+    | NegSucc _ => arithmetic
+
 --| A place in the calendar is in the years 1 to 9999 when its day number is
 --| from -719162 to 2932896.
 theorem Date.March.yearInDays ∀ (march: Date.March)
