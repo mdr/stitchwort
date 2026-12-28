@@ -14,6 +14,12 @@
 //! variable of such a type is in scope for search, as `[stored := …]` isn't,
 //! so it is hidden here and its value is asked about.
 //!
+//! `Sql.Expr.least` takes an `Ord`, and the database's order is the one that
+//! search finds for the answer's type. `Ord` itself can't be marked, since
+//! most calls given another mean just that, so the function is: it is asked
+//! about every dictionary that it takes, and so is a definition of the program
+//! that passes it a parameter of its own (SW-8862).
+//!
 //! A call that answers with such a dictionary (`Sql.Stored.through [stored :=
 //! …]`) is not asked: what it makes is, where it is passed on.
 
@@ -37,6 +43,15 @@ enum Variable<'t> {
     /// A `let`'s, with this value.
     Let(&'t Term),
     Other,
+}
+
+/// What a call passes for a parameter that takes a dictionary.
+enum Passed {
+    /// What search finds there.
+    Found,
+    /// The variable at this level, a parameter around the call.
+    Parameter(usize),
+    Another,
 }
 
 /// The variables around a term, by level.
@@ -94,54 +109,99 @@ fn mark_used(term: &Term, under: usize, used: &mut [bool]) {
 }
 
 impl Elaborator {
-    /// The interfaces among `of` that each of `ids` passes an instance of by
-    /// hand, other than the one search finds. A definition that passes none
-    /// is left out, and a proof is read by its statement alone.
+    /// The interfaces that each of `ids` passes an instance of by hand, other
+    /// than the one search finds: those among `of`, and whatever a call of one
+    /// of `to` takes. A definition that passes none is left out, and a proof
+    /// is read by its statement alone.
     pub fn given_instances(
         &self,
         ids: impl Iterator<Item = DefId>,
         of: &[DataId],
+        to: &[DefId],
     ) -> HashMap<DefId, Vec<DataId>> {
-        let mut asked = HashMap::default();
-        let mut given = HashMap::default();
-        if of.is_empty() {
+        let mut asked: HashMap<DefId, Vec<(usize, DataId)>> = HashMap::default();
+        let mut given: HashMap<DefId, Vec<DataId>> = HashMap::default();
+        if of.is_empty() && to.is_empty() {
             return given;
         }
-        for id in ids {
-            let mut found = Vec::new();
-            for (call, around) in self.calls(id) {
-                let (Term::Def(callee), args) = call.spine() else {
-                    continue;
-                };
-                let params = (asked.entry(*callee)).or_insert_with(|| self.asks_for(*callee, of));
-                for (at, interface) in params.iter() {
-                    if *at < args.len()
-                        && !found.contains(interface)
-                        && !self.is_found(*callee, *at, &args, &around, of)
-                    {
-                        found.push(*interface);
+        let ids: Vec<DefId> = ids.collect();
+        // Again when a definition turns out to pass on a parameter of its own:
+        // its callers are asked about that one too.
+        loop {
+            let mut passes_on = false;
+            for &id in &ids {
+                for (call, around) in self.calls(id) {
+                    let (Term::Def(callee), args) = call.spine() else {
+                        continue;
+                    };
+                    let params = (asked.entry(*callee))
+                        .or_insert_with(|| self.asks_for(*callee, of, to))
+                        .clone();
+                    for (at, interface) in params {
+                        if at >= args.len()
+                            || given.get(&id).is_some_and(|by| by.contains(&interface))
+                        {
+                            continue;
+                        }
+                        let mut known = of.to_vec();
+                        known.push(interface);
+                        // Not what can't be told within the limits: the audit
+                        // lists it.
+                        match (self.passed(*callee, at, &args, &around, &known))
+                            .unwrap_or(Passed::Another)
+                        {
+                            Passed::Found => {}
+                            Passed::Parameter(level) => {
+                                let own =
+                                    (asked.entry(id)).or_insert_with(|| self.asks_for(id, of, to));
+                                if !own.contains(&(level, interface))
+                                    && !of.contains(&interface)
+                                    && self.dictionary_at(id, level) == Some(interface)
+                                {
+                                    own.push((level, interface));
+                                    passes_on = true;
+                                }
+                            }
+                            Passed::Another => given.entry(id).or_default().push(interface),
+                        }
                     }
                 }
             }
-            if !found.is_empty() {
-                given.insert(id, found);
+            if !passes_on {
+                break;
             }
         }
         self.clear_metas();
         given
     }
 
+    /// The interface of which `id`'s parameter at `at` is a dictionary.
+    fn dictionary_at(&self, id: DefId, at: usize) -> Option<DataId> {
+        let mut ty = self.kernel.def(id).ty().strip_loc();
+        for _ in 0..at {
+            let Term::Pi(_, _, _, codomain, _) = ty else {
+                return None;
+            };
+            ty = codomain.strip_loc();
+        }
+        match ty {
+            Term::Pi(_, _, domain, _, _) => self.interface_of(domain),
+            _ => None,
+        }
+    }
+
     /// The parameters of `callee` that take an instance of one of `of`, by
-    /// position. None for a function that only takes a dictionary apart (a
-    /// method) or makes another of it.
-    fn asks_for(&self, callee: DefId, of: &[DataId]) -> Vec<(usize, DataId)> {
+    /// position, or of any interface if it is one of `to`. None for a function
+    /// that only takes a dictionary apart (a method) or makes another of it.
+    fn asks_for(&self, callee: DefId, of: &[DataId], to: &[DefId]) -> Vec<(usize, DataId)> {
+        let any = to.contains(&callee);
         let takes_apart = (of.iter())
             .filter_map(|i| self.tables.interfaces.get(i))
             .any(|info| info.projections.contains(&callee) || info.methods.contains(&callee));
         if takes_apart {
             return Vec::new();
         }
-        let marked = |ty: &Term| self.interface_of(ty).filter(|i| of.contains(i));
+        let marked = |ty: &Term| (self.interface_of(ty)).filter(|i| any || of.contains(i));
         let mut params = Vec::new();
         let mut rest = self.kernel.def(callee).ty().strip_loc();
         let mut level = 0;
@@ -245,34 +305,21 @@ impl Elaborator {
         calls
     }
 
-    /// Whether argument `at` of `callee`'s, a dictionary, is a parameter of
-    /// the definition around it or what search finds there. Not where that
-    /// can't be told within the limits: the audit lists it.
-    fn is_found(
+    /// What argument `at` of `callee`'s, a dictionary, is. Search may find it
+    /// in a parameter around the call that is a dictionary of one of `of`.
+    fn passed(
         &self,
         callee: DefId,
         at: usize,
         args: &[&Term],
         around: &Around,
         of: &[DataId],
-    ) -> bool {
-        self.found_there(callee, at, args, around, of)
-            .unwrap_or(false)
-    }
-
-    fn found_there(
-        &self,
-        callee: DefId,
-        at: usize,
-        args: &[&Term],
-        around: &Around,
-        of: &[DataId],
-    ) -> Result<bool> {
+    ) -> Result<Passed> {
         let level = around.variables.len();
         if let Term::Var(i) = args[at].strip_loc()
             && let Variable::Parameter(_) = around.variables[level - 1 - i]
         {
-            return Ok(true);
+            return Ok(Passed::Parameter(level - 1 - i));
         }
         let _op = self.kernel.machine.budget.operation(self.options.limits);
         let g = &self.ev();
@@ -281,12 +328,12 @@ impl Elaborator {
         let mut domain = self.kernel.def(callee).ty().strip_loc();
         for _ in 0..at {
             let Term::Pi(_, _, _, codomain, _) = domain else {
-                return Ok(false);
+                return Ok(Passed::Another);
             };
             domain = codomain.strip_loc();
         }
         let Term::Pi(_, _, domain, _, _) = domain else {
-            return Ok(false);
+            return Ok(Passed::Another);
         };
         let mentioned = |i: usize| domain.mentions(at - 1 - i);
         let mut needed: Vec<&Term> = (0..at).filter(|i| mentioned(*i)).map(|i| args[i]).collect();
@@ -297,7 +344,7 @@ impl Elaborator {
             && spine.is_empty()
             && matches!(around.variables.get(level), Some(Variable::Parameter(_)))
         {
-            return Ok(true);
+            return Ok(Passed::Parameter(level));
         }
         let mut before = Vec::new();
         for (i, arg) in args[..at].iter().enumerate() {
@@ -324,6 +371,9 @@ impl Elaborator {
         let meta = implicit_arg(&mut cx, Icit::Auto, &goal);
         self.solve_obligations()?;
         let found = cx.eval(&meta)?;
-        Ok(conv(&self.ev(), level, &given, &found)?)
+        Ok(match conv(&self.ev(), level, &given, &found)? {
+            true => Passed::Found,
+            false => Passed::Another,
+        })
     }
 }

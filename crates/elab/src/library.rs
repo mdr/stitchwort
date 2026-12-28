@@ -232,6 +232,9 @@ pub struct ByWord {
     /// than the one the compiler finds is its author's word
     /// ([`Elaborator::given_instances`]).
     pub given: Vec<DataId>,
+    /// The definitions marked so: the same of every instance that a call of
+    /// one takes.
+    pub given_to: Vec<DefId>,
 }
 
 /// Every name the core and the library files declare, with the file that
@@ -1872,8 +1875,10 @@ impl Elaborator {
         let mut found = ByWord::default();
         let marked = |mark| (self.library_index()).map_or(Vec::new(), |i| i.marked(mark));
         for (name, _) in marked(crate::attributes::GIVEN) {
-            if let Some((Global::Data(d), _)) = self.scope.get(&name) {
-                found.given.push(d);
+            match self.scope.get(&name) {
+                Some((Global::Data(d), _)) => found.given.push(d),
+                Some((Global::Def(id), _)) => found.given_to.push(id),
+                _ => {}
             }
         }
         for (name, interface) in marked(crate::attributes::BY_WORD) {

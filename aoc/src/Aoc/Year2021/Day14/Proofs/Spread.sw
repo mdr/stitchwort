@@ -9,14 +9,6 @@ import Aoc.Year2021.Day14 (..)
 import Aoc.Year2021.Day14.Spec (..)
 import Std (Bool, DecEq, Eq, Exists, List, Map, Nat, Void)
 
---| A sum with a positive term has a member that gives it.
-theorem sumByPositive ∀ (f: a → Nat) (xs: List a) (positive: 0 < xs.sumBy f): ∃ (x ∈ xs) => 0 < f x := match xs with
-  | [x, ..rest] =>
-    if h: 0 < f x then Witness x (Both (Inl byComputing) h)
-    else
-      match sumByPositive f rest (arithmetic [List.sumByCons rest x f]) with
-        | Witness y (Both member gives) => Witness y (Both (Inr member) gives)
-
 --| An element after the first ends a pair.
 theorem memAfterFirst ∀ (c a: Char) (rest: List Char)
     (h: c ∈ rest):
@@ -36,10 +28,7 @@ theorem pairCounted ∀ (counts: PairCounts) (polymer: List Char)
   let counted := List.countPositive (pairsOf polymer) (== pair) pair member (DecEq.refl pair)
   let asSum := List.countSumBy (pairsOf polymer) (== pair)
   let weighted := represents (other => Bool.toNat (other == pair))
-  match sumByPositive
-    ((entry: (ElementPair, Nat)) => entry.snd * Bool.toNat (entry.fst == pair))
-    (Map.toList counts)
-    (arithmetic) with
+  match List.sumByPositive (Map.toList counts) (entry => entry.snd * Bool.toNat (entry.fst == pair)) (arithmetic) with
     | Witness entry (Both inCounts gives) =>
       match t: entry.fst == pair with
         | True => rewrite <- t.read then List.memMap (Map.toList counts) entry inCounts Pair.fst

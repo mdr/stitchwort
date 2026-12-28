@@ -22,10 +22,14 @@ def Sql.CheckText.Tests.trips: Sql.Schema.Table :=
     references = []
   }
 
---| What is suggested for the check, without the table's name and the call.
+--| What is suggested for the check, without the table's name and the call:
+--| what a function of a `row` answers, or else the section that is the function.
 def Sql.CheckText.Tests.code (check: Text): Option Text :=
-  (Sql.CheckText.Tests.trips.suggestion "c" check).flatMap (line =>
-    (line.stripPrefix "trips: |> .withCheck \"c\" (row => ").flatMap (.stripSuffix ")"))
+  let line <- Sql.CheckText.Tests.trips.suggestion "c" check
+  let function <- line.stripPrefix "trips: |> .withCheck \"c\" "
+  match function.stripPrefix "(row => " with
+    | Some body => body.stripSuffix ")"
+    | None => Some function
 
 test "Sql.Schema.Table.suggestion: comparisons of a column with a number, a text or a column, and several at once" :=
   [
@@ -57,12 +61,13 @@ test "Sql.Schema.Table.suggestion: a check that reads the number the database ma
 
 test "Sql.Schema.Table.suggestion: a comparison with a null passes, as in SQL" :=
   [
-    ("CHECK ((n > 0))", "row.n.all (n => n > 0)"),
+    ("CHECK ((n > 0))", "(.n.all (n => n > 0))"),
+    ("CHECK ((0 < n))", "(.n.all (n => 0 < n))"),
     ("CHECK ((n < m))", "row.n.all (n => n < row.m)"),
     ("CHECK ((m < n))", "row.n.all (n => row.m < n)"),
     ("CHECK ((n <> o))", "row.n.all (n => row.o.all (o => n != o))"),
     ("CHECK ((began < ended))", "row.ended.all (ended => row.began < ended)"),
-    ("CHECK ((role <> 'a'::text))", "row.role.all (role => role != \"a\")"),
+    ("CHECK ((role <> 'a'::text))", "(.role.all (role => role != \"a\"))"),
     ("CHECK (((n > 0) AND (m < 10)))", "row.n.all (n => n > 0) && row.m < 10")
   ].all
     ((check, code) => Sql.CheckText.Tests.code check == Some code)
@@ -136,6 +141,7 @@ def Sql.CheckText.Tests.declared: Sql.Table Sql.CheckText.Tests.Fleet Sql.CheckT
     |> .withCheck "d" (row => row.ended.all (ended => row.began < ended))
     |> .withCheck "e" (row => row.role.all (role => role != "a") && row.m != 13)
     |> .withCheck "f" (row => row.n.all (n => n > 0) && row.tx != "x AND \"y\"")
+    |> .withCheck "g" (.o.all (o => o > 0))
 
 test "Sql.Schema.Table.suggestion: a declared line takes the rows the check takes" :=
   let table := Sql.CheckText.Tests.declared
@@ -149,3 +155,4 @@ test "Sql.Schema.Table.suggestion: a declared line takes the rows the check take
     ∧ !(fits { trip | ended = Some trip.began })
     ∧ !(fits { trip | role = Some "a" })
     ∧ !(fits { trip | m = 11 })
+    ∧ !(fits { trip | o = Some 0 })

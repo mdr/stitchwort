@@ -231,7 +231,7 @@ def Sql.outcome (service: () → {Throw r, Fail, Sql db} a) (): {Sql db} Result 
 --| read it can stay as it is, with [`Sql.outcome`]: [`Sql.keepsWithClock`] turns
 --| it into the one the service asks for.
 @[
-  auto.help "for a handler that asks for random bytes as well, `Sql.outcomeAtFrom now source (() => …)`; for one that calls another service, `Sql.outcomeCalling now answers`, and anything else is handled inside, round the handler"
+  auto.help "for a handler that asks for random bytes as well, `Sql.outcomeAtFrom now source (() => …)`; for one that calls another service, `Sql.outcomeCalling now answers`; for a service that never reads the clock, `Sql.outcome (() => …)`, and anything else is handled inside, round the handler"
 ]
 def Sql.outcomeAt (at: Instant) (service: () → {Throw r, Fail, Clock, Sql db} a) ():
     {Sql db} Result (Result a r) Text :=

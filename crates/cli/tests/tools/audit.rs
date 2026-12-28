@@ -1430,7 +1430,8 @@ fn a_main_that_can_t_be_run_is_said_to_have_no_list() {
 /// type, and a definition that asks the database itself, are named under the
 /// theorems that rest on them and for `main`; the library's own instances
 /// and reads aren't (SW-8411, SW-8412). Of how a column holds a type, only an
-/// instance other than the one that is found is (SW-8847). What the compiler made
+/// instance other than the one that is found is (SW-8847), and so of the order
+/// that `least` and `greatest` take (SW-8862). What the compiler made
 /// for a definition goes by the definition's name (SW-8880).
 #[test]
 fn instances_about_the_database_and_direct_asks_are_listed() {
@@ -1461,6 +1462,8 @@ byPlain: restTwo by Sql.Stored
 byGeneric: byGeneric by Sql.Stored
 tookTwoHidden.unfold: tookTwoHidden by Sql.Stored
 byOpaque: tookTwoHidden by Sql.Stored
+turned: turned by Ord
+turnedThrough: turnedThrough by Ord
 "
     );
     let (_, out) = audit_file("trust-by-instance-text", program, &["--no-search"]);

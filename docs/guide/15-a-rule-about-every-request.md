@@ -163,7 +163,7 @@ theorem everyRequestKeeps ∀ (shop: Shop) (way: Sql.Way) (source: Entropy.Sourc
 
 [Many requests at once](#many-requests-at-once) go as below, with a source for each: `turns` is a `List (Sql.Turn (Entropy.Source, Request))`.
 
-In a service that reads the clock and makes tokens, use `Sql.outcomeAtFrom now source` for every handler. `Sql.keepsWithClockAndEntropy` takes the theorem about a handler that does neither, and `Sql.keepsAtWithEntropy` one about a handler that only reads the clock. [sql-keeps-entropy.sw](../../examples/accept/sql-keeps-entropy.sw) is such a service.
+In a service that reads the clock and makes tokens, use `Sql.outcomeAtFrom now source` for every handler. Only in one that does both: of a service that never reads the clock it isn't proved from the routes, and the error says to use `outcomeFrom`. `Sql.keepsWithClockAndEntropy` takes the theorem about a handler that does neither, and `Sql.keepsAtWithEntropy` one about a handler that only reads the clock. [sql-keeps-entropy.sw](../../examples/accept/sql-keeps-entropy.sw) is such a service.
 
 **A handler that asks who is calling** has one `match` for each thing `signedIn` looks at, and then its own. This is chapter 14's `booked`:
 

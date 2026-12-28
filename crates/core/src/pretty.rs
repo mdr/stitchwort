@@ -879,6 +879,9 @@ pub struct MovedOnOneSide {
     /// A function given by its name, whose own abilities are the reason why
     /// the computation is written for `from`.
     pub function: Option<FunctionByName>,
+    /// The definitions called around it in the term that moves it, the
+    /// innermost first.
+    pub within: Vec<DefId>,
 }
 
 /// A function with abilities given to a call by its name, `jobs.forEach note`:
@@ -916,9 +919,10 @@ pub fn moved_on_one_side_in(
             return None;
         };
         let printer = Printer::new(g, Some(scope));
+        let pairs: Vec<CallPair> = found.pairs().collect();
         // The innermost first: a computation around it may be the same `if`
         // for another reason.
-        found.pairs().rev().find_map(|pair| {
+        pairs.iter().enumerate().rev().find_map(|(at, pair)| {
             let (left, left_moves) = moves(g, &pair.left);
             let (right, right_moves) = moves(g, &pair.right);
             let in_first = !left_moves.is_empty();
@@ -933,8 +937,21 @@ pub fn moved_on_one_side_in(
             {
                 return None;
             }
-            let mut names = pair.names;
+            let around = pairs[..at].iter().rev();
+            let within = around.filter_map(|around| {
+                let term = if in_first {
+                    &around.left
+                } else {
+                    &around.right
+                };
+                match bare(full_spine(bare(term)).0) {
+                    Term::Def(id) => Some(*id),
+                    _ => None,
+                }
+            });
+            let mut names = pair.names.clone();
             Some(MovedOnOneSide {
+                within: within.collect(),
                 function: function_by_name(g, scope, &names, call, from),
                 from: printer.row(&mut names, from)?,
                 to: printer.row(&mut names, to)?,

@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: `Http.Routes.respondUnchecked _routes request` here, but `respond request` is expected
+    ╭─[ reject/sql-outcome-at-from-no-clock.sw:19:3 ]
+    │
+ 19 │ ╭─▶   Http.Routes.everyHandler _ request
+    ┆ ┆   
+ 22 │ ├─▶     (Route.fixedHandles before, ())
+    │ │                                         
+    │ ╰───────────────────────────────────────── this has the `found` type below
+    │     
+    │     Note 1: expected: Sql.keeps rule house way (Sql.outcomeAtFrom now source (_ => respond request))
+    │                found: Sql.keeps rule house way (Sql.outcomeAtFrom now source (_ => Http.Routes.respondUnchecked _routes request))
+    │     
+    │     Note 2: `_routes` is `Http.Routes.everyHandler`'s `_` for `routes`, not worked out
+    │     
+    │     Note 3: `respond request` is written for `{Fail, Throw ApiError, Entropy, Sql House}`, and the expected type has it moved to `{Fail, Throw ApiError, Std.Clock, Entropy, Sql House}`, which isn't printed; the found type is about a program that isn't moved. Name `{Fail, Throw ApiError, Std.Clock, Entropy, Sql House}` in the program's own type and nothing is moved, or prove the fact at `{Fail, Throw ApiError, Entropy, Sql House}`, where such a law fits it, and carry it over to `{Fail, Throw ApiError, Std.Clock, Entropy, Sql House}`
+    │     
+    │     Note 4: for a service that never reads the clock, `Sql.outcomeFrom source (() => …)`; for one that never asks for random bytes, `Sql.outcomeAt now (() => …)`, and anything else is handled inside, round the handler
+────╯
