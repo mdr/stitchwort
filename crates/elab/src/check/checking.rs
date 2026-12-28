@@ -892,7 +892,8 @@ pub(super) fn explain_check_error(
                 proof: cx.body_wants_proof(),
                 value: true,
             };
-            cx.e.not_found_with(name, &cx.scope_names(), call)
+            let e = cx.e.not_found_with(name, &cx.scope_names(), call);
+            crate::dot::no_such_method(cx, name, e)
         }
         _ => e,
     };

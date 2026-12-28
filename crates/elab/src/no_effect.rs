@@ -223,8 +223,10 @@ fn warn_dropped(cx: &Ctx, expr: &Expr, ty: &Value) -> Result<()> {
 }
 
 /// The note for a line whose value is a computation nothing runs.
-const UNRUN: &str = "its value is a computation that is never run: the line only makes it. Call \
-                     what performs it on this line, or bind it with `let` if it's meant for later";
+/// A `let` of the line isn't advised: it would run the call.
+const UNRUN: &str = "its value is a computation that is never run: the line only makes it. If it \
+                     performs an ability that the enclosing function's type doesn't have, add \
+                     that ability there to run it here; if it isn't wanted, remove the line";
 
 /// Records the warning for the statement line `expr` with `note`. Once per
 /// line.
