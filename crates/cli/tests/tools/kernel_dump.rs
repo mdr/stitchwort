@@ -495,8 +495,8 @@ fn steps_of(dir: &Path, args: &[&str], env: &[(&str, &str)], declaration: &str) 
 
 /// What a trace prints is read back outside the steps of the check: a search
 /// has few of them, and a proof accepted without the trace failed with it
-/// (SW-8581). They may differ by 1%, as a value keeps what the trace unfolded
-/// it to; with what is printed counted, these differed by 2%, 4% and 83%.
+/// (SW-8581). Nor does a value keep what the trace unfolded it to, which saved
+/// the check steps: `ieeeLtLe` took 1,274 fewer and `getOk` 3,214 (SW-8889).
 #[test]
 fn a_trace_is_not_counted_in_the_steps() {
     let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/accept");
@@ -504,7 +504,8 @@ fn a_trace_is_not_counted_in_the_steps() {
     let cases = [
         ("STITCHWORT_TRACE_MATCH", decided, "mkOk"),
         ("STITCHWORT_TRACE_CASES", "cases-bool.sw", "orComm"),
-        ("STITCHWORT_TRACE_UNIFY", decided, "mkOk"),
+        ("STITCHWORT_TRACE_CASES", "cases-bool.sw", "ieeeLtLe"),
+        ("STITCHWORT_TRACE_UNIFY", decided, "getOk"),
     ];
     for (switch, file, declaration) in cases {
         let run = |only: &str| steps_of(&examples, &[file], &[(switch, only)], declaration);
@@ -517,10 +518,7 @@ fn a_trace_is_not_counted_in_the_steps() {
             stderr.contains("\n[") || stderr.starts_with('['),
             "{switch} printed nothing:\n{stderr}"
         );
-        assert!(
-            with.abs_diff(without) * 100 <= without,
-            "{switch}: {with} steps, {without} without"
-        );
+        assert_eq!(with, without, "{switch}: the steps of {declaration}");
     }
 }
 
