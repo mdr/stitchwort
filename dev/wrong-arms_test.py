@@ -2,6 +2,7 @@
 """Tests for dev/wrong-arms, with a compiler that is a script. Run:
 python3 dev/wrong-arms_test.py"""
 
+import json
 import os
 import subprocess
 import sys
@@ -86,6 +87,19 @@ class T(unittest.TestCase):
         rows, _ = self.rows("--conditions", "0", picky)
         self.assertEqual(self.total(rows, "refused"), 1)
         self.assertEqual(self.total(rows, "definitions"), 19)
+
+    def test_the_seeds_each_compiler_refuses_are_named(self):
+        picky = self.compiler("told = told or [n for n, l in lines if l.startswith('def d5 ')]")
+        crash = self.compiler("if told and any(l.startswith('def d7 ') for _, l in lines): sys.exit(134)")
+        rows, _ = self.rows("--conditions", "0", picky, crash)
+        seeds = json.loads((self.folder / "out/seeds.json").read_text())
+        self.assertEqual([seeds[n]["refused"] for n in ("first", "second")], [[5], []])
+        self.assertEqual([seeds[n]["wrong_stopped"] for n in ("first", "second")], [[], [7]])
+        self.assertEqual(seeds["first"]["right_stopped"], [])
+        tallies = seeds["first"]["tally"]
+        self.assertEqual(sorted(map(int, tallies)), list(range(1, 21)))
+        mistakes = sum(m for seed, (m, *_) in tallies.items() if seed != "5")
+        self.assertEqual(mistakes, self.total(rows, "mistakes"))
 
     def test_a_worst_case_is_made_again_by_its_seed_alone(self):
         silent = self.compiler("told = told[:1]")
