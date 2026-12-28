@@ -242,6 +242,28 @@ fn a_theorem_concluding_void_doesnt_warn() {
     );
 }
 
+/// SW-9027: a parameter of a type with no values, beside one whose random
+/// inputs go on after the small ones are all made (a `Text`): none can be
+/// made, which ended the audit with an internal error.
+#[test]
+fn a_parameter_of_a_type_with_no_values_is_not_searched() {
+    let source = "type Never: Type\n\n\
+                  theorem anything ∀ (text: Text) (x: Never): text = \"\" := match x with | ()\n";
+    let (code, out) = audit_file("no-values", source, &["--strict"]);
+    assert_eq!(code, 0, "{out}");
+    assert!(
+        out.ends_with(
+            "0 failed, 0 with warnings, 1 passed (1 not searched: `--verbose` names it)\n"
+        ),
+        "{out}"
+    );
+    let (_, out) = audit_file("no-values-verbose", source, &["--verbose"]);
+    assert!(
+        out.contains("search: inconclusive (no input was tried)"),
+        "{out}"
+    );
+}
+
 /// SW-9029: the summary says how many of the theorems passed without being
 /// searched, and nothing where the search wasn't asked for.
 #[test]
