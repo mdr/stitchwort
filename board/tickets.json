@@ -13302,7 +13302,7 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "\n\nAudit note (22 Nov): User-visible lemma name, Matt's call (as the ticket says); Decidable.toBoolOfNot still exists. | 22 Nov: still true. Decidable.toBoolOfNot still exists (core/Decidable.sw). A rename: user-visible, Matt's call (SW-2831 review).\n\nTriage (D3799, 2026-11-29): user-visible lemma name: the ticket says it is Matt's call Size S. Evidence: core/Decidable.sw:38 toBoolOfNot still exists\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
+      "body": "\n\nAudit note (22 Nov): User-visible lemma name, Matt's call (as the ticket says); Decidable.toBoolOfNot still exists. | 22 Nov: still true. Decidable.toBoolOfNot still exists (core/Decidable.sw). A rename: user-visible, Matt's call (SW-2831 review).\n\nTriage (D3799, 2026-11-29): user-visible lemma name: the ticket says it is Matt's call Size S. Evidence: core/Decidable.sw:38 toBoolOfNot still exists\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md\n\n28 Dec 2026: the orchestrator's call, not Matt's answer: Decidable.holdsFalse, provisional, under his instruction of 14 November that small naming needn't come to him. Told to him in the morning report.",
       "created": "2026-11-11",
       "updated": "2026-12-28",
       "commits": []
@@ -31197,7 +31197,7 @@
     {
       "id": 5228,
       "title": "lint --fix=forall-arrow at the start of a theorem statement (theorem t ∀ (m): (n: Nat) -> …) is refused because the result would trigger L-THEOREM-BINDERS; run theorem-binders after forall-arrow in one trial, or combine them",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -37435,7 +37435,7 @@
     {
       "id": 5561,
       "title": "Audit note: when 'no input made the hypotheses true (0 of N cases)', suggest generalising the hypothesis's argument (e.g. state the lemma for any list and filter at the use), as a filtered-map hypothesis on AoC 2018 day 4 did",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -41886,7 +41886,7 @@
     {
       "id": 5859,
       "title": "docs/testing.md: a new lint changes the warning snapshots of every expect-warning example it fires on; lint them; lint --fix on a single file says 'pass its path' when it was passed (needs a project)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
@@ -72325,7 +72325,7 @@
     {
       "id": 7660,
       "title": "L-SHADOW fires on parser code that threads rest through nested matches (10 times in docs/proposals/http/reader.sw, L-LET-ELSE 4 times): look at the hint or the idiom",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -72334,7 +72334,9 @@
       "body": "Found by SW-7652.",
       "created": "2026-12-23",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "13cee42dbe"
+      ]
     },
     {
       "id": 7661,
@@ -74599,7 +74601,7 @@
     {
       "id": 7796,
       "title": "at as a variable's name in a rewrite list is E-PARSE without saying why; L-SHADOW fires on match induct's case binders, which the guide's own example does; a vacuity witness counts only when applied directly, which the guide doesn't say",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -75847,17 +75849,20 @@
     {
       "id": 7874,
       "title": "Hint: the tactic after cases then was never used, because every case was impossible (it can hide a typo or a broken proof)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
-      "body": "From SW-7730's second review: cases then nonexistentLemma n with an Empty in scope checks. main does the same when a hypothesis closes the goal.",
+      "body": "From SW-7730's second review: cases then nonexistentLemma n with an Empty in scope checks. main does the same when a hypothesis closes the goal.\n\nOn batch-115: L-THEN-UNUSED, with a fix that keeps the term. Fired 39 times in tools/fmt (all fixed, 25 files), 4 in aoc/ (left to the AoC session: Common/Proofs/Plane.sw:73, :76, :79; Year2018/Day05/Proofs/React.sw:20), 0 in the library. Model result (7874, 7660, 8093, 9030): Opus, worked, 34 min (est. 65).",
       "created": "2026-12-24",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "63a58c7274",
+        "b3f3263259"
+      ]
     },
     {
       "id": 7875,
@@ -79578,7 +79583,7 @@
     {
       "id": 8093,
       "title": "A lint hint suggests List.foldRight for a function that computes a type",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -79589,7 +79594,9 @@
       "body": "Found by SW-7962; in the snapshot of examples/reject/computed-type-mismatch.sw.",
       "created": "2026-12-24",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "38c029ab5d"
+      ]
     },
     {
       "id": 8094,
@@ -88201,7 +88208,7 @@
     {
       "id": 8579,
       "title": "The hint for an unused Throw on signUpWith (seventh trial, Service.sw:84) and once in Sql/OverPostgresTests.sw: right or not?",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96529,7 +96536,7 @@
     {
       "id": 9030,
       "title": "Warn of a pattern's variable with the name of a constant in scope: | Some limit => binds a new limit",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96540,7 +96547,9 @@
       "body": "Count its firings over the library, aoc/, games/rogue and tools/fmt before building; with many true uses it stays a hint. docs/reviews/SW-9021-misleading-statements.md, 28 Dec.\n\nOrchestrator's call: for programs only, constants only, no automatic fix. 0 firings in our programs, 8 in proofs, none a mistake. docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "ab7946f288"
+      ]
     },
     {
       "id": 9031,
@@ -96644,7 +96653,7 @@
     {
       "id": 9037,
       "title": "Audit's counterexample search tests P on the results of f x in Effect.Always P (f x)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
