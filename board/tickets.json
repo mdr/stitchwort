@@ -1,5 +1,5 @@
 {
-  "next": 9023,
+  "next": 9027,
   "tickets": [
     {
       "id": 47,
@@ -96010,7 +96010,7 @@
     {
       "id": 9000,
       "title": "Text.joinWith and List.joinWith have no native on any runner: 1,000 texts of 5 million characters run until the memory cap",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96144,7 +96144,7 @@
     {
       "id": 9008,
       "title": "A signal while a program writes a large block may cut the block off",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96160,7 +96160,7 @@
     {
       "id": 9009,
       "title": "Net.scripted models neither the limit that a stop puts on connect nor send's",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96224,7 +96224,7 @@
     {
       "id": 9013,
       "title": "The first tests after a compiler change wait minutes while one of them fills the test library cache on one thread, and nextest's limit cuts them off",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96232,7 +96232,7 @@
         "impact:high"
       ],
       "epic": "test-infra",
-      "body": "Found on Overmind, 28 Dec: target/test-std-cache/<stack size> is filled by one process on one thread (14 min there), while the others wait for its lock; six failed_arm_cost:: tests were cut off at 10 min and take 10 to 40 s once it is full. The rewrite:: tests use another stack size and fill a second folder. The server tests have a setup step that fills theirs before the limits count (dev/warm-server-tests). Ideas: such a step for these, several threads, one folder for every stack size if what is kept doesn't depend on it.",
+      "body": "Found on Overmind, 28 Dec: target/test-std-cache/<stack size> is filled by one process on one thread (14 min there), while the others wait for its lock; six failed_arm_cost:: tests were cut off at 10 min and take 10 to 40 s once it is full. The rewrite:: tests use another stack size and fill a second folder. The server tests have a setup step that fills theirs before the limits count (dev/warm-server-tests). Ideas: such a step for these, several threads, one folder for every stack size if what is kept doesn't depend on it.\n\nlane/SW-9013 at 9ee8a270bf, diff read. The library is checked once, for a 64 MiB stack, by up to four workers, longest chain first, and re-keyed for the other stacks. Nothing is cut off any more (7 were); the first tests after a compiler change still wait 7 to 9 min on Overmind, set by one chain of files. Orchestrator's call: nextest's limit of 30 min for modules that load the whole library stays. Asked for before merging: the workers heed STITCHWORT_TEST_THREADS.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -96380,6 +96380,70 @@
       ],
       "epic": "audit-fuzzing",
       "body": "Idea 2 of docs/research/SW-9020-rattle.md, for later: one line and two fields in --json. Doesn't reopen SW-2673 (D3757).",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9023,
+      "title": "The library's longest chain of files sets how long a cold check takes: Sql/StepsCalling.sw alone 100 to 200 s, then Sql.Sql, Sql.Times, Sql.Steps",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "Found by SW-9013 on Overmind, 28 Dec. Splitting or cheaper proofs there would shorten every cold check of the library, and the first tests after a compiler change.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9024,
+      "title": "The server tests' setup step fills its library cache on one thread (11.5 min on Overmind): use SW-9013's several workers",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "Found by SW-9013, 28 Dec.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9025,
+      "title": "Search and the language server may check a slow library file twice: their workers stop waiting for another's file after 60 s",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Seen in one run by SW-9013's lane, 28 Dec, not traced.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9026,
+      "title": "Tests that load only the library files they use check those from source even when the 64 MiB test cache is full",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Found by SW-9013, 28 Dec.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
