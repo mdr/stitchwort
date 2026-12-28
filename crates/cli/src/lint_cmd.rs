@@ -222,14 +222,14 @@ pub(super) fn fix(args: &Args) -> ExitCode {
     if let Some(message) = library_file(args.targets) {
         return refused(args.json, message);
     }
-    let (what, example) = ("fix the lints of", "lint --fix");
+    let note = super::by_its_path("fix the lints of", "lint --fix hello.sw");
     let opened = if args.targets.is_empty() {
-        super::trial_cmd::load(args.project, args.cache, what, example)
+        super::trial_cmd::load(args.project, args.cache, &note)
             .map(|(project, live)| (project, live, BTreeSet::new()))
     } else if lone_files(args) {
         lone_project(args)
     } else {
-        super::trial_cmd::open(args.project, args.cache, what, example)
+        super::trial_cmd::open(args.project, args.cache, &note)
             .map(|(project, live)| (project, live, BTreeSet::new()))
     };
     let (project, mut live, prefixes) = match opened {

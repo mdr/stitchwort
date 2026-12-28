@@ -39,6 +39,7 @@
 
 use std::cell::{Cell, RefCell};
 
+use stitchwort_core::{DefId, Term};
 use stitchwort_syntax::ast::Decl;
 use stitchwort_syntax::{Diagnostic, Kind, Severity};
 
@@ -55,6 +56,19 @@ pub struct Parts {
     pub(crate) asked: RefCell<Vec<usize>>,
     /// Why the group as a whole may have failed.
     pub(crate) whole: Cell<Whole>,
+    /// What came of the members of a component that failed.
+    pub(crate) outcome: Outcome,
+}
+
+/// What came of the members of a component that failed, for saying which of
+/// them the error keeps from being checked, and why. Items, not places.
+#[derive(Clone, Default)]
+pub(crate) struct Outcome {
+    /// Those in a part that was finished before another failed.
+    pub(crate) finished: Vec<usize>,
+    /// Those whose body, or the others that they surely use, is known, each
+    /// with the others that it really uses.
+    pub(crate) uses: Vec<(usize, Vec<usize>)>,
 }
 
 /// What a group checked as a whole is, which says whether its parts may do
@@ -160,9 +174,30 @@ impl Elaborator {
         guessed: Vec<Vec<usize>>,
     ) -> Vec<(usize, Diagnostic)> {
         let mut done = vec![false; members.len()];
+        let found = self.parts_checked(items, members, &mut sure, guessed, &mut done);
+        let item = |place: usize| members[place].0;
+        self.unit.module.parts.outcome = Outcome {
+            finished: (0..members.len()).filter(|&i| done[i]).map(item).collect(),
+            uses: (sure.iter().enumerate())
+                .map(|(i, to)| (item(i), to.iter().map(|&j| item(j)).collect()))
+                .collect(),
+        };
+        found
+    }
+
+    /// [`Self::checked_in_parts`], which says in `done` what was finished, and
+    /// adds to `sure` the links that turned out to be real.
+    fn parts_checked(
+        &mut self,
+        items: &[Item],
+        members: &[(usize, &Decl, &[Decl])],
+        sure: &mut [Vec<usize>],
+        guessed: Vec<Vec<usize>>,
+        done: &mut [bool],
+    ) -> Vec<(usize, Diagnostic)> {
         let mut out = Vec::new();
         while !done.iter().all(|d| *d) {
-            let mut parts = crate::module::tarjan(&sure);
+            let mut parts = crate::module::tarjan(sure);
             parts.retain(|part| !done[part[0]]);
             let waits = |part: &[usize], links: &[Vec<usize>], done: &[bool]| {
                 (part.iter().flat_map(|&i| &links[i])).any(|j| !done[*j] && !part.contains(j))
@@ -170,11 +205,11 @@ impl Elaborator {
             for part in &mut parts {
                 part.sort_unstable();
             }
-            parts.sort_by_key(|part| waits(part, &guessed, &done));
+            parts.sort_by_key(|part| waits(part, &guessed, done));
             let mut moved = false;
             let mut failed = Vec::new();
             for part in &parts {
-                if waits(part, &sure, &done) {
+                if waits(part, sure, done) {
                     continue;
                 }
                 let own: Vec<_> = part.iter().map(|&i| members[i]).collect();
@@ -193,9 +228,8 @@ impl Elaborator {
                     return out;
                 }
                 let recursive = part.len() > 1
-                    || [&sure, &guessed]
-                        .iter()
-                        .any(|links| links[part[0]].contains(&part[0]));
+                    || sure[part[0]].contains(&part[0])
+                    || guessed[part[0]].contains(&part[0]);
                 let start = self.mark_within();
                 self.unit.module.parts.asked.take();
                 let found = match types {
@@ -215,7 +249,7 @@ impl Elaborator {
                     continue;
                 }
                 // Waiting for another part can't mend it.
-                if ends_the_check(&found) || (asked.is_empty() && !waits(part, &guessed, &done)) {
+                if ends_the_check(&found) || (asked.is_empty() && !waits(part, &guessed, done)) {
                     self.release_within(start);
                     out.extend(found);
                     return out;
@@ -236,6 +270,76 @@ impl Elaborator {
             }
         }
         out
+    }
+
+    /// Notes, of a group that failed, which members each one uses whose body
+    /// was checked: by itself, or by a helper made for a part of its body
+    /// ([`Outcome::uses`]). `bodies` has those of members and helpers.
+    pub(crate) fn note_real_uses(
+        &mut self,
+        members: &[(usize, &Decl, &[Decl])],
+        ids: &[DefId],
+        bodies: &[(DefId, Term)],
+    ) {
+        if members.len() == 1 {
+            return;
+        }
+        let item = |id: DefId| Some(members[ids.iter().position(|i| *i == id)?].0);
+        let uses = |own: DefId| {
+            let mut met = vec![own];
+            let mut next = 0;
+            while let Some(&id) = met.get(next) {
+                next += 1;
+                // What another member uses is in its own list.
+                if id != own && ids.contains(&id) {
+                    continue;
+                }
+                let Some((_, body)) = bodies.iter().find(|(i, _)| *i == id) else {
+                    continue;
+                };
+                for (term, _) in body.subterms() {
+                    if let Term::Def(used) = term
+                        && (ids.contains(used) || bodies.iter().any(|(i, _)| i == used))
+                        && !met.contains(used)
+                    {
+                        met.push(*used);
+                    }
+                }
+            }
+            met.into_iter().skip(1).filter_map(item).collect()
+        };
+        let uses = (bodies.iter())
+            .filter_map(|(id, _)| Some((item(*id)?, uses(*id))))
+            .collect();
+        self.unit.module.parts.outcome.uses = uses;
+    }
+
+    /// Those of `component` that `item` uses, itself or through others of
+    /// them, as far as `outcome` says or its text does: not what is only a
+    /// guess.
+    pub(crate) fn really_reached(
+        &self,
+        item: usize,
+        component: &[usize],
+        outcome: &Outcome,
+    ) -> Vec<usize> {
+        let mut met = vec![item];
+        let mut next = 0;
+        while let Some(&user) = met.get(next) {
+            next += 1;
+            let written = (self.unit.module.items[user].deps.iter())
+                .filter(|dep| dep.speculative.is_none())
+                .map(|dep| dep.item);
+            let real = (outcome.uses.iter())
+                .filter(|(i, _)| *i == user)
+                .flat_map(|(_, uses)| uses.iter().copied());
+            for used in written.chain(real).collect::<Vec<_>>() {
+                if component.contains(&used) && !met.contains(&used) {
+                    met.push(used);
+                }
+            }
+        }
+        met.split_off(1)
     }
 
     /// Checks the data types `own`, a part, as the group they are.

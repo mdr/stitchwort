@@ -358,7 +358,7 @@ impl<'e> Ctx<'e> {
         // compared, and `unknown_notes` shortens the labels again.
         let store = &self.metas();
         let before = store.label_subscripts.replace(true);
-        let d = self.mismatch_worded(term, expected, found);
+        let d = (self.e).naming_locals(|| self.mismatch_worded(term, expected, found));
         store.label_subscripts.set(before);
         let d = effects::marked_awaiting(self, found, d);
         match self.safe_number_note(expected, found) {
@@ -1990,6 +1990,11 @@ const SIDE_SHOWN: usize = 80;
 /// `check`, whose stack frame is on every recursion).
 #[inline(never)]
 pub(crate) fn refl_error(cx: &Ctx, a: &Value, b: &Value) -> Diagnostic {
+    cx.e.naming_locals(|| sides_not_equal(cx, a, b))
+}
+
+/// [`refl_error`]'s words.
+fn sides_not_equal(cx: &Ctx, a: &Value, b: &Value) -> Diagnostic {
     let (shown_a, shown_b) = (cx.show(a), cx.show(b));
     let sides = [NoteSide::new(a), NoteSide::new(b)];
     // What the sides compute to: their normal forms, calls unfolded.

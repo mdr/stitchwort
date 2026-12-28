@@ -364,8 +364,7 @@ pub(super) fn run(args: &Args) -> ExitCode {
         let (project, live) = match super::trial_cmd::load(
             args.project,
             args.cache,
-            "try the oracle on",
-            "oracle readings src",
+            &super::by_its_path("try the oracle on", "oracle readings --files hello.sw"),
         ) {
             Ok(loaded) => loaded,
             Err(messages) => return refused(args.json, messages.join("; ")),

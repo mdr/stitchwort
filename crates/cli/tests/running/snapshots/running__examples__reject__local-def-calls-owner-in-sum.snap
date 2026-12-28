@@ -1,0 +1,26 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/local-def-calls-owner-in-sum.sw:13:28 ]
+    │
+ 13 │     let ok: k + f 0 = k := byComputing
+    │                            ─────┬─────  
+    │                                 ╰─────── `k + f 0` and `k` aren't equal
+    │ 
+    │ Note 1: `byComputing` proves `a = b` only when both sides compute to the same value
+    │ 
+    │ Note 2: `f` calls `r`, so it's defined together with `r` and doesn't compute while `r` is checked; a fact about it needs `r` finished: state it as a top-level theorem about `r.f`
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/local-def-calls-owner-in-sum.sw:20:28 ]
+    │
+ 20 │     let ok: k + g 0 = k := byComputing
+    │                            ─────┬─────  
+    │                                 ╰─────── `k + g 0` and `k` aren't equal
+    │ 
+    │ Note 1: computing the left side gives `k + k`
+    │ 
+    │ Note 2: (see the note above: "`byComputing` proves `a =…")
+────╯

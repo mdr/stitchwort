@@ -524,6 +524,19 @@ fn no_project_found() {
         ),
         "{message}"
     );
+    // Commands that take no file say what does its work for one (SW-9007).
+    std::fs::write(empty.join("hello.sw"), "def three: Nat := 3\n").unwrap();
+    let output = stitchwort(&empty, &["hash", "hello.sw"]);
+    let message = err(&output);
+    assert!(
+        message.contains("`stitchwort dev hashes hello.sw`") && !message.contains("pass its path"),
+        "{message}"
+    );
+    let output = stitchwort(&empty, &["dev", "hashes", "hello.sw"]);
+    assert!(output.status.success(), "{}", err(&output));
+    let output = stitchwort(&empty, &["rename", "three", "four"]);
+    let message = err(&output);
+    assert!(message.contains("`--project`") && !message.contains("pass its path"));
     let output = stitchwort(&empty, &["run", "Day.main", "--project", "nowhere"]);
     assert!(err(&output).contains("error: there's no stitchwort.yaml in nowhere"));
 }

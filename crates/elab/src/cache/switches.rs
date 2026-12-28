@@ -35,8 +35,9 @@ pub const IN_THE_KEY: &[&str] = &[
 /// In the keys of a project's namespaces, not of the library's files
 /// (`namespace_modes`).
 pub const IN_A_NAMESPACE_S_KEY: &[&str] = &[
-    // How much of a term a kept warning shows. Errors of `rewrite` ask people
-    // to set it, and the library checked again would cost them minutes.
+    // How much of a term a kept warning shows, as `--full-goals` does. Errors
+    // of `rewrite` ask people to set it, and the library checked again would
+    // cost them minutes.
     "STITCHWORT_FULL_TERMS",
     // The library's definitions have their equations whatever it says.
     "STITCHWORT_NO_EQUATIONS",

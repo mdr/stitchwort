@@ -3,7 +3,7 @@
 //! in memory.
 
 use crate::diagnostics::error_codes as codes;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use stitchwort_core::hash::{ContentHash, data_hash, def_hash};
 use stitchwort_core::{DataId, DefId};
@@ -254,6 +254,71 @@ fn the_errors_of_a_load_name_what_has_one_and_what_waits() {
     assert_eq!(own, [("own", true)]);
     let uses_g = (session.elab.tests().iter()).find(|t| t.name == "uses g");
     assert!(uses_g.is_some_and(|t| session.elab.relies_on_goal(t.def)));
+}
+
+/// SW-8995: what a dot call was only guessed to mean is never said to be
+/// needed. Without types `tree.size` may be `Box.size`, so `Tree.size` is
+/// checked together with it, and `crate.length` may be `Crate.length`, so
+/// that `Crate` is too.
+#[test]
+fn a_guessed_link_to_an_error_is_not_said_to_be_needed() {
+    let sizes = "namespace Sizes\n\n\
+        type Box =\n  | MkBox (n: Nat)\n\n\
+        type Tree =\n  | Leaf\n  | Node (left: Tree) (right: Tree)\n\n\
+        def Box.size: Box → Nat\n  | MkBox n => [Leaf].map (tree => tree.size) |> (n => \"no\")\n\n\
+        def Tree.size: Tree → Nat\n  | Leaf => 0\n  \
+        | Node l r => [l, r].map (tree => tree.size) |> .length\n\n\
+        def leaf: Nat := Leaf.size\n";
+    let crates = "namespace Crates\n\nimport Std (List)\n\n\
+        type Crate =\n  | Empty\n  \
+        | Holds (inner: List (List Nat)) (small: List.All (crate => crate.length ≤ 10) inner)\n\n\
+        def Crate.length: Crate → Nat\n  | Empty => 0\n  | Holds _ _ => \"no\"\n";
+    let base = "namespace Base\n\ntype Bad =\n  | Mk (n: Natt)\n";
+    let lengths = "namespace Lengths\n\nimport Base (Bad)\n\n\
+        type Box =\n  | MkBox (n: Nat)\n\n\
+        type Tree =\n  | Leaf\n  | Node (left: Tree) (right: Tree)\n\n\
+        def Box.length: Box → Nat\n  | MkBox n =>\n    def ok (b: Bad): Nat := 1\n    \
+        [[n]].map (tree => tree.length) |> .length\n\n\
+        def Tree.length: Tree → Nat\n  | Leaf => 0\n  \
+        | Node l r => [[1]].map (tree => tree.length) |> .length\n";
+    let files = [
+        ("sizes.sw", sizes),
+        ("crates.sw", crates),
+        ("base.sw", base),
+        ("lengths.sw", lengths),
+    ];
+    let (session, result) = load_target(&files, &Target::Everything);
+    assert!(result.is_err());
+    let errors = session.errors();
+    let has: BTreeSet<&str> = errors.has.iter().map(|e| e.declaration.as_str()).collect();
+    assert_eq!(
+        has,
+        BTreeSet::from(["Base.Bad", "Crates.Crate.length", "Sizes.Box.size"])
+    );
+    let waiting: BTreeMap<&str, String> = (errors.waiting.iter())
+        .map(|w| (w.name.as_str(), w.in_words()))
+        .collect();
+    let together = "checked together with `Box.size` (proj/sizes.sw:11:16)";
+    // `Crate` was finished before `Crate.length` was checked.
+    assert_eq!(
+        waiting,
+        BTreeMap::from([
+            (
+                "Lengths.Box.length",
+                "needs `Bad` (proj/base.sw:4:12)".to_string()
+            ),
+            (
+                "Lengths.Tree.length",
+                "is checked together with `Box.length`, which needs `Bad` (proj/base.sw:4:12)"
+                    .to_string()
+            ),
+            ("Sizes.Tree.size", format!("is {together}")),
+            (
+                "Sizes.leaf",
+                format!("needs `Tree.size`, which is {together}")
+            ),
+        ])
+    );
 }
 
 /// SW-2971: a theorem or test that doesn't parse is still one: `audit`
