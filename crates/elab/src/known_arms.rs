@@ -62,6 +62,10 @@
 //!   arm in which such a try ran out of steps isn't kept: it may be allowed
 //!   more the next time.
 //!
+//! What decides how a check fails is compared: the variables and the goal
+//! ([`Question`]), the rules in force ([`modes`]) and the rest of the context
+//! ([`Ctx::read_by_checks`]). The last two name every field there is.
+//!
 //! **Lambdas and receivers** ([`failing_once`], SW-8841) are kept too, for a
 //! smaller price. Their errors are given in every way, the last too, so only
 //! where the failure left nothing else.
@@ -81,7 +85,6 @@ use stitchwort_syntax::{Diagnostic, Kind, Span, Unavoidable};
 use crate::cases_failed::{QUESTION_NODES, Question};
 use crate::check::{Ctx, ReadByChecks, Result, Statement};
 use crate::signature_types::SignedBy;
-use crate::silent::Silent;
 use crate::state::{Decl, HolesRetry, LambdaWaits};
 
 /// The evaluation steps a failed arm took for it to be kept: more than
@@ -962,7 +965,9 @@ struct Around {
     statement: Option<Rc<Statement>>,
     tree_start: usize,
     /// [`Ctx::silent`] and what is around it: a note on an error is about one.
-    silent: Vec<Silent>,
+    silent: Vec<crate::silent::Said>,
+    /// If there is one, [`crate::silent::mentioned_by_lets`].
+    through_lets: Vec<Vec<usize>>,
     partial_helpers: Vec<(usize, Span)>,
     /// What is sure of an error, by [`Ctx::signed`].
     signed: Vec<(usize, SignedBy)>,
@@ -1018,6 +1023,7 @@ impl Around {
                 (Some(a), Some(b)) => Rc::ptr_eq(a, b) || a.same(b),
                 _ => false,
             }
+            && self.through_lets == other.through_lets
             && self.silent.len() == other.silent.len()
             && (self.silent.iter().zip(&other.silent)).all(|(a, b)| a.same(b))
             && self.guard_written.len() == other.guard_written.len()
@@ -1137,7 +1143,11 @@ fn around(cx: &Ctx, (goal, once): (&Value, bool)) -> Option<Around> {
         tree_start,
         silent: match silent {
             None => Vec::new(),
-            Some(silent) => silent.lasting(&lasting)?,
+            Some(silent) => silent.said(&lasting)?,
+        },
+        through_lets: match silent {
+            None => Vec::new(),
+            Some(_) => crate::silent::mentioned_by_lets(cx),
         },
         partial_helpers: partial_helpers.to_vec(),
         signed: signed.iter().map(|(l, s)| (*l, s.by())).collect(),
@@ -1485,7 +1495,7 @@ mod tests {
             ("named_condition", |cx| cx.named_condition = true),
             ("statement_arms", |cx| cx.statement_arms = true),
             ("tree_start", |cx| cx.tree_start = 1),
-            ("span", |cx| cx.span = Span::NOWHERE),
+            ("span", |cx| cx.span.end += 1),
             ("goal", |cx| cx.goal = Some((0, Rc::new(Term::Refl)))),
             ("statement", |cx| {
                 cx.statement = Some(Rc::new(Statement {

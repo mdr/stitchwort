@@ -66,13 +66,24 @@ pub(crate) struct Silent {
     around: Option<Rc<Silent>>,
 }
 
+/// All that a note on a [`Silent`] says or is chosen by.
+pub(crate) struct Said {
+    place: Place,
+    named: bool,
+    vars: usize,
+    written: Option<String>,
+    rewording: Rewording,
+    known_without_name: bool,
+    /// The variables that the condition mentions.
+    mentions: Vec<usize>,
+    /// The condition, where it is shown.
+    shown: Option<Term>,
+}
+
 impl Silent {
-    /// It and those around it, with what `lasting` makes of each condition in
-    /// the context of so many variables; `None` if that is nothing.
-    pub(crate) fn lasting(
-        &self,
-        lasting: &dyn Fn(&Term, usize) -> Option<Term>,
-    ) -> Option<Vec<Silent>> {
+    /// What notes on it and those around it say, with what `lasting` makes of a
+    /// term in the context of so many variables; `None` if that is nothing.
+    pub(crate) fn said(&self, lasting: &dyn Fn(&Term, usize) -> Option<Term>) -> Option<Vec<Said>> {
         let mut all = Vec::new();
         let mut next = Some(self);
         while let Some(silent) = next {
@@ -86,44 +97,64 @@ impl Silent {
                 known_without_name,
                 around,
             } = silent;
-            all.push(Silent {
+            all.push(Said {
                 place: *place,
                 named: *named,
-                condition: lasting(condition, *vars)?,
                 vars: *vars,
                 written: written.clone(),
                 rewording: *rewording,
                 known_without_name: *known_without_name,
-                around: None,
+                mentions: mentioned(condition, *vars),
+                shown: match written {
+                    Some(_) => None,
+                    None => Some(lasting(condition, *vars)?),
+                },
             });
             next = around.as_deref();
         }
         Some(all)
     }
+}
 
-    /// Whether a note on it says the same as one on `other`, but for those
-    /// around them.
-    pub(crate) fn same(&self, other: &Silent) -> bool {
-        let Silent {
+/// The variables that `term` mentions, in the context of the first `vars`.
+fn mentioned(term: &Term, vars: usize) -> Vec<usize> {
+    let mut levels: Vec<usize> = crate::matching::free_levels(term, vars)
+        .into_iter()
+        .collect();
+    levels.sort_unstable();
+    levels.dedup();
+    levels
+}
+
+/// What the values that `let`s gave mention, which [`mentions`] looks through.
+pub(crate) fn mentioned_by_lets(cx: &Ctx) -> Vec<Vec<usize>> {
+    let of = |(level, given): (usize, &Option<Rc<crate::check::LetDef>>)| match given {
+        Some(given) => mentioned(&given.value, level),
+        None => Vec::new(),
+    };
+    cx.lets.iter().enumerate().map(of).collect()
+}
+
+impl Said {
+    pub(crate) fn same(&self, other: &Said) -> bool {
+        let Said {
             place,
             named,
-            condition,
             vars,
             written,
             rewording,
             known_without_name,
-            around: _,
+            mentions,
+            shown,
         } = self;
-        (place, named, vars, written, rewording, known_without_name)
-            == (
-                &other.place,
-                &other.named,
-                &other.vars,
-                &other.written,
-                &other.rewording,
-                &other.known_without_name,
-            )
-            && stitchwort_core::value::same_term(condition, &other.condition)
+        (place, named, vars, written) == (&other.place, &other.named, &other.vars, &other.written)
+            && (rewording, known_without_name, mentions)
+                == (&other.rewording, &other.known_without_name, &other.mentions)
+            && match (shown, &other.shown) {
+                (None, None) => true,
+                (Some(a), Some(b)) => stitchwort_core::value::same_term(a, b),
+                _ => false,
+            }
     }
 }
 
