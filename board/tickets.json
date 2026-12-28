@@ -91868,7 +91868,7 @@
     {
       "id": 8777,
       "title": "A native stuck on an unknown, as an argument more than three calls deep, stays stuck after the unknown is solved: a valid theorem is refused with '3 <= 5 here, but True is expected'",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91876,7 +91876,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8755's review, 27 Dec: lastly (one (one (one (one (Std.Nat.leq 3 _))))). Probe docs/reviews/SW-8755-probes/native-argument-stays-stuck.sw.txt on lane/SW-8755. Not a call, so no unfolding is made again. Same on batch 86.\n\nLane started 01:44 28 Dec with SW-8778, Opus, est. 60 min",
+      "body": "From SW-8755's review, 27 Dec: lastly (one (one (one (one (Std.Nat.leq 3 _))))). Probe docs/reviews/SW-8755-probes/native-argument-stays-stuck.sw.txt on lane/SW-8755. Not a call, so no unfolding is made again. Same on batch 86.\n\nLane started 01:44 28 Dec with SW-8778, Opus, est. 60 min\n\n297b10a994, c03566206d (SW-8778) and b210bb82c6 (SW-8779), in batch 97, suite 5/5, hash --std the same, steps +0.1 % over ten files. Model result: Opus, worked, 62 min (est. 60).",
       "created": "2026-12-27",
       "updated": "2026-12-28",
       "commits": []
@@ -91884,7 +91884,7 @@
     {
       "id": 8778,
       "title": "c.max 1 on a computation (c: Effect.Comp Effect.NoOp Effect.NoRes Nat) is E-INTERNAL: Nat.max is in a library file that isn't loaded",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91900,7 +91900,7 @@
     {
       "id": 8779,
       "title": "into CALL (v => v.take 1), its parameter of any type, is accepted for a call that can be judged; for one that can't it is refused, with a misleading E-ABILITY about the lambda",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
