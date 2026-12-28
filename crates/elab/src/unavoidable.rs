@@ -590,10 +590,10 @@ pub(crate) fn unavoidable(began: Began, e: &Diagnostic) -> bool {
     })
 }
 
-/// `e`, which is reported with no run, without the errors beside it that a run
-/// might have mended.
-pub(crate) fn beside(began: Began, e: Diagnostic) -> Diagnostic {
-    e.keep_beside(|other| unavoidable(began, other))
+/// `e`, which is reported with no run, and the errors of `others`, noted with
+/// it, beside it, but for those that a run might have mended.
+pub(crate) fn beside(began: Began, e: Diagnostic, others: Vec<Diagnostic>) -> Diagnostic {
+    (e.with_beside(others)).keep_beside(|other| unavoidable(began, other) || !other.awaits_run())
 }
 
 /// [`unavoidable`], for `expr`, which isn't run then. In the first check the

@@ -203,30 +203,15 @@ impl Elaborator {
             return first;
         }
         let wanted = around.iter().map(|n| (n.at, LOOKS)).collect();
-        let before = &at_start.before;
         let budget = &self.kernel.machine.budget;
         let took = budget.total_work().saturating_sub(at_start.work);
-        let mut limits = budget.limits();
-        limits.work = limits.work.min((took / 4).max(LEAST));
-        let helpers = self.decl.local_helpers.clone();
-        let aside = self.set_aside(before);
-        self.forget_check(before);
-        self.keep_nothing_since(start);
-        self.forget_failed_run();
-        (self.decl.local_helpers).clone_from(&at_start.local_helpers);
-        let fired = retries::fire(retries::Site::SaidWhere, None, &first);
+        let most = (took / 4).max(LEAST);
+        let site = retries::Site::SaidWhere;
         self.decl.said_where.wanted.replace(wanted);
         self.decl.said_where.looking.set(Some(blamed));
-        let saved = self.kernel.machine.budget.start_attempt(limits);
-        let second = attempt(self);
-        // Where the declaration's time or stack ended this, the first error is
-        // still the one to report.
-        self.kernel.machine.budget.restore_attempt(saved);
+        self.look_again(&first, at_start, start, (most, site), attempt, |_, _| ());
         self.decl.said_where.looking.set(None);
         self.decl.said_where.wanted.take();
-        fired.outcome(&second);
-        self.decl.local_helpers = helpers;
-        self.put_back(before, aside);
         let found = self.decl.said_where.found.take();
         let Some((at, Asked { text, idle })) = found else {
             return first;

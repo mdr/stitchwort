@@ -818,6 +818,7 @@ pub(crate) fn modes(cx: &Ctx) -> Option<Modes> {
         cases_followed: _,
         // Only a message reads it.
         said_where: _,
+        both_branches: _,
         case_lines: _,
         failed_instance: _,
         type_names: _,

@@ -1594,12 +1594,62 @@ before it was dropped. It goes beside the resource error now and is reported in 
 note, as SW-8807 does for another way that ran out. Not one that the second check might mend: at a
 tactic with more to try, or about a computation not run yet.
 
+**What is left.** *An arm after one that ran out* isn't checked: there are no steps left to check it
+with. (Two more that stood here, `if` and an error that no run can avoid, are in section 24.)
+
+
+## 24. The other branch of an `if`, and arms that weren't run (27 December 2026)
+
+SW-8899, SW-8904, SW-8900.
+
+**An `if`** stopped at its first wrong branch, and so did a guarded arm, whose arms below are the
+`else` of its guard. Going on to the other branch in every try would take steps in programs that are
+right, where a try of an `if` fails and the next succeeds, and could leave notes that change which
+tries are made. So a failed `if` only notes the branch it didn't come to. Once the declaration has
+failed for good, and the error about to be reported is in such an `if`'s first branch, the body is
+checked once more, only for messages (`both_branches.rs`, `Site::BothBranches`). Each `if` goes on
+then, and only errors in the branches not come to before are taken from it. That check may take as
+many steps as the declaration took to fail, or five million if that is more. There is one, whatever
+the nesting.
+
+**An arm that awaits a run.** `Detail::unrun` marks an error whose cause is that a computation wasn't
+run, and tries are chosen by it. Most mismatches of a computation lack it: `(if c then twice else
+twice) 1 + 1`, or that call as an argument. `Detail::awaits_run` marks those too, and only what is
+*told* is decided by it. Beside a certain error, or one that no run can avoid (section 20), another
+arm's error is told unless it awaits a run. Where the second check got past such an error, it isn't
+told.
+
+The mark is asked for at every mismatch, so what it looks at is bounded: of a data type's arguments only
+those that are types, since computing a value may not end (`n + 2^128`, one `Succ` at a time), and
+10,000 steps in all. Past those the error is marked: it is then at worst told after the one beside it is
+mended, where an unmarked one could blame a right arm.
+
+**The type of a wrong arm** (SW-8900). With no type expected of it, a `match` has the type its first
+arm gives it. If that arm is the wrong one, the right ones are compared with its type. Where one way
+knew the type and the next didn't, the first's error was reported, with what the second had
+noted of other arms. Errors in such a `match` are marked (`Detail::type_from_arm`), and those
+the second noted are dropped then (`undo::wrong_too_noted`). No other try is needed.
+
+An error dropped this way stays among those noted, marked `Detail::untold`: which part of a body is
+tried again, and which test facts are built, is read from them, so the tries stay the same.
+
+**Measured** on random definitions of nested `match`es and `if`s in arguments, receivers and `let`s, with
+mistakes at known places:
+
+| | wrong places | not told, before | after | right arms told, before | after |
+|---|---|---|---|---|---|
+| 570 that may perform | 1,977 | 1,118 | 277 | 58 | 1 |
+| 800 that don't | 1,577 | 563 | 93 | 2 | 0 |
+
+None is told twice.
+
 **What is left.**
 
-- *Beside an error that no run can avoid* (section 20), the code isn't run, so nothing says whether a
-  run would have mended the other arms. They are dropped unless marked themselves: `n + "a"` in
-  the second arm where the first is `(n + 1).nope` and a third has `xs.map …`. These are the 24, as
-  far as looked at. To keep them, the error of an arm must be marked as unavoidable too, with what
-  it depends on, as in section 20.
-- *An arm after one that ran out* isn't checked: there are no steps left to check it with.
-- *`if`* stops at its first wrong branch, in every try.
+- *One right arm is still told* of those, as before: `n + (if c then twice else twice) 2`, which wasn't
+  run, in a `match` that is a `let`'s value. A smaller program of that shape is right.
+- *A lambda without types in a `match`'s arm*, after a wrong arm whose type it would have had, is told as
+  wanting them, as before. In an `if`'s other branch it isn't.
+- *After a wrong value of a `let`* the lines below aren't checked, so a mistake there is told once the
+  value is right.
+- *A body with a syntax error*, and statements, aren't checked the last time.
+- *An `if` checked with the last look's steps used up* tells its first branch only.

@@ -649,6 +649,9 @@ pub(crate) struct Decl {
     /// The failed `match`es that may be on the wrong expression, and the look
     /// at them for the message ([`crate::said_where`]).
     pub(crate) said_where: crate::said_where::SaidWhere,
+    /// The `if`s whose first branch failed, and whether the body is being
+    /// checked again for the other ([`crate::both_branches`]).
+    pub(crate) both_branches: crate::both_branches::BothBranches,
     /// The messages that say the way to a case, with the cases, for the
     /// declaration's errors (`case_path.rs`). Kept across the attempts at one
     /// body, less those that mention a definition since forgotten.
@@ -870,6 +873,7 @@ impl Decl {
             failed_cases,
             cases_followed,
             said_where,
+            both_branches,
             case_lines,
             failed_part,
             known_arms,
@@ -992,6 +996,7 @@ impl Decl {
             ("failed_cases", failed_cases.borrow().is_empty()),
             ("cases_followed", cases_followed.is_empty()),
             ("said_where", said_where.is_empty()),
+            ("both_branches", both_branches.is_empty()),
             ("case_lines", case_lines.borrow().is_empty()),
             ("failed_part", failed_part.is_empty()),
             ("known_arms", known_arms.is_empty()),

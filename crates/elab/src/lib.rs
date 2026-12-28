@@ -182,6 +182,7 @@ pub use walk::{
     Piece as WalkPiece, WalkExpansion, expand_file as expand_walk_file,
     trace_line as walk_trace_line,
 };
+mod both_branches;
 mod ring;
 mod row_joins;
 mod rows;
@@ -1050,6 +1051,28 @@ impl<'a> Tree<'a> {
             return self.clone();
         }
         self.moved(&|level: usize| if level >= from { level + by } else { level })
+    }
+
+    /// Where the right-hand sides of the arms of a tree with no splits are
+    /// written: a guarded arm's, or those of the arms below it.
+    fn written_arms(&self) -> Vec<Span> {
+        let mut arms = Vec::new();
+        let mut tree = self;
+        loop {
+            let (arm, below) = match tree {
+                Tree::Guard {
+                    leaf, otherwise, ..
+                } => (&**leaf, Some(&**otherwise)),
+                _ => (tree, None),
+            };
+            if let Tree::Leaf { rhs: Some(rhs), .. } = arm {
+                arms.push(rhs.span());
+            }
+            match below {
+                Some(below) => tree = below,
+                None => return arms,
+            }
+        }
     }
 
     /// The levels below `below` that the tree splits, or may split to show
@@ -5238,6 +5261,7 @@ impl Elaborator {
         let Err(mut d) = checked else {
             return Vec::new();
         };
+        branches.retain(|e| !e.is_untold());
         let fatal = undo::fatal(&d);
         if shown {
             // The others may be about the gap too.
@@ -5789,6 +5813,11 @@ impl Elaborator {
                     e.in_body_of(*id, &ids, |e| e.lifted_body(*id, def_name, equations))
                 })
             });
+            let checked = checked.map_err(|first| {
+                self.both_branches(first, &before, start.clone(), |e| {
+                    e.in_body_of(*id, &ids, |e| e.lifted_body(*id, def_name, equations))
+                })
+            });
             if let Some(again) = started_over.take() {
                 again.outcome(&checked);
             }
@@ -5824,11 +5853,12 @@ impl Elaborator {
                     let mut others = self.attempt.branch_errors.take();
                     let mut beside = retries::take_beside(&mut d);
                     beside.extend(others.iter_mut().flat_map(Diagnostic::take_beside));
+                    others.retain(|e| !e.is_untold());
                     if d.is_certain() {
                         // It ended the check before anything was run, so an
                         // arm that fails for want of that may be right.
-                        others.retain(|e| !e.is_unrun());
-                        beside.retain(|e| !e.is_unrun());
+                        others.retain(|e| !e.awaits_run());
+                        beside.retain(|e| !e.awaits_run());
                     }
                     let told: Vec<&Diagnostic> = others.iter().chain(retries::told(&d)).collect();
                     let beside = (self.decl.said_where).without_follow_ups(&told, beside);
@@ -8868,7 +8898,15 @@ fn check_tree_from(cx: &mut Ctx, start: usize, tree: &Tree, goal: &Value) -> Res
     let saved = std::mem::replace(&mut cx.tree_start, start);
     let outer = enter_walk(cx);
     let _made_up = check::made_up::where_open(cx, goal);
-    let result = check_tree(cx, tree, goal);
+    let noted = cx.e.attempt.branch_errors.borrow().len();
+    let mut result = check_tree(cx, tree, goal);
+    if let Err(e) = &mut result
+        && cx.e.decl.failed_arms.borrow().type_open
+    {
+        e.mark_type_from_arm();
+        let mut others = cx.e.attempt.branch_errors.borrow_mut();
+        (others.iter_mut().skip(noted)).for_each(Diagnostic::mark_type_from_arm);
+    }
     leave_walk(cx, outer);
     cx.tree_start = saved;
     result
@@ -8879,7 +8917,7 @@ fn check_tree_from(cx: &mut Ctx, start: usize, tree: &Tree, goal: &Value) -> Res
 #[inline(never)]
 fn enter_walk(cx: &Ctx) -> Option<Box<FailedArms>> {
     let outer = cx.e.decl.failed_arms.take();
-    (!outer.is_empty() || outer.fixed.is_some()).then(|| Box::new(outer))
+    (!outer.is_empty() || outer.fixed.is_some() || outer.type_open).then(|| Box::new(outer))
 }
 
 #[inline(never)]
@@ -8919,6 +8957,8 @@ pub(crate) struct FailedArms {
     /// The body of the arm whose check gave the `match` its type, where
     /// none was expected ([`note_arm_type`]).
     fixed: Option<Span>,
+    /// Whether an arm was checked with the type still unknown.
+    type_open: bool,
 }
 
 /// An arm for [`FailedArms`]: where its row and its body are written.
@@ -9172,6 +9212,7 @@ fn note_leaf(
     let Tree::Leaf { rhs: Some(rhs), .. } = tree else {
         unreachable!("a leaf with a right-hand side")
     };
+    cx.e.decl.failed_arms.borrow_mut().type_open |= open_type;
     let result = note_arm_type(cx, rhs, goal, open_type, result);
     cx.e.decl.failed_arms.borrow_mut().last = match (&result, shared_arm(tree)) {
         (Err(e), Some(arm)) if !split && arm_display::first_case_only(e) => Some((arm, e.clone())),
@@ -10171,6 +10212,7 @@ fn check_guard<'a>(
             result
         },
         hides_proof: false,
+        spans: || leaf.written_arms(),
     };
     // The arms below see none of what this arm named, even where the
     // refinement made the name refer to a copy.
@@ -10205,6 +10247,7 @@ fn check_guard<'a>(
             result
         },
         hides_proof: true,
+        spans: || otherwise.written_arms(),
     };
     let mut splits = Vec::new();
     otherwise.split_levels(split_at, &mut splits);

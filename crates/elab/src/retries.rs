@@ -37,6 +37,7 @@
 //! | `no_early_looks` | a theorem from its body, once it has failed after an early look inside calls proved a `cases`, without such looks (`cases_followed.rs`, SW-8870) |
 //! | `loop_moved` | a law that failed against a goal waiting for a loop moved whole into a larger row, against the goal with the move inside the loop (`moved_loop.rs`, SW-8873) |
 //! | `said_where` | the body as far as a `match` that the error is in an arm of, once it has failed for good, to say what the goal asks there; it always "fails" (`said_where.rs`, SW-8872) |
+//! | `both_branches` | the body, once it has failed for good in a branch of an `if`, for the mistakes in the other branch (`both_branches.rs`, SW-8899) |
 //!
 //! For each, a count of fires (the first attempt failed, the second ran),
 //! rescues (the second succeeded) and fails-again (it failed too); for
@@ -102,9 +103,10 @@ pub(crate) enum Site {
     NoEarlyLooks,
     LoopMoved,
     SaidWhere,
+    BothBranches,
 }
 
-const N: usize = 32;
+const N: usize = 33;
 
 const NAMES: [&str; N] = [
     "pure_first",
@@ -139,6 +141,7 @@ const NAMES: [&str; N] = [
     "no_early_looks",
     "loop_moved",
     "said_where",
+    "both_branches",
 ];
 
 #[derive(Clone, Copy, Default)]
@@ -152,21 +155,21 @@ struct Counts {
 
 type Table = [Counts; N];
 
+const EMPTY: Table = [Counts {
+    fires: 0,
+    rescues: 0,
+    fails: 0,
+    ability: 0,
+}; N];
+
 thread_local! {
     /// The retries of the declaration this thread is checking.
-    static DECL: RefCell<Table> = const { RefCell::new([Counts { fires: 0, rescues: 0, fails: 0, ability: 0 }; N]) };
+    static DECL: RefCell<Table> = const { RefCell::new(EMPTY) };
     /// How many retries are running on this thread, for the trace's indent.
     static DEPTH: Cell<usize> = const { Cell::new(0) };
 }
 
-static TOTAL: Mutex<Table> = Mutex::new(
-    [Counts {
-        fires: 0,
-        rescues: 0,
-        fails: 0,
-        ability: 0,
-    }; N],
-);
+static TOTAL: Mutex<Table> = Mutex::new(EMPTY);
 
 fn printing() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
@@ -236,7 +239,8 @@ impl Site {
             | Site::CasesFollowed
             | Site::NoEarlyLooks
             | Site::LoopMoved
-            | Site::SaidWhere => true,
+            | Site::SaidWhere
+            | Site::BothBranches => true,
         }
     }
 }
@@ -299,7 +303,7 @@ pub(crate) fn stopped_beside(
 ) -> Diagnostic {
     let further = &cx.e.decl.further;
     let stands = |e: &Diagnostic| {
-        (is_the_programs(e) || e.is_certain()) && !e.is_unrun() && !further.may_mend(e)
+        (is_the_programs(e) || e.is_certain()) && !e.awaits_run() && !further.may_mend(e)
     };
     failed.retain(stands);
     let failed = (failed.into_iter())
@@ -566,7 +570,7 @@ pub(crate) fn place(span: Option<Span>) -> String {
 /// A declaration is about to be checked: starts its counts afresh.
 pub(crate) fn begin_declaration() {
     if enabled() {
-        DECL.with(|d| *d.borrow_mut() = Table::default());
+        DECL.with(|d| *d.borrow_mut() = EMPTY);
     }
 }
 
@@ -576,7 +580,7 @@ pub(crate) fn end_declaration(label: impl FnOnce() -> String) {
     if !enabled() {
         return;
     }
-    let counts = DECL.with(|d| std::mem::take(&mut *d.borrow_mut()));
+    let counts = DECL.with(|d| d.replace(EMPTY));
     if counts.iter().all(|c| c.fires == 0) {
         return;
     }

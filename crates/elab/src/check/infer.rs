@@ -357,8 +357,9 @@ fn infer_performing(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
         PureFirst::Done(found) => Ok(found),
         PureFirst::Run(plain_error) => {
             let _noted = (plain_error.as_ref()).map(|e| crate::progress::retrying(cx.e, e));
+            let noted = cx.e.attempt.branch_errors.borrow().len();
             run_after_plain(cx, expr, None, plain_error.as_ref())
-                .map_err(|e| PureFirst::error(plain_error, e))
+                .map_err(|e| PureFirst::error(cx, plain_error, e, noted))
         }
     }
 }
@@ -455,7 +456,7 @@ pub(crate) fn pure_first(
             // Nor is it run where that gives the same error (SW-8704).
             if crate::unavoidable::needs_no_run(cx, expr, began, &e)? {
                 said.again(cx);
-                return Err(crate::unavoidable::beside(began, e));
+                return Err(crate::unavoidable::beside(began, e, others));
             }
             Ok(PureFirst::Run(Some(e.with_beside(others))))
         }
@@ -495,10 +496,16 @@ impl PureFirst {
     /// plain way's, unless running it found an ability a pure context
     /// can't perform, which is what the plain way's mismatch came from, or
     /// the result of a computation that the plain way took as a value.
-    pub(super) fn error(plain_error: Option<Diagnostic>, run_error: Diagnostic) -> Diagnostic {
+    /// (`noted`: how many errors were noted before it was run.)
+    pub(super) fn error(
+        cx: &Ctx,
+        plain_error: Option<Diagnostic>,
+        run_error: Diagnostic,
+        noted: usize,
+    ) -> Diagnostic {
         match plain_error {
             Some(plain) if run_error.kind != Kind::Ability && !finds_result(&plain, &run_error) => {
-                let plain = crate::undo::wrong_too(plain, &run_error);
+                let plain = crate::undo::wrong_too_noted(cx, plain, &run_error, noted);
                 crate::retries::error_with_ran_out(plain, run_error)
             }
             _ => run_error,

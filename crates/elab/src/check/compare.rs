@@ -1800,10 +1800,11 @@ pub(super) fn propagate(
                 Some(expr.span()),
                 &first,
             );
+            let noted = cx.e.attempt.branch_errors.borrow().len();
             let result = after_arguments_failed(cx, expr, expected, named);
             Ok(Some(match fired.finish(result) {
                 Err(e) if only_reported(&e) && first_says_more(&args, &first, &e) => {
-                    Err(crate::undo::wrong_too(first, &e))
+                    Err(crate::undo::wrong_too_noted(cx, first, &e, noted))
                 }
                 result => result,
             }))
@@ -1868,6 +1869,7 @@ pub(super) fn fallback_holding_lambdas(
         crate::retries::Site::HeldWhole
     };
     let fired = crate::retries::fire(site, Some(expr.span()), &held_error);
+    let noted = cx.e.attempt.branch_errors.borrow().len();
     let off = &cx.e.decl.no_holding;
     off.set(off.get() + 1);
     let ordinary = match propagate(cx, expr, expected, named) {
@@ -1879,7 +1881,7 @@ pub(super) fn fallback_holding_lambdas(
     off.set(off.get() - 1);
     match fired.finish(ordinary) {
         Err(e) if !crate::undo::fatal(&e) && !about_whole(expr, &held_error) => {
-            Err(crate::undo::wrong_too(held_error, &e))
+            Err(crate::undo::wrong_too_noted(cx, held_error, &e, noted))
         }
         ordinary => ordinary,
     }
@@ -2055,6 +2057,7 @@ pub(super) fn propagate_failed(
         &cx.e.decl.no_propagation
     };
     off.set(off.get() + 1);
+    let noted = cx.e.attempt.branch_errors.borrow().len();
     let old = (|| {
         let (term, found) = infer(cx, expr)?;
         let (term, found) = insert(cx, term, found)?;
@@ -2086,7 +2089,7 @@ pub(super) fn propagate_failed(
                 && (first_says_more(args, &propagated, &old)
                     || by_named && inside_argument(args, &propagated)) =>
         {
-            Err(crate::undo::wrong_too(propagated, &old))
+            Err(crate::undo::wrong_too_noted(cx, propagated, &old, noted))
         }
         old => old,
     }

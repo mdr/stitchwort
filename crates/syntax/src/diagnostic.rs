@@ -317,6 +317,23 @@ pub struct Detail {
     /// was taken as written, so where it is run instead, that way's error is
     /// about the result, or is another mistake, and is the one to report.
     pub unrun: bool,
+    /// Set on the mismatch of something whose type has a computation in it,
+    /// where a call may be left as written and run in another way of
+    /// checking. Wider than [`Self::unrun`], and nothing is chosen by it: it
+    /// only keeps an arm that may be right from being reported beside an error
+    /// that ended the check.
+    pub awaits_run: bool,
+    /// Set on an error of another arm that was found not to be one, or may
+    /// not be. It stays among those noted, by which the next try is chosen,
+    /// but isn't told.
+    pub untold: bool,
+    /// Set where a function's parameters have no type written, and nothing
+    /// said one yet: what comes before it, once right, may.
+    pub parameters_unknown: bool,
+    /// Set on the errors in a `match` or an `if` checked with no type
+    /// expected of it: one may be only that an arm isn't of the type that
+    /// another gave, so it doesn't show that the arm is wrong by itself.
+    pub type_from_arm: bool,
     /// Set on the error that a pattern takes apart a value whose type is a
     /// call of a definition that failed, which computes to nothing.
     pub of_failed: bool,
@@ -789,7 +806,7 @@ impl Diagnostic {
         }
         for mut other in others {
             let more = other.take_beside();
-            for e in std::iter::once(other).chain(more) {
+            for e in (std::iter::once(other).chain(more)).filter(|e| !e.is_untold()) {
                 let same = there.entry(place(&e)).or_default();
                 let is_e = |b: &Diagnostic| {
                     (b.primary_span(), b.code, &b.message) == (e.primary_span(), e.code, &e.message)
@@ -867,6 +884,58 @@ impl Diagnostic {
     pub fn with_unrun(mut self) -> Self {
         self.detail_mut().unrun = true;
         self
+    }
+
+    /// Whether a run might have mended this error ([`Detail::unrun`],
+    /// [`Detail::awaits_run`]).
+    pub fn awaits_run(&self) -> bool {
+        (self.detail.as_ref()).is_some_and(|d| d.unrun || d.awaits_run)
+    }
+
+    /// Marks this mismatch as one that a run might mend
+    /// ([`Detail::awaits_run`]).
+    pub fn with_awaits_run(mut self) -> Self {
+        self.detail_mut().awaits_run = true;
+        self
+    }
+
+    /// Whether this error is noted only for what is tried next
+    /// ([`Detail::untold`]).
+    pub fn is_untold(&self) -> bool {
+        self.detail.as_ref().is_some_and(|d| d.untold)
+    }
+
+    /// Has it not told ([`Detail::untold`]).
+    pub fn mark_untold(&mut self) {
+        self.detail_mut().untold = true;
+    }
+
+    /// Whether the parameters of a function had no type here
+    /// ([`Detail::parameters_unknown`]).
+    pub fn has_parameters_unknown(&self) -> bool {
+        self.detail.as_ref().is_some_and(|d| d.parameters_unknown)
+    }
+
+    /// Records that they had none ([`Detail::parameters_unknown`]).
+    pub fn with_parameters_unknown(mut self) -> Self {
+        self.detail_mut().parameters_unknown = true;
+        self
+    }
+
+    /// Whether the type an arm before it gave may be all that is wrong
+    /// ([`Detail::type_from_arm`]).
+    pub fn has_type_from_arm(&self) -> bool {
+        self.detail.as_ref().is_some_and(|d| d.type_from_arm)
+    }
+
+    /// Marks this error and those beside it as ones in a `match` or an `if`
+    /// with no type expected of it ([`Detail::type_from_arm`]).
+    pub fn mark_type_from_arm(&mut self) {
+        let detail = self.detail_mut();
+        detail.type_from_arm = true;
+        for other in &mut detail.beside {
+            other.detail_mut().type_from_arm = true;
+        }
     }
 
     /// Whether this mismatch prints an unknown ([`Detail::unknown_shown`]).
