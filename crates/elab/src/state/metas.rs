@@ -163,8 +163,8 @@ pub struct MetaStore {
     /// how many metavariables there were then. The subject's type can only
     /// mention those, so when the store goes back to fewer
     /// ([`MetaStore::restore`]) the subjects noted with more are cleared:
-    /// they may name a metavariable that no longer exists. Cleared with
-    /// `metas`.
+    /// they may name a metavariable that no longer exists. So are those noted
+    /// since, whatever they name. Cleared with `metas`.
     pub subject_log: RefCell<Vec<(usize, usize)>>,
     /// What [`Meta::ty`], [`Meta::instance`] and [`Meta::fallbacks`] held before a write to a
     /// metavariable that wasn't the newest, with how many metavariables
@@ -291,7 +291,16 @@ pub(crate) struct MetasMark {
     pub(crate) trail: usize,
     /// How many were frozen: a list that only grows, so cut to its length
     /// (a freeze of an older metavariable inside the attempt goes too).
-    frozen: usize,
+    frozen: u32,
+    /// How many subjects were noted ([`MetaStore::subject_log`]). This and
+    /// `frozen` are `u32` as a `Snapshot` is kept for each level of a deep
+    /// recursion (`undo::tests::snapshot_size_is_bounded`).
+    subjects: u32,
+}
+
+/// A list's length as a mark keeps it.
+fn length(len: usize) -> u32 {
+    u32::try_from(len).expect("fewer than 2^32 unknowns")
 }
 
 impl MetaStore {
@@ -680,7 +689,8 @@ impl MetaStore {
         MetasMark {
             metas: self.metas.borrow().len(),
             trail: self.meta_trail.borrow().len(),
-            frozen: self.frozen_metas.borrow().len(),
+            frozen: length(self.frozen_metas.borrow().len()),
+            subjects: length(self.subject_log.borrow().len()),
         }
     }
 
@@ -728,10 +738,13 @@ impl MetaStore {
                 meta.solution = old;
             }
         }
-        // A subject noted since may name a metavariable made since, which
-        // is dropped below; one of an older metavariable is cleared here.
+        // A subject noted since is of a value that the attempt elaborated, and
+        // may name a metavariable made since, which is dropped below; one of
+        // an older metavariable is cleared here.
         let mut log = subject_log.borrow_mut();
-        while log.last().is_some_and(|&(_, made)| made > mark.metas) {
+        while log.len() > mark.subjects as usize
+            || log.last().is_some_and(|&(_, made)| made > mark.metas)
+        {
             let (m, _) = log.pop().expect("one");
             if let Some(meta) = metas.get_mut(m) {
                 meta.subject = None;
@@ -761,7 +774,7 @@ impl MetaStore {
             }
         }
         metas.truncate(mark.metas);
-        frozen_metas.borrow_mut().truncate(mark.frozen);
+        frozen_metas.borrow_mut().truncate(mark.frozen as usize);
         lifted_calls.borrow_mut().retain(|m, _| *m < mark.metas);
         print_labels
             .borrow_mut()
