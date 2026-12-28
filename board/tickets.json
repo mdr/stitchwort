@@ -94555,7 +94555,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8779's lane, 28 Dec; before that change too.\n\nOvermind, 28 Dec: awaits_run on lambda_not_allowed's error may keep a test from being checked again as one that may fail (that way goes by Kind::Ability). Its program passes all the same with this change (keep-8924/t.sw, batch 98 and 83a6dc504d), so not shown; mended with SW-8929 by a mark for telling only. Batch 99 waits for that.",
+      "body": "From SW-8779's lane, 28 Dec; before that change too.\n\nOvermind, 28 Dec: awaits_run on lambda_not_allowed's error may keep a test from being checked again as one that may fail (that way goes by Kind::Ability). Its program passes all the same with this change (keep-8924/t.sw, batch 98 and 83a6dc504d), so not shown; mended with SW-8929 by a mark for telling only. Batch 99 waits for that.\n\nShown, 28 Dec: batch 99 refuses a right test (keep-8924/le10.sw; E-INSTANCE-NONE for {Fail} Nat) that batch 98 accepts: the second check's error is handed on, which isn't of kind Ability, so the test isn't tried as one that may fail. Batch 99 is held until SW-8929's mend (a mark for telling only) is in; both tests become accept examples.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
