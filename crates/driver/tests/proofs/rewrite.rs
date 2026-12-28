@@ -422,14 +422,16 @@ fn wrong_rule_after(tests: usize, namespace: &str) -> String {
 }
 
 /// A wrong rule is refused for what is wrong with it, in steps that don't
-/// double with each test before the write: 15, 82 and 198 million, where two
-/// tests took 216 and three 582 (SW-8596), and two had taken 324 (SW-8584).
-/// The steps are counted, since `rewrite_budget` doesn't limit them here.
+/// double with each test before the write: 15, 82 and 198 million for the first
+/// reading of the proof, where two tests took 216 and three 582 (SW-8596), and
+/// two had taken 324 (SW-8584). With the second reading that a refused proof
+/// gets (SW-8756) it is 24, 143 and 361. The steps are counted, since
+/// `rewrite_budget` doesn't limit them here.
 #[test]
 fn a_wrong_rule_about_a_handler_is_refused_in_time() {
     let mut session = with_the_library_loaded();
     let _ = session.load("first.sw", &wrong_rule_after(1, "First"));
-    for (tests, most) in [(1, 20_000_000), (2, 110_000_000), (3, 260_000_000)] {
+    for (tests, most) in [(1, 31_000_000), (2, 190_000_000), (3, 475_000_000)] {
         let before = session.elab.kernel.machine.budget.total_work();
         let text = wrong_rule_after(tests, &format!("Rule{tests}"));
         let found = session.load(&format!("rule{tests}.sw"), &text);
