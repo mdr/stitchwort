@@ -1,5 +1,5 @@
 {
-  "next": 8989,
+  "next": 8992,
   "tickets": [
     {
       "id": 47,
@@ -5065,7 +5065,7 @@
     {
       "id": 1844,
       "title": "[Sonnet] tactic_or_wait (queue.rs:905): ring, rewrite and cases evaluate their goal afresh before the first run, not only when resumed (ring treats pick True x as apart from x)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -5076,7 +5076,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-1321's audit (docs/reviews/SW-1321-stale-stuck-calls.md, F5). Ready now. Expected: 45 min.\n\nSW-1845 (docs/proposals/stuck-blockers.md): covered by stuck blockers stage 1 (SW-1866) if Matt takes D2620 (systemic first) [rec: yes]; otherwise this per-site fix stands (D2603).\n\nAudit note (22 Nov): Audit 22 Nov: still open: queue.rs:947 tactic_or_wait still exists; waits on SW-1866.\n\nTriage (D3799, 2026-11-29): Blocked on SW-1866 Size S. Evidence: queue.rs tactic_or_wait still exists; covered by SW-1866\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
+      "body": "From SW-1321's audit (docs/reviews/SW-1321-stale-stuck-calls.md, F5). Ready now. Expected: 45 min.\n\nSW-1845 (docs/proposals/stuck-blockers.md): covered by stuck blockers stage 1 (SW-1866) if Matt takes D2620 (systemic first) [rec: yes]; otherwise this per-site fix stands (D2603).\n\nAudit note (22 Nov): Audit 22 Nov: still open: queue.rs:947 tactic_or_wait still exists; waits on SW-1866.\n\nTriage (D3799, 2026-11-29): Blocked on SW-1866 Size S. Evidence: queue.rs tactic_or_wait still exists; covered by SW-1866\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\n5b6ed2936e, in batch 103, reviewed. My brief's way (evaluate first) refused proofs accepted today; so the goal as it is comes first, and only in the second check of a body that failed, a goal with a call stuck on an unknown solved since is computed again, at most 20 M steps, never inside another such run.",
       "created": "2026-11-07",
       "updated": "2026-12-28",
       "commits": []
@@ -28978,7 +28978,7 @@
     {
       "id": 5110,
       "title": "A text too long to hold (Text.repeat, ++, join, concat) ends the run with 'it took more evaluation steps than allowed': give it its own message ('a text of N characters, more than a text can hold'); also guard IO.readLine of one line over 4 GB and check the JS backend",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -28988,7 +28988,7 @@
         "sev:minor"
       ],
       "epic": "effects-native",
-      "body": "From SW-3356 (29 Nov 2026): the length guards charge u64::MAX steps (the Text.repeat trick), so the message names the step limit, which is misleading. Repro: doubling \"a\" 32 times with ++ (scratch probe in SW-3356's report) prints E-RESOURCE 'more evaluation steps than allowed'. readLine and the JS backend weren't covered.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
+      "body": "From SW-3356 (29 Nov 2026): the length guards charge u64::MAX steps (the Text.repeat trick), so the message names the step limit, which is misleading. Repro: doubling \"a\" 32 times with ++ (scratch probe in SW-3356's report) prints E-RESOURCE 'more evaluation steps than allowed'. readLine and the JS backend weren't covered.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\ne3302caa8f, in batch 103, reviewed: 'it needed a text of 6,000,000,000 characters, more than a text can hold', on the machine, in native code, for readLine, and without the number with --js. Still the step limit wherever the kind of limit decides something. Model result (with 5117, 5316, 8988): Opus, worked, 45 min with waits (est. 45).",
       "created": "2026-11-29",
       "updated": "2026-12-28",
       "commits": []
@@ -29104,7 +29104,7 @@
     {
       "id": 5117,
       "title": "explain_computed_match's E-REFL note suggests making a match a local def even when the match calls its owner, where a local def wouldn't compute either; give it the 'it calls f, so it's defined together with f' wording",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -29114,7 +29114,7 @@
         "sev:minor"
       ],
       "epic": "diagnostics",
-      "body": "SW-5107 finding (29 Nov 2026). Repro: examples/reject/body-match-calls-owner.sw (snapshot shows the note).\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
+      "body": "SW-5107 finding (29 Nov 2026). Repro: examples/reject/body-match-calls-owner.sw (snapshot shows the note).\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\n7826407992, in batch 103, reviewed: the note says that the match calls the definition, so it doesn't compute there.",
       "created": "2026-11-29",
       "updated": "2026-12-28",
       "commits": []
@@ -32785,7 +32785,7 @@
     {
       "id": 5316,
       "title": "E-AUTO-NONE on a non-Decidable record says to write an instance returning Decidable, which is wrong there (lawful-monad P42)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -32793,7 +32793,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5309.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
+      "body": "From SW-5309.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\n525c774bac, in batch 103, reviewed: 'no value of type Monoid Nat in scope', and give it by name or with a let.",
       "created": "2026-11-30",
       "updated": "2026-12-28",
       "commits": []
@@ -51519,7 +51519,7 @@
     {
       "id": 6466,
       "title": "Elaborator: Eq.cong can't infer its result type for k => ((x: p) => k { proof = x }) (reports 'expected _b' until given [b := p → a]), and the message doesn't suggest the cause (SW-6464 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6466",
       "labels": [
@@ -51529,7 +51529,7 @@
       "epic": "elaborator-kernel",
       "body": "10 Dec 20:28: Opus lane (est. 30 min).\n\nVerifier 138/139: two reject examples (type-constructor-ambiguous, -no-instance) lost SW-6435's former note after the unifier change; sent back to the lane. Main red on those two until it lands; not pushed.\n\nCause: a placeholder applied to an out-of-scope variable made ?b's solution impossible to prune, and sets_aside only waited for a pending head; now waits when an unknown meets a value mentioning a pending placeholder (solves_onto_pending). Fixup: queued comparisons keep former_note (two type-constructor rejects). Verifier: examples/hash 138/139 then 18/18 after fixup. Model result: Opus, needed fixes (lost note in two reject examples), 23+6 min (est. 30)\n\nReverted 11 Dec 00:54 (64de3dade): broke tools/fmt Syntax.FollowsFormsPatterns.patternLinksBlank (byComputing with blankedListAlike's implicit key functions still unknown) — SW-6497; Overmind showed the revert makes it check. Redo on Opus: keep the Eq.cong fix but make sure a waiting comparison is resumed before byComputing/normalisation reads the unknowns (or don't set aside when the unknown is a function argument the goal needs); add patternLinksBlank's shape as an example; check tools/fmt Syntax.FollowsFormsPatterns + the cong example.",
       "created": "2026-12-10",
-      "updated": "2026-12-11",
+      "updated": "2026-12-28",
       "commits": [
         "232f9203d",
         "8ed97dfda",
@@ -51789,7 +51789,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Still there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\nGiven to Overmind's lane, 28 Dec 13:10 (branch lane/SW-6480, base batch-102).\n\n28 Dec (Overmind): in the unifier, crates/elab/src/unify/calls.rs, not the kernel. The same field read from two different records was answered 'different', so the calls were compared unfolded and the numeral taken apart one successor at a time. Mend on lane/SW-6480, 6317c14b91, still being checked.\n\n28 Dec, 14:15: solvePart2Correct proved directly checks now (lane/SW-6480, 6317c14b91; the diff read on Overmind). A field is read off a record that is written out; only a 'different' can become an 'equal', and the kernel checks as before. For batch 103 once Overmind's AoC check is through.\n\nCorrection: the note above is from 14:06, not 14:15.",
+      "body": "Still there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\nGiven to Overmind's lane, 28 Dec 13:10 (branch lane/SW-6480, base batch-102).\n\n28 Dec (Overmind): in the unifier, crates/elab/src/unify/calls.rs, not the kernel. The same field read from two different records was answered 'different', so the calls were compared unfolded and the numeral taken apart one successor at a time. Mend on lane/SW-6480, 6317c14b91, still being checked.\n\n28 Dec, 14:15: solvePart2Correct proved directly checks now (lane/SW-6480, 6317c14b91; the diff read on Overmind). A field is read off a record that is written out; only a 'different' can become an 'equal', and the kernel checks as before. For batch 103 once Overmind's AoC check is through.\n\nCorrection: the note above is from 14:06, not 14:15.\n\n28 Dec, 15:30 (Overmind): AoC and the roguelike accepted with 6317c14b91; tools/fmt and the hashes still running.",
       "created": "2026-12-10",
       "updated": "2026-12-28",
       "commits": []
@@ -58041,9 +58041,9 @@
         "impact:internal"
       ],
       "epic": "std-library",
-      "body": "Started 13 Dec 18:04, Sonnet, est. 60 min.\n\nMerged 13 Dec (prelude snapshot re-recorded with SW-6854), verified: hash+pins+unreachable 26, natives+float 22, examples 4, extraction, navigation 23, fmt Syntax, aoc 2024 d18 proofs. Std allows 27 → 13; PartitionPointBounds record checked statement by statement (same four facts). Model result: Sonnet, worked (overran on Float.decEqFrom detour), 90 min (est. 60).",
+      "body": "Started 13 Dec 18:04, Sonnet, est. 60 min.\n\nMerged 13 Dec (prelude snapshot re-recorded with SW-6854), verified: hash+pins+unreachable 26, natives+float 22, examples 4, extraction, navigation 23, fmt Syntax, aoc 2024 d18 proofs. Std allows 27 → 13; PartitionPointBounds record checked statement by statement (same four facts). Model result: Sonnet, worked (overran on Float.decEqFrom detour), 90 min (est. 60).\n\nNo longer blocked: SW-6858 is in batch 103 (28 Dec).",
       "created": "2026-12-13",
-      "updated": "2026-12-13",
+      "updated": "2026-12-28",
       "commits": [
         "7504a1c34",
         "592ccbd66",
@@ -58324,7 +58324,7 @@
     {
       "id": 6858,
       "title": "[Opus] Language: a type declaration's field types are elaborated outside the home of an abstract library type, so a proposition record over BiMap gives E-ABSTRACT on result.forward; decide whether a type declaration in the same namespace counts as inside the home (blocks BiMap.insertNewSome's record, SW-6842)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -58332,7 +58332,7 @@
         "impact:user"
       ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "cce518e9ef, in batch 103, reviewed: a type declaration's parameters, indices and fields are read with its own key, as a def's signature is. Outside the home nothing changes. Model result (with 7666, 1844): Opus, worked, 72 min with about 25 of waits (est. 60).",
       "created": "2026-12-13",
       "updated": "2026-12-28",
       "commits": []
@@ -72368,13 +72368,13 @@
     {
       "id": 7666,
       "title": "L-REWRITE-UNUSED may be wrong: a rewrite repeatedly that checks warns that a rule never applied (r42 in docs/reviews/SW-7651-probes)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
-      "body": "Found by SW-7651's review; the same on main before it. Check first whether the proof closes without the rule.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
+      "body": "Found by SW-7651's review; the same on main before it. Check first whether the proof closes without the rule.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\nb9764f68cc, in batch 103, reviewed: where nothing was rewritten and the call's own closer proved the goal, a rule that the proof uses counts as used.",
       "created": "2026-12-23",
       "updated": "2026-12-28",
       "commits": []
@@ -77432,7 +77432,7 @@
     {
       "id": 7972,
       "title": "Small language gaps met proving facts about services: holds run and holds (() => run ()) differ; no arm equations for functions with abilities; e in a row tail isn't bound by itself in a statement",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -77442,7 +77442,7 @@
       "epic": "microservice",
       "body": "SW-7941's findings 4 to 6.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -91528,7 +91528,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8745, 27 Dec. Also: Route.handles doesn't take a route with .answers 'text/csv'; no keepsMapAnswer for the entropy outcomes.\n\n94f5ae62cd, in batch 100, reviewed. A statement that moved a computation while its row was open is read a second time with the rows known; kept only if it succeeds and the rows come out as assumed. Could refuse a proof that fitted the first reading: Overmind checks AoC, the roguelike, tools/fmt, docs/reviews and four trials for that; batch 100 doesn't go to main before the answer. Left: the same expression in a def of a Prop, and law given a named property.\n\n28 Dec, 09:10: taken out of batch 100. Overmind's made-up programs found a right theorem it refuses (batch 97 and 99 accept it): def whole prog := Fail.toResult (() => State.run 0 (() => Throw.toResult prog)), and theorem written: whole prog = that body, by byComputing. The definition keeps the term with the move made in the open row, the statement got the other. The program is examples/accept/statement-repeats-a-definition.sw. Mend, on Overmind, lane/SW-8756-second: the statement stays as first read, and only if the proof fails against it is it read again with the rows known.\n\nSecond form in batch 102 (lane/SW-8756-on-100, 8eab9230db and b303a4b400, reviewed): the statement is read again only after the proof failed for good. 2,385 made-up programs: 41 accepted that weren't, none refused that was accepted; the same with the library cold and warm, once SW-8957 was mended. A wrong proof costs 2.04 times its steps. AoC's hashes still to be compared by Overmind before main. Model result: Opus on Overmind, worked at the second try (the first refused right theorems, found by its own made-up programs).",
+      "body": "From SW-8745, 27 Dec. Also: Route.handles doesn't take a route with .answers 'text/csv'; no keepsMapAnswer for the entropy outcomes.\n\n94f5ae62cd, in batch 100, reviewed. A statement that moved a computation while its row was open is read a second time with the rows known; kept only if it succeeds and the rows come out as assumed. Could refuse a proof that fitted the first reading: Overmind checks AoC, the roguelike, tools/fmt, docs/reviews and four trials for that; batch 100 doesn't go to main before the answer. Left: the same expression in a def of a Prop, and law given a named property.\n\n28 Dec, 09:10: taken out of batch 100. Overmind's made-up programs found a right theorem it refuses (batch 97 and 99 accept it): def whole prog := Fail.toResult (() => State.run 0 (() => Throw.toResult prog)), and theorem written: whole prog = that body, by byComputing. The definition keeps the term with the move made in the open row, the statement got the other. The program is examples/accept/statement-repeats-a-definition.sw. Mend, on Overmind, lane/SW-8756-second: the statement stays as first read, and only if the proof fails against it is it read again with the rows known.\n\nSecond form in batch 102 (lane/SW-8756-on-100, 8eab9230db and b303a4b400, reviewed): the statement is read again only after the proof failed for good. 2,385 made-up programs: 41 accepted that weren't, none refused that was accepted; the same with the library cold and warm, once SW-8957 was mended. A wrong proof costs 2.04 times its steps. AoC's hashes still to be compared by Overmind before main. Model result: Opus on Overmind, worked at the second try (the first refused right theorems, found by its own made-up programs).\n\n28 Dec, 15:30 (Overmind): AoC's 26,293 hash lines and hash --std's 31,610 are the same with and without the mend.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
       "commits": []
@@ -95688,7 +95688,7 @@
     {
       "id": 8987,
       "title": "A data type and a definition joined only by a guessed dot call are still refused (the note says the dependency may be artificial); all-total groups joined by a guess aren't retried in parts either",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -95704,7 +95704,7 @@
     {
       "id": 8988,
       "title": "Two messages about bound names and partial definitions: the note 'write [n: Nat]' is missing where the applied variable is an outer one, and an open goal in a partial definition shows the made-up name Std.Effect.Rec Box.steps.Request in its row",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95712,7 +95712,55 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-8980 and SW-8981, 28 Dec.",
+      "body": "Found by SW-8980 and SW-8981, 28 Dec.\n\ne93f54d229, in batch 103, reviewed. Also mended: the lemma offered for a goal that is a computation put its row in brackets, which doesn't parse.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8989,
+      "title": "Bytes that are too long, and by reading Array.replicate, still end with 'more evaluation steps than allowed'; StitchwortResourceError in exported JavaScript carries the engine's own text",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Left by SW-5110, 28 Dec; ResourceError::TextTooLong is the pattern.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8990,
+      "title": "With run --js, joining 1,000 texts of 5 million characters builds the parts until memory runs out, where native code refuses at once; JavaScript's own limit on a text (about 536 million units) is well below native's",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "effects-native",
+      "body": "Found by SW-5110, 28 Dec. Probe under a memory cap only.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8991,
+      "title": "Two more messages: E-PARTIAL shows a made-up name (passes.recur is Partial), and a local def that calls its owner, with byComputing inside the owner, gets a bare E-REFL without a reason",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-5117 and SW-8988, 28 Dec; for the second, SW-5117's wording fits.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
