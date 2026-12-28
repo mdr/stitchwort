@@ -188,7 +188,7 @@ ability Net where
   close: Socket → {Net} () -- hangs up, at once; on a socket already closed, nothing
   askedToStop: () → {Net} Bool -- whether the program has been asked to stop ([`Net.stopCleanly`]): what `accept` says with `Stopping`, for a program in the middle of a conversation; it doesn't wait
   stopListening: Listener → {Net} () -- gives the port back; on a listener already stopped, nothing
-  connect: (Net.Address, Duration) → {Net} Result Socket Net.Error -- connects to a port of a machine, by name or address, within that long in all; a failure leaves nothing open
+  connect: (Net.Address, Duration) → {Net} Result Socket Net.Error -- connects to a port of a machine, by name or address, within that long in all, and once the program is asked to stop no later than [`Net.stopCleanly`] allows; a failure leaves nothing open
 
 -- The real network
 
