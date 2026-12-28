@@ -51,6 +51,13 @@ weekly capacity Matt asked for one or two Opus paper lanes to be kept going
 alongside (7 Nov 2026). How many is a matter of the week's quota, so ask
 when it's unclear.
 
+## Build lanes
+
+The shared rules of the lanes that change code, proofs or docs are in
+[`dev/briefs/lane.md`](../dev/briefs/lane.md). It holds what lasts; what
+changes from day to day is in the `STATE.md` that `task lane:ready` writes in
+the lane's scratch folder ("A lane from start to end" below).
+
 ## Handing a task to DeepSeek
 
 1. Make a scratch clone with no git remote, so the model can't push:
@@ -258,6 +265,12 @@ through `grep CONFLICT` hid its failure the same way. So:
   with `INSTA_UPDATE=always` on the `hash_stability` `examples` and
   `projects` tests.
 
+- Several lanes for one batch go into the batch's own checkout with
+  `BATCH_TREE=FOLDER MERGE_TRAILER="…" dev/lane-shell dev/batch-merge REF
+  MESSAGE`, which exits 1 unless REF is in the batch afterwards. For a change
+  to the elaborator, `dev/lane-shell dev/lane-suite FOLDER COMMIT LOGS` runs
+  the examples suite on the lane's final commit first.
+
 ## Checks after a merge
 
 (D2221, Matt, 2 Nov 2026; batches since D2392, Matt, 5 Nov 2026; D3545
@@ -434,6 +447,38 @@ prints `target/`'s size before and after and `df -h`. It never touches
 `target/bench`, `target/trace` or anything outside `target/`. `DRY=1` lists
 what it would delete, with sizes, and deletes nothing; `TARGET=DIR` points
 it at another `target/`.
+
+### A lane from start to end (SW-8939, SW-8940)
+
+`LANE_SCRATCH_ROOT` is the session's folder of scratch folders; the one of
+SW-N is `lane-N` in it. Set it for these three.
+
+1. **Before the brief:** `task lane:ready -- [--folder DIR] SW-N [BRANCH]
+   [CRATES]`, in the background. It puts a new or a used folder on the
+   branch (never one with uncommitted changes), builds the compiler and the
+   tests of CRATES, fills a library cache in the scratch folder and writes
+   `STATE.md` there: the base commit, the compiler and its library, the
+   baseline, the tests that already fail and the snapshots not yet recorded.
+   The brief then says only "read STATE.md". The last two come from the file
+   that `dev/batch-state LOGS` writes as the last step of a batch's check
+   (its form is at the top of the script).
+2. **The lane's last step:** `task lane:check -- [--examples NAMES] FILTER…`,
+   one place in the queue for the last build and all its checks.
+3. **After the merge, before the branch is deleted:** `task lane:close --
+   --dry-run SW-N`, then without `--dry-run`, in place of `rm`: it copies the
+   probes that a ticket, a commit or a `--report FILE` names to
+   `docs/reviews/SW-N-probes/`, for you to commit, and deletes the folder.
+
+**The shell and the build queue.** `dev/lane-shell COMMAND` runs a command in
+the development shell without starting nix (4 to 12 minutes with a dozen
+lanes). Its `cargo` waits for one of four build slots, first come, first
+served (`dev/build-slot`, which has the load limit). A batch's check writes
+its PID to the file `verifier` in the slots' folder, which leaves the lanes two
+slots, and sets `BUILD_SLOT` for itself. `dev/memguard-each PID MB` stops any
+one process below PID that grows too big. The queue, the saved shell and the
+last batch's facts are in the common git folder, in `lanes/`, shared by all
+worktrees (`LANES_DIR`, or `LANE_SLOTS` for the queue alone, name another
+place). `python3 dev/lanes_test.py` tests all of these.
 
 ### kache and stale artifacts (SW-2936, 11 Nov 2026)
 
@@ -932,6 +977,8 @@ added after a lane missed it and a batch failed:
 - **A new AoC day** (Opus, D2427) asks for the gap analysis in its friction
   notes: a newcomer's view, and what would have shortened each step.
 - **Proofs** link [proving-guide.md](proving-guide.md).
+- **Every build lane** points at `dev/briefs/lane.md` and its own `STATE.md`,
+  and doesn't repeat them.
 - **Design notes and reviews** point at `dev/briefs/` ("Paper lanes" above)
   and ask for few D questions.
 

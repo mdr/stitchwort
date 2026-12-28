@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# The examples suite on a lane's final commit, which the orchestrator runs
+# before merging a change to the elaborator (about 15 minutes):
+#
+#   dev/lane-shell dev/lane-suite FOLDER COMMIT LOGS
+#
+# FOLDER is the lane's checkout. It refuses one whose HEAD isn't COMMIT (any
+# length) or that isn't clean. The logs go to LOGS, the failures are printed,
+# and it exits 1 if there are any. A process over 6 GB is stopped.
+[ $# = 3 ] || { echo "usage: dev/lane-suite FOLDER COMMIT LOGS" >&2; exit 2; }
+dev=$(cd "$(dirname "$0")" && pwd -P)
+mkdir -p "$3" && logs=$(cd "$3" && pwd -P) || exit 2
+cd "$1" || exit 2
+head=$(git rev-parse HEAD) || exit 2
+[ "$(git rev-parse -q --verify "$2^{commit}")" = "$head" ] || { echo "HEAD is ${head:0:10}, not $2"; exit 2; }
+[ -z "$(git status --porcelain)" ] || { echo "$1 has uncommitted changes"; exit 2; }
+echo "started $(date +%H:%M:%S)"
+"$dev/memguard-each" $$ 6000 &
+guard=$!
+trap 'kill $guard 2>/dev/null' EXIT
+export STITCHWORT_TEST_THREADS=3 NEXTEST_TEST_THREADS=2 STITCHWORT_JOBS=2 INSTA_UPDATE=no
+nice -n 10 cargo nextest run --release -p stitchwort-cli --no-run > "$logs/build.log" 2>&1
+code=$?
+echo "build exit $code $(date +%H:%M:%S)"
+[ $code = 0 ] || exit 1
+nice -n 10 cargo nextest run --release -p stitchwort-cli --no-fail-fast \
+  -E 'binary(running) and test(/examples::(rejected|accepted|soundness)/)' > "$logs/examples.log" 2>&1
+code=$?
+echo "examples exit $code $(date +%H:%M:%S) $(grep Summary "$logs/examples.log" | tail -n 1)"
+grep -hE '^ +(FAIL|TIMEOUT|SIG)' "$logs/examples.log" | sort -u
+[ $code = 0 ]

@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# cargo for the lanes, first on dev/lane-shell's path: a command that compiles
+# waits for its turn (dev/build-slot), any other goes straight through.
+#
+# BUILD_SLOT set: no waiting, since the caller holds a slot (dev/build-slot
+# sets it) or is the batch's check.
+# BUILT=1: the caller has just built what this runs. No waiting; one compile
+# job, should that be wrong.
+mine=$(cd "$(dirname "$0")" && pwd -P)
+real=
+IFS=: read -ra folders <<< "$PATH"
+for folder in "${folders[@]}"; do
+  [ -x "$folder/cargo" ] || continue
+  [ "$(cd "$folder" && pwd -P)" = "$mine" ] && continue
+  real=$folder/cargo
+  break
+done
+[ -n "$real" ] || { echo "cargo: no cargo on the path but dev/lane-bin's" >&2; exit 127; }
+case " $* " in
+  *" build "*|*" check "*|*" clippy "*|*" test "*|*" nextest "*|*" run "*|*" rustc "*) ;;
+  *) exec "$real" "$@" ;;
+esac
+if [ -n "$BUILD_SLOT" ]; then exec "$real" "$@"; fi
+if [ -n "$BUILT" ]; then export CARGO_BUILD_JOBS=1; exec "$real" "$@"; fi
+short=
+case " $* " in *" check "*|*" clippy "*) short=--short ;; esac
+exec "$mine/../build-slot" $short "$real" "$@"

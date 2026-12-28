@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Run a command in the development shell without starting nix, whose start
+# takes minutes when many lanes start it at once:
+#
+#   dev/lane-shell COMMAND [ARG...]
+#   dev/lane-shell --save          save the shell now, if it isn't, and say where
+#
+# From the folder you mean: the command runs there. The shell is what
+# `nix print-dev-env` prints for this checkout, kept in LANES_DIR (default:
+# the folder `lanes` in the common git folder, shared by the worktrees) under
+# a name made from flake.nix, flake.lock and rust-toolchain.toml. So a change
+# to one of them saves a new shell at the next use, and nothing needs
+# deleting. The cargo of dev/lane-bin comes first on the path: builds queue
+# (dev/build-slot).
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd -P)
+[ $# -gt 0 ] || { echo "usage: dev/lane-shell COMMAND [ARG...] | --save" >&2; exit 2; }
+lanes=${LANES_DIR:-$(git -C "$root" rev-parse --path-format=absolute --git-common-dir)/lanes}
+key=$(cat "$root/flake.nix" "$root/flake.lock" "$root/rust-toolchain.toml" | git hash-object --stdin)
+saved=$lanes/shell-${key:0:16}.sh
+if [ ! -s "$saved" ]; then
+  mkdir -p "$lanes"
+  echo "lane-shell: saving the development shell (nix print-dev-env; minutes on a busy machine)" >&2
+  # The profile keeps nix's garbage collection from deleting what it names.
+  (cd "$root" && nix print-dev-env --profile "$lanes/profile-${key:0:16}" > "$saved.$$") \
+    || { rm -f "$saved.$$"; echo "lane-shell: nix print-dev-env failed" >&2; exit 1; }
+  mv "$saved.$$" "$saved"
+fi
+if [ "$1" = --save ]; then echo "$saved"; exit 0; fi
+
+here=$PWD tmp=${TMPDIR:-/tmp}
+set +eu
+# The end of the file runs the shell's hook, which writes the checkout's
+# .pre-commit-config.yaml; without that the pre-commit hook does nothing.
+source "$saved" > /dev/null 2>&1
+set +eu +o pipefail
+cd "$here" || exit 1
+# The shell made a temporary folder for this call alone.
+case $NIX_BUILD_TOP in */nix-shell.*) rmdir "$NIX_BUILD_TOP" 2>/dev/null ;; esac
+unset NIX_BUILD_TOP
+export TMPDIR=$tmp TMP=$tmp TEMP=$tmp TEMPDIR=$tmp
+export PATH="$root/dev/lane-bin:$PATH"
+exec "$@"

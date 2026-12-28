@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Merge a lane into the branch that the batch's checkout is on:
+#
+#   BATCH_TREE=FOLDER [MERGE_TRAILER=TEXT] dev/lane-shell dev/batch-merge REF MESSAGE
+#
+# MERGE_TRAILER is appended to the message after a blank line. The last line
+# says whether REF is in the batch now, and the exit code is 1 if it isn't (a
+# conflict is left in the checkout, to be resolved there). `task lane:merge`
+# is the one that merges into main, with its guard.
+[ $# = 2 ] && [ -n "$BATCH_TREE" ] || { sed -n '2,10p' "$0" >&2; exit 2; }
+message=$2
+[ -z "$MERGE_TRAILER" ] || message="$message
+
+$MERGE_TRAILER"
+tip=$(git -C "$BATCH_TREE" rev-parse -q --verify "$1^{commit}") || { echo "NOT merged: there is no $1"; exit 1; }
+git -C "$BATCH_TREE" merge -q --no-ff -m "$message" "$tip" 2>&1 | grep -iE 'conflict|fail|error|abort'
+if git -C "$BATCH_TREE" merge-base --is-ancestor "$tip" HEAD; then
+  echo "merged $1: $(git -C "$BATCH_TREE" log --oneline -1)"
+else
+  echo "NOT merged $1"
+  exit 1
+fi
