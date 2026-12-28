@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/wrong-proof-of-a-statement-read-again.sw:33:104 ]
+    │
+ 33 │   law (item (() => count (n + 1))) (answer => Kept (() => Clock.fixed now (() => answer ()))) (handles its)
+    │                                                                                                        ─┬─  
+    │                                                                                                         ╰─── expected `Kept (_ => Clock.fixed now (_ => Succ (count n)))`, but this has type `Kept (_ => Clock.fixed now (_ => count n))`
+────╯
