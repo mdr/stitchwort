@@ -3602,7 +3602,7 @@ fn report_errors(session: &Session) {
         let width = waiting.iter().map(|w| w.name.len()).max().unwrap_or(0);
         const SHOWN: usize = 20;
         for w in waiting.iter().take(SHOWN) {
-            eprintln!("  {:width$}  needs {}", w.name, w.needs.describe());
+            eprintln!("  {:width$}  {}", w.name, w.in_words());
         }
         if waiting.len() > SHOWN {
             eprintln!("  and {} more", waiting.len() - SHOWN);

@@ -487,6 +487,9 @@ pub struct FailedDecl {
     pub root: String,
     /// Where that error is reported, if it has a place.
     pub error_at: Option<Span>,
+    /// What waits for `root` though nothing it uses leads there: this one,
+    /// or one that it uses. `None` if what this one uses leads to `root`.
+    pub held_back: Option<HeldBack>,
     /// The error is in this declaration, not in what it uses.
     pub own: bool,
     /// A `check` left out its error because its namespace uses one with a
@@ -501,7 +504,32 @@ pub struct FailedDecl {
     pub shown: Option<String>,
 }
 
+/// A declaration that isn't checked only because it is checked together
+/// with one that has an error, or that needs one with an error, and that it
+/// isn't seen to use (`guessed_links.rs`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HeldBack {
+    /// Its own name.
+    pub name: String,
+    /// The one it is checked together with.
+    pub with: String,
+}
+
 impl FailedDecl {
+    /// `Namespace.name` as its scope has it, whatever it is shown as.
+    pub(crate) fn key(&self) -> String {
+        match self.namespace.as_str() {
+            "" => self.name.clone(),
+            namespace => format!("{namespace}.{}", self.name),
+        }
+    }
+
+    /// [`Self::held_back`], if it is this one, not one that it uses.
+    pub fn held_itself(&self) -> Option<&HeldBack> {
+        let name = self.shown.as_ref().unwrap_or(&self.name);
+        self.held_back.as_ref().filter(|h| h.name == *name)
+    }
+
     /// `Namespace.name`, the name audit and the summary give it.
     pub fn full_name(&self) -> String {
         let name = self.shown.as_ref().unwrap_or(&self.name);
@@ -6007,6 +6035,8 @@ impl Elaborator {
         self.decl.cases_followed.no_more_looks();
         self.decl.last_check.begin(true);
         if !deferred && bodies.len() < members.len() {
+            bodies.extend(helpers);
+            self.note_real_uses(members, &ids, &bodies);
             return out;
         }
         self.unit.module.item = Some(members[0].0);
@@ -6033,6 +6063,7 @@ impl Elaborator {
             kernel::define_group(&mut self.kernel, &self.tables, &bodies)
         };
         if let Err(d) = defined {
+            self.note_real_uses(members, &ids, &bodies);
             let d = self.explain_lifted(self.explain_type_argument(d));
             let d = self.explain_container_recursion(d, &bodies);
             // The kernel checks the long term the group built, so the

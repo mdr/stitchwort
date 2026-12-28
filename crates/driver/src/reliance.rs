@@ -198,6 +198,44 @@ pub struct WaitingForError {
     pub test: bool,
     /// The declaration with the error it needs, and where the error is.
     pub needs: ErrorPlace,
+    pub why: Waits,
+}
+
+/// Why a declaration waits for one with an error.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Waits {
+    /// It uses that one, or something that does.
+    Needs,
+    /// It is checked together with this one, which has the error or needs
+    /// what has, and wasn't seen to use it (`FailedDecl::held_back`).
+    Together(String),
+    /// It uses the first, which waits for the second in that way.
+    NeedsTogether(String, String),
+}
+
+impl WaitingForError {
+    /// What follows its name in the list: "needs `broken` (src/a.sw:5:29)".
+    pub fn in_words(&self) -> String {
+        // Two definitions checked together often have one short name:
+        // `Box.size` and `Tree.size`.
+        let together = |with: &str| {
+            if with != self.needs.declaration {
+                let needs = self.needs.describe();
+                return format!("checked together with `{with}`, which needs {needs}");
+            }
+            match self.needs.place().as_str() {
+                "" => format!("checked together with `{with}`"),
+                place => format!("checked together with `{with}` ({place})"),
+            }
+        };
+        match &self.why {
+            Waits::Needs => format!("needs {}", self.needs.describe()),
+            Waits::Together(with) => format!("is {}", together(with)),
+            Waits::NeedsTogether(used, with) => {
+                format!("needs `{used}`, which is {}", together(with))
+            }
+        }
+    }
 }
 
 /// The errors of the last load: which declarations have one, and which
@@ -264,6 +302,15 @@ impl Session {
                         theorem: f.theorem,
                         test: f.test,
                         needs,
+                        why: match &f.held_back {
+                            None => Waits::Needs,
+                            Some(held) if f.held_itself().is_some() => {
+                                Waits::Together(held.with.clone())
+                            }
+                            Some(held) => {
+                                Waits::NeedsTogether(held.name.clone(), held.with.clone())
+                            }
+                        },
                     });
                 }
             }
@@ -300,6 +347,7 @@ impl Session {
                     line: Some(gap.line),
                     column: Some(gap.column),
                 },
+                why: Waits::Needs,
                 name: d.name,
             });
         }

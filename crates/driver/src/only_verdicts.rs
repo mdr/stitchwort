@@ -6,7 +6,7 @@ use stitchwort_core::DefId;
 use stitchwort_core::globals::State;
 
 use crate::driver::Session;
-use crate::reliance::{ErrorPlace, describe_goals};
+use crate::reliance::describe_goals;
 
 /// What a check that found errors says of a theorem.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -22,8 +22,9 @@ pub enum Verdict {
     /// It has an error the report leaves out, since its namespace uses one
     /// with a syntax error.
     Hidden,
-    /// It needs what has this error.
-    Waiting(ErrorPlace),
+    /// It waits for what has an error, as this says
+    /// ([`crate::reliance::WaitingForError::in_words`]).
+    Waiting(String),
     NotChecked,
 }
 
@@ -41,10 +42,9 @@ impl Verdict {
                 "`{theorem}` wasn't accepted, but its error may only come from the syntax error \
                  above, so it isn't shown"
             ),
-            Verdict::Waiting(error) => format!(
-                "`{theorem}` wasn't checked: it needs {}, which has an error",
-                error.describe()
-            ),
+            Verdict::Waiting(why) => {
+                format!("`{theorem}` wasn't checked: it {why}, which has an error")
+            }
             Verdict::NotChecked => {
                 format!("`{theorem}` wasn't checked, because of what is reported above")
             }
@@ -69,7 +69,7 @@ impl Session {
                 {
                     Verdict::Hidden
                 } else if let Some(w) = errors.waiting.iter().find(|w| named(&w.name)) {
-                    Verdict::Waiting(w.needs.clone())
+                    Verdict::Waiting(w.in_words())
                 } else {
                     self.verdict_on_checked(&named)
                 };

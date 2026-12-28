@@ -1653,6 +1653,7 @@ impl Elaborator {
                 test: true,
                 root: name,
                 error_at: failed.error_at,
+                held_back: None,
                 own: true,
                 hidden: false,
                 instance_of: None,
@@ -1681,6 +1682,7 @@ impl Elaborator {
                     test: false,
                     root: source.0.clone(),
                     error_at: source.1,
+                    held_back: None,
                     own: true,
                     hidden: false,
                     instance_of: None,
@@ -1754,7 +1756,17 @@ impl Elaborator {
             });
             let label = |key: &str| match short(key) {
                 used if used == broken => format!("`{broken}` has an error"),
-                used => format!("`{used}` depends on `{broken}`, which has an error"),
+                used => match self.failed_as(key).and_then(|f| f.held_itself()) {
+                    Some(held) if held.with == broken => {
+                        format!("`{used}` is checked together with `{broken}`, which has an error")
+                    }
+                    Some(held) => format!(
+                        "`{used}` is checked together with `{}`, which depends on `{broken}`, \
+                         which has an error",
+                        held.with
+                    ),
+                    None => format!("`{used}` depends on `{broken}`, which has an error"),
+                },
             };
             let (at, label) = match imported {
                 Some((key, at)) => (at, label(key)),
@@ -1925,18 +1937,25 @@ impl Elaborator {
         others
     }
 
+    /// The declaration that failed whose key is `key`.
+    fn failed_as(&self, key: &str) -> Option<&crate::FailedDecl> {
+        self.session.failed_decls.iter().find(|f| f.key() == key)
+    }
+
     /// Records where the errors of `component`, which failed with `found`,
     /// come from, and, if it is a test that only failed because of what it
     /// uses, that it is a broken test (D3523). `used_failed` are the keys
     /// of the failed declarations it was refused for using, as noted where
     /// it was refused: if nothing else is wrong with it and one is another
-    /// namespace's, it waits for that one.
+    /// namespace's, it waits for that one. `outcome` says which of a group's
+    /// members were finished, and what the others really use.
     fn note_error_source(
         &mut self,
         items: &[Item],
         component: &[usize],
         found: &[(usize, Diagnostic)],
         used_failed: &[String],
+        outcome: &crate::guessed_links::Outcome,
     ) {
         let errors: Vec<&Diagnostic> = found
             .iter()
@@ -1956,12 +1975,14 @@ impl Elaborator {
         // What it uses that failed: (its name, the source of its error,
         // and the key of the other namespace's declaration it waits for).
         type Used = (String, (String, Option<Span>), Option<String>);
+        let mut held = None;
         let used: Option<Used> = if !only_dependencies {
             None
         } else if let Some(key) = (used_failed.iter()).find(|k| !module.names.contains(*k)) {
             let short = key.rsplit('.').next().unwrap_or(key).to_string();
             let source = (self.session.failed_sources.get(key).cloned())
                 .unwrap_or_else(|| (short.clone(), None));
+            held = self.failed_as(key).and_then(|f| f.held_back.clone());
             Some((short, source, Some(key.clone())))
         } else {
             // What it names, or else what the refusal found (a dot call is
@@ -1984,6 +2005,8 @@ impl Elaborator {
                 .and_then(|i| {
                     let source = module.error_sources.get(&i)?.clone();
                     let waits = module.waits_elsewhere.get(&i).cloned();
+                    held = (module.item_keys.get(&i))
+                        .and_then(|key| self.failed_as(key)?.held_back.clone());
                     Some((module.shown_name(i), source, waits))
                 })
                 // A declaration of this module's that didn't parse.
@@ -2033,7 +2056,36 @@ impl Elaborator {
         };
         let own = !only_dependencies || used.is_none();
         let namespace = self.unit.module.namespace.clone().unwrap_or_default();
+        // One that only follows from another's isn't what the group waits for,
+        // if it has one that doesn't.
+        let with_error: Vec<usize> = (component.iter().copied())
+            .filter(|i| {
+                (found.iter()).any(|(at, d)| {
+                    *at == items[*i].position
+                        && d.severity == Severity::Error
+                        && (own_first.is_none() || self.is_own_error(d))
+                })
+            })
+            .collect();
         for &i in component {
+            if outcome.finished.contains(&i) {
+                continue;
+            }
+            // The members with an error that it uses.
+            let reached = match with_error.contains(&i) {
+                true => vec![i],
+                false => {
+                    let mut reached = self.really_reached(i, component, outcome);
+                    reached.retain(|j| with_error.contains(j));
+                    reached
+                }
+            };
+            let failed_itself = (found.iter())
+                .any(|(at, d)| *at == items[i].position && d.severity == Severity::Error);
+            let with = match reached.is_empty() && !failed_itself {
+                true => with_error.first().copied(),
+                false => None,
+            };
             // In a group, a member with an error of its own is what its
             // users wait for, at that error.
             let own_here = found
@@ -2043,7 +2095,21 @@ impl Elaborator {
                 (None, Some((_, d))) if component.len() > 1 => {
                     (self.unit.module.shown_name(i), d.primary_span())
                 }
+                // The first of the group's errors, if it uses that one.
+                (None, None) if !reached.is_empty() && !reached.contains(&owner) => {
+                    let at = items[reached[0]].position;
+                    let error = found.iter().find(|(p, d)| *p == at && self.is_own_error(d));
+                    let name = self.unit.module.shown_name(reached[0]);
+                    (name, error.and_then(|(_, d)| d.primary_span()))
+                }
                 _ => source.clone(),
+            };
+            let held_back = match with {
+                Some(with) => Some(crate::HeldBack {
+                    name: self.unit.module.shown_name(i),
+                    with: self.unit.module.shown_name(with),
+                }),
+                None => held.clone(),
             };
             self.unit.module.error_sources.insert(i, source.clone());
             if let Some((_, _, Some(key))) = &used {
@@ -2057,6 +2123,7 @@ impl Elaborator {
                 test: info.kind == Kind::Test,
                 root: source.0.clone(),
                 error_at: source.1,
+                held_back,
                 // A member of a group with no error of its own isn't one:
                 // it waits for the member that has.
                 own: own && (component.len() == 1 || own_here.is_some() || own_first.is_none()),
@@ -2340,6 +2407,7 @@ impl Elaborator {
                                 test: false,
                                 root: name,
                                 error_at,
+                                held_back: None,
                                 own: true,
                                 hidden: false,
                                 instance_of: None,
@@ -4073,7 +4141,22 @@ impl Elaborator {
         // Checked by the kernel assuming its goals, or those of what it
         // uses, hold: still not finished (`assume.rs`).
         let relying = !failed && self.mark_relying(component, defs_before, datas_before);
+        // Those of a component that failed which were finished all the same,
+        // apart from the ones that did (`guessed_links.rs`).
+        let mut outcome = std::mem::take(&mut self.unit.module.parts.outcome);
+        let has_error = |i: usize| {
+            (diagnostics[before..].iter())
+                .any(|(at, d)| *at == items[i].position && d.severity == Severity::Error)
+        };
+        outcome.finished.retain(|i| !has_error(*i));
+        if !failed || unfinished {
+            outcome.finished.clear();
+        }
+        let finished_relying = !outcome.finished.is_empty()
+            && self.mark_relying(&outcome.finished, defs_before, datas_before);
         for &i in component {
+            let failed = failed && !outcome.finished.contains(&i);
+            let relying = relying || finished_relying;
             self.unit.module.items[i].status = match (failed, unfinished) {
                 (false, _) if relying => Status::Unfinished,
                 (false, _) => Status::Checked,
@@ -4116,14 +4199,15 @@ impl Elaborator {
         );
         let used_failed = take_failed_used();
         if failed && !unfinished {
-            self.note_error_source(items, component, &diagnostics[before..], &used_failed);
+            let found = &diagnostics[before..];
+            self.note_error_source(items, component, found, &used_failed, &outcome);
             self.note_hidden_imports(component, &mut diagnostics[before..]);
             let others = self.other_unknown_names(items, component, &diagnostics[before..]);
             diagnostics.extend(others);
             // Waiting for another namespace's error, which is reported
             // there, and once per file here (`E-USES-FAILED`).
-            if component
-                .iter()
+            if (component.iter())
+                .filter(|i| !outcome.finished.contains(i))
                 .all(|i| self.unit.module.waits_elsewhere.contains_key(i))
             {
                 let rest = diagnostics.split_off(before);
