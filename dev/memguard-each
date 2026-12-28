@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Stop any one process below another that grows too big, for a check that runs
+many (dev/lane-suite, a batch's check).
+
+Usage: dev/memguard-each ROOT_PID LIMIT_MB
+
+Until ROOT_PID ends, it looks twice a second at every process descended from
+it, and kills each whose memory passes LIMIT_MB, naming it. The others go on:
+dev/memguard and dev/cap count the whole tree and stop all of it. The memory
+is what dev/memguard measures.
+"""
+
+import importlib.machinery
+import importlib.util
+import os
+import signal
+import sys
+import time
+
+sys.dont_write_bytecode = True
+PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "memguard")
+loader = importlib.machinery.SourceFileLoader("memguard", PATH)
+memguard = importlib.util.module_from_spec(importlib.util.spec_from_loader("memguard", loader))
+loader.exec_module(memguard)
+
+
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def main():
+    if len(sys.argv) != 3:
+        sys.exit("usage: dev/memguard-each ROOT_PID LIMIT_MB")
+    root, limit = int(sys.argv[1]), int(sys.argv[2])
+    while alive(root):
+        for pid, size, command in memguard.tree(root):
+            if pid not in (root, os.getpid()) and size > limit << 20:
+                print(f"memguard-each: stopped {pid} at {size >> 20} MB: {command[:200]}", flush=True)
+                try:
+                    os.kill(pid, signal.SIGKILL)
+                except OSError:
+                    pass
+        time.sleep(0.5)
+
+
+if __name__ == "__main__":
+    main()

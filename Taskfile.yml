@@ -813,7 +813,7 @@ tasks:
       - target/release/stitchwort dev warm-tests --jobs {{.JOBS}} target/tmp
 
   test:dev-tools:
-    desc: The tests of the Python tools in dev (dev/*_test.py), all of them even when one fails (about 30 s, no build)
+    desc: The tests of the Python tools in dev (dev/*_test.py), all of them even when one fails (about a minute, no build)
     summary: |
       Two slow ones have tasks of their own: dev/with-postgres_test.py (task
       test:with-postgres) and dev/bundle-projects_test.py (task test:bundles).
@@ -1998,6 +1998,19 @@ tasks:
         echo "target after: $target ($(size "$target"))"
         echo "disk free:"
         df -h "$target"
+
+  lane:close:
+    silent: true
+    dir: '{{.USER_WORKING_DIR}}'
+    desc: "Delete a lane's scratch folder, after copying the probes that a ticket, commit or report names to docs/reviews/SW-N-probes (usage: task lane:close -- [--dry-run] [--report FILE] SW-N)"
+    summary: |
+      dev/lane-close, in place of `rm` on the folder. --dry-run lists what
+      would be kept, and why, and what would go. It takes only a lane's own
+      folder (lane-N) directly in LANE_SCRATCH_ROOT, and none that a process
+      runs in. Run it before the lane's branch is deleted, and commit the
+      copies.
+    cmds:
+      - "'{{.ROOT_DIR}}/dev/lane-close' {{.CLI_ARGS}}"
 
   lane:merge:
     silent: true
