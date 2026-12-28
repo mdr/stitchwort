@@ -27,10 +27,7 @@ theorem Byte.ext ∀ (x y: Byte) (e: x.value = y.value): x = y := match x, y wit
   | { value = a, small = p }, { value = b, small = q } => Byte.mkExt a b p e q
 
 --| `==` on bytes: they're equal exactly when their values are.
-instance Byte.instDecEq: DecEq Byte := {
-  decide = x y =>
-    if h: x.value = y.value then Decidable.yes (Byte.ext x y h) else Decidable.no (e => h (Eq.cong (.value) e))
-}
+instance Byte.instDecEq: DecEq Byte := DecEq.byKey (.value) Byte.ext
 
 --| Bytes in order of their values.
 instance Byte.instOrd: Ord Byte := Ord.byKey (.value) Byte.ext

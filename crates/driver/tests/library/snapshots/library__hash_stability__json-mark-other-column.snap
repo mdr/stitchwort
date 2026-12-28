@@ -143,7 +143,7 @@ Main.test "a write of a known word held as another is refused, and nothing else 
 Main.Paths.withStatus f9ae428f3ab46c5584bed26d6639d90f5cf685447c3613ebc0eb0d32c86362ba
 Main.Paths.withStatus.%proof1 d1be4aad203335efb4669b81c4cd52b64cc50f7466c99ea9d8ec4a892620a571
 Main.routes 5592e773344ee72684743c10549370f4ff4778b7d0d6747aa81830f593e6e957
-Main.test "a query parameter and a segment" 8865388195bcb9792fc048d84478167f9d26ecef34de7af2d8dffc9718e97825
+Main.test "a query parameter and a segment" 63834dc298e3945021a090bbbe006217a8d7b701d73064c90a7d705bcf9df5d4
 Main.Status.linkReadBack 9fba0679aad2811b0009ac7fafc62346a08e4fca8df4545bc01940d086baa854
 Main.test "a key of a map, by the mark" 0139d86582a1ca38053c57ae7b12afbda4b6c9241959983fc68c46c0af6ef3ed
 Main.test "a function's words" 90b81e1b4b2ec44f305f5c998e2b8f3745ee91ccb03b3ed21d19dab91457c231

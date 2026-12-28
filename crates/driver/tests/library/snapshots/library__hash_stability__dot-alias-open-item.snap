@@ -3,7 +3,7 @@ source: crates/driver/tests/library/hash_stability.rs
 expression: lines
 ---
 data Main.Tagged 8a03428fd8a431a93f1ddf5e01535c39bdb443f1c8b6919c284dad671191b409
-Main.test "a pretend server in a test" bdea45fdbf29628860401621f0bdb7894829e7896c2c6d13b01b0948ca529b02
+Main.test "a pretend server in a test" b615b4c4360309efd86f328282d545281fb52784c23cac2f5e97bf04b5cba16f
 Main.lines 55ffaeb5cdf4a814e71a0f9c3df46c53dc90be396907e8fbe2c1621c4467eddf
 Main.lines.%proof1 acdfb77c0e1c60d5723cdc9d8cd905f940f6dc7780e65d139a96db787126bdcc
 Main.Tagged.tag a01f7d00259090214b63b11e6467115207fad060249329c137294ae8cc0ab387
