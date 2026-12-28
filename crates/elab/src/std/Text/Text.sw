@@ -677,6 +677,46 @@ theorem Text.startsWithCharsHead ∀ (mark: Char) (ys zs: List Char)
     Text.startsWithChars [mark] (ys ++ zs) = Text.startsWithChars [mark] ys :=
   match ys with | [y, ..more] => byComputing
 
+--| Two characters that are both or neither `p` compare with it alike.
+theorem Text.sameCharAlike ∀ (p x y: Char) (alike: x = p ↔ y = p): Text.sameChar p x = Text.sameChar p y :=
+  Bool.eqOf _ _ (same => rewrite alike.forward (Text.sameCharSound p x same).flipped then Text.sameCharRefl p) (same =>
+    rewrite alike.backward (Text.sameCharSound p y same).flipped then Text.sameCharRefl p)
+
+--| Two ways to change characters that change the same ones to each character
+--| of `prefix` give texts that start with it alike.
+theorem Text.startsWithCharsAlike ∀ (prefix chars: List Char) (f g: Char → Char)
+    (alike: ∀ (p ∈ prefix) (char: Char) => f char = p ↔ g char = p):
+    Text.startsWithChars prefix (chars.map f) = Text.startsWithChars prefix (chars.map g) :=
+  match prefix, chars with
+    | [], _ => byComputing
+    | [_, .._], [] => byComputing
+    | [p, ..ps], [char, ..rest] =>
+      let first := Text.sameCharAlike p (f char) (g char) (alike p (Inl byComputing) char)
+      let more := Text.startsWithCharsAlike ps rest f g (q isIn => alike q (Inr isIn))
+      rewrite first, more
+
+--| They contain the characters of `needle` alike.
+theorem Text.containsCharsAlike ∀ (needle chars: List Char) (f g: Char → Char)
+    (alike: ∀ (p ∈ needle) (char: Char) => f char = p ↔ g char = p):
+    Text.containsChars needle (chars.map f) = Text.containsChars needle (chars.map g) :=
+  match chars with
+    | [] => byComputing
+    | [char, ..rest] =>
+      let here := Text.startsWithCharsAlike needle [char, ..rest] f g alike
+      rewrite here, Text.containsCharsAlike needle rest f g alike
+
+--| If the one makes `other` of the characters, so does the other.
+theorem Text.eqCharsAlike ∀ (other chars: List Char) (f g: Char → Char)
+    (alike: ∀ (p ∈ other) (char: Char) => f char = p ↔ g char = p):
+    chars.map f = other → chars.map g = other :=
+  same =>
+    match other, chars with
+      | [], [] => byComputing
+      | [p, ..ps], [char, ..rest] =>
+        let first := (alike p (Inl byComputing) char).forward (List.consInjectiveHead same)
+        let more := Text.eqCharsAlike ps rest f g (q isIn => alike q (Inr isIn)) (Eq.cong List.tailOf same)
+        rewrite first, more
+
 --| A digit is not equal to a character that isn't one, the digit on the left.
 theorem Char.beqFalseOfDigit ∀ (char other: Char)
     (digit: char.isAsciiDigit = True)
@@ -1067,6 +1107,13 @@ theorem Char.fromTestTrue ∀ (answer: Bool) (make: answer = True → Char)
 --| The character with a character's code is that character.
 theorem Char.fromNatToNat ∀ (char: Char): Char.fromNat char.toNat = Some char := match char with
   | MkChar code valid => Char.fromTestTrue (Char.isScalar code) (holds => MkChar code holds) valid
+
+--| The character that [`Char.fromNat`] gives for a number has that number. The
+--| converse of [`Char.fromNatToNat`].
+theorem Char.toNatOfFromNat ∀ (code: Nat) (char: Char) (is: Char.fromNat code = Some char): char.toNat = code :=
+  if scalar: Char.isScalar code = True then
+    (Eq.cong Char.toNat (Option.someInjective (rewrite Char.fromNat.eq.ifTrue code scalar at is then is))).flipped
+  else Void.impossible (Option.noneNotSome char (rewrite Char.fromNat.eq.ifFalse code scalar at is then is))
 
 --| An ASCII character is one byte.
 theorem Char.utf8LengthAscii ∀ (char: Char) (ascii: char.toNat < 128): (Char.utf8 char).length = 1 :=

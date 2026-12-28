@@ -85,12 +85,19 @@ def Sql.startsWith [auto worded: Sql.Worded a] (part: Text): Sql.Test a :=
     (subject => [Raw "starts_with(${subject} collate \"C\", ", Hole (Words part), Raw ")"])
     (.startsWith part)
 
+--| The letters to change before a comparison with `folded`, a folded text, each
+--| with what it is changed to: those that fold to a character of `folded`.
+def Sql.Folding.letters (folded: Text): List (Char, Char) :=
+  [for char in folded.toList.unique, other in char.unfoldCase => (other, char)]
+
 --| The subject with its letters folded as far as a comparison with `folded`,
---| a folded text, can tell: those that fold to a character of `folded`. Any
---| other character is left, and is none of `folded`'s either way, since a
---| character of `folded` is itself folded.
+--| a folded text, can tell ([`Sql.Folding.letters`]). Any other character is
+--| left, and is none of `folded`'s either way, since a character of `folded` is
+--| itself folded. So the comparison comes out as with the whole text folded:
+--| [`Sql.foldedForContains`], [`Sql.foldedForStartsWith`] and
+--| [`Sql.foldedForIs`].
 def Sql.foldedFor (folded subject: Text): List Sql.Piece :=
-  let changes := [for char in folded.toList.unique, other in char.unfoldCase => (other, char)]
+  let changes := Sql.Folding.letters folded
   if changes.isEmpty then [Raw "${subject} collate \"C\""]
   else
     [
