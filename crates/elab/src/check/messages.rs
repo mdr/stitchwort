@@ -690,7 +690,7 @@ impl<'e> Ctx<'e> {
                 None => d,
             };
             let notes = d.notes.len();
-            let d = self.with_moved_note(d, expected, found);
+            let d = self.with_moved_note(d, as_declared, expected, found);
             let d = if alike || expected_shown == found_shown {
                 self.with_alike_updates_note(d, &[expected, found])
             } else {
@@ -886,17 +886,33 @@ impl<'e> Ctx<'e> {
     }
 
     /// `d` with a note, where `expected` and `found` differ in a program that
-    /// only one of them moves to more abilities ([`moved_note`]).
+    /// only one of them moves to more abilities ([`moved_note`]), and with the
+    /// `@[auto.help]` of the definition that it is given to: `Sql.outcomeAtFrom`
+    /// of a service that never reads the clock (SW-8547). Only of one that the
+    /// type calls as it is written, `as_declared` for the expected one: the
+    /// reader has not seen what `Sql.WorkerSteps` calls.
     pub(super) fn with_moved_note(
         &self,
         d: Diagnostic,
+        as_declared: &Value,
         expected: &Value,
         found: &Value,
     ) -> Diagnostic {
         match self.moved_on_one_side(expected, found) {
             Some(moved) => {
                 let tried = crate::moved_loop::tried_moved(self, expected);
-                d.with_note(moved_note(&moved, tried))
+                let d = d.with_note(moved_note(&moved, tried));
+                let side = NoteSide::new(if moved.in_first { as_declared } else { found });
+                let calls = |id| {
+                    (self.shown_of(&side)).is_some_and(|written| {
+                        (written.subterms()).any(|(t, _)| matches!(t, Term::Def(d) if *d == id))
+                    })
+                };
+                let helps = |id: &&stitchwort_core::DefId| self.has_help(**id) && calls(**id);
+                match moved.within.iter().find(helps) {
+                    Some(id) => self.help_of(*id, d),
+                    None => d,
+                }
             }
             None => d,
         }
@@ -2189,6 +2205,7 @@ fn moved_note(moved: &pretty::MovedOnOneSide, tried: bool) -> String {
         to,
         in_first,
         function,
+        within: _,
     } = moved;
     let (moves, other) = match in_first {
         true => ("expected", "found"),
