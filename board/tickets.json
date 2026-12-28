@@ -84940,7 +84940,7 @@
       "epic": "microservice",
       "body": "From SW-8400. Could changes be found from done, as the other arguments are?\n\nNot a matter of the law's wording: four other statements were refused. It is the unifier: same_calls (crates/elab/src/unify/calls.rs) keeps what two calls' arguments teach only if the calls also agree once unfolded, as docs/reviews/SW-8337/README.md has it (parked). A smaller reproducer is keep-8404/probe2.sw (looseKnown) in the scratchpad.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -86598,7 +86598,7 @@
     {
       "id": 8497,
       "title": "schema's suggested check that is a single .all gets the hint L-METHOD-SECTION when pasted",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -86608,7 +86608,7 @@
       "epic": "microservice",
       "body": "From SW-8441: write (.n.all (n => n > 0)).",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -87513,7 +87513,7 @@
     {
       "id": 8547,
       "title": "Sql.outcomeAtFrom in everyRespond's property doesn't find the routes when the service never reads the clock; with a clock-reading route it does",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -87523,7 +87523,7 @@
       "epic": "microservice",
       "body": "From SW-8537. Such a service should use outcomeFrom; the error could say so.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -93239,7 +93239,7 @@
     {
       "id": 8852,
       "title": "Instance search doesn't look through an instance that is defined as a call, so Sql.Ranked.Apart can't be found for an order by Sql.Ranked.through",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93247,9 +93247,9 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8846, 27 Dec. Also: a bare (.value) in apartThrough says 'no way to decide' the very instance being defined.",
+      "body": "From SW-8846, 27 Dec. Also: a bare (.value) in apartThrough says 'no way to decide' the very instance being defined.\n\nLane started 02:43 28 Dec with SW-8404, SW-8862, SW-8497 and SW-8547, Opus, est. 75 min",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -93410,7 +93410,7 @@
     {
       "id": 8862,
       "title": "audit doesn't name an Ord given by name to Sql's least or greatest",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93420,7 +93420,7 @@
       "epic": "microservice",
       "body": "From SW-8847, 27 Dec. @[audit.given] on Ord might cover it, but Ord is a core interface; not tried. Also: Sql.Stored's own kind and unheld, on the instance that is found, are still the author's word and unlisted, as the docs say; SW-8382's review proposes two laws.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
