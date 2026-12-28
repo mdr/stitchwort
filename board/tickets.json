@@ -95413,7 +95413,7 @@
     {
       "id": 8971,
       "title": "The self-hosted formatter follows SW-8964's layouts: comments in a let's value (existing document forms), then FromLine for if and calc on a deeper line (std Doc and its proofs)",
-      "status": "doing",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [
@@ -95421,7 +95421,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "The two formatters behave the same (Matt, 20 Nov). Slices 1 and 2 don't differ. Also 1,587 of 34,731 programs with comments where they already differed before SW-8964 (SW-8966 has 31 of an earlier set).",
+      "body": "The two formatters behave the same (Matt, 20 Nov). Slices 1 and 2 don't differ. Also 1,587 of 34,731 programs with comments where they already differed before SW-8964 (SW-8966 has 31 of an earlier set).\n\nPaused 12:37, 28 Dec: Matt set the limit to two working lanes on Speedwell. Folder W/SW-8644, branch lane/SW-8971; the agent goes on when a place is free.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
