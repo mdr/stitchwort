@@ -1,5 +1,5 @@
 {
-  "next": 8992,
+  "next": 8993,
   "tickets": [
     {
       "id": 47,
@@ -72023,14 +72023,14 @@
     {
       "id": 7643,
       "title": "A body with eight catches nested through lets doesn't build in 60 s, before and after SW-7581",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-7581's review; its generator is docs/reviews/SW-7581-probes/seqg.py (python3 seqg.py 8 nest). The slow phase isn't known. Run it under a memory cap. May be SW-7623's blow-up again.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\nGiven to Overmind's lane after SW-6480, 28 Dec.",
+      "body": "Found by SW-7581's review; its generator is docs/reviews/SW-7581-probes/seqg.py (python3 seqg.py 8 nest). The slow phase isn't known. Run it under a memory cap. May be SW-7623's blow-up again.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\nGiven to Overmind's lane after SW-6480, 28 Dec.\n\n28 Dec, 15:35 (Overmind): mended on lane/SW-7643, bfb556b89a. Steps grow as about the cube of the depth: five levels 39.9 M before, 3.4 M now; ten take 23.8 M. Causes: a call was tried as a plain one and undone inside the try of every call around it; a row that ends in another row was written out 3^n times. Terms change where three or more handlers are nested, equal by computation. Its checks are still to come.\n\nReviewed and in batch 103. Kept only: that a try inside another try found no plain value, with what it noted of rows; not where it ran out of steps or left anything else. Model result: Opus on Overmind, worked, about 85 min (est. 90).",
       "created": "2026-12-23",
       "updated": "2026-12-28",
       "commits": []
@@ -95720,7 +95720,7 @@
     {
       "id": 8989,
       "title": "Bytes that are too long, and by reading Array.replicate, still end with 'more evaluation steps than allowed'; StitchwortResourceError in exported JavaScript carries the engine's own text",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -95752,7 +95752,7 @@
     {
       "id": 8991,
       "title": "Two more messages: E-PARTIAL shows a made-up name (passes.recur is Partial), and a local def that calls its owner, with byComputing inside the owner, gets a bare E-REFL without a reason",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -95761,6 +95761,22 @@
       ],
       "epic": "diagnostics",
       "body": "Found by SW-5117 and SW-8988, 28 Dec; for the second, SW-5117's wording fits.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8992,
+      "title": "With an ability mistake inside nested catches, the error underlines the whole outermost lambda, not the call at fault",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-7643 on Overmind, 28 Dec; the same before its change.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
