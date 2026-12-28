@@ -1,5 +1,5 @@
 {
-  "next": 9027,
+  "next": 9035,
   "tickets": [
     {
       "id": 47,
@@ -96355,7 +96355,7 @@
     {
       "id": 9021,
       "title": "Attack what our statements mean: find theorems that check and promise less than they read, with a guide page of traps and a ticket for each that nothing warns of",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96363,10 +96363,12 @@
         "impact:medium"
       ],
       "epic": "audit-fuzzing",
-      "body": "Idea 1 of docs/research/SW-9020-rattle.md. Paper lane with probe files (Fable or Opus): Nat subtraction that stops at zero, division by zero, a pattern's name that binds where a constant was meant, a name that an import or local gives another meaning, 'there exists' over a type whose rules the witness needn't keep, equality on abstract types and quotients. price - discount ≤ price checks today for every discount, with no warning. Near: SW-5440, SW-1029, SW-2056.",
+      "body": "Idea 1 of docs/research/SW-9020-rattle.md. Paper lane with probe files (Fable or Opus): Nat subtraction that stops at zero, division by zero, a pattern's name that binds where a constant was meant, a name that an import or local gives another meaning, 'there exists' over a type whose rules the witness needn't keep, equality on abstract types and quotients. price - discount ≤ price checks today for every discount, with no warning. Near: SW-5440, SW-1029, SW-2056.\n\nThirteen traps, nine of them silent in some common form; no false statement checked; no real theorem false, four promise less than their name. Guide page docs/proving/misleading-statements.md. Model result: Fable, worked, 11 min (est. 60).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "081e3b28eb"
+      ]
     },
     {
       "id": 9022,
@@ -96444,6 +96446,134 @@
       ],
       "epic": "test-infra",
       "body": "Found by SW-9013, 28 Dec.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9027,
+      "title": "stitchwort audit panics (remainder by zero) searching for a counterexample to an Effect.Always statement of an always-failing function with a Text parameter",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "audit-fuzzing",
+      "body": "crates/elab/src/counterexample/inputs.rs:191. Program: docs/reviews/SW-9021-probes/search-panic.sw. Reproduced by the orchestrator. docs/reviews/SW-9021-misleading-statements.md, 28 Dec.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9028,
+      "title": "audit warns of an Effect.Always spec whose function never finished on any input searched",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:high"
+      ],
+      "epic": "audit-fuzzing",
+      "body": "The one form of the worst trap that nothing tells: 'every result is good' of a function that never gives one; the hypothesis forms are warned of already. 116 Spec theorems in the library and 30 in aoc/ could be looked at; it should fire on almost none. docs/reviews/SW-9021-misleading-statements.md, 28 Dec.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9029,
+      "title": "audit's summary says how many theorems passed without being searched",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "audit-fuzzing",
+      "body": "A hypothesis that is a ∀, or a parameter of an empty type, isn't tried, and only --verbose says so. docs/reviews/SW-9021-misleading-statements.md, 28 Dec.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9030,
+      "title": "Warn of a pattern's variable with the name of a constant in scope: | Some limit => binds a new limit",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Count its firings over the library, aoc/, games/rogue and tools/fmt before building; with many true uses it stays a hint. docs/reviews/SW-9021-misleading-statements.md, 28 Dec.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9031,
+      "title": "Hint on a statement x - y ≤ z or x - y < z on Nat with no fact that orders x and y",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "At most 25 theorem headers today, mostly library facts about subtraction itself. Never on every minus. docs/reviews/SW-9021-misleading-statements.md, 28 Dec.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9032,
+      "title": "Lint for a file's own definition named like a library function that it also uses by a dot call (its own length beside xs.length)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "docs/reviews/SW-9021-misleading-statements.md, 28 Dec.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9033,
+      "title": "Roguelike: start and goal differ on every generated level: prove it, as generatedReachable holds of a goal on the start cell too",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "Today only a test says so (Tests/Generate.sw:65). games/rogue/src/Rogue/Proofs/Generated.sw. docs/reviews/SW-9021-misleading-statements.md, 28 Dec.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9034,
+      "title": "Http.Call.postOnce's doc says what it doesn't cover: an answer in the 4xx, and no answer at all",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "crates/elab/src/std/Http/RateLimit.sw:142. docs/reviews/SW-9021-misleading-statements.md, 28 Dec.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
