@@ -21,7 +21,10 @@
 //!   input up to a size, smallest total size first, so a counterexample
 //!   found then is a smallest one; then random inputs of a growing size,
 //!   seeded from the statement, and a counterexample found then is shrunk
-//!   (§5.5).
+//!   (§5.5). Of two inputs that a hypothesis mentions, a random one is often
+//!   taken from inside the other, where their types allow that: made apart,
+//!   they almost never meet `claim ∈ claims` (SW-5245). Such an input is
+//!   run like any other, every hypothesis evaluated on it.
 //! - The checker runs on the fast runtime when the host gives one
 //!   ([`FastRunner`], the driver's), else on the reference evaluator, as
 //!   tests do; a counterexample is run again on the reference evaluator
@@ -402,6 +405,8 @@ struct Checker {
     /// from a hypothesis's left side (`derived`).
     generated: Vec<usize>,
     derived: Vec<Derived>,
+    /// The data parameters each hypothesis mentions.
+    mentioned: Vec<Vec<usize>>,
     /// The numbers the statement and the program it reaches compare
     /// against, and one either side of each.
     constants: Vec<BigUint>,
@@ -431,6 +436,15 @@ impl Checker {
     /// counted round them.
     fn choices(&self) -> usize {
         self.derived.iter().filter(|d| d.sources.choice()).count()
+    }
+
+    /// For each hypothesis, which of the inputs made are parameters that it
+    /// mentions.
+    fn generated_together(&self) -> Vec<Vec<usize>> {
+        let place = |p: &usize| self.generated.iter().position(|q| q == p);
+        (self.mentioned.iter())
+            .map(|params| params.iter().filter_map(place).collect())
+            .collect()
     }
 
     /// Makes every parameter it can as an input, taking from a hypothesis
@@ -710,6 +724,7 @@ impl Elaborator {
         let mut binders: Vec<Binder> = Vec::new();
         let mut hypotheses_so_far: Vec<Term> = Vec::new();
         let mut derived: Vec<Derived> = Vec::new();
+        let mut mentioned: Vec<Vec<usize>> = Vec::new();
         let mut type_params = Vec::new();
         let mut shown_hypotheses = Vec::new();
         // The statement as written, for showing its parts: its binders'
@@ -756,6 +771,15 @@ impl Elaborator {
                 .map_err(failed)?;
                 let decided = decision.is_some();
                 let taking = derive(g, &prop, index, &binders, &mut derived, decided);
+                let innermost = binders.iter().rev().enumerate();
+                let mut mentions: Vec<usize> = innermost
+                    .filter_map(|(ix, binder)| match binder {
+                        Binder::Data(p) if prop.mentions(ix) => Some(*p),
+                        _ => None,
+                    })
+                    .collect();
+                mentions.reverse();
+                mentioned.push(mentions);
                 let step = match decision {
                     Some(decision) => Step::Hypothesis {
                         index,
@@ -848,6 +872,7 @@ impl Elaborator {
             term,
             generated,
             derived,
+            mentioned,
             constants,
             params,
             hypotheses,
@@ -909,6 +934,7 @@ impl Elaborator {
             return None;
         }
         let inputs = inputs;
+        let links = inputs.links(&plans, &checker.generated_together());
         // Phase 1: every input up to a size, in at most two fifths of the
         // time.
         let (enumerated, largest, exhaustive) =
@@ -980,7 +1006,9 @@ impl Elaborator {
                             let sweep = i % RANDOM_SIZE;
                             let size = 1 + sweep * sweep / (RANDOM_SIZE - 1);
                             log.random_size = log.random_size.max(size);
-                            Some((inputs.random_tuple(&plans, size, &mut rng)?, size))
+                            let mut input = inputs.random_tuple(&plans, size, &mut rng)?;
+                            inputs.link(&plans, &links, &mut input, &mut rng);
+                            Some((input, size))
                         })
                         .unzip()
                 });
@@ -1028,7 +1056,15 @@ impl Elaborator {
                     log.timed_out = true;
                     break;
                 }
-                let candidates = making.run(|| inputs.shrink_tuple(&plans, &input));
+                let candidates: Vec<Vec<Term>> = making.run(|| {
+                    let smaller = inputs.shrink_tuple(&plans, &input).into_iter();
+                    smaller
+                        .flat_map(|new| {
+                            let followed = inputs.follow(&plans, &links, &input, &new);
+                            std::iter::once(new).chain(followed)
+                        })
+                        .collect()
+                });
                 let batch = self.run_batch(
                     checker,
                     &candidates,
