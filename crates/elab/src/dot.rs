@@ -1275,7 +1275,7 @@ fn infer_receiver(cx: &mut Ctx, recv: &Expr, field: &AstName) -> Result<(Term, V
     if crate::effects::receiver_passed(cx, recv, field)? {
         crate::check::infer_unrun(cx, recv)
     } else {
-        infer(cx, recv)
+        crate::known_arms::failing_once(cx, recv, None, |cx| infer(cx, recv))
     }
 }
 
@@ -3247,7 +3247,11 @@ pub(crate) fn prefix_form<'a>(
                     )));
                 }
                 Err(e) => {
-                    fails = snapshot.left_only_warnings(cx).then(|| e.clone());
+                    if snapshot.left_only_warnings(cx) {
+                        let lasts = FailedReceiver::lasts(&e);
+                        let left = lasts.then(|| snapshot.left_for_editor(cx)).flatten();
+                        fails = Some((e.clone(), left));
+                    }
                     return Err(e);
                 }
             };
@@ -3282,8 +3286,8 @@ pub(crate) fn prefix_form<'a>(
             Err(e) if crate::undo::fatal(&e) => return Err(said.with(e)),
             Err(_) => {
                 mark_failed(cx, key, None);
-                if let Some(e) = fails {
-                    FailedReceiver::note(cx, key, e, said);
+                if let Some((e, left)) = fails {
+                    FailedReceiver::note(cx, key, (e, said, left));
                 }
                 return Ok(None);
             }
@@ -4158,6 +4162,8 @@ pub(crate) struct FailedReceiver {
     rules: crate::known_arms::Modes,
     error: Diagnostic,
     said: crate::undo::Said,
+    /// What it had noted for the editor (SW-8840).
+    left: Option<Rc<crate::nav::LeftForEditor>>,
 }
 
 impl FailedReceiver {
@@ -4167,7 +4173,15 @@ impl FailedReceiver {
     }
 
     /// Keeps `error`, of the receiver of `call`, once that is undone.
-    fn note(cx: &Ctx, call: CallKey, error: Diagnostic, said: crate::undo::Said) {
+    fn note(
+        cx: &Ctx,
+        call: CallKey,
+        (error, said, left): (
+            Diagnostic,
+            crate::undo::Said,
+            Option<Rc<crate::nav::LeftForEditor>>,
+        ),
+    ) {
         if Self::lasts(&error)
             && let Some(rules) = crate::known_arms::modes(cx)
         {
@@ -4179,6 +4193,7 @@ impl FailedReceiver {
                 rules,
                 error,
                 said,
+                left,
             }));
         }
     }
@@ -4198,6 +4213,9 @@ impl FailedReceiver {
     /// The error, with what was said beside it.
     fn again(self, cx: &Ctx) -> Diagnostic {
         self.said.again(cx);
+        if let Some(left) = &self.left {
+            cx.e.note_left(left);
+        }
         self.error
     }
 }

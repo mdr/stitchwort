@@ -2176,7 +2176,17 @@ pub(super) fn check_value_against(
         // Elaborated as the nested form of its reading (`if_line.rs`).
         (Expr::IfLine { .. }, _) => if_line_against(cx, expr, &expected, named),
         (Expr::Lam(names, body, span), Value::Pi(_, Icit::Explicit, dom, cod, _)) => {
-            cx.in_lambda(|cx| lambda_against(cx, expr, (names, body, *span), dom, cod, &expected))
+            let checked = |cx: &mut Ctx| {
+                cx.in_lambda(|cx| {
+                    lambda_against(cx, expr, (names, body, *span), dom, cod, &expected)
+                })
+            };
+            // A `?` in it shows the statement as it is written there.
+            if cx.statement.is_some() || !cx.statement_params.is_empty() {
+                checked(cx)
+            } else {
+                crate::known_arms::failing_once(cx, expr, Some(&expected), checked)
+            }
         }
         (
             Expr::TypedLam(name, Mode::Explicit, ann, body, _),

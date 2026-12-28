@@ -62,24 +62,33 @@
 //!   arm in which such a try ran out of steps isn't kept: it may be allowed
 //!   more the next time.
 //!
+//! **Lambdas and receivers** ([`failing_once`], SW-8841) are kept too, for a
+//! smaller price. Their errors are given in every way, the last too, so only
+//! where the failure left nothing else.
+//!
 //! The next attempt at the body starts with none ([`KnownArms::clear`]): it
 //! follows other rules, or has helpers admitted that this one hadn't.
 
 use std::cell::{Cell, RefCell};
+use std::rc::Rc;
 
 use stitchwort_core::collections::HashSet;
 use stitchwort_core::value::quote_folded_at_most;
 use stitchwort_core::{Icit, Term, Value};
 use stitchwort_syntax::ast::Expr;
-use stitchwort_syntax::{Diagnostic, Span};
+use stitchwort_syntax::{Diagnostic, Kind, Span, Unavoidable};
 
 use crate::cases_failed::{QUESTION_NODES, Question};
-use crate::check::Ctx;
+use crate::check::{Ctx, Result};
 use crate::state::{Decl, HolesRetry, LambdaWaits};
 
 /// The evaluation steps a failed arm took for it to be kept: more than
 /// reading back what it was asked usually takes.
 const WORTH_KEEPING: u64 = 50_000;
+
+/// The same for what is [failing once](failing_once), which is asked for more
+/// often, and mostly stands in a small context.
+const ONCE_WORTH_KEEPING: u64 = 500;
 
 /// An arm isn't kept while more automatic arguments than this wait outside
 /// it: each is read back with its context.
@@ -230,6 +239,10 @@ pub(crate) fn leave_out_since(e: &crate::Elaborator, before: u64) {
 
 struct FailedArm {
     at: At,
+    /// Whether it is no arm but an expression that fails [once](failing_once).
+    once: bool,
+    /// For a receiver that does, the row around it ([`row_of`]).
+    row: RowRead,
     /// The arm's right-hand side, printed: its shape and every span, without
     /// the nodes' identities.
     body: String,
@@ -254,11 +267,16 @@ struct FailedArm {
     /// Whether a lambda had been put off ([`LambdaWaits::Used`]), which the
     /// application around it is to be told again.
     put_off: bool,
+    /// Whether a retry was left to the code around it
+    /// ([`Decl::holes_retry_skipped`]).
+    retry_skipped: bool,
     /// How many retries in it were accepted ([`Decl::holes_rescued`]).
     rescued: u64,
     /// Whether it noted [`Decl::proposition_differs`].
     differs: bool,
     error: Diagnostic,
+    /// What it had noted for the editor, if it [fails once](failing_once).
+    left: Option<Rc<crate::nav::LeftForEditor>>,
 }
 
 impl FailedArm {
@@ -275,6 +293,8 @@ impl FailedArm {
     /// Whether it is the same check as `other`, which failed too.
     fn same(&self, other: &FailedArm) -> bool {
         self.at == other.at
+            && self.once == other.once
+            && self.row == other.row
             && self.unfold_path == other.unfold_path
             && self.second_tries == other.second_tries
             && self.body == other.body
@@ -339,6 +359,23 @@ impl KnownArms {
             Fate::Undone => true,
         }
     }
+}
+
+/// `f`, with [`WHOLE_STEPS`] of its own, and none taken of those of the attempt
+/// at the body: for a look at code that only words an error.
+pub(crate) fn with_whole_steps_afresh<'e, T>(
+    cx: &mut Ctx<'e>,
+    f: impl FnOnce(&mut Ctx<'e>) -> T,
+) -> T {
+    let arms = &cx.e.decl.known_arms;
+    let (whole, resting) = (arms.whole.take(), arms.resting());
+    arms.resting.iter().for_each(|resting| resting.set(0));
+    let out = f(cx);
+    arms.whole.set(whole);
+    for (now, before) in arms.resting.iter().zip(resting) {
+        now.set(before);
+    }
+    out
 }
 
 /// `f`, where what it does is undone if it fails, as `fate` says.
@@ -413,22 +450,160 @@ pub(crate) fn began(cx: &Ctx) -> Began {
 /// is to be undone. The context is as the arm's check would find it.
 #[inline(never)]
 pub(crate) fn known(cx: &Ctx, at: At, body: &Expr, goal: &Value) -> Option<Diagnostic> {
-    let arms = &cx.e.decl.known_arms;
-    let fate = arms.fate.get();
+    let fate = cx.e.decl.known_arms.fate.get();
     if fate == Fate::Kept {
         return None;
     }
+    known_where(cx, at, body, goal, Some(fate))
+}
+
+/// `f`, which checks `expr` against `goal`, or infers it, and whose error is
+/// kept, to be given at once wherever the same is asked again in this attempt at
+/// the body (SW-8841).
+///
+/// Each way of elaborating a call elaborates its arguments again. In
+/// `lf (xs.map (x => (…).length))` the lambda is tried where it stands and again
+/// after what is expected of the `map`; the `map` with that propagated into it
+/// and without; the whole as plain code and run. So with another such call
+/// inside it, each level did all below it six times.
+///
+/// The error is given in every way, the last too, where an arm's is only in one
+/// that is undone. So the failure must have left nothing but an error: no helper
+/// drafted, no other arm's error, no warning. What it noted for the editor is
+/// noted again.
+#[inline(never)]
+pub(crate) fn failing_once<'e, T>(
+    cx: &mut Ctx<'e>,
+    expr: &Expr,
+    goal: Option<&Value>,
+    f: impl FnOnce(&mut Ctx<'e>) -> Result<T>,
+) -> Result<T> {
+    // A run takes the pipe away, and what it began with isn't compared; nor
+    // what an argument inside notes of a `_` beside it (`note_compared`).
+    if cx.pipe_began.is_some() || !cx.e.decl.holes_watched.borrow().is_empty() {
+        return f(cx);
+    }
+    let at = (expr.span(), expr.span(), false);
+    let none = no_goal();
+    let goal = goal.unwrap_or(&none);
+    if !cx.e.decl.known_arms.failed.borrow().is_empty()
+        && let Some(e) = known_where(cx, at, expr, goal, None)
+    {
+        return Err(e);
+    }
+    let snapshot = Box::new(crate::undo::Snapshot::take(cx));
+    let began = Box::new(began(cx));
+    let rows = Box::new(crate::effects::noted_of_rows(cx.e));
+    match f(cx) {
+        Err(e) => Err(keep_once(
+            cx,
+            (at, expr, goal),
+            e,
+            (snapshot, &began, &rows),
+        )),
+        ok => ok,
+    }
+}
+
+/// `error`, kept for [`failing_once`] if it can be.
+#[cold]
+#[inline(never)]
+fn keep_once(
+    cx: &mut Ctx,
+    (at, expr, goal): (At, &Expr, &Value),
+    error: Diagnostic,
+    (snapshot, began, rows): (Box<crate::undo::Snapshot>, &Began, &RowNotes),
+) -> Diagnostic {
+    // One that a run may mend is another's there, and one of an ability is of
+    // the row around too, which isn't compared.
+    if error.kind != Kind::Other
+        || error.told_if_run()
+        || error.beside().iter().any(Diagnostic::told_if_run)
+        || !snapshot.left_only_warnings(cx)
+        || !snapshot.warned_nothing(cx)
+    {
+        return error;
+    }
+    let Some(ended) = ended(cx, (at, true), &error, began) else {
+        return error;
+    };
+    let left = snapshot.left_for_editor(cx);
+    snapshot.restore(cx);
+    if let Some(left) = &left {
+        cx.e.note_left(left);
+    }
+    // A body is checked again for these, which another check might add to.
+    if crate::effects::noted_of_rows(cx.e) == *rows {
+        keep_ended(cx, (at, true), expr, goal, &error, (began, ended, left));
+    }
+    error
+}
+
+/// [`crate::effects::noted_of_rows`].
+type RowNotes = (usize, Option<Vec<crate::effects::RowSeed>>);
+
+/// `error`, given again here: if no run can avoid it ([`crate::unavoidable`]),
+/// that holds from here on, with all that is solved by now.
+fn again_here(cx: &Ctx, error: Diagnostic) -> Diagnostic {
+    match error.unavoidable() {
+        Some(needs) if needs.levels <= cx.level() => {
+            let number = &cx.e.decl.further.receivers;
+            number.set(number.get() + 1);
+            error.with_unavoidable(Unavoidable {
+                solutions: cx.e.attempt.mark().trail(),
+                receiver: number.get(),
+                ..needs
+            })
+        }
+        _ => error,
+    }
+}
+
+/// [`crate::effects::RowAround::read`].
+type RowRead = Option<(Vec<usize>, bool)>;
+
+/// What code checked against `goal` sees of the row around it: a lambda nothing,
+/// as its body is in a row of its own ([`Ctx::in_lambda`]).
+fn row_of(cx: &Ctx, goal: &Value) -> RowRead {
+    match goal {
+        Value::Pi(..) => None,
+        _ => crate::effects::RowAround::read(cx),
+    }
+}
+
+/// What stands for the goal of code that nothing is expected of.
+fn no_goal() -> Value {
+    Value::Sort(stitchwort_core::Sort::Prop)
+}
+
+/// [`known`], or with no `fate` for [`failing_once`].
+fn known_where(
+    cx: &Ctx,
+    at: At,
+    body: &Expr,
+    goal: &Value,
+    fate: Option<Fate>,
+) -> Option<Diagnostic> {
+    let arms = &cx.e.decl.known_arms;
     let unfold_path = crate::unfold_path::searches();
     let second_tries = cx.e.decl.rewrite_places.borrow().second_tries_left();
+    let row = match fate {
+        Some(_) => None,
+        None => row_of(cx, goal),
+    };
     let here = |arm: &FailedArm| {
         arm.at == at
+            && arm.once == fate.is_none()
+            && (fate.is_some() || arm.row == row)
             && arm.second_tries >= second_tries
             && arm.same_searches(unfold_path)
             && match fate {
-                Fate::Undone => true,
+                None | Some(Fate::Undone) => true,
                 // That many only grow.
-                Fate::UndoneIfUnfolded(before) => crate::unfold_path::kept() + arm.kept > before,
-                Fate::Kept => false,
+                Some(Fate::UndoneIfUnfolded(before)) => {
+                    crate::unfold_path::kept() + arm.kept > before
+                }
+                Some(Fate::Kept) => false,
             }
     };
     let largest = (arms.failed.borrow().iter())
@@ -441,7 +616,11 @@ pub(crate) fn known(cx: &Ctx, at: At, body: &Expr, goal: &Value) -> Option<Diagn
     let waiting = waiting_autos(cx, &autos(cx))?;
     let around = around(cx)?;
     // One larger than all of those is none of them.
-    let question = crate::cases_failed::question_of(cx, goal, largest.max(QUESTION_NODES))?;
+    let most = largest.max(QUESTION_NODES);
+    let question = match fate {
+        Some(_) => crate::cases_failed::question_of(cx, goal, most)?,
+        None => crate::cases_failed::open_question_of(cx, goal, most)?,
+    };
     let body = format!("{body:?}");
     let failed = arms.failed.borrow();
     // The goals compared, many arms having the same one.
@@ -475,15 +654,26 @@ pub(crate) fn known(cx: &Ctx, at: At, body: &Expr, goal: &Value) -> Option<Diagn
     if arm.put_off {
         LambdaWaits::put_off(cx);
     }
+    if arm.retry_skipped {
+        cx.e.decl.holes_retry_skipped.set(true);
+    }
     (cx.e.decl.rewrite_places.borrow_mut()).use_second_tries(arm.second_tries_used);
     (arms.saved).set(arms.saved.get().saturating_add(arm.steps.min(MOST_STEPS)));
     arms.take_whole(arm.whole);
     for (resting, took) in arms.resting.iter().zip(arm.resting) {
         resting.set(resting.get().saturating_add(took));
     }
+    if let Some(left) = &arm.left {
+        cx.e.note_left(left);
+    }
     crate::metrics::collect("arm: known to fail");
     crate::retries::note_arm("known to fail", at.1);
-    Some(arm.error.clone())
+    let error = arm.error.clone();
+    Some(if arm.once {
+        again_here(cx, error)
+    } else {
+        error
+    })
 }
 
 /// Keeps that the arm `at` failed with `error`, if the same check would be
@@ -491,33 +681,109 @@ pub(crate) fn known(cx: &Ctx, at: At, body: &Expr, goal: &Value) -> Option<Diagn
 /// check found it.
 #[inline(never)]
 pub(crate) fn keep(cx: &Ctx, at: At, body: &Expr, goal: &Value, error: &Diagnostic, began: &Began) {
+    if let Some(ended) = ended(cx, (at, false), error, began) {
+        keep_ended(cx, (at, false), body, goal, error, (began, ended, None));
+    }
+}
+
+/// What the check of an arm that has failed did, before it is undone.
+pub(crate) struct Ended {
+    steps: u64,
+    further: crate::further::ArmNotes,
+    kept: u64,
+    kept_late: u64,
+    second_tries_used: usize,
+    whole: u64,
+    resting: [u64; POOLS],
+    put_off: bool,
+    /// Whether a retry was left to the code around it
+    /// ([`Decl::holes_retry_skipped`]).
+    retry_skipped: bool,
+    rescued: u64,
+    differs: bool,
+    /// The unknowns from outside that it solved.
+    solved: Vec<usize>,
+}
+
+fn ended(cx: &Ctx, (at, once): (At, bool), error: &Diagnostic, began: &Began) -> Option<Ended> {
+    let worth = if once {
+        ONCE_WORTH_KEEPING
+    } else {
+        WORTH_KEEPING
+    };
     let steps = steps(cx.e).saturating_sub(began.steps);
-    if steps < WORTH_KEEPING || crate::undo::fatal(error) || error.code == crate::goals::UNFINISHED
-    {
-        return;
+    if steps < worth || crate::undo::fatal(error) || error.code == crate::goals::UNFINISHED {
+        return None;
     }
     // Whatever the error says; and a check of its own may go on after it
     // (`Budget::go_on_after_frames`).
     if cx.g().machine.budget.exhausted().is_some() {
-        return;
+        return None;
     }
-    let not_kept = |why: &str| crate::retries::note_arm(why, at.1);
+    let not_kept = |why: &str| {
+        crate::retries::note_arm(why, at.1);
+        None
+    };
     if began.waits {
         return not_kept("not kept: a check outside it waits");
     }
-    // The check left the context changed.
-    if began.identity != cx.identity() {
-        return not_kept("not kept: its context changed");
-    }
-    if left_a_note(cx, began) {
+    // Set, it only has the code around tried again, so it can be again.
+    let retry_skipped = cx.e.decl.holes_retry_skipped.get();
+    if left_a_note(cx, began) || retry_skipped && !once {
         return not_kept("not kept: it left a note");
     }
     let Some(further) = cx.e.decl.further.arm_notes(began.further) else {
         return not_kept("not kept: a further try in it ran out of steps");
     };
-    if solved_from_outside(cx, began) {
+    let solved = solved_from_outside(cx, began);
+    if !solved.is_empty() && !once {
         return not_kept("not kept: it solved an unknown from outside");
     }
+    let resting = cx.e.decl.known_arms.resting();
+    Some(Ended {
+        steps,
+        further,
+        kept: crate::unfold_path::kept() - began.kept,
+        kept_late: crate::unfold_path::kept_late() - began.kept_late,
+        second_tries_used: (began.second_tries)
+            .saturating_sub(cx.e.decl.rewrite_places.borrow().second_tries_left()),
+        whole: (cx.e.decl.known_arms.whole.get()).saturating_sub(began.whole),
+        resting: std::array::from_fn(|pool| resting[pool].saturating_sub(began.resting[pool])),
+        put_off: cx.e.decl.lambda_waits.get() == LambdaWaits::Used,
+        retry_skipped,
+        solved,
+        rescued: cx.e.decl.holes_rescued.get() - began.rescued,
+        differs: cx.e.decl.proposition_differs.get(),
+    })
+}
+
+fn keep_ended(
+    cx: &Ctx,
+    (at, once): (At, bool),
+    body: &Expr,
+    goal: &Value,
+    error: &Diagnostic,
+    (began, ended, left): (&Began, Ended, Option<Rc<crate::nav::LeftForEditor>>),
+) {
+    let not_kept = |why: &str| crate::retries::note_arm(why, at.1);
+    // The check left the context changed.
+    if began.identity != cx.identity() {
+        return not_kept("not kept: its context changed");
+    }
+    let Ended {
+        steps,
+        further,
+        kept,
+        kept_late,
+        second_tries_used,
+        whole,
+        resting,
+        put_off,
+        retry_skipped,
+        solved,
+        rescued,
+        differs,
+    } = ended;
     // Before the context, whose solved terms are written out whole.
     let Some(waiting) = waiting_autos(cx, &began.autos) else {
         return not_kept("not kept: an automatic argument can't be compared");
@@ -527,35 +793,52 @@ pub(crate) fn keep(cx: &Ctx, at: At, body: &Expr, goal: &Value, error: &Diagnost
     };
     // Reading it takes about two steps a node: no more than the arm's check.
     let most = (steps / 2).clamp(QUESTION_NODES, LARGEST);
-    let Some(mut question) = crate::cases_failed::question_of(cx, goal, most) else {
+    let question = match once {
+        false => crate::cases_failed::question_of(cx, goal, most),
+        true => crate::cases_failed::open_question_of(cx, goal, most),
+    };
+    let Some(mut question) = question else {
         return not_kept("not kept: its goal or hypotheses can't be compared");
     };
+    // What it says of an unknown may be a number, which is another's then.
+    if question.unknowns().next().is_some()
+        && (error.shows_unknown() || error.has_parameters_unknown())
+    {
+        return not_kept("not kept: its error is about an unknown");
+    }
+    // Those in the question are undone, and another check would solve its own.
+    if !solved
+        .iter()
+        .all(|m| question.unknowns().any(|unknown| unknown == *m))
+    {
+        return not_kept("not kept: it solved an unknown from outside");
+    }
     (cx.e.decl.known_arms.failed.borrow().iter()).any(|old| question.share_goal(&old.question));
     let body = format!("{body:?}");
     let unfold_path = crate::unfold_path::searches();
     let arm = FailedArm {
         at,
+        once,
+        row: if once { row_of(cx, goal) } else { None },
         body,
         unfold_path,
-        kept: crate::unfold_path::kept() - began.kept,
-        kept_late: crate::unfold_path::kept_late() - began.kept_late,
+        kept,
+        kept_late,
         second_tries: began.second_tries,
-        second_tries_used: (began.second_tries)
-            .saturating_sub(cx.e.decl.rewrite_places.borrow().second_tries_left()),
+        second_tries_used,
         steps,
-        whole: (cx.e.decl.known_arms.whole.get()).saturating_sub(began.whole),
-        resting: {
-            let now = cx.e.decl.known_arms.resting();
-            std::array::from_fn(|pool| now[pool].saturating_sub(began.resting[pool]))
-        },
+        whole,
+        resting,
         question,
         around,
         waiting,
         further,
-        put_off: cx.e.decl.lambda_waits.get() == LambdaWaits::Used,
-        rescued: cx.e.decl.holes_rescued.get() - began.rescued,
-        differs: cx.e.decl.proposition_differs.get(),
+        put_off,
+        retry_skipped,
+        rescued,
+        differs,
         error: error.clone(),
+        left,
     };
     let mut failed = cx.e.decl.known_arms.failed.borrow_mut();
     // Checked in full again, on the last way.
@@ -586,11 +869,14 @@ fn held_by<'q>(questions: impl Iterator<Item = &'q Question>) -> u64 {
         .sum()
 }
 
-/// Whether the arm's check solved an unknown made before it: read back
-/// now, its goal and hypotheses may have it solved where they hadn't.
-fn solved_from_outside(cx: &Ctx, began: &Began) -> bool {
+/// The unknowns made before the check that it solved: read back now, its goal
+/// and hypotheses may have them solved where they hadn't.
+fn solved_from_outside(cx: &Ctx, began: &Began) -> Vec<usize> {
     let trail = cx.e.attempt.store.meta_trail.borrow();
-    (trail.get(began.trail..).unwrap_or_default().iter()).any(|(m, _)| *m < began.metas)
+    (trail.get(began.trail..).unwrap_or_default().iter())
+        .map(|(m, _)| *m)
+        .filter(|m| *m < began.metas)
+        .collect()
 }
 
 /// Whether the check left something that the code around it reads after a
@@ -600,7 +886,6 @@ fn left_a_note(cx: &Ctx, began: &Began) -> bool {
     decl.failed_mentioned.get()
         || !decl.stuck_on_goal.borrow().is_empty()
         || !decl.equation_wanted.borrow().is_empty()
-        || decl.holes_retry_skipped.get()
         || decl.builds.borrow().made.len() != began.builds
         || cx.e.attempt.held_if_step.get()
         || cx.e.attempt.lambda_rows.borrow().changes() != began.lambda_rows
