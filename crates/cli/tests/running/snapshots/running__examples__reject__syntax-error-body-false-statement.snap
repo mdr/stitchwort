@@ -6,6 +6,8 @@ expression: output
    ╭─[ reject/syntax-error-body-false-statement.sw:4:50 ]
    │
  4 │ theorem wrong (n: Nat): n + 1 = n := (byComputing
+   │                                      ┬           │ 
+   │                                      ╰───────────── this `(` is still open
    │                                                  │ 
    │                                                  ╰─ here
    │ 

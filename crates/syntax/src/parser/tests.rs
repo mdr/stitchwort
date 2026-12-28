@@ -590,6 +590,38 @@ fn a_declaration_and_an_expression_name_their_end_differently() {
     );
 }
 
+/// The labels of the one syntax error in `text`: the source at each, and what
+/// it says.
+fn labels_of(text: &str) -> Vec<(&str, String)> {
+    let file = SourceMap::new().next_id();
+    let (_, errors) = parse_module_recovering(file, text, DEFAULT_STACK);
+    assert_eq!(errors.len(), 1, "{errors:#?}");
+    (errors[0].labels.iter())
+        .map(|label| {
+            let at = label.span.start as usize..label.span.end as usize;
+            (&text[at], label.message.clone())
+        })
+        .collect()
+}
+
+/// The innermost bracket that nothing closes has a label, and one that is
+/// closed further on has none (SW-3543).
+#[test]
+fn an_unclosed_bracket_has_a_label() {
+    let open = |bracket: &'static str| (bracket, format!("this `{bracket}` is still open"));
+    let here = |at: &'static str| (at, "here".to_string());
+    assert_eq!(labels_of("def f: Nat := g (n + 1\n"), [here(""), open("(")]);
+    assert_eq!(
+        labels_of("def f: Nat := g (h [(1), 2\n"),
+        [here(""), open("[")]
+    );
+    assert_eq!(
+        labels_of("def f: Nat :=\n  let y := g { a = 1\n  y\n"),
+        [here("y"), open("{")]
+    );
+    assert_eq!(labels_of("def f: Nat := g (a) +\n"), [here("")]);
+}
+
 /// A file whose first token is a column-0 `:=` is an error, and the
 /// declarations after it still parse (SW-1918, review F11).
 #[test]
