@@ -212,6 +212,12 @@ pub(crate) trait Check {
     fn literal(&self) -> Option<Rc<num_bigint::BigUint>> {
         None
     }
+
+    /// Whether it waits to look a field or function up on a value of the
+    /// type it needs: a dot call.
+    fn looks_up(&self) -> bool {
+        false
+    }
 }
 
 /// Whether `term` is the placeholder of a check whose term is a literal
@@ -987,10 +993,31 @@ pub(crate) fn literal_waits_for(
     before: usize,
     is: impl Fn(&Value) -> Result<bool>,
 ) -> Result<bool> {
+    waits_for(cx, before, |check| check.literal().is_some(), is)
+}
+
+/// Whether a dot call queued since the queue had `before` items waits for a
+/// type that `is` says yes to.
+pub(crate) fn dot_call_waits_for(
+    cx: &Ctx,
+    before: usize,
+    is: impl Fn(&Value) -> Result<bool>,
+) -> Result<bool> {
+    waits_for(cx, before, |check| check.looks_up(), is)
+}
+
+/// Whether one of the checks that are `wanted`, queued since the queue had
+/// `before` items, waits for a type that `is` says yes to.
+fn waits_for(
+    cx: &Ctx,
+    before: usize,
+    wanted: impl Fn(&dyn Check) -> bool,
+    is: impl Fn(&Value) -> Result<bool>,
+) -> Result<bool> {
     let q = &cx.e.attempt.queue;
     for i in before..q.len() {
         if !matches!(q.state(i), State::Done)
-            && q.check(i).literal().is_some()
+            && wanted(&*q.check(i))
             && let Some(needs) = q.waiting(i)
             && is(&needs)?
         {
