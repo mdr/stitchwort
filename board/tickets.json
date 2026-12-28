@@ -95861,7 +95861,7 @@
     {
       "id": 8993,
       "title": "Two identical thunks aren't equal: (() => three n) = (() => three n) fails byComputing, as the left one becomes a match on its argument and the right one doesn't",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95872,12 +95872,14 @@
       "body": "Found by SW-7972. With the left side's type written it checks. A service's proof meets it easily. The mend may move hashes.\n\nd16cb464b0, reviewed, waiting for its check. () => e is read with a parameter of type () where no type is expected, so it's the plain lambda. Seven library definitions lose a match on (). Model result (with 8994 and SW-7972's cache test): Opus, worked, 59 min (est. 60).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "d16cb464b0"
+      ]
     },
     {
       "id": 8994,
       "title": "A library lemma that a function from () is its own thunk, (() => run ()) = run, named by the mismatch message where that is all that differs",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95888,7 +95890,9 @@
       "body": "From SW-7972: Function.ext with a match proves it, and rewrite with it works both ways. The name is the orchestrator's provisional call.\n\n7ebeefe919, reviewed, waiting for its check: Function.thunkEta, found by the message through the library-only mark @[thunk.eta]. Both names are the orchestrator's provisional call.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "7ebeefe919"
+      ]
     },
     {
       "id": 8995,
