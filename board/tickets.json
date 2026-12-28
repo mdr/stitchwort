@@ -93034,7 +93034,7 @@
     {
       "id": 8840,
       "title": "In the editor an error in nested dot calls still doubles with each level: 7.7 M steps at 12 levels against 0.75 M in check",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93044,13 +93044,13 @@
       "epic": "diagnostics",
       "body": "From SW-8780, 27 Dec: with navigation on, a receiver that fails leaves pending_refs and pending_local_types, so its error isn't kept (undo.rs, left_only_warnings). References can be kept as warnings are; types may mention unknowns that the undo drops, so they'd be printed first. At 4 levels it costs a fifth more. Test: steps with check --index, and hover and go-to-definition on the failing line.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
       "id": 8841,
       "title": "An error in calls nested in lambdas, lf (xs.map (x => (..).length)), is very dear: 409,280 steps at 2 levels, no verdict in a minute at 4",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93058,9 +93058,9 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8780, 27 Dec: other retries fire there, lambda_late and propagate_failed.",
+      "body": "From SW-8780, 27 Dec: other retries fire there, lambda_late and propagate_failed.\n\nLane started 05:45 28 Dec with SW-8840 and SW-8901, Opus, est. 90 min",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -94152,7 +94152,7 @@
     {
       "id": 8901,
       "title": "Small finds of SW-8823: arms after one that ran out are never checked (no steps are left); a first arm that is wrong can fix the type of a match with no expected type, so the right arms are blamed",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -94162,7 +94162,7 @@
       "epic": "diagnostics",
       "body": "From SW-8823's lane, 27 Dec.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -94367,7 +94367,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8899, 28 Dec. The if case is handled there (both_branches.rs, mark_type_from_arm).",
+      "body": "From SW-8899, 28 Dec. The if case is handled there (both_branches.rs, mark_type_from_arm).\n\nSW-8922's lane had a first patch and probes before Overmind took it: scratchpad keep-8913 (untyped-lambda-arm.patch, k*.sw; k6.sw's b1 has a second form, in a let). Compare with lane/SW-8929.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
