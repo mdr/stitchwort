@@ -615,6 +615,32 @@ fn traces_why_a_rewrite_past_a_sealed_call_failed() {
     );
 }
 
+/// A `cases` that passes its limit in one case doesn't go on to the next, not
+/// even for its errors, as a `match` that ran out does: what it met there would
+/// decide which tries come after and which error is told (SW-8957).
+#[test]
+fn a_cases_past_its_limit_looks_at_no_further_case() {
+    let dir = std::env::temp_dir().join(format!("stitchwort-dear-case-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("a folder");
+    let file = dir.join("dear.sw");
+    let program = "import Std (List, Nat)\n\n\
+        def slow (n: Nat): Nat := match n with\n  | 0 => 0\n  | Succ k => slow k\n\n\
+        theorem dear (n: Nat) (xs: List Nat): \
+        (match xs with | [] => slow 40000 | [x, .._] => x) = n := cases xs\n";
+    std::fs::write(&file, program).expect("the program written");
+    let out = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+        .args(["check", FRESH])
+        .arg(&file)
+        .env("STITCHWORT_TRACE_CASES", "dear")
+        .env("STITCHWORT_CASES_STEPS", "1")
+        .fresh_output();
+    let _ = std::fs::remove_dir_all(&dir);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(stderr.contains("[E-CASES-BUDGET]"), "{stderr}");
+    assert!(stderr.contains("[cases] case 2 (xs = []): "), "{stderr}");
+    assert!(!stderr.contains("[cases] case 3 "), "{stderr}");
+}
+
 /// A chain `rewrite o0 then rewrite o1 then …` over `if`s inside one
 /// another, on different tests, that fails at its end makes as many searches
 /// as it has rules, times a constant: no level runs the rest of the chain a

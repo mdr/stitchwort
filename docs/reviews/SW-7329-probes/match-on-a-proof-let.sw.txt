@@ -1,0 +1,17 @@
+import Std (List, Nat, Option, Bool, Bag)
+
+def less (a b: Nat) [auto fits: b ≤ a]: Nat := a - b
+def keep (n: Nat) (h: [7].toBag.take 7 = (Bag.empty: Bag Nat)): Nat := n
+def same (a b: Nat) (h: a = b): Nat := a
+
+
+def f (xs: List Nat) (b: Bool): Nat :=
+  let m1 := if 1 < xs.length then xs.getLt 0 else xs.length
+  let m2 := m1 + xs.length
+  def w3 (x: Nat): Nat := x + 1
+  let a4 := match h: (if 1 < xs.length then xs.getLt 0 else m2) with
+    | 0 => same _ _ h
+    | Succ j => xs.length
+  match xs.minBy w3 with
+    | None => 0
+    | Some c => c + m2
