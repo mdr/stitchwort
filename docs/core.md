@@ -582,9 +582,10 @@ untrusted):
   (f.Request ps), ρ}`), `f.body` by cases, and the members `g ps xs = Effect.pfix
   (f.body ps) (g.request xs)`, admitted with one `define_group`. Each is an
   ordinary declaration the kernel checks as usual. A group mixing partial
-  and total members is `E-PARTIAL-MIXED`; the members must share their
-  fixed parameters and row, and calls must pass the fixed parameters on
-  (`E-PARTIAL-NONUNIFORM`). The private `Effect.Rec` is a row label only while
+  and total members is `E-PARTIAL-MIXED`, once the links that are only
+  guesses at a dot call are left out (`crates/elab/src/guessed_links.rs`);
+  the members must share their fixed parameters and row, and calls must pass
+  the fixed parameters on (`E-PARTIAL-NONUNIFORM`). The private `Effect.Rec` is a row label only while
   describing; a recursive call flowing where its requests can't be answered
   is `E-PARTIAL-ESCAPE`, or `E-PARTIAL-CALLBACK` as an argument.
 - Messages show an `Effect.Delay` as a row with `Partial`: `{IO, Partial} Nat`.

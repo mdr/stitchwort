@@ -2831,7 +2831,10 @@ def loop: Nat -> {Partial} Nat
   say), `e` stands for total rows only. A callback whose type has no row must
   finish.
 - Definitions that call each other must be all partial or all total
-  (`E-PARTIAL-MIXED`). A partial one is partial once it has the parameters
+  (`E-PARTIAL-MIXED`). Which ones do is known once their bodies are
+  checked: a dot call `tree.size` that might mean a partial `Box.size` until
+  then makes no cycle (`examples/accept/partial-mixed-dot-guess.sw`). A
+  partial one is partial once it has the parameters
   its arms or parameters name: `def mk (n: Nat): Nat -> {Partial} Nat :=
   …` is total, returning a partial function.
 - Inside its definition, a partial recursive function as a value can't be

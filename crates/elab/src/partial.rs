@@ -34,6 +34,7 @@ use std::rc::Rc;
 use stitchwort_core::ProofMark;
 
 use crate::check::quote_internal;
+use crate::guessed_links::Apart;
 use crate::kernel;
 use stitchwort_core::partial::Primitive;
 use stitchwort_core::registry::Builtin;
@@ -186,12 +187,14 @@ impl Elaborator {
     }
 
     /// A recursive group whose members are partial and total, which stage 1
-    /// refuses (docs/proposals/partial.md §9.3).
+    /// refuses (docs/proposals/partial.md §9.3). `guess` says that the cycle
+    /// may be only a guess at what a dot call means.
     pub(crate) fn mixed_partial(
         &self,
         members: &[(usize, &Decl, &[Decl])],
         ids: &[DefId],
         partial: &[bool],
+        guess: bool,
     ) -> Diagnostic {
         let named = |want: bool| -> Vec<String> {
             members
@@ -237,13 +240,13 @@ impl Elaborator {
                 );
             }
         }
-        // The cycle may be only a guess at what a dot call means: one that
-        // takes a total member back to a partial one.
+        // The guess that takes a total member back to a partial one.
         let items: Vec<usize> = members.iter().map(|m| m.0).collect();
         let is_partial =
             |item: usize| (items.iter().position(|&i| i == item)).is_some_and(|k| partial[k]);
-        if let Some(note) =
-            self.speculative_note_from(&items, |from, to| !is_partial(from) && is_partial(to))
+        if guess
+            && let Some(note) =
+                self.speculative_note_from(&items, |from, to| !is_partial(from) && is_partial(to))
         {
             d = d.with_note(note);
         }
@@ -255,14 +258,16 @@ impl Elaborator {
 
     /// Elaborates a recursive group of partial definitions, already
     /// declared as `ids` (pending), into the declarations listed at the top
-    /// of this file. The diagnostics, each with the item it's about.
+    /// of this file. The diagnostics, each with the item it's about. With
+    /// `apart`, as [`Self::bodies_and_equations`].
     pub(crate) fn partial_group(
         &mut self,
         members: &[(usize, &Decl, &[Decl])],
         ids: &[DefId],
+        apart: Option<&mut Apart>,
     ) -> Vec<(usize, Diagnostic)> {
         let first_item = members[0].0;
-        match self.describe_group(members, ids) {
+        match self.describe_group(members, ids, apart) {
             Ok(errors) => errors,
             Err(d) => vec![(first_item, d)],
         }
@@ -272,6 +277,7 @@ impl Elaborator {
         &mut self,
         members: &[(usize, &Decl, &[Decl])],
         ids: &[DefId],
+        apart: Option<&mut Apart>,
     ) -> Result<Vec<(usize, Diagnostic)>> {
         let g = &self.ev();
         // Tying a group needs the three primitives. Without them, either
@@ -575,6 +581,15 @@ impl Elaborator {
             self.scope.insert(&name, Global::Def(*id), span, false);
         }
         if !out.is_empty() {
+            return Ok(out);
+        }
+        if let Some(apart) = apart
+            && apart.meets(
+                bodies
+                    .iter()
+                    .chain(pending_helpers.iter().map(|(_, body)| body)),
+            )
+        {
             return Ok(out);
         }
         // Every reference to a member passes the fixed parameters on
