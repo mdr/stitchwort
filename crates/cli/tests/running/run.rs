@@ -1154,8 +1154,24 @@ fn a_signal_keeps_the_output_so_far(flags: &[&str], signal: nix::sys::signal::Si
 #[cfg(unix)]
 #[test]
 fn a_run_ignoring_a_signal_carries_on() {
+    carries_on_after_a_hangup("--machine");
+}
+
+/// So does one in Node, which doesn't ignore by itself what it was started
+/// ignoring: a terminal that closes sends it the signal too (SW-7543).
+#[cfg(unix)]
+#[test]
+fn a_js_run_ignoring_a_signal_carries_on() {
+    carries_on_after_a_hangup("--js");
+}
+
+/// Runs a program that waits for a line, with `runner` and ignoring
+/// `SIGHUP`, sends `SIGHUP` to its process group, then the line.
+#[cfg(unix)]
+fn carries_on_after_a_hangup(runner: &str) {
     use nix::sys::signal::Signal;
     use std::io::Write;
+    use std::os::unix::process::CommandExt;
     let path = source_file(
         "ignoring.sw",
         "import Std (IO, Text)\n\n\
@@ -1165,14 +1181,15 @@ fn a_run_ignoring_a_signal_carries_on() {
              | Some l => IO.print \"got ${l}\"\n    \
              | None => IO.print \"nothing\"\n",
     );
-    let mut command = common::cli_with("run", &["--machine"]);
+    let mut command = common::cli_with("run", &[runner]);
     command
         .args(["--cache-dir", CACHE])
         .arg(&path)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    crate::build::ignoring(&mut command, Some(Signal::SIGHUP));
+        .stderr(Stdio::piped())
+        .process_group(0);
+    crate::signals::ignoring(&mut command, Some(Signal::SIGHUP));
     let mut child = spawn(&mut command);
     let mut errors = BufReader::new(child.stderr.take().unwrap());
     let mut line = String::new();
@@ -1185,12 +1202,92 @@ fn a_run_ignoring_a_signal_carries_on() {
         );
     }
     let pid = nix::unistd::Pid::from_raw(child.id().try_into().unwrap());
-    nix::sys::signal::kill(pid, Signal::SIGHUP).expect("signal the run");
+    nix::sys::signal::killpg(pid, Signal::SIGHUP).expect("signal the run");
+    // Time for the signal to end a run that heeds it.
+    std::thread::sleep(Duration::from_millis(500));
     // A run that this ends may be gone before the line is written.
     let _ = child.stdin.take().unwrap().write_all(b"a line\n");
     let output = child.wait_with_output().expect("run stitchwort");
     assert_eq!(stdout(&output), "got a line\n", "{}", output.status);
     assert!(output.status.success(), "{}", output.status);
+}
+
+/// A `stitchwort` started in a process group of its own, killed with what it
+/// started when this is dropped.
+#[cfg(unix)]
+struct Group(Child);
+
+#[cfg(unix)]
+impl Group {
+    fn id(&self) -> nix::unistd::Pid {
+        nix::unistd::Pid::from_raw(self.0.id().try_into().unwrap())
+    }
+
+    /// Reads standard error up to the line `started`, which the program
+    /// writes itself.
+    fn wait_until_started(&mut self) {
+        let mut errors = BufReader::new(self.0.stderr.take().unwrap());
+        let mut line = String::new();
+        while line != "started\n" {
+            line.clear();
+            let read = errors.read_line(&mut line).unwrap();
+            assert_ne!(read, 0, "the run ended early");
+        }
+    }
+}
+
+#[cfg(unix)]
+impl Drop for Group {
+    fn drop(&mut self) {
+        // The child isn't waited for before this, so that the group's
+        // number is still its own.
+        let _ = nix::sys::signal::killpg(self.id(), nix::sys::signal::Signal::SIGKILL);
+        let _ = self.0.wait();
+    }
+}
+
+/// `run --js` killed with `SIGKILL`, which it can't act on, takes Node with
+/// it, though the program computes without a pause. Node has the other end
+/// of standard output, so that ends when Node does. (SW-7664: Node ran on
+/// for good.)
+#[cfg(unix)]
+#[test]
+fn node_ends_when_a_js_run_is_killed() {
+    use std::os::unix::process::CommandExt;
+    let path = source_file(
+        "killed.sw",
+        "import Std (IO, Nat)\n\n\
+         def spin: Nat -> Nat -> Nat\n  \
+           | 0, acc => acc\n  \
+           | Succ n, acc => spin n (acc + 1)\n\n\
+         def main(): {IO} () :=\n  \
+           IO.print \"before\"\n  \
+           IO.printError \"started\"\n  \
+           IO.print (Nat.toText (spin 100000000000 0))\n",
+    );
+    let mut run = Group(spawn(
+        common::cli_with("run", &["--js"])
+            .args(["--cache-dir", CACHE])
+            .arg(&path)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .process_group(0),
+    ));
+    run.wait_until_started();
+    let mut output = run.0.stdout.take().unwrap();
+    let (send, ended) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut said = String::new();
+        let _ = std::io::Read::read_to_string(&mut output, &mut said);
+        let _ = send.send(said);
+    });
+    nix::sys::signal::kill(run.id(), nix::sys::signal::Signal::SIGKILL).expect("kill the run");
+    // It takes milliseconds; the program would compute for an hour.
+    let said = ended
+        .recv_timeout(Duration::from_secs(60))
+        .expect("Node still runs a minute after `stitchwort` was killed");
+    assert_eq!(said, "before\n");
 }
 
 #[cfg(unix)]

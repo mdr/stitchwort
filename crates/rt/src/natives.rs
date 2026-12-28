@@ -60,7 +60,6 @@ impl TextNative {
                 | TextNative::TextGetOr
                 | TextNative::TextGetLt
                 | TextNative::TextSlice
-                | TextNative::TextConcat
         )
     }
 }
