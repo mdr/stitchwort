@@ -98,7 +98,7 @@ fn print_json(value: Value) {
 
 fn run(args: &Args) -> u8 {
     let (project, live) =
-        match super::trial_cmd::open(args.project, args.cache, "rename in", "rename Foo.bar baz") {
+        match super::trial_cmd::open(args.project, args.cache, super::PROJECT_ONLY) {
             Ok(opened) => opened,
             Err(messages) if messages.is_empty() => return REFUSED,
             Err(messages) => return refused(args, messages),

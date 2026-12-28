@@ -3602,7 +3602,7 @@ fn report_errors(session: &Session) {
         let width = waiting.iter().map(|w| w.name.len()).max().unwrap_or(0);
         const SHOWN: usize = 20;
         for w in waiting.iter().take(SHOWN) {
-            eprintln!("  {:width$}  needs {}", w.name, w.needs.describe());
+            eprintln!("  {:width$}  {}", w.name, w.in_words());
         }
         if waiting.len() > SHOWN {
             eprintln!("  and {} more", waiting.len() - SHOWN);
@@ -3745,10 +3745,27 @@ fn project_name(dir: &Path) -> String {
         .map_or("project".to_string(), |n| n.to_string_lossy().to_string())
 }
 
-/// The project for a command: the `--project` folder, or the nearest one
-/// at or above the current folder. `command` is what the note suggests for
-/// a single file (`check a single file`, `stitchwort check hello.sw`).
+/// The project for a command that also takes a single file by its path: the
+/// `--project` folder, or the nearest one at or above the current folder.
+/// If there is none, a note says how to give it a file: `what` is what the
+/// command does to one (`check`), and `example` how (`check hello.sw`).
 fn locate_project(flag: Option<&Path>, what: &str, example: &str) -> Option<Project> {
+    locate_project_or(flag, &by_its_path(what, example))
+}
+
+/// [`locate_project`]'s note.
+fn by_its_path(what: &str, example: &str) -> String {
+    format!("to {what} a single file, pass its path, as in `stitchwort {example}`")
+}
+
+/// The note for a command that takes no single file, and has no other that
+/// does the same for one.
+const PROJECT_ONLY: &str = "this command works on a project, not on a single file: run it in \
+                            the project's folder, or name the folder with `--project`";
+
+/// [`locate_project`] with the note to give if there is no project at or
+/// above the current folder: what works for a file outside one.
+fn locate_project_or(flag: Option<&Path>, note: &str) -> Option<Project> {
     let dir = match flag {
         Some(dir) => {
             if !dir.join("stitchwort.yaml").is_file() {
@@ -3764,9 +3781,7 @@ fn locate_project(flag: Option<&Path>, what: &str, example: &str) -> Option<Proj
                     "error: there's no stitchwort.yaml in {} or any folder above it",
                     cwd.display()
                 );
-                eprintln!(
-                    "  note: to {what} a single file, pass its path, as in `stitchwort {example}`"
-                );
+                eprintln!("  note: {note}");
                 return None;
             };
             dir
@@ -10262,7 +10277,7 @@ fn print_helpers(g: &stitchwort_core::Ev, owner: &str) {
 }
 
 fn keys_command(project: Option<&Path>, cache: &CacheArgs) -> ExitCode {
-    let Some(project) = locate_project(project, "explain keys of", "dev keys --project DIR") else {
+    let Some(project) = locate_project_or(project, PROJECT_ONLY) else {
         return ExitCode::FAILURE;
     };
     let mut session = new_session(false);

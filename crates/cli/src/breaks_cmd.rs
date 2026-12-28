@@ -565,8 +565,7 @@ pub(super) fn run(args: &Args) -> ExitCode {
         let (project, live) = match super::trial_cmd::load(
             args.project,
             args.cache,
-            "break lines in",
-            "dev breaks src",
+            &super::by_its_path("break lines in", "dev breaks --files hello.sw"),
         ) {
             Ok(loaded) => loaded,
             Err(messages) => return refused(args.json, messages.join("; ")),

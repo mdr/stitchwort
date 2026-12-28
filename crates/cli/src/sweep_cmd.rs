@@ -637,8 +637,7 @@ fn project_sweep(args: &Args, files: &[PathBuf]) -> ExitCode {
     let (project, mut live) = match super::trial_cmd::load(
         args.project,
         args.cache,
-        "sweep",
-        "sweep theorem-binders src",
+        &super::by_its_path("sweep", "sweep theorem-binders --files hello.sw"),
     ) {
         Ok(loaded) => loaded,
         Err(messages) => {

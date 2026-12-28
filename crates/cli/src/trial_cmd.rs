@@ -26,7 +26,7 @@ use stitchwort_driver::driver::Session;
 use stitchwort_driver::live::{Edit, LiveProject, Place, Progress, Promise, TrialOutcome};
 use stitchwort_syntax::{Severity, SourceMap};
 
-use super::{CacheArgs, STACK, locate_project, new_session, use_cache};
+use super::{CacheArgs, STACK, locate_project_or, new_session, use_cache};
 
 const CLEAN: u8 = 0;
 const PROBLEMS: u8 = 1;
@@ -109,14 +109,14 @@ fn refused(json: bool, mode: &str, messages: Vec<String>) -> ExitCode {
     ExitCode::from(REFUSED)
 }
 
-/// Checks the project fully.
+/// Checks the project fully. `note` says what works for a file outside a
+/// project (`super::locate_project_or`).
 pub(super) fn load(
     project_flag: Option<&Path>,
     cache: &CacheArgs,
-    what: &str,
-    example: &str,
+    note: &str,
 ) -> Result<(super::Project, LiveProject), Vec<String>> {
-    let Some(project) = locate_project(project_flag, what, example) else {
+    let Some(project) = locate_project_or(project_flag, note) else {
         return Err(Vec::new());
     };
     // The library's name index and the core from the cache, as `check`
@@ -143,10 +143,9 @@ pub(super) fn load(
 pub(super) fn open(
     project_flag: Option<&Path>,
     cache: &CacheArgs,
-    what: &str,
-    example: &str,
+    note: &str,
 ) -> Result<(super::Project, LiveProject), Vec<String>> {
-    let Some(project) = locate_project(project_flag, what, example) else {
+    let Some(project) = locate_project_or(project_flag, note) else {
         return Err(Vec::new());
     };
     super::use_index_cache(cache, &project.dir);
@@ -203,12 +202,7 @@ pub(super) fn trial_edits(args: &TrialArgs) -> ExitCode {
             vec!["give the edits file, or --std-dir for an edited library".to_string()],
         );
     };
-    let (project, mut live) = match load(
-        args.project,
-        args.cache,
-        "try edits on",
-        "trial-edits edits.json",
-    ) {
+    let (project, mut live) = match load(args.project, args.cache, super::PROJECT_ONLY) {
         Ok(loaded) => loaded,
         Err(messages) if messages.is_empty() => return ExitCode::from(REFUSED),
         Err(messages) => return refused(args.json, mode, messages),
@@ -709,6 +703,11 @@ fn namespaces_asked_for(
     Some(asked.into_iter().collect())
 }
 
+/// `hash`'s note where there is no project.
+const LONE_FILE: &str = "`stitchwort hash` takes the names of a project's declarations, not a \
+                         file: `stitchwort dev hashes hello.sw` prints the hashes of a single \
+                         file's, and `stitchwort hash --std` the library's";
+
 /// `hash NAME…` in a project, or all of it. Names are answered from their own
 /// namespaces and what those use: a declaration's hash is the same however
 /// much else is checked (`a_namespace_checked_alone_has_the_same_hashes`).
@@ -717,7 +716,7 @@ fn project_hashes(args: &HashArgs) -> Result<Asked, ExitCode> {
     // errors as `check` does, and fail with its status. Checking first
     // also keeps the hash load (which loads the whole library) out of
     // the way of a project that won't get that far.
-    let Some(project) = locate_project(args.project, "hash in", "hash Foo.bar") else {
+    let Some(project) = locate_project_or(args.project, LONE_FILE) else {
         return Err(ExitCode::FAILURE);
     };
     let mut session = new_session(false);
@@ -756,7 +755,7 @@ fn project_hashes(args: &HashArgs) -> Result<Asked, ExitCode> {
         return Ok(Asked::among(found, args.names));
     }
     super::discard(session);
-    match load(Some(&project.dir), args.cache, "hash in", "hash Foo.bar") {
+    match load(Some(&project.dir), args.cache, LONE_FILE) {
         Ok((_, live)) => Ok(Asked::among(live.declaration_hashes(), args.names)),
         Err(messages) => {
             for m in &messages {

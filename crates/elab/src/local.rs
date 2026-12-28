@@ -1045,20 +1045,16 @@ pub(crate) fn admission_failed(
     crate::lift::draft_note(d, MatchesLeft::default(), owner)
 }
 
-/// `d`, with a note if it mentions a local definition that isn't final
-/// while its owner `owner` is checked, because it calls something still
-/// being checked: such a definition doesn't compute there.
+/// `d`, with a note if a side it shows calls a local definition that isn't
+/// final while its owner `owner` is checked, because it calls something
+/// still being checked: such a definition doesn't compute there.
 pub(crate) fn unfinished(
     d: Diagnostic,
     waiting: &[(String, String)],
     owner: &stitchwort_syntax::ast::Name,
 ) -> Diagnostic {
-    let mentions = |name: &str| {
-        let shown = [format!("`{name}`"), format!("`{name} ")];
-        let has = |s: &str| shown.iter().any(|x| s.contains(x.as_str()));
-        has(&d.message) || d.labels.iter().any(|l| has(&l.message))
-    };
-    let Some((name, called)) = waiting.iter().find(|(n, _)| mentions(n)) else {
+    let shown = d.locals_shown();
+    let Some((name, called)) = waiting.iter().find(|(name, _)| shown.contains(name)) else {
         return match d.kind {
             Kind::LocalUnfinished => d.with_note(
                 "a top-level definition is finished before the one that calls it: write this \

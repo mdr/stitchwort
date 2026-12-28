@@ -217,6 +217,9 @@ pub(crate) struct Goals {
     /// Whether the printer has shown any unknown since a goal began to be
     /// printed ([`GoalData::has_unknown`]).
     unknown_shown: std::cell::Cell<bool>,
+    /// The local definitions whose calls the printer has shown since
+    /// [`Elaborator::naming_locals`] began to make an error.
+    locals_shown: std::cell::RefCell<Vec<String>>,
     /// Printed: one per span, the last checked there.
     found: Vec<Found>,
     /// The context asked for at a position ([`Elaborator::probe_context`]).
@@ -1597,6 +1600,29 @@ impl Elaborator {
         if let Ok(goals) = self.goals.try_borrow() {
             goals.unknown_shown.set(true);
         }
+    }
+
+    /// Notes that the printer showed a call of the local definition `name`.
+    pub(crate) fn note_local_shown(&self, name: &str) {
+        if let Ok(goals) = self.goals.try_borrow() {
+            let mut shown = goals.locals_shown.borrow_mut();
+            if !shown.iter().any(|n| n == name) {
+                shown.push(name.to_string());
+            }
+        }
+    }
+
+    /// The error that `make` words from the sides of a comparison, with the
+    /// local definitions whose calls it printed for that
+    /// ([`stitchwort_syntax::Detail::locals_shown`]).
+    pub(crate) fn naming_locals(&self, make: impl FnOnce() -> Diagnostic) -> Diagnostic {
+        let taken = || match self.goals.try_borrow() {
+            Ok(goals) => goals.locals_shown.take(),
+            Err(_) => Vec::new(),
+        };
+        taken();
+        let d = make();
+        d.with_locals_shown(taken())
     }
 
     /// Notes that a message showed metavariable `m`: if it is an error
