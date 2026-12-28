@@ -1,6 +1,7 @@
 # Reading back a field of a written-out record
 
-**Status:** proposal, 28 December 2026 (SW-8799, from SW-8789). Nothing is built. Programs were run
+**Status:** proposal, 28 December 2026 (SW-8799, from SW-8789). Option C and
+"Beside C" are built (SW-8915); the rest is as it was before that. Programs were run
 with batch 94's compiler; what was only read in the code says so.
 
 **Recommendation.** Don't change the read-back that proofs use. Let `match`'s late search, which
@@ -137,6 +138,14 @@ Right proofs stay refused, with a message that doesn't say why. The mend is smal
 `Readback::UnfoldedShown` gives the "computing the left side gives …" notes. Taking the field there,
 as in A, changes no proof and no hash, and the note says `f p.x`, which is what to write in the
 `match`. It is the same few lines as A, behind `mode.for_display()`.
+
+### As built (SW-8915)
+
+`late_retried` doesn't cover a failure that comes after the `match`: a type its arm gave
+(`match-taken-field-fails-after.sw`), the kernel's check, or the steps that are left. So the wider
+search runs only in the body of a theorem in no group with others, and a declaration that used it
+and fails is checked again from its body without it, with all its steps
+(`crates/elab/src/cases_followed.rs`). Inside a `def` only what SW-8789 finds is found.
 
 ## 5. Why not A, the root
 

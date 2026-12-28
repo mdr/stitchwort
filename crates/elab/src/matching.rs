@@ -37,6 +37,7 @@ use crate::trace::case_phase;
 use crate::{Row, check_tree_here};
 
 mod as_written;
+mod fields;
 mod laws_first;
 mod near;
 mod one_by_one;
@@ -2897,7 +2898,7 @@ fn generalised_read(
         Err(e) => return Err(e),
     };
     // Which variables' types were read as written, too large unfolded.
-    let (type_terms, shown): (Vec<Term>, Vec<bool>) = type_terms.into_iter().unzip();
+    let (mut type_terms, shown): (Vec<Term>, Vec<bool>) = type_terms.into_iter().unzip();
     let untouched: Vec<bool> = (0..base).map(|l| read_before.untouched(l)).collect();
     let (mut normals, unread, cut) = case_phase(&g, "generalise: compute the scrutinee", || {
         normals(cx, &exprs, &type_terms, &goal_term, base)
@@ -3043,6 +3044,32 @@ fn generalised_read(
                 }
             }
         }
+    }
+    if skip.is_none()
+        && let Some(found) = fields::found(
+            cx,
+            &exprs,
+            fields::Before {
+                normals: &normals,
+                type_terms: &type_terms,
+                goal_term: &goal_term,
+                kept: mixed.is_some(),
+                written: written.as_ref(),
+                untouched: &untouched,
+            },
+            goal,
+            base,
+        )?
+    {
+        written = None;
+        mixed = None;
+        fields::Found {
+            normals,
+            type_terms,
+            goal_term,
+            copied,
+            goal_folded,
+        } = found;
     }
     let not_found = if skip.is_none() {
         let found = not_found(

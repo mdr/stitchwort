@@ -1,0 +1,29 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/written-out-records-field-shown-taken.sw:23:13 ]
+    │
+ 17 │ ╭─▶     match k (dot p) with
+    ┆ ┆   
+ 19 │ ├─▶       | False => 6
+    │ │                        
+    │ ╰──────────────────────── this `match`
+    │ 
+ 23 │       | True => byComputing
+    │                 ─────┬─────  
+    │                      ╰─────── `(match f (dot p).from.x with …)` and `5` aren't equal
+    │     
+    │     Note 1: computing the left side gives `(match f p.x with …)`
+    │     
+    │     Note 2: the left side is stuck on `f`: it can't compute further until `f` is known; a `match` on `f` (or `cases f`) splits it
+    │     
+    │     Note 3: the `match` on `b.not` replaces it only where the goal shows it, as written or computed, not inside a call that is stuck: a record pattern that destructures the value, or a helper lemma taking the matched part as a variable, reaches the inner `match`
+    │     
+    │     Note 4: `byComputing` proves `a = b` only when both sides compute to the same value
+    │     
+    │     Note 5: the `match` inside `run` has generated equations, one for each way through it: `run.eq.true.true`, `run.eq.true.false`, each under the hypothesis its branch is taken under; `stitchwort doc run` lists them
+    │     
+    │     Note 6: `(match …)` is the `match` marked "this `match`" above, inside `run`: source has no name for it. To state a lemma about it, make it a local `def` there and write `run.name` (docs/syntax.md, "Proving things about a definition with an inner `match`", which also says when the same `match` written again is equal to it)
+────╯

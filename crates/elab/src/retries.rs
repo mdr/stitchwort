@@ -3,7 +3,7 @@
 //! docs/proposals/error-retry-cost.md).
 //!
 //! A retry is elaborating something again, after it failed or, for the
-//! last, came out in a form to improve. Thirty-two sites do:
+//! last, came out in a form to improve. Thirty-three sites do:
 //!
 //! | [`Site`] | The second attempt |
 //! |---|---|
@@ -35,6 +35,7 @@
 //! | `holes_by_arguments` | a call with an argument written `_`, each later argument compared with its parameter's type by the arguments of the two calls (`check::holes_by_arguments`, SW-8621) |
 //! | `cases_followed` | the whole body, once it has failed for good because a `cases` ran out, with each that did following the program from the start (`cases_followed.rs`, SW-8771) |
 //! | `no_early_looks` | a theorem from its body, once it has failed after an early look inside calls proved a `cases`, without such looks (`cases_followed.rs`, SW-8870) |
+//! | `no_fields_taken` | a theorem from its body, once it has failed after a `match` found its scrutinee by taking the fields of written-out records, without that search (`cases_followed.rs`, `matching/fields.rs`, SW-8915) |
 //! | `loop_moved` | a law that failed against a goal waiting for a loop moved whole into a larger row, against the goal with the move inside the loop (`moved_loop.rs`, SW-8873) |
 //! | `said_where` | the body as far as a `match` that the error is in an arm of, once it has failed for good, to say what the goal asks there; it always "fails" (`said_where.rs`, SW-8872) |
 //!
@@ -100,11 +101,12 @@ pub(crate) enum Site {
     HolesByArguments,
     CasesFollowed,
     NoEarlyLooks,
+    NoFieldsTaken,
     LoopMoved,
     SaidWhere,
 }
 
-const N: usize = 32;
+const N: usize = 33;
 
 const NAMES: [&str; N] = [
     "pure_first",
@@ -137,6 +139,7 @@ const NAMES: [&str; N] = [
     "holes_by_arguments",
     "cases_followed",
     "no_early_looks",
+    "no_fields_taken",
     "loop_moved",
     "said_where",
 ];
@@ -152,9 +155,16 @@ struct Counts {
 
 type Table = [Counts; N];
 
+const NONE: Counts = Counts {
+    fires: 0,
+    rescues: 0,
+    fails: 0,
+    ability: 0,
+};
+
 thread_local! {
     /// The retries of the declaration this thread is checking.
-    static DECL: RefCell<Table> = const { RefCell::new([Counts { fires: 0, rescues: 0, fails: 0, ability: 0 }; N]) };
+    static DECL: RefCell<Table> = const { RefCell::new([NONE; N]) };
     /// How many retries are running on this thread, for the trace's indent.
     static DEPTH: Cell<usize> = const { Cell::new(0) };
 }
@@ -235,6 +245,7 @@ impl Site {
             | Site::HolesByArguments
             | Site::CasesFollowed
             | Site::NoEarlyLooks
+            | Site::NoFieldsTaken
             | Site::LoopMoved
             | Site::SaidWhere => true,
         }
@@ -566,7 +577,7 @@ pub(crate) fn place(span: Option<Span>) -> String {
 /// A declaration is about to be checked: starts its counts afresh.
 pub(crate) fn begin_declaration() {
     if enabled() {
-        DECL.with(|d| *d.borrow_mut() = Table::default());
+        DECL.with(|d| *d.borrow_mut() = [NONE; N]);
     }
 }
 
@@ -576,7 +587,7 @@ pub(crate) fn end_declaration(label: impl FnOnce() -> String) {
     if !enabled() {
         return;
     }
-    let counts = DECL.with(|d| std::mem::take(&mut *d.borrow_mut()));
+    let counts = DECL.with(|d| d.replace([NONE; N]));
     if counts.iter().all(|c| c.fires == 0) {
         return;
     }

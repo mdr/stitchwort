@@ -6708,7 +6708,31 @@ fn visit(
             && is_call_field(spine)
             && is_folded(g, &value)
         {
-            let (_, call, fields) = folded_parts(g, *id, spine);
+            let (_, call, mut fields) = folded_parts(g, *id, spine);
+            // In a message, the fields that the call computes to are taken:
+            // `p.x`, not `{ from = p, to = p }.from.x`. Terms keep the longer
+            // form, which a proof may rely on (SW-8799).
+            if mode.for_display() {
+                let mut record = force(g, Value::Call(*id, call.clone(), Rc::default()))?;
+                let mut taken = 0;
+                while let Some(&(d, i)) = fields.get(taken)
+                    && let Value::Ctor(d2, 0, parts) = &record
+                    && *d2 == d
+                    && let Some(part) = parts.get(i).cloned()
+                {
+                    record = force(g, part)?;
+                    taken += 1;
+                }
+                if taken > 0 {
+                    fields.drain(..taken);
+                    let shapes = (fields.iter())
+                        .map(|&(d, i)| SpineShape::Proj(d, i))
+                        .collect();
+                    tasks.push(QuoteTask::Spine(SpineHead::Part, shapes));
+                    tasks.push(QuoteTask::Visit(level, record, depth));
+                    return Ok(());
+                }
+            }
             let shapes = fields
                 .iter()
                 .map(|&(d, i)| SpineShape::Proj(d, i))
