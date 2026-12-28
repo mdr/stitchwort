@@ -14,6 +14,13 @@
 //! the declarations made since the last change are the outgoing unit's.
 //! Those made since are the current unit's, untagged until the next change.
 //! That relies on nothing about the order ids are given out in.
+//!
+//! A unit can be apart ([`Owners::enter_apart`]): the time functions made
+//! while a library file is elaborated, of definitions from before it
+//! (`Elaborator::time_of`). They are no part of the file, so its check cache
+//! entry depends on them and doesn't hold them.
+
+use stitchwort_core::collections::HashSet;
 
 use super::table::Ids;
 
@@ -33,6 +40,9 @@ pub(crate) struct Owners {
     /// change of unit.
     defs: Vec<UnitId>,
     datas: Vec<UnitId>,
+    /// The units that are apart from the one they were made in. A unit's id
+    /// is never reused, so a rewind leaves it.
+    apart: HashSet<UnitId>,
 }
 
 /// Where [`Owners`] are, for a rewind.
@@ -75,6 +85,18 @@ impl Owners {
         let outer = self.current;
         self.begin(ids);
         outer
+    }
+
+    /// [`Owners::enter`], for a unit that is no part of the current one.
+    pub(crate) fn enter_apart(&mut self, ids: Ids) -> UnitId {
+        let outer = self.enter(ids);
+        self.apart.insert(self.current);
+        outer
+    }
+
+    /// Whether `unit` was begun by [`Owners::enter_apart`].
+    pub(crate) fn is_apart(&self, unit: UnitId) -> bool {
+        self.apart.contains(&unit)
     }
 
     /// Back to unit `outer` once the nested one is done, with `ids` the

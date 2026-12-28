@@ -1072,8 +1072,8 @@ fn random_salt() -> [u8; 16] {
 ///   ([`LibraryBundle::decode`]), so its `left_out` isn't used either.
 /// - **Any order:** its files replay with a hit each in any order that
 ///   loads a file's needs first (a program's files, then the rest), since
-///   no entry holds a time function another file could have made by then
-///   ([`with_time_functions_apart`]).
+///   no entry holds a time function of another file's definition, which
+///   its makers confirm ([`with_time_functions_apart`]).
 /// - **In parts:** so a host can fetch a program's files' entries before
 ///   the rest: the playground's `pkg/std.cache/` is the bundle's
 ///   [`index`](LibraryBundle::index) and a file per entry
@@ -1552,11 +1552,11 @@ fn library_bundle_with(
 /// canonical order, with each entry that holds another file's time function
 /// (`f.time`) rewritten to depend on it instead, so that the bundle's
 /// files replay in any order that loads a file's needs first: a program's
-/// files before the rest of the library, say. As written, `f.time` is in
-/// the entry of whichever file named it first; a reader that loads another
-/// file naming it before that one makes `f.time` itself, and the holder's
-/// entry would then miss in every such session, since a bundle is read
-/// only (`Elaborator::set_time_functions_apart`).
+/// files before the rest of the library, say. No library file's entry is
+/// written holding one (SW-9003), so none should be rewritten: this
+/// confirms it. A reader that made `f.time` itself would miss such an entry
+/// every time, since a bundle is read only
+/// (`Elaborator::set_time_functions_apart`).
 ///
 /// `load` loads the library in `session` as the bundle's maker did and
 /// says whether it loaded; `uncacheable` is how many files the maker

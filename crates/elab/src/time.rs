@@ -328,10 +328,13 @@ impl Elaborator {
                     }
                     _ => continue,
                 };
-                if let Some(key) = self.named_time_owner(&written)
-                    && !owners.contains(&key)
-                {
-                    owners.push(key);
+                let Some((id, failing, made)) = self.named_time_owner(&written) else {
+                    continue;
+                };
+                if made {
+                    self.asked_by_a_file(id, failing);
+                } else if !owners.contains(&(id, failing)) {
+                    owners.push((id, failing));
                 }
             }
         }
@@ -365,7 +368,7 @@ impl Elaborator {
     /// [`Self::make_time`] for a time function's full name: `f.time`, or
     /// `f.failTime`.
     pub fn make_time_named(&mut self, written: &str) -> std::result::Result<(), Diagnostic> {
-        let Some((id, failing)) = self.named_time_owner(written) else {
+        let Some((id, failing, false)) = self.named_time_owner(written) else {
             return Ok(());
         };
         self.time_of(id, failing, &mut Vec::new())
@@ -374,9 +377,9 @@ impl Elaborator {
     }
 
     /// The definition `written` names the time function of, if it names
-    /// one not made yet: `f.time` for a function `f` (a constant's `.time`
-    /// is a dot call on its value), or `f.failTime` (with `true`).
-    fn named_time_owner(&self, written: &str) -> Option<(DefId, bool)> {
+    /// one: `f.time` for a function `f` (a constant's `.time` is a dot call
+    /// on its value), or `f.failTime` (with `true`); then whether it is made.
+    fn named_time_owner(&self, written: &str) -> Option<(DefId, bool, bool)> {
         let (owner, failing) = match written.strip_suffix(FAIL_SUFFIX) {
             Some(owner) => (owner.strip_suffix('.')?, true),
             None => (written.strip_suffix(SUFFIX)?.strip_suffix('.')?, false),
@@ -389,10 +392,10 @@ impl Elaborator {
         else {
             return None;
         };
-        let missing = self.scope.get(&self.time_key(id, failing)).is_none();
+        let made = self.scope.get(&self.time_key(id, failing)).is_some();
         let def = self.kernel.def(id);
         let takes = def.arity() > 0 || is_function(def.ty());
-        (rest.is_empty() && missing && takes).then_some((id, failing))
+        (rest.is_empty() && takes).then_some((id, failing, made))
     }
 
     /// Makes the time function of `owner` (its `failTime` with `failing`)
@@ -447,8 +450,17 @@ impl Elaborator {
                 continue;
             }
             any = true;
+            let asked = |e: &Self| (e.session.library.as_ref()).map_or(0, |l| l.times_asked.len());
+            let before = asked(self);
             if let Err(why) = self.time_of(id, false, &mut Vec::new()) {
                 self.note_time_skip(id, false, why);
+            }
+            // Wanted only where nothing had made it: not what a library
+            // file's entry may say. A term that uses it mentions it.
+            if let Some(lib) = &mut self.session.library
+                && lib.elaborating_from.is_some_and(|from| id.0 < from)
+            {
+                lib.times_asked.truncate(before);
             }
         }
         any
@@ -826,16 +838,72 @@ impl Elaborator {
         Ok(Term::Case(level - 1 - var, data, branches.into()))
     }
 
+    /// Whether a library file is being elaborated that `owner` was there
+    /// before, asking for its time function itself (not for another time
+    /// function made apart). Kept for the file's entry, which depends on what
+    /// it asked for even where none of its terms mentions it: a session that
+    /// loads the entry then has the definitions that elaborating the file
+    /// gives.
+    fn asked_by_a_file(&mut self, owner: DefId, failing: bool) -> bool {
+        let owners = &self.session.owners;
+        let Some(lib) = &mut self.session.library else {
+            return false;
+        };
+        if lib.elaborating_from.is_none_or(|from| owner.0 >= from)
+            || owners.is_apart(owners.current())
+        {
+            return false;
+        }
+        if !lib.times_asked.contains(&(owner, failing)) {
+            lib.times_asked.push((owner, failing));
+        }
+        true
+    }
+
+    /// The time functions made that the library file being elaborated asked
+    /// for, of definitions from before it, by path: which were made already
+    /// decides the order they were asked for in.
+    pub(crate) fn times_asked(&self) -> Vec<DefId> {
+        let asked = (self.session.library.as_ref()).map_or(&[][..], |lib| &lib.times_asked);
+        let mut times: Vec<DefId> = (asked.iter())
+            .filter_map(|&(owner, failing)| {
+                match self.scope.stored(&self.time_key(owner, failing))?.0 {
+                    Global::Def(t) => Some(t),
+                    _ => None,
+                }
+            })
+            .collect();
+        times.sort_by(|&a, &b| self.kernel.def(a).path().cmp(self.kernel.def(b).path()));
+        times.dedup();
+        times
+    }
+
     fn time_of(
         &mut self,
         owner: DefId,
         failing: bool,
         making: &mut Vec<(DefId, bool)>,
     ) -> std::result::Result<DefId, Why> {
+        let apart = self.asked_by_a_file(owner, failing);
         if let Some(Global::Def(t)) =
             (self.scope.get(&self.time_key(owner, failing))).map(|(g, _)| g)
         {
             return Ok(t);
+        }
+        // Which library file asks first depends on what the session loaded,
+        // so the time function of a definition from before the file is no
+        // file's (`Owners::enter_apart`), and the entry of each file that
+        // asks depends on it. What it calls was there before it too, so one
+        // such unit is enough for all.
+        if apart {
+            let outer = self.session.owners.enter_apart(self.ids());
+            self.unit_changed();
+            let log = self.scope.log.take();
+            let made = self.time_of(owner, failing, making);
+            self.scope.log = log;
+            self.session.owners.leave(self.ids(), outer);
+            self.unit_changed();
+            return made;
         }
         // Declared in a unit replayed from the check cache: in scope again.
         if !failing && let Some(t) = self.declared_time(owner) {
@@ -4064,7 +4132,9 @@ fn number(n: u32) -> Term {
 /// `E-NO-TIME` if `name` is `f.time` for a definition it couldn't be made
 /// for ([`Elaborator::ensure_named_times`]).
 pub(crate) fn no_time(e: &Elaborator, name: &ast::Name) -> Option<Diagnostic> {
-    let (owner, failing) = e.named_time_owner(&name.text)?;
+    let (owner, failing, false) = e.named_time_owner(&name.text)? else {
+        return None;
+    };
     crate::reads::note_row(stitchwort_core::globals::HashKey::Def(owner));
     let why = (e.caches.time_skips.borrow())
         .get(&(owner, failing))?

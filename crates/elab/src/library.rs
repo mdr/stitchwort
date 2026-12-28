@@ -1682,6 +1682,13 @@ pub(crate) struct LibraryState {
     pub state: Vec<LoadState>,
     /// The files being loaded, outermost first.
     pub stack: Vec<usize>,
+    /// While a file is elaborated: how many definitions there were before
+    /// it, so those numbered lower aren't its own.
+    pub elaborating_from: Option<usize>,
+    /// The definitions from before the file whose time functions (`failTime`
+    /// if `true`) it asked for by name, or for those of its own, made by then
+    /// or not (`Elaborator::times_asked`).
+    pub times_asked: Vec<(DefId, bool)>,
     /// The files loaded so far, in order.
     pub order: Vec<usize>,
     /// Those of them that have errors. Their errors were given to whoever
@@ -1776,6 +1783,8 @@ impl Elaborator {
             index,
             state,
             stack: Vec::new(),
+            elaborating_from: None,
+            times_asked: Vec::new(),
             order: Vec::new(),
             failed: BTreeSet::new(),
             core: scope::CoreExtent {
@@ -2766,6 +2775,7 @@ impl Elaborator {
         }
         crate::library_wait::from_source();
         let before = cached.as_ref().map(|_| self.cache_before());
+        let defs_before = self.kernel.env.def_count();
         let lib = self
             .session
             .library
@@ -2773,6 +2783,8 @@ impl Elaborator {
             .expect("a library is installed");
         lib.state[f] = LoadState::Loading;
         lib.stack.push(f);
+        let outer_from = lib.elaborating_from.replace(defs_before);
+        let outer_asked = std::mem::take(&mut lib.times_asked);
         let saved = self.enter_nested_unit();
         self.scope.loading = Some(f);
         let name = format!("std/{}", file.path);
@@ -2808,6 +2820,7 @@ impl Elaborator {
             .as_mut()
             .expect("a library is installed");
         lib.stack.pop();
+        lib.elaborating_from = outer_from;
         lib.state[f] = LoadState::Loaded;
         lib.order.push(f);
         // A library file with an open goal (`?`) doesn't check either, nor
@@ -2830,6 +2843,9 @@ impl Elaborator {
             && !(self.options.library_lints && !diagnostics.is_empty());
         if let (Some(before), Some((unit, key))) = (before, &cached) {
             self.cache_after(f, before, clean, unit, key);
+        }
+        if let Some(lib) = &mut self.session.library {
+            lib.times_asked = outer_asked;
         }
         if !ok {
             if let Some(lib) = &mut self.session.library {

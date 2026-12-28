@@ -68,16 +68,18 @@
 //!   it is counted (`Stats::refused`) and the differential tests check
 //!   there are none (docs/proposals/check-cache-trust.md).
 //! - **Time functions** (`f.time`, `crate::time`) are made by the first
-//!   unit that names them, which need not be `f`'s, so which entry holds
-//!   one depends on what the writing session had loaded, and no key covers
-//!   that. Replay keeps one per definition: an entry that depends on one
-//!   not made yet has it made first (`make_time_dependencies`), and an
-//!   entry that holds one made already is a miss (`decode`). The unit is
-//!   then elaborated and its entry rewritten to depend on it, which loads
-//!   in every session. A read-only bundle can't be rewritten by its
-//!   readers, and nor are the namespace entries the playground ships, so
-//!   their makers rewrite those entries themselves
-//!   (`set_time_functions_apart`).
+//!   unit that names them, which need not be `f`'s. A library file's entry
+//!   holds only those of its own definitions: one of another file's is in
+//!   no entry (`Owners::enter_apart`), and the entry names it, so that it
+//!   is made first where it isn't yet (`make_time_dependencies`). So the
+//!   entry is the same whatever else the writing session had loaded
+//!   (SW-9003). A project namespace's entry holds the ones it was first to
+//!   name, which depends on what the writing session had loaded, and no key
+//!   covers that. Replay keeps one per definition: an entry that holds one
+//!   made already is a miss (`decode`), and the namespace is elaborated and
+//!   its entry rewritten to depend on it, which loads in every session. The
+//!   readers of the namespace entries the playground ships can't rewrite
+//!   them, so their maker does (`set_time_functions_apart`).
 //!
 //! This module only encodes and replays. Where entries are kept is the
 //! [`Store`] a host gives the elaborator (the CLI's is a directory).
@@ -122,7 +124,7 @@ use stitchwort_syntax::{Diagnostic, Label, Severity};
 
 /// The version of the entry format, part of every key: a change to what an
 /// entry holds or how it is written bumps it, and old entries are misses.
-pub const FORMAT: u32 = 65;
+pub const FORMAT: u32 = 66;
 
 const MAGIC: &[u8; 8] = b"SWCHECK\0";
 
@@ -735,13 +737,14 @@ impl Elaborator {
     /// is written, its entry is rewritten to depend on the time function,
     /// as every entry written since would.
     ///
-    /// For the session that makes entries their readers can't rewrite: a
-    /// bundle of the library (`LibraryBundle`), and the namespace entries
-    /// the playground ships for a project, whose reader checks the day
-    /// they open first. Which entry holds `f.time` depends on the order
-    /// the writing session loaded files in; a reader that loads them in
+    /// For the session that makes entries their readers can't rewrite: the
+    /// namespace entries the playground ships for a project, whose reader
+    /// checks the day they open first. (No library file's entry holds one
+    /// of another file's; the makers of a `LibraryBundle` confirm it with
+    /// this.) Which namespace's entry holds `f.time` depends on the order
+    /// the writing session checked them in; a reader that takes them in
     /// another order makes `f.time` before the holder's entry arrives, and
-    /// that entry then misses for good, since a bundle can't be rewritten
+    /// that entry then misses for good, since the reader can't rewrite it
     /// (docs/reviews/SW-5693-std-cache-split-sizing.md §5.3). With every
     /// such entry rewritten, none holds a time function that anything
     /// loaded before it could have made, so the entries replay in any
@@ -2306,6 +2309,8 @@ impl Elaborator {
             library: false,
             interface: self.interface_pass_of(ns),
             core: false,
+            apart: Rc::default(),
+            times: Vec::new(),
             digest: true,
             record: None,
         };
@@ -2468,10 +2473,48 @@ impl Elaborator {
 
 // ---- Writing --------------------------------------------------------------
 
+/// Which definitions are a unit's own: those made since `base`, but for the
+/// ones `apart` from it (`state::owners`: time functions of what was there
+/// before a library file, sorted), which its entry refers to as to any other
+/// unit's.
+#[derive(Clone, Default)]
+struct OwnDefs {
+    base: usize,
+    apart: Rc<[DefId]>,
+}
+
+impl OwnDefs {
+    /// All of them from `base` on.
+    fn since(base: usize) -> OwnDefs {
+        OwnDefs {
+            base,
+            apart: Rc::default(),
+        }
+    }
+
+    fn holds(&self, id: DefId) -> bool {
+        id.0 >= self.base && self.apart.binary_search(&id).is_err()
+    }
+
+    /// Them, in the order they were made.
+    fn ids(&self, g: &Ev) -> impl Iterator<Item = DefId> + Clone + use<> {
+        let own = self.clone();
+        (self.base..g.env.def_count())
+            .map(DefId)
+            .filter(move |&id| own.holds(id))
+    }
+
+    /// How many of them were made before `id`: an own one's place in the
+    /// entry.
+    fn before(&self, id: DefId) -> usize {
+        id.0 - self.base - self.apart.partition_point(|&a| a < id)
+    }
+}
+
 /// How an entry refers to declarations and files while it is written.
 struct Out<'g> {
     g: &'g Ev<'g>,
-    base_defs: usize,
+    own: OwnDefs,
     base_datas: usize,
     /// Declarations outside the entry, by their place in `deps`.
     ext_defs: HashMap<DefId, usize>,
@@ -2704,12 +2747,12 @@ impl std::fmt::Display for DigestShape {
 
 impl Refs for Out<'_> {
     fn def(&mut self, w: &mut Writer, id: DefId) {
-        if id.0 >= self.base_defs {
-            let k = id.0 - self.base_defs;
+        if self.own.holds(id) {
             let Some(stage) = &mut self.stage else {
-                w.uint((k as u64) << 1);
+                w.uint((self.own.before(id) as u64) << 1);
                 return;
             };
+            let k = id.0 - self.own.base;
             // In the digest, by path (C.2 rule 1): where it sits among the
             // unit's declarations is no part of what it is.
             if let Some(rec) = &mut stage.recording {
@@ -3257,6 +3300,12 @@ struct UnitOut {
     /// core's primitives and bind core built-ins. A library file's may hold
     /// float primitives.
     core: bool,
+    /// The definitions made while it was elaborated that are no part of it
+    /// ([`OwnDefs`]): only a library file has any.
+    apart: Rc<[DefId]>,
+    /// The time functions a library file's entry depends on whether or not
+    /// it mentions them (`Elaborator::times_asked`).
+    times: Vec<DefId>,
     /// Whether its entry's stamp holds its interface digest: not for an
     /// equations segment (`equations_entry`), whose digest no key reads.
     digest: bool,
@@ -3446,7 +3495,7 @@ fn keep_rechecked(store: &dyn Store, unit: &str, key: &Key, bytes: &[u8], hit: H
 /// root reaches through candidates' own records and rows. Plain: a sealed
 /// theorem that isn't an instance and keys no table row, whose place in
 /// checking order no other unit can see (P6).
-fn digest_plan(g: &Ev, base: usize, prep: &DigestPrep, rec: Option<Recording>) -> DigestPlan {
+fn digest_plan(g: &Ev, own: &OwnDefs, prep: &DigestPrep, rec: Option<Recording>) -> DigestPlan {
     let rec = rec.unwrap_or_default();
     let mut reached: HashSet<DefId> = HashSet::default();
     let mut stack: Vec<DefId> = (rec.roots.iter())
@@ -3472,8 +3521,8 @@ fn digest_plan(g: &Ev, base: usize, prep: &DigestPrep, rec: Option<Recording>) -
     let mut ordered_before = Vec::with_capacity(n + 1);
     for k in 0..n {
         ordered_before.push(order.len());
-        let id = DefId(base + k);
-        if private.contains(&id) {
+        let id = DefId(own.base + k);
+        if private.contains(&id) || !own.holds(id) {
             continue;
         }
         let def = g.def(id);
@@ -3568,7 +3617,14 @@ impl Elaborator {
         digest: bool,
     ) -> Result<Vec<u8>, String> {
         let index = self.library_index().expect("a library is installed");
-        let writes = self.write_set(&capture.transaction, |u| u > capture.after);
+        let owners = &self.session.owners;
+        let writes = self.write_set(&capture.transaction, |u| {
+            u > capture.after && !owners.is_apart(u)
+        });
+        let apart = (capture.before.defs..self.kernel.env.def_count())
+            .filter(|&id| owners.is_apart(owners.of_def(id)))
+            .map(DefId)
+            .collect();
         // The names: those that changed, then the new ones in the order
         // they were declared, then the members marked. (The journal's log
         // doesn't keep that order: `ScopeOp`.)
@@ -3609,6 +3665,8 @@ impl Elaborator {
             library: true,
             interface: false,
             core: false,
+            apart,
+            times: self.times_asked(),
             digest,
             record: None,
         };
@@ -3772,16 +3830,19 @@ impl Elaborator {
         // The recording pass finds what reaches each candidate and which
         // theorems key a row; with neither a candidate nor a sealed theorem
         // there is nothing to find.
-        let own = before.defs..g.env.def_count();
-        let recording =
-            if prep.candidates.is_empty() && !own.clone().any(|i| has_interface(g, DefId(i))) {
-                None
-            } else {
-                let pass = Some(DigestPass::Record(prep.clone()));
-                let parts = self.encode_pass(unit, before, writes, names, pre, &[], pass)?;
-                parts.recording
-            };
-        let plan = Rc::new(digest_plan(g, before.defs, &prep, recording));
+        let mut own = (before.defs..g.env.def_count()).map(DefId);
+        let recording = if prep.candidates.is_empty() && !own.any(|id| has_interface(g, id)) {
+            None
+        } else {
+            let pass = Some(DigestPass::Record(prep.clone()));
+            let parts = self.encode_pass(unit, before, writes, names, pre, &[], pass)?;
+            parts.recording
+        };
+        let own = OwnDefs {
+            base: before.defs,
+            apart: unit.apart.clone(),
+        };
+        let plan = Rc::new(digest_plan(g, &own, &prep, recording));
         let shape = DigestShape {
             private: plan.private.len(),
             plain: plan.plain,
@@ -3893,11 +3954,13 @@ impl Elaborator {
         let digest = pass.is_some();
         let g = &self.ev();
         let _op = g.machine.budget.operation(self.options.limits);
-        let (defs, datas) = (
-            before.defs..g.env.def_count(),
-            before.datas..g.env.data_count(),
-        );
-        for id in defs.clone().map(DefId) {
+        let own_defs = OwnDefs {
+            base: before.defs,
+            apart: unit.apart.clone(),
+        };
+        let defs = own_defs.ids(g);
+        let datas = before.datas..g.env.data_count();
+        for id in defs.clone() {
             let def = g.def(id);
             // Never a whole entry for a namespace with a theorem of its own
             // whose proof hasn't been checked: only an interface entry,
@@ -3940,7 +4003,12 @@ impl Elaborator {
         // about a native, which replay couldn't take back). The core binds
         // its own: a refused replay of it starts the session again
         // (`core_entry`).
-        let bound = bound_builtins(g, before.defs, before.datas);
+        let mut bound = bound_builtins(g, before.defs, before.datas);
+        for (kind, at, _) in &mut bound {
+            if *kind == 0 {
+                *at = own_defs.before(DefId(before.defs + *at));
+            }
+        }
         for &(_, _, b) in &bound {
             if !unit.core
                 && (b.home() != Home::Library || Native::ALL.iter().any(|n| n.builtin() == b))
@@ -3965,7 +4033,7 @@ impl Elaborator {
         let mut e = Encoding {
             out: Out {
                 g,
-                base_defs: before.defs,
+                own: own_defs.clone(),
                 base_datas: before.datas,
                 ext_defs: HashMap::default(),
                 ext_datas: HashMap::default(),
@@ -4087,7 +4155,7 @@ impl Elaborator {
         let plan = (e.out.stage.as_ref()).and_then(|s| s.plan.clone());
         let order: Vec<DefId> = match &plan {
             Some(plan) => plan.order.clone(),
-            None => defs.clone().map(DefId).collect(),
+            None => defs.clone().collect(),
         };
         // The theorems whose proofs go in part B, after everything else;
         // in an interface entry, those whose proofs weren't checked, and
@@ -4096,9 +4164,7 @@ impl Elaborator {
         let left_out = if digest {
             HashSet::default()
         } else if unit.interface {
-            (defs.clone().map(DefId))
-                .filter(|&id| g.def(id).unproved())
-                .collect()
+            (defs.clone()).filter(|&id| g.def(id).unproved()).collect()
         } else {
             stated_on_load(g, before.defs)
         };
@@ -4151,14 +4217,14 @@ impl Elaborator {
                 None if def.unproved() || primitive => &[],
                 None => unreachable!("a final definition has a group"),
             };
-            if group.iter().any(|m| m.0 < before.defs) {
+            if group.iter().any(|&m| !own_defs.holds(m)) {
                 return Err(format!("`{}`'s group is older", def.path()));
             }
             if !digest {
                 if !left_out.contains(&id) {
                     e.w.usize(group.len());
-                    for m in group.iter() {
-                        e.w.usize(m.0 - before.defs);
+                    for &m in group.iter() {
+                        e.w.usize(own_defs.before(m));
                     }
                 }
             } else if !sealed {
@@ -4259,10 +4325,9 @@ impl Elaborator {
             }
             // In the digest, counting only the definitions it keeps in
             // checking order (C.2 rule 3).
-            let defs_before = data.defs_before() - before.defs;
             e.w.usize(match &plan {
-                Some(plan) => plan.ordered_before[defs_before],
-                None => defs_before,
+                Some(plan) => plan.ordered_before[data.defs_before() - before.defs],
+                None => own_defs.before(DefId(data.defs_before())),
             });
             e.w.usize(data.datas_before() - before.datas);
             e.span(data.span());
@@ -4275,6 +4340,12 @@ impl Elaborator {
             e.w.u8(kind);
             e.w.usize(offset);
             e.str(b.name());
+        }
+        // The time functions asked for: replay needs them only in the
+        // header's dependencies, where these references put them.
+        e.w.usize(unit.times.len());
+        for &time in &unit.times {
+            e.def(time);
         }
 
         // The names: those that changed, then the new ones in the order
@@ -4493,7 +4564,7 @@ impl Elaborator {
             let (node_bytes, rest) = (e.terms.nodes.bytes.len(), std::mem::take(&mut e.w.bytes));
             e.terms.start_part();
             let proved = |id: &DefId| left_out.contains(id) && !g.def(*id).unproved();
-            for id in defs.clone().map(DefId).filter(proved) {
+            for id in defs.clone().filter(proved) {
                 let def = g.def(id);
                 e.term(def.body().expect("checked above"));
                 let group = def
@@ -4501,12 +4572,12 @@ impl Elaborator {
                     .as_ref()
                     .expect("a final definition has a group");
                 e.w.usize(group.len());
-                for m in group.iter() {
-                    e.w.usize(m.0 - before.defs);
+                for &m in group.iter() {
+                    e.w.usize(own_defs.before(m));
                 }
             }
             ProofPart {
-                theorems: (defs.clone().map(DefId)).filter(proved).count(),
+                theorems: defs.clone().filter(proved).count(),
                 node_count: e.terms.node_count() - node_count,
                 nodes: e.terms.nodes.bytes.split_off(node_bytes),
                 rest: std::mem::replace(&mut e.w.bytes, rest),
@@ -5292,9 +5363,16 @@ impl Elaborator {
         }
         let outer = self.session.owners.enter(self.ids());
         self.unit_changed();
+        // An operation of its own, as `decode`: its steps aren't those of
+        // the declaration an entry loads for. Outside any operation they
+        // would be left in the budget, and `--timings` would add them to
+        // each declaration after (SW-8951).
+        let limits = self.options.limits.at_least_default_resources();
+        let saved = self.kernel.machine.budget.start(limits);
         for (owner, failing) in missing {
             self.make_time_of(owner, failing);
         }
+        self.kernel.machine.budget.restore(saved);
         self.session.owners.leave(self.ids(), outer);
         self.unit_changed();
         true
@@ -5436,8 +5514,8 @@ impl Elaborator {
             def.hash = body.hash()?;
         }
         // A time function is made once for its definition, by whichever
-        // unit names it first, so an entry written where this one wasn't
-        // made yet holds it. Admitting it beside the one made since would
+        // unit names it first, so a namespace's entry written where this one
+        // wasn't made yet holds it. Admitting it beside the one made since would
         // give `f.time` two identities, and facts about one wouldn't apply
         // to the other: the unit is elaborated instead, and finds the one
         // that is here.
@@ -5516,6 +5594,10 @@ impl Elaborator {
         bound.sort();
         body.refs.n_defs = n_defs;
         body.refs.n_datas = n_datas;
+        // The time functions it asked for, dependencies as checked above.
+        for _ in 0..body.count()? {
+            body.def()?;
+        }
         let mut rest = read_tables(&mut body, library_files, early.len())?;
         // Part B: the proofs of the theorems read without one above, in
         // their order, each with its group; their nodes come after part A's.
