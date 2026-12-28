@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARTIAL] Error: a computation that might not finish can't run here
+   ╭─[ reject/partial-call-in-total-local.sw:8:30 ]
+   │
+ 8 │   def again (k: Nat): Nat := countdown k
+   │                              ─────┬─────  
+   │                                   ╰─────── `countdown` is `Partial`: it might not finish
+   │ 
+   │ Note: code whose type doesn't say `Partial` must finish, so it can't run anything that might not; if this is a function's body, add `Partial` to its type (`-> {Partial} …`); if it is a callback, the function taking it must allow a partial callback
+───╯
+[E-PARTIAL] Error: a computation that might not finish can't run here
+    ╭─[ reject/partial-call-in-total-local.sw:12:29 ]
+    │
+ 12 │   def half (k: Nat): Nat := odd k
+    │                             ──┬──  
+    │                               ╰──── `odd` is `Partial`: it might not finish
+    │ 
+    │ Note: code whose type doesn't say `Partial` must finish, so it can't run anything that might not; if this is a function's body, add `Partial` to its type (`-> {Partial} …`); if it is a callback, the function taking it must allow a partial callback
+────╯

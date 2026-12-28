@@ -1503,6 +1503,7 @@ pub(crate) fn modes(cx: &Ctx) -> Option<Modes> {
         repeat_arms: _,
         matches_shown: _,
         matches_waiting: _,
+        locals_waiting: _,
         char_patterns: _,
         byte_patterns: _,
         text_spans: _,

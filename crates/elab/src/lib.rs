@@ -191,6 +191,7 @@ pub use walk::{
 mod both_branches;
 mod ring;
 mod row_joins;
+mod row_moves;
 mod rows;
 mod run_lets;
 mod said_where;
@@ -3544,7 +3545,7 @@ impl Elaborator {
     /// must have the same parameters and universe, which the kernel checks
     /// once, for the whole group. The diagnostics, each with the item it's
     /// about.
-    fn data_group(
+    pub(crate) fn data_group(
         &mut self,
         members: &[(Option<usize>, &Decl)],
     ) -> Vec<(Option<usize>, Diagnostic)> {
@@ -4732,6 +4733,7 @@ impl Elaborator {
         self.attempt.branch_errors.borrow_mut().truncate(others);
         build::start_attempt(self);
         self.decl.known_arms.clear();
+        self.decl.locals_waiting.clear();
         self.decl.preadmitted.borrow().deferred.set(false);
     }
 
@@ -5226,7 +5228,9 @@ impl Elaborator {
                 Ok(_) | Err(_) if declining(self) => {}
                 Ok(_) | Err(_) if marks(self) => {}
                 Ok(p) => {
-                    let d = local::unfinished(d, &p.waiting, owner);
+                    let mut waiting = p.waiting;
+                    waiting.append(&mut self.decl.locals_waiting);
+                    let d = local::unfinished(d, &waiting, owner);
                     return Err(lift::draft_note(d, p.left, owner));
                 }
                 Err(early) => {

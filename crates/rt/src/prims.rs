@@ -875,10 +875,10 @@ fn byte_of(op: PrimOp, v: &Value) -> u8 {
 /// Why a `Bytes` native can't build its result ([`bytes_build_cost`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BytesRefused {
-    /// The result would be longer than a `Bytes` can hold
-    /// ([`crate::bytes::MAX_LEN`]): the run is out of resources, whatever
-    /// its step limit.
-    TooLong,
+    /// The result, of this many bytes, would be longer than a `Bytes` can
+    /// hold ([`crate::bytes::MAX_LEN`]): the run is out of resources,
+    /// whatever its step limit.
+    TooLong(u64),
     /// A `Byte` in the list isn't a number under 256. Its record's proof
     /// says it is, so that proof relies on an open goal (`?`) whose
     /// statement is false: the run stops as it does at any place only such
@@ -912,7 +912,7 @@ pub fn bytes_build_cost(
             }
             // Making the list was charged a step a cell.
             return if too_long(len) {
-                Err(BytesRefused::TooLong)
+                Err(BytesRefused::TooLong(len))
             } else {
                 Ok(0)
             };
@@ -925,7 +925,7 @@ pub fn bytes_build_cost(
         _ => return Ok(0),
     };
     if too_long(len) {
-        Err(BytesRefused::TooLong)
+        Err(BytesRefused::TooLong(len))
     } else if by_size {
         Ok(len.div_ceil(8))
     } else {
@@ -1357,6 +1357,17 @@ pub fn replicate_cost(count: &Value) -> u64 {
     match count {
         Value::Nat(n) => *n,
         _ => u64::MAX,
+    }
+}
+
+/// Why a run that may take `limit` steps in all is out of them at an
+/// `Array.replicate` charged `cost` ([`replicate_cost`]): the array's length,
+/// if its making alone takes more, whatever ran before.
+pub fn replicate_refused(cost: u64, limit: u64) -> ResourceError {
+    if cost > limit {
+        ResourceError::ArrayTooLong(Some(cost).filter(|&elements| elements != u64::MAX))
+    } else {
+        ResourceError::Work
     }
 }
 

@@ -1,0 +1,19 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MUTUAL-KIND] Error: `Crate` and `Crate.size` refer to each other, but data types and definitions can't be defined together
+    ╭─[ reject/type-guess-real.sw:7:6 ]
+    │
+  7 │ type Crate =
+    │      ──┬──  
+    │        ╰──── `Crate` is defined here
+    │ 
+ 11 │ def Crate.size: Crate → Nat
+    │     ─────┬────  
+    │          ╰────── `Crate.size` is defined here
+    │ 
+    │ Note 1: `Crate` uses `Crate.size`, which uses `Crate`
+    │ 
+    │ Note 2: a data type's constructors can't use a definition that's being defined with it, and a definition can't use a data type before its constructors are finished
+────╯

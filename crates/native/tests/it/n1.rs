@@ -256,8 +256,8 @@ fn arithmetic_agrees_at_the_edges_of_a_word() {
 
 /// `Text.repeat` and `Array.replicate` with a count that would need more
 /// memory than exists end in native code as on the machine, before the
-/// result is built, called directly or as function values: the text as too
-/// long, the array (and an empty text's copies) as out of steps. Small
+/// result is built, called directly or as function values: the text and the
+/// array as too long, an empty text's copies as out of steps. Small
 /// counts still agree.
 #[test]
 fn a_huge_repeat_or_replicate_runs_out_of_steps_natively() {
@@ -281,6 +281,7 @@ fn a_huge_repeat_or_replicate_runs_out_of_steps_natively() {
     ] {
         let characters = count.parse().ok().filter(|&n| n != u64::MAX);
         let too_long = RunError::Resource(ResourceError::TextTooLong(characters)).to_string();
+        let array_too_long = RunError::Resource(ResourceError::ArrayTooLong(characters));
         let out_of_steps = "out of steps".to_string();
         let bodies = [
             (
@@ -289,13 +290,13 @@ fn a_huge_repeat_or_replicate_runs_out_of_steps_natively() {
             ),
             (
                 format!("  IO.print (Nat.toText (Text.length (Text.repeat \"\" {count})))"),
-                out_of_steps.clone(),
+                out_of_steps,
             ),
             (
                 format!(
                     "  IO.print (Nat.toText (Array.size (Array.replicate (count := {count}) \"a\")))"
                 ),
-                out_of_steps,
+                array_too_long.to_string(),
             ),
             (
                 format!(

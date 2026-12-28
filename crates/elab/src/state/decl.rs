@@ -513,6 +513,12 @@ pub(crate) struct Decl {
     /// with what a message about it says of that (`lift::waits_for`). Kept
     /// between declarations as [`Self::matches_shown`] is.
     pub(crate) matches_waiting: Vec<(DefId, String)>,
+    /// The local definitions that the last attempt at the body lifted to be
+    /// defined together with it, since they call it or one defined with it:
+    /// each by its name, with that of what it calls, as
+    /// `local::Preadmission::waiting` has those of an attempt that failed
+    /// before it lifted any. For messages. Emptied as an attempt starts.
+    pub(crate) locals_waiting: Vec<(String, String)>,
     /// The characters whose patterns became number patterns (by span), so
     /// a missing case can be reported as characters. Cleared with the rest of
     /// the declaration's state ([`Decl::reset`]).
@@ -790,6 +796,7 @@ impl Decl {
             stuck_on_goal: _,
             matches_shown: _,
             matches_waiting: _,
+            locals_waiting,
             sides_capture,
             arm_reach,
             failed_arms,
@@ -910,6 +917,7 @@ impl Decl {
             known_arms,
         } = self;
         let fields = [
+            ("locals_waiting", locals_waiting.is_empty()),
             ("sides_capture", sides_capture.borrow().is_empty()),
             ("arm_reach", arm_reach.borrow().is_empty()),
             ("failed_arms", failed_arms.borrow().is_empty()),
