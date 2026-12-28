@@ -176,7 +176,7 @@ def BiMap.insertNew [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (
 
 --| What `insertNewWalks` returning `Some` says: both walks gave maps, the key and the value were free, and
 --| the maps are the old ones with the pair inserted.
-@[allow "conjunction-record"] -- a record type for these facts reads `result.forward`, and a `type` declaration is not inside `BiMap`'s home (`E-ABSTRACT`), so only a conjunction can state them here
+@[allow "conjunction-record"] -- a record type for these facts is to come (SW-6842)
 theorem BiMap.insertNewWalksSome ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key: k) (value: v)
     (a: Option (Map k v)) (b: Option (Map v k))
     (ek: m.forward.insertNew key value = a)
@@ -487,7 +487,7 @@ theorem BiMap.containsValueFalseOfNone ∀ [auto ordKey: Ord k] [auto ordValue: 
     | True => Void.impossible ((BiMap.containsValueReads m value).forward ck missing)
 
 --| After a successful `insertNew`, the key and the value were free and the maps are the old ones with the pair inserted.
-@[allow "conjunction-record"] -- a record type for these facts reads `result.forward`, and a `type` declaration is not inside `BiMap`'s home (`E-ABSTRACT`), so only a conjunction can state them here
+@[allow "conjunction-record"] -- a record type for these facts is to come (SW-6842)
 theorem BiMap.insertNewSome ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key: k)
     (value: v) (result: BiMap k v)
     (inserted: m.insertNew key value = Some result):

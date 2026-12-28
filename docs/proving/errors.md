@@ -213,7 +213,9 @@ Each was run on the example named; the output is quoted, shortened.
 ## What `auto` can't decide
 
 - **`E-AUTO-NONE`, `E-AUTO-FALSE`, `E-AUTO-STUCK`**: no decision procedure
-  (or one not yet checked, `examples/reject/auto-waiting.sw`); the
+  (or one not yet checked, `examples/reject/auto-waiting.sw`), or, for a type
+  of data, no variable in scope that has it
+  (`examples/reject/auto-value-not-in-scope.sw`); the
   proposition is false (`examples/reject/auto-membership-absent.sw`); it's
   stuck on a value not known here:
 

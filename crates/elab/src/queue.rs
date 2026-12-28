@@ -51,7 +51,8 @@
 //!   call it is on; its own type, which its
 //!   alternatives fix, is pending meanwhile ([`Check::settles_type`]); still
 //!   waiting at the end, it reports the unknown as finishing would
-//!   ([`Check::stuck_error`]);
+//!   ([`Check::stuck_error`]), unless the last check of the body can take
+//!   what its alternatives say (`last_check.rs`);
 //! - a `rewrite`, `cases`, `arithmetic` or `algebra` that failed while its goal
 //!   held an unknown the declaration will still settle ([`search_pending`]:
 //!   the queue's, and the unknown of an obligation not proved yet, such as
@@ -129,7 +130,7 @@ use std::rc::Rc;
 
 use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_core::globals::PlaceholderText;
-use stitchwort_core::value::{Elim, Head, apply_icit, force};
+use stitchwort_core::value::{Elim, Head, apply_icit, force, force_solved};
 use stitchwort_core::{Ev, Term, Value};
 use stitchwort_syntax::ast::Expr;
 use stitchwort_syntax::{Diagnostic, Unavoidable};
@@ -1196,18 +1197,28 @@ pub(crate) type Tactic = fn(&mut Ctx, &Expr, &Value) -> Result<Term>;
 /// search can't see through the unknown, and can't wait in the middle. A
 /// search that succeeds proves the statement whatever it found, so only
 /// failure needs to wait. Otherwise its result or error is as before.
+///
+/// A goal made before an unknown in it was solved is computed again where
+/// the definition doesn't check without ([`again_afresh`]).
 pub(crate) fn tactic_or_wait(
     cx: &mut Ctx,
     expr: &Expr,
     expected: &Value,
     run: Tactic,
 ) -> Result<Term> {
+    // The goal of `t` in `rewrite r then t` is made from the `rewrite`'s, so
+    // the outer tactic's second run is `t`'s too. One each would double the
+    // work of a failing chain at every level.
+    let in_then = cx.e.decl.then_body.get() == Some(expr.span());
     let before = crate::undo::Snapshot::take(cx);
-    match run(cx, expr, expected) {
+    match run_tactic(cx, expr, expected, run) {
         Err(e) if !crate::undo::fatal(&e) => {
             let said = before.restore_saying(cx);
             let Some(m) = search_pending_in(cx, expected)? else {
-                return Err(said.again_with(cx, e));
+                return match !in_then && stuck_on_solved(cx, expected)? {
+                    true => again_afresh(cx, expr, expected, run, said, e),
+                    false => Err(said.again_with(cx, e)),
+                };
             };
             let check = WaitingTactic {
                 expr: expr.clone(),
@@ -1219,6 +1230,163 @@ pub(crate) fn tactic_or_wait(
         }
         result => result,
     }
+}
+
+/// `run` on `goal`, noting the tactic after `expr`'s `then`, if it has one.
+fn run_tactic(cx: &mut Ctx, expr: &Expr, goal: &Value, run: Tactic) -> Result<Term> {
+    let mut body = match expr {
+        Expr::Rewrite { body, .. } | Expr::Cases { body, .. } => body.as_deref(),
+        Expr::Walk(walk) => walk.body.as_ref(),
+        Expr::Facts(facts) => facts.body.as_ref(),
+        _ => None,
+    };
+    while let Some(Expr::Bracketed(inner, _)) = body {
+        body = Some(inner);
+    }
+    let outer = cx.e.decl.then_body.replace(body.map(Expr::span));
+    let result = run(cx, expr, goal);
+    cx.e.decl.then_body.set(outer);
+    result
+}
+
+/// The most steps a second run may take: those of one try of a `cases`.
+const AFRESH_STEPS: u64 = 20_000_000;
+
+/// `run` once more, after it failed on `goal` with `first`, on the goal
+/// computed again: a call in it was stuck on an unknown solved since
+/// ([`stuck_on_solved`]). In `pickBoth x (Both byComputing algebra)`,
+/// `byComputing` solves `b`, and `algebra` read `pick True x` in the goal it
+/// was given as a call that is stuck.
+///
+/// Only in the second check of a body that failed ([`crate::further`]), and
+/// after the goal as it is: a rule about `pick b x` is found only where that
+/// is stuck still, and what found a proof keeps it. Not inside another such
+/// run, so that tactics inside each other don't double the work.
+#[cold]
+#[inline(never)]
+fn again_afresh(
+    cx: &mut Ctx,
+    expr: &Expr,
+    goal: &Value,
+    run: Tactic,
+    said: crate::undo::Said,
+    first: Diagnostic,
+) -> Result<Term> {
+    if cx.e.decl.running_afresh.get() {
+        return Err(said.again_with(cx, first));
+    }
+    let span = expr.span();
+    let total = crate::known_arms::steps(cx.e);
+    let Some(mut allowed) = cx.e.decl.further.allowed(span, total, AFRESH_STEPS) else {
+        return Err(said.again_with(cx, first));
+    };
+    let before = crate::undo::Snapshot::take(cx);
+    let _noted = crate::progress::retrying(cx.e, &first);
+    let fired = crate::retries::fire(crate::retries::Site::TacticAfresh, Some(span), &first);
+    let g = cx.g();
+    let budget = &g.machine.budget;
+    let start = budget.total_work();
+    cx.e.decl.running_afresh.set(true);
+    let result = budget.limited(&mut allowed, || {
+        let goal = cx.eval(&cx.quote_folded(goal)?)?;
+        run_tactic(cx, expr, &goal, run)
+    });
+    cx.e.decl.running_afresh.set(false);
+    let took = budget.total_work() - start;
+    let result = match result {
+        Ok(Some(term)) => Ok(term),
+        Err(e) if crate::undo::fatal(&e) && !crate::undo::recoverable(cx, &e) => Err(e),
+        failed => {
+            crate::undo::recovered(cx);
+            let again = before.restore_saying(cx);
+            Err(match failed {
+                Err(e) if !e.is_resource() => {
+                    cx.e.decl.further.says_more(span);
+                    again.again_with(cx, e)
+                }
+                Err(_) => said.again_with(cx, first),
+                Ok(_) => {
+                    cx.e.decl.further.ran_out();
+                    said.again_with(cx, first)
+                }
+            })
+        }
+    };
+    let result = fired.finish(result);
+    (cx.e.decl.further).tried(span, result.is_ok(), took);
+    result
+}
+
+/// How many parts of a goal [`stuck_on_solved`] looks at.
+const STUCK_LOOK: usize = 256;
+
+/// Whether a part of `goal` may be a call stuck on an unknown that has been
+/// solved since, so that computing the goal again would get further: a
+/// definition's call that couldn't take its step, with an unknown for an
+/// argument whose solution a `match` could go on with (not a type, a
+/// function or a variable). Only a look: nothing is unfolded, a function's
+/// body isn't gone into, and past [`STUCK_LOOK`] parts the answer is no.
+fn stuck_on_solved(cx: &Ctx, goal: &Value) -> Result<bool> {
+    if cx.metas().meta_trail.borrow().is_empty() {
+        return Ok(false);
+    }
+    let g = cx.g();
+    let mut parts = vec![goal.clone()];
+    for _ in 0..STUCK_LOOK {
+        let Some(part) = parts.pop() else {
+            return Ok(false);
+        };
+        match force_solved(&g, part)? {
+            Value::NatAdd(_, base) => parts.push((*base).clone()),
+            Value::Data(_, args) => parts.extend(args.iter().cloned()),
+            Value::Ctor(_, _, fields) => parts.extend(fields.iter().cloned()),
+            Value::Eq(_, l, r) => parts.extend([(*l).clone(), (*r).clone()]),
+            Value::Call(_, spine, _) => parts.extend(arguments(&spine)),
+            Value::Neutral(head, spine) => {
+                if let Head::Def(id) = head
+                    && !stitchwort_core::value::sealed(&g, id)
+                {
+                    for arg in arguments(&spine) {
+                        if goes_on_since(cx, arg)? {
+                            return Ok(true);
+                        }
+                    }
+                }
+                parts.extend(arguments(&spine));
+            }
+            _ => {}
+        }
+    }
+    Ok(false)
+}
+
+/// The arguments among `spine`'s eliminations.
+fn arguments(spine: &[Elim]) -> impl Iterator<Item = Value> + '_ {
+    spine.iter().filter_map(|elim| match elim {
+        Elim::App(arg, _) => Some(arg.clone()),
+        _ => None,
+    })
+}
+
+/// Whether `arg`, an argument, is an unknown solved with a value that a
+/// `match` stuck on it may go on with, or `k +` one.
+fn goes_on_since(cx: &Ctx, arg: Value) -> Result<bool> {
+    let arg = match arg {
+        Value::NatAdd(_, base) => (*base).clone(),
+        arg => arg,
+    };
+    if !matches!(&arg, Value::Neutral(Head::Meta(_), _)) {
+        return Ok(false);
+    }
+    Ok(matches!(
+        force_solved(&cx.g(), arg)?,
+        Value::Ctor(..)
+            | Value::Nat(_)
+            | Value::NatAdd(..)
+            | Value::Chars(_)
+            | Value::Call(..)
+            | Value::Neutral(Head::Def(_), _)
+    ))
 }
 
 /// A tactic waiting for an unknown in its goal ([`tactic_or_wait`]): its
@@ -1238,7 +1406,7 @@ impl Check for WaitingTactic {
         // stuck on the unknown computes now.
         let expected = cx.eval(&cx.quote_folded(&self.expected)?)?;
         let before = crate::undo::Snapshot::take(cx);
-        match (self.run)(cx, &self.expr, &expected) {
+        match run_tactic(cx, &self.expr, &expected, self.run) {
             Ok(term) => Ok(Resumed::Done(term)),
             Err(e) if !crate::undo::fatal(&e) => {
                 let said = before.restore_saying(cx);

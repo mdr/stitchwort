@@ -1046,13 +1046,7 @@ pub(crate) fn draft_note(
         return d;
     }
     let owner = &owner.text;
-    let calls = left.waiting.first().map(|(_, called)| {
-        format!(
-            "it {} and doesn't compute while `{owner}` is checked: a fact about it needs \
-             `{owner}` finished, as a top-level theorem",
-            crate::local::calls(called, owner)
-        )
-    });
+    let calls = (left.waiting.first()).map(|(_, called)| waits_for(called, owner));
     let unfinished = "it wasn't finished when the body failed (its type, or something in it, \
                       was still to be worked out): writing its type, as in \
                       `let f: Nat → Nat := match …`, may help";
@@ -1068,6 +1062,17 @@ pub(crate) fn draft_note(
     d.with_note(format!(
         "`(match …)` is a `match` in this declaration's body; {why}"
     ))
+}
+
+/// Why a `match` in the body of `owner` that calls `called`, which is
+/// `owner` or defined together with it, doesn't compute there, and what to
+/// do about it.
+fn waits_for(called: &str, owner: &str) -> String {
+    format!(
+        "it {} and doesn't compute while `{owner}` is checked: a fact about it needs \
+         `{owner}` finished, as a top-level theorem",
+        crate::local::calls(called, owner)
+    )
 }
 
 /// What to write where a `match` was needed before it was finished, when
@@ -2371,10 +2376,10 @@ impl Elaborator {
                 }
             }
             let ids: HashSet<DefId> = members.iter().map(|(_, id)| *id).collect();
-            let pending = bodies.iter().any(|(_, body)| {
-                defs(body).any(|d| {
-                    !ids.contains(&d)
-                        && (joined_ids.contains(&d) || self.kernel.def(d).state() == State::Pending)
+            let pending = bodies.iter().find_map(|(_, body)| {
+                defs(body).find(|d| {
+                    !ids.contains(d)
+                        && (joined_ids.contains(d) || self.kernel.def(*d).state() == State::Pending)
                 })
             });
             for &(i, id) in &members {
@@ -2388,7 +2393,13 @@ impl Elaborator {
                         .collect(),
                 });
             }
-            if join && pending {
+            if join && let Some(called) = pending {
+                let why = waits_for(
+                    &self.name_waited_for(called, owner),
+                    &self.relative_to_root(owner),
+                );
+                let matches = (members.iter()).filter(|(i, _)| drafts[*i].local.is_none());
+                (self.decl.matches_waiting).extend(matches.map(|(_, id)| (*id, why.clone())));
                 joined_ids.extend(ids);
                 joined.extend(bodies);
             } else {
@@ -4219,6 +4230,13 @@ impl Elaborator {
                 at.file == whole.file && whole.start <= at.start && at.end <= whole.end
             })
         };
+        // Those of them whose `match` calls the definition it is in, with
+        // why it doesn't compute there: a local `def` wouldn't either.
+        let mut waiting: Vec<(String, &str)> = Vec::new();
+        let waits = |id: DefId| {
+            let found = self.decl.matches_waiting.iter().find(|(w, _)| *w == id);
+            found.map(|(_, why)| why.as_str())
+        };
         // How many different generated helpers the message mentions inline:
         // each prints as `(match …)`, so two of them look like one.
         let mut inline_helpers = 0;
@@ -4241,6 +4259,7 @@ impl Elaborator {
                     if in_library(id) {
                         library.push(owner.to_string());
                     }
+                    waiting.extend(waits(id).map(|why| (owner.to_string(), why)));
                 }
                 d = mark_match(d, span, &mut marked);
                 continue;
@@ -4279,6 +4298,7 @@ impl Elaborator {
                 if in_library(id) {
                     library.push(owner.to_string());
                 }
+                waiting.extend(waits(id).map(|why| (owner.to_string(), why)));
             }
             let reword = |s: &str| {
                 s.replace(&quoted, "this `match`")
@@ -4333,6 +4353,14 @@ impl Elaborator {
                  source has no name for it. Prove this from the library's theorems about {them} \
                  (`stitchwort search {}` finds some), rather than by computing into the definition",
                 library[0]
+            ));
+        }
+        waiting.retain(|(owner, _)| owners.contains(owner));
+        owners.retain(|owner| waiting.iter().all(|(w, _)| w != owner));
+        for (owner, why) in waiting {
+            d = d.with_note(format!(
+                "`(match …)` is the `match` marked \"this `match`\" above, inside `{owner}`: \
+                 {why} (about `{owner}.name`, once the `match` is a local `def` there)"
             ));
         }
         if !owners.is_empty() {

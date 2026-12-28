@@ -471,6 +471,17 @@ pub(crate) struct Decl {
     /// seal them, since they are that type's or ability's own, known by
     /// its declaration (`abstract_types.rs`).
     pub(crate) generating_unsealed: Cell<bool>,
+    /// The key of the data type whose parameters, indices or fields are
+    /// being elaborated: what says which abstract types' homes they are in
+    /// (`abstract_types.rs`). Not [`Self::owner`], which also lets a term
+    /// define helpers: a type declaration has none.
+    pub(crate) declaring_type: RefCell<Option<String>>,
+    /// While a tactic runs: where its `then`'s tactic is, whose goal it makes
+    /// (`queue::run_tactic`).
+    pub(crate) then_body: Cell<Option<Span>>,
+    /// Whether a tactic is running once more, on its goal computed again
+    /// (`queue::again_afresh`).
+    pub(crate) running_afresh: Cell<bool>,
     /// Where each arm's leaves are in the case trees checked for the
     /// declaration being elaborated, for its generated equations
     /// (`equations.rs`, docs/proposals/function-equations.md §9 stage 1a).
@@ -497,6 +508,11 @@ pub(crate) struct Decl {
     /// [`Self::stuck_on_goal`] (the messages are explained after the
     /// declaration is done), and emptied as the next one starts.
     pub(crate) matches_shown: RefCell<Vec<(String, DefId)>>,
+    /// The helpers of the declaration's `match`es that call it, or one
+    /// defined together with it, so that they are defined with it too: each
+    /// with what a message about it says of that (`lift::waits_for`). Kept
+    /// between declarations as [`Self::matches_shown`] is.
+    pub(crate) matches_waiting: Vec<(DefId, String)>,
     /// The characters whose patterns became number patterns (by span), so
     /// a missing case can be reported as characters. Cleared with the rest of
     /// the declaration's state ([`Decl::reset`]).
@@ -746,8 +762,10 @@ impl Decl {
         let failed_mentioned = self.failed_mentioned.get();
         let stuck_on_goal = self.stuck_on_goal.take();
         let matches_shown = self.matches_shown.take();
+        let matches_waiting = std::mem::take(&mut self.matches_waiting);
         *self = Decl {
             matches_shown: RefCell::new(matches_shown),
+            matches_waiting,
             failed_mentioned: Cell::new(failed_mentioned),
             stuck_on_goal: RefCell::new(stuck_on_goal),
             ..Decl::default()
@@ -760,6 +778,7 @@ impl Decl {
         self.failed_mentioned.set(false);
         self.stuck_on_goal.take();
         self.matches_shown.take();
+        self.matches_waiting.clear();
     }
 
     /// The first field that isn't empty, if any: none should be between
@@ -770,6 +789,7 @@ impl Decl {
             failed_mentioned: _,
             stuck_on_goal: _,
             matches_shown: _,
+            matches_waiting: _,
             sides_capture,
             arm_reach,
             failed_arms,
@@ -845,6 +865,9 @@ impl Decl {
             laws_first,
             in_instance_signature,
             generating_unsealed,
+            declaring_type,
+            then_body,
+            running_afresh,
             leaf_log,
             arm_probe,
             local_asts,
@@ -967,6 +990,9 @@ impl Decl {
             ("laws_first", !laws_first.get()),
             ("in_instance_signature", !in_instance_signature.get()),
             ("generating_unsealed", !generating_unsealed.get()),
+            ("declaring_type", declaring_type.borrow().is_none()),
+            ("then_body", then_body.get().is_none()),
+            ("running_afresh", !running_afresh.get()),
             ("leaf_log", leaf_log.borrow().is_empty()),
             ("arm_probe", arm_probe.borrow().is_empty()),
             ("local_asts", local_asts.borrow().is_empty()),

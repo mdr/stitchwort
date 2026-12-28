@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `m`
+   ╭─[ reject/autobind-applied-value.sw:4:47 ]
+   │
+ 4 │ def same (f: Nat → Type) [n: Nat] (x: f n): f m := x
+   │                                               ┬  
+   │                                               ╰── not in scope
+   │ 
+   │ Note: if `m` stands for any `Nat`, write `[m: Nat]` before the parameters that use it: only a type is bound automatically here
+───╯

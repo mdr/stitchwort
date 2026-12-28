@@ -159,8 +159,12 @@ impl Elaborator {
         let declared = self.kernel.env.def_count();
         effects::trace_seeds(self, rows);
         self.decl.row_seeds.replace(rows.to_vec());
+        // As it was first read (`Elaborator::signature`).
+        let total = self.tables.total_rows.contains_key(&id);
+        self.decl.total_rows_only.set(total);
         // What it says of its names is noted already.
         let stated = self.unnoted(|e| e.signature_type_once(ty, *instance, *span, &key));
+        self.decl.total_rows_only.set(false);
         let held = effects::seeded_rows_hold_their_seeds(self);
         self.decl.row_seeds.take();
         self.unit.warnings.truncate(warnings);

@@ -1,0 +1,20 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[GOAL] Goal: in `count`
+   ╭─[ goals/partial-definition-goal.sw:4:53 ]
+   │
+ 4 │ def count (n: Nat): {Partial} Nat := if n == 0 then ? else count (n + 1)
+   │                                                     ┬  
+   │                                                     ╰── n: Nat
+   │                                                         ⊢ {Partial} Nat
+───╯
+[GOAL] Goal: in `printing`
+   ╭─[ goals/partial-definition-goal.sw:8:18 ]
+   │
+ 8 │   if n == 0 then ? else printing (n + 1)
+   │                  ┬  
+   │                  ╰── n: Nat
+   │                      ⊢ {IO, Partial} Nat
+───╯

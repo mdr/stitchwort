@@ -131,6 +131,20 @@ pub struct Recursion {
     pub req_data: DataId,
     /// The members' names, for messages.
     pub names: Vec<String>,
+    /// The members' request functions, in the same order.
+    pub requests: Vec<DefId>,
+    /// Whether, since this was last cleared, a recursive call was given an
+    /// argument's default, or was found where nothing can run it: what one
+    /// that leaves an argument out comes to, with the defaults and without.
+    pub may_leave_out: std::cell::Cell<bool>,
+}
+
+impl Recursion {
+    /// The name of the member `id` is the request function of.
+    pub fn member(&self, id: DefId) -> Option<&str> {
+        let at = self.requests.iter().position(|r| *r == id)?;
+        Some(&self.names[at])
+    }
 }
 
 #[derive(Clone)]
@@ -430,11 +444,14 @@ fn label_res(cx: &Ctx, label: &Label) -> Result<Value> {
 pub fn ops(cx: &Ctx, row: &Row) -> Result<Value> {
     let g = cx.g();
     let mut value = match &row.tail {
-        Some(e) => apply(
-            &g,
-            Value::Neutral(Head::Def(def(cx, Builtin::RowOp)?), Spine::new()),
-            e.clone(),
-        )?,
+        Some(e) => match crate::rows::flat_tail(&g, e)? {
+            Some((op, _)) => op,
+            None => apply(
+                &g,
+                Value::Neutral(Head::Def(def(cx, Builtin::RowOp)?), Spine::new()),
+                e.clone(),
+            )?,
+        },
         None => Value::Data(data(cx, Builtin::NoOp)?, Vec::new().into()),
     };
     let plus = data(cx, Builtin::Plus)?;
@@ -448,11 +465,14 @@ pub fn ops(cx: &Ctx, row: &Row) -> Result<Value> {
 pub fn res(cx: &Ctx, row: &Row) -> Result<Value> {
     let g = cx.g();
     let mut value = match &row.tail {
-        Some(e) => apply(
-            &g,
-            Value::Neutral(Head::Def(def(cx, Builtin::RowRes)?), Spine::new()),
-            e.clone(),
-        )?,
+        Some(e) => match crate::rows::flat_tail(&g, e)? {
+            Some((_, res)) => res,
+            None => apply(
+                &g,
+                Value::Neutral(Head::Def(def(cx, Builtin::RowRes)?), Spine::new()),
+                e.clone(),
+            )?,
+        },
         None => Value::Neutral(Head::Def(def(cx, Builtin::NoRes)?), Spine::new()),
     };
     let plus_res = def(cx, Builtin::PlusRes)?;
@@ -646,7 +666,7 @@ pub(crate) fn row_value(cx: &Ctx, row: &Row) -> Result<Value> {
     }
     if row.labels.is_empty() {
         return Ok(match &row.tail {
-            Some(tail) => tail.clone(),
+            Some(tail) => crate::rows::flat_row(&cx.g(), tail)?.unwrap_or_else(|| tail.clone()),
             None => crate::rows::empty_row_in(cx)?,
         });
     }
@@ -1315,11 +1335,8 @@ fn not_allowed(cx: &Ctx, label: &Label, to: &Row) -> Diagnostic {
     if label.ability == REC {
         return escape(cx);
     }
-    {
-        let mut noted = cx.e.attempt.lambda_rows.borrow_mut();
-        noted.refused = Some(to.labels.iter().map(|l| l.ability).collect());
-        noted.changes += 1;
-    }
+    let refused = to.labels.iter().map(|l| l.ability).collect();
+    (cx.e.attempt.lambda_rows.borrow_mut()).set_refused(Some(refused));
     let name = ability_name(cx, label);
     let order = &cx.e.tables.abilities[label.ability].order;
     let thrown_unsettled = !order.outside_library
@@ -1371,7 +1388,8 @@ fn not_allowed(cx: &Ctx, label: &Label, to: &Row) -> Diagnostic {
 /// written `…`.
 fn label_shown(cx: &Ctx, label: &Label) -> String {
     let name = ability_name(cx, label);
-    if label.args.is_empty() {
+    // A recursion label's argument is the compiler's own request type.
+    if label.args.is_empty() || label.ability == REC {
         return name;
     }
     let args: Vec<String> = label
@@ -1773,7 +1791,10 @@ pub(crate) fn show_row(cx: &Ctx, row: &Row) -> String {
 /// nothing can answer its requests (docs/proposals/partial.md §7.3.4).
 pub(crate) fn escape(cx: &Ctx) -> Diagnostic {
     let names = match &cx.e.decl.recursion {
-        Some(rec) => rec.names.clone(),
+        Some(rec) => {
+            rec.may_leave_out.set(true);
+            rec.names.clone()
+        }
         None => Vec::new(),
     };
     let shown = names
@@ -2036,24 +2057,99 @@ pub(crate) struct LambdaRows {
     /// them [`lambda_not_allowed`] tells a lambda's own row from the row of
     /// something inside it, a local helper with a type of its own.
     refused: Option<Vec<usize>>,
-    /// How often any of these changed, for [`crate::known_arms`]: clearing
-    /// what is clear is no change.
+    /// How often these were set, for [`crate::known_arms`].
+    set: LambdaRowsSet,
+}
+
+/// How often what [`LambdaRows`] holds was set.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct LambdaRowsSet {
+    /// Any of it, to something else: clearing what is clear is no change.
+    pub(crate) changes: u64,
+    /// Each, to the same too.
+    lacking: u64,
+    ran_partial: u64,
+    partial_lambda: u64,
+    refused: u64,
+}
+
+/// What a check that is undone left in [`LambdaRows`], to leave it again where
+/// the check isn't made ([`crate::known_arms::not_plain_once`]). `None` for
+/// what it didn't set.
+#[derive(Clone)]
+pub(crate) struct LambdaRowsLeft {
     changes: u64,
+    lacking: Option<Option<Lacking>>,
+    ran_partial: Option<Option<Span>>,
+    partial_lambda: Option<Option<(Span, Span)>>,
+    refused: Option<Option<Vec<usize>>>,
 }
 
 impl LambdaRows {
-    pub(crate) fn changes(&self) -> u64 {
-        self.changes
+    pub(crate) fn set(&self) -> LambdaRowsSet {
+        self.set
     }
 
     fn set_lacking(&mut self, to: Option<Lacking>) -> Option<Lacking> {
-        self.changes += u64::from(self.lacking.is_some() || to.is_some());
+        self.set.changes += u64::from(self.lacking.is_some() || to.is_some());
+        self.set.lacking += 1;
         std::mem::replace(&mut self.lacking, to)
     }
 
     fn set_ran_partial(&mut self, to: Option<Span>) -> Option<Span> {
-        self.changes += u64::from(self.ran_partial != to);
+        self.set.changes += u64::from(self.ran_partial != to);
+        self.set.ran_partial += 1;
         std::mem::replace(&mut self.ran_partial, to)
+    }
+
+    fn set_partial_lambda(&mut self, to: Option<(Span, Span)>) {
+        self.set.changes += 1;
+        self.set.partial_lambda += 1;
+        self.partial_lambda = to;
+    }
+
+    fn set_refused(&mut self, to: Option<Vec<usize>>) {
+        self.set.changes += 1;
+        self.set.refused += 1;
+        self.refused = to;
+    }
+
+    /// What was set since `before`; `None` if a row found too narrow ends in
+    /// an unknown or a variable, which is another where the check is asked for
+    /// again. One that ends in nothing is no lambda's to widen
+    /// ([`RowNeeds::learn`]).
+    pub(crate) fn left_since(&self, before: LambdaRowsSet) -> Option<LambdaRowsLeft> {
+        let set = self.set;
+        let lacking = (set.lacking != before.lacking).then(|| self.lacking.clone());
+        if matches!(&lacking, Some(Some(lacking)) if lacking.tail.is_some()) {
+            return None;
+        }
+        Some(LambdaRowsLeft {
+            changes: set.changes - before.changes,
+            lacking,
+            ran_partial: (set.ran_partial != before.ran_partial).then_some(self.ran_partial),
+            partial_lambda: (set.partial_lambda != before.partial_lambda)
+                .then_some(self.partial_lambda),
+            refused: (set.refused != before.refused).then(|| self.refused.clone()),
+        })
+    }
+
+    /// Leaves `left` again.
+    pub(crate) fn leave(&mut self, left: &LambdaRowsLeft) {
+        let changes = self.set.changes + left.changes;
+        if let Some(lacking) = &left.lacking {
+            self.set_lacking(lacking.clone());
+        }
+        if let Some(ran_partial) = left.ran_partial {
+            self.set_ran_partial(ran_partial);
+        }
+        if let Some(partial_lambda) = left.partial_lambda {
+            self.set_partial_lambda(partial_lambda);
+        }
+        if let Some(refused) = &left.refused {
+            self.set_refused(refused.clone());
+        }
+        self.set.changes = self.set.changes.max(changes);
     }
 }
 
@@ -2569,8 +2665,7 @@ pub(crate) fn note_partial_lambda(
     let mut noted = cx.e.attempt.lambda_rows.borrow_mut();
     let cause = needs.partial.or(noted.ran_partial);
     if partial {
-        noted.partial_lambda = cause.map(|cause| (at, cause));
-        noted.changes += 1;
+        noted.set_partial_lambda(cause.map(|cause| (at, cause)));
     }
     Ok(())
 }
@@ -7470,6 +7565,28 @@ enum Plain {
 /// `expr`, which [`may_perform`], elaborated as plain calls, against
 /// `expected` if given.
 fn as_plain(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<Plain> {
+    use crate::known_arms::{NotPlain, not_plain_once};
+    let how = |plain: &Plain| match plain {
+        Plain::Value(..) => None,
+        Plain::Computation => Some(NotPlain::Computation),
+        Plain::Fails => Some(NotPlain::Fails),
+    };
+    let found = not_plain_once(
+        cx,
+        expr,
+        expected,
+        |cx| as_plain_now(cx, expr, expected),
+        how,
+    )?;
+    Ok(found.unwrap_or_else(|known| match known {
+        NotPlain::Computation => Plain::Computation,
+        NotPlain::Fails => Plain::Fails,
+    }))
+}
+
+/// [`as_plain`], whatever is known of it.
+#[inline(never)]
+fn as_plain_now(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<Plain> {
     let expected = match expected {
         Some(t) if is_comp_type(cx, t)? => {
             if !unsure_at(cx, expr, Some(t))? {
@@ -10558,4 +10675,43 @@ pub fn coerce(cx: &mut Ctx, term: &Term, found: &Value, expected: &Value) -> Res
         term = Term::Lam(name, Icit::Explicit, Rc::new(term), ProofMark::Unknown);
     }
     Ok(Some(term))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A try that isn't made again leaves what it noted of lambdas' rows as if
+    /// it had been, and nothing for what it didn't note. One that found a row
+    /// too narrow that ends in an unknown has to be made (SW-7643).
+    #[test]
+    fn a_try_not_made_again_leaves_its_notes_on_rows() {
+        let mut sources = stitchwort_syntax::SourceMap::new();
+        let at = Span::point(sources.add("test", ""), 0);
+        let mut rows = LambdaRows::default();
+        rows.set_partial_lambda(Some((at, at)));
+        let before = rows.set();
+        rows.set_refused(Some(vec![3]));
+        let left = rows.left_since(before).expect("it can be left again");
+        let mut again = LambdaRows::default();
+        again.set_ran_partial(Some(at));
+        let changes = again.set().changes;
+        again.leave(&left);
+        assert_eq!(again.refused, Some(vec![3]));
+        assert_eq!(again.ran_partial, Some(at));
+        assert_eq!(again.partial_lambda, None);
+        assert_eq!(again.set().changes, changes + 1);
+
+        let lacking = |tail| Lacking {
+            partial: false,
+            labels: Vec::new(),
+            tail,
+            at,
+        };
+        let unknown = Value::Neutral(Head::Meta(0), Spine::new());
+        rows.set_lacking(Some(lacking(None)));
+        assert!(rows.left_since(before).is_some());
+        rows.set_lacking(Some(lacking(Some(unknown))));
+        assert!(rows.left_since(before).is_none());
+    }
 }

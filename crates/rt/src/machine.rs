@@ -768,8 +768,9 @@ impl State {
                         return Err(e);
                     }
                     if let PrimOp::Text(TextNative::TextRepeat) = op
-                        && let Err(e) =
-                            self.charge(prims::text_repeat_cost(&self.regs[at], &self.regs[at + 1]))
+                        && let Err(e) = prims::text_repeat_cost(&self.regs[at], &self.regs[at + 1])
+                            .map_err(ResourceError::from)
+                            .and_then(|cost| self.charge(cost))
                     {
                         self.regs.truncate(at);
                         return Err(e);
@@ -786,7 +787,10 @@ impl State {
                             self.limits.number_words,
                         );
                         drop(refs);
-                        if let Err(e) = self.charge(cost) {
+                        if let Err(e) = cost
+                            .map_err(ResourceError::from)
+                            .and_then(|cost| self.charge(cost))
+                        {
                             self.regs.truncate(at);
                             return Err(e);
                         }
@@ -1488,7 +1492,7 @@ fn run(program: &Program, image: &Image, st: &mut State, mut pending: Pending) -
                     }
                     if let PrimOp::Text(TextNative::TextRepeat) = op {
                         save!();
-                        st.charge(prims::text_repeat_cost(&reg!(o[0]), &reg!(o[1])))?;
+                        st.charge(prims::text_repeat_cost(&reg!(o[0]), &reg!(o[1]))?)?;
                     }
                     if let PrimOp::Text(
                         TextNative::TextAppend | TextNative::TextJoin | TextNative::TextConcat,
@@ -1498,9 +1502,9 @@ fn run(program: &Program, image: &Image, st: &mut State, mut pending: Pending) -
                             o.iter().map(|r| &st.regs[base + *r as usize]).collect();
                         let cost = prims::text_build_cost(s, op, &refs, st.limits.number_words);
                         drop(refs);
-                        if cost > 0 {
+                        if cost != Ok(0) {
                             save!();
-                            st.charge(cost)?;
+                            st.charge(cost?)?;
                         }
                     }
                     if let PrimOp::Bytes(_) = op {

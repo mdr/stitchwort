@@ -1,0 +1,12 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[GOAL] Goal: in `ask`
+   ╭─[ goals/computation-goal.sw:5:26 ]
+   │
+ 5 │   if question == "" then ?
+   │                          ┬  
+   │                          ╰── question: Text
+   │                              ⊢ {IO} Nat
+───╯

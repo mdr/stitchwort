@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `y`
+   ╭─[ reject/local-outer-value-of-type-variable.sw:5:16 ]
+   │
+ 5 │   def go (z: p y): p y := z
+   │                ┬  
+   │                ╰── not in scope
+   │ 
+   │ Note: if `y` stands for any `a`, write `[y: a]` before the parameters that use it: only a type is bound automatically here
+───╯

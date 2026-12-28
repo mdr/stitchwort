@@ -2789,7 +2789,7 @@ pub(crate) fn unit_call_note(function: &str, arg: &str) -> String {
 }
 
 /// When the function given a partial argument was checked with its
-/// row variables total, because its body needs them total (D1215,
+/// row variables total, because its body or its type needs them total (D1215,
 /// docs/proposals/partial-stage-3.md §2.2): why it can't take a partial
 /// callback, where its signature alone suggests it could.
 pub(super) fn total_rows_note(cx: &Ctx, head: &Term, e: Diagnostic) -> Diagnostic {
@@ -2800,14 +2800,11 @@ pub(super) fn total_rows_note(cx: &Ctx, head: &Term, e: Diagnostic) -> Diagnosti
         return e;
     };
     let name = cx.g().def(*id).name().to_string();
-    e.with_label(
-        at,
-        format!("`{name}`'s body needs its row to be total here"),
-    )
-    .with_note(format!(
-        "`{name}` takes only total callbacks: its body puts a callback where only total code \
+    e.with_label(at, format!("`{name}` needs its row to be total here"))
+        .with_note(format!(
+            "`{name}` takes only total callbacks: it puts a callback where only total code \
          can go (a field of a data type, say), so its row variable stands for total rows only"
-    ))
+        ))
 }
 
 /// When the function with a wrong argument is a local definition, its whole

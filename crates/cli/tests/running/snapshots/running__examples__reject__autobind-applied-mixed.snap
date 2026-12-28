@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `n`
+   ╭─[ reject/autobind-applied-mixed.sw:4:49 ]
+   │
+ 4 │ def keep (sized: Type → Nat → Type) (x: sized a n): sized a n := x
+   │                                                 ┬  
+   │                                                 ╰── not in scope
+   │ 
+   │ Note: if `n` stands for any `Nat`, write `[n: Nat]` before the parameters that use it: only a type is bound automatically here
+───╯

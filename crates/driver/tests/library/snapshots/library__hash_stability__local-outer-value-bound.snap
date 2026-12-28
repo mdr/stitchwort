@@ -1,0 +1,8 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.outer 29abb7a92bd5cae4148a3493266565334a4b9f9508a01b32a09eef6745bf30cd
+Main.outer.go ab740cb98c75abb38db53353fbe41c47a937cd2bb50c65ec140653bafea35192
+Main.generic a51505e85361f6aad132eafa72cf2f4a4630eb233da684826e7e6aef524e3965
+Main.generic.go 186ca04580e020ba204accf6c0006e072df796b1b3fbff30b7f6c50284ff60d3

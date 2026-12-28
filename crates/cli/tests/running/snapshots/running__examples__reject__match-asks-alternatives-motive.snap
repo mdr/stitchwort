@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CANNOT-INFER] Error: can't work out the type of this function's parameter `acc`
+    ╭─[ reject/match-asks-alternatives-motive.sw:20:11 ]
+    │
+ 20 │     match List.length [acc] with
+    │           ────────┬────────  
+    │                   ╰────────── add a type annotation: `(acc: T)`
+    │ 
+    │ Note: without an annotation, a parameter's type comes from its pattern, the function's body or how the function is used, and none of them fixes it here
+────╯

@@ -442,7 +442,12 @@ pub(super) fn zonk_solved(
     #[cfg(feature = "test-bypass")]
     crate::work_counts::solution_read();
     let env: Vec<Value> = (0..level).map(Value::var_unmarked).collect();
-    let value = eval(g, &env, term)?;
+    let mut value = eval(g, &env, term)?;
+    if g.machine.glue.get()
+        && let Some(flat) = crate::rows::flat_row(g, &value)?
+    {
+        value = flat;
+    }
     let unsolved = |t: &Term| {
         t.subterms().find_map(|(t, _)| match t {
             Term::Meta(m) if !keep(*m) => Some(*m),

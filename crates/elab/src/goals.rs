@@ -22,6 +22,7 @@ use stitchwort_core::ProofMark;
 
 use stitchwort_core::globals::HashKey;
 use stitchwort_core::globals::State;
+use stitchwort_core::partial::Primitive;
 use stitchwort_core::pretty::{Declaration, NameScope};
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{Head, force, quote_shown_within_words};
@@ -2694,6 +2695,13 @@ impl Elaborator {
                 return Err("names a constructor it can't");
             }
         }
+        let performs = self.is_computation(&p.expected);
+        let result = |target: &str| match performs {
+            // The row of a definition's result, which brackets would make a
+            // record.
+            true => target.to_string(),
+            false => bracketed(target),
+        };
         // An equation whose two sides leave its type open can't be pasted
         // back as `Err msg = Err msg`: the left side says it, `(Err msg: Result b Text) = Err msg`.
         let ascribed = match force(g, p.expected.clone()) {
@@ -2707,7 +2715,7 @@ impl Elaborator {
                 // The printer ascribes a left side with a `Vec` in brackets
                 // itself (`([[x, ..v]]: List (Vec Nat (Succ n))) = …`).
                 if target == written {
-                    return Ok((keyword, lemma_rest(hypotheses, facts, target)));
+                    return Ok((keyword, lemma_rest(hypotheses, facts, &result(target))));
                 }
                 if target != format!("{a} = {b}") || unwritable(&ty) {
                     return Err("equation with an open type that can't be ascribed");
@@ -2717,7 +2725,23 @@ impl Elaborator {
             _ => None,
         };
         let target = ascribed.as_deref().unwrap_or(target);
-        Ok((keyword, lemma_rest(hypotheses, facts, target)))
+        Ok((keyword, lemma_rest(hypotheses, facts, &result(target))))
+    }
+
+    /// Whether `ty` is the type of a computation, printed with its row first
+    /// (`{IO, Partial} Nat`).
+    fn is_computation(&self, ty: &Value) -> bool {
+        let g = &self.ev();
+        let registry = g.env.registry();
+        match force(g, ty.clone()) {
+            Ok(Value::Data(d, _)) => registry.loaded_data(Builtin::Comp) == Some(d),
+            Ok(Value::Neutral(Head::Def(id), _)) => {
+                registry.is_def(Builtin::CompIn, id)
+                    || registry.is_def(Builtin::CompD, id)
+                    || g.env.builtins().primitive(id) == Some(Primitive::Delay)
+            }
+            _ => false,
+        }
     }
 
     /// Whether the goal `p`, or a type in its context, holds a proof that
@@ -3201,23 +3225,20 @@ fn fact_names(hypotheses: &[Hypothesis], count: usize) -> Vec<String> {
         .collect()
 }
 
-/// Whether `term` is a constructor application whose type can't be worked
-/// out from the term itself: a parameter of its data type that none of the
-/// constructor's fields mentions (`Err msg`'s success type, `[]`'s element
-/// type), or a field typed by a parameter that is such a term. Written alone, it needs the type
-/// from where it is used.
+/// `ty` as it is written after a `:`: one that starts with a record update,
+/// `{ p | gold = 3 } = p`, would read there as a block, so it goes in
+/// brackets.
+fn bracketed(ty: &str) -> String {
+    match ty.starts_with('{') {
+        true => format!("({ty})"),
+        false => ty.to_string(),
+    }
+}
+
 /// A lemma's text after its name: its hypotheses, then the facts (as more
-/// hypotheses), then `target`, ` (n: Nat): n + 0 = n := ?`.
-fn lemma_rest(hypotheses: &[Hypothesis], facts: &[String], target: &str) -> String {
-    // A type that starts with a record update, `{ p | gold = 3 } = p`,
-    // reads after a `:` as a block: it goes in brackets.
-    let bracketed = |ty: &str| {
-        if ty.starts_with('{') {
-            format!("({ty})")
-        } else {
-            ty.to_string()
-        }
-    };
+/// hypotheses), then `result`, its type as it is written there,
+/// ` (n: Nat): n + 0 = n := ?`.
+fn lemma_rest(hypotheses: &[Hypothesis], facts: &[String], result: &str) -> String {
     let mut rest = String::new();
     for h in hypotheses {
         rest.push_str(&format!(" ({}: {})", h.name, bracketed(&h.ty)));
@@ -3225,10 +3246,15 @@ fn lemma_rest(hypotheses: &[Hypothesis], facts: &[String], target: &str) -> Stri
     for (name, fact) in fact_names(hypotheses, facts.len()).iter().zip(facts) {
         rest.push_str(&format!(" ({name}: {fact})"));
     }
-    rest.push_str(&format!(": {} := ?", bracketed(target)));
+    rest.push_str(&format!(": {result} := ?"));
     rest
 }
 
+/// Whether `term` is a constructor application whose type can't be worked
+/// out from the term itself: a parameter of its data type that none of the
+/// constructor's fields mentions (`Err msg`'s success type, `[]`'s element
+/// type), or a field typed by a parameter that is such a term. Written alone, it needs the type
+/// from where it is used.
 fn loose_ctor(g: &Ev, term: &Term) -> bool {
     match term {
         Term::Loc(_, t) => loose_ctor(g, t),

@@ -1,0 +1,10 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.plus 9f9fcc65180308820e5bdf58488642f74f20b1078ea57219e1b08930ac89a2c9
+Main.alone d4fa82ec9c12be9145719800a180dee150f5c026cfe1b971d9c354f6b8691ec3
+Main.alone.%match1 489bff29b611bfecb4f263ae7e7f626d335ba9afdc9234b1ff2fd92a92ee265e
+Main.beside c4ee7dce9a2b64fd6bcff01a72071018a65600939ace063ce9f74741a96860dd
+Main.beside.%match1 489bff29b611bfecb4f263ae7e7f626d335ba9afdc9234b1ff2fd92a92ee265e
+Main.test "the body is what follows" 5abdcf7f2e863d80a98d531856b6f7faaf1590e9c48c6880189eaef399e39ffb

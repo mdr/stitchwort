@@ -88,6 +88,7 @@ mod equations;
 mod families;
 mod field_value;
 mod goals;
+mod guessed_links;
 mod hidden_copies;
 mod if_line;
 mod import_hints;
@@ -2104,6 +2105,7 @@ impl Elaborator {
     pub(crate) fn glued<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
         self.decl.reset();
         self.decl.matches_shown.take();
+        self.decl.matches_waiting.clear();
         if self.options.clear_caches_per_declaration {
             self.caches.clear();
         } else {
@@ -2390,6 +2392,7 @@ impl Elaborator {
         decl.local_helpers.retain(|(_, id, _)| live(id));
         decl.owner_helpers.get_mut().retain(live);
         decl.matches_shown.get_mut().retain(|(_, id)| live(id));
+        decl.matches_waiting.retain(|(id, _)| live(id));
         decl.case_lines.get_mut().forget_from(defs);
         decl.stuck_on_goal.get_mut().retain(live);
         for contexts in decl.wanted_equation.get_mut().values_mut() {
@@ -3552,7 +3555,7 @@ impl Elaborator {
             if item.is_some() {
                 self.unit.module.item = item;
             }
-            match self.stated_further(|e| e.data_header(decl)) {
+            match self.declaring_type(decl, |e| e.stated_further(|e| e.data_header(decl))) {
                 Ok((params, indices, sort)) => {
                     headers.push((params, sort));
                     member_indices.push(indices);
@@ -3631,7 +3634,9 @@ impl Elaborator {
             if item.is_some() {
                 self.unit.module.item = item;
             }
-            match self.stated_further(|e| e.data_ctors(decl, *d, &group_interfaces)) {
+            match self.declaring_type(decl, |e| {
+                e.stated_further(|e| e.data_ctors(decl, *d, &group_interfaces))
+            }) {
                 Ok(ctors) => defined.push((*d, ctors)),
                 Err(d) => out.push((item, d)),
             }
@@ -5377,7 +5382,7 @@ impl Elaborator {
     /// the item it's about.
     /// A recursive group whose members are all `Partial` is translated
     /// instead (`partial.rs`); one mixing partial and total members is
-    /// refused.
+    /// refused, after which its parts may be checked (`guessed_links.rs`).
     fn group(
         &mut self,
         members: &[(usize, &Decl, &[Decl])],
@@ -5527,7 +5532,8 @@ impl Elaborator {
         // job, decided from the source before anything is elaborated
         // (`cache/deferral.rs`). A `decreasing` theorem is then declared as
         // any other: its measure is part of its proof.
-        let deferred = self.defers_proofs(members);
+        let in_parts = self.unit.module.parts.checking;
+        let deferred = !in_parts && self.defers_proofs(members);
         // Recursion on a measure (`decreasing.rs`).
         if !deferred
             && members.iter().any(|(_, s, _)| {
@@ -5686,14 +5692,21 @@ impl Elaborator {
             }
             if partial.iter().any(|p| *p) {
                 let d = self.mixed_partial(members, &ids, &partial);
+                self.unit
+                    .module
+                    .parts
+                    .whole
+                    .set(guessed_links::Whole::Refused);
                 out.extend(Self::blame_group(members, d));
                 return out;
             }
         }
         // A proof record (`cache::proof_record`): the proofs replayed from
-        // one, or elaborated and recorded once the component is checked.
+        // one, or elaborated and recorded once the component is checked: the
+        // whole component, so not for a part of one.
         if !deferred
             && !recursive
+            && !in_parts
             && let Some(found) = self.proof_record_start(members, &ids, start, out.len())
         {
             out.extend(found);
@@ -6146,6 +6159,10 @@ impl Elaborator {
         self.unit.module.phase = Phase::Signature;
         self.caches.cost_wanted.borrow_mut().clear();
         let warnings = self.unit.warnings.len();
+        let lambda_warnings = self.attempt.lambda_warnings.borrow().len();
+        let lint_facts = self.pending_lint_facts();
+        let mut start = self.kernel.mark();
+        self.attempt.take_rigid_divergence();
         let mut typed = self.signature_type(ty, *instance, *span, &key);
         // A `M.cost` in it that needs time functions not made yet: nothing
         // is declared so far, so they are made and the type read again
@@ -6153,7 +6170,29 @@ impl Elaborator {
         while matches!(&typed, Err(d) if !undo::fatal(d)) && self.make_wanted_cost_times() {
             self.unit.warnings.truncate(warnings);
             self.clear_metas();
+            start = self.kernel.mark();
+            self.attempt.take_rigid_divergence();
             typed = self.signature_type(ty, *instance, *span, &key);
+        }
+        // Like a body ([`Self::group`]), a signature that failed after meeting
+        // a computation in `{e}` where only total code can go is read again
+        // with `e` total: a statement that gives its `run` to a law whose own
+        // row is declared (docs/proposals/partial-stage-3.md §2.2, D1215).
+        let mut total = None;
+        if self.attempt.take_rigid_divergence()
+            && let Err(first) = &typed
+            && !undo::fatal(first)
+            && !autobind::auto_bound(self, ty)?.indexed_rows.is_empty()
+        {
+            total = Some(first.labels.first().map_or(*span, |l| l.span));
+            let fired = retries::fire(retries::Site::RetypeTotal, None, first);
+            self.keep_nothing_since(start);
+            self.forget_failed_run();
+            self.decl.preadmitted.borrow_mut().kept = None;
+            (self.attempt.lambda_warnings.borrow_mut()).truncate(lambda_warnings);
+            self.drop_lint_facts_since(lint_facts);
+            typed = self.total_signature_type(ty, *instance, *span, &key, warnings);
+            fired.outcome(&typed);
         }
         let (ty, notes) = typed?;
         self.check_redundant(&ty, def_name.span)?;
@@ -6171,6 +6210,9 @@ impl Elaborator {
             let d = self.explain_type_argument(d);
             notes.iter().fold(d, |d, n| d.with_note(n.clone()))
         })?;
+        if let Some(at) = total {
+            self.tables.total_rows.insert(&self.session.owners, id, at);
+        }
         if let Some(item) = self.unit.module.item {
             self.unit.module.note_def(id, item);
         }
@@ -6200,7 +6242,8 @@ impl Elaborator {
 
     /// A helper for each default value in the headers of `members` (the
     /// definitions `ids`), those in `total` read with their row variables
-    /// total ([`Self::retype_total`]): the errors, none if all were made.
+    /// total ([`Self::retype_total`]), as those are whose signature was:
+    /// the errors, none if all were made.
     ///
     /// The warnings found in the default values go to `warnings` here, each
     /// with its own member: left waiting, they would be taken for the first
@@ -6215,7 +6258,8 @@ impl Elaborator {
         let mut out = Vec::new();
         for (&(item, signature, _), id) in members.iter().zip(ids) {
             self.unit.module.item = Some(item);
-            if let Err(d) = self.param_defaults(signature, *id, total.contains(id)) {
+            let total = total.contains(id) || self.tables.total_rows.contains_key(id);
+            if let Err(d) = self.param_defaults(signature, *id, total) {
                 out.push((item, d));
             }
             let found = self.attempt.lambda_warnings.take();
@@ -6228,8 +6272,8 @@ impl Elaborator {
     /// variables total, and gives it that type: its body needs them total,
     /// as it moves a computation in `{e}` into a total row, such as a pure
     /// helper's (docs/proposals/partial-stage-3.md §2.2, D1215). `false` if
-    /// the signature has no row variable with a divergence index, so nothing
-    /// changes.
+    /// the signature has no row variable with a divergence index, or was read
+    /// so already, so nothing changes.
     ///
     /// The earlier run at the body, begun at `start`, is forgotten, what it
     /// admitted early with it: that has the row it was checked at.
@@ -6251,22 +6295,37 @@ impl Elaborator {
         };
         let key = self.declaration_key(def_name)?;
         let auto = autobind::auto_bound(self, ty)?;
-        if auto.indexed_rows.is_empty() || self.decl.total_rows_only.get() {
+        if auto.indexed_rows.is_empty() || self.tables.total_rows.contains_key(&id) {
             return Ok(false);
         }
         self.keep_nothing_since(start);
         self.forget_failed_run();
         self.unit.module.phase = Phase::Signature;
         let warnings = self.unit.warnings.len();
-        self.decl.total_rows_only.set(true);
-        let retyped = self
-            .signature_type(ty, *instance, *span, &key)
-            .map(|(t, _)| t);
-        self.decl.total_rows_only.set(false);
+        let retyped = self.total_signature_type(ty, *instance, *span, &key, warnings);
+        // It says again what the first reading said.
         self.unit.warnings.truncate(warnings);
-        kernel::retype_def(&mut self.kernel, &self.tables, id, &retyped?)?;
+        kernel::retype_def(&mut self.kernel, &self.tables, id, &retyped?.0)?;
         self.unit.module.phase = Phase::Body;
         Ok(true)
+    }
+
+    /// [`Self::signature_type`] with the row variables of the signature
+    /// total, the warnings from `warnings` on (an earlier reading's)
+    /// dropped.
+    fn total_signature_type(
+        &mut self,
+        ty: &Expr,
+        instance: bool,
+        span: Span,
+        key: &str,
+        warnings: usize,
+    ) -> Result<(Term, Vec<String>)> {
+        self.unit.warnings.truncate(warnings);
+        self.decl.total_rows_only.set(true);
+        let typed = self.signature_type(ty, instance, span, key);
+        self.decl.total_rows_only.set(false);
+        typed
     }
 
     /// [`Self::signature_type_once`], checked further if it fails.
@@ -6316,7 +6375,7 @@ impl Elaborator {
         }
         let with_notes = |e: &Self, d: Diagnostic| {
             let at = d.labels.first().map(|l| l.span);
-            let d = e.explain_shadowing(&auto.shadowing, d);
+            let d = e.explain_shadowing(&auto.shadowing, auto.explain_applied(d));
             // The name the error is at has its note already.
             (auto.shadowing.iter())
                 .filter(|n| Some(n.span) != at)

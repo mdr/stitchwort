@@ -179,6 +179,25 @@ in [../proposals/README.md](../proposals/README.md).
 
 ---
 
+## 28 Dec 2026
+
+### Catches inside catches take polynomial steps (SW-7643)
+
+Steps of the checker, measured (`check --timings=all`).
+
+- **Problem:** each `num (Fail.toResult (() => …))` inside another took 4.5 times the steps: 39.9 M for 5
+  levels, over 60 s for 8.
+- **Cause:** the function given was checked in the try as a plain call, in the try of the call around it and
+  when run; and a row that ends in a row mentions it three times, at each level.
+- **Change:** what a try inside a try found to be no plain value is known to the later ones; a row whose tail
+  ends in another row is written as one; a row solved by one that ends in an unknown computes that once.
+- **Measured:** 5 levels 39.9 M to 3.4 M, 6 levels 178.7 M to 5.6 M, 10 levels 23.8 M. 17 examples with
+  handlers: 50.93 M to 50.44 M in all, 33 of 444 definitions up by at most 44 steps (0.43%).
+- **Tried first, not enough:** the known tries and the rows written as one alone left the steps growing 2.9
+  times a level. What was left was computing the solution of a row unknown, found by sampling stacks.
+
+Details: [error-retry-cost.md](../proposals/error-retry-cost.md), section 30.
+
 ## 27 Dec 2026
 
 ### `cases` looks inside calls before it splits an unknown program again (SW-8870)
