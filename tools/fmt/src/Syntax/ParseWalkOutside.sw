@@ -514,6 +514,11 @@ theorem givesFacts ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (token:
       | True => Parse.givesThen (givesListExprAny self modes nested) (list _ => givesFactsEnd kind keyword list)
       | False => Parse.givesDone (Tok.atomFalseOfWord1 token plain)))
 
+theorem givesHoleAtom ∀ (modes: Modes) (items: List Item): Parse.Gives GoodItems (() => holeAtom modes items) Out :=
+  match modes.strayStep items with
+    | True => Parse.readsFatal
+    | False => Parse.givesThen givesBump (hole _ => Parse.givesDone byComputing)
+
 theorem givesIncludeAtom ∀ (modes: Modes): Parse.Gives GoodItems (() => includeAtom modes) Out :=
   Parse.givesThen givesBump (keyword _ =>
     Parse.givesAfter0 (reads0At modes Str) (match
@@ -580,5 +585,5 @@ theorem givesInterpolated ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
 theorem givesAtomRest ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (kind: Tok)
     (nested: Nested self):
     Parse.Gives GoodItems (() => atomRest self modes kind) Out :=
-  byWalking [givesInterpolated, givesIncludeAtom, givesFacts, givesCasesAtom, givesUniverseAtom, givesRecordExpr,
-    givesSectionStart, givesAtomMissing]
+  byWalking [givesInterpolated, givesHoleAtom, givesIncludeAtom, givesFacts, givesCasesAtom, givesUniverseAtom,
+    givesRecordExpr, givesSectionStart, givesAtomMissing]

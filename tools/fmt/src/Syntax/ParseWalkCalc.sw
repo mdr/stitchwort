@@ -88,19 +88,59 @@ theorem givesCalcSteps ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (in
     | Succ more => Parse.givesAfter0 [p := () => left()] reads0Left (items =>
       match calcNextOn modes indent items with
         | None => Parse.givesDone ()
-        | Some at =>
+        | Some (at, depth) =>
           match column with
             | Some first =>
               match first != at with
                 | True => Parse.readsFatal
                 | False =>
-                  givesCalcLine self modes indent more at found ascending descending nested outside bases
+                  givesCalcLine self
+                    (modes.atSteps at depth)
+                    indent
+                    more
+                    at
+                    found
+                    ascending
+                    descending
+                    nested
+                    outside
+                    bases
                     (column found ascending descending =>
-                      givesCalcSteps self modes indent column nested outside bases more found ascending descending)
+                      givesCalcSteps self
+                        (modes.atSteps at depth)
+                        indent
+                        column
+                        nested
+                        outside
+                        bases
+                        more
+                        found
+                        ascending
+                        descending)
             | None =>
-              givesCalcLine self modes indent more at found ascending descending nested outside bases
+              givesCalcLine self
+                (modes.atSteps at depth)
+                indent
+                more
+                at
+                found
+                ascending
+                descending
+                nested
+                outside
+                bases
                 (column found ascending descending =>
-                  givesCalcSteps self modes indent column nested outside bases more found ascending descending))
+                  givesCalcSteps self
+                    (modes.atSteps at depth)
+                    indent
+                    column
+                    nested
+                    outside
+                    bases
+                    more
+                    found
+                    ascending
+                    descending))
 
 theorem givesCalcBody ∀ (self: Goal → {Parse Item} Expr) (inner: Modes) (indent: Nat) (keyword: Comments) (first: Expr)
     (nested: Nested self)
@@ -129,8 +169,9 @@ theorem givesCalcExpr ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     Parse.Gives GoodItems (() => calcExpr self modes) Out :=
   Parse.givesAfter0 reads0HeadIndent (indent =>
     Parse.givesThen givesFixedFrom (keyword _ =>
-      Parse.givesThen (givesCalcOperand self ({ modes | inCalc = True }).sealed nested outside bases) (first _ =>
-        givesCalcAfter self { modes | inCalc = True } indent keyword first nested outside bases)))
+      Parse.givesThen
+        (givesCalcOperand self ({ modes | calcSteps = StepsUnread }).sealed nested outside bases)
+        (first _ => givesCalcAfter self { modes | calcSteps = StepsUnread } indent keyword first nested outside bases)))
 
 theorem reads0OwnLineAt ∀ (wanted: Tok) (column: Nat): Reads0 (() => ownLineAt wanted column) :=
   Parse.reads0Then reads0Left (items => Parse.reads0Done (ownLineOn wanted column items))

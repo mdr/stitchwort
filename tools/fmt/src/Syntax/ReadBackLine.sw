@@ -28,7 +28,7 @@ import Syntax.AutoPlaced (..)
 --| type and body, inside their brackets, and in a block's line.
 type QuietModes (modes: Modes): Prop = {
   noGuard: modes.guard = False,
-  noCalc: modes.inCalc = False,
+  noCalc: modes.calcSteps = OutsideCalc,
   noRule: modes.rewriteRule = None
 }
 

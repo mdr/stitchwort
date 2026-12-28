@@ -101,7 +101,7 @@ the line's indentation. **Defined:** `Item` (Syntax/Parser.sw:30).
 
 **Glued.** A token with no space or line break before it, so the lexer reads it as touching the previous one
 (`-1` against `- 1`). The printer says which words touch (`Touches`); the lexer says which are glued; the proof
-connects them. **Defined:** the `glued` field of `Item` (Syntax/Parser.sw:30), `printedSpacing1` (Fmt/SpacingProofs.sw:402),
+connects them. **Defined:** the `glued` field of `Item` (Syntax/Parser.sw:30), `printedSpacing1` (Fmt/SpacingProofs.sw:400),
 `Spacing = Free | Glued | Apart` (Fmt/OutputStatements.sw:42).
 
 **Last comma.** A comma before a closing bracket (`[1, 2,]`). The tree has none; P2 deletes it. Comment
@@ -239,7 +239,7 @@ line with a comment, whether its first token's own-line comments are printed by 
 and so on. **Defined:** `Around` (Fmt/Rules.sw:62).
 
 **Hug.** A call's last argument opening downwards from the call's line (`f (` … `)`): the call document carries
-a second form, the hug. **Defined:** `Applied = { doc, hug }` (Fmt/Rules.sw:649).
+a second form, the hug. **Defined:** `Applied = { doc, hug }` (Fmt/Rules.sw:693).
 
 ## Properties of a tree
 
@@ -298,13 +298,13 @@ satisfying `pre`, the document may print and leave a position satisfying `post`.
 closers and trailing comments are of the kinds the rules write (`Marked`), and its words are the texts.
 `Expr.spelt`/`Decl.spelt` are the texts the rules print for a tree. **Defined:** `Spells` (Fmt/SpellProofs.sw:27),
 `Expr.spelt` (Fmt/SpellProofs.sw:374); Std's `Uniform` and `Marked` in crates/elab/src/std/Doc/Words.sw (lines
-306 and 757). Proved of slice 1 by `printedSpells` (Fmt/SpellProofs.sw:1590).
+306 and 757). Proved of slice 1 by `printedSpells` (Fmt/SpellProofs.sw:1587).
 
 **Joins, Follows.** `Joins` says what the printer puts next to what: each printed piece may stand after the one
 before. `Follows kinds word next` is the caller's relation: `word` still lexes as itself before `next`. A
 `Passes` triple takes an edge satisfying `pre` to one satisfying `post`. **Defined:** `Doc.Proofs.Joins`
 (crates/elab/src/std/Doc/Joins.sw:124), `Follows` (Fmt/PrintLexProofs.sw:49), `Passes` (Fmt/JoinProofs.sw:265);
-proved by `printLexes1` (Fmt/JoinProofs.sw:2357).
+proved by `printLexes1` (Fmt/JoinProofs.sw:2348).
 
 **Touches, Seam.** Which printed words touch the piece before them (no space or break between). A *seam* is
 where the printer is: at a line start, after pieces on the line, or with a trailing comment waiting.
@@ -377,7 +377,7 @@ is the relation on items (equal once stripped of trivia). In a two-run lemma the
 **Deaf.** A parser function is deaf to comments when it gives the same answer on items and on the same items
 with their comments stripped. `deafOfStripped` turns such a fact into one about two runs. The look-aheads and
 the lowering's checks are deaf, so they agree on both runs. **Defined:** `Leaf.stripped`
-(Syntax/DeafProofs.sw:11), `deafOfStripped` (Syntax/DeafProofs.sw:1019), `stopsDeaf`, `loweringDeaf` and the rest
+(Syntax/DeafProofs.sw:11), `deafOfStripped` (Syntax/DeafProofs.sw:1025), `stopsDeaf`, `loweringDeaf` and the rest
 of that file.
 
 **Blanks.** Blanking a tree's comments (`walk blankPure`) commutes with a traversal step: the step fails the same

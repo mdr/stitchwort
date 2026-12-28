@@ -1531,21 +1531,20 @@ def isHolds (shape: List Told): DocHolds (doc => Is doc shape) := {
 
 --| A body after `:=` tells the value in both its forms: the value's element does (`elShape`), and so does its hug,
 --| which leaves out the value's own-line comments, which it has none of.
-theorem bodyAfterShape ∀ (value: Expr) (assign: Word) (around: Around) (semi: Bool) (prior: List Word)
+theorem bodyAfterShape ∀ (value: Expr) (assign: Word) (around: Around) (prior: List Word)
     (within: value.within1 = True)
     (sound: value.sound = True)
     (nonCloser: value.nonCloser = True)
     (homed: homedBack (value.words.reverse ++ prior) = True)
     (low: around.hoisted = False)
     (plain: around.item = False):
-    Is (bodyAfter value assign around semi).fst (value.shape False False)
-      ∧ Is (bodyAfter value assign around semi).snd (value.shape False False) :=
+    Is (bodyAfter value assign around).fst (value.shape False False)
+      ∧ Is (bodyAfter value assign around).snd (value.shape False False) :=
   bodyAfterHolds
     (isHolds (value.shape False False))
     value
     assign
     around
-    semi
     within
     (isSame _ (elShape value around prior within sound nonCloser homed) (rewrite low, plain))
     (unnoted hugged is =>
@@ -1674,7 +1673,6 @@ theorem plainDefShape ∀ (keyword: Comments) (name: Word) (colon: Comments) (re
   let bodyIs :=
     bodyAfterShape value assign
       (start.next assign.trails (4 + result.size))
-      False
       ([assign] ++ (result.words.reverse ++ [colonWord, name, fixedWord "def" keyword]))
       valueWithin
       valueSound

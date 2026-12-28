@@ -109,3 +109,18 @@ test "brackets pair by kind when looking for a lambda" :=
 
 test "a lambda has no result type" :=
   tree "def f: Nat := (x: A): B => x" == "error: a lambda doesn't take a result type"
+
+test "a `_` that starts a line right of a `calc`'s steps is an argument in the step above (SW-8959)" :=
+  let calcOf := (proof: Text) => tree "theorem t: P := calc a\n  _ = b := ${proof}\n  _ = c := k"
+  let sameTree := (broken oneLine: Text) => !(calcOf broken).startsWith "error" && calcOf broken == calcOf oneLine
+  sameTree "Eq.trans\n    _\n    h" "Eq.trans _ h"
+    && sameTree "f (g\n    _) (h:\n      _ = b)" "f (g _) (h: _ = b)"
+    && sameTree "calc a\n    _ = x := f\n      _\n    _ = b := h" "calc a\n    _ = x := f _\n    _ = b := h"
+
+test "a `_` right of a `calc`'s steps with a relation after it is a step out of line, as is one left of them (SW-8959)" :=
+  ["=", "<=", "<", ">=", ">", "<->", "=="].all (relation =>
+    ["", " := f x", " := g (h x)"].all (proof =>
+      tree "theorem t: P := calc a\n  _ = b${proof}\n    _ ${relation} c := k"
+        == "error: this step isn't lined up with the steps above it"))
+    && tree "theorem t: P := calc a\n    _ = b := f\n  _ = c"
+      == "error: this step isn't lined up with the steps above it"
