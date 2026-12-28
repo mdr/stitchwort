@@ -153,23 +153,96 @@ class BuildSlot(Repo):
         self.assertEqual(late.wait(20), 0)
         late.communicate()
         two = [self.start("sleep", "60") for _ in range(2)]
-        self.until(lambda: all(self.slot(n).read_text().strip() in {str(c.pid) for c in two} for n in "12"))
+        self.until(lambda: set(self.holders("1", "2")) == {str(c.pid) for c in two})
         third = self.start("true")
         time.sleep(1)
         self.assertIsNone(third.poll())
         self.stop(third, *two)
 
+    def dead(self):
+        """The PID of a process that has ended."""
+        child = subprocess.Popen(["true"])
+        child.wait()
+        return child.pid
+
+    def holders(self, *slots):
+        found = []
+        for name in slots:
+            try:
+                found.append(self.slot(name).read_text().strip())
+            except FileNotFoundError:
+                found.append("")
+        return found
+
+    def waiting(self):
+        return list(self.slot("queue").iterdir()) if self.slot("queue").is_dir() else []
+
+    def test_two_that_find_the_same_dead_holder_get_a_slot_each(self):
+        write(self.slot("1"), f"{self.dead()}\n")
+        slow = self.start("sleep", "60", BUILD_SLOT_PAUSE="3")
+        self.until(self.waiting)
+        time.sleep(0.5)
+        # By its time it came earlier, though its file wasn't there when
+        # `slow` looked at the queue.
+        quick = self.start("sleep", "60", BUILD_SLOT_TIME="1")
+        try:
+            self.until(lambda: not self.waiting())
+            self.assertEqual(set(self.holders("1", "2")), {str(slow.pid), str(quick.pid)})
+        finally:
+            self.stop(slow, quick)
+
+    def test_many_that_start_at_once_over_dead_holders_never_share_a_slot(self):
+        for _ in range(5):
+            for n in "1234":
+                write(self.slot(n), f"{self.dead()}\n")
+            children = [self.start("sleep", "60", BUILD_SLOT_PAUSE="0.05") for _ in range(6)]
+            try:
+                started = {str(child.pid) for child in children}
+                self.until(lambda: len(started & set(self.holders(*"1234"))) == 4)
+                self.assertEqual(len(self.waiting()), 2)
+            finally:
+                self.stop(*children)
+
+    def test_a_waiter_killed_while_it_frees_a_slot_blocks_nobody(self):
+        write(self.slot("1"), f"{self.dead()}\n")
+        killed = self.start("sleep", "60", BUILD_SLOT_PAUSE="60")
+        self.until(self.waiting)
+        time.sleep(1)
+        self.assertEqual(len(self.waiting()), 1)  # it is in its pause, with the lock
+        self.stop(killed)
+        child = self.start("sh", "-c", "echo $BUILD_SLOT")
+        self.assertEqual(child.communicate(timeout=20)[0], "1\n")
+        self.assertEqual(self.waiting(), [])
+
+    def test_a_dead_ones_pid_that_another_process_has_now_holds_nothing(self):
+        other = subprocess.Popen(["sleep", "60"])
+        self.addCleanup(other.wait)
+        self.addCleanup(other.kill)
+        yesterday = time.time() - 86400
+        for name in ("1", "2", "3", "4", f"queue/{int(yesterday)}-{other.pid}"):
+            write(self.slot(name), f"{other.pid}\n")
+            os.utime(self.slot(name), (yesterday, yesterday))
+        self.assertEqual(self.run_dev("build-slot", "true").returncode, 0)
+        write(self.slot("5"), f"{other.pid}\n")  # written while it ran: a live holder's
+        child = self.start("--short", "true")
+        time.sleep(1.5)
+        self.assertIsNone(child.poll())
+        self.assertEqual(self.holders("5"), [str(other.pid)])
+        self.stop(child)
+
     def test_first_come_first_served(self):
         holders = [self.start("sleep", "60") for _ in range(4)]
         self.until(lambda: self.slot("4").exists())
         early = self.start("sh", "-c", "echo early >> $CALLS")
-        time.sleep(1.5)  # the queue's order is by seconds
+        self.until(lambda: len(self.waiting()) == 1)
         late = self.start("sh", "-c", "echo late >> $CALLS")
-        time.sleep(1)
-        self.stop(*holders)
+        self.until(lambda: len(self.waiting()) == 2)
+        # One slot for both, so the second begins when the first has ended.
+        self.stop(holders.pop())
         for child in (early, late):
             self.assertEqual(child.wait(20), 0)
             child.communicate()
+        self.stop(*holders)
         self.assertEqual(self.called().split(), ["early", "late"])
 
     def test_no_build_begins_under_load_but_a_short_job_does(self):
