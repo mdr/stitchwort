@@ -465,17 +465,17 @@ priority = -10
 # holding a slot. `pinned_hashes`' first test does nothing else but load the
 # library through the cache, so it goes first, at the top priority, and the
 # slots are not spent waiting beside it. Order only: a test that starts first
-# for another reason fills the cache itself. Filling it is a cold check of the
-# whole library, 235 to 256 s in the quick tier on 10 Dec 2026, near the quick
-# profile's 300 s cap, so it gets 600 s (SW-6472).
+# for another reason fills the cache itself. Its time limit is that of every
+# test that may have to wait for the cache (below).
 [[profile.default.overrides]]
 filter = "package(stitchwort-driver) & binary(library) & test(=pinned_hashes::every_binding_by_hash_applies_to_the_library)"
 priority = 100
-slow-timeout = { period = "60s", terminate-after = 10 }
+slow-timeout = { period = "60s", terminate-after = 30 }
 
-# That cache is one for each size of stack, so `pinned_hashes` fills it for
-# tests with 64 MiB alone. These two do so for `Session::eager` (2 MiB) and for
-# the driver's tests with 16 MiB. They too are order only.
+# That cache has a folder for each size of stack. The library is checked for
+# one of them, 64 MiB, and the others get its entries, in seconds, from the
+# first `eager` test of their size: these two, for `Session::eager` (2 MiB) and
+# for the driver's tests with 16 MiB. They too are order only.
 [[profile.default.overrides]]
 filter = "package(stitchwort-driver) & ((binary(proofs) & test(=eta_hold::the_float_operations_on_records_are_held)) | (binary(elaboration) & test(=handler_clause_patterns::a_pattern_has_the_hash_of_the_let_written_by_hand)))"
 priority = 100
@@ -490,6 +490,16 @@ slow-timeout = { period = "60s", terminate-after = 30 }
 [[profile.default.overrides]]
 filter = "package(stitchwort-driver) & ((binary(elaboration) & test(/^(int|lambda_migration|named_arguments|number_patterns|signature_defaults)::/)) | (binary(proofs) & test(/^(counterexamples|eta_fields|eta_hold|function_equations|function_induct|proof_equivalence|proof_masks)::/)) | (binary(projects) & test(=namespaces::the_library_note_doesnt_depend_on_what_is_loaded)))"
 priority = -10
+slow-timeout = { period = "60s", terminate-after = 30 }
+
+# The other modules with such a test, left in their tier's order. The check
+# takes as long as the library's longest chain of files, however many workers
+# there are: 8 to 9 minutes on Overmind beside other work (28 Dec 2026,
+# SW-9013), too near the default ten, and past the quick tier's five. A module that
+# loads the whole library and is in no filter with thirty minutes fails
+# `library_fill::tests::a_test_that_loads_the_whole_library_may_wait_for_it`.
+[[profile.default.overrides]]
+filter = "package(stitchwort-driver) & ((binary(elaboration) & test(/^handler_clause_patterns::/)) | (binary(library) & test(/^(failed_arm_cost|pinned_hashes|search_match|std_library)::/)) | (binary(proofs) & test(/^rewrite::/)))"
 slow-timeout = { period = "60s", terminate-after = 30 }
 
 # The same check of the whole library, from source or into a cold cache, is most

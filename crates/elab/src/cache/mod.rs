@@ -1212,6 +1212,19 @@ impl Elaborator {
         Some((self.cache_unit(f), self.library_key(f)))
     }
 
+    /// The unit and key of each library file's entry, as this session would
+    /// look it up with `stack` bytes of stack in its limits, for the tests'
+    /// caches (`driver::fill_test_std_cache`). None without a check cache.
+    #[doc(hidden)]
+    pub fn library_entries_at_stack(&mut self, stack: usize) -> Vec<(String, Key)> {
+        let own = std::mem::replace(&mut self.options.limits.stack, stack);
+        let entries = (1..=self.library_file_count())
+            .filter_map(|f| self.cache_lookup(f))
+            .collect();
+        self.options.limits.stack = own;
+        entries
+    }
+
     /// Whether the check cache has an entry for library file `f` as it is.
     pub(crate) fn library_file_kept(&self, f: usize) -> bool {
         let (Some((unit, key)), Some(store)) = (self.cache_lookup(f), &self.options.check_cache)
@@ -4720,8 +4733,17 @@ pub fn library_unit_path(unit: &str) -> Option<String> {
 /// binary itself: this makes any well-formed entry admissible.
 #[doc(hidden)]
 pub fn reseal(bytes: &[u8], key: &Key, from: [u8; 16], to: [u8; 16]) -> Option<Vec<u8>> {
-    let (stamp, deps, body) = open(bytes, key, from).ok()?;
-    Some(seal(key, to, &stamp, &deps, body))
+    rekey(bytes, (key, from), (key, to))
+}
+
+/// [`reseal`] under another key as well: the entry `bytes`, whole and written
+/// with the key and salt `from`, as the one for `to`. For the tests' caches
+/// only, whose keys differ in the session's stack and nothing else. The
+/// caller answers for the two sessions giving the same entry.
+#[doc(hidden)]
+pub fn rekey(bytes: &[u8], from: (&Key, [u8; 16]), to: (&Key, [u8; 16])) -> Option<Vec<u8>> {
+    let (stamp, deps, body) = open(bytes, from.0, from.1).ok()?;
+    Some(seal(to.0, to.1, &stamp, &deps, body))
 }
 
 // ---- Reading --------------------------------------------------------------

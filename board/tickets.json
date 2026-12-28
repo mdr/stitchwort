@@ -1,5 +1,5 @@
 {
-  "next": 9002,
+  "next": 9017,
   "tickets": [
     {
       "id": 47,
@@ -16667,7 +16667,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From the SW-3429 retest (main binary, 15 Nov 2026). Postponement stage 7's rule 1 (proof searches last) landed and fixes `rflUnderHole` and both SW-971 shapes (omega-before-later.sw checks). Rule 2 (docs/proposals/postponement.md:3319-3327, case 4: a failed `rewrite`/`cases`/`omega` inside a lambda waits on any unsolved unknown) is still missing.\n\nRepro: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/sw3429/item3-lambda-before-later.sw (docs/proposals/postponement/stage7/lambda-before-later.sw with `Option.someInjective found` updated for the implicit-argument signature). The failing part:\n\n```stitchwort\nimport Std (Eq, List, Nat, Option, Void)\n\ndef next (n: Nat): Option Nat := Some (n + 1)\n\ntheorem eachStep ∀ (f: Nat → Option Nat)\n    (each: (x: Nat) → (y: Nat) → f x = Some y → x < y) (xs: List Nat)\n    (ran: List.map xs f = List.map xs next) (x y: Nat)\n    (h: f x = Some y):\n    x < y :=\n  each x y h\n\ndef lambdaFirst (xs: List Nat) (x y: Nat) (h: next x = Some y): Nat :=\n  let fact := eachStep _ (a b found => rewrite <- Option.someInjective found in omega) xs rfl x y h\n  0\n```\n\n`nice -n 19 target/release/stitchwort check FILE` gives `E-OMEGA: omega needs to know the goal ... the goal still has unknowns the compiler hasn't worked out` at the `omega`. Expected: it checks (as it does as a theorem's body, where the after-expected path retries): the lambda's proof search should wait for `_` (`f`), which `rfl` for `ran` fixes later.\n\nFix direction: rule 2 of the stage 7 design: a failed search (`rewrite`, `cases`, `omega`, `ring`) waits on any unsolved unknown, not only the queue's. Opus (elaborator).\n\nTriage (D3799, 2026-11-29): Postponement rule 2 missing Size M. Evidence: Inline repro lambdaFirst on ticket; E-OMEGA on main 15 Nov (SW-3429 retest)\n\nDone with SW-3901 on lane/SW-3901, reviewed, for batch 102.",
+      "body": "From the SW-3429 retest (main binary, 15 Nov 2026). Postponement stage 7's rule 1 (proof searches last) landed and fixes `rflUnderHole` and both SW-971 shapes (omega-before-later.sw checks). Rule 2 (docs/proposals/postponement.md:3319-3327, case 4: a failed `rewrite`/`cases`/`omega` inside a lambda waits on any unsolved unknown) is still missing.\n\nRepro: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/sw3429/item3-lambda-before-later.sw (docs/proposals/postponement/stage7/lambda-before-later.sw with `Option.someInjective found` updated for the implicit-argument signature). The failing part:\n\n```stitchwort\nimport Std (Eq, List, Nat, Option, Void)\n\ndef next (n: Nat): Option Nat := Some (n + 1)\n\ntheorem eachStep ∀ (f: Nat → Option Nat)\n    (each: (x: Nat) → (y: Nat) → f x = Some y → x < y) (xs: List Nat)\n    (ran: List.map xs f = List.map xs next) (x y: Nat)\n    (h: f x = Some y):\n    x < y :=\n  each x y h\n\ndef lambdaFirst (xs: List Nat) (x y: Nat) (h: next x = Some y): Nat :=\n  let fact := eachStep _ (a b found => rewrite <- Option.someInjective found in omega) xs rfl x y h\n  0\n```\n\n`nice -n 19 target/release/stitchwort check FILE` gives `E-OMEGA: omega needs to know the goal ... the goal still has unknowns the compiler hasn't worked out` at the `omega`. Expected: it checks (as it does as a theorem's body, where the after-expected path retries): the lambda's proof search should wait for `_` (`f`), which `rfl` for `ran` fixes later.\n\nFix direction: rule 2 of the stage 7 design: a failed search (`rewrite`, `cases`, `omega`, `ring`) waits on any unsolved unknown, not only the queue's. Opus (elaborator).\n\nTriage (D3799, 2026-11-29): Postponement rule 2 missing Size M. Evidence: Inline repro lambdaFirst on ticket; E-OMEGA on main 15 Nov (SW-3429 retest)\n\nDone with SW-3901 on lane/SW-3901, reviewed, for batch 102.\n\nIts last check costs the SW-8621 test's program 1.01 million steps (4.90 to 5.92 million), once, after the body has failed for good (measured on Overmind, 28 Dec). Accepted, orchestrator's call: it is capped by design, and only failing definitions pay. The test's limit is now 6.5 million; the fault it guards against adds 2.7.",
       "created": "2026-11-15",
       "updated": "2026-12-28",
       "commits": [
@@ -66623,7 +66623,7 @@
     {
       "id": 7320,
       "title": "[DeepSeek] STITCHWORT_NO_EQUATIONS and STITCHWORT_DECIDE_BOTH are read directly, not through Options, so they're in no cache key: route them through Options and add them to modes() (SW-7315 fix 3)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -66631,10 +66631,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Still there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
+      "body": "Still there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\n5f28a60f84, reviewed, waiting for its check. Six more switches were in no key; cache/switches.rs classifies every one, and a test fails for one that is missing.",
       "created": "2026-12-19",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "5f28a60f84"
+      ]
     },
     {
       "id": 7321,
@@ -72778,17 +72780,19 @@
     {
       "id": 7688,
       "title": "A bare lambda passed where the parameter's type is an unknown is refused, so every parameter needs a type",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement"
       ],
       "epic": "microservice",
-      "body": "Finding 4 of docs/proposals/routing.md: most of candidate B's extra length. Compare SW-3379 (postponement).",
+      "body": "Finding 4 of docs/proposals/routing.md: most of candidate B's extra length. Compare SW-3379 (postponement).\n\n3b1f73af21, reviewed, waiting for its check: the same fault. The routing paper's paths, the guide's Args and std's Sql files needed no types already; what was left were constructors, pairs, arms, a block's last line and a lambda's body.",
       "created": "2026-12-23",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "3b1f73af21"
+      ]
     },
     {
       "id": 7689,
@@ -76411,7 +76415,7 @@
     {
       "id": 7909,
       "title": "A method called on a constructor, NoSuchTool.refuse, isn't run where r.refuse is: whether a call performs is read from its receiver's type, which isn't read off a constructor",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -76419,9 +76423,9 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "The cause behind SW-7845, which only improved the message. Fixing it changes which programs are accepted, and could change what one means that passes the computation on unrun: look for such a program first, and ask Matt if there is one.",
+      "body": "The cause behind SW-7845, which only improved the message. Fixing it changes which programs are accepted, and could change what one means that passes the computation on unrun: look for such a program first, and ask Matt if there is one.\n\nWaits for D4261 (asked 28 Dec). A program exists whose meaning changes: let c := NoSuchTool.refuse, then 5, gives 5 today, where r.refuse fails; and let c := NoSuchTool.refuse, run later in Fail.toResult, would be refused. One use in the repo of 44 has such a method, SW-7845's own example. Cause: receiver_type_in in crates/elab/src/dot.rs looks up definitions only; call_result handles constructors with explicit fields. Mend: the same for those without.\n\nD4261 yes (Matt, 28 Dec): \"it'd be insane to keep the current behaviour, this didn't need a decision from me\". Always run it, as for a variable; the few programs that relied on the skip may change or be refused. Next on Speedwell.\n\n4c9900f0b3, reviewed, waiting for its check. C.f is read as one name, and what performs was looked up by that name; dot::method_name now reads it as the dot call it is, for constructors without explicit fields and for definitions with a capital (Closed.enter), which had the same fault. A declared C.f still wins. No library hash moved. A refused let says that it runs the call. Model result: Opus, worked, 40 min (est. 40).",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -81007,7 +81011,7 @@
     {
       "id": 8175,
       "title": "A connect ends early when the program is asked to stop",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -81015,10 +81019,14 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "Neither the name lookup nor the library's connect_timeout can watch the stop pipe; it needs our own non-blocking connect, with new unsafe code. Found by SW-7985.",
+      "body": "Neither the name lookup nor the library's connect_timeout can watch the stop pipe; it needs our own non-blocking connect, with new unsafe code. Found by SW-7985.\n\n34de7290ce, a342b025fe, cd35e2268e, reviewed, waiting for its tests on macOS. Orchestrator's call: a connect follows send's rule, going on at a stop but no longer than Net.stopCleanly allows, then TimedOut; not ended at the signal, since the request in hand may need it. A name lookup still runs to the connect's own limit. No new unsafe.",
       "created": "2026-12-24",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "cd35e2268e",
+        "a342b025fe",
+        "34de7290ce"
+      ]
     },
     {
       "id": 8176,
@@ -86656,7 +86664,7 @@
     {
       "id": 8496,
       "title": "Sql.CheckText.reserved copies the lexer's keywords: a small Rust test that keeps the two the same",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86664,10 +86672,13 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "From SW-8441.",
+      "body": "From SW-8441.\n\n52e6551a1f, a42fb36d7b, reviewed, waiting for its check. The lists are the same today.",
       "created": "2026-12-25",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "a42fb36d7b",
+        "52e6551a1f"
+      ]
     },
     {
       "id": 8497,
@@ -95165,7 +95176,7 @@
         "impact:medium"
       ],
       "epic": "dev-loop-speed",
-      "body": "Found by Overmind, 28 Dec, comparing batches 92 to 98. A guess, not checked: the order in which the workers take the files. First test: the same compiler three times with one job and three times with eight.\n\n28 Dec: SW-8957's memos would explain it, since which proof fills one depends on the order of the files. Overmind compares 3b56d66fee and 1ae7228ace on AoC, six runs each.\n\n28 Dec, first four of twelve runs (Overmind, eight jobs): AoC's 10,699 declarations take 2,750,179,903 steps with the library checked in the run and 2,750,220,822 from the cache with 5270aab25a; 323 are dearer from the cache, 755 with 3b56d66fee. Tens to hundreds of steps each, as SW-8969 has it for --timings. No jumps of 1 to 5 % so far; the runs with one job follow.\n\n28 Dec, 14:05 (Overmind): the order of the workers isn't the cause. AoC's 10,699 declarations take the same steps with eight jobs twice, and with eight against one. With the library from the cache 323 are dearer with 5270aab25a (760 with 3b56d66fee), none cheaper, 269 of them by exactly 144 steps, the most by 602: probably another memo that charges its first user. The jumps of 1 to 5 % aren't in these runs, which leave out the project's own cache; Overmind's usual pass uses it, with two jobs, so that cache is suspected next.",
+      "body": "Found by Overmind, 28 Dec, comparing batches 92 to 98. A guess, not checked: the order in which the workers take the files. First test: the same compiler three times with one job and three times with eight.\n\n28 Dec: SW-8957's memos would explain it, since which proof fills one depends on the order of the files. Overmind compares 3b56d66fee and 1ae7228ace on AoC, six runs each.\n\n28 Dec, first four of twelve runs (Overmind, eight jobs): AoC's 10,699 declarations take 2,750,179,903 steps with the library checked in the run and 2,750,220,822 from the cache with 5270aab25a; 323 are dearer from the cache, 755 with 3b56d66fee. Tens to hundreds of steps each, as SW-8969 has it for --timings. No jumps of 1 to 5 % so far; the runs with one job follow.\n\n28 Dec, 14:05 (Overmind): the order of the workers isn't the cause. AoC's 10,699 declarations take the same steps with eight jobs twice, and with eight against one. With the library from the cache 323 are dearer with 5270aab25a (760 with 3b56d66fee), none cheaper, 269 of them by exactly 144 steps, the most by 602: probably another memo that charges its first user. The jumps of 1 to 5 % aren't in these runs, which leave out the project's own cache; Overmind's usual pass uses it, with two jobs, so that cache is suspected next.\n\nSW-9003's lane, 28 Dec: the 144 extra steps (16,034 against 16,178) are taken while entries load, outside any operation, and --timings adds them to each later declaration. Not from SW-9003's causes; which part of loading takes them isn't known, nor what swings 1 to 5 %.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -95545,7 +95556,7 @@
     {
       "id": 8974,
       "title": "check, test and the other commands read the library entries that the editor wrote (they hold positions as well), so the first check after using the editor doesn't check the library again",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95553,15 +95564,17 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Left by SW-8249, 28 Dec: the two write units of their own in one folder.",
+      "body": "Left by SW-8249, 28 Dec: the two write units of their own in one folder.\n\n46b2bc6a6e, reviewed, waiting for its check. A command reads its own entry first, then one that holds more, and drops the positions. The editor's cache of the whole library shrank from 221 to 80 MB.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "46b2bc6a6e"
+      ]
     },
     {
       "id": 8975,
       "title": "Simplify our own tools now that the library has one cache: worktree:new's cloning, test:warm and dev warm-tests, dev/hash-run, dev/example-run, the tests' support/library.rs; dev/measure-state line 90 no longer makes a cold run",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95569,10 +95582,13 @@
         "impact:medium"
       ],
       "epic": "dev-loop-speed",
-      "body": "List from SW-8249's lane, 28 Dec. dev/measure-state is the urgent one: its cold figures are now warm.",
+      "body": "List from SW-8249's lane, 28 Dec. dev/measure-state is the urgent one: its cold figures are now warm.\n\n1834679c57, 4a2c59db16, reviewed, waiting for its check. The ticket's premise was wrong: measure-state's cold runs were still cold, as --no-cache and an empty --cache-dir don't read the shared library; it now stops if one finds a cached file. hash-run uses the shared library, the goal test cache is gone. Model result (with 8974, 7320): Opus, worked, about 60 min of work in 107 (est. 75).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "4a2c59db16",
+        "1834679c57"
+      ]
     },
     {
       "id": 8976,
@@ -95903,7 +95919,7 @@
     {
       "id": 8995,
       "title": "When a definition in a group joined by a guess fails, the list of what is blocked says that Crate needs size, though it doesn't use it",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95911,15 +95927,17 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-8987, 28 Dec: the whole group is marked as failed, so 'needs' names links that were only guesses.",
+      "body": "Found by SW-8987, 28 Dec: the whole group is marked as failed, so 'needs' names links that were only guesses.\n\n1925b0ae2e, reviewed. Which members of a failed group were finished, and which each checked body really uses, is recorded; the others are said to be checked together with the failing one. Model result (with 8996, 9004, 9007): Opus, worked, 35 min (est. 45).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "1925b0ae2e"
+      ]
     },
     {
       "id": 8996,
       "title": "The note that a local definition is defined together with its owner is found by matching the message's text (local::unfinished); a side like n + f 0 gets no note",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95927,10 +95945,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Found on Overmind reading SW-8991, 28 Dec.",
+      "body": "Found on Overmind reading SW-8991, 28 Dec.\n\n785bb77bb7, reviewed. The printer notes which local definitions' calls it shows, and the diagnostic carries the names.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "785bb77bb7"
+      ]
     },
     {
       "id": 8997,
@@ -95951,7 +95971,7 @@
     {
       "id": 8998,
       "title": "Some (() => three n) = Some (() => three n) is refused: the types of this function's parameters aren't known here, though () gives the type; the same for the inner thunk of () => () => …",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95959,15 +95979,18 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-8993, 28 Dec; refused before it too.",
+      "body": "Found by SW-8993, 28 Dec; refused before it too.\n\n48cc09b0ab, reviewed, waiting for its check. A lambda met by a bare unknown was inferred only as a function's argument or a list's item; now wherever it stands. No library hash moved. Model result (with 7688): Opus, worked, 40 min (est. 60).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "3b1f73af21",
+        "48cc09b0ab"
+      ]
     },
     {
       "id": 8999,
       "title": "timeout N stitchwort run --js loses the program's last output: node gets SIGTERM twice, from the group and from stitchwort, and the second ends it at once",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95975,10 +95998,12 @@
         "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "Found by SW-7664 on Overmind, 28 Dec; the same before its change.",
+      "body": "Found by SW-7664 on Overmind, 28 Dec; the same before its change.\n\nb79f4390db, reviewed, waiting for its tests on macOS. A second signal within 200 ms counts as the first one again: output lost in 3 of 12 runs before, 0 of 20 now. Model result (with 9001, 8175, 8496): Opus on Overmind, worked, under 60 min (est. 75).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "b79f4390db"
+      ]
     },
     {
       "id": 9000,
@@ -95999,7 +96024,7 @@
     {
       "id": 9001,
       "title": "A killed run --js leaves its temporary folder behind",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96007,7 +96032,253 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Found by SW-7664 by reading the code, 28 Dec; not measured.",
+      "body": "Found by SW-7664 by reading the code, 28 Dec; not measured.\n\n3e14514463, reviewed, waiting for its tests on macOS. Node removes the folder, known by device and inode, only when stitchwort is gone. It still stays if node is killed too, or stitchwort before node starts.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": [
+        "3e14514463"
+      ]
+    },
+    {
+      "id": 9002,
+      "title": "dev/example-run_test.py expects '1 s' where a stopped example says '2 s' on a busy machine",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Found by SW-8975, 28 Dec: test_past_a_limit_the_example_is_stopped_and_the_limit_named.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9003,
+      "title": "With several workers up to 8 library files get another digest from run to run (Sql.Totals, List.Time): perhaps load order decides which entry holds a .time function",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Found by SW-8975, 28 Dec; there before it. With one worker all 330 agree. A digest that varies makes others' entries miss.\n\nlane/SW-9003 at 99983c3ac7, diff read by the orchestrator, no fault found; merge only when Overmind's run of the whole library with the third mend is the same as before (hash --std, accepted). Three causes: a .time function in the entry of the first file that named it; instances in the order of session numbers; an abstract type's home listing every sealed definition loaded so far.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9004,
+      "title": "The flag --full-goals is in no cache key: a warning kept without it stays cut short when the flag is given",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-8975, 28 Dec.\n\n2e6e397717, reviewed. The key read the variable, and the flag sets a setting: the key now reads the setting.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": [
+        "2e6e397717"
+      ]
+    },
+    {
+      "id": 9005,
+      "title": "(x => () => three x) = (x => () => three x) still fails byComputing: only a thunk that is the outermost lambda has one form",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-8998, 28 Dec, left by SW-8993. A mend changes terms that are accepted today.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9006,
+      "title": "A lambda in a tuple doesn't wait for the expected type: tag (x => x + 1, 2) 3 against Tag (Nat → {Fail} Nat, Nat) 3 is refused, in a constructor it's accepted; the same for the left side of ++",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-8998, 28 Dec: findings 2 and 4 of its report ([Some (x => x + 1)] ++ [None] against a list of functions that may fail).",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9007,
+      "title": "stitchwort hash refuses a loose file and suggests passing a path, which fails with the same error",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-8998's lane, 28 Dec.\n\n2608fce71a, reviewed. The message names stitchwort dev hashes FILE; the same false advice is corrected in seven other commands.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": [
+        "2608fce71a"
+      ]
+    },
+    {
+      "id": 9008,
+      "title": "A signal while a program writes a large block may cut the block off",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "effects-native",
+      "body": "Read in the code by SW-8999's lane, 28 Dec, not measured; there before it. Show it first.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9009,
+      "title": "Net.scripted models neither the limit that a stop puts on connect nor send's",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "Found by SW-8175, 28 Dec.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9010,
+      "title": "In a group that waits for a def with an error, or for an open goal, every member is still said to need it",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-8995, 28 Dec: another path (waiting, not FailedDecl). To see it, give Box.size a let ok: bad = 0 := byComputing where bad has an error.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9011,
+      "title": "False E-REFL about a definition whose group failed: Leaf.size = 0 in the same namespace says that Tree.size Leaf and 0 aren't equal, where it should wait",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-8995, 28 Dec; on its base too. Program: scratchpad lane-8995/p/sizes.sw (copied to keep-8995-sizes.sw).",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9012,
+      "title": "Small finds of SW-8995: a failed group checked in parts might finish more members; E-USES-FAILED can say size depends on Tree.size when they are one; matches_shown, printed_matches and draft_note decide from a message's text",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "28 Dec.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9013,
+      "title": "The first tests after a compiler change wait minutes while one of them fills the test library cache on one thread, and nextest's limit cuts them off",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:high"
+      ],
+      "epic": "test-infra",
+      "body": "Found on Overmind, 28 Dec: target/test-std-cache/<stack size> is filled by one process on one thread (14 min there), while the others wait for its lock; six failed_arm_cost:: tests were cut off at 10 min and take 10 to 40 s once it is full. The rewrite:: tests use another stack size and fill a second folder. The server tests have a setup step that fills theirs before the limits count (dev/warm-server-tests). Ideas: such a step for these, several threads, one folder for every stack size if what is kept doesn't depend on it.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9014,
+      "title": "NoSuchTool.nothing, where the type has no such method, says only 'unknown name': say that Refusal has no nothing; and W-NO-EFFECT's advice to bind a call with let 'if it's meant for later' is wrong for a call that performs, which the let runs",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-7909, 28 Dec.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9015,
+      "title": "A project namespace's cache entry still holds the .time functions it was the first to name, so it depends on the order of checking",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Left by SW-9003, 28 Dec, which mended it for the library's files. Then set_time_functions_apart may go, and with_time_functions_apart already finds nothing to rewrite in library bundles.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9016,
+      "title": "A project's abstract type whose home spans several namespaces probably lists the sealed definitions of whatever was checked before, so an entry depends on the order",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Read by SW-9003's lane, not tested, 28 Dec. Elaborator::sealed_before in crates/elab/src/abstract_types.rs.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
