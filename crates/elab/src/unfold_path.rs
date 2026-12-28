@@ -73,6 +73,8 @@ thread_local! {
     static OFF: Cell<bool> = const { Cell::new(false) };
     /// How many results of the step have been kept on this thread.
     static KEPT: Cell<u64> = const { Cell::new(0) };
+    /// How many results of the late search have been.
+    static KEPT_LATE: Cell<u64> = const { Cell::new(0) };
     /// Set while a `match` is made again without the late search.
     static AGAIN: Cell<bool> = const { Cell::new(false) };
     /// What the `match` being elaborated has done of the late search.
@@ -113,8 +115,14 @@ pub(crate) fn searches() -> (bool, bool) {
     (enabled(), late_enabled())
 }
 
+/// How many results of the late search have been kept on this thread so far.
+pub(crate) fn kept_late() -> u64 {
+    KEPT_LATE.with(Cell::get)
+}
+
 /// Counts a result of the late search that the `match` kept.
 pub(crate) fn note_late(cx: &Ctx) {
+    KEPT_LATE.with(|k| k.set(k.get() + 1));
     if LATE.get() == Late::Allowed {
         LATE.set(Late::Used);
         cx.g().machine.budget.tighten(LATE_STEPS);

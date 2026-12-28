@@ -1259,7 +1259,7 @@ fn decided(cx: &mut Ctx, expr: &Expr, ty: &Value) -> Result<Option<(Term, Value)
 /// Whether `goal` is a proposition: by the declared type of what it is a call
 /// of where that says so, which needs no reading of a goal that may be too large
 /// for it.
-fn proposition(cx: &Ctx, goal: &Value) -> Result<bool> {
+pub(crate) fn proposition(cx: &Ctx, goal: &Value) -> Result<bool> {
     let g = cx.g();
     if let Value::Neutral(Head::Def(id), _) = force(&g, goal.clone())? {
         let mut result = g.def(id).ty().strip_loc();

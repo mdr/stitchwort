@@ -2196,6 +2196,9 @@ impl Elaborator {
         let (term, ty) = crate::check::infer(cx, value)?;
         let (term, ty) = crate::check::insert(cx, term, ty)?;
         if !matches!(value, Expr::Lam(..) | Expr::TypedLam(..)) {
+            if before.snapshot.is_none() && Self::own_left(cx, &before) {
+                cx.e.decl.proposition_differs.set(true);
+            }
             Self::settle_own(cx, &before)?;
         }
         Ok((term, ty))
@@ -2215,15 +2218,19 @@ impl Elaborator {
     /// left to settle is noted, as a reason to try again.
     pub(crate) fn settle_proposition(cx: &Ctx, before: &BeforeProposition) -> Result<()> {
         let e = cx.e;
-        let own = |ob: &crate::auto::Obligation| matches!(ob.meta.spine().0, Term::Meta(m) if *m >= before.metas);
-        if before.snapshot.is_none()
-            && ((before.queued..e.attempt.queue.len())
-                .any(|i| e.attempt.queue.waiting(i).is_some())
-                || e.attempt.obligations.borrow().iter().any(own))
-        {
+        if before.snapshot.is_none() && Self::own_left(cx, before) {
             e.decl.proposition_waited.set(true);
+            e.decl.proposition_differs.set(true);
         }
         Self::settle_own(cx, before)
+    }
+
+    /// Whether anything made since `before` is still to be settled.
+    fn own_left(cx: &Ctx, before: &BeforeProposition) -> bool {
+        let e = cx.e;
+        let own = |ob: &crate::auto::Obligation| matches!(ob.meta.spine().0, Term::Meta(m) if *m >= before.metas);
+        (before.queued..e.attempt.queue.len()).any(|i| e.attempt.queue.waiting(i).is_some())
+            || e.attempt.obligations.borrow().iter().any(own)
     }
 
     /// Settles the checks and dictionaries made since `before`, where a

@@ -30,6 +30,8 @@
 //!   (`KnownArms::whole_left`): the next attempt has them afresh, and it may
 //!   get further.
 
+use std::rc::Rc;
+
 use stitchwort_core::value::{quote_folded_at_most, same_term};
 use stitchwort_core::{Term, Value};
 use stitchwort_syntax::{Diagnostic, Span};
@@ -87,7 +89,11 @@ pub(crate) struct Found {
 
 /// What a `cases` is asked: the goal, and each variable's type and value.
 pub(crate) struct Question {
-    goal: Term,
+    /// Shared by the arms of `match`es that left the goal alone
+    /// ([`Question::share_goal`]).
+    goal: Rc<Term>,
+    /// How many nodes all its terms have.
+    nodes: u64,
     variables: Vec<Variable>,
 }
 
@@ -110,6 +116,24 @@ enum Standing {
 }
 
 impl Question {
+    pub(crate) fn nodes(&self) -> u64 {
+        self.nodes
+    }
+
+    /// Where the goal is kept.
+    pub(crate) fn goal(&self) -> *const Term {
+        Rc::as_ptr(&self.goal)
+    }
+
+    /// Takes `other`'s copy of the goal, if it is the same. Whether it did.
+    pub(crate) fn share_goal(&mut self, other: &Question) -> bool {
+        let same = same_term(&self.goal, &other.goal);
+        if same {
+            self.goal = other.goal.clone();
+        }
+        same
+    }
+
     pub(crate) fn same(&self, other: &Question) -> bool {
         self.variables.len() == other.variables.len()
             && same_term(&self.goal, &other.goal)
@@ -188,9 +212,15 @@ pub(crate) fn lasts(term: &Term, defs: usize) -> (bool, u64) {
 /// be something else the next time (the module's list), or are too large or
 /// too costly to read ([`aside`]).
 pub(crate) fn question(cx: &Ctx, goal: &Value) -> Option<Question> {
+    question_of(cx, goal, QUESTION_NODES)
+}
+
+/// [`question`], of at most `most` nodes.
+pub(crate) fn question_of(cx: &Ctx, goal: &Value, most: u64) -> Option<Question> {
     let g = cx.g();
     aside(cx, || {
-        let mut left = QUESTION_NODES;
+        let mut left = most;
+        let mut read_so_far = 0;
         let defs = cx.e.decl.failed_cases.borrow().defs;
         let mut read = |value: &Value| -> Result<Option<Term>> {
             let Some(term) = quote_folded_at_most(&g, cx.level(), value, left)? else {
@@ -198,6 +228,7 @@ pub(crate) fn question(cx: &Ctx, goal: &Value) -> Option<Question> {
             };
             let (lasts, nodes) = lasts(&term, defs);
             left = left.saturating_sub(nodes);
+            read_so_far += nodes;
             Ok(lasts.then_some(term))
         };
         let Some(goal) = read(goal)? else {
@@ -224,7 +255,24 @@ pub(crate) fn question(cx: &Ctx, goal: &Value) -> Option<Question> {
                 standing,
             });
         }
-        Ok(Some(Question { goal, variables }))
+        Ok(Some(Question {
+            goal: Rc::new(goal),
+            nodes: read_so_far,
+            variables,
+        }))
+    })
+}
+
+/// [`aside`] with at most `steps` steps.
+pub(crate) fn aside_within<T>(
+    cx: &Ctx,
+    steps: u64,
+    read: impl FnOnce() -> Result<Option<T>>,
+) -> Option<T> {
+    let budget = &cx.g().machine.budget;
+    let mut steps = steps;
+    crate::known_arms::uncounted_note(cx.e, || {
+        aside(cx, || Ok(budget.limited(&mut steps, read)?.flatten()))
     })
 }
 

@@ -1,0 +1,92 @@
+The shadow of SW-8883 (docs/proposals/error-retry-cost.md, section 24): a throwaway
+build that only counts what the change would skip, and checks it all the same. Apply it
+on top of the change with `git apply` (these lines are skipped), build the release
+compiler, and run it over a project with
+
+    stitchwort check --no-cache
+
+`SHADOW arm PLACE by size` (or `by searches`) is an arm that the change would have
+known to fail, and `SHADOW body PLACE` a body it wouldn't have checked again. A line
+with SHADOW WRONG is one that then passed: there should be none.
+
+--- a/crates/elab/src/known_arms.rs	2026-12-28 00:13:19.786977000 +0000
++++ b/crates/elab/src/known_arms.rs	2026-12-28 00:13:19.801589400 +0000
+@@ -277,6 +277,10 @@
+     }
+ }
+ 
++thread_local! {
++    pub(crate) static SHADOW: Cell<bool> = const { Cell::new(false) };
++}
++
+ /// Where an arm and its right-hand side are written, and whether it is
+ /// inside the `if` of its guard.
+ pub(crate) type At = (Span, Span, bool);
+@@ -444,6 +448,17 @@
+             && arm.question.same(&question)
+             && same_waiting(&arm.waiting, &waiting)
+     })?;
++    // Shadow: an arm known by the rules of SW-8883 is checked all the same.
++    if arm.unfold_path != unfold_path || arm.question.nodes() > QUESTION_NODES {
++        let old = arm.unfold_path == unfold_path;
++        eprintln!(
++            "SHADOW arm {} by {}",
++            crate::retries::place(Some(at.1)),
++            if old { "size" } else { "searches" }
++        );
++        SHADOW.set(true);
++        return None;
++    }
+     for _ in 0..arm.kept {
+         crate::unfold_path::note_kept();
+     }
+--- a/crates/elab/src/lib.rs	2026-12-28 00:13:19.786613000 +0000
++++ b/crates/elab/src/lib.rs	2026-12-28 00:13:19.804686419 +0000
+@@ -4444,10 +4444,13 @@
+                 return first;
+             }
+         };
++        let mut shadow = false;
+         if !differs && before.1 == self.left_for_attempts() {
+-            self.decl.settle_propositions.set(outer_on);
+-            known_arms::count_again(self, before.0);
+-            return Err(first_error);
++            eprintln!(
++                "SHADOW body {}",
++                retries::place(first_error.primary_span())
++            );
++            shadow = true;
+         }
+         // Pending since `attempt`'s first `clear_metas`, so all its own.
+         self.drop_goals_since(0);
+@@ -4471,6 +4474,12 @@
+         self.decl.settle_propositions.set(outer_on);
+         self.decl.proposition_waited.set(outer_waited);
+         self.decl.proposition_differs.set(outer_differs);
++        if shadow && again.is_ok() {
++            eprintln!(
++                "SHADOW WRONG body {}",
++                retries::place(first_error.primary_span())
++            );
++        }
+         match again {
+             // Settled, `most ≤ 100000` is `300000 ≤ 100000`: that it is false
+             // says more than that it couldn't be decided.
+@@ -9055,6 +9064,7 @@
+     if let Some(error) = failed {
+         return leave_leaf(cx, tree, open, Err(error));
+     }
++    let expected = known_arms::SHADOW.take();
+     let open_type = type_open(cx, goal)?;
+     let in_tree = match rhs {
+         Expr::Match { .. } if !guarded => {
+@@ -9078,6 +9088,9 @@
+             None => check(cx, rhs, goal),
+         },
+     };
++    if expected && result.is_ok() {
++        eprintln!("SHADOW WRONG arm {}", retries::place(Some(rhs.span())));
++    }
+     leaf_checked(cx, tree, goal, guarded, open, (open_type, split), result)
+ }
+ 

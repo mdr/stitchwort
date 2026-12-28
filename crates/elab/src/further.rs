@@ -233,6 +233,11 @@ impl Checks {
         self.ran_out.set(self.ran_out.get() + 1);
     }
 
+    /// How many did.
+    pub(crate) fn times_ran_out(&self) -> u64 {
+        self.ran_out.get()
+    }
+
     pub(crate) fn arm_began(&self) -> ArmBegan {
         ArmBegan {
             tries: self.tries.borrow().len(),
