@@ -1,5 +1,5 @@
 {
-  "next": 8958,
+  "next": 8961,
   "tickets": [
     {
       "id": 47,
@@ -18172,7 +18172,7 @@
     {
       "id": 3689,
       "title": "[Opus] Parser sharp edge (SW-3683): any line starting with _ at a column right of a calc's indent is read as the next calc step, so a user-written _ argument at the start of a continuation line inside a step's proof misparses ('this step isn't lined up'). Decide the rule (steps start with _ only at the steps' column?) and fix with examples",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -18182,7 +18182,7 @@
         "state:confirmed"
       ],
       "epic": "syntax-language",
-      "body": "Triage (D3799, 2026-11-29): Rule must be decided; repro on ticket. Size S. Evidence: not run\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-3689.sw` Saw: [E-PARSE] Error: this step isn't lined up with the steps above it ... here (at the `_` continuation line under Eq.trans) Expected: a user-written `_` argument at the start of a continuation line in a calc step's proof should parse as an argument, not a calc step Note: Reproduced the reported misparse with `Eq.trans` split over two lines.\n\nProbe (SW-3689.sw):\n\n```\nimport Std (Eq, Nat)\n\ntheorem undergo ∀ (a b: Nat) (h: a = b): a = b := calc a\n  _ = b := Eq.trans\n    _\n    h\n```",
+      "body": "Triage (D3799, 2026-11-29): Rule must be decided; repro on ticket. Size S. Evidence: not run\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-3689.sw` Saw: [E-PARSE] Error: this step isn't lined up with the steps above it ... here (at the `_` continuation line under Eq.trans) Expected: a user-written `_` argument at the start of a continuation line in a calc step's proof should parse as an argument, not a calc step Note: Reproduced the reported misparse with `Eq.trans` split over two lines.\n\nProbe (SW-3689.sw):\n\n```\nimport Std (Eq, Nat)\n\ntheorem undergo ∀ (a b: Nat) (h: a = b): a = b := calc a\n  _ = b := Eq.trans\n    _\n    h\n```\n\n7f25d11fe3, in batch 101, reviewed. After the first step only a _ in the steps' column, or left of it, starts a step; further right it is an argument, unless a relation follows it, which is told as a step indented wrongly. The ticket's own program parses now and is E-UNSOLVED, as on one line: its _ stands for a proof.",
       "created": "2026-11-16",
       "updated": "2026-12-28",
       "commits": []
@@ -95074,7 +95074,7 @@
     {
       "id": 8952,
       "title": "stitchwort fmt fails on accepted source: let y: Nat := match … whose last arm is itself a match, ended by a semicolon, gives 'the output doesn't parse'",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95082,7 +95082,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Found by SW-8929's lane, confirmed 28 Dec with batch 99: let y: Nat := match a with | Some n => n | None => match b with | Some m => m | None => 0; then a line. The file is left unchanged. The self-hosted formatter too, as far as its slices reach.",
+      "body": "Found by SW-8929's lane, confirmed 28 Dec with batch 99: let y: Nat := match a with | Some n => n | None => match b with | Some m => m | None => 0; then a line. The file is left unchanged. The self-hosted formatter too, as far as its slices reach.\n\na6b7a10e1d, in batch 101, reviewed. What ends a let's value before its semicolon starts no line of its own; a value that ends in a block has its semicolon on the next line. A committed test formats 16,200 nested programs. Model result (with 3689): Opus, worked, 59 min (est. 50).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -95163,6 +95163,54 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Found by batch 100's check, 28 Dec. Batches 98 and 99 give E-CASES-BUDGET both ways. Whether a right program can be refused by it isn't known. Batch 100 waits for the cause.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8958,
+      "title": "The self-hosted formatter prints text that doesn't parse for a let whose value ends in a nested match, a long else or rewrite … then match before its semicolon, and says nothing (Fmt.Twin --stage text, status 0)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "The Rust formatter's fault SW-8952, in tools/fmt. By the lane's reading the fix needs 'a semicolon follows' passed down through Around, built in 43 places; ten files, mostly proofs.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8959,
+      "title": "The self-hosted parser has the old calc rule: an argument _ that starts a line in a step's proof is refused",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "SW-3689's rule, for tools/fmt: needs the steps' column and the token after the _, which Item doesn't carry, so the calc proofs change. examples/accept/calc-hole-on-its-line.sw is a difference in task fmt:twin until then.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8960,
+      "title": "stitchwort fmt still fails with a comment inside a bracketed let's if or lambda value, and with one between the last => and a body at the block's column",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-8952, 28 Dec; the mechanism of SW-5204 and SW-5367. def f (n: Nat): Nat := g (let y := if c then 1 -- why, else 0; y + 1), over lines.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
