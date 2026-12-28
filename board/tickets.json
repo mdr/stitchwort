@@ -1,5 +1,5 @@
 {
-  "next": 9020,
+  "next": 9021,
   "tickets": [
     {
       "id": 47,
@@ -96329,6 +96329,22 @@
       ],
       "epic": "test-infra",
       "body": "Found by SW-9011's lane, 28 Dec; cost it 6 minutes.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9020,
+      "title": "Research: the Rattle language (rattlelearn.com) and its ecosystem, compared for ideas to borrow",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "Matt, 28 Dec: 'Have a Fable lane do a review of the new Rattle language from Anthropic (https://rattlelearn.com/) looking for any ideas we might adopt in Stitchwort'. Paper lane; docs/research/. Like SW-8905 (Blood).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
