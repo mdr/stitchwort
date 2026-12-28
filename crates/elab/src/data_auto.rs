@@ -149,9 +149,9 @@ pub(crate) fn data_app(cx: &mut Ctx, d: DataId, args: &[Arg]) -> Result<(Term, V
                     let meta = implicit_arg(cx, Icit::Auto, &ty);
                     let needed = Value::Data(d, env.clone().into());
                     let note = format!(
-                        "`{}` needs a `{}`: add `[auto {x}: {}]` before it",
+                        "`{}` needs {}: add `[auto {x}: {}]` before it",
                         cx.show(&needed),
-                        cx.show(&ty),
+                        crate::a_type(&cx.show(&ty)),
                         cx.show(&ty)
                     );
                     // Only about a type variable can the fix be to ask.

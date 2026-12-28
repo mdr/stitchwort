@@ -50,10 +50,13 @@ impl<'t> Parser<'t> {
             } else if let Some(Tok::Lower(param)) = self.peek()
                 && !param.contains('.')
             {
-                let keyword = if interface { "interface" } else { "type" };
+                let (what, keyword) = match interface {
+                    true => ("an interface", "interface"),
+                    false => ("a type", "type"),
+                };
                 return Err(error(
                     self.here(),
-                    format!("a {keyword}'s parameter `{param}` needs its type, in brackets"),
+                    format!("{what}'s parameter `{param}` needs its type, in brackets"),
                 )
                 .with_note(format!(
                     "write `{keyword} {} ({param}: Type) …`",

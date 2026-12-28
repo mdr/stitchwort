@@ -1501,7 +1501,6 @@ const DECISION_PROCEDURES: &[(&str, &str, &str)] = &[
         "Sql/PagingKeys.sw",
         "import Std (Date, Sql)\ndef p (ranked: Sql.Ranked Date): Prop := Sql.Ranked.Apart Date ranked\n",
     ),
-    // Not one that a search finds: a program calls it to write its own instance.
     (
         "Std.Sql.Ranked.apartThrough",
         "Sql/PagingKeys.sw",
@@ -1620,10 +1619,6 @@ fn no_library_file_declares_a_decision_procedure() {
         // declaration is to give (Enforced.sw, AddsLaws.sw, Laws.sw) or a
         // read finds (FindsOne.sw), and those of PagingKeys.sw and PagingLaws.sw,
         // for what the theorems about pages ask of a query and its order.
-        // `Sql.Ranked.apartThrough` there is no instance but a function that a
-        // program calls to write its own (SW-8846), so loading its file gives
-        // `auto` nothing by it, and it decides `Sql.Ranked.Apart`, declared
-        // beside it.
         // The compiler's own `%` names (a derived equality's `T.%decide`) are
         // no file's declaration, and `auto` takes them only as instances.
         // Sorted: they come in the order their files load, which moves

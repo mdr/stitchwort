@@ -1883,6 +1883,48 @@ fn a_hint_trial_that_runs_out_gives_no_hint_and_no_error() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Finding out whether code earns a hint has steps of its own: where they run
+/// out there is no hint, and the code checks as it did (SW-8891). They are cut
+/// to 1 in test builds. Without the cut each of these has its hint.
+#[test]
+fn a_hint_that_runs_out_of_its_steps_is_left_out() {
+    let dir = temp_dir("hint-steps");
+    let file = dir.join("hints.sw");
+    std::fs::write(
+        &file,
+        "import Std (List, Nat, Parse)\n\
+         import Std.Parse (natDigits)\n\
+         \n\
+         def twice (n: Nat): Nat := n * 2\n\
+         \n\
+         def next (n: Nat): Nat := n + 1\n\
+         \n\
+         def both (xs: List Nat): List Nat := xs.map (x => twice (next x))\n\
+         \n\
+         def short (xs: List Nat): {Parse Char} Nat :=\n  \
+           xs.map next\n  \
+           natDigits (atLeast := 1) (atMost := 3)\n",
+    )
+    .unwrap();
+    let path = file.to_str().unwrap();
+    let hints = |env: &[(&str, &str)]| {
+        let output = stitchwort(&["lint", path], env);
+        let text = format!(
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(!text.contains("Error"), "{text}");
+        ["L-COMPOSE", "W-NO-EFFECT"].map(|code| text.contains(code))
+    };
+    assert_eq!(hints(&[]), [true, true]);
+    assert_eq!(
+        hints(&[("STITCHWORT_TEST_HINT_STEPS", "1")]),
+        [false, false]
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A panic while checking a declaration names it as well as its namespace
 /// (SW-6996).
 #[test]

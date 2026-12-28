@@ -424,6 +424,33 @@ fn traces_a_rewrite_only_when_asked() {
     assert!(!run(Some("0")).contains("[rewrite]"));
 }
 
+/// `STITCHWORT_TRACE_MISMATCH` prints both types of a mismatch in full, with
+/// the moves between rows that the message leaves out, only while a declaration
+/// matching the filter is checked (SW-8781).
+#[test]
+fn traces_both_sides_of_a_mismatch_only_when_asked() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples/reject/law-moved-through-two-rows.sw");
+    let run = |value: Option<&str>| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_stitchwort"));
+        command.arg("check").arg(&path);
+        if let Some(value) = value {
+            command.env("STITCHWORT_TRACE_MISMATCH", value);
+        }
+        let out = command.output().expect("run stitchwort");
+        String::from_utf8_lossy(&out.stderr).into_owned()
+    };
+    let on = run(Some("moved"));
+    let line = |side: &str| {
+        let start = format!("[mismatch] {side}: ");
+        (on.lines().find(|l| l.starts_with(&start))).unwrap_or_else(|| panic!("no {side}: {on}"))
+    };
+    let moves = |side: &str| line(side).matches("Effect.translate").count();
+    assert!(moves("found") > moves("expected"), "{on}");
+    assert!(!run(Some("NoSuchDeclaration")).contains("[mismatch]"));
+    assert!(!run(None).contains("[mismatch]"));
+}
+
 /// `STITCHWORT_TRACE_CASES` prints each case of a `cases` with its steps,
 /// which its phases add up to, only while a declaration matching the filter
 /// is checked (SW-8091).
@@ -495,8 +522,8 @@ fn steps_of(dir: &Path, args: &[&str], env: &[(&str, &str)], declaration: &str) 
 
 /// What a trace prints is read back outside the steps of the check: a search
 /// has few of them, and a proof accepted without the trace failed with it
-/// (SW-8581). They may differ by 1%, as a value keeps what the trace unfolded
-/// it to; with what is printed counted, these differed by 2%, 4% and 83%.
+/// (SW-8581). Nor does a value keep what the trace unfolded it to, which saved
+/// the check steps: `ieeeLtLe` took 1,274 fewer and `getOk` 3,214 (SW-8889).
 #[test]
 fn a_trace_is_not_counted_in_the_steps() {
     let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/accept");
@@ -504,7 +531,8 @@ fn a_trace_is_not_counted_in_the_steps() {
     let cases = [
         ("STITCHWORT_TRACE_MATCH", decided, "mkOk"),
         ("STITCHWORT_TRACE_CASES", "cases-bool.sw", "orComm"),
-        ("STITCHWORT_TRACE_UNIFY", decided, "mkOk"),
+        ("STITCHWORT_TRACE_CASES", "cases-bool.sw", "ieeeLtLe"),
+        ("STITCHWORT_TRACE_UNIFY", decided, "getOk"),
     ];
     for (switch, file, declaration) in cases {
         let run = |only: &str| steps_of(&examples, &[file], &[(switch, only)], declaration);
@@ -517,10 +545,7 @@ fn a_trace_is_not_counted_in_the_steps() {
             stderr.contains("\n[") || stderr.starts_with('['),
             "{switch} printed nothing:\n{stderr}"
         );
-        assert!(
-            with.abs_diff(without) * 100 <= without,
-            "{switch}: {with} steps, {without} without"
-        );
+        assert_eq!(with, without, "{switch}: the steps of {declaration}");
     }
 }
 

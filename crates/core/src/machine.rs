@@ -62,9 +62,21 @@ pub struct Machine {
     /// Rule K's and rule S's answers in the outermost test running
     /// (`value::meet_in_evaluation`): `None` outside one.
     pub cast_answers: std::cell::RefCell<Option<crate::value::ShapeMemo<bool>>>,
+    /// What calls had kept before the work running now, if that is to leave
+    /// nothing behind ([`Machine::leaving_no_unfolding`]).
+    pub(crate) replaced: crate::value::Replaced,
 }
 
 impl Machine {
+    /// Runs `f`, after which every call has the unfolding it had kept before.
+    /// Forcing a call keeps what it unfolds to, so whoever forces it next has
+    /// that for no steps: what makes the text of a trace would change the
+    /// steps of the check it shows. An unfolding says itself when it may be
+    /// used, so an earlier one put back is never wrong, only older.
+    pub fn leaving_no_unfolding<T>(&self, f: impl FnOnce() -> T) -> T {
+        self.replaced.put_back_after(f)
+    }
+
     /// Back to between operations, as a rewind needs: the budget is reset
     /// (its cancellation flag stays) and the transparency set emptied. The
     /// erasure switches and `apart_sets` stay.

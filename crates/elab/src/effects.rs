@@ -3637,6 +3637,11 @@ fn ability_label(cx: &mut Ctx, expr: &Expr) -> Result<Label> {
         if found.is_none() {
             d = d.with_unknown_name(&name.text);
         }
+        if found.is_none()
+            && let Some(d) = cx.e.lost_to_a_syntax_error(&name.text, &d)
+        {
+            return Err(d);
+        }
         // A library ability outside the prelude needs an import (D266).
         if found.is_none()
             && cx.e.scope.is_std_root(&name.text)

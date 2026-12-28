@@ -67,7 +67,7 @@ pub(crate) fn answer(
         // ([`with_cached_session`]): the file's own text, unsaved or not,
         // is checked with no cache.
         None => {
-            let shared = (target.path.parent()).and_then(|dir| source.lone_cache(dir));
+            let shared = crate::lone_library(server, source, &target.path);
             let name = (target.path.file_name())
                 .and_then(|n| n.to_str())
                 .unwrap_or("file.sw");

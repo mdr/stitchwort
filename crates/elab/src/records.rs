@@ -725,8 +725,9 @@ fn braced_ctor_error(
         )
         .with_note(format!(
             "`{name}` is declared with its fields in braces, so braces after it name its \
-             fields: write `({name} {{ … }})` to build a `{name}` by its fields, or `{name} ({{ … }})` \
-             to pass a record"
+             fields: write `({name} {{ … }})` to build {} by its fields, or `{name} ({{ … }})` \
+             to pass a record",
+            crate::a_type(name)
         ))
     } else {
         error(
@@ -942,8 +943,9 @@ pub(crate) fn ctor_fields(
                 return Err(Diagnostic::error(
                     "E-NOT-A-RECORD",
                     format!(
-                        "braces after `{}` are its first argument, a `{first}`, not its fields",
-                        written.text
+                        "braces after `{}` are its first argument, {}, not its fields",
+                        written.text,
+                        crate::a_type(first)
                     ),
                 )
                 .with_label(hint.record, "this record is not a field's value")

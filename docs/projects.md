@@ -301,7 +301,10 @@ name that resolves into `M`.
   import (`E-USES-FAILED`: "`A` has a syntax error, so `beats` can't be
   found"), pointing at the syntax error, and what uses the name waits for
   it rather than being told it is unknown. An `import A (..)` brings the
-  declarations that parsed (SW-8831). The editor does the same as
+  declarations that parsed (SW-8831). A use of the name in another place, in
+  the file itself say, is `E-UNKNOWN-NAME` with a label where the file with the
+  syntax error writes it, and offers no import of a library declaration with the
+  same name (SW-8851). The editor does the same as
   `check`: an edit that breaks a namespace rechecks the namespaces that use
   it, and a half-typed body leaves its statement, so their answers change
   only where they use the declaration being typed.
@@ -424,8 +427,9 @@ don't edit your own `.gitignore`. File mode keeps today's location: under
 the working directory. `--cache-dir` overrides both.
 
 The editor keeps a shared library cache at `$XDG_CACHE_HOME/stitchwort/lone`
-(or `~/.cache/stitchwort/lone`) for proof searches of files outside a
-project and outside any folder with its own cache; it holds the library's
+(or `~/.cache/stitchwort/lone`) for files outside a project and outside any
+folder with its own cache: checking one, searching from it, completion after a
+dot, the context, and the edits that need a check. It holds the library's
 entries only.
 
 ## Errors you may see

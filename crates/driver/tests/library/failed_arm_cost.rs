@@ -57,6 +57,17 @@ const NAMED: &str = include_str!("failed_arm_cost/named.sw");
 /// though the arms fail for the test before it.
 const NAMED_LIMIT: u64 = 35_000_000;
 
+/// A rule with a wrong arm that is checked in seven cases.
+const OTHERS: &str = include_str!("failed_arm_cost/others.sw");
+
+/// That mistake, and what was meant.
+const OTHERS_MISTAKE: [&str; 2] = ["| Err _ => some", "| Err _ => before"];
+
+/// The most steps that mistake may add: 14 M after SW-8910, 37 M before, when
+/// each failure of the arm wrote out the whole goal's types to say in which
+/// case it was.
+const OTHERS_LIMIT: u64 = 22_000_000;
+
 /// A session with the whole library loaded: only the steps of the programs
 /// here are bounded, so no load may have a library file's in it, whose number
 /// depends on whether the tests' cache had the file.
@@ -149,6 +160,16 @@ fn a_named_test_after_the_wrong_one_is_no_reason_to_check_again() {
     assert!(
         added < NAMED_LIMIT,
         "the change adds {added} steps to {right}, over {NAMED_LIMIT} (49 M before SW-8883)"
+    );
+}
+
+#[test]
+fn naming_the_case_of_a_wrong_arm_costs_little() {
+    let (right, added, errors) = cost(OTHERS, OTHERS_MISTAKE);
+    assert_eq!(errors, ["E-TYPE-MISMATCH: type mismatch"]);
+    assert!(
+        added < OTHERS_LIMIT,
+        "the mistake adds {added} steps to {right}, over {OTHERS_LIMIT} (37 M before SW-8910)"
     );
 }
 

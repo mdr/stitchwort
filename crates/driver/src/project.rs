@@ -1854,6 +1854,7 @@ fn analyse_units(
         sketches: Vec<FileSketch>,
         parse_errors: Vec<Diagnostic>,
     }
+    let mut lost: BTreeMap<String, Vec<(String, Span)>> = BTreeMap::new();
     let mut found: BTreeMap<String, Found> = BTreeMap::new();
     let mut file_namespaces = BTreeMap::new();
     for file in files {
@@ -1864,6 +1865,7 @@ fn analyse_units(
             text,
             read,
         } = file;
+        let mut names = Vec::new();
         let (line, errors, sketch, module) = match read {
             Read::Sketched(sketch) => {
                 let line =
@@ -1892,6 +1894,9 @@ fn analyse_units(
                         }
                     }
                 };
+                if !errors.is_empty() {
+                    names = stitchwort_elab::lost_names(&module, id, &text);
+                }
                 let sketch = sketch_of(&module);
                 (namespace, errors, sketch, LazyModule::parsed(id, module))
             }
@@ -1908,6 +1913,9 @@ fn analyse_units(
             continue;
         }
         file_namespaces.insert(path.clone(), line.path.text.clone());
+        if !names.is_empty() {
+            (lost.entry(line.path.text.clone()).or_default()).append(&mut names);
+        }
         let entry = found
             .entry(line.path.text.clone())
             .or_insert_with(|| Found {
@@ -1948,6 +1956,7 @@ fn analyse_units(
         })
         .collect();
     elab.set_project_syntax_errors(syntax_errors);
+    elab.set_lost_names(lost);
     elab.set_project_namespaces(namespaces.iter().map(|n| n.name.clone()));
     // Every namespace's names first, since an import of everything from one
     // is read while another's edges are found.
@@ -2168,6 +2177,11 @@ pub fn closure(analysis: &Analysis, roots: &[String]) -> Vec<String> {
     seen.into_iter().collect()
 }
 
+/// `1 namespace`, `2 namespaces`.
+fn counted(n: usize, noun: &str) -> String {
+    format!("{n} {noun}{}", if n == 1 { "" } else { "s" })
+}
+
 /// The line that says what a check left out after syntax errors: the
 /// diagnostics of `hidden` namespaces (with a count each), which use
 /// `broken` ones (SW-3475). `None` if nothing was left out.
@@ -2183,14 +2197,22 @@ pub fn hidden_summary(broken: &[&String], hidden: &[(&str, usize)]) -> Option<Di
     let mut summary = Diagnostic::warning(
         "W-AFTER-SYNTAX-ERROR",
         format!(
-            "{count} diagnostics in {} not shown: they use {}, which has a syntax error, \
-             so declarations it lost are missing",
+            "{} in {} not shown: {} {}, {}, so declarations {} lost are missing",
+            counted(count, "diagnostic"),
+            counted(hidden.len(), "namespace"),
+            // The namespaces use it, not the diagnostics.
             if hidden.len() == 1 {
-                "1 namespace".to_string()
+                "it uses"
             } else {
-                format!("{} namespaces", hidden.len())
+                "they use"
             },
             broken.join(", "),
+            if broken.len() == 1 {
+                "which has a syntax error"
+            } else {
+                "which have syntax errors"
+            },
+            if broken.len() == 1 { "it" } else { "they" },
         ),
     );
     summary

@@ -4,6 +4,7 @@
 #[cfg(test)]
 use stitchwort_test_alloc as _;
 
+mod article;
 pub mod ast;
 mod diagnostic;
 pub mod docs;
@@ -17,6 +18,7 @@ mod source;
 pub mod stack;
 pub mod tree;
 
+pub use article::{a_type, article};
 pub use diagnostic::{
     AlternativeError, BuildSite, COMPUTES_TO_LIMIT, CasesFailure, Counterexample, Detail,
     Diagnostic, DiagnosticData, FalseOf, GoalData, Hypothesis, Kind, Label, Limit, MissingCases,

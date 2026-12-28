@@ -417,11 +417,13 @@ fn a_wrong_rule_about_a_handler_is_refused_in_time() {
 
 /// A goal about a list sorted as a request asks holds every order it may
 /// ask for, once for each field of `Sql.Ordered` that is read. The `match`
-/// here takes 341,000 steps; with one more field read for the statement it
-/// took 426,000, and a service's larger proof was refused (SW-8578).
+/// here takes 71,000 steps, 341,000 when the test was written, when one more
+/// field read for the statement refused a service's larger proof (SW-8578).
+/// That field alone would add 6,000 today, too few for this limit to see: it
+/// is for a goal that grows by half.
 #[test]
 fn a_list_sorted_as_asked_stays_small_enough_to_match_on() {
     let example = include_str!("../../../../examples/accept/sql-sorted-as-asked.sw");
-    let (codes, _) = codes_and_steps_within(Some(380_000), example);
+    let (codes, _) = codes_and_steps_within(Some(106_000), example);
     assert_eq!(codes, Vec::<&str>::new());
 }

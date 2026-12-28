@@ -1,7 +1,7 @@
 -- For crates/cli/tests/tools/audit.rs: what a program's own instance says of
 -- the database, and a program that asks the database itself. Each theorem but
 -- the last ones is false of PostgreSQL (docs/reviews/SW-8382-instances.md).
-import Std (Date, DecEq, Fail, FieldOf, IO, Instant, Int, List, Nat, Option, Result, Sql, Text)
+import Std (Date, DecEq, Fail, FieldOf, IO, Instant, Int, List, Nat, Option, Ord, Result, Sql, Text)
 import Std.Sql.Answer (Broken, Cells, Known)
 import Std.Sql.Way (Kept)
 
@@ -149,6 +149,21 @@ opaque def tookTwoHidden: Sql.Query Work Task := tasks.all.whereIs [stored := st
 
 theorem byOpaque: (tookTwoHidden.run work).map .id = [1] unfolding tookTwoHidden := byComputing
 
+-- `min` and `max` are by the database's own order.
+theorem turned: (tasks.all.total ((Sql.the .id).least [ordered := Ord.reverse])).run work = Some 2 := byComputing
+
+--| The greatest of a column, by an order that the caller may give.
+def most [auto extremal: Sql.Extremal a b] [auto ordered: Ord b] [auto plain: Sql.Plain b] (of: FieldOf Task a):
+    Option b :=
+  (tasks.all.total (Sql.the of).greatest).run work
+
+def mostOf [auto extremal: Sql.Extremal a b] [auto ordered: Ord b] [auto plain: Sql.Plain b] (of: FieldOf Task a):
+    Option b :=
+  let order: Ord b := ordered
+  most of
+
+theorem turnedThrough: mostOf [ordered := Ord.reverse] .id = Some 1 := byComputing
+
 -- The library's own instances and reads, and what is said of every instance.
 theorem plain: ((tasks.all.orderBy .id).run work).map .id = [1, 2] := byComputing
 
@@ -179,6 +194,14 @@ theorem anyStored ∀ (a: Type) [auto stored: Sql.Stored a] [auto eq: DecEq a] (
   byComputing
 
 theorem anyRanked ∀ (a: Type) [auto ranked: Sql.Ranked a] (x: a): ranked.rank x = ranked.rank x := byComputing
+
+-- The order that is found, by its name too, and one that is any.
+theorem least: mostOf .id = Some 2 := byComputing
+
+theorem leastByName: (tasks.all.total ((Sql.the .id).least [ordered := Int.instOrd])).run work = Some 1 := byComputing
+
+-- An order that no database is asked for.
+theorem elsewhere: List.minimum [ord := Ord.reverse] [1, 2] = Some 2 := byComputing
 
 def main (): {IO} () :=
   let longest := (tasks.all.total (Sql.the .took).greatest).run work

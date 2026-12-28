@@ -121,6 +121,7 @@ mod lint_unused_pattern;
 mod literal_facts;
 mod local;
 mod logic;
+mod lost_names;
 pub mod main_abilities;
 pub mod marks;
 mod matching;
@@ -212,6 +213,7 @@ pub use kernel::{
 pub use library::{
     ByWord, IndexCache, IndexError, LibraryIndex, core_files_named, use_index_cache,
 };
+pub use lost_names::lost_names;
 pub mod std_dir;
 pub use equations::{is_equation_name, is_function_induct, is_generated_name};
 pub use goals::{ContextAt, EqDecider, GoalSnapshot, StepAt, StepForm};
@@ -1384,13 +1386,7 @@ enum TextKind {
     Other(String),
 }
 
-/// The indefinite article for a type name: `an` before a vowel, `a` otherwise.
-pub(crate) fn article(name: &str) -> &'static str {
-    match name.chars().next() {
-        Some('A' | 'E' | 'I' | 'O' | 'U' | 'a' | 'e' | 'i' | 'o' | 'u') => "an",
-        _ => "a",
-    }
-}
+pub(crate) use stitchwort_syntax::{a_type, article};
 
 /// The error for a negative number pattern where a `Nat` is matched.
 fn negative_nat(span: Span) -> Diagnostic {
@@ -4047,7 +4043,8 @@ impl Elaborator {
         )
         .with_label(data_name.span, format!("this {what} can never be built"));
         for span in spans {
-            warning = warning.with_label(span, format!("a `{}` is needed here", data_name.text));
+            warning =
+                warning.with_label(span, format!("{} is needed here", a_type(&data_name.text)));
         }
         self.unit.warnings.push(warning.with_note(
             "a value is built from finitely many constructors, so a type whose every \
@@ -9543,10 +9540,13 @@ fn note_written_arm(
     later: &[Span],
 ) -> Result<()> {
     let bound: Vec<usize> = aliases.iter().map(|&(_, level)| level).collect();
-    let why = match impossible_reason(cx, &bound)? {
-        Some(why) if fills_in(cx, goal)? => Some(why),
-        _ => None,
-    };
+    let why = undo::for_a_hint(cx, |cx| {
+        Ok(match impossible_reason(cx, &bound)? {
+            Some(why) if fills_in(cx, goal)? => Some(why),
+            _ => None,
+        })
+    })?
+    .flatten();
     families::note_arm_case(cx, span, alternatives, why, later);
     Ok(())
 }
@@ -9899,26 +9899,25 @@ fn deletable(cx: &mut Ctx, recheck: &Recheck, deleted: &[Span]) -> Result<bool> 
     let decl = &cx.e.decl;
     decl.coverage_only.set(decl.coverage_only.get() + 1);
     decl.errors_only.set(decl.errors_only.get() + 1);
-    let result = (cx.e.compile_top(
-        cx,
-        &rows,
-        recheck.columns,
-        recheck.types,
-        recheck.skip,
-        recheck.span,
-    ))
-    .and_then(|tree| check_tree_from(cx, recheck.start, &tree, recheck.goal));
+    let result = undo::for_a_hint(cx, |cx| {
+        let checked = (cx.e.compile_top(
+            cx,
+            &rows,
+            recheck.columns,
+            recheck.types,
+            recheck.skip,
+            recheck.span,
+        ))
+        .and_then(|tree| check_tree_from(cx, recheck.start, &tree, recheck.goal));
+        snapshot.restore(cx);
+        checked.map(drop)
+    });
     let decl = &cx.e.decl;
     decl.coverage_only.set(decl.coverage_only.get() - 1);
     decl.errors_only.set(decl.errors_only.get() - 1);
     cx.e.decl.arm_reach.replace(reach);
-    snapshot.restore(cx);
     match result {
-        Ok(_) => Ok(true),
-        Err(e) if undo::recoverable(cx, &e) => {
-            undo::recovered(cx);
-            Ok(false)
-        }
+        Ok(checked) => Ok(checked.is_some()),
         Err(e) if undo::fatal(&e) => Err(e),
         Err(_) => Ok(false),
     }
@@ -10011,8 +10010,9 @@ fn impossible_reason(cx: &mut Ctx, bound: &[usize]) -> Result<Option<String>> {
             Some(d) if g.data(d).ctors().is_empty() => {
                 let shown = shown(cx);
                 return Ok(Some(format!(
-                    "here {} is a `{shown}`, which has no values",
-                    name(cx)
+                    "here {} is {}, which has no values",
+                    name(cx),
+                    a_type(&shown)
                 )));
             }
             Some(d)
@@ -10021,8 +10021,9 @@ fn impossible_reason(cx: &mut Ctx, bound: &[usize]) -> Result<Option<String>> {
             {
                 let shown = shown(cx);
                 return Ok(Some(format!(
-                    "here {} is a `{shown}`, which has no constructor that fits",
-                    name(cx)
+                    "here {} is {}, which has no constructor that fits",
+                    name(cx),
+                    a_type(&shown)
                 )));
             }
             _ => {}

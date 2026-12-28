@@ -25,7 +25,7 @@ namespace Sql
 -- the service itself: a handler moved from row to row in two steps isn't, by
 -- computing, the one moved in one step.
 @[
-  auto.help "for a handler that reads the clock as well, `Sql.outcomeAtFrom now source (() => …)`, and anything else is handled inside, round the handler"
+  auto.help "for a handler that reads the clock as well, `Sql.outcomeAtFrom now source (() => …)`; for a service that never asks for random bytes, `Sql.outcome (() => …)`, and anything else is handled inside, round the handler"
 ]
 def Sql.outcomeFrom (source: Entropy.Source) (service: () → {Throw r, Fail, Entropy, Sql db} a):
     () → {Sql db} Result (Result a r) Text :=
@@ -40,6 +40,13 @@ def Sql.outcomeFrom (source: Entropy.Source) (service: () → {Throw r, Fail, En
 --| ([`Sql.keepsWithClockAndEntropy`], [`Sql.keepsAtWithEntropy`]). For one that
 --| only asks for random bytes state the theorem with this: its proof is the one
 --| it would have with [`Sql.outcomeFrom`].
+--|
+--| A service of which no handler reads the clock is run with
+--| [`Sql.outcomeFrom`]: the laws that go through its routes
+--| ([`Http.Routes.everyRespond`]) don't find them inside this one.
+@[
+  auto.help "for a service that never reads the clock, `Sql.outcomeFrom source (() => …)`; for one that never asks for random bytes, `Sql.outcomeAt now (() => …)`, and anything else is handled inside, round the handler"
+]
 def Sql.outcomeAtFrom (at: Instant) (source: Entropy.Source) (service: () → {Throw r, Fail, Clock, Entropy, Sql db} a):
     () → {Sql db} Result (Result a r) Text :=
   Sql.outcomeAt at (() => Entropy.given source service)

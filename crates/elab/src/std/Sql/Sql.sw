@@ -559,6 +559,15 @@ instance Sql.Ranked.option [auto ranked: Sql.Ranked a]: Sql.Ranked (Option a) :=
     | None => (1, [])
 }
 
+--| A value's place in an order by [`Sql.Ranked.through`]: that of `to` of it.
+-- A definition of its own, given all that `through` is: an order with a name
+-- computes to a record of a call of this, which still says what the order was
+-- made from, and so `Sql.Ranked.apartThrough` is found for it.
+def Sql.Ranked.rankThrough [auto stored: Sql.Stored a] [auto held: Sql.Stored b] [auto ranked: Sql.Ranked b] (to: a → b)
+    (same: ∀ (x: a) => (stored.kind, stored.write x) = (held.kind, held.write (to x))) (x: a):
+    (Nat, List Int) :=
+  ranked.rank (to x)
+
 --| The order of a type of your own that a column holds as it holds another
 --| type: that type's order. So a column of `RiderId`s can be sorted and compared
 --| as one of numbers is.
@@ -588,7 +597,7 @@ instance Sql.Ranked.option [auto ranked: Sql.Ranked a]: Sql.Ranked (Option a) :=
 def Sql.Ranked.through [auto stored: Sql.Stored a] [auto held: Sql.Stored b] [auto ranked: Sql.Ranked b] (to: a → b)
     (same: ∀ (x: a) => (stored.kind, stored.write x) = (held.kind, held.write (to x))):
     Sql.Ranked a :=
-  { rank = ranked.rank ∘ to }
+  { rank = Sql.Ranked.rankThrough to same }
 
 --| A text's place in code point order: each character's number and one
 --| more, then 0. The 0 puts a text before every longer text that starts
