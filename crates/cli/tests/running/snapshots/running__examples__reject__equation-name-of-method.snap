@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `grams.eq`
+    ╭─[ reject/equation-name-of-method.sw:12:39 ]
+    │
+ 12 │ def onDefinition (x: Column): Bool := grams.eq x
+    │                                       ────┬───  
+    │                                           ╰───── no such equation
+    │ 
+    │ Note: after a definition's name, `.eq` is read as an equation of the definition, not as the method `Column.eq`: call it by its full name, `Column.eq`, and give it `grams`
+────╯
