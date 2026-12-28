@@ -1,5 +1,5 @@
 {
-  "next": 9035,
+  "next": 9036,
   "tickets": [
     {
       "id": 47,
@@ -92691,7 +92691,7 @@
     {
       "id": 8815,
       "title": "[H, n].length never runs the computed call H, while [n, H].length and [H, n].sort run it: the order of items decides, against the rule docs/syntax.md had (unrun only where nothing beside it says the item's type). Make it run",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -92699,10 +92699,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8795, 27 Dec. H is (if c then helper else other) (). It changes what an accepted program does, so tell Matt before it merges; the lane wrote today's meaning into docs/syntax.md and bound-names-perform.md section 8: put the rule back there.\n\nTaken up 28 Dec, orchestrator's call: Matt said of the same kind of fault (D4261, a method on a constructor silently not run) that a plain bug needs no decision. Tell him in a line when it merges.",
+      "body": "From SW-8795, 27 Dec. H is (if c then helper else other) (). It changes what an accepted program does, so tell Matt before it merges; the lane wrote today's meaning into docs/syntax.md and bound-names-perform.md section 8: put the rule back there.\n\nTaken up 28 Dec, orchestrator's call: Matt said of the same kind of fault (D4261, a method on a constructor silently not run) that a plain bug needs no decision. Tell him in a line when it merges.\n\nOn batch-113 (7ff98d80b9). A value beside a call left unrun is refused, so the second check runs the call (value_beside_unrun). Library hashes identical; no program of ours found that changes. Two shapes left: see the next ticket. Model result: Opus, worked, 61 min (est. 45).",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "5ccb89568a"
+      ]
     },
     {
       "id": 8816,
@@ -96319,8 +96321,8 @@
     },
     {
       "id": 9018,
-      "title": "E-ABILITY offers 'or handle it' for IO, which can't be handled; and NoSuchTool.nothing has another code (E-UNKNOWN-NAME) than r.nothing (E-UNKNOWN-FIELD)",
-      "status": "doing",
+      "title": "E-ABILITY for IO says 'or handle it' without saying how: name IO.simulate; and NoSuchTool.nothing has another code (E-UNKNOWN-NAME) than r.nothing (E-UNKNOWN-FIELD)",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -96328,7 +96330,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-9014, 28 Dec. The second needs whatever decides from E-UNKNOWN-NAME changed first.",
+      "body": "Found by SW-9014, 28 Dec. The second needs whatever decides from E-UNKNOWN-NAME changed first.\n\nSW-8815's lane, 28 Dec: IO can be handled (IO.simulate, or a handler with a clause for each operation), so the message isn't wrong, only unhelpful.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -96469,7 +96471,7 @@
     {
       "id": 9027,
       "title": "stitchwort audit panics (remainder by zero) searching for a counterexample to an Effect.Always statement of an always-failing function with a Text parameter",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96485,7 +96487,7 @@
     {
       "id": 9028,
       "title": "audit warns of an Effect.Always spec whose function never finished on any input searched",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96501,7 +96503,7 @@
     {
       "id": 9029,
       "title": "audit's summary says how many theorems passed without being searched",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96590,6 +96592,22 @@
       ],
       "epic": "microservice",
       "body": "crates/elab/src/std/Http/RateLimit.sw:142. docs/reviews/SW-9021-misleading-statements.md, 28 Dec.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9035,
+      "title": "Whether a computed call runs still depends on the order in [id H, n] and in [if d then [H] else [n]]",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Left by SW-8815, 28 Dec: the value passes through a function that takes any type, or the call is in a list literal at the end of a branch. Also: [n, H].length in a function without the ability is a type mismatch with no advice; SW-8815's note, or E-ABILITY, would help.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
