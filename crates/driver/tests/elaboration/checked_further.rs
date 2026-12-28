@@ -101,7 +101,8 @@ fn an_error_the_second_check_gets_to_is_the_one_reported() {
 }
 
 /// What was made without a further search may be what is wrong, so all is
-/// made again; the error is still the first check's.
+/// made again; the error is still the first check's. The look for mistakes below
+/// the wrong `let` (`both_branches.rs`) then does the same.
 #[test]
 fn an_error_elsewhere_is_a_reason_too() {
     let (errors, further) = load(&format!(
@@ -109,7 +110,7 @@ fn an_error_elsewhere_is_a_reason_too() {
          let wrong: 1 = 2 := byComputing\n  out\n"
     ));
     assert_eq!(errors, ["E-REFL"]);
-    assert_eq!(further, ["fired", "failed again"]);
+    assert_eq!(further, ["fired", "failed again", "fired", "failed again"]);
 }
 
 /// Each case is checked with the same `byFacts`: the one that needs a further
