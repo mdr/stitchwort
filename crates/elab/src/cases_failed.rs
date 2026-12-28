@@ -49,6 +49,10 @@ pub(crate) const WORTH_KEEPING: u64 = 1_000_000;
 /// The most nodes a question kept has, all its terms together.
 pub(crate) const QUESTION_NODES: u64 = 200_000;
 
+/// How many levels deep a type with unknowns may be, for its question to be
+/// kept: a literal list in one is as deep as it is long.
+const RENAMED_DEEP: usize = 500;
+
 /// The failed tries of the declaration being checked
 /// (`state::Decl::failed_cases`).
 #[derive(Default)]
@@ -327,9 +331,11 @@ impl Unknown {
 
 /// `term` with its unknowns numbered by where they first are in `unknowns`, to
 /// which new ones are added. `None` if there is one inside anything but what
-/// types are mostly made of.
-fn renamed(term: &Term, unknowns: &mut Vec<usize>) -> Option<Term> {
-    let mut go = |t: &Rc<Term>| renamed(t, unknowns).map(Rc::new);
+/// types are mostly made of, or if `term` is more than `deep` levels deep.
+// Depth: at most `deep` calls.
+fn renamed(term: &Term, unknowns: &mut Vec<usize>, deep: usize) -> Option<Term> {
+    let deep = deep.checked_sub(1)?;
+    let mut go = |t: &Rc<Term>| renamed(t, unknowns, deep).map(Rc::new);
     Some(match term {
         Term::Meta(m) => {
             let at = unknowns.iter().position(|known| known == m);
@@ -367,7 +373,7 @@ fn question_with(cx: &Ctx, goal: &Value, most: u64, open: bool) -> Option<(Quest
             Ok(match closed {
                 true => Some(term),
                 false if !open || term.subterms().any(|(t, _)| made_since(t)) => None,
-                false => renamed(&term, &mut unknowns),
+                false => renamed(&term, &mut unknowns, RENAMED_DEEP),
             })
         };
         let Some(goal) = read(goal)? else {
