@@ -1,5 +1,5 @@
 {
-  "next": 8915,
+  "next": 8925,
   "tickets": [
     {
       "id": 47,
@@ -84940,7 +84940,7 @@
       "epic": "microservice",
       "body": "From SW-8400. Could changes be found from done, as the other arguments are?\n\nNot a matter of the law's wording: four other statements were refused. It is the unifier: same_calls (crates/elab/src/unify/calls.rs) keeps what two calls' arguments teach only if the calls also agree once unfolded, as docs/reviews/SW-8337/README.md has it (parked). A smaller reproducer is keep-8404/probe2.sw (looseKnown) in the scratchpad.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -86598,7 +86598,7 @@
     {
       "id": 8497,
       "title": "schema's suggested check that is a single .all gets the hint L-METHOD-SECTION when pasted",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -86608,7 +86608,7 @@
       "epic": "microservice",
       "body": "From SW-8441: write (.n.all (n => n > 0)).",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -87513,7 +87513,7 @@
     {
       "id": 8547,
       "title": "Sql.outcomeAtFrom in everyRespond's property doesn't find the routes when the service never reads the clock; with a clock-reading route it does",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -87523,7 +87523,7 @@
       "epic": "microservice",
       "body": "From SW-8537. Such a service should use outcomeFrom; the error could say so.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -91783,7 +91783,7 @@
     {
       "id": 8772,
       "title": "auto on a range needs arithmetic's library loaded, and the error doesn't say so; a failing clamp ends in E-CASES-BUDGET after 60 M steps without naming the end that is wrong; a clamp in a hypothesis isn't read after cases; E-REFL's note suggests rewrite %tested, which nobody can write",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91791,9 +91791,9 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8752, 27 Dec. auto fails on (if b then 5 else 80) in 0 ..< 100 too. Seen once, not looked into: cases can't split t.toList where an 'if h:' proof is inside a law over Text.",
+      "body": "From SW-8752, 27 Dec. auto fails on (if b then 5 else 80) in 0 ..< 100 too. Seen once, not looked into: cases can't split t.toList where an 'if h:' proof is inside a law over Text.\n\nLane started 01:25 28 Dec, Opus, est. 60 min\n\nf752634975: five of six mended (auto on ranges, an if in a range, a clamp's wrong end named in 5.8 M steps instead of 75.6 M, a clamp in a fact, the note's unwritable name). hash --std the same. 80 min (est. 60). Back with the lane: can value-first refuse a proof that goes number by number today? Suite running.\n\nae0bad18f1: the doubt was right, a program accepted before was refused by f752634975 (a range of 110 with 36 cases closed by hypotheses); now a try of its own after the first, its steps apart; the program is an accept example. Suite running.\n\nIn batch 97, suite 5/5 on ae0bad18f1. Model result: Opus, needed fixes (refused a program accepted before; it had named the doubt itself), 80 + 24 min (est. 60 + 25).",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -91868,7 +91868,7 @@
     {
       "id": 8777,
       "title": "A native stuck on an unknown, as an argument more than three calls deep, stays stuck after the unknown is solved: a valid theorem is refused with '3 <= 5 here, but True is expected'",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91876,15 +91876,15 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8755's review, 27 Dec: lastly (one (one (one (one (Std.Nat.leq 3 _))))). Probe docs/reviews/SW-8755-probes/native-argument-stays-stuck.sw.txt on lane/SW-8755. Not a call, so no unfolding is made again. Same on batch 86.",
+      "body": "From SW-8755's review, 27 Dec: lastly (one (one (one (one (Std.Nat.leq 3 _))))). Probe docs/reviews/SW-8755-probes/native-argument-stays-stuck.sw.txt on lane/SW-8755. Not a call, so no unfolding is made again. Same on batch 86.\n\nLane started 01:44 28 Dec with SW-8778, Opus, est. 60 min\n\n297b10a994, c03566206d (SW-8778) and b210bb82c6 (SW-8779), in batch 97, suite 5/5, hash --std the same, steps +0.1 % over ten files. Model result: Opus, worked, 62 min (est. 60).",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
       "id": 8778,
       "title": "c.max 1 on a computation (c: Effect.Comp Effect.NoOp Effect.NoRes Nat) is E-INTERNAL: Nat.max is in a library file that isn't loaded",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91894,13 +91894,13 @@
       "epic": "diagnostics",
       "body": "From SW-8734's lane on Overmind, 27 Dec; imports Std (Effect, List, Nat, Option). Old, not from that change.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
       "id": 8779,
       "title": "into CALL (v => v.take 1), its parameter of any type, is accepted for a call that can be judged; for one that can't it is refused, with a misleading E-ABILITY about the lambda",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91908,9 +91908,9 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8734's lane on Overmind, 27 Dec. Same family as SW-8340 (the second check). Also: caches.dot_failed survives into the second check; not looked into.",
+      "body": "From SW-8734's lane on Overmind, 27 Dec. Same family as SW-8340 (the second check). Also: caches.dot_failed survives into the second check; not looked into.\n\nOrchestrator's call, 28 Dec: taken (b210bb82c6). Not D4240, which is about a call silently never run; this one was refused, and now runs as a call by name does (as SW-8795).",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -91936,7 +91936,7 @@
     {
       "id": 8781,
       "title": "A row can print as {Client, Fail, Throw Nat, Sql db | {Clock}} when moves are shown: print one flat row. And E-PARSE says 'a interface's parameter'",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91946,7 +91946,7 @@
       "epic": "diagnostics",
       "body": "From SW-8770, 27 Dec. Also from there: a STITCHWORT_TRACE_MISMATCH that prints both sides of a mismatch would save a lane a rebuild.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -92270,7 +92270,7 @@
     {
       "id": 8799,
       "title": "Reading back a stuck call's field could take the field once the call has become a written-out record (crates/core/src/value.rs, visit): the root of SW-8789; other comparisons of terms may miss for the same reason",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92278,7 +92278,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8789, 27 Dec. In crates/core: a design and a review first. Terms and hashes would move.\n\nPaper lane started 00:41 28 Dec, Opus, est. 40 min: design only",
+      "body": "From SW-8789, 27 Dec. In crates/core: a design and a review first. Terms and hashes would move.\n\nPaper lane started 00:41 28 Dec, Opus, est. 40 min: design only\n\nDesign in docs/proposals/reading-back-a-field.md (0571b9a7ad, in batch 96). Four small right proofs are refused today. Recommended, and my call: widen match's late search (SW-8789) to several scrutinees and to hypotheses, and print the field taken; taking the field in visit itself would refuse proofs accepted today, so that isn't done. Model result: Opus, worked, 8 min (est. 40).",
       "created": "2026-12-27",
       "updated": "2026-12-28",
       "commits": []
@@ -93223,7 +93223,7 @@
     {
       "id": 8851,
       "title": "Small finds of SW-8831: '1 diagnostics in 1 namespace not shown'; in the editor a name lost to a syntax error may still get another library's import suggested",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93233,13 +93233,13 @@
       "epic": "diagnostics",
       "body": "27 Dec. The second is by reading only. For editor tests, name LiveProject::new_loading_on_demand in docs/testing.md; and task snap:examples NAME=... also runs tests beyond the named example (7 min).",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
       "id": 8852,
       "title": "Instance search doesn't look through an instance that is defined as a call, so Sql.Ranked.Apart can't be found for an order by Sql.Ranked.through",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93247,9 +93247,9 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8846, 27 Dec. Also: a bare (.value) in apartThrough says 'no way to decide' the very instance being defined.",
+      "body": "From SW-8846, 27 Dec. Also: a bare (.value) in apartThrough says 'no way to decide' the very instance being defined.\n\nLane started 02:43 28 Dec with SW-8404, SW-8862, SW-8497 and SW-8547, Opus, est. 75 min",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -93410,7 +93410,7 @@
     {
       "id": 8862,
       "title": "audit doesn't name an Ord given by name to Sql's least or greatest",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93420,7 +93420,7 @@
       "epic": "microservice",
       "body": "From SW-8847, 27 Dec. @[audit.given] on Ord might cover it, but Ord is a core interface; not tried. Also: Sql.Stored's own kind and unheld, on the instance that is found, are still the author's word and unlisted, as the docs say; SW-8382's review proposes two laws.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -93559,7 +93559,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8818, 27 Dec. Stop a try once it splits the unknown rest of a program (rest y = Call o rest) a second time, or make the try that looks inside computations sooner. SW-8771 left following a program early as an undecided design; later tries depend on how earlier ones fail. Also: the search for a split reads what a fact waits for, 11.6 M steps in movedKeeps' first case over 17 reads (Finder::waited_for).\n\n0e4b42b6f4, read by the orchestrator: at the second split of a program's unknown rest the first try stops and the try that looks inside calls runs at once, 5 M steps at most, set apart; if it fails, every try runs as before. shownReads 62.7 -> 3.4 M steps. A plain stop would have refused proofs that close later (cases-unknown-program.sw). Sent back with two questions: what else can refuse a body whose proof is now another (termination, limits), and a look whose steps don't fit. Then examples suite, then STITCHWORT_CASES_RESTS=count over fmt, AoC, roguelike, trials on Overmind.\n\nc6dd5c1895: the first version did refuse programs that pass today (termination: itself; byOther and byOne in cases-unknown-program.sw). Now a theorem that fails for any reason after an early look is checked once more from its body without looks; looks only in a theorem on its own. Touches core: define_group_or_leave (a refusal leaves the members pending) and Budget::start_over; what the kernel accepts is the same. Fable reviews that part; examples suite with soundness running; then counting and a pass over fmt, AoC, roguelike, trials on Overmind.\n\nExamples 5 of 5 with soundness on c6dd5c1895 (20:21). Overmind runs fmt, AoC, roguelike and the trials as built and counting, after SW-8881. Merges when that and the core review are clean.\n\nCore review (Fable, by reading): sound. F1 (a refusal by validate_marks in reference builds leaves the members failed) and F2 (looks in cases_followed's second check) go back to the lane, with core.md and core tests. The review goes in docs/reviews/SW-8870-core-review.md.\n\n06b3b58e55, read by the orchestrator: both mends in. F2 was real: examples/accept/cases-follows-without-looks.sw passes on batch 94, was refused by c6dd5c1895, passes again. Core tests of a refusal that leaves the members as they were; core.md. A refused theorem left pending is failed by abandon_pending when its component fails (module.rs 4177). Examples suite running again; Overmind takes this commit.\n\nExamples suite with soundness on 06b3b58e55: 5 of 5 (252 s). Left: Overmind's runs over fmt, AoC, the roguelike and the trials.\n\nOvermind, 06b3b58e55, tools/fmt: nothing refused, 1,411.8 -> 1,411.7 M steps against batch 93. AoC, the roguelike and the trials are running.\n\nOvermind, 06b3b58e55: nothing refused in fmt, AoC and the roguelike; steps 1,411.8 -> 1,411.7 M, 2,853.65 -> 2,853.73 M, 53.03 -> 53.05 M. Merged into batch 95 with SW-8888. Trials about 00:30, then count and hashes.\n\nOvermind, 28 Dec 00:30: trials 14, 13, 17, 18 clean, nothing refused, steps within 0.3 %. Not one second split of the counted kind in fmt, AoC, roguelike, trials 14 and 13: the change neither helps nor harms them.",
+      "body": "From SW-8818, 27 Dec. Stop a try once it splits the unknown rest of a program (rest y = Call o rest) a second time, or make the try that looks inside computations sooner. SW-8771 left following a program early as an undecided design; later tries depend on how earlier ones fail. Also: the search for a split reads what a fact waits for, 11.6 M steps in movedKeeps' first case over 17 reads (Finder::waited_for).\n\n0e4b42b6f4, read by the orchestrator: at the second split of a program's unknown rest the first try stops and the try that looks inside calls runs at once, 5 M steps at most, set apart; if it fails, every try runs as before. shownReads 62.7 -> 3.4 M steps. A plain stop would have refused proofs that close later (cases-unknown-program.sw). Sent back with two questions: what else can refuse a body whose proof is now another (termination, limits), and a look whose steps don't fit. Then examples suite, then STITCHWORT_CASES_RESTS=count over fmt, AoC, roguelike, trials on Overmind.\n\nc6dd5c1895: the first version did refuse programs that pass today (termination: itself; byOther and byOne in cases-unknown-program.sw). Now a theorem that fails for any reason after an early look is checked once more from its body without looks; looks only in a theorem on its own. Touches core: define_group_or_leave (a refusal leaves the members pending) and Budget::start_over; what the kernel accepts is the same. Fable reviews that part; examples suite with soundness running; then counting and a pass over fmt, AoC, roguelike, trials on Overmind.\n\nExamples 5 of 5 with soundness on c6dd5c1895 (20:21). Overmind runs fmt, AoC, roguelike and the trials as built and counting, after SW-8881. Merges when that and the core review are clean.\n\nCore review (Fable, by reading): sound. F1 (a refusal by validate_marks in reference builds leaves the members failed) and F2 (looks in cases_followed's second check) go back to the lane, with core.md and core tests. The review goes in docs/reviews/SW-8870-core-review.md.\n\n06b3b58e55, read by the orchestrator: both mends in. F2 was real: examples/accept/cases-follows-without-looks.sw passes on batch 94, was refused by c6dd5c1895, passes again. Core tests of a refusal that leaves the members as they were; core.md. A refused theorem left pending is failed by abandon_pending when its component fails (module.rs 4177). Examples suite running again; Overmind takes this commit.\n\nExamples suite with soundness on 06b3b58e55: 5 of 5 (252 s). Left: Overmind's runs over fmt, AoC, the roguelike and the trials.\n\nOvermind, 06b3b58e55, tools/fmt: nothing refused, 1,411.8 -> 1,411.7 M steps against batch 93. AoC, the roguelike and the trials are running.\n\nOvermind, 06b3b58e55: nothing refused in fmt, AoC and the roguelike; steps 1,411.8 -> 1,411.7 M, 2,853.65 -> 2,853.73 M, 53.03 -> 53.05 M. Merged into batch 95 with SW-8888. Trials about 00:30, then count and hashes.\n\nOvermind, 28 Dec 00:30: trials 14, 13, 17, 18 clean, nothing refused, steps within 0.3 %. Not one second split of the counted kind in fmt, AoC, roguelike, trials 14 and 13: the change neither helps nor harms them.\n\nCount on trials 17 and 18 zero as well; hashes of fmt the same (27,982).\n\nOvermind, 28 Dec: AoC 26,295 and fmt 27,982 hashes as batch 93; trial 18's 13 broken projects same result and text.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
       "commits": [
@@ -93666,9 +93666,9 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From trial 18 (SW-8864), 27 Dec; docs/reviews/SW-8864-trial-18-bookings.md, programs in /private/tmp/claude-550/s/318779087158/scratchpad/trial-18/small. Finding 4. New in the library and seen by its users: the name and the answer's code are to be proposed first.",
+      "body": "From trial 18 (SW-8864), 27 Dec; docs/reviews/SW-8864-trial-18-bookings.md, programs in /private/tmp/claude-550/s/318779087158/scratchpad/trial-18/small. Finding 4. New in the library and seen by its users: the name and the answer's code are to be proposed first.\n\nD4257 on the decisions page, 28 Dec: .queryRequired with the code bad_query (recommended), a code of its own, or not now. Nothing built before the answer.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -93814,7 +93814,7 @@
     {
       "id": 8883,
       "title": "Trial 18's C1: a proof on the wrong query goes on for over 600 s and 4,000 M steps after its first way of checking failed at the right place in 58 s: say which match is wrong at that moment, and end sooner",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93822,10 +93822,16 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8872, 27 Dec, which made the message (said_where.rs) but only where the proof fails for good. S/trial-18/broken, C1. Two parts: (1) the note that one way of checking failed, and the report of a check that is stopped, carry the label; (2) the time: measure again once SW-8848 is in (what a signature rules out ends a search), then see which tries go on.\n\nd473806bc4 on lane/SW-8883: movedKeeps of trial 18's C1 ends with its errors after 136 s and 1,500 M steps; before, no verdict after 600 s and 4,000 M. Being reviewed (Fable) before the merge, since it skips second attempts; shadow run asked of Overmind. Model result: Opus, worked, 106 min (est. 75).",
+      "body": "From SW-8872, 27 Dec, which made the message (said_where.rs) but only where the proof fails for good. S/trial-18/broken, C1. Two parts: (1) the note that one way of checking failed, and the report of a check that is stopped, carry the label; (2) the time: measure again once SW-8848 is in (what a signature rules out ends a search), then see which tries go on.\n\nd473806bc4 on lane/SW-8883: movedKeeps of trial 18's C1 ends with its errors after 136 s and 1,500 M steps; before, no verdict after 600 s and 4,000 M. Being reviewed (Fable) before the merge, since it skips second attempts; shadow run asked of Overmind. Model result: Opus, worked, 106 min (est. 75).\n\nFable's review (0d506123af, docs/reviews/SW-8883-review.md): merge after two mends: the late results of an arm answered from memory aren't counted again, and the bound on large goals doesn't bound the hypotheses. Back with the lane 00:52.\n\nOvermind, 28 Dec 01:08, shadow of d473806bc4: no wrong skip, but only one skip in fmt, AoC and the roguelike together, so it says little. Nothing refused; steps fmt 1,358.3 M, AoC 2,961.2 M with the library, roguelike 110.9 M. The final commit's shadow is to run over reject examples, trial 17 and trial 18's broken and wrong-query projects.\n\n9a053238cb: both mends of the review, C1 as before (1,500 M steps, 129 s, 2.4 GB). Suite queued; shadow of b7411da9d9 over failing programs asked of Overmind. The lane's second round: 32 min (est. 45).\n\nIn batch 96 (suite 5/5 on b7411da9d9; section 25 of error-retry-cost.md now). Overmind's shadow over failing programs still to come. Model result: Opus, needed fixes (Fable review: late results not counted, memory bound without the hypotheses), second round 32 min (est. 45).\n\nOvermind 02:15, shadow of b7411da9d9 over programs that fail: 12 of 30 trial programs, 85 arms skipped (all by size, all in C1), none would have passed; two C1 stopped at ten minutes. Rejects still to come.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "b7411da9d9",
+        "9a053238cb",
+        "0d506123af",
+        "86299c89f1",
+        "d473806bc4"
+      ]
     },
     {
       "id": 8884,
@@ -93885,7 +93891,7 @@
     {
       "id": 8887,
       "title": "A circle of library files is reported as E-INTERNAL, the loader's reference analysis missed this use: name the files of the circle",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93893,10 +93899,13 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8876, 27 Dec: SumLaws.sw needs Keyed.sw, which needs ExistingLaws.sw; a law in ExistingLaws.sw that used SumLaws.sw closed the circle.\n\nLane started 00:25 28 Dec with SW-8897, Opus, est. 50 min",
+      "body": "From SW-8876, 27 Dec: SumLaws.sw needs Keyed.sw, which needs ExistingLaws.sw; a law in ExistingLaws.sw that used SumLaws.sw closed the circle.\n\nLane started 00:25 28 Dec with SW-8897, Opus, est. 50 min\n\ncf6bc7af0a, in batch 96: E-NAMESPACE-CYCLE with every file in order, also where only checking a dot call finds the circle. Model result: Opus, worked, 36 min (est. 50).",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "cf6bc7af0a",
+        "86299c89f1"
+      ]
     },
     {
       "id": 8888,
@@ -93923,7 +93932,7 @@
     {
       "id": 8889,
       "title": "STITCHWORT_TRACE_CASES can change which error is reported: making a case's text (case_path::shown) leaves something behind though Budget::unseen gives its steps back",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93931,9 +93940,9 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8881's lane on Overmind, 27 Dec, on sql-only-reads-writes.sw with SW-8866's compiler: E-CASES without the trace (4 of 4), E-CASES-BUDGET with it for renameReads (2 of 2), E-CASES with it for a name that doesn't exist. Perhaps a value worked out and kept, so that later work is cheaper. A text made for a message may do the same. Shows only where a proof is within about 0.2 % of a limit; see SW-8888.\n\nThe figure of 0.2 % is from runs with the trace on: it says that the proof is close to a limit, not what tips it.\n\nPerhaps the same cause as SW-8866's example: values opened for a text stay opened. Not tested.\n\nInvestigated in SW-8888's lane: the trace's text alone takes 8.64 M more steps (2.3 %) on the example; a trace that makes no text takes none. Making it from a copy of the values doesn't help (8.66 M): reading a value to copy it opens it. Should work: keep each case, and write its text once the declaration is checked. Texts of messages are made from the same values.",
+      "body": "From SW-8881's lane on Overmind, 27 Dec, on sql-only-reads-writes.sw with SW-8866's compiler: E-CASES without the trace (4 of 4), E-CASES-BUDGET with it for renameReads (2 of 2), E-CASES with it for a name that doesn't exist. Perhaps a value worked out and kept, so that later work is cheaper. A text made for a message may do the same. Shows only where a proof is within about 0.2 % of a limit; see SW-8888.\n\nThe figure of 0.2 % is from runs with the trace on: it says that the proof is close to a limit, not what tips it.\n\nPerhaps the same cause as SW-8866's example: values opened for a text stay opened. Not tested.\n\nInvestigated in SW-8888's lane: the trace's text alone takes 8.64 M more steps (2.3 %) on the example; a trace that makes no text takes none. Making it from a copy of the values doesn't help (8.66 M): reading a value to copy it opens it. Should work: keep each case, and write its text once the declaration is checked. Texts of messages are made from the same values.\n\nLane started 02:47 28 Dec with SW-8891, SW-8892, SW-8910 and SW-8918, Opus, est. 75 min",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -93955,7 +93964,7 @@
     {
       "id": 8891,
       "title": "Hints that take steps from the attempt round them: W-NO-EFFECT, note_composition, note_moved_lambda; give them steps of their own, and running out means no hint",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93965,13 +93974,13 @@
       "epic": "elaborator-kernel",
       "body": "From SW-8881's lane, 27 Dec: at most 2,597, 1,144 and 407 steps in one place.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
       "id": 8892,
       "title": "rewrite::a_list_sorted_as_asked… allows 380,000 steps but passes at 100,000: it no longer catches the slowdown it was written for (SW-8578)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93981,7 +93990,7 @@
       "epic": "test-infra",
       "body": "From SW-8882, 27 Dec: its comment says the match takes 341,000; it passes at 100,000 and fails at 20,000. Measure, set the limit a little above, show it failing with SW-8578's mend taken out.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -94053,7 +94062,7 @@
     {
       "id": 8897,
       "title": "Small finds of SW-8869: Expand on a file outside a project uses no cache (do as members_at does); in a project an unused import from a broken library file is probably still silent; searches could stop storing entries for unsaved text",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94061,10 +94070,13 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8869's lane, 27 Dec; the second is not tested.",
+      "body": "From SW-8869's lane, 27 Dec; the second is not tested.\n\ncf6bc7af0a, in batch 96: a (Expand, context and Split on in a loose file use the folder's cache) and b (it was silent; now told) done; c left alone: the entry for unsaved text is what lets the next key typed skip a recheck, three are kept per namespace.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "cf6bc7af0a",
+        "86299c89f1"
+      ]
     },
     {
       "id": 8898,
@@ -94085,7 +94097,7 @@
     {
       "id": 8899,
       "title": "if c then wrong else wrong tells only the first branch's mistake",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94093,15 +94105,19 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8823's lane, 27 Dec.\n\ned1a6ffa9f on lane/SW-8899 with 8900 and 8904: both branches of an if are told, by one more look at a body that has failed for good. 1,370 random definitions: mistakes not told 1,681 to 370 of 3,554, right arms blamed 60 to 1. Suite running. Model result: Opus, worked, 108 min (est. 75).",
+      "body": "From SW-8823's lane, 27 Dec.\n\ned1a6ffa9f on lane/SW-8899 with 8900 and 8904: both branches of an if are told, by one more look at a body that has failed for good. 1,370 random definitions: mistakes not told 1,681 to 370 of 3,554, right arms blamed 60 to 1. Suite running. Model result: Opus, worked, 108 min (est. 75).\n\nNot merged yet: the suite ran out of memory in mismatch-note-huge-unfolding.sw (277 MB before, over 3 GB after): the new mark forces a value argument, n + 2^128. Back with the lane 00:53.\n\n80a8c17c24, in batch 96: the mark looks only at arguments that are types, with 10,000 steps of its own; mismatch-note-huge-unfolding.sw back to 270 MB. Suite 5/5. Model result: Opus, needed fixes (out of memory in one reject example), 108 + 27 min (est. 75).",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "80a8c17c24",
+        "5c0f412cd9",
+        "ed1a6ffa9f"
+      ]
     },
     {
       "id": 8900,
       "title": "A pure definition can blame a right arm: the pure check's error is kept where a run would have mended that arm (probe onlyLast: line 11 blamed, only line 13 is wrong)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94112,7 +94128,9 @@
       "body": "From SW-8823's lane, 27 Dec; old behaviour, 1 of 1,223 arms in the random test.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "ed1a6ffa9f"
+      ]
     },
     {
       "id": 8901,
@@ -94133,7 +94151,7 @@
     {
       "id": 8902,
       "title": "After cases then law over a moved loop whose item isn't proved, the error shows the inner cases on _f room and not the item",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94141,10 +94159,14 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8873, 27 Dec. See also SW-8888.",
+      "body": "From SW-8873, 27 Dec. See also SW-8888.\n\nIn batch 96 with SW-8906: the error names what the inner cases was asked to prove.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
-      "commits": []
+      "updated": "2026-12-28",
+      "commits": [
+        "8b0e465a1b",
+        "37d046b647",
+        "e34305e8ad"
+      ]
     },
     {
       "id": 8903,
@@ -94165,7 +94187,7 @@
     {
       "id": 8904,
       "title": "An arm like twice 1 + 1, right once run, is told as wrong beside a certain error: that arithmetic error lacks the not-run-yet mark",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94176,7 +94198,9 @@
       "body": "From SW-8823, 27 Dec. Older than that lane, more common since SW-8848 (certain errors end the check before a run).",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "ed1a6ffa9f"
+      ]
     },
     {
       "id": 8905,
@@ -94199,7 +94223,7 @@
     {
       "id": 8906,
       "title": "The note 'nothing proves rule m' is printed for open cases where it isn't certain, as with n ≤ m and m ≤ n in scope: word it by cases_says::settled",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94207,15 +94231,19 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8888, 27 Dec. Also: settled says what cases can do; a case impossible only by a lemma about a stuck computation is still called one that nothing proves.\n\nLane started 23:21 27 Dec with SW-8902, Opus, est. 60 min",
+      "body": "From SW-8888, 27 Dec. Also: settled says what cases can do; a case impossible only by a lemma about a stuck computation is still called one that nothing proves.\n\nLane started 23:21 27 Dec with SW-8902, Opus, est. 60 min\n\n37d046b647 and 8b0e465a1b, in batch 96: 'nothing proves' only where that is certain, two other wordings elsewhere; steps of passing proofs unchanged. Suite 5/5. Model result: Opus, needed fixes (steps of passing proofs rose by up to 4 %), 87 + 24 min (est. 60).",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
-      "commits": []
+      "updated": "2026-12-28",
+      "commits": [
+        "8b0e465a1b",
+        "37d046b647",
+        "e34305e8ad"
+      ]
     },
     {
       "id": 8907,
       "title": "stitchwort test with several files keeps what each file took until the end: 16 examples reach 6 GB in one process, the largest alone 1.3 GB",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94226,7 +94254,10 @@
       "body": "Measured 27 Dec on batch 94's check (memory guard at 6,000 MB): 15 files 5,967 MB with batch 93's compiler, 5,897 MB with batch 94's. From an empty cache folder, one worker. Look at what outlives a file's session: the sources recorded, the library's values, the free lists.\n\nPerhaps the same on Overmind, 27 Dec: the driver's projects tests in one process with three threads stood at 9.7 GB and 8 GB of swap after 74 minutes. Not shown to be the same cause.\n\nIn batch 96. test ended every file's session unfreed, as the last one may be: 15 files peaked at 5.9 GB, now 1.0 GB. The driver's project tests did the same with theirs. Model result: Opus, worked, 28 min (est. 60).\n\nOvermind: whole checks need no more memory in batch 94 than in 93 (fmt 1.9 GB, AoC 4.0 to 4.3 GB).",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "e34305e8ad",
+        "f5f3b2c6c8"
+      ]
     },
     {
       "id": 8908,
@@ -94263,7 +94294,7 @@
     {
       "id": 8910,
       "title": "arm_display::case_note is worked out at every failing arm and mostly thrown away (22 to 24 % of the 136 s of SW-8883's proof): only for a reported error",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -94327,7 +94358,7 @@
     {
       "id": 8914,
       "title": "dev/ gets the generator of random wrong definitions (mistakes at known places, performing and pure) that counts mistakes not told and right arms blamed",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94335,7 +94366,167 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "Written twice already: SW-8823's was lost with its scratch folder, SW-8899's is kept in ~/.claude/projects/-Users-agent-repos-mdr-stitchwort/tools-copy/wrong-arms (gen.py for definitions that may perform, gen2.py pure, res.py counts). Last counts: 3,554 mistakes in 1,370 definitions, 370 not told, 1 right arm blamed.",
+      "body": "Written twice already: SW-8823's was lost with its scratch folder, SW-8899's is kept in ~/.claude/projects/-Users-agent-repos-mdr-stitchwort/tools-copy/wrong-arms (gen.py for definitions that may perform, gen2.py pure, res.py counts). Last counts: 3,554 mistakes in 1,370 definitions, 370 not told, 1 right arm blamed.\n\nLane started 01:13 28 Dec with SW-8917, Opus, est. 45 min\n\nIn batch 97 (57b1de1724): task wrong-arms, task examples:alone. Rejects run alone with SW-8914's compiler: 1,946 of 1,947 as their snapshots, the other only the test can run; peaks 895 MB, 66 s. Model result: Opus, worked, 30 min (est. 45).",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8915,
+      "title": "match's late search also with several scrutinees, and where the field stands in a hypothesis: four right proofs refused today; and messages print the field taken",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "The recommendation of docs/proposals/reading-back-a-field.md (SW-8799); its five theorems are the tests, in docs/reviews/SW-8799-written-out-field.sw.txt, and rewritesAfter must keep passing.\n\nLane started 01:02 28 Dec, Opus, est. 60 min\n\n9856c10539: the four proofs pass, rewritesAfter keeps its term, hash --std the same. About 50 min (est. 60). Second round: merging batch 97 (SW-8883's remembered arms, SW-8899's extra check).\n\n29cc7ce518, in batch 97, suite 5/5. The second round also closed a gap: failed cases tries remembered from a check with fields are forgotten before the check without. A failing body has at most six whole checks (table in retries.rs). Model result: Opus, worked, 50 + 37 min (est. 60 + 30).",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8916,
+      "title": "Expand, context, splits and dot completion on a loose file in a folder without a check cache check the library from source: use the user's shared cache, as proof and type searches do",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8897, 28 Dec.\n\nLane started 03:11 28 Dec with SW-8781 and SW-8851, Opus, est. 60 min",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8917,
+      "title": "task steps:compare: the steps of each declaration of some files under two compilers, only those that moved; and --timings says which steps were work on the side for a message",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-8906, 28 Dec: written by hand by several lanes; the last one's is in ~/.claude/projects/-Users-agent-repos-mdr-stitchwort/tools-copy/steps-compare. --timings counts work done under budget.aside, which takes nothing from the attempt, so a search made for a message looks like a slower proof.\n\nIn batch 97 (0eb17891b2): task steps:compare, and --timings tells the steps taken aside.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8918,
+      "title": "cases_says::settled doesn't tell number literals apart: with rule 0 known and rule 1 wanted it says 'didn't find' where nothing proves it",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8906, 28 Dec. True as it stands, but weaker than it could be.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8919,
+      "title": "An arm answered from memory doesn't tell the match around it that the late search was used (Late::Used), so late_retried may not try again without it; and the late search's other gaps",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8883's second round, 28 Dec, by reading: there since before that change; the last way is still checked in full. SW-8915's lane found more by reading in the late search of SW-8550 and SW-8789: see its report. Could refuse a proof that passes without the search: look for a program first.\n\nFrom SW-8915's lane, by reading (no program found): unfold_path.rs:130, only the outermost match is made again, so a later failure isn't covered, and matching.rs:3031 can refine hypotheses; line 148, running out of anything but its steps or depth gets no second try; line 117, the first try may use half of the steps left and the second gets only the rest; line 168, if both fail the first error is returned.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8920,
+      "title": "A wrong condition or guard hides the mistakes behind it: with if n.nope then n + \"a\" else nothing only the condition is told; a wrong guard hides its own arm and those after it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by task wrong-arms (SW-8914), 28 Dec: with mistakes in conditions and guards too, 40 % of the mistakes aren't told, against 15 % with mistakes in arms and branches only (SW-8899's compiler). SW-8899 did the like for the branches of an if. Also seen: definitions with errors often take twice or three times the steps since SW-8899, at worst 2,738 to 64,448.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8921,
+      "title": "A right proof whose one scrutinee is only in a hypothesis and the other found by its field is still refused (oneEach, after SW-8915)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8915's lane, 28 Dec. With the record written out it passes through the retry with a hidden equation; that retry isn't made here, probably because its own test compares the arm's goal without taking fields. The program: import Std (Bool, Nat, Eq)\ntype Point = { x: Nat, y: Nat }\n\ntype Line = { from: Point, to: Point }\n\ntype Pair = { line: Line, same: line.from = line.to }\n\ndef dot (p: Point): Line := { from = p, to = p }\n\ndef asked (f: Nat -> Bool) (p: Point): Bool := f p.x\n\ndef other (f: Nat -> Bool) (p: Point): Bool := f p.y\n\ndef on (b: Bool): Bool := b.not\n\ndef run (b: Bool) (k: Line -> Bool) (p: Point): Nat := match b.not with\n  | True => match k (dot p) with\n    | True => 5\n    | False => 6\n  | False => 5\n\ndef run2 (b: Bool) (k j: Line -> Bool) (p: Point): Nat := match b.not with\n  | True => match k (dot p) with\n    | True => match j (dot p) with\n      | True => 5\n      | False => 5\n    | False => 5\n  | False => 5\n\ntheorem oneEach ∀ (b: Bool) (p: Point) (f: Nat -> Bool) (h: other f p = True):\n    run2 b (l => f l.from.x) (l => f l.from.y) p = 5 :=\n  match on b with\n    | True => match asked f p, other f p with\n      | True, True => byComputing\n      | False, True => byComputing\n      | _, False => arithmetic\n    | False => byComputing",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8922,
+      "title": "cases can't split a list's length where an if h: proof stands inside a law that is a record's field: E-CASES, the kernel refuses the helper with a type mismatch",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "The sixth of SW-8772, reproduced 28 Dec: type Reader = { read: List Nat → Option Nat, law: ∀ (t: List Nat) => t = [] → read t = None }; def initial: Reader := { read = t => if h: 0 < t.length then Some (t.getLt 0) else None, law = t => cases }. As a def and a theorem it checks; a match on t first gets round it. Probably in matching*.rs.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8923,
+      "title": "A match is dear where a hypothesis is a long range already computed: 60 M steps for 1 ..< 700, growing with the square of the length",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8772's lane, 28 Dec: (if n < 1 then 1 else n) in 1 ..< 700 in a fact takes 73 M steps with cases, of which cases itself 10 M; a match by hand costs as much on batch 95's compiler. Also: the E-REFL note in cases-tail-hole-not-worked-out still shows %case1, a name nobody can write.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8924,
+      "title": "into CALL (v => v.nosuch 1), the call not judged: still E-ABILITY about the lambda, where the judged form says the type has no field nosuch",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8779's lane, 28 Dec; before that change too.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
