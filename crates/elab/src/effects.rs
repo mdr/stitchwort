@@ -47,7 +47,7 @@ use stitchwort_syntax::ast::{
     BinOp, Bracket, Clause, Expr, Mode, Name as AstName, NodeId, Pattern,
 };
 
-use stitchwort_syntax::{Diagnostic, Kind, RefusedAbility, Span};
+use stitchwort_syntax::{Diagnostic, Kind, PerformedAt, RefusedAbility, Span};
 
 use crate::Global;
 use crate::bound_names::{self, Known, ReadType, Stands};
@@ -770,6 +770,13 @@ fn note_beside(cx: &Ctx, tail: &Value, labels: &[Label]) {
             birth.beside.push(label.ability);
         }
     }
+}
+
+/// Whether the type of a call at one of the places `here` names `ability`
+/// before an unknown row, as a handler's of it does ([`RowBirth::beside`]).
+pub(crate) fn handled_where(cx: &Ctx, ability: usize, here: impl Fn(Span) -> bool) -> bool {
+    let births = cx.e.attempt.row_births.borrow();
+    (births.iter()).any(|b| b.beside.contains(&ability) && here(b.span))
 }
 
 /// A row has each ability at most once. Rows written in source and rows the
@@ -1574,6 +1581,9 @@ fn lambda_not_allowed(
     };
     // What was found to be wrong in its place still is.
     let mut d = d;
+    if let Some(inside) = e.performed_at() {
+        d.detail_mut().performed_at = Some(inside);
+    }
     if e.is_untold() {
         d = d.with_told(vec![e]);
         d.mark_untold();
@@ -2641,7 +2651,13 @@ fn align(cx: &mut Ctx, from: &Row, to: &Row) -> Result<(Row, Row)> {
         )
     };
     let same_tail = from_open && to_open && meta_of(&from)? == meta_of(&to)?;
+    // An ability `to` can't have, and where inside the computation it is
+    // performed.
+    let mut refused_inside: Option<(usize, Span)> = None;
+    // What `from` performs, before it is given `to`'s abilities too.
+    let mut own: Option<Vec<usize>> = None;
     if from_open && to_open && !same_tail {
+        own = Some(named_abilities(&from));
         // `{A | ?f}` into `{B | ?t}`: with a fresh `?r`, `?f` is `B∖A | ?r`
         // and `?t` is `A∖B | ?r`.
         let end = |row: &Row| match &row.tail {
@@ -2664,6 +2680,14 @@ fn align(cx: &mut Ctx, from: &Row, to: &Row) -> Result<(Row, Row)> {
         from = refresh(cx, &from)?;
         to = refresh(cx, &to)?;
     } else if from_open && !same_tail {
+        // Read before the unknown is solved: it is what tells the row.
+        refused_inside = (from.labels.iter())
+            .find(|l| l.ability != REC && to.position(l.ability).is_none())
+            .zip(from.tail.as_ref())
+            .and_then(|(l, tail)| {
+                let at = crate::row_moves::performed_at(cx, tail, l.ability)?;
+                Some((l.ability, at))
+            });
         solve_tail(cx, &from, &to)?;
         from = refresh(cx, &from)?;
     } else {
@@ -2685,11 +2709,20 @@ fn align(cx: &mut Ctx, from: &Row, to: &Row) -> Result<(Row, Row)> {
     for label in &from.labels {
         match to.position(label.ability) {
             Some(p) => agree(cx, label, &to.labels[p])?,
-            None => return Err(not_allowed(cx, label, &to)),
+            None => {
+                let mut error = not_allowed(cx, label, &to);
+                if let Some((_, at)) = refused_inside.filter(|(a, _)| *a == label.ability) {
+                    let call = cx.span;
+                    error.detail_mut().performed_at = Some(PerformedAt { call, at });
+                }
+                return Err(error);
+            }
         }
     }
     let (from, to) = (refresh(cx, &from)?, refresh(cx, &to)?);
     note_performed(cx, &from, &to);
+    let all = named_abilities(&from);
+    crate::row_moves::note(cx, own.unwrap_or_else(|| all.clone()), all, &to);
     Ok((from, to))
 }
 
@@ -9570,6 +9603,7 @@ fn op_call(
         },
         row,
     );
+    crate::row_moves::note(cx, vec![a], vec![a], row);
     let op_data = info.op_data;
     let field_ty = cx.g().data(op_data).ctors()[i].fields[0].1.clone();
     let dom = stitchwort_core::value::eval(&cx.g(), &label.args, &field_ty)?;
@@ -10138,6 +10172,7 @@ fn handle(cx: &mut Ctx, body: &Expr, clauses: &[Clause], out: &Row, t: &Value) -
         Err(e) => return Err(e),
     };
     note_handled(cx, a, &inner, out);
+    crate::row_moves::note_handler(cx, a, out);
     let r = comp_type(cx, out, t.clone())?;
 
     // return x -> …

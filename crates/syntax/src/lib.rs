@@ -22,7 +22,7 @@ pub use article::{a_type, article};
 pub use diagnostic::{
     AlternativeError, BuildSite, COMPUTES_TO_LIMIT, CasesFailure, Counterexample, Detail,
     Diagnostic, DiagnosticData, FalseOf, GoalData, Hypothesis, Kind, Label, Limit, MissingCases,
-    MissingWords, NestedArm, RefusedAbility, Severity, SuggestedImport, Unavoidable,
+    MissingWords, NestedArm, PerformedAt, RefusedAbility, Severity, SuggestedImport, Unavoidable,
     computes_to_shown,
 };
 /// The token stream, for tools that edit source text at token spans.

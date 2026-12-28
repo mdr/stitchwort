@@ -191,6 +191,7 @@ pub use walk::{
 mod both_branches;
 mod ring;
 mod row_joins;
+mod row_moves;
 mod rows;
 mod run_lets;
 mod said_where;

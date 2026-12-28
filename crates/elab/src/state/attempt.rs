@@ -63,6 +63,10 @@ pub(crate) struct Attempt {
     /// came out in another order than a written row has
     /// (`Elaborator::rows_in_order`). Cut on undo with the unknowns.
     pub(crate) row_births: RefCell<Vec<crate::effects::RowBirth>>,
+    /// The computations moved into rows still open (`row_moves.rs`), for
+    /// where an error about an ability has its label. Cut on undo with the
+    /// unknowns and their solutions.
+    pub(crate) row_moves: RefCell<Vec<crate::row_moves::RowMove>>,
     /// Checks waiting for an unknown type to be known, resumed as it is
     /// (`queue.rs`; docs/proposals/postponement.md).
     pub(crate) queue: queue::Queue,
@@ -345,6 +349,7 @@ impl Attempt {
             lossy: _,
             // Cut with the metavariables.
             row_births: _,
+            row_moves: _,
             row_rests: _,
             // Not restored (see the fields).
             rigid_divergence: _,
@@ -415,6 +420,7 @@ impl Attempt {
             bounded_binders: _,
             lossy,
             row_births,
+            row_moves,
             // As in `mark`.
             rigid_divergence: _,
             lambda_rows: _,
@@ -438,6 +444,7 @@ impl Attempt {
         let (metas, trail) = (mark.store.metas, mark.store.trail);
         lossy.borrow_mut().retain(|(_, at)| *at < trail);
         row_births.borrow_mut().retain(|b| b.unknown < metas);
+        (row_moves.borrow_mut()).retain(|m| m.before(metas, trail));
         row_rests.borrow_mut().retain(|r| r.unknown < metas);
         local_metas.borrow_mut().retain(|m, _| *m < metas);
         operator_dictionaries.borrow_mut().retain(|m, _| *m < metas);
@@ -516,6 +523,7 @@ impl Attempt {
             parameter_metas,
             lossy,
             row_births,
+            row_moves,
             instance_steps,
             // Only spans, names, warnings and errors.
             bounded_binders: _,
@@ -563,6 +571,7 @@ impl Attempt {
         parameter_metas.swap(&other.parameter_metas);
         lossy.swap(&other.lossy);
         row_births.swap(&other.row_births);
+        row_moves.swap(&other.row_moves);
         instance_steps.swap(&other.instance_steps);
     }
 
@@ -592,6 +601,7 @@ impl Attempt {
             bounded_binders,
             lossy,
             row_births,
+            row_moves,
             instance_steps,
             // Each emptied by the code that uses it, as the field says.
             local_keys: _,
@@ -638,6 +648,7 @@ impl Attempt {
         defaulted_records.borrow_mut().clear();
         lossy.borrow_mut().clear();
         row_births.borrow_mut().clear();
+        row_moves.borrow_mut().clear();
         instance_steps.borrow_mut().clear();
         fired_rules.borrow_mut().clear();
     }
@@ -671,6 +682,7 @@ impl Attempt {
             bounded_binders,
             instance_steps,
             row_births,
+            row_moves,
             // Left as they are: see the fields.
             lossy: _,
             rigid_divergence: _,
@@ -698,6 +710,7 @@ impl Attempt {
         row_rests.get_mut().clear();
         row_constraints.get_mut().clear();
         row_births.get_mut().clear();
+        row_moves.get_mut().clear();
         queue.clear();
         awaiting_helpers.get_mut().clear();
         kept_motives.get_mut().clear();
