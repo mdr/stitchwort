@@ -554,7 +554,7 @@ theorem dropFUnstarted ∀ (behind rest: List Leaf):
       match after with
         | [] => byComputing
         | [closer, ..after2] =>
-          let itemSame: hasItem (behind.map Leaf.unstarted) = hasItem behind := cases behind then byComputing
+          let itemSame: hasItem (behind.map Leaf.unstarted) = hasItem behind := cases behind
           rewrite itemSame then
             match pair: lastPair closer.token.kind leaf behind with
               | True => rewrite dropFUnstarted [closer, leaf, ..behind] after2

@@ -56,3 +56,12 @@ def pairs (a b: Option Nat): Nat := match a, b with
 
 @[allow "shadow"]
 def allowed (n: Nat): List Nat := [1, 2].map (n => n + 1)
+
+-- What the matched call leaves of a variable it is given takes its name.
+def next (count: Nat) (rest: List Nat): Option (Nat, List Nat) := match rest with
+  | [x, ..rest] => Some (x + count, rest)
+  | [] => None
+
+def firstTwo (rest: List Nat): Nat := match next 0 rest with
+  | Some (x, rest) => x + rest.length
+  | None => 0

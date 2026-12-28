@@ -2047,6 +2047,9 @@ fn attempt_once(
         .binders
         .set(run.over.get() && run.met_binders.get());
     wants.add(&run.wants);
+    if let (Ok(_), Some(body)) = (&result, body) {
+        (cx.e).note_lint_then_unused(body.span(), run.tried.get() == 0);
+    }
     match result {
         Err(e) if !crate::undo::fatal(&e) => {
             attempt_failed(cx, &run, expected, errors, out_of_cases, e)

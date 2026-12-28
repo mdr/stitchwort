@@ -3,7 +3,7 @@
 -- that sees the rest of the list, a right fold's call under an `if`, a
 -- third arm, a member of a mutual group, and a definition with an
 -- `@[allow]`.
-import Std (List, Nat)
+import Std (Fin, List, Nat)
 
 def scaled (factor acc: Nat): List Nat → Nat
   | [] => acc
@@ -44,3 +44,12 @@ def treeSize: Tree → Nat
 def forestSize: List Tree → Nat
   | [] => 0
   | [tree, ..rest] => treeSize tree + forestSize rest
+
+-- A type: no fold gives one.
+def Row: List Nat → Type
+  | [] => Nat
+  | [x, ..rest] => (Fin x, Row rest)
+
+def Nested (acc: Type): List Nat → Type
+  | [] => acc
+  | [x, ..rest] => Nested (Fin x, acc) rest

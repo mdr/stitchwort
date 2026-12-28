@@ -291,7 +291,7 @@ theorem gapFrom ∀ (empty blank: Bool) (laid: Laid) (leaves: List Leaf) (pendin
     | False, (sameLeaves, samePending, noBlank, notBlank) =>
       match laid with
         | { leaves = made, pending = waiting, blankRun, lineBlank, freshLine, column } =>
-          rewrite sameLeaves, samePending, noBlank, notBlank then cases blank then byComputing
+          rewrite sameLeaves, samePending, noBlank, notBlank then cases blank
 
 --| What a run of own-line comments leaves waiting, newest first: `laidNotes` read from the other end.
 theorem notesLay ∀ (notes: List Note) (empty: Bool) (laid: Laid) (leaves: List Leaf) (pending: List Comment)

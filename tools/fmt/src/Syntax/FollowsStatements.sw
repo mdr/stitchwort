@@ -214,7 +214,7 @@ theorem unfoldingKept ∀ (header: Header):
         result,
         decreasingClause,
         unfoldingClause
-      } => cases unfoldingClause then byComputing
+      } => cases unfoldingClause
 
 theorem unfoldingSame ∀ (parts twin: (Header, DefBody))
     (alike: PartsAlike parts twin):

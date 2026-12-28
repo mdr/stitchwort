@@ -161,7 +161,7 @@ def HugOnLine (kinds: Text → Tok) (value: Expr) (around: Around): Prop :=
 
 --| A value with no `match` or `calc` is its element.
 theorem plainBodyEl ∀ (value: Expr) (around: Around): plainBody value around = value.el around := match value with
-  | Binding kind keyword params arrow body => cases kind then byComputing
+  | Binding kind keyword params arrow body => cases kind
   | _ => byComputing
 
 -- Call hugs.

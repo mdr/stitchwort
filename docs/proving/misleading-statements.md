@@ -138,9 +138,9 @@ def atLimit (n: Option Nat): Bool :=
 theorem belowIsNotAtLimit: atLimit (Some 7) = False := byComputing
 ```
 
-`stitchwort lint` gives the hint `L-UNUSED-PATTERN` when the arm doesn't use
-the name; when it does, nothing is said. A constructor is safe: a capital
-never binds, and a misspelt one is `E-UNKNOWN-NAME`.
+`stitchwort lint` gives the hint `L-CONSTANT-PATTERN` in a program or a test
+(not in a proof, nor where the name is the whole pattern). A constructor is
+safe: a capital never binds, and a misspelt one is `E-UNKNOWN-NAME`.
 
 ## 5. `∃` and `∨` take the easiest proof
 

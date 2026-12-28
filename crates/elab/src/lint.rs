@@ -167,6 +167,7 @@ pub const DECREASING_UNUSED: &str = "L-DECREASING-UNUSED";
 pub const FACTS_UNUSED: &str = "L-FACTS-UNUSED";
 pub const WALK_UNUSED: &str = "L-WALK-UNUSED";
 pub const REWRITE_UNUSED: &str = "L-REWRITE-UNUSED";
+pub const THEN_UNUSED: &str = "L-THEN-UNUSED";
 pub const TO_SET: &str = "L-TO-SET";
 pub const TO_SET_TO_LIST: &str = "L-TO-SET-TO-LIST";
 pub const OPTION_MAP: &str = "L-OPTION-MAP";
@@ -187,6 +188,7 @@ pub const MEMBERSHIP_LIST: &str = "L-MEMBERSHIP-LIST";
 pub const UNUSED_PATTERN: &str = "L-UNUSED-PATTERN";
 pub const BOUNDED_FORALL: &str = "L-BOUNDED-FORALL";
 pub const SUBSET: &str = "L-SUBSET";
+pub const CONSTANT_PATTERN: &str = "L-CONSTANT-PATTERN";
 pub const UNUSED_ABILITY: &str = "L-UNUSED-ABILITY";
 pub const UNUSED_IMPORT: &str = "L-UNUSED-IMPORT";
 pub const ARBITRARY_FUEL: &str = "L-ARBITRARY-FUEL";
@@ -370,6 +372,16 @@ pub const LINTS: &[Lint] = &[
         looks: "proofs",
         fix: None,
         doc: "a rule of `rewrite repeatedly` that applies nowhere",
+    },
+    Lint {
+        name: "then-unused",
+        code: THEN_UNUSED,
+        level: Level::Hint,
+        class: FixClass::SameTerm,
+        looks: "proofs",
+        fix: Some("Remove the unused `then`"),
+        doc: "the `t` of a `cases then t` (or `cases x then t`) that was never tried: every \
+              case closed before it, by computing, by a contradiction or by a hypothesis",
     },
     Lint {
         name: "to-set",
@@ -673,6 +685,18 @@ pub const LINTS: &[Lint] = &[
               not a qualifier, and none of its constructors or operations is; a dot call, a \
               pipe and an instance need no import. Not `import N (..)`, a constructor imported \
               on its own, or the last names of a project namespace's `import`",
+    },
+    Lint {
+        name: "constant-pattern",
+        code: CONSTANT_PATTERN,
+        level: Level::Hint,
+        class: FixClass::None,
+        looks: "definitions' bodies and tests, not proofs",
+        fix: None,
+        doc: "a variable inside a pattern (`| Some limit =>`) with the name of a constant in \
+              scope: it matches anything, and isn't compared with the constant. Not where a \
+              local has the name, the constant is a function, a type or a proof, or the \
+              variable is the whole pattern or a record's field",
     },
     Lint {
         name: "arbitrary-fuel",
@@ -1039,6 +1063,7 @@ impl Lint {
                 | FACTS_UNUSED
                 | WALK_UNUSED
                 | REWRITE_UNUSED
+                | THEN_UNUSED
                 | UNUSED_ABILITY
                 | UNUSED_IMPORT
         )
@@ -1326,6 +1351,10 @@ pub(crate) struct LintFacts {
     /// as well: an `arithmetic` checked more than once, in another context
     /// each time, needs the item if any of them does.
     arithmetic_items: stitchwort_core::collections::HashMap<Span, bool>,
+    /// The `t` of each `cases then t` (its span), whether no case tried it
+    /// each time the `cases` was checked: one in another's `t` is checked
+    /// once for each case, and needs its own if any of them does.
+    thens_unused: stitchwort_core::collections::HashMap<Span, bool>,
     /// The spans of number groups whose type the `Nat` default chose, where a
     /// `/` of two whole numerals may have rounded down.
     nat_defaulted_groups: stitchwort_core::collections::HashSet<Span>,
@@ -1382,6 +1411,7 @@ enum Noted {
     RequireEnsure(Span),
     BoolLiteralProp(Span),
     ArithmeticItem(Span, Option<bool>),
+    ThenUnused(Span, Option<bool>),
     NatDefaultedGroup(Span),
     MapElement(Span, Option<stitchwort_core::Value>),
     NumeralWraps(Span, Option<BigUint>),
@@ -1451,6 +1481,7 @@ impl LintFacts {
                     self.bool_literal_props.remove(&s);
                 }
                 Noted::ArithmeticItem(s, old) => restore_entry(&mut self.arithmetic_items, s, old),
+                Noted::ThenUnused(s, old) => restore_entry(&mut self.thens_unused, s, old),
                 Noted::NatDefaultedGroup(s) => {
                     self.nat_defaulted_groups.remove(&s);
                 }
@@ -1895,6 +1926,19 @@ impl Elaborator {
                 .arithmetic_items
                 .insert(item, old.unwrap_or(true) && redundant);
             facts.log.push(Noted::ArithmeticItem(item, old));
+        }
+    }
+
+    /// The `t` written at `body` was, in this check of its `cases then t`,
+    /// `unused` (no case tried it) or tried.
+    pub(crate) fn note_lint_then_unused(&self, body: Span, unused: bool) {
+        if self.recording_facts() {
+            let facts = &mut self.goals.borrow_mut().lint_facts;
+            let old = facts.thens_unused.get(&body).copied();
+            facts
+                .thens_unused
+                .insert(body, old.unwrap_or(true) && unused);
+            facts.log.push(Noted::ThenUnused(body, old));
         }
     }
 
@@ -2952,6 +2996,13 @@ impl Elaborator {
                      the definition's hash",
                 ),
             );
+        }
+        if let Expr::Cases {
+            body: Some(body), ..
+        } = expr
+            && (self.goals.borrow().lint_facts.thens_unused).get(&body.span()) == Some(&true)
+        {
+            found.push(then_unused_diagnostic(body.span()));
         }
         if let Expr::Match { span, .. } = expr {
             let facts = self.goals.borrow();
@@ -5223,6 +5274,33 @@ pub(crate) fn fold_lints(
         .collect()
 }
 
+/// Whether the definition `name` gives a type (`Row: List Nat → Type`), by
+/// its type as the checker holds it, so through a synonym too.
+pub(crate) fn gives_a_type(e: &Elaborator, name: &Name) -> bool {
+    let Some((Global::Def(id), _)) = e.named(&name.text) else {
+        return false;
+    };
+    let cx = Ctx::new(e, name.span);
+    let g = cx.g();
+    let Ok(mut ty) = crate::kernel::def_ty(&g, *id) else {
+        return false;
+    };
+    let mut level = cx.level();
+    loop {
+        match force(&g, ty) {
+            Ok(Value::Pi(_, _, _, cod, binder)) => {
+                let Ok(next) = cod.open(&g, level, binder) else {
+                    return false;
+                };
+                ty = next;
+                level += 1;
+            }
+            Ok(Value::Sort(_)) => return true,
+            _ => return false,
+        }
+    }
+}
+
 /// One of the two arms of a definition a fold might be: the name each
 /// parameter has in it, by position (`None` for the list itself), and its
 /// body.
@@ -6691,6 +6769,16 @@ fn require_ensure_diagnostic(span: Span) -> Diagnostic {
 /// each `arithmetic [...]` of the branches that lists `h` says which items
 /// are `h` ("item 2", "items 1,3", counting from 1), which [`fix_data`] turns into the
 /// fix's data: the fix cannot find those lists from the name alone.
+/// `L-THEN-UNUSED` on the `t` of a `cases then t`, written at `body`.
+fn then_unused_diagnostic(body: Span) -> Diagnostic {
+    Diagnostic::hint(THEN_UNUSED, "no case needed this `then`")
+        .with_label(body, "never tried: each case closes before it")
+        .with_note(
+            "it isn't checked either, so a misspelt name in it goes unnoticed; without the \
+             `then` the proof is the same",
+        )
+}
+
 fn if_name_unused_diagnostic(h: &Name, lists: &[crate::lint_if_name::ArithmeticUse]) -> Diagnostic {
     // The colon is written right after the name in every formatted source.
     let span = Span {

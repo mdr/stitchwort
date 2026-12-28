@@ -32,3 +32,8 @@ def matched (xs: List Nat): Nat := match xs with
     match rest with
       | [] => x
       | [x, .._] => x
+
+-- The call is given `rest`, not `x`.
+def otherName (x: Nat) (rest: List Nat): Nat := match rest.head with
+  | Some x => x
+  | None => x

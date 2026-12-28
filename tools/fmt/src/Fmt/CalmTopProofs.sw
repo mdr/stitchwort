@@ -25,8 +25,8 @@ theorem plainDefTopped ∀ (keyword: Comments) (name: Word) (colon: Comments) (r
         | { text, comments } =>
           let closer: Bool := isCloserText text
           match above with
-            | [] => cases closer then byComputing
-            | [first, ..rest] => cases closer then byComputing
+            | [] => cases closer
+            | [first, ..rest] => cases closer
 
 --| A declaration with the first token's blank-line flags cleared, as `calmTop` clears them.
 def Decl.topFlag: Decl → Decl
@@ -149,7 +149,7 @@ theorem topFlagWalk ∀ (attributes: List Attributes) (header: Header) (body: De
         result,
         decreasingClause,
         unfoldingClause
-      } => cases body then byComputing
+      } => cases body
 
 --| `calmTopWithin`: `calmTop` stays within slice 1.
 theorem calmTopWithin ∀ (file: SourceFile) (within: file.within1 = True): file.calmTop.within1 = True := match file with
@@ -234,7 +234,7 @@ theorem calmTopWalk ∀ (file: SourceFile):
                 rewrite topFlagWalk attributes header.calm (Assigned (colonEq.kept False False) (value.calm False))
               | Primitive => rewrite topFlagWalk attributes header Primitive
               | Arms arms => rewrite topFlagWalk attributes header (Arms arms)
-        | _ => cases decls then byComputing
+        | _ => cases decls
 
 --| `calmTopMeans`: `calmTop` keeps `meaning` (`calmMeans`; `meaning` reads no comment).
 theorem calmTopMeans ∀ (file: SourceFile): file.calmTop.meaning = file.meaning :=

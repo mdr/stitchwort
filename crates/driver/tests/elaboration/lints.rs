@@ -1000,6 +1000,7 @@ fn shadow_names_the_binder_it_hides_and_has_no_fix() {
         first("| Some b, Some a"),
         first("let n := n + 1"),
         first("| [x, .._] => x"),
+        first("match rest.head with") + 1,
     ];
     want.sort_unstable();
     let mut lines = lines;
@@ -2612,4 +2613,50 @@ def handledOutside (n: Nat): {Log} (Nat → {Log} Nat) :=
         unused_ability_names("unused-ability-nested.sw", text),
         ["nested", "curried", "partly", "viaLet", "handledInside"]
     );
+}
+
+/// `then-unused`'s fix takes the `then` away and leaves the same terms.
+#[test]
+fn then_unused_fires_where_no_case_tried_it_and_its_fix_keeps_every_hash() {
+    let (path, text) = example("lint-then-unused.sw");
+    let before = checked(&path, &text);
+    let found = lints(&before);
+    assert_eq!(found.len(), 3, "{found:#?}");
+    assert!(found.iter().all(|d| d.code == "L-THEN-UNUSED"));
+    let fixed = with_fixes("lint-then-unused.sw", &text, &before);
+    let code: Vec<&str> = (fixed.lines()).filter(|l| !l.starts_with("--")).collect();
+    assert!(!code.join("\n").contains("then"), "{fixed}");
+    let after = checked(&path, &fixed);
+    assert!(lints(&after).is_empty(), "{fixed}\n{:#?}", lints(&after));
+    let as_defs = |t: &str| t.replace("theorem ", "def ");
+    assert_eq!(
+        hashes(&before, &as_defs(&text)),
+        hashes(&after, &as_defs(&fixed))
+    );
+    let (path, text) = example("lint-then-unused-not-firing.sw");
+    let session = checked(&path, &text);
+    assert!(lints(&session).is_empty(), "{:#?}", lints(&session));
+}
+
+#[test]
+fn constant_pattern_fires_on_a_constant_s_name_and_nowhere_else() {
+    let (path, text) = example("lint-constant-pattern.sw");
+    let session = checked(&path, &text);
+    let found = lints(&session);
+    assert_eq!(found.len(), 5, "{found:#?}");
+    assert!(found.iter().all(|d| d.code == "L-CONSTANT-PATTERN"));
+    let notes = |said: &str| {
+        (found.iter())
+            .filter(|d| d.notes.iter().any(|n| n.contains(said)))
+            .count()
+    };
+    assert_eq!(notes("`| Some m if m == limit => …`"), 4, "{found:#?}");
+    assert_eq!(
+        notes("`| … value … if value == limit => …`"),
+        1,
+        "{found:#?}"
+    );
+    let (path, text) = example("lint-constant-pattern-not-firing.sw");
+    let session = checked(&path, &text);
+    assert!(lints(&session).is_empty(), "{:#?}", lints(&session));
 }

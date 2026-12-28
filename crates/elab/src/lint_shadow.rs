@@ -4,8 +4,8 @@
 //! (`W-LAMBDA-SHADOW` asks about those). A `rewrite … at h then` binds
 //! nothing: it keeps `h`'s name for the rewritten fact by design, and the
 //! syntax tree has no new binder there. A `match` alternative whose pattern
-//! binds the name of the variable it matches (`match k with | Succ k`) does
-//! not count: see `head_variable`. In a theorem's proof a lambda parameter
+//! binds a name that what it matches uses (`match k with | Succ k`, `match
+//! parse rest with | (x, rest)`) does not count: see `uses`. In a theorem's proof a lambda parameter
 //! does not count either: it restates a program's function or a statement's
 //! variables, named as those are (D3815). A `let` and a pattern binder in a
 //! proof still do, and so does a lambda in a program, `Spec` definition or
@@ -18,6 +18,7 @@ use stitchwort_syntax::ast::{Clause, Decl, Expr, MatchKind, Name, Pattern};
 use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::lint::SHADOW;
+use crate::module::{Ref, free_names_of};
 use crate::scope::Resolved;
 use crate::{Elaborator, Global};
 
@@ -269,6 +270,10 @@ impl Elaborator {
                         } else {
                             "pattern"
                         };
+                        if !proof && arm.is_some_and(|k| i >= k) {
+                            let local = |name: &str| scopes.find(scope, name).is_some();
+                            found.extend(self.constant_patterns(p, &local));
+                        }
                         scope = self.bind_pattern(scopes, scope, [p], kind, found);
                     }
                     if let Some(g) = guard {
@@ -354,8 +359,6 @@ impl Elaborator {
                 // A lambda written with a pattern binds its parameters as an
                 // arm of this `match`, so it is a lambda parameter too.
                 let lambda = matches!(kind, MatchKind::Lambda);
-                let matched: Vec<Option<&str>> =
-                    scrutinees.iter().map(|s| head_variable(&s.expr)).collect();
                 for alt in alts {
                     let mut names: Vec<(&Name, bool)> = Vec::new();
                     for (i, p) in alt.patterns.iter().enumerate() {
@@ -363,9 +366,16 @@ impl Elaborator {
                         self.pattern_binders(p, &mut own);
                         for n in own {
                             if !names.iter().any(|(o, _)| o.text == n.text) {
-                                let same = matched.get(i).copied().flatten() == Some(&n.text);
+                                let same = scopes.find(scope, &n.text).is_some()
+                                    && scrutinees.get(i).is_some_and(|s| uses(&s.expr, &n.text));
                                 names.push((n, same || (proof && lambda)));
                             }
+                        }
+                    }
+                    if !proof && compares(*kind) {
+                        for p in &alt.patterns {
+                            let local = |name: &str| scopes.find(scope, name).is_some();
+                            found.extend(self.constant_patterns(p, &local));
                         }
                     }
                     let mut inner = self.bind_exempt(scopes, scope, &names, what, found);
@@ -447,19 +457,25 @@ impl Elaborator {
     }
 }
 
-/// The variable a scrutinee is: itself (`k`), or the receiver or function a
-/// call starts from (`seen.insertNew x`, `f a b`, `(seen.insert x)`). An arm
-/// binding that name, as in `| Some seen`, replaces the variable by its
-/// successor on purpose and is not a shadow.
-fn head_variable(mut expr: &Expr) -> Option<&str> {
-    loop {
-        expr = match expr {
-            Expr::Var(n) => return Some(&n.text),
-            Expr::App(f, _) => f,
-            Expr::Bracketed(e, _) | Expr::Field(e, ..) => e,
-            _ => return None,
-        };
-    }
+/// Whether a scrutinee uses the variable `name`: is it (`k`), or a call that
+/// takes it (`seen.insertNew x`, `parse rest`). An arm binding that name, as in
+/// `| Some seen` or `| (x, rest)`, puts what the call leaves in its place on
+/// purpose and is not a shadow. One that only another scrutinee uses is.
+fn uses(scrutinee: &Expr, name: &str) -> bool {
+    free_names_of(scrutinee).iter().any(|r| {
+        let (Ref::Name(n) | Ref::Dot(n, ..)) = r;
+        n.text.split('.').next() == Some(name)
+    })
+}
+
+/// Whether the patterns of a `match` of this kind choose between values, so
+/// that a constant's name in one may be meant as that value. A `let`'s or a
+/// lambda's names the parts.
+fn compares(kind: MatchKind) -> bool {
+    matches!(
+        kind,
+        MatchKind::Match | MatchKind::Clause | MatchKind::ClauseSome | MatchKind::ClauseMatches
+    )
 }
 
 /// The variables a call is passed whole, its receiver included: `xs` and
