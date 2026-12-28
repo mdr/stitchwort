@@ -463,7 +463,7 @@ pub(crate) fn known(cx: &Ctx, at: At, body: &Expr, goal: &Value) -> Option<Diagn
     for _ in 0..arm.kept {
         crate::unfold_path::note_kept();
     }
-    crate::unfold_path::count_late(arm.kept_late);
+    crate::unfold_path::repeat_late(arm.kept_late);
     cx.e.decl.further.repeat(&arm.further);
     let rescued = &cx.e.decl.holes_rescued;
     rescued.set(rescued.get() + arm.rescued);
@@ -1082,6 +1082,38 @@ mod tests {
         let arms = e.decl.known_arms.failed.borrow();
         assert!(arms[0].same_searches(arms[0].unfold_path));
         assert!(!arms[0].same_searches((false, false)));
+    }
+
+    /// The `match` around an arm that isn't checked again is made again without
+    /// the late search if the arm kept a result of it, as if it were (SW-8919).
+    #[test]
+    fn a_match_is_made_again_for_the_late_search_of_an_arm_known_to_fail() {
+        let e = crate::Elaborator::test_elaborator();
+        let mut cx = Ctx::new(&e, span());
+        let (at, body) = ((span(), span(), false), Expr::Prop(span()));
+        let goal = Value::Sort(stitchwort_core::Sort::Type(0));
+        let mut tries = 0;
+        let made = crate::unfold_path::late_retried(
+            &mut cx,
+            |cx| {
+                tries += 1;
+                if tries == 2 {
+                    return Ok(());
+                }
+                let began = began(cx);
+                e.kernel.machine.budget.spend(WORTH_KEEPING).unwrap();
+                crate::unfold_path::count_late(1);
+                let error = Diagnostic::error("E-TYPE-MISMATCH", "");
+                keep(cx, at, &body, &goal, &error, &began);
+                e.decl.known_arms.fate.set(Fate::Undone);
+                let known = known(cx, at, &body, &goal).expect("known to fail");
+                e.decl.known_arms.fate.set(Fate::Kept);
+                Err(known)
+            },
+            || (),
+        );
+        assert!(made.is_ok());
+        assert_eq!(tries, 2);
     }
 
     /// Arms with one goal still hold their hypotheses each (SW-8883).
