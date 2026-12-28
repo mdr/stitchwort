@@ -727,7 +727,7 @@ pub(super) fn lambda_arg<'a>(
     // waits in the queue as under any lambda (SW-7992). A section
     // (`f (.weight) |> g`) is one too, and is a function from then on:
     // only where a `FieldOf` is already expected is it a field.
-    let waits = takes_apart_unknown(cx, &at, later)?;
+    let waits = takes_apart_unknown(cx, &at, later, value.span())?;
     if lambda_is_inferred(cx, &at.dom)? {
         let value = lambda_of_unknown_type(cx, value, &at.dom)?;
         return at.applied(cx, value);
@@ -838,12 +838,12 @@ fn lambda_parameter(
 /// is checked again after the arguments after it, which may say
 /// what it is: `applyP ((a, b) => b) h` (proof-tuples.md §4.2).
 #[inline(never)]
-fn takes_apart_unknown(cx: &mut Ctx, at: &AtLambda, later: &[Arg]) -> Result<bool> {
+fn takes_apart_unknown(cx: &mut Ctx, function: &AtLambda, later: &[Arg], at: Span) -> Result<bool> {
     Ok(
         (later.iter()).any(|a| matches!(a, Arg::Explicit(_) | Arg::Piped(_)))
-            && only_lambdas_depend_on_it(&at.cod.body, later)
-            && matches!(force(&cx.g(), at.dom.clone())?, Value::Pi(_, _, ref param, _, _)
-                if crate::prop_unknown(cx, &force(&cx.g(), (**param).clone())?)),
+            && only_lambdas_depend_on_it(&function.cod.body, later)
+            && matches!(force(&cx.g(), function.dom.clone())?, Value::Pi(_, _, ref param, _, _)
+                if crate::prop_unknown(cx, &force(&cx.g(), (**param).clone())?, at)),
     )
 }
 

@@ -27,8 +27,8 @@
 //! be found before what proves some theorems now (nested `match`es, say), and
 //! change their terms.
 //!
-//! **A lambda whose type was fixed later** (SW-3901, SW-3437, SW-3309).
-//! The arguments of a call are checked in order, so a lambda is
+//! **A lambda whose type was fixed later** (SW-3901, SW-3437, SW-3309,
+//! SW-3673). The arguments of a call are checked in order, so a lambda is
 //! checked before what only a later argument says of its type, or only the
 //! abilities of the place the call is in. What in it needs that waits in the
 //! queue, but not all can: a proof search in it, or a record pattern, fails. In
@@ -39,14 +39,18 @@
 //! - a call of a function that performs abilities, given a lambda, takes their
 //!   arguments from its place's row first ([`LastCheck::rows_first`]);
 //! - a lambda without parameter types that is applied where it is written takes
-//!   them from all its arguments ([`LastCheck::arguments_first`]).
+//!   them from all its arguments ([`LastCheck::arguments_first`]);
+//! - a tuple pattern on a proof whose proposition isn't known fails, also where
+//!   that unknown is one that pruning made ([`LastCheck::takes_pruned`]), and
+//!   its lambda waits. In an earlier check it is taken for a pair, which no
+//!   proof is.
 //!
 //! In an earlier check each would change the order in which unknowns are solved,
 //! and with it terms, or refuse what goes by such a lambda's failure
 //! (docs/proposals/postpone-fixed-point.md, §3). None is done beside the first
 //! two notes above, whose last check is as it was without.
 //!
-//! None of the three is tried again without at the place where it is
+//! None of the first three is tried again without at the place where it is
 //! done, and a lambda noted is checked only once in its call. With more known,
 //! though, such a check can come to what fails twice at every level elsewhere
 //! (the lines after a `let`, say). So one made for lambdas may take
@@ -82,8 +86,10 @@ pub(crate) struct LastCheck {
     /// Whether a scrutinee was found with fields taken that only its equation
     /// reaches.
     fields: Cell<bool>,
-    /// The lambdas that failed while something in their type was unknown, and
-    /// the applied ones that didn't have all their arguments' types.
+    /// The lambdas that failed while something in their type was unknown, the
+    /// applied ones that didn't have all their arguments' types, and the
+    /// lambdas and patterns that met an unknown that only pruning made in the
+    /// place of a proposition.
     lambdas: RefCell<HashSet<Span>>,
     /// Whether this is the last check.
     on: Cell<bool>,
@@ -155,6 +161,15 @@ impl LastCheck {
     /// Whether this is the last check, made only for lambdas.
     fn for_lambdas(&self) -> bool {
         self.on.get() && !self.refused.get() && !self.fields.get()
+    }
+
+    /// Whether an unknown that pruning made in the place of a proposition, met by
+    /// the lambda or the pattern at `at`, is taken for one; else that is noted.
+    pub(crate) fn takes_pruned(&self, at: Span) -> bool {
+        if !self.on.get() {
+            self.note_lambda(at);
+        }
+        self.for_lambdas()
     }
 
     /// Whether the lambda at `at`, an argument whose type has unknowns, waits
