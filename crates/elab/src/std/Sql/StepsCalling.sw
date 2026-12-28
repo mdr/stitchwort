@@ -23,6 +23,9 @@ def Sql.Stepping.answered (answers: Http.Client.Answers) (made: Nat)
 --| is a proof of the other where `service` is a handler with all of this row in
 --| its type.
 --|
+--| A service of which no handler reads the clock is gone through with
+--| [`Sql.outcomeCallingNoClock`].
+--|
 --| For a part that performs less, or a `() => …` that joins two parts, write this
 --| one. Its row is written out, so each part is moved to the row that the laws
 --| ([`Sql.StepsCalling`]) are about. Inside a `Client.given` the same text is moved
@@ -31,6 +34,9 @@ def Sql.Stepping.answered (answers: Http.Client.Answers) (made: Nat)
 -- `Client` and then the rest, in one step; a handler with a written row is moved
 -- to that row, sorted, and from there to the other. Two moves are not one by
 -- computing where the program isn't known (SW-8769).
+@[
+  auto.help "to go through the routes of a service that never reads the clock, `Sql.outcomeCallingNoClock now answers (() => …)`; for a handler that calls nobody, `Sql.outcomeAt now (() => …)`, and anything else is handled inside, round the handler"
+]
 def Sql.outcomeCalling (now: Instant)
     (answers: Http.Client.Answers) (service: () → {Http.Client, Clock, Sql db, Fail, Throw r} a):
     () → {Sql db} Result (Result a r) Text :=
