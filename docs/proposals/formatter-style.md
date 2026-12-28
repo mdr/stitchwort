@@ -468,6 +468,24 @@ it, it would be a block, and the `;` a sequence's inside the block. A value
 that ends in a block of several lines has its `;` on the next line, 2 in
 from the `let`, left of the block.
 
+A comment inside such a value breaks a line in it. The value is then a
+block of its own, at 4 from the `let`, with the `;` on a line at 2, where the
+parser would read the `;` as a sequence's: where what the value ends in
+starts a line because of the comment (after a `=>`, `then` or `else`), and
+where the value starts below the `:=` for the comment and either ends in a
+block or stands in a broken call, a chain or another `let`'s value (SW-8960):
+
+```text
+  let y :=
+      -- the first
+      match a with
+        | None =>
+          let v := 1
+          v
+    ;
+  y + 1
+```
+
 ### 2.7 `if`
 
 **S19. `if`.** A plain `if c then a else b` is one line if it fits. An `if`
@@ -480,7 +498,10 @@ keyword ends with `then` or `else` and puts the branch below at 2. Settled:
 this is the dominant broken shape today (202 `else e` lines and 159 `else
 if` lines, against 69 bare `else`) [measured], and it reads as a table of
 cases. The rule is per clause, so one long branch doesn't stretch the
-others.
+others. An `if` that starts on a continuation line at its block's column (a
+`let`'s value after a `rewrite` whose rules broke) has its `else` at that
+line's indentation, not left of it, where the parser would end the `if`
+(SW-8964); a `calc`'s steps are 2 in from such a line, wherever it is.
 
 Before and after (`aoc/src/Aoc/Common/Grid.sw:235`): the `if` keeps its
 shape; the arm whose body is too long moves its body below (S21).
@@ -814,7 +835,9 @@ are terms.
 **S35. `calc`.** `calc e0` (on the `:=` line if it fits, S12), then the
 steps at 2 from the line `calc` is on, one per line (a hard break). A step
 is `_ R e := proof` on one line if it fits; otherwise `:=` ends the step
-line and the proof goes below at 2. If `_ R e` alone doesn't fit, `e`
+line and the proof goes below at 2, but for a proof that begins with a `_`
+and a relation (`_ = k`): on a line of its own that is a step, so it stays
+after what comes before it (SW-8964). If `_ R e` alone doesn't fit, `e`
 breaks at 4 as a header would. Settled: `:=` at the end, as everywhere else
 in the language; today 177 steps put `:=` at the start of the proof's line
 and 60 at the end [measured]; the 177 change.
