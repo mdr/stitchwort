@@ -158,8 +158,9 @@ no `send` waits past that moment:
 - **The clock** is the machine's monotonic one, read by the thread that
   catches the signal just before it writes to the pipe. A program that
   never called `stopCleanly` has no such moment: the signal ends it.
-- **Not `receive` or `connect`**: each still has only its own limit (for
-  `connect` see §10). A loop asks `Net.askedToStop` between short receives.
+- **`connect` too, but not `receive`.** A connect is `TimedOut` by the same
+  moment (§10; SW-8175). A `receive` still has only its own limit: a loop
+  asks `Net.askedToStop` between short ones.
 - **The scripted `Net`** isn't told `within`, so there a `send` made
   `TooSlow` takes its own whole limit, stop or no stop.
 

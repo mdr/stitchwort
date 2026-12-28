@@ -1058,9 +1058,10 @@ fn answers_nobody() -> Option<(std::net::TcpListener, Vec<TcpStream>)> {
 
 /// A stop asked for while a `connect` waits for an answer that never comes
 /// (docs/proposals/net.md §10). A program that never asked for a clean stop
-/// is ended at once. In one that did, the connect keeps its own limit:
-/// if that is sooner the program goes on and ends well, and if the stop's
-/// is, the program is ended then.
+/// is ended at once. In one that did, the connect goes on to its own limit
+/// or the stop's, whichever is sooner, and the program ends well after
+/// either. (SW-8175: it kept to its own, so the program was ended in the
+/// middle of it.)
 fn connecting_at_a_stop(how: &str, start: Start) {
     let Some((listener, _held)) = answers_nobody() else {
         return;
@@ -1072,7 +1073,7 @@ fn connecting_at_a_stop(how: &str, start: Start) {
         Server::start_saying(how, command, "connecting to ")
     };
     let unheeding = begin("60000", &[]);
-    let long = begin("60000", &["heeding"]);
+    let mut long = begin("60000", &["heeding"]);
     let mut short = begin("2000", &["heeding"]);
     std::thread::sleep(Duration::from_millis(300));
     let since = std::time::Instant::now();
@@ -1082,11 +1083,13 @@ fn connecting_at_a_stop(how: &str, start: Start) {
 
     let took = unheeding.ended_by_the_signal(how, since);
     assert!(took < SHORT_STOP, "{how}: never asked to be, {took:?}");
-    assert_eq!(short.line(how), "timed out", "{how}");
-    let status = short.child.wait().expect("wait for the program");
-    assert!(status.success(), "{how}: {status}");
-    let took = long.ended_by_the_signal(how, since);
-    assert!(took >= SHORT_STOP, "{how}: ended early, {took:?}");
+    for server in [&mut short, &mut long] {
+        assert_eq!(server.line(how), "timed out", "{how}");
+        let status = server.child.wait().expect("wait for the program");
+        assert!(status.success(), "{how}: {status}");
+    }
+    let took = since.elapsed();
+    assert!(took >= SHORT_STOP, "{how}: given up on early, {took:?}");
     assert!(took < Duration::from_secs(20), "{how}: {took:?}");
 }
 
