@@ -45,14 +45,16 @@ pub struct Program {
     /// `program.mjs`: the code, and the runner.
     pub module: String,
     /// `run.mjs`: starts `program.mjs` in a worker thread. Run as
-    /// `node run.mjs [--parent-pipe=FD:INODE] ERROR_FILE [ARGUMENT...]`
-    /// ([`PARENT_PIPE`]).
+    /// `node run.mjs [--parent-pipe=FD:INODE] [--ignored-signals=NAMES]
+    /// ERROR_FILE [ARGUMENT...]` ([`PARENT_PIPE`], [`IGNORED_SIGNALS`]).
     pub launcher: String,
 }
 
 /// The launcher's option naming a descriptor it inherits, the read end of a
 /// pipe, and that pipe's inode: the run ends when the pipe does.
 pub const PARENT_PIPE: &str = "--parent-pipe=";
+/// The launcher's option naming the signals to ignore, with commas between.
+pub const IGNORED_SIGNALS: &str = "--ignored-signals=";
 
 /// The runner's exit code when the program ran out of resources.
 pub const EXIT_RESOURCE: i32 = 70;
@@ -317,6 +319,7 @@ pub fn generate_program_with(
         launcher: LAUNCHER
             .replace("@STACK_MB@", &STACK_MB.to_string())
             .replace("@PARENT_PIPE@", PARENT_PIPE)
+            .replace("@IGNORED_SIGNALS@", IGNORED_SIGNALS)
             .replace("@EXIT_RESOURCE@", &EXIT_RESOURCE.to_string())
             .replace("@EXIT_UNREACHABLE@", &EXIT_UNREACHABLE.to_string()),
     })
@@ -1283,6 +1286,7 @@ const programArgs = process.argv.slice(2);
 const option = (name) =>
   programArgs[0]?.startsWith(name) ? programArgs.shift().slice(name.length) : null;
 const parentPipe = option("@PARENT_PIPE@");
+const ignoredSignals = option("@IGNORED_SIGNALS@")?.split(",") ?? [];
 const errorFile = programArgs.shift();
 
 // The terminal (docs/proposals/terminal-io.md §4.7, §5). Keys mode is the
@@ -1357,7 +1361,11 @@ const writeHeldThen = (end) => {
   };
   writeFrom(0);
 };
+// Node doesn't ignore what it was started ignoring: a handler that does
+// nothing does.
+for (const signal of ignoredSignals) process.on(signal, () => {});
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+  if (ignoredSignals.includes(signal)) continue;
   process.on(signal, () => {
     restoreTerminal();
     writeHeldThen(() => {

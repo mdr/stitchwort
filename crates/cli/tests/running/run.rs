@@ -1154,8 +1154,24 @@ fn a_signal_keeps_the_output_so_far(flags: &[&str], signal: nix::sys::signal::Si
 #[cfg(unix)]
 #[test]
 fn a_run_ignoring_a_signal_carries_on() {
+    carries_on_after_a_hangup("--machine");
+}
+
+/// So does one in Node, which doesn't ignore by itself what it was started
+/// ignoring: a terminal that closes sends it the signal too (SW-7543).
+#[cfg(unix)]
+#[test]
+fn a_js_run_ignoring_a_signal_carries_on() {
+    carries_on_after_a_hangup("--js");
+}
+
+/// Runs a program that waits for a line, with `runner` and ignoring
+/// `SIGHUP`, sends `SIGHUP` to its process group, then the line.
+#[cfg(unix)]
+fn carries_on_after_a_hangup(runner: &str) {
     use nix::sys::signal::Signal;
     use std::io::Write;
+    use std::os::unix::process::CommandExt;
     let path = source_file(
         "ignoring.sw",
         "import Std (IO, Text)\n\n\
@@ -1165,14 +1181,15 @@ fn a_run_ignoring_a_signal_carries_on() {
              | Some l => IO.print \"got ${l}\"\n    \
              | None => IO.print \"nothing\"\n",
     );
-    let mut command = common::cli_with("run", &["--machine"]);
+    let mut command = common::cli_with("run", &[runner]);
     command
         .args(["--cache-dir", CACHE])
         .arg(&path)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    crate::build::ignoring(&mut command, Some(Signal::SIGHUP));
+        .stderr(Stdio::piped())
+        .process_group(0);
+    crate::signals::ignoring(&mut command, Some(Signal::SIGHUP));
     let mut child = spawn(&mut command);
     let mut errors = BufReader::new(child.stderr.take().unwrap());
     let mut line = String::new();
@@ -1185,7 +1202,9 @@ fn a_run_ignoring_a_signal_carries_on() {
         );
     }
     let pid = nix::unistd::Pid::from_raw(child.id().try_into().unwrap());
-    nix::sys::signal::kill(pid, Signal::SIGHUP).expect("signal the run");
+    nix::sys::signal::killpg(pid, Signal::SIGHUP).expect("signal the run");
+    // Time for the signal to end a run that heeds it.
+    std::thread::sleep(Duration::from_millis(500));
     // A run that this ends may be gone before the line is written.
     let _ = child.stdin.take().unwrap().write_all(b"a line\n");
     let output = child.wait_with_output().expect("run stitchwort");

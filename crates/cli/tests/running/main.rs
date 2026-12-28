@@ -2,6 +2,9 @@
 
 #[path = "../support/library.rs"]
 mod library;
+#[cfg(unix)]
+#[path = "../support/signals.rs"]
+mod signals;
 
 mod common;
 #[cfg(unix)]

@@ -147,31 +147,71 @@ const FOREVER: &str = "def count: Nat → Nat → Nat\n  | Zero, sum => sum\n  \
 /// printed on standard error; it must exit 3.
 #[cfg(unix)]
 fn stopped_in_second(dir: &Path, args: &[&str]) -> String {
+    stopped_in_second_ignoring(None, dir, args)
+}
+
+/// [`stopped_in_second`] for a `stitchwort` started ignoring `ignored`,
+/// which it is sent just before `SIGTERM`.
+#[cfg(unix)]
+fn stopped_in_second_ignoring(
+    ignored: Option<nix::sys::signal::Signal>,
+    dir: &Path,
+    args: &[&str],
+) -> String {
     use nix::sys::signal::{Signal, kill};
     use nix::unistd::Pid;
     use std::io::{BufRead, BufReader, Read};
 
     let cache = RunCache::new();
-    let mut child = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+    let mut command = Command::new(env!("CARGO_BIN_EXE_stitchwort"));
+    command
         .args(args)
         .args(cache.flags())
         .current_dir(dir)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("spawn stitchwort");
+        .stderr(Stdio::piped());
+    crate::signals::ignoring(&mut command, ignored);
+    let mut child = command.spawn().expect("spawn stitchwort");
     let mut stderr = BufReader::new(child.stderr.take().unwrap());
     let mut seen = String::new();
     while !seen.contains("still checking `Second.slow`") {
         let read = stderr.read_line(&mut seen).expect("read stderr");
         assert_ne!(read, 0, "the check ended by itself:\n{seen}");
     }
-    kill(Pid::from_raw(child.id() as i32), Signal::SIGTERM).expect("send SIGTERM");
+    let pid = Pid::from_raw(child.id() as i32);
+    if let Some(ignored) = ignored {
+        kill(pid, ignored).expect("send the ignored signal");
+    }
+    kill(pid, Signal::SIGTERM).expect("send SIGTERM");
     stderr.read_to_string(&mut seen).expect("read stderr");
     let status = child.wait().expect("wait for stitchwort");
     assert_eq!(status.code(), Some(3), "{seen}");
     seen
+}
+
+/// `nohup stitchwort check` (and `lint`, by the same code) carries on when
+/// the terminal closes: what stops it is the `SIGTERM` that comes after the
+/// `SIGHUP`. (SW-7543: on Linux, where an ignored signal can be waited for
+/// while it is blocked, the `SIGHUP` did. macOS drops it, so this can't fail
+/// there.)
+#[cfg(unix)]
+#[test]
+fn a_check_ignoring_a_signal_carries_on() {
+    use nix::sys::signal::Signal;
+    let second = format!("namespace Second\n\nimport Std (Eq, Nat)\n\n{FOREVER}");
+    let dir = project(
+        "ignoring",
+        &[
+            ("stitchwort.yaml", "sources: [src]\n"),
+            ("src/Second.sw", &second),
+        ],
+    );
+    let seen = stopped_in_second_ignoring(Some(Signal::SIGHUP), &dir, &["check"]);
+    assert!(
+        seen.contains("check stopped early: stopped by SIGTERM"),
+        "{seen}"
+    );
 }
 
 /// A check that is stopped prints the errors it has found, in the file it is

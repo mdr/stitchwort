@@ -70,18 +70,21 @@ fn state() -> MutexGuard<'static, State> {
     STATE.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Those of `SIGINT`, `SIGTERM`, `SIGHUP` and `SIGQUIT` that this process
-/// doesn't ignore: the ones to catch. One it was started ignoring (`nohup`,
-/// or a script's `command &`) must be left alone, since a blocked signal can
-/// be waited for though it is ignored.
-pub(crate) fn heeded_signals() -> SigSet {
+/// The signals that commonly end a program from outside.
+pub const ENDING_SIGNALS: [Signal; 4] = [
+    Signal::SIGINT,
+    Signal::SIGTERM,
+    Signal::SIGHUP,
+    Signal::SIGQUIT,
+];
+
+/// Those of [`ENDING_SIGNALS`] that this process doesn't ignore: the ones to
+/// catch. One it was started ignoring (`nohup`, or a script's `command &`)
+/// must be left alone, since a blocked signal can be waited for though it is
+/// ignored.
+pub fn heeded_signals() -> SigSet {
     let mut set = SigSet::empty();
-    for s in [
-        Signal::SIGINT,
-        Signal::SIGTERM,
-        Signal::SIGHUP,
-        Signal::SIGQUIT,
-    ] {
+    for s in ENDING_SIGNALS {
         if !ignored(s) {
             set.add(s);
         }
