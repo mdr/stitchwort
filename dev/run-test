@@ -12,14 +12,15 @@ crate's folder, two at a time (STITCHWORT_TEST_THREADS), at low priority, with
 .cargo/config.toml's variables, and snapshots compared but not written
 (--update writes them).
 
-It refuses a binary with a source newer than it, and a TEST that matches no
-test. --binary names one built in another checkout, whose tests it runs on
+It refuses a binary with a source newer than it. A TEST that matches no test
+is told, before the others run and again after them, and the run then fails.
+--binary names one built in another checkout, whose tests it runs on
 this checkout's examples, snapshots and library: only hash_stability's
 `examples` and `projects` read all of these where they are told to, and
 whether its sources are the same as here is for you to know.
 
-Exit code: the tests' own (0 passed, 101 failed), or 2 if there is no such
-binary or test, or it is out of date.
+Exit code: the tests' own if any failed (101), or else 2 if a TEST matches
+nothing, or if there is no such binary or it is out of date; 0 otherwise.
 """
 
 import argparse
@@ -40,6 +41,12 @@ ROOT = built.ROOT
 def refuse(why):
     print(f"run-test: {why}", file=sys.stderr)
     sys.exit(2)
+
+
+def split_known(tests, names):
+    """The TESTs that are, or are a part of, a test's name, and the others."""
+    known = [test for test in tests if any(test in name for name in names)]
+    return known, [test for test in tests if test not in known]
 
 
 def candidates(name, package):
@@ -111,13 +118,22 @@ def main():
 
     listed = run("--list", "--format", "terse", capture_output=True, text=True).stdout
     names = [line.removesuffix(": test") for line in listed.splitlines() if line.endswith(": test")]
-    for test in args.tests:
-        if not any(test in name for name in names):
-            refuse(f"{args.bin} has no test whose name contains `{test}`")
-    exact = ["--exact"] if all(test in names for test in args.tests) else []
+    tests, unknown = split_known(args.tests, names)
+
+    def tell_unknown():
+        for test in unknown:
+            print(f"run-test: {args.bin} has no test whose name contains `{test}`",
+                  file=sys.stderr, flush=True)
+
+    tell_unknown()
+    if not tests:
+        return 2
+    exact = ["--exact"] if all(test in names for test in tests) else []
     os.nice(19)
     print(f"run-test: {binary}", file=sys.stderr, flush=True)
-    return run(*args.tests, *exact, "--test-threads", env["STITCHWORT_TEST_THREADS"]).returncode
+    code = run(*tests, *exact, "--test-threads", env["STITCHWORT_TEST_THREADS"]).returncode
+    tell_unknown()
+    return code or (2 if unknown else 0)
 
 
 if __name__ == "__main__":

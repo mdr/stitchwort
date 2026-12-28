@@ -9,7 +9,7 @@ fn stack() -> usize {
         .and_then(|v| v.parse().ok())
         .unwrap_or(STACK)
 }
-const STACK: usize = 256 * 1024 * 1024;
+use crate::common::STACK;
 
 fn walk(
     dir: &std::path::Path,

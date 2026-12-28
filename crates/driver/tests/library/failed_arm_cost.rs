@@ -57,6 +57,14 @@ const NAMED: &str = include_str!("failed_arm_cost/named.sw");
 /// though the arms fail for the test before it.
 const NAMED_LIMIT: u64 = 35_000_000;
 
+/// The same with one named test before the wrong one and four after it.
+const LATER: &str = include_str!("failed_arm_cost/later.sw");
+
+/// The most steps that change may add there: 24 M, and 33 M where an arm that
+/// failed with the partial unfold on, and kept nothing of it, is checked again
+/// with it off (`known_arms.rs`, `same_searches`; SW-8925).
+const LATER_LIMIT: u64 = 28_000_000;
+
 /// A rule with a wrong arm that is checked in seven cases.
 const OTHERS: &str = include_str!("failed_arm_cost/others.sw");
 
@@ -160,6 +168,16 @@ fn a_named_test_after_the_wrong_one_is_no_reason_to_check_again() {
     assert!(
         added < NAMED_LIMIT,
         "the change adds {added} steps to {right}, over {NAMED_LIMIT} (49 M before SW-8883)"
+    );
+}
+
+#[test]
+fn an_arm_that_kept_no_partial_unfold_is_not_checked_again_without_it() {
+    let (right, added, errors) = cost(LATER, STALE_TEST);
+    assert_eq!(errors, ["E-TYPE-MISMATCH: type mismatch"]);
+    assert!(
+        added < LATER_LIMIT,
+        "the change adds {added} steps to {right}, over {LATER_LIMIT} (33 M without the rule)"
     );
 }
 

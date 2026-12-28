@@ -28,7 +28,9 @@
 //! further in alone. Of the rules in force one may differ: the partial unfold
 //! may be off now and have been on when the arm failed, if the arm kept
 //! nothing of it ([`FailedArm::same_searches`]), as then it would be checked
-//! the same.
+//! the same. Without that a proof with a wrong test under two `match`es and
+//! five more took 39 M steps for 30 M, and one of a real service 1,604 M for
+//! 1,123 M (`failed_arm_cost/later.sw`, SW-8925).
 //!
 //! A question of a handler's program may have hundreds of thousands of nodes.
 //! Reading one that large takes about as many steps, so it is read only for an
@@ -235,6 +237,8 @@ struct FailedArm {
     at: At,
     /// Whether it is no arm but an expression that fails [once](failing_once).
     once: bool,
+    /// For a receiver that does, the row around it ([`row_of`]).
+    row: RowRead,
     /// The arm's right-hand side, printed: its shape and every span, without
     /// the nodes' identities.
     body: String,
@@ -286,6 +290,7 @@ impl FailedArm {
     fn same(&self, other: &FailedArm) -> bool {
         self.at == other.at
             && self.once == other.once
+            && self.row == other.row
             && self.unfold_path == other.unfold_path
             && self.second_tries == other.second_tries
             && self.body == other.body
@@ -508,8 +513,8 @@ fn keep_once(
     // One that a run may mend is another's there, and one of an ability is of
     // the row around too, which isn't compared.
     if error.kind != Kind::Other
-        || error.awaits_run()
-        || error.beside().iter().any(Diagnostic::awaits_run)
+        || error.told_if_run()
+        || error.beside().iter().any(Diagnostic::told_if_run)
         || !snapshot.left_only_warnings(cx)
         || !snapshot.warned_nothing(cx)
     {
@@ -550,6 +555,18 @@ fn again_here(cx: &Ctx, error: Diagnostic) -> Diagnostic {
     }
 }
 
+/// [`crate::effects::RowAround::read`].
+type RowRead = Option<(Vec<usize>, bool)>;
+
+/// What code checked against `goal` sees of the row around it: a lambda nothing,
+/// as its body is in a row of its own ([`Ctx::in_lambda`]).
+fn row_of(cx: &Ctx, goal: &Value) -> RowRead {
+    match goal {
+        Value::Pi(..) => None,
+        _ => crate::effects::RowAround::read(cx),
+    }
+}
+
 /// What stands for the goal of code that nothing is expected of.
 fn no_goal() -> Value {
     Value::Sort(stitchwort_core::Sort::Prop)
@@ -566,9 +583,14 @@ fn known_where(
     let arms = &cx.e.decl.known_arms;
     let unfold_path = crate::unfold_path::searches();
     let second_tries = cx.e.decl.rewrite_places.borrow().second_tries_left();
+    let row = match fate {
+        Some(_) => None,
+        None => row_of(cx, goal),
+    };
     let here = |arm: &FailedArm| {
         arm.at == at
             && arm.once == fate.is_none()
+            && (fate.is_some() || arm.row == row)
             && arm.second_tries >= second_tries
             && arm.same_searches(unfold_path)
             && match fate {
@@ -618,7 +640,7 @@ fn known_where(
     for _ in 0..arm.kept {
         crate::unfold_path::note_kept();
     }
-    crate::unfold_path::count_late(arm.kept_late);
+    crate::unfold_path::repeat_late(arm.kept_late);
     cx.e.decl.further.repeat(&arm.further);
     let rescued = &cx.e.decl.holes_rescued;
     rescued.set(rescued.get() + arm.rescued);
@@ -793,6 +815,7 @@ fn keep_ended(
     let arm = FailedArm {
         at,
         once,
+        row: if once { row_of(cx, goal) } else { None },
         body,
         unfold_path,
         kept,
@@ -1172,6 +1195,8 @@ pub(crate) fn modes(cx: &Ctx) -> Option<Modes> {
         // The same all through an attempt at a body, but for the `cases` that
         // ran out: the first check of the arm has noted those in it.
         cases_followed: _,
+        // Likewise, of what is only noted.
+        last_check: _,
         // Only a message reads it.
         said_where: _,
         both_branches: _,
@@ -1342,6 +1367,38 @@ mod tests {
         let arms = e.decl.known_arms.failed.borrow();
         assert!(arms[0].same_searches(arms[0].unfold_path));
         assert!(!arms[0].same_searches((false, false)));
+    }
+
+    /// The `match` around an arm that isn't checked again is made again without
+    /// the late search if the arm kept a result of it, as if it were (SW-8919).
+    #[test]
+    fn a_match_is_made_again_for_the_late_search_of_an_arm_known_to_fail() {
+        let e = crate::Elaborator::test_elaborator();
+        let mut cx = Ctx::new(&e, span());
+        let (at, body) = ((span(), span(), false), Expr::Prop(span()));
+        let goal = Value::Sort(stitchwort_core::Sort::Type(0));
+        let mut tries = 0;
+        let made = crate::unfold_path::late_retried(
+            &mut cx,
+            |cx| {
+                tries += 1;
+                if tries == 2 {
+                    return Ok(());
+                }
+                let began = began(cx);
+                e.kernel.machine.budget.spend(WORTH_KEEPING).unwrap();
+                crate::unfold_path::count_late(1);
+                let error = Diagnostic::error("E-TYPE-MISMATCH", "");
+                keep(cx, at, &body, &goal, &error, &began);
+                e.decl.known_arms.fate.set(Fate::Undone);
+                let known = known(cx, at, &body, &goal).expect("known to fail");
+                e.decl.known_arms.fate.set(Fate::Kept);
+                Err(known)
+            },
+            || (),
+        );
+        assert!(made.is_ok());
+        assert_eq!(tries, 2);
     }
 
     /// Arms with one goal still hold their hypotheses each (SW-8883).

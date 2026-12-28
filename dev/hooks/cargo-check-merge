@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Merge hook (flake.nix, `git-hooks`; SW-5578, D3879): `cargo check -p CRATE...`
-# for the crates under crates/ whose .rs files the merge changes, so a merge
-# that doesn't build is refused (55eda57f8 on main didn't).
+# Merge hook (flake.nix, `git-hooks`; SW-5578, D3879): `cargo check
+# --all-targets -p CRATE...` for the crates under crates/ whose .rs files the
+# merge changes, so a merge that doesn't build is refused (55eda57f8 on main
+# didn't). With their tests: two lanes can each be right and leave a test that
+# doesn't compile (SW-8928). For the elaborator that is 6 s more.
 #
 # git runs pre-merge-commit for a merge without conflicts (MERGE_HEAD isn't
 # written yet then), and pre-commit, at the commit that finishes the merge, for
@@ -41,14 +43,14 @@ budget=${HOOK_BUDGET:-90}
 out=$(mktemp)
 trap 'rm -f "$out"' EXIT
 cd "$root" || exit 0
-run_limited "$budget" "$out" cargo check --quiet "${crates[@]}"
+run_limited "$budget" "$out" cargo check --quiet --all-targets "${crates[@]}"
 rc=$?
 if [ $rc = 124 ]; then
-  echo "cargo-check-merge: over ${budget} s on \`cargo check ${crates[*]}\`; merge let through, check it yourself" >&2
+  echo "cargo-check-merge: over ${budget} s on \`cargo check --all-targets ${crates[*]}\`; merge let through, check it yourself" >&2
   exit 0
 fi
 if [ $rc != 0 ]; then
-  echo "cargo-check-merge: \`cargo check ${crates[*]}\` fails on this merge:" >&2
+  echo "cargo-check-merge: \`cargo check --all-targets ${crates[*]}\` fails on this merge:" >&2
   head -n 80 "$out" >&2
   exit 1
 fi

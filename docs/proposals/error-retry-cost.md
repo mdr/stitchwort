@@ -1645,10 +1645,6 @@ None is told twice.
 
 **What is left.**
 
-- *One right arm is still told* of those, as before: `n + (if c then twice else twice) 2`, which wasn't
-  run, in a `match` that is a `let`'s value. A smaller program of that shape is right.
-- *A lambda without types in a `match`'s arm*, after a wrong arm whose type it would have had, is told as
-  wanting them, as before. In an `if`'s other branch it isn't.
 - *After a wrong value of a `let`* the lines below aren't checked, so a mistake there is told once the
   value is right.
 - *A body with a syntax error*, and statements, aren't checked the last time.
@@ -1700,3 +1696,120 @@ checks it all the same. Nothing it would have skipped passed: in the 1,429 accep
 library and trials 14 and 15, where nothing was skipped at all, so they say little; and in 392 reject
 examples with a `match`, 40 examples with two arms swapped, and trial 14 with a wrong test in one
 proof, where a few arms and bodies were.
+
+## 26. What is behind a wrong condition (28 December 2026)
+
+SW-8920, SW-8924, SW-8925.
+
+**A wrong condition** hid both branches of its `if`, and a wrong guard hid its arm and all the arms
+below: neither had been come to, so section 24's last check wasn't asked for. Now the condition's
+failure is noted as a wrong first branch's is, with every branch as not come to, and the same last check
+goes on past it. There is still one, and nothing is done in a declaration that is accepted.
+
+The branches are checked on a test nothing is known of. What a branch needs from the right condition
+can't be known, so what might be wrong only for want of that isn't told (the list is in
+`both_branches.rs`): what a proof search says, anything that uses the condition's proof `h`, an error
+that a run might mend, all but certain errors in a proof, and an `if` line's branch. To keep searches
+from failing, a false fact is in scope beside the test. Its name matters: `cases` doesn't see a fact
+named `_` behind the branch's own.
+
+**An arm that awaits a run** beside a certain error isn't told (section 24). An `if` or a guard in which
+it is the first branch had its other branches hidden then, since the last check was asked for only by
+errors that are told. It is asked for by those too.
+
+**Measured** with `wrong-arms`, 1,000 definitions of each seed:
+
+| | mistakes | not told, before | after | right lines blamed, before | after |
+|---|---|---|---|---|---|
+| `--seed 1`, may perform | 1,745 | 778 | 317 | 8 | 10 |
+| `--seed 1`, don't | 1,738 | 659 | 187 | 0 | 0 |
+| `--seed 5001`, may perform | 1,573 | 627 | 187 | 7 | 5 |
+| `--seed 5001`, don't | 1,787 | 709 | 226 | 0 | 0 |
+| `--seed 1 --conditions 0`, may perform | 1,453 | 268 | 235 | 11 | 11 |
+| `--seed 1 --conditions 0`, don't | 1,424 | 142 | 142 | 0 | 0 |
+
+The two lines more in the first row are of seed 242: `f ((if c then twice else twice) 1)` in an arm of a
+`let`'s `match`. With the wrong condition above them mended, they were blamed before as well.
+
+**What it costs.** Of the 1,000 definitions of `--seed 1`, the right versions take the same steps and
+their terms have the same size, but for the 46 that are refused all the same. The wrong ones take 55.0 M
+steps in all for 44.5 M; half take at most 1% more, and one in ten 6.8 times as many or more. A
+definition that failed at a condition at its top is the worst: its branches had never been looked at, so
+1,038 steps became 162,555 (`--seed 277`). The most that any one takes is what it was, 1.4 M.
+
+**A field of an argument that can't be judged** (SW-8924). In `into ((if q then f else g) n) (v =>
+v.nosuch 1)` the argument is run before the call only once checking it as written has failed. As written,
+`v` is the computation, so the first error was that the lambda performs. The second, with the argument
+run, said that `Nat` has no field `nosuch`, and was dropped. It is the one reported now where the first is
+about an ability, as for the same call by name.
+
+**The arms that kept nothing of the partial unfold** (SW-8925). An arm that failed with that search on is
+known to fail with it off, if it kept nothing of it (section 25). Nothing in the tests needed that rule. It
+matters: 1,604 M steps without it and 1,123 M with for the proof of a service, 39 M and 30 M for one with a
+wrong test after a right one and before four more. That one is now a test (`failed_arm_cost/later.sw`).
+
+**What is left.**
+
+- *After a wrong `let`* the lines below aren't checked: most of what is still untold.
+- *An `if` line with a wrong condition* tells only that.
+- *A right arm compared with a wrong one's type* behind a wrong guard is told where the arms' type wasn't
+  known and no other check came to it: one line of the 3,360 mistakes of seed 5001 on, itself wrong.
+
+## 27. The right arms beside a wrong one (28 December 2026)
+
+SW-8929, SW-8913. In a function that may perform, right arms were still blamed for a wrong one. What is
+tried, in what order, and what each try gives back are as before: only what is told changed. The seeds
+are of `dev/wrong-arms`.
+
+**The plain way was told, not the run.** Where an expression may perform, it is tried as plain code, and
+then run. Where both failed, the plain way's errors were told, with those of the arms that only a run
+gets past. Now the errors told are those the run found, in the plain way's words where they are the same
+(`undo::told_by_run`). The error given back is still the plain way's, since tries are chosen by it, but
+marked `Detail::untold` if the run didn't find it. Seed 104989.
+
+**An ability the function does allow.** The plain way of a value is tried in the empty row too, where
+any call that performs is refused. An error that no run avoids (section 20) then ends it with no run, and
+those refusals were told beside it, though the function's type allows the ability. `Ctx::row_around`
+is the row of the computation around, with what a `handle` adds, and an ability refused elsewhere is marked
+`Detail::told_if_run` if that row allows it. In a function that may not perform it, nothing is marked: the
+refusal is right there, and told. Seed 100613.
+
+**A `match` on a computation.** "These patterns match a `Nat`, but the argument has type `{Ask} Nat`" is at
+the whole `match`, so a mistake that the run found in one of its arms counted as the same one. Now what was
+found inside is told in its place (`undo::found_past`), unless the run refused something there too.
+
+**What decides and what is told are kept apart.** Which of two checks' errors is handed on, and by its kind
+which try comes next, goes by the errors a try found and by which of them a run might mend. A test shows
+that this matters: it is checked as one that may fail only if its error is about an ability. With the marks
+above counting for that, the second check's mismatch was handed on in place of the first's ability, and a
+test that is right was refused (`test-may-fail-after-a-computed-call.sw`; section 26's SW-8924 did it).
+So an error carries two marks: `Detail::untold` if it only decides, `Detail::unnoted` if it is only told.
+What decides reads `Diagnostic::awaits_run` and `undo::found_too`; what is told, `told_if_run` and
+`told_too`. A unit test of `undo.rs` has the one side unchanged by the other.
+
+**The first arm of an argument** (seed 111713). In `f (match n with …)` with an arm that performs, the
+`match` is run before the call, with nothing expected of it, and has the type its first arm gives. If that
+is the wrong one, it wasn't told, and the right ones were. Expecting the parameter's type there would change
+the terms of accepted programs. So the last check of section 24 does it, only for messages, and what it
+finds in such an argument replaces what was told there. That check is made for one more reason, but there
+is still one: a body that fails is checked six times at most.
+
+**A function without types after a wrong one** (SW-8913). In a `match` of which no type is expected, the arm
+`k => k + 1` has the type of `k` from an arm before it. If that arm is a function and failed, the later
+one isn't told as wanting types. If it isn't a function, or no arm says what `k` is, it is.
+
+**Measured**, seeds 100000 to 102999, of which 124 are refused by both:
+
+| | wrong places | not told, before | after | right lines blamed, before | after |
+|---|---|---|---|---|---|
+| 1,328 that may perform | 4,767 | 1,999 | 1,987 | 12 | 0 |
+| 1,548 that don't | 5,451 | 2,042 | 2,041 | 1 | 0 |
+
+That is against batch 98. Batch 99, which looks at both branches of an `if` (section 26), leaves 727 and
+540 untold on the same definitions and blames 11 and 4 right lines; with this section's change as well it
+is 715 and 532, and none. No definition has more left untold than with batch 99.
+
+**What is left.**
+
+- *An argument whose check ends early*, at a name that isn't in scope, keeps the first check's errors in the
+  arms the last one didn't run, so a right arm there may still be blamed.

@@ -86,6 +86,7 @@ impl<'e> Ctx<'e> {
             kept_matches: false,
             statement_params: Vec::new(),
             fn_depth: None,
+            row_around: None,
             last_bind: None,
             span,
         }
@@ -151,6 +152,7 @@ impl<'e> Ctx<'e> {
             kept_matches: false,
             statement_params: Vec::new(),
             fn_depth: None,
+            row_around: None,
             last_bind: None,
             span,
         }
@@ -261,18 +263,42 @@ impl<'e> Ctx<'e> {
     pub(crate) fn in_lambda<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
         let saved = self.fn_depth;
         self.fn_depth = saved.map(|depth| depth + 1);
+        let around = self.row_around.take();
         let result = f(self);
         self.fn_depth = saved;
+        self.row_around = around;
         result
     }
 
-    /// `f`, checking a computation: the first one is at depth 0
-    /// ([`Ctx::fn_depth`]).
-    pub(crate) fn in_computation<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
+    /// `f`, checking a computation in `row`: the first one is at depth 0
+    /// ([`Ctx::fn_depth`]), and says what may be performed
+    /// ([`Ctx::row_around`]).
+    pub(crate) fn in_computation<T>(
+        &mut self,
+        row: &effects::Row,
+        f: impl FnOnce(&mut Self) -> T,
+    ) -> T {
         let saved = self.fn_depth;
         self.fn_depth = Some(saved.unwrap_or(0));
+        let outermost = self.row_around.is_none();
+        if outermost {
+            self.row_around = Some(Rc::new(effects::RowAround::of(row)));
+        }
         let result = f(self);
         self.fn_depth = saved;
+        if outermost {
+            self.row_around = None;
+        }
+        result
+    }
+
+    /// `f`, checking the code that a handler of `ability` handles, which may
+    /// perform that too ([`Ctx::row_around`]).
+    pub(crate) fn in_handled<T>(&mut self, ability: usize, f: impl FnOnce(&mut Self) -> T) -> T {
+        let around = self.row_around.clone();
+        self.row_around = around.as_ref().map(|row| Rc::new(row.with(ability)));
+        let result = f(self);
+        self.row_around = around;
         result
     }
 

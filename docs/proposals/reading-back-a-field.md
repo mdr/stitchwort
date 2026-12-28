@@ -147,6 +147,13 @@ search runs only in the body of a theorem in no group with others, and a declara
 and fails is checked again from its body without it, with all its steps
 (`crates/elab/src/cases_followed.rs`). Inside a `def` only what SW-8789 finds is found.
 
+An arm can meet such a field too, once another scrutinee is known: `f { from = p, to = p }.from.y`
+where the `match` found `f p.y` only in a hypothesis. Its equation carries the arm's proof across
+(`Ctx::refined_again`), and is looked for with the fields taken where it isn't found without, under
+the same conditions, but only in a last check of the body once all else has failed
+(`last_check.rs`): used earlier, it was found before the nested `match`es that prove `two` of
+`match-in-a-written-out-records-field.sw`, whose term changed (SW-8921).
+
 ## 5. Why not A, the root
 
 A is the tidier end state, and moved hashes are no argument against it. What decides is

@@ -139,6 +139,54 @@ pub struct Label {
     pub args: Vec<Value>,
 }
 
+/// What the outermost computation around may perform, with what the handlers
+/// inside it handle: that of the function's own row, or of the lambda's that
+/// this is in ([`Ctx::row_around`]).
+///
+/// Code that may turn out to perform nothing is tried in the empty row first,
+/// where each operation in it is refused. Such an error waits for the run
+/// ([`Diagnostic::with_told_if_run`]) if the row around allows the operation,
+/// and is one of the program's if it doesn't.
+pub(crate) struct RowAround {
+    abilities: Vec<usize>,
+    tail: Option<Value>,
+}
+
+impl RowAround {
+    pub(crate) fn of(row: &Row) -> Self {
+        RowAround {
+            abilities: row.labels.iter().map(|l| l.ability).collect(),
+            tail: row.tail.clone(),
+        }
+    }
+
+    pub(crate) fn with(&self, ability: usize) -> Self {
+        let mut abilities = self.abilities.clone();
+        abilities.push(ability);
+        RowAround {
+            abilities,
+            tail: self.tail.clone(),
+        }
+    }
+
+    /// All that [`Self::allows`] reads of the row around in `cx`: two that give
+    /// the same mark the same errors.
+    pub(crate) fn read(cx: &Ctx) -> Option<(Vec<usize>, bool)> {
+        cx.row_around.as_ref().map(|row| {
+            let mut abilities = row.abilities.clone();
+            abilities.sort_unstable();
+            let open = |tail: &Value| is_unknown(cx, tail).unwrap_or(true);
+            (abilities, row.tail.as_ref().is_some_and(open))
+        })
+    }
+
+    /// Whether `ability` is one of them, or may be: the row isn't worked out.
+    fn allows(&self, cx: &Ctx, ability: usize) -> bool {
+        self.abilities.contains(&ability)
+            || (self.tail.as_ref()).is_some_and(|tail| is_unknown(cx, tail).unwrap_or(true))
+    }
+}
+
 impl Row {
     pub fn empty() -> Row {
         Row {
@@ -1285,7 +1333,10 @@ fn not_allowed(cx: &Ctx, label: &Label, to: &Row) -> Diagnostic {
         name,
         advice: error.notes.len(),
     });
-    error
+    match &cx.row_around {
+        Some(around) if around.allows(cx, label.ability) => error.with_told_if_run(),
+        _ => error,
+    }
 }
 
 /// A label as a row writes it, with the arguments it is known to have:
@@ -1473,6 +1524,18 @@ fn lambda_not_allowed(
         span,
         format!("this is inside a lambda for a plain function, so it can't perform `{name}`"),
     );
+    // What performs may be the value of another argument, which can't be
+    // judged and would be run before the call (`in_places`).
+    let d = match cx.e.decl.further.met_unjudged() {
+        true => d.with_told_if_run(),
+        false => d,
+    };
+    // What was found to be wrong in its place still is.
+    let mut d = d;
+    if e.is_untold() {
+        d = d.with_told(vec![e]);
+        d.mark_untold();
+    }
     Ok(d.with_note(if map_works {
         format!(
             "use `map` instead of `traverse`: `List.map`'s function may use the caller's \
@@ -3273,13 +3336,17 @@ fn mapping(cx: &mut Ctx, from: &Row, to: &Row) -> Result<Term> {
                     ));
             }
             if !same {
-                return Err(cx
+                let error = cx
                     .error(
                         "E-ABILITY",
                         "this may perform abilities that aren't allowed here",
                         "its row variable isn't part of the enclosing function's abilities",
                     )
-                    .with_kind(Kind::Ability));
+                    .with_kind(Kind::Ability);
+                return Err(match &cx.row_around {
+                    Some(around) if around.tail.is_some() => error.with_told_if_run(),
+                    _ => error,
+                });
             }
             injection(cx, to, to.labels.len())?
         }
@@ -3733,16 +3800,24 @@ pub fn is_comp_type(cx: &Ctx, ty: &Value) -> Result<bool> {
 /// marked if that is a computation left as written
 /// ([`Diagnostic::with_unrun`]). Only where the declaration has a call that
 /// can't be judged before it is elaborated: every other computation is run
-/// where its result is wanted.
+/// where its result is wanted. Elsewhere it is marked as one that waits for a
+/// run, if the row around allows what the computation performs
+/// ([`RowAround`]).
 pub(crate) fn marked_unrun(cx: &Ctx, ty: &Value, e: Diagnostic) -> Diagnostic {
     if cx.e.decl.further.met_unjudged() && is_comp_type(cx, ty).unwrap_or(false) {
-        e.with_unrun()
-    } else {
-        e
+        return e.with_unrun();
+    }
+    let allowed = |around: &RowAround| {
+        comp_parts_aside(cx, ty)
+            .is_some_and(|(row, _)| row.labels.iter().all(|l| around.allows(cx, l.ability)))
+    };
+    match &cx.row_around {
+        Some(around) if allowed(around) => e.with_told_if_run(),
+        _ => e,
     }
 }
 
-/// The most steps [`marked_awaiting`] may take.
+/// The most steps [`look_aside`] may take.
 const AWAITING_WORK: u64 = 10_000;
 
 /// `e`, a mismatch of something of type `found`, marked if that has a
@@ -3754,6 +3829,15 @@ const AWAITING_WORK: u64 = 10_000;
 /// beside another, and told once that one is mended, where an unmarked one
 /// could blame an arm that is right.
 pub(crate) fn marked_awaiting(cx: &Ctx, found: &Value, e: Diagnostic) -> Diagnostic {
+    match look_aside(cx, || holds_computation(cx, found)) {
+        Some(false) => e,
+        _ => e.with_awaits_run(),
+    }
+}
+
+/// `look`, for the words of an error, with a small limit of its own and no
+/// step of the declaration's. Nothing if it ran out or failed.
+fn look_aside<T>(cx: &Ctx, look: impl FnOnce() -> Result<T>) -> Option<T> {
     let limits = stitchwort_core::Limits {
         work: AWAITING_WORK,
         size: 10_000,
@@ -3761,12 +3845,13 @@ pub(crate) fn marked_awaiting(cx: &Ctx, found: &Value, e: Diagnostic) -> Diagnos
         ..stitchwort_core::Limits::default()
     };
     let budget = &cx.g().machine.budget;
-    let look = || budget.limited_work(AWAITING_WORK, || holds_computation(cx, found));
-    let holds = || !matches!(budget.aside(limits, look), Ok(Some(false)));
-    match crate::known_arms::uncounted_note(cx.e, holds) {
-        true => e.with_awaits_run(),
-        false => e,
-    }
+    let look = || budget.limited_work(AWAITING_WORK, look);
+    crate::known_arms::uncounted_note(cx.e, || budget.aside(limits, look).ok().flatten())
+}
+
+/// [`comp_parts`] for the words of an error ([`look_aside`]).
+pub(crate) fn comp_parts_aside(cx: &Ctx, ty: &Value) -> Option<(Row, Value)> {
+    look_aside(cx, || comp_parts(cx, ty)).flatten()
 }
 
 /// A parameter of a call's head, for [`param_types`].
@@ -5441,7 +5526,7 @@ fn comp_check_in(
     t: &Value,
     as_written: bool,
 ) -> Result<Term> {
-    cx.in_computation(|cx| {
+    cx.in_computation(row, |cx| {
         let term = match comp_check_in_unhinted(cx, expr, row, t, as_written) {
             Ok(term) => term,
             Err(e) if e.kind != stitchwort_syntax::Kind::Ability || crate::undo::fatal(&e) => {
@@ -5655,31 +5740,36 @@ fn comp_check_in_unhinted(
             // to be pure is a pure one, so `if h: (xs.filter p).length <
             // xs.length` can give `h` for a recursive call's `decreasing`
             // (SW-981).
-            if !may_perform(cx, cond)? || performs_nothing(cx, cond)? {
-                return branches(cx, row, t, as_written, |cx, expected| {
-                    check_if(
-                        cx,
-                        binder.as_ref(),
-                        cond,
-                        then,
-                        otherwise,
-                        expected,
-                        expected,
-                    )
-                });
-            }
-            if binder.is_some() {
-                return Err(cx
-                    .error(
-                        "E-ABILITY",
-                        "`if h: P` needs a proposition, which can't perform operations",
-                        "here",
-                    )
-                    .with_kind(Kind::Ability));
-            }
-            // Run the condition first, then branch on its result.
-            let bool_ty = Value::Data(data(cx, Builtin::Bool)?, Vec::new().into());
-            let c = comp_check(cx, cond, row, &bool_ty)?;
+            let before = crate::both_branches::before(cx, t);
+            let ran = run_condition(cx, binder.as_ref(), cond, row);
+            let (c, bool_ty) = match ran {
+                Ok(Some(ran)) => ran,
+                Ok(None) => {
+                    return branches(cx, row, t, as_written, |cx, expected| {
+                        check_if(
+                            cx,
+                            binder.as_ref(),
+                            cond,
+                            then,
+                            otherwise,
+                            expected,
+                            expected,
+                        )
+                    });
+                }
+                Err(e) => {
+                    let written = (binder.as_ref(), &**then, &**otherwise);
+                    let on = |cx: &mut Ctx, test: &Expr, then: &Expr, otherwise: &Expr| {
+                        branches(cx, row, t, as_written, |cx, expected| {
+                            check_if(cx, None, test, then, otherwise, expected, expected)
+                        })
+                    };
+                    let at = cond.span();
+                    return Err(crate::check::behind_condition(
+                        cx, e, before, at, written, t, on,
+                    ));
+                }
+            };
             let var = Expr::Var(AstName {
                 text: "%cond".into(),
                 span: cond.span(),
@@ -6405,6 +6495,32 @@ fn branches(
     check(cx, &expected)
 }
 
+/// The condition `cond` of an `if` in a computation, run before its branches,
+/// and `Bool`; `None` if it performs nothing, so that the `if` is on `cond`
+/// itself.
+fn run_condition(
+    cx: &mut Ctx,
+    binder: Option<&AstName>,
+    cond: &Expr,
+    row: &Row,
+) -> Result<Option<(Term, Value)>> {
+    if !may_perform(cx, cond)? || performs_nothing(cx, cond)? {
+        return Ok(None);
+    }
+    if binder.is_some() {
+        return Err(cx
+            .error(
+                "E-ABILITY",
+                "`if h: P` needs a proposition, which can't perform operations",
+                "here",
+            )
+            .with_kind(Kind::Ability));
+    }
+    let bool_ty = Value::Data(data(cx, Builtin::Bool)?, Vec::new().into());
+    let c = comp_check(cx, cond, row, &bool_ty)?;
+    Ok(Some((c, bool_ty)))
+}
+
 /// Whether `pattern` matches a value of any type, taking nothing apart.
 ///
 /// Depth: one frame for each or-pattern nested in another, as written.
@@ -6824,8 +6940,10 @@ fn check_or_run_computed(
 /// elaborated with `run` instead, as it is when the call is by name. What
 /// `plainly` gave stands where `run` fails too, and where its result is still
 /// a computation: then a branch's call couldn't run in this row, and the line
-/// or the `let` has to say what it says of any value never run. The last part
-/// says whether it was run.
+/// or the `let` has to say what it says of any value never run. Where both
+/// fail, the mistakes told are those the run found: `plainly` fails at every
+/// branch that performs, though the row allows it
+/// ([`crate::undo::told_by_run`]). The last part says whether it was run.
 fn plainly_or_run_branches(
     cx: &mut Ctx,
     expr: &Expr,
@@ -6843,16 +6961,26 @@ fn plainly_or_run_branches(
             Err(e) => Some(e),
             Ok(None) => None,
         };
-        let ran = crate::undo::transaction(cx, |cx| match run(cx, expr) {
-            Ok((c, ty)) => Ok((!is_comp_type(cx, &ty)?).then_some((c, ty))),
-            Err(e) if crate::undo::fatal(&e) => Err(e),
-            Err(_) => Ok(None),
+        let mut run_failed = None;
+        let ran = crate::undo::transaction(cx, |cx| {
+            let before = crate::undo::Snapshot::take(cx);
+            match run(cx, expr) {
+                Ok((c, ty)) => Ok((!is_comp_type(cx, &ty)?).then_some((c, ty))),
+                Err(e) if crate::undo::fatal(&e) => Err(e),
+                Err(e) => {
+                    run_failed = Some(e.with_beside(before.others(cx)));
+                    Ok(None)
+                }
+            }
         })?;
         if let Some((c, ty)) = ran {
             return Ok((c, ty, true));
         }
         if let Some(e) = failed {
-            return Err(e);
+            return Err(match run_failed {
+                Some(run) => crate::undo::told_by_run(e, run),
+                None => e,
+            });
         }
     }
     let (term, ty) = plainly(cx, expr)?;
@@ -7534,7 +7662,7 @@ fn comp_app_at(
     // Arguments that go to parameters of computation type are passed, not
     // run (stage 0 of docs/proposals/effect-polymorphism.md).
     let passed = passed_args(cx, head, &args, 0)?;
-    let param_types = call_param_types(cx, head, &args, 0)?.unwrap_or_default();
+    let mut param_types = call_param_types(cx, head, &args, 0)?.unwrap_or_default();
     // The head, then effectful arguments, run first, left to right, into
     // variables.
     let head = match head {
@@ -7565,12 +7693,19 @@ fn comp_app_at(
             span: operand.span(),
         }));
     }
+    // A computed function's type isn't asked for: an argument of it is
+    // inferred.
+    let computed = !matches!(&head, Expr::Var(_) | Expr::Field(..));
+    if computed && cx.e.decl.both_branches.looking() {
+        param_types = computed_param_types(cx, &head, &args);
+    }
     for (i, (arg, &passed)) in args.iter().zip(&passed).enumerate().skip(owned.len()) {
         if passed {
             owned.push((*arg).clone());
             continue;
         }
         let param = param_types.get(i).and_then(Option::as_ref);
+        let by_another = cx.e.decl.both_branches.times_by_another();
         let ran = match arg {
             Expr::NamedArg(name, value, span, bracket) => {
                 run_argument(cx, value, param, row, &mut bound, places)
@@ -7578,6 +7713,11 @@ fn comp_app_at(
             }
             other => run_argument(cx, other, param, row, &mut bound, places),
         };
+        if let Err(e) = &ran
+            && computed
+        {
+            crate::both_branches::note_untyped(cx, arg_value(arg), by_another, e);
+        }
         owned.push(ran.map_err(|e| thunk_hint(cx, arg_value(arg), param, e))?);
     }
 
@@ -8355,18 +8495,37 @@ fn in_places<T>(cx: &mut Ctx, whole: impl Fn(&mut Ctx, &mut Places) -> Result<T>
         return first;
     }
     let said = snapshot.restore_saying(cx);
+    let mut ran_error = None;
     let ran = crate::undo::transaction(cx, |cx| {
+        let noted = cx.e.attempt.branch_errors.borrow().len();
         Ok(match asked(cx, &whole, true, &mut held)? {
             Some(found) if !refused(cx, &found)? => Some(found?),
             Some(Err(e)) if crate::undo::fatal(&e) => return Err(e),
+            Some(Err(e)) => {
+                let others = cx.e.attempt.branch_errors.borrow();
+                ran_error = Some(e.with_beside(others.get(noted..).unwrap_or_default().to_vec()));
+                None
+            }
             _ => None,
         })
     })?;
     match (ran, first) {
         (Some(found), _) => Ok(found),
         (None, Err(e)) => {
+            let noted = cx.e.attempt.branch_errors.borrow().len();
             said.again(cx);
-            Err(e)
+            let ability = e.kind == Kind::Ability;
+            // Left as written, a computation was run where it may not be. Run
+            // before, as the same call by name is, it has that call's error
+            // (SW-8924): that one is told. What is tried next goes by `e`.
+            Err(match ran_error.filter(|_| ability) {
+                Some(ran) => {
+                    let mut others = cx.e.attempt.branch_errors.borrow_mut();
+                    let others = others.get_mut(noted..).unwrap_or_default();
+                    crate::further::told_instead(e, others, vec![ran])
+                }
+                None => e,
+            })
         }
         // What waits says what is wrong.
         (None, Ok(_)) => match asked(cx, &whole, false, &mut held)? {
@@ -8501,7 +8660,29 @@ fn run_argument(
                 span: e.span(),
             }));
         }
-        return run_first(cx, e, row, bound);
+        let Some(param) = param.filter(|_| ends_in_branches(e)) else {
+            return run_first(cx, e, row, bound);
+        };
+        // The type of a `match` that is run first is its first arm's, not the
+        // parameter's, and so are the terms of accepted programs. The check
+        // for messages has the parameter's, or a wrong first arm would have
+        // the right ones blamed.
+        if cx.e.decl.both_branches.looking()
+            && may_perform(cx, e)?
+            && !mentions_slot_variables(cx, places.level, param)?
+            && !unsettled(cx, param)?
+        {
+            let c = comp_check(cx, e, row, param)?;
+            let name = format!("%{}", cx.level());
+            bound.push(hold(cx, row, &name, c, param.clone())?);
+            return Ok(Expr::Var(AstName {
+                text: name,
+                span: e.span(),
+            }));
+        }
+        let by_another = cx.e.decl.both_branches.times_by_another();
+        return run_first(cx, e, row, bound)
+            .inspect_err(|error| crate::both_branches::note_untyped(cx, e, by_another, error));
     }
     let bool_ty = Value::Data(data(cx, Builtin::Bool)?, Vec::new().into());
     let c = comp_check(cx, e, row, &bool_ty)?;
@@ -8511,6 +8692,48 @@ fn run_argument(
         text: name,
         span: e.span(),
     }))
+}
+
+/// Whether `e` is a `match` or an `if`, or a block, which may end in one: its
+/// type, where none is expected, is the one its first arm gives.
+fn ends_in_branches(e: &Expr) -> bool {
+    match e {
+        Expr::Bracketed(inner, _) => ends_in_branches(inner),
+        Expr::Match { .. }
+        | Expr::If { .. }
+        | Expr::IfLine { .. }
+        | Expr::Let { .. }
+        | Expr::Seq(..)
+        | Expr::LocalDefs { .. } => true,
+        _ => false,
+    }
+}
+
+/// The types of the parameters that `args` go to in a call of `head`, a
+/// function that is computed (`(if c then f else g) x`), where they mention
+/// nothing that isn't known: by inferring `head`, which is undone. Only for
+/// the check for messages ([`crate::both_branches`]).
+#[cold]
+#[inline(never)]
+fn computed_param_types(cx: &mut Ctx, head: &Expr, args: &[&Expr]) -> Vec<Option<Value>> {
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let level = cx.level();
+    let written = |cx: &Ctx, ty: &Value| -> Result<Option<Term>> {
+        if mentions_slot_variables(cx, level, ty)? || unsettled(cx, ty)? {
+            return Ok(None);
+        }
+        let term = cx.quote_or_written(ty)?;
+        cx.e.zonk_keeping(&term, level, &|_| false).map(Some)
+    };
+    let types = infer(cx, head).and_then(|(_, ty)| {
+        let slots = pi_slots(cx, ty)?;
+        (param_types(&slots, args, 0, None).into_iter())
+            .map(|slot| slot.map_or(Ok(None), |slot| written(cx, &slot.ty)))
+            .collect::<Result<Vec<_>>>()
+    });
+    snapshot.restore(cx);
+    let types = types.unwrap_or_default().into_iter();
+    (types.map(|ty| ty.and_then(|ty| cx.eval(&ty).ok()))).collect()
 }
 
 /// [`run_argument`] for an `e` that can't be judged ([`unsure`]). Where it
@@ -9700,12 +9923,13 @@ fn handle(cx: &mut Ctx, body: &Expr, clauses: &[Clause], out: &Row, t: &Value) -
         div: out.div.clone(),
     };
     let snapshot = crate::undo::Snapshot::take(cx);
-    let (body_c, t_in) = match comp_infer(cx, body, &inner) {
+    let run_body = |cx: &mut Ctx, row: &Row| cx.in_handled(a, |cx| comp_infer(cx, body, row));
+    let (body_c, t_in) = match run_body(cx, &inner) {
         Ok(found) => found,
         Err(e) if e.kind == Kind::Partial && out.partial => {
             snapshot.restore(cx);
             inner.partial = true;
-            comp_infer(cx, body, &inner)?
+            run_body(cx, &inner)?
         }
         Err(mut e) if e.kind == Kind::Partial => {
             e.notes.clear();

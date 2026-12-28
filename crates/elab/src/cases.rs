@@ -4869,7 +4869,7 @@ fn visible(cx: &Ctx) -> Vec<usize> {
         .collect()
 }
 
-fn by_hypothesis(cx: &Ctx, goal: &Value) -> Result<Option<Term>> {
+pub(crate) fn by_hypothesis(cx: &Ctx, goal: &Value) -> Result<Option<Term>> {
     let levels = visible(cx);
     let found = |l: usize| Ok(Some(Term::Var(cx.level() - 1 - l)));
     for &level in &levels {
