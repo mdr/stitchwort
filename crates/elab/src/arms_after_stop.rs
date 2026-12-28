@@ -15,7 +15,10 @@
 //! arms, so all that come after are looked at, once.
 //!
 //! Not looked at: the arms of a type with indices, those after a guard, and the
-//! `else` of an `if`.
+//! `else` of an `if`. Nor any arm inside a `cases`: those that it splits into
+//! are its own and not the program's, what it runs out of there is its own limit,
+//! after which it has other tries, and what it notes of the cases it met, which
+//! those tries and its error go by, isn't undone (SW-8957).
 
 use std::ops::Range;
 
@@ -43,6 +46,7 @@ pub(crate) fn looked_at<'e>(
     check: &mut dyn FnMut(&mut Ctx<'e>, usize) -> Result<()>,
 ) -> Diagnostic {
     if arms.is_empty()
+        || cx.cases.is_some()
         || !retries::said_beside(&stop)
         // Nobody reads the error.
         || cx.e.only_tested()
