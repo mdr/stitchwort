@@ -233,7 +233,12 @@ instance Mod.instNeg [n: Nat]: Neg (Mod n) := { sub = Mod.instSub, neg = Mod.neg
 instance Mod.instShow: Show (Mod n) := Show.fromText (i => Nat.toText i.value)
 
 --| `==` on numbers: equal exactly when their values are.
-instance Mod.instDecEq [n: Nat]: DecEq (Mod n) := DecEq.byKey ((i: Mod n) => i.value) Mod.ext
+-- Written by hand: a derived `DecEq` is only for proofs of `<=` (as in `Dial`),
+-- not `<`.
+instance Mod.instDecEq [n: Nat]: DecEq (Mod n) := {
+  decide = i j =>
+    if h: i.value = j.value then Decidable.yes (Mod.ext i j h) else Decidable.no (e => h (Eq.cong (.value) e))
+}
 
 --| Numbers in order of their values (not of their clock positions: 99 comes
 --| after 0 even though `99 + 1` is 0).
