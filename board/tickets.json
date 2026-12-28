@@ -94675,7 +94675,7 @@
     {
       "id": 8932,
       "title": "After a wrong let value the lines below aren't checked, so their mistakes go untold: the largest gap left in task wrong-arms",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -94683,7 +94683,7 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8920's lane, 28 Dec: of 6,843 mistakes 917 are still untold with mistakes in conditions too; in the worst definitions read, most are behind a wrong let. The way: the last look of both_branches.rs goes on with the name's type where it is written or known, and says nothing that hangs on the value or on an unknown type. Also an if line with a wrong condition tells only the condition.",
+      "body": "From SW-8920's lane, 28 Dec: of 6,843 mistakes 917 are still untold with mistakes in conditions too; in the worst definitions read, most are behind a wrong let. The way: the last look of both_branches.rs goes on with the name's type where it is written or known, and says nothing that hangs on the value or on an unknown type. Also an if line with a wrong condition tells only the condition.\n\nLane started 05:58 28 Dec with SW-8933, Opus, est. 90 min, on SW-8920's branch",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -94691,7 +94691,7 @@
     {
       "id": 8933,
       "title": "A right guard k if k < 3 => 1 in a performing match nested in an argument is blamed: a condition after a pattern can't perform operations",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
