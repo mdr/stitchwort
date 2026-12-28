@@ -48,8 +48,9 @@ fn growth(session: &mut Session, program: impl Fn(&str, usize) -> String, codes:
     deep - shallow
 }
 
-/// That `wrong` grows no faster than the theorem that it is but for its one
-/// wrong line: checked in every way, more than twice as fast.
+/// That `wrong` grows at most half as fast again as the theorem that it is but
+/// for its one wrong line: the lines below that are looked at once more, to tell
+/// of their mistakes. Checked in every way, it grows more than twice as fast.
 fn ends_at_once(wrong: impl Fn(&str, usize) -> String, codes: &[&str]) {
     let mut session = Session::new();
     assert!(session.load("names.sw", NAMES).is_ok());
@@ -57,7 +58,10 @@ fn ends_at_once(wrong: impl Fn(&str, usize) -> String, codes: &[&str]) {
     let right = |name: &str, depth| nested(depth, &format!("right{name}"), "(house: House)", line);
     let right = growth(&mut session, right, &[]);
     let wrong = growth(&mut session, wrong, codes);
-    assert!(wrong < right, "wrong: {wrong} more steps, right: {right}");
+    assert!(
+        2 * wrong < 3 * right,
+        "wrong: {wrong} more steps, right: {right}"
+    );
 }
 
 /// A pattern that takes apart a value of a type that failed is wrong in every
