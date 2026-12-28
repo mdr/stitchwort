@@ -42,10 +42,11 @@ use stitchwort_syntax::{
     Diagnostic, FileId, Severity, SourceMap, Span, parse_module_recovering, parse_module_within,
 };
 
+use crate::construct_needs::{self, Construct};
 use crate::module::{ModuleState, Receiver, Ref, decl_refs, declared_names, expr_refs};
 use crate::project::{SourceUnit, grouped};
 use crate::scope::{self, Resolved};
-use crate::state::Unit;
+use crate::state::{AutoArithmetic, Unit};
 use crate::{Elaborator, Global};
 
 mod index_cache;
@@ -1936,16 +1937,17 @@ impl Elaborator {
         Ok(None)
     }
 
-    /// Whether `auto` may try `arithmetic` now (the unit's setting; for tests).
+    /// Whether `auto` may try `arithmetic` in the first check now (the unit's
+    /// setting; for tests).
     #[doc(hidden)]
     pub fn omega_for_auto(&self) -> bool {
-        self.unit.omega_for_auto
+        self.unit.omega_for_auto == AutoArithmetic::Yes
     }
 
     /// Whether `auto` may try `arithmetic`, noted as
     /// [`crate::reads::Ask::ArithmeticForAuto`]: the read that decides
     /// something while a component is elaborated.
-    pub(crate) fn arithmetic_for_auto(&self) -> bool {
+    pub(crate) fn arithmetic_for_auto(&self) -> AutoArithmetic {
         let asked = self.unit.asked();
         crate::reads::note(
             || crate::reads::Ask::ArithmeticForAuto,
@@ -2280,6 +2282,18 @@ impl Elaborator {
         let roots = index.resolve_needs(needs, &in_theirs);
         let mut reach = index.closure(&roots, &in_theirs);
         reach.extend(theirs.iter().copied());
+        // With a range and `arithmetic`'s library both there, `auto` may read
+        // the one with the other, for which `Int`'s has a file of its own.
+        if self.scope.loading.is_none()
+            && let (Some(range), Some(lemmas)) = (
+                index.owner(construct_needs::row(Construct::Range).refers_to[1]),
+                index.owner(construct_needs::also(Construct::Range)),
+            )
+            && reach.contains(&range)
+            && reaches_arithmetic(index, &reach)
+        {
+            reach.extend(index.closure(&BTreeSet::from([lemmas]), &|_| false));
+        }
         for &f in &reach {
             equations.extend(index.files[f].equation_needs.iter().cloned());
         }
@@ -2296,25 +2310,29 @@ impl Elaborator {
         self.unit.module.equation_reach = Some(equations);
     }
 
-    /// Whether the files `needs` names, with the files those need, declare
-    /// everything the proofs `arithmetic` writes use. It depends only on the
-    /// module's own needs, not on what happens to be loaded, so `auto`
-    /// proves the same things however the module is reached.
-    pub(crate) fn needs_reach_omega(&self, needs: &Needs) -> bool {
+    /// Whether `auto` may try `arithmetic` in the module whose needs these
+    /// are: at once if the files they name, with the files those need, declare
+    /// everything the proofs `arithmetic` writes use; in a program's module
+    /// whose reach ([`Self::set_library_reach`]) has them otherwise, where a
+    /// first check failed. It depends on nothing that merely happens to be
+    /// loaded, so `auto` proves the same things however the module is reached.
+    pub(crate) fn arithmetic_reached(&self, needs: &Needs) -> AutoArithmetic {
         let Some(lib) = &self.session.library else {
-            return false;
+            return AutoArithmetic::No;
         };
-        // A module that needs no files reaches none of omega's.
-        if needs.files.is_empty() {
-            return false;
-        }
         let index = &lib.index;
-        let omega: BTreeSet<usize> = crate::omega::LIBRARY
-            .iter()
-            .filter_map(|name| index.owner(name).filter(|&f| f != 0))
-            .collect();
-        let reach = index.closure(&needs.files, &|_| false);
-        !omega.is_empty() && omega.is_subset(&reach)
+        // A module that needs no files reaches none of omega's.
+        if !needs.files.is_empty()
+            && reaches_arithmetic(index, &index.closure(&needs.files, &|_| false))
+        {
+            return AutoArithmetic::Yes;
+        }
+        match &self.unit.module.library_reach {
+            Some(reach) if self.scope.loading.is_none() && reaches_arithmetic(index, reach) => {
+                AutoArithmetic::Further
+            }
+            _ => AutoArithmetic::No,
+        }
     }
 
     /// Loads `needs` and what they need, in canonical order.
@@ -3030,6 +3048,15 @@ fn broken(message: String) -> Diagnostic {
 fn internal(message: String) -> Diagnostic {
     Diagnostic::error("E-INTERNAL", format!("internal error: {message}"))
         .with_note("this is a bug in the compiler's standard library, not in your program")
+}
+
+/// Whether the files `reach` declare everything the proofs `arithmetic` writes
+/// use.
+fn reaches_arithmetic(index: &LibraryIndex, reach: &BTreeSet<usize>) -> bool {
+    let mut files = (crate::omega::LIBRARY.iter())
+        .filter_map(|name| index.owner(name).filter(|&f| f != 0))
+        .peekable();
+    files.peek().is_some() && files.all(|f| reach.contains(&f))
 }
 
 #[cfg(test)]

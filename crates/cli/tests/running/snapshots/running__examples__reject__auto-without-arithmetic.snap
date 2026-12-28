@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-STUCK] Error: can't decide `n ≤ 999` here
+   ╭─[ reject/auto-without-arithmetic.sw:8:39 ]
+   │
+ 8 │ def use (n: Nat) (h: n < 900): Nat := small n
+   │                                       ───┬───  
+   │                                          ╰───── it involves values that aren't known here, and computing it doesn't settle it
+   │ 
+   │ Note 1: establish it first, with `if h: … then … else …` or `match h: … with`
+   │ 
+   │ Note 2: `auto` does no arithmetic in this file, as nothing in it uses `arithmetic`: if this follows from the facts by arithmetic, prove it first, `let ok: n ≤ 999 := arithmetic`
+───╯

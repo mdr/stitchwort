@@ -51,15 +51,16 @@
 //!
 //! **For another tactic**: ask [`Checks::allowed`] where it has failed and
 //! has more to try, and tell [`Checks::tried`] how that went, and
-//! [`Checks::ran_out`] if it was for want of steps. Five do: `byFacts`
+//! [`Checks::ran_out`] if it was for want of steps. These do: `byFacts`
 //! searches further ([`crate::facts`]), `arithmetic` reads a type of one
 //! number as its number (`omega/one_field.rs`, SW-8311) and what `x ∉ a ..< b`
 //! says of the bounds (`omega/read.rs`, SW-8408), or `¬(p ∧ q)` of its two
 //! sides (the same, SW-8752), and takes the sides of a disjunction apart (`omega/either.rs`, SW-8588), an `[auto]` argument
 //! asks the unnamed `match`es around it for their equations
 //! ([`crate::auto::Obligation::wants_equation_of`], SW-8499) and has
-//! `arithmetic` read ranges as their bounds (`auto.rs`,
-//! `from_bounds_further`, SW-8752), and a `match`
+//! `arithmetic` read ranges as their bounds (`auto.rs`, SW-8752), be tried
+//! where only its library is there, and prove a goal with an `if` in it by
+//! `cases` (`by_arithmetic_further`, SW-8772), and a `match`
 //! on several expressions is made as nested ones (`matching/one_by_one.rs`,
 //! SW-8587) or with the laws of the goal's records taken out
 //! (`matching/laws_first.rs`, SW-8752), and a law that doesn't fit a loop moved

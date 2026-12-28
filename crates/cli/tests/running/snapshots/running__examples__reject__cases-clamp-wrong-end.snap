@@ -1,0 +1,61 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `1 ≤ 0`
+    ╭─[ reject/cases-clamp-wrong-end.sw:11:14 ]
+    │
+ 11 │   cases then arithmetic
+    │              ─────┬────  
+    │                   ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+    │ 
+    │ Note 1: facts: `¬(n < 1)` (what this case says), `1000 < n` (what this case says)
+    │ 
+    │ Note 2: atoms: `n`
+    │ 
+    │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): n = 1001
+    │ 
+    │ Note 4: in the case (n < 1) = False, (1000 < n) = True, this is what the term after `then` gave
+    │ 
+    │ Note 5: the value is `1001` in this case, which isn't in `1 ..= 1000`
+    │ 
+    │ Note 6: 2 other cases were closed (2 by the term after `then`)
+────╯
+[E-ARITHMETIC] Error: `arithmetic` can't prove `1 ≤ 0`
+    ╭─[ reject/cases-clamp-wrong-end.sw:17:14 ]
+    │
+ 17 │   cases then arithmetic
+    │              ─────┬────  
+    │                   ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+    │ 
+    │ Note 1: facts: `n < 1` (what this case says)
+    │ 
+    │ Note 2: atoms: `n`
+    │ 
+    │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): n = 0
+    │ 
+    │ Note 4: in the case (n < 1) = True, this is what the term after `then` gave
+    │ 
+    │ Note 5: the value is `0` in this case, which isn't in `1 ..= 1000`
+    │ 
+    │ Note 6: 2 other cases were closed (2 by the term after `then`)
+────╯
+[E-ARITHMETIC] Error: `arithmetic` can't prove `1 ≤ n✝`
+    ╭─[ reject/cases-clamp-wrong-end.sw:19:88 ]
+    │
+ 19 │ theorem noLowEnd ∀ (n: Int): (if 1000 < n then 1000 else n) ∈ 1 ..= 1000 := cases then arithmetic
+    │                                                                                        ─────┬────  
+    │                                                                                             ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+    │ 
+    │ Note 1: facts: `n✝ ≤ 1000` (what this case says), `n = n✝.toInt` (what this case says)
+    │ 
+    │ Note 2: atoms: `n✝`, `n`
+    │ 
+    │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): n✝ = 0, n = 0
+    │ 
+    │ Note 4: in the case (1000 < n) = False, n = n✝.toInt (fallback), this is what the term after `then` gave
+    │ 
+    │ Note 5: 1 other case couldn't be closed either
+    │ 
+    │ Note 6: 1 other case was closed (1 by the term after `then`)
+────╯

@@ -149,10 +149,12 @@ pub(crate) enum Pool {
     Binders,
     /// Those that look inside calls early.
     Early,
+    /// Those that split a value in a long range before its numbers.
+    Ranges,
 }
 
 /// How many [`Pool`]s there are.
-const POOLS: usize = 4;
+const POOLS: usize = 5;
 
 /// The evaluation steps that the tries of `cases` which split what a program
 /// tests whole ([`crate::cases`]) and fail may take between them in one

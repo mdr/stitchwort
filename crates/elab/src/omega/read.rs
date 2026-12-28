@@ -319,7 +319,9 @@ impl Reader<'_> {
             origin,
             depth,
         };
-        self.read_range_further(cx, from, prop, false)?;
+        if self.read_range_further(cx, from, prop, false)? {
+            return Ok(());
+        }
         let value = force(&cx.g(), prop.clone())?;
         // `x <= y` through `Ord`'s instance for `Nat` or `Int` is that
         // instance's relation, `Nat.LessEq x y`: the same proof has that type.
@@ -433,7 +435,9 @@ impl Reader<'_> {
     /// - `x ∉ a ..< b` (`refuted`: the fact is `Not member`) as `x < a ∨ b ≤
     ///   x`: as computed it is nothing where an end is a variable, and one
     ///   `≠` for each of the first few numbers otherwise;
-    /// - `x ∈ digits`, with `digits` a name for `0 ..< 10`, as the bounds.
+    /// - `x ∈ digits`, with `digits` a name for `0 ..< 10`, as the bounds;
+    /// - one computed, of a long range, as the bounds, and as nothing else:
+    ///   then the answer is `true`.
     #[inline(never)]
     fn read_range_further(
         &mut self,
@@ -441,7 +445,7 @@ impl Reader<'_> {
         from: Reading,
         member: &Value,
         refuted: bool,
-    ) -> Result<()> {
+    ) -> Result<bool> {
         let lib = self.lib;
         let Reading {
             proof,
@@ -450,25 +454,37 @@ impl Reader<'_> {
             depth,
         } = from;
         let Some(ranges) = &lib.ranges else {
-            return Ok(());
+            return Ok(false);
         };
         let found = match refuted {
             true => ranges.parts(cx, member)?,
             false => None,
         };
-        let Some((kind, mut args)) = (match found {
+        let mut found = match found {
             None => ranges.named_parts(cx, member)?,
             found => found,
-        }) else {
-            return Ok(());
+        };
+        let computed = found.is_none() && !refuted;
+        if computed {
+            // The rest of it, once its first numbers are split off, is met
+            // again in each case.
+            if lib.further.get() != Further::Read && lib.long_range_unread.get() {
+                return Ok(false);
+            }
+            found = ranges.computed_parts(cx, lib, member, false)?;
+        }
+        let Some((kind, mut args)) = found else {
+            return Ok(false);
         };
         if refuted && matches!(kind, RangeKind::Step) {
-            return Ok(());
+            return Ok(false);
         }
         if lib.further.get() != Further::Read {
             lib.further.set(Further::Met);
             lib.range_unread.set(true);
-            return Ok(());
+            lib.long_range_unread
+                .set(lib.long_range_unread.get() || computed);
+            return Ok(false);
         }
         let which = if refuted {
             ranges.outside(kind)
@@ -477,7 +493,8 @@ impl Reader<'_> {
         };
         args.push((proof.clone(), prop.clone()));
         let (proof, ty) = lemma(cx, which, &args)?;
-        self.read(cx, proof, &ty, origin, depth + 1)
+        self.read(cx, proof, &ty, origin, depth + 1)?;
+        Ok(computed)
     }
 
     /// [`Reader::read`] of `l = r` between `Bool`s. Out of line, as its other
