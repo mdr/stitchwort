@@ -66736,7 +66736,7 @@
     {
       "id": 7329,
       "title": "[Opus] Early admission stage 2 (SW-7327, after stage 1): treat a used let as a dependency like a call (uses computed as lifting does: lets_used/passable_lets); a lifted proof in a used let currently fails the whole early batch (5 shapes, ordinary code like let of xs.getLt used by a local def a later match mentions); admitted_proof reuse in lift_proof; print resolve_batch's error first; re-record hashes. Bug fix",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -71513,7 +71513,7 @@
     {
       "id": 7610,
       "title": "A theorem's implicit type variable becomes E-UNKNOWN-NAME once it's also written in an explicit [a := a]",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91494,7 +91494,7 @@
     {
       "id": 8756,
       "title": "An open row that comes to nothing is still refused in one case, with two types that print alike (docs/reviews/SW-8745-open-row.sw.txt)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91502,7 +91502,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8745, 27 Dec. Also: Route.handles doesn't take a route with .answers 'text/csv'; no keepsMapAnswer for the entropy outcomes.",
+      "body": "From SW-8745, 27 Dec. Also: Route.handles doesn't take a route with .answers 'text/csv'; no keepsMapAnswer for the entropy outcomes.\n\n94f5ae62cd, in batch 100, reviewed. A statement that moved a computation while its row was open is read a second time with the rows known; kept only if it succeeds and the rows come out as assumed. Could refuse a proof that fitted the first reading: Overmind checks AoC, the roguelike, tools/fmt, docs/reviews and four trials for that; batch 100 doesn't go to main before the answer. Left: the same expression in a def of a Prop, and law given a named property.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
       "commits": []
@@ -91656,7 +91656,7 @@
     {
       "id": 8765,
       "title": "A receiver that doesn't fit the goal: the error shows Few (xs.filter (x => _c.holds x)) with an unsolved _c, and not the list that clashes",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91850,7 +91850,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8769, 27 Dec. Sql.outcomeCalling writes the row out and avoids it; mending Client.given itself changes terms everywhere.",
+      "body": "From SW-8769, 27 Dec. Sql.outcomeCalling writes the row out and avoids it; mending Client.given itself changes terms everywhere.\n\n28 Dec, SW-8782's lane: one move is made in the caller's lambda and the other in the library's definition; they meet only when evaluated, so byComputing would need the kernel to take two moves in a row as one. A law checks today: Eq.trans (Effect.passes (answered answers made) cases) (Eq.flipped (Effect.passes (p () => Client.givenFrom answers made p) cases)). A library law that two moves in a row equal one would shorten it.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
       "commits": []
@@ -91975,7 +91975,7 @@
     {
       "id": 8782,
       "title": "MetaStore::restore leaves what an undone attempt wrote (a fallback; by reading, a recorded type and instance too) when no unknown was made after the mark",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91983,7 +91983,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8755 and its review, 27 Dec. Shown by a throwaway test, scratchpad keep-8755/undo-with-throwaway-test.rs. Mending it could refuse programs accepted today: see SW-8774, Matt's.\n\nLane started 06:10 28 Dec with SW-8756, SW-8775, SW-8804 and SW-8765, Opus, est. 90 min",
+      "body": "From SW-8755 and its review, 27 Dec. Shown by a throwaway test, scratchpad keep-8755/undo-with-throwaway-test.rs. Mending it could refuse programs accepted today: see SW-8774, Matt's.\n\nLane started 06:10 28 Dec with SW-8756, SW-8775, SW-8804 and SW-8765, Opus, est. 90 min\n\nIn batch 100. The subject of an older unknown is undone; the fallback is D4252's. Model result (with 8756, 8804, 8765; 8775 written up): Opus, worked, 102 + 5 min (est. 90), five snapshots missed at first.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
       "commits": []
@@ -92380,7 +92380,7 @@
     {
       "id": 8804,
       "title": "E-AMBIGUOUS for two imported extension functions (dot.rs, about line 2027) may advise a full name that isn't found beside a type named like the project; and where a law carries a proof over, the useful note comes last of six, after advice that doesn't help there",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94662,7 +94662,7 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "Overmind, 28 Dec, 20,000 random definitions with batch 96's compiler (task wrong-arms, seeds 100613, 104989; --seed N --count 1 makes each again): E-ABILITY 'Ask isn't in the abilities of the enclosing function' with {Ask} in its type, or 'expected Nat, but this has type {Ask} Nat'. Without the wrong arm all of it passes. Probably the way that allows performing fails by the wrong arm, and the errors are taken from the way that doesn't. 84 of 19,094 definitions still blame a right line (batch 95: about 1,700); most are this. Also 111713: the first arm of a match that is an argument has the wrong type, and it is taken for all arms though the function wants a Nat. SW-8913's second half is probably the same.\n\nWith SW-8913, a lane on Overmind from 04:31 28 Dec, est. 90 min\n\nd17aeb492e on lane/SW-8929 (Overmind): right lines blamed 13 to 0 on 3,000 definitions, 111713 and SW-8913 too. Not merged yet: the lane checks whether the new awaits_run marks can keep a later way from being tried; the same is asked of SW-8920's mark in lambda_not_allowed.\n\n3b7d010bd3, in batch 99, reviewed: awaits_run decides as before, a new mark told_if_run is for telling alone; 780 made-up programs (task same-accepted) judged alike by batch 97 and this. 3,000 random definitions: right lines blamed 15 to 0. Overmind's full checks run until about 09:15. Model result (with SW-8913): Opus on Overmind, worked, needed one mend (a mark that decided), 91 + 40 min (est. 90).",
+      "body": "Overmind, 28 Dec, 20,000 random definitions with batch 96's compiler (task wrong-arms, seeds 100613, 104989; --seed N --count 1 makes each again): E-ABILITY 'Ask isn't in the abilities of the enclosing function' with {Ask} in its type, or 'expected Nat, but this has type {Ask} Nat'. Without the wrong arm all of it passes. Probably the way that allows performing fails by the wrong arm, and the errors are taken from the way that doesn't. 84 of 19,094 definitions still blame a right line (batch 95: about 1,700); most are this. Also 111713: the first arm of a match that is an argument has the wrong type, and it is taken for all arms though the function wants a Nat. SW-8913's second half is probably the same.\n\nWith SW-8913, a lane on Overmind from 04:31 28 Dec, est. 90 min\n\nd17aeb492e on lane/SW-8929 (Overmind): right lines blamed 13 to 0 on 3,000 definitions, 111713 and SW-8913 too. Not merged yet: the lane checks whether the new awaits_run marks can keep a later way from being tried; the same is asked of SW-8920's mark in lambda_not_allowed.\n\n3b7d010bd3, in batch 99, reviewed: awaits_run decides as before, a new mark told_if_run is for telling alone; 780 made-up programs (task same-accepted) judged alike by batch 97 and this. 3,000 random definitions: right lines blamed 15 to 0. Overmind's full checks run until about 09:15. Model result (with SW-8913): Opus on Overmind, worked, needed one mend (a mark that decided), 91 + 40 min (est. 90).\n\nOvermind on 3b7d010bd3, 28 Dec: fmt, AoC, roguelike pass (steps level); 15,000 random definitions: 77 right lines blamed to 1 (113276: the error is at the block's start, one line above the marked one), 6,254 untold to 6,146, same verdicts.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -94750,7 +94750,7 @@
     {
       "id": 8935,
       "title": "E-INTERNAL on a new type of a proposition: type Small (n: Nat) = new (n < 3) fails with 'deriving Show … this is a bug in the compiler'",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
