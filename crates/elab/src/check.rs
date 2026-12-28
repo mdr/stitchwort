@@ -359,6 +359,9 @@ pub struct Ctx<'e> {
     /// [`Ctx::in_lambda`] and [`Ctx::in_computation`] change it, and they
     /// put it back however their check ends, so a [`Mark`] needn't keep it.
     pub(crate) fn_depth: Option<usize>,
+    /// What the computation around may perform, for messages alone
+    /// ([`effects::RowAround`]). Kept as `fn_depth` is.
+    pub(crate) row_around: Option<Rc<effects::RowAround>>,
     /// The identity the last named binding ([`Ctx::bind`], a named
     /// [`Ctx::define`]) gave, and the one before it: while the first is
     /// still `identity`, the context is the earlier one with that binding
@@ -564,6 +567,7 @@ impl Saved {
             kept_matches: false,
             statement_params: Vec::new(),
             fn_depth: c.fn_depth,
+            row_around: None,
             last_bind: None,
             span: self.span,
         }

@@ -2906,9 +2906,13 @@ impl Elaborator {
                     fallible = true;
                 }
                 Err(d) if fallible && d.kind == Kind::Ability => {
-                    return Err(effects::not_allowed_in_test(d));
+                    let d = retries::told_alone(d);
+                    return Err(match d.kind {
+                        Kind::Ability => effects::not_allowed_in_test(d),
+                        _ => d,
+                    });
                 }
-                result => break result?,
+                result => break result.map_err(retries::told_alone)?,
             }
         };
         *self.decl.sides_capture.borrow_mut() = SidesCapture::default();
@@ -5294,7 +5298,11 @@ impl Elaborator {
         let Err(mut d) = checked else {
             return Vec::new();
         };
+        let instead: Vec<Diagnostic> = (branches.iter_mut().filter(|e| e.is_untold()))
+            .flat_map(Diagnostic::take_told_beside)
+            .collect();
         branches.retain(|e| !e.is_untold());
+        branches.extend(instead);
         let fatal = undo::fatal(&d);
         if shown {
             // The others may be about the gap too.
@@ -5893,13 +5901,13 @@ impl Elaborator {
                     let start = out.len();
                     let mut others = self.attempt.branch_errors.take();
                     let mut beside = retries::take_beside(&mut d);
-                    beside.extend(others.iter_mut().flat_map(Diagnostic::take_beside));
+                    beside.extend(others.iter_mut().flat_map(Diagnostic::take_told_beside));
                     others.retain(|e| !e.is_untold());
                     if d.is_certain() {
                         // It ended the check before anything was run, so an
                         // arm that fails for want of that may be right.
-                        others.retain(|e| !e.awaits_run());
-                        beside.retain(|e| !e.awaits_run());
+                        others.retain(|e| !e.told_if_run());
+                        beside.retain(|e| !e.told_if_run());
                     }
                     let told: Vec<&Diagnostic> = others.iter().chain(retries::told(&d)).collect();
                     let beside = (self.decl.said_where).without_follow_ups(&told, beside);
@@ -8942,6 +8950,9 @@ fn check_tree_from(cx: &mut Ctx, start: usize, tree: &Tree, goal: &Value) -> Res
     let _made_up = check::made_up::where_open(cx, goal);
     let noted = cx.e.attempt.branch_errors.borrow().len();
     let mut result = check_tree(cx, tree, goal);
+    if result.is_err() {
+        both_branches::note_by_another(cx, goal);
+    }
     if let Err(e) = &mut result
         && cx.e.decl.failed_arms.borrow().type_open
     {
@@ -9001,6 +9012,9 @@ pub(crate) struct FailedArms {
     fixed: Option<Span>,
     /// Whether an arm was checked with the type still unknown.
     type_open: bool,
+    /// Whether one of those is a function, and failed for something else
+    /// than that its parameters have no type ([`after_failed_function`]).
+    function_failed: bool,
 }
 
 /// An arm for [`FailedArms`]: where its row and its body are written.
@@ -9273,6 +9287,27 @@ pub(crate) fn type_open(cx: &Ctx, goal: &Value) -> Result<bool> {
     ))
 }
 
+/// `error`, which the arm `rhs` failed with where the type of its `match`
+/// was unknown. If that is only that the parameters of a function have no
+/// type, and an arm before it is a function that failed for something else,
+/// that one, once right, says what they are: so it isn't told. What is tried
+/// next goes by it as before.
+#[cold]
+fn after_failed_function(cx: &Ctx, rhs: &Expr, mut error: Diagnostic) -> Diagnostic {
+    let mut arms = cx.e.decl.failed_arms.borrow_mut();
+    if error.has_parameters_unknown() {
+        if arms.function_failed {
+            error.mark_untold();
+        }
+    } else if matches!(
+        lint::strip_brackets(rhs),
+        Expr::Lam(..) | Expr::TypedLam(..)
+    ) {
+        arms.function_failed = true;
+    }
+    error
+}
+
 /// The arms of a `match` of which no type is expected have the type of the
 /// first one checked, and they are checked in the order of the cases, which
 /// needn't be the order written: so an arm may be refused for the type a
@@ -9296,6 +9331,10 @@ fn note_arm_type(
             return Ok(term);
         }
         Err(error) => error,
+    };
+    let error = match open {
+        true => after_failed_function(cx, rhs, error),
+        false => error,
     };
     let fixed = cx.e.decl.failed_arms.borrow().fixed;
     let Some(fixer) = fixed.filter(|at| !open && *at != rhs.span()) else {

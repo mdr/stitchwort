@@ -17,6 +17,16 @@
 //! first check stays as it is. The arms below a guarded arm of a `match`, the
 //! `else` of its guard, are such a branch too.
 //!
+//! **An argument with a wrong first arm** (SW-8929). In `f (match n with …)`
+//! with an arm that performs, the `match` is run before the call and nothing
+//! is expected of it, so its type is the one its first arm gives. If that arm
+//! is the wrong one, the right ones are blamed. The terms of programs that
+//! check follow from this, so it stays. A failed argument is noted
+//! ([`note_untyped`]), and in the last check it is checked against the
+//! parameter's type, where that is known. The mistakes in it are then those of
+//! the last check, if that found any there. Where it ended before it ran what
+//! an arm waits for, the first check's stay.
+//!
 //! **A branch that is right isn't told.** It is checked in all the ways the
 //! first was, by the same rules as the other arms of a `match`, and
 //! - what the wrong one did is undone before the other is checked. Where a
@@ -49,6 +59,7 @@ use std::cell::{Cell, RefCell};
 
 use stitchwort_core::globals::KernelMark;
 use stitchwort_core::registry::Builtin;
+use stitchwort_core::value::Head;
 use stitchwort_core::{Term, Value};
 use stitchwort_syntax::ast::{Expr, Name as AstName};
 use stitchwort_syntax::{Diagnostic, Kind, Span};
@@ -57,7 +68,7 @@ use crate::Elaborator;
 use crate::cases_followed::BodyBefore;
 use crate::check::{Ctx, IfBranch, Result};
 use crate::undo::{self, Snapshot};
-use crate::{lift, retries};
+use crate::{effects, lift, retries};
 
 /// The steps the last check may take however few the first did: about a
 /// quarter of a second.
@@ -79,17 +90,48 @@ struct Left {
 #[derive(Default)]
 pub(crate) struct BothBranches {
     left: RefCell<Vec<Left>>,
+    /// The arguments that failed with the type one of their arms gave, where
+    /// the parameter's was not asked ([`note_untyped`]).
+    untyped: RefCell<Vec<Span>>,
+    /// How many times an arm or a branch failed that was checked against the
+    /// type another gave.
+    by_another: Cell<usize>,
+    /// Where the last check left something for a run that it didn't come to
+    /// ([`Self::not_run`]).
+    not_run: RefCell<Vec<Span>>,
     /// Whether this is the last check, for the other branches.
     looking: Cell<bool>,
 }
 
 impl BothBranches {
     pub(crate) fn is_empty(&self) -> bool {
-        self.left.borrow().is_empty() && !self.looking.get()
+        self.left.borrow().is_empty()
+            && self.untyped.borrow().is_empty()
+            && self.by_another.get() == 0
+            && self.not_run.borrow().is_empty()
+            && !self.looking.get()
     }
 
     pub(crate) fn forget(&self) {
         self.left.borrow_mut().clear();
+        self.untyped.borrow_mut().clear();
+        self.by_another.set(0);
+        self.not_run.borrow_mut().clear();
+    }
+
+    /// How many arms and branches failed against the type another gave
+    /// ([`note_by_another`]), for [`note_untyped`].
+    pub(crate) fn times_by_another(&self) -> usize {
+        self.by_another.get()
+    }
+
+    /// Notes where the last check left something for a run that it ended
+    /// before.
+    pub(crate) fn not_run<'d>(&self, errors: impl Iterator<Item = &'d Diagnostic>) {
+        if self.looking() {
+            let spans = errors.filter_map(Diagnostic::primary_span);
+            self.not_run.borrow_mut().extend(spans);
+        }
     }
 
     pub(crate) fn looking(&self) -> bool {
@@ -111,6 +153,10 @@ pub(crate) fn check(
         Ok(then) => match (branch(cx, false, otherwise), before) {
             (Err(mut e), Some((_, true))) => {
                 e.mark_type_from_arm();
+                Err(e)
+            }
+            (Err(e), None) => {
+                note_by_another(cx, goal);
                 Err(e)
             }
             (otherwise, _) => Ok((then, otherwise?)),
@@ -155,11 +201,40 @@ fn note(cx: &Ctx, e: &Diagnostic, failed: Vec<Span>, unchecked: Vec<Span>) {
     let new = Left {
         failed,
         unchecked,
-        awaits_run: e.awaits_run(),
+        awaits_run: e.told_if_run(),
     };
     let mut left = cx.e.decl.both_branches.left.borrow_mut();
     if !left.contains(&new) {
         left.push(new);
+    }
+}
+
+/// Notes that an arm or a branch failed against `goal`, if that, or what it
+/// is a computation of, was an unknown when the `match` or the `if` began:
+/// `goal` is as it was then.
+#[cold]
+#[inline(never)]
+pub(crate) fn note_by_another(cx: &Ctx, goal: &Value) {
+    let unknown = |ty: &Value| matches!(ty, Value::Neutral(Head::Meta(_), _));
+    if unknown(goal) || effects::comp_parts_aside(cx, goal).is_some_and(|(_, ty)| unknown(&ty)) {
+        let times = &cx.e.decl.both_branches.by_another;
+        times.set(times.get() + 1);
+    }
+}
+
+/// Notes that `argument` was inferred and failed with `e`, though what it is
+/// given to may say its type: if an arm in it failed against the type another
+/// gave since there were `before` ([`BothBranches::times_by_another`]).
+#[cold]
+#[inline(never)]
+pub(crate) fn note_untyped(cx: &Ctx, argument: &Expr, before: usize, e: &Diagnostic) {
+    let both = &cx.e.decl.both_branches;
+    if both.looking() || undo::stops_arms(e) || both.times_by_another() == before {
+        return;
+    }
+    let mut untyped = both.untyped.borrow_mut();
+    if !untyped.contains(&argument.span()) {
+        untyped.push(argument.span());
     }
 }
 
@@ -238,7 +313,7 @@ pub(crate) fn behind_test(
             true => e.is_certain(),
             // Where the test's own error ends the search, nothing in the
             // branches has been run.
-            false => !e.awaits_run() && !crate::check::wants_test_fact(e),
+            false => !e.told_if_run() && !crate::check::wants_test_fact(e),
         };
         let noted = cx.e.attempt.branch_errors.borrow().len();
         let mark = cx.mark();
@@ -253,7 +328,7 @@ pub(crate) fn behind_test(
         found.extend(errors.split_off(noted));
         let beside: Vec<Diagnostic> = found.iter_mut().flat_map(|e| e.take_beside()).collect();
         found.extend(beside);
-        found.retain(told);
+        found.retain(|e| !e.is_untold() && told(e));
         match undo::first_failed(found) {
             Some((first, others)) => {
                 errors.extend(others);
@@ -347,25 +422,34 @@ impl Elaborator {
         attempt: impl FnOnce(&mut Self) -> Result<T>,
     ) -> Diagnostic {
         let left = self.decl.both_branches.left.take();
-        if left.is_empty() || undo::stops_arms(&first) || !self.goals.borrow().pending.is_empty() {
+        let untyped = self.decl.both_branches.untyped.take();
+        if left.is_empty() && untyped.is_empty()
+            || undo::stops_arms(&first)
+            || !self.goals.borrow().pending.is_empty()
+        {
             return first;
         }
-        let unchecked: Vec<Span> = {
+        let (unchecked, untyped) = {
             let others = self.attempt.branch_errors.borrow();
             let told: Vec<Span> = (others.iter().chain([&first]))
                 .flat_map(|e| std::iter::once(e).chain(e.beside()))
                 .filter(|e| !e.is_untold())
                 .filter_map(Diagnostic::primary_span)
                 .collect();
-            let not_run = first.is_certain() || first.unavoidable().is_some();
-            (left.into_iter())
+            // Then nothing that awaited a run was run.
+            let ended_early = first.is_certain() || first.unavoidable().is_some();
+            let unchecked: Vec<Span> = (left.into_iter())
                 .filter(|l| {
-                    (not_run && l.awaits_run) || told.iter().any(|&at| within(&l.failed, at))
+                    (ended_early && l.awaits_run) || told.iter().any(|&at| within(&l.failed, at))
                 })
                 .flat_map(|l| l.unchecked)
-                .collect()
+                .collect();
+            let untyped: Vec<Span> = (untyped.into_iter())
+                .filter(|&argument| told.iter().any(|&at| within(&[argument], at)))
+                .collect();
+            (unchecked, untyped)
         };
-        if unchecked.is_empty() {
+        if unchecked.is_empty() && untyped.is_empty() {
             return first;
         }
         let took = (self.kernel.machine.budget.total_work()).saturating_sub(at_start.work);
@@ -383,7 +467,7 @@ impl Elaborator {
                 let mut found = e.attempt.branch_errors.take();
                 found.push(second);
                 let beside: Vec<Diagnostic> = (found.iter_mut())
-                    .flat_map(Diagnostic::take_beside)
+                    .flat_map(Diagnostic::take_told_beside)
                     .collect();
                 found.extend(beside);
                 // A `?` in such a branch.
@@ -392,13 +476,32 @@ impl Elaborator {
             },
         );
         self.decl.both_branches.looking.set(false);
+        let not_run = self.decl.both_branches.not_run.take();
         self.decl.both_branches.forget();
         let ended = found.iter().any(undo::fatal);
-        let found = (found.into_iter())
+        let stopped = found.iter().any(undo::stops_arms);
+        let at =
+            |e: &Diagnostic, code: &[Span]| e.primary_span().is_some_and(|at| within(code, at));
+        let mut found: Vec<Diagnostic> = (found.into_iter())
             .filter(|e| !undo::stops_arms(e) && e.kind != Kind::OpenGoal && !e.is_untold())
-            .filter(|e| !(ended && e.awaits_run()))
-            .filter(|e| e.primary_span().is_some_and(|at| within(&unchecked, at)))
+            .filter(|e| !(ended && e.told_if_run()))
             .collect();
+        // Of an argument whose type is known now, the mistakes are those of
+        // this check, if it found any, but where it didn't look.
+        let untyped: Vec<Span> = (untyped.into_iter())
+            .filter(|&argument| !stopped && found.iter().any(|e| at(e, &[argument])))
+            .collect();
+        let replaced = |e: &Diagnostic| at(e, &untyped) && !at(e, &not_run);
+        found.retain(|e| at(e, &unchecked) || replaced(e));
+        if untyped.is_empty() {
+            return first.with_beside(found);
+        }
+        let mut others = self.attempt.branch_errors.borrow_mut();
+        crate::further::drop_errors(&mut others, replaced, replaced);
+        let mut first = first.keep_beside(|e| !replaced(e));
+        if replaced(&first) {
+            first.mark_untold();
+        }
         first.with_beside(found)
     }
 }

@@ -1,0 +1,53 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/wrong-first-arm-of-an-argument.sw:17:14 ]
+    │
+ 17 │       | 0 => xs
+    │              ─┬  
+    │               ╰── expected `Nat`, but this has type `List Nat`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/wrong-first-arm-of-an-argument.sw:24:39 ]
+    │
+ 24 │   (if c then f else f) (if n < 3 then xs else twice n)
+    │                                       ─┬  
+    │                                        ╰── expected `Nat`, but this has type `List Nat`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/wrong-first-arm-of-an-argument.sw:30:14 ]
+    │
+ 30 │       | 0 => "a"
+    │              ─┬─  
+    │               ╰─── expected `Nat`, but this has type `Text`
+────╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/wrong-first-arm-of-an-argument.sw:32:16 ]
+    │
+ 32 │       | 2 => n.nope
+    │                ──┬─  
+    │                  ╰─── looked in `Nat`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/wrong-first-arm-of-an-argument.sw:41:19 ]
+    │
+ 41 │          | 0 => f "ended"
+    │                   ───┬───  
+    │                      ╰───── expected `Nat`, but this has type `Text`
+────╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/wrong-first-arm-of-an-argument.sw:42:19 ]
+    │
+ 42 │          | _ => n.nope
+    │                   ──┬─  
+    │                     ╰─── looked in `Nat`
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `nothing`
+    ╭─[ reject/wrong-first-arm-of-an-argument.sw:43:14 ]
+    │
+ 43 │      else if nothing then twice 1
+    │              ───┬───  
+    │                 ╰───── not in scope
+────╯

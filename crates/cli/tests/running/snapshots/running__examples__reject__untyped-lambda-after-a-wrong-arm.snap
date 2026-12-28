@@ -1,0 +1,45 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+   ╭─[ reject/untyped-lambda-after-a-wrong-arm.sw:9:26 ]
+   │
+ 9 │     | 0 => (x: Nat) => x.nope
+   │                          ──┬─  
+   │                            ╰─── looked in `Nat`
+───╯
+[E-TYPE-MISMATCH] Error: the type of `k` isn't known here
+    ╭─[ reject/untyped-lambda-after-a-wrong-arm.sw:17:12 ]
+    │
+ 17 │     | 0 => k => k.max 2
+    │            ──────┬─────  
+    │                  ╰─────── write the types of this function's parameters: `(k: …) => …`
+    │ 
+    │ Note: a function's parameters take their types from the type expected where it is written, and nothing has said what that is yet: what comes after it isn't looked at first
+────╯
+[E-TYPE-MISMATCH] Error: the type of `k` isn't known here
+    ╭─[ reject/untyped-lambda-after-a-wrong-arm.sw:18:12 ]
+    │
+ 18 │     | _ => k => k * 2;
+    │            ─────┬────  
+    │                 ╰────── write the types of this function's parameters: `(k: …) => …`
+    │ 
+    │ Note: a function's parameters take their types from the type expected where it is written, and nothing has said what that is yet: what comes after it isn't looked at first
+────╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/untyped-lambda-after-a-wrong-arm.sw:24:14 ]
+    │
+ 24 │     | 0 => n.nope
+    │              ──┬─  
+    │                ╰─── looked in `Nat`
+────╯
+[E-TYPE-MISMATCH] Error: the type of `k` isn't known here
+    ╭─[ reject/untyped-lambda-after-a-wrong-arm.sw:25:12 ]
+    │
+ 25 │     | _ => k => k * 2;
+    │            ─────┬────  
+    │                 ╰────── write the types of this function's parameters: `(k: …) => …`
+    │ 
+    │ Note: a function's parameters take their types from the type expected where it is written, and nothing has said what that is yet: what comes after it isn't looked at first
+────╯

@@ -19,11 +19,16 @@ line names. Checks run in batches of --batch definitions, each under a memory
 and a time limit (dev/cap); a batch that is stopped, or crashes, is halved
 until the definitions that do it are found: "stopped".
 
+What each compiler made of each definition is written to `seeds.json` in --out,
+by seed: those refused and stopped, and the counts of the rest. So a definition
+that only one compiler accepts can be named, which the totals can't show.
+
 COMPILER's library is STD, or the folder `std` beside it. The first run with a
 compiler checks the library it needs, under no limit. Exits 0 whatever it finds.
 """
 
 import argparse
+import json
 import random
 import re
 import subprocess
@@ -210,6 +215,16 @@ def tally(lines):
     )
 
 
+def by_seed(wrong, right, refused):
+    """What `seeds.json` says of one compiler."""
+    return {
+        "refused": sorted(refused),
+        "right_stopped": [seed for seed, lines in right.items() if lines is None],
+        "wrong_stopped": [seed for seed, lines in wrong.items() if lines is None],
+        "tally": {seed: tally(lines) for seed, lines in wrong.items() if lines is not None},
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("compilers", nargs="+", metavar="COMPILER[=STD]")
@@ -240,6 +255,8 @@ def main():
         results.append((wrong, right))
     refused = [{s for s, lines in right.items() if lines is None or any(e for _, e in lines)} for _, right in results]
     counted = [d for d in made if not any(d.seed in r for r in refused)]
+    seeds = {name: by_seed(*result, no) for name, result, no in zip(names, results, refused)}
+    (out / "seeds.json").write_text(json.dumps(seeds))
 
     print(f"{'':8}{'':12}{'definitions':>12}{'refused':>9}{'stopped':>9}{'mistakes':>10}{'not told':>10}"
           f"{'right blamed':>14}{'told again':>12}")

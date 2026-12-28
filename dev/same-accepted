@@ -1,0 +1,213 @@
+#!/usr/bin/env python3
+"""Whether two compilers accept the same made-up tests and definitions.
+
+    dev/same-accepted [--sample N] [--seed N] COMPILER[=STD] COMPILER[=STD]
+
+For a change to what decides which way of checking is tried next, or which
+way's error is handed on: a program can be right only by a later way, and that
+one is chosen by the error of an earlier (docs/proposals/error-retry-cost.md,
+section 27). A test, say, is checked as one that may fail only if its error as a
+plain `Bool` is about an ability.
+
+So each program has two halves. The first performs under a handler, in one of
+many places, some of which only a second check of the body gets past. The second
+often needs an ability that a plain `Bool` hasn't, and is refused without it by
+errors of several kinds. Every pair of pieces below is a program, as a `test`
+and as a `def` that may fail; --sample takes some at random.
+
+Each program is checked alone, under a memory and a time limit (dev/cap). Those
+that one compiler accepts and the other refuses are named, and kept in --out.
+Exits 1 if there are any, or if a check was stopped or crashed.
+
+COMPILER's library is STD, or the folder `std` beside it. The first run with a
+compiler checks the library it needs, under no limit.
+"""
+
+import argparse
+import random
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "dev"))
+import ready  # noqa: E402
+
+HEAD = """import Std (Nat, Bool, List, Option, Result, Fail)
+
+def may (n: Nat): {Fail} Nat := if n == 0 then Fail.fail "zero" else n
+def mayToo (n: Nat): {Fail} Nat := if n == 1 then Fail.fail "one" else n
+def is (n: Nat): {Fail} Bool := n == 0
+def isToo (n: Nat): {Fail} Bool := n == 1
+def into (x: a) (f: a → b): b := f x
+def idN (n: Nat): Nat := n
+def eff (f: Nat → {e} Nat) (n: Nat): {e} Nat := f n
+def first (x: a) (y: a): a := x
+def handled (f: () → {Fail} Nat): Nat := match Fail.toResult f with
+  | Ok n => n
+  | Err _ => 0
+
+"""
+
+# Calls that can't be judged before they are elaborated.
+N = "(if True then may else mayToo)"
+B = "(if True then is else isToo)"
+
+
+def by_field(n):
+    """A computed call of which only a field is wanted: the first check of a
+    body leaves it as written, and the second runs it."""
+    return f"into ({N} {n}) (v => v.max 2)"
+
+
+VALUES = [
+    "(may 2)",
+    f"({N} 2)",
+    f"({by_field(2)})",
+    "(match 3 with | 0 => 1 | n => may n)",
+    f"(match 3 with | 0 => may 1 | n => {N} n)",
+    f"(match 3 with | 0 => Nat.max (may 1) 2 | n => {by_field('n')})",
+    f"(if {N} 2 == 2 then may 1 else 2)",
+    f"(let w := {N} 2; may w)",
+    "(eff (k => may k) 2)",
+    f"(eff {N} 2)",
+    "((if True then eff else eff) may 2)",
+    f"(Nat.max (may 1) ({by_field(3)}))",
+    f"(({by_field(3)}).max (may 1))",
+]
+
+PLACES = [
+    "{}",
+    "1 + {}",
+    "{} + may 1",
+    "first {} 1",
+    "first 1 {}",
+    "into {} may",
+    "into {} (v => may v)",
+    "into {} (v => v.max 1)",
+    "(let q := {}; q + 1)",
+    "(let q := {}; may (q + 1))",
+    "(match {} with | 0 => may 1 | n => n)",
+    "(if True then {} else 1)",
+    "(if True then 1 else {})",
+    "[{}, 1].length",
+    "eff (k => {}) 1",
+    "(let (p, q) := ({}, 2); p + q)",
+    "Nat.max (may 1) {}",
+    "Nat.max {} (may 1)",
+]
+
+SECONDS = [
+    f"handled (() => (match 3 with | 0 => may 1 | n => {N} n)) == {N} 3",
+    f"handled (() => may 3) == {N} 3",
+    f"{N} 3 == {N} 3",
+    f"{N} 3 == 3",
+    f"{B} 0",
+    f"({B} 0 || True)",
+    f"(match {N} 3 with | 0 => False | n => n == 3)",
+    f"(let n := {N} 3; n == 3)",
+    f"(if {B} 0 then True else False)",
+    f"[{N} 3] == [3]",
+    f"{N} 3 < 4",
+    f"{N} 3 + 1 == 4",
+    f"(match 3 with | 0 => {B} 1 | n => {B} 0)",
+    f"first {N} may 3 == 3",
+    f"({N} 3).max 1 == 3",
+    f"idN ({N} 3) == 3",
+    f"Some ({N} 3) == Some 3",
+    f"(match Some ({N} 3) with | Some n => n == 3 | None => False)",
+    f"[3].contains ({N} 3)",
+    f"(3, {N} 3) == (3, 3)",
+    f"(3, {N} 3).snd == 3",
+    f"not ({B} 1)",
+    f"{N} 3 ∈ [3]",
+    f"[1, 2].all (k => {B} 0)",
+    f"[1, 2].map (k => {N} k) == [1, 2]",
+    f"({B} 0) == True",
+]
+
+FORMS = [
+    "{first} && {second}",
+    "(match {first} with | True => {second} | False => False)",
+    "if {first} then {second} else False",
+    "let l := {first}; l && {second}",
+    "{first} == (if {second} then True else False)",
+]
+
+
+def programs():
+    """(name, source) of each: every second half after one first half in every
+    form, and one second half after every first."""
+    after = f"handled (() => {by_field(5)}) == 5"
+    pairs = [form.format(first=after, second=second) for second in SECONDS for form in FORMS]
+    places = [place.format(value) for value in VALUES for place in PLACES]
+    pairs += [f"handled (() => {place}) > 0 && [{N} 3] == [3]" for place in places]
+    pairs += SECONDS
+    for i, body in enumerate(pairs):
+        yield f"t{i}", f'{HEAD}test "t{i}" := {body}\n'
+        yield f"d{i}", f"{HEAD}def d{i} (u: Nat): {{Fail}} Bool := {body}\n"
+
+
+class Compiler:
+    def __init__(self, text, folder, limits):
+        self.path, self.env = ready.compiler(text)
+        self.folder, self.limits = folder, limits
+        folder.mkdir(parents=True, exist_ok=True)
+        done = self.run("head", HEAD, [])
+        if done.returncode:
+            sys.exit(f"{self.path} refuses the declarations the programs use:\n{done.stdout}")
+
+    def run(self, name, source, under):
+        path = self.folder / f"{name}.sw"
+        path.write_text(source)
+        command = [*under, self.path, "check", "--color=never", "--cache-dir", self.folder / "cache", path]
+        return subprocess.run(command, env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+
+    def says(self, program):
+        """Whether it accepts it (None if the check was stopped or crashed),
+        and its output."""
+        done = self.run(*program, [ROOT / "dev/cap", *map(str, self.limits)])
+        refused = any(line.startswith("[E-") for line in done.stdout.splitlines())
+        return {(0, False): True, (1, True): False}.get((done.returncode, refused)), done.stdout
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("compilers", nargs=2, metavar="COMPILER[=STD]")
+    parser.add_argument("--sample", type=int, help="how many programs, at random (all)")
+    parser.add_argument("--seed", type=int, default=1, help="which sample (1)")
+    parser.add_argument("--jobs", type=int, default=2, help="checks at a time (2)")
+    parser.add_argument("--memory", type=float, default=2000, help="MB for one check (2000)")
+    parser.add_argument("--seconds", type=float, default=60, help="seconds for one check (60)")
+    parser.add_argument("--out", type=Path, default=ROOT / "target/same-accepted", help="folder for files and caches")
+    args = parser.parse_args()
+    out = args.out.resolve()
+    names = ["first", "second"]
+    compilers = [Compiler(c, out / n, (args.memory, args.seconds)) for c, n in zip(args.compilers, names)]
+    made = list(programs())
+    if args.sample is not None and args.sample < len(made):
+        made = random.Random(args.seed).sample(made, args.sample)
+    with ThreadPoolExecutor(args.jobs) as pool:
+        results = [list(pool.map(c.says, made)) for c in compilers]
+
+    differ, stopped, both, neither = [], [], 0, 0
+    for (name, source), one, two in zip(made, *results):
+        said = (one[0], two[0])
+        both += said == (True, True)
+        neither += said == (False, False)
+        if None in said:
+            stopped.append(name)
+            print(f"{name}: stopped or crashed ({names[said.index(None)]})")
+        elif said[0] != said[1]:
+            differ.append(name)
+            refuser = said.index(False)
+            error = next(line for line in (one, two)[refuser][1].splitlines() if line.startswith("[E-"))
+            print(f"{name}: only the {names[refuser]} refuses it: {error}\n  {source.splitlines()[-1]}")
+    print(f"{len(made)} programs: {both} accepted by both, {neither} refused by both, "
+          f"{len(differ)} by one, {len(stopped)} stopped; in {out}")
+    sys.exit(bool(differ or stopped))
+
+
+if __name__ == "__main__":
+    main()
