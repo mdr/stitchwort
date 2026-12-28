@@ -260,8 +260,10 @@ def Text.joinTextChars (separator field: List Char): (fields: List (List Char)) 
   | [nextField, ..laterFields] =>
     List.append field (List.append separator (Text.joinTextChars separator nextField laterFields))
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The texts with a `Text` separator between them: `Text.joinWith ["a", "b"] ", "` is `"a, b"`.
 --| It is written like `Text.join`, with the list first; `List.joinWith` pipes.
+--| When a program runs it makes one text of the total length, as [`Text.concat`] does.
 @[noReceiver]
 def Text.joinWith: (texts: List Text) → (separator: Text) → Text
   | [], _ => MkText []

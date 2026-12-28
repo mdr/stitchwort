@@ -724,8 +724,12 @@ impl<'p> Interp<'p> {
                         let t = text(&args[0])?;
                         list(t.split(s).map(|p| V::Text(p.into())).collect())
                     }
-                    TextJoin => {
-                        let s = chr(&args[1])?.to_string();
+                    TextJoin | TextJoinWith => {
+                        let s = if t == TextJoin {
+                            chr(&args[1])?.to_string()
+                        } else {
+                            text(&args[1])?.to_string()
+                        };
                         let mut parts = Vec::new();
                         let mut l = args[0].clone();
                         while let V::Ctor(1, cell) = l {

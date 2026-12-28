@@ -51,8 +51,8 @@ use crate::value::Value;
 
 /// Every `Text` native, in declaration order, so that `op as usize` is its
 /// place.
-const _: () = assert!(TextNative::TextConcat as usize + 1 == TEXT_NATIVES.len());
-const TEXT_NATIVES: [TextNative; 23] = [
+const _: () = assert!(TextNative::TextJoinWith as usize + 1 == TEXT_NATIVES.len());
+const TEXT_NATIVES: [TextNative; 24] = [
     TextNative::TextToList,
     TextNative::TextFromList,
     TextNative::TextAppend,
@@ -76,6 +76,7 @@ const TEXT_NATIVES: [TextNative; 23] = [
     TextNative::TextGetLt,
     TextNative::TextSlice,
     TextNative::TextConcat,
+    TextNative::TextJoinWith,
 ];
 
 /// The most rows a frame depth remembers having run in it, through tail

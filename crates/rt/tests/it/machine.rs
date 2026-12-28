@@ -831,6 +831,45 @@ def main(): {IO} () := IO.print (Nat.toText (Text.length (Text.repeat "ab" 21474
     );
 }
 
+/// `Text.joinWith` adds up what it would make, the separators too, before
+/// it makes it. (SW-9000: it had no native, so here it ran out of steps part
+/// way through the definition, and given more it filled the memory.)
+#[test]
+fn a_join_past_the_longest_text_says_how_long_it_is() {
+    for (part, separator, characters) in [
+        ("long", "\", \"", "5,000,099,998"),
+        ("\"\"", "long", "4,999,900,000"),
+    ] {
+        let (out, result) = on_the_machine_with(
+            &format!(
+                r#"
+import Std (IO, List, Nat, Text)
+
+def main(): {{IO}} () :=
+  let long := Text.repeat "a" 100000
+  let parts := (List.range 0 50000).map (_ => {part})
+  IO.print (Nat.toText (Text.joinWith parts {separator}).length)
+"#
+            ),
+            Limits {
+                steps: 1_000_000,
+                frames: 100,
+                native_frames: 100,
+                number_words: false,
+            },
+            b"",
+        );
+        assert_eq!(out, "");
+        let error = result.expect_err("ends the run");
+        assert!(
+            error.contains(&format!(
+                "a text of {characters} characters, more than a text can hold"
+            )),
+            "{error}"
+        );
+    }
+}
+
 /// `Parse.many` is linear in what it reads: 20,000 digits (AoC 2024 day
 /// 9's input) take a few steps each. Its end value was once computed every
 /// round, quadratic: about 2×10⁸ steps here (SW-1055; 0.6 s to 12 s on the

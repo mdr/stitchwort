@@ -2171,12 +2171,7 @@ fn charge_prim(context: &mut Context, shapes: &Shapes, op: PrimOp, args: &[&Valu
         // as out of steps.
         PrimOp::Bytes(BytesNative::Pbkdf2HmacSha256) => crate::crypto::steps(args[2]),
         PrimOp::Array(ArrayNative::Replicate) => crate::prims::replicate_cost(args[0]),
-        PrimOp::Text(
-            t @ (TextNative::TextRepeat
-            | TextNative::TextAppend
-            | TextNative::TextJoin
-            | TextNative::TextConcat),
-        ) => {
+        PrimOp::Text(t) if t == TextNative::TextRepeat || t.joins() => {
             let cost = match t {
                 TextNative::TextRepeat => crate::prims::text_repeat_cost(args[0], args[1]),
                 _ => crate::prims::text_build_cost(shapes, op, args, context.number_words != 0),
@@ -2229,18 +2224,14 @@ pub fn charges_steps(op: PrimOp, number_words: bool) -> bool {
                     | BytesNative::Utf8
                     | BytesNative::Pbkdf2HmacSha256,
             )
-            | PrimOp::Text(
-                TextNative::TextRepeat
-                    | TextNative::TextAppend
-                    | TextNative::TextJoin
-                    | TextNative::TextConcat
-            )
+            | PrimOp::Text(TextNative::TextRepeat)
             | PrimOp::Tick
-    ) || number_words
-        && matches!(
-            op,
-            PrimOp::Nat(_) | PrimOp::Int(_) | PrimOp::NegSucc | PrimOp::IntEqual
-        )
+    ) || matches!(op, PrimOp::Text(t) if t.joins())
+        || number_words
+            && matches!(
+                op,
+                PrimOp::Nat(_) | PrimOp::Int(_) | PrimOp::NegSucc | PrimOp::IntEqual
+            )
 }
 
 /// A native operation that [consumes](PrimOp::consumes) its first operand,

@@ -1724,6 +1724,24 @@ pub(crate) fn array_native_js(op: ArrayNative) -> &'static str {
     }
 }
 
+/// The JS of a native that joins the texts `ts`: its parameters, and the
+/// string that goes between each two. `join` adds up the lengths first,
+/// the separators' too, and throws for a string longer than the engine can
+/// hold before it copies any of the parts.
+macro_rules! join_texts {
+    ($parameters:literal, $separator:literal) => {
+        concat!(
+            $parameters,
+            r#" {
+  const parts = [];
+  for (let l = ts; l.tag === "Cons"; l = l.tail) parts.push(l.head);
+  return parts.join("#,
+            $separator,
+            ");\n}"
+        )
+    };
+}
+
 /// JS for a text native. The runtime's helpers (`TEXT_AS_STRING`) are in
 /// scope, and the prelude's types have the representation the runtime uses
 /// (`MkChar`'s `code`, `Cons`'s `head` and `tail`, `Some`'s `value`,
@@ -1849,22 +1867,9 @@ pub(crate) fn text_native_js(op: TextNative) -> &'static str {
         // a match can't start inside a pair. Empty fields are kept, and ""
         // splits into [""], as the definition says.
         TextNative::TextSplit => "(t) => (s) => listOf(t.split(encodeChar(s)))",
-        TextNative::TextJoin => {
-            r#"(ts) => (s) => {
-  const parts = [];
-  for (let l = ts; l.tag === "Cons"; l = l.tail) parts.push(l.head);
-  return parts.join(encodeChar(s));
-}"#
-        }
-        // `join` adds up the lengths first, and throws for a string longer
-        // than the engine can hold before it copies any of the parts.
-        TextNative::TextConcat => {
-            r#"(ts) => {
-  const parts = [];
-  for (let l = ts; l.tag === "Cons"; l = l.tail) parts.push(l.head);
-  return parts.join("");
-}"#
-        }
+        TextNative::TextJoin => join_texts!("(ts) => (s) =>", "encodeChar(s)"),
+        TextNative::TextJoinWith => join_texts!("(ts) => (s) =>", "s"),
+        TextNative::TextConcat => join_texts!("(ts) =>", r#""""#),
         // Decimal, without leading zeros.
         TextNative::NatToText => "(n) => n.toString()",
         // One or more ASCII digits and nothing else; leading zeros are fine.
