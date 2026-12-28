@@ -1778,7 +1778,8 @@ struct CacheArgs {
     #[arg(long, conflicts_with = "no_cache")]
     no_project_cache: bool,
     /// Where to keep the caches (default: `.stitchwort/cache` in the
-    /// project folder, or in this folder for a file)
+    /// project folder, or in this folder for a file, with the checked
+    /// standard library in your cache folder, `~/.cache/stitchwort/library`)
     #[arg(long)]
     cache_dir: Option<PathBuf>,
 }
@@ -2092,6 +2093,7 @@ fn start(json_asked: bool) -> ExitCode {
                 LIBRARY_CHECK_WAIT,
                 note_library_check,
             );
+            stitchwort_elab::library_wait::report_to(note_library_progress);
         }
         // The language server and the REPL are long-lived and handle their
         // own failures; every other command ends at the first panic.
@@ -2679,6 +2681,7 @@ fn run(mut cli: Cli) -> ExitCode {
                 std::time::Duration::ZERO,
                 note_library_check_before_search,
             );
+            stitchwort_elab::library_wait::report_to(note_library_progress);
             if let Some(namespace) = duplicates {
                 if at.is_some() || (query.is_some() && file.is_some()) {
                     eprintln!("error: --duplicates takes no query and no --at, only a file");
@@ -2921,6 +2924,7 @@ fn run(mut cli: Cli) -> ExitCode {
         Command::Eval { file, expr, cache } => eval(&file, &expr, &cache),
         Command::Repl { file } => repl(file.as_deref()),
         Command::Lsp => {
+            stitchwort_driver::library_cache::use_user_folder();
             let options = stitchwort_cli::lsp::Options::new(STACK);
             // The editor's setting, when it sends one, overrides this.
             if let Some(workers) = std::env::var("STITCHWORT_STARTUP_WORKERS")
@@ -3094,9 +3098,18 @@ fn run(mut cli: Cli) -> ExitCode {
     }
 }
 
+/// The cache directory of a `dev` command: `given`, or this folder's with the
+/// library in the user's cache folder, as [`cache_dir`] has it.
+fn dev_cache_dir(given: Option<PathBuf>) -> PathBuf {
+    given.unwrap_or_else(|| {
+        stitchwort_driver::library_cache::use_user_folder();
+        PathBuf::from(".stitchwort/cache")
+    })
+}
+
 /// `dev examples` ([`stitchwort_cli::doc_examples`]).
 fn examples_command(targets: &[String], cache_dir: Option<PathBuf>) -> ExitCode {
-    let cache = cache_dir.unwrap_or_else(|| PathBuf::from(".stitchwort/cache"));
+    let cache = dev_cache_dir(cache_dir);
     // Absolute, since the examples are checked in folders of their own.
     let cache = std::path::absolute(&cache).unwrap_or(cache);
     let library = stitchwort_elab::std_text().library;
@@ -4987,13 +5000,13 @@ fn print_progress_note(note: &str) {
 /// Says, before a `search` that finds the library not yet checked in its
 /// cache directory, what the wait is for. `search` loads every library
 /// file, where `check` loads only those a program uses, so the first search
-/// in a folder checks most of the library from source: a minute or more,
+/// checks most of the library from source: a minute or more,
 /// against a second or two once the entries are there. They are found again
-/// only by the build that wrote them, in the directory it wrote them to.
+/// only by the build that wrote them.
 fn note_library_check_before_search(cache_dir: &Path) {
     eprintln!(
         "note: checking the standard library before searching it: this can take a minute or more, \
-         once for this folder and this build of stitchwort (the result is kept in {})",
+         once for this library and this build of stitchwort (the result is kept in {})",
         cache_dir.display()
     );
 }
@@ -5003,14 +5016,21 @@ fn note_library_check_before_search(cache_dir: &Path) {
 const LIBRARY_CHECK_WAIT: std::time::Duration = std::time::Duration::from_secs(3);
 
 /// Says, for any command but `search`, what a wait is for: the library files
-/// the program uses have no entry in the folder's cache directory, and
+/// the program uses have no entry in the cache, and
 /// checking them from source has taken [`LIBRARY_CHECK_WAIT`] so far.
 fn note_library_check(cache_dir: &Path) {
     eprintln!(
         "note: checking the parts of the standard library this uses: this can take a minute or \
-         two, once for this folder and this build of stitchwort (the result is kept in {})",
+         two, once for this library and this build of stitchwort (the result is kept in {})",
         cache_dir.display()
     );
+}
+
+/// Says how far the library's check has come, while it goes on
+/// (`stitchwort_elab::library_wait`): the files it needs aren't all known at
+/// the start, so the second number may grow.
+fn note_library_progress(ready: usize, needed: usize) {
+    eprintln!("note: {ready} of the {needed} standard library files this needs are ready");
 }
 
 /// After `check --carry-over`: how many units came from entries carried over
@@ -5314,9 +5334,11 @@ fn discard(session: Session) {
     std::mem::forget(session);
 }
 
-/// The cache directory to use, if any: `--cache-dir` as given, or
-/// `.stitchwort/cache` in `base`, making `.stitchwort/` (with a
-/// `.gitignore` that ignores it all) if there isn't one yet.
+/// The cache directory to use, if any: `--cache-dir` as given, for
+/// everything, or `.stitchwort/cache` in `base` with the library in the
+/// user's cache folder (`stitchwort_driver::library_cache`), making
+/// `.stitchwort/` (with a `.gitignore` that ignores it all) if there isn't one
+/// yet.
 fn cache_dir(cache: &CacheArgs, base: &Path) -> Option<PathBuf> {
     if cache.no_cache {
         return None;
@@ -5324,6 +5346,7 @@ fn cache_dir(cache: &CacheArgs, base: &Path) -> Option<PathBuf> {
     if let Some(dir) = &cache.cache_dir {
         return Some(dir.clone());
     }
+    stitchwort_driver::library_cache::use_user_folder();
     let stitchwort = base.join(".stitchwort");
     if !stitchwort.exists() && std::fs::create_dir_all(&stitchwort).is_ok() {
         let _ = std::fs::write(stitchwort.join(".gitignore"), "*\n");
@@ -5360,9 +5383,8 @@ fn use_cache(session: &mut Session, cache: &CacheArgs, base: &Path) {
 }
 
 /// [`use_cache`] for a session that will load the whole library: from the
-/// first file with no entry on, other threads check the rest with it, and
-/// standard error says how far they are, until what this returns is
-/// dropped. `session` is one of [`new_session`]`(false)`.
+/// first file with no entry on, other threads check the rest with it, until
+/// what this returns is dropped. `session` is one of [`new_session`]`(false)`.
 fn use_cache_for_library(
     session: &mut Session,
     cache: &CacheArgs,
@@ -5386,9 +5408,6 @@ fn use_cache_for_library(
                     std::rc::Rc::new(store)
                 }
             }),
-            tell: |ready, files| {
-                eprintln!("note: {ready} of the standard library's {files} files are ready");
-            },
         },
     ))
 }

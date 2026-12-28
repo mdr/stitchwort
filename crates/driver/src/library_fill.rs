@@ -10,7 +10,8 @@
 //! ([`ClaimStore`]), so no two threads check the same one; the command's
 //! session carries on as it would have alone, replaying what a helper has
 //! already written and waiting for a file that one is in the middle of.
-//! While that goes on, the host is told how many files are ready.
+//! While that goes on, the host can say how many files are ready
+//! (`stitchwort_elab::library_wait`).
 //!
 //! What the command prints doesn't depend on the helpers: an entry holds the
 //! same bytes whoever writes it, and a file that a helper couldn't check has
@@ -21,9 +22,8 @@ use std::cell::Cell;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::JoinHandle;
-use std::time::Duration;
 
 use stitchwort_elab::cache::{Key, Store};
 
@@ -34,9 +34,6 @@ use crate::parallel::CLAIM_PATIENCE;
 /// The most workers a fill uses, the command's own thread among them: each
 /// comes to hold the whole library.
 const MOST_WORKERS: usize = 4;
-
-/// How often the host is told how far the check has come.
-const TELL_EVERY: Duration = Duration::from_secs(15);
 
 /// How a [`LibraryFill`] runs.
 #[derive(Clone)]
@@ -51,9 +48,6 @@ pub struct Help {
     pub make_session: Arc<dyn Fn() -> Session + Send + Sync>,
     /// A thread's handle on the check cache.
     pub make_store: Arc<dyn Fn() -> Rc<dyn Store> + Send + Sync>,
-    /// Told how many of the library's files are ready, and how many there
-    /// are, every [`TELL_EVERY`] while the library is being checked.
-    pub tell: fn(usize, usize),
 }
 
 /// What the threads share.
@@ -69,7 +63,6 @@ struct Shared {
     /// Set when the host wants no more help: the command's session has
     /// loaded the library, or the server is done with the project.
     stop: Arc<AtomicBool>,
-    stopped: Condvar,
     /// The helpers still loading files.
     walking: AtomicUsize,
 }
@@ -82,7 +75,6 @@ impl Shared {
             files,
             ready: Mutex::default(),
             stop: Arc::default(),
-            stopped: Condvar::new(),
             walking: AtomicUsize::new(0),
         })
     }
@@ -122,8 +114,8 @@ impl Store for FillStore {
         self.claims.kernel()
     }
 
-    fn salt(&self) -> [u8; 16] {
-        self.claims.salt()
+    fn salt(&self, unit: &str) -> [u8; 16] {
+        self.claims.salt(unit)
     }
 
     fn read(&self, unit: &str, key: &Key) -> Option<Vec<u8>> {
@@ -200,13 +192,7 @@ impl LibraryFill {
 impl Drop for LibraryFill {
     fn drop(&mut self) {
         let shared = &self.store.shared;
-        // Under the lock, so that the thread that tells can't check the
-        // flag before this and wait after it.
-        {
-            let _ready = shared.ready();
-            shared.stop.store(true, Ordering::Relaxed);
-        }
-        shared.stopped.notify_all();
+        shared.stop.store(true, Ordering::Relaxed);
         self.store.claims.end_job();
         for thread in self.starter.threads.take() {
             // A panic of a helper lost its help and nothing else.
@@ -225,8 +211,7 @@ pub struct BackgroundFill {
 }
 
 impl BackgroundFill {
-    /// Starts `help.workers` threads on the library's `files` files;
-    /// `help.tell` isn't used. Nothing starts, and the fill is over, if the
+    /// Starts `help.workers` threads on the library's `files` files. Nothing starts, and the fill is over, if the
     /// system refuses every thread.
     pub fn start(files: usize, help: &Help) -> BackgroundFill {
         let shared = Shared::new(files);
@@ -270,22 +255,8 @@ impl Drop for BackgroundFill {
     }
 }
 
-/// Starts the helpers, and the thread that tells how far they are.
+/// Starts the helpers.
 fn start(help: &Help, shared: &Arc<Shared>) -> Vec<JoinHandle<()>> {
-    let (tell, telling) = (help.tell, shared.clone());
-    let teller = std::thread::Builder::new().spawn(move || {
-        let mut ready = telling.ready();
-        loop {
-            let (now, timeout) = (telling.stopped)
-                .wait_timeout_while(ready, TELL_EVERY, |_| !telling.stop.load(Ordering::Relaxed))
-                .unwrap_or_else(|e| e.into_inner());
-            if !timeout.timed_out() {
-                return;
-            }
-            ready = now;
-            tell(ready.len().min(telling.files), telling.files);
-        }
-    });
     let helpers = (1..help.workers.min(MOST_WORKERS)).map(|worker| {
         let (help, shared) = (help.clone(), shared.clone());
         std::thread::Builder::new()
@@ -296,7 +267,7 @@ fn start(help: &Help, shared: &Arc<Shared>) -> Vec<JoinHandle<()>> {
             })
     });
     // A thread that the system refuses is help the command does without.
-    std::iter::once(teller).chain(helpers).flatten().collect()
+    helpers.flatten().collect()
 }
 
 /// A helper: loads the library's files, each the next that no helper has
@@ -335,6 +306,8 @@ fn walk(worker: usize, help: &Help, shared: &Arc<Shared>) -> Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Duration;
+
     use crate::check_cache::CheckCache;
 
     const STACK: usize = 256 << 20;
@@ -386,7 +359,6 @@ mod tests {
                 Session::try_for_stack(STACK).unwrap_or_else(|_| panic!("the core"))
             }),
             make_store: Arc::new(move || Rc::new(CheckCache::at(&cache).without_installed())),
-            tell: |_, _| {},
         };
         (dir, help)
     }

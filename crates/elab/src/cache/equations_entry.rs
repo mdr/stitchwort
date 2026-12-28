@@ -58,7 +58,7 @@ impl Elaborator {
             return self.ensure_equations(keys);
         };
         let store = self.options.check_cache.clone().expect("a cache is set");
-        let salt = store.salt();
+        let salt = store.salt(&unit);
         let keep = store.keeps(&unit) && !self.carried_anything();
         let read = self.read_equations_entry(&*store, &unit, &key);
         let mut changed = read.is_none();
@@ -232,7 +232,7 @@ impl Elaborator {
         unit: &str,
         key: &Key,
     ) -> Option<HashMap<String, (Vec<u8>, Hit)>> {
-        let salt = store.salt();
+        let salt = store.salt(unit);
         let bytes = store.read(unit, key)?;
         let read = || -> Read<HashMap<String, (Vec<u8>, Hit)>> {
             let (stamp, deps, body) = open(&bytes, key, salt)?;
@@ -380,13 +380,14 @@ impl Elaborator {
     #[doc(hidden)]
     pub fn equations_entry_forged(
         &self,
+        unit: &str,
         bytes: &[u8],
         from: &Key,
         to: &Key,
         rename: impl Fn(&str) -> String,
     ) -> Option<Vec<u8>> {
         let store = self.options.check_cache.as_ref()?;
-        let salt = store.salt();
+        let salt = store.salt(unit);
         let (_, _, body) = open(bytes, from, salt).ok()?;
         let mut r = Reader::new(body);
         let mut segments = Vec::new();

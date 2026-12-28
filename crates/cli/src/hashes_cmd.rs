@@ -27,7 +27,7 @@ const PRELUDE: &str = "prelude";
 const MOST_THREADS: usize = 2;
 
 pub(super) fn hashes(targets: &[String], with: With, cache_dir: Option<PathBuf>) -> ExitCode {
-    let cache = cache_dir.unwrap_or_else(|| PathBuf::from(".stitchwort/cache"));
+    let cache = super::dev_cache_dir(cache_dir);
     // Not `check`'s own folder: see `Library::Cache`.
     let library = Library::Cache(cache.join("hashes"));
     let (mut examples, mut good) = (Vec::new(), true);

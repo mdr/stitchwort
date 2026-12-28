@@ -101,6 +101,7 @@ mod library;
 mod library_needs;
 #[cfg(test)]
 mod library_tests;
+pub mod library_wait;
 mod lift;
 pub mod lint;
 mod lint_arbitrary_fuel;

@@ -424,13 +424,42 @@ Results are cached in `.stitchwort/cache` in the **project folder**,
 whatever directory the command runs from. When Stitchwort creates
 `.stitchwort/`, it writes `.stitchwort/.gitignore` containing `*`, so you
 don't edit your own `.gitignore`. File mode keeps today's location: under
-the working directory. `--cache-dir` overrides both.
+the working directory. The checked standard library isn't in it, since it is the
+same for every folder (below). `--cache-dir` names one folder for all of it,
+the library included.
 
-The editor keeps a shared library cache at `$XDG_CACHE_HOME/stitchwort/lone`
-(or `~/.cache/stitchwort/lone`) for files outside a project and outside any
-folder with its own cache: checking one, searching from it, completion after a
-dot, the context, and the edits that need a check. It holds the library's
-entries only.
+### The library's cache
+
+The first command that needs a part of the standard library checks it from
+source: a second or two for a small program, and up to a few minutes for all of
+it. What it finds is kept in **your cache folder**,
+`$XDG_CACHE_HOME/stitchwort/library` (or `~/.cache/stitchwort/library`), for
+every command, project and loose file, so a new folder starts with the library
+checked. The editor keeps its own there, which also say what is where in each
+file, so opening a file for the first time checks what it needs once more. A
+command that has to check library files says so after 3 seconds, and after ten
+how far it is:
+
+```
+note: 57 of the 109 standard library files this needs are ready
+```
+
+- **Stopping it loses nothing.** Each file is kept as soon as it is checked, and
+  the next command goes on from there.
+- **What counts as the same library.** An entry is used only by the build of
+  `stitchwort` that made it, for a library file with the same text whose own
+  library files have the same texts. Another version of Stitchwort, or another
+  copy of the library (`--std-dir`), has entries of its own beside them.
+- **How large it gets.** There is a folder for each build and library, of up to
+  about 200 MB. When a command makes a new one, only the ten most recently used
+  stay, and any that a running command or editor uses.
+- **Clearing it.** Delete the folder: the next command checks what it needs
+  again. `--no-cache` neither reads nor writes it. `--no-project-cache` checks
+  the project afresh and still has the library from it.
+- **Without it.** If there is no home folder, or the cache folder can't be
+  written to, the library is kept in the project's `.stitchwort/cache` with the
+  rest, and nothing is said. `STITCHWORT_LIBRARY_CACHE` names another folder;
+  `0` keeps the library with each project.
 
 ## Errors you may see
 

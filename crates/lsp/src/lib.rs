@@ -303,7 +303,6 @@ impl Growing {
                 stack: options.stack,
                 make_session: Arc::new(move || library_session(&server)),
                 make_store: Arc::new(move || Rc::new(CheckCache::at(&cache))),
-                tell: |_, _| {},
             };
             self.fill = Some(BackgroundFill::start(files, &help));
         }
@@ -867,13 +866,16 @@ pub fn serve_from(
 
     held::install();
 
-    // The library's name index comes from the first workspace folder's
-    // cache, when it has one, before any session asks for it. The index is
+    // The library's name index comes from the user's library cache, or
+    // failing that the first workspace folder's cache, when it has one, before
+    // any session asks for it. The index is
     // keyed by the library's text and made once per process, and the
     // library is read once at start (above), so nothing it names can go
     // stale while the server runs. The core comes from the same cache, on
     // an exact match only (SW-4814).
-    if let Some(cache) = workspace_folder(&params).and_then(|dir| source.file_cache(&dir)) {
+    let shared = stitchwort_driver::library_cache::shared_folder();
+    let workspace = || workspace_folder(&params).and_then(|dir| source.file_cache(&dir));
+    if let Some(cache) = shared.or_else(workspace) {
         stitchwort_driver::check_cache::use_std_index_cache(&cache);
         stitchwort_driver::check_cache::use_core_cache(&cache, false);
     }
@@ -4289,13 +4291,14 @@ impl Store for RecordedFrom {
         self.recorder.compiler()
     }
 
-    fn salt(&self) -> [u8; 16] {
-        self.recorder.salt()
+    fn salt(&self, unit: &str) -> [u8; 16] {
+        self.recorder.salt(unit)
     }
 
     fn read(&self, unit: &str, key: &Key) -> Option<Vec<u8>> {
         let entry = self.entries.read(unit, key)?;
-        let entry = stitchwort_elab::cache::reseal(&entry, key, self.entries.salt(), self.salt())?;
+        let entry =
+            stitchwort_elab::cache::reseal(&entry, key, self.entries.salt(unit), self.salt(unit))?;
         self.recorder.write(unit, key, &entry);
         Some(entry)
     }
@@ -4467,8 +4470,8 @@ impl Store for GatedCache {
     fn read_others(&self, unit: &str, key: &Key) -> Vec<Vec<u8>> {
         self.inner.read_others(unit, key)
     }
-    fn salt(&self) -> [u8; 16] {
-        self.inner.salt()
+    fn salt(&self, unit: &str) -> [u8; 16] {
+        self.inner.salt(unit)
     }
     fn read(&self, unit: &str, key: &Key) -> Option<Vec<u8>> {
         let found = self.inner.read(unit, key);

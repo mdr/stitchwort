@@ -196,8 +196,8 @@ impl Store for Interfaces {
     fn kernel(&self) -> &str {
         self.inner.kernel()
     }
-    fn salt(&self) -> [u8; 16] {
-        self.inner.salt()
+    fn salt(&self, unit: &str) -> [u8; 16] {
+        self.inner.salt(unit)
     }
     fn read(&self, unit: &str, key: &Key) -> Option<Vec<u8>> {
         self.inner.read(unit, key)

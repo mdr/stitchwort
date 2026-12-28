@@ -396,7 +396,7 @@ impl Inputs {
     fn key(&self, store: &dyn Store) -> Key {
         let mut h = blake3::Hasher::new();
         h.update(&self.digest);
-        h.update(&store.salt());
+        h.update(&store.salt(&self.unit));
         h.update(store.compiler().as_bytes());
         *h.finalize().as_bytes()
     }
@@ -1113,8 +1113,8 @@ impl Store for WorkerStore {
         self.claims.kernel()
     }
 
-    fn salt(&self) -> [u8; 16] {
-        self.claims.salt()
+    fn salt(&self, unit: &str) -> [u8; 16] {
+        self.claims.salt(unit)
     }
 
     fn read(&self, unit: &str, key: &Key) -> Option<Vec<u8>> {

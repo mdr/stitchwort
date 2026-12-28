@@ -341,6 +341,11 @@ impl LibraryIndex {
             .clone()
     }
 
+    /// [`LibraryIndex::standard`], if it has been asked for and could be made.
+    pub(crate) fn already_read() -> Option<Arc<LibraryIndex>> {
+        STANDARD.get()?.clone().ok()
+    }
+
     /// Tells `marks` which marks the library's interfaces declare. Only a
     /// file that writes `@[mark` is parsed for it.
     pub(crate) fn declare_marks(&self) {
@@ -2352,6 +2357,7 @@ impl Elaborator {
         let order = index
             .load_order(needs, &|f| lib.state[f] == LoadState::Loaded)
             .map_err(|cycle| vec![file_cycle(index.cycle_message(&cycle))])?;
+        crate::library_wait::needs(&order);
         for f in order {
             // Between files, so that a host that stops (the server closing)
             // isn't kept waiting for the rest of a cold library; the file
@@ -2364,6 +2370,7 @@ impl Elaborator {
                 )]);
             }
             self.load_library_file(f)?;
+            crate::library_wait::ready(f);
         }
         Ok(())
     }
@@ -2754,6 +2761,7 @@ impl Elaborator {
             let path = format!("std/{}", file.path);
             return Err(vec![self.hold(&path)]);
         }
+        crate::library_wait::from_source();
         let before = cached.as_ref().map(|_| self.cache_before());
         let lib = self
             .session

@@ -36,6 +36,9 @@
 //!   share a project folder, hence the grace period),
 //!   except each unit's newest entry, which a later build may carry over.
 //!
+//! The library's entries may be in a folder that every project shares
+//! instead ([`crate::library_cache`]), as the command line's are.
+//!
 //! The elaborator encodes, checks and replays entries; this only stores
 //! them.
 
@@ -47,6 +50,7 @@ use std::time::{Duration, SystemTime};
 use stitchwort_elab::cache::{Key, Store};
 
 use crate::driver::{FINGERPRINT, KERNEL_FINGERPRINT};
+use crate::library_cache::{self, SharedLibrary};
 
 /// How long entries of other builds are kept.
 pub(crate) const GRACE: Duration = Duration::from_secs(24 * 60 * 60);
@@ -101,13 +105,34 @@ pub struct CheckCache {
     /// gave one.
     installed: Option<std::sync::Arc<LibraryBundle>>,
     use_installed: bool,
+    /// Where the library's entries are, if not in `dir`: the folder that
+    /// every project shares ([`crate::library_cache`]).
+    library: Option<SharedLibrary>,
 }
 
 impl CheckCache {
     /// The check cache in the cache directory `cache_dir` (its `check/`
-    /// folder, made if needed).
+    /// folder, made if needed), with the library's entries in the user's
+    /// folder if this process shares them ([`library_cache::use_user_folder`]).
     pub fn at(cache_dir: &Path) -> CheckCache {
-        Self::with_grace(cache_dir, CHECK_GRACE)
+        let cache = Self::with_grace(cache_dir, CHECK_GRACE);
+        let Some(folder) = library_cache::shared_folder() else {
+            return cache;
+        };
+        let library = SharedLibrary::of_this_process(&folder, &cache.build);
+        cache.with_library(library)
+    }
+
+    /// This cache with the library's entries in `library`, not in its own
+    /// folder.
+    pub(crate) fn with_library(mut self, library: SharedLibrary) -> CheckCache {
+        self.library = Some(library);
+        self
+    }
+
+    /// The shared folder, if `unit`'s entries are kept there.
+    fn library_of(&self, unit: &str) -> Option<&SharedLibrary> {
+        self.library.as_ref().filter(|_| is_library_unit(unit))
     }
 
     /// [`CheckCache::at`], keeping other builds' entries for `grace` only:
@@ -141,6 +166,7 @@ impl CheckCache {
             other_builds_kept: OTHER_BUILDS_KEPT,
             installed: None,
             use_installed: true,
+            library: None,
         }
     }
 
@@ -176,7 +202,7 @@ impl CheckCache {
             None => return None,
         };
         let entry = bundle.entry(unit, key)?;
-        stitchwort_elab::cache::reseal(&entry, key, BUNDLE_SALT, self.salt)
+        stitchwort_elab::cache::reseal(&entry, key, BUNDLE_SALT, self.salt(unit))
     }
 
     fn file(&self, unit: &str, key: &Key) -> PathBuf {
@@ -362,6 +388,9 @@ impl Store for CheckCache {
     }
 
     fn read_others(&self, unit: &str, key: &Key) -> Vec<Vec<u8>> {
+        if let Some(library) = self.library_of(unit) {
+            return library.read_others(unit, key);
+        }
         let suffix = format!("{}-{}", escaped(unit), hex(key));
         let mut found: Vec<(SystemTime, PathBuf)> = self
             .others_named(&suffix)
@@ -379,30 +408,34 @@ impl Store for CheckCache {
             .collect()
     }
 
-    fn salt(&self) -> [u8; 16] {
-        self.salt
+    fn salt(&self, unit: &str) -> [u8; 16] {
+        (self.library_of(unit)).map_or(self.salt, SharedLibrary::salt)
     }
 
     fn read(&self, unit: &str, key: &Key) -> Option<Vec<u8>> {
-        let path = self.file(unit, key);
-        match std::fs::read(&path) {
-            Ok(bytes) => {
+        let library = self.library_of(unit);
+        let kept = match library {
+            Some(library) => library.read(unit, key),
+            None => {
+                let path = self.file(unit, key);
                 // A hit marks the entry used, so eviction (the newest three
                 // by time, `KEPT_PER_UNIT`) keeps what a check replayed.
-                touch(&path);
-                Some(bytes)
+                std::fs::read(&path).ok().inspect(|_| touch(&path))
             }
-            Err(_) => {
-                let installed = self.installed_entry(unit, key);
-                if installed.is_none() && unit.starts_with(LIBRARY_UNIT_PREFIX) {
-                    library_file_has_no_entry(&self.dir);
-                }
-                installed
-            }
+        };
+        let found = kept.or_else(|| self.installed_entry(unit, key));
+        if found.is_none() && unit.starts_with(LIBRARY_UNIT_PREFIX) {
+            let own = self.dir.parent().unwrap_or(&self.dir);
+            library_file_has_no_entry(library.map_or(own, SharedLibrary::root));
         }
+        found
     }
 
     fn write(&self, unit: &str, key: &Key, entry: &[u8]) {
+        if let Some(library) = self.library_of(unit) {
+            library.write(unit, key, entry);
+            return;
+        }
         let path = self.file(unit, key);
         if write_atomically(&self.dir, &path, entry).is_ok() {
             self.evict(unit, &path);
@@ -458,11 +491,19 @@ pub(crate) const LIBRARY_UNIT_PREFIX: &str = "std.";
 pub fn is_library_entry(name: &str) -> bool {
     (name.strip_prefix(FINGERPRINT))
         .and_then(|rest| rest.strip_prefix('-'))
-        .is_some_and(|unit| {
-            ["std.", "eqs.", "tix.", "core-"]
-                .iter()
-                .any(|kind| unit.starts_with(kind))
-        })
+        .and_then(|rest| Some(rest.rsplit_once('-')?.0))
+        .is_some_and(is_library_unit)
+}
+
+/// Whether `unit` is a library file, its equations or its types in the index
+/// of a search, or the core (`core`, `core+nav`): what depends on nothing of
+/// a project.
+pub(crate) fn is_library_unit(unit: &str) -> bool {
+    [LIBRARY_UNIT_PREFIX, "eqs.", "tix."]
+        .iter()
+        .any(|kind| unit.starts_with(kind))
+        || unit == "core"
+        || unit.starts_with("core+")
 }
 
 /// Puts this build's library entries of the cache folder `from` in the cache
@@ -539,14 +580,14 @@ pub fn on_library_misses(after: Duration, tell: fn(&Path)) {
     });
 }
 
-fn library_file_has_no_entry(check_dir: &Path) {
+fn library_file_has_no_entry(cache_dir: &Path) {
     let mut misses = LIBRARY_MISSES.lock().unwrap_or_else(|e| e.into_inner());
     let tell = (misses.as_mut())
         .filter(|m| !m.told)
         .and_then(|m| m.miss(std::time::Instant::now()).then_some(m.tell));
     drop(misses);
     if let Some(tell) = tell {
-        tell(check_dir.parent().unwrap_or(check_dir));
+        tell(cache_dir);
     }
 }
 
@@ -567,9 +608,12 @@ pub fn std_index_cache(cache_dir: &Path) -> stitchwort_elab::IndexCache {
 
 /// Makes this process read the library's name index from, and write it to,
 /// the cache directory `cache_dir`, if it hasn't made the index yet
-/// (`stitchwort_elab::use_index_cache`). Call it before the first session
-/// starts.
+/// (`stitchwort_elab::use_index_cache`), or the folder that this process
+/// shares the library in ([`library_cache::use_user_folder`]). Call it before
+/// the first session starts.
 pub fn use_std_index_cache(cache_dir: &Path) {
+    let shared = library_cache::shared_folder();
+    let cache_dir = shared.as_deref().unwrap_or(cache_dir);
     stitchwort_elab::use_index_cache(
         &std_index_dir(cache_dir),
         &stamp_names(FINGERPRINT, KERNEL_FINGERPRINT).0,
@@ -676,7 +720,7 @@ impl Store for MemoryStore {
         &self.0.kernel
     }
 
-    fn salt(&self) -> [u8; 16] {
+    fn salt(&self, _unit: &str) -> [u8; 16] {
         self.0.salt
     }
 
@@ -813,8 +857,8 @@ impl Store for ClaimStore {
         self.inner.kernel()
     }
 
-    fn salt(&self) -> [u8; 16] {
-        self.inner.salt()
+    fn salt(&self, unit: &str) -> [u8; 16] {
+        self.inner.salt(unit)
     }
 
     fn read_others(&self, unit: &str, key: &Key) -> Vec<Vec<u8>> {
@@ -879,7 +923,7 @@ impl Store for ClaimStore {
 static TEMP_FILE: AtomicU64 = AtomicU64::new(0);
 
 /// Writes `bytes` to `path` in `dir` by way of a temporary file there.
-fn write_atomically(dir: &Path, path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+pub(crate) fn write_atomically(dir: &Path, path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     write_and_place(dir, bytes, |temp| std::fs::rename(temp, path))
 }
 
@@ -917,7 +961,7 @@ fn entry_unit(name: &str) -> Option<&str> {
 /// Marks the entry at `path` as used now, for eviction's order: best
 /// effort, since a store that can't be written just means a miss next
 /// time.
-fn touch(path: &Path) {
+pub(crate) fn touch(path: &Path) {
     let Ok(file) = std::fs::OpenOptions::new().write(true).open(path) else {
         return;
     };
@@ -929,7 +973,7 @@ fn touch(path: &Path) {
 /// as `%XX`, so a unit is one file whatever it is called, and no unit's
 /// prefix is another's. The escape is reversible; `+`, which a navigation
 /// tag adds, stays as it is.
-fn escaped(unit: &str) -> String {
+pub(crate) fn escaped(unit: &str) -> String {
     let mut out = String::with_capacity(unit.len());
     for b in unit.bytes() {
         if b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'+') {
@@ -941,7 +985,7 @@ fn escaped(unit: &str) -> String {
     out
 }
 
-fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
@@ -950,7 +994,7 @@ const HEADER: &str = "stitchwort check cache\nsalt ";
 /// The salt in `dir`'s header, making the header if there isn't one. If it
 /// can't be written, a new salt for this run only (its entries can't be
 /// read by a later run, which is just a miss).
-fn salt(dir: &Path) -> [u8; 16] {
+pub(crate) fn salt(dir: &Path) -> [u8; 16] {
     let header = dir.join("header");
     let read = || -> Option<[u8; 16]> {
         let text = std::fs::read_to_string(&header).ok()?;
@@ -1553,7 +1597,7 @@ impl Store for BundleStore {
         &self.0.compiler
     }
 
-    fn salt(&self) -> [u8; 16] {
+    fn salt(&self, _unit: &str) -> [u8; 16] {
         BUNDLE_SALT
     }
 
@@ -1782,7 +1826,7 @@ impl Store for LayeredStore {
         &self.bundle.compiler
     }
 
-    fn salt(&self) -> [u8; 16] {
+    fn salt(&self, _unit: &str) -> [u8; 16] {
         BUNDLE_SALT
     }
 
@@ -1887,7 +1931,7 @@ impl Store for BundleRecorder {
         &self.compiler
     }
 
-    fn salt(&self) -> [u8; 16] {
+    fn salt(&self, _unit: &str) -> [u8; 16] {
         BUNDLE_SALT
     }
 
@@ -1931,8 +1975,8 @@ impl Store for LibraryOnly {
     fn kernel(&self) -> &str {
         self.0.kernel()
     }
-    fn salt(&self) -> [u8; 16] {
-        self.0.salt()
+    fn salt(&self, unit: &str) -> [u8; 16] {
+        self.0.salt(unit)
     }
     fn keeps(&self, unit: &str) -> bool {
         unit.starts_with("std.") || unit.starts_with("eqs.std.")
@@ -1969,12 +2013,12 @@ mod tests {
             let salts: Vec<_> = std::thread::scope(|s| {
                 let open = || {
                     together.wait();
-                    CheckCache::at(&dir).salt()
+                    CheckCache::at(&dir).salt("std.List.Sort")
                 };
                 let threads: Vec<_> = (0..4).map(|_| s.spawn(open)).collect();
                 threads.into_iter().map(|t| t.join().unwrap()).collect()
             });
-            let kept = CheckCache::at(&dir).salt();
+            let kept = CheckCache::at(&dir).salt("std.List.Sort");
             assert!(salts.iter().all(|s| *s == kept), "{salts:?}, then {kept:?}");
         }
         let _ = std::fs::remove_dir_all(&dir);
@@ -2003,7 +2047,7 @@ mod tests {
             Some(&b"entry"[..])
         );
         assert_eq!(store.read("std.List.Sort+nav+ty", &[3; 32]), None);
-        assert_eq!(store.salt(), recorder.salt());
+        assert_eq!(store.salt("std.List.Sort"), recorder.salt("std.List.Sort"));
         assert_eq!(store.compiler(), recorder.compiler());
 
         // Another build's bundle isn't read at all, and nor are bytes cut
@@ -2109,7 +2153,7 @@ mod tests {
         for _ in 0..2 {
             share_library_entries(&from, &to).unwrap();
             let shared = CheckCache::at(&to);
-            assert_eq!(shared.salt(), store.salt());
+            assert_eq!(shared.salt("std.List.Sort"), store.salt("std.List.Sort"));
             for unit in library {
                 assert_eq!(
                     shared.read(unit, &[1; 32]).as_deref(),
@@ -2319,7 +2363,7 @@ mod tests {
         recorder.write("std.List.Sort+nav+ty", &[1; 32], b"entry");
         let bundle = std::sync::Arc::new(recorder.finish(Default::default()));
         let store = LayeredStore::new(bundle);
-        assert_eq!(store.salt(), recorder.salt());
+        assert_eq!(store.salt("std.List.Sort"), recorder.salt("std.List.Sort"));
         assert_eq!(store.compiler(), recorder.compiler());
         assert_eq!(
             store.read("std.List.Sort+nav+ty", &[1; 32]).as_deref(),
