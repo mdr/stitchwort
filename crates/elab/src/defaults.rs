@@ -840,7 +840,10 @@ pub(crate) fn of_head(cx: &Ctx, head: &Term) -> Option<HeadDefaults> {
                 prefix: 0,
                 header: table.header,
                 defaulted: table.params.iter().map(Option::is_some).collect(),
-                name: crate::scope::display(cx.g().def(*id).name()).to_string(),
+                name: (cx.e.decl.recursion.as_ref())
+                    .and_then(|rec| rec.member(*id))
+                    .unwrap_or_else(|| crate::scope::display(cx.g().def(*id).name()))
+                    .to_string(),
             })
         }
         Term::Meta(m) => local_of(cx, LocalHead::Meta(*m), args.len()),
@@ -892,6 +895,11 @@ fn internal() -> Diagnostic {
 fn resolve(cx: &Ctx, r: DefaultRef) -> Result<(Term, Vec<(usize, Icit)>)> {
     match r.of {
         DefaultsOf::Def(id) => {
+            if let Some(rec) = &cx.e.decl.recursion
+                && rec.requests.contains(&id)
+            {
+                rec.may_leave_out.set(true);
+            }
             let g = cx.g();
             let table = cx.e.tables.param_defaults.get(&id);
             let found = table

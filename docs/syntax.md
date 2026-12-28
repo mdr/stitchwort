@@ -2842,7 +2842,9 @@ def loop: Nat -> {Partial} Nat
 - Inside its definition, a partial recursive function as a value can't be
   passed to a helper with a fixed row (`E-PARTIAL-CALLBACK`) or returned
   (`E-PARTIAL-ESCAPE`); its type parameters come first and every recursive
-  call passes them on unchanged (`E-PARTIAL-NONUNIFORM`).
+  call passes them on unchanged (`E-PARTIAL-NONUNIFORM`). A recursive call
+  may leave out an argument with a default value, as any call may
+  (`examples/accept/partial-recursive-default.sw`).
 - Only `stitchwort run` (on either runtime, or with `--js`), an executable from `stitchwort build`, `stitchwort test` and the playground run
   partial code. A test may call partial code, with nothing extra to write: it's a runtime check, and `stitchwort test` runs it as `stitchwort run` runs a partial `main`, with no tick limit, so a test that never finishes is a bug for whoever ran it to stop (D1183);
   the checker never does.
