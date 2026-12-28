@@ -33,7 +33,9 @@
 //! and then proved from the facts in scope where that's quick: `d ≠ 0` from
 //! a fact `Succ k ≤ d`, `Nat.toInt d ≠ 0` from `d ≠ 0`, and, in a module that
 //! loads `arithmetic`'s library, an arithmetic goal by `arithmetic` within a small
-//! budget (`from_facts`). Last, the parts of the facts in scope are facts
+//! budget (`from_facts`; where the module writes no `arithmetic` itself, and
+//! for a goal with an `if` in it, only in the second check of what fails
+//! without, `by_arithmetic_further`). Last, the parts of the facts in scope are facts
 //! too, each as in 1 or as `Succ k ≤ d` (`from_hypothesis_parts`): the
 //! sides of a conjunction (`h: b ≠ 0 ∧ c ≠ 0`, or the proof an `if b != 0
 //! && c != 0` gives its branch), and what a test fact reads as
@@ -113,13 +115,16 @@ use stitchwort_core::globals::State;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{Head, conv, force, force_solved, is_folded, unfold_folded};
 use stitchwort_core::{DataId, DefId, Ev, Icit, Name, ProofMark, ResourceError, Term, Value};
+use stitchwort_syntax::ast::Expr;
 use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::check::{Ctx, builtin_ctor, builtin_data, builtin_def};
 use crate::false_part::Step;
 use crate::further::Check;
 use crate::interfaces::{self, Attempt};
+use crate::module::Phase;
 use crate::reads::Ask;
+use crate::state::AutoArithmetic;
 use crate::{Elaborator, Global};
 
 type Result<T> = std::result::Result<T, Diagnostic>;
@@ -1043,6 +1048,7 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
     let range = crate::omega::is_range_member(cx, &asked)?;
     let long_range = crate::omega::long_range(cx, &asked)?;
     if long_range.is_some()
+        && cx.e.arithmetic_for_auto() == AutoArithmetic::Yes
         && let Some(proof) = from_bounds(cx, &asked, RANGE_STEPS)?
     {
         return Ok(proof);
@@ -1118,10 +1124,8 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
             if let Some(proof) = same_propositions(cx, &goal)? {
                 return Ok(proof);
             }
-            if (range || left.range)
-                && long_range.is_none()
-                && let Some(proof) = from_bounds_further(cx, &asked)?
-            {
+            let tried = range && long_range.is_some();
+            if let Some(proof) = by_arithmetic_further(cx, &asked, range || left.range, tried)? {
                 return Ok(proof);
             }
             if false_as_written {
@@ -1219,6 +1223,13 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
             if let Some(field) = for_field {
                 error = error.with_note(format!(
                     "it is for the proof field `{field}`, which was left out"
+                ));
+            }
+            if depth == 0 && lacks_arithmetic(cx, &goal, range)? {
+                error = error.with_note(format!(
+                    "`auto` does no arithmetic in this file, as nothing in it uses `arithmetic`: \
+                     if this follows from the facts by arithmetic, prove it first, `let ok: \
+                     {shown} := arithmetic`"
                 ));
             }
             // What the goal computes to, where that isn't how it is shown
@@ -2323,19 +2334,29 @@ fn from_facts(cx: &mut Ctx, goal: &Value, left: &mut crate::omega::Left) -> Resu
     if let Some(proof) = size_from_member(cx, goal, &members)? {
         return Ok(Some(proof));
     }
-    if !cx.e.arithmetic_for_auto() {
+    if cx.e.arithmetic_for_auto() != AutoArithmetic::Yes {
         return Ok(None);
     }
     if let Some(proof) = crate::omega::prove_for_auto(cx, goal, cx.span, Vec::new(), false, left)? {
         return Ok(Some(proof));
     }
+    from_member_sizes(cx, goal, &members, left)
+}
+
+/// `goal` by `arithmetic` with what the memberships `members` say about sizes.
+fn from_member_sizes(
+    cx: &mut Ctx,
+    goal: &Value,
+    members: &[(DataId, Term, Value)],
+    left: &mut crate::omega::Left,
+) -> Result<Option<Term>> {
     if members.is_empty() {
         return Ok(None);
     }
-    if let Some(proof) = from_sizes(cx, goal, &members, false, left)? {
+    if let Some(proof) = from_sizes(cx, goal, members, false, left)? {
         return Ok(Some(proof));
     }
-    from_sizes(cx, goal, &members, true, left)
+    from_sizes(cx, goal, members, true, left)
 }
 
 /// The most steps that `arithmetic` may take for `auto` where it reads ranges.
@@ -2344,7 +2365,7 @@ const RANGE_STEPS: u64 = 2_000_000;
 /// `goal`, as written, by `arithmetic` where it reads a membership in a range
 /// as its bounds, and what isn't in one too, within `steps`.
 fn from_bounds(cx: &mut Ctx, goal: &Value, steps: u64) -> Result<Option<Term>> {
-    if !cx.e.arithmetic_for_auto() || interfaces::has_unsolved(cx, goal)? {
+    if interfaces::has_unsolved(cx, goal)? {
         return Ok(None);
     }
     let snapshot = crate::undo::Snapshot::take(cx);
@@ -2359,11 +2380,34 @@ fn from_bounds(cx: &mut Ctx, goal: &Value, steps: u64) -> Result<Option<Term>> {
     })
 }
 
-/// [`from_bounds`] where the rest of the search failed, in the second check of
-/// a body or a statement ([`crate::further`]): the first only notes that
-/// there is more to try.
-fn from_bounds_further(cx: &mut Ctx, goal: &Value) -> Result<Option<Term>> {
-    if !cx.e.arithmetic_for_auto() {
+/// `goal`, as written, by `arithmetic` where the rest of the search failed, in
+/// the second check of a body or a statement ([`crate::further`]): the first
+/// only notes that there is more to try. That is:
+/// - a goal or a fact about a range (`range`) by its bounds, unless `tried`;
+/// - any goal of `arithmetic`'s, where its library is loaded but the module
+///   writes nothing that uses it ([`AutoArithmetic::Further`]);
+/// - a goal with an `if` in it, `(if b then 5 else 80) ∈ 0 ..< 100`, by the
+///   cases of its test.
+#[inline(never)]
+fn by_arithmetic_further(
+    cx: &mut Ctx,
+    goal: &Value,
+    range: bool,
+    tried: bool,
+) -> Result<Option<Term>> {
+    let further = match cx.e.arithmetic_for_auto() {
+        AutoArithmetic::No => return Ok(None),
+        AutoArithmetic::Further => crate::omega::tries_for_auto(cx, goal, cx.span)?,
+        AutoArithmetic::Yes => false,
+    };
+    let bounds = further || range && !tried;
+    // `cases` splits the test itself, and its `match` is made a definition,
+    // which only a body can have.
+    let splits = cx.cases.is_none()
+        && cx.e.unit.module.phase == Phase::Body
+        && holds_open_if(cx, goal)?
+        && crate::omega::tries_for_auto(cx, goal, cx.span)?;
+    if !bounds && !splits {
         return Ok(None);
     }
     let (at, total) = (cx.span, crate::known_arms::steps(cx.e));
@@ -2371,10 +2415,109 @@ fn from_bounds_further(cx: &mut Ctx, goal: &Value) -> Result<Option<Term>> {
         return Ok(None);
     };
     let before = cx.g().machine.budget.total_work();
-    let found = from_bounds(cx, goal, steps)?;
+    let mut found = None;
+    if bounds {
+        found = from_bounds(cx, goal, steps)?;
+    }
+    if found.is_none() && further {
+        let members = list_members(cx)?;
+        found = from_member_sizes(cx, goal, &members, &mut crate::omega::Left::default())?;
+    }
+    if found.is_none() && splits {
+        let took = cx.g().machine.budget.total_work() - before;
+        found = by_cases_of_ifs(cx, goal, steps.saturating_sub(took))?;
+    }
     let took = cx.g().machine.budget.total_work() - before;
     (cx.e.decl.further).tried(at, found.is_some(), took);
     Ok(found)
+}
+
+/// Whether `goal`, a comparison of numbers or a membership in a range
+/// (`range`), may be stuck only for want of `arithmetic`'s library: it isn't
+/// loaded, and a comparison in scope is about a variable of the goal's.
+fn lacks_arithmetic(cx: &Ctx, goal: &Value, range: bool) -> Result<bool> {
+    if cx.e.arithmetic_for_auto() != AutoArithmetic::No {
+        return Ok(false);
+    }
+    let g = cx.g();
+    let compares = |v: &Value| -> Result<bool> {
+        let Value::Eq(_, l, _) = force(&g, v.clone())? else {
+            return Ok(false);
+        };
+        let registry = g.env.registry();
+        Ok(
+            matches!(force(&g, (*l).clone())?, Value::Neutral(Head::Def(id), _)
+            if [Builtin::Leq, Builtin::IntLeq, Builtin::IntLess]
+                .iter()
+                .any(|&b| registry.is_def(b, id))),
+        )
+    };
+    if !range && !compares(goal)? {
+        return Ok(false);
+    }
+    let goal = cx.quote_folded(goal)?;
+    for level in 0..cx.level() {
+        if compares(&cx.types[level])? {
+            let fact = cx.quote_folded(&cx.types[level])?;
+            if (0..cx.level()).any(|x| goal.mentions(x) && fact.mentions(x)) {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
+/// Whether `goal`, as written, has an `if` in it, outside every binder, whose
+/// test isn't known.
+fn holds_open_if(cx: &Ctx, goal: &Value) -> Result<bool> {
+    let g = cx.g();
+    let ite = builtin_def(cx, Builtin::IfThenElse)?;
+    let decided = builtin_def(cx, Builtin::ElimDec)?;
+    let helper = crate::carry::elim_helper(&g);
+    let written = cx.quote_folded(goal)?;
+    Ok(written.subterms().any(|(t, under)| {
+        under == 0
+            && matches!(t.spine().0.strip_loc(),
+                Term::Def(id) if *id == ite || *id == decided || Some(*id) == helper)
+    }))
+}
+
+/// `goal` as `cases then arithmetic` proves it, or the bounds of the range that
+/// it is about, within `steps`.
+fn by_cases_of_ifs(cx: &mut Ctx, goal: &Value, steps: u64) -> Result<Option<Term>> {
+    if interfaces::has_unsolved(cx, goal)? {
+        return Ok(None);
+    }
+    let span = cx.span;
+    let proof = Expr::Cases {
+        targets: Vec::new(),
+        body: Some(Box::new(Expr::Omega {
+            facts: Vec::new(),
+            span,
+        })),
+        span,
+    };
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let errors = cx.e.attempt.branch_errors.borrow().len();
+    let warnings = cx.e.attempt.lambda_warnings.borrow().len();
+    let tried = crate::omega::within_try(cx, crate::omega::try_limits(steps), |cx| {
+        let cases = |cx: &mut Ctx, goal: &Value| {
+            crate::undo::attempt(cx, |cx| crate::check::check(cx, &proof, goal))
+        };
+        if crate::omega::is_range_member(cx, goal)? {
+            return crate::omega::prove_by_bounds(cx, goal, span, cases);
+        }
+        cases(cx, goal)
+    });
+    if !matches!(tried, Some(Ok(Some(_)))) {
+        (cx.e.attempt.branch_errors.borrow_mut()).truncate(errors);
+        (cx.e.attempt.lambda_warnings.borrow_mut()).truncate(warnings);
+    }
+    tried.unwrap_or_else(|| {
+        snapshot.restore(cx);
+        cx.e.decl.further.ran_out();
+        Ok(None)
+    })
 }
 
 /// A decision of a membership in a long range, or of its negation, by the test

@@ -238,8 +238,9 @@ pub(super) fn field_order_test(cx: &Ctx, lib: &Lib, l: &Value) -> Result<Option<
 
 /// `prove`, and if it fails having met something [`Further`] is about, once
 /// more with that read, in the second check of a body or a statement
-/// ([`crate::further`]): the first only notes `at`. The second failure is the
-/// one reported, so its model is of numbers the facts about the values allow.
+/// ([`crate::further`]): the first only notes `at`, unless it met a long range
+/// ([`Lib::long_range_unread`]). The second failure is the one reported, so its
+/// model is of numbers the facts about the values allow.
 pub(super) fn reading_further(
     cx: &mut Ctx,
     lib: &Lib,
@@ -251,9 +252,14 @@ pub(super) fn reading_further(
         Err(e) if !crate::undo::fatal(&e) && lib.further.get() == Further::Met => e,
         settled => return settled,
     };
+    let at_once = lib.long_range_unread.get();
     let total = crate::known_arms::steps(cx.e);
-    let Some(work) = (cx.e.decl.further).allowed(at, total, HINT_TRY.work) else {
-        return Err(first);
+    let work = match at_once {
+        true => HINT_TRY.work,
+        false => match (cx.e.decl.further).allowed(at, total, HINT_TRY.work) {
+            Some(work) => work,
+            None => return Err(first),
+        },
     };
     let before = cx.g().machine.budget.total_work();
     lib.further.set(Further::Read);
@@ -263,6 +269,9 @@ pub(super) fn reading_further(
     });
     let took = cx.g().machine.budget.total_work() - before;
     let found = matches!(tried, Some(Ok(_)));
+    if at_once {
+        return tried.unwrap_or(Err(first));
+    }
     (cx.e.decl.further).tried(at, found, took);
     match tried {
         Some(Err(_)) => (cx.e.decl.further).says_more(at),

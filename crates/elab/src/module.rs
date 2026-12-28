@@ -682,7 +682,7 @@ impl Elaborator {
             }
         }
         // Until set below, after the loads: not the last module's.
-        self.unit.omega_for_auto = false;
+        self.unit.omega_for_auto = Default::default();
         self.scope.clear_imports();
         if !std::mem::take(&mut self.unit.skip_navigation_walk) {
             self.walk_for_navigation(&files.iter().map(|f| f.module).collect::<Vec<_>>());
@@ -764,7 +764,7 @@ impl Elaborator {
     fn module_order(&mut self, namespace: Option<&str>, planned: &mut Planned) -> usize {
         self.capture_after_needs();
         // After the loads: each library file loaded sets its own.
-        self.unit.omega_for_auto = self.needs_reach_omega(&planned.needs);
+        self.unit.omega_for_auto = self.arithmetic_reached(&planned.needs);
         // Readings order the library too, so a library use of a test is
         // checked after the test's reading wherever it is written.
         self.reading_edges();

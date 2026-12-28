@@ -3074,6 +3074,13 @@ fn node_choice(
     if run.or_first
         && let Some(level) = case_phase(&g, "or hypothesis", || or_hypothesis(cx, run, goal))?
     {
+        // A long range isn't taken number by number, which would be out of
+        // cases before the end, while its value is still to be split.
+        if crate::omega::is_long_disjunction(cx, &cx.types[level])?
+            && let Some(atom) = find_in_range(cx, run)?
+        {
+            return Ok(Choice::On(Box::new(atom)));
+        }
         return Ok(Choice::Or(level));
     }
     if run.body.is_some()
@@ -3131,6 +3138,10 @@ fn node_choice(
     // Only a case that would otherwise be open or a fallback gets here, so
     // a proof `cases` gave before keeps its term.
     if let Some(atom) = last_resort {
+        return Ok(Choice::On(Box::new(atom)));
+    }
+    // Before the fallback, whose split says nothing of such a value.
+    if let Some(atom) = range_split(cx, run)? {
         return Ok(Choice::On(Box::new(atom)));
     }
     // The fallback (docs/proposals/decide.md §6.1.3): the goal isn't stuck
@@ -3254,10 +3265,44 @@ fn find_split(cx: &Ctx, run: &Run, goal: &Value) -> Result<FoundSplit> {
     ))
 }
 
+/// What a value that a fact has in a long range waits for: `(if n < 1 then 1
+/// else n) ∈ 1 ..< 700` computes to one equation for each number, and is split
+/// as one of them would be.
+#[inline(never)]
+fn find_in_range(cx: &Ctx, run: &Run) -> Result<Option<Atom>> {
+    Finder::new(cx, run).in_range()
+}
+
+/// [`find_in_range`], only in the second check of what fails without
+/// ([`crate::further`]): what `cases` proves by its fallback keeps its proof.
+fn range_split(cx: &Ctx, run: &Run) -> Result<Option<Atom>> {
+    let Some(atom) = find_in_range(cx, run)? else {
+        return Ok(None);
+    };
+    let further = &cx.e.decl.further;
+    if (further.allowed(run.span, crate::known_arms::steps(cx.e), 0)).is_none() {
+        return Ok(None);
+    }
+    further.tried(run.span, true, 0);
+    Ok(Some(atom))
+}
+
 /// [`Finder::under_split`], out of line for [`node`].
 #[inline(never)]
 fn find_under_split(cx: &Ctx, run: &Run) -> Result<Option<Atom>> {
     Finder::new(cx, run).under_split()
+}
+
+/// The note on a goal that [`decide_case`] found false.
+fn false_note(cx: &Ctx, run: &Run, goal: &Value) -> Result<String> {
+    let member = crate::omega::in_range(cx, goal, run.span, true)?;
+    Ok(match member.filter(|member| member.holds == Some(false)) {
+        Some(member) => format!(
+            "the value is `{}` in this case, which isn't in `{}`",
+            member.value, member.range
+        ),
+        None => "the goal's decision procedure says it is false".to_string(),
+    })
 }
 
 /// The error for a case [`node`] couldn't close or split, out of line.
@@ -3272,9 +3317,7 @@ fn open_error(
 ) -> Result<Diagnostic> {
     let error = open_case(cx, run, goal, stuck, failed_body);
     Ok(match decided {
-        Decided::No if !visibly_false(cx, goal)? => {
-            error.with_note("the goal's decision procedure says it is false")
-        }
+        Decided::No if !visibly_false(cx, goal)? => error.with_note(false_note(cx, run, goal)?),
         _ => error,
     })
 }
@@ -3711,9 +3754,7 @@ fn named_rest(
     }
     let error = open_case(cx, run, goal, None, failed_body);
     Err(match decided {
-        Decided::No if !visibly_false(cx, goal)? => {
-            error.with_note("the goal's decision procedure says it is false")
-        }
+        Decided::No if !visibly_false(cx, goal)? => error.with_note(false_note(cx, run, goal)?),
         _ => error,
     })
 }
@@ -3762,6 +3803,14 @@ fn too_large_here(cx: &Ctx, run: &Run) -> Diagnostic {
 fn decide_case(cx: &mut Ctx, run: &Run, goal: &Value) -> Result<Decided> {
     if run.manner.large && too_large_to_split(cx, run, goal, LARGE_NODES)? {
         return Ok(Decided::Unknown);
+    }
+    // One that holds is `arithmetic`'s, which has had the case by now.
+    if let Some(member) = crate::omega::in_range(cx, goal, run.span, false)? {
+        match member.holds {
+            Some(true) => {}
+            Some(false) => return Ok(Decided::No),
+            None => return Ok(Decided::Unknown),
+        }
     }
     run.deciding.set(true);
     let decided = by_decision(cx, goal);
@@ -7505,6 +7554,33 @@ impl<'a, 'e> Finder<'a, 'e> {
                 _ => false,
             };
             if waits && let Some(atom) = self.walk(&fact)? {
+                return Ok(Some(atom));
+            }
+        }
+        Ok(None)
+    }
+
+    /// What the value waits for that a fact, or a part of one, says is in a
+    /// long range.
+    fn in_range(&mut self) -> Result<Option<Atom>> {
+        let cx = self.cx;
+        let levels: Vec<usize> = (visible(cx).into_iter())
+            .filter(|&level| !is_equation(cx, level))
+            .collect();
+        let mut types: Vec<Value> = levels.iter().map(|&l| cx.types[l].clone()).collect();
+        types.extend(
+            crate::auto::hypothesis_parts_unread(cx, &levels)?
+                .into_iter()
+                .map(|(_, ty)| ty),
+        );
+        for ty in types {
+            if !crate::omega::is_long_disjunction(cx, &ty)? {
+                continue;
+            }
+            if let Value::Data(_, sides) = force(&cx.g(), ty)?
+                && let Value::Eq(..) = force(&cx.g(), sides[0].clone())?
+                && let Some(atom) = self.walk(&sides[0])?
+            {
                 return Ok(Some(atom));
             }
         }

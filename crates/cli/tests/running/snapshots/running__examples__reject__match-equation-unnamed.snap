@@ -1,0 +1,30 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/match-equation-unnamed.sw:25:23 ]
+    │
+ 18 │ ╭─▶ def Write.leaves (write: Write) (state: Nat): Nat := match write.refused with
+    ┆ ┆   
+ 20 │ ├─▶   | None => (write.apply state).getOr state
+    │ │                                                 
+    │ ╰───────────────────────────────────────────────── this `match`
+    │ 
+ 25 │         | Some why => Inl byComputing
+    │                           ─────┬─────  
+    │                                ╰─────── `(match if n ≤ 4 then Some n else None with …)` and `Succ state` aren't equal
+    │     
+    │     Note 1: this statement is false; a counterexample:
+    │               n = 0
+    │               state = 0
+    │             `(add n).leaves state = state + 1 ∨ (add n).refused = None` is false
+    │     
+    │     Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
+    │     
+    │     Note 3: a side still holds the `match`'s scrutinee after computing (as `if n ≤ 4 then Some n else None`), which the `match` didn't replace: its equation says what it is in this branch (`(add n).refused = Some why`), so name the equation, `match h: … with`, and use it, `rewrite h then …`
+    │     
+    │     Note 4: the `match` inside `Write.leaves` has generated equations, one for each way through it: `Write.leaves.eq.some`, `Write.leaves.eq.none`, each under the hypothesis its branch is taken under; `stitchwort doc Write.leaves` lists them
+    │     
+    │     Note 5: `(match …)` is the `match` marked "this `match`" above, inside `Write.leaves`: source has no name for it. To state a lemma about it, make it a local `def` there and write `Write.leaves.name` (docs/syntax.md, "Proving things about a definition with an inner `match`", which also says when the same `match` written again is equal to it)
+────╯

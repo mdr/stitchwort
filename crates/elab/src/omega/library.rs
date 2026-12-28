@@ -45,6 +45,11 @@ pub(super) struct Lib {
     pub(super) further: std::cell::Cell<Further>,
     /// Set when what wasn't read, for [`Lib::further`], is about a range.
     pub(super) range_unread: std::cell::Cell<bool>,
+    /// Set when what wasn't read is a fact that computes to one equation for
+    /// each number of a long range ([`Ranges::computed_parts`]). Without its
+    /// bounds the numbers are gone through, so it is read as soon as a proof
+    /// without fails ([`reading_further`]).
+    pub(super) long_range_unread: std::cell::Cell<bool>,
     /// Whether a side of a goal `p ∨ q` is taken apart. `auto`, `cases` and
     /// `byFacts` leave it as it starts, not.
     pub(super) either: std::cell::Cell<Either>,
@@ -403,6 +408,7 @@ impl Ranges {
                 return Ok(None);
             };
             match found {
+                None if int && self.int.is_none() => return Ok(None),
                 None => found = Some((int, number)),
                 Some((_, first)) if first.checked_add(elements.len() as i128) == Some(number) => {}
                 Some(_) => return Ok(None),
@@ -571,7 +577,7 @@ pub(super) const WRITTEN_OUT: usize = 64;
 
 /// `value`, forced, if it is a number written out, and whether it is an
 /// `Int`.
-fn whole_number(cx: &Ctx, lib: &Lib, value: &Value) -> Result<Option<(bool, i128)>> {
+pub(super) fn whole_number(cx: &Ctx, lib: &Lib, value: &Value) -> Result<Option<(bool, i128)>> {
     let nat = |value: &Value| -> Result<Option<i128>> {
         Ok(match force(&cx.g(), value.clone())? {
             Value::Nat(n) => i128::try_from(&*n).ok(),
@@ -685,6 +691,7 @@ impl Lib {
             arms: true,
             further: std::cell::Cell::new(Further::Unmet),
             range_unread: std::cell::Cell::new(false),
+            long_range_unread: std::cell::Cell::new(false),
             either: std::cell::Cell::new(Either::Unmet),
             goal_splits: std::cell::Cell::new(0),
             alone: std::cell::Cell::new(Alone::No),

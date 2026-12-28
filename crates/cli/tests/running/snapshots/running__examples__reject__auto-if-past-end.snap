@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-STUCK] Error: can't decide `(if loud then 180 else 5) ∈ 0 ..< 100` here
+   ╭─[ reject/auto-if-past-end.sw:7:32 ]
+   │
+ 7 │ def wrong (loud: Bool): Nat := percent (if loud then 180 else 5)
+   │                                ────────────────┬───────────────  
+   │                                                ╰───────────────── it involves values that aren't known here, and computing it doesn't settle it
+   │ 
+   │ Note 1: establish it first, with `if h: … then … else …` or `match h: … with`
+   │ 
+   │ Note 2: computing it gives `0 = (if loud then 180 else 5) ∨ 1 = (if loud then 180 else 5) ∨ 2 = (if loud then 180 else 5) ∨ 3 = (if loud then 180 else 5) ∨ 4 = (if loud then 180 else 5) ∨ 5 = (if loud then 180 else 5) ∨ 6 = (if loud then 180 else 5) ∨ 7 = … ∨ … ∨ …`
+───╯

@@ -676,31 +676,7 @@ fn prove_premise_within(
     };
     lib.limits = limits;
     set(&mut lib);
-    let arithmetic = match force(&cx.g(), goal.clone())? {
-        Value::Eq(ty, l, r) if is_data(cx, &ty, lib.bool)? => {
-            (is_ctor(cx, &r, lib.tru)? || is_ctor(cx, &r, lib.fls)?)
-                && bool_form(cx, &lib, &l)?.is_some()
-        }
-        Value::Eq(ty, _, _) => {
-            is_data(cx, &ty, lib.nat)?
-                || is_data(cx, &ty, lib.int)?
-                || new_type_base(cx, &lib, &ty)?.is_some()
-        }
-        Value::Data(d, params) => {
-            (d == lib.and && params.len() == 2)
-                || crate::decreasing::lex_parts_of(&cx.g(), d, params.len()).is_some()
-        }
-        other => {
-            negated(cx, &lib, &other)?.is_some()
-                || match &lib.ranges {
-                    Some(ranges) => ranges
-                        .parts(cx, &other)?
-                        .is_some_and(|(kind, _)| !matches!(kind, RangeKind::Step)),
-                    None => false,
-                }
-        }
-    };
-    if !arithmetic {
+    if !is_arithmetic(cx, &lib, goal)? {
         // `Void` is asked for only from a fact about a range.
         if !is_range_member(cx, goal)? && !is_data(cx, goal, lib.void)? {
             return Ok(None);
@@ -721,6 +697,140 @@ fn prove_premise_within(
             Ok(None)
         }
     }
+}
+
+/// Whether `goal` is of a form that [`prove_for_auto`] tries.
+fn is_arithmetic(cx: &Ctx, lib: &Lib, goal: &Value) -> Result<bool> {
+    Ok(match force(&cx.g(), goal.clone())? {
+        Value::Eq(ty, l, r) if is_data(cx, &ty, lib.bool)? => {
+            (is_ctor(cx, &r, lib.tru)? || is_ctor(cx, &r, lib.fls)?)
+                && bool_form(cx, lib, &l)?.is_some()
+        }
+        Value::Eq(ty, _, _) => {
+            is_data(cx, &ty, lib.nat)?
+                || is_data(cx, &ty, lib.int)?
+                || new_type_base(cx, lib, &ty)?.is_some()
+        }
+        Value::Data(d, params) => {
+            (d == lib.and && params.len() == 2)
+                || crate::decreasing::lex_parts_of(&cx.g(), d, params.len()).is_some()
+        }
+        other => {
+            negated(cx, lib, &other)?.is_some()
+                || match &lib.ranges {
+                    Some(ranges) => ranges
+                        .parts(cx, &other)?
+                        .is_some_and(|(kind, _)| !matches!(kind, RangeKind::Step)),
+                    None => false,
+                }
+        }
+    })
+}
+
+/// Whether [`prove_for_auto`], reading ranges, has anything to try for `goal`:
+/// not where `arithmetic`'s library isn't loaded.
+pub(crate) fn tries_for_auto(cx: &Ctx, goal: &Value, span: Span) -> Result<bool> {
+    let Ok(lib) = Lib::new(cx, span) else {
+        return Ok(false);
+    };
+    Ok(
+        is_arithmetic(cx, &lib, goal)?
+            || is_range_member(cx, goal)?
+            || is_data(cx, goal, lib.void)?,
+    )
+}
+
+/// What is known of a goal that is a membership in a range ([`in_range`]).
+pub(crate) struct InRange {
+    /// Whether the value is in it, where it is a number.
+    pub(crate) holds: Option<bool>,
+    /// The value and the range, for a message: `0` and `1 ..= 1000`.
+    pub(crate) value: String,
+    pub(crate) range: String,
+}
+
+/// `goal`, if it is a membership in a range of more numbers than are taken one
+/// by one ([`library::WRITTEN_OUT`]). A decision of the disjunction that it
+/// computes to is one test for each number, and its cost grows with their
+/// cube.
+///
+/// With `short`, one of fewer too.
+pub(crate) fn in_range(cx: &Ctx, goal: &Value, span: Span, short: bool) -> Result<Option<InRange>> {
+    if !short && !is_long_disjunction(cx, goal)? {
+        return Ok(None);
+    }
+    let Ok(lib) = Lib::new(cx, span) else {
+        return Ok(None);
+    };
+    let Some(ranges) = &lib.ranges else {
+        return Ok(None);
+    };
+    let Some((_, args)) = ranges.computed_parts(cx, &lib, goal, short)? else {
+        return Ok(None);
+    };
+    let [(_, x), (_, from), (_, to)] = &args[..] else {
+        return Ok(None);
+    };
+    let number =
+        |v: &Value| -> Result<Option<i128>> { Ok(whole_number(cx, &lib, v)?.map(|(_, n)| n)) };
+    let (Some(first), Some(end)) = (number(from)?, number(to)?) else {
+        return Ok(None);
+    };
+    Ok(Some(InRange {
+        holds: number(x)?.map(|n| first <= n && n < end),
+        value: cx.show(x),
+        range: format!("{first} ..= {}", end - 1),
+    }))
+}
+
+/// `goal`, a membership in a range, by the proof that `prove` gives of its two
+/// bounds: `None` if it isn't one, or there is no such proof.
+pub(crate) fn prove_by_bounds(
+    cx: &mut Ctx,
+    goal: &Value,
+    span: Span,
+    prove: impl FnOnce(&mut Ctx, &Value) -> Result<Option<Term>>,
+) -> Result<Option<Term>> {
+    let Ok(lib) = Lib::new(cx, span) else {
+        return Ok(None);
+    };
+    let Some(ranges) = &lib.ranges else {
+        return Ok(None);
+    };
+    let found = match ranges.parts(cx, goal)? {
+        None => ranges.named_parts(cx, goal)?,
+        found => found,
+    };
+    let Some((kind, mut args)) = found.filter(|(kind, _)| !matches!(kind, RangeKind::Step)) else {
+        return Ok(None);
+    };
+    let which = ranges.of(kind);
+    let (_, ty) = lemma(cx, which, &args)?;
+    let Value::Pi(_, _, bounds, _, _) = force(&cx.g(), ty)? else {
+        unreachable!("a range lemma takes the bounds")
+    };
+    let Some(proof) = prove(cx, &bounds)? else {
+        return Ok(None);
+    };
+    args.push((proof, (*bounds).clone()));
+    Ok(Some(lemma(cx, which, &args)?.0))
+}
+
+/// Whether `goal` computes to a disjunction of more than
+/// [`library::WRITTEN_OUT`] propositions.
+pub(crate) fn is_long_disjunction(cx: &Ctx, goal: &Value) -> Result<bool> {
+    let g = cx.g();
+    let or = builtin_data(cx, Builtin::Or)?;
+    let mut rest = force(&g, goal.clone())?;
+    for _ in 0..=WRITTEN_OUT {
+        rest = match &rest {
+            Value::Data(d, params) if *d == or && params.len() == 2 => {
+                force(&g, params[1].clone())?
+            }
+            _ => return Ok(false),
+        };
+    }
+    Ok(true)
 }
 
 /// Whether `goal`, as written, is `x ∈ xs` with `xs` a range or a name for
@@ -774,18 +884,7 @@ pub(crate) fn long_range(cx: &Ctx, goal: &Value) -> Result<Option<LongRange>> {
         return Ok(None);
     }
     let refuted = !is_range_member(cx, goal)?;
-    let g = cx.g();
-    let or = builtin_data(cx, Builtin::Or)?;
-    let mut rest = force(&g, member.clone())?;
-    for _ in 0..=WRITTEN_OUT {
-        rest = match &rest {
-            Value::Data(d, params) if *d == or && params.len() == 2 => {
-                force(&g, params[1].clone())?
-            }
-            _ => return Ok(None),
-        };
-    }
-    Ok(Some(LongRange { member, refuted }))
+    Ok(is_long_disjunction(cx, &member)?.then_some(LongRange { member, refuted }))
 }
 
 /// `arithmetic` at a case `cases` can't split further (`cases.rs`): a proof of

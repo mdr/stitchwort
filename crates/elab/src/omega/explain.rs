@@ -845,7 +845,12 @@ pub(super) fn failed(
         .iter()
         .map(|&k| {
             let q = &quoted[stated[k]];
-            format!("`{}` ({})", show_fact(cx, quoter, q), q.fact.origin)
+            // A name nobody can write, such as the one of a split of `cases`.
+            let origin = match q.fact.origin.starts_with('%') {
+                true => "what this case says",
+                false => &q.fact.origin,
+            };
+            format!("`{}` ({origin})", show_fact(cx, quoter, q))
         })
         .collect();
     facts.extend(facts_left.tail(

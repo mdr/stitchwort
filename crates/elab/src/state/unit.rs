@@ -64,12 +64,12 @@ pub(crate) struct Unit {
     /// outer unit's value and puts it back when it ends, so a library file's value never reaches what is elaborated
     /// after it. The unit's own value outlives it, like its module: a name
     /// typed in afterwards (`eval` after `prepare_expr`, the REPL) is
-    /// checked with the value of the last module, or the default (`false`)
+    /// checked with the value of the last module, or the default (`No`)
     /// before any, and a rewind mark keeps it (SW-1150).
     ///
     /// Elaboration reads it through [`Unit::asked`] only, so the check
     /// cache's read recorder hears of it.
-    pub(crate) omega_for_auto: bool,
+    pub(crate) omega_for_auto: AutoArithmetic,
     /// The files `include` read in the namespace being elaborated, with a
     /// hash of their text, for its cache entry.
     pub(crate) include_trace: RefCell<Vec<(String, cache::Key)>>,
@@ -84,7 +84,21 @@ pub(crate) struct Mark {
     next_include_location: Option<String>,
     loading_prelude: bool,
     warnings: Vec<Diagnostic>,
-    omega_for_auto: bool,
+    omega_for_auto: AutoArithmetic,
+}
+
+/// Whether `auto` may try `arithmetic` in a module.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum AutoArithmetic {
+    /// No: its library isn't loaded for the module.
+    #[default]
+    No = 0,
+    /// Yes: the module writes `arithmetic`, or a tactic that uses it.
+    Yes = 1,
+    /// Only in the second check of what fails without ([`crate::further`]):
+    /// the library is there for something else than a proof that asks for
+    /// it, so what checked without keeps its term.
+    Further = 2,
 }
 
 /// The fields of a [`Unit`] that a component's elaboration reads and that
@@ -92,13 +106,13 @@ pub(crate) struct Mark {
 /// question on its read list ([`Unit::asked`]).
 pub(crate) struct Asked {
     /// [`crate::reads::Ask::ArithmeticForAuto`]: `Unit::omega_for_auto`.
-    pub(crate) arithmetic_for_auto: bool,
+    pub(crate) arithmetic_for_auto: AutoArithmetic,
 }
 
 impl Asked {
     /// [`crate::reads::Ask::ArithmeticForAuto`]'s answer.
     pub(crate) fn arithmetic_for_auto_answer(&self) -> [u8; 32] {
-        crate::reads::answer_of([&[u8::from(self.arithmetic_for_auto)][..]])
+        crate::reads::answer_of([&[self.arithmetic_for_auto as u8][..]])
     }
 }
 
