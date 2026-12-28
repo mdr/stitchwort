@@ -23,9 +23,10 @@
 --|
 --| What is proved, for every day there is (Date/Laws.sw): a date's
 --| year, month and day make that date again (`Date.ofCivilCivil`), a date
---| made from three numbers has those numbers (`Date.civilOf`), and a
---| date's text is read back as the date (`Date.readText`, for the years 1
---| to 9999).
+--| made from three numbers has those numbers (`Date.civilOf`), a date's
+--| text is read back as the date (`Date.readText`, for the years 1 to
+--| 9999), and a text that is read as a date is that date's own text
+--| (`Date.textOfRead`).
 -- docs/proposals/dates-and-times.md §2.
 
 --| A day of the calendar, held as how many days it is after 1 January 1970

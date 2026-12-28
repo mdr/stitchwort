@@ -420,6 +420,69 @@ theorem Date.readText ∀ (date: Date) (inRange: 1 ≤ date.year ∧ date.year �
     inRange
     (Date.March.dayInMonth date.year date.month date.day (Date.civilIsDay date))
 
+--| Two characters read as digits after the number `before` are the last two
+--| digits of what is read.
+theorem Date.twoDigitsOfRead ∀ (before: Nat) (a b: Char) (number: Nat)
+    (read: Text.readDigits before [a, b] = Some number):
+    number / 100 = before ∧ Date.twoDigits (number % 100) = [a, b] :=
+  match isA: a.digitValue, isB: b.digitValue with
+    | Some tens, Some ones =>
+      let (smallA, sameA) := Char.digitCharOfValue a tens isA
+      let (smallB, sameB) := Char.digitCharOfValue b ones isB
+      let is: (before * 10 + tens) * 10 + ones = number := Option.someInjective read
+      let last: number % 100 % 10 = ones := arithmetic
+      let first: number % 100 / 10 = tens := arithmetic
+      (arithmetic, rewrite last, first, sameA, sameB)
+
+--| Four characters read as a year are the year's four digits.
+theorem Date.yearDigitsOfRead ∀ (a b c d: Char) (year: Nat)
+    (read: Text.readDigits 0 [a, b, c, d] = Some year):
+    Date.yearDigits year = [a, b, c, d] :=
+  match isA: a.digitValue, isB: b.digitValue with
+    | Some first, Some second =>
+      let century := first * 10 + second
+      let (small, front) := Date.twoDigitsOfRead 0 a b century (rewrite isA, isB)
+      let (isCentury, back) := Date.twoDigitsOfRead century c d year read
+      let whole: century % 100 = year / 100 := arithmetic
+      let fits: (year ≤ 9999) = True := arithmetic
+      rewrite whole at front then rewrite fits, back, front
+
+--| A text that is read as a date is three numbers written as a date's text,
+--| and they make that date. The converse of [`Date.readCivilText`].
+theorem Date.civilTextOfRead ∀ (text: Text) (date: Date)
+    (read: Date.read text = Some date):
+    ∃ (year month day: Nat) => Date.ofCivil year.toInt month day = Some date
+      ∧ Date.civilText year.toInt month day = text :=
+  match text with
+    | MkText [a, b, c, d, '-', e, f, '-', g, h] =>
+      match isYear: Text.readDigits 0 [a, b, c, d], isMonth: Text.readDigits 0 [e, f], isDay: Text.readDigits 0 [g,
+        h] with
+        | Some year, Some month, Some day =>
+          match first: 1 ≤ year with
+            | True =>
+              let years := Date.yearDigitsOfRead a b c d year isYear
+              let (smallMonth, months) := Date.twoDigitsOfRead 0 e f month isMonth
+              let (smallDay, days) := Date.twoDigitsOfRead 0 g h day isDay
+              let wholeMonth: month % 100 = month := arithmetic
+              let wholeDay: day % 100 = day := arithmetic
+              rewrite wholeMonth at months then
+                rewrite wholeDay at days then (year, month, day, read, rewrite years, months, days)
+
+--| A date that [`Date.ofCivil`] makes has the year, month and day it was
+--| made from.
+theorem Date.civilOfMade ∀ (year: Int) (month day: Nat) (date: Date)
+    (made: Date.ofCivil year month day = Some date):
+    date.civil = (year, month, day) :=
+  match real: Date.isDay year month day with
+    | True => Eq.trans (Eq.cong Date.civil (Option.someInjective made)).flipped (Date.civilOf year month day real)
+
+--| A text that is read as a date is that date's own text: a date has one
+--| text that names it, and nothing else is read. The converse of
+--| [`Date.readText`].
+theorem Date.textOfRead ∀ (text: Text) (date: Date) (read: Date.read text = Some date): date.text = text :=
+  let (year, month, day, made, written) := Date.civilTextOfRead text date read
+  rewrite Date.civilOfMade year.toInt month day date made then written
+
 --| The text of a date in the years 1 to 9999 is ten characters.
 theorem Date.textIsTen ∀ (date: Date)
     (inRange: 1 ≤ date.year ∧ date.year ≤ 9999):

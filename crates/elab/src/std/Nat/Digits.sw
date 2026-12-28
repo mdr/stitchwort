@@ -486,6 +486,19 @@ theorem Char.digitValueChar ∀ (d: Nat) (h: d ≤ 9): Char.digitValue (Nat.digi
   | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 => byComputing
   | Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ d))))))))) => cases
 
+--| A character with a digit's value is that digit's character: no other
+--| character reads as a digit. The converse of [`Char.digitValueChar`].
+theorem Char.digitCharOfValue ∀ (char: Char) (digit: Nat)
+    (is: char.digitValue = Some digit):
+    digit ≤ 9 ∧ Nat.digitChar digit = char :=
+  match low: Nat.leq 48 char.toNat, high: Nat.leq char.toNat 57 with
+    | True, True =>
+      let value: char.toNat = digit + 48 := arithmetic [Option.someInjective is]
+      let same: (Nat.digitChar digit).toNat = digit + 48 := match digit with
+        | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 => byComputing
+        | _ => arithmetic
+      (arithmetic, Char.ext _ _ (Eq.trans same value.flipped))
+
 theorem Char.digitsOntoValues ∀ (f n: Nat) (acc: List Char)
     (h: n < f):
     List.filterMap (Nat.digitsOnto f n acc) Char.digitValue = Nat.digitsAcc n (List.filterMap acc Char.digitValue) :=
