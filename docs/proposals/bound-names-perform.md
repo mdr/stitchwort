@@ -423,9 +423,16 @@ on what is loaded.
   scrutinee matched only by names or `_`, an argument whose parameter's type
   is open, a constructor's argument, an item of a list or a tuple.
 
-In the first check this needs no rule: the call is plain code, which fits in
+In the first check this needs one rule. The call is plain code, which fits in
 the second kind of place and is refused in the first, so a program that needs
-one run goes to the second check. There, `effects.rs` tells a plain value from
+one run goes to the second check. But a value fits where a computation is
+expected, as one that performs nothing: in `[E, n].length`, `E` would make the
+list one of computations, `n` would be made one too, and `E` would never run,
+where `[n, E].length` runs it. So a value is refused where only a call that
+can't be judged, left as written, says that a computation goes there
+(`value_beside_unrun`): what is beside `E` says that it runs, in either order
+(SW-8815). Where the program itself says that computations go there
+(`many: List Thunk := [E, n]`), nothing is refused. In the second check, `effects.rs` tells a plain value from
 a computation left as written (`Plain`), and runs the latter only for the
 first kind of place. Whether an open place takes any type can depend on what
 is beside it: the second argument of `same: a → a → a` must be a `Nat` if the
@@ -435,11 +442,11 @@ unknown value of an unknown type in each such place, and that is undone
 (`Places`): a type that something else settled needs a value.
 
 A literal in an open place is one place at first, and stays as written with the
-computation in it where that is accepted: `[E]` in `[[E]].length`, and `[E, n]`
-in `[E, n].length`, where the first item says that the items are computations.
-Where the whole is refused so, it is elaborated again with the literal's parts
-as places of the whole (`Places::nested`), and `E` runs if one needs a value:
-`[[1], [E]]`, `[E] == xs`, `[E, n].sort` (SW-8795, SW-8797).
+computation in it where that is accepted: `[E]` in `[[E]].length`, where
+nothing beside `E` says what the items are. Where the whole is refused so, it
+is elaborated again with the literal's parts as places of the whole
+(`Places::nested`), and `E` runs if one needs a value: `[[1], [E]]`,
+`[E] == xs`, `[E, n].sort`, `[E, n].length` (SW-8795, SW-8797, SW-8815).
 
 So with a place that only a field is wanted of: `into (E) (v => v.take 1)`
 takes a computation as far as types say, and `v.take 1` would run it inside the

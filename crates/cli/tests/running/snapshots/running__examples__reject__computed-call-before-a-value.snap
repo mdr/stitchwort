@@ -1,0 +1,36 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ABILITY] Error: this may perform `Ask`, which isn't allowed here
+    ╭─[ reject/computed-call-before-a-value.sw:14:48 ]
+    │
+ 14 │ def callFirst (quiet: Bool) (n: Nat): Nat := [(if quiet then askTwice else askOnce) (), n].length
+    │                                                ───────────────────┬───────────────────  
+    │                                                                   ╰───────────────────── `Ask` isn't in the abilities of the enclosing function or handler
+    │ 
+    │ Note: add `Ask` to the function's type (`-> {Ask …} …`), or handle it
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/computed-call-before-a-value.sw:16:52 ]
+    │
+ 16 │ def valueFirst (quiet: Bool) (n: Nat): Nat := [n, (if quiet then askTwice else askOnce) ()].length
+    │                                                    ───────────────────┬───────────────────  
+    │                                                                       ╰───────────────────── expected `Nat`, but this has type `{Ask} Nat`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/computed-call-before-a-value.sw:19:71 ]
+    │
+ 19 │   ignore (if asked then (if quiet then askTwice else askOnce) () else n)
+    │                                                                       ┬  
+    │                                                                       ╰── expected `{Ask} Nat`, but this has type `Nat`
+    │ 
+    │ Note: a call written before this, which goes to a place of the same type, gives a computation. It would run there, and give a value too, if the enclosing function's type had the abilities it performs
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/computed-call-before-a-value.sw:22:33 ]
+    │
+ 22 │   ignore (if asked then n else (if quiet then askTwice else askOnce) ())
+    │                                 ───────────────────┬───────────────────  
+    │                                                    ╰───────────────────── expected `Nat`, but this has type `{Ask} Nat`
+────╯

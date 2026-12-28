@@ -75,6 +75,7 @@
 
 use std::cell::{Cell, RefCell};
 
+use stitchwort_core::Value;
 use stitchwort_core::globals::KernelMark;
 use stitchwort_syntax::{CasesFailure, Diagnostic, Kind, Limit, Span};
 
@@ -127,6 +128,12 @@ pub(crate) struct Checks {
     /// rows, with those that can't be judged counted as performing
     /// (`effects::performs_in_bare_rows_alone`).
     pub(crate) unjudged_counted: Cell<bool>,
+    /// The `match`es being checked against an unknown type, by it and where
+    /// their arms' bodies are (`effects::with_arms_of`), innermost last.
+    pub(crate) arms: RefCell<Vec<(Value, Vec<Span>)>>,
+    /// Set while a call that can't be judged, and couldn't run, is left as
+    /// written whatever is beside it (`effects::plainly_or_run_branches`).
+    pub(crate) values_fit: Cell<bool>,
     /// How many receivers, and arguments of another type than their
     /// parameter's, this check has looked at (`unavoidable.rs`).
     pub(crate) receivers: Cell<usize>,
@@ -175,6 +182,7 @@ impl Checks {
         self.failing.set(0);
         self.tries.take();
         self.unjudged.set(false);
+        self.arms.take();
     }
 
     /// Whether a call that can't be judged before it is elaborated may
@@ -218,6 +226,12 @@ impl Checks {
     /// Whether this check, the first or the second, has met one.
     pub(crate) fn met_unjudged(&self) -> bool {
         self.check.get() != Check::Outside && self.unjudged.get()
+    }
+
+    /// [`Checks::met_unjudged`], or this is no check of a declaration's, where
+    /// none is noted.
+    pub(crate) fn may_have_met_unjudged(&self) -> bool {
+        self.check.get() == Check::Outside || self.unjudged.get()
     }
 
     /// Whether the first check left something for the second.
