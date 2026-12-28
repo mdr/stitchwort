@@ -1,5 +1,5 @@
 {
-  "next": 8980,
+  "next": 8984,
   "tickets": [
     {
       "id": 47,
@@ -18677,7 +18677,7 @@
     {
       "id": 3775,
       "title": "[Opus] E-PARTIAL-MIXED from a guessed dot-call cycle: a partial Box.size and a total Tree.size are refused as calling each other; decide partial vs total after bodies are checked, or retry without guessed links; move examples/reject/partial-mixed-dot-guess.sw to accept (SW-3738 audit)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -18687,7 +18687,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "Triage (D3799, 2026-11-29): Move to accept when fixed Size M. Evidence: examples/reject/partial-mixed-dot-guess.sw is pinned as a reject today",
+      "body": "Triage (D3799, 2026-11-29): Move to accept when fixed Size M. Evidence: examples/reject/partial-mixed-dot-guess.sw is pinned as a reject today\n\na3c4cfe958, in batch 103, reviewed. A mixed group is split by its sure links and each part checked alone; a part whose checked bodies use another unfinished part merges with it. The kernel refuses a reference to a pending definition outside the group (admissible), so a missed call can't be accepted. hash --std the same. Model result (with 5390): Opus, worked, 23 min after the folder was ready (est. 60).",
       "created": "2026-11-17",
       "updated": "2026-12-28",
       "commits": []
@@ -34175,7 +34175,7 @@
     {
       "id": 5390,
       "title": "Automatic implicits: a signature-bound variable used as a head (f: Type -> Type, then f a) leaves its arguments as value uses, so a isn't bound automatically",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -34184,7 +34184,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-5387's lane (1 Dec 2026), unchecked: crates/elab/src/autobind.rs walk_at. Reproduce first; decide whether an argument of a bound type-valued variable counts as a type.",
+      "body": "From SW-5387's lane (1 Dec 2026), unchecked: crates/elab/src/autobind.rs walk_at. Reproduce first; decide whether an argument of a bound type-valued variable counts as a type.\n\na899adaca2, in batch 103, reviewed. A variable that a signature binds takes its type arguments along (f a, f: Type → Type); a value it is applied to must be named, and the error says how. That limit is my call.",
       "created": "2026-12-01",
       "updated": "2026-12-28",
       "commits": []
@@ -95568,6 +95568,70 @@
       ],
       "epic": "dev-loop-speed",
       "body": "From SW-8971's lane, 28 Dec, which wrote a script for it. Also there: StandsProofs.sw has an unused import, joins.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8980,
+      "title": "Two partial definitions joined only by a guessed dot call are refused with E-PARTIAL-NONUNIFORM; E-MUTUAL-SIGNATURE is also decided before bodies are checked, so a guessed cycle may give it too (by reading only)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-3775, 28 Dec; guessed_links.rs could probably split these groups too. Program: type Tree = | Leaf\ntype Box = { tree: Tree }\n\ndef Tree.steps [a: Type] (tree: Tree) (x: a): {Partial} a := match [tree] with\n  | [] => x\n  | [next, .._] => next.steps x\n\ndef Box.steps (box: Box): {Partial} Nat := match [box.tree] with\n  | [] => 0\n  | [tree, .._] => tree.steps 3 + Box.steps box",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8981,
+      "title": "In a local definition's signature, f b doesn't bind b where the outer definition binds f: Type → Type",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Left by SW-5390, 28 Dec. Program: def outer (f: Type → Type) (x: f Nat): f Nat :=\n  def go (y: f b): f b := y\n  go x",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8982,
+      "title": "A partial definition that calls itself and leaves out a default argument gets E-PARTIAL-ESCAPE",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-3775, 28 Dec; an old fault. Program: type Box = { n: Nat }\ndef Box.size (box: Box) (extra: Nat := 2): {Partial} Nat := box.n + extra + box.size",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8983,
+      "title": "Should a value that a bound variable is applied to be bound automatically too, as declared heads do? def apply2 (f: Nat → Type) (x: f n); theorem same ∀ (p: Nat → Prop) (h: p n): p n",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "Left out by SW-5390, 28 Dec: a misspelled p y would silently become a new variable, where today it is told. User-visible, so Matt's if taken up; nothing needs it now.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
