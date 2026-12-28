@@ -242,6 +242,92 @@ fn a_theorem_concluding_void_doesnt_warn() {
     );
 }
 
+/// SW-9027: a parameter of a type with no values, beside one whose random
+/// inputs go on after the small ones are all made (a `Text`): none can be
+/// made, which ended the audit with an internal error.
+#[test]
+fn a_parameter_of_a_type_with_no_values_is_not_searched() {
+    let source = "type Never: Type\n\n\
+                  theorem anything ∀ (text: Text) (x: Never): text = \"\" := match x with | ()\n";
+    let (code, out) = audit_file("no-values", source, &["--strict"]);
+    assert_eq!(code, 0, "{out}");
+    assert!(
+        out.ends_with(
+            "0 failed, 0 with warnings, 1 passed (1 not searched: `--verbose` names it)\n"
+        ),
+        "{out}"
+    );
+    let (_, out) = audit_file("no-values-verbose", source, &["--verbose"]);
+    assert!(
+        out.contains("search: inconclusive (no input was tried)"),
+        "{out}"
+    );
+}
+
+/// SW-9029: the summary says how many of the theorems passed without being
+/// searched, and nothing where the search wasn't asked for.
+#[test]
+fn the_summary_counts_the_theorems_not_searched() {
+    let source = format!(
+        "{CLEAN}\ntheorem allSmall ∀ (m: Nat) (h: ∀ (n: Nat) => n < 5): m = 7 :=\n  \
+         let bad := h 5\n  arithmetic\n\n\
+         theorem same ∀ (f: Nat → Nat): f 0 = f 0 := byComputing\n"
+    );
+    let summary = "audited 3 theorems: 0 failed, 0 with warnings, 3 passed";
+    let (code, out) = audit_file("unsearched", &source, &["--strict"]);
+    assert_eq!(code, 0, "{out}");
+    assert_eq!(
+        out,
+        format!("{summary} (2 not searched: `--verbose` names them)\n")
+    );
+    let (_, out) = audit_file("unsearched-no-search", &source, &["--no-search"]);
+    assert_eq!(out, format!("{summary}\n"));
+    let (_, out) = audit_file("unsearched-json", &source, &["--json"]);
+    let json: serde_json::Value = serde_json::from_str(&out).expect("one JSON object");
+    assert_eq!(json["summary"]["unsearched"], 2, "{out}");
+    assert_eq!(json["summary"]["passed"], 3, "{out}");
+}
+
+/// SW-9028: "every result of `f x` is good", of an `f` that gave no result
+/// for any input. Each case is described in the file.
+#[test]
+fn a_spec_of_a_computation_that_gives_no_result_warns() {
+    let source = include_str!("audit/never-answers.sw");
+    let warned = |out: &str| -> Vec<String> {
+        (out.lines())
+            .filter_map(|l| l.strip_prefix("! ").map(str::to_string))
+            .collect()
+    };
+    let (code, out) = audit_file("never-answers", source, &["--verbose"]);
+    assert_eq!(code, 0, "{out}");
+    let expected = [
+        "neverSpec",
+        "eitherSpec",
+        "smallOfLarge",
+        "closedSpec",
+        "asksSpec",
+    ];
+    assert_eq!(warned(&out), expected, "{out}");
+    assert!(
+        out.contains(
+            "! neverSpec\n    warn: no input made `never text` give a result (0 of 1500 cases): \
+             if it never gives one, the theorem is vacuous\n"
+        ),
+        "{out}"
+    );
+    assert!(
+        out.contains("`closed` give a result (0 of 1 case)"),
+        "{out}"
+    );
+    assert!(out.contains("    witness: Main.rareExample\n"), "{out}");
+    // The warning fails with `--strict`, as the others do, and is what
+    // `rareSpec` gets without its witness.
+    let end = source.find("theorem rareExample").expect("the witness");
+    let (code, out) = audit_file("never-answers-strict", &source[..end], &["--strict"]);
+    assert_eq!(code, 1, "{out}");
+    assert_eq!(warned(&out).last().map(String::as_str), Some("rareSpec"));
+}
+
 #[test]
 fn json_gives_every_theorem_and_its_findings() {
     let source = format!("{CLEAN}\n{VACUOUS}\n{QUOT}");
@@ -261,6 +347,7 @@ fn json_gives_every_theorem_and_its_findings() {
             "passed": 1,
             "assuming": 0,
             "unfinished": 0,
+            "unsearched": 0,
             "errors": 0
         })
     );
@@ -596,7 +683,8 @@ fn a_statement_naming_a_huge_computation_skips_its_search() {
     );
     assert!(
         out.ends_with(
-            "audited 1 theorem and 3 generated lemmas: 0 failed, 0 with warnings, 4 passed\n"
+            "audited 1 theorem and 3 generated lemmas: 0 failed, 0 with warnings, 4 passed \
+             (1 not searched)\n"
         ),
         "{out}"
     );

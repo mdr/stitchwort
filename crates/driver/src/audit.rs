@@ -9,7 +9,8 @@
 //!   about its statement: a counterexample is a failure (the proof checked,
 //!   so an axiom, the compiler or the search is wrong), and hypotheses that
 //!   held for none of the inputs tried are a warning, since the theorem may
-//!   be vacuous (T2; [`Verdict::NeverHeld`]).
+//!   be vacuous (T2; [`Verdict::NeverHeld`]). So is a statement about every
+//!   result of a computation that gave none for any input tried.
 //!
 //! The statement hash (`--base`, `--challenge`) is stage 2, and changed
 //! programs and instances stage 3.
@@ -65,7 +66,8 @@ pub enum Check {
     Waiting,
     /// The search found a counterexample to a theorem that checked.
     Counterexample,
-    /// The search found no input that made its hypotheses true.
+    /// The search found no input that made its hypotheses true, or none that
+    /// gave a result where it is about every result of a computation.
     Vacuous,
 }
 
@@ -135,9 +137,10 @@ pub struct SearchSummary {
     /// Whether it concludes an empty type, so claims its hypotheses
     /// contradict each other ([`concludes_empty`]).
     pub refutes: bool,
-    /// For a theorem whose hypotheses held for no input, a checked theorem
-    /// that applies it to arguments for all its parameters and hypotheses
-    /// ([`witness_of`]): they can hold together, so it isn't vacuous.
+    /// For a theorem whose hypotheses held for no input, or whose
+    /// computation gave a result for none, a checked theorem that applies it
+    /// to arguments for all its parameters and hypotheses ([`witness_of`]):
+    /// it says something there, so it isn't vacuous.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub witness: Option<String>,
 }
@@ -147,7 +150,22 @@ impl TheoremAudit {
     pub fn worst(&self) -> Option<Severity> {
         self.findings.iter().map(|f| f.severity).max()
     }
+
+    /// Whether it passed, was written in source and was to be searched, but
+    /// the search couldn't try its statement on inputs or tell anything from
+    /// the ones it tried.
+    pub fn unsearched(&self) -> bool {
+        let told_nothing =
+            |s: &SearchSummary| matches!(s.verdict, Verdict::NotApplicable | Verdict::Inconclusive);
+        !self.generated
+            && self.findings.is_empty()
+            && self.search.as_ref().is_some_and(told_nothing)
+    }
 }
+
+/// The fewest inputs that say something of a computation that gave a result
+/// for none of them, unless they are all there are.
+const ENOUGH_CASES: usize = 100;
 
 /// The options of an audit.
 pub struct Options {
@@ -446,7 +464,25 @@ impl Session {
                     });
                 }
             }
-            _ => {}
+            Verdict::NeverHeld => {}
+            _ if audit.generated => {}
+            _ => {
+                if let Some((computation, cases)) = self.gives_no_result(id, budget) {
+                    witness = self.witness_of(id);
+                    if witness.is_none() {
+                        audit.findings.push(Finding {
+                            check: Check::Vacuous,
+                            severity: Severity::Warn,
+                            message: format!(
+                                "no input made `{}` give a result (0 of {cases} case{}): if it \
+                                 never gives one, the theorem is vacuous",
+                                stitchwort_elab::shown::cut(&computation),
+                                if cases == 1 { "" } else { "s" },
+                            ),
+                        });
+                    }
+                }
+            }
         }
         audit.search = Some(SearchSummary {
             verdict,
@@ -459,6 +495,20 @@ impl Session {
         audit
     }
 
+    /// For a theorem `id` about every result of a computation
+    /// (`Effect.Always P (f x)`), that computation and the number of inputs
+    /// it was run on, if it ran to an end for each and never with a result.
+    /// `None` where that can't be said, or too few inputs were tried.
+    fn gives_no_result(&mut self, id: DefId, budget: Budget) -> Option<(String, usize)> {
+        let (computation, log) = self.elab.search_for_result(id, budget)?;
+        if log.out_of_scope.is_some() || log.found.is_some() || log.out_of_steps > 0 {
+            return None;
+        }
+        let cases = log.tried - log.discarded;
+        let all = log.exhaustive && !log.timed_out && cases > 0;
+        (all || cases >= ENOUGH_CASES).then_some((computation, cases))
+    }
+
     /// A witness that theorem `id`'s hypotheses can hold together: a
     /// checked theorem with no parameters, counting those its type has
     /// once nicknames are unfolded, whose proof is `id` applied to
@@ -467,6 +517,10 @@ impl Session {
     /// has no free variables, so those arguments are closed proofs of the
     /// hypotheses at one input. Only an application of `id` itself counts,
     /// not a theorem that mentions it. Of those, the first declared.
+    ///
+    /// For `Effect.Always P (f x)` it is also a witness that `f` gives a
+    /// result: where `f` fails, the statement is a `∀` over the failure's
+    /// responses, so the theorem that applies it has a parameter.
     fn witness_of(&self, id: DefId) -> Option<String> {
         let g = &self.elab.ev();
         let arity = pi_arity(g, id)?;

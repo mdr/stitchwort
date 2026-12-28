@@ -16,9 +16,9 @@ Three habits catch most of them:
 - Read the statement aloud with every definition it names unfolded.
 - Ask "what is the laziest program this is true of?": one that returns
   nothing, always fails, or gives 0.
-- Run `stitchwort audit` on your theorems, and read `--verbose` for any
-  whose search says "not applicable" or "inconclusive": those passed
-  without being searched.
+- Run `stitchwort audit` on your theorems. If its last line says that some
+  were `not searched`, read `--verbose` for those whose search says "not
+  applicable" or "inconclusive": they passed, but were never tried.
 
 ## 1. "Every result is good", of something that may give no result
 
@@ -31,10 +31,14 @@ theorem readAgeSpec ∀ (n: Nat): Effect.Always (age => age < 150) (readAge n) :
 ```
 
 `Effect.Always P (f x)`, `(solved: f x = Ok answer)` and `(parsed: f x =
-Some y)` all say "if it answers". `audit` warns when the hypothesis forms
-never hold ("no input made the hypotheses true"); it says nothing for the
-`Effect.Always` form, or when the function answers on a few easy inputs
-only.
+Some y)` all say "if it answers". `audit` warns when no input it tried got
+an answer ("no input made the hypotheses true", "no input made `readAge n`
+give a result"). It says nothing when the function answers on a few easy
+inputs only, or when the answer depends on what an operation such as
+`IO.readLine` gives.
+
+A function that is meant always to fail has a statement that says so, and
+isn't warned about: `Effect.Always (_ => Void) (f x)`.
 
 Write the other half beside it: when it answers.
 
@@ -197,11 +201,11 @@ Nothing warns. Don't give a helper a library function's name.
 
 `audit` warns when no input it made satisfied the hypotheses. It can only
 run hypotheses it can decide. A hypothesis that is itself a `∀`, or a
-parameter of a type with no values, isn't tried, and the theorem is
-counted as passed:
+parameter of a type with no values, isn't tried. The theorem passes, and
+the last line counts it: `1 passed (1 not searched: --verbose names it)`.
 
 ```stitchwort
--- Passes `audit`. Nobody can supply `h`.
+-- Passes `audit`, not searched. Nobody can supply `h`.
 theorem allSmall ∀ (m: Nat) (h: ∀ (n: Nat) => n < 5): m = 7 :=
   let bad := h 5
   arithmetic

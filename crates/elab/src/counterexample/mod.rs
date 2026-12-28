@@ -422,6 +422,19 @@ struct Checker {
     sides: Option<(Term, Term)>,
     /// What each of the statement's binders stands for, in order.
     slots: Vec<Slot>,
+    /// If the search is for an input that a computation gives a result for
+    /// ([`Elaborator::search_for_result`]), and not for one that the
+    /// statement is false at: that computation. The term above then says
+    /// only whether the hypotheses hold.
+    result_of: Option<Computation>,
+}
+
+/// The computation that a statement `Effect.Always P comp` is about. Its
+/// terms are in the scope of the statement's binders.
+struct Computation {
+    comp: Term,
+    /// `res: op → Type`, the type of the response to each operation.
+    res: Term,
 }
 
 impl Checker {
@@ -612,6 +625,67 @@ impl Elaborator {
         def: DefId,
         budget: Budget,
     ) -> (SearchLog, Option<String>) {
+        self.search_about(def, budget, None)
+    }
+
+    /// For a theorem `def` that states `Effect.Always P comp`, "every result
+    /// of `comp` satisfies `P`": whether `comp` gives a result for any input
+    /// that makes the hypotheses true, for if it never does, the theorem says
+    /// nothing. `comp` as shown, and what the search did, where `found` is an
+    /// input that `comp` gives a result for, and an input that isn't known to
+    /// give one or to give none counts in `out_of_steps`.
+    ///
+    /// `None` for any other statement, and for one whose `P` is written
+    /// `_ => Void`: that says that `comp` never gives a result.
+    pub fn search_for_result(&mut self, def: DefId, budget: Budget) -> Option<(String, SearchLog)> {
+        let (shown, computation) = self.always_about(def)?;
+        let (log, _) = self.search_about(def, budget, Some(computation));
+        Some((shown, log))
+    }
+
+    /// The computation that theorem `def`'s statement is about, if as written
+    /// it is `Effect.Always P comp` under its binders, and `P` isn't
+    /// `_ => Void`; and `comp` as shown.
+    fn always_about(&self, def: DefId) -> Option<(String, Computation)> {
+        let g = &self.ev();
+        let mut names: Vec<Name> = Vec::new();
+        let mut written = g.def(def).ty().strip_loc();
+        while let Term::Pi(x, _, _, cod, _) = written {
+            names.push(x.clone());
+            written = cod.strip_loc();
+        }
+        let (Term::Def(head), args) = written.spine() else {
+            return None;
+        };
+        let [_, res, _, property, comp] = args[..] else {
+            return None;
+        };
+        if always(g) != Some(*head) {
+            return None;
+        }
+        if let Term::Lam(_, _, claim, _) = property.strip_loc()
+            && let Term::Data(d, _) = claim.strip_loc()
+            && g.env.registry().is_data(Builtin::Void, *d)
+        {
+            return None;
+        }
+        let reduced = comp.beta_normal(g).unwrap_or_else(|_| comp.clone());
+        let shown = stitchwort_core::pretty::term_for_message_in(g, self, &names, &reduced);
+        let computation = Computation {
+            comp: comp.clone(),
+            res: res.clone(),
+        };
+        Some((shown, computation))
+    }
+
+    /// The search of [`Elaborator::search_counterexample`], or with
+    /// `result_of` that of [`Elaborator::search_for_result`].
+    fn search_about(
+        &mut self,
+        def: DefId,
+        budget: Budget,
+        result_of: Option<Computation>,
+    ) -> (SearchLog, Option<String>) {
         let started = clock::now();
         let theorem = self.kernel.def(def).name().to_string();
         let limits = Limits {
@@ -620,7 +694,7 @@ impl Elaborator {
         };
         let saved = self.kernel.machine.budget.start(limits);
         let datas = (self.kernel.env.def_count(), self.kernel.env.data_count());
-        let built = self.build_checker(def);
+        let built = self.build_checker(def, result_of);
         let ran_out = self.kernel.machine.budget.exhausted();
         self.clear_metas();
         self.kernel.machine.budget.restore(saved);
@@ -687,7 +761,7 @@ impl Elaborator {
     /// metavariables cleared.
     pub fn counterexample_scope(&mut self, def: DefId) -> Result<(), String> {
         let saved = self.kernel.machine.budget.start(self.options.limits);
-        let built = self.build_checker(def).and_then(|checker| {
+        let built = self.build_checker(def, None).and_then(|checker| {
             let g = &self.ev();
             let _op = g.machine.budget.operation(self.options.limits);
             let mut inputs = Inputs::new(g, 4 * MAX_INPUTS);
@@ -703,8 +777,9 @@ impl Elaborator {
         built
     }
 
-    /// The checker of theorem `def`'s statement, or why there's none.
-    fn build_checker(&self, def: DefId) -> Result<Checker, String> {
+    /// The checker of theorem `def`'s statement, or why there's none; with
+    /// `result_of`, of its hypotheses alone ([`Checker::result_of`]).
+    fn build_checker(&self, def: DefId, result_of: Option<Computation>) -> Result<Checker, String> {
         let g = &self.ev();
         let span = g.def(def).span();
         let mut cx = Ctx::new(self, span);
@@ -747,6 +822,10 @@ impl Elaborator {
         let mut ty = force(g, g.def(def).ty_value().clone()).map_err(|e| e.to_string())?;
         let mut position = 0;
         while let Value::Pi(x, icit, dom, cod, _) = ty.clone() {
+            // Past the binders written is what `Effect.Always` computes to.
+            if result_of.is_some() && position == written_binders.len() {
+                break;
+            }
             let dom = force(g, (*dom).clone()).map_err(|e| e.to_string())?;
             let is_erased = *erased.get(position).ok_or("the telescope changed")?;
             position += 1;
@@ -844,7 +923,14 @@ impl Elaborator {
             };
             ty = force(g, next.map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
         }
-        let conclusion = statement_part(&cx, &ty)?;
+        let conclusion = match &result_of {
+            None => statement_part(&cx, &ty)?,
+            Some(_) => {
+                let zero = Rc::new(Term::Nat(Rc::new(BigUint::from(0u32))));
+                let nat = Rc::new(Term::Data(nat, Vec::new()));
+                Term::Eq(Some(nat), Rc::clone(&zero), zero)
+            }
+        };
         let shown_conclusion = if erased.len() == written_binders.len() {
             shown_written(written_binders.len(), &written_conclusion)
         } else {
@@ -862,7 +948,8 @@ impl Elaborator {
             .and_then(|d| d.term(&cx))
             .map_err(|e| format!("nothing decides the conclusion: {}", e.message))?;
         let hypotheses = shown_hypotheses.len();
-        let constants = { self.constants(hypotheses_so_far.iter().chain([&conclusion])) };
+        let subject = result_of.as_ref().map_or(&conclusion, |c| &c.comp);
+        let constants = self.constants(hypotheses_so_far.iter().chain([subject]));
         let term = assemble(&cx, steps, conclusion, decided, hypotheses).map_err(failed)?;
         drop(cx);
         let term = self.finish(&term, 0).map_err(failed)?;
@@ -881,6 +968,7 @@ impl Elaborator {
             shown_conclusion,
             sides,
             slots,
+            result_of,
         })
     }
 
@@ -957,7 +1045,7 @@ impl Elaborator {
             Runner::Reference
         });
         let mut found = first.found.map(|i| {
-            let i = if checker.derived.is_empty() {
+            let i = if checker.derived.is_empty() || checker.result_of.is_some() {
                 i
             } else {
                 let size = |input: &[Term]| inputs.size_tuple(&plans, input).total;
@@ -1048,6 +1136,11 @@ impl Elaborator {
         }
         let (mut input, mut fast, phase) = found?;
         log.found_by = Some(phase);
+        // That there is such an input is all that is asked.
+        if checker.result_of.is_some() {
+            log.found = Some(Vec::new());
+            return None;
+        }
         // Shrinking (§5.5): the first smaller input that is still a
         // counterexample, again and again, in the time left.
         if phase == Phase::Random {
@@ -1131,8 +1224,9 @@ impl Elaborator {
     ) -> Option<Batch> {
         let g = &self.ev();
         let falsified = checker.hypotheses as u64 + 1;
-        let out_of_steps_limit = if checker.takes_by_choice() {
-            // One is enough to make the inputs the other way.
+        let out_of_steps_limit = if checker.takes_by_choice() || checker.result_of.is_some() {
+            // One is enough to make the inputs the other way, and to leave
+            // it open whether there is a result.
             1
         } else if self.options.untimed_counterexamples {
             UNTIMED_OUT_OF_STEPS
@@ -1185,7 +1279,8 @@ impl Elaborator {
             Some(run)
                 if !checker.params.is_empty()
                     && !inputs.is_empty()
-                    && checker.derived.is_empty() =>
+                    && checker.derived.is_empty()
+                    && checker.result_of.is_none() =>
             {
                 run(g, self.options.limits, &checker.term, inputs, &mut each)
             }
@@ -1396,8 +1491,103 @@ impl Elaborator {
 
     /// `checker` applied to `input` on the reference evaluator, within
     /// `steps`: its result, `None` if it didn't finish, `Err` if the check
-    /// was cancelled.
+    /// was cancelled. In a search for a result, one stands for a false
+    /// conclusion, so that it ends the search.
     fn run_reference(
+        &self,
+        checker: &Checker,
+        input: &[Term],
+        steps: u64,
+    ) -> Result<Option<u64>, ()> {
+        let code = self.run_checker(checker, input, steps)?;
+        let held = checker.hypotheses as u64;
+        match &checker.result_of {
+            Some(computation) if code == Some(held) => {
+                match self.gives_result(checker, computation, input, steps) {
+                    Ok(Some(true)) => Ok(Some(held + 1)),
+                    Ok(Some(false)) => Ok(Some(held)),
+                    Err(ResourceError::Cancelled) => Err(()),
+                    Ok(None) | Err(_) => Ok(None),
+                }
+            }
+            _ => Ok(code),
+        }
+    }
+
+    /// Whether `computation` gives a result at `input`, run within `steps`:
+    /// `false` when it performs an operation that has no response (`Fail`'s),
+    /// whatever the responses before it. `None` if that depends on a
+    /// response.
+    fn gives_result(
+        &self,
+        checker: &Checker,
+        computation: &Computation,
+        input: &[Term],
+        steps: u64,
+    ) -> Result<Option<bool>, ResourceError> {
+        let g = &self.ev();
+        let done = g.env.registry().ctor(Builtin::Done).map(|(_, c)| c);
+        let env = self.binders_at(checker, input);
+        let _op = g.machine.budget.operation(Limits {
+            work: steps,
+            ..self.options.limits
+        });
+        let responses = eval(g, &env, &computation.res)?;
+        let counted = g.machine.budget.count_number_words(true);
+        let run = || {
+            // The computation runs as a program does, for definitions by
+            // well-founded recursion. Types don't: they would be erased.
+            let mut comp = {
+                let _erasing = g.machine.erasure.running();
+                force(g, eval(g, &env, &computation.comp)?)?
+            };
+            // The responses so far, each a variable.
+            for level in 0.. {
+                let Value::Ctor(_, c, parts) = comp else {
+                    return Ok(None);
+                };
+                if Some(c) == done {
+                    return Ok(Some(true));
+                }
+                let [operation, rest] = &parts[..] else {
+                    return Ok(None);
+                };
+                let response = force(g, apply(g, responses.clone(), operation.clone())?)?;
+                if matches!(&response, Value::Data(d, _) if g.data(*d).ctors().is_empty()) {
+                    return Ok(Some(false));
+                }
+                let _erasing = g.machine.erasure.running();
+                comp = force(g, apply(g, rest.clone(), Value::var_unmarked(level))?)?;
+            }
+            Ok(None)
+        };
+        let result = run();
+        g.machine.budget.count_number_words(counted);
+        result
+    }
+
+    /// The values of the statement's binders at `input`: the inputs, and
+    /// what the checker fixed.
+    fn binders_at(&self, checker: &Checker, input: &[Term]) -> Vec<Value> {
+        let g = &self.ev();
+        let mut env: Vec<Value> = Vec::new();
+        for slot in &checker.slots {
+            let _op = g.machine.budget.operation(Limits {
+                work: CONFIRM_STEPS,
+                ..self.options.limits
+            });
+            let value = match slot {
+                Slot::Input(i) => eval(g, &env, &input[*i]),
+                Slot::Fixed(term) => eval(g, &env, term),
+                Slot::Proof => Ok(stitchwort_core::erase::erased()),
+            };
+            env.push(value.unwrap_or_else(|_| stitchwort_core::erase::erased()));
+        }
+        env
+    }
+
+    /// The checker's own number for `input` ([`Elaborator::run_reference`]).
+    fn run_checker(
         &self,
         checker: &Checker,
         input: &[Term],
@@ -1530,21 +1720,7 @@ impl Elaborator {
         if let Some((left, right)) = &checker.sides {
             // The sides' values at the counterexample, each in its own
             // operation with a small limit on what's shown.
-            // The statement's binders: the inputs, and what the checker
-            // fixed.
-            let mut env: Vec<Value> = Vec::new();
-            for slot in &checker.slots {
-                let _op = g.machine.budget.operation(Limits {
-                    work: CONFIRM_STEPS,
-                    ..self.options.limits
-                });
-                let value = match slot {
-                    Slot::Input(i) => eval(g, &env, &input[*i]),
-                    Slot::Fixed(term) => eval(g, &env, term),
-                    Slot::Proof => Ok(stitchwort_core::erase::erased()),
-                };
-                env.push(value.unwrap_or_else(|_| stitchwort_core::erase::erased()));
-            }
+            let env = self.binders_at(checker, input);
             // Each side in full first: its value is data then, unless it
             // calls something that only computes when proofs are erased (a
             // definition by well-founded recursion), and then erased, as a
@@ -1603,6 +1779,20 @@ impl Elaborator {
         }
         (text, listed_side)
     }
+}
+
+/// `Effect.Always`, as the type of the fact that `Effect.bindAlways` takes:
+/// of its parameters, the one whose type is an application of a definition.
+fn always(g: &stitchwort_core::Ev) -> Option<DefId> {
+    let bind = g.env.registry().def(Builtin::BindAlways)?;
+    let mut ty = g.def(bind).ty().strip_loc();
+    while let Term::Pi(_, _, dom, cod, _) = ty {
+        if let (Term::Def(id), [_, ..]) = (dom.spine().0, dom.spine().1.as_slice()) {
+            return Some(*id);
+        }
+        ty = cod.strip_loc();
+    }
+    None
 }
 
 /// The most numbers [`Elaborator::constants`] collects, and the most
