@@ -18172,7 +18172,7 @@
     {
       "id": 3689,
       "title": "[Opus] Parser sharp edge (SW-3683): any line starting with _ at a column right of a calc's indent is read as the next calc step, so a user-written _ argument at the start of a continuation line inside a step's proof misparses ('this step isn't lined up'). Decide the rule (steps start with _ only at the steps' column?) and fix with examples",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -18185,7 +18185,10 @@
       "body": "Triage (D3799, 2026-11-29): Rule must be decided; repro on ticket. Size S. Evidence: not run\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-3689.sw` Saw: [E-PARSE] Error: this step isn't lined up with the steps above it ... here (at the `_` continuation line under Eq.trans) Expected: a user-written `_` argument at the start of a continuation line in a calc step's proof should parse as an argument, not a calc step Note: Reproduced the reported misparse with `Eq.trans` split over two lines.\n\nProbe (SW-3689.sw):\n\n```\nimport Std (Eq, Nat)\n\ntheorem undergo ∀ (a b: Nat) (h: a = b): a = b := calc a\n  _ = b := Eq.trans\n    _\n    h\n```\n\n7f25d11fe3, in batch 101, reviewed. After the first step only a _ in the steps' column, or left of it, starts a step; further right it is an argument, unless a relation follows it, which is told as a step indented wrongly. The ticket's own program parses now and is E-UNSOLVED, as on one line: its _ stands for a proof.",
       "created": "2026-11-16",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "be4cf02f07",
+        "7f25d11fe3"
+      ]
     },
     {
       "id": 3691,
@@ -31448,7 +31451,7 @@
     {
       "id": 5243,
       "title": "rewrite can't find a % term that has been computed away: 'rewrite rows, columns' fails with found no a % …, where Eq.trans of two Eq.cong works",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -31459,7 +31462,9 @@
       "body": "2018 Day 3 Fabric.sw (AoC 2018 session, 30 Nov 2026). Reproduce first on a minimal file.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\n961d38a846, in batch 101, reviewed. A rule also replaced copies of its left side hidden inside calls, by opening the calls, so a later rule about such a call found nothing. Now, only when every way there was has failed for that reason, the rewrite is made once more with the earlier rules replacing only what the goal shows. rewrite-nothing-computed's program was this fault and checks now. Model result (with 1543's analysis): Opus, worked, 63 min (est. 70).",
       "created": "2026-11-30",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "961d38a846"
+      ]
     },
     {
       "id": 5244,
@@ -66736,7 +66741,7 @@
     {
       "id": 7329,
       "title": "[Opus] Early admission stage 2 (SW-7327, after stage 1): treat a used let as a dependency like a call (uses computed as lifting does: lets_used/passable_lets); a lifted proof in a used let currently fails the whole early batch (5 shapes, ordinary code like let of xs.getLt used by a local def a later match mentions); admitted_proof reuse in lift_proof; print resolve_batch's error first; re-record hashes. Bug fix",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -66747,7 +66752,9 @@
       "body": "Still there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\nc0cc65bddc, in batch 101, reviewed. What a helper needs is read off the term as the lifting makes it, with the lets it uses re-created, so a proof lifted out of such a let is admitted with it. 750 random bodies: none lost, 62 newly accepted. Model result: Opus, worked, 107 min (est. 60).",
       "created": "2026-12-19",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "c0cc65bddc"
+      ]
     },
     {
       "id": 7330,
@@ -71513,7 +71520,7 @@
     {
       "id": 7610,
       "title": "A theorem's implicit type variable becomes E-UNKNOWN-NAME once it's also written in an explicit [a := a]",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -71522,7 +71529,9 @@
       "body": "From SW-3382 (docs/proposals/deriving-from-shape.md, section 7). Adding [a: Type] fixes it; cause not isolated. Reproduce first.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\n05b7ac64cd, in batch 101, reviewed. A type given in an argument, by name or by place, neither binds a name nor keeps it from being bound; also in tuples, rows, hypotheses and nested foralls.",
       "created": "2026-12-23",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "05b7ac64cd"
+      ]
     },
     {
       "id": 7611,
@@ -94823,7 +94832,7 @@
     {
       "id": 8935,
       "title": "E-INTERNAL on a new type of a proposition: type Small (n: Nat) = new (n < 3) fails with 'deriving Show … this is a bug in the compiler'",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94834,7 +94843,9 @@
       "body": "Found by SW-8931, 28 Dec, batch 97's compiler. Either derive nothing for a proof, or a message that says what may stand there.\n\n2ad6305fb0, in batch 101, reviewed. Accepted: a new type of a proof shows as its constructor's name and proofs take no part in its order; @[json] on one is refused with advice (it panicked). Model result (with 7610): Opus, worked, 31 min (est. 40).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "2ad6305fb0"
+      ]
     },
     {
       "id": 8936,
@@ -95106,7 +95117,7 @@
     {
       "id": 8952,
       "title": "stitchwort fmt fails on accepted source: let y: Nat := match … whose last arm is itself a match, ended by a semicolon, gives 'the output doesn't parse'",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95117,7 +95128,10 @@
       "body": "Found by SW-8929's lane, confirmed 28 Dec with batch 99: let y: Nat := match a with | Some n => n | None => match b with | Some m => m | None => 0; then a line. The file is left unchanged. The self-hosted formatter too, as far as its slices reach.\n\na6b7a10e1d, in batch 101, reviewed. What ends a let's value before its semicolon starts no line of its own; a value that ends in a block has its semicolon on the next line. A committed test formats 16,200 nested programs. Model result (with 3689): Opus, worked, 59 min (est. 50).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "3fcf46ef59",
+        "a6b7a10e1d"
+      ]
     },
     {
       "id": 8953,
@@ -95205,7 +95219,7 @@
     {
       "id": 8958,
       "title": "The self-hosted formatter prints text that doesn't parse for a let whose value ends in a nested match, a long else or rewrite … then match before its semicolon, and says nothing (Fmt.Twin --stage text, status 0)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95216,12 +95230,14 @@
       "body": "The Rust formatter's fault SW-8952, in tools/fmt. By the lane's reading the fix needs 'a semicolon follows' passed down through Around, built in 43 places; ten files, mostly proofs.\n\n3fcf46ef59, in batch 101, reviewed. No theorem failed: the top theorems are about slice 1's driver, which refuses every let, if, match and rewrite. The text came from Fmt.Later.formatWithin (slices 1 to 6a, no theorem), which stitchwort fmt doesn't use. Against Rust on 16,216 programs: 3,658 differed before, none now; 31 of 6,000 with comments still do, 4 of them don't parse. Not taken up: the lane's idea that formatWithin reads its output back; Matt's aim is proof, not a check at run time, and task fmt:twin shows a difference. Model result (with 8959): Opus, worked, 44 min (est. 90).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "3fcf46ef59"
+      ]
     },
     {
       "id": 8959,
       "title": "The self-hosted parser has the old calc rule: an argument _ that starts a line in a step's proof is refused",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95232,7 +95248,9 @@
       "body": "SW-3689's rule, for tools/fmt: needs the steps' column and the token after the _, which Item doesn't carry, so the calc proofs change. examples/accept/calc-hole-on-its-line.sw is a difference in task fmt:twin until then.\n\nbe4cf02f07, in batch 101, reviewed. 5,000 random calc programs give Rust's tree, 4,273 before.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "be4cf02f07"
+      ]
     },
     {
       "id": 8960,
