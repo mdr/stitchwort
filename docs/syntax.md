@@ -2858,7 +2858,7 @@ Loosest-binding first:
 | `x y => e` | Function |
 | `(x y: A) -> B` | Dependent function type |
 | `[x y: A] -> B` | Function type with implicit parameters, filled in by the compiler |
-| `[auto x: P] -> B` | An implicit proof of `P`, found from hypotheses in scope or a decision procedure (an `instance` returning `Decidable …`; an equation is decided by its type's `DecEq`); or, for an interface `P` (`[auto ord: Ord a]`), an instance ([Interfaces](#interfaces)) |
+| `[auto x: P] -> B` | An implicit proof of `P`, found from hypotheses in scope or a decision procedure (an `instance` returning `Decidable …`; an equation is decided by its type's `DecEq`); or, for an interface `P` (`[auto ord: Ord a]`), an instance ([Interfaces](#interfaces)). For any other type, a variable in scope of that type: a parameter, or a `let` |
 | `[auto P] -> B` | The same without a name, for an interface (`[auto Pretty a]`): it can't be referred to or passed by name |
 | `auto` | A proof found as an `[auto h: P]` parameter's would be: a fact in scope, a check that can be run, or one of the short steps from the facts that [`auto`](#auto-the-term) lists. For a lemma's explicit premise (`Set.sizePopMin candidates candidate others auto`) or a record's proof field (`isHead = auto`); `(auto: xs.head = Some first)` says which fact (`import Std (auto)`; [`auto`](#auto-the-term)) |
 | `byDecision` | A proof of a closed proposition with a decision procedure, by running it: an `[auto h: P]` argument under a name (`theorem t: Enter ∈ keys := byDecision`; `import Std (byDecision)`; [`byDecision`](#bydecision)) |
