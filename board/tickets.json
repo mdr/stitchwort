@@ -93814,7 +93814,7 @@
     {
       "id": 8883,
       "title": "Trial 18's C1: a proof on the wrong query goes on for over 600 s and 4,000 M steps after its first way of checking failed at the right place in 58 s: say which match is wrong at that moment, and end sooner",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93825,7 +93825,13 @@
       "body": "From SW-8872, 27 Dec, which made the message (said_where.rs) but only where the proof fails for good. S/trial-18/broken, C1. Two parts: (1) the note that one way of checking failed, and the report of a check that is stopped, carry the label; (2) the time: measure again once SW-8848 is in (what a signature rules out ends a search), then see which tries go on.\n\nd473806bc4 on lane/SW-8883: movedKeeps of trial 18's C1 ends with its errors after 136 s and 1,500 M steps; before, no verdict after 600 s and 4,000 M. Being reviewed (Fable) before the merge, since it skips second attempts; shadow run asked of Overmind. Model result: Opus, worked, 106 min (est. 75).\n\nFable's review (0d506123af, docs/reviews/SW-8883-review.md): merge after two mends: the late results of an arm answered from memory aren't counted again, and the bound on large goals doesn't bound the hypotheses. Back with the lane 00:52.\n\nOvermind, 28 Dec 01:08, shadow of d473806bc4: no wrong skip, but only one skip in fmt, AoC and the roguelike together, so it says little. Nothing refused; steps fmt 1,358.3 M, AoC 2,961.2 M with the library, roguelike 110.9 M. The final commit's shadow is to run over reject examples, trial 17 and trial 18's broken and wrong-query projects.\n\n9a053238cb: both mends of the review, C1 as before (1,500 M steps, 129 s, 2.4 GB). Suite queued; shadow of b7411da9d9 over failing programs asked of Overmind. The lane's second round: 32 min (est. 45).\n\nIn batch 96 (suite 5/5 on b7411da9d9; section 25 of error-retry-cost.md now). Overmind's shadow over failing programs still to come. Model result: Opus, needed fixes (Fable review: late results not counted, memory bound without the hypotheses), second round 32 min (est. 45).\n\nOvermind 02:15, shadow of b7411da9d9 over programs that fail: 12 of 30 trial programs, 85 arms skipped (all by size, all in C1), none would have passed; two C1 stopped at ten minutes. Rejects still to come.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "b7411da9d9",
+        "9a053238cb",
+        "0d506123af",
+        "86299c89f1",
+        "d473806bc4"
+      ]
     },
     {
       "id": 8884,
@@ -93885,7 +93891,7 @@
     {
       "id": 8887,
       "title": "A circle of library files is reported as E-INTERNAL, the loader's reference analysis missed this use: name the files of the circle",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93896,7 +93902,10 @@
       "body": "From SW-8876, 27 Dec: SumLaws.sw needs Keyed.sw, which needs ExistingLaws.sw; a law in ExistingLaws.sw that used SumLaws.sw closed the circle.\n\nLane started 00:25 28 Dec with SW-8897, Opus, est. 50 min\n\ncf6bc7af0a, in batch 96: E-NAMESPACE-CYCLE with every file in order, also where only checking a dot call finds the circle. Model result: Opus, worked, 36 min (est. 50).",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "cf6bc7af0a",
+        "86299c89f1"
+      ]
     },
     {
       "id": 8888,
@@ -94053,7 +94062,7 @@
     {
       "id": 8897,
       "title": "Small finds of SW-8869: Expand on a file outside a project uses no cache (do as members_at does); in a project an unused import from a broken library file is probably still silent; searches could stop storing entries for unsaved text",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94064,7 +94073,10 @@
       "body": "From SW-8869's lane, 27 Dec; the second is not tested.\n\ncf6bc7af0a, in batch 96: a (Expand, context and Split on in a loose file use the folder's cache) and b (it was silent; now told) done; c left alone: the entry for unsaved text is what lets the next key typed skip a recheck, three are kept per namespace.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "cf6bc7af0a",
+        "86299c89f1"
+      ]
     },
     {
       "id": 8898,
@@ -94085,7 +94097,7 @@
     {
       "id": 8899,
       "title": "if c then wrong else wrong tells only the first branch's mistake",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94096,12 +94108,16 @@
       "body": "From SW-8823's lane, 27 Dec.\n\ned1a6ffa9f on lane/SW-8899 with 8900 and 8904: both branches of an if are told, by one more look at a body that has failed for good. 1,370 random definitions: mistakes not told 1,681 to 370 of 3,554, right arms blamed 60 to 1. Suite running. Model result: Opus, worked, 108 min (est. 75).\n\nNot merged yet: the suite ran out of memory in mismatch-note-huge-unfolding.sw (277 MB before, over 3 GB after): the new mark forces a value argument, n + 2^128. Back with the lane 00:53.\n\n80a8c17c24, in batch 96: the mark looks only at arguments that are types, with 10,000 steps of its own; mismatch-note-huge-unfolding.sw back to 270 MB. Suite 5/5. Model result: Opus, needed fixes (out of memory in one reject example), 108 + 27 min (est. 75).",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "80a8c17c24",
+        "5c0f412cd9",
+        "ed1a6ffa9f"
+      ]
     },
     {
       "id": 8900,
       "title": "A pure definition can blame a right arm: the pure check's error is kept where a run would have mended that arm (probe onlyLast: line 11 blamed, only line 13 is wrong)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94112,7 +94128,9 @@
       "body": "From SW-8823's lane, 27 Dec; old behaviour, 1 of 1,223 arms in the random test.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "ed1a6ffa9f"
+      ]
     },
     {
       "id": 8901,
@@ -94133,7 +94151,7 @@
     {
       "id": 8902,
       "title": "After cases then law over a moved loop whose item isn't proved, the error shows the inner cases on _f room and not the item",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94144,7 +94162,11 @@
       "body": "From SW-8873, 27 Dec. See also SW-8888.\n\nIn batch 96 with SW-8906: the error names what the inner cases was asked to prove.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "8b0e465a1b",
+        "37d046b647",
+        "e34305e8ad"
+      ]
     },
     {
       "id": 8903,
@@ -94165,7 +94187,7 @@
     {
       "id": 8904,
       "title": "An arm like twice 1 + 1, right once run, is told as wrong beside a certain error: that arithmetic error lacks the not-run-yet mark",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94176,7 +94198,9 @@
       "body": "From SW-8823, 27 Dec. Older than that lane, more common since SW-8848 (certain errors end the check before a run).",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "ed1a6ffa9f"
+      ]
     },
     {
       "id": 8905,
@@ -94199,7 +94223,7 @@
     {
       "id": 8906,
       "title": "The note 'nothing proves rule m' is printed for open cases where it isn't certain, as with n ≤ m and m ≤ n in scope: word it by cases_says::settled",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94210,12 +94234,16 @@
       "body": "From SW-8888, 27 Dec. Also: settled says what cases can do; a case impossible only by a lemma about a stuck computation is still called one that nothing proves.\n\nLane started 23:21 27 Dec with SW-8902, Opus, est. 60 min\n\n37d046b647 and 8b0e465a1b, in batch 96: 'nothing proves' only where that is certain, two other wordings elsewhere; steps of passing proofs unchanged. Suite 5/5. Model result: Opus, needed fixes (steps of passing proofs rose by up to 4 %), 87 + 24 min (est. 60).",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "8b0e465a1b",
+        "37d046b647",
+        "e34305e8ad"
+      ]
     },
     {
       "id": 8907,
       "title": "stitchwort test with several files keeps what each file took until the end: 16 examples reach 6 GB in one process, the largest alone 1.3 GB",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94226,7 +94254,10 @@
       "body": "Measured 27 Dec on batch 94's check (memory guard at 6,000 MB): 15 files 5,967 MB with batch 93's compiler, 5,897 MB with batch 94's. From an empty cache folder, one worker. Look at what outlives a file's session: the sources recorded, the library's values, the free lists.\n\nPerhaps the same on Overmind, 27 Dec: the driver's projects tests in one process with three threads stood at 9.7 GB and 8 GB of swap after 74 minutes. Not shown to be the same cause.\n\nIn batch 96. test ended every file's session unfreed, as the last one may be: 15 files peaked at 5.9 GB, now 1.0 GB. The driver's project tests did the same with theirs. Model result: Opus, worked, 28 min (est. 60).\n\nOvermind: whole checks need no more memory in batch 94 than in 93 (fmt 1.9 GB, AoC 4.0 to 4.3 GB).",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "e34305e8ad",
+        "f5f3b2c6c8"
+      ]
     },
     {
       "id": 8908,
