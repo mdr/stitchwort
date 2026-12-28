@@ -2093,18 +2093,30 @@ fn ambiguous_extension(cx: &Ctx, recv: &Expr, field: &AstName, keys: &[String]) 
         Expr::Var(n) if written(n) => format!("`{}.{}`", n.text, field.text),
         _ => format!("`.{}`", field.text),
     };
-    let example = match recv {
-        Expr::Var(n) if written(n) => format!("`{} {} …`", scope::display(&keys[0]), n.text),
-        _ => format!("`|> {} …`", scope::display(&keys[0])),
+    let example = |function: &str| match recv {
+        Expr::Var(n) if written(n) => format!("`{function} {} …`", n.text),
+        _ => format!("`|> {function} …`"),
+    };
+    // A full name that this file wouldn't read as one is no way to say which.
+    let way = match keys.iter().find(|key| cx.e.full_names_reach(key)) {
+        Some(key) => format!(
+            "write the one you mean in full, e.g. {}",
+            example(scope::display(key))
+        ),
+        None => match keys.iter().find_map(|key| cx.e.import_of_namespace(key)) {
+            Some((import, name)) => format!(
+                "write the one you mean with its namespace, e.g. add `{import}` and write {}",
+                example(&name)
+            ),
+            None => "import only the one you mean".to_string(),
+        },
     };
     cx.error(
         "E-AMBIGUOUS",
         format!("{call} could mean {}", shown_keys.join(" or ")),
         "two imported namespaces add this function",
     )
-    .with_note(format!(
-        "this file imports both; write the one you mean in full, e.g. {example}"
-    ))
+    .with_note(format!("this file imports both; {way}"))
 }
 
 /// The view reached a definition that can't be unfolded further.

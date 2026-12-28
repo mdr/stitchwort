@@ -3427,6 +3427,19 @@ impl Elaborator {
         })
     }
 
+    /// The import that brings the namespace the project's `key` is declared
+    /// in, and `key` as it is then written: `import Shop (Reminders)` and
+    /// `Reminders.Nat.ask`, for a file in which `Shop` means something else
+    /// ([`Self::full_names_reach`]). `None` if the namespace is in no other, or
+    /// the file has another `Reminders`.
+    pub(crate) fn import_of_namespace(&self, key: &str) -> Option<(String, String)> {
+        let namespace = self.session.project.owner(key)?;
+        let (parent, last) = namespace.rsplit_once('.')?;
+        let free = matches!(self.resolve_short(last, true), Resolved::Missing);
+        let written = &key[parent.len() + 1..];
+        free.then(|| (format!("import {parent} ({last})"), written.to_string()))
+    }
+
     /// The import that brings the project's `key` under a name of its own, and
     /// that name, for a file that already has another `ask`: `import
     /// Shop.Reminders (ask as remindersAsk)`. `None` for one inside a type.

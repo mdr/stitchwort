@@ -1583,6 +1583,59 @@ fn a_name_in_full_is_advised_only_where_it_is_read_as_one() {
     );
 }
 
+/// SW-8804: the same for a method that two imported namespaces add to a type:
+/// in a file with a type named like the project, neither can be written in full.
+#[test]
+fn a_method_two_imports_add_is_named_as_the_file_reads_it() {
+    let store = (
+        "src/Store.sw",
+        "namespace Shop.Store\n\ntype Shop = { size: Nat }\n\ntype Grid = { size: Nat }\n",
+    );
+    let first = (
+        "src/First.sw",
+        "namespace Shop.First\n\nimport Shop.Store (Grid)\n\ndef Grid.grown (g: Grid): Nat := g.size + 1\n",
+    );
+    let other = (
+        "src/Other.sw",
+        "namespace Shop.Other\n\nimport Shop.Store (Grid)\n\ndef Grid.grown (g: Grid): Nat := g.size + 2\n",
+    );
+    let using = |imports: &str, body: &str| {
+        format!(
+            "namespace Shop.Use\nimport Shop.First (..)\nimport Shop.Other (..)\n{imports}\n\
+             def a (g: Grid): Nat := {body}\n"
+        )
+    };
+    let note = |imports: &str| {
+        let text = using(imports, "g.grown");
+        let errors = errors(&[store, first, other, ("src/Use.sw", &text)]);
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        errors[0].notes.join("\n")
+    };
+    let checks = |imports: &str, body: &str| {
+        let text = using(imports, body);
+        let files = [store, first, other, ("src/Use.sw", &text)];
+        load_target(&files, &Target::Everything).1.expect("checks");
+    };
+
+    let grid = "import Shop.Store (Grid)\n";
+    assert_eq!(
+        note(grid),
+        "this file imports both; write the one you mean in full, e.g. `Shop.First.Grid.grown g …`"
+    );
+    checks(grid, "Shop.First.Grid.grown g");
+
+    let shop = "import Shop.Store (Grid, Shop)\n";
+    assert_eq!(
+        note(shop),
+        "this file imports both; write the one you mean with its namespace, e.g. add \
+         `import Shop (First)` and write `First.Grid.grown g …`"
+    );
+    checks(
+        &format!("{shop}import Shop (First)\n"),
+        "First.Grid.grown g",
+    );
+}
+
 /// SW-4632: a host that loads several files into one session sees only the
 /// latest load's broken tests: a file whose test doesn't parse, then a clean
 /// file, doesn't report the first file's test again.

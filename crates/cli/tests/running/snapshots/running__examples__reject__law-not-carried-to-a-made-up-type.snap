@@ -54,16 +54,16 @@ expression: output
     │               ──┬─  
     │                 ╰─── this has the `found` type below
     │ 
-    │ Note 1: expected: Sql.keeps rule shop way (Sql.outcomeCalling now answers (_ => booked))
+    │ Note 1: this proves it of another program, and `Sql.keepsAtWithCalls` carries it over: write `Sql.keepsAtWithCalls kept`
+    │ 
+    │ Note 2: expected: Sql.keeps rule shop way (Sql.outcomeCalling now answers (_ => booked))
     │            found: Sql.keeps rule shop way (Sql.outcomeAt now (_ => booked))
     │ 
-    │ Note 2: `Sql.Closed.around (busy := why => Fail.fail why) (_ => let y := Sql.ask { text = …, values = … }; …)` is written for `{Fail, Throw Text, Sql Shop}`, and the found type has it moved to `{Fail, Throw Text, Clock, Sql Shop}`, which isn't printed; the expected type is about a program that isn't moved. Name `{Fail, Throw Text, Clock, Sql Shop}` in the program's own type and nothing is moved, or prove the fact at `{Fail, Throw Text, Sql Shop}`, where such a law fits it, and carry it over to `{Fail, Throw Text, Clock, Sql Shop}`
+    │ Note 3: `Sql.Closed.around (busy := why => Fail.fail why) (_ => let y := Sql.ask { text = …, values = … }; …)` is written for `{Fail, Throw Text, Sql Shop}`, and the found type has it moved to `{Fail, Throw Text, Clock, Sql Shop}`, which isn't printed; the expected type is about a program that isn't moved. Name `{Fail, Throw Text, Clock, Sql Shop}` in the program's own type and nothing is moved, or prove the fact at `{Fail, Throw Text, Sql Shop}`, where such a law fits it, and carry it over to `{Fail, Throw Text, Clock, Sql Shop}`
     │ 
-    │ Note 3: `Sql.Closed.around` is a function of the abstract type `Closed`. Outside `Std.Sql.Closed` it computes only on values with no variables in them
+    │ Note 4: `Sql.Closed.around` is a function of the abstract type `Closed`. Outside `Std.Sql.Closed` it computes only on values with no variables in them
     │ 
-    │ Note 4: lemmas about `Sql.Closed.around`: `Sql.Closed.aroundIs`
+    │ Note 5: lemmas about `Sql.Closed.around`: `Sql.Closed.aroundIs`
     │ 
-    │ Note 5: if none says what you need, a lemma is missing: add it in `Std.Sql.Closed`, stated with `Closed`'s functions only
-    │ 
-    │ Note 6: this proves it of another program, and `Sql.keepsAtWithCalls` carries it over: write `Sql.keepsAtWithCalls kept`
+    │ Note 6: if none says what you need, a lemma is missing: add it in `Std.Sql.Closed`, stated with `Closed`'s functions only
 ────╯
