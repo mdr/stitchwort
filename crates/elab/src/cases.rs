@@ -378,6 +378,7 @@ impl Way {
                 seals: Seals::Briefly,
                 large: false,
                 binders: false,
+                ranges: false,
             },
             early: Early::No,
         }
