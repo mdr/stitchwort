@@ -1586,6 +1586,40 @@ impl Elaborator {
             }
             return;
         }
+        // Or of a failure in this module that nothing here surely uses, as a
+        // dot call's meaning is a guess until its receiver's type is known.
+        if failed.is_empty()
+            && self.decl.failed_mentioned.get()
+            && let Some(item) = self.mentioned_failure(component)
+        {
+            let used = &self.unit.module.items[item];
+            for (_, d) in &mut diagnostics[before..] {
+                if !may_be_fallout(d) {
+                    continue;
+                }
+                *d = match (used.status, d.primary_span()) {
+                    (Status::Unfinished, span) => {
+                        // The definitions, not what they wait for, so that it
+                        // can be said which of them this waits for.
+                        match self.unit.module.item_defs.get(&item) {
+                            Some(defs) => {
+                                defs.iter().copied().for_each(goals::note_used_unfinished)
+                            }
+                            None => self.note_waits_for(item),
+                        }
+                        goals::uses_unfinished(span)
+                    }
+                    (_, Some(span)) => failed_name(&ast::Name {
+                        text: used.name.clone(),
+                        span,
+                    }),
+                    (_, None) => {
+                        Diagnostic::error(FAILED_DEPENDENCY, format!("`{}` has errors", used.name))
+                    }
+                };
+            }
+            return;
+        }
         if !blamed && self.decl.stuck_on_goal.borrow().is_empty() {
             return;
         }
@@ -1595,10 +1629,7 @@ impl Elaborator {
             .position(|(d, _)| self.unit.module.items[d.item].status == Status::Failed)
             .filter(|_| blamed);
         for (_, d) in &mut diagnostics[before..] {
-            if d.severity != Severity::Error
-                || d.code == UNKNOWN_NAME
-                || d.code == FAILED_DEPENDENCY
-            {
+            if !may_be_fallout(d) {
                 continue;
             }
             let Some(errored) = errored else {
@@ -1615,6 +1646,20 @@ impl Elaborator {
             };
             *d = failed_name(&name);
         }
+    }
+
+    /// The declaration of this module, outside `component`, that wasn't
+    /// checked and that a term in one of the component's messages uses.
+    fn mentioned_failure(&self, component: &[usize]) -> Option<usize> {
+        let module = &self.unit.module;
+        FAILED_USED.with(|used| {
+            used.borrow().iter().find_map(|used| {
+                (module.item_keys.iter())
+                    .filter(|(i, key)| *key == used && !component.contains(i))
+                    .map(|(i, _)| *i)
+                    .find(|i| module.items[*i].status.failed())
+            })
+        })
     }
 
     /// Notes where the errors of this module's failed declarations are, for
@@ -1755,7 +1800,9 @@ impl Elaborator {
                 (keys.iter()).find_map(|k| Some((*k, import_of(&unit.module.imports, k)?)))
             });
             let label = |key: &str| match short(key) {
-                used if used == broken => format!("`{broken}` has an error"),
+                used if used == broken || self.failed_as(key).is_some_and(|f| f.own) => {
+                    format!("`{broken}` has an error")
+                }
                 used => match self.failed_as(key).and_then(|f| f.held_itself()) {
                     Some(held) if held.with == broken => {
                         format!("`{used}` is checked together with `{broken}`, which has an error")
@@ -1942,6 +1989,98 @@ impl Elaborator {
         self.session.failed_decls.iter().find(|f| f.key() == key)
     }
 
+    /// Those of `with_error`, members of `component`, that `item` is or uses.
+    fn failures_reached(
+        &self,
+        item: usize,
+        component: &[usize],
+        outcome: &crate::guessed_links::Outcome,
+        with_error: &[usize],
+    ) -> Vec<usize> {
+        if with_error.contains(&item) {
+            return vec![item];
+        }
+        let mut reached = self.really_reached(item, component, outcome);
+        reached.retain(|j| with_error.contains(j));
+        reached
+    }
+
+    fn held_with(&self, item: usize, with: usize) -> crate::HeldBack {
+        crate::HeldBack {
+            name: self.unit.module.shown_name(item),
+            with: self.unit.module.shown_name(with),
+        }
+    }
+
+    /// Notes which of `component`, whose members `waiting` had to stop at an
+    /// open goal or at one with an error that stands in for its statement,
+    /// wait though nothing they use does ([`Elaborator::held_waiting`]): one
+    /// checked together with those, or, of a component that is one
+    /// declaration, one that uses such a one and nothing else that waits.
+    /// `used` are the definitions it was refused for using.
+    fn note_held_waiting(
+        &mut self,
+        component: &[usize],
+        outcome: &crate::guessed_links::Outcome,
+        waiting: &[usize],
+        used: &[DefId],
+    ) {
+        let namespace = self.unit.module.namespace.clone().unwrap_or_default();
+        for &i in component {
+            let defs = self.unit.module.item_defs.get(&i);
+            let defs = defs.cloned().unwrap_or_default();
+            let mut paths: Vec<String> = (defs.iter())
+                .map(|id| self.kernel.def(*id).path().to_string())
+                .collect();
+            if paths.is_empty() {
+                paths.extend(self.unit.module.item_keys.get(&i).cloned());
+            }
+            (self.session.held_waiting).retain(|(_, path, _)| !paths.contains(path));
+            if outcome.finished.contains(&i) {
+                continue;
+            }
+            let held = if component.len() > 1 {
+                (self.failures_reached(i, component, outcome, waiting))
+                    .is_empty()
+                    .then(|| waiting.first().map(|with| self.held_with(i, *with)))
+                    .flatten()
+            } else {
+                self.held_by_what_it_uses(i, used)
+            };
+            for path in paths {
+                if let Some(held) = &held {
+                    let entry = (namespace.clone(), path, held.clone());
+                    self.session.held_waiting.push(entry);
+                }
+            }
+        }
+    }
+
+    /// Why what `item` uses waits, if nothing that uses does, for each that
+    /// it names and each of `used`.
+    fn held_by_what_it_uses(&self, item: usize, used: &[DefId]) -> Option<crate::HeldBack> {
+        let module = &self.unit.module;
+        let named = (module.items[item].deps.iter())
+            .filter(|dep| dep.speculative.is_none())
+            .filter(|dep| module.items[dep.item].status == Status::Unfinished)
+            .filter_map(|dep| module.item_defs.get(&dep.item))
+            .flatten()
+            .copied();
+        let mut found = None;
+        for id in named.chain(used.iter().copied()) {
+            // An assumption stands for what has the goal or the error.
+            if self.kernel.def(id).assumption().is_some() {
+                return None;
+            }
+            if self.blocked_on(id).is_empty() {
+                continue;
+            }
+            let held = self.held_waiting(self.kernel.def(id).path())?;
+            found.get_or_insert(held);
+        }
+        found.cloned()
+    }
+
     /// Records where the errors of `component`, which failed with `found`,
     /// come from, and, if it is a test that only failed because of what it
     /// uses, that it is a broken test (D3523). `used_failed` are the keys
@@ -2071,17 +2210,10 @@ impl Elaborator {
             if outcome.finished.contains(&i) {
                 continue;
             }
-            // The members with an error that it uses.
-            let reached = match with_error.contains(&i) {
-                true => vec![i],
-                false => {
-                    let mut reached = self.really_reached(i, component, outcome);
-                    reached.retain(|j| with_error.contains(j));
-                    reached
-                }
-            };
             let failed_itself = (found.iter())
                 .any(|(at, d)| *at == items[i].position && d.severity == Severity::Error);
+            // The members with an error that it uses.
+            let reached = self.failures_reached(i, component, outcome, &with_error);
             let with = match reached.is_empty() && !failed_itself {
                 true => with_error.first().copied(),
                 false => None,
@@ -2105,10 +2237,7 @@ impl Elaborator {
                 _ => source.clone(),
             };
             let held_back = match with {
-                Some(with) => Some(crate::HeldBack {
-                    name: self.unit.module.shown_name(i),
-                    with: self.unit.module.shown_name(with),
-                }),
+                Some(with) => Some(self.held_with(i, with)),
                 None => held.clone(),
             };
             self.unit.module.error_sources.insert(i, source.clone());
@@ -4149,9 +4278,14 @@ impl Elaborator {
                 .any(|(at, d)| *at == items[i].position && d.severity == Severity::Error)
         };
         outcome.finished.retain(|i| !has_error(*i));
-        if !failed || unfinished {
+        if !failed {
             outcome.finished.clear();
         }
+        let with_error: Vec<usize> = component
+            .iter()
+            .copied()
+            .filter(|i| has_error(*i))
+            .collect();
         let finished_relying = !outcome.finished.is_empty()
             && self.mark_relying(&outcome.finished, defs_before, datas_before);
         for &i in component {
@@ -4224,6 +4358,10 @@ impl Elaborator {
             // Stuck on a goal, or using what waits for one: waiting
             // for the same goals, so a chain of uses names the goal at
             // its end.
+            self.note_held_waiting(component, &outcome, &with_error, &used_unfinished);
+            let waiting: Vec<usize> = (component.iter().copied())
+                .filter(|i| !outcome.finished.contains(i))
+                .collect();
             let mut blocked = self.decl.stuck_on_goal.borrow().clone();
             for id in used_unfinished {
                 if self.kernel.def(id).assumption().is_some() {
@@ -4243,17 +4381,17 @@ impl Elaborator {
                 .find(|id| id.0 < self.unit.module.first_def && self.is_error_stand_in(**id))
                 .map(|id| self.kernel.def(*id).path().to_string());
             if let Some(key) = elsewhere {
-                for &i in component {
+                for &i in &waiting {
                     self.unit.module.waits_elsewhere.insert(i, key.clone());
                 }
             }
             let blocked: Rc<[DefId]> = blocked.into();
             if !blocked.is_empty() {
-                for &i in component {
+                for &i in &waiting {
                     self.unit.module.waiting.insert(i, blocked.clone());
                 }
             }
-            self.mark_unfinished(component, defs_before, datas_before, &blocked);
+            self.mark_unfinished(&waiting, defs_before, datas_before, &blocked);
         }
         // A component that failed leaves nothing behind for the next,
         // and anything it left declared is failed, so later uses fail
@@ -5233,6 +5371,14 @@ thread_local! {
 /// that holds the parser's errors merges what was found about the statement
 /// into that one (`with_syntax_errors`).
 pub const UNPARSED_BODY: &str = "E-UNPARSED-BODY";
+
+/// Whether `d` may be only fallout of a failure in something its
+/// declaration uses: an error, but not an unknown name, which is wrong
+/// whatever else is, nor one that says already what failed.
+fn may_be_fallout(d: &Diagnostic) -> bool {
+    let stays = d.code == UNKNOWN_NAME || d.code == FAILED_DEPENDENCY;
+    d.severity == Severity::Error && !stays
+}
 
 /// What a load that had syntax errors reports: those, then what checking
 /// the declarations that did parse found, in file order. Uses of

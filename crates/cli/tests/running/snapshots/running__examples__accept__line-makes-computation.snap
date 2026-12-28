@@ -9,7 +9,7 @@ expression: warnings
     │    ──────────────────────┬─────────────────────  
     │                          ╰─────────────────────── performs nothing
     │ 
-    │ Note: its value is a computation that is never run: the line only makes it. Call what performs it on this line, or bind it with `let` if it's meant for later
+    │ Note: its value is a computation that is never run: the line only makes it. If it performs an ability that the enclosing function's type doesn't have, add that ability there to run it here; if it isn't wanted, remove the line
 ────╯
 [L-UNUSED-ABILITY] Hint: `Fail` is declared but never performed
     ╭─[ accept/line-makes-computation.sw:15:40 ]
@@ -29,7 +29,7 @@ expression: warnings
     │ │                                   
     │ ╰─────────────────────────────────── performs nothing
     │     
-    │     Note: its value is a computation that is never run: the line only makes it. Call what performs it on this line, or bind it with `let` if it's meant for later
+    │     Note: its value is a computation that is never run: the line only makes it. If it performs an ability that the enclosing function's type doesn't have, add that ability there to run it here; if it isn't wanted, remove the line
 ────╯
 [W-NO-EFFECT] Warning: this line does nothing: it performs no effects, and its value is dropped
     ╭─[ accept/line-makes-computation.sw:26:3 ]
@@ -38,7 +38,7 @@ expression: warnings
     │   ──────────────────────────────────┬─────────────────────────────────  
     │                                     ╰─────────────────────────────────── performs nothing
     │ 
-    │ Note: its value is a computation that is never run: the line only makes it. Call what performs it on this line, or bind it with `let` if it's meant for later
+    │ Note: its value is a computation that is never run: the line only makes it. If it performs an ability that the enclosing function's type doesn't have, add that ability there to run it here; if it isn't wanted, remove the line
 ────╯
 [W-NO-EFFECT] Warning: this line does nothing: it performs no effects, and its value is dropped
     ╭─[ accept/line-makes-computation.sw:30:3 ]
@@ -47,5 +47,5 @@ expression: warnings
     │   ───────────────────────────────────────────────────────┬───────────────────────────────────────────────────────  
     │                                                          ╰───────────────────────────────────────────────────────── performs nothing
     │ 
-    │ Note: its value is a computation that is never run: the line only makes it. Call what performs it on this line, or bind it with `let` if it's meant for later
+    │ Note: its value is a computation that is never run: the line only makes it. If it performs an ability that the enclosing function's type doesn't have, add that ability there to run it here; if it isn't wanted, remove the line
 ────╯

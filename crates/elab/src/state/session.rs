@@ -132,6 +132,11 @@ pub struct Session {
     /// ([`crate::FailedDecl`]); a log for the host, cleared with
     /// `broken_tests`.
     pub(crate) failed_decls: Vec<crate::FailedDecl>,
+    /// Those that wait for an open goal, or for one with an error that stands
+    /// in for its statement, though nothing they use does: the namespace, the
+    /// path of the definition, and why ([`crate::HeldBack`]). A log for
+    /// messages, cleared with `broken_tests`.
+    pub(crate) held_waiting: Vec<(String, String, crate::HeldBack)>,
     /// For a type whose derive waited for a field's instance with an error:
     /// the instance's definition, by (type, interface), so a use of the
     /// interface on it waits for that instance rather than saying "no
@@ -204,6 +209,7 @@ impl Session {
             failed_sources: _,
             broken_tests: _,
             failed_decls: _,
+            held_waiting: _,
             // Recorded for the caller, never taken back.
             expansions: _,
             walks: _,
@@ -255,6 +261,7 @@ impl Session {
             failed_sources: _,
             broken_tests: _,
             failed_decls: _,
+            held_waiting: _,
             // Recorded for the caller, never taken back.
             expansions: _,
             walks: _,
@@ -289,6 +296,7 @@ pub(crate) struct FreshMark {
     failed_sources: BTreeMap<String, (String, Option<stitchwort_syntax::Span>)>,
     broken_tests: Vec<crate::BrokenTest>,
     failed_decls: Vec<crate::FailedDecl>,
+    held_waiting: Vec<(String, String, crate::HeldBack)>,
     expansions: Option<usize>,
     walks: (usize, usize),
     facts: usize,
@@ -335,6 +343,7 @@ impl Session {
             failed_sources,
             broken_tests,
             failed_decls,
+            held_waiting,
             expansions,
             walks,
             facts,
@@ -351,6 +360,7 @@ impl Session {
             failed_sources: failed_sources.clone(),
             broken_tests: broken_tests.clone(),
             failed_decls: failed_decls.clone(),
+            held_waiting: held_waiting.clone(),
             expansions: expansions.borrow().as_ref().map(Vec::len),
             walks: walks.borrow().len(),
             facts: facts.borrow().len(),
@@ -390,6 +400,7 @@ impl Session {
             failed_sources,
             broken_tests,
             failed_decls,
+            held_waiting,
             expansions,
             walks,
             facts,
@@ -405,6 +416,7 @@ impl Session {
         *failed_sources = mark.failed_sources.clone();
         *broken_tests = mark.broken_tests.clone();
         *failed_decls = mark.failed_decls.clone();
+        *held_waiting = mark.held_waiting.clone();
         if let (Some(list), Some(len)) = (expansions.get_mut(), mark.expansions) {
             list.truncate(len);
         }

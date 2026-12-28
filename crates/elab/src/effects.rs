@@ -6059,22 +6059,22 @@ struct LetValue {
 }
 
 /// `e`, the error of a `let`'s `value`, with a note if `value` is a call that
-/// performs `Fail` where that isn't allowed. One who writes `let c :=
-/// r.refuse`, to run `c` in a handler below, takes the `let` for a name of the
-/// call, and it runs the call.
+/// performs what isn't allowed there. One who writes `let c := r.refuse`, to
+/// run `c` in a handler below, takes the `let` for a name of the call, and it
+/// runs the call.
 fn let_runs_note(value: &Expr, e: Diagnostic) -> Diagnostic {
     let called = matches!(value, Expr::Var(_) | Expr::Field(..) | Expr::App(..))
         && e.labels.first().is_some_and(|l| l.span == value.span());
-    if !called
-        || e.refused_ability()
-            .is_none_or(|refused| refused.ability != "Std.Fail")
-    {
+    let Some(name) = e.refused_ability().map(|refused| refused.name.clone()) else {
+        return e;
+    };
+    if !called {
         return e;
     }
-    e.with_note(
-        "a `let` runs the call it is given. To handle `Fail`, write the call inside the \
-         handler: `Fail.toResult (() => …)`",
-    )
+    e.with_note(format!(
+        "a `let` runs the call it is given: for a handler to handle `{name}`, write the call \
+         inside the handler"
+    ))
 }
 
 /// The value of `let name: ann := value`, with `body` below it, in a
