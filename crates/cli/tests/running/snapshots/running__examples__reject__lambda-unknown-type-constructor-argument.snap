@@ -2,12 +2,12 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-TYPE-MISMATCH] Error: the type of `x` isn't known here
-    ╭─[ reject/lambda-unknown-type-constructor-argument.sw:11:21 ]
+[E-CANNOT-INFER] Error: can't work out the type of this function's parameter `x`
+    ╭─[ reject/lambda-unknown-type-constructor-argument.sw:10:21 ]
     │
- 11 │   let step := Some (x => x + 1)
-    │                     ─────┬────  
-    │                          ╰────── write the types of this function's parameters: `(x: …) => …`
+ 10 │   let step := Some (x => x)
+    │                     ───┬──  
+    │                        ╰──── add a type annotation: `(x: T)`
     │ 
-    │ Note: a function's parameters take their types from the type expected where it is written, and nothing has said what that is yet: what comes after it isn't looked at first
+    │ Note: without an annotation, a parameter's type comes from its pattern, the function's body or how the function is used, and none of them fixes it here
 ────╯
