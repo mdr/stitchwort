@@ -1161,6 +1161,10 @@ impl crate::queue::Check for DotCall {
         true
     }
 
+    fn looks_up(&self) -> bool {
+        true
+    }
+
     fn display(&self, _cx: &Ctx) -> Option<String> {
         // `let p <- e` waiting is shown as the call it stands for.
         let mut name = self.field.clone();
@@ -1982,6 +1986,10 @@ struct Section {
 }
 
 impl crate::queue::Check for Section {
+    fn looks_up(&self) -> bool {
+        true
+    }
+
     fn display(&self, _cx: &Ctx) -> Option<String> {
         Some(crate::queue::syntax(&self.section))
     }
