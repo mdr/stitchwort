@@ -1,5 +1,5 @@
 {
-  "next": 8918,
+  "next": 8919,
   "tickets": [
     {
       "id": 47,
@@ -94133,7 +94133,7 @@
     {
       "id": 8902,
       "title": "After cases then law over a moved loop whose item isn't proved, the error shows the inner cases on _f room and not the item",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94141,9 +94141,9 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8873, 27 Dec. See also SW-8888.",
+      "body": "From SW-8873, 27 Dec. See also SW-8888.\n\nIn batch 96 with SW-8906: the error names what the inner cases was asked to prove.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -94199,7 +94199,7 @@
     {
       "id": 8906,
       "title": "The note 'nothing proves rule m' is printed for open cases where it isn't certain, as with n ≤ m and m ≤ n in scope: word it by cases_says::settled",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94207,9 +94207,9 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8888, 27 Dec. Also: settled says what cases can do; a case impossible only by a lemma about a stuck computation is still called one that nothing proves.\n\nLane started 23:21 27 Dec with SW-8902, Opus, est. 60 min",
+      "body": "From SW-8888, 27 Dec. Also: settled says what cases can do; a case impossible only by a lemma about a stuck computation is still called one that nothing proves.\n\nLane started 23:21 27 Dec with SW-8902, Opus, est. 60 min\n\n37d046b647 and 8b0e465a1b, in batch 96: 'nothing proves' only where that is certain, two other wordings elsewhere; steps of passing proofs unchanged. Suite 5/5. Model result: Opus, needed fixes (steps of passing proofs rose by up to 4 %), 87 + 24 min (est. 60).",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -94384,6 +94384,22 @@
       ],
       "epic": "test-infra",
       "body": "From SW-8906, 28 Dec: written by hand by several lanes; the last one's is in ~/.claude/projects/-Users-agent-repos-mdr-stitchwort/tools-copy/steps-compare. --timings counts work done under budget.aside, which takes nothing from the attempt, so a search made for a message looks like a slower proof.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8918,
+      "title": "cases_says::settled doesn't tell number literals apart: with rule 0 known and rule 1 wanted it says 'didn't find' where nothing proves it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8906, 28 Dec. True as it stands, but weaker than it could be.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
