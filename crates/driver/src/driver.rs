@@ -1035,10 +1035,11 @@ const TEST_FILL_STACK: usize = 64 << 20;
 
 /// Checks the whole library into the test std cache's folder for
 /// [`TEST_FILL_STACK`], with as many workers as `check` takes but at most
-/// four (`library_fill`), each of which comes to hold about 1.3 GB.
-/// `STITCHWORT_JOBS` isn't asked: `.cargo/config.toml` sets it for every test,
-/// where it is for the many commands that tests run side by side, and here
-/// the other tests wait.
+/// four (`library_fill`), each of which comes to hold about 1.3 GB; and no
+/// more than [`test_threads`], so that a run told to be light on the machine
+/// is. `STITCHWORT_JOBS` isn't asked: `.cargo/config.toml` sets it for every
+/// test, where it is for the many commands that tests run side by side, and
+/// here the other tests wait.
 fn check_library_for_tests(navigation: bool) {
     // A session has started, so it can be read.
     let Ok(index) = LibraryIndex::standard(TEST_FILL_STACK) else {
@@ -1054,7 +1055,7 @@ fn check_library_for_tests(navigation: bool) {
         .open(cache.with_file_name("filling.lock"));
     let _alone = alone.ok().filter(|file| file.lock().is_ok());
     let help = crate::library_fill::Help {
-        workers: crate::parallel::auto_jobs(),
+        workers: crate::parallel::auto_jobs().min(test_threads()),
         stack: TEST_FILL_STACK,
         make_session: Arc::new(move || {
             if navigation {
