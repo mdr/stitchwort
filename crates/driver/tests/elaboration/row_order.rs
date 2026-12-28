@@ -5,6 +5,7 @@
 //! are nested; a body that failed gets one too, and is then reported as it
 //! first failed: three checks for each one there was before, at most.
 
+use stitchwort_core::{Icit, Term};
 use stitchwort_driver::driver::Session;
 
 use crate::diagnostics::error_codes;
@@ -130,4 +131,48 @@ def counted (xs: List Nat): {Fail, Emit Text, State Nat} Nat :=
     assert!(errors.is_empty(), "{errors:#?}");
     assert_eq!(count(&lines, "rescued"), 1, "{lines:#?}");
     assert_eq!(count(&lines, "failed again"), 0, "{lines:#?}");
+}
+
+/// A row variable that stands for known abilities is part of the row it is in:
+/// `{Store | e}` with `{Timer}` for `e` prints as `{Store, Timer}`, and `{e}` as
+/// `{Timer}` (SW-8781). A message that shows moves between rows prints such
+/// types before they are computed.
+#[test]
+fn a_known_row_inside_a_row_prints_flat() {
+    let source = "import Std (Nat)\nimport Std.Effect (Effects)\n\n\
+                  ability Store where\n  put: Nat → {Store} ()\n\n\
+                  ability Timer where\n  tick: () → {Timer} Nat\n\n\
+                  def wide [e: Effects] (program: () → {Store | e} Nat) (rest: () → {e} Nat): Nat := 1\n\n\
+                  def use (program: () → {Store, Timer} Nat) (rest: () → {Timer} Nat): Nat :=\n  \
+                  wide program rest\n";
+    let mut session = Session::new();
+    session.load("test.sw", source).unwrap();
+    let g = &session.elab.ev();
+    let find = |name: &str| {
+        let defs = g.env.defs();
+        &defs[defs
+            .iter()
+            .rposition(|d| &**d.name() == name)
+            .expect("declared")]
+    };
+    // The row that `use` gives `wide` for `e`.
+    let wide = find("wide");
+    let given = (find("use").body().expect("a body").subterms())
+        .find_map(|(t, _)| match t {
+            Term::App(f, row, Icit::Implicit)
+                if matches!(f.strip_loc(), Term::Def(id) if g.def(*id).name() == wide.name()) =>
+            {
+                Some(Term::clone(row))
+            }
+            _ => None,
+        })
+        .expect("the call's row");
+    let Term::Pi(_, Icit::Implicit, _, rest, _) = wide.ty().strip_loc() else {
+        panic!("no row parameter");
+    };
+    let shown = stitchwort_core::pretty::term(g, &[], &rest.instantiate(g, &given).unwrap());
+    assert_eq!(
+        shown,
+        "(() → {Store, Timer} Nat) → (() → {Timer} Nat) → Nat"
+    );
 }

@@ -3950,7 +3950,8 @@ impl Elaborator {
             {
                 let owner = self.written(&owner);
                 d = d.with_note(format!(
-                    "`{prefix}` is a `{owner}`: write `{owner}.{member} {prefix}` or `{prefix} |> .{member}`"
+                    "`{prefix}` is {}: write `{owner}.{member} {prefix}` or `{prefix} |> .{member}`",
+                    crate::a_type(&owner)
                 ));
             }
         }

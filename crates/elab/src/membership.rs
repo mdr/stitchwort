@@ -361,7 +361,7 @@ pub(crate) fn container_kind(cx: &mut Ctx, container: &Expr) -> Result<Container
         .with_label(
             container.span(),
             match shown {
-                Some(ty) => format!("this is a `{ty}`"),
+                Some(ty) => format!("this is {}", crate::a_type(&ty)),
                 None => "this isn't a list, a non-empty list, a set, a map, a bag or a bimap"
                     .to_string(),
             },

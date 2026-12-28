@@ -1104,9 +1104,12 @@ pub(super) fn vec_literal(
         {
             return Err(Diagnostic::error(
                 "E-VEC-LITERAL",
-                format!("a `Vec` literal can only spread a `Vec`, not a `{shown}`"),
+                format!(
+                    "a `Vec` literal can only spread a `Vec`, not {}",
+                    crate::a_type(&shown)
+                ),
             )
-            .with_label(source.span(), format!("this is a `{shown}`"))
+            .with_label(source.span(), format!("this is {}", crate::a_type(&shown)))
             .with_note(
                 "spread a `Vec`; for a list, `Vec.fromList xs` has length `xs.length`, and \
                  `Vec.ofList n xs` checks it is `n`",

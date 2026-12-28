@@ -1236,7 +1236,7 @@ fn part_made(
     let values: Vec<String> = (waits.values.iter())
         .map(|(name, ty)| match name {
             Some(name) => format!("`{name}: {ty}`"),
-            None => format!("a `{ty}`"),
+            None => crate::a_type(ty),
         })
         .collect();
     // The parameters no step names, where they aren't those the type shows.

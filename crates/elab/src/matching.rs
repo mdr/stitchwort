@@ -1130,9 +1130,9 @@ pub(crate) fn check_clause_result(cx: &Ctx, expr: &Expr, expected: &Value) -> Re
     Err(Diagnostic::error(
         "E-TYPE-MISMATCH",
         format!(
-            "`{word}` gives {} `{what}`, but a `{}` is expected here",
-            if what == "Option" { "an" } else { "a" },
-            cx.show(expected)
+            "`{word}` gives {}, but {} is expected here",
+            crate::a_type(what),
+            crate::a_type(&cx.show(expected))
         ),
     )
     .with_label(span, label)

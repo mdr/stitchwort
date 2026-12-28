@@ -312,7 +312,10 @@ pub(crate) fn literal(
     let ty = cx.show(expected);
     let error = cx.mismatch(expected, &field);
     Err(match wrapped(cx, d, &args, shown)? {
-        Some(made) => error.with_note(format!("a literal isn't a `{ty}` on its own: write {made}")),
+        Some(made) => error.with_note(format!(
+            "a literal isn't {} on its own: write {made}",
+            crate::a_type(&ty)
+        )),
         None => error,
     })
 }
@@ -370,8 +373,9 @@ pub(crate) fn mismatch_note(
         let arg = text.as_deref().unwrap_or("(…)");
         let made = wrapped(cx, d, &args, arg).ok()??;
         return Some(format!(
-            "a `{found_shown}` isn't a `{}`: wrap it, {made}",
-            cx.show(expected)
+            "{} isn't {}: wrap it, {made}",
+            crate::a_type(&found_shown),
+            crate::a_type(&cx.show(expected))
         ));
     }
     // The other way: a variable holding a `T` where its field's type is
@@ -400,7 +404,9 @@ pub(crate) fn mismatch_note(
         .collect();
     (!read.is_empty()).then(|| {
         format!(
-            "a `{found_shown}` isn't a `{expected_shown}`: take its value, {}",
+            "{} isn't {}: take its value, {}",
+            crate::a_type(&found_shown),
+            crate::a_type(&expected_shown),
             crate::scope::or_list(&read)
         )
     })
