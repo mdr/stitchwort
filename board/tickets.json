@@ -1,5 +1,5 @@
 {
-  "next": 9010,
+  "next": 9013,
   "tickets": [
     {
       "id": 47,
@@ -76411,7 +76411,7 @@
     {
       "id": 7909,
       "title": "A method called on a constructor, NoSuchTool.refuse, isn't run where r.refuse is: whether a call performs is read from its receiver's type, which isn't read off a constructor",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -95903,7 +95903,7 @@
     {
       "id": 8995,
       "title": "When a definition in a group joined by a guess fails, the list of what is blocked says that Crate needs size, though it doesn't use it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95911,7 +95911,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-8987, 28 Dec: the whole group is marked as failed, so 'needs' names links that were only guesses.",
+      "body": "Found by SW-8987, 28 Dec: the whole group is marked as failed, so 'needs' names links that were only guesses.\n\n1925b0ae2e, reviewed. Which members of a failed group were finished, and which each checked body really uses, is recorded; the others are said to be checked together with the failing one. Model result (with 8996, 9004, 9007): Opus, worked, 35 min (est. 45).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -95919,7 +95919,7 @@
     {
       "id": 8996,
       "title": "The note that a local definition is defined together with its owner is found by matching the message's text (local::unfinished); a side like n + f 0 gets no note",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95927,7 +95927,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Found on Overmind reading SW-8991, 28 Dec.",
+      "body": "Found on Overmind reading SW-8991, 28 Dec.\n\n785bb77bb7, reviewed. The printer notes which local definitions' calls it shows, and the diagnostic carries the names.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -96047,7 +96047,7 @@
     {
       "id": 9004,
       "title": "The flag --full-goals is in no cache key: a warning kept without it stays cut short when the flag is given",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96055,7 +96055,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-8975, 28 Dec.",
+      "body": "Found by SW-8975, 28 Dec.\n\n2e6e397717, reviewed. The key read the variable, and the flag sets a setting: the key now reads the setting.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -96095,7 +96095,7 @@
     {
       "id": 9007,
       "title": "stitchwort hash refuses a loose file and suggests passing a path, which fails with the same error",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96103,7 +96103,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-8998's lane, 28 Dec.",
+      "body": "Found by SW-8998's lane, 28 Dec.\n\n2608fce71a, reviewed. The message names stitchwort dev hashes FILE; the same false advice is corrected in seven other commands.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -96136,6 +96136,54 @@
       ],
       "epic": "microservice",
       "body": "Found by SW-8175, 28 Dec.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9010,
+      "title": "In a group that waits for a def with an error, or for an open goal, every member is still said to need it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-8995, 28 Dec: another path (waiting, not FailedDecl). To see it, give Box.size a let ok: bad = 0 := byComputing where bad has an error.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9011,
+      "title": "False E-REFL about a definition whose group failed: Leaf.size = 0 in the same namespace says that Tree.size Leaf and 0 aren't equal, where it should wait",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-8995, 28 Dec; on its base too. Program: scratchpad lane-8995/p/sizes.sw (copied to keep-8995-sizes.sw).",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9012,
+      "title": "Small finds of SW-8995: a failed group checked in parts might finish more members; E-USES-FAILED can say size depends on Tree.size when they are one; matches_shown, printed_matches and draft_note decide from a message's text",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "28 Dec.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
