@@ -88,6 +88,18 @@ def Sql.CheckText.Rule.code (rule: Sql.CheckText.Rule) (columns: List Sql.Schema
           | None => code
       Some (within left (within right "${left.code} ${sign} ${right.code}"))
 
+--| The rule as a function of a row. One that only asks one column that may be
+--| null is written `(.n.all (n => n > 0))`, as the hint `L-METHOD-SECTION` has
+--| it, and any other `(row => row.m > 0)`.
+def Sql.CheckText.Rule.function (rule: Sql.CheckText.Rule) (columns: List Sql.Schema.Column): Option Text :=
+  let code <- rule.code columns
+  let asked := match rule with
+    | Compares one _ other => [one, other].filterMap (.side columns) |> .filter .column.isSome
+    | _ => []
+  match asked with
+    | [{ unwraps = Some _, .. }] => Some "(${code.drop "row".length})"
+    | _ => Some "(row => ${code})"
+
 --| Whether the rule reads the column.
 def Sql.CheckText.Rule.names (rule: Sql.CheckText.Rule) (column: Text): Bool := match rule with
   | OneOf one _ => one == column
@@ -111,7 +123,7 @@ def Sql.Schema.Table.suggestion (table: Sql.Schema.Table) (name check: Text): Op
         Some "${table.name}.${column}: a type with a `Spelling` of ${Spelling.listed words}"
       else None
     | None =>
-      let code <- rule.code table.columns
+      let function <- rule.function table.columns
       let numbered := table.columns.any (column => column.made && rule.names column.name)
       let word := if numbered then " (readsNumber := True)" else ""
-      Some "${table.name}: |> .withCheck ${Show.quoteText name} (row => ${code})${word}"
+      Some "${table.name}: |> .withCheck ${Show.quoteText name} ${function}${word}"
