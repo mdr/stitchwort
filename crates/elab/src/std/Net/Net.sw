@@ -188,7 +188,7 @@ ability Net where
   close: Socket → {Net} () -- hangs up, at once; on a socket already closed, nothing
   askedToStop: () → {Net} Bool -- whether the program has been asked to stop ([`Net.stopCleanly`]): what `accept` says with `Stopping`, for a program in the middle of a conversation; it doesn't wait
   stopListening: Listener → {Net} () -- gives the port back; on a listener already stopped, nothing
-  connect: (Net.Address, Duration) → {Net} Result Socket Net.Error -- connects to a port of a machine, by name or address, within that long in all; a failure leaves nothing open
+  connect: (Net.Address, Duration) → {Net} Result Socket Net.Error -- connects to a port of a machine, by name or address, within that long in all, and once the program is asked to stop no later than [`Net.stopCleanly`] allows; a failure leaves nothing open
 
 -- The real network
 
@@ -377,14 +377,16 @@ def Net.listenOnly (prog: () → {Net, IO | e} a): {IO | e} a :=
 --| waiting, and a `Clock.pause` ends early. A serving loop that leaves on
 --| `Stopping` so finishes the caller it has, takes no other, and returns;
 --| `main` returns, what was printed is written out, and the program's
---| status is its own (0). `receive` and `connect` aren't interrupted: their
---| time limits are theirs. A loop that would wait long in a `receive` asks
+--| status is its own (0). A `receive` isn't interrupted: its time limit is
+--| its own. A loop that would wait long in one asks
 --| [`Net.askedToStop`] between shorter ones. A `send` isn't interrupted
 --| either, but none outlasts `within`: one under way at the signal, or begun
 --| after it, goes on until its own limit or `within` after the signal,
 --| whichever is sooner. It is `Ok` if the caller has taken every byte by
 --| then, and `TooSlow` if not; then there is only time to close the socket
---| and return.
+--| and return. A `connect` is as a `send`, and `TimedOut` if it isn't made by
+--| then; but the system's lookup of a name can't be told of the signal, and
+--| one under way goes on to the connect's own limit.
 --|
 --| The program has `within` to do that, at most a day, and a second more
 --| for `main` to return in. If it is still

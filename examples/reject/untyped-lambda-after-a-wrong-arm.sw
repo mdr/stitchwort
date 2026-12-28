@@ -11,14 +11,14 @@ def after (n: Nat): Nat :=
     | _ => k => k * 2;
   step 3
 
--- Nothing here would say what `k` is.
+-- Nothing is wrong here: the arms between them say what `k` is (SW-7688).
 def unknown (n: Nat): Nat :=
   let step := match n with
     | 0 => k => k.max 2
     | _ => k => k * 2;
   step 3
 
--- Nor does a first arm that isn't a function.
+-- A first arm that isn't a function says nothing of `k`, and only it is wrong.
 def another (n: Nat): Nat :=
   let step := match n with
     | 0 => n.nope

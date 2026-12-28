@@ -436,9 +436,10 @@ it. What it finds is kept in **your cache folder**,
 `$XDG_CACHE_HOME/stitchwort/library` (or `~/.cache/stitchwort/library`), for
 every command, project and loose file, so a new folder starts with the library
 checked. The editor keeps its own there, which also say what is where in each
-file, so opening a file for the first time checks what it needs once more. A
-command that has to check library files says so after 3 seconds, and after ten
-how far it is:
+file. The commands read those too, but the editor can't do without the
+positions: opening a file for the first time after a command has checked the
+library checks what it needs once more. A command that has to check library
+files says so after 3 seconds, and after ten how far it is:
 
 ```
 note: 57 of the 109 standard library files this needs are ready

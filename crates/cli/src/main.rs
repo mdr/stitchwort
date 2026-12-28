@@ -5225,21 +5225,20 @@ fn std_cache_command(out: &Path) -> ExitCode {
     }
 }
 
-/// `dev warm-server-tests`: the two caches side by side, since they share
-/// nothing and each is one thread's work.
+/// `dev warm-server-tests`.
 fn warm_server_tests(tmp: &Path) -> ExitCode {
-    fill_test_caches(tmp, 2, &SERVER_TEST_CACHES)
+    fill_test_caches(tmp, 1, &[SERVER_TEST_CACHE])
 }
 
 /// `dev warm-tests`: the longest first, so that none is left to run alone.
 fn warm_tests(tmp: &Path, jobs: usize) -> ExitCode {
-    let mut caches = SERVER_TEST_CACHES.to_vec();
-    caches.extend([
+    let caches = [
+        SERVER_TEST_CACHE,
         TestCache::Shared("search-cache", LibraryReader::Search),
         TestCache::Driver(16, false),
         TestCache::Driver(16, true),
         TestCache::Driver(2, false),
-    ]);
+    ];
     fill_test_caches(tmp, jobs, &caches)
 }
 
@@ -5257,10 +5256,8 @@ enum TestCache {
     Driver(usize, bool),
 }
 
-const SERVER_TEST_CACHES: [TestCache; 2] = [
-    TestCache::Shared("lsp-check-cache", LibraryReader::Editor),
-    TestCache::Shared("goal-cache", LibraryReader::Goal),
-];
+/// The language server's, whose entries `stitchwort goal` reads too.
+const SERVER_TEST_CACHE: TestCache = TestCache::Shared("lsp-check-cache", LibraryReader::Editor);
 
 impl TestCache {
     fn name(self) -> String {
@@ -9194,22 +9191,30 @@ fn run_main_js(session: &mut Session, main: Main) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let dir = TempDir::new();
-    let launcher = dir.path.join("run.mjs");
-    let error_file = dir.path.join("error.txt");
-    let written = std::fs::create_dir_all(&dir.path)
-        .and_then(|()| std::fs::write(dir.path.join("program.mjs"), &program.module))
-        .and_then(|()| std::fs::write(&launcher, &program.launcher));
-    if let Err(err) = written {
-        eprintln!("error: can't write the JavaScript program: {err}");
-        return ExitCode::FAILURE;
-    }
+    let written = TempDir::new().and_then(|dir| {
+        let [module, launcher, error_file] =
+            stitchwort_js::run::FILE_NAMES.map(|name| dir.path.join(name));
+        std::fs::write(module, &program.module)?;
+        std::fs::write(&launcher, &program.launcher)?;
+        Ok((dir, launcher, error_file))
+    });
+    let (dir, launcher, error_file) = match written {
+        Ok(written) => written,
+        Err(err) => {
+            eprintln!("error: can't write the JavaScript program: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
     let mut node = std::process::Command::new("node");
     node.arg(&launcher);
     // Kept until Node has ended. Without it the run is as good, but for
     // outliving a `stitchwort` that is killed.
     #[cfg(unix)]
     let _tie = stitchwort_cli::node_wait::tie(&mut node).ok();
+    #[cfg(unix)]
+    if !dir.keep {
+        stitchwort_cli::node_wait::leave_folder(&mut node, &dir.path);
+    }
     #[cfg(unix)]
     stitchwort_cli::node_wait::pass_on_ignored_signals(&mut node);
     node.arg(&error_file).args(stitchwort_rt::host::args());
@@ -9282,30 +9287,33 @@ fn run_main_js(session: &mut Session, main: Main) -> ExitCode {
     }
 }
 
-/// A fresh temporary directory, removed when dropped, or the directory
-/// `STITCHWORT_RUN_JS_DIR` names, kept.
+/// A temporary directory made here, by its whole path, and removed when
+/// dropped, or the directory `STITCHWORT_RUN_JS_DIR` names, kept.
 struct TempDir {
     path: PathBuf,
     keep: bool,
 }
 
 impl TempDir {
-    fn new() -> TempDir {
+    fn new() -> std::io::Result<TempDir> {
         // For looking at the generated program: it's written there, and kept.
         if let Some(dir) = std::env::var_os("STITCHWORT_RUN_JS_DIR") {
-            return TempDir {
-                path: dir.into(),
-                keep: true,
-            };
+            let path = PathBuf::from(dir);
+            std::fs::create_dir_all(&path)?;
+            return Ok(TempDir { path, keep: true });
         }
         let nanos = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.subsec_nanos());
-        TempDir {
-            path: std::env::temp_dir()
-                .join(format!("stitchwort-run-js-{}-{nanos}", std::process::id())),
-            keep: false,
-        }
+        let parent = std::env::temp_dir();
+        std::fs::create_dir_all(&parent)?;
+        let path = std::path::absolute(
+            parent.join(format!("stitchwort-run-js-{}-{nanos}", std::process::id())),
+        )?;
+        // Not `create_dir_all`, which takes a directory that is there
+        // already: it is removed at the end, so it must be this run's own.
+        std::fs::create_dir(&path)?;
+        Ok(TempDir { path, keep: false })
     }
 }
 

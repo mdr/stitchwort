@@ -222,6 +222,28 @@ fn the_core_loads_the_same_from_its_entry_with_navigation() {
     the_core_loads_the_same(true);
 }
 
+/// A session that records no positions starts from the entry of one that
+/// does, and writes none; one that does counts a single miss where there is
+/// only an entry without them (SW-8974).
+#[test]
+fn the_core_loads_from_an_entry_that_holds_positions_too() {
+    let prelude = stitchwort_elab::prelude();
+    let counts = |stats: &Stats| (stats.core_hits, stats.core_misses, stats.core_written);
+    let (fuller, plain) = (temp_dir("core-fuller"), temp_dir("core-plain"));
+    let (fresh, _) = start(prelude, None, false, false, None);
+    start(prelude, Some(&fuller), false, true, None);
+    let (read, stats) = start(prelude, Some(&fuller), false, false, None);
+    assert_eq!(counts(&stats), (1, 0, 0));
+    assert_same(&fresh, &read);
+
+    start(prelude, Some(&plain), false, false, None);
+    let (_, stats) = start(prelude, Some(&plain), false, true, None);
+    assert_eq!(counts(&stats), (0, 1, 1));
+    for dir in [&fuller, &plain] {
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
 /// `check --recheck`'s path: the entry's declarations go through this
 /// kernel's checking calls, with the same result.
 #[test]

@@ -538,8 +538,7 @@ fn holds_proof(cx: &Ctx, ty: &Value) -> Result<bool> {
 
 /// How many of its steps a try of `cases` has, and how many of those that the
 /// last tries share, in per cent (`STITCHWORT_CASES_STEPS`, `100` or `100,105`):
-/// to show that what a `cases` that fails reports doesn't hang on a few. It isn't
-/// in the check cache's key: use `--no-cache`.
+/// to show that what a `cases` that fails reports doesn't hang on a few.
 fn per_cent() -> (u64, u64) {
     static PER_CENT: OnceLock<(u64, u64)> = OnceLock::new();
     *PER_CENT.get_or_init(|| {

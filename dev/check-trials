@@ -6,8 +6,9 @@
 #   dev/check-trials [NAME...]    only the apps whose path contains a NAME
 #
 # COMPILER is the compiler (target/release/stitchwort); STITCHWORT_STD_DIR, if
-# set, is its library. Every app shares one check cache, .stitchwort/trials,
-# so the library is checked once and not once for each app.
+# set, is its library. Every app's checks are kept in one folder,
+# .stitchwort/trials: without --cache-dir each app would get a .stitchwort of
+# its own, in docs/reviews.
 set -u
 root=$(cd "$(dirname "$0")/.." && pwd)
 compiler=${COMPILER:-$root/target/release/stitchwort}

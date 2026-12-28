@@ -2,10 +2,12 @@
 //! waiting for Node, which puts the terminal back itself, and having it end
 //! if this process is gone.
 
+use std::ffi::OsString;
 use std::fs::File;
 use std::io;
 use std::os::fd::{AsRawFd, OwnedFd};
 use std::os::unix::fs::MetadataExt;
+use std::path::Path;
 use std::process::Command;
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -38,6 +40,23 @@ pub fn tie(node: &mut Command) -> io::Result<Tie> {
         _read: read,
         _write: write,
     })
+}
+
+/// Has `node`, whose last argument is [`tie`]'s, remove `folder` and the
+/// program's files in it if this process is gone before it can. `folder` is
+/// one that this process has made for this run, and it alone uses; it is
+/// told by its device and inode too, so that nothing else that comes to be
+/// at its path is taken for it.
+pub fn leave_folder(node: &mut Command, folder: &Path) {
+    let Ok(made) = folder.symlink_metadata() else {
+        return;
+    };
+    if folder.is_absolute() && made.is_dir() {
+        let option = stitchwort_js::run::TEMPORARY_FOLDER;
+        let mut option = OsString::from(format!("{option}{}:{}:", made.dev(), made.ino()));
+        option.push(folder);
+        node.arg(option);
+    }
 }
 
 /// The pid of the Node process of `run --js`, once started (0 before).

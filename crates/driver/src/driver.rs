@@ -934,10 +934,9 @@ impl Drop for TestCacheTurn {
 #[derive(Clone, Copy)]
 pub enum LibraryReader {
     /// As the language server does ([`Session::editor_for_stack`]), with the
-    /// put-off equations that a search reads.
+    /// put-off equations that a search reads. `stitchwort goal` reads these
+    /// entries too.
     Editor,
-    /// As `stitchwort goal` does.
-    Goal,
     /// As `stitchwort search` and `doc` do, with the equations and the index
     /// of types that a search reads.
     Search,
@@ -972,7 +971,7 @@ pub fn fill_library_cache(
     with_stack(stack, || {
         let mut session = match reader {
             LibraryReader::Editor => Session::editor_for_stack(stack),
-            LibraryReader::Goal | LibraryReader::Search => Session::for_stack(stack),
+            LibraryReader::Search => Session::for_stack(stack),
         };
         match reader {
             LibraryReader::Editor => {
@@ -982,12 +981,6 @@ pub fn fill_library_cache(
                 }
                 (session.elab.generate_deferred_equations())
                     .map_err(|d| format!("the library's equations: {d:?}"))?;
-            }
-            LibraryReader::Goal => {
-                session.use_library_check_cache(cache);
-                if !session.load_libraries_for_probes() {
-                    return Err(broken());
-                }
             }
             LibraryReader::Search => {
                 session.use_check_cache(cache);
@@ -1650,7 +1643,8 @@ impl Session {
             if let Some(path) = &core.refuse_after {
                 session.elab.refuse_replays_after(path);
             }
-            match session.elab.replay_core(store, key, file, core.recheck) {
+            let fuller = session.elab.fuller_core_cache_keys(prelude, &index);
+            match (session.elab).replay_core(store, key, &fuller, file, core.recheck) {
                 CoreReplay::Hit(kept) => {
                     session.elab.library_warnings.extend(kept);
                     return session

@@ -413,8 +413,16 @@ impl Store for CheckCache {
     }
 
     fn read(&self, unit: &str, key: &Key) -> Option<Vec<u8>> {
-        let library = self.library_of(unit);
-        let kept = match library {
+        let found = self.peek(unit, key);
+        if found.is_none() && unit.starts_with(LIBRARY_UNIT_PREFIX) {
+            let own = self.dir.parent().unwrap_or(&self.dir);
+            library_file_has_no_entry(self.library_of(unit).map_or(own, SharedLibrary::root));
+        }
+        found
+    }
+
+    fn peek(&self, unit: &str, key: &Key) -> Option<Vec<u8>> {
+        let kept = match self.library_of(unit) {
             Some(library) => library.read(unit, key),
             None => {
                 let path = self.file(unit, key);
@@ -423,12 +431,7 @@ impl Store for CheckCache {
                 std::fs::read(&path).ok().inspect(|_| touch(&path))
             }
         };
-        let found = kept.or_else(|| self.installed_entry(unit, key));
-        if found.is_none() && unit.starts_with(LIBRARY_UNIT_PREFIX) {
-            let own = self.dir.parent().unwrap_or(&self.dir);
-            library_file_has_no_entry(library.map_or(own, SharedLibrary::root));
-        }
-        found
+        kept.or_else(|| self.installed_entry(unit, key))
     }
 
     fn write(&self, unit: &str, key: &Key, entry: &[u8]) {
@@ -863,6 +866,10 @@ impl Store for ClaimStore {
 
     fn read_others(&self, unit: &str, key: &Key) -> Vec<Vec<u8>> {
         self.inner.read_others(unit, key)
+    }
+
+    fn peek(&self, unit: &str, key: &Key) -> Option<Vec<u8>> {
+        self.inner.peek(unit, key)
     }
 
     fn read(&self, unit: &str, key: &Key) -> Option<Vec<u8>> {
@@ -1831,6 +1838,14 @@ impl Store for LayeredStore {
     }
 
     fn read(&self, unit: &str, key: &Key) -> Option<Vec<u8>> {
+        let found = self.peek(unit, key);
+        if found.is_none() {
+            self.note(unit, StoreEvent::Missing);
+        }
+        found
+    }
+
+    fn peek(&self, unit: &str, key: &Key) -> Option<Vec<u8>> {
         let found = self
             .local
             .borrow()
@@ -1838,12 +1853,9 @@ impl Store for LayeredStore {
             .get(&(unit.to_string(), *key))
             .map(|(_, entry)| entry.clone())
             .or_else(|| self.bundle.entry(unit, key));
-        let event = if found.is_some() {
-            StoreEvent::Found
-        } else {
-            StoreEvent::Missing
-        };
-        self.note(unit, event);
+        if found.is_some() {
+            self.note(unit, StoreEvent::Found);
+        }
         found
     }
 
@@ -1983,6 +1995,9 @@ impl Store for LibraryOnly {
     }
     fn read(&self, unit: &str, key: &Key) -> Option<Vec<u8>> {
         self.keeps(unit).then(|| self.0.read(unit, key))?
+    }
+    fn peek(&self, unit: &str, key: &Key) -> Option<Vec<u8>> {
+        self.keeps(unit).then(|| self.0.peek(unit, key))?
     }
     fn read_others(&self, unit: &str, key: &Key) -> Vec<Vec<u8>> {
         if self.keeps(unit) {

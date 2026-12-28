@@ -13,7 +13,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
-use stitchwort_syntax::{SourceMap, keywords, lex};
+use stitchwort_syntax::{SourceMap, Tok, keywords, lex};
 
 fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -188,6 +188,35 @@ fn every_highlighter_lists_every_lexer_keyword() {
         failures.is_empty(),
         "highlighter keyword lists are missing lexer keywords:\n{}",
         failures.join("\n")
+    );
+}
+
+/// The library writes a field's name in the code it suggests
+/// (`Sql.CheckText.fields`) unless its list says that the language uses the
+/// word: a Stitchwort program can't read the lexer's.
+#[test]
+fn the_library_s_reserved_words_are_the_lexer_s_keywords() {
+    let path = "crates/elab/src/std/Sql/CheckLine.sw";
+    let source = read(&repo_root().join(path));
+    let start = "def Sql.CheckText.reserved: List Text := [";
+    let (_, rest) = source.split_once(start).expect("the list of the library");
+    let (list, _) = rest.split_once(']').expect("the end of the list");
+    let file = SourceMap::new().add("reserved.sw", list);
+    let reserved: BTreeSet<String> = lex(file, list)
+        .expect("the list lexes")
+        .into_iter()
+        .filter_map(|token| match token.tok {
+            Tok::Str(word) => Some(word),
+            _ => None,
+        })
+        .collect();
+    let keywords: BTreeSet<String> = keywords().iter().map(|word| word.to_string()).collect();
+    let missing: Vec<&String> = keywords.difference(&reserved).collect();
+    let extra: Vec<&String> = reserved.difference(&keywords).collect();
+    assert!(
+        missing.is_empty() && extra.is_empty(),
+        "`Sql.CheckText.reserved` in {path} differs from the lexer's keywords: \
+         it lacks {missing:?}, and has {extra:?}, which aren't keywords"
     );
 }
 

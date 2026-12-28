@@ -4,7 +4,7 @@
 //! `count` has it go on as if there were no early look inside
 //! (`cases::inside_early`), and prints a line for each try that made such a
 //! split and how it ended, which says what the early look would cost or save;
-//! `off` only has it go on. It isn't in the check cache's key: use `--no-cache`.
+//! `off` only has it go on.
 
 use std::cell::Cell;
 use std::sync::OnceLock;

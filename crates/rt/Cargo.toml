@@ -18,6 +18,10 @@ sha2.workspace = true
 hmac.workspace = true
 subtle.workspace = true
 
+[target.'cfg(unix)'.dependencies]
+# A connect that can be waited for beside the stop pipe (`host/net.rs`).
+rustix = { workspace = true, features = ["net"] }
+
 [build-dependencies]
 # `src/fingerprint.rs`'s hash, shared with the driver's build script.
 blake3.workspace = true
