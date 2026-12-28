@@ -1,5 +1,5 @@
 {
-  "next": 8986,
+  "next": 8987,
   "tickets": [
     {
       "id": 47,
@@ -854,7 +854,7 @@
     {
       "id": 929,
       "title": "match last resort: generalise at the end and re-check when only the match's own alternatives fix an unknown (step 4.0 follow-up)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -865,7 +865,7 @@
         "state:confirmed"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-817 step 4.0 (D2095, 31 Oct 2026): a generalising match now waits while what it reads holds an unknown. If the only thing that would fix that unknown is the waiting match's own alternatives, it waits for ever and the program is rejected, e.g.\n  let g := acc => match List.length [acc] with | Zero => 0 | Succ k => plus acc k\n  n   -- g never applied\nMain accepted this before step 4.0. Fix as Lean does as a last resort: at the end, generalise anyway, then re-check the choices (occurrence test, motive) once the alternatives have solved the unknown. See postponement.md \"As built (step 4.0)\". No corpus program has this shape.\n\n\nAudit note (22 Nov): Audit 22 Nov: still true: examples/accept/match-waits-inferred-type.sw covers the waiting match but no last-resort generalise (no commit names SW-929).\n\nTriage (D3799, 2026-11-29): Run the snippet, then implement last-resort generalise Size M. Evidence: Repro on ticket (g never applied) not run; no corpus program has this shape\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `check repro/probes/SW-929.sw` Saw: [E-CANNOT-INFER] can't work out the type of this function's parameter `acc` ... 1 error: in `f` Expected: accepted, as before step 4.0: generalise at the end and re-check once the alternatives solve the unknown Note: g never applied; the match's own alternatives are the only fix for acc.\n\nProbe (SW-929.sw):\n\n```\n-- A generalising match whose only fix for acc's type is its own\n-- alternatives, and g is never applied (SW-929).\nimport Std (List)\n\ndef plus (a b: Nat): Nat := a + b\n\ndef f (n: Nat): Nat :=\n  let g := acc =>\n    match List.length [acc] with\n      | Zero => 0\n      | Succ k => plus acc k\n  n\n```",
+      "body": "From SW-817 step 4.0 (D2095, 31 Oct 2026): a generalising match now waits while what it reads holds an unknown. If the only thing that would fix that unknown is the waiting match's own alternatives, it waits for ever and the program is rejected, e.g.\n  let g := acc => match List.length [acc] with | Zero => 0 | Succ k => plus acc k\n  n   -- g never applied\nMain accepted this before step 4.0. Fix as Lean does as a last resort: at the end, generalise anyway, then re-check the choices (occurrence test, motive) once the alternatives have solved the unknown. See postponement.md \"As built (step 4.0)\". No corpus program has this shape.\n\n\nAudit note (22 Nov): Audit 22 Nov: still true: examples/accept/match-waits-inferred-type.sw covers the waiting match but no last-resort generalise (no commit names SW-929).\n\nTriage (D3799, 2026-11-29): Run the snippet, then implement last-resort generalise Size M. Evidence: Repro on ticket (g never applied) not run; no corpus program has this shape\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `check repro/probes/SW-929.sw` Saw: [E-CANNOT-INFER] can't work out the type of this function's parameter `acc` ... 1 error: in `f` Expected: accepted, as before step 4.0: generalise at the end and re-check once the alternatives solve the unknown Note: g never applied; the match's own alternatives are the only fix for acc.\n\nProbe (SW-929.sw):\n\n```\n-- A generalising match whose only fix for acc's type is its own\n-- alternatives, and g is never applied (SW-929).\nimport Std (List)\n\ndef plus (a b: Nat): Nat := a + b\n\ndef f (n: Nat): Nat :=\n  let g := acc =>\n    match List.length [acc] with\n      | Zero => 0\n      | Succ k => plus acc k\n  n\n```\n\n0fb34d1731, in batch 103, reviewed. Only in the last check of a body that has failed for good: the alternatives are asked for a lambda parameter's type, all but the answer is undone, and the match is checked anew. hash --std the same. Left out: a second waiting match inside an alternative; and the arms of a written match saying what it matches (read: Text → Option a), which docs/syntax.md leaves to e |> match.",
       "created": "2026-10-31",
       "updated": "2026-12-28",
       "commits": []
@@ -5065,7 +5065,7 @@
     {
       "id": 1844,
       "title": "[Sonnet] tactic_or_wait (queue.rs:905): ring, rewrite and cases evaluate their goal afresh before the first run, not only when resumed (ring treats pick True x as apart from x)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -31485,7 +31485,7 @@
     {
       "id": 5245,
       "title": "audit vacuity warning (0 of 1500 inputs satisfied the hypotheses) fires on easily satisfiable membership hypotheses over lists of records (claim ∈ claims, claim.rect.contains point): make the counterexample search build list members that satisfy membership",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -31493,7 +31493,7 @@
         "impact:low"
       ],
       "epic": "audit-fuzzing",
-      "body": "/Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/Quadtree.sw claimInside (AoC 2018 session, 30 Nov 2026). Reproduce with stitchwort audit on a minimal file.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
+      "body": "/Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/Quadtree.sw claimInside (AoC 2018 session, 30 Nov 2026). Reproduce with stitchwort audit on a minimal file.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\n54c82c6fce, in batch 103, reviewed. Where a hypothesis mentions two inputs and one's type can occur inside the other's, the random phase takes it from there half the time: 54 of 1500 inputs met the ticket's hypotheses, 0 before. By types only; every hypothesis is still evaluated. 451 examples' output the same. Model result (with 929): Opus, worked, 46 min with waits (est. 60).",
       "created": "2026-11-30",
       "updated": "2026-12-28",
       "commits": []
@@ -51789,7 +51789,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Still there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\nGiven to Overmind's lane, 28 Dec 13:10 (branch lane/SW-6480, base batch-102).\n\n28 Dec (Overmind): in the unifier, crates/elab/src/unify/calls.rs, not the kernel. The same field read from two different records was answered 'different', so the calls were compared unfolded and the numeral taken apart one successor at a time. Mend on lane/SW-6480, 6317c14b91, still being checked.\n\n28 Dec, 14:15: solvePart2Correct proved directly checks now (lane/SW-6480, 6317c14b91; the diff read on Overmind). A field is read off a record that is written out; only a 'different' can become an 'equal', and the kernel checks as before. For batch 103 once Overmind's AoC check is through.",
+      "body": "Still there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\nGiven to Overmind's lane, 28 Dec 13:10 (branch lane/SW-6480, base batch-102).\n\n28 Dec (Overmind): in the unifier, crates/elab/src/unify/calls.rs, not the kernel. The same field read from two different records was answered 'different', so the calls were compared unfolded and the numeral taken apart one successor at a time. Mend on lane/SW-6480, 6317c14b91, still being checked.\n\n28 Dec, 14:15: solvePart2Correct proved directly checks now (lane/SW-6480, 6317c14b91; the diff read on Overmind). A field is read off a record that is written out; only a 'different' can become an 'equal', and the kernel checks as before. For batch 103 once Overmind's AoC check is through.\n\nCorrection: the note above is from 14:06, not 14:15.",
       "created": "2026-12-10",
       "updated": "2026-12-28",
       "commits": []
@@ -58324,7 +58324,7 @@
     {
       "id": 6858,
       "title": "[Opus] Language: a type declaration's field types are elaborated outside the home of an abstract library type, so a proposition record over BiMap gives E-ABSTRACT on result.forward; decide whether a type declaration in the same namespace counts as inside the home (blocks BiMap.insertNewSome's record, SW-6842)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -58334,7 +58334,7 @@
       "epic": "syntax-language",
       "body": "",
       "created": "2026-12-13",
-      "updated": "2026-12-13",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -72368,7 +72368,7 @@
     {
       "id": 7666,
       "title": "L-REWRITE-UNUSED may be wrong: a rewrite repeatedly that checks warns that a rule never applied (r42 in docs/reviews/SW-7651-probes)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -95665,6 +95665,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Found by SW-6480, 28 Dec; the same before its mend. See the ticket on a definition against its own body.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8986,
+      "title": "A dev task that compares many examples' output between two compilers, as steps:compare does for steps",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "From SW-5245's lane, 28 Dec: it wrote a loop, and the notes on the library's progress made false differences.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
