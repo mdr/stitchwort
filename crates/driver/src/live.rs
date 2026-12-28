@@ -2516,6 +2516,11 @@ impl LiveFile {
         &self.text
     }
 
+    /// What the check cache has given the session.
+    pub fn check_cache_stats(&self) -> stitchwort_elab::cache::Stats {
+        self.session.elab.check_cache_stats()
+    }
+
     pub fn set_text(&mut self, text: String) {
         if text != self.text {
             self.text = text;
