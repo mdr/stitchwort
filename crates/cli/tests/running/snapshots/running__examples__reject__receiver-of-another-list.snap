@@ -1,0 +1,36 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/receiver-of-another-list.sw:23:3 ]
+    │
+ 23 │   few.kept 3
+    │   ─┬─  
+    │    ╰─── expected `(xs.filter (x => (is n).holds x)).length ≤ 3`, but this has type `Few (ys.filter (x => (is n).holds x))`
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           n = 0
+    │           xs = [0, 0, 0, 0]
+    │           ys = []
+    │         `Few (ys.filter (x => (is n).holds x))` holds
+    │         `Few (xs.filter (x => (is n).holds x))` is false
+    │ 
+    │ Note 2: `Few (ys.filter (x => (is n).holds x))` is `(ys.filter (x => x.equal n)).length ≤ 3`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/receiver-of-another-list.sw:28:12 ]
+    │
+ 28 │   Few.kept few 3
+    │            ─┬─  
+    │             ╰─── expected `(xs.filter (x => (is n).holds x)).length ≤ 3`, but this has type `Few (ys.filter (x => (is n).holds x))`
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           n = 0
+    │           xs = [0, 0, 0, 0]
+    │           ys = []
+    │         `Few (ys.filter (x => (is n).holds x))` holds
+    │         `Few (xs.filter (x => (is n).holds x))` is false
+    │ 
+    │ Note 2: `Few (ys.filter (x => (is n).holds x))` is `(ys.filter (x => x.equal n)).length ≤ 3`
+────╯

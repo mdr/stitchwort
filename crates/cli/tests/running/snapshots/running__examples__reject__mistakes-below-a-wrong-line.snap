@@ -1,0 +1,155 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/mistakes-below-a-wrong-line.sw:12:22 ]
+    │
+ 12 │   let wide: Nat := n.nope
+    │                      ──┬─  
+    │                        ╰─── looked in `Nat`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mistakes-below-a-wrong-line.sw:13:21 ]
+    │
+ 13 │   let sum := wide + "a"
+    │              ──┬─   ─┬─  
+    │                ╰───────── this arithmetic is on `Nat` because of this
+    │                      │   
+    │                      ╰─── expected `Nat`, but this has type `Text`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mistakes-below-a-wrong-line.sw:15:16 ]
+    │
+ 15 │     | 0 => n + "b"
+    │                ─┬─  
+    │                 ╰─── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note: this arithmetic is on `Nat` because `Nat` is expected here
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mistakes-below-a-wrong-line.sw:20:22 ]
+    │
+ 20 │   let few := xs.take "a"
+    │                      ─┬─  
+    │                       ╰─── expected `Nat`, but this has type `Text`
+────╯
+[E-UNKNOWN-FIELD] Error: `List` has no field or function `nope`
+    ╭─[ reject/mistakes-below-a-wrong-line.sw:21:30 ]
+    │
+ 21 │   if few.length < 3 then few.nope else few.length
+    │                              ──┬─  
+    │                                ╰─── looked in `List`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mistakes-below-a-wrong-line.sw:25:18 ]
+    │
+ 25 │   let sum := n + "a"
+    │              ┬   ─┬─  
+    │              ╰──────── this arithmetic is on `Nat` because of this
+    │                   │   
+    │                   ╰─── expected `Nat`, but this has type `Text`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mistakes-below-a-wrong-line.sw:27:23 ]
+    │
+ 27 │   if sum < 3 then n + "b" else twice
+    │                       ─┬─  
+    │                        ╰─── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note: this arithmetic is on `Nat` because `Nat` is expected here
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mistakes-below-a-wrong-line.sw:30:11 ]
+    │
+ 30 │   askPlus "a"
+    │           ─┬─  
+    │            ╰─── expected `Nat`, but this has type `Text`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mistakes-below-a-wrong-line.sw:31:23 ]
+    │
+ 31 │   let more := askPlus "b"
+    │                       ─┬─  
+    │                        ╰─── expected `Nat`, but this has type `Text`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mistakes-below-a-wrong-line.sw:32:18 ]
+    │
+ 32 │   askPlus more + "c"
+    │                  ─┬─  
+    │                   ╰─── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note: this arithmetic is on `Nat` because `Nat` is expected here
+────╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/mistakes-below-a-wrong-line.sw:35:8 ]
+    │
+ 35 │   if n.nope then Fail.fail 3
+    │        ──┬─  
+    │          ╰─── looked in `Nat`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mistakes-below-a-wrong-line.sw:35:28 ]
+    │
+ 35 │   if n.nope then Fail.fail 3
+    │                            ┬  
+    │                            ╰── expected `Text`, but this has type `Nat`
+    │ 
+    │ Note: a numeral is a number type's (`Nat`, `Int`, `Fin`, `Rat`, …) or a `CommutativeRing` type's
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mistakes-below-a-wrong-line.sw:36:17 ]
+    │
+ 36 │   if n < 3 then 5
+    │                 ┬  
+    │                 ╰── expected `()`, but this has type `Nat`
+    │ 
+    │ Note 1: (see the note above: "a numeral is a…")
+    │ 
+    │ Note 2: an `if` without `else` does its branch and carries on with the lines below, so the branch is a `()` (unless it can't return, as `Fail.fail` can't); to end the block with this value, give the `if` an `else` and put the lines below under it
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mistakes-below-a-wrong-line.sw:37:7 ]
+    │
+ 37 │   n + "a"
+    │       ─┬─  
+    │        ╰─── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note: this arithmetic is on `Nat` because `Nat` is expected here
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `Natt`
+    ╭─[ reject/mistakes-below-a-wrong-line.sw:40:13 ]
+    │
+ 40 │   let wide: Natt := n
+    │             ──┬─  
+    │               ╰─── not in scope
+    │ 
+    │ Note: did you mean `Nat`?
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mistakes-below-a-wrong-line.sw:41:7 ]
+    │
+ 41 │   n + "a"
+    │       ─┬─  
+    │        ╰─── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note: this arithmetic is on `Nat` because `Nat` is expected here
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `nothing`
+    ╭─[ reject/mistakes-below-a-wrong-line.sw:45:23 ]
+    │
+ 45 │   let below: n < 3 := nothing
+    │                       ───┬───  
+    │                          ╰───── not in scope
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `missing`
+    ╭─[ reject/mistakes-below-a-wrong-line.sw:46:22 ]
+    │
+ 46 │   let same: n = n := missing
+    │                      ───┬───  
+    │                         ╰───── not in scope
+    │ 
+    │ Note: the library has `Std.Json.missing`: write it in full, or `import Std.Json (missing)`
+────╯
+try: add `import Std.Json (missing)`

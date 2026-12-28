@@ -130,6 +130,13 @@ impl FieldUndo {
 /// applies.
 pub type LiftedCall = (usize, Rc<Term>, bool);
 
+/// An unknown that is [watched](MetaStore::watch).
+struct Watched {
+    unknown: usize,
+    looked_at: bool,
+    solved: bool,
+}
+
 pub struct MetaStore {
     /// The metavariables of the declaration being elaborated. The kernel's
     /// admission never reads them; the elaborator's uses of the checker as
@@ -163,8 +170,8 @@ pub struct MetaStore {
     /// how many metavariables there were then. The subject's type can only
     /// mention those, so when the store goes back to fewer
     /// ([`MetaStore::restore`]) the subjects noted with more are cleared:
-    /// they may name a metavariable that no longer exists. Cleared with
-    /// `metas`.
+    /// they may name a metavariable that no longer exists. So are those noted
+    /// since, whatever they name. Cleared with `metas`.
     pub subject_log: RefCell<Vec<(usize, usize)>>,
     /// What [`Meta::ty`], [`Meta::instance`] and [`Meta::fallbacks`] held before a write to a
     /// metavariable that wasn't the newest, with how many metavariables
@@ -214,7 +221,7 @@ pub struct MetaStore {
     pub label_subscripts: Cell<bool>,
     /// The unknowns that tries going on have made and [watch](Self::watch),
     /// each with whether anything has looked at it. Cleared with `metas`.
-    watched: RefCell<Vec<(usize, bool)>>,
+    watched: RefCell<Vec<Watched>>,
     /// Whether there are any, read at each look at an unknown.
     watching: Cell<bool>,
 }
@@ -291,7 +298,16 @@ pub(crate) struct MetasMark {
     pub(crate) trail: usize,
     /// How many were frozen: a list that only grows, so cut to its length
     /// (a freeze of an older metavariable inside the attempt goes too).
-    frozen: usize,
+    frozen: u32,
+    /// How many subjects were noted ([`MetaStore::subject_log`]). This and
+    /// `frozen` are `u32` as a `Snapshot` is kept for each level of a deep
+    /// recursion (`undo::tests::snapshot_size_is_bounded`).
+    subjects: u32,
+}
+
+/// A list's length as a mark keeps it.
+fn length(len: usize) -> u32 {
+    u32::try_from(len).expect("fewer than 2^32 unknowns")
 }
 
 impl MetaStore {
@@ -313,19 +329,38 @@ impl MetaStore {
     pub(crate) fn watch(&self, unknowns: impl Iterator<Item = usize>) -> usize {
         let mut watched = self.watched.borrow_mut();
         let from = watched.len();
-        watched.extend(unknowns.map(|m| (m, false)));
+        watched.extend(unknowns.map(|unknown| Watched {
+            unknown,
+            looked_at: false,
+            solved: false,
+        }));
         self.watching.set(!watched.is_empty());
         from
     }
 
+    /// Whether a look at an unknown may be noted now ([`MetaStore::watch`]).
+    pub(crate) fn is_watching(&self) -> bool {
+        self.watching.get()
+    }
+
     /// Whether any of those watched since `from` was looked at.
     pub(crate) fn unwatch(&self, from: usize) -> bool {
+        self.unwatch_any(from, |w| w.looked_at)
+    }
+
+    /// Whether any of those watched since `from` was solved, though that may
+    /// be undone since.
+    pub(crate) fn unwatch_solved(&self, from: usize) -> bool {
+        self.unwatch_any(from, |w| w.solved)
+    }
+
+    fn unwatch_any(&self, from: usize, found: impl Fn(&Watched) -> bool) -> bool {
         let mut watched = self.watched.borrow_mut();
         // Gone if the unknowns were cleared meanwhile.
-        let looked_at = (watched.get(from..)).is_none_or(|w| w.iter().any(|&(_, at)| at));
+        let any = (watched.get(from..)).is_none_or(|since| since.iter().any(found));
         watched.truncate(from);
         self.watching.set(!watched.is_empty());
-        looked_at
+        any
     }
 
     /// While it lives, no look is noted: for one whose answer can't change
@@ -337,8 +372,8 @@ impl MetaStore {
 
     #[cold]
     fn looked_at(&self, m: usize) {
-        for (watched, looked_at) in self.watched.borrow_mut().iter_mut() {
-            *looked_at |= *watched == m;
+        for watched in self.watched.borrow_mut().iter_mut() {
+            watched.looked_at |= watched.unknown == m;
         }
     }
 
@@ -533,7 +568,11 @@ impl MetaStore {
     }
 
     pub fn solve_meta(&self, m: usize, solution: Value) {
-        self.looked_at(m);
+        for watched in self.watched.borrow_mut().iter_mut() {
+            if watched.unknown == m {
+                (watched.looked_at, watched.solved) = (true, true);
+            }
+        }
         let old = self.metas.borrow_mut()[m].solution.replace(solution);
         if old.is_some() {
             self.closed_solutions.borrow_mut().clear();
@@ -680,7 +719,8 @@ impl MetaStore {
         MetasMark {
             metas: self.metas.borrow().len(),
             trail: self.meta_trail.borrow().len(),
-            frozen: self.frozen_metas.borrow().len(),
+            frozen: length(self.frozen_metas.borrow().len()),
+            subjects: length(self.subject_log.borrow().len()),
         }
     }
 
@@ -728,10 +768,13 @@ impl MetaStore {
                 meta.solution = old;
             }
         }
-        // A subject noted since may name a metavariable made since, which
-        // is dropped below; one of an older metavariable is cleared here.
+        // A subject noted since is of a value that the attempt elaborated, and
+        // may name a metavariable made since, which is dropped below; one of
+        // an older metavariable is cleared here.
         let mut log = subject_log.borrow_mut();
-        while log.last().is_some_and(|&(_, made)| made > mark.metas) {
+        while log.len() > mark.subjects as usize
+            || log.last().is_some_and(|&(_, made)| made > mark.metas)
+        {
             let (m, _) = log.pop().expect("one");
             if let Some(meta) = metas.get_mut(m) {
                 meta.subject = None;
@@ -761,7 +804,7 @@ impl MetaStore {
             }
         }
         metas.truncate(mark.metas);
-        frozen_metas.borrow_mut().truncate(mark.frozen);
+        frozen_metas.borrow_mut().truncate(mark.frozen as usize);
         lifted_calls.borrow_mut().retain(|m, _| *m < mark.metas);
         print_labels
             .borrow_mut()

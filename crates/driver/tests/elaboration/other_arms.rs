@@ -311,3 +311,80 @@ fn of_the_arms_below_one_that_was_not_run() {
     | _ => n + \"b\" -- wrong",
     );
 }
+
+/// The lines below a wrong `let`, and below a wrong line run for its effects
+/// (SW-8932).
+#[test]
+fn of_the_lines_below_a_wrong_one() {
+    each_wrong_arm_once(
+        "def below (n: Nat): Nat :=
+  let a: Nat := n.nope -- wrong
+  let b := a + 1
+  let c := a + \"x\" -- wrong
+  match a with
+    | 0 => nothing -- wrong
+    | k => if a < k then k + \"b\" else 4 -- wrong
+
+def called (n: Nat) (xs: List Nat): Nat :=
+  let a := xs.take \"a\" -- wrong
+  let b := a.length
+  let c := a.nope -- wrong
+  if b < 3 then b + \"x\" else 4 -- wrong",
+    );
+    each_wrong_arm_once(
+        "def performing (n: Nat): {Ask} Nat :=
+  let a := twice \"a\" -- wrong
+  let b := twice a
+  twice nothing -- wrong
+  let c := twice b
+  c + \"a\" -- wrong",
+    );
+}
+
+/// What hangs on the value or the type that isn't known isn't told, nor what
+/// a call that wasn't run gives.
+#[test]
+fn not_a_right_line_below_a_wrong_one() {
+    each_wrong_arm_once(
+        "def untyped (n: Nat): Nat :=
+  let a := n + \"a\" -- wrong
+  let b := a.whatever
+  if a then b 2 else b.other
+
+def ofValue (n: Nat): Nat :=
+  let a: Nat := n.nope -- wrong
+  let p: a = 3 := byComputing
+  if a = 3 then n else a
+
+def asked (c: Bool) (f: Nat → Nat) (n: Nat): {Ask} Nat :=
+  let a := f \"a\" -- wrong
+  f (let b := f \"b\"; -- wrong
+    f ((if c then twice else twice) a))",
+    );
+}
+
+/// An `if` line's condition hid its branch and the lines below, and so did a
+/// wrong branch.
+#[test]
+fn of_the_lines_below_a_wrong_if_line() {
+    each_wrong_arm_once(
+        "def lines (n: Nat): {Ask} Nat :=
+  if n.nope then () -- wrong
+  if twice n < 3 then 5 -- wrong
+  if n < 3 then ()
+  n + \"a\" -- wrong",
+    );
+}
+
+/// A guard on what a computation that wasn't run gives (SW-8933).
+#[test]
+fn not_a_guard_on_what_was_not_run() {
+    each_wrong_arm_once(
+        "def guarded (c: Bool) (f: Nat → Nat) (xs: List Nat) (n: Nat): {Ask} Nat :=
+  f (match (if c then twice else twice) n with
+    | 0 => match (if c then twice else twice) n with
+      | k if k < 3 => 1
+      | _ => nothing -- wrong
+    | _ => xs) -- wrong",
+    );
+}

@@ -49,6 +49,10 @@ pub(crate) const WORTH_KEEPING: u64 = 1_000_000;
 /// The most nodes a question kept has, all its terms together.
 pub(crate) const QUESTION_NODES: u64 = 200_000;
 
+/// How many levels deep a type with unknowns may be, for its question to be
+/// kept: a literal list in one is as deep as it is long.
+const RENAMED_DEEP: usize = 500;
+
 /// The failed tries of the declaration being checked
 /// (`state::Decl::failed_cases`).
 #[derive(Default)]
@@ -98,6 +102,9 @@ pub(crate) struct Question {
     nodes: u64,
     goal_nodes: u64,
     variables: Vec<Variable>,
+    /// The unknowns in them, by the number they have there, if it may have any
+    /// ([`open_question_of`]).
+    unknowns: Vec<Unknown>,
 }
 
 struct Variable {
@@ -128,6 +135,11 @@ impl Question {
         self.goal_nodes
     }
 
+    /// The unknowns in it ([`open_question_of`]).
+    pub(crate) fn unknowns(&self) -> impl Iterator<Item = usize> {
+        self.unknowns.iter().map(|unknown| unknown.at)
+    }
+
     /// Where the goal is kept.
     pub(crate) fn goal(&self) -> *const Term {
         Rc::as_ptr(&self.goal)
@@ -150,8 +162,11 @@ impl Question {
         Rc::ptr_eq(&self.goal, &other.goal) || same_term(&self.goal, &other.goal)
     }
 
+    /// Whether the variables are the same, and the unknowns in it all.
     pub(crate) fn same_variables(&self, other: &Question) -> bool {
         self.variables.len() == other.variables.len()
+            && self.unknowns.len() == other.unknowns.len()
+            && (self.unknowns.iter().zip(&other.unknowns)).all(|(a, b)| a.same(b))
             && (self.variables.iter().zip(&other.variables)).all(|(a, b)| {
                 a.name == b.name
                     && same_term(&a.ty, &b.ty)
@@ -237,8 +252,113 @@ pub(crate) fn question(cx: &Ctx, goal: &Value) -> Option<Question> {
 
 /// [`question`], of at most `most` nodes.
 pub(crate) fn question_of(cx: &Ctx, goal: &Value, most: u64) -> Option<Question> {
+    question_with(cx, goal, most, false).map(|(question, _)| question)
+}
+
+/// [`question_of`], which may have unknowns in it: two such questions are the
+/// same if they differ only in which unknowns these are, and a check then goes
+/// the same way for both. So all that is recorded of an unknown by its number is
+/// compared ([`Unknown`]), or has to be nothing.
+pub(crate) fn open_question_of(cx: &Ctx, goal: &Value, most: u64) -> Option<Question> {
+    let (mut question, unknowns) = question_with(cx, goal, most, true)?;
+    // Where a look at an unknown is noted, a check not made notes none.
+    if !unknowns.is_empty() && cx.metas().is_watching() {
+        return None;
+    }
+    question.unknowns = (unknowns.iter())
+        .map(|&at| Unknown::read(cx, at, &unknowns))
+        .collect::<Option<_>>()?;
+    Some(question)
+}
+
+/// An unknown in a question.
+struct Unknown {
+    /// Its number, which isn't compared.
+    at: usize,
+    /// How many of the others are older: of two, the newer is solved.
+    older: usize,
+    kind: UnknownKind,
+    /// What is noted of it as a row ([`crate::effects::noted_of_row`]).
+    noted: String,
+}
+
+#[derive(PartialEq, Eq)]
+enum UnknownKind {
+    Type,
+    Row,
+    Divergence,
+}
+
+impl Unknown {
+    /// The unknown `at`, one of `all`; `None` if more is known of it than is
+    /// compared.
+    fn read(cx: &Ctx, at: usize, all: &[usize]) -> Option<Unknown> {
+        use stitchwort_core::registry::Builtin;
+        let store = cx.metas();
+        let metas = store.metas.borrow();
+        let meta = metas.get(at)?;
+        let registry = cx.g().env.registry();
+        let kind = match &meta.ty {
+            Some((Value::Sort(stitchwort_core::Sort::Type(0)), _)) => UnknownKind::Type,
+            Some((Value::Data(d, _), _)) if registry.is_data(Builtin::Row, *d) => UnknownKind::Row,
+            Some((Value::Data(d, _), _)) if registry.is_data(Builtin::Divergence, *d) => {
+                UnknownKind::Divergence
+            }
+            _ => return None,
+        };
+        let attempt = &cx.e.attempt;
+        let plain = meta.solution.is_none()
+            && meta.fallbacks.is_empty()
+            && meta.instance.is_none()
+            && !store.frozen_metas.borrow().contains(&at)
+            && !attempt.parameter_metas.borrow().contains_key(&at)
+            && !attempt.local_metas.borrow().contains_key(&at)
+            && !attempt.proof_holes.borrow().contains(&at)
+            && !attempt.written_holes.borrow().contains(&at)
+            && (kind == UnknownKind::Type || crate::rows::only_a_parameter(cx.e, at));
+        plain.then(|| Unknown {
+            at,
+            older: all.iter().filter(|other| **other < at).count(),
+            kind,
+            noted: crate::effects::noted_of_row(cx.e, at),
+        })
+    }
+
+    fn same(&self, other: &Unknown) -> bool {
+        self.older == other.older && self.kind == other.kind && self.noted == other.noted
+    }
+}
+
+/// `term` with its unknowns numbered by where they first are in `unknowns`, to
+/// which new ones are added. `None` if there is one inside anything but what
+/// types are mostly made of, or if `term` is more than `deep` levels deep.
+// Depth: at most `deep` calls.
+fn renamed(term: &Term, unknowns: &mut Vec<usize>, deep: usize) -> Option<Term> {
+    let deep = deep.checked_sub(1)?;
+    let mut go = |t: &Rc<Term>| renamed(t, unknowns, deep).map(Rc::new);
+    Some(match term {
+        Term::Meta(m) => {
+            let at = unknowns.iter().position(|known| known == m);
+            Term::Meta(at.unwrap_or_else(|| {
+                unknowns.push(*m);
+                unknowns.len() - 1
+            }))
+        }
+        Term::Data(d, args) => Term::Data(*d, args.iter().map(go).collect::<Option<_>>()?),
+        Term::Pi(x, i, a, b, mark) => Term::Pi(x.clone(), *i, go(a)?, go(b)?, *mark),
+        Term::Lam(x, i, b, mark) => Term::Lam(x.clone(), *i, go(b)?, *mark),
+        Term::App(f, a, i) => Term::App(go(f)?, go(a)?, *i),
+        other if !other.subterms().any(|(t, _)| matches!(t, Term::Meta(_))) => other.clone(),
+        _ => return None,
+    })
+}
+
+/// [`question_of`], with its unknowns in the order of [`renamed`] if it may be
+/// `open`.
+fn question_with(cx: &Ctx, goal: &Value, most: u64, open: bool) -> Option<(Question, Vec<usize>)> {
     let g = cx.g();
-    aside(cx, || {
+    let mut unknowns = Vec::new();
+    let question = aside(cx, || {
         let mut left = most;
         let mut read_so_far = 0;
         let defs = cx.e.decl.failed_cases.borrow().defs;
@@ -246,15 +366,20 @@ pub(crate) fn question_of(cx: &Ctx, goal: &Value, most: u64) -> Option<Question>
             let Some(term) = quote_folded_at_most(&g, cx.level(), value, left)? else {
                 return Ok(None);
             };
-            let (lasts, nodes) = lasts(&term, defs);
+            let (closed, nodes) = lasts(&term, defs);
             left = left.saturating_sub(nodes);
             read_so_far += nodes;
-            Ok(lasts.then_some(term))
+            let made_since = |t: &Term| matches!(t, Term::Def(id) if id.0 >= defs);
+            Ok(match closed {
+                true => Some(term),
+                false if !open || term.subterms().any(|(t, _)| made_since(t)) => None,
+                false => renamed(&term, &mut unknowns, RENAMED_DEEP),
+            })
         };
         let Some(goal) = read(goal)? else {
             return Ok(None);
         };
-        let goal_nodes = lasts(&goal, defs).1;
+        let goal_nodes = goal.subterms().count() as u64;
         let mut variables = Vec::with_capacity(cx.level());
         for l in 0..cx.level() {
             let Some(ty) = read(&cx.types[l])? else {
@@ -281,8 +406,10 @@ pub(crate) fn question_of(cx: &Ctx, goal: &Value, most: u64) -> Option<Question>
             nodes: read_so_far,
             goal_nodes,
             variables,
+            unknowns: Vec::new(),
         }))
-    })
+    })?;
+    Some((question, unknowns))
 }
 
 /// [`aside`] with at most `steps` steps.

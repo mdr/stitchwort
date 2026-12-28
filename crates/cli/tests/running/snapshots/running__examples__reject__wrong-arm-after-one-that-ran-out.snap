@@ -1,0 +1,64 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/wrong-arm-after-one-that-ran-out.sw:21:12 ]
+    │
+ 21 │     | 1 => "one"
+    │            ──┬──  
+    │              ╰──── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note 1: this is what the check of one branch in `size` found. The check of another ran out of resources: it recursed more deeply than allowed, so not everything has been checked
+    │ 
+    │ Note 2: it ran out while unfolding `flip`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/wrong-arm-after-one-that-ran-out.sw:22:12 ]
+    │
+ 22 │     | _ => "many"
+    │            ───┬──  
+    │               ╰──── expected `Nat`, but this has type `Text`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/wrong-arm-after-one-that-ran-out.sw:30:22 ]
+    │
+ 30 │     | [x, ..rest] => "some"
+    │                      ───┬──  
+    │                         ╰──── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note 1: this is what the check of one branch in `first` found. The check of another ran out of resources: it recursed more deeply than allowed, so not everything has been checked
+    │ 
+    │ Note 2: it ran out while unfolding `flip`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/wrong-arm-after-one-that-ran-out.sw:40:26 ]
+    │
+ 40 │         | [x, ..rest] => "inner"
+    │                          ───┬───  
+    │                             ╰───── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note 1: this is what the check of one branch in `both` found. The check of another ran out of resources: it recursed more deeply than allowed, so not everything has been checked
+    │ 
+    │ Note 2: it ran out while unfolding `flip`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/wrong-arm-after-one-that-ran-out.sw:41:16 ]
+    │
+ 41 │     | False => "outer"
+    │                ───┬───  
+    │                   ╰───── expected `Nat`, but this has type `Text`
+────╯
+[E-RESOURCE] Error: ran out of resources: it recursed more deeply than allowed
+    ╭─[ reject/wrong-arm-after-one-that-ran-out.sw:44:1 ]
+    │
+ 44 │ def right (n: Nat): Nat :=
+    │ ───────────┬───────────  
+    │            ╰───────────── while checking this
+    │ 
+    │ Note 1: this isn't a type error or a failed test: there's no answer within the limits
+    │ 
+    │ Note 2: it happened while checking `right`
+    │ 
+    │ Note 3: it ran out while unfolding `flip`
+────╯

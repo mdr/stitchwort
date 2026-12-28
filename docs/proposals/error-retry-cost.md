@@ -1487,17 +1487,13 @@ for the editor. It needs no marks (`unavoidable.rs`) and no bound by steps.
 
 - The steps grow as the square of the depth: each level is tried as plain code, all the way
   down, before it is run.
-- With code navigation on (the language server, `check --index`) a receiver that failed may
-  have noted what its names refer to and the types of its parts, and then its error isn't kept.
-  The steps still double there, from a lower start: 705,551 at 8 levels (2,605,241 before),
-  2,198,987 at 10 and 7,699,895 at 12, where a plain `check` takes 746,693 [measured with
-  `check --index`]. The references could be kept with the error and noted again. The types may
-  mention unknowns that are undone, so they would have to be printed first.
+- With code navigation on (the language server, `check --index`) the steps still doubled: section
+  28 mends that.
 - Nor is it kept for a receiver that had several wrong arms or drafted a helper before it
   failed, which can still double. A `match` with one wrong arm at each level doesn't: 602,117
   steps to 131,346 at 6 levels [measured].
 - With each call in a lambda given to the last (`lf (xs.map (x => (…).length))`), other retries
-  fire at each level too: 576,479 steps to 409,280 at only 2 levels [measured].
+  fire at each level too: section 28.
 
 ## 22. What a signature rules out in every way (27 December 2026)
 
@@ -1750,10 +1746,8 @@ wrong test after a right one and before four more. That one is now a test (`fail
 
 **What is left.**
 
-- *After a wrong `let`* the lines below aren't checked: most of what is still untold.
-- *An `if` line with a wrong condition* tells only that.
-- *A right arm compared with a wrong one's type* behind a wrong guard is told where the arms' type wasn't
-  known and no other check came to it: one line of the 3,360 mistakes of seed 5001 on, itself wrong.
+Nothing that stood here: a wrong `let`, an `if` line with a wrong condition, and a right arm compared with a
+wrong one's type are in section 29.
 
 ## 27. The right arms beside a wrong one (28 December 2026)
 
@@ -1813,3 +1807,110 @@ is 715 and 532, and none. No definition has more left untold than with batch 99.
 
 - *An argument whose check ends early*, at a name that isn't in scope, keeps the first check's errors in the
   arms the last one didn't run, so a right arm there may still be blamed.
+
+## 28. A mistake in nested lambdas (28 December 2026)
+
+SW-8841. In `lf (xs.map (x => (lf (xs.map (y => (xs.take "a").length))).length))` a lambda is checked
+where it stands, again after what is expected of its call (`lambda_late`), and both again with that
+propagated into the call and without, as plain code and run. So each level took four to six times the
+steps of the one inside it.
+
+**What is built.** The error of a lambda, and of a dot call's receiver, is kept for the attempt at the body
+and given again wherever the same is asked (`known_arms::failing_once`). No retry is cut: each still
+fires, and finds the error at once. The same is asked if all that a known arm compares is the same
+(section 25), and the expected type.
+
+- *It is given in the last way too*, where an arm's error is given only in one that is undone. So a failure is
+  kept only if it left nothing but its error, once undone: no helper, no warning, no other arm's error, no
+  note on a row outside it or seed for one.
+- *Unknowns are compared by what they are*, not by number: a lambda is mostly checked against `Nat → {?e} ?b`,
+  with others each time. All that is recorded of an unknown by its number is compared, or has to be
+  nothing (`cases_failed::Unknown`). An error that prints an unknown isn't kept.
+- *An error that a run may mend* (`told_if_run`, section 27), or that is of an ability, isn't kept. A receiver's
+  is known only under the same row around it, which is what sets that mark.
+- *Every field of the context is compared, or is named with why not* (SW-8943): `Ctx::read_by_checks` takes
+  it apart without a `..`, as `known_arms::modes` does the declaration's state, so a new field doesn't
+  compile until somebody decides. Of the conditions a proof can't use, only what a note on them reads is
+  compared: reading each back doubled the steps of 16 nested `if`s.
+- *One that no run can avoid* (`unavoidable.rs`) is marked again where it is given, as about a receiver looked at
+  now. With its old number nothing heeded it, and the steps went up.
+
+Steps [measured]; "–" is no verdict in a minute:
+
+| | 2 levels | 4, before | after | 8, before | after | 16, after |
+|---|---|---|---|---|---|---|
+| `lf (xs.map (x => (…).length))` | 29,174 to 17,381 | 415,842 | 50,322 | – | 187,909 | 1,704,068 |
+| `lf (xs.flatMap (x => …))` | 18,546 to 11,429 | 132,274 | 26,916 | 4,652,602 | 108,009 | 545,311 |
+| `xs.foldLeft [] (acc x => acc ++ …)` | 20,829 to 15,797 | 279,505 | 61,213 | 37,437,553 | 221,561 | 924,593 |
+
+**In an editor** (SW-8840). A failing receiver has noted what its names refer to and the types of its parts. These
+are kept with its error and noted again, the types printed before their unknowns are undone. The dot
+calls of section 21 at 12 levels take 748,732 steps with `check --index`, as with a plain check, for
+7,763,705, and the index is the same to the byte.
+
+**After an arm that ran out** (SW-8901). Such an arm ends the check, so mistakes in the arms after it
+weren't told. Each is looked at once with steps of its own, at most 5 million and 20 million for a `match`
+(`arms_after_stop.rs`). The check has failed whatever they are, so nothing is accepted or refused for it.
+
+**What is left.**
+
+- From 8 levels to 16 the steps grow 4 to 5 times for `flatMap` and `foldLeft`, about the square of the
+  depth, but 9 times for `map`, about its cube. Why `map` is dearer wasn't looked into.
+- A *right* program whose lambdas perform takes four times the steps for each level: 3,158, 13,062 and
+  55,199 at 1 to 3. Its retries fail with errors of abilities, which aren't kept.
+- Not looked at after an arm that ran out: the arms of a type with indices, those after a guard, and the
+  `else` of an `if`.
+
+## 29. The lines below a wrong one (28 December 2026)
+
+SW-8932, SW-8933.
+
+**A wrong `let`** hid every line below it, the most of what was still untold. Now its failure is noted as a
+wrong condition's is, with the lines below as not come to, and the last check of section 24 goes on to
+them. So it does below a wrong line run for its effects, behind and below an `if` line's wrong condition,
+and below its wrong branch. There is still one such check, and nothing is done in a declaration that is
+accepted but to look at the line before its first try.
+
+The name is in scope with the type written for it. With none written, its type is what the function that the
+value calls gives, if that is plain data whatever the arguments are: `xs.take "a"` is a `List Nat`. Its value
+is an unknown. Where nothing says what the type is, a use of the name is an error that isn't told, and what
+is beside that use is checked as it is beside any mistake.
+
+What is right only for what the line should have said can't be told from what is wrong, so it isn't told:
+
+- anything but a certain error (a name not in scope, say), in a proof, or where one of the lines below said
+  what the value is. The line that said it may be the wrong one, and then the others are compared with that;
+- that something isn't known, where the name is used below;
+- what a run might mend, and what a proof search says, as behind a wrong condition;
+- that an ability isn't allowed, unless the block is known to run with the abilities it has. Else it may have
+  been taken for a plain value only because the line failed.
+
+**A guard on what wasn't run** (SW-8933). In `match (if c then twice else twice) n with | k if k < 3 => …`, `k`
+is the computation until that is run. A certain error in another arm ends the search before the run, and
+the guard was blamed for performing. If a name in the guard has a computation's type, the error is marked
+`Detail::told_if_run`. If it is the one that the declaration failed with, the certain one is reported
+instead: beside a certain error, none is told that a run might mend.
+
+**Measured** with `wrong-arms`, 1,000 definitions of each seed, against batch 99:
+
+| | mistakes | not told, before | after | right lines blamed, before | after |
+|---|---|---|---|---|---|
+| `--seed 1`, may perform | 1,745 | 310 | 137 | 0 | 0 |
+| `--seed 1`, don't | 1,738 | 184 | 27 | 0 | 0 |
+| `--seed 5001`, may perform | 1,573 | 181 | 70 | 0 | 0 |
+| `--seed 5001`, don't | 1,787 | 226 | 26 | 0 | 0 |
+
+**What it costs.** The right versions of the 1,000 definitions of `--seed 1` take the same steps where they are
+accepted; of the 46 refused by both, 20 differ, as the wrong ones do. The wrong ones take 57.6 M steps in all for
+56.0 M: 252 take over 1% more, and 46 twice as many or more. The worst is again one that failed at its top, 993
+steps before and 28,649 after (`--seed 544`). The most that any one takes went from 394,000 to 425,000.
+
+**What is left.**
+
+- *A `let` that takes a value apart*, `let (a, b) := wrong`: nothing says what its names are, so the lines
+  below stay unchecked. So do the arms of a `match` on a wrong value.
+- *The value of a `let` with no type written*, if it isn't a call of a named function: a use of the name says
+  nothing.
+- *An arm that wasn't run* beside a certain error isn't told, as before, and a line below can now show such an
+  error sooner. In one of the 2,000 definitions (`--seed 59`) six mistakes that were told first are told only once
+  a `n.nope` below a wrong `let` is mended. With that `let` right, batch 99 leaves out the same six.

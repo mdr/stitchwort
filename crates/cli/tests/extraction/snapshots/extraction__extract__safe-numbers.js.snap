@@ -772,6 +772,7 @@ const $Std$dDecidable$dholds = (v1) => {
   const v2 = v1;
   return v2;
 };
+const $Std$dNat$ddecEq = $Std$dNat$dequal;
 const $Std$dInt$dneg = (a) => -a;
 const $Std$dInt$dnatAbs = (a) => (a < 0n ? -a : a);
 const $Std$dInt$dtoNat = (a) => (a < 0n ? 0n : a);
@@ -781,6 +782,9 @@ const $Std$dDecEq$d$gdecide = (v1) => {
   return v2;
 };
 const $Std$dDecEq$ddecide = (v1) => v1;
+const $Std$dNat$dinstDecEq = ($Std$dNat$dequal$c ??= ($p0) => ($p1) => $Std$dNat$dequal($p0, $p1));
+const $Std$dInt$dinstDecEq = ($Std$dInt$ddecEq$c ??= ($p0) => ($p1) => $Std$dInt$ddecEq($p0, $p1));
+const $Std$dDecEq$dbyKey = (v2, v3) => ((v5) => ((v6) => (v2)((v3)(v5))((v3)(v6))));
 const $Std$dList$dmap$e = (v4, v5) => {
   let s4 = v4, s5 = v5;
   let h$ = null, l$ = null, k$ = null;
@@ -842,8 +846,8 @@ const $Std$dSafeInt$dvalue = (v0) => {
 };
 const $Std$dSafeNat$dofNat = (v0) => ($Std$dNat$dleq(v0, 9007199254740991n).tag === "True" ? { tag: "Some", value: v0 } : { tag: "None" });
 const $Std$dSafeInt$dofInt = (v0) => ($Std$dNat$dleq($Std$dInt$dnatAbs(v0), 9007199254740991n).tag === "True" ? { tag: "Some", value: v0 } : { tag: "None" });
-const $Std$dSafeNat$dinstDecEq = ((v0) => ((v1) => ($Std$dNat$dequal(v0, v1).tag === "True" ? { tag: "True" } : { tag: "False" })));
-const $Std$dSafeInt$dinstDecEq = ((v0) => ((v1) => ($Std$dInt$ddecEq(v0, v1).tag === "True" ? { tag: "True" } : { tag: "False" })));
+const $Std$dSafeNat$dinstDecEq = $Std$dDecEq$dbyKey($Std$dNat$dinstDecEq, $Std$dSafeNat$dvalue);
+const $Std$dSafeInt$dinstDecEq = $Std$dDecEq$dbyKey($Std$dInt$dinstDecEq, $Std$dSafeInt$dvalue);
 const $Main$daddSafe = (v0, v1) => $Std$dSafeNat$dofNat($Std$dNat$dadd(v0, v1));
 const $Main$dnegateSafe = (v0) => $Std$dSafeInt$dofInt($Std$dInt$dneg(v0));
 const $Main$dtoSafe = $Std$dSafeNat$dofNat;
@@ -1074,5 +1078,9 @@ function enc$13(v) {
   for (let l = v; l.tag === "Cons"; l = l.tail) out.push(SAFE_INT.enc(l.head));
   return out;
 }
+
+// Definitions used as values, taking their arguments one at a time, each
+// made at its first use.
+var $Std$dNat$dequal$c, $Std$dInt$ddecEq$c;
 
 export { $$addSafe as addSafe, $$negateSafe as negateSafe, $$toSafe as toSafe, $$toSafeInt as toSafeInt, $$lengths as lengths, $$bump as bump, $$sumAll as sumAll, $$sameCounter as sameCounter, $$startCounter as startCounter, $$limits as limits };

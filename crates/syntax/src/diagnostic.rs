@@ -1051,6 +1051,15 @@ impl Diagnostic {
         d
     }
 
+    /// [`Self::with_method_note`] for a note that says what to write and has
+    /// been checked: before the others, which are what the reader could try
+    /// without it.
+    pub fn with_checked_method_note(mut self, note: String) -> Self {
+        self.notes.insert(0, note);
+        self.detail_mut().method_note = true;
+        self
+    }
+
     /// Whether the note about a literal that defaulted the type was added
     /// ([`Detail::literal_default_note`]).
     pub fn has_literal_default_note(&self) -> bool {

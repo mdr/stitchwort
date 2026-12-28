@@ -27,7 +27,7 @@ use crate::check::Result;
 use crate::logic::Logic;
 
 /// Where a condition is that says nothing to a proof under it.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Place {
     /// The left side of an `&&` or `||` on `Bool`s; the proof is in the
     /// right side.
@@ -40,7 +40,7 @@ pub(crate) enum Place {
 }
 
 /// How a `Bool` on the left of `&&` or `||` can be written as a proposition.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum Rewording {
     /// `!(a < b)`: the opposite comparison.
     Opposite,
@@ -64,6 +64,98 @@ pub(crate) struct Silent {
     /// [`known_without_name`] of it.
     known_without_name: bool,
     around: Option<Rc<Silent>>,
+}
+
+/// All that a note on a [`Silent`] says or is chosen by.
+pub(crate) struct Said {
+    place: Place,
+    named: bool,
+    vars: usize,
+    written: Option<String>,
+    rewording: Rewording,
+    known_without_name: bool,
+    /// The variables that the condition mentions.
+    mentions: Vec<usize>,
+    /// The condition, where it is shown.
+    shown: Option<Term>,
+}
+
+impl Silent {
+    /// What notes on it and those around it say, with what `lasting` makes of a
+    /// term in the context of so many variables; `None` if that is nothing.
+    pub(crate) fn said(&self, lasting: &dyn Fn(&Term, usize) -> Option<Term>) -> Option<Vec<Said>> {
+        let mut all = Vec::new();
+        let mut next = Some(self);
+        while let Some(silent) = next {
+            let Silent {
+                place,
+                named,
+                condition,
+                vars,
+                written,
+                rewording,
+                known_without_name,
+                around,
+            } = silent;
+            all.push(Said {
+                place: *place,
+                named: *named,
+                vars: *vars,
+                written: written.clone(),
+                rewording: *rewording,
+                known_without_name: *known_without_name,
+                mentions: mentioned(condition, *vars),
+                shown: match written {
+                    Some(_) => None,
+                    None => Some(lasting(condition, *vars)?),
+                },
+            });
+            next = around.as_deref();
+        }
+        Some(all)
+    }
+}
+
+/// The variables that `term` mentions, in the context of the first `vars`.
+fn mentioned(term: &Term, vars: usize) -> Vec<usize> {
+    let mut levels: Vec<usize> = crate::matching::free_levels(term, vars)
+        .into_iter()
+        .collect();
+    levels.sort_unstable();
+    levels.dedup();
+    levels
+}
+
+/// What the values that `let`s gave mention, which [`mentions`] looks through.
+pub(crate) fn mentioned_by_lets(cx: &Ctx) -> Vec<Vec<usize>> {
+    let of = |(level, given): (usize, &Option<Rc<crate::check::LetDef>>)| match given {
+        Some(given) => mentioned(&given.value, level),
+        None => Vec::new(),
+    };
+    cx.lets.iter().enumerate().map(of).collect()
+}
+
+impl Said {
+    pub(crate) fn same(&self, other: &Said) -> bool {
+        let Said {
+            place,
+            named,
+            vars,
+            written,
+            rewording,
+            known_without_name,
+            mentions,
+            shown,
+        } = self;
+        (place, named, vars, written) == (&other.place, &other.named, &other.vars, &other.written)
+            && (rewording, known_without_name, mentions)
+                == (&other.rewording, &other.known_without_name, &other.mentions)
+            && match (shown, &other.shown) {
+                (None, None) => true,
+                (Some(a), Some(b)) => stitchwort_core::value::same_term(a, b),
+                _ => false,
+            }
+    }
 }
 
 /// `f`, checking what is under `condition` (elaborated from `expr` in `cx`).

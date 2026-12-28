@@ -1349,6 +1349,13 @@ impl<'e> Ctx<'e> {
             .and_then(|(want, have)| self.unrun_inside(want, have, depth + 1))
     }
 
+    /// Whether `shown`, the types `values` as printed, name an unknown that
+    /// nothing has worked out ([`Diagnostic::shows_unknown`]).
+    pub(crate) fn shows_unknown(&self, shown: &[&str], values: &[&Value]) -> bool {
+        self.unknown_notes(Diagnostic::error("E-TYPE-MISMATCH", ""), shown, values)
+            .shows_unknown()
+    }
+
     /// A note for each unknown printed as `_name` in `shown` whose origin is
     /// recorded ([`stitchwort_core::globals::Meta::origin`]): what it stands
     /// for, so that the message doesn't leave `_name` unexplained.

@@ -1134,6 +1134,7 @@ pub(super) fn infer_app_with(
         return apply_named_head(cx, head, args, fill, name.span);
     }
     if let Some(level) = cx.lookup(&name.text) {
+        crate::both_branches::known_name(cx, name, level)?;
         let head = (Term::Var(cx.level() - 1 - level), cx.types[level].clone());
         cx.e.note_local(cx, name, &head.1);
         cx.note_text_fixed_use(level, name.span);

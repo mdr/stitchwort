@@ -1275,7 +1275,7 @@ fn infer_receiver(cx: &mut Ctx, recv: &Expr, field: &AstName) -> Result<(Term, V
     if crate::effects::receiver_passed(cx, recv, field)? {
         crate::check::infer_unrun(cx, recv)
     } else {
-        infer(cx, recv)
+        crate::known_arms::failing_once(cx, recv, None, |cx| infer(cx, recv))
     }
 }
 
@@ -2093,18 +2093,30 @@ fn ambiguous_extension(cx: &Ctx, recv: &Expr, field: &AstName, keys: &[String]) 
         Expr::Var(n) if written(n) => format!("`{}.{}`", n.text, field.text),
         _ => format!("`.{}`", field.text),
     };
-    let example = match recv {
-        Expr::Var(n) if written(n) => format!("`{} {} …`", scope::display(&keys[0]), n.text),
-        _ => format!("`|> {} …`", scope::display(&keys[0])),
+    let example = |function: &str| match recv {
+        Expr::Var(n) if written(n) => format!("`{function} {} …`", n.text),
+        _ => format!("`|> {function} …`"),
+    };
+    // A full name that this file wouldn't read as one is no way to say which.
+    let way = match keys.iter().find(|key| cx.e.full_names_reach(key)) {
+        Some(key) => format!(
+            "write the one you mean in full, e.g. {}",
+            example(scope::display(key))
+        ),
+        None => match keys.iter().find_map(|key| cx.e.import_of_namespace(key)) {
+            Some((import, name)) => format!(
+                "write the one you mean with its namespace, e.g. add `{import}` and write {}",
+                example(&name)
+            ),
+            None => "import only the one you mean".to_string(),
+        },
     };
     cx.error(
         "E-AMBIGUOUS",
         format!("{call} could mean {}", shown_keys.join(" or ")),
         "two imported namespaces add this function",
     )
-    .with_note(format!(
-        "this file imports both; write the one you mean in full, e.g. {example}"
-    ))
+    .with_note(format!("this file imports both; {way}"))
 }
 
 /// The view reached a definition that can't be unfolded further.
@@ -3247,7 +3259,11 @@ pub(crate) fn prefix_form<'a>(
                     )));
                 }
                 Err(e) => {
-                    fails = snapshot.left_only_warnings(cx).then(|| e.clone());
+                    if snapshot.left_only_warnings(cx) {
+                        let lasts = FailedReceiver::lasts(&e);
+                        let left = lasts.then(|| snapshot.left_for_editor(cx)).flatten();
+                        fails = Some((e.clone(), left));
+                    }
                     return Err(e);
                 }
             };
@@ -3282,8 +3298,8 @@ pub(crate) fn prefix_form<'a>(
             Err(e) if crate::undo::fatal(&e) => return Err(said.with(e)),
             Err(_) => {
                 mark_failed(cx, key, None);
-                if let Some(e) = fails {
-                    FailedReceiver::note(cx, key, e, said);
+                if let Some((e, left)) = fails {
+                    FailedReceiver::note(cx, key, (e, said, left));
                 }
                 return Ok(None);
             }
@@ -3423,19 +3439,20 @@ fn call(
             continue;
         }
         if !cx.unify(&rty, &dom)? {
-            let span = recv.span();
-            let e = Diagnostic::error(
+            let (wanted, has) = (cx.show(&dom), cx.show(&rty));
+            let mut e = Diagnostic::error(
                 "E-TYPE-MISMATCH",
                 format!("{} doesn't fit `{key}`'s parameter", shown(recv)),
             )
             .with_label(
-                span,
-                format!(
-                    "`{key}` expects `{}` here, but this has type `{}`",
-                    cx.show(&dom),
-                    cx.show(&rty)
-                ),
+                recv.span(),
+                format!("`{key}` expects `{wanted}` here, but this has type `{has}`"),
             );
+            // An error that knew the unknown from the goal is then the one
+            // reported (`check::compare`).
+            if cx.shows_unknown(&[&wanted, &has], &[&dom, &rty]) {
+                e = e.with_unknown_shown();
+            }
             return Err(cx.with_other_abilities_help(e, &[&rty]));
         }
         // The receiver's value is computed only if the result type needs it
@@ -4158,6 +4175,8 @@ pub(crate) struct FailedReceiver {
     rules: crate::known_arms::Modes,
     error: Diagnostic,
     said: crate::undo::Said,
+    /// What it had noted for the editor (SW-8840).
+    left: Option<Rc<crate::nav::LeftForEditor>>,
 }
 
 impl FailedReceiver {
@@ -4167,7 +4186,15 @@ impl FailedReceiver {
     }
 
     /// Keeps `error`, of the receiver of `call`, once that is undone.
-    fn note(cx: &Ctx, call: CallKey, error: Diagnostic, said: crate::undo::Said) {
+    fn note(
+        cx: &Ctx,
+        call: CallKey,
+        (error, said, left): (
+            Diagnostic,
+            crate::undo::Said,
+            Option<Rc<crate::nav::LeftForEditor>>,
+        ),
+    ) {
         if Self::lasts(&error)
             && let Some(rules) = crate::known_arms::modes(cx)
         {
@@ -4179,6 +4206,7 @@ impl FailedReceiver {
                 rules,
                 error,
                 said,
+                left,
             }));
         }
     }
@@ -4198,6 +4226,9 @@ impl FailedReceiver {
     /// The error, with what was said beside it.
     fn again(self, cx: &Ctx) -> Diagnostic {
         self.said.again(cx);
+        if let Some(left) = &self.left {
+            cx.e.note_left(left);
+        }
         self.error
     }
 }

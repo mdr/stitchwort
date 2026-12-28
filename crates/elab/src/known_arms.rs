@@ -62,24 +62,38 @@
 //!   arm in which such a try ran out of steps isn't kept: it may be allowed
 //!   more the next time.
 //!
+//! What decides how a check fails is compared: the variables and the goal
+//! ([`Question`]), the rules in force ([`modes`]) and the rest of the context
+//! ([`Ctx::read_by_checks`]). The last two name every field there is.
+//!
+//! **Lambdas and receivers** ([`failing_once`], SW-8841) are kept too, for a
+//! smaller price. Their errors are given in every way, the last too, so only
+//! where the failure left nothing else.
+//!
 //! The next attempt at the body starts with none ([`KnownArms::clear`]): it
 //! follows other rules, or has helpers admitted that this one hadn't.
 
 use std::cell::{Cell, RefCell};
+use std::rc::Rc;
 
 use stitchwort_core::collections::HashSet;
 use stitchwort_core::value::quote_folded_at_most;
-use stitchwort_core::{Icit, Term, Value};
+use stitchwort_core::{Icit, Name, Term, Value};
 use stitchwort_syntax::ast::Expr;
-use stitchwort_syntax::{Diagnostic, Span};
+use stitchwort_syntax::{Diagnostic, Kind, Span, Unavoidable};
 
 use crate::cases_failed::{QUESTION_NODES, Question};
-use crate::check::Ctx;
+use crate::check::{Ctx, ReadByChecks, Result, Statement};
+use crate::signature_types::SignedBy;
 use crate::state::{Decl, HolesRetry, LambdaWaits};
 
 /// The evaluation steps a failed arm took for it to be kept: more than
 /// reading back what it was asked usually takes.
 const WORTH_KEEPING: u64 = 50_000;
+
+/// The same for what is [failing once](failing_once), which is asked for more
+/// often, and mostly stands in a small context.
+const ONCE_WORTH_KEEPING: u64 = 500;
 
 /// An arm isn't kept while more automatic arguments than this wait outside
 /// it: each is read back with its context.
@@ -170,10 +184,22 @@ pub(crate) fn whole_steps() -> u64 {
     crate::cases_says::of_the_last_tries(WHOLE_STEPS)
 }
 
-/// The evaluation steps taken so far, without those of [`uncounted`].
+/// What [`taken`] counts from. The budget's count leaves out the steps of an
+/// operation while another runs inside it, and those left out of [`taken`] may
+/// be among them: counted from 0, there would be fewer than none. Stopped at 0
+/// it would depend on what was checked before the declaration, the library if
+/// it isn't from the cache, and so would each limit set by it (SW-8957).
+const TAKEN_FROM: u64 = 1 << 62;
+
+/// The evaluation steps taken so far, without those of [`uncounted`], from
+/// [`TAKEN_FROM`]: only the difference of two such counts says anything.
 pub(crate) fn taken(e: &crate::Elaborator) -> u64 {
-    let all = e.kernel.machine.budget.total_work();
-    all.saturating_sub(e.decl.known_arms.noted.get())
+    counted(e.kernel.machine.budget.total_work()).saturating_sub(e.decl.known_arms.noted.get())
+}
+
+/// The budget's count `all`, from [`TAKEN_FROM`].
+fn counted(all: u64) -> u64 {
+    all.saturating_add(TAKEN_FROM)
 }
 
 /// `f`, whose steps [`taken`] and [`steps`] leave out: work that only words
@@ -204,10 +230,11 @@ pub(crate) fn leave_out(e: &crate::Elaborator, before: u64) {
     noted.set(noted.get().saturating_add(own));
 }
 
-/// The evaluation steps taken so far, those of the arms not checked again
-/// counted as if they had been. Whatever sets a limit by the steps something
-/// took reads this and not the budget's own count, or what checks with every
-/// arm checked would run out where some are known to fail.
+/// The evaluation steps taken so far, from where [`taken`] counts, those of
+/// the arms not checked again counted as if they had been. Whatever sets a
+/// limit by the steps something took reads this and not the budget's own count,
+/// or what checks with every arm checked would run out where some are known to
+/// fail.
 pub(crate) fn steps(e: &crate::Elaborator) -> u64 {
     taken(e).saturating_add(e.decl.known_arms.saved.get())
 }
@@ -223,13 +250,15 @@ pub(crate) fn count_again(e: &crate::Elaborator, since: u64) {
 /// Leaves out all that was taken since [`taken`] was `before`, some of it left
 /// out already perhaps.
 pub(crate) fn leave_out_since(e: &crate::Elaborator, before: u64) {
-    let all = e.kernel.machine.budget.total_work();
+    let all = counted(e.kernel.machine.budget.total_work());
     let noted = &e.decl.known_arms.noted;
     noted.set(all.saturating_sub(before));
 }
 
 struct FailedArm {
     at: At,
+    /// Whether it is no arm but an expression that fails [once](failing_once).
+    once: bool,
     /// The arm's right-hand side, printed: its shape and every span, without
     /// the nodes' identities.
     body: String,
@@ -254,11 +283,16 @@ struct FailedArm {
     /// Whether a lambda had been put off ([`LambdaWaits::Used`]), which the
     /// application around it is to be told again.
     put_off: bool,
+    /// Whether a retry was left to the code around it
+    /// ([`Decl::holes_retry_skipped`]).
+    retry_skipped: bool,
     /// How many retries in it were accepted ([`Decl::holes_rescued`]).
     rescued: u64,
     /// Whether it noted [`Decl::proposition_differs`].
     differs: bool,
     error: Diagnostic,
+    /// What it had noted for the editor, if it [fails once](failing_once).
+    left: Option<Rc<crate::nav::LeftForEditor>>,
 }
 
 impl FailedArm {
@@ -275,6 +309,7 @@ impl FailedArm {
     /// Whether it is the same check as `other`, which failed too.
     fn same(&self, other: &FailedArm) -> bool {
         self.at == other.at
+            && self.once == other.once
             && self.unfold_path == other.unfold_path
             && self.second_tries == other.second_tries
             && self.body == other.body
@@ -339,6 +374,23 @@ impl KnownArms {
             Fate::Undone => true,
         }
     }
+}
+
+/// `f`, with [`WHOLE_STEPS`] of its own, and none taken of those of the attempt
+/// at the body: for a look at code that only words an error.
+pub(crate) fn with_whole_steps_afresh<'e, T>(
+    cx: &mut Ctx<'e>,
+    f: impl FnOnce(&mut Ctx<'e>) -> T,
+) -> T {
+    let arms = &cx.e.decl.known_arms;
+    let (whole, resting) = (arms.whole.take(), arms.resting());
+    arms.resting.iter().for_each(|resting| resting.set(0));
+    let out = f(cx);
+    arms.whole.set(whole);
+    for (now, before) in arms.resting.iter().zip(resting) {
+        now.set(before);
+    }
+    out
 }
 
 /// `f`, where what it does is undone if it fails, as `fate` says.
@@ -413,22 +465,143 @@ pub(crate) fn began(cx: &Ctx) -> Began {
 /// is to be undone. The context is as the arm's check would find it.
 #[inline(never)]
 pub(crate) fn known(cx: &Ctx, at: At, body: &Expr, goal: &Value) -> Option<Diagnostic> {
-    let arms = &cx.e.decl.known_arms;
-    let fate = arms.fate.get();
+    let fate = cx.e.decl.known_arms.fate.get();
     if fate == Fate::Kept {
         return None;
     }
+    known_where(cx, at, body, goal, Some(fate))
+}
+
+/// `f`, which checks `expr` against `goal`, or infers it, and whose error is
+/// kept, to be given at once wherever the same is asked again in this attempt at
+/// the body (SW-8841).
+///
+/// Each way of elaborating a call elaborates its arguments again. In
+/// `lf (xs.map (x => (…).length))` the lambda is tried where it stands and again
+/// after what is expected of the `map`; the `map` with that propagated into it
+/// and without; the whole as plain code and run. So with another such call
+/// inside it, each level did all below it six times.
+///
+/// The error is given in every way, the last too, where an arm's is only in one
+/// that is undone. So the failure must have left nothing but an error: no helper
+/// drafted, no other arm's error, no warning. What it noted for the editor is
+/// noted again.
+#[inline(never)]
+pub(crate) fn failing_once<'e, T>(
+    cx: &mut Ctx<'e>,
+    expr: &Expr,
+    goal: Option<&Value>,
+    f: impl FnOnce(&mut Ctx<'e>) -> Result<T>,
+) -> Result<T> {
+    // A run takes the pipe away, and what it began with isn't compared; nor
+    // what an argument inside notes of a `_` beside it (`note_compared`).
+    if cx.pipe_began.is_some() || !cx.e.decl.holes_watched.borrow().is_empty() {
+        return f(cx);
+    }
+    let at = (expr.span(), expr.span(), false);
+    let none = no_goal();
+    let goal = goal.unwrap_or(&none);
+    if !cx.e.decl.known_arms.failed.borrow().is_empty()
+        && let Some(e) = known_where(cx, at, expr, goal, None)
+    {
+        return Err(e);
+    }
+    let snapshot = Box::new(crate::undo::Snapshot::take(cx));
+    let began = Box::new(began(cx));
+    let rows = Box::new(crate::effects::noted_of_rows(cx.e));
+    match f(cx) {
+        Err(e) => Err(keep_once(
+            cx,
+            (at, expr, goal),
+            e,
+            (snapshot, &began, &rows),
+        )),
+        ok => ok,
+    }
+}
+
+/// `error`, kept for [`failing_once`] if it can be.
+#[cold]
+#[inline(never)]
+fn keep_once(
+    cx: &mut Ctx,
+    (at, expr, goal): (At, &Expr, &Value),
+    error: Diagnostic,
+    (snapshot, began, rows): (Box<crate::undo::Snapshot>, &Began, &RowNotes),
+) -> Diagnostic {
+    // One that a run may mend is another's there, and one of an ability is of
+    // the row around too, which isn't compared.
+    if error.kind != Kind::Other
+        || error.told_if_run()
+        || error.beside().iter().any(Diagnostic::told_if_run)
+        || !snapshot.left_only_warnings(cx)
+        || !snapshot.warned_nothing(cx)
+    {
+        return error;
+    }
+    let Some(ended) = ended(cx, (at, true), &error, began) else {
+        return error;
+    };
+    let left = snapshot.left_for_editor(cx);
+    snapshot.restore(cx);
+    if let Some(left) = &left {
+        cx.e.note_left(left);
+    }
+    // A body is checked again for these, which another check might add to.
+    if crate::effects::noted_of_rows(cx.e) == *rows {
+        keep_ended(cx, (at, true), expr, goal, &error, (began, ended, left));
+    }
+    error
+}
+
+/// [`crate::effects::noted_of_rows`].
+type RowNotes = (usize, Option<Vec<crate::effects::RowSeed>>);
+
+/// `error`, given again here: if no run can avoid it ([`crate::unavoidable`]),
+/// that holds from here on, with all that is solved by now.
+fn again_here(cx: &Ctx, error: Diagnostic) -> Diagnostic {
+    match error.unavoidable() {
+        Some(needs) if needs.levels <= cx.level() => {
+            let number = &cx.e.decl.further.receivers;
+            number.set(number.get() + 1);
+            error.with_unavoidable(Unavoidable {
+                solutions: cx.e.attempt.mark().trail(),
+                receiver: number.get(),
+                ..needs
+            })
+        }
+        _ => error,
+    }
+}
+
+/// What stands for the goal of code that nothing is expected of.
+fn no_goal() -> Value {
+    Value::Sort(stitchwort_core::Sort::Prop)
+}
+
+/// [`known`], or with no `fate` for [`failing_once`].
+fn known_where(
+    cx: &Ctx,
+    at: At,
+    body: &Expr,
+    goal: &Value,
+    fate: Option<Fate>,
+) -> Option<Diagnostic> {
+    let arms = &cx.e.decl.known_arms;
     let unfold_path = crate::unfold_path::searches();
     let second_tries = cx.e.decl.rewrite_places.borrow().second_tries_left();
     let here = |arm: &FailedArm| {
         arm.at == at
+            && arm.once == fate.is_none()
             && arm.second_tries >= second_tries
             && arm.same_searches(unfold_path)
             && match fate {
-                Fate::Undone => true,
+                None | Some(Fate::Undone) => true,
                 // That many only grow.
-                Fate::UndoneIfUnfolded(before) => crate::unfold_path::kept() + arm.kept > before,
-                Fate::Kept => false,
+                Some(Fate::UndoneIfUnfolded(before)) => {
+                    crate::unfold_path::kept() + arm.kept > before
+                }
+                Some(Fate::Kept) => false,
             }
     };
     let largest = (arms.failed.borrow().iter())
@@ -439,9 +612,13 @@ pub(crate) fn known(cx: &Ctx, at: At, body: &Expr, goal: &Value) -> Option<Diagn
         return None;
     }
     let waiting = waiting_autos(cx, &autos(cx))?;
-    let around = around(cx)?;
+    let around = around(cx, (goal, fate.is_none()))?;
     // One larger than all of those is none of them.
-    let question = crate::cases_failed::question_of(cx, goal, largest.max(QUESTION_NODES))?;
+    let most = largest.max(QUESTION_NODES);
+    let question = match fate {
+        Some(_) => crate::cases_failed::question_of(cx, goal, most)?,
+        None => crate::cases_failed::open_question_of(cx, goal, most)?,
+    };
     let body = format!("{body:?}");
     let failed = arms.failed.borrow();
     // The goals compared, many arms having the same one.
@@ -475,15 +652,26 @@ pub(crate) fn known(cx: &Ctx, at: At, body: &Expr, goal: &Value) -> Option<Diagn
     if arm.put_off {
         LambdaWaits::put_off(cx);
     }
+    if arm.retry_skipped {
+        cx.e.decl.holes_retry_skipped.set(true);
+    }
     (cx.e.decl.rewrite_places.borrow_mut()).use_second_tries(arm.second_tries_used);
     (arms.saved).set(arms.saved.get().saturating_add(arm.steps.min(MOST_STEPS)));
     arms.take_whole(arm.whole);
     for (resting, took) in arms.resting.iter().zip(arm.resting) {
         resting.set(resting.get().saturating_add(took));
     }
+    if let Some(left) = &arm.left {
+        cx.e.note_left(left);
+    }
     crate::metrics::collect("arm: known to fail");
     crate::retries::note_arm("known to fail", at.1);
-    Some(arm.error.clone())
+    let error = arm.error.clone();
+    Some(if arm.once {
+        again_here(cx, error)
+    } else {
+        error
+    })
 }
 
 /// Keeps that the arm `at` failed with `error`, if the same check would be
@@ -491,71 +679,163 @@ pub(crate) fn known(cx: &Ctx, at: At, body: &Expr, goal: &Value) -> Option<Diagn
 /// check found it.
 #[inline(never)]
 pub(crate) fn keep(cx: &Ctx, at: At, body: &Expr, goal: &Value, error: &Diagnostic, began: &Began) {
+    if let Some(ended) = ended(cx, (at, false), error, began) {
+        keep_ended(cx, (at, false), body, goal, error, (began, ended, None));
+    }
+}
+
+/// What the check of an arm that has failed did, before it is undone.
+pub(crate) struct Ended {
+    steps: u64,
+    further: crate::further::ArmNotes,
+    kept: u64,
+    kept_late: u64,
+    second_tries_used: usize,
+    whole: u64,
+    resting: [u64; POOLS],
+    put_off: bool,
+    /// Whether a retry was left to the code around it
+    /// ([`Decl::holes_retry_skipped`]).
+    retry_skipped: bool,
+    rescued: u64,
+    differs: bool,
+    /// The unknowns from outside that it solved.
+    solved: Vec<usize>,
+}
+
+fn ended(cx: &Ctx, (at, once): (At, bool), error: &Diagnostic, began: &Began) -> Option<Ended> {
+    let worth = if once {
+        ONCE_WORTH_KEEPING
+    } else {
+        WORTH_KEEPING
+    };
     let steps = steps(cx.e).saturating_sub(began.steps);
-    if steps < WORTH_KEEPING || crate::undo::fatal(error) || error.code == crate::goals::UNFINISHED
-    {
-        return;
+    if steps < worth || crate::undo::fatal(error) || error.code == crate::goals::UNFINISHED {
+        return None;
     }
     // Whatever the error says; and a check of its own may go on after it
     // (`Budget::go_on_after_frames`).
     if cx.g().machine.budget.exhausted().is_some() {
-        return;
+        return None;
     }
-    let not_kept = |why: &str| crate::retries::note_arm(why, at.1);
+    let not_kept = |why: &str| {
+        crate::retries::note_arm(why, at.1);
+        None
+    };
     if began.waits {
         return not_kept("not kept: a check outside it waits");
     }
-    // The check left the context changed.
-    if began.identity != cx.identity() {
-        return not_kept("not kept: its context changed");
-    }
-    if left_a_note(cx, began) {
+    // Set, it only has the code around tried again, so it can be again.
+    let retry_skipped = cx.e.decl.holes_retry_skipped.get();
+    if left_a_note(cx, began) || retry_skipped && !once {
         return not_kept("not kept: it left a note");
     }
     let Some(further) = cx.e.decl.further.arm_notes(began.further) else {
         return not_kept("not kept: a further try in it ran out of steps");
     };
-    if solved_from_outside(cx, began) {
+    let solved = solved_from_outside(cx, began);
+    if !solved.is_empty() && !once {
         return not_kept("not kept: it solved an unknown from outside");
     }
+    let resting = cx.e.decl.known_arms.resting();
+    Some(Ended {
+        steps,
+        further,
+        kept: crate::unfold_path::kept() - began.kept,
+        kept_late: crate::unfold_path::kept_late() - began.kept_late,
+        second_tries_used: (began.second_tries)
+            .saturating_sub(cx.e.decl.rewrite_places.borrow().second_tries_left()),
+        whole: (cx.e.decl.known_arms.whole.get()).saturating_sub(began.whole),
+        resting: std::array::from_fn(|pool| resting[pool].saturating_sub(began.resting[pool])),
+        put_off: cx.e.decl.lambda_waits.get() == LambdaWaits::Used,
+        retry_skipped,
+        solved,
+        rescued: cx.e.decl.holes_rescued.get() - began.rescued,
+        differs: cx.e.decl.proposition_differs.get(),
+    })
+}
+
+fn keep_ended(
+    cx: &Ctx,
+    (at, once): (At, bool),
+    body: &Expr,
+    goal: &Value,
+    error: &Diagnostic,
+    (began, ended, left): (&Began, Ended, Option<Rc<crate::nav::LeftForEditor>>),
+) {
+    let not_kept = |why: &str| crate::retries::note_arm(why, at.1);
+    // The check left the context changed.
+    if began.identity != cx.identity() {
+        return not_kept("not kept: its context changed");
+    }
+    let Ended {
+        steps,
+        further,
+        kept,
+        kept_late,
+        second_tries_used,
+        whole,
+        resting,
+        put_off,
+        retry_skipped,
+        solved,
+        rescued,
+        differs,
+    } = ended;
     // Before the context, whose solved terms are written out whole.
     let Some(waiting) = waiting_autos(cx, &began.autos) else {
         return not_kept("not kept: an automatic argument can't be compared");
     };
-    let Some(around) = around(cx) else {
+    let Some(around) = around(cx, (goal, once)) else {
         return not_kept("not kept: its context can't be compared");
     };
     // Reading it takes about two steps a node: no more than the arm's check.
     let most = (steps / 2).clamp(QUESTION_NODES, LARGEST);
-    let Some(mut question) = crate::cases_failed::question_of(cx, goal, most) else {
+    let question = match once {
+        false => crate::cases_failed::question_of(cx, goal, most),
+        true => crate::cases_failed::open_question_of(cx, goal, most),
+    };
+    let Some(mut question) = question else {
         return not_kept("not kept: its goal or hypotheses can't be compared");
     };
+    // What it says of an unknown may be a number, which is another's then.
+    if question.unknowns().next().is_some()
+        && (error.shows_unknown() || error.has_parameters_unknown())
+    {
+        return not_kept("not kept: its error is about an unknown");
+    }
+    // Those in the question are undone, and another check would solve its own.
+    if !solved
+        .iter()
+        .all(|m| question.unknowns().any(|unknown| unknown == *m))
+    {
+        return not_kept("not kept: it solved an unknown from outside");
+    }
     (cx.e.decl.known_arms.failed.borrow().iter()).any(|old| question.share_goal(&old.question));
     let body = format!("{body:?}");
     let unfold_path = crate::unfold_path::searches();
     let arm = FailedArm {
         at,
+        once,
         body,
         unfold_path,
-        kept: crate::unfold_path::kept() - began.kept,
-        kept_late: crate::unfold_path::kept_late() - began.kept_late,
+        kept,
+        kept_late,
         second_tries: began.second_tries,
-        second_tries_used: (began.second_tries)
-            .saturating_sub(cx.e.decl.rewrite_places.borrow().second_tries_left()),
+        second_tries_used,
         steps,
-        whole: (cx.e.decl.known_arms.whole.get()).saturating_sub(began.whole),
-        resting: {
-            let now = cx.e.decl.known_arms.resting();
-            std::array::from_fn(|pool| now[pool].saturating_sub(began.resting[pool]))
-        },
+        whole,
+        resting,
         question,
         around,
         waiting,
         further,
-        put_off: cx.e.decl.lambda_waits.get() == LambdaWaits::Used,
-        rescued: cx.e.decl.holes_rescued.get() - began.rescued,
-        differs: cx.e.decl.proposition_differs.get(),
+        put_off,
+        retry_skipped,
+        rescued,
+        differs,
         error: error.clone(),
+        left,
     };
     let mut failed = cx.e.decl.known_arms.failed.borrow_mut();
     // Checked in full again, on the last way.
@@ -586,11 +866,14 @@ fn held_by<'q>(questions: impl Iterator<Item = &'q Question>) -> u64 {
         .sum()
 }
 
-/// Whether the arm's check solved an unknown made before it: read back
-/// now, its goal and hypotheses may have it solved where they hadn't.
-fn solved_from_outside(cx: &Ctx, began: &Began) -> bool {
+/// The unknowns made before the check that it solved: read back now, its goal
+/// and hypotheses may have them solved where they hadn't.
+fn solved_from_outside(cx: &Ctx, began: &Began) -> Vec<usize> {
     let trail = cx.e.attempt.store.meta_trail.borrow();
-    (trail.get(began.trail..).unwrap_or_default().iter()).any(|(m, _)| *m < began.metas)
+    (trail.get(began.trail..).unwrap_or_default().iter())
+        .map(|(m, _)| *m)
+        .filter(|m| *m < began.metas)
+        .collect()
 }
 
 /// Whether the check left something that the code around it reads after a
@@ -600,7 +883,6 @@ fn left_a_note(cx: &Ctx, began: &Began) -> bool {
     decl.failed_mentioned.get()
         || !decl.stuck_on_goal.borrow().is_empty()
         || !decl.equation_wanted.borrow().is_empty()
-        || decl.holes_retry_skipped.get()
         || decl.builds.borrow().made.len() != began.builds
         || cx.e.attempt.held_if_step.get()
         || cx.e.attempt.lambda_rows.borrow().changes() != began.lambda_rows
@@ -685,6 +967,34 @@ struct Around {
     scrutinees: [Vec<Scrutinee>; 3],
     /// [`Ctx::stated`].
     stated: Vec<(Term, [usize; 3])>,
+    /// Display names, which errors show.
+    names: Vec<Name>,
+    scope: Vec<(String, usize)>,
+    /// Which variables a `let` bound: a tactic leaves those alone. The type and
+    /// the value it gave are in the question, but for a proof's value.
+    lets: Vec<bool>,
+    /// The statement as written, which errors show.
+    goal: Option<(usize, Rc<Term>)>,
+    statement: Option<Rc<Statement>>,
+    tree_start: usize,
+    /// [`Ctx::silent`] and what is around it: a note on an error is about one.
+    silent: Vec<crate::silent::Said>,
+    /// If there is one, [`crate::silent::mentioned_by_lets`].
+    through_lets: Vec<Vec<usize>>,
+    partial_helpers: Vec<(usize, Span)>,
+    /// What is sure of an error, by [`Ctx::signed`].
+    signed: Vec<(usize, SignedBy)>,
+    /// The facts of `guard_facts` as written.
+    guard_written: Vec<(usize, Term)>,
+    /// [`Ctx::named_condition`] and [`Ctx::statement_arms`].
+    named_condition: bool,
+    statement_arms: bool,
+    /// [`crate::effects::RowAround::read`]: it decides whether an error waits
+    /// for the run. A lambda kept by itself sees nothing of it, as its body is in
+    /// a row of its own ([`Ctx::in_lambda`]).
+    row: Option<(Vec<usize>, bool)>,
+    /// Where an error is that says nothing of where.
+    span: Span,
 }
 
 /// An entry of [`Ctx::scrutinees`].
@@ -703,6 +1013,35 @@ impl Around {
                 })
         };
         self.modes == other.modes
+            && self.span == other.span
+            && self.row == other.row
+            && (self.named_condition, self.statement_arms, self.tree_start)
+                == (
+                    other.named_condition,
+                    other.statement_arms,
+                    other.tree_start,
+                )
+            && self.lets == other.lets
+            && self.scope == other.scope
+            && self.names == other.names
+            && self.partial_helpers == other.partial_helpers
+            && self.signed == other.signed
+            && match (&self.goal, &other.goal) {
+                (None, None) => true,
+                (Some((n, a)), Some((m, b))) => n == m && (Rc::ptr_eq(a, b) || same_term(a, b)),
+                _ => false,
+            }
+            && match (&self.statement, &other.statement) {
+                (None, None) => true,
+                (Some(a), Some(b)) => Rc::ptr_eq(a, b) || a.same(b),
+                _ => false,
+            }
+            && self.through_lets == other.through_lets
+            && self.silent.len() == other.silent.len()
+            && (self.silent.iter().zip(&other.silent)).all(|(a, b)| a.same(b))
+            && self.guard_written.len() == other.guard_written.len()
+            && (self.guard_written.iter().zip(&other.guard_written))
+                .all(|(a, b)| a.0 == b.0 && same_term(&a.1, &b.1))
             && self.kinds == other.kinds
             && self.order == other.order
             && self.guard_facts == other.guard_facts
@@ -719,19 +1058,31 @@ impl Around {
     }
 }
 
-/// `None` where that can't be told from what another check would read.
-fn around(cx: &Ctx) -> Option<Around> {
-    // In a `cases`' alternative, which counts how each one ended; with local
-    // definitions in scope, which stand for unknowns made afresh; or while
-    // an automatic argument is proved.
-    if cx.cases.is_some()
-        || cx.has_locals()
-        || cx.open_types.is_some()
-        || cx.auto_call.is_some()
-        || cx.written_goal.is_some()
-    {
-        return None;
-    }
+/// `None` where that can't be told from what another check would read. It is of
+/// a check against `goal`, and `once` as in [`FailedArm`].
+fn around(cx: &Ctx, (goal, once): (&Value, bool)) -> Option<Around> {
+    let ReadByChecks {
+        names,
+        written,
+        scope,
+        kinds,
+        lets,
+        goal: stated_goal,
+        order,
+        tree_start,
+        scrutinees,
+        stated,
+        silent,
+        named_condition,
+        guard_facts,
+        partial_helpers,
+        signed,
+        guard_written,
+        statement,
+        statement_arms,
+        row_around,
+        span,
+    } = cx.read_by_checks()?;
     let defs = cx.e.decl.failed_cases.borrow().defs;
     // With the solutions of its unknowns in it: these terms are kept as they
     // were elaborated, `a > b` with the unknown for its type that comparing
@@ -750,7 +1101,7 @@ fn around(cx: &Ctx) -> Option<Around> {
         })?;
         lasts(&solved).then_some(solved)
     };
-    let written = (cx.written.iter().enumerate())
+    let written = (written.iter().enumerate())
         .map(|(l, w)| match w {
             None => Some(None),
             Some(crate::dot::Written::Here(t)) => Some(Some((lasting(t, l)?, Vec::new()))),
@@ -775,28 +1126,54 @@ fn around(cx: &Ctx) -> Option<Around> {
             }
         })
         .collect::<Option<Vec<_>>>()?;
-    let scrutinees = |of: &[Scrutinee]| {
+    let all_lasting = |of: &[Scrutinee]| {
         (of.iter())
             .map(|(base, t, at, level, equation)| {
                 Some((*base, lasting(t, *base)?, *at, *level, *equation))
             })
             .collect::<Option<Vec<_>>>()
     };
-    let stated = (cx.stated.iter())
+    let stated = (stated.iter())
         .map(|s| Some((lasting(&s.prop, s.base)?, [s.base, s.matched, s.equation])))
         .collect::<Option<Vec<_>>>()?;
     Some(Around {
         modes: modes(cx)?,
         written,
-        kinds: cx.kinds.to_vec(),
-        order: cx.order.clone(),
-        guard_facts: cx.guard_facts.clone(),
+        kinds: kinds.to_vec(),
+        order: order.to_vec(),
+        guard_facts: guard_facts.to_vec(),
         scrutinees: [
-            scrutinees(&cx.scrutinees)?,
-            scrutinees(&cx.unread_scrutinees)?,
-            scrutinees(&cx.uncomputed_scrutinees)?,
+            all_lasting(scrutinees[0])?,
+            all_lasting(scrutinees[1])?,
+            all_lasting(scrutinees[2])?,
         ],
         stated,
+        names: names.to_vec(),
+        scope: scope.to_vec(),
+        lets: lets.iter().map(Option::is_some).collect(),
+        goal: stated_goal.clone(),
+        statement: statement.clone(),
+        tree_start,
+        silent: match silent {
+            None => Vec::new(),
+            Some(silent) => silent.said(&lasting)?,
+        },
+        through_lets: match silent {
+            None => Vec::new(),
+            Some(_) => crate::silent::mentioned_by_lets(cx),
+        },
+        partial_helpers: partial_helpers.to_vec(),
+        signed: signed.iter().map(|(l, s)| (*l, s.by())).collect(),
+        guard_written: (guard_written.iter())
+            .map(|(l, t)| Some((*l, lasting(t, *l)?)))
+            .collect::<Option<_>>()?,
+        named_condition,
+        statement_arms,
+        row: match goal {
+            Value::Pi(..) if once => None,
+            _ => row_around,
+        },
+        span,
     })
 }
 
@@ -1058,6 +1435,32 @@ mod tests {
         assert_eq!(arms.whole_left(), WHOLE_STEPS - 5);
     }
 
+    /// SW-8957: what was checked before a declaration, as the library is where
+    /// it isn't from the cache, makes no difference to how much of its steps is
+    /// counted, though more are left out than the budget's count has while an
+    /// operation runs inside another.
+    #[test]
+    fn steps_count_the_same_whatever_was_checked_before() {
+        let counted = |before: u64| {
+            let e = crate::Elaborator::test_elaborator();
+            let budget = &e.kernel.machine.budget;
+            let taking = |steps: u64| {
+                let _operation = budget.operation(stitchwort_core::Limits::default());
+                budget.spend(steps).unwrap();
+            };
+            taking(before);
+            let _outer = budget.operation(stitchwort_core::Limits::default());
+            let began = budget.total_work();
+            budget.spend(5_000).unwrap();
+            leave_out(&e, began);
+            let _inner = budget.operation(stitchwort_core::Limits::default());
+            let from = steps(&e);
+            budget.spend(100).unwrap();
+            steps(&e) - from
+        };
+        assert_eq!((counted(0), counted(1_000_000)), (100, 100));
+    }
+
     fn span() -> Span {
         let mut sources = stitchwort_syntax::SourceMap::new();
         Span::point(sources.add("test", ""), 0)
@@ -1118,6 +1521,66 @@ mod tests {
         );
         assert!(made.is_ok());
         assert_eq!(tries, 2);
+    }
+
+    /// An error kept is given again only where every field of the context that
+    /// a check or its message goes by is the same (SW-8943). Each of these alone
+    /// makes it another.
+    #[test]
+    fn a_kept_error_is_only_given_in_the_same_context() {
+        type Change = fn(&mut Ctx);
+        let changes: [(&str, Change); 14] = [
+            ("nothing", |_| ()),
+            ("named_condition", |cx| cx.named_condition = true),
+            ("statement_arms", |cx| cx.statement_arms = true),
+            ("tree_start", |cx| cx.tree_start = 1),
+            ("span", |cx| cx.span.end += 1),
+            ("goal", |cx| cx.goal = Some((0, Rc::new(Term::Refl)))),
+            ("statement", |cx| {
+                cx.statement = Some(Rc::new(Statement {
+                    term: Rc::new(Term::Refl),
+                    level: 0,
+                    at: span(),
+                    outer: None,
+                }));
+            }),
+            ("partial_helpers", |cx| cx.partial_helpers.push((0, span()))),
+            ("guard_written", |cx| {
+                cx.guard_written.push((0, Rc::new(Term::Refl)));
+            }),
+            ("signed", |cx| cx.sign_parameter(&no_goal())),
+            ("scope", |cx| cx.alias("y", 0)),
+            ("silent", |cx| {
+                let place = crate::silent::Place::Left;
+                crate::silent::enter(cx, place, &Expr::Prop(span()), &Term::Refl);
+            }),
+            ("row_around", |cx| {
+                let row = crate::effects::Row::empty();
+                cx.row_around = Some(Rc::new(crate::effects::RowAround::of(&row)));
+            }),
+            ("by_computing_field", |cx| {
+                cx.by_computing_field = Some("law".to_string());
+            }),
+        ];
+        let e = crate::Elaborator::test_elaborator();
+        let mut cx = Ctx::new(&e, span());
+        let kind = Value::Sort(stitchwort_core::Sort::Type(0));
+        cx.bind("x", kind.clone());
+        let (at, body) = ((span(), span(), false), Expr::Prop(span()));
+        let began = began(&cx);
+        e.kernel.machine.budget.spend(WORTH_KEEPING).unwrap();
+        let error = Diagnostic::error("E-TYPE-MISMATCH", "");
+        keep(&cx, at, &body, &kind, &error, &began);
+        e.decl.known_arms.fate.set(Fate::Undone);
+        let given = changes.into_iter().filter(|(_, change)| {
+            let mut cx = Ctx::new(&e, span());
+            cx.bind("x", kind.clone());
+            change(&mut cx);
+            known(&cx, at, &body, &kind).is_some()
+        });
+        let given: Vec<&str> = given.map(|(field, _)| field).collect();
+        e.decl.known_arms.fate.set(Fate::Kept);
+        assert_eq!(given, ["nothing"], "given though these differ");
     }
 
     /// Arms with one goal still hold their hypotheses each (SW-8883).

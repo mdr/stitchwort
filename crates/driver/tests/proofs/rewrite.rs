@@ -365,6 +365,32 @@ fn codes_and_steps_within(budget: Option<u64>, text: &str) -> (Vec<&'static str>
     (codes.unwrap_or_default(), steps)
 }
 
+/// SW-8957: what a declaration takes, and so what runs out in it, is the same
+/// whether the library was checked in this run or came from the cache: whether
+/// a declaration before it asked the same of the library, and however many steps
+/// were taken before.
+#[test]
+fn a_check_takes_the_same_steps_whatever_was_checked_before() {
+    let program = "import Std (List, Nat)\n\n\
+        theorem more (n m: Nat) (h: n < m): n + 1 ≤ m := arithmetic\n\n\
+        theorem kept (xs ys: List Nat) (h: xs = ys): xs.length = ys.length := cases\n\n\
+        def wrong (xs: List Nat): List Nat := xs.map (x => (xs.take \"a\").length)\n";
+    let check = |before: bool| {
+        let mut session = with_the_library_loaded();
+        if before {
+            let _ = session.load("first.sw", &in_namespace("First", program));
+            let budget = &session.elab.kernel.machine.budget;
+            let _operation = budget.operation(stitchwort_core::Limits::default());
+            budget.spend(1_000_000_000).expect("within the limits");
+        }
+        let start = session.elab.kernel.machine.budget.total_work();
+        let found = session.load("second.sw", &in_namespace("Second", program));
+        let steps = session.elab.kernel.machine.budget.total_work() - start;
+        (error_codes(&found.expect_err("one is wrong")), steps)
+    };
+    assert_eq!(check(false), check(true));
+}
+
 /// `example` in `namespace`, so that one session can load it twice.
 fn in_namespace(namespace: &str, example: &str) -> String {
     let import = "import Std (";

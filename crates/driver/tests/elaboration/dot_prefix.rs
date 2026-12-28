@@ -214,6 +214,104 @@ def more (xs: List Nat): {Ask} List Nat := [Ask.ask (), ..xs]
     }
 }
 
+/// So is one in calls given lambdas, one in the lambda of the last. A lambda is
+/// checked where it stands, after what is expected of its call, with that
+/// propagated and without, and run: its error, and that of a receiver, is known
+/// from the first where the same is asked again (SW-8841), also where the type
+/// expected has unknowns in it. Checked each time, 4 levels of the first took
+/// 415,842 steps, and 8 weren't done in a minute.
+#[test]
+fn an_error_deep_inside_nested_lambdas_is_cheap() {
+    let mut session = Session::new();
+    let names = "import Std (List, Nat, Option)\n\
+        def lf (xs: List Nat): List Nat := xs\n\
+        def pick (o: Option a) (d: a): a := match o with\n  | Some x => x\n  | None => d\n";
+    if let Err(errors) = session.load("names.sw", names) {
+        panic!("{errors:#?}");
+    }
+    let mut programs = 0;
+    let mut steps = |n: usize, before: &str, after: &str| {
+        // One session checks them all, so each defines another name.
+        programs += 1;
+        let before: String = (0..n)
+            .map(|i| before.replace('N', &i.to_string()))
+            .collect();
+        let after = after.repeat(n);
+        let program = format!(
+            "import Std (List)\n\ndef r{programs} (xs: List Nat): List Nat := {before}(xs.take \"a\"){after}\n"
+        );
+        let start = session.elab.kernel.machine.budget.total_work();
+        let errors = session.load("wrong.sw", &program).expect_err(&program);
+        assert_eq!(errors.len(), 1, "{errors:#?}");
+        assert_eq!(errors[0].code, "E-TYPE-MISMATCH", "{errors:#?}");
+        let at = errors[0].primary_span().expect("one of the source");
+        assert_eq!(&program[at.start as usize..at.end as usize], "\"a\"");
+        session.elab.kernel.machine.budget.total_work() - start
+    };
+    for (before, after) in [
+        ("lf (xs.map (xN => (", ").length))"),
+        ("(pick (Some lf) lf) (xs.map (xN => (", ").length))"),
+        ("lf (xs.flatMap (xN => ", "))"),
+        ("List.flatMap xs (xN => ", ")"),
+        ("(xs.foldLeft [] (accN xN => accN ++ ", "))"),
+    ] {
+        // The first two check what the shape uses of the library.
+        let [_, _, four, eight] = [1, 4, 4, 8].map(|n| steps(n, before, after));
+        let said = format!("`{before}…{after}`: 4 levels {four} steps, 8 levels {eight}");
+        println!("{said}");
+        assert!(eight <= 5 * four, "{said}");
+    }
+}
+
+/// The same with code navigation on, as in an editor, in the same steps: what the
+/// receiver had noted of its names and types is kept with its error (SW-8840).
+/// Where it wasn't, 8 levels took ten times the steps of 4.
+#[test]
+fn an_error_deep_inside_dot_calls_is_as_cheap_in_an_editor() {
+    let names = "\
+import Std (List, Nat, Option)
+
+ability Ask where
+  ask: () → {Ask} Nat
+
+def pick (o: Option a) (d: a): a := match o with
+  | Some x => x
+  | None => d
+
+def asked (): {Ask} List Nat := [Ask.ask ()]
+
+def more (xs: List Nat): {Ask} List Nat := [Ask.ask (), ..xs]
+";
+    let steps = |navigation: bool| {
+        let mut session = Session::new();
+        if navigation {
+            session.elab.enable_navigation();
+        }
+        if let Err(errors) = session.load("names.sw", names) {
+            panic!("{errors:#?}");
+        }
+        // The first checks what the shape uses of the library.
+        [1, 4, 8].map(|n| {
+            let before = "((pick (Some more) more) (".repeat(n);
+            let after = ")).reverse".repeat(n);
+            let program = format!(
+                "def r{n} (): {{Ask}} List Nat := {before}((pick (Some asked) asked) ()).take \"a\"{after}\n"
+            );
+            let start = session.elab.kernel.machine.budget.total_work();
+            let errors = session.load("wrong.sw", &program).expect_err(&program);
+            assert_eq!(errors.len(), 1, "{errors:#?}");
+            session.elab.kernel.machine.budget.total_work() - start
+        })
+    };
+    let ([_, four, eight], [_, noted_four, noted_eight]) = (steps(false), steps(true));
+    let said = format!("4, 8 levels: {four}, {eight} steps; noted {noted_four}, {noted_eight}");
+    println!("{said}");
+    assert!(
+        10 * noted_eight <= 11 * eight && eight <= 5 * four,
+        "{said}"
+    );
+}
+
 /// What is told of a receiver that failed, whose error is given again: a call
 /// in it whose prefix form is already known to fail (`xs.take "a"`, noted in
 /// `Caches::dot_failed` as its receiver's head is looked for) is told about
