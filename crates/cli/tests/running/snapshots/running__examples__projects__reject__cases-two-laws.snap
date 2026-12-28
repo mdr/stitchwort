@@ -11,7 +11,7 @@ expression: output
    │ 
    │ Note 1: goal: rule (Pass.capped most n)
    │ 
-   │ Note 2: nothing proves `rule (Pass.capped most n)`: `rule` is a variable, so only a fact about `rule` can, and what is in scope is about another value, `large: rule most`
+   │ Note 2: `cases` didn't find a proof of `rule (Pass.capped most n)`: `rule` is a variable, so one has to come from a fact about `rule`, such as `large: rule most` if the two are about the same value, or from facts that can't all be true
    │ 
    │ Note 3: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
    │ 

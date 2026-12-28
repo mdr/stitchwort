@@ -1,0 +1,41 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CASES] Error: `cases` couldn't prove a part that the term after `then` asks for
+    ╭─[ reject/cases-then-law-item-open.sw:23:98 ]
+    │
+ 16 │ ╭─▶ def Room.save (room: Room): {Sql Office, Fail} Text := match (Rooms.table.insertOrChange room).save with
+    ┆ ┆   
+ 18 │ ├─▶   | Err _ => Fail.fail "not saved"
+    │ │                                        
+    │ ╰──────────────────────────────────────── this `match`
+    │ 
+ 23 │     theorem savedReads: Sql.OnlyReads (() => saved) := rule => cases then Sql.Steps.mapThen (room => cases) (names => cases)
+    │                                                                ──────────────────────────────┬─────────┬───────────────────  
+    │                                                                                              ╰─────────────────────────────── the outer `cases`
+    │                                                                                                        │                     
+    │                                                                                                        ╰───────────────────── this `cases` leaves it open
+    │
+    ├─[ std/Sql/InsertOrChange.sw:_:_ ]
+    │
+  _ │ ╭─▶     match table.insertRefusal new with
+    ┆ ┆   
+  _ │ ├─▶       | None => table.settle state (table.putIn (table.rows state) new),
+    │ │                                                                              
+    │ ╰────────────────────────────────────────────────────────────────────────────── this `match`
+    │     
+    │     Note 1: what that `cases` is asked to prove is about what `Room.save` does
+    │     
+    │     Note 2: what stays open: rule { rooms = rooms✝ }
+    │     
+    │     Note 3: nothing proves `rule { rooms = rooms✝ }`, unless this case can't happen: `rule` is a variable, so only a fact about `rule` can, and what is in scope is about another value, `hypothesis 2 (unnamed): rule now`. The case says what a computation gave, and only a theorem about that computation could show that it never does. `Sql.OnlyReads` asks this of every `rule`: `stitchwort doc Sql.OnlyReads` says when that can be proved
+    │     
+    │     Note 4: it is in the case (match Sql.Table.insertRefusal Rooms.table room with …) = Ok { rooms = rooms✝ }, value✝ = { rooms = rooms✝ } (fallback)
+    │     
+    │     Note 5: the goal is stuck inside `Room.save`, which performs `{Fail, Sql Office}`: to split on what a call of it did, without going into it, write `match reify (() => Room.save room) with` (with the call's own arguments), then `| return result => …` and a clause for each operation of `{Fail, Sql Office}`, written as a handler's; in each clause every such call in the goal is what it did, under whatever handlers. It splits on the first thing the call does (docs/syntax.md, "Proofs about effectful code")
+    │     
+    │     Note 6: `(match …)` is the `match` marked "this `match`" above, inside `Sql.Table.insertOrChange`, a library definition: source has no name for it. Prove this from the library's theorems about it (`stitchwort search Sql.Table.insertOrChange` finds some), rather than by computing into the definition
+    │     
+    │     Note 7: two different `(match …)` appear here, which print alike but are different hidden functions; two such functions are equal only when they split the same value and every branch gives the same result, and neither calls the definition it's written in; to prove something about both, name the step as a `def` and use it in both places
+────╯
