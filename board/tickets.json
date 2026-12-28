@@ -94852,7 +94852,7 @@
     {
       "id": 8941,
       "title": "A short core for the proving guide, about 15 KB, and pages beside it by kind of lane",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94860,10 +94860,12 @@
         "impact:medium"
       ],
       "epic": "dev-loop-speed",
-      "body": "Proposal 8, with the corrections named there. The line in CLAUDE.md waits for D4258.",
+      "body": "Proposal 8, with the corrections named there. The line in CLAUDE.md waits for D4258.\n\nIn main. Nine outdated statements corrected, most by a probe. CLAUDE.md's line waits for D4258. Five messages in the compiler could name the new pages (proof_chain.rs:104, auto.rs:3954, lint.rs:524, 4281, 4439). Model result: Opus, worked, 8 min (est. 40).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "6c7f9713cb"
+      ]
     },
     {
       "id": 8942,
