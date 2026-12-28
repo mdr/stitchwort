@@ -1,5 +1,5 @@
 {
-  "next": 8910,
+  "next": 8913,
   "tickets": [
     {
       "id": 47,
@@ -93802,7 +93802,7 @@
     {
       "id": 8883,
       "title": "Trial 18's C1: a proof on the wrong query goes on for over 600 s and 4,000 M steps after its first way of checking failed at the right place in 58 s: say which match is wrong at that moment, and end sooner",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93810,9 +93810,9 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8872, 27 Dec, which made the message (said_where.rs) but only where the proof fails for good. S/trial-18/broken, C1. Two parts: (1) the note that one way of checking failed, and the report of a check that is stopped, carry the label; (2) the time: measure again once SW-8848 is in (what a signature rules out ends a search), then see which tries go on.",
+      "body": "From SW-8872, 27 Dec, which made the message (said_where.rs) but only where the proof fails for good. S/trial-18/broken, C1. Two parts: (1) the note that one way of checking failed, and the report of a check that is stopped, carry the label; (2) the time: measure again once SW-8848 is in (what a signature rules out ends a search), then see which tries go on.\n\nd473806bc4 on lane/SW-8883: movedKeeps of trial 18's C1 ends with its errors after 136 s and 1,500 M steps; before, no verdict after 600 s and 4,000 M. Being reviewed (Fable) before the merge, since it skips second attempts; shadow run asked of Overmind. Model result: Opus, worked, 106 min (est. 75).",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -93873,7 +93873,7 @@
     {
       "id": 8887,
       "title": "A circle of library files is reported as E-INTERNAL, the loader's reference analysis missed this use: name the files of the circle",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93881,9 +93881,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8876, 27 Dec: SumLaws.sw needs Keyed.sw, which needs ExistingLaws.sw; a law in ExistingLaws.sw that used SumLaws.sw closed the circle.",
+      "body": "From SW-8876, 27 Dec: SumLaws.sw needs Keyed.sw, which needs ExistingLaws.sw; a law in ExistingLaws.sw that used SumLaws.sw closed the circle.\n\nLane started 00:25 28 Dec with SW-8897, Opus, est. 50 min",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -94037,7 +94037,7 @@
     {
       "id": 8897,
       "title": "Small finds of SW-8869: Expand on a file outside a project uses no cache (do as members_at does); in a project an unused import from a broken library file is probably still silent; searches could stop storing entries for unsaved text",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -94047,7 +94047,7 @@
       "epic": "diagnostics",
       "body": "From SW-8869's lane, 27 Dec; the second is not tested.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -94242,6 +94242,54 @@
       "body": "From SW-8907, 27 Dec: about 70 MB after seven files. Freeing it means showing that nothing still points into the code.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8910,
+      "title": "arm_display::case_note is worked out at every failing arm and mostly thrown away (22 to 24 % of the 136 s of SW-8883's proof): only for a reported error",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8883, 27 Dec. Same design as SW-8866's: a note made only for an error that is reported.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8911,
+      "title": "A match's last way sets up its first way again on a goal of 600,000 nodes: remember that failure",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8883, 27 Dec; not tried.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8912,
+      "title": "Trial 14: a wrong test in one proof of Gym/Rules.sw (≥ lesson.places + 1 at line 208, ≤ now + 1 at line 205) passes 200 s in a shadow build: time it with the real compiler",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8883, 27 Dec. Project in the scratch folder keep-trials-89/t14.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
       "commits": []
     }
   ]
