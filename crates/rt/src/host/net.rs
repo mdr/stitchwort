@@ -27,12 +27,14 @@
 //! runs on a thread that owns nothing but the name ([`within`]): past the
 //! limit the thread is left to finish and its answer is dropped; with no
 //! time allowed none is started. Each address is then tried, one at a
-//! time, with its share of what is left of the limit, by the standard
-//! library's `connect_timeout`, which owns the socket until it is
-//! connected and closes it on any failure: no descriptor exists here that
-//! isn't either in the table or already closed. A request to stop doesn't
-//! end a connect early or shorten its limit, as it doesn't a `receive`'s:
-//! neither the lookup nor `connect_timeout` can watch the stop pipe.
+//! time, with its share of what is left of the limit, by [`connect_one`],
+//! which owns the socket until it is connected and closes it on any
+//! failure: no descriptor exists here that isn't either in the table or
+//! already closed. It waits on the socket and the stop pipe, and a stop is
+//! to it what it is to a `send`: a request in hand may need the connection,
+//! so it goes on, but no longer than the stop allows. A lookup can't watch
+//! the pipe: one under way at the stop runs to the connect's own limit, and
+//! the time the stop allows is looked at when it ends.
 //!
 //! **The end of the program.** [`Net`] is dropped with the program's
 //! [`super::table::HostState`], however the run ends, and closes every
@@ -151,19 +153,23 @@ fn share(left: Duration, addresses: usize) -> Duration {
 /// A connection to the first of `addresses` that answers before `until`,
 /// each tried in turn, one socket at a time, for its [`share`] of the time
 /// left; or the failure to answer with: the first address's, which is
-/// `TimedOut` if it used up its share or there was no time for it.
-fn connect_to(addresses: &[SocketAddr], until: Instant) -> Result<TcpStream, Wire> {
+/// `TimedOut` if it used up its share or there was no time for it. Once
+/// `stop`, the descriptor of a stop pipe (or -1: none), has been written to
+/// the time left is also what the stop allows ([`super::stop::due`]).
+fn connect_to(
+    addresses: &[SocketAddr],
+    mut until: Instant,
+    mut stop: RawFd,
+) -> Result<TcpStream, Wire> {
     let mut first = None;
     for (tried, address) in addresses.iter().enumerate() {
         let left = until.saturating_duration_since(Instant::now());
-        // `connect_timeout` refuses a limit of no time at all.
         if left.is_zero() {
             first.get_or_insert_with(timed_out);
             break;
         }
-        // The socket is the standard library's until this returns: it
-        // closes it on a failure and when the time passes.
-        match TcpStream::connect_timeout(address, share(left, addresses.len() - tried)) {
+        let own = Instant::now() + share(left, addresses.len() - tried);
+        match connect_one(address, own, &mut until, &mut stop) {
             Ok(stream) => return Ok(stream),
             Err(error) => {
                 first.get_or_insert_with(|| match error.kind() {
@@ -175,6 +181,69 @@ fn connect_to(addresses: &[SocketAddr], until: Instant) -> Result<TcpStream, Wir
         }
     }
     Err(first.unwrap_or_else(|| failure("NoSuchName", "the name has no address")))
+}
+
+/// A connection to `address`, its socket non-blocking, made before both
+/// `own` and `until`: the standard library's `connect_timeout`, but it
+/// watches `stop` too. When that is written to, `until` becomes what the
+/// stop allows, if that is sooner, and `stop` -1, since it stays readable.
+/// The socket is closed on every failure, being owned here.
+fn connect_one(
+    address: &SocketAddr,
+    own: Instant,
+    until: &mut Instant,
+    stop: &mut RawFd,
+) -> io::Result<TcpStream> {
+    let stream = tcp_socket(address)?;
+    stream.set_nonblocking(true)?;
+    match rustix::net::connect(&stream, address) {
+        Ok(()) => return Ok(stream),
+        Err(rustix::io::Errno::INPROGRESS) => {}
+        Err(error) => return Err(error.into()),
+    }
+    loop {
+        // A negative descriptor is one `poll` skips.
+        let mut fds = [
+            watch(stream.as_raw_fd(), libc::POLLOUT),
+            watch(*stop, libc::POLLIN),
+        ];
+        if !wait(&mut fds, Some(own.min(*until)))? {
+            return Err(io::ErrorKind::TimedOut.into());
+        }
+        if fds[0].revents != 0 {
+            // Linux says a refused connection is writable too.
+            if fds[0].revents & (libc::POLLHUP | libc::POLLERR) != 0 {
+                return Err(stream
+                    .take_error()?
+                    .unwrap_or_else(|| io::Error::other("no error set after POLLHUP")));
+            }
+            return Ok(stream);
+        }
+        *stop = -1;
+        *until = super::stop::due().map_or(*until, |due| due.min(*until));
+    }
+}
+
+/// An unconnected socket for `address`, as the standard library makes one:
+/// closed in a program this one starts, and on macOS never raising `SIGPIPE`.
+fn tcp_socket(address: &SocketAddr) -> io::Result<TcpStream> {
+    use rustix::net::{AddressFamily, SocketFlags, SocketType, socket_with};
+    let family = if address.is_ipv4() {
+        AddressFamily::INET
+    } else {
+        AddressFamily::INET6
+    };
+    #[cfg(not(target_vendor = "apple"))]
+    let socket = socket_with(family, SocketType::STREAM, SocketFlags::CLOEXEC, None)?;
+    // macOS has no flag for it.
+    #[cfg(target_vendor = "apple")]
+    let socket = {
+        let socket = socket_with(family, SocketType::STREAM, SocketFlags::empty(), None)?;
+        rustix::io::fcntl_setfd(&socket, rustix::io::FdFlags::CLOEXEC)?;
+        rustix::net::sockopt::set_socket_nosigpipe(&socket, true)?;
+        socket
+    };
+    Ok(TcpStream::from(socket))
 }
 
 /// What a handle is of.
@@ -493,6 +562,10 @@ impl Net {
     /// first, lookup included (at once and with no lookup, for a limit of
     /// zero), and otherwise as the system says. A name's addresses are
     /// tried in the system's order ([`connect_to`]).
+    ///
+    /// A program that asked for a clean stop and is asked to stop has only
+    /// until [`super::stop::due`], as for [`Net::send`]: `TimedOut` then
+    /// too. A lookup under way at that moment goes on to its own limit.
     pub fn connect(&mut self, argument: Wire) -> Wire {
         let Wire::Items(items) = argument else {
             return wrong_shape("net.connect");
@@ -500,9 +573,14 @@ impl Net {
         let [Wire::Words(host), Wire::Number(port), Wire::Number(millis)] = items.as_slice() else {
             return wrong_shape("net.connect");
         };
-        let Some(until) = deadline(millis) else {
+        let Some(mut until) = deadline(millis) else {
             return wrong_shape("net.connect");
         };
+        // Only a program that heeds has anyone to ask it to stop.
+        let stop = self.stop_fd().filter(|_| self.heeds).unwrap_or(-1);
+        if self.heeds {
+            until = super::stop::due().map_or(until, |due| due.min(until));
+        }
         let Ok(port) = u16::try_from(port) else {
             return failure(
                 "Other",
@@ -536,13 +614,10 @@ impl Net {
                 }
             }
         };
-        match connect_to(&addresses, until) {
+        match connect_to(&addresses, until, stop) {
             Ok(stream) => {
                 // As for an accepted caller: only a tuning.
                 let _ = stream.set_nodelay(true);
-                if let Err(error) = stream.set_nonblocking(true) {
-                    return system_failure(&error);
-                }
                 self.insert(Open::Socket(stream))
             }
             Err(failed) => failed,
@@ -1107,7 +1182,7 @@ mod tests {
         let answering = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("a listener");
         let answers = answering.local_addr().expect("its address");
         let started = Instant::now();
-        let connected = connect_to(&[never, answers], started + Duration::from_secs(6));
+        let connected = connect_to(&[never, answers], started + Duration::from_secs(6), -1);
         let waited = started.elapsed();
         let stream = connected.unwrap_or_else(|failed| panic!("{failed:?} after {waited:?}"));
         assert_eq!(stream.peer_addr().expect("its peer"), answers);
@@ -1117,11 +1192,76 @@ mod tests {
         // With nobody answering, the whole limit is used and no more, and
         // the answer is the first one's.
         let started = Instant::now();
-        let failed = connect_to(&[never, never], started + Duration::from_millis(400));
+        let failed = connect_to(&[never, never], started + Duration::from_millis(400), -1);
         let waited = started.elapsed();
         assert_eq!(code(&failed.expect_err("nobody answers")), "TimedOut");
         assert!(waited >= Duration::from_millis(400), "{waited:?}");
         assert!(waited < Duration::from_secs(5), "{waited:?}");
+    }
+
+    /// Asked to stop 200 ms into a connect of a minute, to a listener that
+    /// never answers: it ends when the stop is due, and one begun after
+    /// that waits no more. (SW-8175: it took its minute.)
+    #[test]
+    fn a_connect_under_way_ends_when_the_stop_is_due() {
+        let _one = super::super::stop::one_at_a_time();
+        let Some((_listener, _held, never)) = silent() else {
+            return;
+        };
+        let limit = Duration::from_millis(1500);
+        let mut net = Net::default();
+        net.heed(number(limit.as_millis() as u64));
+        let asker = std::thread::spawn(|| {
+            std::thread::sleep(Duration::from_millis(200));
+            let asked = Instant::now();
+            assert!(super::super::stop::ask().is_some());
+            asked
+        });
+        let answer = connect(&mut net, "127.0.0.1", never.port(), 60_000);
+        let ended = Instant::now();
+        assert_eq!(code(&answer), "TimedOut");
+        let took = ended - asker.join().expect("the asker");
+        assert!(took >= limit, "{took:?}");
+        assert!(took < Duration::from_secs(20), "{took:?}");
+
+        let answer = connect(&mut net, "127.0.0.1", never.port(), 60_000);
+        assert_eq!(code(&answer), "TimedOut");
+        assert!(ended.elapsed() < Duration::from_secs(20));
+        assert_eq!(open(&net), 0);
+    }
+
+    /// A program asked to stop still connects, for the request it has in
+    /// hand, while the stop allows. The socket is a non-blocking one.
+    #[test]
+    fn a_connect_begun_after_the_stop_is_asked_for_is_made() {
+        let _one = super::super::stop::one_at_a_time();
+        let mut net = Net::default();
+        net.heed(number(60_000));
+        assert!(super::super::stop::ask().is_some());
+        let answering = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("a listener");
+        let port = answering.local_addr().expect("its address").port();
+        let ours = connect(&mut net, "127.0.0.1", port, 60_000);
+        let Some(Open::Socket(stream)) = net.find(&ours) else {
+            panic!("not connected: {ours:?}")
+        };
+        let mut stream: &TcpStream = stream;
+        let read = stream.read(&mut [0]).expect_err("nothing was sent");
+        assert_eq!(read.kind(), io::ErrorKind::WouldBlock);
+    }
+
+    /// The same over IPv6, where the machine has it.
+    #[test]
+    fn a_connection_is_made_over_ipv6() {
+        let Ok(answering) = TcpListener::bind((std::net::Ipv6Addr::LOCALHOST, 0)) else {
+            eprintln!("SKIPPED a connection over IPv6: this machine has no ::1");
+            return;
+        };
+        let port = answering.local_addr().expect("its address").port();
+        let mut net = Net::default();
+        let ours = connect(&mut net, "::1", port, 60_000);
+        assert!(matches!(ours, Wire::Number(_)), "{ours:?}");
+        drop(answering);
+        assert_eq!(code(&connect(&mut net, "::1", port, 60_000)), "Refused");
     }
 
     /// An address's share: an even part of what is left, but two seconds

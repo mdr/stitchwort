@@ -1249,10 +1249,90 @@ impl Drop for Group {
 /// `run --js` killed with `SIGKILL`, which it can't act on, takes Node with
 /// it, though the program computes without a pause. Node has the other end
 /// of standard output, so that ends when Node does. (SW-7664: Node ran on
-/// for good.)
+/// for good.) And Node removes the folder that `stitchwort` had made for the
+/// run (SW-9001: it stayed).
 #[cfg(unix)]
 #[test]
 fn node_ends_when_a_js_run_is_killed() {
+    let temporary = Temporary::new("killed");
+    kill_a_js_run(&temporary.0, || {
+        assert_eq!(names(&temporary.0).len(), 1, "the run's folder");
+    });
+    assert_eq!(names(&temporary.0), Vec::<String>::new());
+}
+
+/// Node removes that folder alone: not a folder, or what a link leads to,
+/// that has come to be at its path, though it holds files of the same names.
+#[cfg(unix)]
+#[test]
+fn a_killed_js_run_leaves_a_folder_that_is_not_its_own() {
+    for link in [false, true] {
+        let temporary = Temporary::new(if link { "killed-link" } else { "killed-folder" });
+        let other = temporary.0.join("other");
+        kill_a_js_run(&temporary.0, || {
+            let made = temporary.0.join(&names(&temporary.0)[0]);
+            let files = names(&made);
+            assert!(files.contains(&"program.mjs".to_string()), "{files:?}");
+            std::fs::rename(&made, temporary.0.join("moved")).unwrap();
+            std::fs::create_dir(&other).unwrap();
+            for name in ["program.mjs", "run.mjs", "error.txt"] {
+                std::fs::write(other.join(name), "somebody else's").unwrap();
+            }
+            if link {
+                std::os::unix::fs::symlink(&other, &made).unwrap();
+            } else {
+                std::fs::rename(&other, &made).unwrap();
+                std::os::unix::fs::symlink(&made, &other).unwrap();
+            }
+        });
+        assert_eq!(
+            names(&other),
+            ["error.txt", "program.mjs", "run.mjs"],
+            "a link: {link}"
+        );
+        assert_eq!(names(&temporary.0).len(), 3, "a link: {link}");
+    }
+}
+
+/// A fresh folder for the temporary files of one test's run, removed when
+/// this is dropped.
+#[cfg(unix)]
+struct Temporary(PathBuf);
+
+#[cfg(unix)]
+impl Temporary {
+    fn new(name: &str) -> Temporary {
+        let name = format!("run-js-{name}-{}", std::process::id());
+        let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("make the test's folder");
+        Temporary(dir)
+    }
+}
+
+#[cfg(unix)]
+impl Drop for Temporary {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// The names in `folder`, in order.
+#[cfg(unix)]
+fn names(folder: &Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(folder)
+        .expect("read the folder")
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    names
+}
+
+/// Runs a program that prints a line and then computes, with `run --js` and
+/// `temporary` for its temporary files; does `before` once it computes;
+/// kills `stitchwort`; and waits for Node to end, the line written out.
+#[cfg(unix)]
+fn kill_a_js_run(temporary: &Path, before: impl FnOnce()) {
     use std::os::unix::process::CommandExt;
     let path = source_file(
         "killed.sw",
@@ -1269,12 +1349,14 @@ fn node_ends_when_a_js_run_is_killed() {
         common::cli_with("run", &["--js"])
             .args(["--cache-dir", CACHE])
             .arg(&path)
+            .env("TMPDIR", temporary)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .process_group(0),
     ));
     run.wait_until_started();
+    before();
     let mut output = run.0.stdout.take().unwrap();
     let (send, ended) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
@@ -1288,6 +1370,61 @@ fn node_ends_when_a_js_run_is_killed() {
         .recv_timeout(Duration::from_secs(60))
         .expect("Node still runs a minute after `stitchwort` was killed");
     assert_eq!(said, "before\n");
+}
+
+/// `timeout` signals the whole process group, and `stitchwort` passes its
+/// own signal on, so Node gets it twice: what the program had printed is
+/// still written out, though the pipe is full until its reader comes, after
+/// the second signal. (SW-8999: that cut the output off, every time.) The
+/// writing has half a second, so a machine too busy to give the reader its
+/// turn in that is given another try.
+#[cfg(unix)]
+#[test]
+fn a_signal_to_the_group_keeps_a_js_run_s_output() {
+    let mut written = Vec::new();
+    while written.len() < 4 && written.last() != Some(&30_000) {
+        written.push(written_after_a_signal_to_the_group());
+    }
+    assert_eq!(written.last(), Some(&30_000), "{written:?}");
+}
+
+/// How much of a line of 30,000 letters, printed before the program began
+/// to compute, a reader finds that comes 50 ms after the signal.
+#[cfg(unix)]
+fn written_after_a_signal_to_the_group() -> usize {
+    use std::os::unix::process::CommandExt;
+    let (mut output, mut full) = std::io::pipe().expect("a pipe");
+    rustix::io::ioctl_fionbio(&full, true).expect("not to wait");
+    while full.write(&[b'a'; 4096]).is_ok() {}
+    rustix::io::ioctl_fionbio(&full, false).expect("to wait");
+    let path = source_file(
+        "signalled-group.sw",
+        "import Std (IO, Nat, Text)\n\n\
+         def spin: Nat -> Nat -> Nat\n  \
+           | 0, acc => acc\n  \
+           | Succ n, acc => spin n (acc + 1)\n\n\
+         def main(): {IO} () :=\n  \
+           IO.printError \"started\"\n  \
+           IO.print (Text.repeat \"b\" 30000)\n  \
+           IO.print (Nat.toText (spin 100000000000 0))\n",
+    );
+    let mut run = Group(spawn(
+        common::cli_with("run", &["--js"])
+            .args(["--cache-dir", CACHE])
+            .arg(&path)
+            .stdin(Stdio::null())
+            .stdout(full)
+            .stderr(Stdio::piped())
+            .process_group(0),
+    ));
+    run.wait_until_started();
+    // For the line to be printed, just after `started`.
+    std::thread::sleep(Duration::from_millis(500));
+    nix::sys::signal::killpg(run.id(), nix::sys::signal::Signal::SIGTERM).expect("signal the run");
+    std::thread::sleep(Duration::from_millis(50));
+    let mut said = String::new();
+    std::io::Read::read_to_string(&mut output, &mut said).unwrap();
+    said.matches('b').count()
 }
 
 #[cfg(unix)]
