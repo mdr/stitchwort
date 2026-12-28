@@ -321,6 +321,54 @@ fn a_guessed_link_to_an_error_is_not_said_to_be_needed() {
     );
 }
 
+/// What waits for what in `text`, a namespace, beside `namespace Base` with
+/// `bad`, and the declarations with an error of their own.
+fn waiting_beside_a_bad_one(text: &str) -> (Vec<String>, Vec<(String, String)>) {
+    let base = "namespace Base\n\ndef bad: Nat := \"no\"\n";
+    let files = [("base.sw", base), ("sizes.sw", text)];
+    let (session, result) = load_target(&files, &Target::Everything);
+    assert!(result.is_err());
+    let errors = session.errors();
+    let waiting = (errors.waiting.iter())
+        .map(|w| (w.name.clone(), w.in_words()))
+        .collect();
+    let has = errors.has.into_iter().map(|e| e.declaration).collect();
+    (has, waiting)
+}
+
+const SIZED: &str = "type Box =\n  | MkBox (n: Nat)\n\n\
+    type Tree =\n  | Leaf\n  | Node (left: Tree) (right: Tree)\n\n";
+
+const TREE_SIZE: &str = "def Tree.size: Tree → Nat\n  | Leaf => 0\n  \
+    | Node l r => [l, r].map (tree => tree.size) |> .length\n\n";
+
+/// SW-9011: a theorem about a definition of its own namespace that couldn't
+/// be checked waits, though only a dot call uses it: it isn't said to be
+/// false.
+#[test]
+fn a_theorem_about_what_was_not_checked_waits() {
+    let text = format!(
+        "namespace Sizes\n\n{SIZED}\
+         def Box.size: Box → Nat\n  | MkBox n => [Leaf].map (tree => tree.size) |> (n => \"no\")\n\n\
+         {TREE_SIZE}\
+         theorem leaf: Leaf.size = 0 := byComputing\n\n\
+         theorem own: 1 = 2 := byComputing\n"
+    );
+    let (has, waiting) = waiting_beside_a_bad_one(&text);
+    assert_eq!(has, ["Base.bad", "Sizes.Box.size", "Sizes.own"]);
+    let together = "checked together with `Box.size` (proj/sizes.sw:11:16)";
+    assert_eq!(
+        waiting,
+        [
+            ("Sizes.Tree.size".to_string(), format!("is {together}")),
+            (
+                "Sizes.leaf".to_string(),
+                format!("needs `Tree.size`, which is {together}")
+            ),
+        ]
+    );
+}
+
 /// SW-9012: the declaration that a dot call uses has the error itself, so it
 /// isn't said to depend on one with an error: `size` on `Tree.size`.
 #[test]

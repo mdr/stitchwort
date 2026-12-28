@@ -1586,6 +1586,40 @@ impl Elaborator {
             }
             return;
         }
+        // Or of a failure in this module that nothing here surely uses, as a
+        // dot call's meaning is a guess until its receiver's type is known.
+        if failed.is_empty()
+            && self.decl.failed_mentioned.get()
+            && let Some(item) = self.mentioned_failure(component)
+        {
+            let used = &self.unit.module.items[item];
+            for (_, d) in &mut diagnostics[before..] {
+                if !may_be_fallout(d) {
+                    continue;
+                }
+                *d = match (used.status, d.primary_span()) {
+                    (Status::Unfinished, span) => {
+                        // The definitions, not what they wait for, so that it
+                        // can be said which of them this waits for.
+                        match self.unit.module.item_defs.get(&item) {
+                            Some(defs) => {
+                                defs.iter().copied().for_each(goals::note_used_unfinished)
+                            }
+                            None => self.note_waits_for(item),
+                        }
+                        goals::uses_unfinished(span)
+                    }
+                    (_, Some(span)) => failed_name(&ast::Name {
+                        text: used.name.clone(),
+                        span,
+                    }),
+                    (_, None) => {
+                        Diagnostic::error(FAILED_DEPENDENCY, format!("`{}` has errors", used.name))
+                    }
+                };
+            }
+            return;
+        }
         if !blamed && self.decl.stuck_on_goal.borrow().is_empty() {
             return;
         }
@@ -1595,10 +1629,7 @@ impl Elaborator {
             .position(|(d, _)| self.unit.module.items[d.item].status == Status::Failed)
             .filter(|_| blamed);
         for (_, d) in &mut diagnostics[before..] {
-            if d.severity != Severity::Error
-                || d.code == UNKNOWN_NAME
-                || d.code == FAILED_DEPENDENCY
-            {
+            if !may_be_fallout(d) {
                 continue;
             }
             let Some(errored) = errored else {
@@ -1615,6 +1646,20 @@ impl Elaborator {
             };
             *d = failed_name(&name);
         }
+    }
+
+    /// The declaration of this module, outside `component`, that wasn't
+    /// checked and that a term in one of the component's messages uses.
+    fn mentioned_failure(&self, component: &[usize]) -> Option<usize> {
+        let module = &self.unit.module;
+        FAILED_USED.with(|used| {
+            used.borrow().iter().find_map(|used| {
+                (module.item_keys.iter())
+                    .filter(|(i, key)| *key == used && !component.contains(i))
+                    .map(|(i, _)| *i)
+                    .find(|i| module.items[*i].status.failed())
+            })
+        })
     }
 
     /// Notes where the errors of this module's failed declarations are, for
@@ -5235,6 +5280,14 @@ thread_local! {
 /// that holds the parser's errors merges what was found about the statement
 /// into that one (`with_syntax_errors`).
 pub const UNPARSED_BODY: &str = "E-UNPARSED-BODY";
+
+/// Whether `d` may be only fallout of a failure in something its
+/// declaration uses: an error, but not an unknown name, which is wrong
+/// whatever else is, nor one that says already what failed.
+fn may_be_fallout(d: &Diagnostic) -> bool {
+    let stays = d.code == UNKNOWN_NAME || d.code == FAILED_DEPENDENCY;
+    d.severity == Severity::Error && !stays
+}
 
 /// What a load that had syntax errors reports: those, then what checking
 /// the declarations that did parse found, in file order. Uses of

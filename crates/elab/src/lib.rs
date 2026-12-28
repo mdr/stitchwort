@@ -733,11 +733,8 @@ impl stitchwort_core::Shown for Elaborator {
 
     fn note_failed_mentioned(&self, def: DefId) {
         self.decl.failed_mentioned.set(true);
-        // One of another namespace's: the declaration waits for it.
-        let path = self.kernel.def(def).name().to_string();
-        if !self.unit.module.names.contains(&path) {
-            crate::module::note_failed_used(&path);
-        }
+        // The declaration waits for it, if that is all that is wrong.
+        crate::module::note_failed_used(self.kernel.def(def).name());
     }
 
     /// A definition that relies on an open goal and computes, so a term
