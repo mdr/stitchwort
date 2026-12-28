@@ -512,16 +512,18 @@ fn random_schedules_write_instances_in_the_same_order() {
 
 /// Two namespaces, `Par.Early` and `Par.Late`: one uses `Bag/Time.sw` and the
 /// other `List/Time.sw`, two library files that need neither each other and
-/// both name `List.foldLeft.time`.
+/// both name `List.foldLeft.time`. The other also uses `Bag/Size.sw`, which
+/// `Bag/Time.sw` doesn't need, though both are in the abstract `Bag`'s home.
 fn times_of_a_fold(bag_first: bool) -> MemoryFiles {
     let bag = "import Std (Bag)\n\n\
          theorem cost ∀ (bag: Bag Nat): Bag.entries.time bag ≤ 2 * bag.entries.length + 7 :=\n  \
          arithmetic [Bag.entriesTimeIs bag]\n";
-    let list = "import Std (List, Nat)\n\n\
+    let list = "import Std (Bag, List, Nat)\n\n\
          theorem cost ∀ (xs: List Nat):\n    \
          List.foldLeft.time xs 0 (acc x => acc + x) (acc x => 1) ≤ 2 * xs.length + 1 :=\n  \
          arithmetic [List.foldLeftTimeAtMost xs 0 (acc x => acc + x) (acc x => 1) 1 (acc x => \
-         Nat.leRefl 1)]\n";
+         Nat.leRefl 1)]\n\n\
+         theorem size ∀ (bag: Bag Nat): bag.entries.length ≤ bag.size := Bag.lengthEntries bag\n";
     let (early, late) = if bag_first { (bag, list) } else { (list, bag) };
     let file = |ns: &str, body: &str| {
         let text = format!("namespace Par.{ns}\n{body}");
@@ -540,8 +542,9 @@ fn times_of_a_fold(bag_first: bool) -> MemoryFiles {
 
 /// A library file's entry is the same bytes whatever else the session that
 /// wrote it had loaded: the time function of another file's definition is in
-/// no file's entry, though the first file that names it has it made
-/// (SW-9003). Two sessions that check the same two files in either order,
+/// no file's entry, though the first file that names it has it made, and an
+/// abstract type's home unfolds no sealed definition of a file it doesn't
+/// need (SW-9003). Two sessions that check the same two files in either order,
 /// and then workers in random orders (`STITCHWORT_JOBS_SEED`).
 #[test]
 fn a_library_files_entry_is_the_same_in_any_order() {

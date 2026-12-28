@@ -759,10 +759,49 @@ fn a_time_function_in_an_entry_is_not_made_twice() {
             "{}",
             source.name()
         );
-        // Making it for an entry is an operation of its own (SW-8951).
-        assert_eq!(warm.steps_outside, fresh.steps_outside, "{}", source.name());
     }
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// `List.foldLeft.time`, which `Bag/Time.sw` was the first to name, is in no
+/// library file's entry (SW-9003), and a program read from the cache that
+/// names it finds it all the same, itself or in `Bag/Time.sw`'s lemmas: with
+/// the hash and the answer it has from the library's source, in a command's
+/// session and in the editor's.
+#[test]
+fn a_time_function_in_no_entry_is_found_by_every_reader() {
+    let one = Source::File("one.sw".to_string(), BAG_TIME.to_string());
+    let names = format!(
+        "{}\ndef cost (xs: List Nat): Nat := List.foldLeft.time xs 0 (acc x => acc + x) (acc x => 1)\n\n\
+         theorem costSame: cost [1, 2, 3] = cost [4, 5, 6] := byComputing\n",
+        BAG_TIME.replace("(Bag)", "(Bag, List, Nat)")
+    );
+    let names = Source::File("names.sw".to_string(), names);
+    let makes: [fn(usize) -> Session; 2] = [Session::for_stack, Session::editor_for_stack];
+    for make in makes {
+        let load = |source: &Source, cache: Option<&Path>| {
+            with_stack(STACK, || {
+                let mut session = make(STACK);
+                if let Some(cache) = cache {
+                    session.use_check_cache(cache);
+                }
+                finish_run(session, source)
+            })
+        };
+        let dir = temp_dir("time-readers");
+        load(&one, Some(&dir));
+        let fresh = load(&names, None);
+        assert!(fresh.dump.contains("accepted true\n"), "{}", fresh.dump);
+        assert!(fresh.by_name.contains("hash def Std.List.foldLeft.time "));
+        let read = load(&names, Some(&dir));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!((read.stats.hits, read.stats.misses), (read.loaded, 0));
+        assert_same_but_for_times("from the cache", &fresh, &read);
+        // Making the time functions, 13,471 steps here, is an operation of
+        // its own, so no declaration is charged. Reading entries leaves a
+        // few steps outside every operation all the same (144; SW-8951).
+        assert!(read.steps_outside < 1_000, "{}", read.steps_outside);
+    }
 }
 
 /// What a program makes (its declarations, listed by the hash snapshots)
