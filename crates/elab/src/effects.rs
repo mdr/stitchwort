@@ -5984,6 +5984,17 @@ fn line_value(cx: &mut Ctx, first: &Expr, row: &Row) -> Result<((Term, Value, bo
     Ok(((term, ty, effectful), missing))
 }
 
+/// Whether `expr` mentions a variable that holds a computation.
+#[cold]
+pub(crate) fn names_computation(cx: &Ctx, expr: &Expr) -> bool {
+    cx.scope_names().iter().any(|name| {
+        crate::lint::mentions_variable(expr, name)
+            && cx
+                .lookup(name)
+                .is_some_and(|level| matches!(is_comp_type(cx, &cx.types[level]), Ok(true)))
+    })
+}
+
 /// [`comp_check`] of an expression that isn't taken to perform: a plain
 /// value, or a call of a computed function, which its type says to run.
 #[inline(never)]

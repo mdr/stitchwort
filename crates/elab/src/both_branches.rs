@@ -619,6 +619,28 @@ fn uses(code: &Expr, name: &str) -> Vec<Span> {
     found
 }
 
+/// `first`, the error a body failed with, unless it is about an ability, may be
+/// only that something wasn't run, and one of the `others` or of those `beside`
+/// them is certain. That one is then the error to report, and `first` isn't told
+/// (SW-8933): beside a certain error none is that a run might mend. Not so of
+/// other errors than an ability's: most are mistakes in the result too.
+pub(crate) fn one_that_ended_it(
+    first: Diagnostic,
+    others: &mut Vec<Diagnostic>,
+    beside: &mut Vec<Diagnostic>,
+) -> Diagnostic {
+    if first.kind != Kind::Ability || !first.told_if_run() || first.is_certain() {
+        return first;
+    }
+    for found in [others, beside] {
+        let ended = |e: &Diagnostic| e.is_certain() && !e.is_untold();
+        if let Some(at) = found.iter().position(ended) {
+            return found.remove(at);
+        }
+    }
+    first
+}
+
 /// Whether one of the errors noted since there were `noted`, in the branches
 /// of an `if` on a plain test that failed with `e`, may be for want of the
 /// test's fact. Where `e` ends the search, so that this isn't tried, such an

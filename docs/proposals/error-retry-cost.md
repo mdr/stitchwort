@@ -1814,7 +1814,7 @@ is 715 and 532, and none. No definition has more left untold than with batch 99.
 
 ## 28. The lines below a wrong one (28 December 2026)
 
-SW-8932.
+SW-8932, SW-8933.
 
 **A wrong `let`** hid every line below it, the most of what was still untold. Now its failure is noted as a
 wrong condition's is, with the lines below as not come to, and the last check of section 24 goes on to
@@ -1835,6 +1835,12 @@ What is right only for what the line should have said can't be told from what is
 - what a run might mend, and what a proof search says, as behind a wrong condition;
 - that an ability isn't allowed, unless the block is known to run with the abilities it has. Else it may have
   been taken for a plain value only because the line failed.
+
+**A guard on what wasn't run** (SW-8933). In `match (if c then twice else twice) n with | k if k < 3 => …`, `k`
+is the computation until that is run. A certain error in another arm ends the search before the run, and
+the guard was blamed for performing. If a name in the guard has a computation's type, the error is marked
+`Detail::told_if_run`. If it is the one that the declaration failed with, the certain one is reported
+instead: beside a certain error, none is told that a run might mend.
 
 **Measured** with `wrong-arms`, 1,000 definitions of each seed, against batch 99:
 

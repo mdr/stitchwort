@@ -5902,6 +5902,7 @@ impl Elaborator {
                     let mut others = self.attempt.branch_errors.take();
                     let mut beside = retries::take_beside(&mut d);
                     beside.extend(others.iter_mut().flat_map(Diagnostic::take_told_beside));
+                    d = both_branches::one_that_ended_it(d, &mut others, &mut beside);
                     others.retain(|e| !e.is_untold());
                     if d.is_certain() {
                         // It ended the check before anything was run, so an
@@ -10357,13 +10358,19 @@ fn check_guard<'a>(
             if entered.get() || e.kind != Kind::Ability {
                 return e;
             }
-            error(
+            let refused = error(
                 "E-ABILITY",
                 guard.span,
                 "a condition after a pattern can't perform operations",
             )
             .with_kind(Kind::Ability)
-            .with_note("run it before the `match` with `let`, or test it inside the arm")
+            .with_note("run it before the `match` with `let`, or test it inside the arm");
+            // Of a name for what a computation that wasn't run gives: right,
+            // it may be, once that is run before the `match`.
+            match effects::names_computation(cx, &guard.cond) {
+                true => refused.with_told_if_run(),
+                false => refused,
+            }
         })
         .map_err(|e| {
             // The arm can't be checked if it uses the guard's proof.

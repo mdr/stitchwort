@@ -375,3 +375,16 @@ fn of_the_lines_below_a_wrong_if_line() {
   n + \"a\" -- wrong",
     );
 }
+
+/// A guard on what a computation that wasn't run gives (SW-8933).
+#[test]
+fn not_a_guard_on_what_was_not_run() {
+    each_wrong_arm_once(
+        "def guarded (c: Bool) (f: Nat → Nat) (xs: List Nat) (n: Nat): {Ask} Nat :=
+  f (match (if c then twice else twice) n with
+    | 0 => match (if c then twice else twice) n with
+      | k if k < 3 => 1
+      | _ => nothing -- wrong
+    | _ => xs) -- wrong",
+    );
+}
