@@ -27,21 +27,23 @@
 //! be found before what proves some theorems now (nested `match`es, say), and
 //! change their terms.
 //!
-//! **A lambda whose type was fixed later** (SW-3437). The arguments of a call are checked in order, so a lambda is
+//! **A lambda whose type was fixed later** (SW-3901, SW-3437). The arguments of a call are checked in order, so a lambda is
 //! checked before what only a later argument says of its type, or only the
 //! abilities of the place the call is in. What in it needs that waits in the
 //! queue, but not all can: a proof search in it, or a record pattern, fails. In
 //! the last check:
 //!
 //! - a lambda that failed so, or has one in it that did, waits for the arguments
-//!   after it ([`LastCheck::waits`]).
+//!   after it ([`LastCheck::waits`]);
+//! - a lambda without parameter types that is applied where it is written takes
+//!   them from all its arguments ([`LastCheck::arguments_first`]).
 //!
 //! In an earlier check each would change the order in which unknowns are solved,
 //! and with it terms, or refuse what goes by such a lambda's failure
 //! (docs/proposals/postpone-fixed-point.md, §3). None is done beside the first
 //! two notes above, whose last check is as it was without.
 //!
-//! It isn't tried again without at the place where it is
+//! Neither is tried again without at the place where it is
 //! done, and a lambda noted is checked only once in its call. With more known,
 //! though, such a check can come to what fails twice at every level elsewhere
 //! (the lines after a `let`, say). So one made for lambdas may take
@@ -77,7 +79,8 @@ pub(crate) struct LastCheck {
     /// Whether a scrutinee was found with fields taken that only its equation
     /// reaches.
     fields: Cell<bool>,
-    /// The lambdas that failed while something in their type was unknown.
+    /// The lambdas that failed while something in their type was unknown, and
+    /// the applied ones that didn't have all their arguments' types.
     lambdas: RefCell<HashSet<Span>>,
     /// Whether this is the last check.
     on: Cell<bool>,
@@ -162,6 +165,12 @@ impl LastCheck {
     /// Whether a lambda that failed in place, not noted before, is to wait
     /// after all: an earlier check may have ended before it came to it.
     pub(crate) fn may_wait(&self) -> bool {
+        self.for_lambdas()
+    }
+
+    /// Whether a lambda applied where it is written takes its parameters' types
+    /// from all its arguments.
+    pub(crate) fn arguments_first(&self) -> bool {
         self.for_lambdas()
     }
 

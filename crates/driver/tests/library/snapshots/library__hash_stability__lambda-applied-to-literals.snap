@@ -1,0 +1,8 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.both 8e620749a715902e3444861214bf874ea7d2a481571206a72aecb917d80785d3
+Main.second e4890cf54b5f047e9b209d347130acb06ba92a84ca5deaebf19c2c7da901dc17
+Main.unused dff18c0a8a9c7c2df426964e7e66fdc653198f4e09b87337da6d929ec88bf0b3
+Main.test "each argument gives its parameter's type" 550d0ec9b92dd28e327d1a4a0c3d626b478717305e447554152e04127cda9237
