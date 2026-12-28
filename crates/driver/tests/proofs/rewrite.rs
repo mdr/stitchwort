@@ -325,13 +325,14 @@ theorem nested (a b c: Bool) (zero: Runs 0):
 ";
 
 /// A call with a `_` that fails isn't elaborated again to learn the `_` from a
-/// later argument where that argument is a lambda, which can't say: this takes
-/// 4.9 million steps, and took 7.6 (SW-8621).
+/// later argument where that argument is a lambda, which can't say: that took
+/// 2.7 million steps more (SW-8621). Of the 5.9 million this takes, 1 million
+/// is the one last check of a body in which a lambda failed (SW-3437).
 #[test]
 fn a_call_is_not_elaborated_again_for_what_a_lambda_cannot_say() {
     let (codes, steps) = codes_and_steps(FAILS_UNDER_LAWS);
     assert_eq!(codes, vec!["E-REFL"]);
-    assert!(steps < 6_000_000, "{steps} steps");
+    assert!(steps < 6_500_000, "{steps} steps");
 }
 
 /// The errors of `text`, and the evaluation steps it takes in a session that

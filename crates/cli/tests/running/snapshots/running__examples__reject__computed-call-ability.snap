@@ -36,5 +36,7 @@ expression: output
     │                  ────────────────────┬───────────────────  
     │                                      ╰───────────────────── `Fail` isn't in the abilities of the enclosing function or handler
     │ 
-    │ Note: add `Fail` to the function's type (`-> {Fail …} …`), or handle it
+    │ Note 1: add `Fail` to the function's type (`-> {Fail …} …`), or handle it
+    │ 
+    │ Note 2: a `let` runs the call it is given. To handle `Fail`, write the call inside the handler: `Fail.toResult (() => …)`
 ────╯
