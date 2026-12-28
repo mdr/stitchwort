@@ -434,6 +434,21 @@ fn root_state(path: &Split) -> State {
     (root.env.clone(), root.types.clone(), root.goal.clone())
 }
 
+/// What [`replay_values`] passes on its way.
+enum Passed<'a> {
+    /// The variable at this level, which the tree didn't record.
+    Unrecorded(usize),
+    /// A split's decision that the variable `x` is `value`, among the variables
+    /// `scope`.
+    Decided {
+        scope: &'a [Value],
+        x: usize,
+        value: &'a Value,
+    },
+    /// A field a split bound, of this type.
+    Field(&'a Value),
+}
+
 /// The state as the case tree left it at `path`, starting from `start`
 /// (the tree's own, or that state as an outer arm is written), with the
 /// splits of the levels in `skip` not made. `cx` stands in for what the
@@ -441,17 +456,46 @@ fn root_state(path: &Split) -> State {
 /// bound).
 fn replay(cx: &Ctx, path: &Split, skip: &[usize], start: State) -> Option<State> {
     let g = cx.g();
+    let (env, mut types, mut goal) = start;
+    let env = replay_values(cx, path, skip, env, |passed| {
+        match passed {
+            Passed::Unrecorded(l) => types.push(cx.types.get(l)?.clone()),
+            Passed::Decided { scope, x, value } => {
+                let term = quote_folded(&g, scope.len(), &goal).ok()?;
+                let whole = eval(&g, scope, &term).ok()?;
+                types = kernel::substitute_folded(&g, scope, x, value, &types).ok()?;
+                goal = kernel::substitute_folded(&g, scope, x, value, &[whole])
+                    .ok()?
+                    .pop()?;
+            }
+            Passed::Field(ty) => types.push(ty.clone()),
+        }
+        Some(())
+    })?;
+    Some((env, types, goal))
+}
+
+/// The variables' values of [`replay`] alone, from `env`. They hang on neither
+/// the types nor the goal, which may be hundreds of times larger: a handler's
+/// whole program. `passes` is told what is passed.
+fn replay_values(
+    cx: &Ctx,
+    path: &Split,
+    skip: &[usize],
+    mut env: Vec<Value>,
+    mut passes: impl FnMut(Passed) -> Option<()>,
+) -> Option<Vec<Value>> {
+    let g = cx.g();
     let mut chain = vec![path];
     while let Some(parent) = &chain.last()?.parent {
         chain.push(parent);
     }
     chain.reverse();
-    let (mut env, mut types, mut goal) = start;
     for node in chain {
         while env.len() < node.base {
             let l = env.len();
             env.push(cx.env.get(l)?.clone());
-            types.push(cx.types.get(l)?.clone());
+            passes(Passed::Unrecorded(l))?;
         }
         if env.len() != node.base {
             return None;
@@ -464,16 +508,14 @@ fn replay(cx: &Ctx, path: &Split, skip: &[usize], start: State) -> Option<State>
             let split = std::iter::once((node.x, &node.value))
                 .chain(node.solved.get(cx).iter().map(|(l, v)| (*l, v)));
             for (x, value) in split {
-                let goal_term = quote_folded(&g, scope.len(), &goal).ok()?;
-                let goal_value = eval(&g, &scope, &goal_term).ok()?;
-                let mut next_env = kernel::substitute_folded(&g, &scope, x, value, &env).ok()?;
-                next_env[x] = value.clone();
-                types = kernel::substitute_folded(&g, &scope, x, value, &types).ok()?;
-                goal = kernel::substitute_folded(&g, &scope, x, value, &[goal_value])
-                    .ok()?
-                    .pop()?;
+                passes(Passed::Decided {
+                    scope: &scope,
+                    x,
+                    value,
+                })?;
+                env = kernel::substitute_folded(&g, &scope, x, value, &env).ok()?;
+                env[x] = value.clone();
                 scope[x] = value.clone();
-                env = next_env;
             }
         }
         for (i, ty) in node.fields.iter().enumerate() {
@@ -483,10 +525,10 @@ fn replay(cx: &Ctx, path: &Split, skip: &[usize], start: State) -> Option<State>
                     .cloned()
                     .unwrap_or_else(|| Value::var_unmarked(node.base + i)),
             );
-            types.push(ty.clone());
+            passes(Passed::Field(ty))?;
         }
     }
-    Some((env, types, goal))
+    Some(env)
 }
 
 /// Whether two values are the same as the context holds them.
@@ -522,6 +564,31 @@ fn leaf_and_shown(cx: &Ctx, arm: &Arm, equations: &[usize]) -> Option<(State, St
     Some((leaf, shown))
 }
 
+/// The variables' values of [`leaf_and_shown`] alone.
+///
+/// Depth: at most the arms around `arm`, which are written inside one another.
+fn values_leaf_and_shown(cx: &Ctx, arm: &Arm) -> Option<(Vec<Value>, Vec<Value>)> {
+    let root = &arm.path.root;
+    let mut start = root.env.clone();
+    if let Some((leaf, shown)) =
+        (root.outer.as_ref()).and_then(|outer| values_leaf_and_shown(cx, outer))
+    {
+        take_shown(cx, &mut start, &leaf, &shown);
+    }
+    let leaf = replay_values(cx, &arm.path, &[], root.env.clone(), |_| Some(()))?;
+    let shown = replay_values(cx, &arm.path, &arm.unsplit, start, |_| Some(()))?;
+    Some((leaf, shown))
+}
+
+/// Each of `env` that is as in `leaf` made as in `shown`.
+fn take_shown(cx: &Ctx, env: &mut [Value], leaf: &[Value], shown: &[Value]) {
+    for (value, (leaf, shown)) in env.iter_mut().zip(leaf.iter().zip(shown)) {
+        if same(cx, value, leaf) {
+            *value = shown.clone();
+        }
+    }
+}
+
 /// Where `arm`'s splits start for the display: its tree's starting state,
 /// with what still equals the enclosing arm's leaf (what that arm's body
 /// left alone before this `match`) as the enclosing arm is written.
@@ -533,12 +600,11 @@ fn shown_start(cx: &Ctx, arm: &Arm, equations: &[usize]) -> State {
         return start;
     };
     let (env, types, goal) = &mut start;
-    for l in 0..env.len().min(leaf.0.len()).min(shown.0.len()) {
-        if same(cx, &env[l], &leaf.0[l]) {
-            env[l] = shown.0[l].clone();
-        }
-        if !equations.contains(&l) && same(cx, &types[l], &leaf.1[l]) {
-            types[l] = shown.1[l].clone();
+    take_shown(cx, env, &leaf.0, &shown.0);
+    let as_shown = leaf.1.iter().zip(&shown.1);
+    for (l, (ty, (leaf, shown))) in types.iter_mut().zip(as_shown).enumerate() {
+        if !equations.contains(&l) && same(cx, ty, leaf) {
+            *ty = shown.clone();
         }
     }
     if same(cx, goal, &leaf.2) {
@@ -868,9 +934,13 @@ pub(crate) fn case_note(cx: &Ctx) -> Option<(usize, Option<String>)> {
     }
     // A matched expression is named as the arms are written: in a `match x`
     // inside an arm that leaves `x` alone, as `x`, not the outer case.
-    let shown_env = leaf_and_shown(cx, &arms[0], &equations(cx))
-        .map(|(_, (env, _, _))| env)
-        .unwrap_or_else(|| cx.env.clone());
+    let innermost = arms[0].clone();
+    let as_written = std::cell::OnceCell::new();
+    let shown_env = || {
+        as_written.get_or_init(|| {
+            values_leaf_and_shown(cx, &innermost).map_or_else(|| cx.env.clone(), |(_, env)| env)
+        })
+    };
     arms.reverse();
     let names = cx.shown_names(false);
     let noted: Vec<(usize, usize, Term)> = (cx.e.goals.borrow().scrutinees.iter())
@@ -880,7 +950,8 @@ pub(crate) fn case_note(cx: &Ctx) -> Option<(usize, Option<String>)> {
     let mut parts = Vec::new();
     let mut named = Vec::new();
     for arm in &arms {
-        let (env, _, _) = replay(cx, &arm.path, &[], root_state(&arm.path))?;
+        let start = arm.path.root.env.clone();
+        let env = replay_values(cx, &arm.path, &[], start, |_| Some(()))?;
         // The fields of a split say nothing the variable they are part of
         // doesn't.
         let fields = fields_of_unsplit(arm);
@@ -891,9 +962,12 @@ pub(crate) fn case_note(cx: &Ctx) -> Option<(usize, Option<String>)> {
                 continue;
             }
             let name = match noted.iter().find(|(l, _, _)| *l == x) {
-                Some((_, vars, term)) => eval(&g, &shown_env[..(*vars).min(shown_env.len())], term)
-                    .ok()
-                    .map(|v| cx.show(&v)),
+                Some((_, vars, term)) => {
+                    let env = shown_env();
+                    eval(&g, &env[..(*vars).min(env.len())], term)
+                        .ok()
+                        .map(|v| cx.show(&v))
+                }
                 None => match cx.name_of_level(x) {
                     Some(n) => Some(n.to_string()),
                     None if !names[x].starts_with('%') && !names[x].contains('✝') => {
@@ -940,7 +1014,10 @@ pub(crate) fn in_case(
     {
         return error;
     }
-    match case_note(cx) {
+    // Nearly every such error is one that a later way gets past, so the arm's
+    // check pays for no steps of it.
+    let budget = &cx.e.kernel.machine.budget;
+    match budget.aside(budget.limits(), || case_note(cx)) {
         Some((n, Some(case))) => error.with_note(format!(
             "this arm is checked in {n} cases, and this error is in the case {case}"
         )),
