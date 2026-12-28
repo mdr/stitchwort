@@ -1,5 +1,5 @@
 {
-  "next": 8971,
+  "next": 8973,
   "tickets": [
     {
       "id": 47,
@@ -74952,7 +74952,7 @@
     {
       "id": 7822,
       "title": "Std's seven hand-written equality instances could be derived or share one key-based helper",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -74960,7 +74960,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "Found while building D4187 (derived == for types with checked fields).\n\n28 Dec: DecEq.byKey exists and each of the seven becomes one line (docs/reviews/SW-7822-instances-by-key.patch.txt); the whole library checks. Orchestrator's call: do it, in a lane that builds: Bytes.decEq, Bytes.find, Bytes.startsWith and Crypto.sameBytes must be pinned again in crates/rt/src/natives.rs, 1,384 hashes move, goals show x.value == y.value. One message says y.value.equal y.value where it said y == y: see whether that can stay as it was. Rat is an eighth.\n\ne20a4ac493, in batch 100, reviewed. Array, Byte, Fin, Mod, SafeInt, SafeNat, Vec; Rat keeps its own (a pair as key is over twice as slow). Four natives pinned again: only the Byte instance they use moved, its test is the same. Model result: Opus, worked, 58 min (est. 40).\n\n28 Dec, 12:15: reverted. Overmind found that it makes a right proof fail: rootSuits in AoC 2026 day 4 (32 declarations rely on it), and theorem either in examples/accept/equals-on-a-modulus-in-a-proof.sw. With DecEq.byKey the test unfolds to a comparison of the two values, where the Mod and so its n is gone; the instance written by hand stopped before that. The batch's check didn't run AoC. It comes back only for types where that example's shape checks.",
+      "body": "Found while building D4187 (derived == for types with checked fields).\n\n28 Dec: DecEq.byKey exists and each of the seven becomes one line (docs/reviews/SW-7822-instances-by-key.patch.txt); the whole library checks. Orchestrator's call: do it, in a lane that builds: Bytes.decEq, Bytes.find, Bytes.startsWith and Crypto.sameBytes must be pinned again in crates/rt/src/natives.rs, 1,384 hashes move, goals show x.value == y.value. One message says y.value.equal y.value where it said y == y: see whether that can stay as it was. Rat is an eighth.\n\ne20a4ac493, in batch 100, reviewed. Array, Byte, Fin, Mod, SafeInt, SafeNat, Vec; Rat keeps its own (a pair as key is over twice as slow). Four natives pinned again: only the Byte instance they use moved, its test is the same. Model result: Opus, worked, 58 min (est. 40).\n\n28 Dec, 12:15: reverted. Overmind found that it makes a right proof fail: rootSuits in AoC 2026 day 4 (32 declarations rely on it), and theorem either in examples/accept/equals-on-a-modulus-in-a-proof.sw. With DecEq.byKey the test unfolds to a comparison of the two values, where the Mod and so its n is gone; the instance written by hand stopped before that. The batch's check didn't run AoC. It comes back only for types where that example's shape checks.\n\nCorrection: the revert was started at about 12:06, and the example is examples/accept/equals-on-library-types-in-a-proof.sw, with a theorem for each type that refuses. Overmind tried 48 small theorems with batch 100's library: 20 refused, for Mod, Array, Fin, Vec, Byte and SafeNat; none for SafeInt (three proofs, a variable only); Rat isn't affected. All fail where the term, or _, doesn't say by itself which type or value it is. Bring the seven back together, once that example checks with them.",
       "created": "2026-12-24",
       "updated": "2026-12-28",
       "commits": [
@@ -95237,7 +95237,7 @@
     {
       "id": 8960,
       "title": "stitchwort fmt still fails with a comment inside a bracketed let's if or lambda value, and with one between the last => and a body at the block's column",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95245,7 +95245,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From SW-8952, 28 Dec; the mechanism of SW-5204 and SW-5367. def f (n: Nat): Nat := g (let y := if c then 1 -- why, else 0; y + 1), over lines.",
+      "body": "From SW-8952, 28 Dec; the mechanism of SW-5204 and SW-5367. def f (n: Nat): Nat := g (let y := if c then 1 -- why, else 0; y + 1), over lines.\n\nDone in 7873aabbcb with SW-8964, in batch 102.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -95301,7 +95301,7 @@
     {
       "id": 8964,
       "title": "stitchwort fmt fails on three more shapes: a let's value that is a rewrite with broken rules and then a calc; _ followed by a comment in a calc's proof with = on the next line; an expression let inside another's value (expr_let overwritten, read from the code)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95309,7 +95309,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Found by SW-8958, 28 Dec. 20 of 4,000 random programs without comments and 40 of 6,000 with them print text that doesn't parse. The file is left unchanged.",
+      "body": "Found by SW-8958, 28 Dec. 20 of 4,000 random programs without comments and 40 of 6,000 with them print text that doesn't parse. The file is left unchanged.\n\n7873aabbcb (with SW-8960), in batch 102, reviewed. On fresh random programs (29,692 that parse) 1,309 printed text was refused or read as another program, now none; 5,241 real files keep their text. 38 random programs with comments that were right before are laid out differently, all still right. Slices 1 and 2 of the self-hosted formatter don't differ; 165 of 18,124 programs without comments and 2,348 of 34,731 with them do, nearly all where Rust's old text was wrong. Model result (with 8960): Opus, worked, 65 min, 26 of it waiting for a build (est. 60).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -95406,6 +95406,38 @@
       ],
       "epic": "performance",
       "body": "Found by SW-3901, 28 Dec; the same before that change. Waits with the other performance tickets.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8971,
+      "title": "The self-hosted formatter follows SW-8964's layouts: comments in a let's value (existing document forms), then FromLine for if and calc on a deeper line (std Doc and its proofs)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "The two formatters behave the same (Matt, 20 Nov). Slices 1 and 2 don't differ. Also 1,587 of 34,731 programs with comments where they already differed before SW-8964 (SW-8966 has 31 of an earlier set).",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8972,
+      "title": "stitchwort fmt: a block of several lines applied to an argument on a line left of it (f v, if ... else c, then d further left) is printed wrong",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "Left by SW-8964, 28 Dec: 2 of 34,298 random programs. The file is left unchanged.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
