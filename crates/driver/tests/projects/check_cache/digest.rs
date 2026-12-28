@@ -1277,8 +1277,10 @@ fn every_proof_edit_below_gives_what_a_check_without_the_cache_gives() {
 /// (SW-8590). `Chain`'s functions come from the check cache, not analysed, so
 /// the copy warning made after `use` is the first to follow them, and there
 /// are too many to follow at once. `use` passes on an array that it uses
-/// again, and its time must have that copy, not be what a cut short analysis
-/// saw: `bound` is false, and was accepted with no error.
+/// again: the check must warn of that copy, and its time must have it, not be
+/// what a cut short analysis saw: `bound` is false, and was accepted with no
+/// error. (The time functions now have a second guard, so of the two it is the
+/// warning that a cut short analysis kept as a whole one loses.)
 ///
 /// How many are too many goes with the stack, so the sessions have a small
 /// one: at 16 MiB it takes 6,000 functions, and minutes to check them.
@@ -1292,7 +1294,11 @@ fn an_analysis_cut_short_after_a_declaration_proves_no_false_bound() {
             let mut session = Session::for_stack(SMALL);
             session.use_check_cache(cache);
             let root = dir.to_path_buf();
-            (session.load_project(&DiskFiles { root }, "p", &Target::Everything)).is_ok()
+            let loaded = session.load_project(&DiskFiles { root }, "p", &Target::Everything);
+            let copies = (session.warnings.iter())
+                .filter(|w| w.code == "W-ARRAY-COPY")
+                .count();
+            (loaded.is_ok(), copies)
         })
     };
     let mut chain = String::from(
@@ -1331,12 +1337,14 @@ fn an_analysis_cut_short_after_a_declaration_proves_no_false_bound() {
     let cache = temp_dir("cut-short-cache");
     fill_test_std_cache(SMALL, false).unwrap();
     share_test_std_cache(SMALL, &cache).unwrap();
-    assert!(checks(&dir, &cache));
+    assert_eq!(checks(&dir, &cache), (true, 1));
     write_file(&dir, "src/Uses.sw", &uses(2, &format!("{time} ≤ 25000")));
-    assert!(!checks(&dir, &cache), "a false bound was accepted");
+    assert!(!checks(&dir, &cache).0, "a false bound was accepted");
     let least = 30000 + LONG;
     write_file(&dir, "src/Uses.sw", &uses(3, &format!("{least} ≤ {time}")));
-    assert!(checks(&dir, &cache), "the true bound was refused");
+    let (accepted, copies) = checks(&dir, &cache);
+    assert!(accepted, "the true bound was refused");
+    assert_eq!(copies, 1, "the warning of the copy in `use`");
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&cache);
 }
