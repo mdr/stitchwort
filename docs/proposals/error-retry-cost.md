@@ -1703,7 +1703,7 @@ proof, where a few arms and bodies were.
 
 ## 26. What is behind a wrong condition (28 December 2026)
 
-SW-8920, SW-8924.
+SW-8920, SW-8924, SW-8925.
 
 **A wrong condition** hid both branches of its `if`, and a wrong guard hid its arm and all the arms
 below: neither had been come to, so section 24's last check wasn't asked for. Now the condition's
@@ -1746,6 +1746,11 @@ v.nosuch 1)` the argument is run before the call only once checking it as writte
 `v` is the computation, so the first error was that the lambda performs. The second, with the argument
 run, said that `Nat` has no field `nosuch`, and was dropped. It is the one reported now where the first is
 about an ability, as for the same call by name.
+
+**The arms that kept nothing of the partial unfold** (SW-8925). An arm that failed with that search on is
+known to fail with it off, if it kept nothing of it (section 25). Nothing in the tests needed that rule. It
+matters: 1,604 M steps without it and 1,123 M with for the proof of a service, 39 M and 30 M for one with a
+wrong test after a right one and before four more. That one is now a test (`failed_arm_cost/later.sw`).
 
 **What is left.**
 
