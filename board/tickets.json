@@ -1,5 +1,5 @@
 {
-  "next": 8920,
+  "next": 8921,
   "tickets": [
     {
       "id": 47,
@@ -91868,7 +91868,7 @@
     {
       "id": 8777,
       "title": "A native stuck on an unknown, as an argument more than three calls deep, stays stuck after the unknown is solved: a valid theorem is refused with '3 <= 5 here, but True is expected'",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91876,15 +91876,15 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8755's review, 27 Dec: lastly (one (one (one (one (Std.Nat.leq 3 _))))). Probe docs/reviews/SW-8755-probes/native-argument-stays-stuck.sw.txt on lane/SW-8755. Not a call, so no unfolding is made again. Same on batch 86.",
+      "body": "From SW-8755's review, 27 Dec: lastly (one (one (one (one (Std.Nat.leq 3 _))))). Probe docs/reviews/SW-8755-probes/native-argument-stays-stuck.sw.txt on lane/SW-8755. Not a call, so no unfolding is made again. Same on batch 86.\n\nLane started 01:44 28 Dec with SW-8778, Opus, est. 60 min",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
       "id": 8778,
       "title": "c.max 1 on a computation (c: Effect.Comp Effect.NoOp Effect.NoRes Nat) is E-INTERNAL: Nat.max is in a library file that isn't loaded",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91894,7 +91894,7 @@
       "epic": "diagnostics",
       "body": "From SW-8734's lane on Overmind, 27 Dec; imports Std (Effect, List, Nat, Option). Old, not from that change.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -94327,7 +94327,7 @@
     {
       "id": 8914,
       "title": "dev/ gets the generator of random wrong definitions (mistakes at known places, performing and pure) that counts mistakes not told and right arms blamed",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94335,7 +94335,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "Written twice already: SW-8823's was lost with its scratch folder, SW-8899's is kept in ~/.claude/projects/-Users-agent-repos-mdr-stitchwort/tools-copy/wrong-arms (gen.py for definitions that may perform, gen2.py pure, res.py counts). Last counts: 3,554 mistakes in 1,370 definitions, 370 not told, 1 right arm blamed.\n\nLane started 01:13 28 Dec with SW-8917, Opus, est. 45 min",
+      "body": "Written twice already: SW-8823's was lost with its scratch folder, SW-8899's is kept in ~/.claude/projects/-Users-agent-repos-mdr-stitchwort/tools-copy/wrong-arms (gen.py for definitions that may perform, gen2.py pure, res.py counts). Last counts: 3,554 mistakes in 1,370 definitions, 370 not told, 1 right arm blamed.\n\nLane started 01:13 28 Dec with SW-8917, Opus, est. 45 min\n\nIn batch 97 (57b1de1724): task wrong-arms, task examples:alone. Rejects run alone with SW-8914's compiler: 1,946 of 1,947 as their snapshots, the other only the test can run; peaks 895 MB, 66 s. Model result: Opus, worked, 30 min (est. 45).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -94375,7 +94375,7 @@
     {
       "id": 8917,
       "title": "task steps:compare: the steps of each declaration of some files under two compilers, only those that moved; and --timings says which steps were work on the side for a message",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94383,7 +94383,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "From SW-8906, 28 Dec: written by hand by several lanes; the last one's is in ~/.claude/projects/-Users-agent-repos-mdr-stitchwort/tools-copy/steps-compare. --timings counts work done under budget.aside, which takes nothing from the attempt, so a search made for a message looks like a slower proof.",
+      "body": "From SW-8906, 28 Dec: written by hand by several lanes; the last one's is in ~/.claude/projects/-Users-agent-repos-mdr-stitchwort/tools-copy/steps-compare. --timings counts work done under budget.aside, which takes nothing from the attempt, so a search made for a message looks like a slower proof.\n\nIn batch 97 (0eb17891b2): task steps:compare, and --timings tells the steps taken aside.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -94416,6 +94416,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-8883's second round, 28 Dec, by reading: there since before that change; the last way is still checked in full. SW-8915's lane found more by reading in the late search of SW-8550 and SW-8789: see its report. Could refuse a proof that passes without the search: look for a program first.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8920,
+      "title": "A wrong condition or guard hides the mistakes behind it: with if n.nope then n + \"a\" else nothing only the condition is told; a wrong guard hides its own arm and those after it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by task wrong-arms (SW-8914), 28 Dec: with mistakes in conditions and guards too, 40 % of the mistakes aren't told, against 15 % with mistakes in arms and branches only (SW-8899's compiler). SW-8899 did the like for the branches of an if. Also seen: definitions with errors often take twice or three times the steps since SW-8899, at worst 2,738 to 64,448.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
