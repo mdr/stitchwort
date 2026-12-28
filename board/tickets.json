@@ -1,5 +1,5 @@
 {
-  "next": 9038,
+  "next": 9039,
   "tickets": [
     {
       "id": 47,
@@ -11996,9 +11996,9 @@
         "impact:medium"
       ],
       "epic": "docs-tutorials",
-      "body": "D3479 (Matt, 10 Nov 2026). After the D3480 note so examples match. Sonnet. Est. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: docs/proving-guide.md has no \"where a fact lives\" rule (D3479).\n\nTriage (D3799, 2026-11-29): D3479 rule with four cases. Size S. Evidence: docs/proving-guide.md has no 'where a fact lives' rule (grep)",
+      "body": "D3479 (Matt, 10 Nov 2026). After the D3480 note so examples match. Sonnet. Est. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: docs/proving-guide.md has no \"where a fact lives\" rule (D3479).\n\nTriage (D3799, 2026-11-29): D3479 rule with four cases. Size S. Evidence: docs/proving-guide.md has no 'where a fact lives' rule (grep)\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-11-10",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -13302,9 +13302,9 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "\n\nAudit note (22 Nov): User-visible lemma name, Matt's call (as the ticket says); Decidable.toBoolOfNot still exists. | 22 Nov: still true. Decidable.toBoolOfNot still exists (core/Decidable.sw). A rename: user-visible, Matt's call (SW-2831 review).\n\nTriage (D3799, 2026-11-29): user-visible lemma name: the ticket says it is Matt's call Size S. Evidence: core/Decidable.sw:38 toBoolOfNot still exists",
+      "body": "\n\nAudit note (22 Nov): User-visible lemma name, Matt's call (as the ticket says); Decidable.toBoolOfNot still exists. | 22 Nov: still true. Decidable.toBoolOfNot still exists (core/Decidable.sw). A rename: user-visible, Matt's call (SW-2831 review).\n\nTriage (D3799, 2026-11-29): user-visible lemma name: the ticket says it is Matt's call Size S. Evidence: core/Decidable.sw:38 toBoolOfNot still exists\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-11-11",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -16930,9 +16930,9 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nBacklog grooming 27 Nov 2026: \"toyfmt uses them\" is moot: the toy is deleted (SW-4607, D3715). The 17 std facts and List.Sorted listed in docs/proposals/after-the-toy-proof.md section 3.2 are still wanted only if tools/fmt or something else uses them; no Sorted lemma family in std. Reword to \"move them if tools/fmt proofs use them\", or close-obsolete if not. Unsure.\n\nTriage (D3799, 2026-11-29): Part done: left is check which of the 17 facts are still unmoved Size M. Evidence: List.Sorted exists (List/Toolkit.sw:135); toyfmt deleted\n\nGrooming pass 2 (SW-5095, 2026-11-29): retitled to what is left (was: [DeepSeek] std: List.Sorted (or Rising/Descending generalised) and the 17 plain std facts from the toy proof listed with file:line in docs/proposals/after-the-toy-proof.md §3.2, moved into std with API docs; toyfmt uses them). List.Sorted done; 'toyfmt uses them' moot Evidence: List.Sorted at List/Toolkit.sw:135; no Text.fromList-toList, repeat-length, takeWhile-all lemma found by grep; toyfmt deleted (SW-4607)",
+      "body": "\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nBacklog grooming 27 Nov 2026: \"toyfmt uses them\" is moot: the toy is deleted (SW-4607, D3715). The 17 std facts and List.Sorted listed in docs/proposals/after-the-toy-proof.md section 3.2 are still wanted only if tools/fmt or something else uses them; no Sorted lemma family in std. Reword to \"move them if tools/fmt proofs use them\", or close-obsolete if not. Unsure.\n\nTriage (D3799, 2026-11-29): Part done: left is check which of the 17 facts are still unmoved Size M. Evidence: List.Sorted exists (List/Toolkit.sw:135); toyfmt deleted\n\nGrooming pass 2 (SW-5095, 2026-11-29): retitled to what is left (was: [DeepSeek] std: List.Sorted (or Rising/Descending generalised) and the 17 plain std facts from the toy proof listed with file:line in docs/proposals/after-the-toy-proof.md §3.2, moved into std with API docs; toyfmt uses them). List.Sorted done; 'toyfmt uses them' moot Evidence: List.Sorted at List/Toolkit.sw:135; no Text.fromList-toList, repeat-length, takeWhile-all lemma found by grep; toyfmt deleted (SW-4607)\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-11-16",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -17197,9 +17197,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): Confirmed in the snapshot. Size S. Evidence: crates/cli/tests/running/snapshots/running__examples__reject__match-nonexhaustive.snap still prints the arm line above the box and says 'alternative'",
+      "body": "Triage (D3799, 2026-11-29): Confirmed in the snapshot. Size S. Evidence: crates/cli/tests/running/snapshots/running__examples__reject__match-nonexhaustive.snap still prints the arm line above the box and says 'alternative'\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-11-16",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -17213,9 +17213,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): Unclosed ( error doesn't point at the open bracket. Size S. Evidence: running__examples__reject__recover-open-call-paren.snap points at the line end, not the open bracket",
+      "body": "Triage (D3799, 2026-11-29): Unclosed ( error doesn't point at the open bracket. Size S. Evidence: running__examples__reject__recover-open-call-paren.snap points at the line end, not the open bracket\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-11-16",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -17229,9 +17229,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): Wording only; cosmetic. Size S. Evidence: running__examples__reject__list-cons-colons.snap still says 'found `:`' (with a note)",
+      "body": "Triage (D3799, 2026-11-29): Wording only; cosmetic. Size S. Evidence: running__examples__reject__list-cons-colons.snap still says 'found `:`' (with a note)\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-11-16",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -18938,9 +18938,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): Three message fixes from SW-3790. Size M. Evidence: no commit; three items",
+      "body": "Triage (D3799, 2026-11-29): Three message fixes from SW-3790. Size M. Evidence: no commit; three items\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-11-17",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -30296,9 +30296,9 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Found by SW-5169's lane, 29 Nov 2026.",
+      "body": "Found by SW-5169's lane, 29 Nov 2026.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-11-29",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -31205,9 +31205,9 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Found by SW-5224 (Sonnet), 30 Nov 2026.",
+      "body": "Found by SW-5224 (Sonnet), 30 Nov 2026.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-11-30",
-      "updated": "2026-11-30",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -32789,9 +32789,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5309.",
+      "body": "From SW-5309.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-11-30",
-      "updated": "2026-11-30",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -35109,9 +35109,9 @@
         "sev:minor"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5434's probes (1 Dec 2026), F1-F3 in its report.",
+      "body": "From SW-5434's probes (1 Dec 2026), F1-F3 in its report.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-01",
-      "updated": "2026-12-01",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -37443,9 +37443,9 @@
         "impact:low"
       ],
       "epic": "audit-fuzzing",
-      "body": "From the AoC session, 2 Dec 2026.",
+      "body": "From the AoC session, 2 Dec 2026.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-02",
-      "updated": "2026-12-02",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -41891,9 +41891,9 @@
       "where": "",
       "labels": [],
       "epic": "docs-tutorials",
-      "body": "From SW-5852 (Opus). DeepSeek, 15 min.",
+      "body": "From SW-5852 (Opus). DeepSeek, 15 min.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-04",
-      "updated": "2026-12-04",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -42181,14 +42181,14 @@
     {
       "id": 5880,
       "title": "A name bound twice in one match arm (or one lambda's parameters) is an error, with a note showing the guard to write (if first = second); code page, docs, L-SHADOW adjusted",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5877 (docs/proposals/non-linear-patterns.md). Stage 1. Waits for D3945. Opus, 40 min.",
+      "body": "From SW-5877 (docs/proposals/non-linear-patterns.md). Stage 1. Waits for D3945. Opus, 40 min.\n\nFixed by SW-5887 and SW-5888. docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-04",
-      "updated": "2026-12-04",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -43728,14 +43728,14 @@
     {
       "id": 5988,
       "title": "E-DECREASING: if Nat.leq guess next (else-branch recursion) doesn't prove the decrease where if next < guess does, though docs/syntax.md suggests the condition is used either way",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-5964 (Overmind). Sonnet, 30 min.",
+      "body": "From SW-5964 (Overmind). Sonnet, 30 min.\n\nNo longer reproduces (28 Dec 2026); what fixed it wasn't traced. docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-04",
-      "updated": "2026-12-04",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -45387,9 +45387,9 @@
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "From SW-6067, 5 Dec. Sonnet.",
+      "body": "From SW-6067, 5 Dec. Sonnet.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-05",
-      "updated": "2026-12-05",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -55963,16 +55963,16 @@
     {
       "id": 6720,
       "title": "[Sonnet] Lint: a theorem hypothesis that decides false or equates different constructors (vacuous theorem) (SW-6711 finding)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:feature"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Dropped, orchestrator's call: 4 firings, all deliberate, and audit warns of all six forms tried. docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-12",
-      "updated": "2026-12-12",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -70325,9 +70325,9 @@
         "kind:improvement"
       ],
       "epic": "dev-loop-speed",
-      "body": "From SW-4998's lane.",
+      "body": "From SW-4998's lane.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -72325,7 +72325,7 @@
     {
       "id": 7660,
       "title": "L-SHADOW fires on parser code that threads rest through nested matches (10 times in docs/proposals/http/reader.sw, L-LET-ELSE 4 times): look at the hint or the idiom",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -72333,7 +72333,7 @@
       ],
       "body": "Found by SW-7652.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -74468,9 +74468,9 @@
         "kind:improvement",
         "impact:low"
       ],
-      "body": "Findings 1 and 2 of docs/proposals/typed-database.md.",
+      "body": "Findings 1 and 2 of docs/proposals/typed-database.md.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -74606,9 +74606,9 @@
         "kind:improvement",
         "impact:low"
       ],
-      "body": "Findings 2, 3 and 5 of SW-7763's lane.",
+      "body": "Findings 2, 3 and 5 of SW-7763's lane.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -74880,9 +74880,9 @@
         "kind:improvement",
         "impact:low"
       ],
-      "body": "SW-7781's findings.",
+      "body": "SW-7781's findings.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -79578,7 +79578,7 @@
     {
       "id": 8093,
       "title": "A lint hint suggests List.foldRight for a function that computes a type",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -79588,7 +79588,7 @@
       "epic": "diagnostics",
       "body": "Found by SW-7962; in the snapshot of examples/reject/computed-type-mismatch.sw.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -85438,9 +85438,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "trial-6/report.md, Smaller findings.",
+      "body": "trial-6/report.md, Smaller findings.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -88209,9 +88209,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8559, not looked into.",
+      "body": "From SW-8559, not looked into.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -96330,7 +96330,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-9014, 28 Dec. The second needs whatever decides from E-UNKNOWN-NAME changed first.\n\nSW-8815's lane, 28 Dec: IO can be handled (IO.simulate, or a handler with a clause for each operation), so the message isn't wrong, only unhelpful.",
+      "body": "Found by SW-9014, 28 Dec. The second needs whatever decides from E-UNKNOWN-NAME changed first.\n\nSW-8815's lane, 28 Dec: IO can be handled (IO.simulate, or a handler with a clause for each operation), so the message isn't wrong, only unhelpful.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -96525,22 +96525,6 @@
     {
       "id": 9030,
       "title": "Warn of a pattern's variable with the name of a constant in scope: | Some limit => binds a new limit",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
-      "labels": [
-        "kind:improvement",
-        "impact:medium"
-      ],
-      "epic": "diagnostics",
-      "body": "Count its firings over the library, aoc/, games/rogue and tools/fmt before building; with many true uses it stays a hint. docs/reviews/SW-9021-misleading-statements.md, 28 Dec.",
-      "created": "2026-12-28",
-      "updated": "2026-12-28",
-      "commits": []
-    },
-    {
-      "id": 9031,
-      "title": "Hint on a statement x - y ≤ z or x - y < z on Nat with no fact that orders x and y",
       "status": "doing",
       "agent": "",
       "where": "",
@@ -96549,7 +96533,23 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "At most 25 theorem headers today, mostly library facts about subtraction itself. Never on every minus. docs/reviews/SW-9021-misleading-statements.md, 28 Dec.",
+      "body": "Count its firings over the library, aoc/, games/rogue and tools/fmt before building; with many true uses it stays a hint. docs/reviews/SW-9021-misleading-statements.md, 28 Dec.\n\nOrchestrator's call: for programs only, constants only, no automatic fix. 0 firings in our programs, 8 in proofs, none a mistake. docs/reviews/SW-9036-small-tickets.md",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9031,
+      "title": "Hint on a statement x - y ≤ z or x - y < z on Nat with no fact that orders x and y",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "At most 25 theorem headers today, mostly library facts about subtraction itself. Never on every minus. docs/reviews/SW-9021-misleading-statements.md, 28 Dec.\n\nDropped, orchestrator's call: 24 statement headers of our own have the shape and every one means what it says, so the hint would be noise. The guide page docs/proving/misleading-statements.md covers it. docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -96557,7 +96557,7 @@
     {
       "id": 9032,
       "title": "Lint for a file's own definition named like a library function that it also uses by a dot call (its own length beside xs.length)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96565,7 +96565,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "docs/reviews/SW-9021-misleading-statements.md, 28 Dec.",
+      "body": "docs/reviews/SW-9021-misleading-statements.md, 28 Dec.\n\nDropped, orchestrator's call: one real place in all our code, and it is no mistake. docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -96597,7 +96597,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "crates/elab/src/std/Http/RateLimit.sw:142. docs/reviews/SW-9021-misleading-statements.md, 28 Dec.",
+      "body": "crates/elab/src/std/Http/RateLimit.sw:142. docs/reviews/SW-9021-misleading-statements.md, 28 Dec.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -96621,7 +96621,7 @@
     {
       "id": 9036,
       "title": "Which of thirty small hint, message and library tickets are still true, and how they group into lanes",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96629,10 +96629,13 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "For the night of 28 Dec 2026 (Matt: mix in work on hints with fixes and tidies). Paper lane; docs/reviews/SW-9036-small-tickets.md.",
+      "body": "For the night of 28 Dec 2026 (Matt: mix in work on hints with fixes and tidies). Paper lane; docs/reviews/SW-9036-small-tickets.md.\n\nModel result: Opus, worked, 20 min (est. 40).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "8314d504e3",
+        "13acd273e0"
+      ]
     },
     {
       "id": 9037,
@@ -96646,6 +96649,22 @@
       ],
       "epic": "audit-fuzzing",
       "body": "Found by SW-9028, 28 Dec: nothing decides such a conclusion today, so those theorems aren't searched, but SW-9028's code already runs the computation. 168 of 183 theorems in Std.Fail, Std.InfiniteGraph and Std.Effect aren't searched at all, many for other reasons.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9038,
+      "title": "rewrite h then ? can say 'the proof checks without this rewrite, drop the rewrite', which is false: ? checks against anything",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "rewrite.rs, without_rewrite. Found by SW-9036, 28 Dec. docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
