@@ -251,11 +251,7 @@ theorem Array.toListInjective ∀ (a b: Array t) (h: a.toList = b.toList): a = b
   | { toList = xs }, { toList = ys } => Eq.cong (zs => ({ toList = zs }: Array t)) h
 
 --| `==` on arrays: they're equal exactly when their lists are.
-instance Array.instDecEq [auto decEq: DecEq a]: DecEq (Array a) := {
-  decide = u v =>
-    if h: u.toList = v.toList then Decidable.yes (Array.toListInjective u v h)
-    else Decidable.no (e => h (Eq.cong (.toList) e))
-}
+instance Array.instDecEq [auto decEq: DecEq a]: DecEq (Array a) := DecEq.byKey (.toList) Array.toListInjective
 
 --| Arrays in order: lexicographic, as their lists (`List.instOrd`).
 instance Array.instOrd [auto ord: Ord a]: Ord (Array a) := Ord.byKey (.toList) Array.toListInjective

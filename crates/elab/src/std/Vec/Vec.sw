@@ -179,11 +179,7 @@ theorem Vec.toListInjective ∀ (u v: Vec a n) (h: Vec.toList u = Vec.toList v):
 -- A library file may declare instances for its own types: they're loaded with
 -- the type, so they're there wherever a vector is
 -- (docs/proposals/interfaces.md, "As built (stage 2)").
-instance Vec.instDecEq [auto decEq: DecEq a]: DecEq (Vec a n) := {
-  decide = u v =>
-    if h: Vec.toList u = Vec.toList v then Decidable.yes (Vec.toListInjective u v h)
-    else Decidable.no (e => h (Eq.cong Vec.toList e))
-}
+instance Vec.instDecEq [auto decEq: DecEq a]: DecEq (Vec a n) := DecEq.byKey Vec.toList Vec.toListInjective
 
 --| Vectors in order: lexicographic, as their lists (`List.instOrd`).
 instance Vec.instOrd [auto ord: Ord a]: Ord (Vec a n) := Ord.byKey Vec.toList Vec.toListInjective

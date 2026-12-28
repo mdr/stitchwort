@@ -1105,17 +1105,17 @@ const BYTES_NATIVES: &[(Builtin, BytesNative, &str)] = &[
     (
         Builtin::BytesStartsWith,
         BytesNative::StartsWith,
-        "a7e32ac2a67a66fa5f0acc005bd3962d3445e409a71d83b0cb6e56c2a0056428",
+        "0b267b54fe9b5bb0a726d1cc7942819a41aef9b903d0a391bdc4879373553795",
     ),
     (
         Builtin::BytesFind,
         BytesNative::Find,
-        "6c60f43b329da00e1e1f437c233ef5f49c5e39d9f6d461b255edfad46e4d7da5",
+        "0bf87f648736eeafc389ac7b2ed175e46ad579fc41bb7ecd4640f70562388787",
     ),
     (
         Builtin::BytesDecEq,
         BytesNative::DecEq,
-        "3b56c5cb5d620376c657cce35b5a0a02f1ab96c8aaeb4295cc1099eb9266b624",
+        "ef5ba2967997dba63835437acd5758d516444e3952dbecb38187e33c1ecbe34d",
     ),
     (
         Builtin::TextUtf8,
@@ -1150,7 +1150,7 @@ const BYTES_NATIVES: &[(Builtin, BytesNative, &str)] = &[
     (
         Builtin::CryptoSameBytes,
         BytesNative::SameBytes,
-        "4727f62be1333265b4cd6c2e865f8446e3b79458439b091cc95e3fc3dc9c914a",
+        "337d81627deac948c0ca639f1994a6379620883b864a04fcd46b7f1afea4ad0a",
     ),
     (
         Builtin::CryptoXor,
