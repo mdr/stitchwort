@@ -1,5 +1,5 @@
 {
-  "next": 8978,
+  "next": 8980,
   "tickets": [
     {
       "id": 47,
@@ -854,7 +854,7 @@
     {
       "id": 929,
       "title": "match last resort: generalise at the end and re-check when only the match's own alternatives fix an unknown (step 4.0 follow-up)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -867,7 +867,7 @@
       "epic": "elaborator-kernel",
       "body": "From SW-817 step 4.0 (D2095, 31 Oct 2026): a generalising match now waits while what it reads holds an unknown. If the only thing that would fix that unknown is the waiting match's own alternatives, it waits for ever and the program is rejected, e.g.\n  let g := acc => match List.length [acc] with | Zero => 0 | Succ k => plus acc k\n  n   -- g never applied\nMain accepted this before step 4.0. Fix as Lean does as a last resort: at the end, generalise anyway, then re-check the choices (occurrence test, motive) once the alternatives have solved the unknown. See postponement.md \"As built (step 4.0)\". No corpus program has this shape.\n\n\nAudit note (22 Nov): Audit 22 Nov: still true: examples/accept/match-waits-inferred-type.sw covers the waiting match but no last-resort generalise (no commit names SW-929).\n\nTriage (D3799, 2026-11-29): Run the snippet, then implement last-resort generalise Size M. Evidence: Repro on ticket (g never applied) not run; no corpus program has this shape\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `check repro/probes/SW-929.sw` Saw: [E-CANNOT-INFER] can't work out the type of this function's parameter `acc` ... 1 error: in `f` Expected: accepted, as before step 4.0: generalise at the end and re-check once the alternatives solve the unknown Note: g never applied; the match's own alternatives are the only fix for acc.\n\nProbe (SW-929.sw):\n\n```\n-- A generalising match whose only fix for acc's type is its own\n-- alternatives, and g is never applied (SW-929).\nimport Std (List)\n\ndef plus (a b: Nat): Nat := a + b\n\ndef f (n: Nat): Nat :=\n  let g := acc =>\n    match List.length [acc] with\n      | Zero => 0\n      | Succ k => plus acc k\n  n\n```",
       "created": "2026-10-31",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -31480,7 +31480,7 @@
     {
       "id": 5245,
       "title": "audit vacuity warning (0 of 1500 inputs satisfied the hypotheses) fires on easily satisfiable membership hypotheses over lists of records (claim ∈ claims, claim.rect.contains point): make the counterexample search build list members that satisfy membership",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -95413,7 +95413,7 @@
     {
       "id": 8971,
       "title": "The self-hosted formatter follows SW-8964's layouts: comments in a let's value (existing document forms), then FromLine for if and calc on a deeper line (std Doc and its proofs)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95421,7 +95421,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "The two formatters behave the same (Matt, 20 Nov). Slices 1 and 2 don't differ. Also 1,587 of 34,731 programs with comments where they already differed before SW-8964 (SW-8966 has 31 of an earlier set).\n\nPaused 12:37, 28 Dec: Matt set the limit to two working lanes on Speedwell. Folder W/SW-8644, branch lane/SW-8971; the agent goes on when a place is free.\n\nGoes on from 13:20, 28 Dec.\n\nCorrection: it went on at 13:14.",
+      "body": "The two formatters behave the same (Matt, 20 Nov). Slices 1 and 2 don't differ. Also 1,587 of 34,731 programs with comments where they already differed before SW-8964 (SW-8966 has 31 of an earlier set).\n\nPaused 12:37, 28 Dec: Matt set the limit to two working lanes on Speedwell. Folder W/SW-8644, branch lane/SW-8971; the agent goes on when a place is free.\n\nGoes on from 13:20, 28 Dec.\n\nCorrection: it went on at 13:14.\n\n5344013462 and 05792cd0ce, in batch 102, reviewed. 61,760 texts compared with the Rust formatter, none differs; Fmt.Tests 473 of 473. FromLine is in Std.Doc with its proofs. 33 lemmas restated for the new Around.site, one new, no top theorem, acceptance theorem or must-accept file changed. Model result: Opus, worked, 37 min (est. 90).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -95518,6 +95518,38 @@
       ],
       "epic": "docs-tutorials",
       "body": "Found by SW-8973, 28 Dec. Accepting it instead would change the language: Matt's.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8978,
+      "title": "The formatter twin's batch mode stops at examples/accept/text-patterns-prefix-recursion.sw and at the golden text-blocks.before.sw; the first answers normally when run alone",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Found by SW-8971, 28 Dec. Cause not looked into.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8979,
+      "title": "tools/fmt/dev/check-glossary.sh: a --fix option that updates the file:line references that moved",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "From SW-8971's lane, 28 Dec, which wrote a script for it. Also there: StandsProofs.sw has an unused import, joins.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
