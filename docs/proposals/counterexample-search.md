@@ -265,6 +265,15 @@ Two phases, sharing one budget (§6.3):
    run is repeatable and cacheable (DESIGN.md:560 [checked]). A random counterexample is then
    **shrunk** (§5.5).
 
+   Where a hypothesis mentions two inputs and a value of one's type can be part of the
+   other's, the one is taken from inside the other half the time (SW-5245): `claim` from
+   `claims` for `claim ∈ claims`, `point` from `rect` (its corner) for `rect.contains point`.
+   Records made apart are almost never equal, so such hypotheses held for no input, and
+   `audit` said that the theorem may be vacuous. Only the types are looked at, not what the
+   hypothesis says, so this only makes more likely inputs: every hypothesis is still
+   evaluated on each. Shrinking keeps the two together: `x` gets smaller with its place in
+   `xs`.
+
 ### 5.2 Sizes
 
 The size of a value is the number of constructors in it, with numbers counted by their value

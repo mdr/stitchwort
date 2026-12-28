@@ -18,7 +18,7 @@ use std::rc::Rc;
 use crate::check::quote_internal;
 use stitchwort_core::collections::HashMap;
 use stitchwort_core::registry::Builtin;
-use stitchwort_core::value::{conv, eval, force};
+use stitchwort_core::value::{conv, eval, force, same_term};
 use stitchwort_core::{BigUint, DataId, DefId, Ev, Icit, Sort, Term, Value};
 
 /// The largest total input size enumerated.
@@ -92,6 +92,14 @@ impl Size {
             shape: self.shape.saturating_add(other.shape),
         }
     }
+}
+
+/// Two inputs, by their places among a search's: a value of `part` can be
+/// part of a value of `whole` ([`Inputs::links`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Link {
+    part: usize,
+    whole: usize,
 }
 
 /// One field of a constructor.
@@ -982,6 +990,158 @@ impl<'g> Inputs<'g> {
                 }
                 None
             }
+        }
+    }
+
+    // Parts of other inputs (SW-5245).
+
+    /// Of `plans`, each two that one of `together` has both of, where a value
+    /// of the first can be part of a value of the second: a `Claim` of a
+    /// `List Claim`, a `Point` of a `Claim` that has a corner. `together` are
+    /// the inputs that each hypothesis mentions.
+    pub fn links(&self, plans: &[usize], together: &[Vec<usize>]) -> Vec<Link> {
+        let mut links = Vec::new();
+        for inputs in together {
+            for &part in inputs {
+                for &whole in inputs {
+                    let link = Link { part, whole };
+                    if part != whole
+                        && !links.contains(&link)
+                        && self.has_part(plans[whole], plans[part])
+                    {
+                        links.push(link);
+                    }
+                }
+            }
+        }
+        links
+    }
+
+    /// Makes some of `input` parts of others, along `links`: each half the
+    /// time, so that inputs with nothing in common are tried too. One that is
+    /// a part already, or that another was taken from, stays as it is.
+    /// Without links, no number is drawn.
+    pub fn link(&self, plans: &[usize], links: &[Link], input: &mut [Term], rng: &mut Rng) {
+        let mut settled = vec![false; input.len()];
+        for &Link { part, whole } in links {
+            if settled[part] || !rng.one_in(2) {
+                continue;
+            }
+            let mut parts = self.within(plans[whole], &input[whole], plans[part]);
+            if parts.is_empty() {
+                continue;
+            }
+            input[part] = parts.swap_remove(rng.upto(parts.len() - 1));
+            settled[part] = true;
+            settled[whole] = true;
+        }
+    }
+
+    /// `new`, a smaller input than `old`, with each input that was part of
+    /// another in `old`, and whose place there changed, taken from that place
+    /// again: `x` in `xs` gets smaller only together with `xs`. `None` if
+    /// there is none.
+    pub fn follow(
+        &self,
+        plans: &[usize],
+        links: &[Link],
+        old: &[Term],
+        new: &[Term],
+    ) -> Option<Vec<Term>> {
+        let mut followed: Option<Vec<Term>> = None;
+        for &Link { part, whole } in links {
+            let now = followed.as_deref().unwrap_or(new);
+            if same_term(&now[whole], &old[whole]) || !same_term(&now[part], &old[part]) {
+                continue;
+            }
+            let before = self.within(plans[whole], &old[whole], plans[part]);
+            let after = self.within(plans[whole], &now[whole], plans[part]);
+            let among = |parts: &[Term], value: &Term| parts.iter().any(|p| same_term(p, value));
+            if !among(&before, &old[part]) || among(&after, &old[part]) {
+                continue;
+            }
+            if let Some(moved) = after.into_iter().find(|value| !among(&before, value)) {
+                followed.get_or_insert_with(|| new.to_vec())[part] = moved;
+            }
+        }
+        followed
+    }
+
+    /// The parts of plan `part` in `value` of plan `whole`, in order.
+    fn within(&self, whole: usize, value: &Term, part: usize) -> Vec<Term> {
+        let mut found = Vec::new();
+        let mut pending = self.parts_of(whole, value);
+        pending.reverse();
+        while let Some((plan, value)) = pending.pop() {
+            let inner = self.parts_of(plan, &value);
+            if plan == part {
+                found.push(value);
+            }
+            pending.extend(inner.into_iter().rev());
+        }
+        found
+    }
+
+    /// The parts that `value` of plan `plan` is made of, each with its plan. A
+    /// list's are its elements, not the lists they begin.
+    fn parts_of(&self, plan: usize, value: &Term) -> Vec<(usize, Term)> {
+        let value = value.strip_loc();
+        let all = |plan: usize, items: Vec<Term>| items.into_iter().map(|v| (plan, v)).collect();
+        match &self.plans[plan] {
+            Plan::Vec { elem, layout, .. } => all(*elem, vec_items(value, *layout)),
+            Plan::Map { list, .. } => match value {
+                Term::App(_, xs, _) => vec![(*list, (**xs).clone())],
+                _ => Vec::new(),
+            },
+            Plan::Data {
+                list: Some(elem), ..
+            } => all(*elem, list_items(value).unwrap_or_default()),
+            Plan::Data { ctors, .. } => match value {
+                Term::Ctor(_, c, fields) => (ctors.get(*c).into_iter().flatten())
+                    .zip(fields)
+                    .filter_map(|(kind, field)| match kind {
+                        Field::Data(plan) => Some((*plan, (**field).clone())),
+                        Field::Proof(_) => None,
+                    })
+                    .collect(),
+                _ => Vec::new(),
+            },
+            _ => Vec::new(),
+        }
+    }
+
+    /// Whether a value of plan `whole` can have a part of plan `part`
+    /// ([`Inputs::within`]).
+    fn has_part(&self, whole: usize, part: usize) -> bool {
+        let mut seen = Vec::new();
+        let mut pending = self.plans_within(whole);
+        while let Some(plan) = pending.pop() {
+            if plan == part {
+                return true;
+            }
+            if !seen.contains(&plan) {
+                seen.push(plan);
+                pending.extend(self.plans_within(plan));
+            }
+        }
+        false
+    }
+
+    /// The plans of [`Inputs::parts_of`]'s parts.
+    fn plans_within(&self, plan: usize) -> Vec<usize> {
+        match &self.plans[plan] {
+            Plan::Vec { elem, .. } => vec![*elem],
+            Plan::Map { list, .. } => vec![*list],
+            Plan::Data {
+                list: Some(elem), ..
+            } => vec![*elem],
+            Plan::Data { ctors, .. } => (ctors.iter().flatten())
+                .filter_map(|field| match field {
+                    Field::Data(plan) => Some(*plan),
+                    Field::Proof(_) => None,
+                })
+                .collect(),
+            _ => Vec::new(),
         }
     }
 

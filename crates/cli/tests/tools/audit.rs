@@ -205,6 +205,24 @@ fn the_vacuity_warning_names_the_hypothesis_that_rejected_the_inputs() {
     );
 }
 
+/// Hypotheses that are easy to meet, but not by records made apart: a claim of
+/// the list, and a point inside it (SW-5245).
+#[test]
+fn a_member_of_a_list_of_records_is_no_vacuous_hypothesis() {
+    let source = "import Std (Bool, List, Nat)\n\n\
+                  type Point = { x: Nat, y: Nat }\n\
+                  type Claim = { id: Nat, corner: Point, width: Nat, height: Nat }\n\n\
+                  def Claim.contains (claim: Claim) (point: Point): Bool :=\n  \
+                  claim.corner.x ≤ point.x && point.x < claim.corner.x + claim.width\n    \
+                  && claim.corner.y ≤ point.y && point.y < claim.corner.y + claim.height\n\n\
+                  theorem inside ∀ (claims: List Claim) (claim: Claim) (member: claim ∈ claims)\n    \
+                  (point: Point) (inClaim: claim.contains point = True): 0 < claim.width :=\n  \
+                  arithmetic\n";
+    let (code, out) = audit_file("member", source, &["--strict"]);
+    assert_eq!(code, 0, "{out}");
+    assert!(!out.contains("no input made the hypotheses true"), "{out}");
+}
+
 /// A theorem that concludes `Void`, or a `Not`, claims its hypotheses
 /// contradict each other: their never holding is no warning.
 #[test]

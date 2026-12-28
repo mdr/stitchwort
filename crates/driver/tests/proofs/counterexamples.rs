@@ -713,6 +713,36 @@ fn a_parameter_in_a_computed_list_is_taken_from_it() {
     );
 }
 
+/// SW-5245: a parameter that a hypothesis says is in a list that is itself a
+/// parameter is found though its type is a record, and so is a point inside
+/// it. Both get smaller together with the list.
+#[test]
+fn a_parameter_is_taken_from_inside_another() {
+    let text = "import Std (Bool, List, Nat)\n\n\
+                type Point = { x: Nat, y: Nat }\n\
+                type Rect = { corner: Point, width: Nat, height: Nat }\n\
+                type Claim = { id: Nat, rect: Rect }\n\n\
+                def Rect.contains (rect: Rect) (point: Point): Bool :=\n  \
+                rect.corner.x ≤ point.x && point.x < rect.corner.x + rect.width\n    \
+                && rect.corner.y ≤ point.y && point.y < rect.corner.y + rect.height\n\n\
+                theorem tooWide ∀ (claims: List Claim) (claim: Claim) (member: claim ∈ claims)\n    \
+                (point: Point) (inClaim: claim.rect.contains point = True):\n    \
+                claim.rect.width ≤ 1 := arithmetic\n";
+    let (notes, log) = search_source("inside", text.to_string(), true);
+    assert_eq!((notes.len(), log.len()), (1, 1), "{log:?}");
+    assert_eq!(log[0].found_by, Some(Phase::Random));
+    assert_eq!(log[0].runner, Some(Runner::Fast));
+    let claim = "{ id = 0, rect = { corner = { x = 0, y = 0 }, width = 2, height = 1 } }";
+    assert_eq!(
+        found(&log[0]),
+        [
+            format!("claims = [{claim}]").as_str(),
+            format!("claim = {claim}").as_str(),
+            "point = { x = 0, y = 0 }"
+        ]
+    );
+}
+
 /// SW-7915: where the side a parameter would be taken from gives no answer,
 /// the parameter is made and compared instead, and what that finds is still
 /// found. A definition by well-founded recursion computes only with proofs

@@ -2477,8 +2477,10 @@ fn first_meta(t: &Term, which: &dyn Fn(usize) -> bool) -> Option<usize> {
 /// elaborated (invariant 6): each was inferred with no expected type, so
 /// nothing learnt later would elaborate it differently; what it holds that
 /// waits is its own queued checks, which resume on their own. Its
-/// alternatives are kept as syntax, elaborated when it is resumed. Its only
-/// default is for the open row of what it matches on: another unknown still
+/// alternatives are kept as syntax, elaborated when it is resumed. Its
+/// defaults are the empty row for the open row of what it matches on and, in
+/// the last check of a body, what its own alternatives say of a lambda
+/// parameter's type ([`WaitingMatch::ask_alternatives`]). An unknown still
 /// unsolved at the end is reported as finishing would report it.
 struct WaitingMatch {
     columns: Vec<Column>,
@@ -2520,6 +2522,51 @@ impl WaitingMatch {
         };
         let blocked = blocker(cx, &exprs, &goal, base, own, read)?;
         Ok((exprs, goal, blocked))
+    }
+
+    /// Solves the unknown `m` that this waits on, and nothing else, with what
+    /// the alternatives make of it (SW-929): they are checked with it still
+    /// unknown, which makes the choices that the `match` waits to make, and
+    /// all of that is undone but the solution, a closed term. The `match` is
+    /// then resumed as if the solution had been written, with every choice
+    /// and check made anew. Whether it was solved.
+    fn ask_alternatives(&self, cx: &mut Ctx, m: usize) -> Result<bool> {
+        let before = crate::undo::Snapshot::take(cx);
+        let known = before.metas();
+        let base = cx.level();
+        let e = cx.e;
+        let said = e.decl.last_check.asking(|| -> Result<Option<Term>> {
+            let mut read = Box::<Read>::default();
+            let (exprs, goal, _) = self.read_again(cx, &mut read)?;
+            generalised_now(
+                cx,
+                self.columns.clone(),
+                exprs,
+                &self.alts,
+                &self.absurd,
+                self.span,
+                self.kind,
+                &goal,
+                base,
+                read,
+            )?;
+            let g = cx.g();
+            if g.meta_solution(m).is_none() {
+                return Ok(None);
+            }
+            let said =
+                cx.e.zonk(&quote_internal(&g, 0, &crate::queue::on(m))?, 0)?;
+            // An unknown made since is undone with the rest.
+            Ok(first_meta(&said, &|n| n == m || n >= known)
+                .is_none()
+                .then_some(said))
+        });
+        before.restore(cx);
+        let Some(said) = said? else {
+            return Ok(false);
+        };
+        let said = stitchwort_core::value::eval(&cx.g(), &[], &said)?;
+        cx.unify(&crate::queue::on(m), &said)
     }
 }
 
@@ -2598,11 +2645,23 @@ impl crate::queue::Check for WaitingMatch {
     /// `map`. `infer` settles such a row as empty where the call is known at
     /// once; this gives it the default it has at the end of the declaration
     /// ([`Elaborator::settle_rows`]), which comes after helpers are lifted
-    /// (SW-8702). Not if it waits on anything else.
+    /// (SW-8702).
+    ///
+    /// A lambda parameter's type is what its own alternatives say, asked only
+    /// in the last check of a body ([`crate::last_check`]). Not another
+    /// unknown, such as the `a` of `match read text with | Some n => …`,
+    /// `read: Text → Option a`: the arms of a written `match` don't say what
+    /// it matches (docs/syntax.md, "Clause lambdas"; `e |> match` is for that).
     fn apply_default(&self, cx: &mut Ctx) -> Result<bool> {
         let mut settled = false;
         while let (_, _, Some(m)) = self.read_again(cx, &mut Read::default())? {
-            if !crate::rows::default_row(cx, m)? {
+            // Read first: asking the alternatives adds to it.
+            let parameter = cx.e.attempt.parameter_metas.borrow().contains_key(&m);
+            if !crate::rows::default_row(cx, m)?
+                && !(parameter
+                    && cx.e.decl.last_check.asks_alternatives()
+                    && self.ask_alternatives(cx, m)?)
+            {
                 return Ok(false);
             }
             settled = true;
@@ -6178,7 +6237,8 @@ fn scrutinee_name(_: &Scrut) -> Name {
 /// expected type holds an unknown that isn't the queue's, which the
 /// alternatives may solve ([`blocker`]), or a `let` in scope holds an auto
 /// argument not proved yet. Nothing the occurrence test reads is unknown
-/// here: it waited for it (asserted).
+/// here: it waited for it (asserted), but for a look at what the
+/// alternatives say, which is undone ([`WaitingMatch::ask_alternatives`]).
 ///
 /// A motive that is the goal itself ([`Bound::as_given`]) is read back
 /// folded, as the helper's type will hold it ([`lift::draft_with`]): its
@@ -6210,7 +6270,7 @@ fn check_motive(
                 ));
             }
             debug_assert!(
-                unknown_left_for_lifting(cx, &draft)?,
+                cx.e.decl.last_check.is_asking() || unknown_left_for_lifting(cx, &draft)?,
                 "a generalised `match` met an unknown it should have waited for (D2090)"
             );
             crate::queue::note_motive_later(cx.e);

@@ -2703,6 +2703,17 @@ generalise anyway, then check the choices once the alternatives have solved the 
 the occurrence test; reject if it would now copy differently). That is a check, not a default,
 but more machinery; a decision for Matt.
 
+*Built since (SW-929), in the last check of a body only* (`last_check.rs`), so for a body that
+would otherwise be refused, and for a lambda parameter's type only (the arms of a written
+`match e with` still don't say an implicit argument of `e`, SW-7694): at quiescence the
+waiting `match`'s alternatives are checked with the unknown still in it, everything that made
+is undone but the unknown's solution, if that is a closed term, and the `match` is resumed as
+if the solution had been written (`WaitingMatch::ask_alternatives`). So the second look is the
+ordinary one, occurrence test and motive check included; nothing is compared with the first.
+Both forms above check (`accept/match-asks-its-alternatives.sw`); one whose motive doesn't
+hold once the type is known keeps its first error
+(`reject/match-asks-alternatives-motive.sw`).
+
 **Repros** [run, `sw` at `02e83151` and this branch]:
 
 | file | main | step 4.0 |
