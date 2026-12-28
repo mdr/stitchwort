@@ -1,5 +1,5 @@
 {
-  "next": 8957,
+  "next": 8958,
   "tickets": [
     {
       "id": 47,
@@ -95147,6 +95147,22 @@
       ],
       "epic": "dev-loop-speed",
       "body": "From SW-5243's lane, 28 Dec: about 5 minutes lost.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8957,
+      "title": "A wrong proof gets another error when the library comes from the cache: cases-then-moved-loop-item-open.sw, E-CASES-BUDGET cold, E-CASES warm, new in batch 100",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by batch 100's check, 28 Dec. Batches 98 and 99 give E-CASES-BUDGET both ways. Whether a right program can be refused by it isn't known. Batch 100 waits for the cause.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
