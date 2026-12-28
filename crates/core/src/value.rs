@@ -401,13 +401,55 @@ impl Unfolding {
         }
     }
 
-    fn set(&self, g: &Ev, value: Value) {
-        *self.kept.borrow_mut() = Some(Kept {
+    fn set(self: &Rc<Self>, g: &Ev, value: Value) {
+        let kept = Kept {
             epoch: g.metas.epoch(),
             stuck_at: may_compute_later(&value).then(|| g.metas.solved()),
             modes: Modes::now(g),
             value,
-        });
+        };
+        let before = self.kept.replace(Some(kept));
+        if let Some(replaced) = &mut *g.machine.replaced.0.borrow_mut() {
+            replaced.push((self.clone(), before));
+        }
+    }
+}
+
+/// While work that is to leave nothing behind runs
+/// ([`Machine::leaving_no_unfolding`](crate::machine::Machine::leaving_no_unfolding)),
+/// each unfolding it kept in a call, with what the call had kept before.
+#[derive(Default)]
+pub struct Replaced(std::cell::RefCell<Option<KeptBefore>>);
+
+/// Calls that kept an unfolding, and what each had before, in order.
+type KeptBefore = Vec<(Rc<Unfolding>, Option<Kept>)>;
+
+impl Replaced {
+    /// Runs `f`, then gives each call what it had kept before.
+    pub(crate) fn put_back_after<T>(&self, f: impl FnOnce() -> T) -> T {
+        /// Also puts back on a panic, which the language server outlives.
+        struct PutBack<'a> {
+            replaced: &'a Replaced,
+            outer: Option<KeptBefore>,
+        }
+        impl Drop for PutBack<'_> {
+            fn drop(&mut self) {
+                let own = self.replaced.0.replace(self.outer.take());
+                // The latest first: a call may have kept several in turn.
+                for (unfolding, before) in own.into_iter().flatten().rev() {
+                    let own = unfolding.kept.replace(before);
+                    // As an `Unfolding` is freed: without recursing.
+                    if let Some(Kept { value, .. }) = own {
+                        drop_nested(value, |value, pending| pending.push(value));
+                    }
+                }
+            }
+        }
+        let _put_back = PutBack {
+            outer: self.0.replace(Some(Vec::new())),
+            replaced: self,
+        };
+        f()
     }
 }
 

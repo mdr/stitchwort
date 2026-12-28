@@ -1389,8 +1389,9 @@ enum Noted {
     Performed(Performed),
 }
 
-/// One entry of [`LintFacts::named_calls`]: the row, and the abilities.
-type NamedCalls = (stitchwort_core::Value, Box<[usize]>);
+/// One entry of [`LintFacts::named_calls`]: the row, and the abilities, if
+/// they were found within a hint's steps.
+type NamedCalls = (stitchwort_core::Value, Option<Box<[usize]>>);
 
 /// One entry of [`LintFacts::performed`].
 type Performed = (Option<usize>, Box<[usize]>, usize, usize);
@@ -1986,11 +1987,11 @@ impl Elaborator {
         &self,
         lambda: Span,
         row: &stitchwort_core::Value,
-        abilities: &[usize],
+        abilities: Option<&[usize]>,
     ) {
         if self.recording_facts() {
             let facts = &mut self.goals.borrow_mut().lint_facts;
-            let old = (facts.named_calls).insert(lambda, (row.clone(), abilities.into()));
+            let old = (facts.named_calls).insert(lambda, (row.clone(), abilities.map(Into::into)));
             facts.log.push(Noted::NamedCalls(lambda, old));
         }
     }
@@ -2003,11 +2004,13 @@ impl Elaborator {
 
     /// Reads those rows while their unknowns are still solved (the end of a
     /// declaration part), and keeps the lambdas whose row has more in it than
-    /// the functions they call perform.
+    /// the functions they call perform, or may have.
     pub(crate) fn settle_lint_moved_lambdas(&self) {
         let calls = std::mem::take(&mut self.goals.borrow_mut().lint_facts.named_calls);
         for (lambda, (row, abilities)) in calls {
-            let moved = crate::effects::has_more_than(self, lambda, &row, &abilities);
+            let moved = abilities.is_none_or(|abilities| {
+                crate::effects::has_more_than(self, lambda, &row, &abilities)
+            });
             let facts = &mut self.goals.borrow_mut().lint_facts;
             match moved {
                 true => facts.moved_lambdas.insert(lambda),
@@ -5016,8 +5019,19 @@ pub(crate) fn note_composition(
     if !cx.e.lints_on() || composition_of(lambda).is_none() {
         return Ok(());
     }
+    let proof = crate::undo::for_a_hint(cx, |cx| composes_proofs(cx, lambda, parameter, result))?;
+    // Not known is no hint.
+    if proof.unwrap_or(true) {
+        cx.e.note_lint_proof_composition(lambda.span());
+    }
+    Ok(())
+}
+
+/// Whether `lambda`, as [`note_composition`] has it, has no composition to
+/// suggest.
+fn composes_proofs(cx: &mut Ctx, lambda: &Expr, parameter: &Value, result: &Value) -> Result<bool> {
     let Expr::Lam(_, body, _) = lambda else {
-        return Ok(());
+        return Ok(false);
     };
     // `is_proof_type` says no where a type isn't known: the result of a
     // lambda passed where effects are still open is such a type.
@@ -5061,10 +5075,7 @@ pub(crate) fn note_composition(
             }
         }
     }
-    if proof {
-        cx.e.note_lint_proof_composition(lambda.span());
-    }
-    Ok(())
+    Ok(proof)
 }
 
 /// `lambda` as the method section it is, if that may be the function itself
@@ -5100,11 +5111,15 @@ fn as_section(lambda: &Expr) -> Option<Expr> {
 /// given to, `rows.map .view`, would be moved as a whole to the row around:
 /// another program to a proof than `rows.map (room => room.view)`, in which each
 /// call is moved (SW-8873).
-pub(crate) fn row_of_named_calls(cx: &Ctx, lambda: &Expr, result: &Value) -> Result<Option<Value>> {
+pub(crate) fn row_of_named_calls(
+    cx: &mut Ctx,
+    lambda: &Expr,
+    result: &Value,
+) -> Result<Option<Value>> {
     if !cx.e.lints_on() || as_section(lambda).is_none() && composition_of(lambda).is_none() {
         return Ok(None);
     }
-    crate::effects::row_to_come(cx, result)
+    Ok(crate::undo::for_a_hint(cx, |cx| crate::effects::row_to_come(cx, result))?.flatten())
 }
 
 /// Notes the abilities of the functions that `lambda` calls, with the `row` it
@@ -5116,37 +5131,46 @@ pub(crate) fn note_moved_lambda(
     parameter: &Value,
     row: &Value,
 ) -> Result<()> {
-    let snapshot = Snapshot::take(cx);
-    let left = crate::undo::LeftForRetries::note(cx);
-    let abilities = (|| -> Result<Option<Vec<usize>>> {
-        if let Some(section) = as_section(lambda) {
-            return match crate::dot::section_function_type(cx, &section, parameter)? {
-                Some(ty) => crate::effects::abilities_of_call(cx, &ty),
-                None => Ok(None),
-            };
-        }
-        let mut all = Vec::new();
-        for function in composition_of(lambda).unwrap_or_default() {
-            let (_, ty) = infer(cx, function)?;
-            match crate::effects::abilities_of_call(cx, &ty)? {
-                Some(more) => all.extend(more),
-                None => return Ok(None),
-            }
-        }
-        Ok(Some(all))
-    })();
-    snapshot.restore(cx);
-    left.put_back(cx);
+    let abilities = crate::undo::for_a_hint(cx, |cx| {
+        let snapshot = Snapshot::take(cx);
+        let abilities = abilities_of_named(cx, lambda, parameter);
+        snapshot.restore(cx);
+        abilities
+    });
     match abilities {
         // A function that performs nothing decides no row.
-        Ok(Some(abilities)) if !abilities.is_empty() => {
-            cx.e.note_lint_named_calls(lambda.span(), row, &abilities);
+        Ok(Some(Some(abilities))) if !abilities.is_empty() => {
+            cx.e.note_lint_named_calls(lambda.span(), row, Some(&abilities));
         }
+        Ok(None) => cx.e.note_lint_named_calls(lambda.span(), row, None),
         Err(e) if crate::undo::fatal(&e) => return Err(e),
         // One with no type of its own keeps the hint.
         _ => {}
     }
     Ok(())
+}
+
+/// The abilities of the functions that `lambda` calls, if all are known.
+fn abilities_of_named(
+    cx: &mut Ctx,
+    lambda: &Expr,
+    parameter: &Value,
+) -> Result<Option<Vec<usize>>> {
+    if let Some(section) = as_section(lambda) {
+        return match crate::dot::section_function_type(cx, &section, parameter)? {
+            Some(ty) => crate::effects::abilities_of_call(cx, &ty),
+            None => Ok(None),
+        };
+    }
+    let mut all = Vec::new();
+    for function in composition_of(lambda).unwrap_or_default() {
+        let (_, ty) = infer(cx, function)?;
+        match crate::effects::abilities_of_call(cx, &ty)? {
+            Some(more) => all.extend(more),
+            None => return Ok(None),
+        }
+    }
+    Ok(Some(all))
 }
 
 /// Whether `ty` is a function type whose result mentions its argument.

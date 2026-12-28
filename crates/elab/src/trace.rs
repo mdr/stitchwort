@@ -15,9 +15,9 @@
 //!
 //! What is printed is read back and written out by [`aside`], outside the
 //! steps of the check it is printed in, so that a trace doesn't make a proof
-//! run out. It can still change the count a little (0.2% more at most, and up
-//! to 5.5% fewer, in the examples measured): a value keeps what it was last unfolded to
-//! ([`stitchwort_core::value::Unfolding`]), and the trace unfolds some.
+//! run out or change which error it ends with (SW-8889). Nor does what it
+//! unfolds stay unfolded, which would make the check's own steps fewer or more
+//! ([`stitchwort_core::machine::Machine::leaving_no_unfolding`]).
 //!
 //! The unifier's trace indents by nesting: a pair's parts, and a comparison
 //! nested inside another, are one level deeper than the pair that made them.
@@ -37,7 +37,8 @@ const LINE_STEPS: u64 = 100_000_000;
 /// Runs `f`, which reads back or writes out something for a trace, outside
 /// the budget of the check it is part of. A search has a limit of its own,
 /// often of a million steps: with what the trace shows counted in it, a
-/// proof accepted without the trace could fail with it (SW-8581).
+/// proof accepted without the trace could fail with it (SW-8581). It leaves
+/// no value unfolded that wasn't.
 #[cold]
 #[inline(never)]
 pub(crate) fn aside<T>(g: &Ev, f: impl FnOnce() -> T) -> T {
@@ -45,7 +46,7 @@ pub(crate) fn aside<T>(g: &Ev, f: impl FnOnce() -> T) -> T {
         work: LINE_STEPS,
         ..stitchwort_core::Limits::default()
     };
-    g.machine.budget.unseen(limits, f)
+    (g.machine).leaving_no_unfolding(|| g.machine.budget.unseen(limits, f))
 }
 
 /// One switch: whether it is on, and the declaration filter, if it has one.

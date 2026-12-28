@@ -4101,7 +4101,8 @@ fn bare_condition_binds_proof(
         Ok(read?.unwrap_or(false))
     }
     if !lists.is_empty() {
-        return binds(cx, cond, expected);
+        let read = crate::undo::for_a_hint(cx, |cx| binds(cx, cond, expected))?;
+        return Ok(read.unwrap_or(false));
     }
     let read = crate::lint_fact_hints::apart(cx, |cx| binds(cx, cond, expected));
     Ok(read.unwrap_or(false))
