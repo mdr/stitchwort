@@ -162,10 +162,12 @@ SCRATCH is your scratch folder; write its path out in commands. Read
   whose code ends in INTERNAL, keep the whole output, the command and the
   compiler's sha256, and report it.
 - The first check in a new folder, with a new compiler or after an edit of the
-  library checks all of it: 2 to 4 minutes with nothing printed. Run it once
-  on a small file, in the background and with no time limit, before you
-  measure anything: one that is stopped keeps nothing. Or copy `.stitchwort`
-  from a folder that the same compiler has used (`/bin/cp -c -R`).
+  library checks each library file that it uses: up to 4 minutes with nothing
+  printed. To fill the folder's cache with all of them before you measure
+  anything, run `stitchwort search '"Nat.mulOne"'` there once, in the
+  background and with no time limit. `lane:ready` has done it for its compiler
+  in SCRATCH; for another folder, copy `.stitchwort` from there
+  (`/bin/cp -c -R`).
 - Don't edit the library during your own check. Try a new law in a loose file
   in SCRATCH first (its names are Main.NAME), then in a copy of the library
   (`check --std --std-dir COPY FILE`), in a file of its own: each edit of a
