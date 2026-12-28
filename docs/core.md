@@ -237,7 +237,7 @@ The third is `check::admit_trusted_unproved(name, path, ty, span)` (SW-4765), `a
 
 - **What a group may refer to** (docs/proposals/mutual-recursion.md §5.2): a signature, only final declarations; a body, final declarations and members of its own group. A reference to any other pending declaration is `E-MALFORMED`, so a cycle can't be split into two groups that each look non-recursive. Every member must be pending and listed once.
 - **Bigger groups are safe.** A group may contain definitions that don't actually call each other; calls that form no cycle add no loops to the termination check.
-- **The elaborator's groups.** Every top-level name is visible throughout its module. The elaborator collects each declaration's free references (a local variable named like a definition isn't a reference to it), splits the declarations into strongly connected components and checks them in dependency order, earliest in the source first among those ready. A component of several definitions, or of one that calls itself, is one group. Its signatures are elaborated first, and a signature that mentions a member is `E-MUTUAL-SIGNATURE`; then its bodies. A component of data types is a [data group](#groups-of-data-types); one mixing data types and definitions, or with an ability, is refused (`E-MUTUAL-KIND`).
+- **The elaborator's groups.** Every top-level name is visible throughout its module. The elaborator collects each declaration's free references (a local variable named like a definition isn't a reference to it), splits the declarations into strongly connected components and checks them in dependency order, earliest in the source first among those ready. A component of several definitions, or of one that calls itself, is one group. Its signatures are elaborated first, and a signature that mentions a member is `E-MUTUAL-SIGNATURE`; then its bodies. (A dot call's reference is a guess until types are known: where a group is refused for one, its parts without the guesses are checked in turn, `crates/elab/src/guessed_links.rs`.) A component of data types is a [data group](#groups-of-data-types); one mixing data types and definitions, or with an ability, is refused (`E-MUTUAL-KIND`).
 - **Hashes.** A group of two or more definitions is hashed as a unit: members are ordered by their *shape* (their hash with references to members replaced by one marker; ties in submission order), the group's hash covers every member's type and body in that order with references to members as their index, and each member's hash is the group's hash and its index. A single definition is hashed as before.
 
 ### Recursion on a measure (`decreasing`)
@@ -582,10 +582,12 @@ untrusted):
   (f.Request ps), ρ}`), `f.body` by cases, and the members `g ps xs = Effect.pfix
   (f.body ps) (g.request xs)`, admitted with one `define_group`. Each is an
   ordinary declaration the kernel checks as usual. A group mixing partial
-  and total members is `E-PARTIAL-MIXED`, once the links that are only
-  guesses at a dot call are left out (`crates/elab/src/guessed_links.rs`);
-  the members must share their fixed parameters and row, and calls must pass
-  the fixed parameters on (`E-PARTIAL-NONUNIFORM`). The private `Effect.Rec` is a row label only while
+  and total members is `E-PARTIAL-MIXED`; the members must share their fixed
+  parameters and row, and calls must pass the fixed parameters on
+  (`E-PARTIAL-NONUNIFORM`). A group refused so, or for what a member's body
+  does with the others, is checked again in the parts that remain when the
+  links that are only guesses at a dot call are left out
+  (`crates/elab/src/guessed_links.rs`). The private `Effect.Rec` is a row label only while
   describing; a recursive call flowing where its requests can't be answered
   is `E-PARTIAL-ESCAPE`, or `E-PARTIAL-CALLBACK` as an argument.
 - Messages show an `Effect.Delay` as a row with `Partial`: `{IO, Partial} Nat`.

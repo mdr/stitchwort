@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARTIAL-NONUNIFORM] Error: `Box.walk` and `Box.run` call each other, so they must have the same type parameters
+    ╭─[ reject/partial-dot-call-type-parameters.sw:10:5 ]
+    │
+  6 │ def Box.walk [a: Type] (box: Box) (x: a): {Partial} a := match [box] with
+    │     ────┬───  
+    │         ╰───── `Box.walk` is declared here
+    │ 
+ 10 │ def Box.run (box: Box): {Partial} Nat := match [box] with
+    │     ───┬───  
+    │        ╰───── `Box.run` is declared here
+    │ 
+    │ Note: the members of a partial recursive group share their leading type parameters: write the same ones, in the same order, for each
+────╯

@@ -1,0 +1,19 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MUTUAL-SIGNATURE] Error: `Box.sized`'s type mentions `Box.size`, which is defined together with it
+    ╭─[ reject/guess-in-signature-real.sw:11:34 ]
+    │
+  7 │ def Box.size (box: Box): Nat := match [box] with
+    │     ────┬───  
+    │         ╰───── `Box.size` is defined here
+    │ 
+ 11 │ def Box.sized (box: Box): Sized (Box.size box) := { label = "box" }
+    │                                  ────┬───  
+    │                                      ╰───── `Box.size` is used here, in `Box.sized`'s type
+    │ 
+    │ Note 1: they're checked together because `Box.size` uses `Box.sized`
+    │ 
+    │ Note 2: a definition's type can only mention definitions that are finished before it, and definitions that call each other are finished together; move what the type needs out of the cycle
+────╯

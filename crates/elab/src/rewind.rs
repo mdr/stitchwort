@@ -165,6 +165,88 @@ impl Elaborator {
     }
 }
 
+/// A point in the check of a component to go back to and check it another
+/// way ([`Elaborator::mark_within`]): a [`Mark`] without the unit's state,
+/// which nothing in the check of a component changes but for its warnings.
+pub(crate) struct WithinMark {
+    checkpoint: Checkpoint,
+    kernel: KernelMark,
+    session: crate::state::SessionMark,
+    tables: crate::state::TablesMark,
+    scope: scope::Mark,
+    caches: crate::state::CachesMark,
+    present: crate::state::PresentationMark,
+    warnings: usize,
+    library_warnings: usize,
+}
+
+impl Elaborator {
+    /// Where the elaborator is now, while a component is checked but none of
+    /// its declarations is. Ended by [`Elaborator::release_within`].
+    pub(crate) fn mark_within(&mut self) -> WithinMark {
+        let checkpoint = self.with_journal(|journal, logs| journal.checkpoint(logs));
+        WithinMark {
+            checkpoint,
+            kernel: self.kernel.mark(),
+            session: self.session.mark(),
+            tables: self.tables.mark(self.ids()),
+            scope: self.scope.mark(),
+            caches: self.caches.mark(),
+            present: self.present.mark(),
+            warnings: self.unit.warnings.len(),
+            library_warnings: self.library_warnings.len(),
+        }
+    }
+
+    /// Forgets all that was declared, named, recorded or loaded since
+    /// `mark`, as [`Elaborator::rewind`]. The running operation's budget is
+    /// kept.
+    pub(crate) fn rewind_within(&mut self, mark: &WithinMark) {
+        self.rewind_globals(&mark.kernel);
+        let Elaborator {
+            // Rewound above.
+            kernel: _,
+            tables,
+            scope,
+            attempt,
+            decl,
+            unit,
+            options: _,
+            session,
+            caches,
+            goals,
+            present,
+            library_warnings,
+        } = self;
+        let (journal, session_logs) = session.logged();
+        journal.rewind(
+            &mark.checkpoint,
+            &mut LoggedTables {
+                nav: present.logged(),
+                scope,
+                tables,
+                session: session_logs,
+            },
+        );
+        tables.rewind(&mark.tables);
+        scope.rewind(&mark.scope);
+        attempt.rewind();
+        decl.rewind();
+        session.rewind(&mark.session);
+        caches.rewind(&mark.caches, mark.kernel.defs());
+        *goals.get_mut() = Default::default();
+        present.rewind(&mark.present);
+        unit.warnings.truncate(mark.warnings);
+        library_warnings.truncate(mark.library_warnings);
+    }
+
+    /// Ends `mark`, the newest: what was done since stays.
+    pub(crate) fn release_within(&mut self, mark: WithinMark) {
+        let WithinMark { checkpoint, .. } = mark;
+        self.with_journal(|journal, logs| journal.release(checkpoint, logs));
+    }
+}
+
 /// A point to start each of many programs from, as if each had a session
 /// of its own ([`Elaborator::mark_fresh`]): a rewind [`Mark`], and the
 /// counters and logs a rewind leaves (`state::Session::fresh_mark`). For

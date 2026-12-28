@@ -1554,18 +1554,6 @@ const RUN_LOOPS: &[RunLoop] = &[
     },
 ];
 
-/// What the check of a group's bodies begins with
-/// ([`Elaborator::bodies_and_equations`]).
-pub(crate) struct BodiesStart {
-    /// The proofs are left to the proof job: each theorem is only stated.
-    deferred: bool,
-    /// What the statement is read again with if the proof fails.
-    statement_rows: Vec<effects::RowSeed>,
-    /// Where the default values' helpers begin, and how many warnings and
-    /// reported diagnostics there were before them.
-    defaults: (stitchwort_core::globals::KernelMark, usize, usize),
-}
-
 /// A generated definition ([`Elaborator::definitions_of`]).
 struct Generated<'a> {
     /// The module item it is generated for, in whose file its names are
@@ -5390,8 +5378,7 @@ impl Elaborator {
     /// the item it's about.
     /// A recursive group whose members are all `Partial` is translated
     /// instead (`partial.rs`); one mixing partial and total members is
-    /// checked in the parts it really has (`guessed_links.rs`), and refused
-    /// if one still mixes them.
+    /// refused, after which its parts may be checked (`guessed_links.rs`).
     fn group(
         &mut self,
         members: &[(usize, &Decl, &[Decl])],
@@ -5541,7 +5528,8 @@ impl Elaborator {
         // job, decided from the source before anything is elaborated
         // (`cache/deferral.rs`). A `decreasing` theorem is then declared as
         // any other: its measure is part of its proof.
-        let deferred = self.defers_proofs(members);
+        let in_parts = self.unit.module.parts.checking;
+        let deferred = !in_parts && self.defers_proofs(members);
         // Recursion on a measure (`decreasing.rs`).
         if !deferred
             && members.iter().any(|(_, s, _)| {
@@ -5695,52 +5683,32 @@ impl Elaborator {
                 }
             };
             if partial.iter().all(|p| *p) {
-                out.extend(self.partial_group(members, &ids, None));
+                out.extend(self.partial_group(members, &ids));
                 return out;
             }
             if partial.iter().any(|p| *p) {
-                out.extend(self.mixed_group(members, &ids, &partial));
+                let d = self.mixed_partial(members, &ids, &partial);
+                self.unit
+                    .module
+                    .parts
+                    .whole
+                    .set(guessed_links::Whole::Refused);
+                out.extend(Self::blame_group(members, d));
                 return out;
             }
         }
         // A proof record (`cache::proof_record`): the proofs replayed from
-        // one, or elaborated and recorded once the component is checked.
+        // one, or elaborated and recorded once the component is checked: the
+        // whole component, so not for a part of one.
         if !deferred
             && !recursive
+            && !in_parts
             && let Some(found) = self.proof_record_start(members, &ids, start, out.len())
         {
             out.extend(found);
             return out;
         }
         self.begin_proof_time(members);
-        let start = BodiesStart {
-            deferred,
-            statement_rows,
-            defaults: (defaults_start, before_defaults, reported_before_defaults),
-        };
-        self.bodies_and_equations(members, &ids, start, out, None)
-    }
-
-    /// The bodies of the definitions `members`, declared as `ids` (pending),
-    /// admitted by the kernel, and what follows for each: its equations and
-    /// what its attributes ask for. The diagnostics, after those in `out`.
-    ///
-    /// With `apart`, they are only a part of the group being checked
-    /// (`guessed_links.rs`): one that uses an unfinished definition of
-    /// another part is left pending.
-    pub(crate) fn bodies_and_equations(
-        &mut self,
-        members: &[(usize, &Decl, &[Decl])],
-        ids: &[DefId],
-        start: BodiesStart,
-        mut out: Vec<(usize, Diagnostic)>,
-        mut apart: Option<&mut guessed_links::Apart>,
-    ) -> Vec<(usize, Diagnostic)> {
-        let BodiesStart {
-            deferred,
-            statement_rows,
-            defaults: (defaults_start, before_defaults, reported_before_defaults),
-        } = start;
         let mut bodies: Vec<(DefId, Term)> = Vec::new();
         let mut helpers: Vec<(DefId, Term)> = Vec::new();
         // What may be done that the body is checked again without if it fails
@@ -5781,7 +5749,7 @@ impl Elaborator {
             self.keep_declared();
             let before = self.before_body(ways);
             let mut checked =
-                self.in_body_of(*id, ids, |e| e.lifted_body(*id, def_name, equations));
+                self.in_body_of(*id, &ids, |e| e.lifted_body(*id, def_name, equations));
             // A body that failed at a `M.cost` whose time functions aren't
             // made yet is checked again once they are (`time.rs`,
             // `make_cost_times_after_failure`), as below for a total row.
@@ -5796,7 +5764,7 @@ impl Elaborator {
                 self.clear_metas();
                 self.attempt.branch_errors.take();
                 self.attempt.take_rigid_divergence();
-                checked = self.in_body_of(*id, ids, |e| e.lifted_body(*id, def_name, equations));
+                checked = self.in_body_of(*id, &ids, |e| e.lifted_body(*id, def_name, equations));
                 if let Some(fired) = fired {
                     fired.outcome(&checked);
                 }
@@ -5847,12 +5815,6 @@ impl Elaborator {
                         // again too, as the helpers' numbers may differ.
                         let defaulted = first && self.tables.param_defaults.contains_key(id);
                         if defaulted {
-                            // The helpers of the other parts' defaults would
-                            // go too, with what is finished already.
-                            if let Some(apart) = apart {
-                                apart.give_up();
-                                return out;
-                            }
                             bodies.clear();
                             helpers.clear();
                             out.truncate(reported_before_defaults);
@@ -5862,7 +5824,7 @@ impl Elaborator {
                             self.forget_failed_run();
                             self.unit.warnings.truncate(before_defaults);
                             let total: Vec<DefId> = retyped.iter().map(|(r, _)| *r).collect();
-                            let made = self.group_defaults(members, ids, &total, &mut out);
+                            let made = self.group_defaults(members, &ids, &total, &mut out);
                             if !made.is_empty() {
                                 out.extend(made);
                                 return out;
@@ -5886,7 +5848,7 @@ impl Elaborator {
                         self.clear_metas();
                         self.attempt.branch_errors.take();
                         checked =
-                            self.in_body_of(*id, ids, |e| e.lifted_body(*id, def_name, equations));
+                            self.in_body_of(*id, &ids, |e| e.lifted_body(*id, def_name, equations));
                         fired.outcome(&checked);
                     }
                     Ok(false) => {}
@@ -5905,7 +5867,7 @@ impl Elaborator {
             // The declaration has failed for good.
             let checked = checked.or_else(|first| {
                 let attempt = |e: &mut Self| {
-                    e.in_body_of(*id, ids, |e| e.lifted_body(*id, def_name, equations))
+                    e.in_body_of(*id, &ids, |e| e.lifted_body(*id, def_name, equations))
                 };
                 match self.has_last_check(&first) {
                     true => self.checked_last(first, &before, start.clone(), attempt),
@@ -5925,12 +5887,12 @@ impl Elaborator {
             });
             let checked = checked.map_err(|first| {
                 self.said_where(first, &before, start.clone(), |e| {
-                    e.in_body_of(*id, ids, |e| e.lifted_body(*id, def_name, equations))
+                    e.in_body_of(*id, &ids, |e| e.lifted_body(*id, def_name, equations))
                 })
             });
             let checked = checked.map_err(|first| {
                 self.both_branches(first, &before, start.clone(), |e| {
-                    e.in_body_of(*id, ids, |e| e.lifted_body(*id, def_name, equations))
+                    e.in_body_of(*id, &ids, |e| e.lifted_body(*id, def_name, equations))
                 })
             });
             if let Some(again) = started_over.take() {
@@ -6040,11 +6002,6 @@ impl Elaborator {
         }
         self.unit.module.item = Some(members[0].0);
         bodies.extend(helpers);
-        if let Some(apart) = &mut apart
-            && apart.meets(bodies.iter().map(|(_, body)| body))
-        {
-            return out;
-        }
         // A group of several declarations may be joined only by a guess at
         // what a dot call means: the kernel gets the groups the checked
         // bodies really make. One declaration stays one group with its
@@ -6095,7 +6052,7 @@ impl Elaborator {
         if let Err(d) = self.bind_local_helpers() {
             out.extend(Self::blame_group(members, d));
         }
-        for (&(item, signature, _), id) in members.iter().zip(ids) {
+        for (&(item, signature, _), id) in members.iter().zip(&ids) {
             self.unit.module.item = Some(item);
             if let Err(d) = self.after_definition(signature, *id) {
                 out.push((item, d));
