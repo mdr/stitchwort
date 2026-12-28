@@ -121,6 +121,7 @@ mod lint_unused_pattern;
 mod literal_facts;
 mod local;
 mod logic;
+mod lost_names;
 pub mod main_abilities;
 pub mod marks;
 mod matching;
@@ -212,6 +213,7 @@ pub use kernel::{
 pub use library::{
     ByWord, IndexCache, IndexError, LibraryIndex, core_files_named, use_index_cache,
 };
+pub use lost_names::lost_names;
 pub mod std_dir;
 pub use equations::{is_equation_name, is_function_induct, is_generated_name};
 pub use goals::{ContextAt, EqDecider, GoalSnapshot, StepAt, StepForm};

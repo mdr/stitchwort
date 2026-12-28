@@ -3921,6 +3921,9 @@ impl Elaborator {
         if let Some(note) = other_systems_word(&name.text) {
             return d.with_note(note);
         }
+        if let Some(d) = self.lost_to_a_syntax_error(&name.text, &d) {
+            return d;
+        }
         if let Some(ours) = with_text_for_string(&name.text)
             && !name.text.contains('.')
             && (self.scope.keys()).any(|key| key.starts_with("Std.") && short(key) == ours)

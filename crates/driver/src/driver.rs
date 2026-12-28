@@ -1917,6 +1917,13 @@ impl Session {
         let (module, parse_errors) =
             parse_module_recovering(file, text, self.elab.options.limits.stack);
         stitchwort_elab::progress::note_errors(&parse_errors, |_| true);
+        let mut lost = std::collections::BTreeMap::new();
+        if !parse_errors.is_empty() {
+            let namespace = module.namespace.as_ref().map(|line| line.path.text.clone());
+            let names = stitchwort_elab::lost_names(&module, file, text);
+            lost.insert(namespace.unwrap_or_default(), names);
+        }
+        self.elab.set_lost_names(lost);
         let first_new_def = self.elab.kernel.env.defs().len();
         self.elab.set_file_mode(context);
         let mut diagnostics =

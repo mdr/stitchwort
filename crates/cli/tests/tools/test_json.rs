@@ -1420,6 +1420,9 @@ fn an_import_of_everything_brings_what_parsed() {
     assert!(!stderr.contains("W-AFTER-SYNTAX-ERROR"), "{stderr}");
     let stderr = run("everything-misspelt", "\ndef other: Nat := bellow\n");
     assert!(stderr.contains("namespaces: `B` (1)"), "{stderr}");
+    let line = "1 diagnostic in 1 namespace not shown: it uses `A`, which has a syntax error, \
+                so declarations it lost are missing";
+    assert!(stderr.contains(line), "{stderr}");
 }
 
 /// Several namespaces are tested in one process (SW-1695): `test A B`.
