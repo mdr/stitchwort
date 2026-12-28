@@ -59,6 +59,7 @@ pub mod construct_needs;
 pub mod consume;
 mod container_recursion;
 mod cost;
+mod last_check;
 pub use congruence::std_congruence_failures;
 pub use derive_index::made_with_a_type;
 mod arrow_forall;
@@ -5177,7 +5178,16 @@ impl Elaborator {
                 preadmitted.declining |= decline;
                 decline
             };
-            let before = self.decl.preadmitted.borrow().len();
+            // The proofs too where they are admitted for themselves.
+            let admitted = |e: &Self| {
+                let preadmitted = e.decl.preadmitted.borrow();
+                let proofs = match e.decl.last_check.finishes() {
+                    true => preadmitted.proofs.len(),
+                    false => 0,
+                };
+                preadmitted.len() + proofs
+            };
+            let before = admitted(self);
             // A helper the kernel refused while a variable it captures was
             // marked by a catch-all arm is lifted again with the marks kept
             // (`lift::MarkRetries`), once nothing else can be admitted.
@@ -5201,7 +5211,7 @@ impl Elaborator {
                 self.keep_declared();
             }
             match preadmitted {
-                Ok(p) if p.admitted && self.decl.preadmitted.borrow().len() > before => {}
+                Ok(p) if p.admitted && admitted(self) > before => {}
                 Err(e) if undo::fatal(&e) => return Err(e),
                 Ok(_) | Err(_) if declining(self) => {}
                 Ok(_) | Err(_) if marks(self) => {}
@@ -5834,9 +5844,13 @@ impl Elaborator {
             }
             // The declaration has failed for good.
             let checked = checked.or_else(|first| {
-                self.cases_followed(first, &before, start.clone(), |e| {
+                let attempt = |e: &mut Self| {
                     e.in_body_of(*id, &ids, |e| e.lifted_body(*id, def_name, equations))
-                })
+                };
+                match self.has_last_check(&first) {
+                    true => self.checked_last(first, &before, start.clone(), attempt),
+                    false => self.cases_followed(first, &before, start.clone(), attempt),
+                }
             });
             let checked = checked.map_err(|first| {
                 self.said_where(first, &before, start.clone(), |e| {
@@ -5948,6 +5962,7 @@ impl Elaborator {
             );
         }
         self.decl.cases_followed.no_more_looks();
+        self.decl.last_check.begin(true);
         if !deferred && bodies.len() < members.len() {
             return out;
         }

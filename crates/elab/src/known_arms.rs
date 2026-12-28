@@ -912,6 +912,8 @@ pub(crate) fn modes(cx: &Ctx) -> Option<Modes> {
         // The same all through an attempt at a body, but for the `cases` that
         // ran out: the first check of the arm has noted those in it.
         cases_followed: _,
+        // Likewise, of what is only noted.
+        last_check: _,
         // Only a message reads it.
         said_where: _,
         both_branches: _,

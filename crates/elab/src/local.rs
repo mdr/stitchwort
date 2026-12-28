@@ -810,7 +810,10 @@ impl Elaborator {
         // A lifted proof is admitted early only for a `match` that holds it
         // (in its arms, or in a proof in them): the next attempt drafts the
         // others afresh, and none inside a `match` admitted (`lift::lift_proof`).
-        let mut needed: Vec<bool> = drafts.iter().map(|d| !d.proof).collect();
+        // Or for itself, where nothing a type mentions is to be left
+        // unfinished (`last_check.rs`): the next attempt calls it.
+        let alone = self.decl.last_check.finishes();
+        let mut needed: Vec<bool> = drafts.iter().map(|d| alone || !d.proof).collect();
         let mut work: Vec<usize> = (0..drafts.len())
             .filter(|&i| candidate[i] && needed[i])
             .collect();

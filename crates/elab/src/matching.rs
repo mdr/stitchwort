@@ -6200,6 +6200,7 @@ fn check_motive(
     match cx.e.lifted_type(&draft) {
         Ok(ty) => motive_holds(cx.e, &ty, span).map(|()| false),
         Err(d) if crate::undo::fatal(&d) => Err(d),
+        Err(d) if d.kind.is_unfinished() && cx.e.decl.last_check.stops(span) => Err(d),
         Err(d) => {
             if crate::trace::match_on() {
                 crate::trace::match_line(&format!(
@@ -6257,6 +6258,8 @@ fn motive_draft(
 /// [`lift::draft_with`] reads it. `false` if it is ill-formed, or can't be
 /// built yet (an unknown is left for lifting): either way the caller falls
 /// back to the usual motive, which [`check_motive`] then checks as before.
+/// An error only where the body is checked with its `match`es finished first
+/// ([`crate::last_check`]).
 fn motive_checks_now(
     cx: &Ctx,
     base: usize,
@@ -6272,6 +6275,9 @@ fn motive_checks_now(
     let ty = match written {
         Ok(ty) => ty,
         Err(d) if crate::undo::fatal(&d) => return Err(d),
+        Err(d) if d.kind.is_unfinished() && cx.e.decl.last_check.stops(span) => {
+            return Err(d);
+        }
         Err(d) => {
             if crate::trace::match_on() {
                 crate::trace::match_line(&format!("motive can't be built: {}", d.message));
@@ -6361,10 +6367,13 @@ pub(crate) fn check_motive_when_lifted(e: &crate::Elaborator, d: &Draft) -> Resu
     };
     let ty = (e.lifted_type(&draft)).map_err(|error| lift::needed_by(error, d.span))?;
     match motive_holds(e, &ty, d.span) {
-        Err(error) if !crate::undo::fatal(&error) => match argument_note_when_lifted(e, d)? {
-            Some(note) => Err(error.with_note(note)),
-            None => Err(error),
-        },
+        Err(error) if !crate::undo::fatal(&error) => {
+            e.decl.last_check.note_refused(d.span);
+            match argument_note_when_lifted(e, d)? {
+                Some(note) => Err(error.with_note(note)),
+                None => Err(error),
+            }
+        }
         result => result,
     }
 }
