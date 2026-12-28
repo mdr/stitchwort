@@ -672,6 +672,7 @@ impl Elaborator {
         // finished except for frozen metavariables; referring to nothing
         // pending.
         let early = self.decl.preadmitted.borrow().numbered();
+        self.decl.arounds.borrow_mut().clear();
         let mut candidate = Vec::new();
         // What makes each wait: the first declaration still being checked
         // that it calls, itself or through a local definition.
@@ -710,9 +711,12 @@ impl Elaborator {
             }
             let mut waits = None;
             let mut calls = Vec::new();
-            for t in [&d.body, &d.goal] {
-                match self.zonk_keeping(t, n, &frozen) {
-                    Ok(t) => {
+            // As the helper will have them: a `let` it uses is re-created in
+            // it, so it needs what that `let`'s value calls (a lifted proof,
+            // as in `xs.getLt 0`) as much as what it calls itself.
+            match self.as_lifted(d, &frozen) {
+                Ok(terms) => {
+                    for t in &terms {
                         for (sub, _) in t.subterms() {
                             match sub {
                                 Term::Meta(m) => match index.get(m) {
@@ -730,9 +734,9 @@ impl Elaborator {
                             }
                         }
                     }
-                    Err(d) if crate::undo::fatal(&d) => return Err(d),
-                    Err(_) => ok = false,
                 }
+                Err(d) if crate::undo::fatal(&d) => return Err(d),
+                Err(_) => ok = false,
             }
             // The `match`es in the values of the `let`s in its context: its
             // terms are worked out with those `let`s (folded back into them,
@@ -764,6 +768,7 @@ impl Elaborator {
             refers.push(calls);
             in_lets.push(seen);
         }
+        self.decl.arounds.borrow_mut().clear();
         // Only with everything they call, and the definitions they're in.
         loop {
             let mut changed = false;
@@ -807,11 +812,12 @@ impl Elaborator {
                 break;
             }
         }
-        // A lifted proof is admitted early only for a `match` that holds it
-        // (in its arms, or in a proof in them): the next attempt drafts the
-        // others afresh, and none inside a `match` admitted (`lift::lift_proof`).
-        // Or for itself, where nothing a type mentions is to be left
-        // unfinished (`last_check.rs`): the next attempt calls it.
+        // A lifted proof is admitted early only for a helper that holds it
+        // (in a `match`'s arms, in a proof in them, or in the value of a
+        // `let` that the helper uses): the next attempt drafts the others
+        // afresh. Or for itself, where nothing a type mentions is to be left
+        // unfinished (`last_check.rs`). The next attempt calls one that it
+        // elaborates again (`lift::lift_proof`).
         let alone = self.decl.last_check.finishes();
         let mut needed: Vec<bool> = drafts.iter().map(|d| alone || !d.proof).collect();
         let mut work: Vec<usize> = (0..drafts.len())
