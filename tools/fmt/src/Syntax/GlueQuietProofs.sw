@@ -56,11 +56,11 @@ theorem quietUntrail ∀ (s l o t e: Bool) (quiet: quietOf s l o t e = True): qu
 
 theorem quietNotSign ∀ (l o t e: Bool): quietOf False l o t e = True := byComputing
 
-theorem quietNotOpens ∀ (s l t e: Bool): quietOf s l False t e = True := cases s, l then byComputing
+theorem quietNotOpens ∀ (s l t e: Bool): quietOf s l False t e = True := cases s, l
 
 theorem quietStarts ∀ (s o t e: Bool): quietOf s True o t e = True := match s with | False | True => byComputing
 
-theorem quietBoth ∀ (s l o: Bool): quietOf s l o True True = True := cases s, l, o then byComputing
+theorem quietBoth ∀ (s l o: Bool): quietOf s l o True True = True := cases s, l, o
 
 theorem isNoneOfSome ∀ (option: Option Comment) (none: option.isSome = False): option.isNone = True := match option with
   | None => byComputing

@@ -89,7 +89,7 @@ theorem addPieceChars ∀ (piece: Piece) (rest: List Piece):
     | Gap first, [Gap second, ..more] =>
       rewrite List.replicateAdd ' ' first second,
           List.appendAssoc (List.replicate first ' ') (List.replicate second ' ') (Parse.joinReads (pieceSteps more))
-    | _, _ => cases piece, rest then byComputing
+    | _, _ => cases piece, rest
 
 theorem pieceFoldChars ∀ (kinds: Text → Tok) (texts: List Text):
     Parse.joinReads (pieceSteps (pieceFold kinds texts)) = charsOf texts :=

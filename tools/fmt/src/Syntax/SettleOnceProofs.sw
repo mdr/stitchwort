@@ -1105,7 +1105,7 @@ theorem allTrimmed ∀ (texts: List Text)
 -- The end of the file.
 
 theorem intoTrailing ∀ (carry: Carried) (trivia: Trivia): (carry.into trivia).trailing = trivia.trailing :=
-  match trivia with | { leading, blankLines, trailing } => cases leading then byComputing
+  match trivia with | { leading, blankLines, trailing } => cases leading
 
 --| The comma carry leaves the end's trailing comment as it was: a carried comment goes in front of the own-line ones.
 theorem commasEndTrailing ∀ (done: List Leaf) (carried: Option Carried) (rest: List Leaf) (end: Trivia):

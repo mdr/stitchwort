@@ -87,7 +87,7 @@ theorem startLength ∀ (fresh: Bool) (column: Nat) (blocks: List (Option Nat)):
     (startBlocks fresh column blocks).length = blocks.length :=
   match blocks with
     | [] => byComputing
-    | [block, ..outer] => cases fresh then byComputing
+    | [block, ..outer] => cases fresh
 
 --| A step keeps `blocks.length` the bracket depth `depthPast` counts, and a comma or closer steps only where a bracket
 --| is open.

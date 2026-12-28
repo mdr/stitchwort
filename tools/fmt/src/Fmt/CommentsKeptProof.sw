@@ -374,11 +374,11 @@ theorem declsCalmKeep ∀ (decls: List Decl)
 
 theorem toppedViews ∀ (comments: Comments) (rest: List CommentView):
     unheaded (comments.topped.views ++ rest) = unheaded (comments.views ++ rest) :=
-  match comments with | { above, after, blankBefore } => cases above then byComputing
+  match comments with | { above, after, blankBefore } => cases above
 
 theorem toppedHolder ∀ (comments: Comments):
     (fixedWord "def" comments.topped).holder = (fixedWord "def" comments).holder :=
-  match comments with | { above, after, blankBefore } => cases above then byComputing
+  match comments with | { above, after, blankBefore } => cases above
 
 --| A file's words whose first word's comments are topped read as before, but the first comment's blank line above.
 theorem toppedWords ∀ (comments: Comments) (words: List Word) (end: List CommentView):

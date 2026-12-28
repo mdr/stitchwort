@@ -422,7 +422,7 @@ theorem ownClear ∀ (noted before: Bool):
      else if noted then False
      else before)
       = False :=
-  cases noted, before then byComputing
+  cases noted, before
 
 theorem ownWeaker ∀ (noted before trails: Bool)
     (held: (if (True && !noted && before && trails) then False
