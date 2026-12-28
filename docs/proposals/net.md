@@ -161,8 +161,12 @@ no `send` waits past that moment:
 - **`connect` too, but not `receive`.** A connect is `TimedOut` by the same
   moment (§10; SW-8175). A `receive` still has only its own limit: a loop
   asks `Net.askedToStop` between short ones.
-- **The scripted `Net`** isn't told `within`, so there a `send` made
-  `TooSlow` takes its own whole limit, stop or no stop.
+- **The scripted `Net`** isn't told `within`: `Net.stopCleanly` is `IO`,
+  outside it. A test says it, as `Net.Faults.stopWithin` (SW-9009), and
+  under `Net.scriptedTimed` the rule is then the one above: no `send` or
+  `connect` waits past `within` after the asking, which is at `stopAt`, or
+  when the caller of `stopAfter` connects. Without it a `send` that must
+  wait takes its own whole limit, stop or no stop.
 
 ## 4. The scripted `Net`
 
