@@ -27,7 +27,8 @@
 //! be found before what proves some theorems now (nested `match`es, say), and
 //! change their terms.
 //!
-//! **A lambda whose type was fixed later** (SW-3901, SW-3437). The arguments of a call are checked in order, so a lambda is
+//! **A lambda whose type was fixed later** (SW-3901, SW-3437, SW-3309).
+//! The arguments of a call are checked in order, so a lambda is
 //! checked before what only a later argument says of its type, or only the
 //! abilities of the place the call is in. What in it needs that waits in the
 //! queue, but not all can: a proof search in it, or a record pattern, fails. In
@@ -35,6 +36,8 @@
 //!
 //! - a lambda that failed so, or has one in it that did, waits for the arguments
 //!   after it ([`LastCheck::waits`]);
+//! - a call of a function that performs abilities, given a lambda, takes their
+//!   arguments from its place's row first ([`LastCheck::rows_first`]);
 //! - a lambda without parameter types that is applied where it is written takes
 //!   them from all its arguments ([`LastCheck::arguments_first`]).
 //!
@@ -43,7 +46,7 @@
 //! (docs/proposals/postpone-fixed-point.md, §3). None is done beside the first
 //! two notes above, whose last check is as it was without.
 //!
-//! Neither is tried again without at the place where it is
+//! None of the three is tried again without at the place where it is
 //! done, and a lambda noted is checked only once in its call. With more known,
 //! though, such a check can come to what fails twice at every level elsewhere
 //! (the lines after a `let`, say). So one made for lambdas may take
@@ -165,6 +168,12 @@ impl LastCheck {
     /// Whether a lambda that failed in place, not noted before, is to wait
     /// after all: an earlier check may have ended before it came to it.
     pub(crate) fn may_wait(&self) -> bool {
+        self.for_lambdas()
+    }
+
+    /// Whether a call takes the arguments of its abilities from the row of its
+    /// place before its own arguments are checked.
+    pub(crate) fn rows_first(&self) -> bool {
         self.for_lambdas()
     }
 

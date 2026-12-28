@@ -760,7 +760,8 @@ fn lambda_may_wait(cx: &Ctx, (dom, cod): (&Value, &Closure), later: &[Arg]) -> R
 /// Notes the lambda `value`, which failed against `dom`, before `cod` and with
 /// the arguments `later` after it, for the last check of the body
 /// ([`crate::last_check`]) if that can know more of its type: there are unknowns
-/// in it, and arguments after it that may fix them ([`lambda_may_wait`]). For any other,
+/// in it, and arguments after it that may fix them ([`lambda_may_wait`]), or a
+/// computation is what the call gives, whose place has a row. For any other,
 /// such as a wrong proof that is its call's one argument, a whole check more
 /// would come to the same. The look is no part of the check: a failure is mostly
 /// one of a try that something else saves.
@@ -769,11 +770,21 @@ fn lambda_may_wait(cx: &Ctx, (dom, cod): (&Value, &Closure), later: &[Arg]) -> R
 fn note_failed_lambda(cx: &Ctx, value: &Expr, (dom, cod): (&Value, &Closure), later: &[Arg]) {
     let budget = &cx.e.kernel.machine.budget;
     let helped: Result<bool> = budget.aside(crate::assume::side_limits(), || {
-        lambda_may_wait(cx, (dom, cod), later)
+        Ok(lambda_may_wait(cx, (dom, cod), later)?
+            || gives_computation(cx, &cod.body) && crate::interfaces::has_unsolved(cx, dom)?)
     });
     if helped.unwrap_or(false) {
         cx.e.decl.last_check.note_lambda(value.span());
     }
+}
+
+/// Whether `ty`, after its parameters, is written as a computation's type.
+fn gives_computation(cx: &Ctx, ty: &Rc<Term>) -> bool {
+    let mut ty = ty;
+    while let Term::Pi(_, _, _, cod, _) = ty.strip_loc() {
+        ty = cod;
+    }
+    effects::comp_result_term(cx, ty).is_some()
 }
 
 /// [`lambda_arg`]'s end for a lambda that failed in place with `e`, which that

@@ -1182,6 +1182,27 @@ fn agree(cx: &mut Ctx, a: &Label, b: &Label) -> Result<()> {
     Ok(())
 }
 
+/// Whether an argument of an ability in `performed` has unknowns and is made
+/// the one that `row` gives the ability, as [`agree`] makes them all in the end.
+/// `false` too if one can't be.
+pub(crate) fn arguments_from_row(cx: &mut Ctx, performed: &Row, row: &Row) -> Result<bool> {
+    let mut found = false;
+    for label in &performed.labels {
+        let Some(p) = row.position(label.ability) else {
+            continue;
+        };
+        for (own, given) in label.args.iter().zip(&row.labels[p].args) {
+            if crate::interfaces::has_unsolved(cx, own)? {
+                if !cx.unify(own, given)? {
+                    return Ok(false);
+                }
+                found = true;
+            }
+        }
+    }
+    Ok(found)
+}
+
 /// A partial group's request type, `f.Request ps`, as its parameters `ps`.
 fn show_request(cx: &Ctx, req: &Value) -> String {
     match force(&cx.g(), req.clone()) {
@@ -7894,8 +7915,19 @@ fn comp_app_at(
             // one before the arguments are checked, as a pure call's is
             // (SW-223).
             let mut given = &given[..];
-            if rest.is_empty()
-                && later.is_none()
+            let whole = rest.is_empty() && later.is_none();
+            if whole
+                && let Some(applied) = crate::check::propagate_row(
+                    cx,
+                    &(term.clone(), ty.clone()),
+                    given,
+                    expected,
+                    row,
+                )?
+            {
+                (term, ty) = applied;
+                given = &[];
+            } else if whole
                 && let Some(t) = expected
                 && let Some(applied) =
                     crate::check::propagate_comp(cx, &(term.clone(), ty.clone()), given, t)?

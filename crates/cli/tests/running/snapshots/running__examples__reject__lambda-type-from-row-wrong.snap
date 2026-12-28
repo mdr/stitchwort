@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: `Parse` is used with different arguments: `Token` and `Placed`
+   ╭─[ reject/lambda-type-from-row-wrong.sw:9:38 ]
+   │
+ 9 │ def number (): {Parse Placed} Nat := Parse.one "a number" (match some | Num n => n)
+   │                                      ──────────────────────┬──────────────────────  
+   │                                                            ╰──────────────────────── here
+───╯
