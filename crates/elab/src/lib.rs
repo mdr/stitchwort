@@ -204,6 +204,7 @@ mod signature_types;
 mod silent;
 mod size_measure;
 mod state;
+mod statement_again;
 mod subset;
 mod term_util;
 pub mod timings;
@@ -5561,6 +5562,10 @@ impl Elaborator {
         if ids.len() < members.len() {
             return out;
         }
+        // What the statement is read again with if the proof fails, which
+        // only the proof tells (`statement_again.rs`).
+        let statement_rows = self.statement_rows(members);
+        let deferred = deferred && statement_rows.is_empty();
         // `Delay` and its constants: signatures without equations in the
         // prelude, which the kernel admits as primitives.
         if let [(item, Decl::Signature { name: n, .. }, [])] = members
@@ -5858,6 +5863,17 @@ impl Elaborator {
                     false => self.cases_followed(first, &before, start.clone(), attempt),
                 }
             });
+            // Not at a type it was given for its proof, which has other rows.
+            let checked = checked.or_else(|first| {
+                if !retyped.is_empty() {
+                    return Err(first);
+                }
+                let theorem = (*id, signature, equations);
+                let rows = &statement_rows;
+                let again = self.statement_again(theorem, rows, first, &before, start.clone())?;
+                settled = Some(Ok(()));
+                Ok(again)
+            });
             let checked = checked.map_err(|first| {
                 self.said_where(first, &before, start.clone(), |e| {
                     e.in_body_of(*id, &ids, |e| e.lifted_body(*id, def_name, equations))
@@ -5873,7 +5889,7 @@ impl Elaborator {
             }
             match checked {
                 Ok((body, joined)) => {
-                    if self.decl.cases_followed.may_start_over() {
+                    if settled.is_none() && self.decl.cases_followed.may_start_over() {
                         let group: Vec<_> = std::iter::once((*id, body.clone()))
                             .chain(joined.iter().cloned())
                             .collect();

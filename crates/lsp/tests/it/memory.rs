@@ -925,6 +925,43 @@ impl Playground {
         );
         self.settle();
     }
+
+    /// What hovering over the theorem or definition `name` where `B`, whose
+    /// text is `text`, declares it shows.
+    fn hover_b(&mut self, text: &str, name: &str) -> Value {
+        let declared = format!("theorem {name} ");
+        let line = (text.lines().position(|l| l.starts_with(&declared))).unwrap();
+        let mut out = self.server.receive(
+            &json!({"jsonrpc": "2.0", "id": 2, "method": "textDocument/hover", "params": {
+                "textDocument": {"uri": "file:///memory/proj/src/B.sw"},
+                "position": {"line": line, "character": "theorem ".len()},
+            }})
+            .to_string(),
+        );
+        loop {
+            let (more_out, more) = self.server.tick();
+            out.extend(more_out);
+            if !more {
+                break;
+            }
+        }
+        let answer = (out.iter())
+            .map(|m| serde_json::from_str::<Value>(m).unwrap())
+            .find(|m| m["id"] == 2)
+            .map(|m| m["result"].clone());
+        self.record(out);
+        answer.expect("the hover is answered")
+    }
+
+    /// The codes last published for the file `name`, the lints' left out.
+    fn errors(&self, name: &str) -> Vec<&str> {
+        (self.published[&format!("file:///memory/proj/src/{name}.sw")].as_array())
+            .unwrap()
+            .iter()
+            .map(|d| d["code"].as_str().unwrap())
+            .filter(|code| code.starts_with("E-"))
+            .collect()
+    }
 }
 
 /// The playground's project namespaces are cached in memory: an edit
@@ -1010,6 +1047,113 @@ fn replay_body() {
             .iter()
             .any(|(u, e)| u.starts_with("ns.D+") && *e == Found)
     );
+}
+
+/// SW-8756: a proof may check only against its theorem's statement read again
+/// with its rows known, and what uses the theorem has it at that statement.
+/// Edits that begin to need that reading, and stop needing it, publish what a
+/// server that opens the same text publishes, for the theorem and for its
+/// user, and the theorem hovers alike.
+#[test]
+fn an_edit_that_has_a_statement_read_again_publishes_what_a_fresh_server_does() {
+    std::thread::Builder::new()
+        .stack_size(STACK)
+        .spawn(read_again_body)
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+fn read_again_body() {
+    const A: &str = "namespace A
+import Std (Clock, Effect, Fail, Nat, State, Throw)
+
+type Item (e: Effect.Effects) = { run: () → {Throw Nat, Fail | e} Nat }
+
+def item (run: () → {Throw Nat, Fail | e} Nat): Item e := { run }
+
+type Handles (e: Effect.Effects) (item: Item e) (holds: (() → {Throw Nat, Fail | e} Nat) → Prop): Prop =
+  | Given (answers: holds (() => item.run ()))
+
+theorem handles ∀ [e: Effect.Effects] [run: () → {Throw Nat, Fail | e} Nat]
+    [holds: (() → {Throw Nat, Fail | e} Nat) → Prop] (answers: holds (() => run ())):
+    Handles e (item run) holds :=
+  Handles.Given answers
+
+theorem law ∀ (item: Item e) (holds: (() → {Throw Nat, Fail | e} Nat) → Prop)
+    (each: Handles e item holds):
+    holds (() => item.run ()) :=
+  match each with | Handles.Given answers => answers
+
+def count (n: Nat): {Throw Nat, Fail, Clock, State Nat} Nat := match n with
+  | 0 => State.get ()
+  | Succ n => count n + 1
+
+type Kept (prog: () → {Throw Nat, Fail, State Nat} Nat): Prop = | Is
+";
+    const COUNTED: &str = "Kept (() => Clock.fixed now (() => count n))";
+    const RUN: &str = "Kept (() => Clock.fixed now (() => (item (() => count n)).run ()))";
+    const BY_LAW: &str = "law (item (() => count n)) \
+        (answer => Kept (() => Clock.fixed now (() => answer ()))) (handles its)";
+    let b = |premise: &str, goal: &str, proof: &str| {
+        format!(
+            "namespace B
+import Std (Clock, Instant, Nat)
+import A (Kept, count, handles, item, law)
+
+theorem stated ∀ (now: Instant) (n: Nat)
+    (its: {premise}):
+    {goal} :=
+  {proof}
+"
+        )
+    };
+    let d = format!(
+        "namespace D
+import Std (Clock, Instant, Nat)
+import A (Kept, count, item)
+import B (stated)
+
+theorem used ∀ (now: Instant) (n: Nat)
+    (its: {COUNTED}):
+    {RUN} :=
+  stated now n its
+"
+    );
+    let read_again = b(COUNTED, RUN, BY_LAW);
+    // The premise in the goal's own words: the statement as first read will do,
+    // and `D` can't give the theorem what it asks for any more.
+    let as_first_read = b(RUN, RUN, "its");
+    // Of the same statement, about another count: wrong however it is read.
+    let wrong = b(COUNTED, RUN, &BY_LAW.replace("count n", "count (n + 1)"));
+
+    let bundle = common::cached_bundle(&Options::new(STACK), STACK);
+    let open = |b: &str| {
+        let files = [("src/A.sw", A), ("src/B.sw", b), ("src/D.sw", d.as_str())];
+        Playground::open(&files, &bundle, None)
+    };
+    let mut p = open(&read_again);
+    // The codes for `B` and for `D`, after each edit.
+    let steps: [(&str, &[&str], &[&str]); 3] = [
+        (&as_first_read, &[], &["E-TYPE-MISMATCH"]),
+        // `D` is checked with the statement of the theorem that failed.
+        (&wrong, &["E-TYPE-MISMATCH"], &[]),
+        (&read_again, &[], &[]),
+    ];
+    assert_eq!((p.errors("B"), p.errors("D")), (vec![], vec![]));
+    let hover = p.hover_b(&read_again, "stated");
+    assert!(hover.to_string().contains("stated"), "{hover}");
+    for (version, (text, in_b, in_d)) in (2..).zip(steps) {
+        p.edit_b(version, text);
+        let mut fresh = open(text);
+        assert_eq!(p.published, fresh.published, "after edit {version}");
+        assert_eq!(p.errors("B"), in_b, "after edit {version}");
+        assert_eq!(p.errors("D"), in_d, "after edit {version}");
+        let shown = p.hover_b(text, "stated");
+        assert_eq!(shown, fresh.hover_b(text, "stated"), "after edit {version}");
+        // Both readings of one text print alike.
+        assert_eq!(shown == hover, text != as_first_read, "{shown}");
+    }
 }
 
 /// SW-3072: reloading a project (the page closing and opening it again) keeps
