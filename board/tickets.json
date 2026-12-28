@@ -87497,7 +87497,7 @@
     {
       "id": 8546,
       "title": "Sql.outcomeAt could handle the clock inside Sql.outcome, as outcomeFrom does the source, so laws about one handler chain by rewriting",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -87507,7 +87507,7 @@
       "epic": "microservice",
       "body": "docs/proposals/laws-across-abilities.md, section 5, end. Changes a definition the StepsWithClock proofs are about; only when a service needs it.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -87809,7 +87809,7 @@
     {
       "id": 8563,
       "title": "An add, then a taken insert, then one whose value can't be held: the library says CantHold once it knows the number, the model says Taken",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -87817,9 +87817,9 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "From SW-8540; on agreement.sw's known list. Nothing is saved either way and PostgreSQL is right: only the refusal reported differs. The lane suggests that the model follows the library, which needs a field on Sql.Add for the insert's own refusal and a weaker Sql.Add.thenRefused; look first for a way that keeps the law. Opus review.",
+      "body": "From SW-8540; on agreement.sw's known list. Nothing is saved either way and PostgreSQL is right: only the refusal reported differs. The lane suggests that the model follows the library, which needs a field on Sql.Add for the insert's own refusal and a weaker Sql.Add.thenRefused; look first for a way that keeps the law. Opus review.\n\nLane started 04:33 28 Dec with SW-8546 and SW-8927, Opus, est. 75 min",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -93940,7 +93940,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8881's lane on Overmind, 27 Dec, on sql-only-reads-writes.sw with SW-8866's compiler: E-CASES without the trace (4 of 4), E-CASES-BUDGET with it for renameReads (2 of 2), E-CASES with it for a name that doesn't exist. Perhaps a value worked out and kept, so that later work is cheaper. A text made for a message may do the same. Shows only where a proof is within about 0.2 % of a limit; see SW-8888.\n\nThe figure of 0.2 % is from runs with the trace on: it says that the proof is close to a limit, not what tips it.\n\nPerhaps the same cause as SW-8866's example: values opened for a text stay opened. Not tested.\n\nInvestigated in SW-8888's lane: the trace's text alone takes 8.64 M more steps (2.3 %) on the example; a trace that makes no text takes none. Making it from a copy of the values doesn't help (8.66 M): reading a value to copy it opens it. Should work: keep each case, and write its text once the declaration is checked. Texts of messages are made from the same values.\n\nLane started 02:47 28 Dec with SW-8891, SW-8892, SW-8910 and SW-8918, Opus, est. 75 min",
+      "body": "From SW-8881's lane on Overmind, 27 Dec, on sql-only-reads-writes.sw with SW-8866's compiler: E-CASES without the trace (4 of 4), E-CASES-BUDGET with it for renameReads (2 of 2), E-CASES with it for a name that doesn't exist. Perhaps a value worked out and kept, so that later work is cheaper. A text made for a message may do the same. Shows only where a proof is within about 0.2 % of a limit; see SW-8888.\n\nThe figure of 0.2 % is from runs with the trace on: it says that the proof is close to a limit, not what tips it.\n\nPerhaps the same cause as SW-8866's example: values opened for a text stay opened. Not tested.\n\nInvestigated in SW-8888's lane: the trace's text alone takes 8.64 M more steps (2.3 %) on the example; a trace that makes no text takes none. Making it from a copy of the values doesn't help (8.66 M): reading a value to copy it opens it. Should work: keep each case, and write its text once the declaration is checked. Texts of messages are made from the same values.\n\nLane started 02:47 28 Dec with SW-8891, SW-8892, SW-8910 and SW-8918, Opus, est. 75 min\n\n865eff1319: a trace puts back what calls had unfolded, so UNIFY and most CASES traces move no steps. Left: sql-only-reads-writes takes 378.5 M steps with the CASES trace against 369.7 M, copyKeeps 0.24 % more, REWRITE moves 3 to 8 library declarations a file. Probably printing a default dictionary runs an instance search and undoes it, which raises meta_epoch, so that every kept unfolding is made again; mend: never reuse an epoch number and restore the old one after the text (other memos are keyed by it). Stays open for that.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
       "commits": []
@@ -93972,7 +93972,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8881's lane, 27 Dec: at most 2,597, 1,144 and 407 steps in one place.",
+      "body": "From SW-8881's lane, 27 Dec: at most 2,597, 1,144 and 407 steps in one place.\n\nModel result (the whole lane, five tickets): Opus, worked, one part left; 105 min (est. 75).",
       "created": "2026-12-27",
       "updated": "2026-12-28",
       "commits": []
@@ -94302,7 +94302,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8883, 27 Dec. Same design as SW-8866's: a note made only for an error that is reported.",
+      "body": "From SW-8883, 27 Dec. Same design as SW-8866's: a note made only for an error that is reported.\n\n7cde536c07: made cheap, not deferred (an undone attempt's error can still be reported): only the variables' values are worked out. movedKeeps 1,500 M to 1,123 M steps, 191 to 127 s, same errors.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -94566,7 +94566,7 @@
     {
       "id": 8927,
       "title": "Small finds of SW-8852's lane: Sql.outcomeCalling has no help pointing to Sql.outcomeCallingNoClock (the same trap as SW-8547); L-METHOD-SECTION fires twice in Sql/Totals.sw (lines 175, 222)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
