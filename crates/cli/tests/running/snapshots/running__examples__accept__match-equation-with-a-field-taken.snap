@@ -1,0 +1,23 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-UNREACHABLE] Warning: this case can't happen
+    ╭─[ accept/match-equation-with-a-field-taken.sw:47:9 ]
+    │
+ 47 │         | _, False => arithmetic
+    │         ────────────┬───────────  
+    │                     ╰───────────── here `h` is `False = True`, which can't hold
+    │ 
+    │ Note: the arm can be deleted
+────╯
+[L-UNUSED-IMPORT] Hint: `Eq` is imported but not used
+   ╭─[ accept/match-equation-with-a-field-taken.sw:7:24 ]
+   │
+ 7 │ import Std (Bool, Nat, Eq)
+   │                        ─┬  
+   │                         ╰── nothing in this file uses `Eq`
+   │ 
+   │ Note: dot calls (`xs.toSet`), pipe sections (`|> .size`) and instances are found from types and need no import
+───╯
+try: remove the unused import

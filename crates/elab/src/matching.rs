@@ -3282,13 +3282,13 @@ fn field_to_take(t: &Term) -> Option<&Term> {
     }
 }
 
-fn has_field_to_take(t: &Term) -> bool {
+pub(crate) fn has_field_to_take(t: &Term) -> bool {
     t.subterms().any(|(t, _)| field_to_take(t).is_some())
 }
 
 /// `t`, in `cx`'s context, with each field of a record written out replaced
 /// by what the record has there.
-fn fields_taken(cx: &Ctx, t: &Term) -> Result<Term> {
+pub(crate) fn fields_taken(cx: &Ctx, t: &Term) -> Result<Term> {
     let g = cx.g();
     let depth = cx.level();
     let mut t = t.clone();
