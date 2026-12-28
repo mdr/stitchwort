@@ -1,5 +1,5 @@
 {
-  "next": 8949,
+  "next": 8951,
   "tickets": [
     {
       "id": 47,
@@ -94746,7 +94746,7 @@
     {
       "id": 8932,
       "title": "After a wrong let value the lines below aren't checked, so their mistakes go untold: the largest gap left in task wrong-arms",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94754,7 +94754,7 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8920's lane, 28 Dec: of 6,843 mistakes 917 are still untold with mistakes in conditions too; in the worst definitions read, most are behind a wrong let. The way: the last look of both_branches.rs goes on with the name's type where it is written or known, and says nothing that hangs on the value or on an unknown type. Also an if line with a wrong condition tells only the condition.\n\nLane started 05:58 28 Dec with SW-8933, Opus, est. 90 min, on SW-8920's branch",
+      "body": "From SW-8920's lane, 28 Dec: of 6,843 mistakes 917 are still untold with mistakes in conditions too; in the worst definitions read, most are behind a wrong let. The way: the last look of both_branches.rs goes on with the name's type where it is written or known, and says nothing that hangs on the value or on an unknown type. Also an if line with a wrong condition tells only the condition.\n\nLane started 05:58 28 Dec with SW-8933, Opus, est. 90 min, on SW-8920's branch\n\nIn batch 100, reviewed. Mistakes below a wrong let, an if line with a wrong condition, and in an arm compared with a wrong one's type are told: of 6,843 made-up mistakes 260 go untold, 901 before; no right line blamed; everything new runs only after a failure. My example suite: one more snapshot, a true second mistake, recorded. Model result (with 8933): Opus, worked, 142 min (est. 90).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -94762,7 +94762,7 @@
     {
       "id": 8933,
       "title": "A right guard k if k < 3 => 1 in a performing match nested in an argument is blamed: a condition after a pattern can't perform operations",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95019,6 +95019,38 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-7822, 28 Dec; a user's own type with a list as key has it with the old library too. Either keep the goal's term from before it is evaluated, or use the printing rule of E-REFL's notes (equation_decided_by in crates/core/src/pretty.rs). The same notes print y.equal y where goals print y == y. Program: docs/reviews/SW-7822-probes/auto-stuck-by-key.sw once the lane's folder is closed.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8949,
+      "title": "Lines below let (a, b) := WRONG aren't looked at: a pattern let whose value is wrong hides the mistakes after it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Left by SW-8932, 28 Dec: docs/proposals/error-retry-cost.md, section 29.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8950,
+      "title": "The arms of a match on a value whose type isn't known (its let was wrong) aren't looked at: their mistakes go untold",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Left by SW-8932, 28 Dec: docs/proposals/error-retry-cost.md, section 29.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
