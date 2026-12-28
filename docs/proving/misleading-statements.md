@@ -31,10 +31,14 @@ theorem readAgeSpec ∀ (n: Nat): Effect.Always (age => age < 150) (readAge n) :
 ```
 
 `Effect.Always P (f x)`, `(solved: f x = Ok answer)` and `(parsed: f x =
-Some y)` all say "if it answers". `audit` warns when the hypothesis forms
-never hold ("no input made the hypotheses true"); it says nothing for the
-`Effect.Always` form, or when the function answers on a few easy inputs
-only.
+Some y)` all say "if it answers". `audit` warns when no input it tried got
+an answer ("no input made the hypotheses true", "no input made `readAge n`
+give a result"). It says nothing when the function answers on a few easy
+inputs only, or when the answer depends on what an operation such as
+`IO.readLine` gives.
+
+A function that is meant always to fail has a statement that says so, and
+isn't warned about: `Effect.Always (_ => Void) (f x)`.
 
 Write the other half beside it: when it answers.
 

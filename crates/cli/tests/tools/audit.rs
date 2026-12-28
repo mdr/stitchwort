@@ -242,6 +242,46 @@ fn a_theorem_concluding_void_doesnt_warn() {
     );
 }
 
+/// SW-9028: "every result of `f x` is good", of an `f` that gave no result
+/// for any input. Each case is described in the file.
+#[test]
+fn a_spec_of_a_computation_that_gives_no_result_warns() {
+    let source = include_str!("audit/never-answers.sw");
+    let warned = |out: &str| -> Vec<String> {
+        (out.lines())
+            .filter_map(|l| l.strip_prefix("! ").map(str::to_string))
+            .collect()
+    };
+    let (code, out) = audit_file("never-answers", source, &["--verbose"]);
+    assert_eq!(code, 0, "{out}");
+    let expected = [
+        "neverSpec",
+        "eitherSpec",
+        "smallOfLarge",
+        "closedSpec",
+        "asksSpec",
+    ];
+    assert_eq!(warned(&out), expected, "{out}");
+    assert!(
+        out.contains(
+            "! neverSpec\n    warn: no input made `never text` give a result (0 of 1500 cases): \
+             if it never gives one, the theorem is vacuous\n"
+        ),
+        "{out}"
+    );
+    assert!(
+        out.contains("`closed` give a result (0 of 1 case)"),
+        "{out}"
+    );
+    assert!(out.contains("    witness: Main.rareExample\n"), "{out}");
+    // The warning fails with `--strict`, as the others do, and is what
+    // `rareSpec` gets without its witness.
+    let end = source.find("theorem rareExample").expect("the witness");
+    let (code, out) = audit_file("never-answers-strict", &source[..end], &["--strict"]);
+    assert_eq!(code, 1, "{out}");
+    assert_eq!(warned(&out).last().map(String::as_str), Some("rareSpec"));
+}
+
 #[test]
 fn json_gives_every_theorem_and_its_findings() {
     let source = format!("{CLEAN}\n{VACUOUS}\n{QUOT}");
