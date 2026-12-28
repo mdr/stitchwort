@@ -106,44 +106,44 @@ theorem framedKeysAt ∀ (low: Nat) (first: Word) (around: Around) (doc: Doc)
 
 -- Brackets.
 
-theorem anyCellsKeys ∀ (items: List Expr) (low: Nat) (bare arm before: Bool) (at: Nat)
+theorem anyCellsKeys ∀ (items: List Expr) (low: Nat) (bare: Bool) (site: Site) (before: Bool) (at: Nat)
     (within: allWithin1 items = True)
     (floor: (low <= at) = True):
-    allKeysFrom low (cells bare arm before at items) = True :=
+    allKeysFrom low (cells bare site before at items) = True :=
   match items with
     | [] => byComputing
-    | [item] => rewrite anyKeys item (firstAround bare arm before at) low (Bool.andLeft within) floor
+    | [item] => rewrite anyKeys item (firstAround bare site before at) low (Bool.andLeft within) floor
     | [item, next, ..more] =>
-      let one := anyKeys item (firstAround bare arm before at) low (Bool.andLeft within) floor
-      rewrite keysConcat low [item.el (firstAround bare arm before at), Closing ","] (rewrite one),
+      let one := anyKeys item (firstAround bare site before at) low (Bool.andLeft within) floor
+      rewrite keysConcat low [item.el (firstAround bare site before at), Closing ","] (rewrite one),
           anyCellsKeys
             [next, ..more]
             low
             False
-            arm
+            site
             item.trails
             (at + item.size)
             (Bool.andRight within)
             (keysAbove low at item.size floor)
 
-theorem anyBrokenKeys ∀ (items: List Expr) (low: Nat) (bare arm first before: Bool) (at: Nat)
+theorem anyBrokenKeys ∀ (items: List Expr) (low: Nat) (bare: Bool) (site: Site) (first before: Bool) (at: Nat)
     (within: allWithin1 items = True)
     (floor: (low <= at) = True):
-    allKeysFrom low (brokenItems bare arm first before at items) = True :=
+    allKeysFrom low (brokenItems bare site first before at items) = True :=
   match items with
     | [] => byComputing
     | [item] =>
-      let one := anyKeys item (firstAround bare arm before at) low (Bool.andLeft within) floor
+      let one := anyKeys item (firstAround bare site before at) low (Bool.andLeft within) floor
       match first with
         | True | False => rewrite one
     | [item, next, ..more] =>
-      let one := anyKeys item (firstAround bare arm before at) low (Bool.andLeft within) floor
+      let one := anyKeys item (firstAround bare site before at) low (Bool.andLeft within) floor
       let rest :=
         anyBrokenKeys
           [next, ..more]
           low
           False
-          arm
+          site
           False
           item.trails
           (at + item.size)
@@ -165,7 +165,7 @@ theorem anyContentKeys ∀ [low: Nat] (list: Bool) (open: Word) [items: List Exp
   let bare := list && items.all Expr.plainItem
   let partsList := [
     open.opening around close,
-    Nest 2 (Doc.concat (brokenItems bare around.inArm True open.trails (around.at + 1) items)),
+    Nest 2 (Doc.concat (brokenItems bare around.site True open.trails (around.at + 1) items)),
     SoftLine,
     close.leaf
       (around.next (ListOf open items False close).trailsBeforeClose ((ListOf open items False close).size - 1))
@@ -174,13 +174,13 @@ theorem anyContentKeys ∀ [low: Nat] (list: Bool) (open: Word) [items: List Exp
   let inner := keysAbove low around.at 1 floor
   let parts: allKeysFrom low partsList = True :=
     rewrite prefix,
-        keysConcat low _ (anyBrokenKeys items low bare around.inArm True open.trails (around.at + 1) within inner),
+        keysConcat low _ (anyBrokenKeys items low bare around.site True open.trails (around.at + 1) within inner),
         closer
   keysIf low _ _ _
     (keysConcat low _ (rewrite prefix, closer))
     (keysIf low _ _ _
       (keysConcat low _
-        (rewrite prefix, anyCellsKeys items low bare around.inArm open.trails (around.at + 1) within inner, closer))
+        (rewrite prefix, anyCellsKeys items low bare around.site open.trails (around.at + 1) within inner, closer))
       (keysConcat low _
         (allKeysIf low _
           (partsList ++ [BreakParent])
@@ -228,28 +228,28 @@ theorem anyLastKeys ∀ (low: Nat) (argument: Expr) (around: Around)
     | Tuple open items trailing close, within => anyHugKeys low False open items close around floor within
     | ListOf open items trailing close, within => anyHugKeys low True open items close around floor within
 
-theorem anyArgumentKeys ∀ (low: Nat) (arm: Bool) (previous: Expr) (at: Nat) (arguments: List Expr)
+theorem anyArgumentKeys ∀ (low: Nat) (site: Site) (previous: Expr) (at: Nat) (arguments: List Expr)
     (within: allWithin1 arguments = True)
     (floor: (low <= at) = True):
-    ArgKeys low (argumentDocs arm previous at arguments) :=
+    ArgKeys low (argumentDocs site previous at arguments) :=
   match arguments with
     | [] => (byComputing, byComputing, open never => cases)
     | [argument] =>
-      let (last, hug) := anyLastKeys low argument (argAround arm previous at) (Bool.andLeft within) floor
+      let (last, hug) := anyLastKeys low argument (argAround site previous at) (Bool.andLeft within) floor
       (byComputing, last, hug)
     | [argument, next, ..more] =>
       let (docs, last, hug) :=
-        anyArgumentKeys low arm argument
+        anyArgumentKeys low site argument
           (at + argument.size)
           [next, ..more]
           (Bool.andRight within)
           (keysAbove low at argument.size floor)
       let front: allKeysFrom low [
-        argument.el (argAround arm previous at),
-        ..(argumentDocs arm argument (at + argument.size) [next, ..more]).fst
+        argument.el (argAround site previous at),
+        ..(argumentDocs site argument (at + argument.size) [next, ..more]).fst
       ]
         = True :=
-        rewrite anyKeys argument (argAround arm previous at) low (Bool.andLeft within) floor, docs
+        rewrite anyKeys argument (argAround site previous at) low (Bool.andLeft within) floor, docs
       (front, last, hug)
 
 -- Chains.
@@ -336,9 +336,9 @@ theorem anyKeys ∀ (expr: Expr) (around: Around) (low: Nat)
         floor
         (anyContentKeys True open close inside floor within)
     | App head arguments, within =>
-      let argumentDocsOf := argumentDocs inside.inArm head (inside.at + head.size) arguments
+      let argumentDocsOf := argumentDocs inside.site head (inside.at + head.size) arguments
       let (docs, last, hug) :=
-        anyArgumentKeys low inside.inArm head
+        anyArgumentKeys low inside.site head
           (inside.at + head.size)
           arguments
           (Bool.andRight within)

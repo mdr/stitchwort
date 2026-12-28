@@ -31,7 +31,7 @@ theorem unledWord ∀ (word: Word) (around: Around)
     (unblank: (around.item && word.comments.blankBefore) = False):
     (!word.leadsLine around) = True :=
   match word, around with
-    | { text, comments = { above, after, blankBefore } }, { before, hoisted = h, item, at, inArm } =>
+    | { text, comments = { above, after, blankBefore } }, { before, hoisted = h, item, at, site } =>
       match h, above, hoisted, unnoted with
         | True, _, never, _ => (Bool.trueNotFalse never).impossible
         | False, [], _, _ => rewrite unblank
@@ -80,26 +80,26 @@ theorem itemLed ∀ (expr: Expr) (around: Around) (inset: Nat)
 --| first half `plain`).
 theorem itemsLed ∀ (facts: Expr → Prop) (all: List Expr → Prop)
     (split: ∀ (expr: Expr) (rest: List Expr) => all [expr, ..rest] → facts expr ∧ all rest)
-    (plain: ∀ (expr: Expr) => facts expr → PlainHangs expr) (inset: Nat) (bare arm before: Bool)
+    (plain: ∀ (expr: Expr) => facts expr → PlainHangs expr) (inset: Nat) (bare: Bool) (site: Site) (before: Bool)
     (at: Nat) (items: List Expr)
     (within: allWithin1 items = True)
     (lexical: allLexical items = True)
     (sound: allSound items = True) (held: all items):
-    ItemsHang lexKind inset bare arm before before at items :=
+    ItemsHang lexKind inset bare site before before at items :=
   match items with
     | [] => byComputing
     | [item, ..rest] =>
       let (first, others) := split item rest held
       (
         itemLed item
-          (firstAround bare arm before at)
+          (firstAround bare site before at)
           inset
           (Bool.andLeft within)
           (Bool.andLeft lexical)
           (Bool.andLeft sound)
           (plain item first)
           byComputing,
-        itemsLed facts all split plain inset False arm item.trails
+        itemsLed facts all split plain inset False site item.trails
           (at + item.size)
           rest
           (Bool.andRight within)

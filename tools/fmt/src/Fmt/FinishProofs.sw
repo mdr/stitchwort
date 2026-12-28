@@ -91,8 +91,8 @@ theorem bracketFinishes ∀ (list: Bool) (open: Word) (items: List Expr) [close:
       (close.leaf
         (around.next (ListOf open items False close).trailsBeforeClose ((ListOf open items False close).size - 1))
         around.at)
-      (cells (list && items.all Expr.plainItem) around.inArm open.trails (around.at + 1) items)
-      (brokenItems (list && items.all Expr.plainItem) around.inArm True open.trails (around.at + 1) items)
+      (cells (list && items.all Expr.plainItem) around.site open.trails (around.at + 1) items)
+      (brokenItems (list && items.all Expr.plainItem) around.site True open.trails (around.at + 1) items)
       (leafFinishes _ around.at (closerFinal close closer))
 
 --| A bracket as a call's last argument, as it stands and opened, finishes with its closer.
@@ -238,22 +238,22 @@ theorem lastArgumentFinishes ∀ (kinds: Text → Tok) (argument: Expr) (around:
 
 --| A call's last argument and its hug finish with its last token, and there is one document before it for each
 --| argument but one.
-theorem argumentsFinish ∀ (kinds: Text → Tok) (arm: Bool) (previous: Expr) (at: Nat) (arguments: List Expr)
+theorem argumentsFinish ∀ (kinds: Text → Tok) (site: Site) (previous: Expr) (at: Nat) (arguments: List Expr)
     (filled: arguments ≠ [])
     (within: allWithin1 arguments = True)
     (joinable: AllJoinable kinds arguments):
-    Finishes Final ((argumentDocs arm previous at arguments).snd.getOrElse (Nothing, None)).fst
-      ∧ HugFinishes ((argumentDocs arm previous at arguments).snd.getOrElse (Nothing, None)).snd
-      ∧ (argumentDocs arm previous at arguments).fst.length + 1 = arguments.length :=
+    Finishes Final ((argumentDocs site previous at arguments).snd.getOrElse (Nothing, None)).fst
+      ∧ HugFinishes ((argumentDocs site previous at arguments).snd.getOrElse (Nothing, None)).snd
+      ∧ (argumentDocs site previous at arguments).fst.length + 1 = arguments.length :=
   match arguments, joinable with
     | [], _ => (filled byComputing).impossible
     | [argument], (joins, _) =>
-      let place := { before = previous.trails, hoisted = False, item = False, at, inArm = arm }
+      let place := { before = previous.trails, hoisted = False, item = False, at, site }
       let (lastEnds, hugEnds) := lastArgumentFinishes kinds argument place (Bool.andLeft within) joins
       (lastEnds, hugEnds, byComputing)
     | [argument, next, ..more], (joins, rest) =>
       let (lastEnds, hugEnds, length) :=
-        argumentsFinish kinds arm argument
+        argumentsFinish kinds site argument
           (at + argument.size)
           [next, ..more]
           (List.consNotNil next more)
@@ -267,11 +267,11 @@ theorem appFinishes ∀ (kinds: Text → Tok) (head: Expr) (arguments: List Expr
     (joinable: AllJoinable kinds arguments)
     (filled: arguments ≠ []):
     Finishes Final (appDocs head arguments around).doc ∧ HugFinishes (appDocs head arguments around).hug :=
-  let results := argumentDocs around.inArm head (around.at + head.size) arguments
+  let results := argumentDocs around.site head (around.at + head.size) arguments
   let front := results.fst
   let lastDoc := (results.snd.getOrElse (Nothing, None)).fst
   let (lastEnds, hugEnds, length) :=
-    argumentsFinish kinds around.inArm head (around.at + head.size) arguments filled within joinable
+    argumentsFinish kinds around.site head (around.at + head.size) arguments filled within joinable
   let short: 1 + keptFront head arguments ≤ ([head.el around, ..front] ++ [lastDoc]).length :=
     rewrite List.lengthAppend front [lastDoc] then arithmetic [keptShort head arguments]
   rewrite appDocsIsOneFirst head arguments around then
@@ -515,7 +515,7 @@ theorem defFinishes ∀ (kinds: Text → Tok) (keyword: Comments) (name: Word) (
     (within: value.within1 = True)
     (joinable: Joinable kinds value):
     Finishes Final (plainDef keyword name colon result colonEq value) :=
-  let start: Around := { before = False, hoisted = True, item = False, at = 0, inArm = False }
+  let start: Around := { before = False, hoisted = True, item = False, at = 0, site = Site.header }
   let keywordWord := fixedWord "def" keyword
   let colonWord := fixedWord ":" colon
   let assign := fixedWord ":=" colonEq
@@ -530,7 +530,7 @@ theorem defFinishes ∀ (kinds: Text → Tok) (keyword: Comments) (name: Word) (
       || colonWord.trails
       || (result.words.reverse.drop 1 |> .any Word.trails)
       || (value.layoutBody && (lastCode headWords).trails)
-  let around := start.next assign.trails (4 + result.size)
+  let around := (start.next assign.trails (4 + result.size)).body value
   let body := bodyAfter value assign around
   defFromFinishes headerDoc
     (headerDoc.forcesBreak || inside)

@@ -131,3 +131,7 @@ test "so do an operator's last operand, a `calc` step's proof and an inner `let`
 test "after a `let`'s value that ends in a block, the `;` starts a line left of the block (SW-8958)" :=
   formats "def f (n: Nat): Nat :=\n  let y := match a with\n    | None =>\n      let z := 1\n      z\n   ; y + 1\n"
       "def f (n: Nat): Nat :=\n  let y := match a with\n      | None =>\n        let z := 1\n        z\n    ;\n  y + 1\n"
+
+test "a comment above the `[` after `repeatedly` leaves the set on one line (SW-8971)" :=
+  formats "theorem a ∀ (n: Nat): P :=\n  rewrite repeatedly\n      -- c\n      [h, k] then 0\n"
+      "theorem a ∀ (n: Nat): P :=\n  rewrite repeatedly\n      -- c\n      [h, k] then\n    0\n"

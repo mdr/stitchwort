@@ -13,6 +13,7 @@ import Std.Doc (..)
 import Std.Doc.Proofs (..)
 import Syntax (Comments, Decl, DefBody, DefKind, Expr, Header, Lexed, Note, Tok, Word, lex)
 import Fmt (
+  Site,
   Around,
   Decl.doc1,
   Decl.lexical,
@@ -757,7 +758,7 @@ theorem defFromHangs ∀ (kinds: Text → Tok) [headerDoc: Doc] (breaks: Bool)
 def FixedKinds (kinds: Text → Tok): Prop := kinds "def" = KwDef ∧ kinds ":" = Colon ∧ kinds ":=" = ColonEq
 
 --| The start of a declaration, as `defDoc` has it.
-def declStart: Around := { before = False, hoisted = True, item = False, at = 0, inArm = False }
+def declStart: Around := { before = False, hoisted = True, item = False, at = 0, site = Site.header }
 
 --| A slice 1 declaration's header with no parameters, from its parts.
 def defHeader (exportKeyword opaqueKeyword: Option Comments) (keyword: Comments) (name: Word) (colon: Comments)
@@ -797,7 +798,9 @@ type DefHangs (kinds: Text → Tok) (header: Header) (colonEq: Comments) (value:
     header.colon.after.isSome
     trails
     (startFor header.result.noted),
-  body: BodyLays kinds value (declStart.next colonEq.after.isSome (4 + header.result.size)) colonEq.after.isSome
+  body: BodyLays kinds value
+    ((declStart.next colonEq.after.isSome (4 + header.result.size)).body value)
+    colonEq.after.isSome
 }
 
 --| `def name: T := e` lays from the start of the output with the fold never broken.
@@ -813,7 +816,7 @@ theorem defDocHangs ∀ (kinds: Text → Tok) (exportKeyword opaqueKeyword: Opti
       (defHeader exportKeyword opaqueKeyword keyword name colon result decreasingClause unfoldingClause)
       colonEq
       value)
-    (unmatched: NoMatchOrLambda value (declStart.next colonEq.after.isSome (4 + result.size))):
+    (unmatched: NoMatchOrLambda value ((declStart.next colonEq.after.isSome (4 + result.size)).body value)):
     HangLays kinds
       (defDoc
         (defHeader exportKeyword opaqueKeyword keyword name colon result decreasingClause unfoldingClause)
@@ -867,7 +870,7 @@ theorem defDocHangs ∀ (kinds: Text → Tok) (exportKeyword opaqueKeyword: Opti
     Doc.concat
       ([spaced (headDocs declStart [keywordWord, name]), colonWord.leaf colonAround 2]
         ++ (if colon.after.isSome then [Nest 4 (Doc.concat [HardLine, typeDoc])] else [Doc.text " ", Nest 4 typeDoc]))
-  let bodyDocs := bodyAfter value assignWord (declStart.next colonEq.after.isSome (4 + result.size))
+  let bodyDocs := bodyAfter value assignWord ((declStart.next colonEq.after.isSome (4 + result.size)).body value)
   let lays: ∀ (breaks: Bool) => HangLays kinds
     (defFrom headerDoc breaks (assignWord.leaf assignAround (3 + result.size)) bodyDocs.fst bodyDocs.snd)
     0
@@ -875,7 +878,7 @@ theorem defDocHangs ∀ (kinds: Text → Tok) (exportKeyword opaqueKeyword: Opti
     Unbroken :=
     breaks =>
       defFromHangs kinds breaks typeTrails colonEq.after.isSome header assignLays
-        (bodyAfterHangs kinds value assignWord (declStart.next colonEq.after.isSome (4 + result.size)) (
+        (bodyAfterHangs kinds value assignWord ((declStart.next colonEq.after.isSome (4 + result.size)).body value) (
           unmatched,
           facts.body
         ))
@@ -930,7 +933,7 @@ theorem doc1Hangs ∀ (kinds: Text → Tok) (decl: Decl) (doc: Doc)
             decreasingClause,
             unfoldingClause
           } =>
-          let around := declStart.next colonEq.after.isSome (4 + result.size)
+          let around := (declStart.next colonEq.after.isSome (4 + result.size)).body value
           rewrite <- Option.someInjective shows then
             defDocHangs kinds exportKeyword opaqueKeyword keyword name colon result decreasingClause unfoldingClause
                 colonEq value fixed facts

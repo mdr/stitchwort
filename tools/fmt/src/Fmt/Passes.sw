@@ -64,9 +64,14 @@ def Word.bare (word: Word): Bool := word.comments.above.isEmpty && word.comments
 --| A group written with `(`: a theorem's explicit parameter.
 def Group.explicit (group: Group): Bool := group.kind == GroupParam && !group.implicit
 
+--| The `∀` ends the name's line, so a comment that ended it comes after the `∀`.
 def withForall (header: Header): Header := match header with
-  | { kind = DefTheorem, forallKeyword = None, params, .. } =>
-    if params.any Group.explicit then { header | forallKeyword = Some { text = "∀", comments = Comments.none } }
+  | { kind = DefTheorem, forallKeyword = None, params, name, .. } =>
+    if params.any Group.explicit then
+      { header |
+        name = { name | comments = { name.comments | after = None } },
+        forallKeyword = Some { text = "∀", comments = { Comments.none | after = name.comments.after } }
+      }
     else header
   | _ => header
 

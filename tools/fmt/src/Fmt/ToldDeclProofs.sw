@@ -511,13 +511,14 @@ theorem isSeparator ∀ (first: Bool): Is (if first then SoftLine else Line) [] 
 --| A broken bracket's lines tell its items, a bare comma after each but the last.
 --|
 --| Proof idea: Induction on the items, a separator before each.
-theorem brokenItemsShape ∀ (bare arm first before: Bool) (at: Nat) (items: List Expr) (prior: List Word)
+theorem brokenItemsShape ∀ (bare: Bool) (site: Site) (first before: Bool) (at: Nat)
+    (items: List Expr) (prior: List Word)
     (within: allWithin1 items = True)
     (sound: allSound items = True)
     (nonCloser: allNonCloser items = True)
     (each: AllElShape items)
     (homed: homedBack ((itemsWords items).reverse ++ prior) = True):
-    IsAll (brokenItems bare arm first before at items) (itemsShape (!bare) items) :=
+    IsAll (brokenItems bare site first before at items) (itemsShape (!bare) items) :=
   match items, each with
     | [], _ => isNil
     | [item], (kept, _) =>
@@ -527,7 +528,7 @@ theorem brokenItemsShape ∀ (bare arm first before: Bool) (at: Nat) (items: Lis
         (isSeparator first)
         (isLast
           (kept
-            (firstAround bare arm before at) _
+            (firstAround bare site before at) _
             (Bool.andLeft within)
             (Bool.andLeft sound)
             (Bool.andLeft nonCloser)
@@ -541,7 +542,7 @@ theorem brokenItemsShape ∀ (bare arm first before: Bool) (at: Nat) (items: Lis
           (item.shape (!bare) False)
           ([Said "," True True] ++ itemsShape True rest)
           (kept
-            (firstAround bare arm before at) _
+            (firstAround bare site before at) _
             (Bool.andLeft within)
             (Bool.andLeft sound)
             (Bool.andLeft nonCloser)
@@ -550,7 +551,7 @@ theorem brokenItemsShape ∀ (bare arm first before: Bool) (at: Nat) (items: Lis
             [Said "," True True]
             (itemsShape True rest)
             isComma
-            (brokenItemsShape False arm False item.trails
+            (brokenItemsShape False site False item.trails
               (at + item.size)
               rest
               (item.words.reverse ++ prior)
@@ -577,20 +578,20 @@ theorem joinCells ∀ (first: Bool) (items: List Expr): joinShapes (cellShapes f
 --| A filled list's cells tell its items, a bare comma after each but the last.
 --|
 --| Proof idea: Induction on the items; each cell is the item's element, and a concat with the comma but for the last.
-theorem cellsShape ∀ (bare arm before: Bool) (at: Nat) (items: List Expr) (prior: List Word)
+theorem cellsShape ∀ (bare: Bool) (site: Site) (before: Bool) (at: Nat) (items: List Expr) (prior: List Word)
     (within: allWithin1 items = True)
     (sound: allSound items = True)
     (nonCloser: allNonCloser items = True)
     (each: AllElShape items)
     (homed: homedBack ((itemsWords items).reverse ++ prior) = True):
-    IsEach (cells bare arm before at items) (cellShapes (!bare) items) :=
+    IsEach (cells bare site before at items) (cellShapes (!bare) items) :=
   match items, each with
     | [], _ => byComputing
     | [item], (kept, _) =>
       let (head, _) := itemsHomed [] homed
       (
         kept
-          (firstAround bare arm before at) _
+          (firstAround bare site before at) _
           (Bool.andLeft within)
           (Bool.andLeft sound)
           (Bool.andLeft nonCloser)
@@ -605,13 +606,13 @@ theorem cellsShape ∀ (bare arm before: Bool) (at: Nat) (items: List Expr) (pri
             (item.shape (!bare) False)
             [Said "," True True]
             (kept
-              (firstAround bare arm before at) _
+              (firstAround bare site before at) _
               (Bool.andLeft within)
               (Bool.andLeft sound)
               (Bool.andLeft nonCloser)
               head)
             (isLast isComma)),
-        cellsShape False arm item.trails
+        cellsShape False site item.trails
           (at + item.size)
           rest
           (item.words.reverse ++ prior)
@@ -724,7 +725,7 @@ theorem bracketContentShape ∀ (list: Bool) [open: Word] [items: List Expr] [cl
             (rewrite bracketReverse open items close at homed then homed)))
       (cellsShape
         (list && items.all Expr.plainItem)
-        around.inArm
+        around.site
         open.trails
         (around.at + 1) _
         ([open] ++ prior)
@@ -736,7 +737,7 @@ theorem bracketContentShape ∀ (list: Bool) [open: Word] [items: List Expr] [cl
       (joinCells (!(list && items.all Expr.plainItem)) items)
       (brokenItemsShape
         (list && items.all Expr.plainItem)
-        around.inArm
+        around.site
         True
         open.trails
         (around.at + 1) _
@@ -869,13 +870,13 @@ theorem argsShapeEq ∀ (made made': (List Doc, Option (Doc, Option Doc))) (fron
 --| A call's arguments tell their shapes, split into the documents before the last and the last.
 --|
 --| Proof idea: Induction on the arguments; each stands after the one before.
-theorem argumentDocsShape ∀ (arm: Bool) (previous: Expr) (at: Nat) (arguments: List Expr) (prior: List Word)
+theorem argumentDocsShape ∀ (site: Site) (previous: Expr) (at: Nat) (arguments: List Expr) (prior: List Word)
     (within: allWithin1 arguments = True)
     (sound: allSound arguments = True)
     (nonCloser: allNonCloser arguments = True)
     (each: AllElShape arguments)
     (homed: homedBack ((itemsWords arguments).reverse ++ prior) = True):
-    ∃ (front: List (List Told)) (last: List Told) => ArgsShape (argumentDocs arm previous at arguments) front last
+    ∃ (front: List (List Told)) (last: List Told) => ArgsShape (argumentDocs site previous at arguments) front last
       ∧ joinShapes front ++ last = argumentsShape arguments :=
   match arguments, each with
     | [], _ => ([], [], (byComputing, byComputing), byComputing)
@@ -887,7 +888,7 @@ theorem argumentDocsShape ∀ (arm: Bool) (previous: Expr) (at: Nat) (arguments:
         (
           byComputing,
           lastArgumentShape argument
-            { before = previous.trails, hoisted = False, item = False, at, inArm = arm } _
+            { before = previous.trails, hoisted = False, item = False, at, site } _
             (Bool.andLeft within)
             (Bool.andLeft sound)
             (Bool.andLeft nonCloser)
@@ -899,7 +900,7 @@ theorem argumentDocsShape ∀ (arm: Bool) (previous: Expr) (at: Nat) (arguments:
     | [argument, next, ..more], (kept, others) =>
       let (head, tail) := itemsHomed [next, ..more] homed
       let (front, last, (docsShape, lastShape), joined) :=
-        argumentDocsShape arm argument
+        argumentDocsShape site argument
           (at + argument.size)
           [next, ..more]
           (argument.words.reverse ++ prior)
@@ -911,10 +912,10 @@ theorem argumentDocsShape ∀ (arm: Bool) (previous: Expr) (at: Nat) (arguments:
       (
         [argument.shape False False, ..front],
         last,
-        (argsShapeEq _ _ _ _ (argumentDocsConsTest arm previous argument next at more) (
+        (argsShapeEq _ _ _ _ (argumentDocsConsTest site previous argument next at more) (
           (
             kept
-              { before = previous.trails, hoisted = False, item = False, at, inArm = arm } _
+              { before = previous.trails, hoisted = False, item = False, at, site } _
               (Bool.andLeft within)
               (Bool.andLeft sound)
               (Bool.andLeft nonCloser)
@@ -1124,7 +1125,7 @@ theorem appDocsShape ∀ (head: Expr) (arguments: List Expr) (around: Around) (p
         List.appendAssoc (itemsWords arguments).reverse head.words.reverse prior
   let whole := rewrite split at homed then homed
   let (front, last, (frontIs, lastIs), joined) :=
-    argumentDocsShape around.inArm head
+    argumentDocsShape around.site head
       (around.at + head.size) _
       (head.words.reverse ++ prior)
       within
@@ -1132,14 +1133,14 @@ theorem appDocsShape ∀ (head: Expr) (arguments: List Expr) (around: Around) (p
       nonCloser
       each
       whole
-  let picked := pickShape (argumentDocs around.inArm head (around.at + head.size) arguments).snd last lastIs
+  let picked := pickShape (argumentDocs around.site head (around.at + head.size) arguments).snd last lastIs
   rewrite <- joined, appDocsIsOneFirst head arguments around then
     appFromShape
       (around.at + 1)
       (1 + keptFront head arguments)
       (commentBetween head arguments)
       (commentBetween head (arguments.take (1 + keptFront head arguments - 1)))
-      ((argumentDocs around.inArm head (around.at + head.size) arguments).snd.getOrElse (Nothing, None)).snd
+      ((argumentDocs around.site head (around.at + head.size) arguments).snd.getOrElse (Nothing, None)).snd
       (head.shape around.item around.hoisted)
       last
       front
@@ -1658,7 +1659,7 @@ theorem plainDefShape ∀ (keyword: Comments) (name: Word) (colon: Comments) (re
         ++ result.shape False False
         ++ (fixedWord ":=" colonEq).shapeK False False
         ++ value.shape False False) :=
-  let start: Around := { before = False, hoisted = True, item = False, at = 0, inArm = False }
+  let start: Around := { before = False, hoisted = True, item = False, at = 0, site = Site.header }
   let colonWord := fixedWord ":" colon
   let assign := fixedWord ":=" colonEq
   let (resultHomed, valueHomed) := declHomed (fixedWord "def" keyword) name colonWord result assign value homed
@@ -1672,7 +1673,7 @@ theorem plainDefShape ∀ (keyword: Comments) (name: Word) (colon: Comments) (re
       resultHomed
   let bodyIs :=
     bodyAfterShape value assign
-      (start.next assign.trails (4 + result.size))
+      ((start.next assign.trails (4 + result.size)).body value)
       ([assign] ++ (result.words.reverse ++ [colonWord, name, fixedWord "def" keyword]))
       valueWithin
       valueSound

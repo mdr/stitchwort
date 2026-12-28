@@ -40,7 +40,7 @@ theorem wordUnled ∀ (word: Word) (around: Around)
     (single: around.item = False):
     (!word.leadsLine around) = True :=
   match word, around, unnoted with
-    | { text, comments = { above = [], after, blankBefore } }, { before, hoisted, item = False, at, inArm }, _ =>
+    | { text, comments = { above = [], after, blankBefore } }, { before, hoisted, item = False, at, site }, _ =>
       cases hoisted then byComputing
 
 --| A token whose first line writes nothing before it has no leading documents.
@@ -48,7 +48,7 @@ theorem unledLeading ∀ (word: Word) (around: Around) (key: Nat)
     (plain: (!word.leadsLine around) = True):
     word.leading around key = [] :=
   match word, around with
-    | { text, comments = { above, after, blankBefore } }, { before, hoisted, item, at, inArm } =>
+    | { text, comments = { above, after, blankBefore } }, { before, hoisted, item, at, site } =>
       match hoisted, above with
         | True, _ => byComputing
         | False, [] =>
@@ -63,7 +63,7 @@ theorem ledWord ∀ (word: Word) (around: Around)
     (single: around.item = False):
     around.hoisted = False ∧ ∃ (note: Note) => ∃ (rest: List Note) => word.comments.above = [note, ..rest] :=
   match word, around, single with
-    | { text, comments = { above, after, blankBefore } }, { before, hoisted, item = False, at, inArm }, _ =>
+    | { text, comments = { above, after, blankBefore } }, { before, hoisted, item = False, at, site }, _ =>
       match hoisted, above with
         | False, [note, ..rest] => (byComputing, note, rest, byComputing)
 
@@ -362,7 +362,7 @@ theorem unnotedUnled ∀ (word: Word) (around: Around)
     (single: around.item = False):
     word.leadsLine around = False :=
   match word, around, single with
-    | { text, comments = { above = [], after, blankBefore } }, { before, hoisted, item = False, at, inArm }, _ =>
+    | { text, comments = { above = [], after, blankBefore } }, { before, hoisted, item = False, at, site }, _ =>
       cases hoisted then byComputing
 
 --| An arrow chain's two operands and operator, its first operand's `Links` given: `->` with no comment after it,

@@ -912,10 +912,10 @@ theorem itemEnds ∀ (seen: List Word) (item: Expr) (seam: Seam)
 --|
 --| Proof idea: Induction on the items, as `Fmt.JoinProofs.brokenRestPasses`: each separator leaves the next item
 --| free, and the words seen so far end with a comment exactly when the last item does (`seenAppend`).
-theorem brokenSteps ∀ (seen: List Word) (items: List Expr) (bare arm first before: Bool) (at: Nat)
+theorem brokenSteps ∀ (seen: List Word) (items: List Expr) (bare: Bool) (site: Site) (first before: Bool) (at: Nat)
     (each: EachFree items):
     StepsAll
-      (brokenItems bare arm first before at items)
+      (brokenItems bare site first before at items)
       (Ends (trailsBack seen.reverse))
       (commaSpacing items)
       (Ends (trailsBack (seen ++ itemsWords items).reverse)) :=
@@ -926,7 +926,7 @@ theorem brokenSteps ∀ (seen: List Word) (items: List Expr) (bare arm first bef
         (if first then SoftLine else Line) _
         (Fits True Free) _
         (sepFree first (trailsBack seen.reverse))
-        (stepsTo (steps (firstAround bare arm before at)) (seam ended =>
+        (stepsTo (steps (firstAround bare site before at)) (seam ended =>
           rewrite List.appendNil item.words then itemEnds seen item seam ended))
     | [item, second, ..more], (steps, rest) =>
       stepsCons
@@ -934,21 +934,21 @@ theorem brokenSteps ∀ (seen: List Word) (items: List Expr) (bare arm first bef
         (Fits True Free) _
         (sepFree first (trailsBack seen.reverse))
         (stepsCons
-          (item.el (firstAround bare arm before at)) _ _
+          (item.el (firstAround bare site before at)) _ _
           (Ends (trailsBack (seen ++ item.words).reverse)) _
-          (stepsTo (steps (firstAround bare arm before at)) (seam ended => itemEnds seen item seam ended))
+          (stepsTo (steps (firstAround bare site before at)) (seam ended => itemEnds seen item seam ended))
           (stepsCons
             (Closing ",") _ _
             (Ends (trailsBack (seen ++ item.words).reverse)) _
             (closingCommaSteps (trailsBack (seen ++ item.words).reverse))
             (rewrite <- List.appendAssoc seen item.words (itemsWords [second, ..more]) then
-              brokenSteps (seen ++ item.words) [second, ..more] False arm False item.trails (at + item.size) rest)))
+              brokenSteps (seen ++ item.words) [second, ..more] False site False item.trails (at + item.size) rest)))
 
 --| A filled list's cells after the first.
-theorem cellsRestSteps ∀ (seen: List Word) (items: List Expr) (arm before: Bool) (at: Nat)
+theorem cellsRestSteps ∀ (seen: List Word) (items: List Expr) (site: Site) (before: Bool) (at: Nat)
     (each: EachFree items):
     SepsSteps
-      (cells False arm before at items)
+      (cells False site before at items)
       (Ends (trailsBack seen.reverse))
       (commaSpacing items)
       (Ends (trailsBack (seen ++ itemsWords items).reverse)) :=
@@ -957,20 +957,20 @@ theorem cellsRestSteps ∀ (seen: List Word) (items: List Expr) (arm before: Boo
     | [item], (steps, _) =>
       rewrite <- List.appendNil (item.spacing False) then
         sepsCons
-          (item.el (firstAround False arm before at))
+          (item.el (firstAround False site before at))
           [] _ _
           (item.spacing False)
           []
           (stepsTwo Line _
             (Fits True Free) _
             (sepFree False (trailsBack seen.reverse))
-            (stepsTo (steps (firstAround False arm before at)) (seam ended =>
+            (stepsTo (steps (firstAround False site before at)) (seam ended =>
               rewrite List.appendNil item.words then itemEnds seen item seam ended)))
           (sepsNil (seam ended => ended))
     | [item, second, ..more], (steps, rest) =>
       rewrite <- List.appendAssoc (item.spacing False) [Free] (commaSpacing [second, ..more]) then
         sepsCons
-          (Doc.concat [item.el (firstAround False arm before at), Closing ","]) _ _
+          (Doc.concat [item.el (firstAround False site before at), Closing ","]) _ _
           (Ends (trailsBack (seen ++ item.words).reverse))
           (item.spacing False ++ [Free])
           (commaSpacing [second, ..more])
@@ -979,17 +979,17 @@ theorem cellsRestSteps ∀ (seen: List Word) (items: List Expr) (arm before: Boo
             (sepFree False (trailsBack seen.reverse))
             (stepsConcat _
               (stepsTwo
-                (item.el (firstAround False arm before at)) _ _ _
-                (stepsTo (steps (firstAround False arm before at)) (seam ended => itemEnds seen item seam ended))
+                (item.el (firstAround False site before at)) _ _ _
+                (stepsTo (steps (firstAround False site before at)) (seam ended => itemEnds seen item seam ended))
                 (closingCommaSteps (trailsBack (seen ++ item.words).reverse)))))
           (rewrite <- List.appendAssoc seen item.words (itemsWords [second, ..more]) then
-            cellsRestSteps (seen ++ item.words) [second, ..more] arm item.trails (at + item.size) rest)
+            cellsRestSteps (seen ++ item.words) [second, ..more] site item.trails (at + item.size) rest)
 
 --| A filled list's cells: the first after the opener, the others each after a separator.
-theorem cellsSteps ∀ (open: Word) (item: Expr) (others: List Expr) (bare arm before: Bool) (at: Nat)
+theorem cellsSteps ∀ (open: Word) (item: Expr) (others: List Expr) (bare: Bool) (site: Site) (before: Bool) (at: Nat)
     (each: EachFree [item, ..others]):
     Steps
-      (Fill (cells bare arm before at [item, ..others]))
+      (Fill (cells bare site before at [item, ..others]))
       (Ends (trailsBack [open].reverse))
       (commaSpacing [item, ..others])
       (Ends (trailsBack ([open] ++ itemsWords [item, ..others]).reverse)) :=
@@ -1000,7 +1000,7 @@ theorem cellsSteps ∀ (open: Word) (item: Expr) (others: List Expr) (bare arm b
       rewrite <- List.appendNil (item.spacing False) then
         stepsFill _
           (stepsFrom
-            (stepsTo (steps (firstAround bare arm before at)) (seam ended =>
+            (stepsTo (steps (firstAround bare site before at)) (seam ended =>
               rewrite List.appendNil item.words then itemEnds [open] item seam ended))
             start)
           (sepsNil (seam ended => ended))
@@ -1011,12 +1011,12 @@ theorem cellsSteps ∀ (open: Word) (item: Expr) (others: List Expr) (bare arm b
           (stepsFrom
             (stepsConcat _
               (stepsTwo
-                (item.el (firstAround bare arm before at)) _ _ _
-                (stepsTo (steps (firstAround bare arm before at)) (seam ended => itemEnds [open] item seam ended))
+                (item.el (firstAround bare site before at)) _ _ _
+                (stepsTo (steps (firstAround bare site before at)) (seam ended => itemEnds [open] item seam ended))
                 (closingCommaSteps (trailsBack ([open] ++ item.words).reverse))))
             start)
           (rewrite <- List.appendAssoc [open] item.words (itemsWords [second, ..more]) then
-            cellsRestSteps ([open] ++ item.words) [second, ..more] arm item.trails (at + item.size) rest)
+            cellsRestSteps ([open] ++ item.words) [second, ..more] site item.trails (at + item.size) rest)
 
 --| A bracket's closer, after the code seen inside it: the bracket ends with a comment where the closer or that code
 --| does.
@@ -1060,7 +1060,7 @@ theorem bracketSteps ∀ (list: Bool) (open: Word) (items: List Expr) (close: Wo
           (rewrite beforeCloseIs open items close at closed then closed)))
       (seam ended => rewrite beforeCloseIs open items close then endsFits seen seam ended)
   let bare := list && items.all Expr.plainItem
-  let broken := brokenItems bare around.inArm True open.trails (around.at + 1) items
+  let broken := brokenItems bare around.site True open.trails (around.at + 1) items
   let brokenSteps': StepsAll
     [open.opening around close, Nest 2 (Doc.concat broken), SoftLine, close.leaf closeAround around.at]
     (Fits True first)
@@ -1073,7 +1073,7 @@ theorem bracketSteps ∀ (list: Bool) (open: Word) (items: List Expr) (close: Wo
         (Nest 2 (Doc.concat broken)) _ _
         (Ends seen) _
         (stepsNest 2 _
-          (stepsConcat _ (brokenSteps [open] items bare around.inArm True open.trails (around.at + 1) each)))
+          (stepsConcat _ (brokenSteps [open] items bare around.site True open.trails (around.at + 1) each)))
         (stepsTwo SoftLine _
           (Ends seen) _
           (stepsSoft _ _ (seam ended => endsQuiet seen seam ended) (seam ended => ended) byComputing)
@@ -1090,20 +1090,20 @@ theorem bracketSteps ∀ (list: Bool) (open: Word) (items: List Expr) (close: Wo
             stepsConcat
               [
                 open.opening around close,
-                Nest 2 (Fill (cells bare around.inArm open.trails (around.at + 1) [item, ..others])),
+                Nest 2 (Fill (cells bare around.site open.trails (around.at + 1) [item, ..others])),
                 close.leaf closeAround around.at
               ]
               (stepsCons
                 (open.opening around close)
                 [
-                  Nest 2 (Fill (cells bare around.inArm open.trails (around.at + 1) [item, ..others])),
+                  Nest 2 (Fill (cells bare around.site open.trails (around.at + 1) [item, ..others])),
                   close.leaf closeAround around.at
                 ] _ _ _
                 prefixSteps
                 (stepsTwo
-                  (Nest 2 (Fill (cells bare around.inArm open.trails (around.at + 1) [item, ..others]))) _
+                  (Nest 2 (Fill (cells bare around.site open.trails (around.at + 1) [item, ..others]))) _
                   (Ends seen) _
-                  (stepsNest 2 _ (cellsSteps open item others bare around.inArm open.trails (around.at + 1) each))
+                  (stepsNest 2 _ (cellsSteps open item others bare around.site open.trails (around.at + 1) each))
                   closerSteps))
           | False =>
             match holds: whole.holdsTrailingComment with
@@ -1289,7 +1289,7 @@ theorem lastArgumentSteps ∀ (argument: Expr) (place: Around)
 --| Proof idea: induction on the arguments, as `Fmt.JoinProofs.argumentsSeq`, the words seen so far growing by each
 --| argument's; each from `argumentSteps`, the last from `lastArgumentSteps`.
 @[allow "conjunction-record"] -- a record would change the statement's type
-theorem argumentsSteps ∀ (arm: Bool) (previous: Expr) (at: Nat) (arguments: List Expr) (seen: List Word)
+theorem argumentsSteps ∀ (site: Site) (previous: Expr) (at: Nat) (arguments: List Expr) (seen: List Word)
     (pre: Seam → Prop) (doc: Doc) (spacing: List Spacing)
     (filled: arguments ≠ [])
     (within: allWithin1 arguments = True)
@@ -1303,20 +1303,20 @@ theorem argumentsSteps ∀ (arm: Bool) (previous: Expr) (at: Nat) (arguments: Li
       (Ends (trailsBack (seen ++ itemsWords arguments).reverse))
       doc
       spacing
-      ((argumentDocs arm previous at arguments).fst
-        ++ [((argumentDocs arm previous at arguments).snd.getOrElse (Nothing, None)).fst])
+      ((argumentDocs site previous at arguments).fst
+        ++ [((argumentDocs site previous at arguments).snd.getOrElse (Nothing, None)).fst])
       (initSpacings arguments ++ [lastSpacing arguments])
-      ∧ SeqFrom pre (Ends True) doc spacing (argumentDocs arm previous at arguments).fst (initSpacings arguments)
+      ∧ SeqFrom pre (Ends True) doc spacing (argumentDocs site previous at arguments).fst (initSpacings arguments)
       ∧ HugSteps
-        ((argumentDocs arm previous at arguments).snd.getOrElse (Nothing, None)).snd
+        ((argumentDocs site previous at arguments).snd.getOrElse (Nothing, None)).snd
         (Gapped True)
         (lastSpacing arguments)
         (Ends (trailsBack (seen ++ itemsWords arguments).reverse))
-      ∧ (argumentDocs arm previous at arguments).fst.length + 1 = arguments.length :=
+      ∧ (argumentDocs site previous at arguments).fst.length + 1 = arguments.length :=
   match arguments, joinable, each with
     | [], _, _ => (filled byComputing).impossible
     | [argument], (joins, _), (steps, _) =>
-      let place: Around := { before = previous.trails, hoisted = False, item = False, at, inArm = arm }
+      let place: Around := { before = previous.trails, hoisted = False, item = False, at, site }
       let (last, hug) :=
         lastArgumentSteps argument place
           (Bool.andLeft within)
@@ -1330,7 +1330,7 @@ theorem argumentsSteps ∀ (arm: Bool) (previous: Expr) (at: Nat) (arguments: Li
         seam ended => rewrite List.appendNil argument.words then itemEnds seen argument seam ended
       ((first, stepsTo last ends), first, hugTo (lastArgument argument place).snd _ _ _ _ hug ends, byComputing)
     | [argument, next, ..more], (joins, rest), (steps, others) =>
-      let place: Around := { before = previous.trails, hoisted = False, item = False, at, inArm = arm }
+      let place: Around := { before = previous.trails, hoisted = False, item = False, at, site }
       let element: Steps (argument.el place) (Gapped True) (argument.spacing True) (Ends True) :=
         stepsTo
           (argumentSteps argument place
@@ -1342,7 +1342,7 @@ theorem argumentsSteps ∀ (arm: Bool) (previous: Expr) (at: Nat) (arguments: Li
             steps)
           (seam ended => endsWeaker argument.trails True (_ => byComputing) seam ended)
       let (seq, frontSeq, hugs, length) :=
-        argumentsSteps arm argument
+        argumentsSteps site argument
           (at + argument.size)
           [next, ..more]
           (seen ++ argument.words)
@@ -1417,11 +1417,11 @@ theorem appSteps ∀ (head: Expr) (arguments: List Expr) (around: Around) (first
         (never => (Bool.falseNotTrue never).impossible)
         headLoose)
       (seam ended => endsWeaker head.trails True (_ => byComputing) seam ended)
-  let results := argumentDocs inside.inArm head (inside.at + head.size) arguments
+  let results := argumentDocs inside.site head (inside.at + head.size) arguments
   let front := results.fst
   let lastDoc := (results.snd.getOrElse (Nothing, None)).fst
   let (seq, frontSeq, hugs, length) :=
-    argumentsSteps inside.inArm head
+    argumentsSteps inside.site head
       (inside.at + head.size)
       arguments
       head.words
@@ -1760,9 +1760,9 @@ theorem callHugSteps ∀ (value: Expr) (inside: Around)
             (never => (Bool.falseNotTrue never).impossible)
             (Inl byComputing))
           (seam ended => endsWeaker head.trails True (_ => byComputing) seam ended)
-      let results := argumentDocs inside.inArm head (inside.at + head.size) arguments
+      let results := argumentDocs inside.site head (inside.at + head.size) arguments
       let (_, frontSeq, hugs, _) :=
-        argumentsSteps inside.inArm head
+        argumentsSteps inside.site head
           (inside.at + head.size)
           arguments
           head.words
