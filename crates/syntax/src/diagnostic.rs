@@ -323,11 +323,18 @@ pub struct Detail {
     /// only keeps an arm that may be right from being reported beside an error
     /// that ended the check.
     pub awaits_run: bool,
+    /// As [`Self::awaits_run`], set where that would change what is tried
+    /// next: on an error that may be only that code was tried in the empty
+    /// row, or as written. It decides only what is told.
+    pub told_if_run: bool,
     /// Set on an error that was found not to be one of the program's, or may
-    /// not be. The next try is chosen by it as by any other, but it isn't
-    /// told: of those beside it, if there are any, the first is reported in
-    /// its place.
+    /// not be. It isn't told: of those beside it, if there are any, the first
+    /// is reported in its place. The next try is chosen by it as by any other,
+    /// unless it is [`Self::unnoted`] too.
     pub untold: bool,
+    /// Set on an error that is there only to be told: which try is next, and
+    /// which of two tries' errors is handed on, is decided without it.
+    pub unnoted: bool,
     /// Set where a function's parameters have no type written, and nothing
     /// said one yet: what comes before it, once right, may.
     pub parameters_unknown: bool,
@@ -794,7 +801,8 @@ impl Diagnostic {
 
     /// Adds the errors of other arms found with this one ([`Detail::beside`]),
     /// and those beside them. Each is there once, however many of the tries
-    /// around an arm noted it: twice at each level would be 2^levels.
+    /// around an arm noted it: twice at each level would be 2^levels. It is
+    /// told, or chosen by, if one of them was.
     pub fn with_beside(mut self, others: Vec<Diagnostic>) -> Self {
         if others.is_empty() {
             return self;
@@ -807,14 +815,23 @@ impl Diagnostic {
         }
         for mut other in others {
             let more = other.take_beside();
-            for e in (std::iter::once(other).chain(more)).filter(|e| !e.is_untold()) {
+            for mut e in (std::iter::once(other).chain(more)).filter(|e| !e.is_dropped()) {
                 let same = there.entry(place(&e)).or_default();
                 let is_e = |b: &Diagnostic| {
                     (b.primary_span(), b.code, &b.message) == (e.primary_span(), e.code, &e.message)
                 };
-                if !same.iter().any(|&i| is_e(&beside[i])) {
+                let Some(&i) = same.iter().find(|&&i| is_e(&beside[i])) else {
                     same.push(beside.len());
                     beside.push(e);
+                    continue;
+                };
+                let there = &mut beside[i];
+                let untold = there.is_untold() && e.is_untold();
+                if there.is_unnoted() && !e.is_unnoted() {
+                    std::mem::swap(there, &mut e);
+                }
+                if there.is_untold() != untold {
+                    there.detail_mut().untold = untold;
                 }
             }
         }
@@ -827,6 +844,52 @@ impl Diagnostic {
             detail.beside.retain(kept);
         }
         self
+    }
+
+    /// [`Self::with_beside`], only to be told ([`Detail::unnoted`]).
+    pub fn with_told(self, mut others: Vec<Diagnostic>) -> Self {
+        for e in &mut others {
+            e.detail_mut().unnoted = true;
+            for more in e.beside_mut() {
+                more.detail_mut().unnoted = true;
+            }
+        }
+        self.with_beside(others)
+    }
+
+    /// [`Self::keep_beside`], where which are `noted`, for choosing what is
+    /// tried, and which are `told` differ.
+    pub fn keep_beside_for(
+        mut self,
+        noted: impl Fn(&Diagnostic) -> bool,
+        told: impl Fn(&Diagnostic) -> bool,
+    ) -> Self {
+        if let Some(detail) = &mut self.detail {
+            detail.beside.retain_mut(|e| {
+                let (noted, told) = (noted(e), told(e));
+                e.keep_for(noted, told);
+                !e.is_dropped()
+            });
+        }
+        self
+    }
+
+    /// Has this error no longer `noted`, for choosing what is tried, or no
+    /// longer `told`.
+    pub fn keep_for(&mut self, noted: bool, told: bool) {
+        if !noted {
+            self.detail_mut().unnoted = true;
+        }
+        if !told {
+            self.detail_mut().untold = true;
+        }
+    }
+
+    /// [`Self::take_beside`], those that are to be told.
+    pub fn take_told_beside(&mut self) -> Vec<Diagnostic> {
+        let mut taken = self.take_beside();
+        taken.retain(|e| !e.is_untold());
+        taken
     }
 
     /// Takes the errors beside this one, in the source's order.
@@ -900,10 +963,33 @@ impl Diagnostic {
         self
     }
 
-    /// Whether this error is noted only for what is tried next
-    /// ([`Detail::untold`]).
+    /// Whether a run might have mended this error, for whether it is told:
+    /// wider than [`Self::awaits_run`], by which the next try is chosen
+    /// ([`Detail::told_if_run`]).
+    pub fn told_if_run(&self) -> bool {
+        self.awaits_run() || self.detail.as_ref().is_some_and(|d| d.told_if_run)
+    }
+
+    /// Marks this error as one that a run might mend, only for whether it is
+    /// told ([`Detail::told_if_run`]).
+    pub fn with_told_if_run(mut self) -> Self {
+        self.detail_mut().told_if_run = true;
+        self
+    }
+
+    /// Whether this error isn't one to tell ([`Detail::untold`]).
     pub fn is_untold(&self) -> bool {
         self.detail.as_ref().is_some_and(|d| d.untold)
+    }
+
+    /// Whether nothing is chosen by this error ([`Detail::unnoted`]).
+    pub fn is_unnoted(&self) -> bool {
+        self.detail.as_ref().is_some_and(|d| d.unnoted)
+    }
+
+    /// Whether it is neither told nor chosen by.
+    pub fn is_dropped(&self) -> bool {
+        self.is_untold() && self.is_unnoted()
     }
 
     /// Has it not told ([`Detail::untold`]).

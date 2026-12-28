@@ -201,7 +201,7 @@ fn note(cx: &Ctx, e: &Diagnostic, failed: Vec<Span>, unchecked: Vec<Span>) {
     let new = Left {
         failed,
         unchecked,
-        awaits_run: e.awaits_run(),
+        awaits_run: e.told_if_run(),
     };
     let mut left = cx.e.decl.both_branches.left.borrow_mut();
     if !left.contains(&new) {
@@ -313,7 +313,7 @@ pub(crate) fn behind_test(
             true => e.is_certain(),
             // Where the test's own error ends the search, nothing in the
             // branches has been run.
-            false => !e.awaits_run() && !crate::check::wants_test_fact(e),
+            false => !e.told_if_run() && !crate::check::wants_test_fact(e),
         };
         let noted = cx.e.attempt.branch_errors.borrow().len();
         let mark = cx.mark();
@@ -328,7 +328,7 @@ pub(crate) fn behind_test(
         found.extend(errors.split_off(noted));
         let beside: Vec<Diagnostic> = found.iter_mut().flat_map(|e| e.take_beside()).collect();
         found.extend(beside);
-        found.retain(told);
+        found.retain(|e| !e.is_untold() && told(e));
         match undo::first_failed(found) {
             Some((first, others)) => {
                 errors.extend(others);
@@ -467,7 +467,7 @@ impl Elaborator {
                 let mut found = e.attempt.branch_errors.take();
                 found.push(second);
                 let beside: Vec<Diagnostic> = (found.iter_mut())
-                    .flat_map(Diagnostic::take_beside)
+                    .flat_map(Diagnostic::take_told_beside)
                     .collect();
                 found.extend(beside);
                 // A `?` in such a branch.
@@ -484,7 +484,7 @@ impl Elaborator {
             |e: &Diagnostic, code: &[Span]| e.primary_span().is_some_and(|at| within(code, at));
         let mut found: Vec<Diagnostic> = (found.into_iter())
             .filter(|e| !undo::stops_arms(e) && e.kind != Kind::OpenGoal && !e.is_untold())
-            .filter(|e| !(ended && e.awaits_run()))
+            .filter(|e| !(ended && e.told_if_run()))
             .collect();
         // Of an argument whose type is known now, the mistakes are those of
         // this check, if it found any, but where it didn't look.
@@ -497,7 +497,7 @@ impl Elaborator {
             return first.with_beside(found);
         }
         let mut others = self.attempt.branch_errors.borrow_mut();
-        crate::further::drop_errors(&mut others, replaced);
+        crate::further::drop_errors(&mut others, replaced, replaced);
         let mut first = first.keep_beside(|e| !replaced(e));
         if replaced(&first) {
             first.mark_untold();

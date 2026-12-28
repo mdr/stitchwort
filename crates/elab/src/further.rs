@@ -359,20 +359,44 @@ fn all_errors(e: Option<&Diagnostic>, others: &[Diagnostic]) -> Option<Vec<Diagn
     let e = e.filter(|e| !undo::stops_arms(e))?;
     let all = std::iter::once(e).chain(others);
     let all = all.flat_map(|e| std::iter::once(e).chain(e.beside()));
-    Some(all.filter(|e| !e.is_untold()).cloned().collect())
+    Some(all.filter(|e| !e.is_dropped()).cloned().collect())
 }
 
-/// Has those of the noted `errors` not told that are to be `dropped`, and
-/// drops those beside them.
-pub(crate) fn drop_errors(errors: &mut [Diagnostic], dropped: impl Fn(&Diagnostic) -> bool) {
+/// Leaves out those of the noted `errors`, and of those beside them, that are
+/// to be `dropped` from what decides the next try, and those `untold` from what
+/// is told. The next try is still chosen by the kinds of all of `errors`.
+pub(crate) fn drop_errors(
+    errors: &mut [Diagnostic],
+    dropped: impl Fn(&Diagnostic) -> bool,
+    untold: impl Fn(&Diagnostic) -> bool,
+) {
     for e in errors {
-        if dropped(e) {
-            e.mark_untold();
-        }
+        e.keep_for(!dropped(e), !untold(e));
         if !e.beside().is_empty() {
-            *e = e.clone().keep_beside(|other| !dropped(other));
+            *e = (e.clone()).keep_beside_for(|other| !dropped(other), |other| !untold(other));
         }
     }
+}
+
+/// Has `e` and `branches`, the errors of a try, stay what the next one is
+/// chosen by, and those of a try after it, `found`, told in their place.
+#[cold]
+pub(crate) fn told_instead(
+    e: Diagnostic,
+    branches: &mut [Diagnostic],
+    found: Vec<Diagnostic>,
+) -> Diagnostic {
+    if !(found
+        .iter()
+        .flat_map(|e| std::iter::once(e).chain(e.beside())))
+    .any(|e| !e.is_untold())
+    {
+        return e;
+    }
+    drop_errors(branches, |_| false, |_| true);
+    let mut e = e.keep_beside_for(|_| true, |_| false).with_told(found);
+    e.mark_untold();
+    e
 }
 
 /// What there was before a check, to go back to before another.
@@ -500,14 +524,22 @@ impl Elaborator {
             if !past.is_empty() {
                 e.mark_untold();
             }
-            *e = undo::past_beside(e.clone(), found.iter()).with_beside(past);
+            *e = undo::past_beside(e.clone(), found.iter()).with_told(past);
         }
+        let all_found = mended.as_ref();
         let mended = |first: &Diagnostic| {
-            (mended.as_ref())
+            all_found
                 .is_some_and(|second| first.awaits_run() && !undo::found_too(first, second.iter()))
         };
+        let untold = |first: &Diagnostic| {
+            all_found
+                .is_some_and(|second| first.told_if_run() && !undo::told_too(first, second.iter()))
+        };
         let ran = ran || (second.as_ref()).is_err() && mended(&e);
-        drop_errors(&mut aside.branches, mended);
+        // The error that goes on decides what is tried next: only its words
+        // are the second's where only the telling has it mended.
+        let instead = untold(&e).then(|| found.to_vec());
+        drop_errors(&mut aside.branches, mended, untold);
         // An undecided one is made again in full, both checks.
         if second.is_ok() || ended || elsewhere || clearer || ran || self.failed_part_undecided() {
             // Where the tactics that failed have their proofs now, the first
@@ -529,7 +561,7 @@ impl Elaborator {
                 let others = others.get(before.branch_errors..).unwrap_or_default();
                 undo::wrong_too(e, &again.with_beside(others.to_vec()))
             }
-            _ => e.keep_beside(|other| !other.awaits_run()),
+            _ => e.keep_beside_for(|other| !other.awaits_run(), |other| !other.told_if_run()),
         };
         // Only the words: what comes next goes by the first's kind and arms.
         if let Some(mut said) = said {
@@ -537,7 +569,11 @@ impl Elaborator {
             e = said.with_kind(e.kind).with_beside(e.take_beside());
         }
         if ran_out.is_some() {
-            drop_errors(&mut aside.branches, Diagnostic::awaits_run);
+            let branches = &mut aside.branches;
+            drop_errors(branches, Diagnostic::awaits_run, Diagnostic::told_if_run);
+        }
+        if let Some(found) = instead {
+            e = told_instead(e, &mut aside.branches, found);
         }
         self.put_back(&before, aside);
         if e.kind == Kind::Resource(Limit::Depth) {
@@ -550,19 +586,21 @@ impl Elaborator {
     /// the errors of other arms that a second might have mended.
     #[cold]
     fn without_what_it_may_mend(&self, before: &Before, e: Diagnostic) -> Diagnostic {
-        let stands = |other: &Diagnostic| {
-            other.is_certain() || !other.awaits_run() && !self.decl.further.may_mend(other)
+        let stands = |other: &Diagnostic, awaits_run: bool| {
+            other.is_certain() || !awaits_run && !self.decl.further.may_mend(other)
         };
+        let noted = |other: &Diagnostic| stands(other, other.awaits_run());
+        let told = |other: &Diagnostic| stands(other, other.told_if_run());
         let mut others = self.attempt.branch_errors.borrow_mut();
         let own = others.get_mut(before.branch_errors..).unwrap_or_default();
         self.decl.both_branches.not_run(
             (own.iter()
                 .flat_map(|other| std::iter::once(other).chain(other.beside())))
             .chain(e.beside())
-            .filter(|other| !stands(other)),
+            .filter(|other| !told(other)),
         );
-        drop_errors(own, |other| !stands(other));
-        e.keep_beside(stands)
+        drop_errors(own, |other| !noted(other), |other| !told(other));
+        e.keep_beside_for(noted, told)
     }
 
     pub(crate) fn before_check(&self) -> Before {

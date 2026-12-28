@@ -1771,12 +1771,21 @@ marked `Detail::untold` if the run didn't find it. Seed 104989.
 any call that performs is refused. An error that no run avoids (section 20) then ends it with no run, and
 those refusals were told beside it, though the function's type allows the ability. `Ctx::row_around`
 is the row of the computation around, with what a `handle` adds, and an ability refused elsewhere is marked
-`Detail::awaits_run` if that row allows it. In a function that may not perform it, nothing is marked: the
+`Detail::told_if_run` if that row allows it. In a function that may not perform it, nothing is marked: the
 refusal is right there, and told. Seed 100613.
 
 **A `match` on a computation.** "These patterns match a `Nat`, but the argument has type `{Ask} Nat`" is at
 the whole `match`, so a mistake that the run found in one of its arms counted as the same one. Now what was
 found inside is told in its place (`undo::found_past`), unless the run refused something there too.
+
+**What decides and what is told are kept apart.** Which of two checks' errors is handed on, and by its kind
+which try comes next, goes by the errors a try found and by which of them a run might mend. A test shows
+that this matters: it is checked as one that may fail only if its error is about an ability. With the marks
+above counting for that, the second check's mismatch was handed on in place of the first's ability, and a
+test that is right was refused (`test-may-fail-after-a-computed-call.sw`; section 26's SW-8924 did it).
+So an error carries two marks: `Detail::untold` if it only decides, `Detail::unnoted` if it is only told.
+What decides reads `Diagnostic::awaits_run` and `undo::found_too`; what is told, `told_if_run` and
+`told_too`. A unit test of `undo.rs` has the one side unchanged by the other.
 
 **The first arm of an argument** (seed 111713). In `f (match n with …)` with an arm that performs, the
 `match` is run before the call, with nothing expected of it, and has the type its first arm gives. If that

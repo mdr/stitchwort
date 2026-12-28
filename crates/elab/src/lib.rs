@@ -2906,9 +2906,13 @@ impl Elaborator {
                     fallible = true;
                 }
                 Err(d) if fallible && d.kind == Kind::Ability => {
-                    return Err(effects::not_allowed_in_test(d));
+                    let d = retries::told_alone(d);
+                    return Err(match d.kind {
+                        Kind::Ability => effects::not_allowed_in_test(d),
+                        _ => d,
+                    });
                 }
-                result => break result?,
+                result => break result.map_err(retries::told_alone)?,
             }
         };
         *self.decl.sides_capture.borrow_mut() = SidesCapture::default();
@@ -5295,7 +5299,7 @@ impl Elaborator {
             return Vec::new();
         };
         let instead: Vec<Diagnostic> = (branches.iter_mut().filter(|e| e.is_untold()))
-            .flat_map(Diagnostic::take_beside)
+            .flat_map(Diagnostic::take_told_beside)
             .collect();
         branches.retain(|e| !e.is_untold());
         branches.extend(instead);
@@ -5897,13 +5901,13 @@ impl Elaborator {
                     let start = out.len();
                     let mut others = self.attempt.branch_errors.take();
                     let mut beside = retries::take_beside(&mut d);
-                    beside.extend(others.iter_mut().flat_map(Diagnostic::take_beside));
+                    beside.extend(others.iter_mut().flat_map(Diagnostic::take_told_beside));
                     others.retain(|e| !e.is_untold());
                     if d.is_certain() {
                         // It ended the check before anything was run, so an
                         // arm that fails for want of that may be right.
-                        others.retain(|e| !e.awaits_run());
-                        beside.retain(|e| !e.awaits_run());
+                        others.retain(|e| !e.told_if_run());
+                        beside.retain(|e| !e.told_if_run());
                     }
                     let told: Vec<&Diagnostic> = others.iter().chain(retries::told(&d)).collect();
                     let beside = (self.decl.said_where).without_follow_ups(&told, beside);

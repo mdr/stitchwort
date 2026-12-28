@@ -145,7 +145,7 @@ pub struct Label {
 ///
 /// Code that may turn out to perform nothing is tried in the empty row first,
 /// where each operation in it is refused. Such an error waits for the run
-/// ([`Diagnostic::with_awaits_run`]) if the row around allows the operation,
+/// ([`Diagnostic::with_told_if_run`]) if the row around allows the operation,
 /// and is one of the program's if it doesn't.
 pub(crate) struct RowAround {
     abilities: Vec<usize>,
@@ -1323,7 +1323,7 @@ fn not_allowed(cx: &Ctx, label: &Label, to: &Row) -> Diagnostic {
         advice: error.notes.len(),
     });
     match &cx.row_around {
-        Some(around) if around.allows(cx, label.ability) => error.with_awaits_run(),
+        Some(around) if around.allows(cx, label.ability) => error.with_told_if_run(),
         _ => error,
     }
 }
@@ -1516,9 +1516,15 @@ fn lambda_not_allowed(
     // What performs may be the value of another argument, which can't be
     // judged and would be run before the call (`in_places`).
     let d = match cx.e.decl.further.met_unjudged() {
-        true => d.with_awaits_run(),
+        true => d.with_told_if_run(),
         false => d,
     };
+    // What was found to be wrong in its place still is.
+    let mut d = d;
+    if e.is_untold() {
+        d = d.with_told(vec![e]);
+        d.mark_untold();
+    }
     Ok(d.with_note(if map_works {
         format!(
             "use `map` instead of `traverse`: `List.map`'s function may use the caller's \
@@ -3305,7 +3311,7 @@ fn mapping(cx: &mut Ctx, from: &Row, to: &Row) -> Result<Term> {
                     )
                     .with_kind(Kind::Ability);
                 return Err(match &cx.row_around {
-                    Some(around) if around.tail.is_some() => error.with_awaits_run(),
+                    Some(around) if around.tail.is_some() => error.with_told_if_run(),
                     _ => error,
                 });
             }
@@ -3773,7 +3779,7 @@ pub(crate) fn marked_unrun(cx: &Ctx, ty: &Value, e: Diagnostic) -> Diagnostic {
             .is_some_and(|(row, _)| row.labels.iter().all(|l| around.allows(cx, l.ability)))
     };
     match &cx.row_around {
-        Some(around) if allowed(around) => e.with_awaits_run(),
+        Some(around) if allowed(around) => e.with_told_if_run(),
         _ => e,
     }
 }
@@ -8472,15 +8478,21 @@ fn in_places<T>(cx: &mut Ctx, whole: impl Fn(&mut Ctx, &mut Places) -> Result<T>
     })?;
     match (ran, first) {
         (Some(found), _) => Ok(found),
-        // Left as written, a computation was run where it may not be. Run
-        // before, as the same call by name is, it has that call's error
-        // (SW-8924).
-        (None, Err(e)) if e.kind == Kind::Ability && ran_error.is_some() => {
-            Err(ran_error.expect("just asked"))
-        }
         (None, Err(e)) => {
+            let noted = cx.e.attempt.branch_errors.borrow().len();
             said.again(cx);
-            Err(e)
+            let ability = e.kind == Kind::Ability;
+            // Left as written, a computation was run where it may not be. Run
+            // before, as the same call by name is, it has that call's error
+            // (SW-8924): that one is told. What is tried next goes by `e`.
+            Err(match ran_error.filter(|_| ability) {
+                Some(ran) => {
+                    let mut others = cx.e.attempt.branch_errors.borrow_mut();
+                    let others = others.get_mut(noted..).unwrap_or_default();
+                    crate::further::told_instead(e, others, vec![ran])
+                }
+                None => e,
+            })
         }
         // What waits says what is wrong.
         (None, Ok(_)) => match asked(cx, &whole, false, &mut held)? {
