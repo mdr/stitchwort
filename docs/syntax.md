@@ -2104,7 +2104,11 @@ ignores the motive's last argument.
   keeps its decrease proof, carried along the premises, so the proof may
   use the `match h:`'s equation `h` or rely on the `match` having refined
   its variable (`[_, ..rest] => f rest [decreasing := arithmetic]`)
-  (`examples/accept/function-induct-nontail-match.sw`). Local definitions
+  (`examples/accept/function-induct-nontail-match.sw`). The call may recurse
+  on what the alternative binds, a part of a part (`[a, ..r] => 1 + (match r
+  with | [] => 0 | [c, ..s] => f s)`, with `ih: (c: Nat) → (s: List Nat) → r
+  = [c, ..s] → motive s (f s)`;
+  `examples/accept/function-induct-nontail-part.sw`). Local definitions
   that call each other aren't followed
   (`examples/reject/match-induct-nontail-cycle.sw`).
 - **Not generated** (`E-NO-EQUATION` with the reason, and in `doc`'s list): a
