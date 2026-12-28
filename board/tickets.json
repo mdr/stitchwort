@@ -1,5 +1,5 @@
 {
-  "next": 8913,
+  "next": 8914,
   "tickets": [
     {
       "id": 47,
@@ -91807,9 +91807,9 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From SW-8766's lane and batch 86's check, 27 Dec. Routes written out still cost four to seven times what _ does (error-retry-cost.md, section 15).",
+      "body": "From SW-8766's lane and batch 86's check, 27 Dec. Routes written out still cost four to seven times what _ does (error-retry-cost.md, section 15).\n\nTwo of the three are done: example:run leaves the clock's notes out (SW-8885), and test frees each file's session (SW-8907). Left: dev/run-test stops a whole group for one name that matches nothing.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -92270,7 +92270,7 @@
     {
       "id": 8799,
       "title": "Reading back a stuck call's field could take the field once the call has become a written-out record (crates/core/src/value.rs, visit): the root of SW-8789; other comparisons of terms may miss for the same reason",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -92278,9 +92278,9 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8789, 27 Dec. In crates/core: a design and a review first. Terms and hashes would move.",
+      "body": "From SW-8789, 27 Dec. In crates/core: a design and a review first. Terms and hashes would move.\n\nPaper lane started 00:41 28 Dec, Opus, est. 40 min: design only",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -93553,9 +93553,9 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8818, 27 Dec. Stop a try once it splits the unknown rest of a program (rest y = Call o rest) a second time, or make the try that looks inside computations sooner. SW-8771 left following a program early as an undecided design; later tries depend on how earlier ones fail. Also: the search for a split reads what a fact waits for, 11.6 M steps in movedKeeps' first case over 17 reads (Finder::waited_for).\n\n0e4b42b6f4, read by the orchestrator: at the second split of a program's unknown rest the first try stops and the try that looks inside calls runs at once, 5 M steps at most, set apart; if it fails, every try runs as before. shownReads 62.7 -> 3.4 M steps. A plain stop would have refused proofs that close later (cases-unknown-program.sw). Sent back with two questions: what else can refuse a body whose proof is now another (termination, limits), and a look whose steps don't fit. Then examples suite, then STITCHWORT_CASES_RESTS=count over fmt, AoC, roguelike, trials on Overmind.\n\nc6dd5c1895: the first version did refuse programs that pass today (termination: itself; byOther and byOne in cases-unknown-program.sw). Now a theorem that fails for any reason after an early look is checked once more from its body without looks; looks only in a theorem on its own. Touches core: define_group_or_leave (a refusal leaves the members pending) and Budget::start_over; what the kernel accepts is the same. Fable reviews that part; examples suite with soundness running; then counting and a pass over fmt, AoC, roguelike, trials on Overmind.\n\nExamples 5 of 5 with soundness on c6dd5c1895 (20:21). Overmind runs fmt, AoC, roguelike and the trials as built and counting, after SW-8881. Merges when that and the core review are clean.\n\nCore review (Fable, by reading): sound. F1 (a refusal by validate_marks in reference builds leaves the members failed) and F2 (looks in cases_followed's second check) go back to the lane, with core.md and core tests. The review goes in docs/reviews/SW-8870-core-review.md.\n\n06b3b58e55, read by the orchestrator: both mends in. F2 was real: examples/accept/cases-follows-without-looks.sw passes on batch 94, was refused by c6dd5c1895, passes again. Core tests of a refusal that leaves the members as they were; core.md. A refused theorem left pending is failed by abandon_pending when its component fails (module.rs 4177). Examples suite running again; Overmind takes this commit.\n\nExamples suite with soundness on 06b3b58e55: 5 of 5 (252 s). Left: Overmind's runs over fmt, AoC, the roguelike and the trials.\n\nOvermind, 06b3b58e55, tools/fmt: nothing refused, 1,411.8 -> 1,411.7 M steps against batch 93. AoC, the roguelike and the trials are running.\n\nOvermind, 06b3b58e55: nothing refused in fmt, AoC and the roguelike; steps 1,411.8 -> 1,411.7 M, 2,853.65 -> 2,853.73 M, 53.03 -> 53.05 M. Merged into batch 95 with SW-8888. Trials about 00:30, then count and hashes.",
+      "body": "From SW-8818, 27 Dec. Stop a try once it splits the unknown rest of a program (rest y = Call o rest) a second time, or make the try that looks inside computations sooner. SW-8771 left following a program early as an undecided design; later tries depend on how earlier ones fail. Also: the search for a split reads what a fact waits for, 11.6 M steps in movedKeeps' first case over 17 reads (Finder::waited_for).\n\n0e4b42b6f4, read by the orchestrator: at the second split of a program's unknown rest the first try stops and the try that looks inside calls runs at once, 5 M steps at most, set apart; if it fails, every try runs as before. shownReads 62.7 -> 3.4 M steps. A plain stop would have refused proofs that close later (cases-unknown-program.sw). Sent back with two questions: what else can refuse a body whose proof is now another (termination, limits), and a look whose steps don't fit. Then examples suite, then STITCHWORT_CASES_RESTS=count over fmt, AoC, roguelike, trials on Overmind.\n\nc6dd5c1895: the first version did refuse programs that pass today (termination: itself; byOther and byOne in cases-unknown-program.sw). Now a theorem that fails for any reason after an early look is checked once more from its body without looks; looks only in a theorem on its own. Touches core: define_group_or_leave (a refusal leaves the members pending) and Budget::start_over; what the kernel accepts is the same. Fable reviews that part; examples suite with soundness running; then counting and a pass over fmt, AoC, roguelike, trials on Overmind.\n\nExamples 5 of 5 with soundness on c6dd5c1895 (20:21). Overmind runs fmt, AoC, roguelike and the trials as built and counting, after SW-8881. Merges when that and the core review are clean.\n\nCore review (Fable, by reading): sound. F1 (a refusal by validate_marks in reference builds leaves the members failed) and F2 (looks in cases_followed's second check) go back to the lane, with core.md and core tests. The review goes in docs/reviews/SW-8870-core-review.md.\n\n06b3b58e55, read by the orchestrator: both mends in. F2 was real: examples/accept/cases-follows-without-looks.sw passes on batch 94, was refused by c6dd5c1895, passes again. Core tests of a refusal that leaves the members as they were; core.md. A refused theorem left pending is failed by abandon_pending when its component fails (module.rs 4177). Examples suite running again; Overmind takes this commit.\n\nExamples suite with soundness on 06b3b58e55: 5 of 5 (252 s). Left: Overmind's runs over fmt, AoC, the roguelike and the trials.\n\nOvermind, 06b3b58e55, tools/fmt: nothing refused, 1,411.8 -> 1,411.7 M steps against batch 93. AoC, the roguelike and the trials are running.\n\nOvermind, 06b3b58e55: nothing refused in fmt, AoC and the roguelike; steps 1,411.8 -> 1,411.7 M, 2,853.65 -> 2,853.73 M, 53.03 -> 53.05 M. Merged into batch 95 with SW-8888. Trials about 00:30, then count and hashes.\n\nOvermind, 28 Dec 00:30: trials 14, 13, 17, 18 clean, nothing refused, steps within 0.3 %. Not one second split of the counted kind in fmt, AoC, roguelike, trials 14 and 13: the change neither helps nor harms them.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": [
         "c6dd5c1895",
         "06b3b58e55"
@@ -94061,15 +94061,15 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8823, 27 Dec. Needs a design: running the code to find out would bring the exponential retries back (docs/proposals/error-retry-cost.md 23).",
+      "body": "From SW-8823, 27 Dec. Needs a design: running the code to find out would bring the exponential retries back (docs/proposals/error-retry-cost.md 23).\n\nSW-8899 (28 Dec) did much of this: beside an error that no run can avoid, the other arms are told unless a run might mend them. Count again before starting.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
       "id": 8899,
       "title": "if c then wrong else wrong tells only the first branch's mistake",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94077,15 +94077,15 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8823's lane, 27 Dec.",
+      "body": "From SW-8823's lane, 27 Dec.\n\ned1a6ffa9f on lane/SW-8899 with 8900 and 8904: both branches of an if are told, by one more look at a body that has failed for good. 1,370 random definitions: mistakes not told 1,681 to 370 of 3,554, right arms blamed 60 to 1. Suite running. Model result: Opus, worked, 108 min (est. 75).",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
       "id": 8900,
       "title": "A pure definition can blame a right arm: the pure check's error is kept where a run would have mended that arm (probe onlyLast: line 11 blamed, only line 13 is wrong)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94095,7 +94095,7 @@
       "epic": "diagnostics",
       "body": "From SW-8823's lane, 27 Dec; old behaviour, 1 of 1,223 arms in the random test.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -94149,7 +94149,7 @@
     {
       "id": 8904,
       "title": "An arm like twice 1 + 1, right once run, is told as wrong beside a certain error: that arithmetic error lacks the not-run-yet mark",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94159,7 +94159,7 @@
       "epic": "diagnostics",
       "body": "From SW-8823, 27 Dec. Older than that lane, more common since SW-8848 (certain errors end the check before a run).",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -94207,9 +94207,9 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "Measured 27 Dec on batch 94's check (memory guard at 6,000 MB): 15 files 5,967 MB with batch 93's compiler, 5,897 MB with batch 94's. From an empty cache folder, one worker. Look at what outlives a file's session: the sources recorded, the library's values, the free lists.\n\nPerhaps the same on Overmind, 27 Dec: the driver's projects tests in one process with three threads stood at 9.7 GB and 8 GB of swap after 74 minutes. Not shown to be the same cause.\n\nIn batch 96. test ended every file's session unfreed, as the last one may be: 15 files peaked at 5.9 GB, now 1.0 GB. The driver's project tests did the same with theirs. Model result: Opus, worked, 28 min (est. 60).",
+      "body": "Measured 27 Dec on batch 94's check (memory guard at 6,000 MB): 15 files 5,967 MB with batch 93's compiler, 5,897 MB with batch 94's. From an empty cache folder, one worker. Look at what outlives a file's session: the sources recorded, the library's values, the free lists.\n\nPerhaps the same on Overmind, 27 Dec: the driver's projects tests in one process with three threads stood at 9.7 GB and 8 GB of swap after 74 minutes. Not shown to be the same cause.\n\nIn batch 96. test ended every file's session unfreed, as the last one may be: 15 files peaked at 5.9 GB, now 1.0 GB. The driver's project tests did the same with theirs. Model result: Opus, worked, 28 min (est. 60).\n\nOvermind: whole checks need no more memory in batch 94 than in 93 (fmt 1.9 GB, AoC 4.0 to 4.3 GB).",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -94288,6 +94288,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8883, 27 Dec. Project in the scratch folder keep-trials-89/t14.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8913,
+      "title": "In a match, an untyped lambda arm after a wrong arm is told 'the type of k isn't known here', though the wrong arm would have given the type; and n + (if c then twice else twice) 2 in a let's match is still blamed",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8899, 28 Dec. The if case is handled there (both_branches.rs, mark_type_from_arm).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
