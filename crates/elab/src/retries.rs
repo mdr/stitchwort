@@ -334,11 +334,19 @@ pub(crate) fn stopped_beside(
 /// Takes the errors found beside `d`, which a declaration has failed with for
 /// good ([`stitchwort_syntax::Detail::beside`]). Where `d` is that an arm ran
 /// out and there are any, the first stays with it, to be reported in its place
-/// ([`report_first`]).
+/// ([`report_first`]). Where `d` isn't to be told
+/// ([`stitchwort_syntax::Detail::untold`]), the first of them takes its place.
 pub(crate) fn take_beside(d: &mut Diagnostic) -> Vec<Diagnostic> {
     let mut beside = d.take_beside();
+    if d.is_untold() && !beside.is_empty() {
+        let ran_out = d.detail.as_mut().and_then(|d| d.ran_out.take());
+        *d = beside.remove(0);
+        if ran_out.is_some() {
+            d.detail_mut().ran_out = ran_out;
+        }
+    }
     if let Some(first) = d.detail.as_mut().and_then(|d| d.failed_first.as_mut()) {
-        beside.extend(first.take_beside());
+        beside.extend(take_beside(first));
     } else if said_beside(d) && !beside.is_empty() {
         let first = beside.remove(0);
         let detail = d.detail_mut();

@@ -323,9 +323,10 @@ pub struct Detail {
     /// only keeps an arm that may be right from being reported beside an error
     /// that ended the check.
     pub awaits_run: bool,
-    /// Set on an error of another arm that was found not to be one, or may
-    /// not be. It stays among those noted, by which the next try is chosen,
-    /// but isn't told.
+    /// Set on an error that was found not to be one of the program's, or may
+    /// not be. The next try is chosen by it as by any other, but it isn't
+    /// told: of those beside it, if there are any, the first is reported in
+    /// its place.
     pub untold: bool,
     /// Set where a function's parameters have no type written, and nothing
     /// said one yet: what comes before it, once right, may.

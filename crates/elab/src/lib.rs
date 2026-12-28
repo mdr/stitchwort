@@ -5287,7 +5287,11 @@ impl Elaborator {
         let Err(mut d) = checked else {
             return Vec::new();
         };
+        let instead: Vec<Diagnostic> = (branches.iter_mut().filter(|e| e.is_untold()))
+            .flat_map(Diagnostic::take_beside)
+            .collect();
         branches.retain(|e| !e.is_untold());
+        branches.extend(instead);
         let fatal = undo::fatal(&d);
         if shown {
             // The others may be about the gap too.

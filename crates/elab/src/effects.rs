@@ -139,6 +139,43 @@ pub struct Label {
     pub args: Vec<Value>,
 }
 
+/// What the outermost computation around may perform, with what the handlers
+/// inside it handle: that of the function's own row, or of the lambda's that
+/// this is in ([`Ctx::row_around`]).
+///
+/// Code that may turn out to perform nothing is tried in the empty row first,
+/// where each operation in it is refused. Such an error waits for the run
+/// ([`Diagnostic::with_awaits_run`]) if the row around allows the operation,
+/// and is one of the program's if it doesn't.
+pub(crate) struct RowAround {
+    abilities: Vec<usize>,
+    tail: Option<Value>,
+}
+
+impl RowAround {
+    pub(crate) fn of(row: &Row) -> Self {
+        RowAround {
+            abilities: row.labels.iter().map(|l| l.ability).collect(),
+            tail: row.tail.clone(),
+        }
+    }
+
+    pub(crate) fn with(&self, ability: usize) -> Self {
+        let mut abilities = self.abilities.clone();
+        abilities.push(ability);
+        RowAround {
+            abilities,
+            tail: self.tail.clone(),
+        }
+    }
+
+    /// Whether `ability` is one of them, or may be: the row isn't worked out.
+    fn allows(&self, cx: &Ctx, ability: usize) -> bool {
+        self.abilities.contains(&ability)
+            || (self.tail.as_ref()).is_some_and(|tail| is_unknown(cx, tail).unwrap_or(true))
+    }
+}
+
 impl Row {
     pub fn empty() -> Row {
         Row {
@@ -1285,7 +1322,10 @@ fn not_allowed(cx: &Ctx, label: &Label, to: &Row) -> Diagnostic {
         name,
         advice: error.notes.len(),
     });
-    error
+    match &cx.row_around {
+        Some(around) if around.allows(cx, label.ability) => error.with_awaits_run(),
+        _ => error,
+    }
 }
 
 /// A label as a row writes it, with the arguments it is known to have:
@@ -3251,13 +3291,17 @@ fn mapping(cx: &mut Ctx, from: &Row, to: &Row) -> Result<Term> {
                     ));
             }
             if !same {
-                return Err(cx
+                let error = cx
                     .error(
                         "E-ABILITY",
                         "this may perform abilities that aren't allowed here",
                         "its row variable isn't part of the enclosing function's abilities",
                     )
-                    .with_kind(Kind::Ability));
+                    .with_kind(Kind::Ability);
+                return Err(match &cx.row_around {
+                    Some(around) if around.tail.is_some() => error.with_awaits_run(),
+                    _ => error,
+                });
             }
             injection(cx, to, to.labels.len())?
         }
@@ -5414,7 +5458,7 @@ fn comp_check_in(
     t: &Value,
     as_written: bool,
 ) -> Result<Term> {
-    cx.in_computation(|cx| {
+    cx.in_computation(row, |cx| {
         let term = match comp_check_in_unhinted(cx, expr, row, t, as_written) {
             Ok(term) => term,
             Err(e) if e.kind != stitchwort_syntax::Kind::Ability || crate::undo::fatal(&e) => {
@@ -6797,8 +6841,10 @@ fn check_or_run_computed(
 /// elaborated with `run` instead, as it is when the call is by name. What
 /// `plainly` gave stands where `run` fails too, and where its result is still
 /// a computation: then a branch's call couldn't run in this row, and the line
-/// or the `let` has to say what it says of any value never run. The last part
-/// says whether it was run.
+/// or the `let` has to say what it says of any value never run. Where both
+/// fail, the mistakes told are those the run found: `plainly` fails at every
+/// branch that performs, though the row allows it
+/// ([`crate::undo::told_by_run`]). The last part says whether it was run.
 fn plainly_or_run_branches(
     cx: &mut Ctx,
     expr: &Expr,
@@ -6816,16 +6862,26 @@ fn plainly_or_run_branches(
             Err(e) => Some(e),
             Ok(None) => None,
         };
-        let ran = crate::undo::transaction(cx, |cx| match run(cx, expr) {
-            Ok((c, ty)) => Ok((!is_comp_type(cx, &ty)?).then_some((c, ty))),
-            Err(e) if crate::undo::fatal(&e) => Err(e),
-            Err(_) => Ok(None),
+        let mut run_failed = None;
+        let ran = crate::undo::transaction(cx, |cx| {
+            let before = crate::undo::Snapshot::take(cx);
+            match run(cx, expr) {
+                Ok((c, ty)) => Ok((!is_comp_type(cx, &ty)?).then_some((c, ty))),
+                Err(e) if crate::undo::fatal(&e) => Err(e),
+                Err(e) => {
+                    run_failed = Some(e.with_beside(before.others(cx)));
+                    Ok(None)
+                }
+            }
         })?;
         if let Some((c, ty)) = ran {
             return Ok((c, ty, true));
         }
         if let Some(e) = failed {
-            return Err(e);
+            return Err(match run_failed {
+                Some(run) => crate::undo::told_by_run(e, run),
+                None => e,
+            });
         }
     }
     let (term, ty) = plainly(cx, expr)?;
@@ -9673,12 +9729,13 @@ fn handle(cx: &mut Ctx, body: &Expr, clauses: &[Clause], out: &Row, t: &Value) -
         div: out.div.clone(),
     };
     let snapshot = crate::undo::Snapshot::take(cx);
-    let (body_c, t_in) = match comp_infer(cx, body, &inner) {
+    let run_body = |cx: &mut Ctx, row: &Row| cx.in_handled(a, |cx| comp_infer(cx, body, row));
+    let (body_c, t_in) = match run_body(cx, &inner) {
         Ok(found) => found,
         Err(e) if e.kind == Kind::Partial && out.partial => {
             snapshot.restore(cx);
             inner.partial = true;
-            comp_infer(cx, body, &inner)?
+            run_body(cx, &inner)?
         }
         Err(mut e) if e.kind == Kind::Partial => {
             e.notes.clear();

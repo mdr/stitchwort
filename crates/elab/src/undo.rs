@@ -366,7 +366,7 @@ pub(crate) fn wrong_too_noted(
     let first = first.keep_beside(|other| {
         let found = std::iter::once(second).chain(&*later);
         let found = found.flat_map(|e| std::iter::once(e).chain(e.beside()));
-        found_too(other, found.filter(|e| !e.is_untold()))
+        found_too(other, found)
     });
     for e in later {
         let told = |e: &Diagnostic| first.beside().iter().any(|told| same_place(told, e));
@@ -377,14 +377,53 @@ pub(crate) fn wrong_too_noted(
     first
 }
 
+/// `plain`, the error that code failed with as written, where it was then
+/// `run` in the row around it and failed too: with those errors told that the
+/// run found, in the plain way's words where that found the same one. A
+/// branch that only the plain way refused performs what the row allows. Where
+/// it refused a computation, or an ability, and the run found another mistake
+/// there, the run's is told.
+///
+/// `plain` itself stays the error that is given back, whether it is told or
+/// not, since what is tried next goes by it.
+#[cold]
+pub(crate) fn told_by_run(plain: Diagnostic, mut run: Diagnostic) -> Diagnostic {
+    let mut found = run.take_beside();
+    found.push(run);
+    let performs = |e: &Diagnostic| e.awaits_run() || e.kind == Kind::Ability;
+    let same = |e: &Diagnostic| {
+        let run = found.iter().filter(|run| performs(run) || !performs(e));
+        found_too(e, run)
+    };
+    let found_here = same(&plain);
+    let mut told = plain.clone().keep_beside(same);
+    found.retain(|e| {
+        let said = found_here && same_place(&plain, e);
+        !said && !e.is_untold() && !told.beside().iter().any(|t| same_place(t, e))
+    });
+    told = told.with_beside(found);
+    if found_here {
+        return told;
+    }
+    if told.beside().is_empty() {
+        return plain;
+    }
+    told.mark_untold();
+    told
+}
+
 /// Whether `e` is at a place where another way found one of the errors
-/// `second`. Where all that is wrong may be that a computation wasn't run,
-/// not one that may come only of the type another arm gave.
+/// `second` that are told. Where all that is wrong may be that a computation
+/// wasn't run, not one that may come only of the type another arm gave.
 pub(crate) fn found_too<'d>(
     e: &Diagnostic,
     mut second: impl Iterator<Item = &'d Diagnostic>,
 ) -> bool {
-    second.any(|other| same_place(other, e) && !(e.awaits_run() && other.has_type_from_arm()))
+    second.any(|other| {
+        !other.is_untold()
+            && same_place(other, e)
+            && !(e.awaits_run() && other.has_type_from_arm())
+    })
 }
 
 /// Whether one of two errors is at a part of what the other is at.
