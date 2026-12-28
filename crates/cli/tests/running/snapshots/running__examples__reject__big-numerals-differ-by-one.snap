@@ -1,0 +1,14 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/big-numerals-differ-by-one.sw:12:3 ]
+    │
+ 12 │   general { part | first = part.first + 100000000000000 }
+    │   ───────────────────────────┬───────────────────────────  
+    │                              ╰───────────────────────────── this has the `found` type below
+    │ 
+    │ Note: expected: … = part.first + 100000000000001 + part.length
+    │          found: … = part.first + part.length + 100000000000000
+────╯

@@ -1003,9 +1003,10 @@ pub(super) fn same_calls(
     // shortcut, and `pick ?b (two 3)` against `pick True (two 4)` needs
     // `two 3` and `two 4` unfolded inside it
     // (examples/accept/unknown-solved-from-call-arguments.sw); there the
-    // record of pairs found different ([`CallMemo`]) keeps it linear.
+    // record of pairs found different ([`CallMemo`]) keeps it linear. A field
+    // of a written record is the exception: that is read off, not computed.
     if g.attempt.argument_checks.get() > 0 && !g.attempt.solving_arguments.get() {
-        return Ok(Some(false));
+        return Ok(Some(alike_written_fields(g, a, b)?));
     }
     if let Some(watched) = watched {
         // Arguments that unify only by solving unknowns, each an `auto`
@@ -1037,6 +1038,67 @@ pub(super) fn same_calls(
         work.push(Task::Fill(level, s1.clone(), s2.clone(), watched));
     }
     Ok(None)
+}
+
+/// Whether `a` and `b` take a field out of a record, one of them out of a
+/// record that is written out, and the fields are exactly alike:
+/// `{ p | first = n }.length` and `p.length` (SW-6480). Their records
+/// differ, so without this the calls around them would be compared by
+/// their unfoldings, and `stream.drop (p.first + 100000000000000)` unfolds
+/// a step for each successor of the numeral.
+///
+/// This only reads what is there: it computes nothing that comparing the
+/// arguments didn't (a record that is a solved unknown is applied to its
+/// variables), solves nothing, and compares with
+/// [`stitchwort_core::value::same_value`], so it can turn a "different"
+/// into an "equal" and do nothing else. Fields equal only by computing are
+/// left "different".
+#[inline(never)]
+fn alike_written_fields(g: &Unifier<'_>, a: &Value, b: &Value) -> Result<bool> {
+    let (x, y) = (written_field(g, a)?, written_field(g, b)?);
+    if x.is_none() && y.is_none() {
+        return Ok(false);
+    }
+    Ok(stitchwort_core::value::same_value(
+        x.as_ref().unwrap_or(a),
+        y.as_ref().unwrap_or(b),
+    ))
+}
+
+/// The value of `call` if it takes a field out of a record written out, and
+/// so on while that is such a call itself: `p.length` for
+/// `{ { p | first = m } | first = n }.length`. `None` if it isn't one.
+fn written_field(g: &Unifier<'_>, call: &Value) -> Result<Option<Value>> {
+    let mut read: Option<Value> = None;
+    loop {
+        let Value::Call(id, spine, _) = read.as_ref().unwrap_or(call) else {
+            return Ok(read);
+        };
+        let Some(Elim::App(record, _)) = spine.last() else {
+            return Ok(read);
+        };
+        // A field of a solved unknown (`?r.f`) would be unfolded.
+        if let Value::Neutral(_, parts) = record
+            && !parts.iter().all(|part| matches!(part, Elim::App(..)))
+        {
+            return Ok(read);
+        }
+        let Value::Ctor(d, _, fields) = force_solved(g, record.clone())? else {
+            return Ok(read);
+        };
+        // The projection's arguments are the record type's parameters and
+        // the record; a field that is a function may be given more.
+        let field = match projection_of(g, *id) {
+            Some((of, i)) if of == d && spine.len() == g.data(d).params().len() + 1 => {
+                fields.get(i).cloned()
+            }
+            _ => None,
+        };
+        let Some(field) = field else {
+            return Ok(read);
+        };
+        read = Some(field);
+    }
 }
 
 /// How many levels of nested comparisons ([`alike_depth`]) [`alike_calls`]
