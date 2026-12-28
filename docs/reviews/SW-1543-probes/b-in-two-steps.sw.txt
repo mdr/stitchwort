@@ -1,0 +1,26 @@
+-- SW-1543: the theorem `b` of R1 (docs/reviews/SW-8931-old-bugs.md), as it is
+-- stated there, proved with a step for each of the two binds.
+import Std (Parse, Nat, Char, List, NonEmptyList)
+type Ticket = { fields: List Nat }
+def Written (spec: List Char → NonEmptyList Nat → Prop) (read: List Char) (value: Ticket): Prop :=
+  ∃ (v: NonEmptyList Nat) => spec read v ∧ value = { fields = v.toList }
+def numbers(): {Parse Char} NonEmptyList Nat := Parse.sepBy1 Parse.nat (() => Parse.char ',')
+def build (v: NonEmptyList Nat): Ticket := { fields = v.toList }
+def viaCall(): {Parse Char} Ticket := build (numbers())
+def viaRecord(): {Parse Char} Ticket := { fields = numbers().toList }
+def viaLet(): {Parse Char} Ticket :=
+  let v := numbers()
+  { fields = v.toList }
+theorem a ∀ [spec: List Char → NonEmptyList Nat → Prop]
+    (h: Parse.Reads numbers spec):
+    Parse.Reads viaCall (Written spec) :=
+  Parse.readsMap numbers build spec h
+theorem b ∀ [spec: List Char → NonEmptyList Nat → Prop]
+    (h: Parse.Reads numbers spec):
+    Parse.Reads viaRecord (Written spec) :=
+  Parse.readsWeaken
+    (Parse.readsMap
+      (() => numbers().toList)
+      (xs => ({ fields = xs }: Ticket)) _
+      (Parse.readsMap numbers NonEmptyList.toList spec h))
+    (read value found => match found with | (xs, (v, reads, listed), same) => (v, reads, rewrite same, listed))

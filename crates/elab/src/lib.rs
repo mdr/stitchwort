@@ -6259,69 +6259,7 @@ impl Elaborator {
         span: Span,
         key: &str,
     ) -> Result<(Term, Vec<String>)> {
-        self.stated_further(|e| {
-            e.stated_with_rows_known(|e| e.signature_type_once(ty, instance, span, key))
-        })
-    }
-
-    /// Runs `attempt`, the elaboration of a signature; if a computation was
-    /// moved in it between two rows while the rest of them was unknown, once
-    /// more with those rows known from the start ([`effects::rows_moved_open`]).
-    /// The move is another term otherwise, and a proof of the statement, whose
-    /// own rows are known by then, is of one that prints alike (SW-8756).
-    ///
-    /// If that fails, `attempt` is run again as it was and is the answer.
-    fn stated_with_rows_known<T>(
-        &mut self,
-        mut attempt: impl FnMut(&mut Self) -> Result<T>,
-    ) -> Result<T> {
-        if !self.decl.row_seeds.borrow().is_empty() {
-            return attempt(self);
-        }
-        let start = self.kernel.mark();
-        let warnings = self.unit.warnings.len();
-        let lambda_warnings = self.attempt.lambda_warnings.borrow().len();
-        let lint_facts = self.pending_lint_facts();
-        let outer = self.decl.moved_open.replace(Some(Vec::new()));
-        let first = attempt(self);
-        let seeds = match &first {
-            Ok(_) => effects::rows_moved_open(self),
-            Err(_) => Vec::new(),
-        };
-        *self.decl.moved_open.borrow_mut() = outer;
-        let Some(at) = seeds.first().map(|seed| seed.span) else {
-            return first;
-        };
-        let mut again = |e: &mut Self| {
-            e.drop_goals_since(0);
-            e.drop_local_types_since(0);
-            e.drop_steps_since(0);
-            e.drop_probe_pending();
-            e.drop_refs_since(0);
-            e.drop_lint_facts_since(lint_facts);
-            e.unit.warnings.truncate(warnings);
-            (e.attempt.lambda_warnings.borrow_mut()).truncate(lambda_warnings);
-            e.keep_nothing_since(start.clone());
-            e.forget_failed_run();
-            e.decl.preadmitted.borrow_mut().kept = None;
-            // Its own limits, as in [`Self::rows_in_order`].
-            let limits = e.kernel.machine.budget.limits();
-            let saved = e.kernel.machine.budget.start_attempt(limits);
-            let result = attempt(e);
-            let _ = e.kernel.machine.budget.restore_attempt(saved);
-            result
-        };
-        let fired = retries::fire_unfailed(retries::Site::RowsKnown, at);
-        effects::trace_seeds(self, &seeds);
-        *self.decl.row_seeds.borrow_mut() = seeds;
-        let second = again(self);
-        let held = effects::seeded_rows_hold_their_seeds(self);
-        fired.outcome(&second);
-        self.decl.row_seeds.borrow_mut().clear();
-        match second {
-            Ok(second) if held => Ok(second),
-            second => retries::with_ran_out(again(self), retries::ran_out(&second)),
-        }
+        self.stated_further(|e| e.signature_type_once(ty, instance, span, key))
     }
 
     /// A definition's signature `ty`, elaborated and finished, with its

@@ -3,13 +3,14 @@
 //! docs/proposals/error-retry-cost.md).
 //!
 //! A retry is elaborating something again, after it failed or, for the
-//! last, came out in a form to improve. Thirty-four sites do:
+//! last, came out in a form to improve. Thirty-five sites do:
 //!
 //! | [`Site`] | The second attempt |
 //! |---|---|
 //! | `pure_first` | the expression run in the empty row, after the plain way failed |
 //! | `match_named` | a `match` against the unfolded goal, after the folded one failed |
 //! | `unfold_path` | a `match` or `rewrite` with the partial unfold off |
+//! | `rewrite_shown` | a `rewrite` one of whose rules found nothing after a rule before it opened a call, with the rules before it replacing only what the goal shows (`rewrite.rs`, `shown_only_retried`, SW-5243) |
 //! | `lambda_late` | a lambda argument after the application's expected type, after it failed in place |
 //! | `late_literals` | an application with its number-list literals checked last |
 //! | `variables_body` | the whole body, with variable propagation off (`variables_retried`) |
@@ -29,7 +30,7 @@
 //! | `match_laws_first` | a proof's `match` whose arms failed, with the laws of the goal's records taken out before propositions are kept (`matching/laws_first.rs`, SW-8752) |
 //! | `row_order` | the whole body, checked or failed, with each row it worked out given its abilities at once in a written row's order (`rows_in_order`, SW-7986); a rescue is the second body kept, a fail the first run again and kept |
 //! | `rows_joined` | the whole body, with a list, `if` or `match` whose items, or a record whose fields, are functions with different abilities given a type that has them all, or with a named function that said what a call's row is taken as a lambda (`rows_joined`, SW-8109, SW-7737, SW-8721) |
-//! | `rows_known` | the whole body, after it failed, with the rows it used before they were known given their abilities from the start, or taken from the place they are used in (`rows_known`, SW-8537); also a signature that moved a computation between such rows, whether or not it failed (`stated_with_rows_known`, SW-8756) |
+//! | `rows_known` | the whole body, after it failed, with the rows it used before they were known given their abilities from the start, or taken from the place they are used in (`rows_known`, SW-8537) |
 //! | `checked_further` | the whole body, statement or type declaration, with each tactic that failed trying further (`further.rs`, SW-8340) |
 //! | `lambdas_held` | an application with nested lambdas, each held for its own application's expected type, after it failed with the inner ones waiting for the outermost (`check::waiting_for_the_outermost`, SW-8584) |
 //! | `holes_by_arguments` | a call with an argument written `_`, each later argument compared with its parameter's type by the arguments of the two calls (`check::holes_by_arguments`, SW-8621) |
@@ -95,6 +96,7 @@ pub(crate) enum Site {
     PureFirst,
     MatchNamed,
     UnfoldPath,
+    RewriteShown,
     LambdaLate,
     LateLiterals,
     VariablesBody,
@@ -129,12 +131,13 @@ pub(crate) enum Site {
     BothBranches,
 }
 
-const N: usize = 35;
+const N: usize = 36;
 
 const NAMES: [&str; N] = [
     "pure_first",
     "match_named",
     "unfold_path",
+    "rewrite_shown",
     "lambda_late",
     "late_literals",
     "variables_body",
@@ -244,6 +247,7 @@ impl Site {
             Site::PureFirst
             | Site::MatchNamed
             | Site::UnfoldPath
+            | Site::RewriteShown
             | Site::VariablesBody
             | Site::SettleBody
             | Site::PropositionsBody

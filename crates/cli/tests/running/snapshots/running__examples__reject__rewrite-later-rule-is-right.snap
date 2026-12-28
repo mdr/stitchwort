@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+   ╭─[ reject/rewrite-later-rule-is-right.sw:8:105 ]
+   │
+ 8 │ theorem wrong ∀ (a b: Nat) (p: twice a = b) (q: four a = b + 1): twice a + four a = b + b := rewrite p, q
+   │                                                                                                         ┬  
+   │                                                                                                         ╰── `b + b + 1` and `b + b` aren't equal
+   │ 
+   │ Note 1: `byComputing` proves `a = b` only when both sides compute to the same value
+   │ 
+   │ Note 2: this is the goal after rewriting; `rewrite p` without `then` closes it with `byComputing`: `b + b + 1 = b + b`
+───╯
