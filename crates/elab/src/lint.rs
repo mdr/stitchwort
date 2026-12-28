@@ -167,6 +167,7 @@ pub const DECREASING_UNUSED: &str = "L-DECREASING-UNUSED";
 pub const FACTS_UNUSED: &str = "L-FACTS-UNUSED";
 pub const WALK_UNUSED: &str = "L-WALK-UNUSED";
 pub const REWRITE_UNUSED: &str = "L-REWRITE-UNUSED";
+pub const THEN_UNUSED: &str = "L-THEN-UNUSED";
 pub const TO_SET: &str = "L-TO-SET";
 pub const TO_SET_TO_LIST: &str = "L-TO-SET-TO-LIST";
 pub const OPTION_MAP: &str = "L-OPTION-MAP";
@@ -370,6 +371,16 @@ pub const LINTS: &[Lint] = &[
         looks: "proofs",
         fix: None,
         doc: "a rule of `rewrite repeatedly` that applies nowhere",
+    },
+    Lint {
+        name: "then-unused",
+        code: THEN_UNUSED,
+        level: Level::Hint,
+        class: FixClass::SameTerm,
+        looks: "proofs",
+        fix: Some("Remove the unused `then`"),
+        doc: "the `t` of a `cases then t` (or `cases x then t`) that was never tried: every \
+              case closed before it, by computing, by a contradiction or by a hypothesis",
     },
     Lint {
         name: "to-set",
@@ -1039,6 +1050,7 @@ impl Lint {
                 | FACTS_UNUSED
                 | WALK_UNUSED
                 | REWRITE_UNUSED
+                | THEN_UNUSED
                 | UNUSED_ABILITY
                 | UNUSED_IMPORT
         )
@@ -1326,6 +1338,10 @@ pub(crate) struct LintFacts {
     /// as well: an `arithmetic` checked more than once, in another context
     /// each time, needs the item if any of them does.
     arithmetic_items: stitchwort_core::collections::HashMap<Span, bool>,
+    /// The `t` of each `cases then t` (its span), whether no case tried it
+    /// each time the `cases` was checked: one in another's `t` is checked
+    /// once for each case, and needs its own if any of them does.
+    thens_unused: stitchwort_core::collections::HashMap<Span, bool>,
     /// The spans of number groups whose type the `Nat` default chose, where a
     /// `/` of two whole numerals may have rounded down.
     nat_defaulted_groups: stitchwort_core::collections::HashSet<Span>,
@@ -1382,6 +1398,7 @@ enum Noted {
     RequireEnsure(Span),
     BoolLiteralProp(Span),
     ArithmeticItem(Span, Option<bool>),
+    ThenUnused(Span, Option<bool>),
     NatDefaultedGroup(Span),
     MapElement(Span, Option<stitchwort_core::Value>),
     NumeralWraps(Span, Option<BigUint>),
@@ -1451,6 +1468,7 @@ impl LintFacts {
                     self.bool_literal_props.remove(&s);
                 }
                 Noted::ArithmeticItem(s, old) => restore_entry(&mut self.arithmetic_items, s, old),
+                Noted::ThenUnused(s, old) => restore_entry(&mut self.thens_unused, s, old),
                 Noted::NatDefaultedGroup(s) => {
                     self.nat_defaulted_groups.remove(&s);
                 }
@@ -1895,6 +1913,19 @@ impl Elaborator {
                 .arithmetic_items
                 .insert(item, old.unwrap_or(true) && redundant);
             facts.log.push(Noted::ArithmeticItem(item, old));
+        }
+    }
+
+    /// The `t` written at `body` was, in this check of its `cases then t`,
+    /// `unused` (no case tried it) or tried.
+    pub(crate) fn note_lint_then_unused(&self, body: Span, unused: bool) {
+        if self.recording_facts() {
+            let facts = &mut self.goals.borrow_mut().lint_facts;
+            let old = facts.thens_unused.get(&body).copied();
+            facts
+                .thens_unused
+                .insert(body, old.unwrap_or(true) && unused);
+            facts.log.push(Noted::ThenUnused(body, old));
         }
     }
 
@@ -2952,6 +2983,13 @@ impl Elaborator {
                      the definition's hash",
                 ),
             );
+        }
+        if let Expr::Cases {
+            body: Some(body), ..
+        } = expr
+            && (self.goals.borrow().lint_facts.thens_unused).get(&body.span()) == Some(&true)
+        {
+            found.push(then_unused_diagnostic(body.span()));
         }
         if let Expr::Match { span, .. } = expr {
             let facts = self.goals.borrow();
@@ -6691,6 +6729,16 @@ fn require_ensure_diagnostic(span: Span) -> Diagnostic {
 /// each `arithmetic [...]` of the branches that lists `h` says which items
 /// are `h` ("item 2", "items 1,3", counting from 1), which [`fix_data`] turns into the
 /// fix's data: the fix cannot find those lists from the name alone.
+/// `L-THEN-UNUSED` on the `t` of a `cases then t`, written at `body`.
+fn then_unused_diagnostic(body: Span) -> Diagnostic {
+    Diagnostic::hint(THEN_UNUSED, "no case needed this `then`")
+        .with_label(body, "never tried: each case closes before it")
+        .with_note(
+            "it isn't checked either, so a misspelt name in it goes unnoticed; without the \
+             `then` the proof is the same",
+        )
+}
+
 fn if_name_unused_diagnostic(h: &Name, lists: &[crate::lint_if_name::ArithmeticUse]) -> Diagnostic {
     // The colon is written right after the name in every formatted source.
     let span = Span {

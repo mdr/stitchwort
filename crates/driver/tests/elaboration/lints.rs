@@ -2613,3 +2613,26 @@ def handledOutside (n: Nat): {Log} (Nat → {Log} Nat) :=
         ["nested", "curried", "partly", "viaLet", "handledInside"]
     );
 }
+
+/// `then-unused`'s fix takes the `then` away and leaves the same terms.
+#[test]
+fn then_unused_fires_where_no_case_tried_it_and_its_fix_keeps_every_hash() {
+    let (path, text) = example("lint-then-unused.sw");
+    let before = checked(&path, &text);
+    let found = lints(&before);
+    assert_eq!(found.len(), 3, "{found:#?}");
+    assert!(found.iter().all(|d| d.code == "L-THEN-UNUSED"));
+    let fixed = with_fixes("lint-then-unused.sw", &text, &before);
+    let code: Vec<&str> = (fixed.lines()).filter(|l| !l.starts_with("--")).collect();
+    assert!(!code.join("\n").contains("then"), "{fixed}");
+    let after = checked(&path, &fixed);
+    assert!(lints(&after).is_empty(), "{fixed}\n{:#?}", lints(&after));
+    let as_defs = |t: &str| t.replace("theorem ", "def ");
+    assert_eq!(
+        hashes(&before, &as_defs(&text)),
+        hashes(&after, &as_defs(&fixed))
+    );
+    let (path, text) = example("lint-then-unused-not-firing.sw");
+    let session = checked(&path, &text);
+    assert!(lints(&session).is_empty(), "{:#?}", lints(&session));
+}
