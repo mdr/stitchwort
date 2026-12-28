@@ -59,7 +59,7 @@ impl Elaborator {
         };
         let store = self.options.check_cache.clone().expect("a cache is set");
         let salt = store.salt(&unit);
-        let keep = store.keeps(&unit) && !self.carried_anything();
+        let keep = store.keeps(&unit) && !self.carried_anything() && switches::keeps_the_library();
         let read = self.read_equations_entry(&*store, &unit, &key);
         let mut changed = read.is_none();
         let mut segments = read.unwrap_or_default();

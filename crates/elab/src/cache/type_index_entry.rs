@@ -129,7 +129,10 @@ impl Elaborator {
     /// [`Elaborator::check_cache_stats`].
     pub(crate) fn finish_type_index_cache(&self, cache: TypeIndexCache) {
         let mut tally = cache.tally;
-        if !self.carried_anything() && !self.kernel.machine.budget.cancelled() {
+        if !self.carried_anything()
+            && !self.kernel.machine.budget.cancelled()
+            && switches::keeps_the_library()
+        {
             for file in cache.files.values().filter(|file| file.changed) {
                 cache.store.write(
                     &file.unit,

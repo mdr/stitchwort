@@ -519,7 +519,7 @@ impl Elaborator {
         part(b"stitchwort check cache: shadow read list");
         part(&FORMAT.to_le_bytes());
         part(&SHADOW_FORMAT.to_le_bytes());
-        part(self.modes().as_bytes());
+        part(self.namespace_modes().as_bytes());
         part(store.compiler().as_bytes());
         part(ns.as_bytes());
         part(module.files[file].name.as_bytes());

@@ -2591,12 +2591,9 @@ impl Elaborator {
         kind: Kind,
         local_key: Option<&str>,
     ) -> Result<()> {
-        // `STITCHWORT_NO_EQUATIONS=1`: a profiling aid that changes results
-        // (anything using a branch equation or `f.induct` fails); with it,
-        // time `check --timings` shows against a definition is the
-        // definition's own. Use `--no-cache`: records would keep the missing
-        // equations.
-        if stitchwort_core::env_flag::env_flag("STITCHWORT_NO_EQUATIONS") {
+        // The library's are made even so: they are only made for what uses
+        // them, and every program shares what is kept of them.
+        if self.options.no_equations && !self.unit.loading_prelude {
             return Ok(());
         }
         if !crate::timings::enabled() {

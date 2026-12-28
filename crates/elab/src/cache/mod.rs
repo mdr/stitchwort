@@ -91,6 +91,7 @@ mod equations_entry;
 mod proof_record;
 mod rows;
 pub(crate) mod shadow;
+pub mod switches;
 mod type_index_entry;
 
 use std::collections::BTreeSet;
@@ -1107,10 +1108,23 @@ impl Elaborator {
         )
     }
 
+    /// [`Self::modes`], and what else changes what checking a namespace of a
+    /// project gives (`switches::KEYED`, `switches::IN_A_NAMESPACE_S_KEY`).
+    fn namespace_modes(&self) -> String {
+        let mut modes = self.modes() + switches::keyed();
+        if self.options.no_equations {
+            modes.push_str(" no equations");
+        }
+        if stitchwort_core::env_flag::env_flag("STITCHWORT_FULL_TERMS") {
+            modes.push_str(" full terms");
+        }
+        modes
+    }
+
     /// What every entry's key holds of how this elaborator checks: for a
     /// host's own record of what a check read (`parallel::Inputs`).
     pub fn check_cache_modes(&self) -> String {
-        self.modes()
+        self.namespace_modes()
     }
 
     /// What navigation records, as part of a cache key: entries made with
@@ -1240,7 +1254,7 @@ impl Elaborator {
         let log = self.scope.log.take().unwrap_or_default();
         // A cancelled check isn't a result, even where it reported nothing.
         let store = self.options.check_cache.clone().expect("a cache is set");
-        if ok && !self.kernel.machine.budget.cancelled() {
+        if ok && !self.kernel.machine.budget.cancelled() && switches::keeps_the_library() {
             let entry = self.encode_library_file(f, &capture, &log, key, store.salt(unit), true);
             match entry {
                 // Seen while encoding (another thread set the flag):
@@ -1528,7 +1542,7 @@ impl Elaborator {
         };
         part(b"stitchwort check cache: namespace");
         part(&FORMAT.to_le_bytes());
-        part(self.modes().as_bytes());
+        part(self.namespace_modes().as_bytes());
         part(ns.as_bytes());
         part(source);
         for dependency in closure {

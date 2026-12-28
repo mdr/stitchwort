@@ -10,6 +10,7 @@
 use std::rc::Rc;
 
 use stitchwort_core::budget::Limits;
+use stitchwort_core::env_flag::env_flag;
 
 use crate::{cache, counterexample};
 
@@ -46,6 +47,17 @@ pub struct Options {
     /// on unless `STITCHWORT_BUILD=0`, which gives the behaviour from
     /// before, for comparison.
     pub build: bool,
+    /// Whether a program's definitions get no equations
+    /// (`STITCHWORT_NO_EQUATIONS=1`), so that the time `check --timings`
+    /// shows against one is its own. Whatever uses one of their branch
+    /// equations or `f.induct` then fails. The library's get theirs, so its
+    /// entries are the same; a namespace's keys hold this
+    /// (`cache::Elaborator::namespace_modes`).
+    pub no_equations: bool,
+    /// Whether `decide` also decides from the unfolded proposition
+    /// (`STITCHWORT_DECIDE_BOTH=1`), and says on standard error where the
+    /// two decisions differ.
+    pub decide_both: bool,
     /// For tests: the instance step budget, instead of the default.
     pub instance_budget: Option<usize>,
     /// For tests: the evaluation steps after which a declaration still
@@ -165,13 +177,16 @@ impl Options {
     /// The options a new elaborator starts with: glued evaluation
     /// (docs/proposals/folded-calls.md) is on while elaborating, and
     /// `STITCHWORT_GLUE=0` turns it off, for comparison; building test
-    /// facts is on unless `STITCHWORT_BUILD=0`;
+    /// facts is on unless `STITCHWORT_BUILD=0`; `STITCHWORT_NO_EQUATIONS`
+    /// and `STITCHWORT_DECIDE_BOTH` are `no_equations` and `decide_both`;
     /// `STITCHWORT_UNTIMED_COUNTEREXAMPLES=1` (set for the workspace's
     /// tests by `.cargo/config.toml`) is `untimed_counterexamples`.
     pub(crate) fn from_env() -> Options {
         Options {
             glue: std::env::var("STITCHWORT_GLUE").map_or(true, |v| v != "0"),
             build: std::env::var("STITCHWORT_BUILD").map_or(true, |v| v != "0"),
+            no_equations: env_flag("STITCHWORT_NO_EQUATIONS"),
+            decide_both: env_flag("STITCHWORT_DECIDE_BOTH"),
             untimed_counterexamples: std::env::var("STITCHWORT_UNTIMED_COUNTEREXAMPLES")
                 .is_ok_and(|v| v == "1"),
             ..Options::default()
@@ -191,6 +206,9 @@ impl Options {
             uniform_operators,
             glue,
             build,
+            // Not a library file's: `namespace_modes` has it.
+            no_equations: _,
+            decide_both,
             // The core's entry keeps the lints it gave under `library_lints`.
             library_lints,
             // Not usable with the library test target (`cache_usable`).
@@ -245,7 +263,7 @@ impl Options {
         } = self;
         format!(
             "succ {} limits {} {} {} {} rewrite {:?} instances {:?} uniform {} glue {} build {} \
-             library_lints {}",
+             decide_both {} library_lints {}",
             numbers_as_succ,
             limits.work,
             limits.stack,
@@ -256,6 +274,7 @@ impl Options {
             uniform_operators,
             glue,
             build,
+            decide_both,
             library_lints,
         )
     }

@@ -28,8 +28,9 @@
 //!   with the test features or with debug assertions has the release build's.
 //!   Its folders have a name of their own ([`VARIANT`]).
 //! - **Switches.** Some `STITCHWORT_` variables change what the elaborator
-//!   makes and aren't in the key. A run with one that isn't in [`HARMLESS`]
-//!   writes to a folder of its own (`BUILD-INTERFACE-SWITCHES`), so that a
+//!   makes and aren't in the key. A run with one that isn't in [`HARMLESS`],
+//!   nor known to `cache::switches` (which has such a run write none), writes
+//!   to a folder of its own (`BUILD-INTERFACE-SWITCHES`), so that a
 //!   debugging session in one folder can't change what every other folder
 //!   reads. It reads the ordinary folder's entries too.
 //! - **Several processes.** An entry is written under another name and
@@ -49,7 +50,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, SystemTime};
 
-use stitchwort_elab::cache::Key;
+use stitchwort_elab::cache::{Key, switches};
 
 use crate::check_cache::{CHECK_GRACE, escaped, hex, salt, touch, write_atomically};
 
@@ -65,8 +66,9 @@ const TEXTS_KEPT: usize = 3;
 pub const VARIABLE: &str = "STITCHWORT_LIBRARY_CACHE";
 
 /// The variables that don't change what the elaborator makes of a library
-/// file, or that the key covers. One missing here costs a run that sets it
-/// nothing but a folder of its own.
+/// file. One missing here, and not among those that the keys see to
+/// ([`switches::shares_the_library`]), costs a run that sets it nothing but a
+/// folder of its own.
 const HARMLESS: &[&str] = &[
     // Read by the build alone; cargo sets them for what it runs.
     "STITCHWORT_BUILT",
@@ -80,18 +82,15 @@ const HARMLESS: &[&str] = &[
     "STITCHWORT_PROFILE_SUBDIR",
     "STITCHWORT_CACHE_DEBUG",
     "STITCHWORT_CARRY_OVER",
-    "STITCHWORT_FULL_TERMS",
     "STITCHWORT_JOBS",
     "STITCHWORT_JOBS_SEED",
     "STITCHWORT_LIBRARY_CACHE",
     "STITCHWORT_LIBRARY_NOTE",
-    "STITCHWORT_LINTS",
     "STITCHWORT_LSP_TRACE",
     "STITCHWORT_RUNTIME",
     "STITCHWORT_SKIP_UNNEEDED",
     "STITCHWORT_STARTUP_WORKERS",
     "STITCHWORT_STATEMENTS_FIRST",
-    "STITCHWORT_STD_DIR",
     "STITCHWORT_TEST_RUN",
     "STITCHWORT_TEST_THREADS",
     "STITCHWORT_THEME",
@@ -284,7 +283,9 @@ fn file_name(unit: &str, key: &Key) -> String {
 /// what a library file gives; empty if there are none.
 fn switches(set: impl Iterator<Item = (String, String)>) -> String {
     let set: BTreeMap<String, String> = set
-        .filter(|(name, _)| name.starts_with("STITCHWORT_") && !HARMLESS.contains(&name.as_str()))
+        .filter(|(name, _)| name.starts_with("STITCHWORT_"))
+        .filter(|(name, _)| !HARMLESS.contains(&name.as_str()))
+        .filter(|(name, _)| !switches::shares_the_library(name))
         .collect();
     if set.is_empty() {
         return String::new();
@@ -674,14 +675,16 @@ mod tests {
             names(&[("STITCHWORT_JOBS", "2"), ("HOME", "/home/you")]),
             ""
         );
-        let glue = names(&[("STITCHWORT_GLUE", "0")]);
-        assert_eq!(glue.len(), 17);
-        assert_ne!(glue, names(&[("STITCHWORT_GLUE", "1")]));
+        // In the key.
+        assert_eq!(names(&[("STITCHWORT_GLUE", "0")]), "");
+        let odd = names(&[("STITCHWORT_ODD_", "0")]);
+        assert_eq!(odd.len(), 17);
+        assert_ne!(odd, names(&[("STITCHWORT_ODD_", "1")]));
 
         let scratch = Scratch::new("switches");
         let plain = scratch.cache("shop", "build", 1);
         plain.write(UNIT, &KEY, b"plain");
-        let switched = scratch.library("build", 1, &glue);
+        let switched = scratch.library("build", 1, &odd);
         assert_eq!(switched.read(UNIT, &KEY).as_deref(), Some(&b"plain"[..]));
         switched.write("std.Map.Map", &KEY, b"switched");
         assert!(switched.read("std.Map.Map", &KEY).is_some());

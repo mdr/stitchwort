@@ -108,7 +108,6 @@ use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 use std::rc::Rc;
-use std::sync::OnceLock;
 
 use stitchwort_core::collections::HashSet;
 use stitchwort_core::globals::State;
@@ -3835,9 +3834,7 @@ pub fn decide(cx: &mut Ctx, prop: &Value, depth: usize) -> Result<Term> {
     if !g.machine.glue.get() {
         return decide_unglued(cx, prop, depth);
     }
-    static BOTH: OnceLock<bool> = OnceLock::new();
-    let both = *BOTH.get_or_init(|| stitchwort_core::env_flag::env_flag("STITCHWORT_DECIDE_BOTH"));
-    let unfolded = if both {
+    let unfolded = if cx.e.options.decide_both {
         let snapshot = crate::undo::Snapshot::take(cx);
         let written = cx.quote_unfolded(prop);
         let found = decide_from(cx, written, depth);

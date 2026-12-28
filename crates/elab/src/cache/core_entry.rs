@@ -114,6 +114,8 @@ impl Elaborator {
         let log = self.scope.log.take().unwrap_or_default();
         let entry = if self.kernel.machine.budget.cancelled() {
             Err("cancelled".to_string())
+        } else if !switches::keeps_the_library() {
+            Err("a switch is set that its key doesn't hold".to_string())
         } else {
             self.encode_core(&capture, &log, store, key, file, warnings)
         };

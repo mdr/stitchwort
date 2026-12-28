@@ -102,6 +102,114 @@ fn every_switch_is_listed() {
     );
 }
 
+/// The variables that the crates which check read, and no others, are in the
+/// lists of `stitchwort_elab::cache::switches`, each in one: what changes a
+/// check's result is in the check cache's keys (SW-7320).
+#[test]
+fn every_switch_of_the_checker_is_classified() {
+    use stitchwort_elab::cache::switches;
+    let mut files = Vec::new();
+    for name in ["syntax", "core", "elab", "driver"] {
+        rust_files(&root().join("crates").join(name).join("src"), &mut files);
+    }
+    let lists = Path::new("cache/switches.rs");
+    let mut read = BTreeSet::new();
+    for file in files.iter().filter(|file| !file.ends_with(lists)) {
+        let text = std::fs::read_to_string(file).expect("read a source file");
+        read.extend(names_in(&text, true));
+    }
+    let mut classified = BTreeSet::new();
+    for name in [
+        switches::KEYED,
+        switches::IN_THE_KEY,
+        switches::IN_A_NAMESPACE_S_KEY,
+        switches::CHANGE_NOTHING,
+    ]
+    .concat()
+    {
+        assert!(
+            classified.insert(name.to_string()),
+            "{name} is listed twice"
+        );
+    }
+    let missing: Vec<_> = read.difference(&classified).collect();
+    assert!(
+        missing.is_empty(),
+        "{missing:?}: does it change what a check says or what an entry holds? Then put it in a \
+         list of keys in crates/elab/src/cache/switches.rs (or make it an option, in \
+         `Options::cache_key`), else in `CHANGE_NOTHING`"
+    );
+    let stale: Vec<_> = classified.difference(&read).collect();
+    assert!(stale.is_empty(), "no code reads {stale:?}");
+}
+
+/// A run with a switch that changes results never gets what one without it
+/// kept, nor leaves it anything; the library is shared by both where it is
+/// the same.
+#[test]
+fn a_switch_that_changes_results_has_entries_of_its_own() {
+    let folder = std::env::temp_dir().join(format!("stitchwort-switches-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(folder.join("src")).unwrap();
+    std::fs::write(folder.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
+    std::fs::write(
+        folder.join("src/a.sw"),
+        "namespace Probe\n\n\
+         def twice: Nat → Nat\n  | 0 => 0\n  | Succ n => Succ (Succ (twice n))\n\n\
+         theorem twiceZero: twice 0 = 0 := twice.eq1\n",
+    )
+    .unwrap();
+    let run_in = |cache: &str, args: &[&str], set: Option<(&str, &str)>| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_stitchwort"));
+        (command.args(args).args(["--cache-dir", cache])).current_dir(&folder);
+        let output = command.envs(set).output().expect("run stitchwort");
+        let text = [output.stdout, output.stderr].concat();
+        (
+            output.status.success(),
+            String::from_utf8_lossy(&text).into_owned(),
+        )
+    };
+    let run = |args: &[&str], set| run_in("kept", args, set);
+    // Twice: what the first run kept doesn't change what the second says.
+    for round in 0..2 {
+        let (passed, said) = run(&["check"], None);
+        assert!(passed, "round {round}: {said}");
+        let (passed, said) = run(&["check"], Some(("STITCHWORT_NO_EQUATIONS", "1")));
+        assert!(!passed && said.contains("twice.eq1"), "{round}: {said}");
+    }
+    let key = |set| {
+        let (passed, said) = run(&["dev", "keys"], set);
+        assert!(passed, "{said}");
+        let line = said.lines().find(|line| line.starts_with("Probe\t"));
+        let entry = line.and_then(|line| line.split('\t').nth(1));
+        entry.expect("the namespace's entry").to_string()
+    };
+    let plain = key(None);
+    assert_eq!(key(Some(("STITCHWORT_JOBS", "1"))), plain);
+    for set in [
+        ("STITCHWORT_DECIDE_BOTH", "1"),
+        ("STITCHWORT_CASES_RESTS", "off"),
+        ("STITCHWORT_CASES_STEPS", "105"),
+        ("STITCHWORT_READ_WORDS", "1000000000"),
+        ("STITCHWORT_FULL_TERMS", "1"),
+    ] {
+        assert_ne!(key(Some(set)), plain, "{set:?}");
+    }
+    // The core's and the library's keys don't hold it, so it keeps neither.
+    let library_entries = |cache: &str, set| {
+        let (passed, said) = run_in(cache, &["check"], set);
+        assert!(passed, "{said}");
+        let kept = std::fs::read_dir(folder.join(cache).join("check")).unwrap();
+        kept.map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .filter(|name| name.contains("-core") || name.contains("-std."))
+            .count()
+    };
+    let switch = ("STITCHWORT_READ_WORDS", "1000000000");
+    assert_eq!(library_entries("switched", Some(switch)), 0);
+    assert!(library_entries("switched", None) > 0);
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
 #[test]
 fn the_table_has_no_name_twice() {
     let names = stitchwort_cli::env_switches::names();
