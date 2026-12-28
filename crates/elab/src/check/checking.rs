@@ -2351,8 +2351,11 @@ fn tuple_parameter_note(
     ))
 }
 
-/// A lambda where something other than a function is expected.
-#[cold]
+/// A lambda where something other than a function is expected. Where that is
+/// a bare unknown (a constructor's argument, an arm, a block's last line or
+/// another lambda's body, with nothing said about its type yet), the lambda is
+/// inferred, as an argument of a function is there, and says what the unknown
+/// is ([`lambda_is_inferred`]).
 #[inline(never)]
 pub(super) fn lambda_at_non_function(
     cx: &mut Ctx,
@@ -2361,6 +2364,9 @@ pub(super) fn lambda_at_non_function(
     span: Span,
     expected: &Value,
 ) -> Result<Term> {
+    if lambda_is_inferred(cx, expected)? {
+        return lambda_of_unknown_type(cx, expr, expected);
+    }
     lambda_not_function(cx, expr, names, span, expected)
         .map_err(|error| fun_parameter_note(cx, names, error))
 }
@@ -3452,13 +3458,7 @@ fn list_parts(cx: &mut Ctx, items: &[Expr], whole: &Value, elem: &Value) -> Resu
             let term = spread(cx, list_expr, whole, elem)?;
             parts.push(ListPart::Spread(term));
         } else {
-            // An item whose type nothing has said yet, and which is a
-            // function, says it: `[x => x + 1, y => y]`.
-            let term = if matches!(item, Expr::Lam(..)) && lambda_is_inferred(cx, elem)? {
-                lambda_of_unknown_type(cx, item, elem)?
-            } else {
-                check(cx, item, elem)?
-            };
+            let term = check(cx, item, elem)?;
             match parts.last_mut() {
                 Some(ListPart::Items(run)) => run.push(term),
                 _ => parts.push(ListPart::Items(vec![term])),
