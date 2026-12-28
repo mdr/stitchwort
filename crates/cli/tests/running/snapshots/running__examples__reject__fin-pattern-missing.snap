@@ -8,7 +8,7 @@ expression: output
  8 │ ╭─▶   | 0 => "zero"
  9 │ ├─▶   | 2 => "two"
    │ │                    
-   │ ╰──────────────────── missing case: no arm matches 1
+   │ ╰──────────────────── an arm is missing here
    │     
    │     Note: here the argument has type `Fin 3`, so it can be 1
 ───╯

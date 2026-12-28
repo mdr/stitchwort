@@ -8,7 +8,7 @@ expression: output
  5 │ ╭─▶   | OfNat n => 1
  6 │ ├─▶   | (-1) => 2
    │ │                   
-   │ ╰─────────────────── missing case: no arm matches negative numbers other than -1, such as -2
+   │ ╰─────────────────── an arm is missing here
    │     
    │     Note: add an arm with a variable or `_` in that position
 ───╯

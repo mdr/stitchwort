@@ -8,7 +8,7 @@ expression: output
  6 │ ╭─▶   | 10 => True
  7 │ ├─▶   | 13 => True
    │ │                    
-   │ ╰──────────────────── missing case: no arm matches bytes other than 10 and 13, such as 0
+   │ ╰──────────────────── an arm is missing here
    │     
    │     Note: add an arm with a variable or `_` in that position
 ───╯

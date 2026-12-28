@@ -2,13 +2,12 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-NONEXHAUSTIVE] Error: missing case: no alternative of this `match` matches `[_, .._]`
-| [_, .._] => ?
+[E-NONEXHAUSTIVE] Error: missing case: no arm of this `match` matches `[_, .._]`
    ╭─[ reject/match-nonexhaustive.sw:3:46 ]
    │
  3 │ ╭─▶ def nonExhaustive (xs: List Nat): Nat := 1 + match xs with
  4 │ ├─▶   | Nil => 0
    │ │                  
-   │ ╰────────────────── missing case: no alternative of this `match` matches `[_, .._]`
+   │ ╰────────────────── an arm is missing here
 ───╯
 try: add `| [x, ..xs1] => ?`

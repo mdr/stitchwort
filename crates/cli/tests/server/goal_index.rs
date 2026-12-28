@@ -694,7 +694,7 @@ fn goals_print_imported_names_as_the_file_writes_them() {
 }
 
 /// SW-1027: the cases `E-NONEXHAUSTIVE` lists are data in the index: the
-/// `missing` member has `patterns` (as listed in the message, at most 20)
+/// `missing` member has `patterns` (as the report lists them, at most 20)
 /// and `more` (how many are left out), in the order of the constructors.
 #[test]
 fn missing_cases_are_data_in_the_index() {
@@ -724,7 +724,7 @@ fn missing_cases_are_data_in_the_index() {
     assert_eq!(d["missing"]["more"], 0);
     let message = d["message"].as_str().unwrap();
     assert!(
-        message.ends_with("\n| Square _ => ?\n| Tri _ _ => ?"),
+        message.ends_with("no arm matches `Square _` or `Tri _ _`"),
         "{message}"
     );
 
@@ -743,5 +743,6 @@ fn missing_cases_are_data_in_the_index() {
     assert_eq!(patterns.len(), 20);
     assert_eq!((patterns[0].as_str(), patterns[19].as_str()), ("LB", "LU"));
     assert_eq!(d["missing"]["more"], 3);
-    assert!(d["message"].as_str().unwrap().ends_with("\nand 3 more"));
+    let notes = strings(&d["notes"]);
+    assert!(notes[0].ends_with("\nand 3 more"), "{notes:?}");
 }

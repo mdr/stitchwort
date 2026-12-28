@@ -9,7 +9,7 @@ expression: output
    ┆ ┆   
  7 │ ├─▶   | [], n => 3
    │ │                    
-   │ ╰──────────────────── missing case: no arm matches lists starting with a character other than 'd', such as 'a', in the case `[_, .._], _`
+   │ ╰──────────────────── an arm is missing here
    │     
    │     Note: add an arm with a variable or `_` in that position
 ───╯

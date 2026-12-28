@@ -2,14 +2,13 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-NONEXHAUSTIVE] Error: missing case: no alternative of this `match` matches `C`
-| C => ?
+[E-NONEXHAUSTIVE] Error: missing case: no arm of this `match` matches `C`
     ╭─[ reject/match-carried-inner-missing-arm.sw:20:7 ]
     │
  20 │ ╭─▶       match k with
     ┆ ┆   
  22 │ ├─▶         | B => byComputing
     │ │                                
-    │ ╰──────────────────────────────── missing case: no alternative of this `match` matches `C`
+    │ ╰──────────────────────────────── an arm is missing here
 ────╯
 try: add `| C => ?`

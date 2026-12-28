@@ -511,6 +511,10 @@ impl MissingCases {
     /// The most cases a diagnostic lists.
     pub const CAP: usize = 20;
 
+    /// The most cases the first line of the message names, and the most arms
+    /// a `try:` line writes out: more are listed below the source.
+    pub const NAMED: usize = 3;
+
     /// The ones listed: the first [`MissingCases::CAP`].
     pub fn shown(&self) -> &[String] {
         &self.patterns[..self.patterns.len().min(Self::CAP)]

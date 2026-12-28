@@ -368,10 +368,7 @@ pub(crate) fn check_induct(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Te
     if !missing.is_empty() {
         return Err(Diagnostic::error(
             "E-NONEXHAUSTIVE",
-            format!(
-                "this `match induct` has no alternative for {}",
-                list(&missing)
-            ),
+            format!("this `match induct` has no arm for {}", list(&missing)),
         )
         .with_label(span, "every case of `f.induct` needs one")
         .with_note(format!("the cases are {}", list(&expected))));

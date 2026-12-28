@@ -2,13 +2,11 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-NONEXHAUSTIVE] Error: missing cases: no arm matches 2 patterns
-| Square _ => ?
-| Tri _ _ => ?
+[E-NONEXHAUSTIVE] Error: missing cases: no arm matches `Square _` or `Tri _ _`
     ╭─[ reject/missing-cases-several.sw:10:3 ]
     │
  10 │   | Circle r => r
     │   ───────┬───────  
-    │          ╰───────── missing cases: no arm matches 2 patterns
+    │          ╰───────── arms are missing here
 ────╯
 try: add `| Square s => ?`, `| Tri a b => ?`

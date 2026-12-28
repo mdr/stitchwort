@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-NONEXHAUSTIVE] Error: this `match induct` has no alternative for `eq2IfFalse`
+[E-NONEXHAUSTIVE] Error: this `match induct` has no arm for `eq2IfFalse`
     ╭─[ reject/match-induct-missing-case.sw:10:3 ]
     │
  10 │   match induct (countAbove k xs) with

@@ -3,12 +3,11 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-NONEXHAUSTIVE] Error: missing case: no arm matches `[_, _, .._]`
-| [_, _, .._] => ?
    ╭─[ reject/vec-brackets-missing.sw:6:3 ]
    │
  6 │   | [x] => x
    │   ─────┬────  
-   │        ╰────── missing case: no arm matches `[_, _, .._]`
+   │        ╰────── an arm is missing here
    │ 
    │ Note: here `xs` has type `Vec Nat n`, and `VCons`, written `[x, ..xs]`, can be one
 ───╯

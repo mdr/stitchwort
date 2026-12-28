@@ -8815,13 +8815,8 @@ impl Elaborator {
                 list_numbers(listed.into_iter(), n)
             )
         };
-        Err(error(
-            "E-NONEXHAUSTIVE",
-            span,
-            format!("missing case: no arm matches {what}"),
-        )
-        .with_missing_words(what, true)
-        .with_note("add an arm with a variable or `_` in that position"))
+        Err(missing::in_words(span, what)
+            .with_note("add an arm with a variable or `_` in that position"))
     }
 
     /// The prelude's constructor `b`, for a pattern the compiler writes.

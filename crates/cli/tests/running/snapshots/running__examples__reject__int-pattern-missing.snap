@@ -8,7 +8,7 @@ expression: output
  5 │ ╭─▶   | 0 => 1
  6 │ ├─▶   | (-1) => 2
    │ │                   
-   │ ╰─────────────────── missing case: no arm matches numbers other than -1 and 0, such as 1
+   │ ╰─────────────────── an arm is missing here
    │     
    │     Note: add an arm with a variable or `_` in that position
 ───╯
