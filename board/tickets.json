@@ -1,5 +1,5 @@
 {
-  "next": 9037,
+  "next": 9038,
   "tickets": [
     {
       "id": 47,
@@ -75847,7 +75847,7 @@
     {
       "id": 7874,
       "title": "Hint: the tactic after cases then was never used, because every case was impossible (it can hide a typo or a broken proof)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -75856,7 +75856,7 @@
       ],
       "body": "From SW-7730's second review: cases then nonexistentLemma n with an Empty in scope checks. main does the same when a hypothesis closes the goal.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -96471,7 +96471,7 @@
     {
       "id": 9027,
       "title": "stitchwort audit panics (remainder by zero) searching for a counterexample to an Effect.Always statement of an always-failing function with a Text parameter",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96482,12 +96482,14 @@
       "body": "crates/elab/src/counterexample/inputs.rs:191. Program: docs/reviews/SW-9021-probes/search-panic.sw. Reproduced by the orchestrator. docs/reviews/SW-9021-misleading-statements.md, 28 Dec.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "81d4ea867c"
+      ]
     },
     {
       "id": 9028,
       "title": "audit warns of an Effect.Always spec whose function never finished on any input searched",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96495,15 +96497,17 @@
         "impact:high"
       ],
       "epic": "audit-fuzzing",
-      "body": "The one form of the worst trap that nothing tells: 'every result is good' of a function that never gives one; the hypothesis forms are warned of already. 116 Spec theorems in the library and 30 in aoc/ could be looked at; it should fire on almost none. docs/reviews/SW-9021-misleading-statements.md, 28 Dec.",
+      "body": "The one form of the worst trap that nothing tells: 'every result is good' of a function that never gives one; the hypothesis forms are warned of already. 116 Spec theorems in the library and 30 in aoc/ could be looked at; it should fire on almost none. docs/reviews/SW-9021-misleading-statements.md, 28 Dec.\n\nOn batch-114. Effect.Always is found by the registry, not by name; warns only when at least 100 inputs, or all there are, ran to an end without a result. Model result (9027-9029): Opus, worked, 45 min (est. 50). To run on Overmind: audit with the search on, over Std, aoc, games/rogue and tools/fmt.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "410235656a"
+      ]
     },
     {
       "id": 9029,
       "title": "audit's summary says how many theorems passed without being searched",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96514,7 +96518,9 @@
       "body": "A hypothesis that is a ∀, or a parameter of an empty type, isn't tried, and only --verbose says so. docs/reviews/SW-9021-misleading-statements.md, 28 Dec.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "f488574945"
+      ]
     },
     {
       "id": 9030,
@@ -96535,7 +96541,7 @@
     {
       "id": 9031,
       "title": "Hint on a statement x - y ≤ z or x - y < z on Nat with no fact that orders x and y",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96624,6 +96630,22 @@
       ],
       "epic": "diagnostics",
       "body": "For the night of 28 Dec 2026 (Matt: mix in work on hints with fixes and tidies). Paper lane; docs/reviews/SW-9036-small-tickets.md.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9037,
+      "title": "Audit's counterexample search tests P on the results of f x in Effect.Always P (f x)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "audit-fuzzing",
+      "body": "Found by SW-9028, 28 Dec: nothing decides such a conclusion today, so those theorems aren't searched, but SW-9028's code already runs the computation. 168 of 183 theorems in Std.Fail, Std.InfiniteGraph and Std.Effect aren't searched at all, many for other reasons.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
