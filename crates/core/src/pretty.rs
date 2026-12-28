@@ -1191,7 +1191,7 @@ pub fn differ_only_in_hidden(g: &Ev, a: &Term, b: &Term) -> bool {
 /// by side: where one has `x => f x` and the other `f`, or a call of the same
 /// function, the first is `f`; with `names`, the binders of `b` take the names
 /// of those opposite them in `a`. `None` if that changes nothing, or past
-/// [`COMPARED`] layers.
+/// [`COMPARED`] layers, or if the two are then the same.
 pub fn in_one_form(g: &Ev, a: &Term, b: &Term, names: bool) -> Option<(Term, Term)> {
     with_operation(g, || {
         let mut form = OneForm {
@@ -1200,8 +1200,10 @@ pub fn in_one_form(g: &Ev, a: &Term, b: &Term, names: bool) -> Option<(Term, Ter
             layers: COMPARED,
             changed: false,
         };
-        let pair = form.go(a, b)?;
-        form.changed.then_some(pair)
+        let (a, b) = form.go(a, b)?;
+        // `() => f ()` and `f` aren't equal by computing: where nothing else
+        // differs, that is what there is to show.
+        (form.changed && !same_term(&a, &b)).then_some((a, b))
     })
 }
 

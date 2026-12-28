@@ -98,7 +98,8 @@ pub(crate) struct Tables {
     /// test reads as.
     pub(crate) readings: OwnedBy<DefId, Rc<ReadingInfo>>,
     /// The definitions checked again with their bare row variables total
-    /// (D1215), with where the first check failed.
+    /// (D1215), for their body or their signature, with where the first check
+    /// failed.
     pub(crate) total_rows: OwnedBy<DefId, Span>,
     /// The `rules` declarations, by the definition each declares: its
     /// rules, other sets already put in their place (`rewrite/repeatedly.rs`).

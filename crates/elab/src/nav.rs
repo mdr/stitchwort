@@ -2119,8 +2119,8 @@ impl Elaborator {
                 // docs/proposals/partial-stage-3.md §2.2): say why.
                 Some(match self.tables.total_rows.contains_key(&id) {
                     true => format!(
-                        "{ty}\n-- takes only total callbacks: its body runs a callback where \
-                         partial code can't run"
+                        "{ty}\n-- takes only total callbacks: it puts a callback where only \
+                         total code can go"
                     ),
                     false => ty,
                 })

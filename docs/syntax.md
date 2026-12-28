@@ -2830,8 +2830,10 @@ def loop: Nat -> {Partial} Nat
   the row the compiler works out for a helper isn't the one you need, write
   its type: `let h: Nat -> {Partial | e} Nat := k => …`.
   Where the body needs `e` total (it puts a callback in a data type's field,
-  say), `e` stands for total rows only. A callback whose type has no row must
-  finish.
+  say), or the signature itself does (a theorem's statement gives `run` to a
+  definition that declares `[e: Effects]`), `e` stands for total rows only
+  (`examples/accept/statement-that-needs-a-total-row.sw`). A callback whose
+  type has no row must finish.
 - Definitions that call each other must be all partial or all total
   (`E-PARTIAL-MIXED`). Which ones do is known once their bodies are
   checked: a dot call `tree.size` that might mean a partial `Box.size` until

@@ -7,7 +7,7 @@ expression: output
     │
  15 │   Job.run (MkJob helper) 3
     │                  ───┬──  
-    │                     ╰──── `viaHelper`'s body needs its row to be total here
+    │                     ╰──── `viaHelper` needs its row to be total here
     │ 
  21 │ def partialJob(): {Partial} Nat := viaHelper spin
     │                                              ──┬─  
@@ -17,5 +17,5 @@ expression: output
     │ 
     │ Note 2: to accept partial functions, write `Partial` in the row: `{Partial | e}`
     │ 
-    │ Note 3: `viaHelper` takes only total callbacks: its body puts a callback where only total code can go (a field of a data type, say), so its row variable stands for total rows only
+    │ Note 3: `viaHelper` takes only total callbacks: it puts a callback where only total code can go (a field of a data type, say), so its row variable stands for total rows only
 ────╯

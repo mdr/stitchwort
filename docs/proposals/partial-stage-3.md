@@ -277,6 +277,12 @@ definitions with bare-only rows across std, examples, docs and the guide,
 such as `twice`, `applyTwice` and `mapTwice` **[ran]**. All of them gain
 partial callbacks too, with no source change.
 
+> **Update, 28 Dec 2026 (SW-7972):** the second check of D1215 below is made
+> for a signature too. A theorem's statement that gives a computation in
+> `{Throw Text | e}` to a definition whose row is declared (`[e: Effects]`)
+> needs `e` total before there is any body, and is read again with it total
+> (`Elaborator::signature`).
+
 **Why only bare rows.** A computation in `{A | e}` is a `Comp`, a tree that
 handlers fold over. Letting `e` be partial there would make the whole row a
 `Delay`, and a handler can't fold a `Delay` (partial.md §7.3.8). A function
