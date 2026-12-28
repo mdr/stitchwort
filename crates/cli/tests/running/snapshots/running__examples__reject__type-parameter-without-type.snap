@@ -3,11 +3,20 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-PARSE] Error: a type's parameter `k` needs its type, in brackets
-   ╭─[ reject/type-parameter-without-type.sw:7:13 ]
+   ╭─[ reject/type-parameter-without-type.sw:8:13 ]
    │
- 7 │ type Keypad k = { place: k → Position, gap: Position }
+ 8 │ type Keypad k = { place: k → Position, gap: Position }
    │             ┬  
    │             ╰── here
    │ 
    │ Note: write `type Keypad (k: Type) …`
 ───╯
+[E-PARSE] Error: an interface's parameter `item` needs its type, in brackets
+    ╭─[ reject/type-parameter-without-type.sw:10:17 ]
+    │
+ 10 │ interface Sized item where
+    │                 ──┬─  
+    │                   ╰─── here
+    │ 
+    │ Note: write `interface Sized (item: Type) …`
+────╯

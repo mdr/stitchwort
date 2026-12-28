@@ -417,6 +417,7 @@ impl<'e> Ctx<'e> {
         expected: &Value,
         found: &Value,
     ) -> Diagnostic {
+        crate::trace::mismatch(self, expected, found);
         let mut expected_shown = self.show_expected(expected);
         let mut found_shown = self.show(found);
         // `e = True` and its short form `e` are the same proposition, but a

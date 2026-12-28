@@ -493,7 +493,7 @@ impl Elaborator {
         let (message, label) = match what {
             Use::Build => (
                 format!("`{short}` is abstract: it can't be built by hand outside `{home}`"),
-                format!("builds a `{short}` from its representation"),
+                format!("builds {} from its representation", crate::a_type(&short)),
             ),
             Use::Read(field) => (
                 format!(
@@ -503,11 +503,11 @@ impl Elaborator {
             ),
             Use::Match => (
                 format!("`{short}` is abstract: it can't be matched on outside `{home}`"),
-                format!("looks inside a `{short}`"),
+                format!("looks inside {}", crate::a_type(&short)),
             ),
             Use::Update => (
                 format!("`{short}` is abstract: its fields can't be updated outside `{home}`"),
-                format!("changes a `{short}`'s representation"),
+                format!("changes {}'s representation", crate::a_type(&short)),
             ),
             Use::Ext => (
                 format!(
@@ -538,7 +538,8 @@ impl Elaborator {
                 shown.push(format!("and {} more", functions.len() - 12));
             }
             format!(
-                "outside `{home}`, a `{short}` is made, read and changed with its functions: {}",
+                "outside `{home}`, {} is made, read and changed with its functions: {}",
+                crate::a_type(&short),
                 shown.join(", ")
             )
         };

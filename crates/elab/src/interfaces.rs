@@ -1434,9 +1434,9 @@ impl Elaborator {
                             "E-INSTANCE-REDUNDANT",
                             span,
                             format!(
-                                "`{}` already contains a `{}`; remove `{}`",
+                                "`{}` already contains {}; remove `{}`",
                                 shown(*i, a),
-                                shown(*j, b),
+                                crate::a_type(&shown(*j, b)),
                                 param(y, *j, b)
                             ),
                         )

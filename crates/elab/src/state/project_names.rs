@@ -186,6 +186,10 @@ struct Tables {
     extended: BTreeMap<String, Option<String>>,
     /// For each namespace with syntax errors, where the first one is.
     syntax_errors: BTreeMap<String, Option<Span>>,
+    /// The names each of those seems to declare and doesn't, relative to it,
+    /// with where they are written (`crate::lost_names`). A file on its own
+    /// without a namespace line has them under the empty name.
+    lost: BTreeMap<String, Vec<(String, Span)>>,
 }
 
 /// The project's namespaces, as the host set them, behind accessors that
@@ -264,6 +268,10 @@ impl ProjectNames {
 
     pub(crate) fn set_syntax_errors(&mut self, errors: BTreeMap<String, Option<Span>>) {
         Arc::make_mut(&mut self.tables).syntax_errors = errors;
+    }
+
+    pub(crate) fn set_lost_names(&mut self, lost: BTreeMap<String, Vec<(String, Span)>>) {
+        Arc::make_mut(&mut self.tables).lost = lost;
     }
 
     /// Starts recording the questions asked, dropping any being recorded.
@@ -517,6 +525,35 @@ impl ProjectNames {
     pub(crate) fn syntax_error(&self, k: &str) -> Option<Option<Span>> {
         self.record(|| Question::Names(k.to_string()));
         self.tables.syntax_errors.get(k).copied()
+    }
+
+    /// The namespace with a syntax error that seems to declare `name`, as
+    /// namespace `own` may write it, with the lost name that `name` is or
+    /// starts with and where it is written: `own` first, then the first of the
+    /// others that `brings` accepts. Recorded as [`Self::syntax_error`] is.
+    pub(crate) fn lost_name(
+        &self,
+        own: &str,
+        name: &str,
+        brings: &dyn Fn(&str) -> bool,
+    ) -> Option<(&str, &str, Span)> {
+        let starts = |written: &str, lost: &str| {
+            (written.strip_prefix(lost))
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+        };
+        let of = |namespace: &str| {
+            let (namespace, names) = self.tables.lost.get_key_value(namespace)?;
+            self.record(|| Question::Names(namespace.clone()));
+            let inside = (name.strip_prefix(namespace.as_str())).and_then(|n| n.strip_prefix('.'));
+            (names.iter())
+                .find(|(lost, _)| starts(name, lost) || inside.is_some_and(|n| starts(n, lost)))
+                .map(|(lost, at)| (namespace.as_str(), lost.as_str(), *at))
+        };
+        of(own).or_else(|| {
+            (self.tables.lost.keys())
+                .filter(|namespace| *namespace != own)
+                .find_map(|namespace| of(namespace).filter(|_| brings(namespace)))
+        })
     }
 
     /// Every project namespace, sorted. Depends on the whole list.

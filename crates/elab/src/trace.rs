@@ -1,6 +1,6 @@
 //! `STITCHWORT_TRACE_UNIFY`, `STITCHWORT_TRACE_ROWS`,
-//! `STITCHWORT_TRACE_MATCH`, `STITCHWORT_TRACE_REWRITE` and
-//! `STITCHWORT_TRACE_CASES`: a stderr trace of what the unifier compares,
+//! `STITCHWORT_TRACE_MATCH`, `STITCHWORT_TRACE_REWRITE`,
+//! `STITCHWORT_TRACE_CASES` and `STITCHWORT_TRACE_MISMATCH`: a stderr trace of what the unifier compares,
 //! what the effect rows decide, what a proof `match` generalises (the
 //! scrutinees, the proofs taken out, the motive and whether it is
 //! well-formed) and what each case of a `cases` costs, for finding out why
@@ -114,6 +114,47 @@ fn cases_switch() -> &'static Switch {
     CASES.get_or_init(|| Switch::read("STITCHWORT_TRACE_CASES"))
 }
 
+static MISMATCH: OnceLock<Switch> = OnceLock::new();
+
+fn mismatch_switch() -> &'static Switch {
+    MISMATCH.get_or_init(|| Switch::read("STITCHWORT_TRACE_MISMATCH"))
+}
+
+/// Prints both types of a mismatch as the kernel has them, as
+/// `stitchwort dev term --core --full` would: folded, and computed where that
+/// is another text.
+#[inline]
+pub(crate) fn mismatch(cx: &crate::check::Ctx, expected: &Value, found: &Value) {
+    let s = mismatch_switch();
+    if s.on && s.active() {
+        mismatch_lines(cx, expected, found);
+    }
+}
+
+#[cold]
+#[inline(never)]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "a type past the read-back limit is printed as `…`"
+)]
+fn mismatch_lines(cx: &crate::check::Ctx, expected: &Value, found: &Value) {
+    use stitchwort_core::value::{quote, quote_folded};
+    let g = cx.g();
+    let names = cx.shown_names(false);
+    for (side, value) in [("expected", expected), ("found", found)] {
+        let printed = |term: stitchwort_core::budget::Result<stitchwort_core::Term>| match term {
+            Ok(term) => pretty::term_core(&g, &names, &term, true),
+            Err(_) => "…".to_string(),
+        };
+        let folded = aside(&g, || printed(quote_folded(&g, cx.level(), value)));
+        let computed = aside(&g, || printed(quote(&g, cx.level(), value)));
+        eprintln!("[mismatch] {side}: {folded}");
+        if computed != folded {
+            eprintln!("[mismatch]   computed: {computed}");
+        }
+    }
+}
+
 /// Whether any trace is on for some declaration: the elaborator then
 /// keeps the name of the declaration it is checking, for the filters.
 pub fn wanted() -> bool {
@@ -122,6 +163,7 @@ pub fn wanted() -> bool {
         || match_switch().on
         || rewrite_switch().on
         || cases_switch().on
+        || mismatch_switch().on
         || crate::rest_count::counting()
 }
 

@@ -2283,7 +2283,22 @@ impl<'g> Printer<'g> {
                 Term::Data(d, _) if is(self.g, Builtin::NoOp, *d) => break None,
                 Term::App(f, e, _) if matches!(f.strip_loc(), Term::Def(id) if self.g.env.registry().is_def(Builtin::RowOp, *id)) =>
                 {
-                    break Some(self.print(names, e, Prec::App));
+                    // A row that a variable stands for is part of this one:
+                    // `{A, B}`, never `{A | {B}}`.
+                    match e.strip_loc() {
+                        Term::Ctor(d, c, fields)
+                            if self.g.env.registry().ctor(Builtin::RowOps) == Some((*d, *c))
+                                && !fields.is_empty() =>
+                        {
+                            ops = fields[0].strip_loc();
+                        }
+                        Term::Ctor(d, c, _)
+                            if self.g.env.registry().ctor(Builtin::RowEmpty) == Some((*d, *c)) =>
+                        {
+                            break None;
+                        }
+                        e => break Some(self.print(names, e, Prec::App)),
+                    }
                 }
                 _ => return None,
             }
@@ -3474,9 +3489,18 @@ impl<'g> Printer<'g> {
         if self.g.env.registry().is_def(Builtin::CompIn, *id)
             && let [row, result] = args
         {
-            let row = self.print(names, row, Prec::App);
+            // One a variable stood for prints with its own braces.
+            let known = match row.strip_loc() {
+                Term::Ctor(d, c, fields)
+                    if self.g.env.registry().ctor(Builtin::RowOps) == Some((*d, *c)) =>
+                {
+                    fields.first().and_then(|op| self.row(names, op))
+                }
+                _ => None,
+            };
+            let row = known.unwrap_or_else(|| format!("{{{}}}", self.print(names, row, Prec::App)));
             let result = self.print(names, result, Prec::App);
-            return Some((format!("{{{row}}} {result}"), Prec::App));
+            return Some((format!("{row} {result}"), Prec::App));
         }
         // A projection, as written: `x.name` or `p.fst`. Not a
         // decision's test, which the operator rules below print
