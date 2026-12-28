@@ -1733,8 +1733,7 @@ pub(crate) fn text_native_js(op: TextNative) -> &'static str {
         TextNative::TextGet
         | TextNative::TextGetOr
         | TextNative::TextGetLt
-        | TextNative::TextSlice
-        | TextNative::TextConcat => {
+        | TextNative::TextSlice => {
             unreachable!("internal error: {op:?} has no JS (`TextNative::in_js`)")
         }
         TextNative::TextToList => "charsOfText",
@@ -1855,6 +1854,15 @@ pub(crate) fn text_native_js(op: TextNative) -> &'static str {
   const parts = [];
   for (let l = ts; l.tag === "Cons"; l = l.tail) parts.push(l.head);
   return parts.join(encodeChar(s));
+}"#
+        }
+        // `join` adds up the lengths first, and throws for a string longer
+        // than the engine can hold before it copies any of the parts.
+        TextNative::TextConcat => {
+            r#"(ts) => {
+  const parts = [];
+  for (let l = ts; l.tag === "Cons"; l = l.tail) parts.push(l.head);
+  return parts.join("");
 }"#
         }
         // Decimal, without leading zeros.

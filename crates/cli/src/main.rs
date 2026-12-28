@@ -3300,20 +3300,12 @@ fn report_stopped_early_diagnostic(diagnostic: &Diagnostic) {
 /// `SIGHUP`, `SIGQUIT`), say on standard error that the check stopped
 /// early, and exit 3 instead of ending with no report (SW-4032). First
 /// what it found so far, which the check would have printed at its end
-/// ([`report_found_so_far`]).
+/// ([`report_found_so_far`]). A signal the check was started ignoring
+/// (`nohup`) stays ignored.
 #[cfg(unix)]
 fn catch_check_signals() {
-    use nix::sys::signal::{SigSet, Signal};
-    let mut set = SigSet::empty();
-    for signal in [
-        Signal::SIGINT,
-        Signal::SIGTERM,
-        Signal::SIGHUP,
-        Signal::SIGQUIT,
-    ] {
-        set.add(signal);
-    }
-    if set.thread_block().is_err() {
+    let set = stitchwort_host::interrupt::heeded_signals();
+    if set.iter().next().is_none() || set.thread_block().is_err() {
         return;
     }
     let started = std::thread::Builder::new()
@@ -9212,16 +9204,20 @@ fn run_main_js(session: &mut Session, main: Main) -> ExitCode {
         eprintln!("error: can't write the JavaScript program: {err}");
         return ExitCode::FAILURE;
     }
-    let status = match std::process::Command::new("node")
-        .arg(&launcher)
-        .arg(&error_file)
-        .args(stitchwort_rt::host::args())
-        .spawn()
-        .and_then(|mut node| {
-            #[cfg(unix)]
-            stitchwort_cli::node_wait::set_node(node.id());
-            node.wait()
-        }) {
+    let mut node = std::process::Command::new("node");
+    node.arg(&launcher);
+    // Kept until Node has ended. Without it the run is as good, but for
+    // outliving a `stitchwort` that is killed.
+    #[cfg(unix)]
+    let _tie = stitchwort_cli::node_wait::tie(&mut node).ok();
+    #[cfg(unix)]
+    stitchwort_cli::node_wait::pass_on_ignored_signals(&mut node);
+    node.arg(&error_file).args(stitchwort_rt::host::args());
+    let status = match node.spawn().and_then(|mut node| {
+        #[cfg(unix)]
+        stitchwort_cli::node_wait::set_node(node.id());
+        node.wait()
+    }) {
         Ok(status) => status,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
             eprintln!(

@@ -355,6 +355,45 @@ def main () : {IO} () :=
     assert!(stderr.contains("while running this program"), "{stderr}");
 }
 
+/// `Text.concat` of a thousand texts of five million characters says that
+/// the text is too long, as native code does, rather than run out of memory
+/// building it (SW-8990); of small ones, it's the same text both ways.
+/// Node's heap is kept small so that this fails soon if it builds them.
+#[test]
+fn a_concat_too_long_for_node_is_refused_before_it_is_built() {
+    let path = source_file(
+        "concat.sw",
+        r#"
+import Std (IO, List, Nat, Text)
+
+def main (): {IO} () :=
+  IO.print (Text.concat ["é😀", "", "\u{E000}b", "😁"] ++ Text.concat [] ++ Text.concat ["c"])
+  let n := (IO.readAll ()).trim.toNat.getOr 0
+  let part := Text.repeat "ab😀de" n
+  let parts := (List.range 0 1000).map (_ => part)
+  IO.print "${(Text.concat parts).length}"
+"#,
+    );
+    let small = same_both_ways(&path, b"20", false);
+    assert_eq!(text(&small.stdout), "é😀\u{E000}b😁c\n100000\n");
+    let million = source_file("concat.txt", "1000000");
+    let output = crate::common::cli_plain("run")
+        .args(["--js", "--cache-dir", CACHE])
+        .arg(&path)
+        .env("NODE_OPTIONS", "--max-old-space-size=300")
+        .stdin(std::fs::File::open(&million).expect("open the input"))
+        .output()
+        .expect("run stitchwort");
+    let stderr = text(&output.stderr);
+    assert_eq!(output.status.code(), Some(2), "{stderr}");
+    assert!(
+        stderr.contains(
+            "ran out of resources: it needed a text of more characters than a text can hold"
+        ),
+        "{stderr}"
+    );
+}
+
 /// Running out of stack names the function that recursed (from the engine's
 /// stack trace).
 #[test]

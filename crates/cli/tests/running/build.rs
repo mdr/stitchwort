@@ -23,6 +23,8 @@ use std::sync::{Mutex, PoisonError};
 
 #[cfg(unix)]
 use crate::pty;
+#[cfg(unix)]
+use crate::signals::ignoring;
 
 /// The runtime library to link with: `STITCHWORT_RUNTIME`, or the newest
 /// `libstitchwort_standalone*.a` beside this test binary (in `deps/`) built
@@ -657,38 +659,6 @@ pub(super) fn stalling_compiler(dir: &Path, name: &str, when: &str, real: &str) 
     let mode = std::fs::Permissions::from_mode(0o755);
     std::fs::set_permissions(&script, mode).expect("make it executable");
     script
-}
-
-/// Has `command` start with `ignored` ignored and the other signals that end
-/// a process not, whatever this test process was started with.
-#[cfg(unix)]
-pub(super) fn ignoring(command: &mut Command, ignored: Option<nix::sys::signal::Signal>) {
-    use nix::sys::signal::{SigHandler, Signal, signal};
-    use std::os::unix::process::CommandExt;
-    let set = move || {
-        for s in [
-            Signal::SIGINT,
-            Signal::SIGTERM,
-            Signal::SIGHUP,
-            Signal::SIGQUIT,
-        ] {
-            let to = if Some(s) == ignored {
-                SigHandler::SigIgn
-            } else {
-                SigHandler::SigDfl
-            };
-            // SAFETY: neither disposition runs any code.
-            #[allow(unsafe_code)]
-            unsafe { signal(s, to) }?;
-        }
-        Ok(())
-    };
-    // SAFETY: between `fork` and `exec` this only calls `signal`, which is
-    // async-signal-safe.
-    #[allow(unsafe_code)]
-    unsafe {
-        command.pre_exec(set);
-    }
 }
 
 /// A command on `call.sw` that has started a [`stalling_compiler`].
