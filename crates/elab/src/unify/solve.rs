@@ -99,8 +99,15 @@ pub(super) fn solve(
             false
         }
     };
-    let Some(mut solution) = settle(rename(g, m, &renaming, icits.len(), level, rhs, false))?
-    else {
+    // Else rows solved one by the other triple with each (SW-7643).
+    let flat = crate::rows::flat_row(g, rhs)?;
+    let rhs = flat.as_ref().unwrap_or(rhs);
+    let dom = icits.len();
+    let renamed = match crate::rows::open_end(g, level, rhs)? {
+        Some((row, end)) => rename_row(g, m, &mut renaming, dom, level, &row, &end),
+        None => rename(g, m, &renaming, dom, level, rhs, false),
+    };
+    let Some(mut solution) = settle(renamed)? else {
         return Ok(false);
     };
     if read {
@@ -115,6 +122,33 @@ pub(super) fn solve(
     }
     g.store.solve_meta(m, value);
     Ok(true)
+}
+
+/// [`rename`] of a row that ends in the unknown `end`, for which `row` has the
+/// variable `level`: `(r => row) end`. A row mentions its end three times, and
+/// one solved by a row that ends in another unknown, and so on, was computed 3ⁿ
+/// times wherever the first was looked at (SW-7643). So it is computed once.
+#[inline(never)]
+fn rename_row(
+    g: &Unifier<'_>,
+    m: usize,
+    renaming: &mut HashMap<usize, usize>,
+    dom: usize,
+    level: usize,
+    row: &Value,
+    end: &Value,
+) -> Renamed<Term> {
+    let end = rename(g, m, renaming, dom, level, end, false)?;
+    renaming.insert(level, dom);
+    let row = rename(g, m, renaming, dom + 1, level + 1, row, false);
+    renaming.remove(&level);
+    let made = Term::Lam(
+        "r".into(),
+        Icit::Explicit,
+        Rc::new(row?),
+        ProofMark::Unknown,
+    );
+    Ok(Term::app(made, end))
 }
 
 /// For [`solve`] under [`unify_reading_arguments`], of `?m spine = rhs`

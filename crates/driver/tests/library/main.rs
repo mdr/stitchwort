@@ -13,6 +13,7 @@ mod hash_stability;
 mod huge_call;
 mod import_cost;
 mod match_split_cost;
+mod nested_catches_cost;
 mod pinned_hashes;
 mod reads_chain_cost;
 mod search_at;
