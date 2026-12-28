@@ -41,7 +41,7 @@
 //! | `test_fallible` | a test, as a computation that may fail or give up, if its error is that an ability isn't allowed (`Kind::Ability`; `lib.rs`, D4044, D4045; not counted) |
 //! | `loop_moved` | a law that failed against a goal waiting for a loop moved whole into a larger row, against the goal with the move inside the loop (`moved_loop.rs`, SW-8873) |
 //! | `said_where` | the body as far as a `match` that the error is in an arm of, once it has failed for good, to say what the goal asks there; it always "fails" (`said_where.rs`, SW-8872) |
-//! | `both_branches` | the body, once it has failed for good in a branch or the condition of an `if`, for the mistakes in the branches not come to (`both_branches.rs`, SW-8899, SW-8920), or in an argument whose first arm gave it its type, for those against the parameter's (SW-8929) |
+//! | `both_branches` | the body, once it has failed for good in a branch or the condition of an `if`, or in a line with others below it, for the mistakes in what it didn't come to (`both_branches.rs`, SW-8899, SW-8920, SW-8932), or in an argument whose first arm gave it its type, for those against the parameter's (SW-8929) |
 //!
 //! For each, a count of fires (the first attempt failed, the second ran),
 //! rescues (the second succeeded) and fails-again (it failed too); for

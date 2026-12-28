@@ -15,10 +15,11 @@
 //! nothing noted for navigation.
 
 use stitchwort_core::registry::Builtin;
-use stitchwort_core::{Sort, Value};
+use stitchwort_core::{Sort, Term, Value};
 use stitchwort_syntax::ast::{Expr, Name as AstName};
 use stitchwort_syntax::{Diagnostic, Span};
 
+use crate::both_branches;
 use crate::check::{Ctx, Result, builtin_data, check, check_type};
 use crate::effects::{Row, comp_check};
 
@@ -75,9 +76,17 @@ pub(crate) fn elaborate<T>(
     expr: &Expr,
     row: &Row,
     expected: &Value,
-    elaborate_nested: impl FnOnce(&mut Ctx, &Expr) -> Result<T>,
+    mut elaborate_nested: impl FnMut(&mut Ctx, &Expr) -> Result<T>,
 ) -> Result<T> {
-    let reading = reading(cx, expr, row, expected)?;
+    let before = both_branches::before_line(cx, Some(expected));
+    let reading = match reading(cx, expr, row, expected) {
+        Ok(reading) => reading,
+        Err(e) => {
+            let nested = &mut |cx: &mut Ctx, e: &Expr| elaborate_nested(cx, e).map(drop);
+            return Err(behind_unread(cx, e, before, expr, row, expected, nested));
+        }
+    };
+    drop(before);
     if reading == Reading::Step {
         let p = parts(expr);
         (cx.e.decl.step_lines.borrow_mut()).push((p.line, p.rest.span()));
@@ -88,6 +97,55 @@ pub(crate) fn elaborate<T>(
         Reading::Step => result.map_err(|e| below_step(e, &parts(expr))),
         Reading::Check { .. } => result,
     }
+}
+
+/// `e`, the error of an `if` line that has no reading, with the errors beside
+/// it of what wasn't checked for that, in the last look
+/// ([`crate::both_branches`]): behind a wrong condition, the branch and the
+/// lines below, read on a test nothing is known of; behind a wrong branch, the
+/// lines below.
+#[cold]
+#[inline(never)]
+fn behind_unread(
+    cx: &mut Ctx,
+    e: Diagnostic,
+    before: Option<both_branches::Before>,
+    expr: &Expr,
+    row: &Row,
+    expected: &Value,
+    nested: &mut dyn FnMut(&mut Ctx, &Expr) -> Result<()>,
+) -> Diagnostic {
+    let p = parts(expr);
+    // Its proof is of a proposition that isn't known, or isn't there below.
+    let proof_used =
+        |e: &Expr| (p.binder).is_some_and(|h| crate::lint::mentions_variable(e, &h.text));
+    let unit = Term::Var(0);
+    if !(e.primary_span()).is_some_and(|at| crate::lift::within(p.cond.span(), at)) {
+        if proof_used(p.rest) {
+            return e;
+        }
+        let line = both_branches::Line::of_effect(p.then, p.rest, row.performs_known());
+        let check = &mut |cx: &mut Ctx| nested(cx, p.rest).map(|()| unit.clone());
+        return both_branches::behind_line(cx, e, before, &line, Some(expected), check);
+    }
+    let left_out = |e: &Expr| match proof_used(e) {
+        true => Expr::Hole(e.span()),
+        false => e.clone(),
+    };
+    let unchecked = [p.then, p.rest].into_iter().filter(|e| !proof_used(e));
+    let unchecked = unchecked.map(Expr::span).collect();
+    let check = &mut |cx: &mut Ctx, test: &Expr| {
+        let line = Expr::IfLine {
+            binder: None,
+            cond: Box::new(test.clone()),
+            then: Box::new(left_out(p.then)),
+            rest: Box::new(left_out(p.rest)),
+            span: p.span,
+            line: p.line,
+        };
+        elaborate(cx, &line, row, expected, |cx, e| nested(cx, e)).map(|()| unit.clone())
+    };
+    both_branches::behind_test(cx, e, before, p.cond.span(), unchecked, expected, check)
 }
 
 /// `e`, an error from the lines below a step: with a note where what it

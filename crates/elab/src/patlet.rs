@@ -324,6 +324,7 @@ pub(crate) fn check_let(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Optio
         opaque: in_proof,
     };
     let result = (|| {
+        crate::both_branches::known_scrutinees(cx, expr)?;
         for (pattern, value) in patterns {
             let level = match variable(cx, value) {
                 Some(level) => level,
