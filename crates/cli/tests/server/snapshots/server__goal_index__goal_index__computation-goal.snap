@@ -1,0 +1,42 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: json
+---
+[
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "question",
+          "type": "Text"
+        }
+      ],
+      "lemma": "def askGoal1 (question: Text): {IO} Nat := ?",
+      "target": "{IO} Nat"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "question: Text\n⊢ {IO} Nat",
+        "range": [
+          4,
+          25,
+          4,
+          26
+        ]
+      }
+    ],
+    "message": "in `ask`",
+    "notes": [],
+    "range": [
+      4,
+      25,
+      4,
+      26
+    ],
+    "severity": "goal"
+  }
+]

@@ -44,7 +44,7 @@
 //! (docs/proposals/mutual-recursion.md §8.1), and so are imported names
 //! (docs/proposals/namespaces.md §4.11).
 
-use stitchwort_core::value::force;
+use stitchwort_core::value::{Head, force};
 use stitchwort_core::{Icit, Term, Value};
 use stitchwort_syntax::Diagnostic;
 use stitchwort_syntax::ast::{Bracket, Expr, Name};
@@ -305,7 +305,7 @@ fn known_kind(cx: &Ctx, ty: &Value) -> Result<Option<Params>> {
         if icit == Icit::Explicit {
             let takes = match force(g, (*dom).clone())? {
                 Value::Sort(_) => Takes::Type,
-                _ => Takes::ValueOfBound(None),
+                ty => Takes::ValueOfBound(type_name(cx, &ty)),
             };
             params.push((Some(x.to_string()), takes));
         }
@@ -313,6 +313,25 @@ fn known_kind(cx: &Ctx, ty: &Value) -> Result<Option<Params>> {
         level += 1;
     }
     Ok(matches!(ty, Value::Sort(_)).then_some(params))
+}
+
+/// The name that means the type `ty` (forced) at `cx`, as [`written_kind`]
+/// gives a written one's: a data type without arguments, or a variable of
+/// `cx`'s. None for any other type, which isn't read back to find one: it
+/// can be large, and only a note wants the name.
+fn type_name(cx: &Ctx, ty: &Value) -> Option<String> {
+    match ty {
+        Value::Data(d, args) if args.is_empty() => {
+            let shown = cx.show(ty);
+            let means_it = cx.lookup(&shown).is_none()
+                && matches!(cx.e.named(&shown), Some((Global::Data(found), _)) if found == d);
+            means_it.then_some(shown)
+        }
+        Value::Neutral(Head::Var(level, ..), spine) if spine.is_empty() => (cx.scope_names())
+            .into_iter()
+            .find(|name| cx.lookup(name) == Some(*level)),
+        _ => None,
+    }
 }
 
 /// A use of a name that's a candidate for binding.

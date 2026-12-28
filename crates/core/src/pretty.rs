@@ -2270,14 +2270,18 @@ impl<'g> Printer<'g> {
     }
 
     /// [`Printer::row`], with `Partial` last among the abilities if
-    /// `partial` (the row of a `Delay`).
-    fn row_with(&self, names: &mut Vec<Name>, ops: &Term, partial: bool) -> Option<String> {
+    /// `partial` (the row of a `Delay`) or if the row has a partial group's
+    /// own requests (`Rec A`), which its definitions say with `Partial`.
+    fn row_with(&self, names: &mut Vec<Name>, ops: &Term, mut partial: bool) -> Option<String> {
         let mut labels = Vec::new();
         let mut ops = ops.strip_loc();
         let tail = loop {
             match ops {
                 Term::Data(d, args) if is(self.g, Builtin::Plus, *d) && args.len() == 2 => {
-                    labels.push(self.print(names, &args[0], Prec::Arrow));
+                    match args[0].strip_loc() {
+                        Term::Data(d, _) if is_loaded(self.g, Builtin::Rec, *d) => partial = true,
+                        label => labels.push(self.print(names, label, Prec::Arrow)),
+                    }
                     ops = args[1].strip_loc();
                 }
                 Term::Data(d, _) if is(self.g, Builtin::NoOp, *d) => break None,

@@ -1385,7 +1385,8 @@ fn not_allowed(cx: &Ctx, label: &Label, to: &Row) -> Diagnostic {
 /// written `…`.
 fn label_shown(cx: &Ctx, label: &Label) -> String {
     let name = ability_name(cx, label);
-    if label.args.is_empty() {
+    // A recursion label's argument is the compiler's own request type.
+    if label.args.is_empty() || label.ability == REC {
         return name;
     }
     let args: Vec<String> = label

@@ -8,4 +8,6 @@ expression: output
  5 │   def go (y: p n): p n := y
    │                ┬  
    │                ╰── not in scope
+   │ 
+   │ Note: if `n` stands for any `Nat`, write `[n: Nat]` before the parameters that use it: only a type is bound automatically here
 ───╯
