@@ -1,5 +1,5 @@
 {
-  "next": 8914,
+  "next": 8915,
   "tickets": [
     {
       "id": 47,
@@ -94304,6 +94304,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8899, 28 Dec. The if case is handled there (both_branches.rs, mark_type_from_arm).",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8914,
+      "title": "dev/ gets the generator of random wrong definitions (mistakes at known places, performing and pure) that counts mistakes not told and right arms blamed",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "Written twice already: SW-8823's was lost with its scratch folder, SW-8899's is kept in ~/.claude/projects/-Users-agent-repos-mdr-stitchwort/tools-copy/wrong-arms (gen.py for definitions that may perform, gen2.py pure, res.py counts). Last counts: 3,554 mistakes in 1,370 definitions, 370 not told, 1 right arm blamed.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
