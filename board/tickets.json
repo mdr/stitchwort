@@ -51551,7 +51551,7 @@
     {
       "id": 6466,
       "title": "Elaborator: Eq.cong can't infer its result type for k => ((x: p) => k { proof = x }) (reports 'expected _b' until given [b := p → a]), and the message doesn't suggest the cause (SW-6464 finding)",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6466",
       "labels": [
@@ -51567,7 +51567,8 @@
         "8ed97dfda",
         "e9a2f2871",
         "d674aeb63",
-        "fe8ed8571"
+        "fe8ed8571",
+        "c605c03d17"
       ]
     },
     {
@@ -51813,7 +51814,7 @@
     {
       "id": 6480,
       "title": "Conversion unfolds a big Nat literal into Succs: proving solvePart2Correct (aoc 2026 Day08 Proofs/Correct.sw, 1ce033643) directly from Parameters.farPasswordCorrect { p | first = p.first + 100000000000000 } gives E-RESOURCE ('recursed more deeply … while unfolding Parameters.length'); with a variable shift it checks at once. The literal should stay a numeral (AoC 2018 session)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -51824,7 +51825,9 @@
       "body": "Still there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\nGiven to Overmind's lane, 28 Dec 13:10 (branch lane/SW-6480, base batch-102).\n\n28 Dec (Overmind): in the unifier, crates/elab/src/unify/calls.rs, not the kernel. The same field read from two different records was answered 'different', so the calls were compared unfolded and the numeral taken apart one successor at a time. Mend on lane/SW-6480, 6317c14b91, still being checked.\n\n28 Dec, 14:15: solvePart2Correct proved directly checks now (lane/SW-6480, 6317c14b91; the diff read on Overmind). A field is read off a record that is written out; only a 'different' can become an 'equal', and the kernel checks as before. For batch 103 once Overmind's AoC check is through.\n\nCorrection: the note above is from 14:06, not 14:15.\n\n28 Dec, 15:30 (Overmind): AoC and the roguelike accepted with 6317c14b91; tools/fmt and the hashes still running.\n\nIn batch 104, reviewed. Overmind: AoC (26,293 hash lines), the roguelike and tools/fmt accepted, hash --std the same. The example suite runs with the batch. Model result: Opus on Overmind, worked.",
       "created": "2026-12-10",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "6317c14b91"
+      ]
     },
     {
       "id": 6481,
@@ -95752,7 +95755,7 @@
     {
       "id": 8987,
       "title": "A data type and a definition joined only by a guessed dot call are still refused (the note says the dependency may be artificial); all-total groups joined by a guess aren't retried in parts either",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95763,7 +95766,9 @@
       "body": "Left by SW-8980, 28 Dec; guessed_links.rs could cover both. For the second no program is written yet: a proof or a type that needs the other definition to compute.\n\nb23ff59982, in batch 104, reviewed. A group of data types and definitions is checked in the parts its sure links make. All-total groups joined by a guess: no real program found, one written by hand is refused (name clash; renaming the method helps): left alone.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "b23ff59982"
+      ]
     },
     {
       "id": 8988,
@@ -95786,7 +95791,7 @@
     {
       "id": 8989,
       "title": "Bytes that are too long, and by reading Array.replicate, still end with 'more evaluation steps than allowed'; StitchwortResourceError in exported JavaScript carries the engine's own text",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95797,7 +95802,9 @@
       "body": "Left by SW-5110, 28 Dec; ResourceError::TextTooLong is the pattern.\n\n89f2bdab5b, waiting to be checked, reviewed: Bytes and Array.replicate name the length, in the interpreter and native code alike.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "89f2bdab5b"
+      ]
     },
     {
       "id": 8990,
@@ -95818,7 +95825,7 @@
     {
       "id": 8991,
       "title": "Two more messages: E-PARTIAL shows a made-up name (passes.recur is Partial), and a local def that calls its owner, with byComputing inside the owner, gets a bare E-REFL without a reason",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95829,12 +95836,14 @@
       "body": "Found by SW-5117 and SW-8988, 28 Dec; for the second, SW-5117's wording fits.\n\n72c1064d30, waiting to be checked, reviewed.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "72c1064d30"
+      ]
     },
     {
       "id": 8992,
       "title": "With an ability mistake inside nested catches, the error underlines the whole outermost lambda, not the call at fault",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95845,7 +95854,9 @@
       "body": "Found by SW-7643 on Overmind, 28 Dec; the same before its change.\n\nae0a51529b, waiting to be checked, reviewed: the label is on the innermost call that performs the ability. Model result (with 8991, 8989): Opus on Overmind, worked, 65 min (est. 60).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "ae0a51529b"
+      ]
     },
     {
       "id": 8993,
