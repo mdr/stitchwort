@@ -43,7 +43,7 @@ def checkout (items: Nat): {Log} Nat :=
   price
 ```
 
-`checkout` performs `say` twice. Each line of the block runs in order, and `let` lines run when they're reached.
+`checkout` performs `say` twice. Each line of the block runs in order, and `let` lines run when they're reached, so a call meant for a handler goes inside the handler, not in a `let` above it.
 
 ## Handling it
 

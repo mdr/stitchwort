@@ -720,6 +720,13 @@ fn type_of(cx: &Ctx, expr: &Expr) -> Result<Option<Value>> {
             Stands::For(_) => match effects::head_type(cx, name) {
                 HeadType::Typed(ty) => Some(ty),
                 HeadType::Def(id) => Some(crate::kernel::def_ty(&cx.g(), id)?),
+                HeadType::Method(recv, field) => match crate::dot::target(cx, &recv, &field)? {
+                    Some(id) => {
+                        explicit += 1;
+                        Some(crate::kernel::def_ty(&cx.g(), id)?)
+                    }
+                    None => None,
+                },
                 _ => None,
             },
         },

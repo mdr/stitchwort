@@ -343,70 +343,6 @@ fn namespace(cx: &Ctx, h: TyHead) -> String {
     }
 }
 
-/// A note for a mismatch at a method called on a constructor,
-/// `NoSuchTool.refuse`, where the method performs an ability. What a call
-/// performs is read before elaborating it, from its receiver's type, which
-/// isn't read off a constructor: the call is left as the computation
-/// itself. `None` for any other expression.
-pub(crate) fn constructor_receiver_note(
-    cx: &Ctx,
-    expr: &Expr,
-    e: &Diagnostic,
-) -> Result<Option<String>> {
-    // A mismatch has no kind of its own. Not one of something inside the
-    // call, an argument of it.
-    if e.kind != Kind::Other || e.labels.first().is_none_or(|l| l.span != expr.span()) {
-        return Ok(None);
-    }
-    let mut head = expr;
-    let mut explicit = 0;
-    while let Expr::App(f, _) = head {
-        head = f;
-        explicit += 1;
-    }
-    // `C.m` is one name as written, and `(C).m` a field of `C`.
-    let (constructor, field) = match head {
-        Expr::Var(name) => match name.text.rsplit_once('.') {
-            Some((constructor, field)) => (constructor.to_string(), field),
-            None => return Ok(None),
-        },
-        Expr::Field(recv, field, _) => {
-            let mut recv = &**recv;
-            while let Expr::Bracketed(inner, _) = recv {
-                recv = inner;
-            }
-            match dotted(recv) {
-                Some((constructor, _)) => (constructor, &*field.text),
-                None => return Ok(None),
-            }
-        }
-        _ => return Ok(None),
-    };
-    if cx.lookup(&constructor).is_some() || cx.local(&constructor)?.is_some() {
-        return Ok(None);
-    }
-    let Some((Global::Ctor(d, _), _)) = cx.e.named(&constructor) else {
-        return Ok(None);
-    };
-    let owner = TyHead::Data(*d);
-    let method = format!("{}.{field}", namespace(cx, owner));
-    let Some((Global::Def(f), _)) = cx.e.named(&method) else {
-        return Ok(None);
-    };
-    let f = *f;
-    if receiver_place(cx, &params(&cx.g(), f), owner)?.is_none()
-        || !crate::effects::def_performs_after(cx, f, explicit + 1)?
-    {
-        return Ok(None);
-    }
-    let method = method.trim_start_matches("Std.");
-    let rest = if explicit > 0 { " …" } else { "" };
-    Ok(Some(format!(
-        "`{field}` performs an ability, and with the constructor before the dot it isn't run: \
-         write `{method} {constructor}{rest}`"
-    )))
-}
-
 /// `e`, the error of `expr`, with a note if `expr` calls a method of a type
 /// alias that hides one of the type it stands for
 /// ([`other_method_note`]).
@@ -3744,6 +3680,13 @@ fn receiver_type_in(cx: &Ctx, recv: &Expr, depth: usize, shadow: &[String]) -> R
         }
     } else {
         match cx.e.named(&name) {
+            // `NoSuchTool`: of its data type, whose head is all that finding
+            // a namespace needs. One with explicit fields is a function.
+            Some((Global::Ctor(data, c), _)) if !takes_fields(cx, *data, *c) => {
+                Ty::Value(Value::Data(*data, Vec::new().into()))
+            }
+            // `NoSuchTool.next` before another dot is a call.
+            None => return call_result(cx, recv, depth, shadow),
             // A kept type is glued: forced, so a type written through a
             // nickname shows its parameters.
             Some((Global::Def(id), _)) if !matches!(force(&g, g.def(*id).ty_value().clone())?, Value::Pi(_, i, _, _, _) if i.is_implicit()) => {
@@ -3752,6 +3695,47 @@ fn receiver_type_in(cx: &Ctx, recv: &Expr, depth: usize, shadow: &[String]) -> R
             _ => return Ok(None),
         }
     }))
+}
+
+/// Whether constructor `c` of the data type `d` takes explicit arguments.
+fn takes_fields(cx: &Ctx, d: DataId, c: usize) -> bool {
+    let g = cx.g();
+    let ctor = &g.data(d).ctors()[c];
+    (0..ctor.fields.len()).any(|k| !ctor.implicit.get(k).copied().unwrap_or(false))
+}
+
+/// `C.f`, which the parser reads as one name, where it is a method called on
+/// `C`: `C` and `f`. `C` is a constructor without explicit fields or a
+/// definition, nothing is named `C.f`, and `C`'s type has an `f` or `C`
+/// performs an ability.
+pub(crate) fn method_name(cx: &Ctx, name: &AstName) -> Option<(Expr, AstName)> {
+    // Depth: through `receiver_type`, for `C`, which has a part less.
+    let text = crate::bound_names::outside(cx, &name.text)?;
+    let (receiver, field) = text.rsplit_once('.')?;
+    if cx.lookup(&text).is_some() || matches!(cx.local(&text), Ok(Some(_))) {
+        return None;
+    }
+    let crate::scope::Resolved::Found { global, rest, .. } = cx.e.resolve(&text) else {
+        return None;
+    };
+    let whole = match global {
+        Global::Ctor(d, c) => !takes_fields(cx, d, c),
+        Global::Def(_) => true,
+        _ => false,
+    };
+    if !whole || rest.len() != 1 {
+        return None;
+    }
+    let part = |text: &str| AstName {
+        text: text.to_string(),
+        span: name.span,
+    };
+    let (receiver, field) = (Expr::Var(part(receiver)), part(field));
+    // A definition that performs is run first, and its value has the method.
+    let runs = matches!(global, Global::Def(id)
+        if matches!(crate::effects::def_performs_after(cx, id, 0), Ok(true)));
+    let found = runs || matches!(target(cx, &receiver, &field), Ok(Some(_)));
+    found.then_some((receiver, field))
 }
 
 /// The type that [`annotation_type`] reads off `ty`, evaluated.
@@ -3813,6 +3797,7 @@ fn call_result(cx: &Ctx, expr: &Expr, depth: usize, shadow: &[String]) -> Result
         head = f;
     }
     let mut receiver = None;
+    let method;
     // `(keys x).map f` must be found to call `List.map`, so that it's seen
     // to perform before it's elaborated: in a pure context, a callback that
     // fails (`(keys x).map halve`) is then `E-ABILITY` at the call, not a
@@ -3898,6 +3883,22 @@ fn call_result(cx: &Ctx, expr: &Expr, depth: usize, shadow: &[String]) -> Result
                 // it's elaborated.
                 Some((Global::Ctor(data, _), _)) if explicit > 0 => {
                     return Ok(Some(Ty::Value(Value::Data(*data, Vec::new().into()))));
+                }
+                // `NoSuchTool.next`, one name that is a dot call.
+                None => {
+                    method = match head {
+                        Expr::Var(name) => method_name(cx, name),
+                        _ => None,
+                    };
+                    let Some((inner, f)) = &method else {
+                        return Ok(None);
+                    };
+                    explicit += 1;
+                    receiver = Some(inner);
+                    match target_within(cx, inner, f, depth - 1)? {
+                        Some(id) => id,
+                        None => return Ok(None),
+                    }
                 }
                 _ => return Ok(None),
             }

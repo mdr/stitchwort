@@ -20,8 +20,6 @@ A value whose type nothing says, used where one is expected (`let f := x => _`, 
 
 A section such as `.weight` is a field, a `FieldOf Item Nat`, only where a `FieldOf` is already expected; anywhere else it is the function that reads the field. Where the two meet, as when a function of any type is given the section first and a field after it, write the field's type with it, `(.weight: FieldOf Item Nat)`. `examples/reject/lambda-unknown-type-section-as-field.sw` is the case.
 
-A method that performs an ability isn't run when a constructor stands before the dot: `NoSuchTool.refuse` is left as the computation, `{Fail} _`. Write the call in full, `Refusal.refuse NoSuchTool`. `examples/reject/method-on-a-constructor.sw` is the case.
-
 "This call of `f` leaves out `x`" when a parameter in the middle of a call isn't given, so the argument after it stands in its place: given an unknown for `x`, the call fits. Give `x` before that argument, or by name, `(x := …)`. An argument that is wrong wherever it stands, and two that are swapped, are still said to have the wrong type. `examples/reject/call-leaves-out-parameter.sw` is the case.
 
 An argument of the wrong type may fit another way to make the same thing (a function beside the called one, in the namespace of the type both return, with the same other parameters), and a note then names it: `Route.on Get (Path.from "total") …` gives a path with no holes to a route that reads them, and the note says "`Route.fixed` takes a `Http.FixedPath` as this argument". A function that also takes a value of the type it returns (`Int.mul`, `Text.append`) gets no such note: the functions beside it are other operations, not other ways to make the value. `examples/reject/argument-fits-sibling.sw` is the case.

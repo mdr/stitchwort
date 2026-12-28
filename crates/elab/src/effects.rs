@@ -4226,6 +4226,10 @@ fn call_slots(cx: &Ctx, head: &Expr) -> Result<Option<CallSlots>> {
                     .map(|(name, _)| name.clone())
                     .collect(),
             })),
+            HeadType::Method(recv, field) => match crate::dot::target_place(cx, &recv, &field)? {
+                Some((f, place)) => pi(f, place),
+                None => Ok(None),
+            },
             HeadType::Op | HeadType::Several | HeadType::Other => Ok(None),
         },
         Expr::Field(recv, field, _) => match crate::dot::target_place(cx, recv, field)? {
@@ -4317,6 +4321,14 @@ pub(crate) fn receiver_passed(cx: &Ctx, recv: &Expr, field: &AstName) -> Result<
         Some(slot) => is_comp_type(cx, &slot.ty),
         None => Ok(false),
     }
+}
+
+/// Whether the receiver `recv` of a [`HeadType::Method`], a name alone, is
+/// run before the call. The name was made here, so what is found isn't
+/// remembered by its address ([`crate::performs_memo`]).
+fn method_receiver_runs(cx: &Ctx, recv: &Expr, field: &AstName) -> Result<bool> {
+    // Depth: `recv` is a part of the name that `call_performs` asks about.
+    Ok(call_performs(cx, recv, 0, false)? && !receiver_passed(cx, recv, field)?)
 }
 
 /// Whether the value piped into `f` (`value |> f`) goes to a parameter of
@@ -4934,6 +4946,10 @@ fn call_performs(cx: &Ctx, expr: &Expr, extra: usize, live: bool) -> Result<bool
                 type_performs(cx, ty.clone(), reached(&ty))?
             }
             HeadType::Def(id) => def_performs_after(cx, id, explicit)?,
+            HeadType::Method(recv, field) => {
+                method_receiver_runs(cx, &recv, &field)?
+                    || dot_performs(cx, &recv, &field, &args, extra)?
+            }
             HeadType::Ctor(..) | HeadType::Other => false,
             HeadType::Several => explicit > 0 && unjudged(cx),
         },
@@ -5126,6 +5142,9 @@ pub(crate) enum HeadType {
     Typed(Value),
     Def(DefId),
     Ctor(DataId, usize),
+    /// `C.f`, one name as written, that is a method called on `C`
+    /// ([`crate::dot::method_name`]): `C` and `f`.
+    Method(Box<Expr>, AstName),
     /// A name of several declarations: the types around it pick one.
     Several,
     Other,
@@ -5214,7 +5233,10 @@ pub(crate) fn head_type(cx: &Ctx, name: &AstName) -> HeadType {
             crate::performs_memo::global(cx, &text);
             HeadType::Several
         }
-        None => HeadType::Other,
+        None => match crate::dot::method_name(cx, name) {
+            Some((recv, field)) => HeadType::Method(Box::new(recv), field),
+            None => HeadType::Other,
+        },
     }
 }
 
@@ -5759,6 +5781,7 @@ fn comp_check_in_unhinted(
             let bound = match let_value(cx, (name, ty.as_deref(), value, body), row, pipe_began) {
                 Ok(bound) => bound,
                 Err(e) => {
+                    let e = let_runs_note(value, e);
                     let line = crate::both_branches::Line::of_let(
                         name,
                         ty.as_deref(),
@@ -6033,6 +6056,25 @@ struct LetValue {
     cause: Option<Span>,
     /// Whether only the arms below say what the type is ([`arms_first`]).
     arms_say: bool,
+}
+
+/// `e`, the error of a `let`'s `value`, with a note if `value` is a call that
+/// performs `Fail` where that isn't allowed. One who writes `let c :=
+/// r.refuse`, to run `c` in a handler below, takes the `let` for a name of the
+/// call, and it runs the call.
+fn let_runs_note(value: &Expr, e: Diagnostic) -> Diagnostic {
+    let called = matches!(value, Expr::Var(_) | Expr::Field(..) | Expr::App(..))
+        && e.labels.first().is_some_and(|l| l.span == value.span());
+    if !called
+        || e.refused_ability()
+            .is_none_or(|refused| refused.ability != "Std.Fail")
+    {
+        return e;
+    }
+    e.with_note(
+        "a `let` runs the call it is given. To handle `Fail`, write the call inside the \
+         handler: `Fail.toResult (() => …)`",
+    )
 }
 
 /// The value of `let name: ann := value`, with `body` below it, in a
@@ -6682,6 +6724,16 @@ fn comp_value(cx: &Ctx, expr: &Expr, comp_only: bool) -> Result<bool> {
             HeadType::Ctor(d, _) => return Ok(Ok(d) == data(cx, Builtin::Comp)),
             HeadType::Typed(ty) => ty,
             HeadType::Def(id) => crate::kernel::def_ty(&cx.g(), id)?,
+            HeadType::Method(recv, field) => {
+                if method_receiver_runs(cx, &recv, &field)? {
+                    return Ok(false);
+                }
+                let Some(f) = crate::dot::target(cx, &recv, &field)? else {
+                    return Ok(false);
+                };
+                explicit += 1;
+                crate::kernel::def_ty(&cx.g(), f)?
+            }
             HeadType::Op | HeadType::Several | HeadType::Other => return Ok(false),
         },
         // `x.inner`, `x.a.b`, `x.f y`: the call `T.f x y`, read off the
@@ -6898,6 +6950,11 @@ fn computed_head<'a>(cx: &Ctx, expr: &'a Expr) -> Result<Option<(&'a Expr, usize
         Expr::Var(name) => match head_type(cx, name) {
             HeadType::Typed(ty) => takes_all(cx, ty, explicit)?,
             HeadType::Def(id) => def_takes_all(cx, id, explicit)?,
+            // The receiver is one more argument.
+            HeadType::Method(recv, field) => match crate::dot::target(cx, &recv, &field)? {
+                Some(f) => def_takes_all(cx, f, explicit + 1)?,
+                None => false,
+            },
             HeadType::Op | HeadType::Ctor(..) | HeadType::Several | HeadType::Other => true,
         },
         Expr::Field(recv, field, _) => {
@@ -7946,6 +8003,16 @@ fn comp_app_at(
         let (term, ty) = op_call(cx, name, a, i, &args, row)
             .map_err(|e| hidden_by_operation(cx, name, &args, e))?;
         return Ok((term, ty, None));
+    }
+
+    // `C.f`, one name that is a method called on `C`, is elaborated as the dot
+    // call it is.
+    let method;
+    if let Expr::Var(name) = head
+        && let Some((recv, field)) = crate::dot::method_name(cx, name)
+    {
+        method = Expr::Field(Box::new(recv), field, NodeId::fresh());
+        head = &method;
     }
 
     let mut bound: Vec<Bound> = Vec::new();
