@@ -80,6 +80,9 @@ timed() { # mode, then the check's arguments
   real=$(awk '/ real /{print $1}' "$log"); user=$(awk '/ real /{print $3}' "$log")
   rss=$(awk '/maximum resident set size/{print $1}' "$log")
   printf '| %s | %s | %s | %s |\n' "$mode" "$user" "$real" "$((rss / 1048576))" | tee -a "$out"
+  if [[ $mode == cold* ]] && grep -q '(cached)' "$log"; then
+    say "$mode wasn't cold: some of the library came from a cache"; exit 1
+  fi
   grep -i 'journal' "$log" | sed 's/^/    journal: /' | tee -a "$out" || true
 }
 if ! skipped cli; then
@@ -87,7 +90,8 @@ if ! skipped cli; then
   say "## Command line: stitchwort check on aoc"
   load start
   cp -R "$root/aoc" "$work/aoc"
-  rm -rf "$work/aoc/.stitchwort"
+  # Every run says --no-cache or names its --cache-dir, so none uses the
+  # library that the user's folders share.
   proj="$work/aoc"
   say
   say "| mode | user CPU s | wall s | peak RSS MB |"
