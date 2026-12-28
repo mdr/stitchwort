@@ -34,13 +34,13 @@ the teaching site tells us how one outside reader chose to teach Rattle, not how
    trust.** Most of what Rattle does that fits us, we have or have planned: named below with
    the ticket.
 7. Rattle's most useful pages for us are its honest ones: where its false verdicts came from.
-   Its makers report that over half came through the proof cache, and that every attack on
-   "what a contract means" found a statement that said less than it read **[claim]**.
-8. Two ideas follow from that and are worth doing: `audit` says how much of its verdict came
-   from the cache unchecked (which also settles an open trust ticket of ours, SW-2673), and one
-   lane attacks our statements the way Rattle's agents attacked its contracts.
-9. Two smaller ones: keep one list of known holes current, and add "break it" exercises to the
-   guide's proof chapters, some day.
+   Its makers report that over half came through the proof cache, and that attacks on
+   what a contract means "repeatedly found ways for a statement to say less than its source"
+   **[claim]**.
+8. One idea follows from that and is worth trying: a lane that attacks what our statements mean,
+   the way Rattle's agents attacked its contracts.
+9. Two smaller ones, for some day: `audit` could say how much of its verdict came from the cache,
+   and the guide's proof chapters could have "break it" exercises.
 10. Rattle's own open questions list things we already have: one effect system, and contracts a
     reader can read because they are written in the program's language.
 
@@ -156,58 +156,17 @@ checks finished terms again
 | Finding the goals | Compiler-made goal record per function, facts named after the code, a crate-wide default tactic **[doc]** | Proofs follow the program by `cases`, induction that follows a function, the walk step; no default rule set, by decision **[repo: docs/proposals/cases-follows-the-program.md, simp-revisited.md]** | Same aim. Theirs is automatic and tied to loops and borrows we don't have. |
 | Effects | Separate marks (`total`, `never_panics`, `unconfined`), IO as a log of system calls **[doc]** | Abilities in the arrow's row, handlers, proofs through handlers **[repo: docs/guide/08-abilities.md, 15-a-rule-about-every-request.md]** | We have the unified system their open questions ask for. |
 | Memory | Ownership, borrowing, linear types, proved `unsafe` | Values; the runtime's business | Not our kind of problem. |
-| Arithmetic | Overflow, bounds and NaN are proof duties | `Nat` is unbounded; `-` stops at zero, `/` is total **[repo: docs/syntax.md:2887-2888]** | Theirs can't say less than it reads here; ours can (idea 2). |
+| Arithmetic | Overflow, bounds and NaN are proof duties | `Nat` is unbounded; `-` stops at zero, `/` is total **[repo: docs/syntax.md:2887-2888]** | Theirs can't say less than it reads here; ours can (idea 1). |
 | What is trusted | Kernel, elaborator, cache, front end, machine model; listed with known holes **[doc]** | Kernel; cache; natives; backends tested, not proved **[repo: DESIGN.md §13]** | They prove the backend; we don't. Both trust a cache. |
-| Saying what was trusted | Every check says how many items came from the cache unchecked; a second checker with no elaborator **[doc]** | `audit` lists axioms, open goals, empty hypotheses, what `main` touches; it reads the cache and doesn't say so **[repo: docs/syntax.md:3118-3185, crates/cli/src/main.rs:8099]** | The gap behind idea 1. |
-| Testing the checker | Agent attacks; planted faults in the kernel **[claim]** | Soundness fuzzer with mutated statements, `cargo mutants` on the kernel, must-reject examples **[repo: docs/testing.md:290, :305]** | Level, except attacks on what statements mean (idea 2). |
+| Saying what was trusted | Every check says how many items came from the cache unchecked; a second checker with no elaborator **[doc]** | `audit` lists axioms, open goals, empty hypotheses, what `main` touches; it reads the cache and doesn't say so **[repo: docs/syntax.md:3118-3185, crates/cli/src/main.rs:8099]** | The gap behind idea 2. |
+| Testing the checker | Agent attacks; planted faults in the kernel **[claim]** | Soundness fuzzer with mutated statements, `cargo mutants` on the kernel, must-reject examples **[repo: docs/testing.md:290, :305]** | Level, except attacks on what statements mean (idea 1). |
 | Feedback | Hours to build; seconds to minutes a check; Linux only | Seconds; a browser playground; a language server **[repo: README.md]** | Ours is much quicker. |
 | Agents | Two skill files | `stitchwort agent-guide`, `explain`, the proving guide **[repo: docs/agent-guide.md]** | Level. |
 | Packages, concurrency | No packages; threads, async, lock levels | No packages; concurrency undecided **[repo: docs/proposals/concurrency.md]** | Nothing to take yet. |
 
 ## 4. Ideas to borrow, best first
 
-### 1. `audit` says what it took on trust
-
-**The idea.** AnTT's check trusts its cache, and says so in every verdict: "What was taken on
-trust is always said": how many items "were admitted on trust, or left unopened, rather than
-checked", with a report field `"clean": false` while any were. Its advice: "For a verdict of
-record, use an empty cache folder of its own ... or `--no-cache`"
-([what "accepted" says](https://github.com/anthropics/rattle/blob/main/antt/docs/what-accepted-says.md)).
-The reason is in Rattle's threat model: "over half of the false statements that it is known to
-have accepted came through the cache" **[claim]**.
-
-**Today.** `stitchwort audit` loads through the check cache like `check`
-(`crates/cli/src/main.rs:8099`), and its output never mentions the cache
-(`docs/syntax.md:3118-3185`). A cached entry is installed without type or termination checks
-(`docs/core.md:635`). SW-2673 (a cache folder copied with a project is trusted; confirmed, marked
-severe) is open, and offers as one fix "audit always checks in full", noting "A trust decision:
-Matt's". I found no recorded answer. `check --recheck` and `check --verify-cache` exist; `audit`
-is the command a proof lane and the merge gate rely on.
-
-**What a user gains.** The one command whose job is "can I believe these theorems?" says what
-its yes rests on, and has a form that rests on nothing on disk.
-
-```
-# A sketch: the last line doesn't exist, and the numbers are made up.
-$ stitchwort audit Shop.Desk
-  ✓ Shop.Desk.totalNeverNegative
-  audited 14 theorems: 0 failed, 0 with warnings, 14 passed
-  checked in this run: 212 declarations; taken from the check cache, not checked again: 1,804
-  (`stitchwort audit --no-cache` checks every one)
-```
-
-**Cost.** Small: a count the session already has (`check` reports namespaces left unloaded),
-one line of output, two fields in `--json`, the guide and `docs/syntax.md`. The larger choice
-is whether `audit` should check in full by default. It would be slower on a warm project, by
-about a full check.
-
-**What could go wrong.** A line nobody reads. Lanes would keep using the cached form for speed,
-so the merge gate or Overmind should run the full one.
-
-**Recommendation: do.** Print the line always; keep the cache as the default for `audit`; have
-the rolling check run `audit --no-cache`. That closes SW-2673's question without slowing lanes.
-
-### 2. Attack what our statements mean
+### 1. Attack what our statements mean
 
 **The idea.** Rattle's makers set AI agents to write contracts that prove and say less than
 they read. "They repeatedly found ways for a statement to say less than its source, and one let
@@ -231,7 +190,7 @@ changed or a program no theorem pins down, not a statement that misreads from th
 list doesn't apply. Some of it does. Two I'd expect to find:
 
 ```stitchwort
--- Sketches, not run. Each should check, and says less than it reads.
+-- Each is true, and says less than it reads.
 
 -- Reads "a discount never takes more than the price". `-` stops at zero on `Nat`,
 -- so this holds of every discount, one larger than the price included.
@@ -241,6 +200,9 @@ theorem discountFits ∀ (price: Nat) (discount: Nat): price - discount ≤ pric
 -- so it also holds when there is nobody to share with, and says nothing of that case.
 theorem sharesFit ∀ (total: Nat) (people: Nat): (total / people) * people ≤ total := ?
 ```
+
+The first checks as written, with no warning (run on 28 December). The second needs a library fact
+about division: `arithmetic` alone can't prove it.
 
 Others to try, from Rattle's list: a name in a pattern that binds where a constant was meant;
 a name that an import or a local quietly gives another meaning; a statement about a constant
@@ -260,27 +222,26 @@ most of the ways. That would be worth knowing, and is cheap to learn.
 **Recommendation: try small.** One lane, at most a day of agent time, output a guide page and a
 list of findings.
 
-### 3. One list of known holes, kept current
+### 2. `audit` says what it took from the cache
 
-**The idea.** Rattle's threat model has a "Known holes" section that points to a running
-record of every false verdict found, open or fixed, and tells the reader what to do meanwhile
-(for a stale cache: "delete any old file and all checked files") **[doc]**.
+**The idea.** AnTT's check says in every verdict how many items "were admitted on trust, or left
+unopened, rather than checked"
+([what "accepted" says](https://github.com/anthropics/rattle/blob/main/antt/docs/what-accepted-says.md)).
+The reason is in Rattle's threat model: "over half of the false statements that it is known to
+have accepted came through the cache" **[claim]**.
 
-**Today.** `DESIGN.md` §13 has "Known gaps", three rows; its cache row says "Trusted ...
-`--no-cache` re-checks everything". The board has three backlog tickets labelled `soundness`
-(SW-2673, SW-2684, SW-2686) that the table doesn't name. A reader of the design can't tell that one
-gap is confirmed and marked severe.
+**Today.** `stitchwort audit` reads the check cache and doesn't say so; `audit --no-cache` checks
+everything. Matt has settled the nearest question, whether to guard against a cache copied from
+elsewhere (SW-2673): "this feels like a theoretical problem we don't have, do nothing for now"
+(D3757, 27 November 2026). Nothing here reopens that. Our own cache faults are caught another
+way: the rolling check on Overmind checks the projects from source.
 
-**What a user gains.** One place that answers "what is known to be wrong with trust today, and
-what should I do about it?".
+**What a user gains.** One line under the verdict, such as "1,804 declarations came from the check
+cache" (a made-up number). **Cost:** small. **What could go wrong:** a line that nobody reads.
 
-**Cost.** An edit to one table, and a line in the workflow that a ticket labelled `soundness`
-adds or removes a row. No code.
+**Recommendation: later**, as a small job.
 
-**Recommendation: do**, as an orchestrator's small job with idea 1. No decision needed unless
-Matt wants the list somewhere more visible than `DESIGN.md`.
-
-### 4. "Break it" exercises in the guide
+### 3. "Break it" exercises in the guide
 
 **The idea.** RattleLearn ends a lesson with exercises of fixed kinds. "Break it" names an
 edit that plants a bug ("Change `written` to `bytes.len()`") and asks what the prover will say;
@@ -324,7 +285,7 @@ true (the guide's examples are checked by a test).
 - **Planted faults in the kernel.** AnTT reports its tests "caught 4,710 of 7,081 faults
   planted in it". We have `cargo mutants` on the kernel (`docs/testing.md:305`, `:350`).
 - **Operators as proof duties, and the Rust dialect.** `Nat` doesn't overflow, and subtraction
-  and division are decided (`docs/proposals/subtraction.md`, `total-division.md`). Idea 2
+  and division are decided (`docs/proposals/subtraction.md`, `total-division.md`). Idea 1
   looks at what those decisions cost in statements.
 - **Linear types, pinning, SIMD, inline assembly.** A systems language's needs.
 - **Lock levels for deadlock freedom.** A note for `docs/proposals/concurrency.md` when it is
@@ -353,21 +314,15 @@ runs in a browser. Rattle also makes "no claims about time, memory usage"; we ha
 Where Rattle is ahead is depth, not ideas we lack: its proofs reach the executable, and it
 proves code we would never write.
 
-The useful thing is its record of failure. With a kernel in place, its false verdicts came
-from two places: the cache, and text that meant something other than it read. Both apply to
-us. We trust a cache without saying so in the verdict, and we have never attacked our own
-statements. That is where this comparison points: not new language, but saying plainly what a
-"passed" rests on, and checking that a statement says what it seems to.
+The useful thing is its record of failure. With a kernel in place, its false verdicts came from
+two places: the cache, and text that meant something other than it read. We check from source
+regularly, but we have never attacked our own statements. That is where this comparison points:
+not new language, but checking that a statement says what it seems to.
 
 ## 7. Questions for Matt
 
-1. **Should `audit` say how much of its verdict came from the cache unchecked, with the
-   rolling check running it with no cache (idea 1)?** This also answers SW-2673's open trust
-   question. Recommendation: yes; keep the cache as `audit`'s default so lanes stay fast.
-2. **One lane to attack what our statements mean (idea 2)?** A paper lane with probe files;
-   output a guide page of traps and tickets for the silent ones. Recommendation: yes, one lane.
-
-Ideas 3 and 4 need no answer: one is a small edit, the other waits for the proving book.
+None that must be answered. Idea 1 is a small research lane, which the orchestrator can schedule;
+any change to the language, a lint or `audit` that comes out of it is a ticket of its own.
 
 ## What I couldn't verify
 
@@ -387,7 +342,8 @@ Ideas 3 and 4 need no answer: one is a small edit, the other waits for the provi
   doesn't say who runs it or whether AI wrote it.
 - Whether Rattle has editor support for `.rt` files: I saw none in `rattle/`, and didn't
   search every folder.
-- Our side: that the two sketched theorems in idea 2 check as written (not run), how many
-  declarations a warm `audit` skips (the numbers in idea 1's sketch are invented), and whether
-  SW-2673's decision was answered somewhere I didn't search (board, proposals and reviews had
-  nothing under its D number).
+
+**Corrected in review (28 December 2026).** The first version said that SW-2673's question had no
+recorded answer and proposed settling it; D3757 is on the ticket. It also proposed adding three
+tickets to `DESIGN.md`'s known gaps: one is SW-2673, one can't be reached today (SW-2684), and one
+asks for a test tool (SW-2686), so that idea is gone.
