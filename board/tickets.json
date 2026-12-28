@@ -86598,7 +86598,7 @@
     {
       "id": 8497,
       "title": "schema's suggested check that is a single .all gets the hint L-METHOD-SECTION when pasted",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86609,7 +86609,10 @@
       "body": "From SW-8441: write (.n.all (n => n > 0)).",
       "created": "2026-12-25",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "7a18d800dc",
+        "3faa1b2f9a"
+      ]
     },
     {
       "id": 8498,
@@ -87513,7 +87516,7 @@
     {
       "id": 8547,
       "title": "Sql.outcomeAtFrom in everyRespond's property doesn't find the routes when the service never reads the clock; with a clock-reading route it does",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87524,7 +87527,9 @@
       "body": "From SW-8537. Such a service should use outcomeFrom; the error could say so.",
       "created": "2026-12-26",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "d318086415"
+      ]
     },
     {
       "id": 8548,
@@ -91952,7 +91957,7 @@
     {
       "id": 8781,
       "title": "A row can print as {Client, Fail, Throw Nat, Sql db | {Clock}} when moves are shown: print one flat row. And E-PARSE says 'a interface's parameter'",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91963,7 +91968,9 @@
       "body": "From SW-8770, 27 Dec. Also from there: a STITCHWORT_TRACE_MISMATCH that prints both sides of a mismatch would save a lane a rebuild.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "626c1dbe69"
+      ]
     },
     {
       "id": 8782,
@@ -93239,7 +93246,7 @@
     {
       "id": 8851,
       "title": "Small finds of SW-8831: '1 diagnostics in 1 namespace not shown'; in the editor a name lost to a syntax error may still get another library's import suggested",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93250,12 +93257,14 @@
       "body": "27 Dec. The second is by reading only. For editor tests, name LiveProject::new_loading_on_demand in docs/testing.md; and task snap:examples NAME=... also runs tests beyond the named example (7 min).",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "7046bd852f"
+      ]
     },
     {
       "id": 8852,
       "title": "Instance search doesn't look through an instance that is defined as a call, so Sql.Ranked.Apart can't be found for an order by Sql.Ranked.through",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93266,12 +93275,15 @@
       "body": "From SW-8846, 27 Dec. Also: a bare (.value) in apartThrough says 'no way to decide' the very instance being defined.\n\nLane started 02:43 28 Dec with SW-8404, SW-8862, SW-8497 and SW-8547, Opus, est. 75 min\n\n30eff0c0c6 and four more, in batch 98, suite 5/5. Provisional names: Sql.Ranked.rankThrough, Sql.CheckText.Rule.function. Left: SW-8926, SW-8927. Model result: Opus, worked, 82 min for five (est. 75).",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "7a18d800dc",
+        "62631df45f"
+      ]
     },
     {
       "id": 8853,
       "title": "aoc 2021 day 14's own sumByPositive (Proofs/Spread.sw:13) can be List.sumByPositive",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93282,7 +93294,9 @@
       "body": "From SW-8843, 27 Dec, once batch 92 is in main; the arguments are in the other order.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "30eff0c0c6"
+      ]
     },
     {
       "id": 8854,
@@ -93427,7 +93441,7 @@
     {
       "id": 8862,
       "title": "audit doesn't name an Ord given by name to Sql's least or greatest",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93438,7 +93452,10 @@
       "body": "From SW-8847, 27 Dec. @[audit.given] on Ord might cover it, but Ord is a core interface; not tried. Also: Sql.Stored's own kind and unheld, on the instance that is found, are still the author's word and unlisted, as the docs say; SW-8382's review proposes two laws.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "7a18d800dc",
+        "4974db9d61"
+      ]
     },
     {
       "id": 8863,
@@ -93981,7 +93998,7 @@
     {
       "id": 8891,
       "title": "Hints that take steps from the attempt round them: W-NO-EFFECT, note_composition, note_moved_lambda; give them steps of their own, and running out means no hint",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93992,12 +94009,14 @@
       "body": "From SW-8881's lane, 27 Dec: at most 2,597, 1,144 and 407 steps in one place.\n\nModel result (the whole lane, five tickets): Opus, worked, one part left; 105 min (est. 75).",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "86bb833ff2"
+      ]
     },
     {
       "id": 8892,
       "title": "rewrite::a_list_sorted_as_asked… allows 380,000 steps but passes at 100,000: it no longer catches the slowdown it was written for (SW-8578)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94008,7 +94027,9 @@
       "body": "From SW-8882, 27 Dec: its comment says the match takes 341,000; it passes at 100,000 and fails at 20,000. Measure, set the limit a little above, show it failing with SW-8578's mend taken out.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "88a471c4cf"
+      ]
     },
     {
       "id": 8893,
@@ -94311,7 +94332,7 @@
     {
       "id": 8910,
       "title": "arm_display::case_note is worked out at every failing arm and mostly thrown away (22 to 24 % of the 136 s of SW-8883's proof): only for a reported error",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94322,7 +94343,9 @@
       "body": "From SW-8883, 27 Dec. Same design as SW-8866's: a note made only for an error that is reported.\n\n7cde536c07: made cheap, not deferred (an undone attempt's error can still be reported): only the variables' values are worked out. movedKeeps 1,500 M to 1,123 M steps, 191 to 127 s, same errors.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "7cde536c07"
+      ]
     },
     {
       "id": 8911,
@@ -94416,7 +94439,7 @@
     {
       "id": 8916,
       "title": "Expand, context, splits and dot completion on a loose file in a folder without a check cache check the library from source: use the user's shared cache, as proof and type searches do",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94427,7 +94450,9 @@
       "body": "From SW-8897, 28 Dec.\n\nLane started 03:11 28 Dec with SW-8781 and SW-8851, Opus, est. 60 min\n\n7046bd852f, in batch 98, suite 5/5. Model result: Opus, worked, 58 min for three (est. 60).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "972489d17b"
+      ]
     },
     {
       "id": 8917,
@@ -94451,7 +94476,7 @@
     {
       "id": 8918,
       "title": "cases_says::settled doesn't tell number literals apart: with rule 0 known and rule 1 wanted it says 'didn't find' where nothing proves it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94462,7 +94487,9 @@
       "body": "From SW-8906, 28 Dec. True as it stands, but weaker than it could be.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "ae4376626d"
+      ]
     },
     {
       "id": 8919,
