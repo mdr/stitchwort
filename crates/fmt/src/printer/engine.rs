@@ -107,7 +107,8 @@ pub enum Doc {
     /// on). It doesn't break the groups around it: what follows its closing
     /// `"""` stays on that line. `least` is the least indentation of any
     /// non-blank line after the first, over the whole literal (one with
-    /// `${…}` holes is several tokens, each its own `TextBlock`): no piece
+    /// `${…}` holes is several tokens, each its own `TextBlock`), less one
+    /// for a line that a `${` starts, which can't be in column 0: no piece
     /// moves left past it, so the pieces all move together.
     TextBlock {
         text: String,

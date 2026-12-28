@@ -475,7 +475,9 @@ impl<'a> Rules<'a> {
     }
 
     /// The least indentation of a non-blank line after the first in token
-    /// `j`'s text, or `usize::MAX` if it has none.
+    /// `j`'s text, or `usize::MAX` if it has none. A line that a `${`
+    /// starts counts one column less: the `${` is a token of its own, which
+    /// in column 0 would end the declaration.
     fn piece_least(&self, j: usize) -> usize {
         let text = &self.src[token_text_range(&self.tokens[j])];
         let last = text.split('\n').count() - 1;
@@ -484,8 +486,11 @@ impl<'a> Rules<'a> {
             .enumerate()
             .skip(1)
             .filter(|&(k, line)| (hole && k == last) || !line.trim_matches([' ', '\r']).is_empty())
-            .map(|(_, line)| line)
-            .map(|line| line.len() - line.trim_start_matches(' ').len())
+            .map(|(k, line)| {
+                let text = line.trim_start_matches(' ');
+                let starts_with_hole = hole && k == last && text.is_empty();
+                (line.len() - text.len()).saturating_sub(usize::from(starts_with_hole))
+            })
             .min()
             .unwrap_or(usize::MAX)
     }
