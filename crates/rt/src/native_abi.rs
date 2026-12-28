@@ -542,6 +542,13 @@ pub const UNREACHABLE: u64 = 3;
 /// [`Context::reached`] says ([`u64::MAX`] where that isn't known):
 /// [`ResourceError::TextTooLong`].
 pub const TEXT_TOO_LONG: u64 = 4;
+/// A `Bytes` longer than one can hold, of the bytes [`Context::reached`]
+/// says: [`ResourceError::BytesTooLong`].
+pub const BYTES_TOO_LONG: u64 = 5;
+/// An array that takes more steps to make than the limit, of the elements
+/// [`Context::reached`] says ([`u64::MAX`] where that isn't known):
+/// [`ResourceError::ArrayTooLong`].
+pub const ARRAY_TOO_LONG: u64 = 6;
 
 /// What native code shares with the runtime, by pointer, as every
 /// function's first argument. `repr(C)`: compiled code reads and writes the
@@ -592,7 +599,8 @@ pub struct Context {
     /// The run's freed cells, lent for the call ([`crate::cell_cache`]).
     pub cells: CellCache,
     /// With [`UNREACHABLE`]: the body (as the image numbers them) that
-    /// stopped. With [`TEXT_TOO_LONG`]: the text's characters.
+    /// stopped. With [`TEXT_TOO_LONG`], [`BYTES_TOO_LONG`] and
+    /// [`ARRAY_TOO_LONG`]: how long the value would be.
     pub reached: u64,
     /// The run's ticks: compiled code takes one the limit allows itself,
     /// and calls [`sw_prim`] to refuse one.
@@ -627,13 +635,14 @@ impl Context {
 
     /// The error native code stopped with, if any.
     pub fn result(&self) -> Result<(), ResourceError> {
+        let known_length = || Some(self.reached).filter(|&length| length != u64::MAX);
         match self.error {
             OK => Ok(()),
             OUT_OF_STEPS => Err(ResourceError::Work),
             UNREACHABLE => Err(ResourceError::Unreachable),
-            TEXT_TOO_LONG => Err(ResourceError::TextTooLong(
-                Some(self.reached).filter(|&characters| characters != u64::MAX),
-            )),
+            TEXT_TOO_LONG => Err(ResourceError::TextTooLong(known_length())),
+            BYTES_TOO_LONG => Err(ResourceError::BytesTooLong(self.reached)),
+            ARRAY_TOO_LONG => Err(ResourceError::ArrayTooLong(known_length())),
             _ => Err(ResourceError::Depth),
         }
     }
@@ -2130,8 +2139,10 @@ pub unsafe extern "C" fn sw_prim(
 /// the context counts their words ([`crate::prims::number_cost`]), as the
 /// machine does, before the result is built, so a huge count runs out of
 /// steps rather than asking for the memory. False if that is over the limit: the context then has
-/// [`OUT_OF_STEPS`], with all the steps used. False too, with
-/// [`TEXT_TOO_LONG`], for a text longer than a text can hold.
+/// [`OUT_OF_STEPS`], with all the steps used, or [`ARRAY_TOO_LONG`] where
+/// the array alone takes more than the limit. False too, with
+/// [`TEXT_TOO_LONG`] or [`BYTES_TOO_LONG`], for a text or a `Bytes` longer
+/// than one can hold.
 ///
 /// The steps in the context must be current: compiled code writes them out
 /// before a call that can charge (and reads them back after).
@@ -2143,9 +2154,10 @@ fn charge_prim(context: &mut Context, shapes: &Shapes, op: PrimOp, args: &[&Valu
         ) => match crate::prims::bytes_build_cost(shapes, op, args, context.number_words != 0) {
             Ok(cost) => cost,
             // Too long for any step limit, the largest included.
-            Err(crate::prims::BytesRefused::TooLong) => {
+            Err(crate::prims::BytesRefused::TooLong(bytes)) => {
                 context.steps = context.step_limit;
-                context.error = OUT_OF_STEPS;
+                context.reached = bytes;
+                context.error = BYTES_TOO_LONG;
                 return false;
             }
             // No body is named: the helper doesn't know its caller's.
@@ -2189,6 +2201,13 @@ fn charge_prim(context: &mut Context, shapes: &Shapes, op: PrimOp, args: &[&Valu
     if steps > context.step_limit {
         context.steps = context.step_limit;
         context.error = OUT_OF_STEPS;
+        if let PrimOp::Array(ArrayNative::Replicate) = op
+            && let ResourceError::ArrayTooLong(elements) =
+                crate::prims::replicate_refused(cost, context.step_limit)
+        {
+            context.reached = elements.unwrap_or(u64::MAX);
+            context.error = ARRAY_TOO_LONG;
+        }
         return false;
     }
     context.steps = steps;
