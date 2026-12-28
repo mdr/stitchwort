@@ -4016,6 +4016,73 @@ pub(super) fn check_if_branches(
     expected: &Value,
     named: &Value,
 ) -> Result<Term> {
+    let before = crate::both_branches::before(cx, named);
+    let checked = if_branches(cx, binder, cond, then, otherwise, expected, named);
+    checked.map_err(|e| {
+        let branches = (binder, then, otherwise);
+        behind_condition(
+            cx,
+            e,
+            before,
+            cond.span(),
+            branches,
+            named,
+            |cx, test, then, otherwise| {
+                if_branches(cx, None, test, then, otherwise, expected, named)
+            },
+        )
+    })
+}
+
+/// `e`, the error of an `if` on the condition at `cond`, with those of its
+/// branches beside it where the condition is what failed
+/// ([`crate::both_branches::behind_test`]). `check` checks them on the test it
+/// is given.
+#[cold]
+#[inline(never)]
+pub(crate) fn behind_condition(
+    cx: &mut Ctx,
+    e: Diagnostic,
+    before: Option<crate::both_branches::Before>,
+    cond: Span,
+    (binder, then, otherwise): (Option<&AstName>, &Expr, &Expr),
+    goal: &Value,
+    mut check: impl FnMut(&mut Ctx, &Expr, &Expr, &Expr) -> Result<Term>,
+) -> Diagnostic {
+    // The `else` of an `if` line's readings is the compiler's.
+    let written = otherwise.span();
+    if written.start == written.end {
+        return e;
+    }
+    // Its proof is of a proposition that isn't known.
+    let proof_used =
+        |branch: &Expr| binder.is_some_and(|h| crate::lint::mentions_variable(branch, &h.text));
+    let left_out = |branch: &Expr| proof_used(branch).then(|| Expr::Hole(branch.span()));
+    let (no_then, no_else) = (left_out(then), left_out(otherwise));
+    let branches: Vec<Span> = [(then, &no_then), (otherwise, &no_else)]
+        .into_iter()
+        .filter(|(_, left_out)| left_out.is_none())
+        .map(|(branch, _)| branch.span())
+        .collect();
+    if branches.is_empty() {
+        return e;
+    }
+    let then = no_then.as_ref().unwrap_or(then);
+    let otherwise = no_else.as_ref().unwrap_or(otherwise);
+    let check = &mut |cx: &mut Ctx, test: &Expr| check(cx, test, then, otherwise);
+    crate::both_branches::behind_test(cx, e, before, cond, branches, goal, check)
+}
+
+/// [`check_if_branches`], but for what is behind a condition that fails.
+fn if_branches(
+    cx: &mut Ctx,
+    binder: Option<&AstName>,
+    cond: &Expr,
+    then: &Expr,
+    otherwise: &Expr,
+    expected: &Value,
+    named: &Value,
+) -> Result<Term> {
     // A probe's steps: `then` and `else`, each with `h` in scope.
     if binder.is_some()
         && cx.e.records_steps(Span {

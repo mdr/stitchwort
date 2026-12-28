@@ -10162,6 +10162,7 @@ fn check_guard<'a>(
         aliases,
         texts,
         written,
+        rhs,
         span,
         ..
     } = leaf
@@ -10283,6 +10284,7 @@ fn check_guard<'a>(
     let mut splits = Vec::new();
     otherwise.split_levels(split_at, &mut splits);
     let outer_splits = std::mem::replace(&mut cx.guard_splits, splits.into());
+    let before = both_branches::before(cx, goal);
     let result = check::check_guard_if(
         cx,
         guard.binder.as_ref(),
@@ -10291,7 +10293,6 @@ fn check_guard<'a>(
         &mut rest,
         goal,
     );
-    cx.guard_splits = outer_splits;
     let result = result
         // The condition failed to elaborate as a pure expression: an operation
         // in it is refused here, where nothing can be sequenced.
@@ -10309,7 +10310,29 @@ fn check_guard<'a>(
             )
             .with_kind(Kind::Ability)
             .with_note("run it before the `match` with `let`, or test it inside the arm")
+        })
+        .map_err(|e| {
+            // The arm can't be checked if it uses the guard's proof.
+            let uses_proof = guard
+                .binder
+                .as_ref()
+                .is_some_and(|h| rhs.is_some_and(|rhs| lint::mentions_variable(rhs, &h.text)));
+            let mut no_arm = check::CheckedBranch {
+                run: |cx: &mut Ctx, goal: &Value| Ok(cx.fresh_meta_of(goal)),
+                hides_proof: false,
+                spans: Vec::new,
+            };
+            let then: &mut dyn check::IfBranch = match uses_proof {
+                true => &mut no_arm,
+                false => &mut then,
+            };
+            let arms = [then.spans(), otherwise.written_arms()].concat();
+            let check = &mut |cx: &mut Ctx, test: &Expr| {
+                check::check_guard_if(cx, None, test, &mut *then, &mut rest, goal)
+            };
+            both_branches::behind_test(cx, e, before, guard.span, arms, goal, check)
         });
+    cx.guard_splits = outer_splits;
     cx.reset(mark);
     cx.set_shown_names(saved_names);
     cx.order = saved_order;

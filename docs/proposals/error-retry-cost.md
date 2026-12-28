@@ -1700,3 +1700,50 @@ checks it all the same. Nothing it would have skipped passed: in the 1,429 accep
 library and trials 14 and 15, where nothing was skipped at all, so they say little; and in 392 reject
 examples with a `match`, 40 examples with two arms swapped, and trial 14 with a wrong test in one
 proof, where a few arms and bodies were.
+
+## 26. What is behind a wrong condition (28 December 2026)
+
+SW-8920.
+
+**A wrong condition** hid both branches of its `if`, and a wrong guard hid its arm and all the arms
+below: neither had been come to, so section 24's last check wasn't asked for. Now the condition's
+failure is noted as a wrong first branch's is, with every branch as not come to, and the same last check
+goes on past it. There is still one, and nothing is done in a declaration that is accepted.
+
+The branches are checked on a test nothing is known of. What a branch needs from the right condition
+can't be known, so what might be wrong only for want of that isn't told (the list is in
+`both_branches.rs`): what a proof search says, anything that uses the condition's proof `h`, an error
+that a run might mend, all but certain errors in a proof, and an `if` line's branch. To keep searches
+from failing, a false fact is in scope beside the test. Its name matters: `cases` doesn't see a fact
+named `_` behind the branch's own.
+
+**An arm that awaits a run** beside a certain error isn't told (section 24). An `if` or a guard in which
+it is the first branch had its other branches hidden then, since the last check was asked for only by
+errors that are told. It is asked for by those too.
+
+**Measured** with `wrong-arms`, 1,000 definitions of each seed:
+
+| | mistakes | not told, before | after | right lines blamed, before | after |
+|---|---|---|---|---|---|
+| `--seed 1`, may perform | 1,745 | 778 | 317 | 8 | 10 |
+| `--seed 1`, don't | 1,738 | 659 | 187 | 0 | 0 |
+| `--seed 5001`, may perform | 1,573 | 627 | 187 | 7 | 5 |
+| `--seed 5001`, don't | 1,787 | 709 | 226 | 0 | 0 |
+| `--seed 1 --conditions 0`, may perform | 1,453 | 268 | 235 | 11 | 11 |
+| `--seed 1 --conditions 0`, don't | 1,424 | 142 | 142 | 0 | 0 |
+
+The two lines more in the first row are of seed 242: `f ((if c then twice else twice) 1)` in an arm of a
+`let`'s `match`. With the wrong condition above them mended, they were blamed before as well.
+
+**What it costs.** Of the 1,000 definitions of `--seed 1`, the right versions take the same steps and
+their terms have the same size, but for the 46 that are refused all the same. The wrong ones take 55.0 M
+steps in all for 44.5 M; half take at most 1% more, and one in ten 6.8 times as many or more. A
+definition that failed at a condition at its top is the worst: its branches had never been looked at, so
+1,038 steps became 162,555 (`--seed 277`). The most that any one takes is what it was, 1.4 M.
+
+**What is left.**
+
+- *After a wrong `let`* the lines below aren't checked: most of what is still untold.
+- *An `if` line with a wrong condition* tells only that.
+- *A right arm compared with a wrong one's type* behind a wrong guard is told where the arms' type wasn't
+  known and no other check came to it: one line of the 3,360 mistakes of seed 5001 on, itself wrong.

@@ -1,0 +1,156 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+   ╭─[ reject/mistakes-behind-a-wrong-test.sw:8:32 ]
+   │
+ 8 │ def both (n: Nat): Nat := if n.nope then n + "a" else n + "b"
+   │                                ──┬─  
+   │                                  ╰─── looked in `Nat`
+───╯
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/mistakes-behind-a-wrong-test.sw:8:46 ]
+   │
+ 8 │ def both (n: Nat): Nat := if n.nope then n + "a" else n + "b"
+   │                                              ─┬─  
+   │                                               ╰─── expected `Nat`, but this has type `Text`
+   │ 
+   │ Note: this arithmetic is on `Nat` because `Nat` is expected here
+───╯
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/mistakes-behind-a-wrong-test.sw:8:59 ]
+   │
+ 8 │ def both (n: Nat): Nat := if n.nope then n + "a" else n + "b"
+   │                                                           ─┬─  
+   │                                                            ╰─── expected `Nat`, but this has type `Text`
+   │ 
+   │ Note: this arithmetic is on `Nat` because `Nat` is expected here
+───╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/mistakes-behind-a-wrong-test.sw:11:8 ]
+    │
+ 11 │   if n.nope then n + "a"
+    │        ──┬─  
+    │          ╰─── looked in `Nat`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mistakes-behind-a-wrong-test.sw:11:22 ]
+    │
+ 11 │   if n.nope then n + "a"
+    │                      ─┬─  
+    │                       ╰─── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note: this arithmetic is on `Nat` because `Nat` is expected here
+────╯
+[E-TYPE-MISMATCH] Error: `+` works on `Nat`, `Int`, `Float` and `Rat`
+    ╭─[ reject/mistakes-behind-a-wrong-test.sw:12:11 ]
+    │
+ 12 │   else if n + 1 then 2
+    │           ──┬──  
+    │             ╰──── but `Bool` is expected here
+    │ 
+    │ Note: on other types `+` is `Add.add`, and there's no `Add` instance for `Bool` here
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `nothing`
+    ╭─[ reject/mistakes-behind-a-wrong-test.sw:13:8 ]
+    │
+ 13 │   else nothing
+    │        ───┬───  
+    │           ╰───── not in scope
+────╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/mistakes-behind-a-wrong-test.sw:16:12 ]
+    │
+ 16 │   | k if k.nope => k + "a"
+    │            ──┬─  
+    │              ╰─── looked in `Nat`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mistakes-behind-a-wrong-test.sw:16:24 ]
+    │
+ 16 │   | k if k.nope => k + "a"
+    │                        ─┬─  
+    │                         ╰─── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note 1: this arithmetic is on `Nat` because `Nat` is expected here
+    │ 
+    │ Note 2: this arm is checked in 2 cases, and this error is in the case where `k` is `0`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mistakes-behind-a-wrong-test.sw:17:14 ]
+    │
+ 17 │   | 0 => n + "b"
+    │              ─┬─  
+    │               ╰─── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note: this arithmetic is on `Nat` because `Nat` is expected here
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mistakes-behind-a-wrong-test.sw:20:55 ]
+    │
+ 20 │ def performing (n: Nat): {Ask} Nat := if Ask.ask () < "a" then n + "a" else Ask.ask () + "b"
+    │                                          ─────┬────   ─┬─  
+    │                                               ╰──────────── this comparison is on `Nat` because of this
+    │                                                        │   
+    │                                                        ╰─── expected `Nat`, but this has type `Text`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mistakes-behind-a-wrong-test.sw:20:68 ]
+    │
+ 20 │ def performing (n: Nat): {Ask} Nat := if Ask.ask () < "a" then n + "a" else Ask.ask () + "b"
+    │                                                                    ─┬─  
+    │                                                                     ╰─── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note: this arithmetic is on `Nat` because `Nat` is expected here
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mistakes-behind-a-wrong-test.sw:20:90 ]
+    │
+ 20 │ def performing (n: Nat): {Ask} Nat := if Ask.ask () < "a" then n + "a" else Ask.ask () + "b"
+    │                                                                                          ─┬─  
+    │                                                                                           ╰─── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note: this arithmetic is on `Nat` because `Nat` is expected here
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mistakes-behind-a-wrong-test.sw:22:38 ]
+    │
+ 22 │ def named (n: Nat): Nat := if h: n < "a" then n + "a" else n + "b"
+    │                                  ┬   ─┬─  
+    │                                  ╰──────── this comparison is on `Nat` because of this
+    │                                       │   
+    │                                       ╰─── expected `Nat`, but this has type `Text`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mistakes-behind-a-wrong-test.sw:22:51 ]
+    │
+ 22 │ def named (n: Nat): Nat := if h: n < "a" then n + "a" else n + "b"
+    │                                                   ─┬─  
+    │                                                    ╰─── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note: this arithmetic is on `Nat` because `Nat` is expected here
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mistakes-behind-a-wrong-test.sw:22:64 ]
+    │
+ 22 │ def named (n: Nat): Nat := if h: n < "a" then n + "a" else n + "b"
+    │                                                                ─┬─  
+    │                                                                 ╰─── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note: this arithmetic is on `Nat` because `Nat` is expected here
+────╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/mistakes-behind-a-wrong-test.sw:25:43 ]
+    │
+ 25 │ theorem proved ∀ (n: Nat): 0 <= n := if n.nope then Nat.zeroLe nothing else n
+    │                                           ──┬─  
+    │                                             ╰─── looked in `Nat`
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `nothing`
+    ╭─[ reject/mistakes-behind-a-wrong-test.sw:25:64 ]
+    │
+ 25 │ theorem proved ∀ (n: Nat): 0 <= n := if n.nope then Nat.zeroLe nothing else n
+    │                                                                ───┬───  
+    │                                                                   ╰───── not in scope
+────╯

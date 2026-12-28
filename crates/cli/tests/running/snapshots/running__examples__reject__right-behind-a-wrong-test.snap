@@ -1,0 +1,62 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/right-behind-a-wrong-test.sw:15:45 ]
+    │
+ 15 │ def bySearch (n: Nat): Nat := if n < 5 && n.nope then small n else 2
+    │                                             ──┬─  
+    │                                               ╰─── looked in `Nat`
+────╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/right-behind-a-wrong-test.sw:17:44 ]
+    │
+ 17 │ def byCases (n: Nat): Nat := if n < 5 && n.nope then (let p: n < 9 := cases; n) else 0
+    │                                            ──┬─  
+    │                                              ╰─── looked in `Nat`
+────╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/right-behind-a-wrong-test.sw:19:46 ]
+    │
+ 19 │ def byName (n: Nat): Nat := if h: n < 5 && n.nope then small n [below := h.left] else 2
+    │                                              ──┬─  
+    │                                                ╰─── looked in `Nat`
+────╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/right-behind-a-wrong-test.sw:21:60 ]
+    │
+ 21 │ theorem inProof ∀ (n: Nat): n < 5 → n < 6 := below => if n.nope then arithmetic else arithmetic
+    │                                                            ──┬─  
+    │                                                              ╰─── looked in `Nat`
+────╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/right-behind-a-wrong-test.sw:29:14 ]
+    │
+ 29 │     | k if k.nope => byComputing
+    │              ──┬─  
+    │                ╰─── looked in `Nat`
+────╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/right-behind-a-wrong-test.sw:35:20 ]
+    │
+ 35 │   let ones := if n.nope then [] else [1]
+    │                    ──┬─  
+    │                      ╰─── looked in `Nat`
+────╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/right-behind-a-wrong-test.sw:40:8 ]
+    │
+ 40 │   if n.nope then Fail.fail "no"
+    │        ──┬─  
+    │          ╰─── looked in `Nat`
+────╯
+[E-TYPE-MISMATCH] Error: `+` works on `Nat`, `Int`, `Float` and `Rat`
+    ╭─[ reject/right-behind-a-wrong-test.sw:45:6 ]
+    │
+ 45 │   if n + 1 then 1
+    │      ──┬──  
+    │        ╰──── but `Bool` is expected here
+    │ 
+    │ Note: on other types `+` is `Add.add`, and there's no `Add` instance for `Bool` here
+────╯
