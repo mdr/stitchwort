@@ -16,5 +16,5 @@ expression: output
     │     
     │     Note 1: `byComputing` proves `a = b` only when both sides compute to the same value
     │     
-    │     Note 2: `(match …)` is the `match` marked "this `match`" above, inside `r`: source has no name for it. To state a lemma about it, make it a local `def` there and write `r.name` (docs/syntax.md, "Proving things about a definition with an inner `match`", which also says when the same `match` written again is equal to it)
+    │     Note 2: `(match …)` is the `match` marked "this `match`" above, inside `r`: it calls `r`, so it's defined together with `r` and doesn't compute while `r` is checked: a fact about it needs `r` finished, as a top-level theorem (about `r.name`, once the `match` is a local `def` there)
 ────╯
