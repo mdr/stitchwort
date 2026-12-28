@@ -738,6 +738,39 @@ fn a_cycle_through_dot_notation_is_an_error_naming_both() {
     );
 }
 
+/// The circle is closed by a dot call on a value whose type only checking
+/// tells, so the index has no such edge, and the call is where it is found
+/// (SW-8887). All the files are named, in order, and the function called.
+#[test]
+fn a_cycle_that_only_checking_a_dot_call_finds_names_every_file() {
+    let files = [
+        (
+            "A.sw",
+            "def List.dotA (xs: List Nat): Nat :=\n  match Some xs with\n\
+             \x20   | Some ys => ys.dotC\n    | None => 0\n",
+        ),
+        (
+            "B.sw",
+            "def List.dotB (xs: List Nat): Nat := List.dotA xs\n",
+        ),
+        (
+            "C.sw",
+            "def List.dotC (xs: List Nat): Nat := List.dotB xs\n",
+        ),
+    ];
+    let mut session = Session::with_library_files(&files, false, false).unwrap();
+    let errors = session
+        .load("t.sw", "import Std (List)\ndef x : Nat := List.dotA Nil\n")
+        .unwrap_err();
+    assert_eq!(codes(&errors), ["E-STD-BROKEN", "E-NAMESPACE-CYCLE"]);
+    assert_eq!(
+        errors[1].message,
+        "the library file `std/A.sw` needs `std/C.sw`, which needs `std/B.sw`, \
+         which needs `std/A.sw`"
+    );
+    assert_eq!(errors[1].labels[0].message, "`List.dotC` is in `std/C.sw`");
+}
+
 #[test]
 fn a_dot_call_does_not_load_a_same_named_function_that_needs_the_caller() {
     // SW-254: `xs.spanX` in `A.sw` is `List.spanX`, but the index can't tell

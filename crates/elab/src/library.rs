@@ -23,20 +23,21 @@
 //!   A file's own references name the files it needs, found the same way,
 //!   once, when the index is built. Files load in a canonical order
 //!   (dependency order, ties by path).
-//! - **A request for a file that is loading is a cycle**, reported as an
-//!   internal error naming both files, never a hang or a silent skip.
+//! - **A request for a file that is loading, or that needs one that is, is a
+//!   cycle**, reported as an error naming the files, never a hang or a silent
+//!   skip.
 //!
 //! Library files are elaborated as the prelude is: names are written as in
 //! `std/core/`, in the namespace they declare into.
 
 use std::cmp::Reverse;
-use std::collections::{BTreeSet, BinaryHeap};
+use std::collections::{BTreeSet, BinaryHeap, VecDeque};
 use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
 
 use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_core::{DataId, DefId, Term};
-use stitchwort_syntax::ast::{Decl, Expr, Module};
+use stitchwort_syntax::ast::{Decl, Expr, Import, Module};
 use stitchwort_syntax::{
     Diagnostic, FileId, Severity, SourceMap, Span, parse_module_recovering, parse_module_within,
 };
@@ -1052,6 +1053,32 @@ impl LibraryIndex {
             }
             path.push(next);
         }
+    }
+
+    /// The files by which `from` needs `to`, both included: the shortest
+    /// such path, and among those the first by path. `None` if it doesn't.
+    fn path_between(&self, from: usize, to: usize) -> Option<Vec<usize>> {
+        let mut parent: HashMap<usize, usize> = HashMap::default();
+        let mut queue = VecDeque::from([from]);
+        while let Some(f) = queue.pop_front() {
+            if f == to {
+                let mut path = vec![f];
+                while path.last() != Some(&from) {
+                    path.push(parent[path.last().expect("not empty")]);
+                }
+                path.reverse();
+                return Some(path);
+            }
+            let mut next = self.files[f].edges.clone();
+            next.sort_unstable();
+            for d in next {
+                if d != from && !parent.contains_key(&d) {
+                    parent.insert(d, f);
+                    queue.push_back(d);
+                }
+            }
+        }
+        None
     }
 
     /// Words for a cycle of files: "`a` needs `b`, which needs `a`".
@@ -2374,15 +2401,15 @@ impl Elaborator {
         Some(&lib.index.files[*f].path)
     }
 
-    /// The library files that declare what `module` imports by name and that
+    /// The library files that declare what `imports` bring by name and that
     /// nobody has checked: not loaded, since nothing uses what they declare,
     /// and with no entry in the check cache, which has one only for a file
     /// without errors. By path. What `import N (..)` brings names no file.
-    pub fn unchecked_imports(&self, module: &Module) -> Vec<String> {
+    pub fn unchecked_imports(&self, imports: &[Import]) -> Vec<String> {
         let Some(lib) = &self.session.library else {
             return Vec::new();
         };
-        let named: BTreeSet<usize> = (module.imports.iter())
+        let named: BTreeSet<usize> = (imports.iter())
             .flat_map(|import| {
                 (import.items.iter()).map(|item| format!("{}.{}", import.path.text, item.name.text))
             })
@@ -2885,8 +2912,11 @@ impl Elaborator {
     }
 
     /// The error for a reference to a name whose library file isn't
-    /// loaded: either the file is loading (a cycle), or the dependency
-    /// analysis missed the reference.
+    /// loaded. Usually the files form a cycle: the file is loading, or it
+    /// needs the one that is. A dot call to such a file is no edge of the
+    /// index (`LibraryIndex::build`), since most such targets aren't what the
+    /// call means, so the load order doesn't find this cycle. Otherwise the
+    /// dependency analysis missed the reference.
     pub(crate) fn unloaded(
         &self,
         name: &stitchwort_syntax::ast::Name,
@@ -2899,9 +2929,18 @@ impl Elaborator {
             ));
         };
         let path = format!("std/{}", lib.index.files[file].path);
-        if lib.state[file] == LoadState::Loading {
-            let by = lib.stack.last().copied().unwrap_or(file);
-            return file_cycle(lib.index.cycle_message(&[by, file]))
+        let by = lib.stack.last().copied();
+        let cycle = if lib.state[file] == LoadState::Loading {
+            Some(vec![by.unwrap_or(file), file])
+        } else {
+            by.and_then(|by| {
+                let mut back = lib.index.path_between(file, by)?;
+                back.rotate_right(1);
+                Some(back)
+            })
+        };
+        if let Some(cycle) = cycle {
+            return file_cycle(lib.index.cycle_message(&cycle))
                 .with_label(name.span, format!("`{}` is in `{path}`", name.text));
         }
         internal(format!(
