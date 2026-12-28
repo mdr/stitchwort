@@ -3715,11 +3715,27 @@ pub(crate) fn marked_unrun(cx: &Ctx, ty: &Value, e: Diagnostic) -> Diagnostic {
     }
 }
 
+/// The most steps [`marked_awaiting`] may take.
+const AWAITING_WORK: u64 = 10_000;
+
 /// `e`, a mismatch of something of type `found`, marked if that has a
 /// computation in it which a run might have taken out
 /// ([`Diagnostic::with_awaits_run`]).
+///
+/// Every mismatch is asked about, so the look has a small limit of its own.
+/// Where that runs out, `e` is marked: a marked error is at worst not told
+/// beside another, and told once that one is mended, where an unmarked one
+/// could blame an arm that is right.
 pub(crate) fn marked_awaiting(cx: &Ctx, found: &Value, e: Diagnostic) -> Diagnostic {
-    let holds = || holds_computation(cx, found).unwrap_or(false);
+    let limits = stitchwort_core::Limits {
+        work: AWAITING_WORK,
+        size: 10_000,
+        frames: 1_000,
+        ..stitchwort_core::Limits::default()
+    };
+    let budget = &cx.g().machine.budget;
+    let look = || budget.limited_work(AWAITING_WORK, || holds_computation(cx, found));
+    let holds = || !matches!(budget.aside(limits, look), Ok(Some(false)));
     match crate::known_arms::uncounted_note(cx.e, holds) {
         true => e.with_awaits_run(),
         false => e,
@@ -4161,18 +4177,43 @@ pub(crate) fn performs_in_bare_rows_alone(cx: &Ctx, expr: &Expr) -> Result<bool>
 }
 
 /// Whether `ty` is a computation type, or a data type with one among its
-/// arguments, at any depth.
+/// arguments, at any depth. Only the arguments that are types are looked at:
+/// a value isn't computed, which may take without end (`n + 2^128`, one
+/// `Succ` at a time).
 pub(crate) fn holds_computation(cx: &Ctx, ty: &Value) -> Result<bool> {
     let mut left = vec![ty.clone()];
     while let Some(ty) = left.pop() {
         if is_comp_type(cx, &ty)? {
             return Ok(true);
         }
-        if let Value::Data(_, args) = force(&cx.g(), ty)? {
-            left.extend(args.iter().cloned());
+        if let Value::Data(d, args) = force(&cx.g(), ty)? {
+            for (at, arg) in args.iter().enumerate() {
+                if is_type_argument(cx, d, &args, at)? {
+                    left.push(arg.clone());
+                }
+            }
         }
     }
     Ok(false)
+}
+
+/// Whether the argument `at` of the data type `d`, among its `args`, is a
+/// type, by what `d` declares: `Type`, or an earlier parameter that is `Type`
+/// here.
+fn is_type_argument(cx: &Ctx, d: DataId, args: &[Value], at: usize) -> Result<bool> {
+    let g = cx.g();
+    let data = g.env.data(d);
+    let Some((_, declared)) = data.params().iter().chain(data.indices()).nth(at) else {
+        return Ok(false);
+    };
+    Ok(match declared.strip_loc() {
+        Term::Sort(_) => true,
+        Term::Var(back) => match at.checked_sub(1 + *back) {
+            Some(earlier) => matches!(force(&g, args[earlier].clone())?, Value::Sort(_)),
+            None => false,
+        },
+        _ => false,
+    })
 }
 
 /// The pre-pass's answer for a call it can't judge: a function that isn't a

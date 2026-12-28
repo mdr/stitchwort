@@ -1619,6 +1619,11 @@ twice) 1 + 1`, or that call as an argument. `Detail::awaits_run` marks those too
 arm's error is told unless it awaits a run. Where the second check got past such an error, it isn't
 told.
 
+The mark is asked for at every mismatch, so what it looks at is bounded: of a data type's arguments only
+those that are types, since computing a value may not end (`n + 2^128`, one `Succ` at a time), and
+10,000 steps in all. Past those the error is marked: it is then at worst told after the one beside it is
+mended, where an unmarked one could blame a right arm.
+
 **The type of a wrong arm** (SW-8900). With no type expected of it, a `match` has the type its first
 arm gives it. If that arm is the wrong one, the right ones are compared with its type. Where one way
 knew the type and the next didn't, the first's error was reported, with what the second had
