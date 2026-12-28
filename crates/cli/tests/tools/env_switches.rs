@@ -195,6 +195,10 @@ fn a_switch_that_changes_results_has_entries_of_its_own() {
     ] {
         assert_ne!(key(Some(set)), plain, "{set:?}");
     }
+    // The flag does what the variable does, so what either kept, both read.
+    let (_, said) = run(&["dev", "keys", "--full-goals"], None);
+    let full = key(Some(("STITCHWORT_FULL_TERMS", "1")));
+    assert!(said.contains(&full), "`--full-goals`, not {full}: {said}");
     // The core's and the library's keys don't hold it, so it keeps neither.
     let library_entries = |cache: &str, set| {
         let (passed, said) = run_in(cache, &["check"], set);

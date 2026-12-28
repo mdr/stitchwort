@@ -1144,7 +1144,8 @@ impl Elaborator {
         if self.options.no_equations {
             modes.push_str(" no equations");
         }
-        if stitchwort_core::env_flag::env_flag("STITCHWORT_FULL_TERMS") {
+        // The variable, or `--full-goals`.
+        if stitchwort_core::pretty::full_terms() {
             modes.push_str(" full terms");
         }
         modes
