@@ -1692,9 +1692,6 @@ mod tests {
     #[test]
     fn a_kept_error_is_only_given_in_the_same_context() {
         type Change = fn(&mut Ctx);
-        fn kind(n: u32) -> Value {
-            Value::Sort(stitchwort_core::Sort::Type(n))
-        }
         let changes: [(&str, Change); 14] = [
             ("nothing", |_| ()),
             ("named_condition", |cx| cx.named_condition = true),
