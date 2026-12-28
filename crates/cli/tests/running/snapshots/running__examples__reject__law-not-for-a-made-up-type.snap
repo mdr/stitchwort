@@ -57,7 +57,7 @@ expression: output
     │             ──────┬─────  
     │                   ╰─────── expected `0 ≤ n`, but this has type `n ≤ n`
     │ 
-    │ Note 1: `True = True` as written
+    │ Note 1: `Nat.zeroLe` is the law that fits here: write it in place of `Nat.leRefl`, with the same arguments
     │ 
-    │ Note 2: `Nat.zeroLe` is the law that fits here: write it in place of `Nat.leRefl`, with the same arguments
+    │ Note 2: `True = True` as written
 ────╯

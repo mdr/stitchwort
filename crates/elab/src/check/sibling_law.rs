@@ -90,7 +90,7 @@ pub(super) fn with_sibling_law(
         None => search.of_the_whole(law, expr),
     };
     match note {
-        Some(note) => e.with_method_note(note),
+        Some(note) => e.with_checked_method_note(note),
         None => e,
     }
 }

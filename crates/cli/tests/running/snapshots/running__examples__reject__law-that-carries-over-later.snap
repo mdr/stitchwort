@@ -9,14 +9,14 @@ expression: output
     │   ──┬─  
     │     ╰─── this has the `found` type below
     │ 
-    │ Note 1: expected: Sql.keeps rule shop way (Sql.outcomeCallingNoClock now answers (_ => booked))
+    │ Note 1: this proves it of another program, and `Sql.keepsWithCallsNoClock` carries it over: write `Sql.keepsWithCallsNoClock kept`
+    │ 
+    │ Note 2: expected: Sql.keeps rule shop way (Sql.outcomeCallingNoClock now answers (_ => booked))
     │            found: Sql.keeps rule shop way (Sql.outcome (_ => booked))
     │ 
-    │ Note 2: `Sql.Closed.around` is a function of the abstract type `Closed`. Outside `Std.Sql.Closed` it computes only on values with no variables in them
+    │ Note 3: `Sql.Closed.around` is a function of the abstract type `Closed`. Outside `Std.Sql.Closed` it computes only on values with no variables in them
     │ 
-    │ Note 3: lemmas about `Sql.Closed.around`: `Sql.Closed.aroundIs`
+    │ Note 4: lemmas about `Sql.Closed.around`: `Sql.Closed.aroundIs`
     │ 
-    │ Note 4: if none says what you need, a lemma is missing: add it in `Std.Sql.Closed`, stated with `Closed`'s functions only
-    │ 
-    │ Note 5: this proves it of another program, and `Sql.keepsWithCallsNoClock` carries it over: write `Sql.keepsWithCallsNoClock kept`
+    │ Note 5: if none says what you need, a lemma is missing: add it in `Std.Sql.Closed`, stated with `Closed`'s functions only
 ────╯

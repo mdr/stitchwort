@@ -1059,6 +1059,28 @@ mod tests {
         ));
     }
 
+    /// The value an unknown is noted as part of the type of goes back with the
+    /// attempt that elaborated it, also where that made no unknown (SW-8782): a
+    /// message would say to annotate a value the program hasn't.
+    #[test]
+    fn a_subject_noted_for_an_older_unknown_is_undone() {
+        let e = crate::Elaborator::test_elaborator();
+        let mut cx = Ctx::new(&e, span());
+        let (kept, _) = meta(&cx, &[]);
+        let (old, _) = meta(&cx, &[]);
+        let note = |cx: &Ctx, m, k| {
+            let value = stitchwort_core::Term::Sort(stitchwort_core::Sort::Type(k));
+            cx.metas()
+                .note_subject(m, &value, &ty(k + 1), || Vec::new().into());
+        };
+        note(&cx, kept, 0);
+        let before = Snapshot::take(&cx);
+        note(&cx, old, 1);
+        before.restore(&mut cx);
+        assert!(cx.metas().meta_subject(old).is_none());
+        assert!(cx.metas().meta_subject(kept).is_some());
+    }
+
     /// A fallback given to an older unknown in an attempt that is undone
     /// goes back with it: the surviving attempt never chose it (SW-7281).
     #[test]

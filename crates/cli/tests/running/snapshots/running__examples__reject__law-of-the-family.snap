@@ -15,16 +15,16 @@ expression: output
     │                                 ────────────┬────────────  
     │                                             ╰────────────── this has the `found` type below
     │     
-    │     Note 1: expected: Std.Effect.Always (it => it) (Sql.Stepping.steps False _rule (x => _prog x))
+    │     Note 1: `Sql.StepsCalling.noCallsOrClock` is the law that fits here: write `Sql.StepsCalling.noCallsOrClock steps`, without `Sql.Steps.withClock`
+    │     
+    │     Note 2: expected: Std.Effect.Always (it => it) (Sql.Stepping.steps False _rule (x => _prog x))
     │                found: Sql.Stepping.StepsWithClock False rule (_ => let r := Sql.write (Sql.Table.insert Jobs.table job); let scrutinee := r.orFail; (match scrutinee with …))
     │     
-    │     Note 2: `_rule` is `Sql.StepsCalling.noCalls`'s implicit `rule`, not worked out; give it with `[rule := …]`
+    │     Note 3: `_rule` is `Sql.StepsCalling.noCalls`'s implicit `rule`, not worked out; give it with `[rule := …]`
     │     
-    │     Note 3: `_prog` is `Sql.StepsCalling.noCalls`'s implicit `prog`, not worked out; give it with `[prog := …]`
+    │     Note 4: `_prog` is `Sql.StepsCalling.noCalls`'s implicit `prog`, not worked out; give it with `[prog := …]`
     │     
-    │     Note 4: the call's own type `Sql.StepsCalling _rule (_ => _prog ())` also does not match the expected type `∀ (answers: Http.Client.Answers) (made: Nat) => Sql.StepsWithClock rule (x => Sql.Stepping.answered answers made (_ => small job) x)`
-    │     
-    │     Note 5: `Sql.StepsCalling.noCallsOrClock` is the law that fits here: write `Sql.StepsCalling.noCallsOrClock steps`, without `Sql.Steps.withClock`
+    │     Note 5: the call's own type `Sql.StepsCalling _rule (_ => _prog ())` also does not match the expected type `∀ (answers: Http.Client.Answers) (made: Nat) => Sql.StepsWithClock rule (x => Sql.Stepping.answered answers made (_ => small job) x)`
     │     
     │     Note 6: `(match …)` is the `match` marked "this `match`" above, inside `small`: source has no name for it. To state a lemma about it, make it a local `def` there and write `small.name` (docs/syntax.md, "Proving things about a definition with an inner `match`", which also says when the same `match` written again is equal to it)
 ────╯
@@ -35,14 +35,14 @@ expression: output
     │                            ──┬──  
     │                              ╰──── this has the `found` type below
     │ 
-    │ Note 1: expected: Std.Effect.Always (it => it) (Sql.Stepping.steps False _rule (x => _prog x))
+    │ Note 1: `Sql.StepsCalling.noCallsOrClock` is the law that fits here: write `Sql.StepsCalling.noCallsOrClock steps`
+    │ 
+    │ Note 2: expected: Std.Effect.Always (it => it) (Sql.Stepping.steps False _rule (x => _prog x))
     │            found: Sql.Steps rule (_ => small job)
     │ 
-    │ Note 2: `_rule` is `Sql.StepsCalling.noCalls`'s implicit `rule`, not worked out; give it with `[rule := …]`
+    │ Note 3: `_rule` is `Sql.StepsCalling.noCalls`'s implicit `rule`, not worked out; give it with `[rule := …]`
     │ 
-    │ Note 3: `_prog` is `Sql.StepsCalling.noCalls`'s implicit `prog`, not worked out; give it with `[prog := …]`
+    │ Note 4: `_prog` is `Sql.StepsCalling.noCalls`'s implicit `prog`, not worked out; give it with `[prog := …]`
     │ 
-    │ Note 4: the call's own type `Sql.StepsCalling _rule (_ => _prog ())` also does not match the expected type `∀ (answers: Http.Client.Answers) (made: Nat) => Sql.StepsWithClock rule (x => Sql.Stepping.answered answers made (_ => small job) x)`
-    │ 
-    │ Note 5: `Sql.StepsCalling.noCallsOrClock` is the law that fits here: write `Sql.StepsCalling.noCallsOrClock steps`
+    │ Note 5: the call's own type `Sql.StepsCalling _rule (_ => _prog ())` also does not match the expected type `∀ (answers: Http.Client.Answers) (made: Nat) => Sql.StepsWithClock rule (x => Sql.Stepping.answered answers made (_ => small job) x)`
 ────╯
