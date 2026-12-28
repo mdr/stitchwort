@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ATTRIBUTE] Error: only the standard library can use `thunk.eta`
+   ╭─[ reject/attribute-thunk-eta-outside-std.sw:6:3 ]
+   │
+ 6 │ @[thunk.eta]
+   │   ────┬────  
+   │       ╰────── here
+───╯
