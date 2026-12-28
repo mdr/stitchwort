@@ -86598,7 +86598,7 @@
     {
       "id": 8497,
       "title": "schema's suggested check that is a single .all gets the hint L-METHOD-SECTION when pasted",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87513,7 +87513,7 @@
     {
       "id": 8547,
       "title": "Sql.outcomeAtFrom in everyRespond's property doesn't find the routes when the service never reads the clock; with a clock-reading route it does",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93239,7 +93239,7 @@
     {
       "id": 8852,
       "title": "Instance search doesn't look through an instance that is defined as a call, so Sql.Ranked.Apart can't be found for an order by Sql.Ranked.through",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93247,7 +93247,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8846, 27 Dec. Also: a bare (.value) in apartThrough says 'no way to decide' the very instance being defined.\n\nLane started 02:43 28 Dec with SW-8404, SW-8862, SW-8497 and SW-8547, Opus, est. 75 min",
+      "body": "From SW-8846, 27 Dec. Also: a bare (.value) in apartThrough says 'no way to decide' the very instance being defined.\n\nLane started 02:43 28 Dec with SW-8404, SW-8862, SW-8497 and SW-8547, Opus, est. 75 min\n\n30eff0c0c6 and four more, in batch 98, suite 5/5. Provisional names: Sql.Ranked.rankThrough, Sql.CheckText.Rule.function. Left: SW-8926, SW-8927. Model result: Opus, worked, 82 min for five (est. 75).",
       "created": "2026-12-27",
       "updated": "2026-12-28",
       "commits": []
@@ -93255,7 +93255,7 @@
     {
       "id": 8853,
       "title": "aoc 2021 day 14's own sumByPositive (Proofs/Spread.sw:13) can be List.sumByPositive",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93265,7 +93265,7 @@
       "epic": "std-library",
       "body": "From SW-8843, 27 Dec, once batch 92 is in main; the arguments are in the other order.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -93410,7 +93410,7 @@
     {
       "id": 8862,
       "title": "audit doesn't name an Ord given by name to Sql's least or greatest",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
