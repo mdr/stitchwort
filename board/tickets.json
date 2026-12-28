@@ -94814,7 +94814,7 @@
     {
       "id": 8939,
       "title": "task lane:check and task lane:ready: one place in the build queue for a lane's last build and checks, and a folder handed over built, with its state written down",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94822,15 +94822,18 @@
         "impact:high"
       ],
       "epic": "dev-loop-speed",
-      "body": "Proposals 1 and 2 of docs/reviews/SW-8938-agent-feedback.md. Waiting for builds cost lanes 2,990 stated minutes in nine days.",
+      "body": "Proposals 1 and 2 of docs/reviews/SW-8938-agent-feedback.md. Waiting for builds cost lanes 2,990 stated minutes in nine days.\n\nIn main. lane:check tried for real (511 s and 5 min waiting); lane:ready only with a fake cargo so far, so watch its first use. Model result (with SW-8940): Opus, worked, 36 + 7 min (est. 60).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "f599db23a5",
+        "2284eb8510"
+      ]
     },
     {
       "id": 8940,
       "title": "The lanes' brief, saved shell and build queue move from the scratchpad into the repo (dev/briefs/lane.md, dev/), with a closing task that keeps the probes a ticket names",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94841,7 +94844,10 @@
       "body": "Proposals 9 and 10 (the orchestrator's part). CLAUDE.md and the agents' files wait for D4258.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "4de3db0f0d",
+        "1bba192619"
+      ]
     },
     {
       "id": 8941,
