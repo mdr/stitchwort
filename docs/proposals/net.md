@@ -338,15 +338,17 @@ http-client.md §6).
   seconds while that much is left (Go's rule, `net.partialDeadline`). The
   answer when none connects is the first address's failure; one that used
   up its share failed with `TimedOut`.
-- **The socket** belongs to the standard library's `connect_timeout`
-  until it is connected, which closes it on any failure, so no descriptor
-  exists that is neither in the table nor closed.
-- **Stopping.** A request to stop doesn't end a connect early, as it
-  doesn't a `receive`: the connect has its limit, and the stop's own
-  limit ends the program if that comes first. `send`'s rule (§3) doesn't
-  reach it, because its two waits aren't `poll`s of ours that could watch
-  the pipe: the lookup is waited for on a channel, and the connection
-  inside the standard library's `connect_timeout` (SW-7985).
+- **The socket** belongs to the host's `connect_one` until it is
+  connected, which closes it on any failure, so no descriptor exists that
+  is neither in the table nor closed. It does what the standard library's
+  `connect_timeout` does, through `rustix`, with no unsafe code, but its
+  `poll` watches the stop pipe too.
+- **Stopping.** `send`'s rule (§3): a request to stop doesn't end a
+  connect, which the request in hand may need, but the connect then has no
+  longer than the stop allows, and is `TimedOut` at the end of that
+  (SW-8175). The lookup is waited for on a channel, which can't be watched
+  beside the pipe: one under way at the signal runs to the connect's own
+  limit.
 - **`Net.listenOnly`** is `Net.real` with a `connect` that answers
   `Other` and asks nothing of the host; both are `Net.onHost` with a
   function for connect. `Http.serve` runs on it, so `stitchwort audit`

@@ -1498,6 +1498,7 @@ dependencies = [
  "libc",
  "num-bigint",
  "num-integer",
+ "rustix",
  "sha2",
  "smallvec",
  "stitchwort-core",

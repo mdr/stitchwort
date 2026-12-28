@@ -1427,7 +1427,7 @@ def main(): {IO, Fail, Partial} () := Net.real (() => Stock.overNet (() => Http.
 
 `Stock.overNet` is round `Http.serveWith`, so each `Stock.count` leaves the server and is answered out there, where `Net.connect` reaches `Net.real`. A route could connect by itself instead, with `Net` in the row of the function that `Http.serveWith` is given: `main` needs `Net.real` round the server all the same. With an ability of its own, the rest of the service says `Stock` and not `Net`, and a test can answer `Stock.count` with no network at all.
 
-Keep the connect's limit well under the server's stop time (8 seconds unless `settings` says otherwise): a clean stop waits for the request in hand, and a connect is not interrupted, so a longer limit turns a stop into a kill whenever the warehouse is unreachable at that moment.
+Keep the connect's limit well under the server's stop time (8 seconds unless `settings` says otherwise): a clean stop waits for the request in hand, and a connect gives up only when the stop's time is, so with a longer limit a stop takes all of its time whenever the warehouse is unreachable at that moment, and leaves none for the answer.
 
 ### Testing both sides, with no network
 
