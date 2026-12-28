@@ -476,6 +476,12 @@ pub(crate) struct Decl {
     /// (`abstract_types.rs`). Not [`Self::owner`], which also lets a term
     /// define helpers: a type declaration has none.
     pub(crate) declaring_type: RefCell<Option<String>>,
+    /// While a tactic runs: where its `then`'s tactic is, whose goal it makes
+    /// (`queue::run_tactic`).
+    pub(crate) then_body: Cell<Option<Span>>,
+    /// Whether a tactic is running once more, on its goal computed again
+    /// (`queue::again_afresh`).
+    pub(crate) running_afresh: Cell<bool>,
     /// Where each arm's leaves are in the case trees checked for the
     /// declaration being elaborated, for its generated equations
     /// (`equations.rs`, docs/proposals/function-equations.md §9 stage 1a).
@@ -851,6 +857,8 @@ impl Decl {
             in_instance_signature,
             generating_unsealed,
             declaring_type,
+            then_body,
+            running_afresh,
             leaf_log,
             arm_probe,
             local_asts,
@@ -974,6 +982,8 @@ impl Decl {
             ("in_instance_signature", !in_instance_signature.get()),
             ("generating_unsealed", !generating_unsealed.get()),
             ("declaring_type", declaring_type.borrow().is_none()),
+            ("then_body", then_body.get().is_none()),
+            ("running_afresh", !running_afresh.get()),
             ("leaf_log", leaf_log.borrow().is_empty()),
             ("arm_probe", arm_probe.borrow().is_empty()),
             ("local_asts", local_asts.borrow().is_empty()),
