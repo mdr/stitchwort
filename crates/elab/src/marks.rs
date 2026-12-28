@@ -1736,6 +1736,27 @@ impl<'a> Gen<'a> {
         let ty_span = field.ty.span();
         let field_kind = &self.fields[c][k];
         if *field_kind == FieldKind::Proof {
+            if self.new_type {
+                let written = self.written(ty_span);
+                return Err(Box::new(
+                    Diagnostic::error(
+                        "E-MARK-FIELD",
+                        format!(
+                            "`{}` can't be marked `@[{}]`: it holds only a proof, which isn't \
+                             written",
+                            self.name.text, self.mark.name
+                        ),
+                    )
+                    .with_label(ty_span, "a proposition")
+                    .with_label(self.span, "marked here")
+                    .with_note(format!(
+                        "a `new` type is written as its value, and a proof has none to write. A \
+                         record is written with its proofs left out, and reading one checks them \
+                         again: `{{ {}: {} }}` in place of `new …`",
+                        field.name.text, written
+                    )),
+                ));
+            }
             if let Some(a) = field
                 .attrs
                 .iter()

@@ -565,7 +565,11 @@ impl Elaborator {
             // declared yet (`Rose = new (List Wrap2)`), so the text is the
             // value's member function's, which shows a container or a
             // derived type as its text and source alike.
-            let to_text = if self.kernel.data(plan.members[m].data).new_type() {
+            // A proof has no text, so a `new` type of one is shown by its
+            // constructor's name in both.
+            let to_text = if self.kernel.data(plan.members[m].data).new_type()
+                && plan.fields[m][0][0] != Field::Proof
+            {
                 let value = apps(var(&format!("{ty_name}.value")), vec![var("%r")]);
                 let shown = match plan.fields[m][0][0] {
                     Field::Recursive(t) => apps(var(&show_of(t)), vec![value]),

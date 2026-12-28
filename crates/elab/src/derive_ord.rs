@@ -225,12 +225,18 @@ impl Elaborator {
         // file's doesn't have (`derive_ext.rs`): that one gets a record's.
         // So does one that holds itself, whose value's order would need
         // this one, and one defined together with other types, whose orders
-        // call its `%compare`.
+        // call its `%compare`; and one over a proposition, whose proofs have
+        // no order.
         let data = self.kernel.data(d);
         let holds_itself = (data.ctors().iter())
             .flat_map(|ctor| &ctor.fields)
             .any(|(_, ty)| crate::derive::mentions_group(ty, &group));
-        if data.new_type() && group.len() == 1 && !holds_itself && self.has_member(d, "ext") {
+        if data.new_type()
+            && group.len() == 1
+            && !holds_itself
+            && plan.fields[0][0][0] != Field::Proof
+            && self.has_member(d, "ext")
+        {
             return self.derive_new_type_ord(d, &plan);
         }
         // The helpers `DecEq` declares, in case it didn't (its module wrote
