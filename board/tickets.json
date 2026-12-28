@@ -17189,7 +17189,7 @@
     {
       "id": 3542,
       "title": "[DeepSeek] Messages: E-NONEXHAUSTIVE prints its '| Blue => ?' line above the error box and says 'alternative' where other errors say 'arm' (from SW-3539, helpful-errors.md)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -17205,7 +17205,7 @@
     {
       "id": 3543,
       "title": "[DeepSeek] Messages: An unclosed '(' error doesn't point at the bracket that's still open (from SW-3539, helpful-errors.md)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -17221,7 +17221,7 @@
     {
       "id": 3544,
       "title": "[DeepSeek] Messages: The '::' error says it found ':' (from SW-3539, helpful-errors.md)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -35100,7 +35100,7 @@
     {
       "id": 5436,
       "title": "Hidden-constructor messages: a match whose arms use a constructor hidden by the file's own type says only 'these patterns match a Turn, but the argument has type Either Nat Text' (no note on which name hid which); importing a type whose constructor hides a prelude one (Cell.None) gives no W-CTOR-HIDES; import Std.Key (Key) says 'Key has no Key' instead of suggesting import Std (Key)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -70318,7 +70318,7 @@
     {
       "id": 7533,
       "title": "axioms FILE NAME: a short name (slowConstant) says there's no definition; it needs Prog.slowConstant in full, or the message should suggest it",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -74461,7 +74461,7 @@
     {
       "id": 7787,
       "title": "x.eq on a definition is E-UNKNOWN-NAME 'no such equation': say that a method named eq exists; [auto eq: Eq a] could suggest DecEq",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96656,7 +96656,7 @@
     {
       "id": 9038,
       "title": "rewrite h then ? can say 'the proof checks without this rewrite, drop the rewrite', which is false: ? checks against anything",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
