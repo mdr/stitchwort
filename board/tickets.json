@@ -1,5 +1,5 @@
 {
-  "next": 8961,
+  "next": 8964,
   "tickets": [
     {
       "id": 47,
@@ -66736,7 +66736,7 @@
     {
       "id": 7329,
       "title": "[Opus] Early admission stage 2 (SW-7327, after stage 1): treat a used let as a dependency like a call (uses computed as lifting does: lets_used/passable_lets); a lifted proof in a used let currently fails the whole early batch (5 shapes, ordinary code like let of xs.getLt used by a local def a later match mentions); admitted_proof reuse in lift_proof; print resolve_batch's error first; re-record hashes. Bug fix",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -66744,7 +66744,7 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "Still there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
+      "body": "Still there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\nc0cc65bddc, in batch 101, reviewed. What a helper needs is read off the term as the lifting makes it, with the lets it uses re-created, so a proof lifted out of such a let is admitted with it. 750 random bodies: none lost, 62 newly accepted. Model result: Opus, worked, 107 min (est. 60).",
       "created": "2026-12-19",
       "updated": "2026-12-28",
       "commits": []
@@ -95211,6 +95211,54 @@
       ],
       "epic": "syntax-language",
       "body": "From SW-8952, 28 Dec; the mechanism of SW-5204 and SW-5367. def f (n: Nat): Nat := g (let y := if c then 1 -- why, else 0; y + 1), over lines.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8961,
+      "title": "A match on a proof-carrying value in a let is refused (E-LOCAL-DEFINITION) when a later match needs a local definition that uses the let; match h: m on such a let too",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "Left by SW-7329, 28 Dec: docs/reviews/SW-7329-probes/match-on-a-proof-let.sw.txt. The match's type check in preadmit doesn't let unlifted proofs stand for themselves, as the end of the body does. Mending just that accepts these, but in some programs accepted today a let's value was then written out in full in calls, so it would be computed again at run time; why it isn't folded back isn't known.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8962,
+      "title": "A sealed computation in a match's expression is refused: let a := match keep n byComputing with …, where keep wants [7].toBag.take 7 = Bag.empty, is E-MATCH-MOTIVE",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-7329, 28 Dec; the same before it. def keep (n: Nat) (h: [7].toBag.take 7 = (Bag.empty: Bag Nat)): Nat := n; let a := match keep n byComputing with | 0 => 1 | Succ j => j.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8963,
+      "title": "let a := match f xs k with …, where f is the owner, keeps every other local definition out of early admission",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "Left by SW-7329, 28 Dec: docs/reviews/SW-7329-probes/let-calling-the-owner.sw.txt.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
