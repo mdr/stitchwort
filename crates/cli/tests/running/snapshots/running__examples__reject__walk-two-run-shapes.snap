@@ -29,7 +29,7 @@ try: write a method section
     │               ────┬────  
     │                   ╰────── nothing here performs `Parse`
     │ 
-    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it; callers and proofs may need the row changed too
 ────╯
 [E-WALK] Error: the walk stops: the two runs differ here: the first runs a call and goes on, the second gives a value
     ╭─[ reject/walk-two-run-shapes.sw:23:98 ]

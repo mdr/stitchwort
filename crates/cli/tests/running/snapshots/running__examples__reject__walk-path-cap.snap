@@ -9,7 +9,7 @@ expression: output
    │                    ────┬────  
    │                        ╰────── nothing here performs `Parse`
    │ 
-   │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+   │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it; callers and proofs may need the row changed too
 ───╯
 [E-WALK] Error: the walk stops: it would follow more than 64 paths
     ╭─[ reject/walk-path-cap.sw:18:3 ]

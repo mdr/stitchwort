@@ -18,7 +18,7 @@ expression: output
     │                                 ────┬───  
     │                                     ╰───── nothing here performs `Sql`
     │ 
-    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it; callers and proofs may need the row changed too
 ────╯
 [L-UNUSED-ABILITY] Hint: `Fail` is declared but never performed
     ╭─[ reject/law-by-its-conclusion.sw:18:43 ]
@@ -36,7 +36,7 @@ expression: output
     │                                                 ─────┬────  
     │                                                      ╰────── nothing here performs `Throw`
     │ 
-    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it; callers and proofs may need the row changed too
 ────╯
 [E-TYPE-MISMATCH] Error: `told counted` here, but `booked` is expected
     ╭─[ reject/law-by-its-conclusion.sw:26:3 ]
