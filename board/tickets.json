@@ -1,5 +1,5 @@
 {
-  "next": 8987,
+  "next": 8989,
   "tickets": [
     {
       "id": 47,
@@ -28978,7 +28978,7 @@
     {
       "id": 5110,
       "title": "A text too long to hold (Text.repeat, ++, join, concat) ends the run with 'it took more evaluation steps than allowed': give it its own message ('a text of N characters, more than a text can hold'); also guard IO.readLine of one line over 4 GB and check the JS backend",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -29104,7 +29104,7 @@
     {
       "id": 5117,
       "title": "explain_computed_match's E-REFL note suggests making a match a local def even when the match calls its owner, where a local def wouldn't compute either; give it the 'it calls f, so it's defined together with f' wording",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -32785,7 +32785,7 @@
     {
       "id": 5316,
       "title": "E-AUTO-NONE on a non-Decidable record says to write an instance returning Decidable, which is wrong there (lawful-monad P42)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -95576,7 +95576,7 @@
     {
       "id": 8980,
       "title": "Two partial definitions joined only by a guessed dot call are refused with E-PARTIAL-NONUNIFORM; E-MUTUAL-SIGNATURE is also decided before bodies are checked, so a guessed cycle may give it too (by reading only)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95584,7 +95584,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-3775, 28 Dec; guessed_links.rs could probably split these groups too. Program: type Tree = | Leaf\ntype Box = { tree: Tree }\n\ndef Tree.steps [a: Type] (tree: Tree) (x: a): {Partial} a := match [tree] with\n  | [] => x\n  | [next, .._] => next.steps x\n\ndef Box.steps (box: Box): {Partial} Nat := match [box.tree] with\n  | [] => 0\n  | [tree, .._] => tree.steps 3 + Box.steps box",
+      "body": "Found by SW-3775, 28 Dec; guessed_links.rs could probably split these groups too. Program: type Tree = | Leaf\ntype Box = { tree: Tree }\n\ndef Tree.steps [a: Type] (tree: Tree) (x: a): {Partial} a := match [tree] with\n  | [] => x\n  | [next, .._] => next.steps x\n\ndef Box.steps (box: Box): {Partial} Nat := match [box.tree] with\n  | [] => 0\n  | [tree, .._] => tree.steps 3 + Box.steps box\n\n2ac5d5c4fa, in batch 103, reviewed. A guessed cycle does give E-MUTUAL-SIGNATURE (examples/accept/guess-in-signature.sw). The group is checked whole first; if it is refused, all of it is undone (rewind_within) and each part checked from its signatures on. Replaces SW-3775's first form. Model result (with 8981, 8982): Opus, worked, about 25 min and as long waiting for builds (est. 40).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -95592,7 +95592,7 @@
     {
       "id": 8981,
       "title": "In a local definition's signature, f b doesn't bind b where the outer definition binds f: Type → Type",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95600,7 +95600,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Left by SW-5390, 28 Dec. Program: def outer (f: Type → Type) (x: f Nat): f Nat :=\n  def go (y: f b): f b := y\n  go x",
+      "body": "Left by SW-5390, 28 Dec. Program: def outer (f: Type → Type) (x: f Nat): f Nat :=\n  def go (y: f b): f b := y\n  go x\n\n4d14d959f7, in batch 103, reviewed: the outer names carry their kinds, for type arguments only.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -95608,7 +95608,7 @@
     {
       "id": 8982,
       "title": "A partial definition that calls itself and leaves out a default argument gets E-PARTIAL-ESCAPE",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95616,7 +95616,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-3775, 28 Dec; an old fault. Program: type Box = { n: Nat }\ndef Box.size (box: Box) (extra: Nat := 2): {Partial} Nat := box.n + extra + box.size",
+      "body": "Found by SW-3775, 28 Dec; an old fault. Program: type Box = { n: Nat }\ndef Box.size (box: Box) (extra: Nat := 2): {Partial} Nat := box.n + extra + box.size\n\nb1caa32ec4, in batch 103, reviewed: the request function that stands for the member had no defaults; a body that fails is checked once more with them. Kept as today, my call: such a recursive call may still give a defaulted argument by position, which elsewhere is E-DEFAULT-POSITIONAL (refusing it would narrow).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -95681,6 +95681,38 @@
       ],
       "epic": "dev-loop-speed",
       "body": "From SW-5245's lane, 28 Dec: it wrote a loop, and the notes on the library's progress made false differences.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8987,
+      "title": "A data type and a definition joined only by a guessed dot call are still refused (the note says the dependency may be artificial); all-total groups joined by a guess aren't retried in parts either",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Left by SW-8980, 28 Dec; guessed_links.rs could cover both. For the second no program is written yet: a proof or a type that needs the other definition to compute.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8988,
+      "title": "Two messages about bound names and partial definitions: the note 'write [n: Nat]' is missing where the applied variable is an outer one, and an open goal in a partial definition shows the made-up name Std.Effect.Rec Box.steps.Request in its row",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-8980 and SW-8981, 28 Dec.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
