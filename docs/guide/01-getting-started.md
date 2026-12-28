@@ -79,7 +79,7 @@ A syntax error doesn't hide the rest of the definition it is in. When a line run
 
 Each error and warning starts with a code such as `[E-TYPE-MISMATCH]`. `stitchwort explain E-TYPE-MISMATCH` says what the code means and shows an example that gives it, with the fixed version; `stitchwort explain --list` lists them all.
 
-`check`, `test`, `run`, `axioms`, `audit`, `search`, `doc`, `eval` and `build` keep a cache in `.stitchwort/` (it writes its own `.gitignore`); `--no-cache` ignores it. After you update Stitchwort, `check --carry-over` also reuses what the earlier version checked, when the update didn't change the part that accepts proofs; it says how much it carried over, and a plain `check` checks it all again. `stitchwort run` exits with 0 on success, 1 if the program didn't check, and 2 if it failed while running.
+`check`, `test`, `run`, `axioms`, `audit`, `search`, `doc`, `eval` and `build` keep a cache in `.stitchwort/` (it writes its own `.gitignore`); `--no-cache` ignores it. The first of them also checks the parts of the standard library that your program uses, which can take a minute or two; it says how far it is, and keeps the result in `~/.cache/stitchwort/library` for [every folder](../projects.md#the-librarys-cache), so it happens once for each version of Stitchwort. After you update Stitchwort, `check --carry-over` also reuses what the earlier version checked, when the update didn't change the part that accepts proofs; it says how much it carried over, and a plain `check` checks it all again. `stitchwort run` exits with 0 on success, 1 if the program didn't check, and 2 if it failed while running.
 
 Here are the tests of the program above:
 

@@ -92,8 +92,8 @@ pub fn sources_hold(sources: &[String], relative: &str) -> bool {
 #[derive(Default)]
 pub struct Disk {
     /// The shared check cache for files on their own, in place of the
-    /// user's (`$XDG_CACHE_HOME/stitchwort/lone`): for tests that need a
-    /// cold or a private one.
+    /// user's library cache (`stitchwort_driver::library_cache`): for tests
+    /// that need a cold or a private one.
     lone_cache: Option<PathBuf>,
 }
 
@@ -182,26 +182,13 @@ impl Source for Disk {
         Some(dir.join(".stitchwort").join("cache")).filter(|dir| dir.is_dir())
     }
 
-    /// With no cache in the folder, the user's: `stitchwort/lone` under
-    /// `$XDG_CACHE_HOME` (or `~/.cache`). Library entries are keyed by the
-    /// file's text and its needs, so a folder's entries serve every other
-    /// folder, and a folder of the user's isn't written to.
+    /// With no cache in the folder, the user's library cache, if this process
+    /// uses it. A folder of the user's isn't written to.
     fn lone_cache(&self, dir: &Path) -> Option<PathBuf> {
         (self.file_cache(dir))
             .or_else(|| self.lone_cache.clone())
-            .or_else(user_lone_cache)
+            .or_else(stitchwort_driver::library_cache::shared_folder)
     }
-}
-
-/// [`Disk::lone_cache`]'s folder, `None` if the environment names no home.
-fn user_lone_cache() -> Option<PathBuf> {
-    let base = match std::env::var_os("XDG_CACHE_HOME").filter(|v| !v.is_empty()) {
-        Some(base) => PathBuf::from(base),
-        None => PathBuf::from(std::env::var_os("HOME").filter(|v| !v.is_empty())?).join(".cache"),
-    };
-    let dir = base.join("stitchwort").join("lone");
-    std::fs::create_dir_all(&dir).ok()?;
-    Some(dir)
 }
 
 /// Projects held in memory: the playground's (the AoC project, the

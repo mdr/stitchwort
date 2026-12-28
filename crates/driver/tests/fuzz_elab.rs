@@ -611,8 +611,8 @@ impl Store for LibraryOnly {
     fn compiler(&self) -> &str {
         self.0.compiler()
     }
-    fn salt(&self) -> [u8; 16] {
-        self.0.salt()
+    fn salt(&self, unit: &str) -> [u8; 16] {
+        self.0.salt(unit)
     }
     fn read(&self, unit: &str, key: &Key) -> Option<Vec<u8>> {
         unit.starts_with("std.").then(|| self.0.read(unit, key))?

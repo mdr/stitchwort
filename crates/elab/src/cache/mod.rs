@@ -179,9 +179,10 @@ pub trait Store {
     fn kernel(&self) -> &str {
         self.compiler()
     }
-    /// The cache directory's random salt (§3.1): an entry written with
-    /// another is a miss.
-    fn salt(&self) -> [u8; 16];
+    /// The random salt (§3.1) of the cache directory where `unit`'s entries
+    /// are kept (the library's may be in another than a project's): an entry
+    /// written with another is a miss.
+    fn salt(&self, unit: &str) -> [u8; 16];
     fn read(&self, unit: &str, key: &Key) -> Option<Vec<u8>>;
     /// The entries other builds wrote for `unit` and `key`, newest first:
     /// the candidates for a carried-over hit. None by default.
@@ -841,7 +842,8 @@ impl Elaborator {
             return None;
         }
         let bytes = store.read_interface(unit, key)?;
-        match open(&bytes, key, store.salt()).and_then(|(stamp, ..)| self.usable(&stamp, store)) {
+        match open(&bytes, key, store.salt(unit)).and_then(|(stamp, ..)| self.usable(&stamp, store))
+        {
             Ok(hit) if hit.exact && !hit.recheck => Some((
                 bytes,
                 Hit {
@@ -898,7 +900,7 @@ impl Elaborator {
     /// carried over, preferring one this kernel side accepted (which needs
     /// no re-check) to one another kernel side did.
     fn cache_read(&self, store: &dyn Store, unit: &str, key: &Key) -> Option<(Vec<u8>, Hit)> {
-        let salt = store.salt();
+        let salt = store.salt(unit);
         let mut why = None;
         let own = store.read(unit, key);
         if let Some(bytes) = own {
@@ -1136,7 +1138,7 @@ impl Elaborator {
         else {
             return false;
         };
-        (store.read(&unit, &key)).is_some_and(|bytes| open(&bytes, &key, store.salt()).is_ok())
+        (store.read(&unit, &key)).is_some_and(|bytes| open(&bytes, &key, store.salt(&unit)).is_ok())
     }
 
     /// Loads library file `f` from the entry for `key`, if there is one and
@@ -1150,7 +1152,7 @@ impl Elaborator {
             }
             return false;
         };
-        match self.replay(&bytes, key, store.salt(), hit) {
+        match self.replay(&bytes, key, store.salt(unit), hit) {
             Ok(()) => {
                 self.session.cache_stats.hits += 1;
                 if !hit.exact {
@@ -1239,7 +1241,7 @@ impl Elaborator {
         // A cancelled check isn't a result, even where it reported nothing.
         let store = self.options.check_cache.clone().expect("a cache is set");
         if ok && !self.kernel.machine.budget.cancelled() {
-            let entry = self.encode_library_file(f, &capture, &log, key, store.salt(), true);
+            let entry = self.encode_library_file(f, &capture, &log, key, store.salt(unit), true);
             match entry {
                 // Seen while encoding (another thread set the flag):
                 // whatever the encoder computed after it stopped.
@@ -1306,7 +1308,7 @@ impl Elaborator {
         let (bytes, Hit { exact: true, .. }) = self.cache_read(&*store, &unit, &key)? else {
             return None;
         };
-        let why = match self.plan_entry(&bytes, &key, store.salt()) {
+        let why = match self.plan_entry(&bytes, &key, store.salt(&unit)) {
             Ok((warnings, digest)) => {
                 // What it will hold, whether it is left out or replayed.
                 let digest = Some(digest);
@@ -1674,7 +1676,7 @@ impl Elaborator {
                 closure,
                 &bytes,
                 key,
-                store.salt(),
+                store.salt(unit),
                 hit,
                 transaction,
             );
@@ -1799,8 +1801,15 @@ impl Elaborator {
                 .filter(|d| d.code != crate::doc_links::CODE)
                 .cloned()
                 .collect();
-            match self.encode_namespace(ns, files, &capture, &questions, &cached, key, store.salt())
-            {
+            match self.encode_namespace(
+                ns,
+                files,
+                &capture,
+                &questions,
+                &cached,
+                key,
+                store.salt(unit),
+            ) {
                 // As for a library file (`cache_after`).
                 _ if self.kernel.machine.budget.cancelled() => {
                     debug(&format!("{ns}: cancelled while encoding"));
@@ -1817,7 +1826,7 @@ impl Elaborator {
                         store.write(unit, key, &entry);
                         self.session.cache_stats.namespace_written += 1;
                     } else if (store.read(unit, key)).is_some_and(|kept| {
-                        let holds = self.entry_holds(&kept, key, store.salt());
+                        let holds = self.entry_holds(&kept, key, store.salt(unit));
                         self.session.cache_stats.verify_not_held += usize::from(!holds);
                         kept != entry && holds
                     }) {
@@ -1842,7 +1851,7 @@ impl Elaborator {
             && !compared
             && !self.kernel.machine.budget.cancelled()
             && (store.read(unit, key)).is_some_and(|kept| {
-                let holds = self.entry_holds(&kept, key, store.salt());
+                let holds = self.entry_holds(&kept, key, store.salt(unit));
                 self.session.cache_stats.verify_not_held += usize::from(!holds);
                 holds
             })
@@ -1933,7 +1942,8 @@ impl Elaborator {
             && !self.kernel.machine.budget.cancelled();
         if ok && self.broken_dependency(closure).is_none() {
             // Its own warnings aren't kept: workers report nothing.
-            match self.encode_namespace(ns, files, &capture, &questions, &[], key, store.salt()) {
+            match self.encode_namespace(ns, files, &capture, &questions, &[], key, store.salt(unit))
+            {
                 _ if self.kernel.machine.budget.cancelled() => {
                     debug(&format!("{ns}: cancelled while encoding its interface"));
                 }
@@ -3211,6 +3221,20 @@ fn questions_shape(questions: &[(Question, Key)]) -> String {
     )
 }
 
+/// [`Elaborator::library_interface`] of a session with the library that this
+/// process reads, for a store that keeps the entries of several libraries
+/// apart. `None` until that has been read ([`crate::LibraryIndex::standard`]),
+/// or if it can't be.
+pub fn standard_interface() -> Option<Key> {
+    static INTERFACE: std::sync::OnceLock<Key> = std::sync::OnceLock::new();
+    if let Some(interface) = INTERFACE.get() {
+        return Some(*interface);
+    }
+    let index = crate::LibraryIndex::already_read()?;
+    let core = blake3::hash(crate::prelude().as_bytes());
+    Some(*INTERFACE.get_or_init(|| library_interface_of(Some(core.as_bytes()), Some(&index))))
+}
+
 /// [`Elaborator::library_interface`] of a session whose core's text hashes
 /// to `core` (`None`: no core was finished) and whose library is `index`.
 /// The core's entry is stamped with it before either is in the session
@@ -3301,7 +3325,7 @@ fn keep_rechecked(store: &dyn Store, unit: &str, key: &Key, bytes: &[u8], hit: H
     if hit.exact {
         return;
     }
-    let Ok((stamp, deps, body)) = open(bytes, key, store.salt()) else {
+    let Ok((stamp, deps, body)) = open(bytes, key, store.salt(unit)) else {
         return;
     };
     if stamp.compiler == store.compiler() {
@@ -3314,7 +3338,7 @@ fn keep_rechecked(store: &dyn Store, unit: &str, key: &Key, bytes: &[u8], hit: H
         exact: false,
         digest: stamp.digest,
     };
-    store.write(unit, key, &seal(key, store.salt(), &stamp, &deps, body));
+    store.write(unit, key, &seal(key, store.salt(unit), &stamp, &deps, body));
 }
 
 /// What the digest's final pass writes, from the recording pass

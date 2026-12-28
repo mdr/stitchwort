@@ -401,14 +401,14 @@ impl Elaborator {
             // Only a record a plain check would replay can be stale: one
             // whose files or dependencies changed is a miss there.
             pending.found = found.filter(|bytes| {
-                let holds = self.proof_record_holds(&pending, bytes, store.salt());
+                let holds = self.proof_record_holds(&pending, bytes, store.salt(&pending.unit));
                 self.session.cache_stats.verify_not_held += usize::from(!holds);
                 holds
             });
         } else if let Some(bytes) = found
             && !self.options.recheck
         {
-            match self.replay_proof_record(&pending, &bytes, store.salt()) {
+            match self.replay_proof_record(&pending, &bytes, store.salt(&pending.unit)) {
                 Ok(warnings) => {
                     self.session.cache_stats.proof_hits += 1;
                     debug(&format!("{}: replayed", pending.unit));
@@ -493,7 +493,7 @@ impl Elaborator {
             return none_now(self, "checking the proof now gives an error");
         };
         let store = self.options.check_cache.clone().expect("a cache is set");
-        let salt = store.salt();
+        let salt = store.salt(&pending.unit);
         // In verify mode the record is compared with the one found, under
         // the key it was found under; otherwise it is filed under the list
         // just written.

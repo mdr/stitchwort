@@ -52,6 +52,7 @@ fn without_own_notes(stderr: &[u8]) -> String {
         .filter(|l| !l.starts_with("note: still checking "))
         .filter(|l| !(l.starts_with("note: found ") && l.contains("still checking")))
         .filter(|l| !l.starts_with("note: checking the parts of the standard library "))
+        .filter(|l| !l.ends_with(" standard library files this needs are ready"))
         .map(|l| format!("{l}\n"))
         .collect()
 }

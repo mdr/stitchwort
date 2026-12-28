@@ -192,7 +192,7 @@ impl Elaborator {
             &PreOut::default(),
             warnings,
             &key.key,
-            store.salt(),
+            store.salt(&key.unit),
             Some((store, key.interface)),
         )
         .map(|(entry, _, _)| entry)
@@ -251,7 +251,7 @@ impl Elaborator {
         };
         // Everything up to admission reads and changes nothing.
         let read = || -> Read<(Decoded, Vec<Diagnostic>)> {
-            let (stamp, deps, body) = open(&bytes, &key.key, store.salt())?;
+            let (stamp, deps, body) = open(&bytes, &key.key, store.salt(&key.unit))?;
             if !stamp.exact
                 || stamp.compiler != store.compiler()
                 || stamp.interface != key.interface

@@ -433,7 +433,7 @@ mod scan_cache {
         fn compiler(&self) -> &str {
             "scan-cache-test"
         }
-        fn salt(&self) -> [u8; 16] {
+        fn salt(&self, _unit: &str) -> [u8; 16] {
             [7; 16]
         }
         fn read(&self, unit: &str, key: &Key) -> Option<Vec<u8>> {

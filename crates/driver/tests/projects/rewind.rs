@@ -846,7 +846,7 @@ impl Store for CancellingStore {
     fn compiler(&self) -> &str {
         "rewind.rs"
     }
-    fn salt(&self) -> [u8; 16] {
+    fn salt(&self, _unit: &str) -> [u8; 16] {
         [7; 16]
     }
     fn read(&self, unit: &str, key: &Key) -> Option<Vec<u8>> {

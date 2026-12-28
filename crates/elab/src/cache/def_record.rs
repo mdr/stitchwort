@@ -323,14 +323,14 @@ impl Elaborator {
         }
         if self.options.verify_cache {
             pending.found = found.filter(|bytes| {
-                let holds = self.def_record_holds(&pending, bytes, store.salt());
+                let holds = self.def_record_holds(&pending, bytes, store.salt(&pending.unit));
                 self.session.cache_stats.verify_not_held += usize::from(!holds);
                 holds
             });
         } else if let Some(bytes) = found
             && !self.options.recheck
         {
-            match self.replay_def_record(&pending, &bytes, store.salt()) {
+            match self.replay_def_record(&pending, &bytes, store.salt(&pending.unit)) {
                 Ok(warnings) => {
                     self.session.cache_stats.def_hits += 1;
                     debug(&format!("{}: replayed", pending.unit));
@@ -375,7 +375,7 @@ impl Elaborator {
             return none_now(self, "checking it now fails or leaves a goal");
         }
         let store = self.options.check_cache.clone().expect("a cache is set");
-        let salt = store.salt();
+        let salt = store.salt(&pending.unit);
         let key = match (self.options.verify_cache, pending.key, list) {
             (true, Some(key), _) => key,
             (true, None, _) => return None,
