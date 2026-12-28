@@ -1,5 +1,5 @@
 {
-  "next": 9043,
+  "next": 9045,
   "tickets": [
     {
       "id": 47,
@@ -31203,7 +31203,7 @@
     {
       "id": 5228,
       "title": "lint --fix=forall-arrow at the start of a theorem statement (theorem t ∀ (m): (n: Nat) -> …) is refused because the result would trigger L-THEOREM-BINDERS; run theorem-binders after forall-arrow in one trial, or combine them",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -31214,7 +31214,9 @@
       "body": "Found by SW-5224 (Sonnet), 30 Nov 2026.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-11-30",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "f6d3f69c5f"
+      ]
     },
     {
       "id": 5229,
@@ -37443,7 +37445,7 @@
     {
       "id": 5561,
       "title": "Audit note: when 'no input made the hypotheses true (0 of N cases)', suggest generalising the hypothesis's argument (e.g. state the lemma for any list and filter at the use), as a filtered-map hypothesis on AoC 2018 day 4 did",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -37454,7 +37456,9 @@
       "body": "From the AoC session, 2 Dec 2026.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-02",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "a7b1bb1174"
+      ]
     },
     {
       "id": 5562,
@@ -41894,7 +41898,7 @@
     {
       "id": 5859,
       "title": "docs/testing.md: a new lint changes the warning snapshots of every expect-warning example it fires on; lint them; lint --fix on a single file says 'pass its path' when it was passed (needs a project)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [],
@@ -41902,7 +41906,9 @@
       "body": "From SW-5852 (Opus). DeepSeek, 15 min.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-04",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "46d7bafbe2"
+      ]
     },
     {
       "id": 5860,
@@ -74613,7 +74619,7 @@
     {
       "id": 7796,
       "title": "at as a variable's name in a rewrite list is E-PARSE without saying why; L-SHADOW fires on match induct's case binders, which the guide's own example does; a vacuity witness counts only when applied directly, which the guide doesn't say",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -74623,7 +74629,9 @@
       "body": "Findings 2, 3 and 5 of SW-7763's lane.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-23",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "46d7bafbe2"
+      ]
     },
     {
       "id": 7797,
@@ -88220,7 +88228,7 @@
     {
       "id": 8579,
       "title": "The hint for an unused Throw on signUpWith (seventh trial, Service.sw:84) and once in Sql/OverPostgresTests.sw: right or not?",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -88231,7 +88239,9 @@
       "body": "From SW-8559, not looked into.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-26",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "a642c54f0e"
+      ]
     },
     {
       "id": 8580,
@@ -96067,7 +96077,7 @@
     {
       "id": 9002,
       "title": "dev/example-run_test.py expects '1 s' where a stopped example says '2 s' on a busy machine",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96137,7 +96147,7 @@
     {
       "id": 9006,
       "title": "A lambda in a tuple doesn't wait for the expected type: tag (x => x + 1, 2) 3 against Tag (Nat → {Fail} Nat, Nat) 3 is refused, in a constructor it's accepted; the same for the left side of ++",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96297,7 +96307,7 @@
     {
       "id": 9015,
       "title": "A project namespace's cache entry still holds the .time functions it was the first to name, so it depends on the order of checking",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96313,7 +96323,7 @@
     {
       "id": 9016,
       "title": "A project's abstract type whose home spans several namespaces probably lists the sealed definitions of whatever was checked before, so an entry depends on the order",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96361,7 +96371,7 @@
     {
       "id": 9019,
       "title": "The source scan names a file's last hits when it goes over its count, not the new ones: say expected 16, found 18",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96665,7 +96675,7 @@
     {
       "id": 9037,
       "title": "Audit's counterexample search tests P on the results of f x in Effect.Always P (f x)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96673,10 +96683,12 @@
         "impact:medium"
       ],
       "epic": "audit-fuzzing",
-      "body": "Found by SW-9028, 28 Dec: nothing decides such a conclusion today, so those theorems aren't searched, but SW-9028's code already runs the computation. 168 of 183 theorems in Std.Fail, Std.InfiniteGraph and Std.Effect aren't searched at all, many for other reasons.",
+      "body": "Found by SW-9028, 28 Dec: nothing decides such a conclusion today, so those theorems aren't searched, but SW-9028's code already runs the computation. 168 of 183 theorems in Std.Fail, Std.InfiniteGraph and Std.Effect aren't searched at all, many for other reasons.\n\nOn batch-116, diff read. At most 5 million steps a theorem; silent where the end depends on what an operation answers. No checked theorem got a counterexample. Model result (six tickets): Opus, worked, 38 min (est. 75).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "a7b1bb1174"
+      ]
     },
     {
       "id": 9038,
@@ -96756,6 +96768,38 @@
       ],
       "epic": "diagnostics",
       "body": "Left by SW-7787, 28 Dec: the table's wording ('isn't a Stitchwort name') would be false, since Std.Eq is a namespace.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9043,
+      "title": "Effect.Always theorems that take a function or a property as a parameter are never searched for counterexamples: most of the library's",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "audit-fuzzing",
+      "body": "Found by SW-9037, 28 Dec.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9044,
+      "title": "Which hints fire on our own code today: count them per project, fix the ones that are right, mend or drop those that are noise",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Night of 28 Dec 2026 (Matt: mix in work on hints). Overmind lists them for Std, games/rogue, tools/fmt and apps; aoc/ is the AoC session's to fix.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
