@@ -26,9 +26,13 @@
 //!   the next time, or a definition made since the declaration's check
 //!   began: a retry makes its helpers afresh, under the same numbers;
 //! - a try that failed in fewer than [`WORTH_KEEPING`] steps;
+//! - any from a check in which a `match` took fields, once the body is checked
+//!   without that ([`crate::cases_followed`]): a split takes them too;
 //! - one that used up what an attempt at the body has for tries of its kind
 //!   (`KnownArms::whole_left`): the next attempt has them afresh, and it may
 //!   get further.
+
+use std::rc::Rc;
 
 use stitchwort_core::value::{quote_folded_at_most, same_term};
 use stitchwort_core::{Term, Value};
@@ -87,7 +91,12 @@ pub(crate) struct Found {
 
 /// What a `cases` is asked: the goal, and each variable's type and value.
 pub(crate) struct Question {
-    goal: Term,
+    /// Shared by the arms of `match`es that left the goal alone
+    /// ([`Question::share_goal`]).
+    goal: Rc<Term>,
+    /// How many nodes all its terms have, and the goal alone.
+    nodes: u64,
+    goal_nodes: u64,
     variables: Vec<Variable>,
 }
 
@@ -110,9 +119,39 @@ enum Standing {
 }
 
 impl Question {
+    pub(crate) fn nodes(&self) -> u64 {
+        self.nodes
+    }
+
+    /// How many nodes the goal alone has.
+    pub(crate) fn goal_nodes(&self) -> u64 {
+        self.goal_nodes
+    }
+
+    /// Where the goal is kept.
+    pub(crate) fn goal(&self) -> *const Term {
+        Rc::as_ptr(&self.goal)
+    }
+
+    /// Takes `other`'s copy of the goal, if it is the same. Whether it did.
+    pub(crate) fn share_goal(&mut self, other: &Question) -> bool {
+        let same = self.same_goal(other);
+        if same {
+            self.goal = other.goal.clone();
+        }
+        same
+    }
+
     pub(crate) fn same(&self, other: &Question) -> bool {
+        self.same_variables(other) && self.same_goal(other)
+    }
+
+    pub(crate) fn same_goal(&self, other: &Question) -> bool {
+        Rc::ptr_eq(&self.goal, &other.goal) || same_term(&self.goal, &other.goal)
+    }
+
+    pub(crate) fn same_variables(&self, other: &Question) -> bool {
         self.variables.len() == other.variables.len()
-            && same_term(&self.goal, &other.goal)
             && (self.variables.iter().zip(&other.variables)).all(|(a, b)| {
                 a.name == b.name
                     && same_term(&a.ty, &b.ty)
@@ -135,6 +174,11 @@ impl FailedCases {
     pub(crate) fn begin(&mut self, defs: usize) {
         self.tries.clear();
         self.defs = defs;
+    }
+
+    /// The next check of the body isn't to go by these tries.
+    pub(crate) fn forget_tries(&mut self) {
+        self.tries.clear();
     }
 }
 
@@ -188,9 +232,15 @@ pub(crate) fn lasts(term: &Term, defs: usize) -> (bool, u64) {
 /// be something else the next time (the module's list), or are too large or
 /// too costly to read ([`aside`]).
 pub(crate) fn question(cx: &Ctx, goal: &Value) -> Option<Question> {
+    question_of(cx, goal, QUESTION_NODES)
+}
+
+/// [`question`], of at most `most` nodes.
+pub(crate) fn question_of(cx: &Ctx, goal: &Value, most: u64) -> Option<Question> {
     let g = cx.g();
     aside(cx, || {
-        let mut left = QUESTION_NODES;
+        let mut left = most;
+        let mut read_so_far = 0;
         let defs = cx.e.decl.failed_cases.borrow().defs;
         let mut read = |value: &Value| -> Result<Option<Term>> {
             let Some(term) = quote_folded_at_most(&g, cx.level(), value, left)? else {
@@ -198,11 +248,13 @@ pub(crate) fn question(cx: &Ctx, goal: &Value) -> Option<Question> {
             };
             let (lasts, nodes) = lasts(&term, defs);
             left = left.saturating_sub(nodes);
+            read_so_far += nodes;
             Ok(lasts.then_some(term))
         };
         let Some(goal) = read(goal)? else {
             return Ok(None);
         };
+        let goal_nodes = lasts(&goal, defs).1;
         let mut variables = Vec::with_capacity(cx.level());
         for l in 0..cx.level() {
             let Some(ty) = read(&cx.types[l])? else {
@@ -224,7 +276,25 @@ pub(crate) fn question(cx: &Ctx, goal: &Value) -> Option<Question> {
                 standing,
             });
         }
-        Ok(Some(Question { goal, variables }))
+        Ok(Some(Question {
+            goal: Rc::new(goal),
+            nodes: read_so_far,
+            goal_nodes,
+            variables,
+        }))
+    })
+}
+
+/// [`aside`] with at most `steps` steps.
+pub(crate) fn aside_within<T>(
+    cx: &Ctx,
+    steps: u64,
+    read: impl FnOnce() -> Result<Option<T>>,
+) -> Option<T> {
+    let budget = &cx.g().machine.budget;
+    let mut steps = steps;
+    crate::known_arms::uncounted_note(cx.e, || {
+        aside(cx, || Ok(budget.limited(&mut steps, read)?.flatten()))
     })
 }
 
@@ -239,5 +309,48 @@ pub(crate) fn aside<T>(cx: &Ctx, read: impl FnOnce() -> Result<Option<T>>) -> Op
             crate::undo::recovered(cx);
             None
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Elaborator;
+    use crate::cases_followed::Ways;
+
+    /// A split of a `cases` can take fields too, so a try that failed in a
+    /// check where a `match` took some says nothing of the check without them.
+    /// One from a check started over for an early look alone is still known
+    /// (SW-8915).
+    #[test]
+    fn a_failed_try_is_forgotten_with_the_fields_a_check_took() {
+        let known_after = |note: fn(&Elaborator)| {
+            let mut e = Elaborator::test_elaborator();
+            let mut sources = stitchwort_syntax::SourceMap::new();
+            let span = Span::point(sources.add("test", ""), 0);
+            let asked = Asked {
+                span,
+                way: Way::usual(),
+            };
+            let goal = Value::Sort(stitchwort_core::Sort::Type(0));
+            let error = Diagnostic::error("E-TYPE-MISMATCH", "");
+            let start = e.kernel.mark();
+            let before = e.before_body(Ways::all_if(true));
+            let found = Found {
+                error: error.clone(),
+                marks: Marks::default(),
+                out_of_cases: false,
+                split_or: false,
+                wants: Wants::default(),
+                whole: 0,
+            };
+            keep(&Ctx::new(&e, span), asked, &goal, found, 0);
+            assert!(known(&Ctx::new(&e, span), asked, &goal).is_some());
+            note(&e);
+            assert!(e.starts_over(&error, &before, start));
+            known(&Ctx::new(&e, span), asked, &goal).is_some()
+        };
+        assert!(!known_after(|e| e.decl.cases_followed.note_fields()));
+        assert!(known_after(|e| e.decl.cases_followed.note_look()));
     }
 }

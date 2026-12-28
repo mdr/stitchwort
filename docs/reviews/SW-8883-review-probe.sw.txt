@@ -1,0 +1,31 @@
+-- A probe of the review of SW-8883 (docs/reviews/SW-8883-review.md): bodies with a named
+-- condition whose first check fails and that tactics trying further then prove. Accepted by
+-- batch 94 and by d473806bc4; in `before` the change skips the second attempt.
+import Std (Date, Duration, Instant, Nat, Bool)
+
+theorem fewerDays ∀ (date later: Date) (n: Nat) (h: date < later): date.days < later.days :=
+  if g: n ≤ 5 then arithmetic else arithmetic
+
+theorem before ∀ (a b c: Date) (n: Nat) (h: a < b) (k: b ≤ c): a < c :=
+  match g: n ≤ 5 with
+    | True => arithmetic
+    | False => arithmetic
+
+theorem beforeLit ∀ (a b c: Date) (n: Nat) (h: a < b) (k: b ≤ c): a < c :=
+  match g: (3: Nat) ≤ 5 with
+    | True => arithmetic
+    | False => arithmetic
+
+def most [k: Nat] (n: Nat) (bounded: n ≤ k): Nat := k
+
+theorem mostLe [k: Nat] (n: Nat) (bounded: n ≤ k): most n bounded = k := byComputing
+
+theorem beforeBoth ∀ (a b c: Date) (n: Nat) (h: a < b) (k: b ≤ c): a < c :=
+  match g: (3: Nat) ≤ 5 with
+    | True =>
+      let five := mostLe 3 g
+      arithmetic
+    | False => arithmetic
+
+theorem nextDay ∀ (date later: Date) (n: Nat) (h: date ≤ later): date < later.addDays 1 :=
+  if g: n ≤ 5 then (if g2: n ≤ 3 then arithmetic else arithmetic) else arithmetic

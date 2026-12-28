@@ -195,6 +195,9 @@ pub(crate) struct Decl {
     /// in the body attempt being elaborated, also in parts of it later
     /// undone.
     pub(crate) proposition_waited: Cell<bool>,
+    /// Whether settling them, or restating a proposition, would have changed
+    /// anything in that attempt, or that wasn't found out.
+    pub(crate) proposition_differs: Cell<bool>,
     /// Above zero while an application is elaborated again after its
     /// result type, compared with its expected type by the arguments of the
     /// two calls (the plain comparison having failed), was used first and
@@ -649,6 +652,9 @@ pub(crate) struct Decl {
     /// The failed `match`es that may be on the wrong expression, and the look
     /// at them for the message ([`crate::said_where`]).
     pub(crate) said_where: crate::said_where::SaidWhere,
+    /// The `if`s whose first branch failed, and whether the body is being
+    /// checked again for the other ([`crate::both_branches`]).
+    pub(crate) both_branches: crate::both_branches::BothBranches,
     /// The messages that say the way to a case, with the cases, for the
     /// declaration's errors (`case_path.rs`). Kept across the attempts at one
     /// body, less those that mention a definition since forgotten.
@@ -775,6 +781,7 @@ impl Decl {
             variable_plans,
             settle_propositions,
             proposition_waited,
+            proposition_differs,
             no_argument_propagation,
             no_holding,
             holes_by_arguments,
@@ -870,6 +877,7 @@ impl Decl {
             failed_cases,
             cases_followed,
             said_where,
+            both_branches,
             case_lines,
             failed_part,
             known_arms,
@@ -892,6 +900,7 @@ impl Decl {
             ("variable_plans", variable_plans.get() == 0),
             ("settle_propositions", !settle_propositions.get()),
             ("proposition_waited", !proposition_waited.get()),
+            ("proposition_differs", !proposition_differs.get()),
             (
                 "no_argument_propagation",
                 no_argument_propagation.get() == 0,
@@ -992,6 +1001,7 @@ impl Decl {
             ("failed_cases", failed_cases.borrow().is_empty()),
             ("cases_followed", cases_followed.is_empty()),
             ("said_where", said_where.is_empty()),
+            ("both_branches", both_branches.is_empty()),
             ("case_lines", case_lines.borrow().is_empty()),
             ("failed_part", failed_part.is_empty()),
             ("known_arms", known_arms.is_empty()),

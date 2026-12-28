@@ -227,7 +227,7 @@ use stitchwort_syntax::{CasesFailure, Diagnostic, Kind, Span};
 use crate::auto::Marks;
 use crate::case_path::CasePath;
 use crate::cases_failed::{self, Asked, Found};
-use crate::cases_says::{Failures, settled};
+use crate::cases_says::{ByVariable, Failures, Proof, settled};
 use crate::check::{Ctx, Result, builtin_ctor, builtin_data, builtin_def};
 use crate::matching::ToSplit;
 use crate::seals::{Bound, Law, Said};
@@ -363,6 +363,23 @@ pub(crate) struct Way {
 }
 
 impl Way {
+    /// A usual try, for tests.
+    #[cfg(test)]
+    pub(crate) fn usual() -> Way {
+        Way {
+            thrifty: false,
+            or_first: false,
+            last: Last::No,
+            manner: Manner {
+                reads: Reads::Inside,
+                seals: Seals::Briefly,
+                large: false,
+                binders: false,
+            },
+            early: Early::No,
+        }
+    }
+
     /// Whether a try that fails takes its steps from a pool of so many for
     /// each attempt at a body ([`crate::known_arms::KnownArms::whole_left`]).
     fn pooled(self) -> bool {
@@ -453,8 +470,10 @@ enum Doing {
 struct OpenPart {
     /// The inner `cases`.
     span: Span,
+    /// What it was asked to prove ([`asked_note`]), once the outer one has it.
+    asked: Option<String>,
     goal: CasePath,
-    /// [`unknown_predicate_note`], and whether that holds however the case is
+    /// [`ByVariable::note`], and whether that holds however the case is
     /// split ([`settled`]).
     why: Option<(String, bool)>,
     /// The inner one's splits on the way there.
@@ -2091,17 +2110,46 @@ fn attempt_failed(
     }
     // The first try's, which follows the goal as it is written. While `t` is
     // elaborated with its goal not all known, what is left open says nothing.
+    //
+    // Whether it isn't all known is asked once, since a proof that passes may
+    // have many such tries on its way: on the side only where the outer one has
+    // an open part to report instead ([`left_by_term_error`]).
+    let mut unknown = false;
+    if let Some(outer) = &cx.cases
+        && !run.thrifty
+        && run.last == Last::No
+    {
+        unknown = match outer.left_open.borrow().is_none() {
+            true => holds_unknown(cx, expected)?,
+            false => unknown_in_goal(cx, expected),
+        };
+    }
     if let Some(outer) = &cx.cases
         && !run.thrifty
         && run.last == Last::No
         && outer.left_open.borrow().is_none()
-        && !holds_unknown(cx, expected)?
+        && !unknown
     {
         let deeper = run.left_open.take();
-        *outer.left_by_term.borrow_mut() = deeper.or_else(|| run.open_part.take());
+        *outer.left_by_term.borrow_mut() = deeper.or_else(|| {
+            let own = run.open_part.take()?;
+            Some(OpenPart {
+                asked: asked_note(cx, expected),
+                ..own
+            })
+        });
+    }
+    if error.cases_failure() == Some(CasesFailure::OpenUnknown)
+        && let Some(left) = &*run.left_open.borrow()
+        && !left.closed.get()
+    {
+        return Err(left_by_term_error(cx, run, left).with_kind(error.kind));
+    }
+    let mut error = error;
+    if unknown && error.cases_failure() == Some(CasesFailure::Open) {
+        error = error.with_cases_failure(CasesFailure::OpenUnknown);
     }
     let closed = run.closed.borrow();
-    let mut error = error;
     if others > 0 {
         error = error.with_note(format!(
             "{others} other case{} couldn't be closed either",
@@ -2118,6 +2166,89 @@ fn attempt_failed(
         ));
     }
     Err(error)
+}
+
+/// The note on `expected`, what the `cases` being tried is to prove, as it was
+/// written: as a law states it, `Sql.Stepping.Steps failing rule (() =>
+/// room.save)`, not what that computes to.
+///
+/// Where the law found the program after `cases` had computed some of it, the call
+/// is gone, and what is left is its body, with names that the compiler made. Then
+/// it says whose body that is. A library definition's says nothing to the reader.
+fn asked_note(cx: &Ctx, expected: &Value) -> Option<String> {
+    let written = cx.e.decl.written_expected.borrow().clone();
+    let asked = written.as_ref().unwrap_or(expected);
+    let g = cx.g();
+    let term = crate::known_arms::uncounted_note(cx.e, || {
+        (g.machine.budget).aside(crate::assume::side_limits(), || {
+            stitchwort_core::value::quote_as_written_shown(&g, cx.level(), asked)
+        })
+    });
+    let term = term.ok()?;
+    let mut bodies = (term.subterms())
+        .filter_map(|(t, _)| match t {
+            Term::Def(id) => g
+                .def(*id)
+                .name()
+                .rsplit_once(".%match")
+                .map(|(of, _)| (*id, of)),
+            _ => None,
+        })
+        .peekable();
+    if bodies.peek().is_none() {
+        let asked = cx.show_term(&term);
+        return Some(format!("what that `cases` is asked to prove: {asked}"));
+    }
+    let own = bodies.find(|(id, _)| !g.def(*id).path().starts_with("Std."))?;
+    Some(format!(
+        "what that `cases` is asked to prove is about what `{}` does",
+        own.1
+    ))
+}
+
+/// [`holds_unknown`], on the side, for a message.
+fn unknown_in_goal(cx: &Ctx, goal: &Value) -> bool {
+    let unknown = crate::known_arms::uncounted_note(cx.e, || {
+        (cx.g().machine.budget).aside(crate::assume::side_limits(), || holds_unknown(cx, goal))
+    });
+    unknown.unwrap_or(false)
+}
+
+/// The error of a `cases then t` where a `cases` in `t` left `left` open, in the
+/// first case where what `t` had to prove there was all known. In the cases split
+/// from that one `t` no longer fits: `Sql.Steps.mapThen` is about a loop, and
+/// says nothing of a goal that has gone into the loop's first round. What fails
+/// there is about a function `_f` that the law never found (SW-8902).
+fn left_by_term_error(cx: &Ctx, run: &Run, left: &OpenPart) -> Diagnostic {
+    let mut d = Diagnostic::error(
+        "E-CASES",
+        "`cases` couldn't prove a part that the term after `then` asks for",
+    )
+    .with_label(left.span, "this `cases` leaves it open")
+    .with_label(run.span, "the outer `cases`")
+    .with_cases_failure(match left.why {
+        Some((_, true)) => CasesFailure::Unprovable,
+        _ => CasesFailure::Open,
+    });
+    if let Some(asked) = &left.asked {
+        d = d.with_note(asked.clone());
+    }
+    d = d.with_note(left.goal.said(cx.e, "what stays open: ", ""));
+    if let Some((why, _)) = &left.why {
+        d = d.with_note(why.clone());
+    }
+    if !left.path.is_empty() {
+        d = d.with_note(left.path.said(cx.e, "it is in the case ", ""));
+    }
+    if !left.outer.is_empty() {
+        d = d.with_note(left.outer.said(
+            cx.e,
+            "the term after `then` was being tried in the case ",
+            "",
+        ));
+    }
+    d.with_waits_at(left.goal.waits_at())
+        .with_waits_at(left.path.waits_at())
 }
 
 /// The note for a `cases` that took a call of a definition with abilities
@@ -2270,13 +2401,19 @@ fn budget_error(cx: &Ctx, run: &Run, goal: &Value) -> Diagnostic {
     let settled = |part: &&OpenPart| matches!(part.why, Some((_, true)));
     let inner = run.left_open.borrow();
     let inner = inner.as_ref().filter(|left| !left.closed.get());
+    // Where it ran out in `t`, what a `cases` in that had left open by then.
+    let by_term = run.left_by_term.borrow();
+    let by_term = by_term.as_ref().filter(|left| !left.closed.get());
     let own = run.open_part.borrow();
     let whole;
-    let left = match (inner.filter(settled)).or(own.as_ref().filter(settled)) {
+    let left = match (inner.filter(settled))
+        .or(own.as_ref().filter(settled))
+        .or(by_term.filter(settled))
+    {
         Some(left) => Some(left),
         None => {
             whole = unprovable_part(cx, run, goal);
-            whole.as_ref().or(inner)
+            whole.as_ref().or(inner).or(by_term)
         }
     };
     let message = match left {
@@ -2286,15 +2423,16 @@ fn budget_error(cx: &Ctx, run: &Run, goal: &Value) -> Diagnostic {
     let mut d = Diagnostic::cases_budget(message)
         .with_label(run.span, "this `cases`")
         .with_cases_failure(match left {
-            Some(OpenPart {
-                why: Some((_, true)),
-                ..
-            }) => CasesFailure::Unprovable,
-            _ => CasesFailure::RanOut,
+            Some(left) if settled(&left) => CasesFailure::Unprovable,
+            Some(_) => CasesFailure::RanOutOpen,
+            None => CasesFailure::RanOut,
         });
     if let Some(left) = left {
         if left.span != run.span {
             d = d.with_label(left.span, "the open part is in this `cases`");
+        }
+        if let Some(asked) = &left.asked {
+            d = d.with_note(asked.clone());
         }
         d = d.with_note(left.goal.said(cx.e, "the open part: ", ""));
         if let Some((why, _)) = &left.why {
@@ -3088,6 +3226,7 @@ fn by_body(cx: &mut Ctx, run: &Run, body: &Expr, goal: &Value) -> Result<Result<
                 term = Term::let_(name, ty, value, term);
             }
             run.closed.borrow_mut().term += 1;
+            run.left_by_term.take();
             Ok(Ok(term))
         }
         Err(e) if crate::undo::fatal(&e) => Err(e),
@@ -4302,14 +4441,12 @@ fn open_case(
     // Aside, so that a proof's budget never depends on what a message costs:
     // an outer `cases` may still close what this one leaves open.
     let why = (cx.g().machine.budget)
-        .aside(crate::assume::side_limits(), || {
-            unknown_predicate_note(cx, run, goal)
-        })
+        .aside(crate::assume::side_limits(), || by_variable(cx, run, goal))
         .ok()
         .flatten();
-    let why = why.map(|(why, part, predicate)| {
-        let settled = is_settled(cx, run, &part, predicate);
-        (why, settled)
+    let why = why.map(|why| {
+        let proof = proof_of(cx, run, &why);
+        (why.note(proof), proof.settled())
     });
     d = d.with_cases_failure(match &why {
         Some((_, true)) => CasesFailure::Unprovable,
@@ -4322,6 +4459,7 @@ fn open_case(
     if run.open_part.borrow().is_none() {
         *run.open_part.borrow_mut() = Some(OpenPart {
             span: run.span,
+            asked: None,
             goal: open_goal,
             why: why.clone(),
             path: path(cx, run.span, &[goal], reported),
@@ -4394,16 +4532,16 @@ fn open_case(
 /// [`settled`], on the side. Not asked in a look inside a program's calls: what
 /// that says is never reported, since a proof that fails after one is checked
 /// again without looks.
-fn is_settled(cx: &Ctx, run: &Run, part: &Value, predicate: usize) -> bool {
+fn proof_of(cx: &Ctx, run: &Run, open: &ByVariable) -> Proof {
     if matches!(run.early, Early::Looks(_)) {
-        return false;
+        return Proof::Maybe;
     }
-    let settled = crate::known_arms::uncounted_note(cx.e, || {
+    let proof = crate::known_arms::uncounted_note(cx.e, || {
         (cx.g().machine.budget).aside(crate::assume::side_limits(), || {
-            settled(cx, part, predicate, &visible(cx))
+            settled(cx, &open.part, open.predicate, &visible(cx))
         })
     });
-    settled.unwrap_or(false)
+    proof.unwrap_or(Proof::Maybe)
 }
 
 /// The part of `goal`, which a `cases` that ran out was asked, that nothing can
@@ -4415,11 +4553,13 @@ fn unprovable_part(cx: &Ctx, run: &Run, goal: &Value) -> Option<OpenPart> {
     }
     crate::known_arms::uncounted_note(cx.e, || {
         (cx.g().machine.budget).aside(crate::assume::side_limits(), || {
-            let (why, part, predicate) = unknown_predicate_note(cx, run, goal).ok()??;
-            is_settled(cx, run, &part, predicate).then(|| OpenPart {
+            let open = by_variable(cx, run, goal).ok()??;
+            let proof = proof_of(cx, run, &open);
+            proof.settled().then(|| OpenPart {
                 span: run.span,
-                goal: CasePath::goal(cx, run.span, &part, cx.show(&part)),
-                why: Some((why, true)),
+                asked: None,
+                goal: CasePath::goal(cx, run.span, &open.part, open.shown.clone()),
+                why: Some((open.note(proof), true)),
                 path: CasePath::default(),
                 outer: CasePath::default(),
                 closed: Rc::default(),
@@ -4429,15 +4569,10 @@ fn unprovable_part(cx: &Ctx, run: &Run, goal: &Value) -> Option<OpenPart> {
 }
 
 /// For a goal, or a part of one, `P a` where `P` is a variable, with a fact
-/// `P b` in scope: that nothing else can prove it, since `P` may be anything.
+/// `P b` in scope: only a fact about `P` can prove it, since `P` may be anything.
 /// Where `P` is bound by the definition the theorem states (`∀ (rule: …) =>
-/// …` in its body), that it is what asks this of every one. With the part, and
-/// the level of `P`.
-fn unknown_predicate_note(
-    cx: &Ctx,
-    run: &Run,
-    goal: &Value,
-) -> Result<Option<(String, Value, usize)>> {
+/// …` in its body), that is what asks this of every one.
+fn by_variable(cx: &Ctx, run: &Run, goal: &Value) -> Result<Option<ByVariable>> {
     let g = cx.g();
     let head = |ty: &Value| -> Result<Option<usize>> {
         Ok(match force(&g, ty.clone())? {
@@ -4464,20 +4599,14 @@ fn unknown_predicate_note(
                 continue;
             }
             let label = fact_label(cx, run, fact, cx.name_of_level(fact).unwrap_or("_"));
-            let note = format!(
-                "nothing proves `{}`: `{name}` is a variable, so only a fact about `{name}` can, \
-                 and what is in scope is about another value, `{label}: {}`",
-                cx.show(&part),
-                cx.show(&cx.types[fact]),
-            );
-            let note = match bound_by(cx, predicate)? {
-                Some(definition) => format!(
-                    "{note}. `{definition}` asks this of every `{name}`: `stitchwort doc \
-                     {definition}` says when that can be proved"
-                ),
-                None => note,
-            };
-            return Ok(Some((note, part, predicate)));
+            return Ok(Some(ByVariable {
+                shown: cx.show(&part),
+                name: name.to_string(),
+                fact: format!("{label}: {}", cx.show(&cx.types[fact])),
+                asked_by: bound_by(cx, predicate)?,
+                part,
+                predicate,
+            }));
         }
         if depth < MAX_CONJUNCTS_DEPTH
             && let Some((_, parts)) = goal_parts(cx, &part)?

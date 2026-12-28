@@ -2803,6 +2803,7 @@ fn mixed(
             }
         }
     };
+    let d = crate::effects::marked_awaiting(cx, found, d);
     let d = explain_default(cx, d, &[found]);
     let at = decided_leaf(g, decider).map(|(e, _)| e.span());
     decided_by(cx, d, t, decider, at, what)

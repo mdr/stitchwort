@@ -60,6 +60,19 @@
 //! what the declaration's first would be without it, looks and all its steps
 //! included, and may itself be made again without looks ([`Ways::fewer`]).
 //!
+//! Nothing learnt with fields taken answers in a check without. The arms known
+//! to fail ([`crate::known_arms`]) are forgotten where any attempt at a body
+//! starts, and what may be done changes only between attempts. The failed tries
+//! of a `cases` ([`crate::cases_failed`]) outlast an attempt, so they are
+//! forgotten here ([`Elaborator::forget_with_fields`]).
+//!
+//! The checks made only for messages ([`Elaborator::look_again`]) take no
+//! fields: nothing would check again without them, and a right branch could be
+//! blamed for a field taken in it. Where the check that failed took none, they
+//! do as it did in all it came to, so its errors and theirs are of one state.
+//! Where it took some, it was made again without, unless its error is one that
+//! no way avoids. Looks they make as that check did.
+//!
 //! Looks are made only where that can be done: in the body of a theorem that is
 //! in no group with others. The kernel refuses a group part by part, and what
 //! was admitted by then can't be taken back. And after the kernel's check more
@@ -207,6 +220,7 @@ impl Elaborator {
     pub(crate) fn before_body(&self, ways: Ways) -> BodyBefore {
         self.decl.cases_followed.begin(ways);
         self.decl.said_where.forget();
+        self.decl.both_branches.forget();
         BodyBefore {
             before: self.before_check(),
             local_helpers: self.decl.local_helpers.clone(),
@@ -267,6 +281,7 @@ impl Elaborator {
         {
             return false;
         }
+        self.forget_with_fields();
         crate::known_arms::leave_out_since(self, at_start.taken);
         // What it ran out of, for messages.
         drop(self.set_aside(&at_start.before));
@@ -275,6 +290,14 @@ impl Elaborator {
         self.forget_failed_run();
         (self.decl.local_helpers).clone_from(&at_start.local_helpers);
         true
+    }
+
+    /// Forgets the failed tries of `cases` if fields were taken in the check
+    /// that made them ([the module](self)).
+    fn forget_with_fields(&mut self) {
+        if self.decl.cases_followed.took_fields.get() {
+            self.decl.failed_cases.get_mut().forget_tries();
+        }
     }
 
     /// `attempt` once more from where things were before the first check of a
@@ -307,5 +330,47 @@ impl Elaborator {
         }
         self.put_back(before, aside);
         Err(first)
+    }
+
+    /// `attempt`, the check of a body that failed with `first` for good, once
+    /// more, only for what `read` finds in it to say: in at most `most` steps,
+    /// and with what the first check left put back after. Where the
+    /// declaration's time or stack ends it, the first error is still the one
+    /// to report.
+    pub(crate) fn look_again<T, R>(
+        &mut self,
+        first: &Diagnostic,
+        at_start: &BodyBefore,
+        start: KernelMark,
+        (most, site): (u64, retries::Site),
+        attempt: impl FnOnce(&mut Self) -> Result<T>,
+        read: impl FnOnce(&mut Self, Result<T>) -> R,
+    ) -> R {
+        let before = &at_start.before;
+        let mut limits = self.kernel.machine.budget.limits();
+        limits.work = limits.work.min(most);
+        let helpers = self.decl.local_helpers.clone();
+        self.forget_with_fields();
+        let ways = self.decl.cases_followed.ways.get();
+        let without = Ways {
+            fields: false,
+            ..ways
+        };
+        self.decl.cases_followed.ways.set(without);
+        let aside = self.set_aside(before);
+        self.forget_check(before);
+        self.keep_nothing_since(start);
+        self.forget_failed_run();
+        (self.decl.local_helpers).clone_from(&at_start.local_helpers);
+        let fired = retries::fire(site, None, first);
+        let saved = self.kernel.machine.budget.start_attempt(limits);
+        let second = attempt(self);
+        self.kernel.machine.budget.restore_attempt(saved);
+        self.decl.cases_followed.ways.set(ways);
+        fired.outcome(&second);
+        self.decl.local_helpers = helpers;
+        let found = read(self, second);
+        self.put_back(before, aside);
+        found
     }
 }
