@@ -1725,6 +1725,9 @@ the letters that fold to one in the text looked for, a few for each. That is
 enough. A character of the column that isn't changed, though the full table
 would change it, folds to a character that the text looked for doesn't have;
 and it isn't itself in that text, whose characters are all folded.
+`Sql/SearchLaws.sw` proves it, for all three searches and every text
+(`Sql.foldedForContains`, `foldedForStartsWith`, `foldedForIs`), given that
+`translate` does what its page says.
 
 So the model and the database say the same for every text, and theorems know
 the answer in full. What it doesn't do is in the doc of `Text.foldCase`: `ß`
