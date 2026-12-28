@@ -73,6 +73,12 @@ impl RunCache {
         RunCache { dir, linked }
     }
 
+    /// The folder, for a test that names it itself.
+    #[allow(dead_code)] // Not every test binary has one.
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+
     /// The flags that name the folder.
     pub fn flags(&self) -> [&str; 2] {
         ["--cache-dir", self.dir.to_str().unwrap()]

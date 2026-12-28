@@ -566,7 +566,7 @@ impl Elaborator {
                     pending_helpers.extend(joined);
                     bodies.push(body);
                 }
-                Err(d) => out.push((item, d)),
+                Err(d) => out.push((item, crate::retries::told_alone(d))),
             }
         }
         self.decl.recursion = None;

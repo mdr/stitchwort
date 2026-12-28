@@ -29,7 +29,10 @@
 --| its microseconds are fewer (`Instant.lessIsMicros`), and, for the years 1
 --| to 9999, a moment's text is read back as the moment
 --| (`Instant.readText`), written with an offset too (`Instant.readAhead`,
---| `Instant.readBehind`).
+--| `Instant.readBehind`). A text that is read as a moment need not be that
+--| moment's own text, as a date's is (`Date.textOfRead`): `14:08:01.5Z`,
+--| `14:08:01.500Z` and `15:08:01.500+01:00` name one moment, and
+--| `Instant.text` writes the second.
 -- docs/proposals/dates-and-times.md §2 and §5.
 
 --| A length of time, never negative: a time limit, or how long something

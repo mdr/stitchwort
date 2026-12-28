@@ -172,8 +172,7 @@ def Sql.count: Sql.Total row Nat := Sql.Total.one (_ => "count(*)") .length
 --| Of a left join's right side (`(Sql.ifAny (.id)).counted`) it is how many
 --| right rows there are, 0 for a left row with none.
 def Sql.Expr.counted [auto stored: Sql.Stored a] (expr: Sql.Expr row a): Sql.Total row Nat :=
-  Sql.Total.one (naming => "count(${expr.said naming})") (rows =>
-    rows.count (r => !((stored.write (expr.column.get r)).isNull)))
+  Sql.Total.one (naming => "count(${expr.said naming})") (.count (r => !((stored.write (expr.column.get r)).isNull)))
 
 --| The values that are not null.
 def Sql.Expr.amounts [auto numeric: Sql.Numeric a] (expr: Sql.Expr row a) (rows: List row): List Int :=
@@ -219,7 +218,7 @@ instance Sql.Extremal.instant: Sql.Extremal Instant Instant := { present = insta
 instance Sql.Extremal.date: Sql.Extremal Date Date := { present = date => Some date }
 
 instance Sql.Extremal.option [auto extremal: Sql.Extremal a b]: Sql.Extremal (Option a) b :=
-  { present = value => value.flatMap extremal.present }
+  { present = .flatMap extremal.present }
 
 --| The values that are not null, to take the least or the greatest of.
 def Sql.Expr.presents [auto extremal: Sql.Extremal a b] (expr: Sql.Expr row a) (rows: List row): List b :=

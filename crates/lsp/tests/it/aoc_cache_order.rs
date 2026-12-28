@@ -22,7 +22,7 @@ use stitchwort_lsp::{Inline, Memory, MemoryProject, Options, RestoredEntries};
 
 use crate::common;
 
-pub(crate) const STACK: usize = 256 * 1024 * 1024;
+pub(crate) use crate::common::STACK;
 pub(crate) const ROOT: &str = "/playground/aoc";
 
 pub(crate) type Entries = Vec<(String, [u8; 32], Vec<u8>)>;

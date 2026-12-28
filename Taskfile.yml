@@ -2101,6 +2101,17 @@ tasks:
     cmds:
       - "nice -n 15 python3 '{{.ROOT_DIR}}/dev/wrong-arms' {{.CLI_ARGS}}"
 
+  same-accepted:
+    silent: true
+    dir: '{{.USER_WORKING_DIR}}'
+    desc: 'Made-up tests and definitions that one of two compilers accepts and the other refuses (usage: task same-accepted -- [--sample N] COMPILER[=STD] COMPILER[=STD])'
+    summary: |
+      dev/same-accepted, for a change to what decides which way of checking is
+      tried next. Exits 1 if the two differ. `dev/same-accepted --help` has
+      the options.
+    cmds:
+      - "nice -n 15 python3 '{{.ROOT_DIR}}/dev/same-accepted' {{.CLI_ARGS}}"
+
   steps:compare:
     silent: true
     dir: '{{.USER_WORKING_DIR}}'

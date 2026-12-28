@@ -34,11 +34,14 @@
 //! | `lambdas_held` | an application with nested lambdas, each held for its own application's expected type, after it failed with the inner ones waiting for the outermost (`check::waiting_for_the_outermost`, SW-8584) |
 //! | `holes_by_arguments` | a call with an argument written `_`, each later argument compared with its parameter's type by the arguments of the two calls (`check::holes_by_arguments`, SW-8621) |
 //! | `cases_followed` | the whole body, once it has failed for good because a `cases` ran out, with each that did following the program from the start (`cases_followed.rs`, SW-8771) |
+//! | `last_check` | the whole body, once it has failed for good, with what the checks before only noted: a type that had to be left unchecked was refused (SW-8922), or a scrutinee is where only its equation reaches, with fields taken (SW-8921) (`last_check.rs`) |
 //! | `no_early_looks` | a theorem from its body, once it has failed after an early look inside calls proved a `cases`, without such looks (`cases_followed.rs`, SW-8870) |
 //! | `no_fields_taken` | a theorem from its body, once it has failed after a `match` found its scrutinee by taking the fields of written-out records, without that search (`cases_followed.rs`, `matching/fields.rs`, SW-8915) |
+//! | `test_partial` | a test, checked as a `Bool`, as a partial computation of one, if its error is that it isn't total (`Kind::Partial`; `lib.rs`, D1183; not counted) |
+//! | `test_fallible` | a test, as a computation that may fail or give up, if its error is that an ability isn't allowed (`Kind::Ability`; `lib.rs`, D4044, D4045; not counted) |
 //! | `loop_moved` | a law that failed against a goal waiting for a loop moved whole into a larger row, against the goal with the move inside the loop (`moved_loop.rs`, SW-8873) |
 //! | `said_where` | the body as far as a `match` that the error is in an arm of, once it has failed for good, to say what the goal asks there; it always "fails" (`said_where.rs`, SW-8872) |
-//! | `both_branches` | the body, once it has failed for good in a branch of an `if`, for the mistakes in the other branch (`both_branches.rs`, SW-8899) |
+//! | `both_branches` | the body, once it has failed for good in a branch or the condition of an `if`, for the mistakes in the branches not come to (`both_branches.rs`, SW-8899, SW-8920), or in an argument whose first arm gave it its type, for those against the parameter's (SW-8929) |
 //!
 //! For each, a count of fires (the first attempt failed, the second ran),
 //! rescues (the second succeeded) and fails-again (it failed too); for
@@ -67,7 +70,9 @@
 //! 2. without fields, if 1 took one (`NoFieldsTaken`);
 //! 3. without looks either, if the last one made one (`NoEarlyLooks`);
 //! 4. following the program, if all its errors are that a `cases` ran out
-//!    (`CasesFollowed`): a quarter of the steps the last took;
+//!    (`CasesFollowed`): a quarter of the steps the last took; or with
+//!    what the checks before only noted (`LastCheck`): all its steps, and
+//!    only if there was any. Never both;
 //! 5. for what a goal asks, for the message (`SaidWhere`): a quarter too;
 //! 6. for the other branches of `if`s, for the message (`BothBranches`): as
 //!    many as it took.
@@ -116,6 +121,7 @@ pub(crate) enum Site {
     LambdasHeld,
     HolesByArguments,
     CasesFollowed,
+    LastCheck,
     NoEarlyLooks,
     NoFieldsTaken,
     LoopMoved,
@@ -123,7 +129,7 @@ pub(crate) enum Site {
     BothBranches,
 }
 
-const N: usize = 34;
+const N: usize = 35;
 
 const NAMES: [&str; N] = [
     "pure_first",
@@ -155,6 +161,7 @@ const NAMES: [&str; N] = [
     "lambdas_held",
     "holes_by_arguments",
     "cases_followed",
+    "last_check",
     "no_early_looks",
     "no_fields_taken",
     "loop_moved",
@@ -255,6 +262,7 @@ impl Site {
             | Site::LambdasHeld
             | Site::HolesByArguments
             | Site::CasesFollowed
+            | Site::LastCheck
             | Site::NoEarlyLooks
             | Site::NoFieldsTaken
             | Site::LoopMoved
@@ -321,24 +329,38 @@ pub(crate) fn stopped_beside(
     mut failed: Vec<Diagnostic>,
 ) -> Diagnostic {
     let further = &cx.e.decl.further;
-    let stands = |e: &Diagnostic| {
-        (is_the_programs(e) || e.is_certain()) && !e.awaits_run() && !further.may_mend(e)
+    let stands = |e: &Diagnostic, awaits_run: bool| {
+        (is_the_programs(e) || e.is_certain()) && !awaits_run && !further.may_mend(e)
     };
-    failed.retain(stands);
-    let failed = (failed.into_iter())
-        .map(|e| e.keep_beside(stands))
-        .collect();
+    let noted = |e: &Diagnostic| stands(e, e.awaits_run());
+    let told = |e: &Diagnostic| stands(e, e.told_if_run());
+    failed.retain_mut(|e| {
+        let (is_noted, is_told) = (noted(e), told(e));
+        e.keep_for(is_noted, is_told);
+        *e = (e.clone()).keep_beside_for(|e| is_noted && noted(e), |e| is_told && told(e));
+        is_noted || is_told
+    });
     stop.with_beside(failed)
 }
 
 /// Takes the errors found beside `d`, which a declaration has failed with for
 /// good ([`stitchwort_syntax::Detail::beside`]). Where `d` is that an arm ran
 /// out and there are any, the first stays with it, to be reported in its place
-/// ([`report_first`]).
+/// ([`report_first`]). Where `d` isn't to be told
+/// ([`stitchwort_syntax::Detail::untold`]), the first of them takes its place.
+// Depth: one level. Only an error for running out has a `failed_first`, and that
+// is one of the program's, which isn't such an error.
 pub(crate) fn take_beside(d: &mut Diagnostic) -> Vec<Diagnostic> {
-    let mut beside = d.take_beside();
+    let mut beside = d.take_told_beside();
+    if d.is_untold() && !beside.is_empty() {
+        let ran_out = d.detail.as_mut().and_then(|d| d.ran_out.take());
+        *d = beside.remove(0);
+        if ran_out.is_some() {
+            d.detail_mut().ran_out = ran_out;
+        }
+    }
     if let Some(first) = d.detail.as_mut().and_then(|d| d.failed_first.as_mut()) {
-        beside.extend(first.take_beside());
+        beside.extend(take_beside(first));
     } else if said_beside(d) && !beside.is_empty() {
         let first = beside.remove(0);
         let detail = d.detail_mut();
@@ -346,6 +368,15 @@ pub(crate) fn take_beside(d: &mut Diagnostic) -> Vec<Diagnostic> {
         detail.in_another_arm = true;
     }
     beside
+}
+
+/// `d`, which code has failed with for good that has one error told, or the one
+/// told in its place ([`stitchwort_syntax::Detail::untold`]).
+pub(crate) fn told_alone(mut d: Diagnostic) -> Diagnostic {
+    if d.is_untold() {
+        take_beside(&mut d);
+    }
+    d
 }
 
 /// The error that is reported for `d`, unless it is that an arm ran out, which

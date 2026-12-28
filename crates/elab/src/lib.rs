@@ -59,6 +59,7 @@ pub mod construct_needs;
 pub mod consume;
 mod container_recursion;
 mod cost;
+mod last_check;
 pub use congruence::std_congruence_failures;
 pub use derive_index::made_with_a_type;
 mod arrow_forall;
@@ -2905,9 +2906,13 @@ impl Elaborator {
                     fallible = true;
                 }
                 Err(d) if fallible && d.kind == Kind::Ability => {
-                    return Err(effects::not_allowed_in_test(d));
+                    let d = retries::told_alone(d);
+                    return Err(match d.kind {
+                        Kind::Ability => effects::not_allowed_in_test(d),
+                        _ => d,
+                    });
                 }
-                result => break result?,
+                result => break result.map_err(retries::told_alone)?,
             }
         };
         *self.decl.sides_capture.borrow_mut() = SidesCapture::default();
@@ -5174,7 +5179,16 @@ impl Elaborator {
                 preadmitted.declining |= decline;
                 decline
             };
-            let before = self.decl.preadmitted.borrow().len();
+            // The proofs too where they are admitted for themselves.
+            let admitted = |e: &Self| {
+                let preadmitted = e.decl.preadmitted.borrow();
+                let proofs = match e.decl.last_check.finishes() {
+                    true => preadmitted.proofs.len(),
+                    false => 0,
+                };
+                preadmitted.len() + proofs
+            };
+            let before = admitted(self);
             // A helper the kernel refused while a variable it captures was
             // marked by a catch-all arm is lifted again with the marks kept
             // (`lift::MarkRetries`), once nothing else can be admitted.
@@ -5198,7 +5212,7 @@ impl Elaborator {
                 self.keep_declared();
             }
             match preadmitted {
-                Ok(p) if p.admitted && self.decl.preadmitted.borrow().len() > before => {}
+                Ok(p) if p.admitted && admitted(self) > before => {}
                 Err(e) if undo::fatal(&e) => return Err(e),
                 Ok(_) | Err(_) if declining(self) => {}
                 Ok(_) | Err(_) if marks(self) => {}
@@ -5284,7 +5298,11 @@ impl Elaborator {
         let Err(mut d) = checked else {
             return Vec::new();
         };
+        let instead: Vec<Diagnostic> = (branches.iter_mut().filter(|e| e.is_untold()))
+            .flat_map(Diagnostic::take_told_beside)
+            .collect();
         branches.retain(|e| !e.is_untold());
+        branches.extend(instead);
         let fatal = undo::fatal(&d);
         if shown {
             // The others may be about the gap too.
@@ -5831,9 +5849,13 @@ impl Elaborator {
             }
             // The declaration has failed for good.
             let checked = checked.or_else(|first| {
-                self.cases_followed(first, &before, start.clone(), |e| {
+                let attempt = |e: &mut Self| {
                     e.in_body_of(*id, &ids, |e| e.lifted_body(*id, def_name, equations))
-                })
+                };
+                match self.has_last_check(&first) {
+                    true => self.checked_last(first, &before, start.clone(), attempt),
+                    false => self.cases_followed(first, &before, start.clone(), attempt),
+                }
             });
             let checked = checked.map_err(|first| {
                 self.said_where(first, &before, start.clone(), |e| {
@@ -5879,13 +5901,13 @@ impl Elaborator {
                     let start = out.len();
                     let mut others = self.attempt.branch_errors.take();
                     let mut beside = retries::take_beside(&mut d);
-                    beside.extend(others.iter_mut().flat_map(Diagnostic::take_beside));
+                    beside.extend(others.iter_mut().flat_map(Diagnostic::take_told_beside));
                     others.retain(|e| !e.is_untold());
                     if d.is_certain() {
                         // It ended the check before anything was run, so an
                         // arm that fails for want of that may be right.
-                        others.retain(|e| !e.awaits_run());
-                        beside.retain(|e| !e.awaits_run());
+                        others.retain(|e| !e.told_if_run());
+                        beside.retain(|e| !e.told_if_run());
                     }
                     let told: Vec<&Diagnostic> = others.iter().chain(retries::told(&d)).collect();
                     let beside = (self.decl.said_where).without_follow_ups(&told, beside);
@@ -5945,6 +5967,7 @@ impl Elaborator {
             );
         }
         self.decl.cases_followed.no_more_looks();
+        self.decl.last_check.begin(true);
         if !deferred && bodies.len() < members.len() {
             return out;
         }
@@ -8927,6 +8950,9 @@ fn check_tree_from(cx: &mut Ctx, start: usize, tree: &Tree, goal: &Value) -> Res
     let _made_up = check::made_up::where_open(cx, goal);
     let noted = cx.e.attempt.branch_errors.borrow().len();
     let mut result = check_tree(cx, tree, goal);
+    if result.is_err() {
+        both_branches::note_by_another(cx, goal);
+    }
     if let Err(e) = &mut result
         && cx.e.decl.failed_arms.borrow().type_open
     {
@@ -8986,6 +9012,9 @@ pub(crate) struct FailedArms {
     fixed: Option<Span>,
     /// Whether an arm was checked with the type still unknown.
     type_open: bool,
+    /// Whether one of those is a function, and failed for something else
+    /// than that its parameters have no type ([`after_failed_function`]).
+    function_failed: bool,
 }
 
 /// An arm for [`FailedArms`]: where its row and its body are written.
@@ -9258,6 +9287,27 @@ pub(crate) fn type_open(cx: &Ctx, goal: &Value) -> Result<bool> {
     ))
 }
 
+/// `error`, which the arm `rhs` failed with where the type of its `match`
+/// was unknown. If that is only that the parameters of a function have no
+/// type, and an arm before it is a function that failed for something else,
+/// that one, once right, says what they are: so it isn't told. What is tried
+/// next goes by it as before.
+#[cold]
+fn after_failed_function(cx: &Ctx, rhs: &Expr, mut error: Diagnostic) -> Diagnostic {
+    let mut arms = cx.e.decl.failed_arms.borrow_mut();
+    if error.has_parameters_unknown() {
+        if arms.function_failed {
+            error.mark_untold();
+        }
+    } else if matches!(
+        lint::strip_brackets(rhs),
+        Expr::Lam(..) | Expr::TypedLam(..)
+    ) {
+        arms.function_failed = true;
+    }
+    error
+}
+
 /// The arms of a `match` of which no type is expected have the type of the
 /// first one checked, and they are checked in the order of the cases, which
 /// needn't be the order written: so an arm may be refused for the type a
@@ -9281,6 +9331,10 @@ fn note_arm_type(
             return Ok(term);
         }
         Err(error) => error,
+    };
+    let error = match open {
+        true => after_failed_function(cx, rhs, error),
+        false => error,
     };
     let fixed = cx.e.decl.failed_arms.borrow().fixed;
     let Some(fixer) = fixed.filter(|at| !open && *at != rhs.span()) else {
@@ -10162,6 +10216,7 @@ fn check_guard<'a>(
         aliases,
         texts,
         written,
+        rhs,
         span,
         ..
     } = leaf
@@ -10283,6 +10338,7 @@ fn check_guard<'a>(
     let mut splits = Vec::new();
     otherwise.split_levels(split_at, &mut splits);
     let outer_splits = std::mem::replace(&mut cx.guard_splits, splits.into());
+    let before = both_branches::before(cx, goal);
     let result = check::check_guard_if(
         cx,
         guard.binder.as_ref(),
@@ -10291,7 +10347,6 @@ fn check_guard<'a>(
         &mut rest,
         goal,
     );
-    cx.guard_splits = outer_splits;
     let result = result
         // The condition failed to elaborate as a pure expression: an operation
         // in it is refused here, where nothing can be sequenced.
@@ -10309,7 +10364,29 @@ fn check_guard<'a>(
             )
             .with_kind(Kind::Ability)
             .with_note("run it before the `match` with `let`, or test it inside the arm")
+        })
+        .map_err(|e| {
+            // The arm can't be checked if it uses the guard's proof.
+            let uses_proof = guard
+                .binder
+                .as_ref()
+                .is_some_and(|h| rhs.is_some_and(|rhs| lint::mentions_variable(rhs, &h.text)));
+            let mut no_arm = check::CheckedBranch {
+                run: |cx: &mut Ctx, goal: &Value| Ok(cx.fresh_meta_of(goal)),
+                hides_proof: false,
+                spans: Vec::new,
+            };
+            let then: &mut dyn check::IfBranch = match uses_proof {
+                true => &mut no_arm,
+                false => &mut then,
+            };
+            let arms = [then.spans(), otherwise.written_arms()].concat();
+            let check = &mut |cx: &mut Ctx, test: &Expr| {
+                check::check_guard_if(cx, None, test, &mut *then, &mut rest, goal)
+            };
+            both_branches::behind_test(cx, e, before, guard.span, arms, goal, check)
         });
+    cx.guard_splits = outer_splits;
     cx.reset(mark);
     cx.set_shown_names(saved_names);
     cx.order = saved_order;

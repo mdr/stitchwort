@@ -256,3 +256,58 @@ def below (c: Bool) (f: Nat → Nat) (n: Nat): Nat :=
     | _ => f ((if c then run else run) (() => n)))",
     );
 }
+
+/// A wrong condition or guard hid its branches, and the arms below it
+/// (SW-8920).
+#[test]
+fn of_what_is_behind_a_wrong_condition() {
+    each_wrong_arm_once(
+        "def nested (n: Nat): Nat :=
+  if n.nope -- wrong
+    then n + \"a\" -- wrong
+    else if n < \"a\" -- wrong
+      then 1
+      else match n with
+        | k if k.nope => 2 -- wrong
+        | 0 => n + \"b\" -- wrong
+        | _ => 3",
+    );
+    each_wrong_arm_once(
+        "def performing (n: Nat): {Ask} Nat :=
+  if Ask.ask () < \"a\" -- wrong
+    then twice n
+    else n + \"b\" -- wrong",
+    );
+}
+
+/// What fails for want of a run, where the condition's error ends the search
+/// before anything is run, isn't told; what is wrong beside it is.
+#[test]
+fn not_a_branch_that_was_not_run_behind_a_wrong_condition() {
+    each_wrong_arm_once(
+        "def sum (c: Bool) (n: Nat): {Ask} Nat :=
+  if n < \"a\" -- wrong
+    then 1 + (n + (if c then twice else twice) 2)
+    else match n + 1 with
+      | 0 => n.nope -- wrong
+      | _ => match (if c then twice else twice) n with
+        | 0 => 1
+        | _ => n",
+    );
+}
+
+/// An arm that awaits a run hid the arms below its guard, where the search ends
+/// before it is run.
+#[test]
+fn of_the_arms_below_one_that_was_not_run() {
+    each_wrong_arm_once(
+        "def below (c: Bool) (n: Nat): {Ask} Nat :=
+  match n with
+    | 0 => n.nope -- wrong
+    | k if k < 3 => match (if c then twice else twice) n with
+        | 0 => 1
+        | _ => 2
+    | k if k < 5 => k + \"a\" -- wrong
+    | _ => n + \"b\" -- wrong",
+    );
+}

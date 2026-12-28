@@ -345,9 +345,71 @@ impl Said {
 
 /// `first`, the error one way failed with, with those errors beside it that
 /// are at a place where another way, which failed with `second`, found one too.
-/// An arm that the other way got past isn't wrong by itself.
+/// An arm that the other way got past isn't wrong by itself. Where the first
+/// refused a computation and the other ran it, and found what is wrong in the
+/// code around it (the arms of a `match` on it), that is told instead.
 pub(crate) fn wrong_too(first: Diagnostic, second: &Diagnostic) -> Diagnostic {
-    first.keep_beside(|other| found_too(other, std::iter::once(second).chain(second.beside())))
+    let found = std::iter::once(second).chain(second.beside());
+    past_beside(first, found.clone()).keep_beside_for(
+        |other| found_too(other, found.clone()),
+        |other| told_too(other, found.clone()),
+    )
+}
+
+/// `first`, with [`found_past`] told in place of each error beside it that has
+/// any.
+pub(crate) fn past_beside<'d>(
+    first: Diagnostic,
+    second: impl Iterator<Item = &'d Diagnostic> + Clone,
+) -> Diagnostic {
+    let inside = std::cell::RefCell::new(Vec::<Diagnostic>::new());
+    let past = |other: &Diagnostic| {
+        let here = match other.is_untold() {
+            true => Vec::new(),
+            false => found_past(other, second.clone()),
+        };
+        let ran = !here.is_empty();
+        inside.borrow_mut().extend(here);
+        ran
+    };
+    let first = first.keep_beside_for(|_| true, |other| !past(other));
+    let mut inside = inside.into_inner();
+    inside.retain(|e| !told_beside(&first).any(|told| same_place(told, e)));
+    first.with_told(inside)
+}
+
+fn told_beside(e: &Diagnostic) -> impl Iterator<Item = &Diagnostic> {
+    e.beside().iter().filter(|e| !e.is_untold())
+}
+
+/// The errors of `second` in the code that `e` is at, if `e` refused a
+/// computation there and the way that found `second` ran it. None if that way
+/// refused it too, or an ability it has, or found an error that may come only
+/// of the type another arm gave.
+pub(crate) fn found_past<'d>(
+    e: &Diagnostic,
+    second: impl Iterator<Item = &'d Diagnostic>,
+) -> Vec<Diagnostic> {
+    if !e.told_if_run() {
+        return Vec::new();
+    }
+    let here: Vec<&Diagnostic> = second
+        .filter(|other| !other.is_untold() && same_place(other, e))
+        .collect();
+    let ran = here.iter().all(|other| {
+        !performs(other) && !other.has_type_from_arm() && other.primary_span() != e.primary_span()
+    });
+    match ran {
+        true => (here.into_iter())
+            .map(|other| other.clone().keep_beside(|_| false))
+            .collect(),
+        false => Vec::new(),
+    }
+}
+
+/// Whether `e` is that something performs, or is a computation.
+fn performs(e: &Diagnostic) -> bool {
+    e.told_if_run() || e.kind == Kind::Ability
 }
 
 /// [`wrong_too`], where what the second way did isn't undone: it noted errors
@@ -363,28 +425,84 @@ pub(crate) fn wrong_too_noted(
 ) -> Diagnostic {
     let mut errors = cx.e.attempt.branch_errors.borrow_mut();
     let later = errors.get_mut(noted..).unwrap_or_default();
-    let first = first.keep_beside(|other| {
-        let found = std::iter::once(second).chain(&*later);
-        let found = found.flat_map(|e| std::iter::once(e).chain(e.beside()));
-        found_too(other, found.filter(|e| !e.is_untold()))
-    });
+    let found = std::iter::once(second).chain(&*later);
+    let found = found.flat_map(|e| std::iter::once(e).chain(e.beside()));
+    let first = first.keep_beside_for(
+        |other| found_too(other, found.clone()),
+        |other| told_too(other, found.clone()),
+    );
     for e in later {
-        let told = |e: &Diagnostic| first.beside().iter().any(|told| same_place(told, e));
-        if e.has_type_from_arm() || told(e) {
-            e.mark_untold();
-        }
+        let mut beside = first.beside().iter().filter(|other| same_place(other, e));
+        let noted = beside.clone().any(|other| !other.is_unnoted());
+        let told = beside.any(|other| !other.is_untold());
+        let from_arm = e.has_type_from_arm();
+        e.keep_for(!from_arm && !noted, !from_arm && !told);
     }
     first
 }
 
+/// `plain`, the error that code failed with as written, where it was then
+/// `run` in the row around it and failed too: with those errors told that the
+/// run found, in the plain way's words where that found the same one. A
+/// branch that only the plain way refused performs what the row allows. Where
+/// it refused a computation, or an ability, and the run found another mistake
+/// there, the run's is told.
+///
+/// `plain` itself stays the error that is given back, whether it is told or
+/// not, and all beside it stay noted, since what is tried next goes by them.
+#[cold]
+pub(crate) fn told_by_run(plain: Diagnostic, mut run: Diagnostic) -> Diagnostic {
+    let mut found = run.take_beside();
+    found.push(run);
+    let same = |e: &Diagnostic| {
+        let run = found.iter().filter(|run| performs(run) || !performs(e));
+        told_too(e, run)
+    };
+    let found_here = same(&plain);
+    let mut told = plain.clone().keep_beside_for(|_| true, same);
+    found.retain(|e| {
+        let said = found_here && same_place(&plain, e);
+        !said && !e.is_untold() && !told_beside(&told).any(|t| same_place(t, e))
+    });
+    told = told.with_told(found);
+    if found_here {
+        return told;
+    }
+    if told_beside(&told).next().is_none() {
+        return plain;
+    }
+    told.mark_untold();
+    told
+}
+
 /// Whether `e` is at a place where another way found one of the errors
-/// `second`. Where all that is wrong may be that a computation wasn't run,
-/// not one that may come only of the type another arm gave.
+/// `second`. Where all that is wrong may be that a computation wasn't run, not
+/// one that may come only of the type another arm gave.
+///
+/// Which error is handed on, and so what is tried next, is decided by this:
+/// only by what is noted, and not by what is there or left out for the telling
+/// ([`told_too`]).
 pub(crate) fn found_too<'d>(
     e: &Diagnostic,
     mut second: impl Iterator<Item = &'d Diagnostic>,
 ) -> bool {
-    second.any(|other| same_place(other, e) && !(e.awaits_run() && other.has_type_from_arm()))
+    second.any(|other| {
+        !other.is_unnoted()
+            && same_place(other, e)
+            && !(e.awaits_run() && other.has_type_from_arm())
+    })
+}
+
+/// [`found_too`] for whether `e` is told: by the errors of `second` that are.
+pub(crate) fn told_too<'d>(
+    e: &Diagnostic,
+    mut second: impl Iterator<Item = &'d Diagnostic>,
+) -> bool {
+    second.any(|other| {
+        !other.is_untold()
+            && same_place(other, e)
+            && !(e.told_if_run() && other.has_type_from_arm())
+    })
 }
 
 /// Whether one of two errors is at a part of what the other is at.
@@ -672,6 +790,92 @@ mod tests {
         assert!(fatal(&crate::omega::internal(span(), String::new())));
         assert!(fatal(&crate::ring::internal(span(), String::new())));
         assert!(!fatal(&Diagnostic::error("E-ARITHMETIC", "can't prove it")));
+    }
+
+    /// What is only told, and what isn't, leaves what is noted beside an
+    /// error, and so what is tried next, as it is without (SW-8929).
+    #[test]
+    fn what_is_told_changes_nothing_that_is_noted() {
+        let mut seed = 1_u64;
+        let mut next = |most: u64| {
+            seed = (seed.wrapping_mul(6_364_136_223_846_793_005))
+                .wrapping_add(1_442_695_040_888_963_407);
+            (seed >> 33) % most
+        };
+        // The same error twice: with marks and errors only for the telling,
+        // and without.
+        let mut two = |name: &str| {
+            let one = |next: &mut dyn FnMut(u64) -> u64, message: String| {
+                let start = next(4) as u32 * 10;
+                let at = Span {
+                    start,
+                    end: start + 5 + next(2) as u32 * 10,
+                    ..span()
+                };
+                let mut e = Diagnostic::error("E-TEST", message).with_label(at, "");
+                if next(2) == 0 {
+                    e = e.with_awaits_run();
+                }
+                if next(4) == 0 {
+                    e.mark_type_from_arm();
+                }
+                e
+            };
+            let plain = one(&mut next, name.to_string());
+            let others: Vec<_> = (0..next(4))
+                .map(|i| one(&mut next, format!("{name} {i}")))
+                .collect();
+            let mut marked = Vec::new();
+            for e in &others {
+                let mut e = e.clone();
+                if next(3) == 0 {
+                    e = e.with_told_if_run();
+                }
+                if next(3) == 0 {
+                    e.mark_untold();
+                }
+                marked.push(e);
+            }
+            // Some of them are noted as well.
+            let told = (0..next(4))
+                .map(|i| match others.get(i as usize) {
+                    Some(e) if next(2) == 0 => e.clone(),
+                    _ => one(&mut next, format!("{name}, told {i}")),
+                })
+                .collect();
+            let with_marks = match next(2) {
+                0 => plain.clone().with_beside(marked).with_told(told),
+                _ => plain.clone().with_told(told).with_beside(marked),
+            };
+            (with_marks, plain.with_beside(others))
+        };
+        let noted = |e: &Diagnostic| {
+            let noted = e.beside().iter().filter(|e| !e.is_unnoted());
+            let mut noted: Vec<_> = (noted.map(|e| (e.message.clone(), e.awaits_run()))).collect();
+            noted.sort();
+            noted
+        };
+        for _ in 0..2_000 {
+            let ((first, first_noted), (second, second_noted)) = (two("first"), two("second"));
+            assert_eq!(noted(&first), noted(&first_noted));
+            let all = |e: &Diagnostic| {
+                std::iter::once(e.clone().keep_beside(|_| false))
+                    .chain(e.beside().iter().cloned())
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(
+                found_too(&first, all(&second).iter()),
+                found_too(&first_noted, all(&second_noted).iter()),
+            );
+            assert_eq!(
+                noted(&told_by_run(first.clone(), second.clone())),
+                noted(&first)
+            );
+            assert_eq!(
+                noted(&wrong_too(first, &second)),
+                noted(&first_noted.keep_beside(|e| found_too(e, all(&second_noted).iter()))),
+            );
+        }
     }
 
     /// `a = b`: a value with two parts, unified left to right.

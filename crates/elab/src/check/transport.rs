@@ -171,6 +171,7 @@ impl<'e> Ctx<'e> {
                 })
             })
             .collect();
+        let mut taken: Option<Vec<Term>> = None;
         let mut wanted = self.e.decl.equation_wanted.borrow_mut();
         for (base, needle, span, _, equation) in &self.scrutinees {
             if equation.is_some() || wanted.contains(span) {
@@ -179,10 +180,46 @@ impl<'e> Ctx<'e> {
             let Ok(needle) = needle.shift(&g, level - base, 0) else {
                 continue;
             };
-            if quoted.iter().any(|t| crate::matching::occurs(&needle, t)) {
+            let in_one =
+                |sides: &[Term]| (sides.iter()).any(|t| crate::matching::occurs(&needle, t));
+            if in_one(&quoted) {
+                wanted.push(*span);
+                continue;
+            }
+            let taken = taken.get_or_insert_with(|| {
+                (quoted.iter().filter_map(|t| self.with_fields_taken(t))).collect()
+            });
+            if in_one(taken) && self.may_use_fields_taken() {
                 wanted.push(*span);
             }
         }
+    }
+
+    /// `side`, read back here, with the fields of the records written out in
+    /// it taken (`matching/fields.rs`), as a scrutinee's equation is looked
+    /// for where it isn't found without. `None` if there are none, or if this
+    /// check may not look so, or has noted already that one is there.
+    fn with_fields_taken(&self, side: &Term) -> Option<Term> {
+        if !crate::unfold_path::late_enabled()
+            || !self.e.decl.cases_followed.may_take_fields()
+            || self.e.decl.last_check.noted_fields()
+            || !crate::matching::has_field_to_take(side)
+        {
+            return None;
+        }
+        crate::matching::fields_taken(self, side).ok()
+    }
+
+    /// Whether a scrutinee found so is to be used: only in the last check of
+    /// the body ([`crate::last_check`]), for which it is else noted. The `match`
+    /// around is then made again without if it fails.
+    fn may_use_fields_taken(&self) -> bool {
+        let may = self.e.decl.last_check.uses_fields();
+        if may {
+            crate::unfold_path::note_late(self);
+            self.e.decl.cases_followed.note_fields();
+        }
+        may
     }
 
     /// [`Ctx::note_equation_wanted`] for the unnamed scrutinees the `match`
@@ -331,7 +368,15 @@ impl<'e> Ctx<'e> {
                     Some((base, t, span, equation?, unread))
                 })
                 .collect();
-        for (base, needle, span, equation, unread) in &candidates {
+        let with_taken = match candidates.is_empty() {
+            true => None,
+            false => self.with_fields_taken(&goal_term),
+        };
+        // First in the goal as it was read.
+        let places = (std::iter::once((&goal_term, false)))
+            .chain(with_taken.as_ref().map(|t| (t, true)))
+            .flat_map(|place| candidates.iter().map(move |c| (place, c)));
+        for ((goal_term, taken), (base, needle, span, equation, unread)) in places {
             let (span, equation) = (span, *equation);
             let needle = match unread {
                 false => needle.shift(&g, level - base, 0).ok(),
@@ -340,14 +385,15 @@ impl<'e> Ctx<'e> {
             let Some(needle) = needle else {
                 continue;
             };
-            if !crate::matching::occurs(&needle, &goal_term) {
+            if !crate::matching::occurs(&needle, goal_term) || taken && !self.may_use_fields_taken()
+            {
                 continue;
             }
             let Value::Eq(carrier, lhs_value, rhs_value) = force(&g, self.types[equation].clone())?
             else {
                 continue;
             };
-            let generalised = abstract_needle(&g, &goal_term, level, &needle, 1, &Term::Var(0))?;
+            let generalised = abstract_needle(&g, goal_term, level, &needle, 1, &Term::Var(0))?;
             let rhs = quote_unfolded(&g, level, &rhs_value)?;
             let rewritten = self.eval(&Term::app(
                 Term::Lam(
@@ -365,7 +411,7 @@ impl<'e> Ctx<'e> {
                 rhs,
                 equation,
                 generalised,
-                goal_term,
+                goal_term: goal_term.clone(),
                 span: *span,
             };
             return Ok(Some((rewrite, rewritten)));

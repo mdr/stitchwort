@@ -304,7 +304,8 @@ pub(crate) struct Preadmitted {
     pub matches: Vec<PreadmittedMatch>,
     /// The lifted proofs admitted early, with the `match`es holding them
     /// ([`Draft::proof`]): kept for their numbers, as the next attempt
-    /// doesn't elaborate them again.
+    /// doesn't elaborate them again; or alone, and then called where it does
+    /// ([`crate::last_check`]).
     pub proofs: Vec<PreadmittedMatch>,
     /// The decisions of `match`es used as tests admitted early
     /// ([`Draft::decision`]), by where the test is: the next attempt, which
@@ -622,6 +623,11 @@ pub(crate) fn lift_proof(cx: &Ctx, proof: Term, goal: &Value) -> Result<Term> {
     {
         return Ok(proof);
     }
+    if cx.e.decl.last_check.finishes()
+        && let Some(call) = admitted_here(cx, goal, |p| &p.proofs)?
+    {
+        return Ok(call);
+    }
     let quoted = cx.quote_folded(goal)?;
     let in_scope = proof_captures(cx)?;
     let meta = cx.metas().new_meta(cx.span);
@@ -692,7 +698,17 @@ pub(crate) fn inside_proof<T>(
 /// argument, found by unification, stays as it is.
 pub(crate) fn auto_proof_arg(cx: &Ctx, icit: Icit, arg: Term, dom: &Value) -> Result<Term> {
     match icit {
-        Icit::Auto if !mentions_open_goal(cx, dom)? => lift_proof(cx, arg, dom),
+        Icit::Auto if !mentions_open_goal(cx, dom)? => {
+            // One that is a variable is left in place, not admitted
+            // ([`Elaborator::inline_proof`]), so where nothing is to be left
+            // unfinished it is given now.
+            if cx.e.decl.last_check.finishes()
+                && let Some(proof) = crate::cases::by_hypothesis(cx, dom)?
+            {
+                return Ok(proof);
+            }
+            lift_proof(cx, arg, dom)
+        }
         _ => Ok(arg),
     }
 }
@@ -866,12 +882,22 @@ fn admitted_call(
 /// helper (`Elaborator::preadmit`): the one whose type is `goal`. Otherwise
 /// `None`, and it is drafted as on the first attempt.
 fn admitted_sealed(cx: &Ctx, goal: &Value) -> Result<Option<Term>> {
+    admitted_here(cx, goal, |p| &p.sealed)
+}
+
+/// The call of the helper among `of` that was admitted early for what is
+/// written here, in the owner's own body, with `goal` for its type.
+fn admitted_here(
+    cx: &Ctx,
+    goal: &Value,
+    of: impl FnOnce(&Preadmitted) -> &Vec<PreadmittedMatch>,
+) -> Result<Option<Term>> {
     let owner = cx.e.decl.owner.borrow();
     let [owner] = owner.as_slice() else {
         return Ok(None);
     };
     let preadmitted = cx.e.decl.preadmitted.borrow();
-    let here = (preadmitted.sealed.iter()).filter(|m| m.span == cx.span && m.owner == *owner);
+    let here = (of(&preadmitted).iter()).filter(|m| m.span == cx.span && m.owner == *owner);
     for m in here {
         if let Some((call, ty)) = admitted_call(cx, &m.resolved, cx.level(), &[])?
             && cx.conv_now(&ty, goal)?
@@ -2787,6 +2813,7 @@ impl Elaborator {
             if draft.local.is_some() {
                 return d;
             }
+            self.decl.last_check.note_refused(draft.span);
             if let Some(split) = crate::cases::refused_split(self, draft, &d) {
                 return split;
             }

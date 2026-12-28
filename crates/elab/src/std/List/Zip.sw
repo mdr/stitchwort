@@ -1126,3 +1126,8 @@ theorem List.setNoneMapSomeOfOneApart ∀ [auto eq: DecEq c] (u v: List c)
         | False =>
           let (i1, below, blanked) := List.setNoneMapSomeOfOneApart u1 v1 (arithmetic) (arithmetic)
           (Succ i1, below, List.consEqOfEq (Some x) (Some y) _ _ (rewrite DecEq.neFalse x y e) blanked)
+
+--| The pairs are their first parts beside their second.
+theorem List.zipUnzip ∀ (pairs: List (a, b)): (pairs.map .fst).zip (pairs.map .snd) = pairs := match pairs with
+  | [] => byComputing
+  | [pair, ..rest] => Eq.cong (Cons pair) (List.zipUnzip rest)

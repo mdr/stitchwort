@@ -1,0 +1,25 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/wrong-arm-beside-performing-arms.sw:16:14 ]
+    │
+ 16 │     | 0 => f "tail"
+    │              ───┬──  
+    │                 ╰──── expected `Nat`, but this has type `Text`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/wrong-arm-beside-performing-arms.sw:24:14 ]
+    │
+ 24 │     | 0 => f "operand"
+    │              ────┬────  
+    │                  ╰────── expected `Nat`, but this has type `Text`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/wrong-arm-beside-performing-arms.sw:33:14 ]
+    │
+ 33 │     | 0 => f "scrutinee"
+    │              ─────┬─────  
+    │                   ╰─────── expected `Nat`, but this has type `Text`
+────╯
