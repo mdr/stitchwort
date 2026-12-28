@@ -8,7 +8,7 @@ expression: "serde_json::to_string_pretty(&report).unwrap()"
     "checks": "(varies)",
     "exhausted": true,
     "inFile": {
-      "checked": 5,
+      "checked": 6,
       "rejected": 0
     },
     "internalErrors": 0,
@@ -100,7 +100,8 @@ expression: "serde_json::to_string_pretty(&report).unwrap()"
   "tactics": [
     "arithmetic",
     "algebra",
-    "cases"
+    "cases",
+    "Std.byDecision"
   ],
   "total": {
     "applicable": "(the library's size)",
