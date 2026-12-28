@@ -9,11 +9,11 @@ expression: output
     │                                                                         ─┬─  
     │                                                                          ╰─── expected `Even n`, but this has type `Odd n`
     │ 
-    │ Note 1: `Even n` is `n * 2 = 4`
+    │ Note 1: `Rule.fromOdd` is the law that fits here: write `Rule.fromOdd odd`
     │ 
-    │ Note 2: `Odd n` is `n * 2 = 6`
+    │ Note 2: `Even n` is `n * 2 = 4`
     │ 
-    │ Note 3: `Rule.fromOdd` is the law that fits here: write `Rule.fromOdd odd`
+    │ Note 3: `Odd n` is `n * 2 = 6`
 ────╯
 [E-TYPE-MISMATCH] Error: type mismatch
     ╭─[ reject/law-of-another-type-that-fits.sw:24:76 ]
