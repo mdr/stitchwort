@@ -1,5 +1,5 @@
 {
-  "next": 8977,
+  "next": 8978,
   "tickets": [
     {
       "id": 47,
@@ -95098,7 +95098,7 @@
         "impact:medium"
       ],
       "epic": "dev-loop-speed",
-      "body": "Found by Overmind, 28 Dec, comparing batches 92 to 98. A guess, not checked: the order in which the workers take the files. First test: the same compiler three times with one job and three times with eight.\n\n28 Dec: SW-8957's memos would explain it, since which proof fills one depends on the order of the files. Overmind compares 3b56d66fee and 1ae7228ace on AoC, six runs each.",
+      "body": "Found by Overmind, 28 Dec, comparing batches 92 to 98. A guess, not checked: the order in which the workers take the files. First test: the same compiler three times with one job and three times with eight.\n\n28 Dec: SW-8957's memos would explain it, since which proof fills one depends on the order of the files. Overmind compares 3b56d66fee and 1ae7228ace on AoC, six runs each.\n\n28 Dec, first four of twelve runs (Overmind, eight jobs): AoC's 10,699 declarations take 2,750,179,903 steps with the library checked in the run and 2,750,220,822 from the cache with 5270aab25a; 323 are dearer from the cache, 755 with 3b56d66fee. Tens to hundreds of steps each, as SW-8969 has it for --timings. No jumps of 1 to 5 % so far; the runs with one job follow.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -95445,7 +95445,7 @@
     {
       "id": 8973,
       "title": "stitchwort fmt: a multi-line text with ${...} in the middle of a declaration is printed as text that doesn't parse (found by the random test, which fails on it)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95453,7 +95453,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "fuzz::the_formatter_never_panics_and_is_idempotent, case 9607 in batch 101 and case 18635 in batch 102: 'expected ${, but reached the end of the declaration'. Batch 99 has it too; new examples only changed which programs the test draws. The program: scratchpad keep-fmt-text/whole.sw (a \"\"\" text with ${ x + 1 }, a carriage return and spaces, put into the middle of a name in a theorem's type). Small versions tried on 28 Dec don't show it, so shrink it first. The file is left unchanged.\n\nGiven to Overmind's lane, 28 Dec 13:10 (branch lane/SW-8973, base batch-102).",
+      "body": "fuzz::the_formatter_never_panics_and_is_idempotent, case 9607 in batch 101 and case 18635 in batch 102: 'expected ${, but reached the end of the declaration'. Batch 99 has it too; new examples only changed which programs the test draws. The program: scratchpad keep-fmt-text/whole.sw (a \"\"\" text with ${ x + 1 }, a carriage return and spaces, put into the middle of a name in a theorem's type). Small versions tried on 28 Dec don't show it, so shrink it first. The file is left unchanged.\n\nGiven to Overmind's lane, 28 Dec 13:10 (branch lane/SW-8973, base batch-102).\n\n86b7ef3521, in batch 102, reviewed. A text block moved left with its line until a line that starts with ${ stood in column 0, where it ends the declaration; it stops at column 1 now. Small program in the test. Model result: Opus on Overmind, worked, about 20 min (est. 40).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -95502,6 +95502,22 @@
       ],
       "epic": "proof-automation",
       "body": "Left by SW-4298 and SW-4299, 28 Dec.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8977,
+      "title": "docs/syntax.md doesn't say that a \"\"\" text's line may not start with ${...} in column 0 (it ends the declaration; a ${x} there is accepted)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "docs-tutorials",
+      "body": "Found by SW-8973, 28 Dec. Accepting it instead would change the language: Matt's.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
