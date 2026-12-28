@@ -1,5 +1,5 @@
 {
-  "next": 8924,
+  "next": 8925,
   "tickets": [
     {
       "id": 47,
@@ -91908,9 +91908,9 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8734's lane on Overmind, 27 Dec. Same family as SW-8340 (the second check). Also: caches.dot_failed survives into the second check; not looked into.",
+      "body": "From SW-8734's lane on Overmind, 27 Dec. Same family as SW-8340 (the second check). Also: caches.dot_failed survives into the second check; not looked into.\n\nOrchestrator's call, 28 Dec: taken (b210bb82c6). Not D4240, which is about a call silently never run; this one was refused, and now runs as a call by name does (as SW-8795).",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -93923,7 +93923,7 @@
     {
       "id": 8889,
       "title": "STITCHWORT_TRACE_CASES can change which error is reported: making a case's text (case_path::shown) leaves something behind though Budget::unseen gives its steps back",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93931,9 +93931,9 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8881's lane on Overmind, 27 Dec, on sql-only-reads-writes.sw with SW-8866's compiler: E-CASES without the trace (4 of 4), E-CASES-BUDGET with it for renameReads (2 of 2), E-CASES with it for a name that doesn't exist. Perhaps a value worked out and kept, so that later work is cheaper. A text made for a message may do the same. Shows only where a proof is within about 0.2 % of a limit; see SW-8888.\n\nThe figure of 0.2 % is from runs with the trace on: it says that the proof is close to a limit, not what tips it.\n\nPerhaps the same cause as SW-8866's example: values opened for a text stay opened. Not tested.\n\nInvestigated in SW-8888's lane: the trace's text alone takes 8.64 M more steps (2.3 %) on the example; a trace that makes no text takes none. Making it from a copy of the values doesn't help (8.66 M): reading a value to copy it opens it. Should work: keep each case, and write its text once the declaration is checked. Texts of messages are made from the same values.",
+      "body": "From SW-8881's lane on Overmind, 27 Dec, on sql-only-reads-writes.sw with SW-8866's compiler: E-CASES without the trace (4 of 4), E-CASES-BUDGET with it for renameReads (2 of 2), E-CASES with it for a name that doesn't exist. Perhaps a value worked out and kept, so that later work is cheaper. A text made for a message may do the same. Shows only where a proof is within about 0.2 % of a limit; see SW-8888.\n\nThe figure of 0.2 % is from runs with the trace on: it says that the proof is close to a limit, not what tips it.\n\nPerhaps the same cause as SW-8866's example: values opened for a text stay opened. Not tested.\n\nInvestigated in SW-8888's lane: the trace's text alone takes 8.64 M more steps (2.3 %) on the example; a trace that makes no text takes none. Making it from a copy of the values doesn't help (8.66 M): reading a value to copy it opens it. Should work: keep each case, and write its text once the declaration is checked. Texts of messages are made from the same values.\n\nLane started 02:47 28 Dec with SW-8891, SW-8892, SW-8910 and SW-8918, Opus, est. 75 min",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -93955,7 +93955,7 @@
     {
       "id": 8891,
       "title": "Hints that take steps from the attempt round them: W-NO-EFFECT, note_composition, note_moved_lambda; give them steps of their own, and running out means no hint",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93965,13 +93965,13 @@
       "epic": "elaborator-kernel",
       "body": "From SW-8881's lane, 27 Dec: at most 2,597, 1,144 and 407 steps in one place.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
       "id": 8892,
       "title": "rewrite::a_list_sorted_as_asked… allows 380,000 steps but passes at 100,000: it no longer catches the slowdown it was written for (SW-8578)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93981,7 +93981,7 @@
       "epic": "test-infra",
       "body": "From SW-8882, 27 Dec: its comment says the match takes 341,000; it passes at 100,000 and fails at 20,000. Measure, set the limit a little above, show it failing with SW-8578's mend taken out.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -94263,7 +94263,7 @@
     {
       "id": 8910,
       "title": "arm_display::case_note is worked out at every failing arm and mostly thrown away (22 to 24 % of the 136 s of SW-8883's proof): only for a reported error",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -94391,7 +94391,7 @@
     {
       "id": 8918,
       "title": "cases_says::settled doesn't tell number literals apart: with rule 0 known and rule 1 wanted it says 'didn't find' where nothing proves it",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -94480,6 +94480,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-8772's lane, 28 Dec: (if n < 1 then 1 else n) in 1 ..< 700 in a fact takes 73 M steps with cases, of which cases itself 10 M; a match by hand costs as much on batch 95's compiler. Also: the E-REFL note in cases-tail-hole-not-worked-out still shows %case1, a name nobody can write.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8924,
+      "title": "into CALL (v => v.nosuch 1), the call not judged: still E-ABILITY about the lambda, where the judged form says the type has no field nosuch",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8779's lane, 28 Dec; before that change too.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
