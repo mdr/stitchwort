@@ -1473,6 +1473,12 @@ fn lambda_not_allowed(
         span,
         format!("this is inside a lambda for a plain function, so it can't perform `{name}`"),
     );
+    // What performs may be the value of another argument, which can't be
+    // judged and would be run before the call (`in_places`).
+    let d = match cx.e.decl.further.met_unjudged() {
+        true => d.with_awaits_run(),
+        false => d,
+    };
     Ok(d.with_note(if map_works {
         format!(
             "use `map` instead of `traverse`: `List.map`'s function may use the caller's \
@@ -8364,15 +8370,28 @@ fn in_places<T>(cx: &mut Ctx, whole: impl Fn(&mut Ctx, &mut Places) -> Result<T>
         return first;
     }
     let said = snapshot.restore_saying(cx);
+    let mut ran_error = None;
     let ran = crate::undo::transaction(cx, |cx| {
+        let noted = cx.e.attempt.branch_errors.borrow().len();
         Ok(match asked(cx, &whole, true, &mut held)? {
             Some(found) if !refused(cx, &found)? => Some(found?),
             Some(Err(e)) if crate::undo::fatal(&e) => return Err(e),
+            Some(Err(e)) => {
+                let others = cx.e.attempt.branch_errors.borrow();
+                ran_error = Some(e.with_beside(others.get(noted..).unwrap_or_default().to_vec()));
+                None
+            }
             _ => None,
         })
     })?;
     match (ran, first) {
         (Some(found), _) => Ok(found),
+        // Left as written, a computation was run where it may not be. Run
+        // before, as the same call by name is, it has that call's error
+        // (SW-8924).
+        (None, Err(e)) if e.kind == Kind::Ability && ran_error.is_some() => {
+            Err(ran_error.expect("just asked"))
+        }
         (None, Err(e)) => {
             said.again(cx);
             Err(e)

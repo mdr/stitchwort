@@ -1703,7 +1703,7 @@ proof, where a few arms and bodies were.
 
 ## 26. What is behind a wrong condition (28 December 2026)
 
-SW-8920.
+SW-8920, SW-8924.
 
 **A wrong condition** hid both branches of its `if`, and a wrong guard hid its arm and all the arms
 below: neither had been come to, so section 24's last check wasn't asked for. Now the condition's
@@ -1740,6 +1740,12 @@ their terms have the same size, but for the 46 that are refused all the same. Th
 steps in all for 44.5 M; half take at most 1% more, and one in ten 6.8 times as many or more. A
 definition that failed at a condition at its top is the worst: its branches had never been looked at, so
 1,038 steps became 162,555 (`--seed 277`). The most that any one takes is what it was, 1.4 M.
+
+**A field of an argument that can't be judged** (SW-8924). In `into ((if q then f else g) n) (v =>
+v.nosuch 1)` the argument is run before the call only once checking it as written has failed. As written,
+`v` is the computation, so the first error was that the lambda performs. The second, with the argument
+run, said that `Nat` has no field `nosuch`, and was dropped. It is the one reported now where the first is
+about an ability, as for the same call by name.
 
 **What is left.**
 
