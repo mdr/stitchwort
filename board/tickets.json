@@ -74952,7 +74952,7 @@
     {
       "id": 7822,
       "title": "Std's seven hand-written equality instances could be derived or share one key-based helper",
-      "status": "done",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -74960,7 +74960,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "Found while building D4187 (derived == for types with checked fields).\n\n28 Dec: DecEq.byKey exists and each of the seven becomes one line (docs/reviews/SW-7822-instances-by-key.patch.txt); the whole library checks. Orchestrator's call: do it, in a lane that builds: Bytes.decEq, Bytes.find, Bytes.startsWith and Crypto.sameBytes must be pinned again in crates/rt/src/natives.rs, 1,384 hashes move, goals show x.value == y.value. One message says y.value.equal y.value where it said y == y: see whether that can stay as it was. Rat is an eighth.\n\ne20a4ac493, in batch 100, reviewed. Array, Byte, Fin, Mod, SafeInt, SafeNat, Vec; Rat keeps its own (a pair as key is over twice as slow). Four natives pinned again: only the Byte instance they use moved, its test is the same. Model result: Opus, worked, 58 min (est. 40).",
+      "body": "Found while building D4187 (derived == for types with checked fields).\n\n28 Dec: DecEq.byKey exists and each of the seven becomes one line (docs/reviews/SW-7822-instances-by-key.patch.txt); the whole library checks. Orchestrator's call: do it, in a lane that builds: Bytes.decEq, Bytes.find, Bytes.startsWith and Crypto.sameBytes must be pinned again in crates/rt/src/natives.rs, 1,384 hashes move, goals show x.value == y.value. One message says y.value.equal y.value where it said y == y: see whether that can stay as it was. Rat is an eighth.\n\ne20a4ac493, in batch 100, reviewed. Array, Byte, Fin, Mod, SafeInt, SafeNat, Vec; Rat keeps its own (a pair as key is over twice as slow). Four natives pinned again: only the Byte instance they use moved, its test is the same. Model result: Opus, worked, 58 min (est. 40).\n\n28 Dec, 12:15: reverted. Overmind found that it makes a right proof fail: rootSuits in AoC 2026 day 4 (32 declarations rely on it), and theorem either in examples/accept/equals-on-a-modulus-in-a-proof.sw. With DecEq.byKey the test unfolds to a comparison of the two values, where the Mod and so its n is gone; the instance written by hand stopped before that. The batch's check didn't run AoC. It comes back only for types where that example's shape checks.",
       "created": "2026-12-24",
       "updated": "2026-12-28",
       "commits": [
@@ -82221,7 +82221,7 @@
     {
       "id": 8249,
       "title": "The first command in every new project folder checks the whole library: 100 s of CPU, 2 to 5 minutes on a busy machine; goal --at does it a second time",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -82229,7 +82229,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "From SW-8106 and both newcomers' trials. A library cache shared between folders, keyed as the project cache is, or a library checked when the compiler is built and shipped with it. See SW-2160, SW-2161, SW-4406.\n\nAsked of Matt as D4259, 28 Dec.",
+      "body": "From SW-8106 and both newcomers' trials. A library cache shared between folders, keyed as the project cache is, or a library checked when the compiler is built and shipped with it. See SW-2160, SW-2161, SW-4406.\n\nAsked of Matt as D4259, 28 Dec.\n\nD4259: yes (Matt, 28 Dec). check, test, doc, hash and lint keep the checked library in one cache in the user's folder; a project keeps only its own results; compiler versions side by side; finished files kept when a run is stopped; a progress line after ten seconds. Opus lane from 12:06 in W/SW-8657, est. 90 min.",
       "created": "2026-12-24",
       "updated": "2026-12-28",
       "commits": []
