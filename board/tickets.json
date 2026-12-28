@@ -1,5 +1,5 @@
 {
-  "next": 8934,
+  "next": 8935,
   "tickets": [
     {
       "id": 47,
@@ -88775,7 +88775,7 @@
     {
       "id": 8614,
       "title": "The cut-short time analysis test and the digest pin take 238 s together under load, nearly all the first",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91703,7 +91703,7 @@
     {
       "id": 8768,
       "title": "dev hashes and check keep two library caches, since the tests use a 16 MiB stack and check 64: one stack for both saves 72 s for each new compiler; and stitchwort hash without a name loads the whole library for a tiny project",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -91711,7 +91711,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From SW-8743's lane, 27 Dec.",
+      "body": "From SW-8743's lane, 27 Dec.\n\nOpus, 28 Dec: the stack belongs in the key, as running out of it can end or redirect an attempt. Moving dev hashes and its tests to 64 MiB would share one cache; needs the hash snapshots of examples and projects made again to confirm.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
       "commits": []
@@ -91805,7 +91805,7 @@
     {
       "id": 8773,
       "title": "Small test tools: task example:run should ignore the 'still checking' note, which appears on a loaded machine; dev/run-test stops a whole group for one name that matches nothing; stitchwort test keeps every file's results, 4.6 GB for 14 guide programs",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93514,7 +93514,7 @@
     {
       "id": 8867,
       "title": "Three lsp:: tests check a whole copy of the AoC project: a_newer_edit_cancels took 556 s of its 600 under load",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93522,7 +93522,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "From SW-8835, 27 Dec: also aoc_navigation and workspace_symbols_cover. A small project would show the same.\n\nlsp::aoc_navigation_matches_check_index timed out at 600 s in batch 93's check (load 20 to 30), the first batch whose list has all of lsp::; to be run alone.\n\nAlone, aoc_navigation_matches_check_index passes in 114 s (batch 93, 19:10): the timeout was load. ver94 runs it apart.\n\nBatch 96's check, load 20 to 45, the slowest single tests (s): lsp::a_search_after_one_cancelled_in_a_cold_load 318, features::context_and_members_of_a_file_on_its_own_replay 272, hash_stability::prelude 252, lsp::a_newer_edit_cancels_the_check_running 231, check_cache::the_index_is_the_same_from_the_cache_for_the_example_projects 228, faults::a_code_action_right_after_an_edits_diagnostics 215, std_library::the_library_warnings_names_and_builtins 215, lower::the_library_s_determined_fields 213, faults::a_configuration_read_that_always_panics 202, search_at_bench::stage_two 182, parallel::statements_first_a_false_promise 165, search_bench::every_conclusion 164, parallel::statements_first_odd_shapes 153, digest::an_analysis_cut_short 148. Two live_freshness tests take 260 each (SW-8916's lane).\n\nLane started 04:10 28 Dec with SW-8614, SW-8768, SW-8773 and SW-8928, Opus, est. 90 min",
+      "body": "From SW-8835, 27 Dec: also aoc_navigation and workspace_symbols_cover. A small project would show the same.\n\nlsp::aoc_navigation_matches_check_index timed out at 600 s in batch 93's check (load 20 to 30), the first batch whose list has all of lsp::; to be run alone.\n\nAlone, aoc_navigation_matches_check_index passes in 114 s (batch 93, 19:10): the timeout was load. ver94 runs it apart.\n\nBatch 96's check, load 20 to 45, the slowest single tests (s): lsp::a_search_after_one_cancelled_in_a_cold_load 318, features::context_and_members_of_a_file_on_its_own_replay 272, hash_stability::prelude 252, lsp::a_newer_edit_cancels_the_check_running 231, check_cache::the_index_is_the_same_from_the_cache_for_the_example_projects 228, faults::a_code_action_right_after_an_edits_diagnostics 215, std_library::the_library_warnings_names_and_builtins 215, lower::the_library_s_determined_fields 213, faults::a_configuration_read_that_always_panics 202, search_at_bench::stage_two 182, parallel::statements_first_a_false_promise 165, search_bench::every_conclusion 164, parallel::statements_first_odd_shapes 153, digest::an_analysis_cut_short 148. Two live_freshness tests take 260 each (SW-8916's lane).\n\nLane started 04:10 28 Dec with SW-8614, SW-8768, SW-8773 and SW-8928, Opus, est. 90 min\n\nIn batch 99: ten tests of 100 to 700 s take 4 to 21 s, five more from 25 to 45 % less. Shown failing with the fault put back: five. The two parallel:: tests no longer have library files checked from source by several jobs (the warm step does that). Model result (five tickets): Opus, worked, 119 min (est. 90).",
       "created": "2026-12-27",
       "updated": "2026-12-28",
       "commits": []
@@ -94611,7 +94611,7 @@
     {
       "id": 8928,
       "title": "The merge hook's cargo check doesn't compile tests: two lanes that merge without a conflict can leave the unit tests broken (batch 97: Manner without ranges)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94700,6 +94700,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8920's lane, 28 Dec; old. a2 in keep-8920/typed2.sw (scratchpad). Also: behind a wrong guard a right arm is compared with a wrong arm's type where no other check contradicts it (task wrong-arms, seed 5361), so that one error is told twice on its line.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8934,
+      "title": "Slow tests still: lower::the_library_lowers_and_its_tests_agree 763 s with the_library_rebuilds_its_determined_fields doing the same work, aoc_cache_order day_1_replays_from_day_3 327 s and its twin, hash_stability::prelude and the_library_hashes_as_in_the_release_build each check the library from source",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-8867's lane, 28 Dec.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
