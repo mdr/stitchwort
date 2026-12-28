@@ -38,8 +38,9 @@ What the test does and this can't:
 The first is said of each example it is true of. A difference from the test
 shows as a snapshot that doesn't match, never as one that does.
 
-Exit code: 0 if every example is as it should be, 1 if some aren't, 2 if a
-name matches nothing or the compiler can't be used.
+Exit code: 0 if every example is as it should be, 1 if some aren't, 2 if they
+all are but a part of NAMES matches nothing (the last line names it), or if the
+compiler can't be used. `task` makes any of these 201.
 """
 
 import argparse
@@ -441,6 +442,17 @@ def run_all(compiler, examples, update, jobs, quiet):
     return good + sum([tell(one(example)) for example in again])
 
 
+def verdict(good, count, unknown):
+    """The exit code, saying last what else than an example makes it fail."""
+    if unknown:
+        parts = ", ".join(f"`{part}`" for part in unknown)
+        only = "the only thing wrong" if good == count and count else "wrong as well"
+        print(f"example-run: failed: no example's name contains {parts} ({only})", file=sys.stderr)
+    if good != count:
+        return 1
+    return 2 if unknown or not count else 0
+
+
 def main():
     parser = argparse.ArgumentParser(usage=__doc__)
     parser.add_argument("--update", action="store_true")
@@ -477,12 +489,8 @@ def main():
     if compiler.took:
         memory, slowest = max(compiler.took), max(compiler.took, key=lambda t: t[1])
         print(f"most memory: {memory[0]} MB, {memory[2]}; slowest: {slowest[1]} s, {slowest[2]}")
-    print(f"{good} of {len(examples)} examples are as they should be, by {path}")
-    for part in unknown:
-        print(f"example-run: no example's name contains `{part}`", file=sys.stderr)
-    if unknown or not examples:
-        return 2
-    return 0 if good == len(examples) else 1
+    print(f"{good} of {len(examples)} examples are as they should be, by {path}", flush=True)
+    return verdict(good, len(examples), unknown)
 
 
 if __name__ == "__main__":
