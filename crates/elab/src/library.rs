@@ -2187,7 +2187,9 @@ impl Elaborator {
 
     /// The key of the data type `head` names, loaded or not: the namespace
     /// a dot call on a value of that type looks in. `None` for anything
-    /// else, a definition of a type say, which dot calls may unfold.
+    /// else, a definition of a type say, which dot calls may unfold. Nor for
+    /// a computation's type: where a field is wanted of one it is run, and
+    /// the call is looked up on its result (SW-8778).
     pub(crate) fn data_namespace(&self, head: &stitchwort_syntax::ast::Name) -> Option<String> {
         match self.resolve(&head.text) {
             Resolved::Found {
@@ -2195,7 +2197,7 @@ impl Elaborator {
                 rest,
                 key,
                 ..
-            } if rest.is_empty() => Some(key.to_string()),
+            } if rest.is_empty() && !is_computation(key) => Some(key.to_string()),
             _ => None,
         }
     }
@@ -2950,6 +2952,14 @@ impl Elaborator {
         .with_label(name.span, "used here")
         .with_note("the loader's reference analysis missed this use: a bug in the compiler")
     }
+}
+
+/// Whether `key` is that of the data type of computations. By name, as the
+/// index is built before any type is declared.
+fn is_computation(key: &str) -> bool {
+    key.strip_prefix(crate::scope::STD)
+        .and_then(|rest| rest.strip_prefix('.'))
+        == Some(stitchwort_core::registry::Builtin::Comp.name())
 }
 
 /// Why the library's index couldn't be built. It has no source map to
