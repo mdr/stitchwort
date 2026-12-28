@@ -1,5 +1,5 @@
 {
-  "next": 9017,
+  "next": 9020,
   "tickets": [
     {
       "id": 47,
@@ -92691,7 +92691,7 @@
     {
       "id": 8815,
       "title": "[H, n].length never runs the computed call H, while [n, H].length and [H, n].sort run it: the order of items decides, against the rule docs/syntax.md had (unrun only where nothing beside it says the item's type). Make it run",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -92699,9 +92699,9 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8795, 27 Dec. H is (if c then helper else other) (). It changes what an accepted program does, so tell Matt before it merges; the lane wrote today's meaning into docs/syntax.md and bound-names-perform.md section 8: put the rule back there.",
+      "body": "From SW-8795, 27 Dec. H is (if c then helper else other) (). It changes what an accepted program does, so tell Matt before it merges; the lane wrote today's meaning into docs/syntax.md and bound-names-perform.md section 8: put the rule back there.\n\nTaken up 28 Dec, orchestrator's call: Matt said of the same kind of fault (D4261, a method on a constructor silently not run) that a plain bug needs no decision. Tell him in a line when it merges.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -96176,7 +96176,7 @@
     {
       "id": 9010,
       "title": "In a group that waits for a def with an error, or for an open goal, every member is still said to need it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96184,7 +96184,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-8995, 28 Dec: another path (waiting, not FailedDecl). To see it, give Box.size a let ok: bad = 0 := byComputing where bad has an error.",
+      "body": "Found by SW-8995, 28 Dec: another path (waiting, not FailedDecl). To see it, give Box.size a let ok: bad = 0 := byComputing where bad has an error.\n\n4d4405b065, reviewed. A member finished in a part of its own no longer waits; the lane has no test of that case.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -96192,7 +96192,7 @@
     {
       "id": 9011,
       "title": "False E-REFL about a definition whose group failed: Leaf.size = 0 in the same namespace says that Tree.size Leaf and 0 aren't equal, where it should wait",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96200,7 +96200,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-8995, 28 Dec; on its base too. Program: scratchpad lane-8995/p/sizes.sw (copied to keep-8995-sizes.sw).",
+      "body": "Found by SW-8995, 28 Dec; on its base too. Program: scratchpad lane-8995/p/sizes.sw (copied to keep-8995-sizes.sw).\n\n4ad3f873d8, reviewed, waiting for its check. An error whose words use a definition of the same namespace that failed is put down to it, though the link was only guessed. Model result (with 9010, 9012, 9014): Opus, worked, 64 min (est. 45), mostly rebuilds.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -96208,7 +96208,7 @@
     {
       "id": 9012,
       "title": "Small finds of SW-8995: a failed group checked in parts might finish more members; E-USES-FAILED can say size depends on Tree.size when they are one; matches_shown, printed_matches and draft_note decide from a message's text",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96216,7 +96216,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "28 Dec.",
+      "body": "28 Dec.\n\n9f98fea1d5, reviewed: the label only. Left out: matches_shown, printed_matches and draft_note (seven codes, 26 snapshots, every place that words an error would carry the fact), and checking a failed group in parts.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -96240,7 +96240,7 @@
     {
       "id": 9014,
       "title": "NoSuchTool.nothing, where the type has no such method, says only 'unknown name': say that Refusal has no nothing; and W-NO-EFFECT's advice to bind a call with let 'if it's meant for later' is wrong for a call that performs, which the let runs",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96248,7 +96248,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-7909, 28 Dec.",
+      "body": "Found by SW-7909, 28 Dec.\n\n0c4633f22f, reviewed, all three parts.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -96281,6 +96281,54 @@
       ],
       "epic": "dev-loop-speed",
       "body": "Read by SW-9003's lane, not tested, 28 Dec. Elaborator::sealed_before in crates/elab/src/abstract_types.rs.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9017,
+      "title": "matches_shown, printed_matches and draft_note decide from a message's text: carry the fact from where an error is worded",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Left by SW-9012, 28 Dec: seven codes, 26 snapshots; doing some would lose notes.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9018,
+      "title": "E-ABILITY offers 'or handle it' for IO, which can't be handled; and NoSuchTool.nothing has another code (E-UNKNOWN-NAME) than r.nothing (E-UNKNOWN-FIELD)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-9014, 28 Dec. The second needs whatever decides from E-UNKNOWN-NAME changed first.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9019,
+      "title": "The source scan names a file's last hits when it goes over its count, not the new ones: say expected 16, found 18",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Found by SW-9011's lane, 28 Dec; cost it 6 minutes.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
