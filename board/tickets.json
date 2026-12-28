@@ -1,5 +1,5 @@
 {
-  "next": 9036,
+  "next": 9037,
   "tickets": [
     {
       "id": 47,
@@ -96608,6 +96608,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Left by SW-8815, 28 Dec: the value passes through a function that takes any type, or the call is in a list literal at the end of a branch. Also: [n, H].length in a function without the ability is a type mismatch with no advice; SW-8815's note, or E-ABILITY, would help.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9036,
+      "title": "Which of thirty small hint, message and library tickets are still true, and how they group into lanes",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "For the night of 28 Dec 2026 (Matt: mix in work on hints with fixes and tidies). Paper lane; docs/reviews/SW-9036-small-tickets.md.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
