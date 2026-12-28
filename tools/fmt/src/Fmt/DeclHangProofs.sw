@@ -652,7 +652,7 @@ theorem openChoiceHangs ∀ (kinds: Text → Tok) (doc: Doc) (trails: Bool)
   )
 
 --| The value's document, for a value that is no `match`.
-def plainBody (value: Expr) (around: Around): Doc := bodyDoc value None around False
+def plainBody (value: Expr) (around: Around): Doc := bodyDoc value None around
 
 --| How a value's document hangs after a `:=` that trails a comment if `before`: below at 2 (its first token after
 --| its own-line comments, if it has any), and, when no comment waits and it has none, on the `:=`'s line, and so does
@@ -673,7 +673,7 @@ def BodyLays (kinds: Text → Tok) (value: Expr) (around: Around) (before: Bool)
 --| A value is no `match`, lambda or `calc`: `BodyHangs`' first two facts.
 def NoMatchOrLambda (value: Expr) (around: Around): Prop :=
   value.matchedParts { around | hoisted = True } = None
-    ∧ value.lambdaHug False { around | hoisted = True } (plainBody value around) = None
+    ∧ value.lambdaHug { around | hoisted = True } (plainBody value around) = None
 
 --| What `bodyAfter` asks of a value: that it is no `match`, lambda or `calc` (`withinPlainBody`), and `BodyLays`.
 def BodyHangs (kinds: Text → Tok) (value: Expr) (around: Around) (before: Bool): Prop :=
@@ -686,8 +686,8 @@ def BodyHangs (kinds: Text → Tok) (value: Expr) (around: Around) (before: Bool
 --| `plainChoiceHangs`), each from the `:=`'s line.
 theorem bodyAfterHangs ∀ (kinds: Text → Tok) (value: Expr) (assign: Word) (around: Around)
     (body: BodyHangs kinds value around assign.trails):
-    HangLays kinds (bodyAfter value assign around False).fst 0 (AfterTop assign.trails) Unbroken
-      ∧ HangLays kinds (bodyAfter value assign around False).snd 0 (AfterTop assign.trails) Unbroken :=
+    HangLays kinds (bodyAfter value assign around).fst 0 (AfterTop assign.trails) Unbroken
+      ∧ HangLays kinds (bodyAfter value assign around).snd 0 (AfterTop assign.trails) Unbroken :=
   let inside := { around | hoisted = True }
   let ((matched, lambda), ((trails, below), quietly)) := body
   let doc := plainBody value around
@@ -867,7 +867,7 @@ theorem defDocHangs ∀ (kinds: Text → Tok) (exportKeyword opaqueKeyword: Opti
     Doc.concat
       ([spaced (headDocs declStart [keywordWord, name]), colonWord.leaf colonAround 2]
         ++ (if colon.after.isSome then [Nest 4 (Doc.concat [HardLine, typeDoc])] else [Doc.text " ", Nest 4 typeDoc]))
-  let bodyDocs := bodyAfter value assignWord (declStart.next colonEq.after.isSome (4 + result.size)) False
+  let bodyDocs := bodyAfter value assignWord (declStart.next colonEq.after.isSome (4 + result.size))
   let lays: ∀ (breaks: Bool) => HangLays kinds
     (defFrom headerDoc breaks (assignWord.leaf assignAround (3 + result.size)) bodyDocs.fst bodyDocs.snd)
     0
@@ -934,11 +934,7 @@ theorem doc1Hangs ∀ (kinds: Text → Tok) (decl: Decl) (doc: Doc)
           rewrite <- Option.someInjective shows then
             defDocHangs kinds exportKeyword opaqueKeyword keyword name colon result decreasingClause unfoldingClause
                 colonEq value fixed facts
-                (withinPlainBody value
-                  { around | hoisted = True }
-                  False
-                  (plainBody value around)
-                  (Bool.andRight within))
+                (withinPlainBody value { around | hoisted = True } (plainBody value around) (Bool.andRight within))
         | _ => cases
 
 --| `printedHangs`: the text the rules print for a slice 1 declaration, at any width, lexes to leaves whose fold
@@ -967,9 +963,9 @@ theorem printedHangs ∀ (decl: Decl) (doc: Doc) (width: Nat)
 -- From `within1`.
 
 --| A slice 1 value is no `match`, lambda or `calc`: `NoMatchOrLambda`.
-theorem withinPlainBody ∀ (value: Expr) (inside: Around) (semi: Bool) (doc: Doc)
+theorem withinPlainBody ∀ (value: Expr) (inside: Around) (doc: Doc)
     (within: value.within1 = True):
-    value.matchedParts inside = None ∧ value.lambdaHug semi inside doc = None :=
+    value.matchedParts inside = None ∧ value.lambdaHug inside doc = None :=
   match value, within with
     | Atom _ _ | Paren _ _ _ | Tuple _ _ _ _ | ListOf _ _ _ _ | App _ _ | Infix _ _ _ _ | Prefix _ _, _ =>
       (byComputing, byComputing)

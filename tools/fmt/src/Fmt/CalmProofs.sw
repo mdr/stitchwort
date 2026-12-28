@@ -1379,18 +1379,11 @@ theorem matchedNone ∀ (value: Expr) (inside: Around) (within: value.within1 = 
     | Match _ _ _ _ => cases
     | _ => byComputing
 
-theorem lambdaHugNone ∀ (value: Expr) (semi: Bool) (inside: Around) (doc: Doc)
+theorem lambdaHugNone ∀ (value: Expr) (inside: Around) (doc: Doc)
     (within: value.within1 = True):
-    value.lambdaHug semi inside doc = None :=
+    value.lambdaHug inside doc = None :=
   match value with
     | Binding _ _ _ _ _ | Calc _ _ _ => cases
-    | _ => byComputing
-
-theorem valueElPlain ∀ (value: Expr) (around: Around) (semi: Bool)
-    (within: value.within1 = True):
-    valueEl value around semi = value.el around :=
-  match value with
-    | Binding _ _ _ _ _ => cases
     | _ => byComputing
 
 theorem opensCalm ∀ (value: Expr) (item: Bool)
@@ -1432,35 +1425,28 @@ theorem matchedCalm ∀ (value: Expr) (item: Bool) (inside: Around)
     | Match _ _ _ _ => cases
     | _ => byComputing
 
-theorem lambdaHugCalm ∀ (value: Expr) (item semi: Bool) (inside: Around) (doc: Doc)
+theorem lambdaHugCalm ∀ (value: Expr) (item: Bool) (inside: Around) (doc: Doc)
     (within: value.within1 = True):
-    (value.calm item).lambdaHug semi inside doc = None :=
+    (value.calm item).lambdaHug inside doc = None :=
   match value with
     | Binding _ _ _ _ _ | Calc _ _ _ => cases
     | _ => byComputing
 
-theorem valueElKept ∀ (value: Expr) (around: Around) (semi: Bool)
-    (good: value.good = True):
-    valueEl (value.calm around.item) around semi = valueEl value around semi :=
-  match value with
-    | Binding _ _ _ _ _ => cases
-    | _ => elCalm value around good
-
-theorem bodyAfterKept ∀ (value: Expr) (assign assign': Word) (around: Around) (semi: Bool)
+theorem bodyAfterKept ∀ (value: Expr) (assign assign': Word) (around: Around)
     (good: value.good = True)
     (sameTrails: assign'.trails = assign.trails):
-    bodyAfter (value.calm around.item) assign' around semi = bodyAfter value assign around semi :=
+    bodyAfter (value.calm around.item) assign' around = bodyAfter value assign around :=
   let within := goodWithin value good
   rewrite matchedCalm value around.item { around | hoisted = True } within,
       matchedNone value { around | hoisted = True } within,
-      valueElKept value around semi good,
+      elCalm value around good,
       sameTrails,
       notedCalm value around.item within,
       isBlockCalm value around.item within,
       callHugKept value { around | hoisted = True } good,
       opensCalm value around.item within,
-      lambdaHugCalm value around.item semi { around | hoisted = True } (valueEl value around semi) within,
-      lambdaHugNone value semi { around | hoisted = True } (valueEl value around semi) within
+      lambdaHugCalm value around.item { around | hoisted = True } (value.el around) within,
+      lambdaHugNone value { around | hoisted = True } (value.el around) within
 
 -- Declarations.
 
@@ -1508,7 +1494,7 @@ def plainDef (keyword: Comments) (name: Word) (colon: Comments) (result: Expr) (
       || colonWord.trails
       || (result.words.reverse.drop 1 |> .any Word.trails)
       || (value.layoutBody && (lastCode headWords).trails)
-  let body := bodyAfter value assign (start.next assign.trails (4 + result.size)) False
+  let body := bodyAfter value assign (start.next assign.trails (4 + result.size))
   defFrom headerDoc
     (headerDoc.forcesBreak || inside)
     (assign.leaf (start.next result.trails (3 + result.size)) (3 + result.size))
@@ -1632,13 +1618,10 @@ theorem plainDefKept ∀ (keyword: Comments) (name: Word) (colon: Comments) (res
       (Eq.cong (size => 4 + size) (sizeCalm False within))
   let bodyEq :=
     Eq.trans
-      (Eq.cong
-        (around => bodyAfter (value.calm False) (fixedWord ":=" (colonEq.kept False False)) around False)
-        aroundEq)
+      (Eq.cong (around => bodyAfter (value.calm False) (fixedWord ":=" (colonEq.kept False False)) around) aroundEq)
       (bodyAfterKept value assign
         (fixedWord ":=" (colonEq.kept False False))
         (start.next assign.trails (4 + result.size))
-        False
         valueGood
         byComputing)
   let assignEq: (fixedWord ":=" (colonEq.kept False False)).leaf
