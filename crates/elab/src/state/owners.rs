@@ -20,7 +20,7 @@
 //! (`Elaborator::time_of`). They are no part of the file, so its check cache
 //! entry depends on them and doesn't hold them.
 
-use std::collections::HashSet;
+use stitchwort_core::collections::HashSet;
 
 use super::table::Ids;
 

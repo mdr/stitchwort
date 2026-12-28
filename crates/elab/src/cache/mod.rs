@@ -5362,9 +5362,16 @@ impl Elaborator {
         }
         let outer = self.session.owners.enter(self.ids());
         self.unit_changed();
+        // An operation of its own, as `decode`: its steps aren't those of
+        // the declaration an entry loads for. Outside any operation they
+        // would be left in the budget, and `--timings` would add them to
+        // each declaration after (SW-8951).
+        let limits = self.options.limits.at_least_default_resources();
+        let saved = self.kernel.machine.budget.start(limits);
         for (owner, failing) in missing {
             self.make_time_of(owner, failing);
         }
+        self.kernel.machine.budget.restore(saved);
         self.session.owners.leave(self.ids(), outer);
         self.unit_changed();
         true

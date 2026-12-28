@@ -177,6 +177,9 @@ struct Run {
     /// ([`target_run`]) neither.
     by_name: String,
     made: Vec<String>,
+    /// The steps taken outside every operation, which `--timings` adds to
+    /// each declaration checked after them; of a target 0.
+    steps_outside: u64,
     stats: Stats,
     loaded: usize,
     /// What the session's journal did and holds at the end.
@@ -232,6 +235,12 @@ fn finish_run(mut session: Session, source: &Source) -> Run {
             .map(|_| ()),
         Source::Library => session.elab.load_all_libraries(),
     };
+    let steps_outside = {
+        let budget = &session.elab.ev().machine.budget;
+        let all = budget.total_work();
+        let _op = budget.operation(stitchwort_core::Limits::for_stack(STACK));
+        all - budget.total_work()
+    };
     let mut dump = canonical_dump(&session.elab);
     let diagnostics = match &result {
         Ok(()) => session.warnings.clone(),
@@ -248,6 +257,7 @@ fn finish_run(mut session: Session, source: &Source) -> Run {
         dump,
         by_name,
         made: made(&session),
+        steps_outside,
         stats: session.elab.check_cache_stats(),
         loaded: session.elab.loaded_library_files().len(),
         journal: session.elab.journal_stats(),
@@ -728,7 +738,8 @@ fn a_time_function_in_an_entry_is_not_made_twice() {
     let both = Source::File("both.sw".to_string(), BAG_AND_LIST_TIME.to_string());
     let dir = temp_dir("time-twice");
     let accepted = |run: &Run| run.dump.contains("accepted true\n");
-    assert!(accepted(&run(&both, false, None)), "checks without a cache");
+    let fresh = run(&both, false, None);
+    assert!(accepted(&fresh), "checks without a cache");
     let first = run(&one, false, Some(&dir));
     assert!(accepted(&first));
     let after = run(&both, false, Some(&dir));
@@ -748,6 +759,8 @@ fn a_time_function_in_an_entry_is_not_made_twice() {
             "{}",
             source.name()
         );
+        // Making it for an entry is an operation of its own (SW-8951).
+        assert_eq!(warm.steps_outside, fresh.steps_outside, "{}", source.name());
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -1879,6 +1892,7 @@ fn target_run(
         dump,
         by_name: String::new(),
         made: Vec::new(),
+        steps_outside: 0,
         stats: session.elab.check_cache_stats(),
         loaded: session.elab.loaded_library_files().len(),
         journal: session.elab.journal_stats(),
