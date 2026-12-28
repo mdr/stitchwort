@@ -441,6 +441,12 @@ Where the whole is refused so, it is elaborated again with the literal's parts
 as places of the whole (`Places::nested`), and `E` runs if one needs a value:
 `[[1], [E]]`, `[E] == xs`, `[E, n].sort` (SW-8795, SW-8797).
 
+So with a place that only a field is wanted of: `into (E) (v => v.take 1)`
+takes a computation as far as types say, and `v.take 1` would run it inside the
+lambda. Where `into` takes a function that may perform, that is accepted, and
+`E` stays as written. Where it takes a plain one, the whole is refused, and is
+elaborated again with `E` run where it is written (SW-8779).
+
 An argument that performs something itself is run as a whole before the call,
 whatever its parameter's type. The ends of its branches and blocks are then
 ends of a computation being run, and there a call runs, as at the end of any

@@ -68,7 +68,7 @@ pub(crate) use tables::Mark as TablesMark;
 pub(crate) use tables::{Instances, Tables};
 pub(crate) use tables::{Parts, Positions as TablesPositions, Writes as TablesWrites};
 pub(crate) use unit::Mark as UnitMark;
-pub(crate) use unit::Unit;
+pub(crate) use unit::{AutoArithmetic, Unit};
 
 use std::cell::{Cell, RefCell};
 

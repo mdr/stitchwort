@@ -1,0 +1,40 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-UNREACHABLE] Warning: this case can't happen
+    ╭─[ accept/match-in-a-written-out-records-field.sw:43:9 ]
+    │
+ 43 │         | False => arithmetic
+    │         ──────────┬──────────  
+    │                   ╰──────────── here `h` is `False = True`, which can't hold
+    │ 
+    │ Note: the arm can be deleted
+────╯
+[W-UNREACHABLE] Warning: this case can't happen
+    ╭─[ accept/match-in-a-written-out-records-field.sw:53:9 ]
+    │
+ 53 │         | False => arithmetic
+    │         ──────────┬──────────  
+    │                   ╰──────────── here `h` is `6 = 5`, which can't hold
+    │ 
+    │ Note: the arm can be deleted
+────╯
+[W-UNREACHABLE] Warning: this case can't happen
+    ╭─[ accept/match-in-a-written-out-records-field.sw:70:9 ]
+    │
+ 70 │         | False => arithmetic
+    │         ──────────┬──────────  
+    │                   ╰──────────── here `h` is `False = True`, which can't hold
+    │ 
+    │ Note: the arm can be deleted
+────╯
+[W-UNREACHABLE] Warning: this case can't happen
+    ╭─[ accept/match-in-a-written-out-records-field.sw:78:9 ]
+    │
+ 78 │         | False => arithmetic
+    │         ──────────┬──────────  
+    │                   ╰──────────── here `h` is `False = True`, which can't hold
+    │ 
+    │ Note: the arm can be deleted
+────╯

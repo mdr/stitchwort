@@ -50,6 +50,29 @@
 //! The last check of a body that ran out, above, makes no looks either: it isn't
 //! made a second time.
 //!
+//! # And without the fields a `match` took
+//!
+//! A `match` that finds its scrutinee only once the fields of written-out
+//! records are taken (`matching/fields.rs`, SW-8915) leaves its arms other
+//! goals and hypotheses than one that finds nothing, and what comes after it
+//! can fail for that. So this too is done only where the declaration can be
+//! checked again from its body, and it is given up first: the next check is
+//! what the declaration's first would be without it, looks and all its steps
+//! included, and may itself be made again without looks ([`Ways::fewer`]).
+//!
+//! Nothing learnt with fields taken answers in a check without. The arms known
+//! to fail ([`crate::known_arms`]) are forgotten where any attempt at a body
+//! starts, and what may be done changes only between attempts. The failed tries
+//! of a `cases` ([`crate::cases_failed`]) outlast an attempt, so they are
+//! forgotten here ([`Elaborator::forget_with_fields`]).
+//!
+//! The checks made only for messages ([`Elaborator::look_again`]) take no
+//! fields: nothing would check again without them, and a right branch could be
+//! blamed for a field taken in it. Where the check that failed took none, they
+//! do as it did in all it came to, so its errors and theirs are of one state.
+//! Where it took some, it was made again without, unless its error is one that
+//! no way avoids. Looks they make as that check did.
+//!
 //! Looks are made only where that can be done: in the body of a theorem that is
 //! in no group with others. The kernel refuses a group part by part, and what
 //! was admitted by then can't be taken back. And after the kernel's check more
@@ -80,8 +103,29 @@ pub(crate) struct Followed {
     again: Cell<bool>,
     /// Whether an early look inside calls proved a `cases` in this check.
     looked: Cell<bool>,
-    /// Whether early looks are made.
-    looks: Cell<bool>,
+    /// Whether a `match` kept what it found by taking fields.
+    took_fields: Cell<bool>,
+    /// What may be done in this check.
+    ways: Cell<Ways>,
+}
+
+/// What a body's check may do because the declaration can be checked again
+/// without it ([the module](self)).
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct Ways {
+    /// `cases` may look inside calls early.
+    looks: bool,
+    /// A `match` may look for its scrutinee with fields taken.
+    fields: bool,
+}
+
+impl Ways {
+    pub(crate) fn all_if(may_start_over: bool) -> Ways {
+        Ways {
+            looks: may_start_over,
+            fields: may_start_over,
+        }
+    }
 }
 
 impl Followed {
@@ -89,29 +133,59 @@ impl Followed {
         self.ran_out.borrow().is_empty()
             && !self.again.get()
             && !self.looked.get()
-            && !self.looks.get()
+            && !self.took_fields.get()
+            && self.ways.get() == Ways::default()
     }
 
-    /// A body's first check begins, with early looks or without.
-    fn begin(&self, looks: bool) {
+    /// A body's first check begins.
+    fn begin(&self, ways: Ways) {
         self.ran_out.borrow_mut().clear();
         self.looked.set(false);
-        self.looks.set(looks);
+        self.took_fields.set(false);
+        self.ways.set(ways);
     }
 
     /// The bodies are done.
     pub(crate) fn no_more_looks(&self) {
-        self.looks.set(false);
+        self.ways.take();
+    }
+
+    /// The ways of the next check, where this one failed: without the fields
+    /// taken if any were, else without looks.
+    pub(crate) fn fewer(&self) -> Ways {
+        Ways {
+            looks: self.ways.get().looks && self.took_fields.get(),
+            fields: false,
+        }
     }
 
     /// Whether `cases` may look inside calls early.
     pub(crate) fn may_look(&self) -> bool {
-        self.looks.get()
+        self.ways.get().looks
     }
 
-    /// Whether an early look inside calls proved a `cases` in this check.
-    pub(crate) fn looked(&self) -> bool {
-        self.looked.get()
+    /// Whether something was done in this check without which the declaration
+    /// is to be checked again if it fails.
+    pub(crate) fn may_start_over(&self) -> bool {
+        self.looked.get() || self.took_fields.get()
+    }
+
+    /// The retry that check is counted as.
+    pub(crate) fn site(&self) -> retries::Site {
+        match self.took_fields.get() {
+            true => retries::Site::NoFieldsTaken,
+            false => retries::Site::NoEarlyLooks,
+        }
+    }
+
+    /// Whether a `match` may look for its scrutinee with fields taken.
+    pub(crate) fn may_take_fields(&self) -> bool {
+        self.ways.get().fields
+    }
+
+    /// Notes that one did.
+    pub(crate) fn note_fields(&self) {
+        self.took_fields.set(true);
     }
 
     /// Notes that one did.
@@ -143,9 +217,8 @@ pub(crate) struct BodyBefore {
 }
 
 impl Elaborator {
-    /// `looks`: whether `cases` may look inside calls early in it.
-    pub(crate) fn before_body(&self, looks: bool) -> BodyBefore {
-        self.decl.cases_followed.begin(looks);
+    pub(crate) fn before_body(&self, ways: Ways) -> BodyBefore {
+        self.decl.cases_followed.begin(ways);
         self.decl.said_where.forget();
         self.decl.both_branches.forget();
         BodyBefore {
@@ -182,17 +255,17 @@ impl Elaborator {
         limits.work = limits.work.min((took / 4).max(LEAST));
         self.decl.cases_followed.again.set(true);
         // Nothing would start this check over if it failed after a look.
-        let looks = self.decl.cases_followed.looks.replace(false);
+        let ways = self.decl.cases_followed.ways.take();
         let site = retries::Site::CasesFollowed;
         let second = self.check_again(first, at_start, start, limits, site, attempt);
         self.decl.cases_followed.again.set(false);
-        self.decl.cases_followed.looks.set(looks);
+        self.decl.cases_followed.ways.set(ways);
         second
     }
 
     /// Whether the declaration, which failed with `first`, is to be checked
-    /// again from its body, without early looks inside calls: one proved a
-    /// `cases` in it ([the module](self)). If so, everything is as it was
+    /// again from its body, without early looks inside calls or without fields
+    /// taken: it used one ([the module](self)). If so, everything is as it was
     /// `at_start`, with the kernel at `start` and all the steps there were.
     pub(crate) fn starts_over(
         &mut self,
@@ -201,13 +274,14 @@ impl Elaborator {
         start: KernelMark,
     ) -> bool {
         // An error no other way avoids, and the goal of a `?`, which is one.
-        if !self.decl.cases_followed.looked.get()
+        if !self.decl.cases_followed.may_start_over()
             || first.is_certain()
             || !self.goals.borrow().pending.is_empty()
             || !self.kernel.machine.budget.start_over(at_start.work)
         {
             return false;
         }
+        self.forget_with_fields();
         crate::known_arms::leave_out_since(self, at_start.taken);
         // What it ran out of, for messages.
         drop(self.set_aside(&at_start.before));
@@ -216,6 +290,14 @@ impl Elaborator {
         self.forget_failed_run();
         (self.decl.local_helpers).clone_from(&at_start.local_helpers);
         true
+    }
+
+    /// Forgets the failed tries of `cases` if fields were taken in the check
+    /// that made them ([the module](self)).
+    fn forget_with_fields(&mut self) {
+        if self.decl.cases_followed.took_fields.get() {
+            self.decl.failed_cases.get_mut().forget_tries();
+        }
     }
 
     /// `attempt` once more from where things were before the first check of a
@@ -268,6 +350,13 @@ impl Elaborator {
         let mut limits = self.kernel.machine.budget.limits();
         limits.work = limits.work.min(most);
         let helpers = self.decl.local_helpers.clone();
+        self.forget_with_fields();
+        let ways = self.decl.cases_followed.ways.get();
+        let without = Ways {
+            fields: false,
+            ..ways
+        };
+        self.decl.cases_followed.ways.set(without);
         let aside = self.set_aside(before);
         self.forget_check(before);
         self.keep_nothing_since(start);
@@ -277,6 +366,7 @@ impl Elaborator {
         let saved = self.kernel.machine.budget.start_attempt(limits);
         let second = attempt(self);
         self.kernel.machine.budget.restore_attempt(saved);
+        self.decl.cases_followed.ways.set(ways);
         fired.outcome(&second);
         self.decl.local_helpers = helpers;
         let found = read(self, second);

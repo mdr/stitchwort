@@ -467,9 +467,7 @@ class RealInventory(unittest.TestCase):
 NOT_REACHED = {
     "stitchwort-bench::baseline": "check counts against the committed baseline, 145 s; run by `task bench`",
     "stitchwort-bench::repeat": "repeatability of the counts, 12 s; run by `task bench`",
-    "stitchwort-driver::fuzz_elab": "mutated-example fuzzing, 100 s; broad tier",
     "stitchwort-driver::soundness_fuzz": "soundness fuzzing, 95 s; broad tier",
-    "stitchwort-driver::search_at_aoc": "`search --at` over AoC goals, 250 s; broad tier",
 }
 
 

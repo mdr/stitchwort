@@ -240,17 +240,44 @@ pub(super) fn field_order_test(cx: &Ctx, lib: &Lib, l: &Value) -> Result<Option<
 /// more with that read, in the second check of a body or a statement
 /// ([`crate::further`]): the first only notes `at`. The second failure is the
 /// one reported, so its model is of numbers the facts about the values allow.
+///
+/// Where it met a long range ([`Lib::long_range_unread`]) there is a try at
+/// once too, in no more steps than the first took, or [`RECORDS_TRY`]'s. What
+/// `prove` proves without keeps its proof, as that is made first; and where
+/// this one fails its steps are apart, so that a `cases` around it has as many
+/// left as without it.
 pub(super) fn reading_further(
     cx: &mut Ctx,
     lib: &Lib,
     at: Span,
     prove: impl Fn(&mut Ctx) -> Result<Term>,
 ) -> Result<Term> {
-    let snapshot = crate::undo::Snapshot::take(cx);
+    let mut snapshot = crate::undo::Snapshot::take(cx);
+    let began = cx.g().machine.budget.total_work();
     let first = match prove(cx) {
         Err(e) if !crate::undo::fatal(&e) && lib.further.get() == Further::Met => e,
         settled => return settled,
     };
+    if lib.long_range_unread.get() {
+        let g = cx.g();
+        let budget = &g.machine.budget;
+        let before = budget.total_work();
+        let work = (before - began).max(RECORDS_TRY.work);
+        lib.further.set(Further::Read);
+        snapshot.restore(cx);
+        snapshot = crate::undo::Snapshot::take(cx);
+        let (tried, steps) =
+            budget.apart(|| within_try(cx, Limits { work, ..HINT_TRY }, |cx| prove(cx)));
+        match tried {
+            Some(Ok(proof)) => {
+                budget.take_in(steps)?;
+                return Ok(proof);
+            }
+            Some(Err(e)) if crate::undo::fatal(&e) => return Err(e),
+            _ => crate::known_arms::leave_out(cx.e, before),
+        }
+        lib.further.set(Further::Met);
+    }
     let total = crate::known_arms::steps(cx.e);
     let Some(work) = (cx.e.decl.further).allowed(at, total, HINT_TRY.work) else {
         return Err(first);

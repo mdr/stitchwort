@@ -5679,8 +5679,10 @@ impl Elaborator {
         self.begin_proof_time(members);
         let mut bodies: Vec<(DefId, Term)> = Vec::new();
         let mut helpers: Vec<(DefId, Term)> = Vec::new();
-        // Whether `cases` may look inside calls early (`cases_followed.rs`).
-        let mut looks = matches!(members, [(_, Decl::Signature { theorem: true, .. }, _)]);
+        // What may be done that the body is checked again without if it fails
+        // (`cases_followed.rs`).
+        let may_start_over = matches!(members, [(_, Decl::Signature { theorem: true, .. }, _)]);
+        let mut ways = cases_followed::Ways::all_if(may_start_over);
         // The check of a body that is made again without.
         let mut started_over = None;
         // What the kernel said of the group, if that was before its turn below.
@@ -5713,7 +5715,7 @@ impl Elaborator {
             self.caches.cost_wanted.borrow_mut().clear();
             let mut start = self.kernel.mark();
             self.keep_declared();
-            let before = self.before_body(looks);
+            let before = self.before_body(ways);
             let mut checked =
                 self.in_body_of(*id, &ids, |e| e.lifted_body(*id, def_name, equations));
             // A body that failed at a `M.cost` whose time functions aren't
@@ -5739,8 +5741,9 @@ impl Elaborator {
             if let Err(first) = &checked
                 && self.starts_over(first, &before, start.clone())
             {
-                started_over = Some(retries::fire(retries::Site::NoEarlyLooks, None, first));
-                looks = false;
+                let site = self.decl.cases_followed.site();
+                started_over = Some(retries::fire(site, None, first));
+                ways = self.decl.cases_followed.fewer();
                 index = 0;
                 continue;
             }
@@ -5823,8 +5826,9 @@ impl Elaborator {
             if let Err(first) = &checked
                 && self.starts_over(first, &before, start.clone())
             {
-                started_over = Some(retries::fire(retries::Site::NoEarlyLooks, None, first));
-                looks = false;
+                let site = self.decl.cases_followed.site();
+                started_over = Some(retries::fire(site, None, first));
+                ways = self.decl.cases_followed.fewer();
                 index = 0;
                 continue;
             }
@@ -5849,7 +5853,7 @@ impl Elaborator {
             }
             match checked {
                 Ok((body, joined)) => {
-                    if self.decl.cases_followed.looked() {
+                    if self.decl.cases_followed.may_start_over() {
                         let group: Vec<_> = std::iter::once((*id, body.clone()))
                             .chain(joined.iter().cloned())
                             .collect();
@@ -5857,9 +5861,9 @@ impl Elaborator {
                         match kernel::define_group_or_leave(kernel, tables, &group) {
                             Ok(()) => settled = Some(Ok(())),
                             Err(d) if self.starts_over(&d, &before, start) => {
-                                let site = retries::Site::NoEarlyLooks;
+                                let site = self.decl.cases_followed.site();
                                 started_over = Some(retries::fire(site, None, &d));
-                                looks = false;
+                                ways = self.decl.cases_followed.fewer();
                                 index = 0;
                                 continue;
                             }

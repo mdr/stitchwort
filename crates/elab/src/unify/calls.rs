@@ -417,11 +417,17 @@ fn matched_on(g: &Unifier<'_>, v: &Value) -> Option<Value> {
     let Value::Neutral(Head::Def(id), spine) = v else {
         return None;
     };
-    let arity = g.def(*id).arity();
-    if spine.len() != arity || g.env.builtins().native(*id).is_some() {
+    matched_in(g, *id, spine)
+}
+
+/// The argument that definition `id`'s case tree matches on first, of those in
+/// `spine`, as [`matched_on`] says.
+fn matched_in(g: &Unifier<'_>, id: DefId, spine: &Spine) -> Option<Value> {
+    let arity = g.def(id).arity();
+    if spine.len() != arity || g.env.builtins().native(id).is_some() {
         return None;
     }
-    let tree = Term::peel_lams_rc(body_seen(g, *id)?, arity);
+    let tree = Term::peel_lams_rc(body_seen(g, id)?, arity);
     let (Term::Case(ix, ..) | Term::NumCase(ix, ..)) = &*tree else {
         return None;
     };
@@ -445,10 +451,60 @@ pub(super) fn afresh(g: &Unifier<'_>, level: usize, v: &Value) -> Result<Value> 
 /// stays stuck, though it reads back with the solution in: `pick ?b 5`,
 /// with `?b` solved with `True` after `pick ?b` was applied to `5` (or `x
 /// + y` through an `Add` dictionary solved late), prints as what it should
-/// compute to, yet doesn't unify with it. [`afresh`] lets it compute.
+/// compute to, yet doesn't unify with it. [`afresh`] lets it compute. Or
+/// whether `v` waits for such a call further down ([`waits_on_stale`]).
 pub(super) fn stale(g: &Unifier<'_>, v: &Value) -> Result<bool> {
-    stale_within(g, v, BLOCKED_DEPTH)
+    Ok(stale_within(g, v, BLOCKED_DEPTH)? || waits_on_stale(g, v)?)
 }
+
+/// Whether what `v` is stuck on in the end is a native's call on an unknown
+/// that has been solved since: `first (keep (f (3 ≤ ?x)))` once `?x` is
+/// solved. A call of a function unfolds again by itself once anything is
+/// solved (`Kept::stuck_at` in the kernel's `value.rs`), but a native's on an
+/// unknown was never a [`Value::Call`], which has an unfolding: it stays stuck
+/// in the argument, and so does all that waits for it (SW-8777).
+///
+/// As [`waits_for_unknown`], this follows only the argument each call is
+/// stuck on, or for a native the first that is itself such a call. It
+/// follows the calls as they are written, and computes nothing.
+fn waits_on_stale(g: &Unifier<'_>, v: &Value) -> Result<bool> {
+    let mut at = force(g, v.clone())?;
+    for _ in 0..STALE_DEPTH {
+        let (Value::Neutral(Head::Def(id), spine) | Value::Call(id, spine, _)) = &at else {
+            return Ok(false);
+        };
+        let next = if g.env.builtins().native(*id).is_some() {
+            let args = spine.iter().filter_map(|elim| match elim {
+                Elim::App(Value::NatAdd(_, base), _) => Some(&**base),
+                Elim::App(arg, _) => Some(arg),
+                _ => None,
+            });
+            let mut waits = None;
+            for arg in args {
+                match arg {
+                    Value::Neutral(Head::Meta(m), _) if g.meta_solution(*m).is_some() => {
+                        return Ok(true);
+                    }
+                    Value::Neutral(Head::Def(_), _) if waits.is_none() => waits = Some(arg.clone()),
+                    _ => {}
+                }
+            }
+            waits
+        } else {
+            matched_in(g, *id, spine)
+        };
+        let Some(next) = next else {
+            return Ok(false);
+        };
+        at = next;
+    }
+    Ok(false)
+}
+
+/// How many calls down [`waits_on_stale`] looks. Every pair that differs is
+/// looked at, so a chain of thousands compared level by level mustn't be
+/// walked to its end at each.
+const STALE_DEPTH: usize = 64;
 
 pub(super) fn stale_within(g: &Unifier<'_>, v: &Value, depth: usize) -> Result<bool> {
     let Value::Neutral(Head::Def(_), spine) = force(g, v.clone())? else {

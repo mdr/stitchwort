@@ -3,7 +3,7 @@
 //! docs/proposals/error-retry-cost.md).
 //!
 //! A retry is elaborating something again, after it failed or, for the
-//! last, came out in a form to improve. Thirty-two sites do:
+//! last, came out in a form to improve. Thirty-four sites do:
 //!
 //! | [`Site`] | The second attempt |
 //! |---|---|
@@ -35,6 +35,7 @@
 //! | `holes_by_arguments` | a call with an argument written `_`, each later argument compared with its parameter's type by the arguments of the two calls (`check::holes_by_arguments`, SW-8621) |
 //! | `cases_followed` | the whole body, once it has failed for good because a `cases` ran out, with each that did following the program from the start (`cases_followed.rs`, SW-8771) |
 //! | `no_early_looks` | a theorem from its body, once it has failed after an early look inside calls proved a `cases`, without such looks (`cases_followed.rs`, SW-8870) |
+//! | `no_fields_taken` | a theorem from its body, once it has failed after a `match` found its scrutinee by taking the fields of written-out records, without that search (`cases_followed.rs`, `matching/fields.rs`, SW-8915) |
 //! | `loop_moved` | a law that failed against a goal waiting for a loop moved whole into a larger row, against the goal with the move inside the loop (`moved_loop.rs`, SW-8873) |
 //! | `said_where` | the body as far as a `match` that the error is in an arm of, once it has failed for good, to say what the goal asks there; it always "fails" (`said_where.rs`, SW-8872) |
 //! | `both_branches` | the body, once it has failed for good in a branch of an `if`, for the mistakes in the other branch (`both_branches.rs`, SW-8899) |
@@ -58,6 +59,21 @@
 //! error is what the user is told, with a note that the check isn't finished
 //! (SW-8807): [`Fired::finish`], [`ran_out_after`] and [`report_first`].
 //! [`Site::first_is_the_programs`] says for which sites.
+//!
+//! **How many whole checks** a failing body can cost: at most six, in this
+//! order. The first three are only for a theorem in no group with others, each
+//! has all its steps, and each may be two (`CheckedFurther`):
+//! 1. with fields taken and early looks;
+//! 2. without fields, if 1 took one (`NoFieldsTaken`);
+//! 3. without looks either, if the last one made one (`NoEarlyLooks`);
+//! 4. following the program, if all its errors are that a `cases` ran out
+//!    (`CasesFollowed`): a quarter of the steps the last took;
+//! 5. for what a goal asks, for the message (`SaidWhere`): a quarter too;
+//! 6. for the other branches of `if`s, for the message (`BothBranches`): as
+//!    many as it took.
+//!
+//! Any other body has one check in place of 1 to 3. The retries inside a body
+//! are inside each of these.
 
 use std::cell::{Cell, RefCell};
 use std::sync::{Mutex, OnceLock};
@@ -101,12 +117,13 @@ pub(crate) enum Site {
     HolesByArguments,
     CasesFollowed,
     NoEarlyLooks,
+    NoFieldsTaken,
     LoopMoved,
     SaidWhere,
     BothBranches,
 }
 
-const N: usize = 33;
+const N: usize = 34;
 
 const NAMES: [&str; N] = [
     "pure_first",
@@ -139,6 +156,7 @@ const NAMES: [&str; N] = [
     "holes_by_arguments",
     "cases_followed",
     "no_early_looks",
+    "no_fields_taken",
     "loop_moved",
     "said_where",
     "both_branches",
@@ -238,6 +256,7 @@ impl Site {
             | Site::HolesByArguments
             | Site::CasesFollowed
             | Site::NoEarlyLooks
+            | Site::NoFieldsTaken
             | Site::LoopMoved
             | Site::SaidWhere
             | Site::BothBranches => true,

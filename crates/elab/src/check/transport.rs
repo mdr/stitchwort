@@ -832,6 +832,15 @@ pub(super) fn match_equation_note(cx: &Ctx, a: &NoteSide, b: &NoteSide) -> Optio
                 ));
             };
             let name = &cx.names[*eq];
+            if **name == *crate::matching::TESTED {
+                let (shown, to) = match forward {
+                    true => ("proves it", "h"),
+                    false => ("proves it the other way round", "Eq.flipped h"),
+                };
+                return Some(format!(
+                    "the `match`'s equation {shown}: name it, `match h: … with`, and pass `{to}`"
+                ));
+            }
             Some(match forward {
                 true => format!("the `match`'s equation `{name}` proves it: pass `{name}`"),
                 false => format!(
@@ -870,10 +879,21 @@ pub(super) fn match_equation_in_side_note(cx: &Ctx, sides: &[NoteSide; 2]) -> Op
             }
             let (name, ty) = (&cx.names[eq], cx.show(&cx.types[eq]));
             let shown = pretty::term_for_message_in(&g, cx.e, &cx.shown_names(false), &needle);
+            // The compiler's own name for the equation of an unnamed `match`.
+            let (equation, uses) = match **name == *crate::matching::TESTED {
+                true => (
+                    format!("its equation says what it is in this branch (`{ty}`)"),
+                    "so name the equation, `match h: … with`, and use it, `rewrite h then …`"
+                        .to_string(),
+                ),
+                false => (
+                    format!("its equation `{name}: {ty}` says what it is in this branch"),
+                    format!("and `rewrite {name} then …` uses it"),
+                ),
+            };
             Some(format!(
                 "a side still holds the `match`'s scrutinee after computing (as `{shown}`), \
-                 which the `match` didn't replace: its equation `{name}: {ty}` says what it is \
-                 in this branch, and `rewrite {name} then …` uses it"
+                 which the `match` didn't replace: {equation}, {uses}"
             ))
         })
 }

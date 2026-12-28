@@ -283,7 +283,7 @@ impl Elaborator {
         self.unit_changed();
         self.unit.namespace_root = String::new();
         self.unit.module_path = "Std".into();
-        self.unit.omega_for_auto = false;
+        self.unit.omega_for_auto = Default::default();
         let hit = Hit {
             exact: true,
             recheck,

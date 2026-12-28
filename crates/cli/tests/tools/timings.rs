@@ -362,3 +362,37 @@ fn check_timings_lists_equations_as_their_own_row() {
     assert!(stderr.lines().any(|l| l.starts_with("A.f ")), "{stderr}");
     assert!(!stderr.contains("(equations)"), "{stderr}");
 }
+
+/// SW-8917: the steps taken aside (`Budget::aside`) have a table of their
+/// own, with only the declarations that took some, and are part of the
+/// `steps` column still. A type's derived instances look at their goals
+/// aside; a sum of two numbers has nothing to look at.
+#[test]
+fn check_timings_tells_the_steps_taken_aside() {
+    let path = source_file(
+        "aside.sw",
+        "type Refusal = | NoToken | UnknownToken (token: Nat)\n\n\
+         def double (n: Nat): Nat := n + n\n",
+    );
+    let (rows, _) = declaration_rows(&path, "decls");
+    let steps = |name: &str| rows.iter().find(|r| r.name == name).unwrap().steps;
+    let out = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+        .args(["check", "--no-cache", "--timings=all"])
+        .arg(&path)
+        .output()
+        .expect("run stitchwort");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    let table: Vec<Vec<&str>> = stderr
+        .lines()
+        .skip_while(|l| !l.starts_with("steps aside "))
+        .take_while(|l| !l.is_empty())
+        .map(|l| l.split_whitespace().collect())
+        .collect();
+    assert_eq!(table[0], ["steps", "aside", "aside", "the", "rest"]);
+    let refusal = table.iter().find(|r| r[0] == "Refusal").expect("Refusal");
+    let [aside, rest] = [1, 2].map(|i| refusal[i].parse::<u64>().unwrap());
+    assert!(aside > 0);
+    assert_eq!(aside + rest, steps("Refusal"));
+    assert!(steps("double") > 0);
+    assert!(!table.iter().any(|r| r[0] == "double"), "{table:?}");
+}

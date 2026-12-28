@@ -8300,6 +8300,12 @@ impl Places {
 /// literal needs a value there: `[[1], [f x]]`, `[f x] == xs`. Not at once,
 /// since one that is accepted as written may have such a place: in
 /// `[f x, n].length` the first item says that the items are computations.
+///
+/// So with a place of which only a field is wanted: `into (f x) (v => v.take
+/// 1)`, whose `v` could be the computation, run where its field is wanted, if
+/// the parameter took a function that performs. It takes a plain one, so the
+/// whole is refused, and is elaborated again with `f x` run before the call
+/// (SW-8779).
 fn in_places<T>(cx: &mut Ctx, whole: impl Fn(&mut Ctx, &mut Places) -> Result<T>) -> Result<T> {
     // Nothing is taken to perform by a call that can't be judged, so there is
     // nothing to ask.
@@ -8346,7 +8352,8 @@ fn in_places<T>(cx: &mut Ctx, whole: impl Fn(&mut Ctx, &mut Places) -> Result<T>
 /// `whole` with its places asked and then filled, for [`in_places`], which
 /// says what `nested` is. `None` if it is `nested` and no place needs a
 /// value. `held` is set if a literal was left as written with a computation
-/// in it, and what came of the whole may be due to that.
+/// in it, or a computation of which a field is wanted, and what came of the
+/// whole may be due to that.
 fn asked<T>(
     cx: &mut Ctx,
     whole: &impl Fn(&mut Ctx, &mut Places) -> Result<T>,
@@ -8373,10 +8380,17 @@ fn asked<T>(
         needs_value.push(
             found.is_ok()
                 && match force(&cx.g(), ty.clone())? {
-                    Value::Neutral(Head::Meta(m), _) => waits_for_value(cx, queued, |ty| {
-                        let ty = force(&cx.g(), ty.clone())?;
-                        Ok(matches!(ty, Value::Neutral(Head::Meta(n), _) if n == m))
-                    })?,
+                    Value::Neutral(Head::Meta(m), _) => {
+                        let same = |ty: &Value| {
+                            let ty = force(&cx.g(), ty.clone())?;
+                            Ok(matches!(ty, Value::Neutral(Head::Meta(n), _) if n == m))
+                        };
+                        waits_for_value(cx, queued, same)? || {
+                            let field = crate::queue::dot_call_waits_for(cx, queued, same)?;
+                            *held |= field;
+                            nested && field
+                        }
+                    }
                     _ => !is_comp_type(cx, &ty)?,
                 },
         );
