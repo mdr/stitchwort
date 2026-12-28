@@ -1,5 +1,5 @@
 {
-  "next": 8996,
+  "next": 8998,
   "tickets": [
     {
       "id": 47,
@@ -70445,7 +70445,7 @@
     {
       "id": 7543,
       "title": "On Linux, nohup stitchwort check (and lint, and run --js) would probably stop when the terminal closes: use interrupt::heeded_signals there too",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -72356,7 +72356,7 @@
     {
       "id": 7664,
       "title": "stitchwort run --js leaves node running when stitchwort itself is killed",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -95752,7 +95752,7 @@
     {
       "id": 8989,
       "title": "Bytes that are too long, and by reading Array.replicate, still end with 'more evaluation steps than allowed'; StitchwortResourceError in exported JavaScript carries the engine's own text",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95760,7 +95760,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Left by SW-5110, 28 Dec; ResourceError::TextTooLong is the pattern.",
+      "body": "Left by SW-5110, 28 Dec; ResourceError::TextTooLong is the pattern.\n\n89f2bdab5b, waiting to be checked, reviewed: Bytes and Array.replicate name the length, in the interpreter and native code alike.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -95768,7 +95768,7 @@
     {
       "id": 8990,
       "title": "With run --js, joining 1,000 texts of 5 million characters builds the parts until memory runs out, where native code refuses at once; JavaScript's own limit on a text (about 536 million units) is well below native's",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -95784,7 +95784,7 @@
     {
       "id": 8991,
       "title": "Two more messages: E-PARTIAL shows a made-up name (passes.recur is Partial), and a local def that calls its owner, with byComputing inside the owner, gets a bare E-REFL without a reason",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95792,7 +95792,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-5117 and SW-8988, 28 Dec; for the second, SW-5117's wording fits.",
+      "body": "Found by SW-5117 and SW-8988, 28 Dec; for the second, SW-5117's wording fits.\n\n72c1064d30, waiting to be checked, reviewed.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -95800,7 +95800,7 @@
     {
       "id": 8992,
       "title": "With an ability mistake inside nested catches, the error underlines the whole outermost lambda, not the call at fault",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95808,7 +95808,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-7643 on Overmind, 28 Dec; the same before its change.",
+      "body": "Found by SW-7643 on Overmind, 28 Dec; the same before its change.\n\nae0a51529b, waiting to be checked, reviewed: the label is on the innermost call that performs the ability. Model result (with 8991, 8989): Opus on Overmind, worked, 65 min (est. 60).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -95857,6 +95857,38 @@
       ],
       "epic": "diagnostics",
       "body": "Found by SW-8987, 28 Dec: the whole group is marked as failed, so 'needs' names links that were only guesses.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8996,
+      "title": "The note that a local definition is defined together with its owner is found by matching the message's text (local::unfinished); a side like n + f 0 gets no note",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found on Overmind reading SW-8991, 28 Dec.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8997,
+      "title": "StitchwortResourceError in exported JavaScript carries the engine's own text, where the interpreter and native code name the length",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Left by SW-8989, 28 Dec. It is in the generated prelude, so changing it moves many extraction snapshots.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
