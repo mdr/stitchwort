@@ -1,0 +1,30 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REWRITE-NOTHING] Error: `rewrite` found no `2` in the goal
+   ╭─[ reject/rewrite-nothing-before-goal.sw:6:64 ]
+   │
+ 6 │ theorem rest ∀ (n m: Nat) (h: 2 = 3): n + m = m + n := rewrite h then ?
+   │                                                                ┬  
+   │                                                                ╰── looking for `2`
+   │ 
+   │ Note 1: goal: `n + m = m + n`
+   │ 
+   │ Note 2: occurrences are looked for by their outer function and compared by computing; one that uses a variable bound inside a function argument is rewritten through the congruence lemma of the call the function is passed to
+   │ 
+   │ Note 3: to replace the right side by the left, write `rewrite <- …`
+───╯
+[E-REWRITE-NOTHING] Error: `rewrite` found no `2` in the goal
+   ╭─[ reject/rewrite-nothing-before-goal.sw:8:66 ]
+   │
+ 8 │ theorem inside ∀ (n m: Nat) (h: 2 = 3): n + m = m + n := rewrite h then Eq.trans (Nat.addComm n m) ?
+   │                                                                  ┬  
+   │                                                                  ╰── looking for `2`
+   │ 
+   │ Note 1: goal: `n + m = m + n`
+   │ 
+   │ Note 2: (see the note above: "occurrences are looked for…")
+   │ 
+   │ Note 3: (see the note above: "to replace the right…")
+───╯

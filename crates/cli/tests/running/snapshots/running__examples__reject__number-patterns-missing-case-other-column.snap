@@ -9,7 +9,7 @@ expression: output
    ┆ ┆   
  7 │ ├─▶   | None, _ => 3
    │ │                      
-   │ ╰────────────────────── missing case: no arm matches numbers other than 0 and 1, such as 2, in the case `Some _, _`
+   │ ╰────────────────────── an arm is missing here
    │     
    │     Note: add an arm with a variable or `_` in that position
 ───╯

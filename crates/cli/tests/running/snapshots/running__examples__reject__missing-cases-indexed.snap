@@ -2,13 +2,11 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-NONEXHAUSTIVE] Error: missing cases: no arm matches 2 patterns
-| Add _ _ => ?
-| If _ _ _ => ?
+[E-NONEXHAUSTIVE] Error: missing cases: no arm matches `Add _ _` or `If _ _ _`
     ╭─[ reject/missing-cases-indexed.sw:15:3 ]
     │
  15 │   | IntE n => n
     │   ──────┬──────  
-    │         ╰──────── missing cases: no arm matches 2 patterns
+    │         ╰──────── arms are missing here
 ────╯
 try: add `| Add x y => ?`, `| If c t e => ?`

@@ -8,7 +8,7 @@ expression: output
  10 │ ╭─▶   | Dot { .. }               => "dot"
  11 │ ├─▶   | Circle { start = 0, .. } => "at zero"
     │ │                                               
-    │ ╰─────────────────────────────────────────────── missing case: no arm matches numbers other than 0, such as 1, in the case `Circle _ _ _`
+    │ ╰─────────────────────────────────────────────── an arm is missing here
     │     
     │     Note: add an arm with a variable or `_` in that position
 ────╯

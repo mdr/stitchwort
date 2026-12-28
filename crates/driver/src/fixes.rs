@@ -85,7 +85,7 @@ impl Fix {
                 .filter(|l| l.trim().starts_with('|'))
                 .map(|l| format!("`{}`", l.trim()))
                 .collect();
-            if (1..=3).contains(&arms.len()) {
+            if (1..=MissingCases::NAMED).contains(&arms.len()) {
                 // Other edits than the one adding arms are brackets, or the
                 // line breaks of a `match` that was on one line.
                 let brackets = if self.edits.iter().any(|e| e.new_text.trim() == "(") {

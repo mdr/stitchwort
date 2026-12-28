@@ -2,14 +2,13 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-NONEXHAUSTIVE] Error: missing case: no alternative of this `match` matches `None, _`
-| None, _ => ?
+[E-NONEXHAUSTIVE] Error: missing case: no arm of this `match` matches `None, _`
     ╭─[ reject/match-two-decisions-at-once.sw:30:81 ]
     │
  30 │ ╭─▶ theorem atOnce ∀ (a b total: Nat) (got: sum a b = Some total): 0 < total + 1 := match small b, half a with
  31 │ ├─▶   | Some y, Some x => arithmetic
     │ │                                      
-    │ ╰────────────────────────────────────── missing case: no alternative of this `match` matches `None, _`
+    │ ╰────────────────────────────────────── an arm is missing here
     │
     ├─[ reject/match-two-decisions-at-once.sw:30:81 ]
     │
@@ -32,14 +31,12 @@ expression: output
     │ 
     │ Note 3: a `match` on several expressions looks for all of them before deciding any, and this one found `half a`. If `small b` only appears once `half a` is decided (the program tests it in an arm of its `match` or `let … else` on `half a`), nest the two: `match` on `half a` alone, and on `small b` inside its arm. Or leave the splitting to `cases`, which takes the decisions in the program's order
 ────╯
-[E-NONEXHAUSTIVE] Error: missing cases: no alternative of this `match` matches 2 patterns
-| None, _ => ?
-| Some _, None => ?
+[E-NONEXHAUSTIVE] Error: missing cases: no arm of this `match` matches `None, _` or `Some _, None`
     ╭─[ reject/match-two-decisions-at-once.sw:35:73 ]
     │
  35 │ ╭─▶ theorem allFound ∀ (a b: Nat): (half a, small b) = (half a, small b) := match half a, small b with
  36 │ ├─▶   | Some x, Some y => byComputing
     │ │                                       
-    │ ╰─────────────────────────────────────── missing cases: no alternative of this `match` matches 2 patterns
+    │ ╰─────────────────────────────────────── arms are missing here
 ────╯
 try: add `| None, z => ?`, `| Some value, None => ?`

@@ -118,6 +118,23 @@ pub(crate) fn unknown_equation(cx: &Ctx, name: &ast::Name) -> Option<Diagnostic>
     )
 }
 
+/// `d`, the error of [`unknown_equation`] for `owner.field`, where the type of
+/// the definition `owner` has a method `method` of that name: that is what was
+/// meant, so the note is about it and not the equations.
+pub(crate) fn method_not_equation(
+    mut d: Diagnostic,
+    owner: &ast::Name,
+    field: &str,
+    method: &str,
+) -> Diagnostic {
+    d.notes.clear();
+    d.with_note(format!(
+        "after a definition's name, `.{field}` is read as an equation of the definition, not as \
+         the method `{method}`: call it by its full name, `{method}`, and give it `{}`",
+        owner.text
+    ))
+}
+
 /// The name of the generated equation a `rewrite` rule's proof starts with:
 /// `f.eq2` (written as one name, or `f` and a field), applied or not.
 pub(crate) fn rule_equation(proof: &Expr) -> Option<String> {

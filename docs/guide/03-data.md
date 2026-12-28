@@ -73,13 +73,12 @@ def Shape.area: Shape → Nat
 <!-- output: check errors/missing-case.sw -->
 ```text
 [E-NONEXHAUSTIVE] Error: missing case: no arm matches `Dot`
-| Dot => ?
    ╭─[ errors/missing-case.sw:4:3 ]
    │
  4 │ ╭─▶   | Circle radius => 3 * radius * radius
  5 │ ├─▶   | Rect width height => width * height
    │ │
-   │ ╰───────────────────────────────────────────── missing case: no arm matches `Dot`
+   │ ╰───────────────────────────────────────────── an arm is missing here
 ───╯
 try: add `| Dot => ?`
 1 error: in `Shape.area`
@@ -412,7 +411,7 @@ def keyword: Text → Nat
  2 │ ╭─▶   | "def" => 1
  3 │ ├─▶   | "theorem" => 2
    │ │
-   │ ╰──────────────────────── missing case: no arm matches texts other than "def" and "theorem"
+   │ ╰──────────────────────── an arm is missing here
    │
    │     Note: text patterns can't list every text: add an arm with a variable or `_` in that position, such as a last arm `| _ => …`
 ───╯
@@ -486,7 +485,6 @@ def grade: Nat → Text
 <!-- output: check errors/guard-missing-case.sw -->
 ```text
 [E-NONEXHAUSTIVE] Error: missing case: no arm matches `_`
-| _ => ?
    ╭─[ errors/guard-missing-case.sw:2:3 ]
    │
  2 │ ╭─▶   | score if score >= 90 => "distinction"
@@ -494,7 +492,7 @@ def grade: Nat → Text
    │ │             ──────┬──────
    │ │                   ╰─────────────────── this arm has a condition, so it covers nothing
    │ │
-   │ ╰─────────────────────────────────────── missing case: no arm matches `_`
+   │ ╰─────────────────────────────────────── an arm is missing here
    │
    │     Note: an arm with `if` covers no case for sure: add an arm without `if` for these values
 ───╯

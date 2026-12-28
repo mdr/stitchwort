@@ -5398,6 +5398,18 @@ impl Elaborator {
             item.span,
             format!("`{}` has no `{}`", display(namespace), item.text),
         );
+        // `import Std.Key (Key)`: the namespace is the item's own.
+        if short(namespace) == item.text
+            && let Some(parent) = parent(namespace)
+            && self.scope.get(namespace).is_some()
+        {
+            return d.with_note(format!(
+                "`{}` itself is declared in `{parent}`: write `import {parent} ({1})`, which \
+                 brings every name that starts `{1}.` too",
+                display(namespace),
+                item.text
+            ));
+        }
         let prefix = format!("{namespace}.");
         let mut near: Vec<&str> = self
             .scope

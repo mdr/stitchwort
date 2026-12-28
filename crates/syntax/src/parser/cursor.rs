@@ -470,9 +470,47 @@ impl<'t> Parser<'t> {
     pub(super) fn expect(&mut self, tok: Tok, what: &str) -> Result<&'t Token> {
         if self.peek() == Some(&tok) {
             Ok(self.bump())
+        } else if matches!(tok, Tok::RParen | Tok::RBracket | Tok::RBrace) {
+            Err(self.unexpected_in_bracket(what).into())
         } else {
             Err(self.unexpected(what).into())
         }
+    }
+
+    /// The span of the innermost bracket opened before the next token that
+    /// nothing in the declaration closes, with its text.
+    #[cold]
+    #[inline(never)]
+    fn unclosed_bracket(&self) -> Option<(Span, &'static str)> {
+        let before = self.pos.min(self.tokens.len());
+        (0..before).rev().find_map(|i| {
+            let open = match self.tokens[i].tok {
+                Tok::LParen => "(",
+                Tok::LBracket => "[",
+                Tok::LBrace => "{",
+                _ => return None,
+            };
+            (self.matching[i] == NO_PARTNER).then_some((self.tokens[i].span, open))
+        })
+    }
+
+    /// `error`, found inside a bracket, with a label at the innermost one
+    /// left open, if any.
+    #[cold]
+    #[inline(never)]
+    pub(super) fn with_unclosed_bracket(&self, error: Diagnostic) -> Diagnostic {
+        match self.unclosed_bracket() {
+            Some((at, open)) => error.with_label(at, format!("this `{open}` is still open")),
+            None => error,
+        }
+    }
+
+    /// [`Self::unexpected`] where a closing bracket was wanted.
+    #[cold]
+    #[inline(never)]
+    pub(super) fn unexpected_in_bracket(&self, expected: &str) -> Diagnostic {
+        let error = self.unexpected_token(expected);
+        self.with_unclosed_bracket(error)
     }
 
     /// The column of the first token on the line that token `i` is on.
@@ -631,12 +669,33 @@ impl<'t> Parser<'t> {
         }
     }
 
+    /// The error where `expected` was wanted and something else is next.
+    /// Where nothing is (the declaration, the statement or the step ends
+    /// here), an open bracket is the likely cause, so it gets a label.
     pub(super) fn unexpected(&self, expected: &str) -> Diagnostic {
+        let error = self.unexpected_token(expected);
+        if self.peek().is_none() {
+            self.with_unclosed_bracket(error)
+        } else {
+            error
+        }
+    }
+
+    fn unexpected_token(&self, expected: &str) -> Diagnostic {
         if !self.is_stop(self.pos) && self.tokens.get(self.pos).map(|t| &t.tok) == Some(&Tok::At) {
             return Diagnostic::error("E-ATTRIBUTE", "attributes can't be written here")
                 .with_label(self.here(), format!("expected {expected}"))
                 .with_generic_note(declarations::ATTRIBUTE_PLACES);
         }
+        // `x :: xs` lexes as two colons; there's no infix cons (D2323).
+        let cons = match (self.tokens.get(self.pos), self.tokens.get(self.pos + 1)) {
+            (Some(a), Some(b))
+                if a.tok == Tok::Colon && b.tok == Tok::Colon && a.span.end == b.span.start =>
+            {
+                Some(a.span.to(b.span))
+            }
+            _ => None,
+        };
         let found = match self.tokens.get(self.pos) {
             Some(_) if self.starts_calc_step(self.pos) => {
                 return error(
@@ -695,6 +754,7 @@ impl<'t> Parser<'t> {
                     diagnostic
                 };
             }
+            Some(_) if cons.is_some() => "found `::`".to_string(),
             Some(token) => format!("found {}", self.spelled(token)),
             None => format!("reached {}", self.end_phrase()),
         };
@@ -709,7 +769,10 @@ impl<'t> Parser<'t> {
             .tokens
             .get(self.pos)
             .is_some_and(|t| t.tok == Tok::FatArrow);
-        let diagnostic = error(self.here(), format!("expected {expected}, but {found}"));
+        let diagnostic = error(
+            cons.unwrap_or_else(|| self.here()),
+            format!("expected {expected}, but {found}"),
+        );
         if self
             .tokens
             .get(self.pos)
@@ -720,12 +783,7 @@ impl<'t> Parser<'t> {
                  `:=` or the arms: `theorem t: … unfolding f := …`; it can't be written in a body",
             );
         }
-        // `x :: xs` lexes as two colons; there's no infix cons (D2323).
-        if let (Some(a), Some(b)) = (self.tokens.get(self.pos), self.tokens.get(self.pos + 1))
-            && a.tok == Tok::Colon
-            && b.tok == Tok::Colon
-            && a.span.end == b.span.start
-        {
+        if cons.is_some() {
             return diagnostic.with_note(
                 "there is no `::` for a list: write `[x, ..xs]` to put `x` in front of `xs`, \
                  in an expression and in a pattern alike",

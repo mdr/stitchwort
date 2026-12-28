@@ -221,8 +221,12 @@ impl<'t> Parser<'t> {
     /// the list opened (token `open`) if that is on an earlier line.
     fn in_list_from(&self, open: usize, error: Diagnostic) -> Diagnostic {
         let read = self.tokens.len().min(self.pos + 1);
-        if self.tokens[open + 1..read].iter().any(|t| t.line_start) {
-            error.with_label(self.tokens[open].span, "the list opened here")
+        let at = self.tokens[open].span;
+        // A list that nothing closes has a label there already.
+        if self.tokens[open + 1..read].iter().any(|t| t.line_start)
+            && !error.labels.iter().any(|label| label.span == at)
+        {
+            error.with_label(at, "the list opened here")
         } else {
             error
         }

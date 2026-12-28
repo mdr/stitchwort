@@ -15,6 +15,8 @@ expression: output
    ╭─[ reject/syntax-errors-two.sw:7:28 ]
    │
  7 │ def g (n: Nat): Nat := (n +
+   │                        ┬   │ 
+   │                        ╰───── this `(` is still open
    │                            │ 
    │                            ╰─ here
 ───╯

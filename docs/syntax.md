@@ -3936,13 +3936,14 @@ Examples: `examples/accept/pattern-repeat-{merge,three,guard,induct}.sw`, `examp
 
 #### Missing cases
 
-When the alternatives of a `match`, or the arms of a definition, leave out some constructors, `E-NONEXHAUSTIVE` lists every case that is missing, as arms to paste, one per line, each ending in `?` so that it checks as an open goal (SW-1027):
+When the alternatives of a `match`, or the arms of a definition, leave out some constructors, `E-NONEXHAUSTIVE` says which cases are missing (SW-1027). Up to three are named on its first line, and the `try:` line under the source has the arms to paste, each ending in `?` so that it checks as an open goal:
 
 ```
-[E-NONEXHAUSTIVE] Error: missing cases: no arm matches 2 patterns
-| Square _ => ?
-| Tri _ _ => ?
+[E-NONEXHAUSTIVE] Error: missing cases: no arm matches `Square _` or `Tri _ _`
+try: add `| Square s => ?`, `| Tri a b => ?`
 ```
+
+With more, the first line says how many (`no arm matches 23 patterns`), and a note under the source lists the arms, one per line (SW-3542).
 
 A missing case is the whole row of patterns, one for each scrutinee or argument, separated by commas, so a `match` on `(Option a, Bool)` with two arms can be told `| (None, False) => ?` and `| (Some _, True) => ?`. A field the arm doesn't need is `_`, and implicit fields aren't written. A list is `[]`, `[_, .._]` (`Cons _ _`) and so on, as a list pattern is written, and a pair `(a, b)`. On an indexed family a constructor that can't be there (`VCons` in a `Vec a 0`) isn't listed, as it isn't an error. At most 20 cases are listed, then `and N more`; add those and check again to see the rest. Where what's missing is numbers or characters (`Nat`, `Int`, `Char`, `Fin`), the message says which and names the smallest one missing (`numbers other than 0 and 1, such as 2`; for characters, the first from `'a'` up), and the fix is an arm with a variable or `_`. Beside a constructor a column leaves out, they are listed with it as arms with `_` for the gap (`| Red, _ => ?`), so neither hides the other. When the numbers or texts are one of several columns, or inside a constructor, the message adds the case they are missing in, with the column itself as `_` (`texts other than "a", in the case `True, _``). In `check --index`, the diagnostic has a `missing` member with the same cases (docs/proposals/code-navigation.md).
 

@@ -9,7 +9,7 @@ expression: output
    ┆ ┆   
  6 │ ├─▶   | "else" => 3
    │ │                     
-   │ ╰───────────────────── missing case: no arm matches texts other than "def", "do" and "else"
+   │ ╰───────────────────── an arm is missing here
    │     
    │     Note: text patterns can't list every text: add an arm with a variable or `_` in that position, such as a last arm `| _ => …`
 ───╯

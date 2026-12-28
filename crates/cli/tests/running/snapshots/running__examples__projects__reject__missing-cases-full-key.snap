@@ -2,13 +2,12 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-NONEXHAUSTIVE] Error: missing case: no alternative of this `match` matches `Outer.Shape.Square _`
-| Outer.Shape.Square _ => ?
+[E-NONEXHAUSTIVE] Error: missing case: no arm of this `match` matches `Outer.Shape.Square _`
     ╭─[ missing-cases-full-key/src/Day.sw:10:3 ]
     │
  10 │ ╭─▶   match make n with
  11 │ ├─▶     | Circle r => r * r
     │ │                             
-    │ ╰───────────────────────────── missing case: no alternative of this `match` matches `Outer.Shape.Square _`
+    │ ╰───────────────────────────── an arm is missing here
 ────╯
 try: add `| Outer.Shape.Square s => ?`

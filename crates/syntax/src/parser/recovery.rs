@@ -98,10 +98,10 @@ impl<'t> Parser<'t> {
     /// without recovery, at the token that stopped it.
     pub(super) fn ran_out_after(&self, at: Span, expected: &str) -> Diagnostic {
         let Some(token) = self.tokens.get(self.pos) else {
-            return error(
+            return self.with_unclosed_bracket(error(
                 at,
                 format!("expected {expected}, but reached {}", self.end_phrase()),
-            );
+            ));
         };
         let ends_line = self
             .modes
@@ -119,6 +119,7 @@ impl<'t> Parser<'t> {
                 token.column + 1,
                 self.modes.limit.map_or(0, |l| l + 1)
             ));
+        let diagnostic = self.with_unclosed_bracket(diagnostic);
         if self.is_infix_only(&token.tok) {
             diagnostic.with_note(
                 "to continue the expression on the line above, indent this line further than \

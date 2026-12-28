@@ -6566,6 +6566,9 @@ fn axioms(target: &str, names: &[String], project: Option<&Path>, cache: &CacheA
         };
         let Some(id) = id else {
             eprintln!("error: there's no definition `{key}`");
+            if let Some(full) = definition_ending_in(&session, key) {
+                eprintln!("  note: did you mean `{full}`?");
+            }
             return ExitCode::FAILURE;
         };
         // Checked assuming open goals hold is reported below; what wasn't
@@ -6625,6 +6628,18 @@ fn axioms(target: &str, names: &[String], project: Option<&Path>, cache: &CacheA
     }
     discard(session);
     ExitCode::SUCCESS
+}
+
+/// The program's definition whose full name ends in `.short`, if there is
+/// just one.
+fn definition_ending_in(session: &Session, short: &str) -> Option<String> {
+    let ending = format!(".{short}");
+    let ev = session.elab.ev();
+    let mut found = (ev.env.def_ids())
+        .map(|id| ev.def(id).path().to_string())
+        .filter(|path| path.ends_with(&ending) && !path.starts_with("Std.") && !path.contains('%'));
+    let full = found.next()?;
+    found.next().is_none().then_some(full)
 }
 
 fn parse_duration(text: &str) -> Option<std::time::Duration> {

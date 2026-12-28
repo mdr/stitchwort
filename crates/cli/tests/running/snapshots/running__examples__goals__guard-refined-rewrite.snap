@@ -1,0 +1,38 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[L-REWRITE-UNNEEDED] Warning: this rule finds nothing: the guard above already replaced its condition in the goal
+    ╭─[ goals/guard-refined-rewrite.sw:10:27 ]
+    │
+ 10 │   | n if g: n <= limit => rewrite clamp.eq1 limit n g then ?
+    │                           ────────────────┬───────────────  
+    │                                           ╰───────────────── nothing to rewrite here: drop this
+    │ 
+    │ Note 1: a guard in a proof's `match` refines the goal as `match` on its condition does, so a rewrite by the guard's fact, or by an equation that has the condition, is no longer needed
+    │ 
+    │ Note 2: the quick fix "Drop the rewrite" does it (docs/syntax.md, pattern guards)
+────╯
+try: drop the rewrite
+[GOAL] Goal: in `clampLe`
+    ╭─[ goals/guard-refined-rewrite.sw:10:60 ]
+    │
+ 10 │   | n if g: n <= limit => rewrite clamp.eq1 limit n g then ?
+    │                                                            ┬  
+    │                                                            ╰── limit: Nat
+    │                                                                n: Nat
+    │                                                                g: n ≤ limit
+    │                                                                ⊢ n ≤ limit
+────╯
+[L-REWRITE-UNNEEDED] Warning: this rule finds nothing: the guard above already replaced its condition in the goal
+    ╭─[ goals/guard-refined-rewrite.sw:11:10 ]
+    │
+ 11 │   | n => rewrite clamp.eq2 limit n _ then arithmetic
+    │          ────────────────┬───────────────  
+    │                          ╰───────────────── nothing to rewrite here: drop this
+    │ 
+    │ Note 1: a guard in a proof's `match` refines the goal as `match` on its condition does, so a rewrite by the guard's fact, or by an equation that has the condition, is no longer needed; the proof checks without it
+    │ 
+    │ Note 2: the quick fix "Drop the rewrite" does it (docs/syntax.md, pattern guards)
+────╯
+try: drop the rewrite

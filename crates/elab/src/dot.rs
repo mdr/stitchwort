@@ -1420,7 +1420,17 @@ fn find_or_block_with(
         }
         no_time(cx, recv, field)?;
         if let Some(d) = crate::equation_notes::unknown_equation(cx, &name) {
-            return Err(d);
+            // The method that the same words call on a variable.
+            let method = match find_in_view(cx, recv, field, ty, true, aliases) {
+                Ok(Lookup::Found(_, _, method)) => method,
+                _ => return Err(d),
+            };
+            return Err(crate::equation_notes::method_not_equation(
+                d,
+                owner,
+                &field.text,
+                &method,
+            ));
         }
     }
     let result = find_in_view(cx, recv, field, ty, quiet, aliases);

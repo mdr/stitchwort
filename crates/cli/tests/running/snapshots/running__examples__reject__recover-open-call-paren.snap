@@ -6,6 +6,8 @@ expression: output
     ╭─[ reject/recover-open-call-paren.sw:9:6 ]
     │
   9 │   g (
+    │     ┬│ 
+    │     ╰── this `(` is still open
     │      │ 
     │      ╰─ here
  10 │   let y := 1

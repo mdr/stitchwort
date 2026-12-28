@@ -7573,15 +7573,13 @@ impl Elaborator {
                                 ),
                             );
                             return Err(match hidden {
-                                Some(k) => mismatch.with_note(format!(
-                                    "`{written}` here means `{}`, which hides the `{}` of `{}`: \
-                                     write `{}` for that one",
-                                    self.kernel.data(d2).name().to_string() + "." + &written,
-                                    written,
-                                    data.name(),
-                                    self.ctor_written(d, k),
-                                )),
-                                None => mismatch,
+                                Some(k) => self.with_hides_note(mismatch, d2, (d, k)),
+                                // Or the rows above meant this type, and one
+                                // of their names is the other's.
+                                None => match self.hiding_above(rows, i, j, d, d2, &types[j])? {
+                                    Some(k) => self.with_hides_note(mismatch, d, (d2, k)),
+                                    None => mismatch,
+                                },
                             });
                         }
                         if c2 != 0 {
@@ -8138,6 +8136,65 @@ impl Elaborator {
             env.push(Value::var_unmarked(depth + f));
         }
         Ok(out)
+    }
+
+    /// `error`, for patterns of the types `hides` and `meant`, with a note if
+    /// the short name of constructor `k` of `meant` means one of `hides` here.
+    #[cold]
+    #[inline(never)]
+    fn with_hides_note(
+        &self,
+        error: Diagnostic,
+        hides: DataId,
+        (meant, k): (DataId, usize),
+    ) -> Diagnostic {
+        let written = &self.kernel.data(meant).ctors()[k].name;
+        // `[]` is a `List`'s whatever `Nil` means.
+        let hidden = self.scope.while_printing(|| {
+            matches!(
+                self.resolve_any(written),
+                scope::Resolved::Found { global: Global::Ctor(d, _), rest, .. }
+                    if d == hides && rest.is_empty()
+            )
+        });
+        if !hidden {
+            return error;
+        }
+        error.with_note(format!(
+            "`{written}` here means `{}.{written}`, which hides the `{written}` of `{}`: write \
+             `{}` for that one",
+            self.kernel.data(hides).name(),
+            self.kernel.data(meant).name(),
+            self.ctor_written(meant, k),
+        ))
+    }
+
+    /// The first constructor of `meant` whose name one of the first `before`
+    /// rows wrote alone in column `j`, where it means one of `d`: the type of
+    /// the column by those rows, unless `ty` says that it is `d` for sure.
+    #[cold]
+    #[inline(never)]
+    fn hiding_above(
+        &self,
+        rows: &[Row],
+        before: usize,
+        j: usize,
+        d: DataId,
+        meant: DataId,
+        ty: &Option<Value>,
+    ) -> Result<Option<usize>> {
+        if let Some(ty) = ty
+            && matches!(force(&self.ev(), ty.clone())?, Value::Data(known, _) if known == d)
+        {
+            return Ok(None);
+        }
+        let ctors = self.kernel.data(meant).ctors();
+        Ok(rows[..before].iter().find_map(|row| match &*row.pats[j] {
+            Pattern::Ctor(name, ..) | Pattern::CtorFields { ctor: name, .. } => {
+                ctors.iter().position(|c| *c.name == *name.text)
+            }
+            _ => None,
+        }))
     }
 
     /// The constructor `pattern` matches, if any, and its argument patterns.
@@ -8823,13 +8880,8 @@ impl Elaborator {
                 list_numbers(listed.into_iter(), n)
             )
         };
-        Err(error(
-            "E-NONEXHAUSTIVE",
-            span,
-            format!("missing case: no arm matches {what}"),
-        )
-        .with_missing_words(what, true)
-        .with_note("add an arm with a variable or `_` in that position"))
+        Err(missing::in_words(span, what)
+            .with_note("add an arm with a variable or `_` in that position"))
     }
 
     /// The prelude's constructor `b`, for a pattern the compiler writes.
@@ -10993,7 +11045,17 @@ fn case_tree_start(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<CaseStart>
                     )? {
                         return Ok(CaseStart::Done(term));
                     }
-                    let e = case_mismatch(cx, *d, *span, *tuple, &other);
+                    let mut e = case_mismatch(cx, *d, *span, *tuple, &other);
+                    // An arm's constructor whose name the type matched has too.
+                    if let Value::Data(meant, _) = &other
+                        && let Some(k) = (g.data(*meant).ctors().iter()).position(|c| {
+                            (data.ctors().iter().zip(branches)).any(|(own, (_, arm))| {
+                                own.name == c.name && !matches!(arm, Tree::Missing { .. })
+                            })
+                        })
+                    {
+                        e = cx.e.with_hides_note(e, *d, (*meant, k));
+                    }
                     let e = matching::note_of_failed(cx.e, &other, e);
                     return Err(effects::marked_unrun(cx, &other, e));
                 }

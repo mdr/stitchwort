@@ -9,7 +9,7 @@ expression: output
    ┆ ┆   
  7 │ ├─▶   | "a" ++ "b" ++ _ => 3
    │ │                              
-   │ ╰────────────────────────────── missing case: no arm matches texts other than "--" ++ _, "-" and "ab" ++ _
+   │ ╰────────────────────────────── an arm is missing here
    │     
    │     Note: text patterns can't list every text: add an arm with a variable or `_` in that position, such as a last arm `| _ => …`
 ───╯

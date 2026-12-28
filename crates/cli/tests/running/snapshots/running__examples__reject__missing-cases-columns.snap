@@ -3,15 +3,17 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-NONEXHAUSTIVE] Error: missing cases: no arm matches 4 patterns
-| [], [_, .._] => ?
-| [_], [] => ?
-| [_], [_, _, .._] => ?
-| [_, _, .._], _ => ?
    ╭─[ reject/missing-cases-columns.sw:5:3 ]
    │
  5 │ ╭─▶   | [], [] => 0
  6 │ ├─▶   | [_], [_] => 1
    │ │                       
-   │ ╰─────────────────────── missing cases: no arm matches 4 patterns
+   │ ╰─────────────────────── arms are missing here
+   │     
+   │     Note: the missing arms:
+   │           | [], [_, .._] => ?
+   │           | [_], [] => ?
+   │           | [_], [_, _, .._] => ?
+   │           | [_, _, .._], _ => ?
 ───╯
 try: add the missing arms

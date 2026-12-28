@@ -3,13 +3,12 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-NONEXHAUSTIVE] Error: missing case: no arm matches `Some _`
-| Some _ => ?
    ╭─[ reject/pattern-guard-nonexhaustive-constructor.sw:5:3 ]
    │
  5 │ ╭─▶   | Some x if x > 0 => x
  6 │ ├─▶   | None => 0
    │ │                   
-   │ ╰─────────────────── missing case: no arm matches `Some _`
+   │ ╰─────────────────── an arm is missing here
    │
    ├─[ reject/pattern-guard-nonexhaustive-constructor.sw:5:3 ]
    │

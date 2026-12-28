@@ -337,13 +337,8 @@ fn in_context(
     }
     match kind {
         MatchKind::Match | MatchKind::Clause | MatchKind::LetElse => {
-            let reword =
-                |s: &str| s.replace("no arm matches", "no alternative of this `match` matches");
             let mut d = d;
-            d.message = reword(&d.message);
-            for label in &mut d.labels {
-                label.message = reword(&label.message);
-            }
+            d.message = (d.message).replace("no arm matches", "no arm of this `match` matches");
             d.clear_missing_words();
             d
         }
@@ -979,7 +974,7 @@ fn check_match_as_match(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term>
                             Err(again.with_note(format!(
                                 "this `match` was checked without {carried}, which it only carries \
                                  along (generalising the other scrutinees refines it in each \
-                                 alternative already): the alternative to add has `_` there too"
+                                 arm already): the arm to add has `_` there too"
                             )))
                         }
                         second => second,

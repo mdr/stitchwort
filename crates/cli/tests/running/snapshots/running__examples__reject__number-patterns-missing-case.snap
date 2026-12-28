@@ -8,7 +8,7 @@ expression: output
  4 │ ╭─▶   | 200 => "OK"
  5 │ ├─▶   | 404 => "Not Found"
    │ │                            
-   │ ╰──────────────────────────── missing case: no arm matches numbers other than 200 and 404, such as 0
+   │ ╰──────────────────────────── an arm is missing here
    │     
    │     Note: add an arm with a variable or `_` in that position
 ───╯
