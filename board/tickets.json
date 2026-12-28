@@ -74952,7 +74952,7 @@
     {
       "id": 7822,
       "title": "Std's seven hand-written equality instances could be derived or share one key-based helper",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
