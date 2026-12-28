@@ -1,0 +1,40 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[L-UNUSED-ABILITY] Hint: `Sql` is declared but never performed
+    ╭─[ reject/sql-outcome-calling-no-clock.sw:11:35 ]
+    │
+ 11 │ def asked (api: Origin): {Client, Sql House, Fail, Throw ApiError} Response :=
+    │                                   ────┬────  
+    │                                       ╰────── nothing here performs `Sql`
+    │ 
+    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+────╯
+[L-UNUSED-ABILITY] Hint: `Throw` is declared but never performed
+    ╭─[ reject/sql-outcome-calling-no-clock.sw:11:52 ]
+    │
+ 11 │ def asked (api: Origin): {Client, Sql House, Fail, Throw ApiError} Response :=
+    │                                                    ───────┬──────  
+    │                                                           ╰──────── nothing here performs `Throw`
+    │ 
+    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+────╯
+[E-TYPE-MISMATCH] Error: `Http.Routes.respondUnchecked _routes request` here, but `respond api request` is expected
+    ╭─[ reject/sql-outcome-calling-no-clock.sw:23:3 ]
+    │
+ 23 │ ╭─▶   Http.Routes.everyHandler _ request
+    ┆ ┆   
+ 26 │ ├─▶     (Route.fixedHandles kept, ())
+    │ │                                       
+    │ ╰─────────────────────────────────────── this has the `found` type below
+    │     
+    │     Note 1: expected: Sql.keeps rule house way (Sql.outcomeCalling now answers (_ => respond api request))
+    │                found: Sql.keeps rule house way (Sql.outcomeCalling now answers (_ => Http.Routes.respondUnchecked _routes request))
+    │     
+    │     Note 2: `_routes` is `Http.Routes.everyHandler`'s `_` for `routes`, not worked out
+    │     
+    │     Note 3: `respond api request` is written for `{Fail, Throw ApiError, Client, Sql House}`, and the expected type has it moved to `{Fail, Throw ApiError, Std.Clock, Client, Sql House}`, which isn't printed; the found type is about a program that isn't moved. Name `{Fail, Throw ApiError, Std.Clock, Client, Sql House}` in the program's own type and nothing is moved, or prove the fact at `{Fail, Throw ApiError, Client, Sql House}`, where such a law fits it, and carry it over to `{Fail, Throw ApiError, Std.Clock, Client, Sql House}`
+    │     
+    │     Note 4: to go through the routes of a service that never reads the clock, `Sql.outcomeCallingNoClock now answers (() => …)`; for a handler that calls nobody, `Sql.outcomeAt now (() => …)`, and anything else is handled inside, round the handler
+────╯

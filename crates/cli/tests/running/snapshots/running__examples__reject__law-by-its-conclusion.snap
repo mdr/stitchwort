@@ -50,11 +50,13 @@ expression: output
     │ 
     │ Note 2: `booked` is written for `{Fail, Throw Text, Client, Sql Shop}`, and the expected type has it moved to `{Fail, Throw Text, Std.Clock, Client, Sql Shop}`, which isn't printed; the found type is about a program that isn't moved. Name `{Fail, Throw Text, Std.Clock, Client, Sql Shop}` in the program's own type and nothing is moved, or prove the fact at `{Fail, Throw Text, Client, Sql Shop}`, where such a law fits it, and carry it over to `{Fail, Throw Text, Std.Clock, Client, Sql Shop}`
     │ 
-    │ Note 3: `Sql.Closed.around` is a function of the abstract type `Closed`. Outside `Std.Sql.Closed` it computes only on values with no variables in them
+    │ Note 3: to go through the routes of a service that never reads the clock, `Sql.outcomeCallingNoClock now answers (() => …)`; for a handler that calls nobody, `Sql.outcomeAt now (() => …)`, and anything else is handled inside, round the handler
     │ 
-    │ Note 4: lemmas about `Sql.Closed.around`: `Sql.Closed.aroundIs`
+    │ Note 4: `Sql.Closed.around` is a function of the abstract type `Closed`. Outside `Std.Sql.Closed` it computes only on values with no variables in them
     │ 
-    │ Note 5: if none says what you need, a lemma is missing: add it in `Std.Sql.Closed`, stated with `Closed`'s functions only
+    │ Note 5: lemmas about `Sql.Closed.around`: `Sql.Closed.aroundIs`
     │ 
-    │ Note 6: `Sql.keepsThenCallingNoClock` is the law that fits here: write it in place of `Sql.keepsThenCalling`, with the same arguments
+    │ Note 6: if none says what you need, a lemma is missing: add it in `Std.Sql.Closed`, stated with `Closed`'s functions only
+    │ 
+    │ Note 7: `Sql.keepsThenCallingNoClock` is the law that fits here: write it in place of `Sql.keepsThenCalling`, with the same arguments
 ────╯
