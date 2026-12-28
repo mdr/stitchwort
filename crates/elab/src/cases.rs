@@ -2093,11 +2093,25 @@ fn attempt_failed(
     }
     // The first try's, which follows the goal as it is written. While `t` is
     // elaborated with its goal not all known, what is left open says nothing.
+    //
+    // Whether it isn't all known is asked once, since a proof that passes may
+    // have many such tries on its way: on the side only where the outer one has
+    // an open part to report instead ([`left_by_term_error`]).
+    let mut unknown = false;
+    if let Some(outer) = &cx.cases
+        && !run.thrifty
+        && run.last == Last::No
+    {
+        unknown = match outer.left_open.borrow().is_none() {
+            true => holds_unknown(cx, expected)?,
+            false => unknown_in_goal(cx, expected),
+        };
+    }
     if let Some(outer) = &cx.cases
         && !run.thrifty
         && run.last == Last::No
         && outer.left_open.borrow().is_none()
-        && !holds_unknown(cx, expected)?
+        && !unknown
     {
         let deeper = run.left_open.take();
         *outer.left_by_term.borrow_mut() = deeper.or_else(|| {
@@ -2115,10 +2129,7 @@ fn attempt_failed(
         return Err(left_by_term_error(cx, run, left).with_kind(error.kind));
     }
     let mut error = error;
-    if cx.cases.is_some()
-        && error.cases_failure() == Some(CasesFailure::Open)
-        && unknown_in_goal(cx, expected)
-    {
+    if unknown && error.cases_failure() == Some(CasesFailure::Open) {
         error = error.with_cases_failure(CasesFailure::OpenUnknown);
     }
     let closed = run.closed.borrow();
