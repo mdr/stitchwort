@@ -1,5 +1,5 @@
 {
-  "next": 8915,
+  "next": 8916,
   "tickets": [
     {
       "id": 47,
@@ -92270,7 +92270,7 @@
     {
       "id": 8799,
       "title": "Reading back a stuck call's field could take the field once the call has become a written-out record (crates/core/src/value.rs, visit): the root of SW-8789; other comparisons of terms may miss for the same reason",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92278,7 +92278,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8789, 27 Dec. In crates/core: a design and a review first. Terms and hashes would move.\n\nPaper lane started 00:41 28 Dec, Opus, est. 40 min: design only",
+      "body": "From SW-8789, 27 Dec. In crates/core: a design and a review first. Terms and hashes would move.\n\nPaper lane started 00:41 28 Dec, Opus, est. 40 min: design only\n\nDesign in docs/proposals/reading-back-a-field.md (0571b9a7ad, in batch 96). Four small right proofs are refused today. Recommended, and my call: widen match's late search (SW-8789) to several scrutinees and to hypotheses, and print the field taken; taking the field in visit itself would refuse proofs accepted today, so that isn't done. Model result: Opus, worked, 8 min (est. 40).",
       "created": "2026-12-27",
       "updated": "2026-12-28",
       "commits": []
@@ -93822,7 +93822,7 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8872, 27 Dec, which made the message (said_where.rs) but only where the proof fails for good. S/trial-18/broken, C1. Two parts: (1) the note that one way of checking failed, and the report of a check that is stopped, carry the label; (2) the time: measure again once SW-8848 is in (what a signature rules out ends a search), then see which tries go on.\n\nd473806bc4 on lane/SW-8883: movedKeeps of trial 18's C1 ends with its errors after 136 s and 1,500 M steps; before, no verdict after 600 s and 4,000 M. Being reviewed (Fable) before the merge, since it skips second attempts; shadow run asked of Overmind. Model result: Opus, worked, 106 min (est. 75).",
+      "body": "From SW-8872, 27 Dec, which made the message (said_where.rs) but only where the proof fails for good. S/trial-18/broken, C1. Two parts: (1) the note that one way of checking failed, and the report of a check that is stopped, carry the label; (2) the time: measure again once SW-8848 is in (what a signature rules out ends a search), then see which tries go on.\n\nd473806bc4 on lane/SW-8883: movedKeeps of trial 18's C1 ends with its errors after 136 s and 1,500 M steps; before, no verdict after 600 s and 4,000 M. Being reviewed (Fable) before the merge, since it skips second attempts; shadow run asked of Overmind. Model result: Opus, worked, 106 min (est. 75).\n\nFable's review (0d506123af, docs/reviews/SW-8883-review.md): merge after two mends: the late results of an arm answered from memory aren't counted again, and the bound on large goals doesn't bound the hypotheses. Back with the lane 00:52.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
       "commits": []
@@ -94093,7 +94093,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8823's lane, 27 Dec.\n\ned1a6ffa9f on lane/SW-8899 with 8900 and 8904: both branches of an if are told, by one more look at a body that has failed for good. 1,370 random definitions: mistakes not told 1,681 to 370 of 3,554, right arms blamed 60 to 1. Suite running. Model result: Opus, worked, 108 min (est. 75).",
+      "body": "From SW-8823's lane, 27 Dec.\n\ned1a6ffa9f on lane/SW-8899 with 8900 and 8904: both branches of an if are told, by one more look at a body that has failed for good. 1,370 random definitions: mistakes not told 1,681 to 370 of 3,554, right arms blamed 60 to 1. Suite running. Model result: Opus, worked, 108 min (est. 75).\n\nNot merged yet: the suite ran out of memory in mismatch-note-huge-unfolding.sw (277 MB before, over 3 GB after): the new mark forces a value argument, n + 2^128. Back with the lane 00:53.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
       "commits": []
@@ -94336,6 +94336,22 @@
       ],
       "epic": "test-infra",
       "body": "Written twice already: SW-8823's was lost with its scratch folder, SW-8899's is kept in ~/.claude/projects/-Users-agent-repos-mdr-stitchwort/tools-copy/wrong-arms (gen.py for definitions that may perform, gen2.py pure, res.py counts). Last counts: 3,554 mistakes in 1,370 definitions, 370 not told, 1 right arm blamed.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8915,
+      "title": "match's late search also with several scrutinees, and where the field stands in a hypothesis: four right proofs refused today; and messages print the field taken",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "The recommendation of docs/proposals/reading-back-a-field.md (SW-8799); its five theorems are the tests, in docs/reviews/SW-8799-written-out-field.sw.txt, and rewritesAfter must keep passing.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
