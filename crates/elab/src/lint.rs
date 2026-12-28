@@ -5261,6 +5261,33 @@ pub(crate) fn fold_lints(
         .collect()
 }
 
+/// Whether the definition `name` gives a type (`Row: List Nat → Type`), by
+/// its type as the checker holds it, so through a synonym too.
+pub(crate) fn gives_a_type(e: &Elaborator, name: &Name) -> bool {
+    let Some((Global::Def(id), _)) = e.named(&name.text) else {
+        return false;
+    };
+    let cx = Ctx::new(e, name.span);
+    let g = cx.g();
+    let Ok(mut ty) = crate::kernel::def_ty(&g, *id) else {
+        return false;
+    };
+    let mut level = cx.level();
+    loop {
+        match force(&g, ty) {
+            Ok(Value::Pi(_, _, _, cod, binder)) => {
+                let Ok(next) = cod.open(&g, level, binder) else {
+                    return false;
+                };
+                ty = next;
+                level += 1;
+            }
+            Ok(Value::Sort(_)) => return true,
+            _ => return false,
+        }
+    }
+}
+
 /// One of the two arms of a definition a fold might be: the name each
 /// parameter has in it, by position (`None` for the list itself), and its
 /// body.

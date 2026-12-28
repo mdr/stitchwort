@@ -5499,6 +5499,13 @@ impl Elaborator {
                 } else {
                     Vec::new()
                 };
+                // `List.foldRight` and `List.foldLeft` give values: neither
+                // takes a result in `Type` (E-UNIVERSE).
+                if let (false, Decl::Signature { name, .. }) = (folds.is_empty(), decl)
+                    && lint::gives_a_type(self, name)
+                {
+                    folds.clear();
+                }
                 self.drop_unusable_replacements(&mut folds, site.name);
                 found.extend(folds.into_iter().map(|d| (*index, d)));
                 found.extend(
