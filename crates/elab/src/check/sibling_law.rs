@@ -458,12 +458,16 @@ fn fixed_parameters(body: &Term, arity: usize) -> Vec<usize> {
 /// Whether `a` and `b` are different data types, or one with such arguments.
 /// Nothing is said of constructors: those of a proof are all equal.
 fn other_data(a: &Term, b: &Term) -> bool {
-    match (a.strip_loc(), b.strip_loc()) {
-        (Term::Data(a, of), Term::Data(b, other_of)) => {
-            a != b || (of.iter().zip(other_of)).any(|(a, b)| other_data(a, b))
+    let mut pairs = vec![(a, b)];
+    while let Some((a, b)) = pairs.pop() {
+        if let (Term::Data(a, of), Term::Data(b, other_of)) = (a.strip_loc(), b.strip_loc()) {
+            if a != b {
+                return true;
+            }
+            pairs.extend(of.iter().zip(other_of).map(|(a, b)| (&**a, &**b)));
         }
-        _ => false,
     }
+    false
 }
 
 /// How far a law is from what is to be proved ([`far_from`]).
