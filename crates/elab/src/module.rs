@@ -4708,8 +4708,9 @@ impl Elaborator {
                     };
                     let mut lints = self.lints_at(&site, &[expr]);
                     if self.lints_on() {
-                        lints.extend(self.shadowing_expr(expr));
-                        lints.extend(self.unused_patterns_expr(expr));
+                        let mut patterns = self.shadowing_expr(expr);
+                        self.add_unused_patterns(&mut patterns, self.unused_patterns_expr(expr));
+                        lints.extend(patterns);
                         lints.extend(self.guard_repeats_expr(expr));
                     }
                     diagnostics.extend(lints.into_iter().map(|d| (item.position, d)));

@@ -188,6 +188,7 @@ pub const MEMBERSHIP_LIST: &str = "L-MEMBERSHIP-LIST";
 pub const UNUSED_PATTERN: &str = "L-UNUSED-PATTERN";
 pub const BOUNDED_FORALL: &str = "L-BOUNDED-FORALL";
 pub const SUBSET: &str = "L-SUBSET";
+pub const CONSTANT_PATTERN: &str = "L-CONSTANT-PATTERN";
 pub const UNUSED_ABILITY: &str = "L-UNUSED-ABILITY";
 pub const UNUSED_IMPORT: &str = "L-UNUSED-IMPORT";
 pub const ARBITRARY_FUEL: &str = "L-ARBITRARY-FUEL";
@@ -684,6 +685,18 @@ pub const LINTS: &[Lint] = &[
               not a qualifier, and none of its constructors or operations is; a dot call, a \
               pipe and an instance need no import. Not `import N (..)`, a constructor imported \
               on its own, or the last names of a project namespace's `import`",
+    },
+    Lint {
+        name: "constant-pattern",
+        code: CONSTANT_PATTERN,
+        level: Level::Hint,
+        class: FixClass::None,
+        looks: "definitions' bodies and tests, not proofs",
+        fix: None,
+        doc: "a variable inside a pattern (`| Some limit =>`) with the name of a constant in \
+              scope: it matches anything, and isn't compared with the constant. Not where a \
+              local has the name, the constant is a function, a type or a proof, or the \
+              variable is the whole pattern or a record's field",
     },
     Lint {
         name: "arbitrary-fuel",

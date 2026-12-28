@@ -107,6 +107,7 @@ mod lift;
 pub mod lint;
 mod lint_arbitrary_fuel;
 pub mod lint_comprehension;
+mod lint_constant_pattern;
 mod lint_fact_hints;
 pub mod lint_guard_repeat;
 pub mod lint_if_name;
@@ -5508,10 +5509,10 @@ impl Elaborator {
                 }
                 self.drop_unusable_replacements(&mut folds, site.name);
                 found.extend(folds.into_iter().map(|d| (*index, d)));
+                let mut patterns = self.shadowing(equations, theorem);
+                self.add_unused_patterns(&mut patterns, self.unused_patterns(equations, theorem));
                 found.extend(
-                    self.shadowing(equations, theorem)
-                        .into_iter()
-                        .chain(self.unused_patterns(equations, theorem))
+                    (patterns.into_iter())
                         .chain(self.guard_repeats(equations))
                         .map(|d| (*index, d)),
                 );

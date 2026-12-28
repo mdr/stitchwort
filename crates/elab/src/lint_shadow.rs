@@ -270,6 +270,10 @@ impl Elaborator {
                         } else {
                             "pattern"
                         };
+                        if !proof && arm.is_some_and(|k| i >= k) {
+                            let local = |name: &str| scopes.find(scope, name).is_some();
+                            found.extend(self.constant_patterns(p, &local));
+                        }
                         scope = self.bind_pattern(scopes, scope, [p], kind, found);
                     }
                     if let Some(g) = guard {
@@ -368,6 +372,12 @@ impl Elaborator {
                             }
                         }
                     }
+                    if !proof && compares(*kind) {
+                        for p in &alt.patterns {
+                            let local = |name: &str| scopes.find(scope, name).is_some();
+                            found.extend(self.constant_patterns(p, &local));
+                        }
+                    }
                     let mut inner = self.bind_exempt(scopes, scope, &names, what, found);
                     if let Some(g) = &alt.guard {
                         out.push(Work::Expr(&g.cond, inner, proof));
@@ -456,6 +466,16 @@ fn uses(scrutinee: &Expr, name: &str) -> bool {
         let (Ref::Name(n) | Ref::Dot(n, ..)) = r;
         n.text.split('.').next() == Some(name)
     })
+}
+
+/// Whether the patterns of a `match` of this kind choose between values, so
+/// that a constant's name in one may be meant as that value. A `let`'s or a
+/// lambda's names the parts.
+fn compares(kind: MatchKind) -> bool {
+    matches!(
+        kind,
+        MatchKind::Match | MatchKind::Clause | MatchKind::ClauseSome | MatchKind::ClauseMatches
+    )
 }
 
 /// The variables a call is passed whole, its receiver included: `xs` and

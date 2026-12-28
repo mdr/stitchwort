@@ -2637,3 +2637,26 @@ fn then_unused_fires_where_no_case_tried_it_and_its_fix_keeps_every_hash() {
     let session = checked(&path, &text);
     assert!(lints(&session).is_empty(), "{:#?}", lints(&session));
 }
+
+#[test]
+fn constant_pattern_fires_on_a_constant_s_name_and_nowhere_else() {
+    let (path, text) = example("lint-constant-pattern.sw");
+    let session = checked(&path, &text);
+    let found = lints(&session);
+    assert_eq!(found.len(), 5, "{found:#?}");
+    assert!(found.iter().all(|d| d.code == "L-CONSTANT-PATTERN"));
+    let notes = |said: &str| {
+        (found.iter())
+            .filter(|d| d.notes.iter().any(|n| n.contains(said)))
+            .count()
+    };
+    assert_eq!(notes("`| Some m if m == limit => …`"), 4, "{found:#?}");
+    assert_eq!(
+        notes("`| … value … if value == limit => …`"),
+        1,
+        "{found:#?}"
+    );
+    let (path, text) = example("lint-constant-pattern-not-firing.sw");
+    let session = checked(&path, &text);
+    assert!(lints(&session).is_empty(), "{:#?}", lints(&session));
+}

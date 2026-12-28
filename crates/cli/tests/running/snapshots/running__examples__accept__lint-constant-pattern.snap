@@ -1,0 +1,69 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-CONSTANT-PATTERN] Hint: `limit` in this pattern is a new name, not the constant `limit`
+    ╭─[ accept/lint-constant-pattern.sw:10:10 ]
+    │
+  7 │ def limit: Nat := 100
+    │     ──┬──  
+    │       ╰──── the constant `limit`, which it hides
+    │ 
+ 10 │   | Some limit => limit + 1
+    │          ──┬──  
+    │            ╰──── matches anything
+    │ 
+    │ Note: to match only that value, compare: `| Some m if m == limit => …`; if any value is meant, give it another name
+────╯
+[L-CONSTANT-PATTERN] Hint: `limit` in this pattern is a new name, not the constant `limit`
+    ╭─[ accept/lint-constant-pattern.sw:15:10 ]
+    │
+  7 │ def limit: Nat := 100
+    │     ──┬──  
+    │       ╰──── the constant `limit`, which it hides
+    │ 
+ 15 │   | Some limit => True
+    │          ──┬──  
+    │            ╰──── matches anything
+    │ 
+    │ Note: to match only that value, compare: `| Some m if m == limit => …`; if any value is meant, give it another name
+────╯
+[L-CONSTANT-PATTERN] Hint: `limit` in this pattern is a new name, not the constant `limit`
+    ╭─[ accept/lint-constant-pattern.sw:19:10 ]
+    │
+  7 │ def limit: Nat := 100
+    │     ──┬──  
+    │       ╰──── the constant `limit`, which it hides
+    │ 
+ 19 │   | Some limit => limit
+    │          ──┬──  
+    │            ╰──── matches anything
+    │ 
+    │ Note: to match only that value, compare: `| Some m if m == limit => …`; if any value is meant, give it another name
+────╯
+[L-CONSTANT-PATTERN] Hint: `limit` in this pattern is a new name, not the constant `limit`
+    ╭─[ accept/lint-constant-pattern.sw:22:73 ]
+    │
+  7 │ def limit: Nat := 100
+    │     ──┬──  
+    │       ╰──── the constant `limit`, which it hides
+    │ 
+ 22 │ def clause (ns: List (Option Nat)): List Bool := ns.map (matches | Some limit => limit > 3)
+    │                                                                         ──┬──  
+    │                                                                           ╰──── matches anything
+    │ 
+    │ Note: to match only that value, compare: `| Some m if m == limit => …`; if any value is meant, give it another name
+────╯
+[L-CONSTANT-PATTERN] Hint: `limit` in this pattern is a new name, not the constant `limit`
+    ╭─[ accept/lint-constant-pattern.sw:25:14 ]
+    │
+  7 │ def limit: Nat := 100
+    │     ──┬──  
+    │       ╰──── the constant `limit`, which it hides
+    │ 
+ 25 │   | (m, Some limit) => m + limit
+    │              ──┬──  
+    │                ╰──── matches anything
+    │ 
+    │ Note: to match only that value, compare: `| … value … if value == limit => …`; if any value is meant, give it another name
+────╯
