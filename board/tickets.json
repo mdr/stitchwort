@@ -1,5 +1,5 @@
 {
-  "next": 8993,
+  "next": 8995,
   "tickets": [
     {
       "id": 47,
@@ -77432,7 +77432,7 @@
     {
       "id": 7972,
       "title": "Small language gaps met proving facts about services: holds run and holds (() => run ()) differ; no arm equations for functions with abilities; e in a row tail isn't bound by itself in a statement",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -77440,7 +77440,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "SW-7941's findings 4 to 6.",
+      "body": "SW-7941's findings 4 to 6.\n\n5c4ec0193a, 0e198721dc, in batch 103, reviewed. (c) mended: a signature that needs its row variable total is read again so. (a) () has no eta by decision (D1981), so holds run and holds (() => run ()) differ; the message now shows them apart, and a library lemma is SW-8994. (b) equations for performing definitions are left out by decision (D2177); one written by hand proves but rewrite can't use it under a handler, and a match does the work today: nothing built. Model result: Opus, worked, 30 min (est. 60).",
       "created": "2026-12-24",
       "updated": "2026-12-28",
       "commits": []
@@ -91824,7 +91824,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8752, 27 Dec. auto fails on (if b then 5 else 80) in 0 ..< 100 too. Seen once, not looked into: cases can't split t.toList where an 'if h:' proof is inside a law over Text.\n\nLane started 01:25 28 Dec, Opus, est. 60 min\n\nf752634975: five of six mended (auto on ranges, an if in a range, a clamp's wrong end named in 5.8 M steps instead of 75.6 M, a clamp in a fact, the note's unwritable name). hash --std the same. 80 min (est. 60). Back with the lane: can value-first refuse a proof that goes number by number today? Suite running.\n\nae0bad18f1: the doubt was right, a program accepted before was refused by f752634975 (a range of 110 with 36 cases closed by hypotheses); now a try of its own after the first, its steps apart; the program is an accept example. Suite running.\n\nIn batch 97, suite 5/5 on ae0bad18f1. Model result: Opus, needed fixes (refused a program accepted before; it had named the doubt itself), 80 + 24 min (est. 60 + 25).",
+      "body": "From SW-8752, 27 Dec. auto fails on (if b then 5 else 80) in 0 ..< 100 too. Seen once, not looked into: cases can't split t.toList where an 'if h:' proof is inside a law over Text.\n\nLane started 01:25 28 Dec, Opus, est. 60 min\n\nf752634975: five of six mended (auto on ranges, an if in a range, a clamp's wrong end named in 5.8 M steps instead of 75.6 M, a clamp in a fact, the note's unwritable name). hash --std the same. 80 min (est. 60). Back with the lane: can value-first refuse a proof that goes number by number today? Suite running.\n\nae0bad18f1: the doubt was right, a program accepted before was refused by f752634975 (a range of 110 with 36 cases closed by hypotheses); now a try of its own after the first, its steps apart; the program is an accept example. Suite running.\n\nIn batch 97, suite 5/5 on ae0bad18f1. Model result: Opus, needed fixes (refused a program accepted before; it had named the doubt itself), 80 + 24 min (est. 60 + 25).\n\n28 Dec: since f752634975 two cache tests (deleting_the_namespaces_only_arithmetic…, SW-7318) failed unnoticed, as no batch check ran them: they expected E-AUTO-STUCK where auto may now use arithmetic in its second check. Mended in batch 102 to ask what must still hold: the record isn't used, and warm equals fresh.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
       "commits": [
@@ -95777,6 +95777,38 @@
       ],
       "epic": "diagnostics",
       "body": "Found by SW-7643 on Overmind, 28 Dec; the same before its change.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8993,
+      "title": "Two identical thunks aren't equal: (() => three n) = (() => three n) fails byComputing, as the left one becomes a match on its argument and the right one doesn't",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-7972. With the left side's type written it checks. A service's proof meets it easily. The mend may move hashes.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8994,
+      "title": "A library lemma that a function from () is its own thunk, (() => run ()) = run, named by the mismatch message where that is all that differs",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "From SW-7972: Function.ext with a match proves it, and rewrite with it works both ways. The name is the orchestrator's provisional call.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
