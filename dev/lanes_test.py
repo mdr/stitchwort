@@ -17,7 +17,7 @@ import unittest
 from pathlib import Path
 
 DEV = Path(__file__).resolve().parent
-SCRIPTS = ["lanes.py", "lane-close", "build-slot", "lane-bin",
+SCRIPTS = ["lanes.py", "lane-check", "lane-ready", "lane-close", "batch-state", "build-slot", "lane-bin",
            "lane-shell", "memguard", "memguard-each", "test-one-bin", "batch-merge", "lane-suite"]
 
 # Builds a "compiler", fails where FAIL_ON is part of its arguments, and runs
@@ -61,6 +61,8 @@ class Repo(unittest.TestCase):
         for name in ("quiet", "example-run", "hash-run"):
             write(self.repo / "dev" / name, f"import os, sys\nopen(os.environ['CALLS'], 'a').write('{name} ' + ' '.join(sys.argv[1:]) + '\\n')\n")
         write(self.repo / "dev/quiet", NOTE, executable=True)
+        with open(self.repo / "dev/hash-run", "a") as hash_run:
+            hash_run.write("print('b: no hashes: only accepted and extract examples have them')\n")
         for crate, tests in {"elab": [], "core": ["it"], "cli": ["tools", "running"], "driver": ["proofs"]}.items():
             write(self.repo / f"crates/{crate}/Cargo.toml", f'[package]\nname = "stitchwort-{crate}"\n')
             write(self.repo / f"crates/{crate}/src/lib.rs", "")
@@ -188,6 +190,187 @@ class BuildSlot(Repo):
         self.assertEqual(waiting.wait(20), 143)
         waiting.communicate()
         self.assertEqual(list(self.slot("queue").iterdir()), [])
+
+
+class LaneCheck(Repo):
+    def setUp(self):
+        super().setUp()
+        self.git("switch", "-q", "-c", "lane/SW-12")
+        write(self.repo / "crates/driver/src/lib.rs", "// changed\n")
+        self.commit("A change (SW-12)")
+        self.lane = self.scratch / "lane-12"
+        self.lane.mkdir()
+
+    PROOF = "package(stitchwort-driver) & binary(proofs) & test(/x/)"
+
+    def test_the_steps_are_run_in_order_in_one_slot(self):
+        done = self.run_dev("lane-check", "--examples", "a,b", self.PROOF)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        steps = [line.split()[1] for line in done.stdout.splitlines() if line.startswith("ok ")]
+        self.assertEqual(steps, ["format", "clippy", "compiler", "tests", "guards", "test", "examples", "hashes"])
+        self.assertIn("4 tests", next(line for line in done.stdout.splitlines() if "guards" in line))
+        self.assertIn("SKIPPED hashes of b: no hashes: only accepted", done.stdout)
+        calls = self.called().splitlines()
+        cargo = [line for line in calls if line.startswith("cargo")]
+        self.assertTrue(all("slot=1 " in line for line in cargo), cargo)
+        self.assertIn("clippy --release -p stitchwort-driver --all-targets -- -D warnings", cargo[1])
+        self.assertIn("-p stitchwort-elab --no-run", self.called())
+        self.assertIn("-p stitchwort-cli -p stitchwort-core -p stitchwort-driver"
+                      " --test it --test proofs --test tools --no-run", self.called())
+        self.assertEqual(sum("--no-tests=fail" in line for line in cargo), 5)
+        self.assertTrue(cargo[-1].endswith(self.PROOF))
+        kept = self.lane / f"compiler-{self.git('rev-parse', '--short=10', 'HEAD')}"
+        self.assertTrue((kept / "stitchwort").is_file() and (kept / "std/Nat.sw").is_file())
+        self.assertEqual(calls[-2:], [f"example-run --compiler {kept}/stitchwort a,b",
+                                      f"hash-run --compiler {kept}/stitchwort a,b"])
+
+    def test_it_stops_at_the_first_failure_and_names_what_was_not_run(self):
+        done = self.run_dev("lane-check", "--examples", "a", self.PROOF, FAIL_ON="scan_tests")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("FAILED  guards", done.stdout)
+        self.assertIn("it broke", done.stdout)
+        self.assertIn("NOT RUN: test 1, examples, hashes", done.stdout)
+        self.assertNotIn("example-run", self.called())
+
+    def test_a_compiler_that_does_not_build_is_not_copied(self):
+        done = self.run_dev("lane-check", FAIL_ON="build --release")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual([p.name for p in self.lane.iterdir() if p.name.startswith("compiler")], [])
+
+    def test_each_skipped_step_is_named(self):
+        self.git("switch", "-q", "-c", "lane/SW-13", "main")
+        write(self.repo / "crates/elab/src/std/Nat.sw", "namespace Std.Nat\n-- changed\n")
+        self.commit("A law (SW-13)")
+        done = self.run_dev("lane-check", "--scratch", self.lane)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        skipped = [line.split()[1] for line in done.stdout.splitlines() if line.startswith("SKIPPED")]
+        self.assertEqual(skipped, ["clippy", "named", "examples", "hashes"])
+
+    def test_it_refuses_a_changed_file_and_warns_of_one_not_in_git(self):
+        write(self.repo / "crates/driver/src/new.rs", "")
+        self.assertIn("warning: crates/driver/src/new.rs isn't in git", self.run_dev("lane-check").stdout)
+        write(self.repo / "crates/driver/src/lib.rs", "// again\n")
+        self.calls.unlink()
+        self.assertRefused(self.run_dev("lane-check"), "crates/driver/src/lib.rs")
+        self.assertEqual(self.called(), "")
+
+    def test_a_file_changed_while_it_runs_stops_it(self):
+        done = self.run_dev("lane-check", DURING_ON="--no-run",
+                            DURING="echo '// x' >> crates/driver/src/lib.rs")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("changed while it ran: crates/driver/src/lib.rs", done.stdout)
+        self.assertIn("NOT RUN: guards", done.stdout)
+
+    def test_it_refuses_a_filter_without_a_package_and_an_unknown_one(self):
+        self.assertRefused(self.run_dev("lane-check", "test(x)"), "names no package")
+        self.assertRefused(self.run_dev("lane-check", "package(nothing) & test(x)"), "no package `nothing`")
+
+    def test_a_filter_without_a_binary_builds_the_library_or_the_whole_package(self):
+        self.run_dev("lane-check", "package(stitchwort-driver) & kind(lib) & test(x)")
+        self.assertIn("-p stitchwort-cli -p stitchwort-core -p stitchwort-driver --lib --test it --test tools --no-run",
+                      self.called())
+        self.run_dev("lane-check", "package(stitchwort-core) & test(x)")
+        self.assertIn("-p stitchwort-core -p stitchwort-elab --no-run", self.called())
+        self.assertIn("-p stitchwort-cli --test tools --no-run", self.called())
+
+
+class BatchState(Repo):
+    def check(self):
+        logs = self.top / "logs"
+        write(logs / "cli.log", "        FAIL [  12.9s] (1/2) stitchwort-cli::tools codes::a\n"
+                                "        FAIL [  12.9s] (1/2) stitchwort-cli::tools codes::a\n"
+                                "     TIMEOUT [ 600.2s] (2/2) stitchwort-cli::server lsp::b\n"
+                                "        PASS [   0.1s] stitchwort-cli::server lsp::c\n")
+        write(logs / "parts.txt", "build exit 0 07:00:01\ncli exit 100 07:00:02\nwasm exit 101 07:00:03\n")
+        write(logs / "stitchwort", "")
+        write(logs / "std/Nat.sw", "")
+        return logs
+
+    def test_what_failed_and_what_is_not_recorded(self):
+        logs = self.check()
+        write(self.repo / "crates/driver/tests/library/snapshots/a.snap.new", "")
+        write(self.repo / "notes.md", "")
+        done = self.run_dev("batch-state", logs)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        facts = (self.top / "lanes/batch.tsv").read_text().splitlines()
+        self.assertEqual(facts[0], f"commit\t{self.git('rev-parse', 'HEAD')}")
+        self.assertEqual(facts[2:], [
+            f"compiler\t{logs}/stitchwort", f"library\t{logs}/std",
+            "failed\tstitchwort-cli::server lsp::b", "failed\tstitchwort-cli::tools codes::a",
+            f"failed\tpart wasm ({logs}/wasm.log)",
+            "stale\tcrates/driver/tests/library/snapshots/a.snap"])
+
+    def test_what_the_check_did_not_leave_is_said(self):
+        logs = self.check()
+        (logs / "parts.txt").unlink()
+        (logs / "stitchwort").unlink()
+        out = self.run_dev("batch-state", logs).stdout
+        self.assertIn("unknown\tthe compiler", out)
+        self.assertIn("unknown\tparts that failed", out)
+
+
+class LaneReady(BatchState):
+    def setUp(self):
+        super().setUp()
+        self.folder = self.repo / ".claude/worktrees/SW-12"
+        self.git("worktree", "add", "-q", "-b", "lane/SW-9", str(self.folder))
+
+    # Those of BatchState run once.
+    test_what_failed_and_what_is_not_recorded = None
+    test_what_the_check_did_not_leave_is_said = None
+
+    def test_a_used_folder_is_switched_built_and_described(self):
+        write(self.repo / "crates/driver/tests/library/snapshots/old.snap", "new")
+        write(self.repo / "crates/driver/tests/library/snapshots/still.snap", "new")
+        self.run_dev("batch-state", self.check())
+        self.git("add", "crates/driver/tests/library/snapshots/old.snap")
+        self.git("commit", "-q", "-m", "Recorded")
+        (self.repo / "crates/driver/tests/library/snapshots/still.snap").unlink()
+        done = self.run_dev("lane-ready", "SW-12", "cli,driver")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(self.git("branch", "--show-current", folder=self.folder), "lane/SW-12")
+        self.assertIn("nextest run --release -p stitchwort-cli -p stitchwort-driver --no-run", self.called())
+        short = self.git("rev-parse", "--short=10", "main")
+        kept = self.scratch / "lane-12" / f"compiler-{short}"
+        self.assertIn(f"compiler std={kept}/std check ready.sw", self.called())
+        self.assertIn(f'compiler std={kept}/std search "Nat.mulOne"', self.called())
+        state = (self.scratch / "lane-12/STATE.md").read_text()
+        for line in (f"Base commit: `{short}`", f"Compiler: `{kept}/stitchwort`", "the same one, since",
+                     "1 commits before this base", "- `stitchwort-cli::tools codes::a`",
+                     "- `crates/driver/tests/library/snapshots/still.snap`"):
+            self.assertIn(line, state)
+        self.assertNotIn("old.snap", state)
+
+    def test_without_a_batchs_check_it_says_so(self):
+        self.assertEqual(self.run_dev("lane-ready", "SW-12").returncode, 0)
+        self.assertIn("**Not known:** no batch's check", (self.scratch / "lane-12/STATE.md").read_text())
+
+    def test_a_folder_with_uncommitted_changes_stays_on_its_branch(self):
+        for name in ("crates/core/src/lib.rs", "untracked.txt"):
+            with self.subTest(name):
+                write(self.folder / name, "mine\n")
+                self.assertRefused(self.run_dev("lane-ready", "SW-12"), name)
+                self.assertEqual(self.git("branch", "--show-current", folder=self.folder), "lane/SW-9")
+                self.git("checkout", "-q", ".", folder=self.folder)
+        self.assertEqual((self.folder / "untracked.txt").read_text(), "mine\n")
+        self.assertEqual(self.called(), "")
+
+    def test_commits_on_no_branch_are_not_left_behind(self):
+        self.git("switch", "-q", "--detach", folder=self.folder)
+        self.commit("nowhere else", folder=self.folder)
+        self.assertRefused(self.run_dev("lane-ready", "SW-12"), "on no branch")
+
+    def test_the_main_checkout_and_other_folders_are_refused(self):
+        self.assertRefused(self.run_dev("lane-ready", "--folder", self.repo, "SW-12"), "main checkout")
+        self.assertRefused(self.run_dev("lane-ready", "--folder", self.scratch, "SW-12"), "no checkout")
+        self.assertRefused(self.run_dev("lane-ready", "SW-12", "nothing"), "neither a branch")
+        self.assertRefused(self.run_dev("lane-ready", "SW-14", "other/branch"), "there is no folder")
+
+    def test_a_failed_build_leaves_no_state(self):
+        write(self.scratch / "lane-12/STATE.md", "old")
+        done = self.run_dev("lane-ready", "SW-12", FAIL_ON="build --release")
+        self.assertEqual(done.returncode, 1)
+        self.assertFalse((self.scratch / "lane-12/STATE.md").exists())
 
 
 class LaneClose(Repo):

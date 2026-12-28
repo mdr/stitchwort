@@ -1999,6 +1999,36 @@ tasks:
         echo "disk free:"
         df -h "$target"
 
+  lane:ready:
+    deps: [quiet:gate]
+    silent: true
+    dir: '{{.USER_WORKING_DIR}}'
+    desc: 'Get a folder ready for a lane before its brief is sent: branch, builds, scratch folder, library cache, STATE.md (usage: task lane:ready -- [--folder DIR] SW-N [BRANCH] [CRATES]; in the background)'
+    summary: |
+      dev/lane-ready, for a new folder or a used one. LANE_SCRATCH_ROOT is
+      the folder of the lanes' scratch folders; the lane's is lane-N in it.
+      STATE.md there names the base commit, the compiler and its library, the
+      baseline, and the failures and unrecorded snapshots that the last
+      batch's check found (dev/batch-state). CRATES (driver,cli) are those
+      whose tests are built too. It never switches the branch of a folder
+      with uncommitted changes.
+    cmds:
+      - "'{{.ROOT_DIR}}/dev/lane-ready' {{.CLI_ARGS}}"
+
+  lane:check:
+    silent: true
+    dir: '{{.USER_WORKING_DIR}}'
+    desc: "A lane's last build and checks in one place in the build queue, stopping at the first failure (usage: task lane:check -- [--examples NAMES] [--base COMPILER] 'package(..) & binary(..) & test(..)' ...; in the background)"
+    summary: |
+      dev/lane-check: format, clippy, the compiler (copied to the scratch
+      folder with its library), the test binaries, the source scans and other
+      guards, each filter, and the named examples with their hashes. A line
+      and a time for each step; what is skipped is named. Commit first: it
+      refuses uncommitted changes, and stops if a file changes meanwhile.
+      `dev/lane-check --help` has the steps.
+    cmds:
+      - "'{{.ROOT_DIR}}/dev/lane-check' {{.CLI_ARGS}}"
+
   lane:close:
     silent: true
     dir: '{{.USER_WORKING_DIR}}'

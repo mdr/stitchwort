@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+"""Get a folder ready for a lane, before its brief is sent
+(`task lane:ready -- SW-N ...`).
+
+  dev/lane-ready [--folder DIR] [--batch FILE] SW-N [BRANCH] [CRATES]
+
+DIR is the lane's checkout, .claude/worktrees/SW-N by default. BRANCH is
+lane/SW-N by default. CRATES are folders of crates/ with commas between
+(driver,cli), whose test binaries are built too.
+
+1. Puts DIR on BRANCH: a new BRANCH starts from main, and one that exists
+   stays where it is. If there is no DIR yet, `task worktree:new` makes it,
+   for a new lane/SW-N only.
+2. Builds the compiler, and the tests of CRATES, in one build slot.
+3. Makes the scratch folder, lane-N in LANE_SCRATCH_ROOT, copies the compiler
+   with its library there, checks one small file, and searches the library
+   once, which fills the library cache beside it (2 to 4 minutes; a check
+   fills it only with the files that it uses).
+4. Writes STATE.md there: the base commit, the compiler and its library, the
+   baseline compiler, and what the last batch's check found: tests that fail,
+   snapshots not yet recorded. Those come from FILE (default: batch.tsv in
+   LANES_DIR), which dev/batch-state writes.
+
+It never switches a DIR that has uncommitted changes, files that git doesn't
+know included, nor one whose commits are on no branch, nor the main checkout.
+Run it in the development shell, in the background.
+
+Exit code: 0 if the folder is ready, 1 if a step failed, 2 if it refused.
+"""
+
+import argparse
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import importlib.machinery  # noqa: E402
+import importlib.util  # noqa: E402
+
+import lanes  # noqa: E402
+from lanes import Refused, git  # noqa: E402
+
+PROBE = """namespace Ready
+
+def main(): {IO} () :=
+  IO.print "ready"
+"""
+
+
+def batch_reader():
+    loader = importlib.machinery.SourceFileLoader("batch_state", str(lanes.DEV / "batch-state"))
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader("batch_state", loader))
+    loader.exec_module(module)
+    return module.read
+
+
+def put_on_branch(main, folder, branch, own_branch):
+    """Makes `folder` a checkout of `branch`, or refuses."""
+    exists = git(main, "rev-parse", "-q", "--verify", f"refs/heads/{branch}", check=False)
+    if not folder.exists():
+        if exists or branch != own_branch or folder != main / ".claude/worktrees" / own_branch.removeprefix("lane/"):
+            raise Refused(f"there is no folder {folder}: `git worktree add` it (only a new {own_branch} is made here)")
+        made = subprocess.run(["task", "worktree:new", "NOBUILD=1", "--", folder.name], cwd=main)
+        if made.returncode != 0:
+            raise Refused("task worktree:new failed")
+        return
+    top = git(folder, "rev-parse", "--show-toplevel", check=False)
+    if top is None or Path(top).resolve() != folder or lanes.common_dir(folder) != lanes.common_dir(main):
+        raise Refused(f"{folder} is no checkout of this repo")
+    if folder == main:
+        raise Refused("that is the main checkout")
+    now = git(folder, "branch", "--show-current")
+    if now == branch:
+        return
+    if dirty := lanes.uncommitted(folder):
+        raise Refused(f"{folder} is on {now or 'no branch'} with uncommitted changes, so it stays there:\n"
+                      + "\n".join(dirty[:20]))
+    if not now and "refs/" not in git(folder, "for-each-ref", "--contains", "HEAD", "--format=%(refname)", "refs/heads"):
+        raise Refused(f"{folder} has commits that are on no branch: name them first")
+    git(folder, "switch", "-q", *([branch] if exists else ["-c", branch, "main"]))
+    print(f"{folder}: {now or 'no branch'} -> {branch}")
+
+
+def build(folder, scratch, packages):
+    """In a build slot: the compiler, its copy, and the tests."""
+    if subprocess.run(lanes.COMPILER_BUILD, cwd=folder).returncode != 0:
+        return 1
+    print(f"compiler: {lanes.keep_compiler(folder, scratch)}", flush=True)
+    if not packages:
+        return 0
+    each = [arg for package in packages for arg in ("-p", package)]
+    return subprocess.run(["cargo", "nextest", "run", "--release", *each, "--no-run"], cwd=folder).returncode
+
+
+def batch_facts(file, folder, base):
+    """The lines of STATE.md that come from the last batch's check, and that
+    check's compiler."""
+    if not file.is_file():
+        return [f"- **Not known:** no batch's check has written {file} (dev/batch-state)."], None
+    found = batch_reader()(file)
+    checked, finished = found["commit"][0], (found["finished"] or ["?"])[0]
+    said = f"Checked: {checked[:10]}, finished {finished}"
+    since = git(folder, "rev-list", "--count", f"{checked}..{base}", check=False)
+    in_base = subprocess.run(["git", "-C", str(folder), "merge-base", "--is-ancestor", checked, base],
+                             stderr=subprocess.DEVNULL).returncode == 0
+    if in_base:
+        said += f", {since} commits before this base."
+    else:
+        said += ". **That commit isn't in this base**, so the lists may not fit it."
+    lines = [said, "", "Tests known to fail:"]
+    lines += [f"- `{test}`" for test in found["failed"]] or ["- none"]
+    # A snapshot that was committed since is recorded.
+    stale = [path for path in found["stale"]
+             if not (in_base and git(folder, "log", "-1", "--format=%h", f"{checked}..{base}", "--", path))]
+    lines += ["", "Snapshots and pins not yet recorded (leave them alone):"]
+    lines += [f"- `{path}`" for path in stale] or ["- none"]
+    if found["unknown"]:
+        lines += ["", "What that check can't say:"] + [f"- {what}" for what in found["unknown"]]
+    compiler = (found["compiler"] or [None])[0]
+    return lines, (compiler, checked) if compiler and Path(compiler).is_file() else None
+
+
+def state(ticket, folder, branch, scratch, batch):
+    """The text of STATE.md."""
+    head, base = git(folder, "rev-parse", "HEAD"), git(folder, "merge-base", "HEAD", "main")
+    behind = git(folder, "rev-list", "--count", f"{base}..main")
+    kept = lanes.compiler_dir(folder, scratch)
+    facts, checked = batch_facts(batch, folder, base)
+    if head == base:
+        baseline = f"`{kept / 'stitchwort'}`: the same one, since the branch has no commit yet"
+    elif checked:
+        baseline = (f"`{checked[0]}`, of the last batch's check ({checked[1][:10]}). For the base itself: "
+                    f"`task build:base -- --out {scratch} {base[:10]}`")
+    else:
+        baseline = f"none: `task build:base -- --out {scratch} {base[:10]}`"
+    lines = [
+        f"# State of {ticket}'s folder",
+        "",
+        f"Written by `task lane:ready` on {time.strftime('%Y-%m-%d at %H:%M')}. The rules are in dev/briefs/lane.md.",
+        "",
+        f"- Folder: `{folder}`, branch `{branch}`",
+        f"- Scratch folder: `{scratch}`",
+        f"- Base commit: `{base[:10]}` ({git(folder, 'log', '-1', '--format=%s', base)}); main is {behind} commits further",
+        f"- HEAD: `{head[:10]}`",
+        f"- Compiler: `{kept / 'stitchwort'}`, built from HEAD",
+        f"- Its library: `{kept / 'std'}`. A copy outside a checkout needs `STITCHWORT_STD_DIR` set to it.",
+        f"- Baseline compiler: {baseline}",
+        "- Library cache: filled for this compiler and library, in the scratch folder",
+    ]
+    if dirty := lanes.uncommitted(folder):
+        lines.append(f"- **{len(dirty)} uncommitted changes** were there when this was built")
+    return "\n".join([*lines, "", "## The last batch's check", "", *facts, ""])
+
+
+def words(main, given):
+    """BRANCH and CRATES, of which either may be left out."""
+    packages = lanes.crate_packages(main)
+    branch, crates = None, []
+    for word in given:
+        parts = word.split(",")
+        if all(part in packages for part in parts) and not crates:
+            crates = [packages[part] for part in parts]
+        elif branch is None and git(main, "check-ref-format", "--branch", word, check=False) and "/" in word:
+            branch = word
+        else:
+            raise Refused(f"`{word}` is neither a branch (with a /) nor crates of crates/, with commas between")
+    return branch, crates
+
+
+def main():
+    parser = argparse.ArgumentParser(usage=__doc__)
+    parser.add_argument("--folder", type=Path)
+    parser.add_argument("--batch", type=Path)
+    parser.add_argument("--build-only", nargs=2, metavar=("FOLDER", "SCRATCH"), help=argparse.SUPPRESS)
+    parser.add_argument("words", nargs="*")
+    args = parser.parse_args()
+    if args.build_only:
+        return build(Path(args.build_only[0]), Path(args.build_only[1]), args.words)
+    if not 1 <= len(args.words) <= 3:
+        raise Refused("give SW-N, and then a branch, crates, or both")
+
+    number = lanes.ticket_number(args.words[0])
+    ticket, own_branch = f"SW-{number}", f"lane/SW-{number}"
+    main_checkout = lanes.common_dir().parent.resolve()
+    branch, packages = words(main_checkout, args.words[1:])
+    branch = branch or own_branch
+    folder = (args.folder or main_checkout / ".claude/worktrees" / ticket).resolve()
+    scratch = lanes.scratch_root() / f"lane-{number}"
+    batch = args.batch or lanes.lanes_dir() / "batch.tsv"
+
+    put_on_branch(main_checkout, folder, branch, own_branch)
+    scratch.mkdir(exist_ok=True)
+    # An old STATE.md must not outlive a step that fails.
+    (scratch / "STATE.md").unlink(missing_ok=True)
+    slot = [str(lanes.DEV / "build-slot"), sys.executable, str(Path(__file__).resolve())]
+    if subprocess.run([*slot, "--build-only", str(folder), str(scratch), *packages], cwd=folder).returncode != 0:
+        print("lane-ready: the build failed", file=sys.stderr)
+        return 1
+    kept = lanes.compiler_dir(folder, scratch)
+    (scratch / "ready.sw").write_text(PROBE)
+    env = os.environ | {"STITCHWORT_STD_DIR": str(kept / "std"), "STITCHWORT_JOBS": "2"}
+    if subprocess.run([str(kept / "stitchwort"), "check", "ready.sw"], cwd=scratch, env=env).returncode != 0:
+        print("lane-ready: the compiler doesn't check a small file", file=sys.stderr)
+        return 1
+    print("filling the library cache (2 to 4 minutes)", flush=True)
+    if subprocess.run([str(kept / "stitchwort"), "search", '"Nat.mulOne"'], cwd=scratch, env=env,
+                      stdout=subprocess.DEVNULL).returncode != 0:
+        print("lane-ready: the library cache couldn't be filled", file=sys.stderr)
+        return 1
+    (scratch / "STATE.md").write_text(state(ticket, folder, branch, scratch, batch))
+    print(f"ready: {scratch / 'STATE.md'}")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Refused as why:
+        print(f"lane-ready: {why}", file=sys.stderr)
+        sys.exit(2)

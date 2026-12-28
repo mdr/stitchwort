@@ -1,0 +1,283 @@
+#!/usr/bin/env python3
+"""A lane's last build and checks, in one place in the build queue
+(`task lane:check -- ...`).
+
+  dev/lane-check [--examples NAMES] [--base COMPILER] [--scratch DIR] [FILTER...]
+
+FILTER is a nextest filterset that names its package and its binary:
+  'package(stitchwort-driver) & binary(proofs) & test(/^rewrite::/)'
+or, for unit tests, kind(lib) or kind(bin) in place of the binary. Give one for
+each binary: one that names neither builds all of the package's tests. NAMES are
+parts of example names, with commas, as `task example:run` takes them.
+
+It takes a build slot (dev/build-slot), keeps it to the end, and stops at the
+first step that fails:
+
+1. format    cargo fmt --check
+2. clippy    of the crates the branch changes, all targets, warnings refused
+             (it reports what `cargo check --tests` would)
+3. compiler  built, then copied with its runtime library and the standard
+             library to compiler-COMMIT in the scratch folder
+4. tests     built: every binary that the next steps need
+5. guards    the source scans, undo's tests, the recursion guard and
+             codes::every_...
+6. FILTER    each by itself; one that picks no test fails
+7. examples  NAMES with that compiler, against their snapshots
+8. hashes    NAMES' hash snapshots; --base is a compiler from before the
+             change, to tell what the change moved from what was stale
+
+A line for each step has its time, and says which were skipped and why. The
+logs are in check-COMMIT-TIME in the scratch folder: --scratch, or the
+lane-1234 of LANE_SCRATCH_ROOT for a branch lane/SW-1234.
+
+It refuses to start if a tracked file has uncommitted changes, and stops if
+one changes, or a commit is made, while it runs. No snapshot is written.
+
+Exit code: 0 if every step passed, 1 if one failed, 2 if it refused.
+"""
+
+import argparse
+import importlib.machinery
+import importlib.util
+import os
+import re
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import lanes  # noqa: E402
+from lanes import ROOT, Refused  # noqa: E402
+
+PLAIN = re.compile(r"[A-Za-z0-9_.-]+")
+GUARDS = (
+    ("stitchwort-elab", "test(/scan_tests::/)"),
+    ("stitchwort-elab", "test(/undo::tests::/)"),
+    ("stitchwort-core", "binary(it) & test(/recursion::self_recursion_is_guarded_or_stated/)"),
+    ("stitchwort-cli", "binary(tools) & test(/^codes::every_/)"),
+)
+# The binaries of the guards; None for a whole package.
+GUARD_BINARIES = {"stitchwort-elab": None, "stitchwort-core": {"it"}, "stitchwort-cli": {"tools"}}
+NEXTEST = ["cargo", "nextest", "run", "--release"]
+MEMORY_GB = "16"
+
+
+def filter_reader():
+    """dev/test-one-bin, which reads nextest's filtersets."""
+    path = str(lanes.DEV / "test-one-bin")
+    loader = importlib.machinery.SourceFileLoader("test_one_bin", path)
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader("test_one_bin", loader))
+    loader.exec_module(module)
+    return module
+
+
+def needs(filterset, reader, packages):
+    """The packages that a filterset names, and the one target to build for it
+    (an integration test, `--lib` or `--bins`), or None for all they have."""
+    named = [(name, arg.strip()) for name, arg in reader.tokenize(filterset)]
+    chosen = sorted({arg for name, arg in named if name == "package"})
+    if not chosen:
+        raise Refused(f"`{filterset}` names no package(...), so every test in the workspace would be built")
+    for package in chosen:
+        if not PLAIN.fullmatch(package) or package not in packages.values():
+            raise Refused(f"`{filterset}`: there is no package `{package}`")
+    binary = reader.pick(["-E", filterset])
+    if binary:
+        crate = next(folder for folder, name in packages.items() if name == chosen[0])
+        tests = ROOT / "crates" / crate / "tests"
+        if (tests / f"{binary}.rs").is_file() or (tests / binary / "main.rs").is_file():
+            return chosen, binary
+    kinds = [arg for name, arg in named if name == "kind"]
+    if len(chosen) == 1 and kinds in (["lib"], ["bin"]) and not any(name == "binary" for name, _ in named):
+        return chosen, "--lib" if kinds == ["lib"] else "--bins"
+    return chosen, None
+
+
+def selections(filtersets, reader, packages):
+    """What to build: the cargo arguments of each build, and a function from
+    a filterset's packages to those to run it with, which build nothing more."""
+    wanted = {package: None if some is None else set(some) for package, some in GUARD_BINARIES.items()}
+    for chosen, binary in (needs(f, reader, packages) for f in filtersets):
+        for package in chosen:
+            if binary is None:
+                wanted[package] = None
+            elif wanted.get(package, set()) is not None:
+                wanted.setdefault(package, set()).add(binary)
+    whole = sorted(p for p, some in wanted.items() if some is None)
+    partly = sorted(p for p, some in wanted.items() if some is not None)
+    builds = [[arg for p in whole for arg in ("-p", p)]]
+    if partly:
+        targets = sorted(set().union(*(wanted[p] for p in partly)))
+        flags = [arg for t in targets for arg in ([t] if t.startswith("--") else ["--test", t])]
+        builds.append([arg for p in partly for arg in ("-p", p)] + flags)
+    return builds, lambda chosen: builds[0] if set(chosen) <= set(whole) else builds[-1]
+
+
+def changed_crates(packages, base):
+    """The packages whose Rust the branch changes. The standard library is in
+    a crate's folder, but no Rust."""
+    files = lanes.git(ROOT, "diff", "--name-only", base, "HEAD").splitlines()
+    folders = {f.split("/")[1] for f in files if f.startswith("crates/") and not f.startswith(lanes.STD + "/")}
+    return sorted(packages[folder] for folder in folders if folder in packages)
+
+
+class Check:
+    def __init__(self, commit, logs, planned):
+        self.commit, self.logs, self.left = commit, logs, list(planned)
+        self.number, self.child = 0, None
+        self.env = os.environ | {
+            "STITCHWORT_TEST_THREADS": "2", "NEXTEST_TEST_THREADS": "2",
+            "STITCHWORT_JOBS": "2", "INSTA_UPDATE": "no",
+        }
+
+    def say(self, word, name, rest):
+        print(f"{word:<7} {name:<9} {rest}", flush=True)
+
+    def skip(self, name, why):
+        self.left.remove(name)
+        self.say("SKIPPED", name, why)
+
+    def moved(self):
+        """What has changed in the checkout since the start, if anything."""
+        if lanes.git(ROOT, "rev-parse", "HEAD") != self.commit:
+            return "HEAD is another commit now"
+        dirty = lanes.uncommitted(ROOT, untracked=False)
+        return f"changed while it ran: {', '.join(line[3:] for line in dirty)}" if dirty else None
+
+    def step(self, name, commands, what=""):
+        """Runs the commands of a step. Its log is the output of all."""
+        if name in self.left:
+            self.left.remove(name)
+        self.number += 1
+        log = self.logs / f"{self.number}-{name}.log"
+        start, code = time.time(), 0
+        with open(log, "w") as out:
+            for command in commands:
+                print("$", *command, file=out, flush=True)
+                self.child = subprocess.Popen(command, cwd=ROOT, env=self.env, stdin=subprocess.DEVNULL,
+                                              stdout=out, stderr=subprocess.STDOUT)
+                code = self.child.wait()
+                if code != 0:
+                    break
+        moved = self.moved()
+        text = log.read_text(errors="replace")
+        ran = sum(int(n) for n in re.findall(r"^\s+Summary \[[^\]]*\]\s+(\d+) tests? run", text, re.M))
+        rest = f"{time.time() - start:.0f} s  {what}{f'  {ran} tests' if ran else ''}"
+        if code == 0 and not moved:
+            self.say("ok", name, rest)
+            for line in text.splitlines():
+                if ": no hashes:" in line:
+                    print(f"SKIPPED hashes of {line}", flush=True)
+            return
+        self.say("FAILED", name, rest)
+        if code != 0:
+            print("\n".join(text.splitlines()[-40:]))
+        if moved:
+            print(f"lane-check: {moved}. What it checked isn't the commit.")
+        self.stop(log)
+
+    def stop(self, log):
+        print(f"log: {log}")
+        if self.left:
+            print(f"NOT RUN: {', '.join(self.left)}")
+        sys.exit(1)
+
+
+def main():
+    parser = argparse.ArgumentParser(usage=__doc__)
+    parser.add_argument("--examples", default="")
+    parser.add_argument("--base")
+    parser.add_argument("--scratch", type=Path)
+    parser.add_argument("-E", "--filterset", action="append", default=[])
+    parser.add_argument("filters", nargs="*")
+    args = parser.parse_args()
+    filters = args.filterset + args.filters
+
+    packages = lanes.crate_packages()
+    reader = filter_reader()
+    builds, build_of = selections(filters, reader, packages)
+    dirty = lanes.uncommitted(ROOT, untracked=False)
+    if dirty:
+        raise Refused("commit first; these have uncommitted changes:\n" + "\n".join(dirty))
+    commit = lanes.git(ROOT, "rev-parse", "HEAD")
+    if args.scratch:
+        scratch = args.scratch.resolve()
+    else:
+        branch = lanes.git(ROOT, "branch", "--show-current")
+        found = re.fullmatch(r"lane/SW-(\d+)", branch)
+        if not found:
+            raise Refused(f"the branch `{branch}` names no ticket: give --scratch DIR")
+        scratch = lanes.scratch_root() / f"lane-{found[1]}"
+    if not scratch.is_dir():
+        raise Refused(f"there is no scratch folder {scratch}")
+    if args.base and not (Path(args.base).is_file() and (Path(args.base).resolve().parent / "std").is_dir()):
+        raise Refused(f"--base {args.base}: no compiler there with its library, `std`, beside it")
+
+    if not os.environ.get("BUILD_SLOT"):
+        # A lane's quiet window first, then the queue, whose slot this process
+        # keeps by becoming what waited.
+        subprocess.run([str(lanes.DEV / "quiet"), "gate"], check=True)
+        slot = str(lanes.DEV / "build-slot")
+        os.execv(slot, [slot, sys.executable, *sys.argv])
+
+    os.nice(max(0, 19 - os.nice(0)))
+    logs = scratch / f"check-{commit[:10]}-{time.strftime('%H%M%S')}"
+    logs.mkdir()
+    names = [f"test {n}" for n in range(1, len(filters) + 1)]
+    check = Check(commit, logs, ["format", "clippy", "compiler", "tests", "guards", *names, "examples", "hashes"])
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+    print(f"lane-check: {commit[:10]}, {time.strftime('%H:%M:%S')}, logs in {logs}", flush=True)
+    for line in lanes.uncommitted(ROOT):
+        print(f"warning: {line[3:]} isn't in git, so the commit is without it")
+    base = lanes.git(ROOT, "merge-base", "HEAD", "main")
+    crates = changed_crates(packages, base)
+    guarded = [str(lanes.DEV / "memguard"), "--cap-gb", MEMORY_GB, "--", *NEXTEST]
+    started = time.time()
+    try:
+        check.step("format", [["cargo", "fmt", "--check"]])
+        if crates:
+            each = [arg for crate in crates for arg in ("-p", crate)]
+            check.step("clippy", [["cargo", "clippy", "--release", *each, "--all-targets", "--", "-D", "warnings"]],
+                       ", ".join(crates))
+        else:
+            check.skip("clippy", "the branch changes no crate's Rust")
+        there = lanes.compiler_dir(ROOT, scratch).exists()
+        check.step("compiler", [lanes.COMPILER_BUILD])
+        kept = lanes.keep_compiler(ROOT, scratch)
+        print(f"        {kept / 'stitchwort'}{' (it was there already)' if there else ''}", flush=True)
+        check.step("tests", [[*NEXTEST, *build, "--no-run"] for build in builds],
+                   "; ".join(" ".join(build) for build in builds))
+        run = ["--no-tests=fail", "--no-fail-fast", "-E"]
+        check.step("guards", [[*guarded, *build_of([package]), *run, f"package({package}) & {tests}"]
+                              for package, tests in GUARDS])
+        if not filters:
+            print("SKIPPED named tests: none were named")
+        for name, chosen in zip(names, filters):
+            build = build_of(needs(chosen, reader, packages)[0])
+            check.step(name, [[*guarded, *build, *run, chosen]], chosen)
+        if args.examples:
+            compiler = ["--compiler", str(kept / "stitchwort")]
+            before = ["--base", args.base] if args.base else []
+            check.step("examples", [[sys.executable, "dev/example-run", *compiler, args.examples]], args.examples)
+            check.step("hashes", [[sys.executable, "dev/hash-run", *compiler, *before, args.examples]],
+                       args.examples)
+        else:
+            check.skip("examples", "none were named (--examples)")
+            check.skip("hashes", "none were named (--examples)")
+    finally:
+        if check.child and check.child.poll() is None:
+            check.child.terminate()
+            check.child.wait()
+    print(f"passed on {commit[:10]} in {time.time() - started:.0f} s. Not part of this: the examples suite "
+          "(dev/lane-suite), the library's own hashes, and what the batch checks after the merge.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Refused as why:
+        print(f"lane-check: {why}", file=sys.stderr)
+        sys.exit(2)

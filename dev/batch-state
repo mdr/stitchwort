@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Write down what a batch's check found, for the lanes that start after it
+(`task lane:ready` puts it into their STATE.md).
+
+  dev/batch-state [--tree DIR] [--out FILE] LOGS
+
+LOGS is the folder of the check's logs: NAME.log for each part, the compiler
+it built (stitchwort, with its library in std), and parts.txt, a line
+`NAME exit CODE ...` for each part that ended. DIR is the checkout that was
+checked (default: this one). FILE is `batch.tsv` in LANES_DIR by default.
+
+The file has a line for each fact, a key and a value with a tab between:
+
+  commit    the whole hash of the commit that was checked
+  finished  date and time
+  compiler  its path
+  library   the path of the library that goes with it
+  failed    a test that failed, `PACKAGE::BINARY NAME`, or `part NAME (LOG)`
+            for a part that failed without naming a test
+  stale     a snapshot or another file of the tests, by its path in the
+            repo, that the check wrote and nobody has committed yet
+  unknown   something the check didn't leave behind, so that it can't be told
+
+`failed`, `stale` and `unknown` come as often as needed. Run it as the
+check's last step, before the snapshots are committed.
+"""
+
+import argparse
+import os
+import re
+import sys
+import time
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import lanes  # noqa: E402
+
+KEYS = ("commit", "finished", "compiler", "library", "failed", "stale", "unknown")
+COLOUR = re.compile(r"\x1b\[[0-9;]*m")
+FAILED = re.compile(r"^\s+(?:TRY \d+ )?(?:FAIL|TIMEOUT|SIG[A-Z]+|ABORT|LEAK-FAIL)\s+\[[^\]]*\]\s+(?:\([^)]*\)\s+)?(\S.*)$")
+
+
+def failures(logs):
+    """The failed tests of each part's log, by the part's name."""
+    found = {}
+    for log in sorted(logs.glob("*.log")):
+        for line in log.read_text(errors="replace").splitlines():
+            if match := FAILED.match(COLOUR.sub("", line)):
+                found.setdefault(log.stem, set()).add(match[1].strip())
+    return found
+
+
+def facts(logs, tree):
+    yield "commit", lanes.git(tree, "rev-parse", "HEAD")
+    yield "finished", time.strftime("%Y-%m-%d %H:%M")
+    if (logs / "stitchwort").is_file():
+        yield "compiler", logs / "stitchwort"
+        yield ("library", logs / "std") if (logs / "std").is_dir() else ("unknown", "the compiler's library")
+    else:
+        yield "unknown", "the compiler: the check left none"
+    by_part = failures(logs)
+    for test in sorted(set().union(*by_part.values())):
+        yield "failed", test
+    parts = logs / "parts.txt"
+    if parts.is_file():
+        for line in parts.read_text().splitlines():
+            match = re.match(r"(\S+) exit (\d+)", line)
+            if match and match[2] != "0" and match[1] not in by_part:
+                yield "failed", f"part {match[1]} ({logs / (match[1] + '.log')})"
+    else:
+        yield "unknown", "parts that failed without naming a test: there is no parts.txt"
+    stale = {line[3:].strip('"').removesuffix(".new") for line in lanes.uncommitted(tree)}
+    for path in sorted(stale):
+        if re.match(r"crates/[^/]+/tests/", path) or path.endswith(".snap"):
+            yield "stale", path
+
+
+def read(file):
+    """The facts of such a file: a list of values for each key."""
+    found = {key: [] for key in KEYS}
+    for line in file.read_text().splitlines():
+        key, tab, value = line.partition("\t")
+        if not tab or key not in found:
+            raise lanes.Refused(f"{file}: not a line of dev/batch-state's: {line}")
+        found[key].append(value)
+    if not found["commit"]:
+        raise lanes.Refused(f"{file} names no commit")
+    return found
+
+
+def main():
+    parser = argparse.ArgumentParser(usage=__doc__)
+    parser.add_argument("--tree", type=Path, default=lanes.ROOT)
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("logs", type=Path)
+    args = parser.parse_args()
+    if not args.logs.is_dir():
+        raise lanes.Refused(f"no folder {args.logs}")
+    out = args.out or lanes.lanes_dir() / "batch.tsv"
+    text = "".join(f"{key}\t{value}\n" for key, value in facts(args.logs.resolve(), args.tree))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    making = out.with_name(f"{out.name}.{os.getpid()}")
+    making.write_text(text)
+    making.replace(out)
+    print(f"{out}:\n{text}", end="")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except lanes.Refused as why:
+        print(f"batch-state: {why}", file=sys.stderr)
+        sys.exit(2)
