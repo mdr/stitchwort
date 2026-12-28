@@ -16,9 +16,9 @@ def twoKeys: Text := (bookings.all |> .groupBy (Sql.the .room, Sql.dayOf .starts
 
 def bareField: Text := (bookings.all |> .groupBy .room Sql.count).key
 
-def bareSecond: Text := (bookings.all |> .groupByAll (Sql.the .room, .id) Sql.count).key
+-- A bare field in several keys: it is found once the keys are looked for.
+def bareSecond: {Sql Model, Fail} Nat := (bookings.all |> .groupByAll (Sql.the .room, .id) Sql.count |> .fetch).length
 
--- A bare field that isn't the last: it is found once the keys are looked for.
 def bareMiddle: {Sql Model, Fail} Nat :=
   (bookings.all |> .groupByAll (Sql.the .room, .id, Sql.dayOf .starts) Sql.count |> .fetch).length
 
