@@ -1,5 +1,5 @@
 {
-  "next": 8943,
+  "next": 8945,
   "tickets": [
     {
       "id": 47,
@@ -93041,7 +93041,7 @@
     {
       "id": 8840,
       "title": "In the editor an error in nested dot calls still doubles with each level: 7.7 M steps at 12 levels against 0.75 M in check",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93057,7 +93057,7 @@
     {
       "id": 8841,
       "title": "An error in calls nested in lambdas, lf (xs.map (x => (..).length)), is very dear: 409,280 steps at 2 levels, no verdict in a minute at 4",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93065,7 +93065,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8780, 27 Dec: other retries fire there, lambda_late and propagate_failed.\n\nLane started 05:45 28 Dec with SW-8840 and SW-8901, Opus, est. 90 min",
+      "body": "From SW-8780, 27 Dec: other retries fire there, lambda_late and propagate_failed.\n\nLane started 05:45 28 Dec with SW-8840 and SW-8901, Opus, est. 90 min\n\ndba41cd6be, in batch 100, reviewed; example suite 5 of 5 on it. A failing lambda's or receiver's error is kept and given again only where exactly the same is asked; no success is kept. 8 levels: not done in 60 s before, 187,909 steps now. Model result (with SW-8840, SW-8901): Opus, worked, 110 min (est. 90).",
       "created": "2026-12-27",
       "updated": "2026-12-28",
       "commits": []
@@ -94173,7 +94173,7 @@
     {
       "id": 8901,
       "title": "Small finds of SW-8823: arms after one that ran out are never checked (no steps are left); a first arm that is wrong can fix the type of a match with no expected type, so the right arms are blamed",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94846,7 +94846,7 @@
     {
       "id": 8941,
       "title": "A short core for the proving guide, about 15 KB, and pages beside it by kind of lane",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -94871,6 +94871,38 @@
       ],
       "epic": "dev-loop-speed",
       "body": "Proposals 6 and 7.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8943,
+      "title": "The fields of Ctx that a kept error must be compared by are not checked by the compiler: take Ctx apart field by field in known_arms::around, as modes does with Decl",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8841's report. known_arms keeps the errors of arms, lambdas and receivers and gives them again where the same is asked. A new field of Ctx that changes errors, and isn't compared, would give a wrong error or refuse a right program. modes(cx) takes Decl apart without a .., so a new field doesn't compile until somebody decides; do the same for Ctx.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8944,
+      "title": "The arms that SW-8901 doesn't look at after one that ran out: those of a type with indices, those after a guard, and an if's else",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "crates/elab/src/arms_after_stop.rs names them. Example: examples/reject/wrong-arm-after-one-that-ran-out.sw.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
