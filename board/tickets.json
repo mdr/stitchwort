@@ -1,5 +1,5 @@
 {
-  "next": 8995,
+  "next": 8996,
   "tickets": [
     {
       "id": 47,
@@ -51535,7 +51535,7 @@
     {
       "id": 6466,
       "title": "Elaborator: Eq.cong can't infer its result type for k => ((x: p) => k { proof = x }) (reports 'expected _b' until given [b := p → a]), and the message doesn't suggest the cause (SW-6464 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6466",
       "labels": [
@@ -51543,7 +51543,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "10 Dec 20:28: Opus lane (est. 30 min).\n\nVerifier 138/139: two reject examples (type-constructor-ambiguous, -no-instance) lost SW-6435's former note after the unifier change; sent back to the lane. Main red on those two until it lands; not pushed.\n\nCause: a placeholder applied to an out-of-scope variable made ?b's solution impossible to prune, and sets_aside only waited for a pending head; now waits when an unknown meets a value mentioning a pending placeholder (solves_onto_pending). Fixup: queued comparisons keep former_note (two type-constructor rejects). Verifier: examples/hash 138/139 then 18/18 after fixup. Model result: Opus, needed fixes (lost note in two reject examples), 23+6 min (est. 30)\n\nReverted 11 Dec 00:54 (64de3dade): broke tools/fmt Syntax.FollowsFormsPatterns.patternLinksBlank (byComputing with blankedListAlike's implicit key functions still unknown) — SW-6497; Overmind showed the revert makes it check. Redo on Opus: keep the Eq.cong fix but make sure a waiting comparison is resumed before byComputing/normalisation reads the unknowns (or don't set aside when the unknown is a function argument the goal needs); add patternLinksBlank's shape as an example; check tools/fmt Syntax.FollowsFormsPatterns + the cong example.",
+      "body": "10 Dec 20:28: Opus lane (est. 30 min).\n\nVerifier 138/139: two reject examples (type-constructor-ambiguous, -no-instance) lost SW-6435's former note after the unifier change; sent back to the lane. Main red on those two until it lands; not pushed.\n\nCause: a placeholder applied to an out-of-scope variable made ?b's solution impossible to prune, and sets_aside only waited for a pending head; now waits when an unknown meets a value mentioning a pending placeholder (solves_onto_pending). Fixup: queued comparisons keep former_note (two type-constructor rejects). Verifier: examples/hash 138/139 then 18/18 after fixup. Model result: Opus, needed fixes (lost note in two reject examples), 23+6 min (est. 30)\n\nReverted 11 Dec 00:54 (64de3dade): broke tools/fmt Syntax.FollowsFormsPatterns.patternLinksBlank (byComputing with blankedListAlike's implicit key functions still unknown) — SW-6497; Overmind showed the revert makes it check. Redo on Opus: keep the Eq.cong fix but make sure a waiting comparison is resumed before byComputing/normalisation reads the unknowns (or don't set aside when the unknown is a function argument the goal needs); add patternLinksBlank's shape as an example; check tools/fmt Syntax.FollowsFormsPatterns + the cong example.\n\nc605c03d17, in batch 104, reviewed. A comparison waits only where an unknown applied to variables can't be solved because a placeholder is applied to one out of its scope. December's mend had anything wait; its broken shape (SW-6497) is now an accept example. Model result (with 8987): Opus, worked, 28 min (est. 75).",
       "created": "2026-12-10",
       "updated": "2026-12-28",
       "commits": [
@@ -66602,7 +66602,7 @@
     {
       "id": 7320,
       "title": "[DeepSeek] STITCHWORT_NO_EQUATIONS and STITCHWORT_DECIDE_BOTH are read directly, not through Options, so they're in no cache key: route them through Options and add them to modes() (SW-7315 fix 3)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -95512,7 +95512,7 @@
     {
       "id": 8974,
       "title": "check, test and the other commands read the library entries that the editor wrote (they hold positions as well), so the first check after using the editor doesn't check the library again",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -95528,7 +95528,7 @@
     {
       "id": 8975,
       "title": "Simplify our own tools now that the library has one cache: worktree:new's cloning, test:warm and dev warm-tests, dev/hash-run, dev/example-run, the tests' support/library.rs; dev/measure-state line 90 no longer makes a cold run",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -95720,7 +95720,7 @@
     {
       "id": 8987,
       "title": "A data type and a definition joined only by a guessed dot call are still refused (the note says the dependency may be artificial); all-total groups joined by a guess aren't retried in parts either",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95728,7 +95728,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Left by SW-8980, 28 Dec; guessed_links.rs could cover both. For the second no program is written yet: a proof or a type that needs the other definition to compute.",
+      "body": "Left by SW-8980, 28 Dec; guessed_links.rs could cover both. For the second no program is written yet: a proof or a type that needs the other definition to compute.\n\nb23ff59982, in batch 104, reviewed. A group of data types and definitions is checked in the parts its sure links make. All-total groups joined by a guess: no real program found, one written by hand is refused (name clash; renaming the method helps): left alone.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -95841,6 +95841,22 @@
       ],
       "epic": "std-library",
       "body": "From SW-7972: Function.ext with a match proves it, and rewrite with it works both ways. The name is the orchestrator's provisional call.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8995,
+      "title": "When a definition in a group joined by a guess fails, the list of what is blocked says that Crate needs size, though it doesn't use it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-8987, 28 Dec: the whole group is marked as failed, so 'needs' names links that were only guesses.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
