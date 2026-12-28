@@ -66623,7 +66623,7 @@
     {
       "id": 7320,
       "title": "[DeepSeek] STITCHWORT_NO_EQUATIONS and STITCHWORT_DECIDE_BOTH are read directly, not through Options, so they're in no cache key: route them through Options and add them to modes() (SW-7315 fix 3)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -66634,7 +66634,9 @@
       "body": "Still there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\n5f28a60f84, reviewed, waiting for its check. Six more switches were in no key; cache/switches.rs classifies every one, and a test fails for one that is missing.",
       "created": "2026-12-19",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "5f28a60f84"
+      ]
     },
     {
       "id": 7321,
@@ -72778,7 +72780,7 @@
     {
       "id": 7688,
       "title": "A bare lambda passed where the parameter's type is an unknown is refused, so every parameter needs a type",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -72788,7 +72790,9 @@
       "body": "Finding 4 of docs/proposals/routing.md: most of candidate B's extra length. Compare SW-3379 (postponement).\n\n3b1f73af21, reviewed, waiting for its check: the same fault. The routing paper's paths, the guide's Args and std's Sql files needed no types already; what was left were constructors, pairs, arms, a block's last line and a lambda's body.",
       "created": "2026-12-23",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "3b1f73af21"
+      ]
     },
     {
       "id": 7689,
@@ -81007,7 +81011,7 @@
     {
       "id": 8175,
       "title": "A connect ends early when the program is asked to stop",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -81018,7 +81022,11 @@
       "body": "Neither the name lookup nor the library's connect_timeout can watch the stop pipe; it needs our own non-blocking connect, with new unsafe code. Found by SW-7985.\n\n34de7290ce, a342b025fe, cd35e2268e, reviewed, waiting for its tests on macOS. Orchestrator's call: a connect follows send's rule, going on at a stop but no longer than Net.stopCleanly allows, then TimedOut; not ended at the signal, since the request in hand may need it. A name lookup still runs to the connect's own limit. No new unsafe.",
       "created": "2026-12-24",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "cd35e2268e",
+        "a342b025fe",
+        "34de7290ce"
+      ]
     },
     {
       "id": 8176,
@@ -86656,7 +86664,7 @@
     {
       "id": 8496,
       "title": "Sql.CheckText.reserved copies the lexer's keywords: a small Rust test that keeps the two the same",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86667,7 +86675,10 @@
       "body": "From SW-8441.\n\n52e6551a1f, a42fb36d7b, reviewed, waiting for its check. The lists are the same today.",
       "created": "2026-12-25",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "a42fb36d7b",
+        "52e6551a1f"
+      ]
     },
     {
       "id": 8497,
@@ -95545,7 +95556,7 @@
     {
       "id": 8974,
       "title": "check, test and the other commands read the library entries that the editor wrote (they hold positions as well), so the first check after using the editor doesn't check the library again",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95556,12 +95567,14 @@
       "body": "Left by SW-8249, 28 Dec: the two write units of their own in one folder.\n\n46b2bc6a6e, reviewed, waiting for its check. A command reads its own entry first, then one that holds more, and drops the positions. The editor's cache of the whole library shrank from 221 to 80 MB.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "46b2bc6a6e"
+      ]
     },
     {
       "id": 8975,
       "title": "Simplify our own tools now that the library has one cache: worktree:new's cloning, test:warm and dev warm-tests, dev/hash-run, dev/example-run, the tests' support/library.rs; dev/measure-state line 90 no longer makes a cold run",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95572,7 +95585,10 @@
       "body": "List from SW-8249's lane, 28 Dec. dev/measure-state is the urgent one: its cold figures are now warm.\n\n1834679c57, 4a2c59db16, reviewed, waiting for its check. The ticket's premise was wrong: measure-state's cold runs were still cold, as --no-cache and an empty --cache-dir don't read the shared library; it now stops if one finds a cached file. hash-run uses the shared library, the goal test cache is gone. Model result (with 8974, 7320): Opus, worked, about 60 min of work in 107 (est. 75).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "4a2c59db16",
+        "1834679c57"
+      ]
     },
     {
       "id": 8976,
@@ -95951,7 +95967,7 @@
     {
       "id": 8998,
       "title": "Some (() => three n) = Some (() => three n) is refused: the types of this function's parameters aren't known here, though () gives the type; the same for the inner thunk of () => () => …",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95962,12 +95978,15 @@
       "body": "Found by SW-8993, 28 Dec; refused before it too.\n\n48cc09b0ab, reviewed, waiting for its check. A lambda met by a bare unknown was inferred only as a function's argument or a list's item; now wherever it stands. No library hash moved. Model result (with 7688): Opus, worked, 40 min (est. 60).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "3b1f73af21",
+        "48cc09b0ab"
+      ]
     },
     {
       "id": 8999,
       "title": "timeout N stitchwort run --js loses the program's last output: node gets SIGTERM twice, from the group and from stitchwort, and the second ends it at once",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95978,7 +95997,9 @@
       "body": "Found by SW-7664 on Overmind, 28 Dec; the same before its change.\n\nb79f4390db, reviewed, waiting for its tests on macOS. A second signal within 200 ms counts as the first one again: output lost in 3 of 12 runs before, 0 of 20 now. Model result (with 9001, 8175, 8496): Opus on Overmind, worked, under 60 min (est. 75).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "b79f4390db"
+      ]
     },
     {
       "id": 9000,
@@ -95999,7 +96020,7 @@
     {
       "id": 9001,
       "title": "A killed run --js leaves its temporary folder behind",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96010,7 +96031,9 @@
       "body": "Found by SW-7664 by reading the code, 28 Dec; not measured.\n\n3e14514463, reviewed, waiting for its tests on macOS. Node removes the folder, known by device and inode, only when stitchwort is gone. It still stays if node is killed too, or stitchwort before node starts.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "3e14514463"
+      ]
     },
     {
       "id": 9002,
