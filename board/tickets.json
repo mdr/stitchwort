@@ -1,5 +1,5 @@
 {
-  "next": 8955,
+  "next": 8957,
   "tickets": [
     {
       "id": 47,
@@ -3094,7 +3094,7 @@
     {
       "id": 1543,
       "title": "readsMap over { field = p() |> f } fails inside Parse.nat even with implicits named (day 16)",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -3105,7 +3105,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "Filed overnight 6 Nov 2026 from SW-1535 (2020 day 16).\n\nAudit note (22 Nov): The ticket's labels field holds a fragment of its title (labels: \"> f } fails inside Parse.nat even with implicits named (day 16)\"); clear it and label elab. | 22 Nov: not rechecked; day 16 was rebuilt since (SW-4568 and SW-4580 touch it), so rerun the repro.\n\nBacklog grooming 27 Nov 2026: Labels field holds a title fragment (as the 22 Nov note says): clear it and set label `elab`. Repro not re-run (needs 2020 day 16 rebuilt; SW-4568 and SW-4580 touched it).\n\nTriage (D3799, 2026-11-29): Rerun on rebuilt 2020 day 16 Size S. Evidence: Labels field holds title fragment (fix to elab); day 16 repro not rerun\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. needs the old 2020 day 16 proof\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
+      "body": "Filed overnight 6 Nov 2026 from SW-1535 (2020 day 16).\n\nAudit note (22 Nov): The ticket's labels field holds a fragment of its title (labels: \"> f } fails inside Parse.nat even with implicits named (day 16)\"); clear it and label elab. | 22 Nov: not rechecked; day 16 was rebuilt since (SW-4568 and SW-4580 touch it), so rerun the repro.\n\nBacklog grooming 27 Nov 2026: Labels field holds a title fragment (as the 22 Nov note says): clear it and set label `elab`. Repro not re-run (needs 2020 day 16 rebuilt; SW-4568 and SW-4580 touched it).\n\nTriage (D3799, 2026-11-29): Rerun on rebuilt 2020 day 16 Size S. Evidence: Labels field holds title fragment (fix to elab); day 16 repro not rerun\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. needs the old 2020 day 16 proof\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\n28 Dec: needs the kernel. { fields = numbers().toList } is two nested binds, the let form one; the kernel doesn't take bind (bind m f) g and bind m (x => bind (f x) g) as equal when m is stuck. Elaborating it flat would refuse proofs accepted today. By the lane's reading a library lemma can't say it without function extensionality. Smallest program: theorem flat ∀ (p: () → {Fail} Nat) (f g: Nat → Nat): (() => f (g (p ()))) = (() => (let x := p (); f (g x))) := byComputing. Workaround: two readsMap steps, docs/reviews/SW-1543-probes/. Orchestrator's call: not now, since it adds to what is trusted and has a workaround; a design note and a soundness review first if it comes up again. SW-8775 is of the same kind.",
       "created": "2026-11-06",
       "updated": "2026-12-28",
       "commits": []
@@ -15812,7 +15812,7 @@
     {
       "id": 3309,
       "title": "[Opus] A clause lambda with a record pattern passed to Parse.one fails with E-CANNOT-INFER: the ability argument t is known only from the enclosing row after the call (Parse.one \"a number\" (match some | { value = Num n, .. } => n)); settle t from the enclosing function's row earlier (with SW-3305/SW-3307) (SW-3283 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -16650,7 +16650,7 @@
     {
       "id": 3437,
       "title": "[Opus] A proof search inside a lambda still runs before a later argument fixes its type (postponement rule 2): lambdaFirst in a let fails E-OMEGA (SW-963 item 2; SW-3429)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -16663,7 +16663,7 @@
       "epic": "elaborator-kernel",
       "body": "From the SW-3429 retest (main binary, 15 Nov 2026). Postponement stage 7's rule 1 (proof searches last) landed and fixes `rflUnderHole` and both SW-971 shapes (omega-before-later.sw checks). Rule 2 (docs/proposals/postponement.md:3319-3327, case 4: a failed `rewrite`/`cases`/`omega` inside a lambda waits on any unsolved unknown) is still missing.\n\nRepro: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/sw3429/item3-lambda-before-later.sw (docs/proposals/postponement/stage7/lambda-before-later.sw with `Option.someInjective found` updated for the implicit-argument signature). The failing part:\n\n```stitchwort\nimport Std (Eq, List, Nat, Option, Void)\n\ndef next (n: Nat): Option Nat := Some (n + 1)\n\ntheorem eachStep ∀ (f: Nat → Option Nat)\n    (each: (x: Nat) → (y: Nat) → f x = Some y → x < y) (xs: List Nat)\n    (ran: List.map xs f = List.map xs next) (x y: Nat)\n    (h: f x = Some y):\n    x < y :=\n  each x y h\n\ndef lambdaFirst (xs: List Nat) (x y: Nat) (h: next x = Some y): Nat :=\n  let fact := eachStep _ (a b found => rewrite <- Option.someInjective found in omega) xs rfl x y h\n  0\n```\n\n`nice -n 19 target/release/stitchwort check FILE` gives `E-OMEGA: omega needs to know the goal ... the goal still has unknowns the compiler hasn't worked out` at the `omega`. Expected: it checks (as it does as a theorem's body, where the after-expected path retries): the lambda's proof search should wait for `_` (`f`), which `rfl` for `ran` fixes later.\n\nFix direction: rule 2 of the stage 7 design: a failed search (`rewrite`, `cases`, `omega`, `ring`) waits on any unsolved unknown, not only the queue's. Opus (elaborator).\n\nTriage (D3799, 2026-11-29): Postponement rule 2 missing Size M. Evidence: Inline repro lambdaFirst on ticket; E-OMEGA on main 15 Nov (SW-3429 retest)",
       "created": "2026-11-15",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -18138,7 +18138,7 @@
     {
       "id": 3673,
       "title": "[Opus] prop_unknown misses metas made by pruning (unify.rs:3257 has no recorded type), so a tuple lambda nested in another lambda still commits to Pair (SW-3670 finding 2): give the pruned meta a type or decide from the variable's sort; also the lambda_arg recheck catches any E-CANNOT-INFER and costs 2^n on nested failures: narrow it",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -18150,7 +18150,7 @@
       "epic": "elaborator-kernel",
       "body": "Triage (D3799, 2026-11-29): prop_unknown misses pruned metas Size M. Evidence: No commit named it\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `check repro/probes/SW-3673.sw` Saw: [E-TYPE-MISMATCH] expected `(_, _q)`, but this has type `p ∧ q` Expected: accepted: the nested lambda's Prop unknown stays Prop, not Pair Note: Exact program from the SW-3566 review's finding 2.\n\nProbe (SW-3673.sw):\n\n```\ndef applyP [p q: Prop] (f: p → q) (x: p): q := f x\n\ntheorem inner (p q: Prop) (h: p ∧ q): q := applyP (x => applyP ((_, b) => b) x) h\n```",
       "created": "2026-11-16",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -19759,7 +19759,7 @@
     {
       "id": 3901,
       "title": "[Opus] An untyped lambda applied on the spot, ((a) (b) => a.length + b.length) [1] [True], fails with E-CANNOT-INFER on b.length: the body is checked before the arguments give the parameters' types (SW-3890 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -19771,7 +19771,7 @@
       "epic": "elaborator-kernel",
       "body": "\n\nAudit note (22 Nov): 22 Nov: SW-3890 (merged) made a lambda applied to arguments infer each parameter's type for typed parameters; this untyped case is the remainder.\n\nTriage (D3799, 2026-11-29): Untyped lambda applied on the spot Size M. Evidence: Inline expression on ticket; SW-3890 covered typed parameters only",
       "created": "2026-11-17",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -31448,7 +31448,7 @@
     {
       "id": 5243,
       "title": "rewrite can't find a % term that has been computed away: 'rewrite rows, columns' fails with found no a % …, where Eq.trans of two Eq.cong works",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -31456,7 +31456,7 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "2018 Day 3 Fabric.sw (AoC 2018 session, 30 Nov 2026). Reproduce first on a minimal file.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
+      "body": "2018 Day 3 Fabric.sw (AoC 2018 session, 30 Nov 2026). Reproduce first on a minimal file.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\n961d38a846, in batch 101, reviewed. A rule also replaced copies of its left side hidden inside calls, by opening the calls, so a later rule about such a call found nothing. Now, only when every way there was has failed for that reason, the rewrite is made once more with the earlier rules replacing only what the goal shows. rewrite-nothing-computed's program was this fault and checks now. Model result (with 1543's analysis): Opus, worked, 63 min (est. 70).",
       "created": "2026-11-30",
       "updated": "2026-12-28",
       "commits": []
@@ -95115,6 +95115,38 @@
       ],
       "epic": "dev-loop-speed",
       "body": "Found on Overmind by SW-8929's lane, 28 Dec; the merge check takes 68 s on Speedwell under load.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8955,
+      "title": "rewrite p, q still depends on the order where p's left side is only inside calls: rewrite p, q fails, q, p checks (onlyInCalls)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "Left by SW-5243, 28 Dec; docs/syntax.md says so. def twice (n: Nat): Nat := n + n; def four (n: Nat): Nat := twice n * 2; def also (n: Nat): Nat := twice n + 3; theorem onlyInCalls ∀ (a b: Nat) (p: twice a = b) (q: four a = b + 1): four a + also a = b + 1 + (b + 3) := rewrite p, q.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8956,
+      "title": "Lane tools: build:base puts std beside the compiler for lane:check --base; lane:check runs the lane's own tests also where a guard fails already in the base",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "From SW-5243's lane, 28 Dec: about 5 minutes lost.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
