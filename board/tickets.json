@@ -1,5 +1,5 @@
 {
-  "next": 8984,
+  "next": 8986,
   "tickets": [
     {
       "id": 47,
@@ -51789,7 +51789,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Still there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\nGiven to Overmind's lane, 28 Dec 13:10 (branch lane/SW-6480, base batch-102).",
+      "body": "Still there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\nGiven to Overmind's lane, 28 Dec 13:10 (branch lane/SW-6480, base batch-102).\n\n28 Dec (Overmind): in the unifier, crates/elab/src/unify/calls.rs, not the kernel. The same field read from two different records was answered 'different', so the calls were compared unfolded and the numeral taken apart one successor at a time. Mend on lane/SW-6480, 6317c14b91, still being checked.\n\n28 Dec, 14:15: solvePart2Correct proved directly checks now (lane/SW-6480, 6317c14b91; the diff read on Overmind). A field is read off a record that is written out; only a 'different' can become an 'equal', and the kernel checks as before. For batch 103 once Overmind's AoC check is through.",
       "created": "2026-12-10",
       "updated": "2026-12-28",
       "commits": []
@@ -72023,13 +72023,14 @@
     {
       "id": 7643,
       "title": "A body with eight catches nested through lets doesn't build in 60 s, before and after SW-7581",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
-      "body": "Found by SW-7581's review; its generator is docs/reviews/SW-7581-probes/seqg.py (python3 seqg.py 8 nest). The slow phase isn't known. Run it under a memory cap. May be SW-7623's blow-up again.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-7581's review; its generator is docs/reviews/SW-7581-probes/seqg.py (python3 seqg.py 8 nest). The slow phase isn't known. Run it under a memory cap. May be SW-7623's blow-up again.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\nGiven to Overmind's lane after SW-6480, 28 Dec.",
       "created": "2026-12-23",
       "updated": "2026-12-28",
       "commits": []
@@ -95109,7 +95110,7 @@
         "impact:medium"
       ],
       "epic": "dev-loop-speed",
-      "body": "Found by Overmind, 28 Dec, comparing batches 92 to 98. A guess, not checked: the order in which the workers take the files. First test: the same compiler three times with one job and three times with eight.\n\n28 Dec: SW-8957's memos would explain it, since which proof fills one depends on the order of the files. Overmind compares 3b56d66fee and 1ae7228ace on AoC, six runs each.\n\n28 Dec, first four of twelve runs (Overmind, eight jobs): AoC's 10,699 declarations take 2,750,179,903 steps with the library checked in the run and 2,750,220,822 from the cache with 5270aab25a; 323 are dearer from the cache, 755 with 3b56d66fee. Tens to hundreds of steps each, as SW-8969 has it for --timings. No jumps of 1 to 5 % so far; the runs with one job follow.",
+      "body": "Found by Overmind, 28 Dec, comparing batches 92 to 98. A guess, not checked: the order in which the workers take the files. First test: the same compiler three times with one job and three times with eight.\n\n28 Dec: SW-8957's memos would explain it, since which proof fills one depends on the order of the files. Overmind compares 3b56d66fee and 1ae7228ace on AoC, six runs each.\n\n28 Dec, first four of twelve runs (Overmind, eight jobs): AoC's 10,699 declarations take 2,750,179,903 steps with the library checked in the run and 2,750,220,822 from the cache with 5270aab25a; 323 are dearer from the cache, 755 with 3b56d66fee. Tens to hundreds of steps each, as SW-8969 has it for --timings. No jumps of 1 to 5 % so far; the runs with one job follow.\n\n28 Dec, 14:05 (Overmind): the order of the workers isn't the cause. AoC's 10,699 declarations take the same steps with eight jobs twice, and with eight against one. With the library from the cache 323 are dearer with 5270aab25a (760 with 3b56d66fee), none cheaper, 269 of them by exactly 144 steps, the most by 602: probably another memo that charges its first user. The jumps of 1 to 5 % aren't in these runs, which leave out the project's own cache; Overmind's usual pass uses it, with two jobs, so that cache is suspected next.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -95632,6 +95633,38 @@
       ],
       "epic": "syntax-language",
       "body": "Left out by SW-5390, 28 Dec: a misspelled p y would silently become a new variable, where today it is told. User-visible, so Matt's if taken up; nothing needs it now.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8984,
+      "title": "A definition against its own body with a big numeral still runs out (cut (n + 100000000000000) s = (s.drop (n + 100000000000000)).take 3 := byComputing): unfold one of two different calls a few steps until it calls the other's definition, then compare arguments",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Left by SW-6480, 28 Dec. Kernel and elaborator both, so it needs a paper and a kernel review before anything is built. Proposed: at most about four unfoldings, and as today if the arguments differ; it uses only unfolding and equal arguments give equal results. Open: step counts would move across the library, and the kernel's record of compared pairs must cover these pairs. The kernel hasn't been seen to fail on it yet: show that first. Program: def cut (n: Nat) (s: Stream Nat): List Nat := s.drop n |> .take 3",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8985,
+      "title": "A wrong numeral under Stream.drop (one too many) is refused only by running out of steps, after about 10 s",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-6480, 28 Dec; the same before its mend. See the ticket on a definition against its own body.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
