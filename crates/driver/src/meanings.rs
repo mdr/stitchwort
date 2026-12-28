@@ -28,7 +28,9 @@
 //! An interface marked `@[audit.given]` (`Sql.Stored`) is trusted for the
 //! instance that the compiler finds, by which a table's column is written
 //! and read. A definition that passes a call another one by name says that
-//! the column holds what that one writes, and is listed too (SW-8847).
+//! the column holds what that one writes, and is listed too (SW-8847). So is
+//! one that passes a function marked so another `Ord` than is found
+//! (`Sql.Expr.least`, SW-8862).
 //!
 //! A theorem's proof is not looked at, only what it states. The kernel has
 //! checked the statement however it was proved, so a record that stands
@@ -121,8 +123,9 @@ pub struct Marks {
     /// What the compiler made for a definition of the program (`f.%body`,
     /// `f.unfold`), with that definition.
     made_for: Rc<HashMap<DefId, DefId>>,
-    /// The interfaces marked `@[audit.given]` that each definition of the
-    /// program passes an instance of by hand, other than the one found.
+    /// The interfaces that each definition of the program passes an instance
+    /// of by hand, other than the one found: those marked `@[audit.given]`, and
+    /// what a call of a definition marked so takes.
     given: Rc<HashMap<DefId, Vec<DataId>>>,
 }
 
@@ -151,7 +154,11 @@ impl Marks {
             marks.helpers = Rc::new(helpers(session, g, marks.library_files));
             marks.made_for = Rc::new(made_for(g, marks.library_files));
             let program = programs(g, marks.library_files);
-            marks.given = Rc::new(session.elab.given_instances(program, &marks.marked.given));
+            marks.given = Rc::new(session.elab.given_instances(
+                program,
+                &marks.marked.given,
+                &marks.marked.given_to,
+            ));
         }
         marks
     }

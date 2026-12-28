@@ -226,14 +226,19 @@ def Sql.Expr.presents [auto extremal: Sql.Extremal a b] (expr: Sql.Expr row a) (
   rows.filterMap (extremal.present ∘ expr.column.get)
 
 --| The least value that is not null, `None` when there are none: of
---| moments and days the earliest.
+--| moments and days the earliest. Leave `ordered` to be found: the database's
+--| `min` is by its own order, and `stitchwort audit` names a definition that
+--| gives another.
+@[audit.given]
 def Sql.Expr.least [auto extremal: Sql.Extremal a b] [auto ordered: Ord b]
     [auto plain: Sql.Plain b] (expr: Sql.Expr row a):
     Sql.Total row (Option b) :=
   Sql.Total.one (naming => "min(${expr.said naming})") (rows => (expr.presents rows).minimum)
 
 --| The greatest value that is not null, `None` when there are none: of
---| moments and days the latest.
+--| moments and days the latest. Leave `ordered` to be found, as for
+--| [`Sql.Expr.least`].
+@[audit.given]
 def Sql.Expr.greatest [auto extremal: Sql.Extremal a b] [auto ordered: Ord b]
     [auto plain: Sql.Plain b] (expr: Sql.Expr row a):
     Sql.Total row (Option b) :=

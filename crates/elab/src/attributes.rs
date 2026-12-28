@@ -122,7 +122,8 @@ pub(crate) const BY_WORD: &str = "audit.byWord";
 /// `@[audit.given]`, in the standard library only: of two instances of the
 /// interface for one type, what is outside is treated by the one the compiler
 /// finds, so a call given another is its author's word
-/// ([`crate::given_instances`]).
+/// ([`crate::given_instances`]). On a definition: the same of every instance
+/// that a call of it takes, of whatever interface.
 pub(crate) const GIVEN: &str = "audit.given";
 
 /// `@[loop.moved]`, in the standard library only: the theorem is an equation
@@ -139,7 +140,8 @@ pub(crate) const LOOP_MOVED: &str = "loop.moved";
 /// is no instance for, which the error says itself. Also for an ability that
 /// an argument performs and its parameter's type hasn't, and for a proof that
 /// doesn't fit, where a call of the definition is one of the two types and its
-/// own implicit row has been given abilities.
+/// own implicit row has been given abilities, or is given a program that was
+/// moved to its row from a smaller one, where the other type's isn't.
 pub(crate) const AUTO_HELP: &str = "auto.help";
 
 /// One attribute the compiler knows.
@@ -409,11 +411,12 @@ pub(crate) const REGISTRY: &[Spec] = &[
     },
     Spec {
         name: GIVEN,
-        targets: &[Target::Interface],
+        targets: &[Target::Interface, Target::Definition],
         argument: "",
         doc: "in the standard library only: something outside the program is treated by the \
               instance the compiler finds for a type, so `stitchwort audit` lists the \
-              definitions of a program that pass a call another one by name",
+              definitions of a program that pass a call another one by name: an instance of \
+              the interface, or any that a call of the definition takes",
     },
     Spec {
         name: AUTO_HELP,
@@ -955,6 +958,9 @@ impl Elaborator {
         };
         let checked = check(attrs, place)?;
         if let Some((a, _)) = checked.get(BY_WORD) {
+            self.library_only(a)?;
+        }
+        if let Some((a, _)) = checked.get(GIVEN) {
             self.library_only(a)?;
         }
         if let Some((a, _)) = checked.get(AUTO_HELP) {
