@@ -2837,6 +2837,89 @@ fn a_replayed_function_keeps_needing_its_row_total() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// `Kept` declares its row, so a theorem that gives it a `run` in
+/// `{Throw Text | e}` is read with `e` total.
+const KEPT: &str = "def Kept [e: Effects] (run: () → {Throw Text | e} Nat): Prop := run = run\n";
+
+#[test]
+fn a_replayed_theorem_keeps_its_statement_read_with_its_row_total() {
+    let kept = format!(
+        "namespace A\n\nimport Std (Throw)\nimport Std.Effect (Effects)\n\n{KEPT}\n\
+         theorem kept (run: () → {{Throw Text | e}} Nat): Kept run := byComputing\n"
+    );
+    let dir = temp_project(
+        "total-statement",
+        &[
+            ("src/A.sw", &kept),
+            (
+                "src/B.sw",
+                "namespace B\n\nimport A (kept)\nimport Std (Throw)\n\n\
+                 def spin (n: Nat): {Throw Text, Partial} Nat := spin (n + 1)\n\n\
+                 theorem ofTotal: True := match kept (() => 1) with | _ => byComputing\n\n\
+                 theorem ofPartial: True := match kept (() => spin 0) with | _ => byComputing\n",
+            ),
+        ],
+    );
+    let warm = assert_replay_changes_nothing(&dir);
+    assert!(warm.contains("takes only total callbacks"), "{warm}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn an_edited_definition_has_a_statement_that_needed_its_row_total_read_again() {
+    let a = |kept: &str| {
+        format!("namespace A\n\nimport Std (Throw)\nimport Std.Effect (Effects)\n\n{kept}")
+    };
+    let dir = temp_project(
+        "total-statement-edited",
+        &[
+            ("src/A.sw", &a(KEPT)),
+            (
+                "src/B.sw",
+                "namespace B\n\nimport A (Kept)\nimport Std (Throw)\n\n\
+                 theorem kept (run: () → {Throw Text | e} Nat): Kept run := byComputing\n",
+            ),
+        ],
+    );
+    let cache = temp_dir("total-statement-cache");
+    let source = Source::Project("p".to_string(), dir.clone());
+    let check = |step: &str, hits: usize, misses: usize, total: bool| {
+        let fresh = run(&source, false, None);
+        let warm = run(&source, false, Some(&cache));
+        assert_eq!(
+            (warm.stats.namespace_hits, warm.stats.namespace_misses),
+            (hits, misses),
+            "{step}"
+        );
+        assert!(
+            warm.dump == fresh.dump,
+            "{step}: the cache changed the result: {}",
+            first_difference(&fresh.dump, &warm.dump)
+        );
+        assert!(warm.dump.contains("\naccepted true\n"), "{step}");
+        let id = (warm.dump.lines())
+            .find_map(|line| {
+                let (id, name) = line.trim_start().strip_prefix("def ")?.split_once(' ')?;
+                name.starts_with("B.kept ").then_some(id)
+            })
+            .expect("the theorem is in the dump");
+        let row = format!("total_row {id} ");
+        let read_total = (warm.dump.lines()).any(|line| line.trim_start().starts_with(&row));
+        assert_eq!(read_total, total, "{step}");
+    };
+    check("first", 0, 2, true);
+    check("again", 2, 0, true);
+    // A row bound by itself may be partial, so the statement doesn't need
+    // its own total any more.
+    write_file(&dir, "src/A.sw", &a(&KEPT.replace("[e: Effects] ", "")));
+    check("edited", 0, 2, false);
+    check("edited, again", 2, 0, false);
+    write_file(&dir, "src/A.sw", &a(KEPT));
+    check("restored", 2, 0, true);
+    let _ = std::fs::remove_dir_all(&cache);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 // ---- Entries from write-sets (docs/proposals/elaborator-state.md §4.8.3) --
 
 /// The entry of the namespace named `unit` (`ns.A`) in a cache directory.
