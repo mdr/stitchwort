@@ -51797,7 +51797,7 @@
     {
       "id": 6480,
       "title": "Conversion unfolds a big Nat literal into Succs: proving solvePart2Correct (aoc 2026 Day08 Proofs/Correct.sw, 1ce033643) directly from Parameters.farPasswordCorrect { p | first = p.first + 100000000000000 } gives E-RESOURCE ('recursed more deeply … while unfolding Parameters.length'); with a variable shift it checks at once. The literal should stay a numeral (AoC 2018 session)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -51805,7 +51805,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Still there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\nGiven to Overmind's lane, 28 Dec 13:10 (branch lane/SW-6480, base batch-102).\n\n28 Dec (Overmind): in the unifier, crates/elab/src/unify/calls.rs, not the kernel. The same field read from two different records was answered 'different', so the calls were compared unfolded and the numeral taken apart one successor at a time. Mend on lane/SW-6480, 6317c14b91, still being checked.\n\n28 Dec, 14:15: solvePart2Correct proved directly checks now (lane/SW-6480, 6317c14b91; the diff read on Overmind). A field is read off a record that is written out; only a 'different' can become an 'equal', and the kernel checks as before. For batch 103 once Overmind's AoC check is through.\n\nCorrection: the note above is from 14:06, not 14:15.\n\n28 Dec, 15:30 (Overmind): AoC and the roguelike accepted with 6317c14b91; tools/fmt and the hashes still running.",
+      "body": "Still there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\nGiven to Overmind's lane, 28 Dec 13:10 (branch lane/SW-6480, base batch-102).\n\n28 Dec (Overmind): in the unifier, crates/elab/src/unify/calls.rs, not the kernel. The same field read from two different records was answered 'different', so the calls were compared unfolded and the numeral taken apart one successor at a time. Mend on lane/SW-6480, 6317c14b91, still being checked.\n\n28 Dec, 14:15: solvePart2Correct proved directly checks now (lane/SW-6480, 6317c14b91; the diff read on Overmind). A field is read off a record that is written out; only a 'different' can become an 'equal', and the kernel checks as before. For batch 103 once Overmind's AoC check is through.\n\nCorrection: the note above is from 14:06, not 14:15.\n\n28 Dec, 15:30 (Overmind): AoC and the roguelike accepted with 6317c14b91; tools/fmt and the hashes still running.\n\nIn batch 104, reviewed. Overmind: AoC (26,293 hash lines), the roguelike and tools/fmt accepted, hash --std the same. The example suite runs with the batch. Model result: Opus on Overmind, worked.",
       "created": "2026-12-10",
       "updated": "2026-12-28",
       "commits": []
@@ -72046,7 +72046,7 @@
         "kind:bug"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-7581's review; its generator is docs/reviews/SW-7581-probes/seqg.py (python3 seqg.py 8 nest). The slow phase isn't known. Run it under a memory cap. May be SW-7623's blow-up again.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\nGiven to Overmind's lane after SW-6480, 28 Dec.\n\n28 Dec, 15:35 (Overmind): mended on lane/SW-7643, bfb556b89a. Steps grow as about the cube of the depth: five levels 39.9 M before, 3.4 M now; ten take 23.8 M. Causes: a call was tried as a plain one and undone inside the try of every call around it; a row that ends in another row was written out 3^n times. Terms change where three or more handlers are nested, equal by computation. Its checks are still to come.\n\nReviewed and in batch 103. Kept only: that a try inside another try found no plain value, with what it noted of rows; not where it ran out of steps or left anything else. Model result: Opus on Overmind, worked, about 85 min (est. 90).",
+      "body": "Found by SW-7581's review; its generator is docs/reviews/SW-7581-probes/seqg.py (python3 seqg.py 8 nest). The slow phase isn't known. Run it under a memory cap. May be SW-7623's blow-up again.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\nGiven to Overmind's lane after SW-6480, 28 Dec.\n\n28 Dec, 15:35 (Overmind): mended on lane/SW-7643, bfb556b89a. Steps grow as about the cube of the depth: five levels 39.9 M before, 3.4 M now; ten take 23.8 M. Causes: a call was tried as a plain one and undone inside the try of every call around it; a row that ends in another row was written out 3^n times. Terms change where three or more handlers are nested, equal by computation. Its checks are still to come.\n\nReviewed and in batch 103. Kept only: that a try inside another try found no plain value, with what it noted of rows; not where it ran out of steps or left anything else. Model result: Opus on Overmind, worked, about 85 min (est. 90).\n\nOvermind, 28 Dec: the new test fails without the change (from 3 to 6 catches the steps grow 92 times, the limit is 8) and passes with it.",
       "created": "2026-12-23",
       "updated": "2026-12-28",
       "commits": []
