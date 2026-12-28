@@ -1,5 +1,5 @@
 {
-  "next": 9002,
+  "next": 9004,
   "tickets": [
     {
       "id": 47,
@@ -66623,7 +66623,7 @@
     {
       "id": 7320,
       "title": "[DeepSeek] STITCHWORT_NO_EQUATIONS and STITCHWORT_DECIDE_BOTH are read directly, not through Options, so they're in no cache key: route them through Options and add them to modes() (SW-7315 fix 3)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -66631,7 +66631,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Still there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
+      "body": "Still there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\n5f28a60f84, reviewed, waiting for its check. Six more switches were in no key; cache/switches.rs classifies every one, and a test fails for one that is missing.",
       "created": "2026-12-19",
       "updated": "2026-12-28",
       "commits": []
@@ -95545,7 +95545,7 @@
     {
       "id": 8974,
       "title": "check, test and the other commands read the library entries that the editor wrote (they hold positions as well), so the first check after using the editor doesn't check the library again",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95553,7 +95553,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Left by SW-8249, 28 Dec: the two write units of their own in one folder.",
+      "body": "Left by SW-8249, 28 Dec: the two write units of their own in one folder.\n\n46b2bc6a6e, reviewed, waiting for its check. A command reads its own entry first, then one that holds more, and drops the positions. The editor's cache of the whole library shrank from 221 to 80 MB.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -95561,7 +95561,7 @@
     {
       "id": 8975,
       "title": "Simplify our own tools now that the library has one cache: worktree:new's cloning, test:warm and dev warm-tests, dev/hash-run, dev/example-run, the tests' support/library.rs; dev/measure-state line 90 no longer makes a cold run",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95569,7 +95569,7 @@
         "impact:medium"
       ],
       "epic": "dev-loop-speed",
-      "body": "List from SW-8249's lane, 28 Dec. dev/measure-state is the urgent one: its cold figures are now warm.",
+      "body": "List from SW-8249's lane, 28 Dec. dev/measure-state is the urgent one: its cold figures are now warm.\n\n1834679c57, 4a2c59db16, reviewed, waiting for its check. The ticket's premise was wrong: measure-state's cold runs were still cold, as --no-cache and an empty --cache-dir don't read the shared library; it now stops if one finds a cached file. hash-run uses the shared library, the goal test cache is gone. Model result (with 8974, 7320): Opus, worked, about 60 min of work in 107 (est. 75).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -96008,6 +96008,38 @@
       ],
       "epic": "effects-native",
       "body": "Found by SW-7664 by reading the code, 28 Dec; not measured.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9002,
+      "title": "dev/example-run_test.py expects '1 s' where a stopped example says '2 s' on a busy machine",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Found by SW-8975, 28 Dec: test_past_a_limit_the_example_is_stopped_and_the_limit_named.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9003,
+      "title": "With several workers up to 8 library files get another digest from run to run (Sql.Totals, List.Time): perhaps load order decides which entry holds a .time function",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Found by SW-8975, 28 Dec; there before it. With one worker all 330 agree. A digest that varies makes others' entries miss.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
