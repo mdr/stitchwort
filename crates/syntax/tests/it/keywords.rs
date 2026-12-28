@@ -13,7 +13,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
-use stitchwort_syntax::{SourceMap, keywords, lex};
+use stitchwort_syntax::{SourceMap, Tok, keywords, lex};
 
 fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
