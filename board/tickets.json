@@ -1,5 +1,5 @@
 {
-  "next": 8931,
+  "next": 8943,
   "tickets": [
     {
       "id": 47,
@@ -681,7 +681,7 @@
     {
       "id": 859,
       "title": "Postponable lambda kept from its in-place try can settle a shared type before an earlier postponed lambda is checked (argument-order dependence)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -693,9 +693,9 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From the SW-846 lane: in apply_args_postponing (check.rs), a postponable lambda that succeeds when tried in place is kept, so it can solve a metavariable (with the unfolded type) before an earlier postponed lambda is checked; the result depends on argument order (alias-functions.md §4). Check whether the remaining argument-order cases mostly come from this.\n\nInvestigated 29 Oct (night), no change. With def Counts: Type := List Nat, Counts.size, twice (f: b -> Nat) (g: b -> Nat) (z: b):\n- A: twice (c => c.size) (c => List.length c) (Counts.of 1) rejected (misleading E-CANNOT-INFER from the first try);\n- B: lambdas swapped, rejected (E-UNKNOWN-FIELD, c: List ?2) with no lambda postponed;\n- C: both c.size, accepted; E1/E2: moving z first changes the inferred call type Counts vs List Nat.\nCause: whichever comparison solves b first decides its name; a later Counts never restores it (alias-functions.md place 3). SW-859's mechanism is one route into it; the §4/AoC cases are already fixed (SW-846) or not this mechanism.\nRules tried with a temporary switch: R1 (after one postponement, postpone all later postponable lambdas) accepts A, E2 but newly rejects examples/accept/lambda-postponed-alias.sw and a record-literal case; R2 (postpone all) accepts A, B, E2 but rejects lambda-postponed-alias.sw and twice (c => Int.abs c) (c => c) 3.\nOptions for Matt (lane's D1565/D1566): (a) leave, document with place 3; (b) R1; (c) R2; (d) retry with R1 then R2 only when the whole call fails (untested); and fold into a place-3 design (SW-858) where a later unification can restore the alias name. Lane recs: (d) if wanted before place 3, else (a); yes to folding into place 3. Repro files were in the session scratchpad (o/A.sw-F.sw).\n\n\n30 Oct (orchestrator): folded into SW-817 (postponement queue). Its example, twice (c => c.size) (c => List.length c) (Counts.of 1), is the case the queue's scoped W1 keeps rejected today and that stage 5 (removing the lambda try-then-postpone in apply_args_postponing) is meant to settle; re-check after stage 5.\n\n\n30 Oct (orchestrator, after stage 3 84e7e339): the lambda try-then-postpone counter is now 0 in accepted code; re-check this ticket's twice (c => c.size) (c => List.length c) (Counts.of 1) example after stage 5 removes the path.\n\n\nD2085 (Matt, 31 Oct 2026): re-check on main after postponement stages 1-3 and 6; close if fixed, else fix.\n\n\n31 Oct (D2085 lane): not fixed on main (02e83151). With `twice (f: b -> Nat) (g: b -> Nat) (z: b)`: A `twice (c => c.size) (c => List.length c) (Counts.of 1)` rejected, now E-UNKNOWN-FIELD with c: List Nat (no longer the misleading E-CANNOT-INFER); B (lambdas swapped) rejected, c: List ?2; C (both c.size) and z-first accepted. Cause unchanged: in A the second lambda, checked in place, solves b := List ?a from List.length's own parameter (not an unfolding), and the later Counts only fills ?a, so no place-3 naming rule can restore Counts; only not checking that lambda in place (stage 5, or R1/R2 above) or re-naming a solved meta would. Belongs to stage 5 of the queue; left open for it.\n\nNote (moved from the where field, board audit 5 Nov 2026): not fixed: belongs to postponement stage 5 (lambda checked at once)\n\nAudit note (22 Nov): Audit 22 Nov: investigated 29 Oct with no change; nothing since (no commit names it); postponement stages since did not address argument order. Keep as a watch item.\n\nTriage (D3799, 2026-11-29): Decision: leave and document place 3, or adopt R1/R2/retry rule for postponable lambdas Size M. Evidence: Ticket's own investigation lists options (a)-(d) for Matt; repro cases A/B/E1/E2 on the ticket",
+      "body": "From the SW-846 lane: in apply_args_postponing (check.rs), a postponable lambda that succeeds when tried in place is kept, so it can solve a metavariable (with the unfolded type) before an earlier postponed lambda is checked; the result depends on argument order (alias-functions.md §4). Check whether the remaining argument-order cases mostly come from this.\n\nInvestigated 29 Oct (night), no change. With def Counts: Type := List Nat, Counts.size, twice (f: b -> Nat) (g: b -> Nat) (z: b):\n- A: twice (c => c.size) (c => List.length c) (Counts.of 1) rejected (misleading E-CANNOT-INFER from the first try);\n- B: lambdas swapped, rejected (E-UNKNOWN-FIELD, c: List ?2) with no lambda postponed;\n- C: both c.size, accepted; E1/E2: moving z first changes the inferred call type Counts vs List Nat.\nCause: whichever comparison solves b first decides its name; a later Counts never restores it (alias-functions.md place 3). SW-859's mechanism is one route into it; the §4/AoC cases are already fixed (SW-846) or not this mechanism.\nRules tried with a temporary switch: R1 (after one postponement, postpone all later postponable lambdas) accepts A, E2 but newly rejects examples/accept/lambda-postponed-alias.sw and a record-literal case; R2 (postpone all) accepts A, B, E2 but rejects lambda-postponed-alias.sw and twice (c => Int.abs c) (c => c) 3.\nOptions for Matt (lane's D1565/D1566): (a) leave, document with place 3; (b) R1; (c) R2; (d) retry with R1 then R2 only when the whole call fails (untested); and fold into a place-3 design (SW-858) where a later unification can restore the alias name. Lane recs: (d) if wanted before place 3, else (a); yes to folding into place 3. Repro files were in the session scratchpad (o/A.sw-F.sw).\n\n\n30 Oct (orchestrator): folded into SW-817 (postponement queue). Its example, twice (c => c.size) (c => List.length c) (Counts.of 1), is the case the queue's scoped W1 keeps rejected today and that stage 5 (removing the lambda try-then-postpone in apply_args_postponing) is meant to settle; re-check after stage 5.\n\n\n30 Oct (orchestrator, after stage 3 84e7e339): the lambda try-then-postpone counter is now 0 in accepted code; re-check this ticket's twice (c => c.size) (c => List.length c) (Counts.of 1) example after stage 5 removes the path.\n\n\nD2085 (Matt, 31 Oct 2026): re-check on main after postponement stages 1-3 and 6; close if fixed, else fix.\n\n\n31 Oct (D2085 lane): not fixed on main (02e83151). With `twice (f: b -> Nat) (g: b -> Nat) (z: b)`: A `twice (c => c.size) (c => List.length c) (Counts.of 1)` rejected, now E-UNKNOWN-FIELD with c: List Nat (no longer the misleading E-CANNOT-INFER); B (lambdas swapped) rejected, c: List ?2; C (both c.size) and z-first accepted. Cause unchanged: in A the second lambda, checked in place, solves b := List ?a from List.length's own parameter (not an unfolding), and the later Counts only fills ?a, so no place-3 naming rule can restore Counts; only not checking that lambda in place (stage 5, or R1/R2 above) or re-naming a solved meta would. Belongs to stage 5 of the queue; left open for it.\n\nNote (moved from the where field, board audit 5 Nov 2026): not fixed: belongs to postponement stage 5 (lambda checked at once)\n\nAudit note (22 Nov): Audit 22 Nov: investigated 29 Oct with no change; nothing since (no commit names it); postponement stages since did not address argument order. Keep as a watch item.\n\nTriage (D3799, 2026-11-29): Decision: leave and document place 3, or adopt R1/R2/retry rule for postponable lambdas Size M. Evidence: Ticket's own investigation lists options (a)-(d) for Matt; repro cases A/B/E1/E2 on the ticket\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-10-28",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -1953,7 +1953,7 @@
     {
       "id": 1263,
       "title": "cases after rewrite, in an arm, fails with E-MATCH-MOTIVE and 'rfl can't prove this'",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -1964,9 +1964,9 @@
         "sev:minor"
       ],
       "epic": "proof-automation",
-      "body": "From AoC 2020 day 4 (SW-1249), aoc/NOTES-2020.md item 2 (ranked 4). In Day04 yearChars, 'rewrite betweenToNat low high [char, ..rest] in cases' fails; the same cases as a separate lemma (andShape) checks. Probably splits something stuck in a fold whose generalisation is ill-typed. Message points at 'this match' though the user wrote cases, and doesn't say what it split. Needs a minimal repro; then skip untypeable splits or name the split.\n\nAudit note (22 Nov): Audit 22 Nov: still shows in aoc/src/Aoc/Year2020/Day04/Proofs/Rules.sw:20, which uses `rewrite betweenToNat … then andShape` instead of cases after rewrite; no repro was ever filed; re-test with a minimal case first.\n\nTriage (D3799, 2026-11-29): cases after rewrite gives E-MATCH-MOTIVE; needs a minimal repro, may be fixed Size M. Evidence: aoc/NOTES-2020.md item 2; cases changed by SW-3752 since\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. two minimal rewrite-then-cases shapes check; Day04 shape not rebuilt",
+      "body": "From AoC 2020 day 4 (SW-1249), aoc/NOTES-2020.md item 2 (ranked 4). In Day04 yearChars, 'rewrite betweenToNat low high [char, ..rest] in cases' fails; the same cases as a separate lemma (andShape) checks. Probably splits something stuck in a fold whose generalisation is ill-typed. Message points at 'this match' though the user wrote cases, and doesn't say what it split. Needs a minimal repro; then skip untypeable splits or name the split.\n\nAudit note (22 Nov): Audit 22 Nov: still shows in aoc/src/Aoc/Year2020/Day04/Proofs/Rules.sw:20, which uses `rewrite betweenToNat … then andShape` instead of cases after rewrite; no repro was ever filed; re-test with a minimal case first.\n\nTriage (D3799, 2026-11-29): cases after rewrite gives E-MATCH-MOTIVE; needs a minimal repro, may be fixed Size M. Evidence: aoc/NOTES-2020.md item 2; cases changed by SW-3752 since\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. two minimal rewrite-then-cases shapes check; Day04 shape not rebuilt\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-04",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -3105,9 +3105,9 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "Filed overnight 6 Nov 2026 from SW-1535 (2020 day 16).\n\nAudit note (22 Nov): The ticket's labels field holds a fragment of its title (labels: \"> f } fails inside Parse.nat even with implicits named (day 16)\"); clear it and label elab. | 22 Nov: not rechecked; day 16 was rebuilt since (SW-4568 and SW-4580 touch it), so rerun the repro.\n\nBacklog grooming 27 Nov 2026: Labels field holds a title fragment (as the 22 Nov note says): clear it and set label `elab`. Repro not re-run (needs 2020 day 16 rebuilt; SW-4568 and SW-4580 touched it).\n\nTriage (D3799, 2026-11-29): Rerun on rebuilt 2020 day 16 Size S. Evidence: Labels field holds title fragment (fix to elab); day 16 repro not rerun\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. needs the old 2020 day 16 proof",
+      "body": "Filed overnight 6 Nov 2026 from SW-1535 (2020 day 16).\n\nAudit note (22 Nov): The ticket's labels field holds a fragment of its title (labels: \"> f } fails inside Parse.nat even with implicits named (day 16)\"); clear it and label elab. | 22 Nov: not rechecked; day 16 was rebuilt since (SW-4568 and SW-4580 touch it), so rerun the repro.\n\nBacklog grooming 27 Nov 2026: Labels field holds a title fragment (as the 22 Nov note says): clear it and set label `elab`. Repro not re-run (needs 2020 day 16 rebuilt; SW-4568 and SW-4580 touched it).\n\nTriage (D3799, 2026-11-29): Rerun on rebuilt 2020 day 16 Size S. Evidence: Labels field holds title fragment (fix to elab); day 16 repro not rerun\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. needs the old 2020 day 16 proof\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-06",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -5038,15 +5038,15 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-1321's audit (docs/reviews/SW-1321-stale-stuck-calls.md, F1, F1b, F3). Ready now (D2603 rec: now). Repro in the review.\n\nSW-1845 (docs/proposals/stuck-blockers.md): covered by stuck blockers stage 1 (SW-1866) if Matt takes D2620 (systemic first) [rec: yes]; otherwise this per-site fix stands (D2603).\n\nAudit note (22 Nov): Audit 22 Nov: still open: unify.rs:1503 stale_within and :1576 blocked_within exist as described; waits on SW-1866.\n\nTriage (D3799, 2026-11-29): Blocked on SW-1866 stuck blockers stage 1 Size M. Evidence: unify.rs stale_within/blocked_within still as described; covered by SW-1866 (D2620 yes)",
+      "body": "From SW-1321's audit (docs/reviews/SW-1321-stale-stuck-calls.md, F1, F1b, F3). Ready now (D2603 rec: now). Repro in the review.\n\nSW-1845 (docs/proposals/stuck-blockers.md): covered by stuck blockers stage 1 (SW-1866) if Matt takes D2620 (systemic first) [rec: yes]; otherwise this per-site fix stands (D2603).\n\nAudit note (22 Nov): Audit 22 Nov: still open: unify.rs:1503 stale_within and :1576 blocked_within exist as described; waits on SW-1866.\n\nTriage (D3799, 2026-11-29): Blocked on SW-1866 stuck blockers stage 1 Size M. Evidence: unify.rs stale_within/blocked_within still as described; covered by SW-1866 (D2620 yes)\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
       "id": 1843,
       "title": "[Opus] A kept stuck unfolding (Kept::fits, value.rs:124) is never recomputed after a new solution: the epoch only changes when solutions are undone; recompute when an unknown it waits on is solved",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -5057,9 +5057,9 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-1321's audit (docs/reviews/SW-1321-stale-stuck-calls.md, F2). Ready now. Kernel-adjacent (SW-1782's modes).\n\nSW-1845 (docs/proposals/stuck-blockers.md): covered by stuck blockers stage 1 (SW-1866) if Matt takes D2620 (systemic first) [rec: yes]; otherwise this per-site fix stands (D2603).\n\nAudit note (22 Nov): Audit 22 Nov: still open: Kept::fits is at crates/core/src/value.rs:328; waits on SW-1866.\n\nTriage (D3799, 2026-11-29): Blocked on SW-1866 Size M. Evidence: Kept::fits value.rs still not recomputed; covered by SW-1866",
+      "body": "From SW-1321's audit (docs/reviews/SW-1321-stale-stuck-calls.md, F2). Ready now. Kernel-adjacent (SW-1782's modes).\n\nSW-1845 (docs/proposals/stuck-blockers.md): covered by stuck blockers stage 1 (SW-1866) if Matt takes D2620 (systemic first) [rec: yes]; otherwise this per-site fix stands (D2603).\n\nAudit note (22 Nov): Audit 22 Nov: still open: Kept::fits is at crates/core/src/value.rs:328; waits on SW-1866.\n\nTriage (D3799, 2026-11-29): Blocked on SW-1866 Size M. Evidence: Kept::fits value.rs still not recomputed; covered by SW-1866\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -5076,15 +5076,15 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-1321's audit (docs/reviews/SW-1321-stale-stuck-calls.md, F5). Ready now. Expected: 45 min.\n\nSW-1845 (docs/proposals/stuck-blockers.md): covered by stuck blockers stage 1 (SW-1866) if Matt takes D2620 (systemic first) [rec: yes]; otherwise this per-site fix stands (D2603).\n\nAudit note (22 Nov): Audit 22 Nov: still open: queue.rs:947 tactic_or_wait still exists; waits on SW-1866.\n\nTriage (D3799, 2026-11-29): Blocked on SW-1866 Size S. Evidence: queue.rs tactic_or_wait still exists; covered by SW-1866",
+      "body": "From SW-1321's audit (docs/reviews/SW-1321-stale-stuck-calls.md, F5). Ready now. Expected: 45 min.\n\nSW-1845 (docs/proposals/stuck-blockers.md): covered by stuck blockers stage 1 (SW-1866) if Matt takes D2620 (systemic first) [rec: yes]; otherwise this per-site fix stands (D2603).\n\nAudit note (22 Nov): Audit 22 Nov: still open: queue.rs:947 tactic_or_wait still exists; waits on SW-1866.\n\nTriage (D3799, 2026-11-29): Blocked on SW-1866 Size S. Evidence: queue.rs tactic_or_wait still exists; covered by SW-1866\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
       "id": 1846,
       "title": "[Sonnet] .field on a receiver whose type is a stale stuck call (dot.rs:119 assumes it can't unfold further)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -5095,9 +5095,9 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-1321's audit (docs/reviews/SW-1321-stale-stuck-calls.md, F6). Waits on SW-1845's outcome (D2603).\n\nSW-1845: made unnecessary by SW-1866 if D2620 is yes.\n\nAudit note (22 Nov): Audit 22 Nov: becomes obsolete only once SW-1866 lands (D2620 yes, orchestrator's call, 7 Nov); not yet.\n\nTriage (D3799, 2026-11-29): Blocked on SW-1866; close then Size S. Evidence: Obsolete only once SW-1866 lands (D2620 yes)",
+      "body": "From SW-1321's audit (docs/reviews/SW-1321-stale-stuck-calls.md, F6). Waits on SW-1845's outcome (D2603).\n\nSW-1845: made unnecessary by SW-1866 if D2620 is yes.\n\nAudit note (22 Nov): Audit 22 Nov: becomes obsolete only once SW-1866 lands (D2620 yes, orchestrator's call, 7 Nov); not yet.\n\nTriage (D3799, 2026-11-29): Blocked on SW-1866; close then Size S. Evidence: Obsolete only once SW-1866 lands (D2620 yes)\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -6578,7 +6578,7 @@
     {
       "id": 1968,
       "title": "[Sonnet] Formatter depth: run inside an operation; the stack part of SW-1876 and DEFAULT_STACK part of SW-1877",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -6589,9 +6589,9 @@
         "sev:major"
       ],
       "epic": "test-infra",
-      "body": "From docs/proposals/deep-input.md. Stage 7. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n\nTriage (D3799, 2026-11-29): Formatter deep input crash; needs a concrete input. Size M. Evidence: SW-1876/1877 stack parts; no commit found\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw fmt on parens, + chains, app nests up to 100k` Saw: clean 'limit on how deeply expressions nest' error, exit 2, no crash Expected: a message, no stack overflow Note: Overmind, at 10e6df74a.",
+      "body": "From docs/proposals/deep-input.md. Stage 7. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n\nTriage (D3799, 2026-11-29): Formatter deep input crash; needs a concrete input. Size M. Evidence: SW-1876/1877 stack parts; no commit found\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw fmt on parens, + chains, app nests up to 100k` Saw: clean 'limit on how deeply expressions nest' error, exit 2, no crash Expected: a message, no stack overflow Note: Overmind, at 10e6df74a.\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -8054,7 +8054,7 @@
     {
       "id": 2078,
       "title": "[Opus] Possible panic: rule 2 fires on unsolved metas, the unifier's first_order fallback can solve one with a value of another type, then forcing its projection panics in project (SW-924's class): repro, then guard",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -8065,9 +8065,9 @@
         "sev:major"
       ],
       "epic": "record-eta",
-      "body": "From docs/reviews/record-eta-as-merged.md. Stop at 30 min with no repro. 60 min.\n\nFrom SW-1998: include the put-aside path for ?r.f (blocked_within now postpones it; re-evaluation can reach project's panic if first_order solved ?r with a value of another type).\n\nFrom docs/reviews/SW-2094-unifier-gaps-and-recovery.md: correction — SW-1998's extra exposure is marginal: blocked_within already forced ?r.f before that merge.\n\nAudit note (22 Nov): Audit 22 Nov: still open; value::project at crates/core/src/value.rs:2491 still panics on another type's constructor (see SW-2974).\n\nTriage (D3799, 2026-11-29): Possible panic where project meets another type's constructor; same weakness as SW-2974 (value::project panics, crates/core/src/value.rs:3914). No repro. Size M. Evidence: crates/core/src/value.rs:3914-3930; SW-2974\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `none` Saw: not run Expected: value::project stays stuck instead of panicking Note: Possible panic on a unifier path; no reconstructable input.\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `none` Saw: not run Expected: value::project stays stuck / unifier does not mis-solve ?r Note: Needs a rule-2 unsolved meta solved first-order with another type's value: not expressible in source (elaborator makes typed metas since SW-2961 fresh_meta_of); would need a Rust unit test",
+      "body": "From docs/reviews/record-eta-as-merged.md. Stop at 30 min with no repro. 60 min.\n\nFrom SW-1998: include the put-aside path for ?r.f (blocked_within now postpones it; re-evaluation can reach project's panic if first_order solved ?r with a value of another type).\n\nFrom docs/reviews/SW-2094-unifier-gaps-and-recovery.md: correction — SW-1998's extra exposure is marginal: blocked_within already forced ?r.f before that merge.\n\nAudit note (22 Nov): Audit 22 Nov: still open; value::project at crates/core/src/value.rs:2491 still panics on another type's constructor (see SW-2974).\n\nTriage (D3799, 2026-11-29): Possible panic where project meets another type's constructor; same weakness as SW-2974 (value::project panics, crates/core/src/value.rs:3914). No repro. Size M. Evidence: crates/core/src/value.rs:3914-3930; SW-2974\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `none` Saw: not run Expected: value::project stays stuck instead of panicking Note: Possible panic on a unifier path; no reconstructable input.\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `none` Saw: not run Expected: value::project stays stuck / unifier does not mis-solve ?r Note: Needs a rule-2 unsolved meta solved first-order with another type's value: not expressible in source (elaborator makes typed metas since SW-2961 fresh_meta_of); would need a Rust unit test\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -9757,7 +9757,7 @@
     {
       "id": 2270,
       "title": "[Opus] SW-2268 F1/F4: the same-definition argument try runs in the current mode, so a skipped proof field leaves a transitivity break (pre-existing); probe first, then shortcut mode at all three sites; fix rule C's wording in core.md and add G11 to the gaps table",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -9768,9 +9768,9 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/reviews/SW-2268-same-definition-trees.md. Probe first (~15 min). After SW-2269.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): Probe first for the transitivity break Size S. Evidence: No commit names it\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `check repro/probes/SW-2270.sw` Saw: checked repro/probes/SW-2270.sw (f { r = a } x = f { r = b } x by byComputing accepted) Expected: the same-definition argument try in shortcut mode, so the proof field is not silently skipped Note: Probe checks; proof irrelevance may make the triangle genuinely true now.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced (the ticket's own repro). Command: `check probes/SW-2270b.sw` Saw: review's exact triangle (Box with proof field, f/g over x: Bool): t1 f(MkBox p)=f(MkBox q), t2 f(MkBox p)=g p, t3 g p = f(MkBox q) all accepted by byComputing Expected: t3 refused while t1,t2 hold (transitivity break) Note: All three hold: conversion identifies proofs of a Prop, so no break; review itself was unsure. Probably closable as not-a-bug (still add G11 test/doc)",
+      "body": "From docs/reviews/SW-2268-same-definition-trees.md. Probe first (~15 min). After SW-2269.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): Probe first for the transitivity break Size S. Evidence: No commit names it\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `check repro/probes/SW-2270.sw` Saw: checked repro/probes/SW-2270.sw (f { r = a } x = f { r = b } x by byComputing accepted) Expected: the same-definition argument try in shortcut mode, so the proof field is not silently skipped Note: Probe checks; proof irrelevance may make the triangle genuinely true now.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced (the ticket's own repro). Command: `check probes/SW-2270b.sw` Saw: review's exact triangle (Box with proof field, f/g over x: Bool): t1 f(MkBox p)=f(MkBox q), t2 f(MkBox p)=g p, t3 g p = f(MkBox q) all accepted by byComputing Expected: t3 refused while t1,t2 hold (transitivity break) Note: All three hold: conversion identifies proofs of a Prop, so no break; review itself was unsure. Probably closable as not-a-bug (still add G11 test/doc)\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -11226,7 +11226,7 @@
     {
       "id": 2593,
       "title": "Search hole typing: unifier and evaluator panic on ill-typed solutions instead of failing (search.rs:1512 catches it); typed holes on lane/SW-2593 unmerged",
-      "status": "backlog",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-2593",
       "labels": [
@@ -11236,9 +11236,9 @@
         "sev:minor"
       ],
       "epic": "proof-search",
-      "body": "From SW-2590's report and the orchestrator's review, 9 Nov. Unifier-adjacent, so Opus (D2506). No soundness risk: the kernel rechecks every proof, and the search catches the panic.\n\nLane (Opus, 10 Nov, 01:30-02:15; est. 90 min), branch lane/SW-2593, commit ef4beb139:\n- (1) No level bug: use_pattern's env holds only unknowns (metas), never a bound variable, so the parameter's type is closed and reads back at level 0; no shift needed under the new Pis. Said in type_holes' doc comment.\n- (2) type_holes types holes from every call in the arguments (definitions' and typed holes'), under binders when the type doesn't mention them, constructor fields, data type arguments, typed equation sides, and applied holes' arguments (domain unknowns). Proof variables typed 98.6% (from 88.9%); new test search_bench::proof_use_variables_get_types (>= 98%). Typing runs in its own attempt and its failures are ignored (inside the pattern's attempt it used steps 3 patterns needed).\n- (3) Not done: the panics are in crates/core/src/value.rs (apply_step \"applying ...\", project, J), the evaluator the kernel shares; making them failures needs a core error kind. Stopped there, per the brief.\n- Bench (full tier): before 7111 queries, recall@10 52.1%, MRR 0.435, top-1 38.9%, 13346 out of budget, 0 internal errors, 370 s; after (run before the own-attempt fix, 7108 queries) recall@10 52.1%, MRR 0.435, top-1 38.9%, 13326 out of budget, 0 internal errors, 450 s (lane tests ran beside it for part of it).\n\nOrchestrator, 10 Nov 02:25: held in review until one quiet full-tier search_bench run on the branch (after the final separate-attempt fix) shows no slowdown against main's 370 s; the lane's after-run was 450 s with other tests beside it. Part 3 (evaluator errors instead of panics) is a core change: put to Matt in the morning report, rec not now.\n\nOrchestrator, 10 Nov 05:00, quiet benchmark (full-tier proof_uses_find_their_lemma_among_the_first_ten, branch with main merged, run one after the other): main 257 s, branch 293 s (+14%); recall@10 52.1%, top-1 38.9%, MRR 0.435 identical; out of budget 13316 vs 13322; 0 internal errors both. Not merged: more typed holes give no recall yet and cost 14%. Branch kept (lane/SW-2593, now includes main). Next: profile where the time goes (the lane suspected typing more holes slows unification) and whether typed holes can be used to prune; merge only with a recall gain or no slowdown.\n\nAudit note (22 Nov): Audit 22 Nov: item (1) still true: search.rs:1846 quotes with quote_folded(g, 0, &dom); item (3) catch_unwind at search.rs:1512 still hides panics.\n\nTriage (D3799, 2026-11-29): Part done: lane showed (1) is no bug; (2) typed holes on the unmerged branch; left: (3) the unifier/evaluator panic on ill-typed solutions (core change, 'not now'). Size M. Evidence: git branch lane/SW-2593 (ef4beb139, unmerged: +14% time, no recall gain); crates/elab/src/search.rs:1512 catch_unwind\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Expected: unifier/evaluator should fail, not panic, on ill-typed solutions (search catches the panic as internal_errors) Note: Only part (3) is left; no input that triggers the core panic is given, and parts (1)/(2) are done or on an unmerged branch.\n\nGrooming pass 2 (SW-5095, 2026-11-29): retitled to what is left (was: Search hole typing, follow-ups from SW-2590: (1) type_holes quotes the parameter type with quote_folded(g, 0, dom), wrong if dom mentions bound variables (env non-empty); check and fix the level; (2) type every hole of a proof-use pattern from the lemma's binder types, including holes under lambdas and applied holes' arguments, to close the class; (3) afresh and the unifier panic on ill-typed solutions instead of failing, hidden by search's catch_unwind as internal_errors). (1) is not a bug; only (3) and the unmerged branch remain Evidence: ticket's lane report: (1) no bug (env holds only unknowns), (2) on branch ef4beb139 not merged, (3) panics in value.rs apply_step/project/J, not done\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `none` Saw: not run Expected: unifier/evaluator error not panic on ill-typed solution Note: Parts 1,2 done on unmerged branch lane/SW-2593; part 3 is evaluator panics reachable only via search's internal_errors (bench: 0); no source input",
+      "body": "From SW-2590's report and the orchestrator's review, 9 Nov. Unifier-adjacent, so Opus (D2506). No soundness risk: the kernel rechecks every proof, and the search catches the panic.\n\nLane (Opus, 10 Nov, 01:30-02:15; est. 90 min), branch lane/SW-2593, commit ef4beb139:\n- (1) No level bug: use_pattern's env holds only unknowns (metas), never a bound variable, so the parameter's type is closed and reads back at level 0; no shift needed under the new Pis. Said in type_holes' doc comment.\n- (2) type_holes types holes from every call in the arguments (definitions' and typed holes'), under binders when the type doesn't mention them, constructor fields, data type arguments, typed equation sides, and applied holes' arguments (domain unknowns). Proof variables typed 98.6% (from 88.9%); new test search_bench::proof_use_variables_get_types (>= 98%). Typing runs in its own attempt and its failures are ignored (inside the pattern's attempt it used steps 3 patterns needed).\n- (3) Not done: the panics are in crates/core/src/value.rs (apply_step \"applying ...\", project, J), the evaluator the kernel shares; making them failures needs a core error kind. Stopped there, per the brief.\n- Bench (full tier): before 7111 queries, recall@10 52.1%, MRR 0.435, top-1 38.9%, 13346 out of budget, 0 internal errors, 370 s; after (run before the own-attempt fix, 7108 queries) recall@10 52.1%, MRR 0.435, top-1 38.9%, 13326 out of budget, 0 internal errors, 450 s (lane tests ran beside it for part of it).\n\nOrchestrator, 10 Nov 02:25: held in review until one quiet full-tier search_bench run on the branch (after the final separate-attempt fix) shows no slowdown against main's 370 s; the lane's after-run was 450 s with other tests beside it. Part 3 (evaluator errors instead of panics) is a core change: put to Matt in the morning report, rec not now.\n\nOrchestrator, 10 Nov 05:00, quiet benchmark (full-tier proof_uses_find_their_lemma_among_the_first_ten, branch with main merged, run one after the other): main 257 s, branch 293 s (+14%); recall@10 52.1%, top-1 38.9%, MRR 0.435 identical; out of budget 13316 vs 13322; 0 internal errors both. Not merged: more typed holes give no recall yet and cost 14%. Branch kept (lane/SW-2593, now includes main). Next: profile where the time goes (the lane suspected typing more holes slows unification) and whether typed holes can be used to prune; merge only with a recall gain or no slowdown.\n\nAudit note (22 Nov): Audit 22 Nov: item (1) still true: search.rs:1846 quotes with quote_folded(g, 0, &dom); item (3) catch_unwind at search.rs:1512 still hides panics.\n\nTriage (D3799, 2026-11-29): Part done: lane showed (1) is no bug; (2) typed holes on the unmerged branch; left: (3) the unifier/evaluator panic on ill-typed solutions (core change, 'not now'). Size M. Evidence: git branch lane/SW-2593 (ef4beb139, unmerged: +14% time, no recall gain); crates/elab/src/search.rs:1512 catch_unwind\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Expected: unifier/evaluator should fail, not panic, on ill-typed solutions (search catches the panic as internal_errors) Note: Only part (3) is left; no input that triggers the core panic is given, and parts (1)/(2) are done or on an unmerged branch.\n\nGrooming pass 2 (SW-5095, 2026-11-29): retitled to what is left (was: Search hole typing, follow-ups from SW-2590: (1) type_holes quotes the parameter type with quote_folded(g, 0, dom), wrong if dom mentions bound variables (env non-empty); check and fix the level; (2) type every hole of a proof-use pattern from the lemma's binder types, including holes under lambdas and applied holes' arguments, to close the class; (3) afresh and the unifier panic on ill-typed solutions instead of failing, hidden by search's catch_unwind as internal_errors). (1) is not a bug; only (3) and the unmerged branch remain Evidence: ticket's lane report: (1) no bug (env holds only unknowns), (2) on branch ef4beb139 not merged, (3) panics in value.rs apply_step/project/J, not done\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `none` Saw: not run Expected: unifier/evaluator error not panic on ill-typed solution Note: Parts 1,2 done on unmerged branch lane/SW-2593; part 3 is evaluator panics reachable only via search's internal_errors (bench: 0); no source input\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-09",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -11534,7 +11534,7 @@
     {
       "id": 2653,
       "title": "Hover and check --counterexamples give different counterexamples for the same statement, and --verbose case counts vary between runs (time budget); repro: mixed coupon order in docs/tutorial/02-specs.sw (SW-2649). Low priority",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -11545,9 +11545,9 @@
         "sev:minor"
       ],
       "epic": "audit-fuzzing",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it (low priority).\n\nTriage (D3799, 2026-11-29): Hover vs check differ; case counts vary with time budget Size M. Evidence: no commit; repro named (docs/tutorial/02-specs.sw mixed coupon order) not run\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Command: `check --counterexamples --verbose docs/tutorial/02-specs.sw` Saw: scanAdds, checkoutCorrect, penceOffTwice, penceOffFair: same case counts and sizes on three runs Note: Check side was stable; hover comparison needs the language server.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced (the ticket's own repro). Command: `python3 lsp.py probes/SW-2653 02-specs.sw 254:127 (hover on the ? of percentOrder, 3 runs) vs check --counterexamples (3 runs)` Saw: hover and check both give first = 1, second = 2, total = 1111 on every run; 02-specs.sw copy with percentOrder added at its tutorial position Expected: same counterexample in hover and check, same case counts Note: Driven over stdio with lsp.py (no GUI). Only differences appear under load/time budget; not seen at low load. Tutorial text says total = 101 (docs stale vs 1111)",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it (low priority).\n\nTriage (D3799, 2026-11-29): Hover vs check differ; case counts vary with time budget Size M. Evidence: no commit; repro named (docs/tutorial/02-specs.sw mixed coupon order) not run\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Command: `check --counterexamples --verbose docs/tutorial/02-specs.sw` Saw: scanAdds, checkoutCorrect, penceOffTwice, penceOffFair: same case counts and sizes on three runs Note: Check side was stable; hover comparison needs the language server.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced (the ticket's own repro). Command: `python3 lsp.py probes/SW-2653 02-specs.sw 254:127 (hover on the ? of percentOrder, 3 runs) vs check --counterexamples (3 runs)` Saw: hover and check both give first = 1, second = 2, total = 1111 on every run; 02-specs.sw copy with percentOrder added at its tutorial position Expected: same counterexample in hover and check, same case counts Note: Driven over stdio with lsp.py (no GUI). Only differences appear under load/time budget; not seen at low load. Tutorial text says total = 101 (docs stale vs 1111)\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-10",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -13109,7 +13109,7 @@
     {
       "id": 2829,
       "title": "A carried (or unknown-skipped) rewrite motive passes check_motive and fails later with a confusing E-TYPE-MISMATCH about x' (SW-2812 reproducer on main; std Parse/Runs.sw:1045 with the usual motive): stricter check or retry when the failure comes later; decides_other's syntax check vs computed matching (rewrite.rs)",
-      "status": "backlog",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -13119,9 +13119,9 @@
         "sev:minor"
       ],
       "epic": "proof-automation",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: SW-2812's reproducer (std Parse/Runs.sw:1045) not re-run; rewrite.rs decides_other (rewrite.rs:2123) is still the place; no commit mentions SW-2829.\n\nTriage (D3799, 2026-11-29): Carried rewrite motive passes the check then fails with confusing E-TYPE-MISMATCH Size M. Evidence: reproducer std Parse/Runs.sw:1045 not re-run\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Expected: a carried/unknown-skipped rewrite motive should be refused at check_motive or retried, not fail later with an E-TYPE-MISMATCH about x' Note: Exact SW-2812 reproducer lives in std Parse/Runs.sw (line has since moved); not a standalone probe and std must not be checked.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `check probes/SW-2829.sw (= examples/accept/rewrite-decision-plain-first.sw, SW-2812's reproducer)` Saw: checks Expected: carried motive passes check_motive then E-TYPE-MISMATCH about x' Note: SW-2812's own example checks; the ticket's remaining case (carried motive with unknowns, std Parse/Runs.sw) not isolated; std file not checked",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: SW-2812's reproducer (std Parse/Runs.sw:1045) not re-run; rewrite.rs decides_other (rewrite.rs:2123) is still the place; no commit mentions SW-2829.\n\nTriage (D3799, 2026-11-29): Carried rewrite motive passes the check then fails with confusing E-TYPE-MISMATCH Size M. Evidence: reproducer std Parse/Runs.sw:1045 not re-run\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Expected: a carried/unknown-skipped rewrite motive should be refused at check_motive or retried, not fail later with an E-TYPE-MISMATCH about x' Note: Exact SW-2812 reproducer lives in std Parse/Runs.sw (line has since moved); not a standalone probe and std must not be checked.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `check probes/SW-2829.sw (= examples/accept/rewrite-decision-plain-first.sw, SW-2812's reproducer)` Saw: checks Expected: carried motive passes check_motive then E-TYPE-MISMATCH about x' Note: SW-2812's own example checks; the ticket's remaining case (carried motive with unknowns, std Parse/Runs.sw) not isolated; std file not checked\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-11",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -13922,7 +13922,7 @@
     {
       "id": 2974,
       "title": "[Sonnet] value::project panics on another type's constructor ('projecting field i of …'), the same weakness as SW-2961: stay stuck outside a running program",
-      "status": "backlog",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -13932,9 +13932,9 @@
         "sev:major"
       ],
       "epic": "elaborator-kernel",
-      "body": "Triage (D3799, 2026-11-29): Panic on another type's constructor; stay stuck Size S. Evidence: value::project still panics per ticket\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `none` Saw: not run Expected: value::project stays stuck on another type's constructor Note: No input; value.rs says only an ill-typed term reaches it.\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `none` Saw: not run Expected: value::project stays stuck on another type's ctor Note: Same as SW-2078: reached only by an ill-typed term; SW-2961 stopped the known source (untyped auto unknowns); needs a core unit test\n\nLane 7 Dec: unreachable today (SW-5099). Options A new Head, B project returns Option and call sites stay stuck as case does (SW-2961 route), C erased value. Orchestrator call: B, later.",
+      "body": "Triage (D3799, 2026-11-29): Panic on another type's constructor; stay stuck Size S. Evidence: value::project still panics per ticket\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `none` Saw: not run Expected: value::project stays stuck on another type's constructor Note: No input; value.rs says only an ill-typed term reaches it.\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `none` Saw: not run Expected: value::project stays stuck on another type's ctor Note: Same as SW-2078: reached only by an ill-typed term; SW-2961 stopped the known source (untyped auto unknowns); needs a core unit test\n\nLane 7 Dec: unreachable today (SW-5099). Options A new Head, B project returns Option and call sites stay stuck as case does (SW-2961 route), C erased value. Orchestrator call: B, later.\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-12",
-      "updated": "2026-12-07",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -15606,7 +15606,7 @@
     {
       "id": 3261,
       "title": "Recovery: inside a std file, a theorem whose header fails gives E-USES-FAILED for its dependents (the --std E-INTERNAL half was fixed by SW-3859)",
-      "status": "backlog",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-3859",
       "labels": [
@@ -15616,9 +15616,9 @@
         "state:needs-repro"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): E-USES-FAILED and E-INTERNAL for broken std theorem; needs a std file repro. Size M. Evidence: no commit\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check --no-cache --std-dir stdC --std List/Index.sw` Saw: E-INTERNAL 'internal error: the library file `std/List/Index.sw` doesn't check' plus E-UNKNOWN-NAME Expected: an ordinary error Note: Overmind, at 10e6df74a. Only the --std half; E-USES-FAILED half not probed\n\nFixed on lane/SW-3859: a std fault is an ordinary error (E-DUPLICATE with both lines, E-STD-BROKEN for a core or library file that doesn't check, E-NAMESPACE-CYCLE naming both files); the CLI prints a session-start report as a check error, exit 1. Test: tools::std_dir::a_fault_in_the_std_source_is_an_ordinary_error. 3261's E-USES-FAILED half not probed. Model result: Sonnet, worked, ~15 min.\n\nSW-3859 (29 Nov 2026) fixed the --std half (now E-STD-BROKEN with the underlying error). The E-USES-FAILED half is not probed yet; state stays confirmed only for the fixed half, so it needs a repro.",
+      "body": "Triage (D3799, 2026-11-29): E-USES-FAILED and E-INTERNAL for broken std theorem; needs a std file repro. Size M. Evidence: no commit\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check --no-cache --std-dir stdC --std List/Index.sw` Saw: E-INTERNAL 'internal error: the library file `std/List/Index.sw` doesn't check' plus E-UNKNOWN-NAME Expected: an ordinary error Note: Overmind, at 10e6df74a. Only the --std half; E-USES-FAILED half not probed\n\nFixed on lane/SW-3859: a std fault is an ordinary error (E-DUPLICATE with both lines, E-STD-BROKEN for a core or library file that doesn't check, E-NAMESPACE-CYCLE naming both files); the CLI prints a session-start report as a check error, exit 1. Test: tools::std_dir::a_fault_in_the_std_source_is_an_ordinary_error. 3261's E-USES-FAILED half not probed. Model result: Sonnet, worked, ~15 min.\n\nSW-3859 (29 Nov 2026) fixed the --std half (now E-STD-BROKEN with the underlying error). The E-USES-FAILED half is not probed yet; state stays confirmed only for the fixed half, so it needs a repro.\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-14",
-      "updated": "2026-12-12",
+      "updated": "2026-12-28",
       "commits": [
         "f891bb8fc2e1199b67fdead617e2a6e989032efc",
         "d1f8d16601bf75eaf8e167da3b1c9f7ecfe27411"
@@ -15822,9 +15822,9 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "Triage (D3799, 2026-11-29): E-CANNOT-INFER for Parse.one with clause lambda Size M. Evidence: Inline repro on ticket from SW-3283",
+      "body": "Triage (D3799, 2026-11-29): E-CANNOT-INFER for Parse.one with clause lambda Size M. Evidence: Inline repro on ticket from SW-3283\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-15",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -16476,7 +16476,7 @@
     {
       "id": 3421,
       "title": "[Opus] match on a call of a bounded search (solvePart2 levels, a 10,000-step bound) fails E-RESOURCE 'a value was too large to show': don't compute a scrutinee that is stuck on a variable; name the match in the message (SW-965 item 1, 2021 day 11)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -16487,15 +16487,15 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From the triage of SW-965 (SW-2015). Checking match solvePart2 levels with | Some .. | None .. unfolds the search bound: bound 100 takes 0.11 s, 1000 0.68 s, 10000 fails with E-RESOURCE naming a call of solvePart2. Workaround in the day: pass the Option to a helper. 13-line repro: aoc/NOTES-2021.md:2655-2670 (Day 11). Fix: don't compute a match scrutinee past a variable it is stuck on, and name the match in the resource message. May overlap SW-2009 (slow checks name what they compute; done): re-test first and say what is left.\n\nTriage (D3799, 2026-11-29): Re-test first Size M. Evidence: Repro aoc/NOTES-2021.md:2655-2670; may overlap SW-2009\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `check repro/probes/SW-3421.sw` Saw: checked repro/probes/SW-3421.sw (0.06 s; 1 lint hint) Expected: match on solvePart2 levels with a 10,000-step bound gives E-RESOURCE 'a value was too large to show' Note: Reconstructed firstSync/solvePart2 shape; with an unknown levels list the scrutinee is stuck at once, so no 10,000 unfold.\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. stays needs-repro: the exact 2021 day 11 shape was not rebuilt Evidence: SW-5099 not-reproduced on a reconstructed shape; SW-2009 done; resource message now names the failing call (budget.rs:1313)\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced (the ticket's own repro). Command: `check probes/SW-3421.sw` Saw: checked in 0.04 s; match on search xs 1 10000 (NOTES-2021 13-line shape, in pure and IO fns) no E-RESOURCE Expected: E-RESOURCE 'too large to show' Note: Exact NOTES-2021 shape; likely fixed by SW-2009 slow-check work; probably obsolete",
+      "body": "From the triage of SW-965 (SW-2015). Checking match solvePart2 levels with | Some .. | None .. unfolds the search bound: bound 100 takes 0.11 s, 1000 0.68 s, 10000 fails with E-RESOURCE naming a call of solvePart2. Workaround in the day: pass the Option to a helper. 13-line repro: aoc/NOTES-2021.md:2655-2670 (Day 11). Fix: don't compute a match scrutinee past a variable it is stuck on, and name the match in the resource message. May overlap SW-2009 (slow checks name what they compute; done): re-test first and say what is left.\n\nTriage (D3799, 2026-11-29): Re-test first Size M. Evidence: Repro aoc/NOTES-2021.md:2655-2670; may overlap SW-2009\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `check repro/probes/SW-3421.sw` Saw: checked repro/probes/SW-3421.sw (0.06 s; 1 lint hint) Expected: match on solvePart2 levels with a 10,000-step bound gives E-RESOURCE 'a value was too large to show' Note: Reconstructed firstSync/solvePart2 shape; with an unknown levels list the scrutinee is stuck at once, so no 10,000 unfold.\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. stays needs-repro: the exact 2021 day 11 shape was not rebuilt Evidence: SW-5099 not-reproduced on a reconstructed shape; SW-2009 done; resource message now names the failing call (budget.rs:1313)\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced (the ticket's own repro). Command: `check probes/SW-3421.sw` Saw: checked in 0.04 s; match on search xs 1 10000 (NOTES-2021 13-line shape, in pure and IO fns) no E-RESOURCE Expected: E-RESOURCE 'too large to show' Note: Exact NOTES-2021 shape; likely fixed by SW-2009 slow-check work; probably obsolete\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-15",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
       "id": 3422,
       "title": "[Opus] A pure map at the end of {Fail} code runs in Fail: proofs see Effect.foldComp … Done instead of Ok (List.map …), so Result.okInjective doesn't fit (SW-965 item 2, 2021 day 11)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -16506,9 +16506,9 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From the triage of SW-965 (SW-2015). Workaround in the day: a pure helper. Fix options: calls with only pure arguments get the empty effect, or a std lemma. Related: SW-553 (an unannotated lambda in an {IO} body makes List.map run at {IO}) and SW-1564 (done). Repro: aoc/NOTES-2021.md Day 11 section (2493 on). Re-test first.\n\nTriage (D3799, 2026-11-29): Re-test first Size M. Evidence: Repro aoc/NOTES-2021.md Day 11\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw check t3422b.sw (Result.okInjective after a pure map in {Fail})` Saw: checks Expected: okInjective fits Note: Overmind, at 10e6df74a. Not 2021 day 11's code",
+      "body": "From the triage of SW-965 (SW-2015). Workaround in the day: a pure helper. Fix options: calls with only pure arguments get the empty effect, or a std lemma. Related: SW-553 (an unannotated lambda in an {IO} body makes List.map run at {IO}) and SW-1564 (done). Repro: aoc/NOTES-2021.md Day 11 section (2493 on). Re-test first.\n\nTriage (D3799, 2026-11-29): Re-test first Size M. Evidence: Repro aoc/NOTES-2021.md Day 11\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw check t3422b.sw (Result.okInjective after a pure map in {Fail})` Saw: checks Expected: okInjective fits Note: Overmind, at 10e6df74a. Not 2021 day 11's code\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-15",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -16547,7 +16547,7 @@
     {
       "id": 3425,
       "title": "[Opus] A type nickname is lost through record fields: warehouse.robot declared Cell (def Cell: Type := Offset) has type Offset, so .widen and .step are not found (SW-995 item 2, from SW-992)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -16558,9 +16558,9 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From the triage of SW-995 (SW-2015). docs/syntax.md (dot notation) says a nickname's functions are found where the value's type mentions the nickname; a record field declared with the nickname should count. Re-test with 2024 day 15's Cell and Warehouse first, then fix.\n\nTriage (D3799, 2026-11-29): Re-test with 2024 day 15 Cell and Warehouse Size S. Evidence: No commit named it\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw check (record field typed with a nickname; .widen)` Saw: checks Expected: dot call found Note: Overmind, at 10e6df74a. Not 2024 day 15's own types",
+      "body": "From the triage of SW-995 (SW-2015). docs/syntax.md (dot notation) says a nickname's functions are found where the value's type mentions the nickname; a record field declared with the nickname should count. Re-test with 2024 day 15's Cell and Warehouse first, then fix.\n\nTriage (D3799, 2026-11-29): Re-test with 2024 day 15 Cell and Warehouse Size S. Evidence: No commit named it\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw check (record field typed with a nickname; .widen)` Saw: checks Expected: dot call found Note: Overmind, at 10e6df74a. Not 2024 day 15's own types\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-15",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -16846,7 +16846,7 @@
     {
       "id": 3468,
       "title": "[Sonnet] E-MATCH-MOTIVE on a let-bound proof used as a second match scrutinee, where the same proof as a theorem parameter is accepted (SW-3418 part 10 friction 54; repro in tools/toyfmt NOTES part 10, writeStart's history)",
-      "status": "backlog",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -16856,9 +16856,9 @@
         "state:confirmed"
       ],
       "epic": "proof-automation",
-      "body": "D3672 (Matt, 17 Nov 2026): adopt 'in an arm, the scrutinee is the pattern, for everything' as an experiment we may back out of. Built as SW-3758, SW-3759, checkpoint SW-3760, then SW-3761, SW-3762.\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nTriage (D3799, 2026-11-29): E-MATCH-MOTIVE on let-bound proof as second scrutinee Size M. Evidence: repro in deleted tools/toyfmt NOTES; SW-3761 targets it\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `check repro/probes/SW-3468.sw` Saw: [E-MATCH-MOTIVE] the type of one scrutinee of this `match` mentions another ... 1 error: in `letBound` Expected: the same proof with the second scrutinee bound by `let` should be accepted, as `param` with a theorem parameter is Note: Exact proposal §2.7 repro; `param` is accepted and only `letBound` fails.\n\nProbe (SW-3468.sw):\n\n```\nimport Std (Bool, Nat)\n\ndef isBig (n: Nat): Bool := 10 < n\ntheorem bigOrSmall ∀ (n: Nat): isBig n = True ∨ isBig n = False := ?\n\ntheorem param ∀ (n: Nat) (known: isBig n = True ∨ isBig n = False): 0 = 0 :=\n  match waiting: isBig n, known with\n    | True, _ => byComputing\n    | False, _ => byComputing\n\ntheorem letBound ∀ (n: Nat): 0 = 0 :=\n  let known := bigOrSmall n\n  match waiting: isBig n, known with\n    | True, _ => byComputing\n    | False, _ => byComputing\n```\n\nLane 7 Dec: reproduced; occurs check in generalised_now (matching.rs) refuses it since a let-bound proof is not a variable to matching::variable. Orchestrator call: option 2, generalise let-bound scrutinees by substituting their value into the motive (accepts more, no narrowing); Opus, later. Model result: Sonnet, stopped correctly on a design choice.",
+      "body": "D3672 (Matt, 17 Nov 2026): adopt 'in an arm, the scrutinee is the pattern, for everything' as an experiment we may back out of. Built as SW-3758, SW-3759, checkpoint SW-3760, then SW-3761, SW-3762.\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nTriage (D3799, 2026-11-29): E-MATCH-MOTIVE on let-bound proof as second scrutinee Size M. Evidence: repro in deleted tools/toyfmt NOTES; SW-3761 targets it\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `check repro/probes/SW-3468.sw` Saw: [E-MATCH-MOTIVE] the type of one scrutinee of this `match` mentions another ... 1 error: in `letBound` Expected: the same proof with the second scrutinee bound by `let` should be accepted, as `param` with a theorem parameter is Note: Exact proposal §2.7 repro; `param` is accepted and only `letBound` fails.\n\nProbe (SW-3468.sw):\n\n```\nimport Std (Bool, Nat)\n\ndef isBig (n: Nat): Bool := 10 < n\ntheorem bigOrSmall ∀ (n: Nat): isBig n = True ∨ isBig n = False := ?\n\ntheorem param ∀ (n: Nat) (known: isBig n = True ∨ isBig n = False): 0 = 0 :=\n  match waiting: isBig n, known with\n    | True, _ => byComputing\n    | False, _ => byComputing\n\ntheorem letBound ∀ (n: Nat): 0 = 0 :=\n  let known := bigOrSmall n\n  match waiting: isBig n, known with\n    | True, _ => byComputing\n    | False, _ => byComputing\n```\n\nLane 7 Dec: reproduced; occurs check in generalised_now (matching.rs) refuses it since a let-bound proof is not a variable to matching::variable. Orchestrator call: option 2, generalise let-bound scrutinees by substituting their value into the motive (accepts more, no narrowing); Opus, later. Model result: Sonnet, stopped correctly on a design choice.\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-15",
-      "updated": "2026-12-12",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -16896,7 +16896,7 @@
     {
       "id": 3483,
       "title": "[Sonnet] Soundness fuzz: a mutant of Aoc.Year2024.Day06.Proofs.positionsOnlyOnMap (Part2.sw) took 91.9 s, over the fuzzer's 90 s cap, saved as too expensive (Overmind seed 0x700; file on Overmind at chain/filler/sound2-0x700.findings/700-1760-1-expensive.sw). Find why the mutant is slow to check (likely a failing proof search that explores far) and whether an error path is unbounded",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -16906,9 +16906,9 @@
         "sev:minor"
       ],
       "epic": "audit-fuzzing",
-      "body": "The mutation: one name swapped, List.memRangeFrom → List.memRangeBounds in 'let columnSmall := List.memRangeBounds column lab.width 0 columnMember' (Part2.sw positionsOnlyOnMap). So a wrong lemma name/arity in a let before omega takes >90 s to reject instead of a quick type error. Full mutant: copy positionsOnlyOnMap and swap that one name. Likely omega or the elaborator searching hard with an ill-typed hypothesis (or unifying memRangeBounds' arguments).\n\nSecond family (Overmind seed 0x708, mutant 1664, 91 s each): aoc Year2024/Day04/Proofs/Part1.sw:108 throughEmpty2 (rewrite three zipWith4NilSecond lemmas, then rfl). Mutants: (1) statement '= 0' → '= 1', proof unchanged; (2) statement's first and third swapped (countThrough third [] first fourth), proof unchanged; (3) whole proof → 'cases'. All three are failing checks that take >90 s, as is family 1 (a wrong lemma name in a let before omega). Suspect a shared expensive error path (unfolding countThrough for the mismatch message or a failing rfl normalising deeply, or cases' search) rather than four separate bugs; profile mutant (1) first: a wrong numeral after rfl should fail fast.\n\nTriage (D3799, 2026-11-29): Failing checks take over 90 s: an editor hang for such an edit Size M. Evidence: exact mutants on the ticket: Aoc.Year2024.Day06 Part2.sw positionsOnlyOnMap List.memRangeFrom -> memRangeBounds (91.9 s, seed 0x700) and Day04 Part1.sw:108 three variants (seed 0x708); fuzz found, not rerun here (whole-namespace check)",
+      "body": "The mutation: one name swapped, List.memRangeFrom → List.memRangeBounds in 'let columnSmall := List.memRangeBounds column lab.width 0 columnMember' (Part2.sw positionsOnlyOnMap). So a wrong lemma name/arity in a let before omega takes >90 s to reject instead of a quick type error. Full mutant: copy positionsOnlyOnMap and swap that one name. Likely omega or the elaborator searching hard with an ill-typed hypothesis (or unifying memRangeBounds' arguments).\n\nSecond family (Overmind seed 0x708, mutant 1664, 91 s each): aoc Year2024/Day04/Proofs/Part1.sw:108 throughEmpty2 (rewrite three zipWith4NilSecond lemmas, then rfl). Mutants: (1) statement '= 0' → '= 1', proof unchanged; (2) statement's first and third swapped (countThrough third [] first fourth), proof unchanged; (3) whole proof → 'cases'. All three are failing checks that take >90 s, as is family 1 (a wrong lemma name in a let before omega). Suspect a shared expensive error path (unfolding countThrough for the mismatch message or a failing rfl normalising deeply, or cases' search) rather than four separate bugs; profile mutant (1) first: a wrong numeral after rfl should fail fast.\n\nTriage (D3799, 2026-11-29): Failing checks take over 90 s: an editor hang for such an edit Size M. Evidence: exact mutants on the ticket: Aoc.Year2024.Day06 Part2.sw positionsOnlyOnMap List.memRangeFrom -> memRangeBounds (91.9 s, seed 0x700) and Day04 Part1.sw:108 three variants (seed 0x708); fuzz found, not rerun here (whole-namespace check)\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-16",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -17833,7 +17833,7 @@
     {
       "id": 3627,
       "title": "[Sonnet] fmt check::same_tokens (crates/fmt/src/check.rs:28) treats any two tokens whose texts both contain a line break as the same; add a failing-first test that two different \"\"\" blocks are refused, then fix (from SW-3626, reading only)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -17843,9 +17843,9 @@
         "sev:minor"
       ],
       "epic": "syntax-language",
-      "body": "Triage (D3799, 2026-11-29): Code read; failing test not yet written. Size S. Evidence: crates/fmt/src/check.rs:28 same_text accepts any two tokens that both contain a newline (read, not run)\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. needs a Rust unit test; same_tokens code unchanged",
+      "body": "Triage (D3799, 2026-11-29): Code read; failing test not yet written. Size S. Evidence: crates/fmt/src/check.rs:28 same_text accepts any two tokens that both contain a newline (read, not run)\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. needs a Rust unit test; same_tokens code unchanged\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-16",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -18190,7 +18190,7 @@
     {
       "id": 3691,
       "title": "[Sonnet] Should field accessors and generated names (Located.value, update lemmas) be offered as importable bare names in completion (import Std.Parse.Located (value))? Check whether such an import is even valid; if not, filter them in importable_names (SW-3688 follow-up)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -18200,9 +18200,9 @@
         "sev:minor"
       ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Completion may offer field accessors as importable; check validity first. Size S. Evidence: audit 22 Nov: still open; question whether such an import is valid\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Note: Overmind, at 10e6df74a. editor completion",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Completion may offer field accessors as importable; check validity first. Size S. Evidence: audit 22 Nov: still open; question whether such an import is valid\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Note: Overmind, at 10e6df74a. editor completion\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-16",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -18357,7 +18357,7 @@
     {
       "id": 3741,
       "title": "[Sonnet] match on a test refines the goal's if in one place but not the same test inside another definition in the other half of the goal (dropReaches); Eq.cong workaround (Toy++ T5 friction, SW-3737)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -18367,9 +18367,9 @@
         "sev:minor"
       ],
       "epic": "proof-automation",
-      "body": "D3672 (Matt, 17 Nov 2026): adopt 'in an arm, the scrutinee is the pattern, for everything' as an experiment we may back out of. Built as SW-3758, SW-3759, checkpoint SW-3760, then SW-3761, SW-3762.\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nTriage (D3799, 2026-11-29): match refines goal if in one place not another definition Size M. Evidence: toy repro deleted SW-4607; SW-3754 proposal\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `none` Saw: not run Expected: a match refines the goal's if in every definition, including the other half Note: Toy repro deleted (SW-4607); could not re-derive in budget.\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `check probes/SW-3741.sw` Saw: my reconstruction of two definitions sharing one test in two conjuncts: the True arm checks; False arm failed only on my own statement (n.equal 5 vs decEq form) Expected: match on spare n refines it in both conjuncts Note: Real shape is Toy.Fmt.BracketProofs dropReaches (git show fe499e963^:tools/toyfmt/src/Toy/Fmt/BracketProofs.sw:267, needs Toy's definitions); not reconstructable in budget; D3672's arm-scrutinee change may have fixed it",
+      "body": "D3672 (Matt, 17 Nov 2026): adopt 'in an arm, the scrutinee is the pattern, for everything' as an experiment we may back out of. Built as SW-3758, SW-3759, checkpoint SW-3760, then SW-3761, SW-3762.\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nTriage (D3799, 2026-11-29): match refines goal if in one place not another definition Size M. Evidence: toy repro deleted SW-4607; SW-3754 proposal\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `none` Saw: not run Expected: a match refines the goal's if in every definition, including the other half Note: Toy repro deleted (SW-4607); could not re-derive in budget.\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `check probes/SW-3741.sw` Saw: my reconstruction of two definitions sharing one test in two conjuncts: the True arm checks; False arm failed only on my own statement (n.equal 5 vs decEq form) Expected: match on spare n refines it in both conjuncts Note: Real shape is Toy.Fmt.BracketProofs dropReaches (git show fe499e963^:tools/toyfmt/src/Toy/Fmt/BracketProofs.sw:267, needs Toy's definitions); not reconstructable in budget; D3672's arm-scrutinee change may have fixed it\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-17",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -18760,7 +18760,7 @@
     {
       "id": 3780,
       "title": "[DeepSeek] In a named number match, the default arm's variable name still refers to the variable from before the split and gives W-MATCH-NOT-FOUND (SW-3752 finding)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -18770,9 +18770,9 @@
         "sev:minor"
       ],
       "epic": "proof-automation",
-      "body": "Triage (D3799, 2026-11-29): Default arm variable name refers to pre-split variable, W-MATCH-NOT-FOUND Size S. Evidence: SW-3752 finding\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw check (match e: x with | 0 => … | x => …)` Saw: default arm lists new x, old as x✝; no W-MATCH-NOT-FOUND Expected: name means the new variable Note: Overmind, at 10e6df74a.",
+      "body": "Triage (D3799, 2026-11-29): Default arm variable name refers to pre-split variable, W-MATCH-NOT-FOUND Size S. Evidence: SW-3752 finding\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw check (match e: x with | 0 => … | x => …)` Saw: default arm lists new x, old as x✝; no W-MATCH-NOT-FOUND Expected: name means the new variable Note: Overmind, at 10e6df74a.\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-17",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -20394,7 +20394,7 @@
     {
       "id": 4046,
       "title": "[Sonnet] stitchwort check: a hypothesis applied with the wrong number of arguments made check unfold defDoc terms for 3+ minutes instead of reporting; add a size or time limit with an error naming the mismatch (SW-4034)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -20405,9 +20405,9 @@
         "sev:major"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): Check ran 3+ minutes on a wrong-arity hypothesis call; needs input. Size M. Evidence: no commit; labelled bug\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Ticket reports a 3+ minute unfold; skipped as a hang/minutes repro.\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `sw check` Saw: wrong arity and right arity (h []) both run >120s; byComputing checks in 1s: the time is computing spread 30 Note: Overmind, at f120a5369. Original input is a tools/fmt proof",
+      "body": "Triage (D3799, 2026-11-29): Check ran 3+ minutes on a wrong-arity hypothesis call; needs input. Size M. Evidence: no commit; labelled bug\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Ticket reports a 3+ minute unfold; skipped as a hang/minutes repro.\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `sw check` Saw: wrong arity and right arity (h []) both run >120s; byComputing checks in 1s: the time is computing spread 30 Note: Overmind, at f120a5369. Original input is a tools/fmt proof\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-18",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -21082,7 +21082,7 @@
     {
       "id": 4269,
       "title": "[DeepSeek] stitchwort fmt: don't break inside a call in theorem … := match induct (f a b) with; break before match induct or keep the call whole (SW-4262 finding)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -21092,9 +21092,9 @@
         "sev:cosmetic"
       ],
       "epic": "syntax-language",
-      "body": "From SW-4262.\n\nTriage (D3799, 2026-11-29): Layout in self-hosted fmt. Size S. Evidence: not run\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `fmt repro/probes/SW-4269.sw` Saw: line breaks before `match induct`; the call `(combineThree alpha beta gamma)` stays whole on the next line Expected: fmt should break before `match induct` or keep the call whole, not break inside the call Note: Reconstructed long-line theorem; current fmt already does the requested layout.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `fmt probes/SW-4269.sw (formatted file)` Saw: theorem ... :=\\n  match induct (countAbove t (xs ++ xs)) with kept whole on one line (107 cols); only a call too long for any line (4 appended args) breaks inside the call's args Expected: fmt keeps the match induct call whole or breaks before it Note: Formatter already keeps the call whole when it fits on a line; the break inside a call is only for calls longer than a line; likely fixed (SW-4262 follow-ups)",
+      "body": "From SW-4262.\n\nTriage (D3799, 2026-11-29): Layout in self-hosted fmt. Size S. Evidence: not run\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `fmt repro/probes/SW-4269.sw` Saw: line breaks before `match induct`; the call `(combineThree alpha beta gamma)` stays whole on the next line Expected: fmt should break before `match induct` or keep the call whole, not break inside the call Note: Reconstructed long-line theorem; current fmt already does the requested layout.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `fmt probes/SW-4269.sw (formatted file)` Saw: theorem ... :=\\n  match induct (countAbove t (xs ++ xs)) with kept whole on one line (107 cols); only a call too long for any line (4 appended args) breaks inside the call's args Expected: fmt keeps the match induct call whole or breaks before it Note: Formatter already keeps the call whole when it fits on a line; the break inside a call is only for calls longer than a line; likely fixed (SW-4262 follow-ups)\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-19",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -21237,7 +21237,7 @@
     {
       "id": 4303,
       "title": "[Opus] Unifier: try eta (Ends True vs x => Ends True x) before unfolding when matching an applied predicate, as Steps Line (Ends True) … vs Steps ?first (x => Ends True x) … falls back to unfolding and gets stuck (SW-4282 finding)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -21247,9 +21247,9 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-4282.\n\nAudit note (22 Nov): Audit 22 Nov: SW-4434 (bc256b182, f104f7721) already makes a lambda that eta-contracts count as the known function in unify_by_unknown_arguments, which is probably this ticket's case (Ends True vs x => Ends True x). Re-test the SW-4282 repro; if it checks, close as done by SW-4434.\n\nBacklog grooming 27 Nov 2026 (unsure): The 22 Nov audit suggests closing as done by SW-4434 if the SW-4282 repro checks. I could not find the SW-4282 repro file to run; the next lane that touches the unifier should run it.\n\nTriage (D3799, 2026-11-29): Rerun SW-4282 repro; close if it checks Size S. Evidence: SW-4434 (bc256b182 f104f7721) counts eta-contractible lambda as known function; may fix it\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `check repro/probes/SW-4303.sw` Saw: checked repro/probes/SW-4303.sw Expected: with unfolding before eta, `Ends True` vs `x => Ends True x` gets stuck; with eta first it should solve Note: Used examples/accept/unknown-solved-beside-lambda-argument.sw (the same Ends/lambda shape); it checks, consistent with SW-4434 being the fix.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `check probes/SW-4303.sw` Saw: checked: Steps (x => Ends True x) vs Steps (Ends True) both elaborate, also under Witness with unknown first Expected: Ends True vs x => Ends True x solved without getting stuck Note: Likely fixed by SW-4434 (unifier eta; see 380d0aa0e message, merge 89916ecb7 SW-4440); shape is a reconstruction, not the walk's",
+      "body": "From SW-4282.\n\nAudit note (22 Nov): Audit 22 Nov: SW-4434 (bc256b182, f104f7721) already makes a lambda that eta-contracts count as the known function in unify_by_unknown_arguments, which is probably this ticket's case (Ends True vs x => Ends True x). Re-test the SW-4282 repro; if it checks, close as done by SW-4434.\n\nBacklog grooming 27 Nov 2026 (unsure): The 22 Nov audit suggests closing as done by SW-4434 if the SW-4282 repro checks. I could not find the SW-4282 repro file to run; the next lane that touches the unifier should run it.\n\nTriage (D3799, 2026-11-29): Rerun SW-4282 repro; close if it checks Size S. Evidence: SW-4434 (bc256b182 f104f7721) counts eta-contractible lambda as known function; may fix it\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `check repro/probes/SW-4303.sw` Saw: checked repro/probes/SW-4303.sw Expected: with unfolding before eta, `Ends True` vs `x => Ends True x` gets stuck; with eta first it should solve Note: Used examples/accept/unknown-solved-beside-lambda-argument.sw (the same Ends/lambda shape); it checks, consistent with SW-4434 being the fix.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `check probes/SW-4303.sw` Saw: checked: Steps (x => Ends True x) vs Steps (Ends True) both elaborate, also under Witness with unknown first Expected: Ends True vs x => Ends True x solved without getting stuck Note: Likely fixed by SW-4434 (unifier eta; see 380d0aa0e message, merge 89916ecb7 SW-4440); shape is a reconstruction, not the walk's\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-19",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -21338,7 +21338,7 @@
     {
       "id": 4366,
       "title": "[Sonnet] stitchwort fmt breaks a long 'theorem … := match induct (…) with' header mid-argument and rejoins a break placed before match; break before match instead (SW-4360 friction)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -21348,9 +21348,9 @@
         "sev:cosmetic"
       ],
       "epic": "parser-proofs",
-      "body": "Triage (D3799, 2026-11-29): Rust fmt breaks a long 'theorem ... match induct' header mid-argument; needs the original input. Size S. Evidence: probe attempt groom/probes-parser-proofs/c6.sw failed on parse; no repro\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw fmt on long 'theorem … := match induct (…) with' headers` Saw: breaks before 'match', not mid-argument Expected: break before match Note: Overmind, at 10e6df74a. Original input not on the ticket",
+      "body": "Triage (D3799, 2026-11-29): Rust fmt breaks a long 'theorem ... match induct' header mid-argument; needs the original input. Size S. Evidence: probe attempt groom/probes-parser-proofs/c6.sw failed on parse; no repro\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw fmt on long 'theorem … := match induct (…) with' headers` Saw: breaks before 'match', not mid-argument Expected: break before match Note: Overmind, at 10e6df74a. Original input not on the ticket\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-20",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -25910,7 +25910,7 @@
     {
       "id": 4932,
       "title": "A refused equation over a tower of stuck casts (opaque idn) takes 7.8 s and 1.9 GB at depth 40, growing ~55-60 MB a level: maybe normalising or printing the stuck side for E-REFL (fuzz 0x26112643 #3457)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -25921,9 +25921,9 @@
         "sev:minor"
       ],
       "epic": "audit-fuzzing",
-      "body": "[Opus] Overmind, fuzz:elab batch 67 (SEED=0x26112643 at aa188260e), case 3457 (rng 0x86c9bc16310fe031, from accept/cast-ends-tested-once.sw). Mutation in `oneStep`: `… = J (y e => Nat) 0 (hyp (tower hyp 40))` became `(tower hyp 39)`, so the statement compares two different stuck casts (plus a stray duplicated `def idn` line). Original: 1.5 s, 175 MB. Mutant: 50 s, 3,708 MB peak, then E-PARSE and E-REFL. Overmind's guess (unverified): the ends-tested-once memo (the example's header says the work \"doubled at each level\" without it) doesn't cover the failing, unequal-ends path. Not reduced, not run on an older build. Get the case file from Overmind (S/fuzz/elab-0x26112643.findings/26112643-3457.sw) into docs/reviews/repros/, reduce it (the mutation in oneStep alone), find whether the memo misses the failing path, fix, and test: the refusal comes in about the original's time and memory. A kernel/conversion change: Fable review before merge.\n\nCase file (unreduced, as saved by the fuzzer; SW-4932 header not added to keep it exact): docs/reviews/repros/fuzz-elab-26112643-3457-cast-memory.sw. Overmind at 5ed4d7eed: check --no-cache --jobs 1, 49.6 s, 3,708 MB peak, then E-PARSE and two E-REFL, one declaration relying on a failed one. Note the stray `def idn` line makes idn fail to parse, so tower and both theorems are checked against a broken idn; part of the reduction is whether the blow-up needs that. Overmind will try a reduction (oneStep change alone, smaller depths, memory cap) in an idle gap.\n\nReduced (Overmind, 27 Nov evening; its first guess was wrong): the 40->39 change is harmless (0.8 s, 171 MB with idn defined). The trigger is idn being unusable (the stray def line is an E-PARSE), which leaves every cast stuck. Repro with no parse error: docs/reviews/repros/fuzz-elab-26112643-3457-opaque-tower.sw (opaque idn, towerZero at depth 40): E-REFL, correct, but 7.8 s and 1,932 MB. Peak RSS by depth: 0: 179 MB (checks), 4: 170, 8: 173, 12: 347, 16: 590, 20: 812, 40: 1,932 MB: linear, about 55-60 MB a level past 8, not doubling. Note 1 of the E-REFL prints the stuck left side, cut off with an ellipsis, so the cost may be in normalising or printing the failed side for the message (unchecked). oneStep alone with the broken idn: 3,719 MB, 15.7 s (two such sides). Measure where the memory goes (computing the stuck side vs printing it) before changing anything.\n\nTriage (D3799, 2026-11-29): Refusal of a stuck cast tower is memory-heavy; Fable review before merge (conversion) Size M. Evidence: probe probes-speed-audit/tower.sw (repro opaque-tower.sw): check --no-cache 4.3 s, 1.99 GB max RSS, correct E-REFL, memory about 55-60 MB per level",
+      "body": "[Opus] Overmind, fuzz:elab batch 67 (SEED=0x26112643 at aa188260e), case 3457 (rng 0x86c9bc16310fe031, from accept/cast-ends-tested-once.sw). Mutation in `oneStep`: `… = J (y e => Nat) 0 (hyp (tower hyp 40))` became `(tower hyp 39)`, so the statement compares two different stuck casts (plus a stray duplicated `def idn` line). Original: 1.5 s, 175 MB. Mutant: 50 s, 3,708 MB peak, then E-PARSE and E-REFL. Overmind's guess (unverified): the ends-tested-once memo (the example's header says the work \"doubled at each level\" without it) doesn't cover the failing, unequal-ends path. Not reduced, not run on an older build. Get the case file from Overmind (S/fuzz/elab-0x26112643.findings/26112643-3457.sw) into docs/reviews/repros/, reduce it (the mutation in oneStep alone), find whether the memo misses the failing path, fix, and test: the refusal comes in about the original's time and memory. A kernel/conversion change: Fable review before merge.\n\nCase file (unreduced, as saved by the fuzzer; SW-4932 header not added to keep it exact): docs/reviews/repros/fuzz-elab-26112643-3457-cast-memory.sw. Overmind at 5ed4d7eed: check --no-cache --jobs 1, 49.6 s, 3,708 MB peak, then E-PARSE and two E-REFL, one declaration relying on a failed one. Note the stray `def idn` line makes idn fail to parse, so tower and both theorems are checked against a broken idn; part of the reduction is whether the blow-up needs that. Overmind will try a reduction (oneStep change alone, smaller depths, memory cap) in an idle gap.\n\nReduced (Overmind, 27 Nov evening; its first guess was wrong): the 40->39 change is harmless (0.8 s, 171 MB with idn defined). The trigger is idn being unusable (the stray def line is an E-PARSE), which leaves every cast stuck. Repro with no parse error: docs/reviews/repros/fuzz-elab-26112643-3457-opaque-tower.sw (opaque idn, towerZero at depth 40): E-REFL, correct, but 7.8 s and 1,932 MB. Peak RSS by depth: 0: 179 MB (checks), 4: 170, 8: 173, 12: 347, 16: 590, 20: 812, 40: 1,932 MB: linear, about 55-60 MB a level past 8, not doubling. Note 1 of the E-REFL prints the stuck left side, cut off with an ellipsis, so the cost may be in normalising or printing the failed side for the message (unchecked). oneStep alone with the broken idn: 3,719 MB, 15.7 s (two such sides). Measure where the memory goes (computing the stuck side vs printing it) before changing anything.\n\nTriage (D3799, 2026-11-29): Refusal of a stuck cast tower is memory-heavy; Fable review before merge (conversion) Size M. Evidence: probe probes-speed-audit/tower.sw (repro opaque-tower.sw): check --no-cache 4.3 s, 1.99 GB max RSS, correct E-REFL, memory about 55-60 MB per level\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-27",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -27983,7 +27983,7 @@
     {
       "id": 5053,
       "title": "stitchwort fmt wraps a long type … Prop = { header mid-type ((owed: Option / Nat)), where a def header breaks between parameters; SoundParts in Doc/Joins.sw shows it; keep both formatters in sync (SW-5048 finding)",
-      "status": "backlog",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -27993,9 +27993,9 @@
         "state:confirmed"
       ],
       "epic": "syntax-language",
-      "body": "Triage (D3799, 2026-11-29): Self-hosted fmt layout. Size S. Evidence: not run (SoundParts in Doc/Joins.sw)\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `fmt --check repro/probes/SW-5053.sw` Saw: fmt --check lists the file; fmt output breaks the type header inside `(waiting: List / Text)` Expected: a long type header breaks between parameters, as a def header does, not mid-type Note: Type header wraps inside a parameter's type.\n\nProbe (SW-5053.sw):\n\n```\nimport Std (Option, Text)\n\ntype SoundParts (follows: Text → Text → Prop) (out: List Text) (owed: Option Nat) (atStart: Bool) (waiting: List Text): Prop = {\n  pairs: Nat,\n  owedOk: Bool,\n  freshOk: Bool,\n  waits: Bool\n}\n```",
+      "body": "Triage (D3799, 2026-11-29): Self-hosted fmt layout. Size S. Evidence: not run (SoundParts in Doc/Joins.sw)\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `fmt --check repro/probes/SW-5053.sw` Saw: fmt --check lists the file; fmt output breaks the type header inside `(waiting: List / Text)` Expected: a long type header breaks between parameters, as a def header does, not mid-type Note: Type header wraps inside a parameter's type.\n\nProbe (SW-5053.sw):\n\n```\nimport Std (Option, Text)\n\ntype SoundParts (follows: Text → Text → Prop) (out: List Text) (owed: Option Nat) (atStart: Bool) (waiting: List Text): Prop = {\n  pairs: Nat,\n  owedOk: Bool,\n  freshOk: Bool,\n  waits: Bool\n}\n```\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-28",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -28752,7 +28752,7 @@
     {
       "id": 5098,
       "title": "stitchwort doc NAME FILE on a scratch file outside the repo gave E-INTERNAL 'std/Stream/Stream.sw doesn't check' (copied release binary)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -28762,9 +28762,9 @@
         "sev:major"
       ],
       "epic": "editor-playground",
-      "body": "SW-5095 grooming (editor-docs lane) finding, 29 Nov 2026: a copy of target/release/stitchwort in the scratchpad, run as doc on a probe file, failed with E-INTERNAL std/Stream/Stream.sw doesn't check. The binary may have been copied while a rebuild was under way (rebuilt 13:43), so reproduce with a fresh build first. An internal error is at least major.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `doc List.map repro/probes/SW-5053.sw` Saw: doc answers normally (Std.List.map ... std/List/Toolkit.sw:31) Expected: per ticket: E-INTERNAL 'std/Stream/Stream.sw doesn't check' Note: Fresh binary and a probe inside the checkout; the ticket's copied-binary condition is absent.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `./stitchwort doc double probes/SW-5098.sw (copied binary, scratch file outside repo)` Saw: doc answers; std Stream/Stream.sw loads (doc Stream.cons works) Expected: E-INTERNAL std/Stream/Stream.sw doesn't check Note: Copied-binary condition tried; ticket itself suspects binary copied mid-rebuild; likely obsolete",
+      "body": "SW-5095 grooming (editor-docs lane) finding, 29 Nov 2026: a copy of target/release/stitchwort in the scratchpad, run as doc on a probe file, failed with E-INTERNAL std/Stream/Stream.sw doesn't check. The binary may have been copied while a rebuild was under way (rebuilt 13:43), so reproduce with a fresh build first. An internal error is at least major.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `doc List.map repro/probes/SW-5053.sw` Saw: doc answers normally (Std.List.map ... std/List/Toolkit.sw:31) Expected: per ticket: E-INTERNAL 'std/Stream/Stream.sw doesn't check' Note: Fresh binary and a probe inside the checkout; the ticket's copied-binary condition is absent.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `./stitchwort doc double probes/SW-5098.sw (copied binary, scratch file outside repo)` Saw: doc answers; std Stream/Stream.sw loads (doc Stream.cons works) Expected: E-INTERNAL std/Stream/Stream.sw doesn't check Note: Copied-binary condition tried; ticket itself suspects binary copied mid-rebuild; likely obsolete\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-29",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -28985,9 +28985,9 @@
         "sev:minor"
       ],
       "epic": "effects-native",
-      "body": "From SW-3356 (29 Nov 2026): the length guards charge u64::MAX steps (the Text.repeat trick), so the message names the step limit, which is misleading. Repro: doubling \"a\" 32 times with ++ (scratch probe in SW-3356's report) prints E-RESOURCE 'more evaluation steps than allowed'. readLine and the JS backend weren't covered.",
+      "body": "From SW-3356 (29 Nov 2026): the length guards charge u64::MAX steps (the Text.repeat trick), so the message names the step limit, which is misleading. Repro: doubling \"a\" 32 times with ++ (scratch probe in SW-3356's report) prints E-RESOURCE 'more evaluation steps than allowed'. readLine and the JS backend weren't covered.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-29",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -29111,9 +29111,9 @@
         "sev:minor"
       ],
       "epic": "diagnostics",
-      "body": "SW-5107 finding (29 Nov 2026). Repro: examples/reject/body-match-calls-owner.sw (snapshot shows the note).",
+      "body": "SW-5107 finding (29 Nov 2026). Repro: examples/reject/body-match-calls-owner.sw (snapshot shows the note).\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-29",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -30275,7 +30275,7 @@
     {
       "id": 5179,
       "title": "let halved := (if c then xs else ys).map halve in a pure context, halve able to Fail: E-ABILITY lands at the use halved, not at the call (same before and after SW-5169)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -30283,15 +30283,15 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-5169's lane, 29 Nov 2026.",
+      "body": "Found by SW-5169's lane, 29 Nov 2026.\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-29",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
       "id": 5180,
       "title": "A function's equation for an if on a call result shows an unreduced redex: (x1 => x1 == None) (flag rest), carried into flag.induct (examples in crates/driver/tests/proofs/function_induct.rs)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -30299,9 +30299,9 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "Found by SW-5170's lane, 29 Nov 2026.",
+      "body": "Found by SW-5170's lane, 29 Nov 2026.\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-29",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -30427,7 +30427,7 @@
     {
       "id": 5188,
       "title": "The pre-commit hook's stitchwort fmt step reports Passed when it skips (no target/release/stitchwort in the checkout, e.g. a musl target dir on Overmind); it should say Skipped or find the binary",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -30435,9 +30435,9 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "Overmind, 29 Nov 2026.",
+      "body": "Overmind, 29 Nov 2026.\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-29",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -30755,7 +30755,7 @@
     {
       "id": 5206,
       "title": "Elaborator fuzz: quoting a value outside its context panics (core/src/value.rs:5529, 'variable at level 2 read back with 2 in scope') on a let-bound lambda whose parameter is unannotated beside an ascribed `(xs != []): Bool` (fuzz:elab seed 0x301303 case 54622)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -30764,9 +30764,9 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by Speedwell's overnight fuzz round 3, 30 Nov 04:27-05:24, task fuzz:elab CASES=60000 SEED=0x301303, at main 99979de26's code (no code commits since 891c4f2da). Rerun one case: task fuzz:elab CASES=60000 SEED=0x301303 ONLY=<case>. Inputs copied to /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/fuzz3-inputs (target/fuzz-elab/ is wiped by cleans). Found in compute mode; triage in lanes mode, reproduce first.\nCase 54622, mutated from examples/accept/not-equal-bool-in-statement.sw. Likely trigger:\ndef firstOr (fallback: Nat): Nat :=\n  let first := (xs) (nonEmpty: ((xs != []): Bool) = True) => xs.getOr 0 fallback\n  first [fallback] byComputing\n(the dependent second parameter's type mentions the unannotated first). Expected: an ordinary error or acceptance, never a panic.",
+      "body": "Found by Speedwell's overnight fuzz round 3, 30 Nov 04:27-05:24, task fuzz:elab CASES=60000 SEED=0x301303, at main 99979de26's code (no code commits since 891c4f2da). Rerun one case: task fuzz:elab CASES=60000 SEED=0x301303 ONLY=<case>. Inputs copied to /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/fuzz3-inputs (target/fuzz-elab/ is wiped by cleans). Found in compute mode; triage in lanes mode, reproduce first.\nCase 54622, mutated from examples/accept/not-equal-bool-in-statement.sw. Likely trigger:\ndef firstOr (fallback: Nat): Nat :=\n  let first := (xs) (nonEmpty: ((xs != []): Bool) = True) => xs.getOr 0 fallback\n  first [fallback] byComputing\n(the dependent second parameter's type mentions the unannotated first). Expected: an ordinary error or acceptance, never a panic.\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-30",
-      "updated": "2026-11-30",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -31392,7 +31392,7 @@
     {
       "id": 5240,
       "title": "let small := n => n < 3; let asProp: small x := less is refused with 'expected x < _': the number literal still waiting",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -31400,9 +31400,9 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "D3816 Fable analysis finding 3; probe c.sw. Reproduce first.\n\nCause (SW-5238 lane, 30 Nov): the comparison meant to wait on pending placeholders compares Nat.leq x 2 with Nat.leq (Succ x) ?lit argument by argument and answers no instead of waiting. Fixes: the unifier says waiting when either side unfolded is stuck on a pending placeholder (core unification, Opus), or resume ready older checks before reporting a mismatch (risky: can change try-and-undo readings).\n",
+      "body": "D3816 Fable analysis finding 3; probe c.sw. Reproduce first.\n\nCause (SW-5238 lane, 30 Nov): the comparison meant to wait on pending placeholders compares Nat.leq x 2 with Nat.leq (Succ x) ?lit argument by argument and answers no instead of waiting. Fixes: the unifier says waiting when either side unfolded is stuck on a pending placeholder (core unification, Opus), or resume ready older checks before reporting a mismatch (risky: can change try-and-undo readings).\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-30",
-      "updated": "2026-11-30",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -31456,9 +31456,9 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "2018 Day 3 Fabric.sw (AoC 2018 session, 30 Nov 2026). Reproduce first on a minimal file.",
+      "body": "2018 Day 3 Fabric.sw (AoC 2018 session, 30 Nov 2026). Reproduce first on a minimal file.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-30",
-      "updated": "2026-11-30",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -31488,9 +31488,9 @@
         "impact:low"
       ],
       "epic": "audit-fuzzing",
-      "body": "/Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/Quadtree.sw claimInside (AoC 2018 session, 30 Nov 2026). Reproduce with stitchwort audit on a minimal file.",
+      "body": "/Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/Quadtree.sw claimInside (AoC 2018 session, 30 Nov 2026). Reproduce with stitchwort audit on a minimal file.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-30",
-      "updated": "2026-11-30",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -31658,7 +31658,7 @@
     {
       "id": 5254,
       "title": "arithmetic and cases go through tactic_or_wait without recording rule dependencies: a fact given to them that uses a let whose lambda had a waiting part probably has SW-5239's gap (found no …) — reproduce, then extend SW-5239's retry if so",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -31666,9 +31666,9 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From the SW-5238/5239 lane (Opus, 30 Nov 2026). Untested; reproduce first.\n\nReproduced by the SW-5238 review (30 Nov): let get := e => e.snd; arithmetic [sqBig (get x)] fails with E-ARITHMETIC on main and the lane, while the annotated let checks (settled_fact, queue.rs:1759, never records a rule dependency). Probe p2.sw in docs/reviews/SW-5238-postponement-review.md's folder notes; cases not probed yet.\n\nD3819 (30 Nov): to be covered by SW-5259's scope rule rather than extending the retry; held until the pilot reports.\n",
+      "body": "From the SW-5238/5239 lane (Opus, 30 Nov 2026). Untested; reproduce first.\n\nReproduced by the SW-5238 review (30 Nov): let get := e => e.snd; arithmetic [sqBig (get x)] fails with E-ARITHMETIC on main and the lane, while the annotated let checks (settled_fact, queue.rs:1759, never records a rule dependency). Probe p2.sw in docs/reviews/SW-5238-postponement-review.md's folder notes; cases not probed yet.\n\nD3819 (30 Nov): to be covered by SW-5259's scope rule rather than extending the retry; held until the pilot reports.\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-30",
-      "updated": "2026-11-30",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -31694,7 +31694,7 @@
     {
       "id": 5256,
       "title": "A rewrite rule's own number literal is defaulted (Nat) before a ready older check that would give its type (Int), so the declaration fails at the end at the let ('expected Nat, but this has type Int'); on main and lane/SW-5238; assert_rule_closed may fire in debug",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -31702,15 +31702,15 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "D3819 Fable analysis (docs/reviews/SW-5239-invariant-3-analysis.md), probe docs/reviews/SW-5239-probes/q8b.sw. Reproduce first.",
+      "body": "D3819 Fable analysis (docs/reviews/SW-5239-invariant-3-analysis.md), probe docs/reviews/SW-5239-probes/q8b.sw. Reproduce first.\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-30",
-      "updated": "2026-11-30",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
       "id": 5257,
       "title": "A calc step through a let whose lambda had a waiting part is refused (same family as SW-5254), on main and lane/SW-5238",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -31718,9 +31718,9 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "D3819 Fable analysis, probe docs/reviews/SW-5239-probes/q2.sw (viaCalc). Reproduce first.",
+      "body": "D3819 Fable analysis, probe docs/reviews/SW-5239-probes/q2.sw (viaCalc). Reproduce first.\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-30",
-      "updated": "2026-11-30",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -32788,9 +32788,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5309.",
+      "body": "From SW-5309.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-30",
-      "updated": "2026-11-30",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -32957,7 +32957,7 @@
     {
       "id": 5326,
       "title": "Core: a glued call forced while stuck keeps that stuck unfolding after its unknowns are solved (CompD Total Empty Pt for Pt), breaking 'a call's unfolding doesn't depend on who forced it first' (SW-1782, D2570); SW-5305's refresh_call works around it in the queue only; fix in core with care for speed",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -32965,9 +32965,9 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-5305 (Opus, 30 Nov 2026). Opus or Fable.",
+      "body": "From SW-5305 (Opus, 30 Nov 2026). Opus or Fable.\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-11-30",
-      "updated": "2026-11-30",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -33617,7 +33617,7 @@
     {
       "id": 5360,
       "title": "search_at_bench::stage_two_on_any_std_statement panics: internal error: applying an equation (core value.rs:1966)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -33625,9 +33625,9 @@
         "impact:high"
       ],
       "epic": "proof-automation",
-      "body": "From test:all at 70ff888e1 (1 Dec 2026, D3834), log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. stitchwort-driver::library search_at_bench::stage_two_on_any_std_statement, after 556 s: thread panicked at crates/core/src/value.rs:1966:18: internal error: applying an equation. A real panic in core during proof search over a std statement; find which statement (run with --no-capture), make a minimal reproducer, fix the cause. Likely new since std changed on 30 Nov (Std.Relation SW-5353, lint sweep SW-5343, effect-polymorphic combinators SW-5323). Related? SW-5359 (another core read-back panic).\n\nNot reproduced at 76512391a (1 Dec 11:09): the same test with STITCHWORT_TIER=all, SEARCH_AT_BENCH_TRACE=1, passed alone in 1175 s. test:all ran it beside the whole suite. Next: rerun in the next test:all with SEARCH_AT_BENCH_TRACE=1 set, so a panic names its goal.",
+      "body": "From test:all at 70ff888e1 (1 Dec 2026, D3834), log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. stitchwort-driver::library search_at_bench::stage_two_on_any_std_statement, after 556 s: thread panicked at crates/core/src/value.rs:1966:18: internal error: applying an equation. A real panic in core during proof search over a std statement; find which statement (run with --no-capture), make a minimal reproducer, fix the cause. Likely new since std changed on 30 Nov (Std.Relation SW-5353, lint sweep SW-5343, effect-polymorphic combinators SW-5323). Related? SW-5359 (another core read-back panic).\n\nNot reproduced at 76512391a (1 Dec 11:09): the same test with STITCHWORT_TIER=all, SEARCH_AT_BENCH_TRACE=1, passed alone in 1175 s. test:all ran it beside the whole suite. Next: rerun in the next test:all with SEARCH_AT_BENCH_TRACE=1 set, so a panic names its goal.\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-12-01",
-      "updated": "2026-12-01",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -36361,7 +36361,7 @@
     {
       "id": 5504,
       "title": "patlet::proposition misses a stuck call of a definition into Prop (FullyReacted (react polymer)); check_let may lose proof-mode handling for let (a, b) := … against such a goal",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -36370,9 +36370,9 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-5492, 2 Dec 2026: induct_match switched to cases::is_proposition, which asks the goal's type; patlet::proposition looks only at the head. Reproduce first.",
+      "body": "From SW-5492, 2 Dec 2026: induct_match switched to cases::is_proposition, which asks the goal's type; patlet::proposition looks only at the head. Reproduce first.\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-12-02",
-      "updated": "2026-12-02",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -39890,24 +39890,24 @@
         "kind:bug"
       ],
       "epic": "audit-fuzzing",
-      "body": "From SW-5687 kernel audit (docs/reviews/SW-5687-kernel-audit-dec.md; probes in docs/reviews/SW-5687-probes/). DeepSeek, 30 min.",
+      "body": "From SW-5687 kernel audit (docs/reviews/SW-5687-kernel-audit-dec.md; probes in docs/reviews/SW-5687-probes/). DeepSeek, 30 min.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-12-03",
-      "updated": "2026-12-03",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
       "id": 5719,
       "title": "Kernel unit tests for check_ctor's loop (wrong nested type, missing field at depth)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-5687 kernel audit (docs/reviews/SW-5687-kernel-audit-dec.md; probes in docs/reviews/SW-5687-probes/). After SW-5650. Sonnet, 30 min.",
+      "body": "From SW-5687 kernel audit (docs/reviews/SW-5687-kernel-audit-dec.md; probes in docs/reviews/SW-5687-probes/). After SW-5650. Sonnet, 30 min.\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-12-03",
-      "updated": "2026-12-03",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -51784,9 +51784,9 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Still there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-12-10",
-      "updated": "2026-12-10",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -61879,7 +61879,7 @@
     {
       "id": 7057,
       "title": "[Opus] A carried-over check-cache entry makes the editor's hover show a statement read differently from a fresh elaboration: Nat.divSuccStep's hover printed ((x => (x.decEq 0).holds) …).toNat from the stale cache in target/tmp/lsp/aoc (lsp::aoc_navigation_matches_check_index), while check --index and a fresh cache give the reduced form. Find what the entry's key misses (a std change to how == reads?) and fix the key or the carry; save a copy of a stale cache to reproduce before it's gone: none kept, so start by building one at f90306ce4^ and checking at HEAD (SW-7054 finding)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -61887,9 +61887,9 @@
         "impact:medium"
       ],
       "epic": "dev-loop-speed",
-      "body": "Stale cache saved at /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/SW-7057-stale-cache/cache (from main's target/tmp/lsp/aoc, 16 Dec 04:16).\n\n19 Dec SW-7315: carry-over by design, no key hole; test fix SW-7319.",
+      "body": "Stale cache saved at /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/SW-7057-stale-cache/cache (from main's target/tmp/lsp/aoc, 16 Dec 04:16).\n\n19 Dec SW-7315: carry-over by design, no key hole; test fix SW-7319.\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-12-16",
-      "updated": "2026-12-19",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -66589,9 +66589,9 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Still there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-12-19",
-      "updated": "2026-12-19",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -66744,9 +66744,9 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Still there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-12-19",
-      "updated": "2026-12-19",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -70428,9 +70428,9 @@
       "labels": [
         "kind:bug"
       ],
-      "body": "From SW-7475, by reading: catch_check_signals (crates/cli/src/main.rs) and crates/cli/src/node_wait.rs block the four signals whatever their disposition. Not tried. macOS discards an ignored signal even when blocked, so an end-to-end test can only fail on Linux; build::a_build_ignoring_a_signal_carries_on and run::a_run_ignoring_a_signal_carries_on should also be run there once.",
+      "body": "From SW-7475, by reading: catch_check_signals (crates/cli/src/main.rs) and crates/cli/src/node_wait.rs block the four signals whatever their disposition. Not tried. macOS discards an ignored signal even when blocked, so an end-to-end test can only fail on Linux; build::a_build_ignoring_a_signal_carries_on and run::a_run_ignoring_a_signal_carries_on should also be run there once.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -71010,15 +71010,15 @@
     {
       "id": 7579,
       "title": "cases on a membership joined with another equation is refused (E-MATCH-MOTIVE): x ∈ [3, a] ∨ b = 7",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
-      "body": "From SW-5160's review fixes; main refused it before too. Two shapes: … ∨ b = 7, and a < b ∧ b ∈ [3, a, 8] ∨ 5 = b.",
+      "body": "From SW-5160's review fixes; main refused it before too. Two shapes: … ∨ b = 7, and a < b ∧ b ∈ [3, a, 8] ∨ 5 = b.\n\nGone, 28 Dec 2026: evidence in docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -71519,9 +71519,9 @@
       "labels": [
         "kind:bug"
       ],
-      "body": "From SW-3382 (docs/proposals/deriving-from-shape.md, section 7). Adding [a: Type] fixes it; cause not isolated. Reproduce first.",
+      "body": "From SW-3382 (docs/proposals/deriving-from-shape.md, section 7). Adding [a: Type] fixes it; cause not isolated. Reproduce first.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -72020,9 +72020,9 @@
       "labels": [
         "kind:bug"
       ],
-      "body": "Found by SW-7581's review; its generator is docs/reviews/SW-7581-probes/seqg.py (python3 seqg.py 8 nest). The slow phase isn't known. Run it under a memory cap. May be SW-7623's blow-up again.",
+      "body": "Found by SW-7581's review; its generator is docs/reviews/SW-7581-probes/seqg.py (python3 seqg.py 8 nest). The slow phase isn't known. Run it under a memory cap. May be SW-7623's blow-up again.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -72066,9 +72066,9 @@
       "labels": [
         "kind:bug"
       ],
-      "body": "Left by SW-7616; writing the argument out (rewrite h n) works. The general answer is a memory limit for a check (D3754, docs/proposals/memory-limit.md, deferred by Matt on 27 Nov 2026): these are real programs for it, as is the Mac running out of memory on 23 Dec (SW-7631). A limit on one number's size would refuse programs that finish today with numbers under 8 GB, so it is Matt's decision.\n\n23 Dec 17:30: more shapes from SW-7616's review (finding 1, with one-line reproducers in docs/reviews/SW-7616-review.md): rewrite repeatedly [h] with a closed rule and goal has reads of its own that the fix didn't reach; a left side one unfolding step away; an existential's witness left open. All as before the fix. rewrite repeatedly is the one to do first: it needs no decision.\n\n23 Dec 18:25: rewrite repeatedly is done in SW-7651. Also left, for the memory limit or a search that computes the goal a layer at a time: p98 and p99 (a left side one unfolding step away), rewrite repeatedly with a second copy hidden in the computed form, and with no rule that fits and a huge goal left. A looping rewrite repeatedly on a huge call can run over a minute (500 steps, each to the word limit).",
+      "body": "Left by SW-7616; writing the argument out (rewrite h n) works. The general answer is a memory limit for a check (D3754, docs/proposals/memory-limit.md, deferred by Matt on 27 Nov 2026): these are real programs for it, as is the Mac running out of memory on 23 Dec (SW-7631). A limit on one number's size would refuse programs that finish today with numbers under 8 GB, so it is Matt's decision.\n\n23 Dec 17:30: more shapes from SW-7616's review (finding 1, with one-line reproducers in docs/reviews/SW-7616-review.md): rewrite repeatedly [h] with a closed rule and goal has reads of its own that the fix didn't reach; a left side one unfolding step away; an existential's witness left open. All as before the fix. rewrite repeatedly is the one to do first: it needs no decision.\n\n23 Dec 18:25: rewrite repeatedly is done in SW-7651. Also left, for the memory limit or a search that computes the goal a layer at a time: p98 and p99 (a left side one unfolding step away), rewrite repeatedly with a second copy hidden in the computed form, and with no rule that fits and a huge goal left. A looping rewrite repeatedly on a huge call can run over a minute (500 steps, each to the word limit).\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -72336,9 +72336,9 @@
       "labels": [
         "kind:bug"
       ],
-      "body": "A review's script timed out and killed stitchwort; its node child ran on for 31 minutes at a full core and 1.9 GB, with no parent (23 Dec 2026). Have node exit when its pipe closes or its parent goes. Until then, scripts that time out run --js must kill the whole process tree.\n\nThe process left behind can now also change files, since Files works under --js (SW-7834, finding 5).",
+      "body": "A review's script timed out and killed stitchwort; its node child ran on for 31 minutes at a full core and 1.9 GB, with no parent (23 Dec 2026). Have node exit when its pipe closes or its parent goes. Until then, scripts that time out run --js must kill the whole process tree.\n\nThe process left behind can now also change files, since Files works under --js (SW-7834, finding 5).\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-12-23",
-      "updated": "2026-12-24",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -72350,9 +72350,9 @@
       "labels": [
         "kind:bug"
       ],
-      "body": "Finding 1 of docs/reviews/SW-7651-review.md; there after SW-7616 too, which only covered rules about the huge call: theorem u17 ∀ (n a: Nat) (j: a * 1 = 3): past 40 3 n + a * 1 = past 40 3 n + 3 := rewrite j, with past from crates/driver/tests/library/huge_call.rs. The trace stops after 'the motive gives the goal back': perhaps the hidden-copy check unfolding the motive with no bound (a guess). rewrite h, j checks and rewrite j, h doesn't. A rule that never applies should give its warning, not hang (u8).\n\n23 Dec 19:25: Matt: back in the backlog. A started, untested change is on branch lane/SW-7665.",
+      "body": "Finding 1 of docs/reviews/SW-7651-review.md; there after SW-7616 too, which only covered rules about the huge call: theorem u17 ∀ (n a: Nat) (j: a * 1 = 3): past 40 3 n + a * 1 = past 40 3 n + 3 := rewrite j, with past from crates/driver/tests/library/huge_call.rs. The trace stops after 'the motive gives the goal back': perhaps the hidden-copy check unfolding the motive with no bound (a guess). rewrite h, j checks and rewrite j, h doesn't. A rule that never applies should give its warning, not hang (u8).\n\n23 Dec 19:25: Matt: back in the backlog. A started, untested change is on branch lane/SW-7665.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -72364,9 +72364,9 @@
       "labels": [
         "kind:bug"
       ],
-      "body": "Found by SW-7651's review; the same on main before it. Check first whether the proof closes without the rule.",
+      "body": "Found by SW-7651's review; the same on main before it. Check first whether the proof closes without the rule.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -74952,7 +74952,7 @@
     {
       "id": 7822,
       "title": "Std's seven hand-written equality instances could be derived or share one key-based helper",
-      "status": "backlog",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [
@@ -74960,9 +74960,9 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "Found while building D4187 (derived == for types with checked fields).",
+      "body": "Found while building D4187 (derived == for types with checked fields).\n\n28 Dec: DecEq.byKey exists and each of the seven becomes one line (docs/reviews/SW-7822-instances-by-key.patch.txt); the whole library checks. Orchestrator's call: do it, in a lane that builds: Bytes.decEq, Bytes.find, Bytes.startsWith and Crypto.sameBytes must be pinned again in crates/rt/src/natives.rs, 1,384 hashes move, goals show x.value == y.value. One message says y.value.equal y.value where it said y == y: see whether that can stay as it was. Rat is an eighth.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -80718,7 +80718,7 @@
     {
       "id": 8162,
       "title": "Prove that a text Date.read accepts is that date's own text",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -80726,9 +80726,9 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "The converse of Date.readText; today tested on 14 refused texts. JSON and Sql columns may want it. From SW-8143.",
+      "body": "The converse of Date.readText; today tested on 14 refused texts. JSON and Sql columns may want it. From SW-8143.\n\nLane started 06:13 28 Dec with SW-8173, SW-8477 and SW-7822, Opus, est. 90 min\n\nModel result (four tickets, one left with a patch): Opus, worked, 40 min (est. 90).",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -80904,7 +80904,7 @@
     {
       "id": 8173,
       "title": "Date.textIsTen and Date.civilTextIsTen belong in Date/Laws.sw, not Instant/Laws.sw",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -80914,7 +80914,7 @@
       "epic": "std-library",
       "body": "From SW-8144.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -82219,9 +82219,9 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "From SW-8106 and both newcomers' trials. A library cache shared between folders, keyed as the project cache is, or a library checked when the compiler is built and shipped with it. See SW-2160, SW-2161, SW-4406.",
+      "body": "From SW-8106 and both newcomers' trials. A library cache shared between folders, keyed as the project cache is, or a library checked when the compiler is built and shipped with it. See SW-2160, SW-2161, SW-4406.\n\nAsked of Matt as D4259, 28 Dec.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -86251,7 +86251,7 @@
     {
       "id": 8477,
       "title": "Prove that Sql.foldedFor's translate of only the needed letters decides the same as folding the whole text",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -86261,7 +86261,7 @@
       "epic": "microservice",
       "body": "From SW-8450: argued in docs/proposals/sql-library.md and compared on PostgreSQL.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -86598,7 +86598,7 @@
     {
       "id": 8497,
       "title": "schema's suggested check that is a single .all gets the hint L-METHOD-SECTION when pasted",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86609,7 +86609,10 @@
       "body": "From SW-8441: write (.n.all (n => n > 0)).",
       "created": "2026-12-25",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "7a18d800dc",
+        "3faa1b2f9a"
+      ]
     },
     {
       "id": 8498,
@@ -87497,7 +87500,7 @@
     {
       "id": 8546,
       "title": "Sql.outcomeAt could handle the clock inside Sql.outcome, as outcomeFrom does the source, so laws about one handler chain by rewriting",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -87505,7 +87508,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/laws-across-abilities.md, section 5, end. Changes a definition the StepsWithClock proofs are about; only when a service needs it.",
+      "body": "docs/proposals/laws-across-abilities.md, section 5, end. Changes a definition the StepsWithClock proofs are about; only when a service needs it.\n\nTried in full, 28 Dec: KeepsWithClock.sw from 87 lines to 41, 28 of 31 examples the same, but a proof whose statement writes the run out (sql-keeps-loop.sw) is refused. Left until a service needs it. Patch: scratchpad keep-8546-clock-inside.patch. KeepsWithClock's induction may shrink by Effect.passes with today's definition too: not tried. Model result (three tickets): Opus, worked, 71 min (est. 75).",
       "created": "2026-12-26",
       "updated": "2026-12-28",
       "commits": []
@@ -87513,7 +87516,7 @@
     {
       "id": 8547,
       "title": "Sql.outcomeAtFrom in everyRespond's property doesn't find the routes when the service never reads the clock; with a clock-reading route it does",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87524,7 +87527,9 @@
       "body": "From SW-8537. Such a service should use outcomeFrom; the error could say so.",
       "created": "2026-12-26",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "d318086415"
+      ]
     },
     {
       "id": 8548,
@@ -87809,7 +87814,7 @@
     {
       "id": 8563,
       "title": "An add, then a taken insert, then one whose value can't be held: the library says CantHold once it knows the number, the model says Taken",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -87817,7 +87822,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "From SW-8540; on agreement.sw's known list. Nothing is saved either way and PostgreSQL is right: only the refusal reported differs. The lane suggests that the model follows the library, which needs a field on Sql.Add for the insert's own refusal and a weaker Sql.Add.thenRefused; look first for a way that keeps the law. Opus review.\n\nLane started 04:33 28 Dec with SW-8546 and SW-8927, Opus, est. 75 min",
+      "body": "From SW-8540; on agreement.sw's known list. Nothing is saved either way and PostgreSQL is right: only the refusal reported differs. The lane suggests that the model follows the library, which needs a field on Sql.Add for the insert's own refusal and a weaker Sql.Add.thenRefused; look first for a way that keeps the law. Opus review.\n\nLane started 04:33 28 Dec with SW-8546 and SW-8927, Opus, est. 75 min\n\nOpus, 28 Dec: no law beside thenRefused can help, as the law itself is false of what the library answers. Ways: A, the model follows the library, and thenRefused gets a third case (next refused before sending), as Sql.Write.thenRefused has: a weaker theorem, so Matt's (D3688); B, the library sends the writes before the one that can't be held: every law stays, extra round trips in this case only, adds then differ from Sql.Write.then; C, leave it on the known list. Orchestrator's call: C until a service meets it, as nothing is saved either way. The lane recommends A.",
       "created": "2026-12-26",
       "updated": "2026-12-28",
       "commits": []
@@ -88775,7 +88780,7 @@
     {
       "id": 8614,
       "title": "The cut-short time analysis test and the digest pin take 238 s together under load, nearly all the first",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91489,7 +91494,7 @@
     {
       "id": 8756,
       "title": "An open row that comes to nothing is still refused in one case, with two types that print alike (docs/reviews/SW-8745-open-row.sw.txt)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91499,7 +91504,7 @@
       "epic": "elaborator-kernel",
       "body": "From SW-8745, 27 Dec. Also: Route.handles doesn't take a route with .answers 'text/csv'; no keepsMapAnswer for the entropy outcomes.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -91651,7 +91656,7 @@
     {
       "id": 8765,
       "title": "A receiver that doesn't fit the goal: the error shows Few (xs.filter (x => _c.holds x)) with an unsolved _c, and not the list that clashes",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91661,7 +91666,7 @@
       "epic": "diagnostics",
       "body": "From SW-8754, shape 17, 27 Dec. By name, Few.kept few ..., the message shows ys.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -91703,7 +91708,7 @@
     {
       "id": 8768,
       "title": "dev hashes and check keep two library caches, since the tests use a 16 MiB stack and check 64: one stack for both saves 72 s for each new compiler; and stitchwort hash without a name loads the whole library for a tiny project",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -91711,7 +91716,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From SW-8743's lane, 27 Dec.",
+      "body": "From SW-8743's lane, 27 Dec.\n\nOpus, 28 Dec: the stack belongs in the key, as running out of it can end or redirect an attempt. Moving dev hashes and its tests to 64 MiB would share one cache; needs the hash snapshots of examples and projects made again to confirm.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
       "commits": []
@@ -91805,7 +91810,7 @@
     {
       "id": 8773,
       "title": "Small test tools: task example:run should ignore the 'still checking' note, which appears on a loaded machine; dev/run-test stops a whole group for one name that matches nothing; stitchwort test keeps every file's results, 4.6 GB for 14 guide programs",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91837,7 +91842,7 @@
     {
       "id": 8775,
       "title": "Client.given round an unknown handler of known type doesn't compute: it is moved between two orders of its abilities twice on one side and once on the other",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91847,7 +91852,7 @@
       "epic": "elaborator-kernel",
       "body": "From SW-8769, 27 Dec. Sql.outcomeCalling writes the row out and avoids it; mending Client.given itself changes terms everywhere.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -91952,7 +91957,7 @@
     {
       "id": 8781,
       "title": "A row can print as {Client, Fail, Throw Nat, Sql db | {Clock}} when moves are shown: print one flat row. And E-PARSE says 'a interface's parameter'",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91963,12 +91968,14 @@
       "body": "From SW-8770, 27 Dec. Also from there: a STITCHWORT_TRACE_MISMATCH that prints both sides of a mismatch would save a lane a rebuild.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "626c1dbe69"
+      ]
     },
     {
       "id": 8782,
       "title": "MetaStore::restore leaves what an undone attempt wrote (a fallback; by reading, a recorded type and instance too) when no unknown was made after the mark",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91976,9 +91983,9 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8755 and its review, 27 Dec. Shown by a throwaway test, scratchpad keep-8755/undo-with-throwaway-test.rs. Mending it could refuse programs accepted today: see SW-8774, Matt's.",
+      "body": "From SW-8755 and its review, 27 Dec. Shown by a throwaway test, scratchpad keep-8755/undo-with-throwaway-test.rs. Mending it could refuse programs accepted today: see SW-8774, Matt's.\n\nLane started 06:10 28 Dec with SW-8756, SW-8775, SW-8804 and SW-8765, Opus, est. 90 min",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -92373,7 +92380,7 @@
     {
       "id": 8804,
       "title": "E-AMBIGUOUS for two imported extension functions (dot.rs, about line 2027) may advise a full name that isn't found beside a type named like the project; and where a law carries a proof over, the useful note comes last of six, after advice that doesn't help there",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -92383,7 +92390,7 @@
       "epic": "diagnostics",
       "body": "From SW-8790, 27 Dec; the first not tried.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -93034,7 +93041,7 @@
     {
       "id": 8840,
       "title": "In the editor an error in nested dot calls still doubles with each level: 7.7 M steps at 12 levels against 0.75 M in check",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93044,13 +93051,13 @@
       "epic": "diagnostics",
       "body": "From SW-8780, 27 Dec: with navigation on, a receiver that fails leaves pending_refs and pending_local_types, so its error isn't kept (undo.rs, left_only_warnings). References can be kept as warnings are; types may mention unknowns that the undo drops, so they'd be printed first. At 4 levels it costs a fifth more. Test: steps with check --index, and hover and go-to-definition on the failing line.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
       "id": 8841,
       "title": "An error in calls nested in lambdas, lf (xs.map (x => (..).length)), is very dear: 409,280 steps at 2 levels, no verdict in a minute at 4",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93058,9 +93065,9 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8780, 27 Dec: other retries fire there, lambda_late and propagate_failed.",
+      "body": "From SW-8780, 27 Dec: other retries fire there, lambda_late and propagate_failed.\n\nLane started 05:45 28 Dec with SW-8840 and SW-8901, Opus, est. 90 min",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -93239,7 +93246,7 @@
     {
       "id": 8851,
       "title": "Small finds of SW-8831: '1 diagnostics in 1 namespace not shown'; in the editor a name lost to a syntax error may still get another library's import suggested",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93250,12 +93257,14 @@
       "body": "27 Dec. The second is by reading only. For editor tests, name LiveProject::new_loading_on_demand in docs/testing.md; and task snap:examples NAME=... also runs tests beyond the named example (7 min).",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "7046bd852f"
+      ]
     },
     {
       "id": 8852,
       "title": "Instance search doesn't look through an instance that is defined as a call, so Sql.Ranked.Apart can't be found for an order by Sql.Ranked.through",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93266,12 +93275,15 @@
       "body": "From SW-8846, 27 Dec. Also: a bare (.value) in apartThrough says 'no way to decide' the very instance being defined.\n\nLane started 02:43 28 Dec with SW-8404, SW-8862, SW-8497 and SW-8547, Opus, est. 75 min\n\n30eff0c0c6 and four more, in batch 98, suite 5/5. Provisional names: Sql.Ranked.rankThrough, Sql.CheckText.Rule.function. Left: SW-8926, SW-8927. Model result: Opus, worked, 82 min for five (est. 75).",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "7a18d800dc",
+        "62631df45f"
+      ]
     },
     {
       "id": 8853,
       "title": "aoc 2021 day 14's own sumByPositive (Proofs/Spread.sw:13) can be List.sumByPositive",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93282,7 +93294,9 @@
       "body": "From SW-8843, 27 Dec, once batch 92 is in main; the arguments are in the other order.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "30eff0c0c6"
+      ]
     },
     {
       "id": 8854,
@@ -93427,7 +93441,7 @@
     {
       "id": 8862,
       "title": "audit doesn't name an Ord given by name to Sql's least or greatest",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93438,7 +93452,10 @@
       "body": "From SW-8847, 27 Dec. @[audit.given] on Ord might cover it, but Ord is a core interface; not tried. Also: Sql.Stored's own kind and unheld, on the instance that is found, are still the author's word and unlisted, as the docs say; SW-8382's review proposes two laws.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "7a18d800dc",
+        "4974db9d61"
+      ]
     },
     {
       "id": 8863,
@@ -93514,7 +93531,7 @@
     {
       "id": 8867,
       "title": "Three lsp:: tests check a whole copy of the AoC project: a_newer_edit_cancels took 556 s of its 600 under load",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93522,7 +93539,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "From SW-8835, 27 Dec: also aoc_navigation and workspace_symbols_cover. A small project would show the same.\n\nlsp::aoc_navigation_matches_check_index timed out at 600 s in batch 93's check (load 20 to 30), the first batch whose list has all of lsp::; to be run alone.\n\nAlone, aoc_navigation_matches_check_index passes in 114 s (batch 93, 19:10): the timeout was load. ver94 runs it apart.\n\nBatch 96's check, load 20 to 45, the slowest single tests (s): lsp::a_search_after_one_cancelled_in_a_cold_load 318, features::context_and_members_of_a_file_on_its_own_replay 272, hash_stability::prelude 252, lsp::a_newer_edit_cancels_the_check_running 231, check_cache::the_index_is_the_same_from_the_cache_for_the_example_projects 228, faults::a_code_action_right_after_an_edits_diagnostics 215, std_library::the_library_warnings_names_and_builtins 215, lower::the_library_s_determined_fields 213, faults::a_configuration_read_that_always_panics 202, search_at_bench::stage_two 182, parallel::statements_first_a_false_promise 165, search_bench::every_conclusion 164, parallel::statements_first_odd_shapes 153, digest::an_analysis_cut_short 148. Two live_freshness tests take 260 each (SW-8916's lane).\n\nLane started 04:10 28 Dec with SW-8614, SW-8768, SW-8773 and SW-8928, Opus, est. 90 min",
+      "body": "From SW-8835, 27 Dec: also aoc_navigation and workspace_symbols_cover. A small project would show the same.\n\nlsp::aoc_navigation_matches_check_index timed out at 600 s in batch 93's check (load 20 to 30), the first batch whose list has all of lsp::; to be run alone.\n\nAlone, aoc_navigation_matches_check_index passes in 114 s (batch 93, 19:10): the timeout was load. ver94 runs it apart.\n\nBatch 96's check, load 20 to 45, the slowest single tests (s): lsp::a_search_after_one_cancelled_in_a_cold_load 318, features::context_and_members_of_a_file_on_its_own_replay 272, hash_stability::prelude 252, lsp::a_newer_edit_cancels_the_check_running 231, check_cache::the_index_is_the_same_from_the_cache_for_the_example_projects 228, faults::a_code_action_right_after_an_edits_diagnostics 215, std_library::the_library_warnings_names_and_builtins 215, lower::the_library_s_determined_fields 213, faults::a_configuration_read_that_always_panics 202, search_at_bench::stage_two 182, parallel::statements_first_a_false_promise 165, search_bench::every_conclusion 164, parallel::statements_first_odd_shapes 153, digest::an_analysis_cut_short 148. Two live_freshness tests take 260 each (SW-8916's lane).\n\nLane started 04:10 28 Dec with SW-8614, SW-8768, SW-8773 and SW-8928, Opus, est. 90 min\n\nIn batch 99: ten tests of 100 to 700 s take 4 to 21 s, five more from 25 to 45 % less. Shown failing with the fault put back: five. The two parallel:: tests no longer have library files checked from source by several jobs (the warm step does that). Model result (five tickets): Opus, worked, 119 min (est. 90).",
       "created": "2026-12-27",
       "updated": "2026-12-28",
       "commits": []
@@ -93981,7 +93998,7 @@
     {
       "id": 8891,
       "title": "Hints that take steps from the attempt round them: W-NO-EFFECT, note_composition, note_moved_lambda; give them steps of their own, and running out means no hint",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93992,12 +94009,14 @@
       "body": "From SW-8881's lane, 27 Dec: at most 2,597, 1,144 and 407 steps in one place.\n\nModel result (the whole lane, five tickets): Opus, worked, one part left; 105 min (est. 75).",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "86bb833ff2"
+      ]
     },
     {
       "id": 8892,
       "title": "rewrite::a_list_sorted_as_asked… allows 380,000 steps but passes at 100,000: it no longer catches the slowdown it was written for (SW-8578)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94008,7 +94027,9 @@
       "body": "From SW-8882, 27 Dec: its comment says the match takes 341,000; it passes at 100,000 and fails at 20,000. Measure, set the limit a little above, show it failing with SW-8578's mend taken out.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "88a471c4cf"
+      ]
     },
     {
       "id": 8893,
@@ -94152,7 +94173,7 @@
     {
       "id": 8901,
       "title": "Small finds of SW-8823: arms after one that ran out are never checked (no steps are left); a first arm that is wrong can fix the type of a match with no expected type, so the right arms are blamed",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -94162,7 +94183,7 @@
       "epic": "diagnostics",
       "body": "From SW-8823's lane, 27 Dec.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -94311,7 +94332,7 @@
     {
       "id": 8910,
       "title": "arm_display::case_note is worked out at every failing arm and mostly thrown away (22 to 24 % of the 136 s of SW-8883's proof): only for a reported error",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94322,7 +94343,9 @@
       "body": "From SW-8883, 27 Dec. Same design as SW-8866's: a note made only for an error that is reported.\n\n7cde536c07: made cheap, not deferred (an undone attempt's error can still be reported): only the variables' values are worked out. movedKeeps 1,500 M to 1,123 M steps, 191 to 127 s, same errors.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "7cde536c07"
+      ]
     },
     {
       "id": 8911,
@@ -94359,7 +94382,7 @@
     {
       "id": 8913,
       "title": "In a match, an untyped lambda arm after a wrong arm is told 'the type of k isn't known here', though the wrong arm would have given the type; and n + (if c then twice else twice) 2 in a let's match is still blamed",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94367,7 +94390,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8899, 28 Dec. The if case is handled there (both_branches.rs, mark_type_from_arm).",
+      "body": "From SW-8899, 28 Dec. The if case is handled there (both_branches.rs, mark_type_from_arm).\n\nSW-8922's lane had a first patch and probes before Overmind took it: scratchpad keep-8913 (untyped-lambda-arm.patch, k*.sw; k6.sw's b1 has a second form, in a let). Compare with lane/SW-8929.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -94402,7 +94425,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "The recommendation of docs/proposals/reading-back-a-field.md (SW-8799); its five theorems are the tests, in docs/reviews/SW-8799-written-out-field.sw.txt, and rewritesAfter must keep passing.\n\nLane started 01:02 28 Dec, Opus, est. 60 min\n\n9856c10539: the four proofs pass, rewritesAfter keeps its term, hash --std the same. About 50 min (est. 60). Second round: merging batch 97 (SW-8883's remembered arms, SW-8899's extra check).\n\n29cc7ce518, in batch 97, suite 5/5. The second round also closed a gap: failed cases tries remembered from a check with fields are forgotten before the check without. A failing body has at most six whole checks (table in retries.rs). Model result: Opus, worked, 50 + 37 min (est. 60 + 30).",
+      "body": "The recommendation of docs/proposals/reading-back-a-field.md (SW-8799); its five theorems are the tests, in docs/reviews/SW-8799-written-out-field.sw.txt, and rewritesAfter must keep passing.\n\nLane started 01:02 28 Dec, Opus, est. 60 min\n\n9856c10539: the four proofs pass, rewritesAfter keeps its term, hash --std the same. About 50 min (est. 60). Second round: merging batch 97 (SW-8883's remembered arms, SW-8899's extra check).\n\n29cc7ce518, in batch 97, suite 5/5. The second round also closed a gap: failed cases tries remembered from a check with fields are forgotten before the check without. A failing body has at most six whole checks (table in retries.rs). Model result: Opus, worked, 50 + 37 min (est. 60 + 30).\n\nOvermind, batch 97 in main (c289e5b4c7) against 96: fmt 1,361.54 M (+0.2 %), AoC 2,855.07 M, roguelike 53.10 M; hashes the same; memory level; 15 declarations over 1 % dearer, the most Day04 part2Bound 5.61 to 6.00 M, and 15 cheaper.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": [
@@ -94416,7 +94439,7 @@
     {
       "id": 8916,
       "title": "Expand, context, splits and dot completion on a loose file in a folder without a check cache check the library from source: use the user's shared cache, as proof and type searches do",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94427,7 +94450,9 @@
       "body": "From SW-8897, 28 Dec.\n\nLane started 03:11 28 Dec with SW-8781 and SW-8851, Opus, est. 60 min\n\n7046bd852f, in batch 98, suite 5/5. Model result: Opus, worked, 58 min for three (est. 60).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "972489d17b"
+      ]
     },
     {
       "id": 8917,
@@ -94451,7 +94476,7 @@
     {
       "id": 8918,
       "title": "cases_says::settled doesn't tell number literals apart: with rule 0 known and rule 1 wanted it says 'didn't find' where nothing proves it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94462,12 +94487,14 @@
       "body": "From SW-8906, 28 Dec. True as it stands, but weaker than it could be.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "ae4376626d"
+      ]
     },
     {
       "id": 8919,
       "title": "An arm answered from memory doesn't tell the match around it that the late search was used (Late::Used), so late_retried may not try again without it; and the late search's other gaps",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94483,7 +94510,7 @@
     {
       "id": 8920,
       "title": "A wrong condition or guard hides the mistakes behind it: with if n.nope then n + \"a\" else nothing only the condition is told; a wrong guard hides its own arm and those after it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94491,7 +94518,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Found by task wrong-arms (SW-8914), 28 Dec: with mistakes in conditions and guards too, 40 % of the mistakes aren't told, against 15 % with mistakes in arms and branches only (SW-8899's compiler). SW-8899 did the like for the branches of an if. Also seen: definitions with errors often take twice or three times the steps since SW-8899, at worst 2,738 to 64,448.\n\nLane started 04:54 28 Dec with SW-8924 and SW-8925, Opus, est. 90 min",
+      "body": "Found by task wrong-arms (SW-8914), 28 Dec: with mistakes in conditions and guards too, 40 % of the mistakes aren't told, against 15 % with mistakes in arms and branches only (SW-8899's compiler). SW-8899 did the like for the branches of an if. Also seen: definitions with errors often take twice or three times the steps since SW-8899, at worst 2,738 to 64,448.\n\nLane started 04:54 28 Dec with SW-8924 and SW-8925, Opus, est. 90 min\n\n6747675920, in batch 99, suite 5/5. task wrong-arms, 6,843 mistakes, conditions too: untold 2,773 to 917, right lines blamed 15 both (two more in seed 242, which is SW-8929's). Wrong definitions 44.5 to 55.0 M steps in all, the worst ratio 157 (1,038 to 162,555). Model result (three tickets): Opus, worked, 63 min (est. 90).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -94499,7 +94526,7 @@
     {
       "id": 8921,
       "title": "A right proof whose one scrutinee is only in a hypothesis and the other found by its field is still refused (oneEach, after SW-8915)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94515,7 +94542,7 @@
     {
       "id": 8922,
       "title": "cases can't split a list's length where an if h: proof stands inside a law that is a record's field: E-CASES, the kernel refuses the helper with a type mismatch",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94523,7 +94550,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "The sixth of SW-8772, reproduced 28 Dec: type Reader = { read: List Nat → Option Nat, law: ∀ (t: List Nat) => t = [] → read t = None }; def initial: Reader := { read = t => if h: 0 < t.length then Some (t.getLt 0) else None, law = t => cases }. As a def and a theorem it checks; a match on t first gets round it. Probably in matching*.rs.\n\nLane started 04:06 28 Dec with SW-8921, SW-8919 and SW-8913, Opus, est. 90 min",
+      "body": "The sixth of SW-8772, reproduced 28 Dec: type Reader = { read: List Nat → Option Nat, law: ∀ (t: List Nat) => t = [] → read t = None }; def initial: Reader := { read = t => if h: 0 < t.length then Some (t.getLt 0) else None, law = t => cases }. As a def and a theorem it checks; a match on t first gets round it. Probably in matching*.rs.\n\nLane started 04:06 28 Dec with SW-8921, SW-8919 and SW-8913, Opus, est. 90 min\n\n6cdc55375d, in batch 99, suite 5/5: a last check of a body that has failed for good (last_check.rs), with a type that had to be left unchecked finished first. Model result (three tickets): Opus, worked, 99 min (est. 90).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -94547,7 +94574,7 @@
     {
       "id": 8924,
       "title": "into CALL (v => v.nosuch 1), the call not judged: still E-ABILITY about the lambda, where the judged form says the type has no field nosuch",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94555,7 +94582,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8779's lane, 28 Dec; before that change too.",
+      "body": "From SW-8779's lane, 28 Dec; before that change too.\n\nOvermind, 28 Dec: awaits_run on lambda_not_allowed's error may keep a test from being checked again as one that may fail (that way goes by Kind::Ability). Its program passes all the same with this change (keep-8924/t.sw, batch 98 and 83a6dc504d), so not shown; mended with SW-8929 by a mark for telling only. Batch 99 waits for that.\n\nShown, 28 Dec: batch 99 refuses a right test (keep-8924/le10.sw; E-INSTANCE-NONE for {Fail} Nat) that batch 98 accepts: the second check's error is handed on, which isn't of kind Ability, so the test isn't tried as one that may fail. Batch 99 is held until SW-8929's mend (a mark for telling only) is in; both tests become accept examples.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -94563,7 +94590,7 @@
     {
       "id": 8925,
       "title": "Of the rules by which an arm known to fail isn't checked again (known_arms.rs), 'by searches' is almost never met: once in 535 failing programs, AoC, fmt and the roguelike; take it out, or write the program it is for",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94571,7 +94598,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From Overmind's shadow of SW-8883, 28 Dec: 116 skips by size, 1 of a whole body, by searches only std/Graph/Components.sw:206:17 in AoC. A rule that must be kept right (its review found the late results uncounted) and saves nothing measured. Before taking it out: compare movedKeeps' steps and the slow_failures tests without it.",
+      "body": "From Overmind's shadow of SW-8883, 28 Dec: 116 skips by size, 1 of a whole body, by searches only std/Graph/Components.sw:206:17 in AoC. A rule that must be kept right (its review found the late results uncounted) and saves nothing measured. Before taking it out: compare movedKeeps' steps and the slow_failures tests without it.\n\nThe rule stays: movedKeeps takes 1,123 M steps with it, 1,604 M without; a test now needs it (failed_arm_cost/later.sw).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -94595,7 +94622,7 @@
     {
       "id": 8927,
       "title": "Small finds of SW-8852's lane: Sql.outcomeCalling has no help pointing to Sql.outcomeCallingNoClock (the same trap as SW-8547); L-METHOD-SECTION fires twice in Sql/Totals.sw (lines 175, 222)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94611,7 +94638,7 @@
     {
       "id": 8928,
       "title": "The merge hook's cargo check doesn't compile tests: two lanes that merge without a conflict can leave the unit tests broken (batch 97: Manner without ranges)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94627,7 +94654,7 @@
     {
       "id": 8929,
       "title": "A match or an if as the value of let y: Nat := … with one wrong arm: the right arms that perform are told that the ability isn't in the function's row, though it is",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94635,7 +94662,7 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "Overmind, 28 Dec, 20,000 random definitions with batch 96's compiler (task wrong-arms, seeds 100613, 104989; --seed N --count 1 makes each again): E-ABILITY 'Ask isn't in the abilities of the enclosing function' with {Ask} in its type, or 'expected Nat, but this has type {Ask} Nat'. Without the wrong arm all of it passes. Probably the way that allows performing fails by the wrong arm, and the errors are taken from the way that doesn't. 84 of 19,094 definitions still blame a right line (batch 95: about 1,700); most are this. Also 111713: the first arm of a match that is an argument has the wrong type, and it is taken for all arms though the function wants a Nat. SW-8913's second half is probably the same.\n\nWith SW-8913, a lane on Overmind from 04:31 28 Dec, est. 90 min",
+      "body": "Overmind, 28 Dec, 20,000 random definitions with batch 96's compiler (task wrong-arms, seeds 100613, 104989; --seed N --count 1 makes each again): E-ABILITY 'Ask isn't in the abilities of the enclosing function' with {Ask} in its type, or 'expected Nat, but this has type {Ask} Nat'. Without the wrong arm all of it passes. Probably the way that allows performing fails by the wrong arm, and the errors are taken from the way that doesn't. 84 of 19,094 definitions still blame a right line (batch 95: about 1,700); most are this. Also 111713: the first arm of a match that is an argument has the wrong type, and it is taken for all arms though the function wants a Nat. SW-8913's second half is probably the same.\n\nWith SW-8913, a lane on Overmind from 04:31 28 Dec, est. 90 min\n\nd17aeb492e on lane/SW-8929 (Overmind): right lines blamed 13 to 0 on 3,000 definitions, 111713 and SW-8913 too. Not merged yet: the lane checks whether the new awaits_run marks can keep a later way from being tried; the same is asked of SW-8920's mark in lambda_not_allowed.\n\n3b7d010bd3, in batch 99, reviewed: awaits_run decides as before, a new mark told_if_run is for telling alone; 780 made-up programs (task same-accepted) judged alike by batch 97 and this. 3,000 random definitions: right lines blamed 15 to 0. Overmind's full checks run until about 09:15. Model result (with SW-8913): Opus on Overmind, worked, needed one mend (a mark that decided), 91 + 40 min (est. 90).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -94652,6 +94679,198 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8916's lane, 28 Dec, on a loaded machine. See where the time goes: probably the whole library is loaded. The tests are with SW-8867's lane.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8931,
+      "title": "Check the old open bugs against the newest compiler: which are gone, which are real, which are cheap to mend",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "28 Dec: 285 open tickets are bugs, the oldest from early November; on 17 Dec four of a handful of old tickets proved moot. Report: docs/reviews/SW-8931-old-bugs.md. Closing them is the orchestrator's.\n\nLane started 05:44 28 Dec, Opus, est. 90 min\n\n216 checked in 28 min: 42 gone (closed), 57 real, 15 in part, 26 parked, 76 not checked or not reproduced. Model result: Opus, worked, 28 min (est. 90).",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8932,
+      "title": "After a wrong let value the lines below aren't checked, so their mistakes go untold: the largest gap left in task wrong-arms",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:high"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8920's lane, 28 Dec: of 6,843 mistakes 917 are still untold with mistakes in conditions too; in the worst definitions read, most are behind a wrong let. The way: the last look of both_branches.rs goes on with the name's type where it is written or known, and says nothing that hangs on the value or on an unknown type. Also an if line with a wrong condition tells only the condition.\n\nLane started 05:58 28 Dec with SW-8933, Opus, est. 90 min, on SW-8920's branch",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8933,
+      "title": "A right guard k if k < 3 => 1 in a performing match nested in an argument is blamed: a condition after a pattern can't perform operations",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8920's lane, 28 Dec; old. a2 in keep-8920/typed2.sw (scratchpad). Also: behind a wrong guard a right arm is compared with a wrong arm's type where no other check contradicts it (task wrong-arms, seed 5361), so that one error is told twice on its line.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8934,
+      "title": "Slow tests still: lower::the_library_lowers_and_its_tests_agree 763 s with the_library_rebuilds_its_determined_fields doing the same work, aoc_cache_order day_1_replays_from_day_3 327 s and its twin, hash_stability::prelude and the_library_hashes_as_in_the_release_build each check the library from source",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-8867's lane, 28 Dec.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8935,
+      "title": "E-INTERNAL on a new type of a proposition: type Small (n: Nat) = new (n < 3) fails with 'deriving Show … this is a bug in the compiler'",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-8931, 28 Dec, batch 97's compiler. Either derive nothing for a proof, or a message that says what may stand there.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8936,
+      "title": "check --expand-facts can print (k.read h).impossible, which doesn't check; fmt takes over 40 s on one body with 20,000 let lines",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-8931, 28 Dec. The first is noted under SW-5495 too.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8937,
+      "title": "Slow proofs in std: Sql.Times.readMomentBack 54 M steps, Sql.Table.change 53 M, Sql.Times.readDayBack 35 M; and a proof about (Date.of y m d).civil restated in a let costs 18 M steps against 4,000 without",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "From SW-8162's lane, 28 Dec. The second may be a fault of its own: probe keep-8162-f.sw in the scratchpad, v7 against v3. Also: with (from, to).fst == char, same.read gives from.toNat = char.toNat, not from = char, and the failed attempt ran past 250 M steps.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8938,
+      "title": "Review December's agent feedback: what costs lanes the most time, and what would mend it",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "D3673: a paper lane reviews docs/agent-feedback and proposes instruction changes for Matt to approve. 1,431 lines for December so far. Report: docs/reviews/SW-8938-agent-feedback.md.\n\nf6fcbe317a. SW-7347 had covered December to the 19th. Asked of Matt: D4258 (rules in one file), D4259 (SW-8249). Taken: SW-8939 to SW-8942. Model result: Opus, worked, 5 min (est. 45).",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8939,
+      "title": "task lane:check and task lane:ready: one place in the build queue for a lane's last build and checks, and a folder handed over built, with its state written down",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:high"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Proposals 1 and 2 of docs/reviews/SW-8938-agent-feedback.md. Waiting for builds cost lanes 2,990 stated minutes in nine days.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8940,
+      "title": "The lanes' brief, saved shell and build queue move from the scratchpad into the repo (dev/briefs/lane.md, dev/), with a closing task that keeps the probes a ticket names",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Proposals 9 and 10 (the orchestrator's part). CLAUDE.md and the agents' files wait for D4258.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8941,
+      "title": "A short core for the proving guide, about 15 KB, and pages beside it by kind of lane",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Proposal 8, with the corrections named there. The line in CLAUDE.md waits for D4258.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8942,
+      "title": "Debug switches for what lanes keep building for: where a message is made or left out, a retry that replaces an error, which failure a cases hands on, steps of each comparison; and task test:one and test:ready say what a run will cost",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Proposals 6 and 7.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
