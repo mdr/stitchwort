@@ -1,5 +1,5 @@
 {
-  "next": 8922,
+  "next": 8924,
   "tickets": [
     {
       "id": 47,
@@ -91791,7 +91791,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8752, 27 Dec. auto fails on (if b then 5 else 80) in 0 ..< 100 too. Seen once, not looked into: cases can't split t.toList where an 'if h:' proof is inside a law over Text.\n\nLane started 01:25 28 Dec, Opus, est. 60 min",
+      "body": "From SW-8752, 27 Dec. auto fails on (if b then 5 else 80) in 0 ..< 100 too. Seen once, not looked into: cases can't split t.toList where an 'if h:' proof is inside a law over Text.\n\nLane started 01:25 28 Dec, Opus, est. 60 min\n\nf752634975: five of six mended (auto on ranges, an if in a range, a clamp's wrong end named in 5.8 M steps instead of 75.6 M, a clamp in a fact, the note's unwritable name). hash --std the same. 80 min (est. 60). Back with the lane: can value-first refuse a proof that goes number by number today? Suite running.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
       "commits": []
@@ -94448,6 +94448,38 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-8915's lane, 28 Dec. With the record written out it passes through the retry with a hidden equation; that retry isn't made here, probably because its own test compares the arm's goal without taking fields. The program: import Std (Bool, Nat, Eq)\ntype Point = { x: Nat, y: Nat }\n\ntype Line = { from: Point, to: Point }\n\ntype Pair = { line: Line, same: line.from = line.to }\n\ndef dot (p: Point): Line := { from = p, to = p }\n\ndef asked (f: Nat -> Bool) (p: Point): Bool := f p.x\n\ndef other (f: Nat -> Bool) (p: Point): Bool := f p.y\n\ndef on (b: Bool): Bool := b.not\n\ndef run (b: Bool) (k: Line -> Bool) (p: Point): Nat := match b.not with\n  | True => match k (dot p) with\n    | True => 5\n    | False => 6\n  | False => 5\n\ndef run2 (b: Bool) (k j: Line -> Bool) (p: Point): Nat := match b.not with\n  | True => match k (dot p) with\n    | True => match j (dot p) with\n      | True => 5\n      | False => 5\n    | False => 5\n  | False => 5\n\ntheorem oneEach ∀ (b: Bool) (p: Point) (f: Nat -> Bool) (h: other f p = True):\n    run2 b (l => f l.from.x) (l => f l.from.y) p = 5 :=\n  match on b with\n    | True => match asked f p, other f p with\n      | True, True => byComputing\n      | False, True => byComputing\n      | _, False => arithmetic\n    | False => byComputing",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8922,
+      "title": "cases can't split a list's length where an if h: proof stands inside a law that is a record's field: E-CASES, the kernel refuses the helper with a type mismatch",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "The sixth of SW-8772, reproduced 28 Dec: type Reader = { read: List Nat → Option Nat, law: ∀ (t: List Nat) => t = [] → read t = None }; def initial: Reader := { read = t => if h: 0 < t.length then Some (t.getLt 0) else None, law = t => cases }. As a def and a theorem it checks; a match on t first gets round it. Probably in matching*.rs.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8923,
+      "title": "A match is dear where a hypothesis is a long range already computed: 60 M steps for 1 ..< 700, growing with the square of the length",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8772's lane, 28 Dec: (if n < 1 then 1 else n) in 1 ..< 700 in a fact takes 73 M steps with cases, of which cases itself 10 M; a match by hand costs as much on batch 95's compiler. Also: the E-REFL note in cases-tail-hole-not-worked-out still shows %case1, a name nobody can write.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
