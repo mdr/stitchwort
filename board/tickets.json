@@ -94483,7 +94483,7 @@
     {
       "id": 8920,
       "title": "A wrong condition or guard hides the mistakes behind it: with if n.nope then n + \"a\" else nothing only the condition is told; a wrong guard hides its own arm and those after it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94491,7 +94491,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Found by task wrong-arms (SW-8914), 28 Dec: with mistakes in conditions and guards too, 40 % of the mistakes aren't told, against 15 % with mistakes in arms and branches only (SW-8899's compiler). SW-8899 did the like for the branches of an if. Also seen: definitions with errors often take twice or three times the steps since SW-8899, at worst 2,738 to 64,448.\n\nLane started 04:54 28 Dec with SW-8924 and SW-8925, Opus, est. 90 min",
+      "body": "Found by task wrong-arms (SW-8914), 28 Dec: with mistakes in conditions and guards too, 40 % of the mistakes aren't told, against 15 % with mistakes in arms and branches only (SW-8899's compiler). SW-8899 did the like for the branches of an if. Also seen: definitions with errors often take twice or three times the steps since SW-8899, at worst 2,738 to 64,448.\n\nLane started 04:54 28 Dec with SW-8924 and SW-8925, Opus, est. 90 min\n\n6747675920, in batch 99, suite 5/5. task wrong-arms, 6,843 mistakes, conditions too: untold 2,773 to 917, right lines blamed 15 both (two more in seed 242, which is SW-8929's). Wrong definitions 44.5 to 55.0 M steps in all, the worst ratio 157 (1,038 to 162,555). Model result (three tickets): Opus, worked, 63 min (est. 90).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -94547,7 +94547,7 @@
     {
       "id": 8924,
       "title": "into CALL (v => v.nosuch 1), the call not judged: still E-ABILITY about the lambda, where the judged form says the type has no field nosuch",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94563,7 +94563,7 @@
     {
       "id": 8925,
       "title": "Of the rules by which an arm known to fail isn't checked again (known_arms.rs), 'by searches' is almost never met: once in 535 failing programs, AoC, fmt and the roguelike; take it out, or write the program it is for",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94571,7 +94571,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From Overmind's shadow of SW-8883, 28 Dec: 116 skips by size, 1 of a whole body, by searches only std/Graph/Components.sw:206:17 in AoC. A rule that must be kept right (its review found the late results uncounted) and saves nothing measured. Before taking it out: compare movedKeeps' steps and the slow_failures tests without it.",
+      "body": "From Overmind's shadow of SW-8883, 28 Dec: 116 skips by size, 1 of a whole body, by searches only std/Graph/Components.sw:206:17 in AoC. A rule that must be kept right (its review found the late results uncounted) and saves nothing measured. Before taking it out: compare movedKeeps' steps and the slow_failures tests without it.\n\nThe rule stays: movedKeeps takes 1,123 M steps with it, 1,604 M without; a test now needs it (failed_arm_cost/later.sw).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
