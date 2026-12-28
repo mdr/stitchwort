@@ -242,6 +242,30 @@ fn a_theorem_concluding_void_doesnt_warn() {
     );
 }
 
+/// SW-9029: the summary says how many of the theorems passed without being
+/// searched, and nothing where the search wasn't asked for.
+#[test]
+fn the_summary_counts_the_theorems_not_searched() {
+    let source = format!(
+        "{CLEAN}\ntheorem allSmall ∀ (m: Nat) (h: ∀ (n: Nat) => n < 5): m = 7 :=\n  \
+         let bad := h 5\n  arithmetic\n\n\
+         theorem same ∀ (f: Nat → Nat): f 0 = f 0 := byComputing\n"
+    );
+    let summary = "audited 3 theorems: 0 failed, 0 with warnings, 3 passed";
+    let (code, out) = audit_file("unsearched", &source, &["--strict"]);
+    assert_eq!(code, 0, "{out}");
+    assert_eq!(
+        out,
+        format!("{summary} (2 not searched: `--verbose` names them)\n")
+    );
+    let (_, out) = audit_file("unsearched-no-search", &source, &["--no-search"]);
+    assert_eq!(out, format!("{summary}\n"));
+    let (_, out) = audit_file("unsearched-json", &source, &["--json"]);
+    let json: serde_json::Value = serde_json::from_str(&out).expect("one JSON object");
+    assert_eq!(json["summary"]["unsearched"], 2, "{out}");
+    assert_eq!(json["summary"]["passed"], 3, "{out}");
+}
+
 /// SW-9028: "every result of `f x` is good", of an `f` that gave no result
 /// for any input. Each case is described in the file.
 #[test]
@@ -301,6 +325,7 @@ fn json_gives_every_theorem_and_its_findings() {
             "passed": 1,
             "assuming": 0,
             "unfinished": 0,
+            "unsearched": 0,
             "errors": 0
         })
     );
@@ -636,7 +661,8 @@ fn a_statement_naming_a_huge_computation_skips_its_search() {
     );
     assert!(
         out.ends_with(
-            "audited 1 theorem and 3 generated lemmas: 0 failed, 0 with warnings, 4 passed\n"
+            "audited 1 theorem and 3 generated lemmas: 0 failed, 0 with warnings, 4 passed \
+             (1 not searched)\n"
         ),
         "{out}"
     );

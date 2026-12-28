@@ -16,9 +16,9 @@ Three habits catch most of them:
 - Read the statement aloud with every definition it names unfolded.
 - Ask "what is the laziest program this is true of?": one that returns
   nothing, always fails, or gives 0.
-- Run `stitchwort audit` on your theorems, and read `--verbose` for any
-  whose search says "not applicable" or "inconclusive": those passed
-  without being searched.
+- Run `stitchwort audit` on your theorems. If its last line says that some
+  were `not searched`, read `--verbose` for those whose search says "not
+  applicable" or "inconclusive": they passed, but were never tried.
 
 ## 1. "Every result is good", of something that may give no result
 
@@ -201,11 +201,11 @@ Nothing warns. Don't give a helper a library function's name.
 
 `audit` warns when no input it made satisfied the hypotheses. It can only
 run hypotheses it can decide. A hypothesis that is itself a `∀`, or a
-parameter of a type with no values, isn't tried, and the theorem is
-counted as passed:
+parameter of a type with no values, isn't tried. The theorem passes, and
+the last line counts it: `1 passed (1 not searched: --verbose names it)`.
 
 ```stitchwort
--- Passes `audit`. Nobody can supply `h`.
+-- Passes `audit`, not searched. Nobody can supply `h`.
 theorem allSmall ∀ (m: Nat) (h: ∀ (n: Nat) => n < 5): m = 7 :=
   let bad := h 5
   arithmetic

@@ -150,6 +150,17 @@ impl TheoremAudit {
     pub fn worst(&self) -> Option<Severity> {
         self.findings.iter().map(|f| f.severity).max()
     }
+
+    /// Whether it passed, was written in source and was to be searched, but
+    /// the search couldn't try its statement on inputs or tell anything from
+    /// the ones it tried.
+    pub fn unsearched(&self) -> bool {
+        let told_nothing =
+            |s: &SearchSummary| matches!(s.verdict, Verdict::NotApplicable | Verdict::Inconclusive);
+        !self.generated
+            && self.findings.is_empty()
+            && self.search.as_ref().is_some_and(told_nothing)
+    }
 }
 
 /// The fewest inputs that say something of a computation that gave a result

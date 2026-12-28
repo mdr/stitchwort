@@ -8472,6 +8472,7 @@ fn print_audit(
         .iter()
         .filter(|a| a.status == audit::Status::Unfinished)
         .count();
+    let unsearched = audits.iter().filter(|a| a.unsearched()).count();
     if args.json {
         let json = serde_json::json!({
             "version": 2,
@@ -8498,6 +8499,7 @@ fn print_audit(
                 "passed": audits.len() - failed - warned,
                 "assuming": assuming,
                 "unfinished": unchecked,
+                "unsearched": unsearched,
                 "errors": errors,
             },
         });
@@ -8589,6 +8591,14 @@ fn print_audit(
     }
     if unchecked > 0 {
         parts.push(format!("{unchecked} not checked"));
+    }
+    if unsearched > 0 {
+        let names = match (args.verbose, unsearched) {
+            (true, _) => "",
+            (false, 1) => ": `--verbose` names it",
+            (false, _) => ": `--verbose` names them",
+        };
+        parts.push(format!("{unsearched} not searched{names}"));
     }
     let goals = match parts.is_empty() {
         true => String::new(),
