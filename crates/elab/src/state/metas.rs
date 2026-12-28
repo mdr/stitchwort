@@ -130,6 +130,13 @@ impl FieldUndo {
 /// applies.
 pub type LiftedCall = (usize, Rc<Term>, bool);
 
+/// An unknown that is [watched](MetaStore::watch).
+struct Watched {
+    unknown: usize,
+    looked_at: bool,
+    solved: bool,
+}
+
 pub struct MetaStore {
     /// The metavariables of the declaration being elaborated. The kernel's
     /// admission never reads them; the elaborator's uses of the checker as
@@ -214,7 +221,7 @@ pub struct MetaStore {
     pub label_subscripts: Cell<bool>,
     /// The unknowns that tries going on have made and [watch](Self::watch),
     /// each with whether anything has looked at it. Cleared with `metas`.
-    watched: RefCell<Vec<(usize, bool)>>,
+    watched: RefCell<Vec<Watched>>,
     /// Whether there are any, read at each look at an unknown.
     watching: Cell<bool>,
 }
@@ -322,7 +329,11 @@ impl MetaStore {
     pub(crate) fn watch(&self, unknowns: impl Iterator<Item = usize>) -> usize {
         let mut watched = self.watched.borrow_mut();
         let from = watched.len();
-        watched.extend(unknowns.map(|m| (m, false)));
+        watched.extend(unknowns.map(|unknown| Watched {
+            unknown,
+            looked_at: false,
+            solved: false,
+        }));
         self.watching.set(!watched.is_empty());
         from
     }
@@ -334,12 +345,22 @@ impl MetaStore {
 
     /// Whether any of those watched since `from` was looked at.
     pub(crate) fn unwatch(&self, from: usize) -> bool {
+        self.unwatch_any(from, |w| w.looked_at)
+    }
+
+    /// Whether any of those watched since `from` was solved, though that may
+    /// be undone since.
+    pub(crate) fn unwatch_solved(&self, from: usize) -> bool {
+        self.unwatch_any(from, |w| w.solved)
+    }
+
+    fn unwatch_any(&self, from: usize, found: impl Fn(&Watched) -> bool) -> bool {
         let mut watched = self.watched.borrow_mut();
         // Gone if the unknowns were cleared meanwhile.
-        let looked_at = (watched.get(from..)).is_none_or(|w| w.iter().any(|&(_, at)| at));
+        let any = (watched.get(from..)).is_none_or(|since| since.iter().any(found));
         watched.truncate(from);
         self.watching.set(!watched.is_empty());
-        looked_at
+        any
     }
 
     /// While it lives, no look is noted: for one whose answer can't change
@@ -351,8 +372,8 @@ impl MetaStore {
 
     #[cold]
     fn looked_at(&self, m: usize) {
-        for (watched, looked_at) in self.watched.borrow_mut().iter_mut() {
-            *looked_at |= *watched == m;
+        for watched in self.watched.borrow_mut().iter_mut() {
+            watched.looked_at |= watched.unknown == m;
         }
     }
 
@@ -547,7 +568,11 @@ impl MetaStore {
     }
 
     pub fn solve_meta(&self, m: usize, solution: Value) {
-        self.looked_at(m);
+        for watched in self.watched.borrow_mut().iter_mut() {
+            if watched.unknown == m {
+                (watched.looked_at, watched.solved) = (true, true);
+            }
+        }
         let old = self.metas.borrow_mut()[m].solution.replace(solution);
         if old.is_some() {
             self.closed_solutions.borrow_mut().clear();

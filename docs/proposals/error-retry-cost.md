@@ -1746,10 +1746,8 @@ wrong test after a right one and before four more. That one is now a test (`fail
 
 **What is left.**
 
-- *After a wrong `let`* the lines below aren't checked: most of what is still untold.
-- *An `if` line with a wrong condition* tells only that.
-- *A right arm compared with a wrong one's type* behind a wrong guard is told where the arms' type wasn't
-  known and no other check came to it: one line of the 3,360 mistakes of seed 5001 on, itself wrong.
+Nothing that stood here: a wrong `let`, an `if` line with a wrong condition, and a right arm compared with a
+wrong one's type are in section 29.
 
 ## 27. The right arms beside a wrong one (28 December 2026)
 
@@ -1862,3 +1860,57 @@ weren't told. Each is looked at once with steps of its own, at most 5 million an
   55,199 at 1 to 3. Its retries fail with errors of abilities, which aren't kept.
 - Not looked at after an arm that ran out: the arms of a type with indices, those after a guard, and the
   `else` of an `if`.
+
+## 29. The lines below a wrong one (28 December 2026)
+
+SW-8932, SW-8933.
+
+**A wrong `let`** hid every line below it, the most of what was still untold. Now its failure is noted as a
+wrong condition's is, with the lines below as not come to, and the last check of section 24 goes on to
+them. So it does below a wrong line run for its effects, behind and below an `if` line's wrong condition,
+and below its wrong branch. There is still one such check, and nothing is done in a declaration that is
+accepted but to look at the line before its first try.
+
+The name is in scope with the type written for it. With none written, its type is what the function that the
+value calls gives, if that is plain data whatever the arguments are: `xs.take "a"` is a `List Nat`. Its value
+is an unknown. Where nothing says what the type is, a use of the name is an error that isn't told, and what
+is beside that use is checked as it is beside any mistake.
+
+What is right only for what the line should have said can't be told from what is wrong, so it isn't told:
+
+- anything but a certain error (a name not in scope, say), in a proof, or where one of the lines below said
+  what the value is. The line that said it may be the wrong one, and then the others are compared with that;
+- that something isn't known, where the name is used below;
+- what a run might mend, and what a proof search says, as behind a wrong condition;
+- that an ability isn't allowed, unless the block is known to run with the abilities it has. Else it may have
+  been taken for a plain value only because the line failed.
+
+**A guard on what wasn't run** (SW-8933). In `match (if c then twice else twice) n with | k if k < 3 => …`, `k`
+is the computation until that is run. A certain error in another arm ends the search before the run, and
+the guard was blamed for performing. If a name in the guard has a computation's type, the error is marked
+`Detail::told_if_run`. If it is the one that the declaration failed with, the certain one is reported
+instead: beside a certain error, none is told that a run might mend.
+
+**Measured** with `wrong-arms`, 1,000 definitions of each seed, against batch 99:
+
+| | mistakes | not told, before | after | right lines blamed, before | after |
+|---|---|---|---|---|---|
+| `--seed 1`, may perform | 1,745 | 310 | 137 | 0 | 0 |
+| `--seed 1`, don't | 1,738 | 184 | 27 | 0 | 0 |
+| `--seed 5001`, may perform | 1,573 | 181 | 70 | 0 | 0 |
+| `--seed 5001`, don't | 1,787 | 226 | 26 | 0 | 0 |
+
+**What it costs.** The right versions of the 1,000 definitions of `--seed 1` take the same steps where they are
+accepted; of the 46 refused by both, 20 differ, as the wrong ones do. The wrong ones take 57.6 M steps in all for
+56.0 M: 252 take over 1% more, and 46 twice as many or more. The worst is again one that failed at its top, 993
+steps before and 28,649 after (`--seed 544`). The most that any one takes went from 394,000 to 425,000.
+
+**What is left.**
+
+- *A `let` that takes a value apart*, `let (a, b) := wrong`: nothing says what its names are, so the lines
+  below stay unchecked. So do the arms of a `match` on a wrong value.
+- *The value of a `let` with no type written*, if it isn't a call of a named function: a use of the name says
+  nothing.
+- *An arm that wasn't run* beside a certain error isn't told, as before, and a line below can now show such an
+  error sooner. In one of the 2,000 definitions (`--seed 59`) six mistakes that were told first are told only once
+  a `n.nope` below a wrong `let` is mended. With that `let` right, batch 99 leaves out the same six.

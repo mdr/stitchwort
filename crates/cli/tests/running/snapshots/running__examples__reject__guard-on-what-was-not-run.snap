@@ -1,0 +1,18 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `nothing`
+    ╭─[ reject/guard-on-what-was-not-run.sw:14:18 ]
+    │
+ 14 │           | _ => nothing
+    │                  ───┬───  
+    │                     ╰───── not in scope
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/guard-on-what-was-not-run.sw:15:14 ]
+    │
+ 15 │       | _ => xs)
+    │              ─┬  
+    │               ╰── expected `Nat`, but this has type `List Nat`
+────╯

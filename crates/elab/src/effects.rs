@@ -208,6 +208,11 @@ impl Row {
         }
     }
 
+    /// Whether it has abilities, and all it has are known.
+    pub(crate) fn performs_known(&self) -> bool {
+        !self.labels.is_empty() && self.tail.is_none() && self.div.is_none()
+    }
+
     fn suffix(&self, from: usize) -> Row {
         Row {
             labels: self.labels[from..].to_vec(),
@@ -5590,83 +5595,40 @@ fn comp_check_in_unhinted(
             body,
             ..
         } => {
-            // The variable's type as written, for dot notation: the
-            // annotation, or the value's.
-            let mut written = None;
-            let mut cause = None;
             let level = cx.level();
-            let rows = rows_before_let(cx, ty.as_deref(), value)?;
-            let (term, ty, effectful) = match ty {
-                Some(ty) => {
-                    let ty = crate::Elaborator::settled_annotation(cx, ty)?;
-                    written = Some(crate::dot::Written::With(
-                        Rc::new(ty.clone()),
-                        cx.env.clone(),
-                    ));
-                    let ty = cx.eval(&ty)?;
-                    let plain = if !may_perform(cx, value)? {
-                        Plain::Computation
-                    } else if row.is_empty() && !unsure(cx, value)? {
-                        Plain::Fails
-                    } else {
-                        as_plain(cx, value, Some(&ty))?
-                    };
-                    match plain {
-                        Plain::Value(term, _) => (term, ty, false),
-                        Plain::Computation => {
-                            let (term, ran) = check_typed_let(cx, value, row, &ty)?;
-                            (term, ty, ran)
-                        }
-                        Plain::Fails => (comp_check(cx, value, row, &ty)?, ty, true),
-                    }
-                }
-                // A value that performs nothing once its callbacks are
-                // known to be pure: a pure `let` (SW-981).
-                None if may_perform(cx, value)?
-                    && let Some((term, ty)) = plain_value(cx, value, row, None)? =>
-                {
-                    written = crate::dot::written_of(cx, &term)?;
-                    (term, ty, false)
-                }
-                // A call whose effectful arguments run first: the final
-                // call is pure, and its written result type is recorded.
-                None if matches!(&**value, Expr::App(..)) && to_run(cx, value)? => {
-                    let (c, ty, w) = comp_app(cx, value, row, None)?;
-                    cx.e.note_expr(cx, value.span(), &ty, false);
-                    written = w;
-                    (c, ty, true)
-                }
-                None if to_run(cx, value)? => {
-                    let (c, ty) = comp_infer(cx, value, row)?;
-                    (c, ty, true)
-                }
-                None => {
-                    let (term, ty, ran) = plainly_or_run_branches(
-                        cx,
+            let before = crate::both_branches::before_line(cx, Some(t));
+            let bound = match let_value(cx, (name, ty.as_deref(), value, body), row, pipe_began) {
+                Ok(bound) => bound,
+                Err(e) => {
+                    let line = crate::both_branches::Line::of_let(
+                        name,
+                        ty.as_deref(),
                         value,
-                        crate::Elaborator::settled_let,
-                        |cx, value| comp_infer(cx, value, row),
-                    )?;
-                    let ty = settle_let_lambda(cx, value, ty)?;
-                    if ran {
-                        (term, ty, true)
-                    } else if let Some((c, ty)) =
-                        run_computed_call(cx, value, row, &term, &ty, "let")?
-                    {
-                        (c, ty, true)
-                    } else {
-                        if let Some(began) = pipe_began
-                            && crate::pipe::only_arms_say(cx, &began, &name.text, body, &ty)?
-                        {
-                            return arms_first(cx, row, t, name, (term, ty), body, as_written);
-                        }
-                        cause = partial_cause(cx, value);
-                        written = crate::dot::written_of(cx, &term)?;
-                        (term, ty, false)
-                    }
+                        body,
+                        row.performs_known(),
+                    );
+                    return Err(crate::both_branches::behind_line(
+                        cx,
+                        e,
+                        before,
+                        &line,
+                        Some(t),
+                        &mut |cx| comp_check_in(cx, body, row, t, as_written),
+                    ));
                 }
             };
-            note_let_rows(cx, name, rows)?;
+            drop(before);
+            let LetValue {
+                term,
+                ty,
+                effectful,
+                written,
+                cause,
+                arms_say,
+            } = *bound;
+            if arms_say {
+                return arms_first(cx, row, t, name, (term, ty), body, as_written);
+            }
             cx.e.note_let_binder(cx, name, &ty);
             sequence_with_fact(cx, row, t, &name.text, term, ty, effectful, |cx| {
                 if let Some(w) = written {
@@ -5682,44 +5644,23 @@ fn comp_check_in_unhinted(
             // Whether `first` is a function missing its arguments, so an
             // error on the next line may be its argument written as a line
             // of its own (SW-950).
-            let mut missing = false;
-            let (term, ty, effectful) = if to_run(cx, first)? {
-                let pure = crate::no_effect::pure_as_plain_calls(cx, first)?;
-                let (c, ty) = comp_infer(cx, first, row)
-                    .map_err(|d| crate::rewrite::note_statement(d, first))?;
-                if let Some(pure) = pure {
-                    missing = crate::no_effect::missing_arguments(cx, first, &pure)?;
-                    crate::no_effect::warn(cx, first, &pure)?;
-                } else if row.is_empty()
-                    && crate::no_effect::call_like(first)
-                    && done_value(cx, &c)?.is_some()
-                {
-                    missing = crate::no_effect::missing_arguments(cx, first, &ty)?;
-                    crate::no_effect::check_value(cx, first, &c, &ty)?;
-                }
-                (c, ty, true)
-            } else {
-                let (term, ty, ran) = plainly_or_run_branches(
-                    cx,
-                    first,
-                    |cx, first| {
-                        let (term, ty) = infer(cx, first)?;
-                        insert(cx, term, ty)
-                    },
-                    |cx, first| comp_infer(cx, first, row),
-                )
-                .map_err(|d| crate::rewrite::note_statement(d, first))?;
-                if ran {
-                    (term, ty, true)
-                } else if let Some((c, ty)) = run_computed_call(cx, first, row, &term, &ty, "line")?
-                {
-                    (c, ty, true)
-                } else {
-                    missing = crate::no_effect::missing_arguments(cx, first, &ty)?;
-                    crate::no_effect::check_value(cx, first, &term, &ty)?;
-                    (term, ty, false)
+            let before = crate::both_branches::before_line(cx, Some(t));
+            let ((term, ty, effectful), missing) = match line_value(cx, first, row) {
+                Ok(ran) => ran,
+                Err(e) => {
+                    let line =
+                        crate::both_branches::Line::of_effect(first, rest, row.performs_known());
+                    return Err(crate::both_branches::behind_line(
+                        cx,
+                        e,
+                        before,
+                        &line,
+                        Some(t),
+                        &mut |cx| comp_check_in(cx, rest, row, t, as_written),
+                    ));
                 }
             };
+            drop(before);
             sequence_with_fact(cx, row, t, "_", term, ty, effectful, |cx| {
                 let checked = comp_check_in(cx, rest, row, t, as_written);
                 match checked {
@@ -5919,6 +5860,173 @@ fn comp_check_in_unhinted(
         }
         _ => comp_check_tail(cx, expr, row, t),
     }
+}
+
+/// What the value of a `let` in a computation gives ([`let_value`]).
+struct LetValue {
+    term: Term,
+    ty: Value,
+    /// Whether `term` is a computation, to run first.
+    effectful: bool,
+    /// The variable's type as written, for dot notation: the annotation, or
+    /// the value's.
+    written: Option<crate::dot::Written>,
+    cause: Option<Span>,
+    /// Whether only the arms below say what the type is ([`arms_first`]).
+    arms_say: bool,
+}
+
+/// The value of `let name: ann := value`, with `body` below it, in a
+/// computation in `row`. Out of line, as the rest of the block stands on its
+/// caller's frame.
+#[inline(never)]
+fn let_value(
+    cx: &mut Ctx,
+    (name, ann, value, body): (&AstName, Option<&Expr>, &Expr, &Expr),
+    row: &Row,
+    pipe_began: Option<crate::pipe::Began>,
+) -> Result<Box<LetValue>> {
+    let mut written = None;
+    let mut cause = None;
+    let rows = rows_before_let(cx, ann, value)?;
+    let (term, ty, effectful) = match ann {
+        Some(ty) => {
+            let ty = crate::Elaborator::settled_annotation(cx, ty)?;
+            written = Some(crate::dot::Written::With(
+                Rc::new(ty.clone()),
+                cx.env.clone(),
+            ));
+            let ty = cx.eval(&ty)?;
+            let plain = if !may_perform(cx, value)? {
+                Plain::Computation
+            } else if row.is_empty() && !unsure(cx, value)? {
+                Plain::Fails
+            } else {
+                as_plain(cx, value, Some(&ty))?
+            };
+            match plain {
+                Plain::Value(term, _) => (term, ty, false),
+                Plain::Computation => {
+                    let (term, ran) = check_typed_let(cx, value, row, &ty)?;
+                    (term, ty, ran)
+                }
+                Plain::Fails => (comp_check(cx, value, row, &ty)?, ty, true),
+            }
+        }
+        // A value that performs nothing once its callbacks are
+        // known to be pure: a pure `let` (SW-981).
+        None if may_perform(cx, value)?
+            && let Some((term, ty)) = plain_value(cx, value, row, None)? =>
+        {
+            written = crate::dot::written_of(cx, &term)?;
+            (term, ty, false)
+        }
+        // A call whose effectful arguments run first: the final
+        // call is pure, and its written result type is recorded.
+        None if matches!(value, Expr::App(..)) && to_run(cx, value)? => {
+            let (c, ty, w) = comp_app(cx, value, row, None)?;
+            cx.e.note_expr(cx, value.span(), &ty, false);
+            written = w;
+            (c, ty, true)
+        }
+        None if to_run(cx, value)? => {
+            let (c, ty) = comp_infer(cx, value, row)?;
+            (c, ty, true)
+        }
+        None => {
+            let (term, ty, ran) =
+                plainly_or_run_branches(cx, value, crate::Elaborator::settled_let, |cx, value| {
+                    comp_infer(cx, value, row)
+                })?;
+            let ty = settle_let_lambda(cx, value, ty)?;
+            if ran {
+                (term, ty, true)
+            } else if let Some((c, ty)) = run_computed_call(cx, value, row, &term, &ty, "let")? {
+                (c, ty, true)
+            } else {
+                if let Some(began) = pipe_began
+                    && crate::pipe::only_arms_say(cx, &began, &name.text, body, &ty)?
+                {
+                    return Ok(Box::new(LetValue {
+                        term,
+                        ty,
+                        effectful: false,
+                        written: None,
+                        cause: None,
+                        arms_say: true,
+                    }));
+                }
+                cause = partial_cause(cx, value);
+                written = crate::dot::written_of(cx, &term)?;
+                (term, ty, false)
+            }
+        }
+    };
+    note_let_rows(cx, name, rows)?;
+    Ok(Box::new(LetValue {
+        term,
+        ty,
+        effectful,
+        written,
+        cause,
+        arms_say: false,
+    }))
+}
+
+/// The line `first` of a block in a computation in `row`: its term and type,
+/// whether it is a computation, to run, and whether it is a function missing
+/// its arguments. Out of line, as [`let_value`] is.
+#[inline(never)]
+fn line_value(cx: &mut Ctx, first: &Expr, row: &Row) -> Result<((Term, Value, bool), bool)> {
+    let mut missing = false;
+    let (term, ty, effectful) = if to_run(cx, first)? {
+        let pure = crate::no_effect::pure_as_plain_calls(cx, first)?;
+        let (c, ty) =
+            comp_infer(cx, first, row).map_err(|d| crate::rewrite::note_statement(d, first))?;
+        if let Some(pure) = pure {
+            missing = crate::no_effect::missing_arguments(cx, first, &pure)?;
+            crate::no_effect::warn(cx, first, &pure)?;
+        } else if row.is_empty()
+            && crate::no_effect::call_like(first)
+            && done_value(cx, &c)?.is_some()
+        {
+            missing = crate::no_effect::missing_arguments(cx, first, &ty)?;
+            crate::no_effect::check_value(cx, first, &c, &ty)?;
+        }
+        (c, ty, true)
+    } else {
+        let (term, ty, ran) = plainly_or_run_branches(
+            cx,
+            first,
+            |cx, first| {
+                let (term, ty) = infer(cx, first)?;
+                insert(cx, term, ty)
+            },
+            |cx, first| comp_infer(cx, first, row),
+        )
+        .map_err(|d| crate::rewrite::note_statement(d, first))?;
+        if ran {
+            (term, ty, true)
+        } else if let Some((c, ty)) = run_computed_call(cx, first, row, &term, &ty, "line")? {
+            (c, ty, true)
+        } else {
+            missing = crate::no_effect::missing_arguments(cx, first, &ty)?;
+            crate::no_effect::check_value(cx, first, &term, &ty)?;
+            (term, ty, false)
+        }
+    };
+    Ok(((term, ty, effectful), missing))
+}
+
+/// Whether `expr` mentions a variable that holds a computation.
+#[cold]
+pub(crate) fn names_computation(cx: &Ctx, expr: &Expr) -> bool {
+    cx.scope_names().iter().any(|name| {
+        crate::lint::mentions_variable(expr, name)
+            && cx
+                .lookup(name)
+                .is_some_and(|level| matches!(is_comp_type(cx, &cx.types[level]), Ok(true)))
+    })
 }
 
 /// [`comp_check`] of an expression that isn't taken to perform: a plain
@@ -9574,7 +9682,20 @@ pub fn pure_let(
 ) -> Result<(Term, Value)> {
     // The rest of the block stands on this frame, so what comes before and
     // after it is out of line (SW-8575).
-    let bound = let_binds(cx, name, ann, value, expected)?;
+    let before = crate::both_branches::before_line(cx, expected);
+    let bound = match let_binds(cx, name, ann, value, expected) {
+        Ok(bound) => bound,
+        Err(e) => {
+            return Err(let_failed(
+                cx,
+                e,
+                before,
+                (name, ann, value, body),
+                expected,
+            ));
+        }
+    };
+    drop(before);
     let block = match expected {
         Some(t) => check(cx, body, t).map(|b| (b, t.clone())),
         None => infer(cx, body),
@@ -9669,6 +9790,24 @@ fn let_binds(
         ty: ty_term,
         value: term,
     }))
+}
+
+/// `e`, the error of the `let` that [`pure_let`] is given, with those of the
+/// lines below it beside it.
+#[cold]
+#[inline(never)]
+fn let_failed(
+    cx: &mut Ctx,
+    e: Diagnostic,
+    before: Option<crate::both_branches::Before>,
+    (name, ann, value, body): (&AstName, Option<&Expr>, &Expr, &Expr),
+    expected: Option<&Value>,
+) -> Diagnostic {
+    let line = crate::both_branches::Line::of_let(name, ann, value, body, false);
+    crate::both_branches::behind_line(cx, e, before, &line, expected, &mut |cx| match expected {
+        Some(t) => check(cx, body, t),
+        None => infer(cx, body).map(|(term, _)| term),
+    })
 }
 
 /// `e`, the error of a `let`'s value, `value`, with what it can't be avoided

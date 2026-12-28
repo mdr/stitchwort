@@ -751,6 +751,26 @@ fn type_of(cx: &Ctx, expr: &Expr) -> Result<Option<Value>> {
     }
 }
 
+/// The type of `value`, which failed, where the function it calls or the name
+/// it is says that by itself: a data type, known in full. Not one that is
+/// written by another name, which may have methods of its own.
+pub(crate) fn type_of_failed(cx: &Ctx, value: &Expr) -> Result<Option<Value>> {
+    let mut value = value;
+    while let Expr::Bracketed(inner, _) = value {
+        value = inner;
+    }
+    // Of an `if` or a `match` the wrong branch may be the one that is read.
+    if !matches!(value, Expr::Var(_) | Expr::App(..) | Expr::Field(..)) {
+        return Ok(None);
+    }
+    let _names = Mark::new();
+    let (ty, read) = reading(|| filled_type_of(cx, value))?;
+    Ok(match ty {
+        Some(ty @ Value::Data(..)) if !read.numeral && is_plain(cx, &ty)? => Some(ty),
+        _ => None,
+    })
+}
+
 /// What `value` says of a name bound to it, by its syntax alone.
 fn known_of(value: &Expr) -> Known {
     let mut value = value;

@@ -1,0 +1,53 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/right-below-a-wrong-line.sw:14:23 ]
+    │
+ 14 │   let three: Nat := n.nope
+    │                       ──┬─  
+    │                         ╰─── looked in `Nat`
+────╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/right-below-a-wrong-line.sw:21:17 ]
+    │
+ 21 │   let item := n.nope
+    │                 ──┬─  
+    │                   ╰─── looked in `Nat`
+────╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/right-below-a-wrong-line.sw:26:17 ]
+    │
+ 26 │   let item := n.nope
+    │                 ──┬─  
+    │                   ╰─── looked in `Nat`
+────╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/right-below-a-wrong-line.sw:37:28 ]
+    │
+ 37 │   let steps := makeSteps n.nope
+    │                            ──┬─  
+    │                              ╰─── looked in `Nat`
+────╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/right-below-a-wrong-line.sw:42:18 ]
+    │
+ 42 │   let start := n.nope
+    │                  ──┬─  
+    │                    ╰─── looked in `Nat`
+────╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/right-below-a-wrong-line.sw:51:11 ]
+    │
+ 51 │   if h: n.nope then Fail.fail "no"
+    │           ──┬─  
+    │             ╰─── looked in `Nat`
+────╯
+[E-UNKNOWN-FIELD] Error: `Eq` has no field or function `nope`
+    ╭─[ reject/right-below-a-wrong-line.sw:56:28 ]
+    │
+ 56 │   let near: n < 9 := below.nope
+    │                            ──┬─  
+    │                              ╰─── looked in `Nat.LessThan` or `Eq`
+────╯

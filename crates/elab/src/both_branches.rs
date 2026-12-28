@@ -1,4 +1,5 @@
-//! The mistakes in the other branch of an `if` (SW-8899).
+//! The mistakes that a failed branch, condition or line hid: the other branch
+//! of an `if` (SW-8899), and the lines below.
 //!
 //! A `match` goes on to its other arms when one fails, so all their mistakes
 //! are told at once. An `if` stops at its first wrong branch: most failures
@@ -43,8 +44,29 @@
 //!   it finds what it would by the right test's;
 //! - anything of a branch that mentions the test's proof, `h` in `if h: P`;
 //! - an error that a run of a computation might mend;
-//! - in a proof, whose goal the test may change, all but certain errors;
-//! - an `if` line's branch: what the line is read as depends on its test.
+//! - in a proof, whose goal the test may change, all but certain errors.
+//!
+//! An `if` line's branch, and the lines below, are such branches: what the line
+//! is read as is worked out on that test.
+//!
+//! **A wrong line** (SW-8932) hides the lines below it: a `let` whose value or
+//! type fails, a line run for its effects, the branch of an `if` line. The
+//! last look checks those below all the same ([`behind_line`]). A `let`'s name
+//! has the type written for it, or the one that the function its value calls
+//! gives ([`crate::bound_names::type_of_failed`]), and an unknown for its
+//! value. Where neither says what the type is, a use of the name is an error
+//! that isn't told ([`known_name`]), so what is around it is checked as beside
+//! any other mistake. Not told are:
+//! - all but certain errors, where something below said what the value is:
+//!   another line may then be wrong only for what that one said;
+//! - that something isn't known, where the name is used below;
+//! - what is left out behind a wrong test, for the same reasons;
+//! - that something may perform an ability, but where the block is known to be
+//!   run with the abilities it has. It may have been taken for a plain value
+//!   only as the line failed.
+//!
+//! The lines below a `let` that takes a value apart aren't checked, nor the arms
+//! of a `match` on a wrong value: nothing says what their names are.
 //!
 //! **What it costs** a declaration that fails so: at most the steps it took to
 //! fail, or [`LEAST`] if that is more. Nothing elsewhere.
@@ -60,7 +82,7 @@ use std::cell::{Cell, RefCell};
 use stitchwort_core::globals::KernelMark;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::Head;
-use stitchwort_core::{Term, Value};
+use stitchwort_core::{DataId, Sort, Term, Value};
 use stitchwort_syntax::ast::{Expr, Name as AstName};
 use stitchwort_syntax::{Diagnostic, Kind, Span};
 
@@ -269,10 +291,7 @@ fn with_other(
     if undo::stops_arms(&second) || ran_out(cx) {
         return retries::stopped_beside(cx, second, vec![e]);
     }
-    let not_known = second.kind == Kind::CannotInfer
-        || second.shows_unknown()
-        || second.has_parameters_unknown();
-    if open && not_known {
+    if open && not_known(&second) {
         return e;
     }
     let (first, others) = undo::first_failed(vec![e, second]).expect("two errors");
@@ -280,10 +299,17 @@ fn with_other(
     first
 }
 
+/// Whether `e` is that something isn't known, or shows that.
+fn not_known(e: &Diagnostic) -> bool {
+    e.kind == Kind::CannotInfer || e.shows_unknown() || e.has_parameters_unknown()
+}
+
 /// What stands in for a test that failed, in the last look, and the false fact
 /// beside it. Not names of the reader's: no error that is told may show them.
 const TESTED: &str = "%tested";
 const NEVER: &str = "%never";
+/// The type of a name whose `let` failed, where nothing says what it is.
+const NO_TYPE: &str = "%unknown";
 
 /// `e`, the error of an `if` whose type is `goal`. If that is at its test,
 /// which is written at `test`, the branches, at `branches`, weren't checked: so
@@ -319,24 +345,36 @@ pub(crate) fn behind_test(
         let mark = cx.mark();
         let checked = on_any_test(cx, test, check);
         cx.reset(mark);
-        let e = match checked {
-            Err(e) if !undo::stops_arms(&e) => e,
-            checked => return checked,
-        };
-        let mut errors = cx.e.attempt.branch_errors.borrow_mut();
-        let mut found = vec![e];
-        found.extend(errors.split_off(noted));
-        let beside: Vec<Diagnostic> = found.iter_mut().flat_map(|e| e.take_beside()).collect();
-        found.extend(beside);
-        found.retain(|e| !e.is_untold() && told(e));
-        match undo::first_failed(found) {
-            Some((first, others)) => {
-                errors.extend(others);
-                Err(first)
-            }
-            None => Ok(Term::Var(0)),
-        }
+        only(cx, noted, checked, told)
     })
+}
+
+/// `checked`, what a check of code behind a mistake gave, with only the errors
+/// that are to be `told`: its own, and those noted since there were `noted`.
+/// If none is, it counts as checked.
+fn only(
+    cx: &Ctx,
+    noted: usize,
+    checked: Result<Term>,
+    told: impl Fn(&Diagnostic) -> bool,
+) -> Result<Term> {
+    let e = match checked {
+        Err(e) if !undo::stops_arms(&e) => e,
+        checked => return checked,
+    };
+    let mut errors = cx.e.attempt.branch_errors.borrow_mut();
+    let mut found = vec![e];
+    found.extend(errors.split_off(noted));
+    let beside: Vec<Diagnostic> = found.iter_mut().flat_map(|e| e.take_beside()).collect();
+    found.extend(beside);
+    found.retain(|e| !e.is_untold() && told(e));
+    match undo::first_failed(found) {
+        Some((first, others)) => {
+            errors.extend(others);
+            Err(first)
+        }
+        None => Ok(Term::Var(0)),
+    }
 }
 
 /// `check` given a `Bool` nothing is known of, where a false fact is in scope.
@@ -347,10 +385,7 @@ fn on_any_test(
 ) -> Result<Term> {
     let (bool_data, no) = crate::check::builtin_ctor(cx, Builtin::False)?;
     cx.bind(TESTED, Value::Data(bool_data, Vec::new().into()));
-    let never = crate::logic::true_prop(cx, Term::Ctor(bool_data, no, Vec::new()))?;
-    let never = cx.eval(&never)?;
-    // Not `_`, which `cases` doesn't see behind the branch's own.
-    cx.bind(NEVER, never);
+    bind_false_fact(cx, (bool_data, no))?;
     check(
         cx,
         &Expr::Var(AstName {
@@ -358,6 +393,252 @@ fn on_any_test(
             span: test,
         }),
     )
+}
+
+/// Puts a false fact in scope, `no = True`, by which every proof search
+/// succeeds. One is enough.
+fn bind_false_fact(cx: &mut Ctx, (bool_data, no): (DataId, usize)) -> Result<()> {
+    if cx.lookup(NEVER).is_some() {
+        return Ok(());
+    }
+    let never = crate::logic::true_prop(cx, Term::Ctor(bool_data, no, Vec::new()))?;
+    let never = cx.eval(&never)?;
+    // Not `_`, which `cases` doesn't see behind the branch's own.
+    cx.bind(NEVER, never);
+    Ok(())
+}
+
+/// A line of a block, with the lines below it.
+pub(crate) struct Line<'a> {
+    /// Whether the block is code that performs the abilities it is known to.
+    /// Elsewhere it may have been taken for a plain value only as the line
+    /// failed, and then what performs in the lines below is no mistake.
+    performs: bool,
+    /// What may fail: a `let`'s type and value, or what a line runs.
+    parts: [Option<&'a Expr>; 2],
+    /// The name a `let` binds.
+    name: Option<&'a AstName>,
+    below: &'a Expr,
+}
+
+impl<'a> Line<'a> {
+    pub(crate) fn of_let(
+        name: &'a AstName,
+        ann: Option<&'a Expr>,
+        value: &'a Expr,
+        below: &'a Expr,
+        performs: bool,
+    ) -> Self {
+        Line {
+            performs,
+            parts: [ann, Some(value)],
+            name: Some(name),
+            below,
+        }
+    }
+
+    /// A line that binds nothing.
+    pub(crate) fn of_effect(first: &'a Expr, below: &'a Expr, performs: bool) -> Self {
+        Line {
+            performs,
+            parts: [None, Some(first)],
+            name: None,
+            below,
+        }
+    }
+}
+
+/// [`Before`] a line of a block whose type is `goal`, in the last look.
+#[inline]
+pub(crate) fn before_line(cx: &Ctx, goal: Option<&Value>) -> Option<Before> {
+    (cx.e.decl.both_branches.looking()).then(|| match goal {
+        Some(goal) => before_first(cx, goal),
+        None => (Box::new(Snapshot::take(cx)), true),
+    })
+}
+
+/// `e`, the error of `line` in a block whose type is `goal`. If the line
+/// itself is what failed, those below it weren't checked: so the last look has
+/// `check` do that, and `e` is given back with their errors beside it
+/// ([the module](self)).
+#[cold]
+#[inline(never)]
+pub(crate) fn behind_line(
+    cx: &mut Ctx,
+    e: Diagnostic,
+    before: Option<Before>,
+    line: &Line,
+    goal: Option<&Value>,
+    check: &mut dyn FnMut(&mut Ctx) -> Result<Term>,
+) -> Diagnostic {
+    let failed: Vec<Span> = line.parts.iter().flatten().map(|e| e.span()).collect();
+    if !e.primary_span().is_some_and(|at| within(&failed, at)) {
+        return e;
+    }
+    // One the compiler made, of a pipe: no error may show it.
+    if line.name.is_some_and(|name| name.text.starts_with('%')) {
+        return e;
+    }
+    if before.is_none() {
+        note(cx, &e, failed, vec![line.below.span()]);
+        return e;
+    }
+    with_other(cx, e, before, &mut |cx| {
+        let proof = goal.is_some_and(|goal| crate::check::proof_expected(cx, goal).unwrap_or(true));
+        let uses = (line.name).map_or_else(Vec::new, |x| uses(line.below, &x.text));
+        let noted = cx.e.attempt.branch_errors.borrow().len();
+        let mark = cx.mark();
+        let no = crate::check::builtin_ctor(cx, Builtin::False)?;
+        bind_false_fact(cx, no)?;
+        let (unknown, typed) = match line.name {
+            Some(name) => bind_failed(cx, name, line.parts[0], line.parts[1])?,
+            None => (None, true),
+        };
+        let watched = cx.metas().watch(unknown.into_iter());
+        let checked = check(cx);
+        let hangs = cx.metas().unwatch_solved(watched);
+        cx.reset(mark);
+        only(cx, noted, checked, |e| {
+            if proof || hangs || e.cases_failure().is_some() {
+                return e.is_certain();
+            }
+            !e.told_if_run()
+                && !crate::check::wants_test_fact(e)
+                && (uses.is_empty() || !not_known(e))
+                && (typed || !e.primary_span().is_some_and(|at| of_a_use(&uses, at)))
+                && (line.performs || e.kind != Kind::Ability)
+        })
+    })
+}
+
+/// Whether `at` is at one of the `uses` of a name, or around one.
+fn of_a_use(uses: &[Span], at: Span) -> bool {
+    uses.iter()
+        .any(|&of| lift::within(at, of) || lift::within(of, at))
+}
+
+/// Puts `name` in scope for the lines below a `let` that failed, its value an
+/// unknown, whose number it gives, and whether its type is known. Its type is what is written, `ann`, or what
+/// `value` says by itself; else a variable of its own, and then the name can't
+/// be used ([`known_name`]). Not an unknown: a `match` with one in its context
+/// waits for it.
+fn bind_failed(
+    cx: &mut Ctx,
+    name: &AstName,
+    ann: Option<&Expr>,
+    value: Option<&Expr>,
+) -> Result<(Option<usize>, bool)> {
+    let before = Snapshot::take(cx);
+    let known = match (ann, value) {
+        (Some(ann), _) => match Elaborator::settled_annotation(cx, ann) {
+            Ok(ty) => Some((cx.eval(&ty)?, ty)),
+            Err(e) if undo::stops_arms(&e) => return Err(e),
+            Err(_) => {
+                before.restore(cx);
+                None
+            }
+        },
+        (None, Some(value)) => match crate::bound_names::type_of_failed(cx, value)? {
+            Some(ty) => Some((ty.clone(), cx.quote_folded(&ty)?)),
+            None => None,
+        },
+        (None, None) => None,
+    };
+    let typed = known.is_some();
+    let (ty, ty_term) = match known {
+        Some(known) => known,
+        None => {
+            cx.bind_hidden(NO_TYPE.into(), Value::Sort(Sort::Type(0)));
+            (cx.last_var(), Term::Var(0))
+        }
+    };
+    let value = cx.fresh_meta_of(&ty);
+    let unknown = match value.spine().0 {
+        Term::Meta(m) => Some(*m),
+        _ => None,
+    };
+    let shown = name.text.as_str().into();
+    let written = ann.map(|_| crate::dot::Written::With(ty_term.clone().into(), cx.env.clone()));
+    cx.define(Some(&name.text), shown, ty, ty_term, value)?;
+    if let Some(written) = written {
+        cx.set_written(written);
+    }
+    Ok((unknown, typed))
+}
+
+/// Refuses a use of `name`, the variable at `level`, below a `let` that failed
+/// where nothing says what type it has. The error is never told.
+#[inline]
+pub(crate) fn known_name(cx: &Ctx, name: &AstName, level: usize) -> Result<()> {
+    if !cx.e.decl.both_branches.looking() {
+        return Ok(());
+    }
+    let unknown = matches!(&cx.types[level], Value::Neutral(Head::Var(ty, ..), _)
+        if cx.names.get(*ty).is_some_and(|name| &**name == NO_TYPE));
+    if !unknown {
+        return Ok(());
+    }
+    let mut e = crate::module::failed_name(name).with_certain();
+    e.mark_untold();
+    Err(e)
+}
+
+/// [`known_name`] for the names that `expr`, a `match` or a `let` with a
+/// pattern, takes apart: those are read as they are.
+#[inline]
+pub(crate) fn known_scrutinees(cx: &Ctx, expr: &Expr) -> Result<()> {
+    if !cx.e.decl.both_branches.looking() {
+        return Ok(());
+    }
+    let Expr::Match { scrutinees, .. } = expr else {
+        return Ok(());
+    };
+    for scrutinee in scrutinees {
+        if let Expr::Var(name) = &scrutinee.expr
+            && let Some(level) = cx.lookup(&name.text)
+        {
+            known_name(cx, name, level)?;
+        }
+    }
+    Ok(())
+}
+
+/// Where `code` uses `name`.
+#[cold]
+fn uses(code: &Expr, name: &str) -> Vec<Span> {
+    let mut found = Vec::new();
+    let mut left = vec![code];
+    while let Some(e) = left.pop() {
+        if let Expr::Var(v) = e
+            && crate::lint::mentions_variable(e, name)
+        {
+            found.push(v.span);
+        }
+        crate::proof_chain::sub_expressions(e, &mut left);
+    }
+    found
+}
+
+/// `first`, the error a body failed with, unless it is about an ability, may be
+/// only that something wasn't run, and one of the `others` or of those `beside`
+/// them is certain. That one is then the error to report, and `first` isn't told
+/// (SW-8933): beside a certain error none is that a run might mend. Not so of
+/// other errors than an ability's: most are mistakes in the result too.
+pub(crate) fn one_that_ended_it(
+    first: Diagnostic,
+    others: &mut Vec<Diagnostic>,
+    beside: &mut Vec<Diagnostic>,
+) -> Diagnostic {
+    if first.kind != Kind::Ability || !first.told_if_run() || first.is_certain() {
+        return first;
+    }
+    for found in [others, beside] {
+        let ended = |e: &Diagnostic| e.is_certain() && !e.is_untold();
+        if let Some(at) = found.iter().position(ended) {
+            return found.remove(at);
+        }
+    }
+    first
 }
 
 /// Whether one of the errors noted since there were `noted`, in the branches
