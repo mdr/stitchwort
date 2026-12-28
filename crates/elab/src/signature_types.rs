@@ -59,7 +59,27 @@ enum Root {
     OfData(DataId),
 }
 
+/// What tells one [`Signed`] from another in one attempt at a body: a
+/// parameter by its level, as its type was read before the body.
+#[derive(PartialEq, Eq)]
+pub(crate) enum SignedBy {
+    Declared(DefId, usize),
+    Parameter(usize, usize),
+    OfCall(DefId, usize, usize),
+    OfData(DataId, usize),
+}
+
 impl Signed {
+    pub(crate) fn by(&self) -> SignedBy {
+        let Signed { root, arguments } = self;
+        match root {
+            Root::Declared(id) => SignedBy::Declared(*id, *arguments),
+            Root::Parameter(_, level) => SignedBy::Parameter(*level, *arguments),
+            Root::OfCall(id, n) => SignedBy::OfCall(*id, *n, *arguments),
+            Root::OfData(d) => SignedBy::OfData(*d, *arguments),
+        }
+    }
+
     /// The first parameters of a declaration, whose type is `ty` in the
     /// context of the `level` before it.
     pub(crate) fn parameter(ty: &Value, level: usize) -> Signed {

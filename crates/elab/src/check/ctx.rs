@@ -4,6 +4,33 @@ use super::*;
 /// comparing a test with itself takes.
 const RESTATING_STEPS: u64 = 100_000;
 
+/// [`Ctx::read_by_checks`]: each is the field of that name.
+pub(crate) struct ReadByChecks<'c> {
+    pub(crate) names: &'c [Name],
+    pub(crate) written: &'c [Option<crate::dot::Written>],
+    pub(crate) scope: &'c [(String, usize)],
+    pub(crate) kinds: &'c [Icit],
+    pub(crate) lets: &'c [Option<Rc<LetDef>>],
+    pub(crate) goal: &'c Option<(usize, Rc<Term>)>,
+    pub(crate) order: &'c [usize],
+    pub(crate) tree_start: usize,
+    /// [`Ctx::scrutinees`], [`Ctx::unread_scrutinees`], then
+    /// [`Ctx::uncomputed_scrutinees`].
+    pub(crate) scrutinees: [&'c [ArmScrutinee]; 3],
+    pub(crate) stated: &'c [Stated],
+    pub(crate) silent: &'c Option<Rc<crate::silent::Silent>>,
+    pub(crate) named_condition: bool,
+    pub(crate) guard_facts: &'c [usize],
+    pub(crate) partial_helpers: &'c [(usize, Span)],
+    pub(crate) signed: &'c [(usize, crate::signature_types::Signed)],
+    pub(crate) guard_written: &'c [(usize, Rc<Term>)],
+    pub(crate) statement: &'c Option<Rc<Statement>>,
+    pub(crate) statement_arms: bool,
+    /// [`crate::effects::RowAround::read`].
+    pub(crate) row_around: Option<(Vec<usize>, bool)>,
+    pub(crate) span: Span,
+}
+
 /// A context kept past its use, to show something of it later: its
 /// variables, their names and the statement.
 pub(crate) struct KeptCtx {
@@ -300,6 +327,114 @@ impl<'e> Ctx<'e> {
         let result = f(self);
         self.row_around = around;
         result
+    }
+
+    /// What decides how a check in this context fails, but for what
+    /// `known_arms` compares by itself: the variables' types and values, and
+    /// the rules in force. `None` where it can't be compared.
+    ///
+    /// Every field is named, so that a new one is looked at: can a check, or what
+    /// it says, depend on it? An error is given again without a check where all
+    /// of these are the same ([`crate::known_arms`]), so one left out may give an
+    /// error that is no longer so.
+    pub(crate) fn read_by_checks(&self) -> Option<ReadByChecks<'_>> {
+        let Ctx {
+            // Its state is compared where it is: `known_arms::modes` takes the
+            // declaration's apart.
+            e: _,
+            // Names what the fields it is of are, which are compared.
+            identity: _,
+            epoch: _,
+            last_bind: _,
+            // Compared by `cases_failed::Question`.
+            env: _,
+            types: _,
+            // Found out from those above and below.
+            reach: _,
+            scope_index: _,
+            dictionary_scan: _,
+            // That no split needs to refine a variable: only saves the work.
+            first_unrefined: _,
+            names,
+            written,
+            scope,
+            kinds,
+            // Stand for unknowns made afresh.
+            locals,
+            lets,
+            goal,
+            // For the next `rewrite`, which takes it.
+            written_goal,
+            order,
+            tree_start,
+            scrutinees,
+            unread_scrutinees,
+            uncomputed_scrutinees,
+            stated,
+            // Of what a `?` shows, and one left open is an error never kept
+            // (`goals::UNFINISHED`).
+            reify_display: _,
+            statement_params: _,
+            // Count how each case ended.
+            cases,
+            // While an automatic argument is proved.
+            auto_call,
+            auto_beside,
+            open_types,
+            // For the `byComputing` that is all of a field, and the `let` that
+            // stands for a pipe: neither has an arm or a receiver around it.
+            by_computing_field,
+            pipe_began,
+            silent,
+            named_condition,
+            // Compared by `known_arms::Modes`.
+            parts_as_written: _,
+            failure_skips_rule: _,
+            in_rule_proof: _,
+            rule_proofs_take_ifs: _,
+            guard_copies: _,
+            guard_splits: _,
+            kept_matches: _,
+            fn_depth: _,
+            guard_facts,
+            partial_helpers,
+            signed,
+            guard_written,
+            statement,
+            statement_arms,
+            row_around: _,
+            span,
+        } = self;
+        let comparable = locals.is_empty()
+            && written_goal.is_none()
+            && cases.is_none()
+            && auto_call.is_none()
+            && auto_beside.is_none()
+            && open_types.is_none()
+            && by_computing_field.is_none()
+            && pipe_began.is_none();
+        comparable.then_some(ReadByChecks {
+            names,
+            written,
+            scope,
+            kinds,
+            lets,
+            goal,
+            order,
+            tree_start: *tree_start,
+            scrutinees: [scrutinees, unread_scrutinees, uncomputed_scrutinees],
+            stated,
+            silent,
+            named_condition: *named_condition,
+            guard_facts,
+            partial_helpers,
+            signed,
+            guard_written,
+            statement,
+            statement_arms: *statement_arms,
+            row_around: crate::effects::RowAround::read(self),
+            span: *span,
+        })
     }
 
     pub fn mark(&self) -> Mark {
@@ -919,11 +1054,6 @@ impl<'e> Ctx<'e> {
         if let Some(&(_, pattern)) = fixed.iter().find(|(l, _)| *l == level) {
             self.e.decl.text_fixed_uses.borrow_mut().push((at, pattern));
         }
-    }
-
-    /// Whether a local definition is in scope, shadowed or not.
-    pub(crate) fn has_locals(&self) -> bool {
-        !self.locals.is_empty()
     }
 
     /// Every local definition that can be referred to: its name, its term in

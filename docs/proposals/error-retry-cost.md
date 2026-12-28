@@ -1830,6 +1830,10 @@ fires, and finds the error at once. The same is asked if all that a known arm co
   nothing (`cases_failed::Unknown`). An error that prints an unknown isn't kept.
 - *An error that a run may mend* (`told_if_run`, section 27), or that is of an ability, isn't kept. A receiver's
   is known only under the same row around it, which is what sets that mark.
+- *Every field of the context is compared, or is named with why not* (SW-8943): `Ctx::read_by_checks` takes
+  it apart without a `..`, as `known_arms::modes` does the declaration's state, so a new field doesn't
+  compile until somebody decides. Of the conditions a proof can't use, only what a note on them reads is
+  compared: reading each back doubled the steps of 16 nested `if`s.
 - *One that no run can avoid* (`unavoidable.rs`) is marked again where it is given, as about a receiver looked at
   now. With its old number nothing heeded it, and the steps went up.
 
