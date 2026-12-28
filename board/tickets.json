@@ -94787,7 +94787,7 @@
     {
       "id": 8939,
       "title": "task lane:check and task lane:ready: one place in the build queue for a lane's last build and checks, and a folder handed over built, with its state written down",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -94803,7 +94803,7 @@
     {
       "id": 8940,
       "title": "The lanes' brief, saved shell and build queue move from the scratchpad into the repo (dev/briefs/lane.md, dev/), with a closing task that keeps the probes a ticket names",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
