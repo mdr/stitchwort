@@ -1275,7 +1275,7 @@ fn infer_receiver(cx: &mut Ctx, recv: &Expr, field: &AstName) -> Result<(Term, V
     if crate::effects::receiver_passed(cx, recv, field)? {
         crate::check::infer_unrun(cx, recv)
     } else {
-        infer(cx, recv)
+        crate::known_arms::failing_once(cx, recv, None, |cx| infer(cx, recv))
     }
 }
 

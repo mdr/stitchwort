@@ -2170,6 +2170,28 @@ pub(crate) struct RowSeed {
     moved_open: bool,
 }
 
+/// What is noted of the row that ends in `unknown` where it was made, but the
+/// row itself: the same of two is no reason to check code against one and not
+/// the other ([`crate::cases_failed::open_question_of`]).
+pub(crate) fn noted_of_row(e: &crate::Elaborator, unknown: usize) -> String {
+    let births = e.attempt.row_births.borrow();
+    let of_it = births.iter().filter(|birth| birth.unknown == unknown);
+    of_it
+        .map(|b| format!("{:?}", (b.span, b.own, &b.seeded, &b.beside, b.moved_open)))
+        .collect()
+}
+
+/// How much is noted of all rows by what is checked with them, which undoing
+/// that doesn't take back while the row is there, and the seeds kept of those
+/// undone ([`keep_moved_open`]): the first only grows.
+pub(crate) fn noted_of_rows(e: &crate::Elaborator) -> (usize, Option<Vec<RowSeed>>) {
+    let births = e.attempt.row_births.borrow();
+    let noted = (births.iter())
+        .map(|birth| usize::from(birth.moved_open.is_some()) + birth.beside.len())
+        .sum();
+    (noted, e.decl.moved_open.borrow().clone())
+}
+
 /// The unknown `value` is, if it is one.
 fn unknown_id(cx: &Ctx, value: &Value) -> Result<Option<usize>> {
     Ok(match force(&cx.g(), value.clone())? {

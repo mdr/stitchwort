@@ -214,6 +214,55 @@ def more (xs: List Nat): {Ask} List Nat := [Ask.ask (), ..xs]
     }
 }
 
+/// So is one in calls given lambdas, one in the lambda of the last. A lambda is
+/// checked where it stands, after what is expected of its call, with that
+/// propagated and without, and run: its error, and that of a receiver, is known
+/// from the first where the same is asked again (SW-8841), also where the type
+/// expected has unknowns in it. Checked each time, 4 levels of the first took
+/// 380,500 steps, and 8 weren't done in a minute.
+#[test]
+fn an_error_deep_inside_nested_lambdas_is_cheap() {
+    let mut session = Session::new();
+    let names = "import Std (List, Nat, Option)\n\
+        def lf (xs: List Nat): List Nat := xs\n\
+        def pick (o: Option a) (d: a): a := match o with\n  | Some x => x\n  | None => d\n";
+    if let Err(errors) = session.load("names.sw", names) {
+        panic!("{errors:#?}");
+    }
+    let mut programs = 0;
+    let mut steps = |n: usize, before: &str, after: &str| {
+        // One session checks them all, so each defines another name.
+        programs += 1;
+        let before: String = (0..n)
+            .map(|i| before.replace('N', &i.to_string()))
+            .collect();
+        let after = after.repeat(n);
+        let program = format!(
+            "import Std (List)\n\ndef r{programs} (xs: List Nat): List Nat := {before}(xs.take \"a\"){after}\n"
+        );
+        let start = session.elab.kernel.machine.budget.total_work();
+        let errors = session.load("wrong.sw", &program).expect_err(&program);
+        assert_eq!(errors.len(), 1, "{errors:#?}");
+        assert_eq!(errors[0].code, "E-TYPE-MISMATCH", "{errors:#?}");
+        let at = errors[0].primary_span().expect("one of the source");
+        assert_eq!(&program[at.start as usize..at.end as usize], "\"a\"");
+        session.elab.kernel.machine.budget.total_work() - start
+    };
+    for (before, after) in [
+        ("lf (xs.map (xN => (", ").length))"),
+        ("(pick (Some lf) lf) (xs.map (xN => (", ").length))"),
+        ("lf (xs.flatMap (xN => ", "))"),
+        ("List.flatMap xs (xN => ", ")"),
+        ("(xs.foldLeft [] (accN xN => accN ++ ", "))"),
+    ] {
+        // The first two check what the shape uses of the library.
+        let [_, _, four, eight] = [1, 4, 4, 8].map(|n| steps(n, before, after));
+        let said = format!("`{before}…{after}`: 4 levels {four} steps, 8 levels {eight}");
+        println!("{said}");
+        assert!(eight <= 5 * four, "{said}");
+    }
+}
+
 /// The same with code navigation on, as in an editor, in the same steps: what the
 /// receiver had noted of its names and types is kept with its error (SW-8840).
 /// Where it wasn't, 8 levels took ten times the steps of 4.

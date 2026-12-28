@@ -177,6 +177,18 @@ pub(crate) fn end_of(cx: &Ctx, tail: &Value) -> Result<End> {
     Ok(End::Other)
 }
 
+/// Whether the row unknown `unknown` is an implicit row parameter's and no more:
+/// not one that another ends in, nor one set to the empty row early.
+pub(crate) fn only_a_parameter(e: &Elaborator, unknown: usize) -> bool {
+    let of_it = |item: &RowMeta| matches!(item.meta.spine().0, Term::Meta(m) if *m == unknown);
+    let rests = e.attempt.row_rests.borrow();
+    let metas = e.attempt.row_metas.borrow();
+    let mut metas = metas.iter().filter(|item| of_it(item));
+    !rests.iter().any(|rest| rest.unknown == unknown)
+        && metas.next().is_some_and(|item| !item.settled_empty)
+        && metas.next().is_none()
+}
+
 /// Records `rest` ([`RowRest`]).
 pub(crate) fn note_rest(cx: &Ctx, rest: &Term, unsaid: bool) {
     let Term::Meta(unknown) = rest.spine().0 else {

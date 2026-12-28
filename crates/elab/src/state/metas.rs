@@ -318,6 +318,11 @@ impl MetaStore {
         from
     }
 
+    /// Whether a look at an unknown may be noted now ([`MetaStore::watch`]).
+    pub(crate) fn is_watching(&self) -> bool {
+        self.watching.get()
+    }
+
     /// Whether any of those watched since `from` was looked at.
     pub(crate) fn unwatch(&self, from: usize) -> bool {
         let mut watched = self.watched.borrow_mut();
