@@ -95919,7 +95919,7 @@
     {
       "id": 8995,
       "title": "When a definition in a group joined by a guess fails, the list of what is blocked says that Crate needs size, though it doesn't use it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95930,12 +95930,14 @@
       "body": "Found by SW-8987, 28 Dec: the whole group is marked as failed, so 'needs' names links that were only guesses.\n\n1925b0ae2e, reviewed. Which members of a failed group were finished, and which each checked body really uses, is recorded; the others are said to be checked together with the failing one. Model result (with 8996, 9004, 9007): Opus, worked, 35 min (est. 45).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "1925b0ae2e"
+      ]
     },
     {
       "id": 8996,
       "title": "The note that a local definition is defined together with its owner is found by matching the message's text (local::unfinished); a side like n + f 0 gets no note",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95946,7 +95948,9 @@
       "body": "Found on Overmind reading SW-8991, 28 Dec.\n\n785bb77bb7, reviewed. The printer notes which local definitions' calls it shows, and the diagnostic carries the names.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "785bb77bb7"
+      ]
     },
     {
       "id": 8997,
@@ -96070,7 +96074,7 @@
     {
       "id": 9004,
       "title": "The flag --full-goals is in no cache key: a warning kept without it stays cut short when the flag is given",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96081,7 +96085,9 @@
       "body": "Found by SW-8975, 28 Dec.\n\n2e6e397717, reviewed. The key read the variable, and the flag sets a setting: the key now reads the setting.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "2e6e397717"
+      ]
     },
     {
       "id": 9005,
@@ -96118,7 +96124,7 @@
     {
       "id": 9007,
       "title": "stitchwort hash refuses a loose file and suggests passing a path, which fails with the same error",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96129,7 +96135,9 @@
       "body": "Found by SW-8998's lane, 28 Dec.\n\n2608fce71a, reviewed. The message names stitchwort dev hashes FILE; the same false advice is corrected in seven other commands.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "2608fce71a"
+      ]
     },
     {
       "id": 9008,
