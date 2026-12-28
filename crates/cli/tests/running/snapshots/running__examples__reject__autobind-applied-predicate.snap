@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `y`
+   ╭─[ reject/autobind-applied-predicate.sw:4:67 ]
+   │
+ 4 │ theorem each ∀ (p: a → Prop) (xs: List a) (h: ∀ (x: a) => p x): p y := h y
+   │                                                                   ┬  
+   │                                                                   ╰── not in scope
+   │ 
+   │ Note: if `y` stands for any `a`, write `[y: a]` before the parameters that use it: only a type is bound automatically here
+───╯

@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARTIAL-MIXED] Error: `Box.looper` and `Box.run` call each other, but only `Box.run` is `Partial`
+    ╭─[ reject/partial-mixed-dot-call.sw:7:5 ]
+    │
+  7 │ def Box.looper (box: Box): Nat → {Partial} Nat := match [box] with
+    │     ─────┬────  
+    │          ╰────── `Box.looper` isn't `Partial`: it returns a partial function, but finishes itself
+    │ 
+ 11 │ def Box.run (box: Box) (n: Nat): {Partial} Nat := match [box] with
+    │     ───┬───  
+    │        ╰───── `Box.run` is `Partial`
+    │ 
+    │ Note: a recursive group must be all `Partial` or all total: split the cycle, so that the total definitions don't refer back to the partial ones, or make them all `Partial`
+────╯
