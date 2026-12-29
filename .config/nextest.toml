@@ -459,6 +459,17 @@ filter = """
 """
 priority = -10
 
+# `lint --fix` on a project loads the whole library, from that cache too
+# (SW-9053: from nothing it took each of these tests 10 to 13 minutes). The
+# first of them to find it not full fills it, by several workers, while the
+# others wait (`RunCache::with_the_whole_library`): the thirty minutes of every
+# test that may have to wait for the library. The `lint_std_` tests check
+# library files from source and wait for nothing.
+[[profile.default.overrides]]
+filter = "package(stitchwort-cli) & binary(tools) & test(/^lint_fix::/) & !test(/^lint_fix::lint_std_/)"
+priority = -10
+slow-timeout = { period = "60s", terminate-after = 30 }
+
 # The same for the test std cache (`Session::eager_for_stack`,
 # `use_test_std_cache`; `TestCacheTurn`): after a compiler change one process
 # fills it while every other test that loads the library waits on a lock,
