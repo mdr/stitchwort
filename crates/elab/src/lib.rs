@@ -5954,6 +5954,7 @@ impl Elaborator {
                     false => self.cases_followed(first, &before, start.clone(), attempt),
                 }
             });
+            let checked = checked.map_err(|first| self.decl.last_check.told_for(first));
             // Not at a type it was given for its proof, which has other rows.
             let checked = checked.or_else(|first| {
                 if !retyped.is_empty() {
