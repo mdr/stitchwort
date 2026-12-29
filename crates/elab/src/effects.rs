@@ -5758,7 +5758,7 @@ fn lambda_performs(
             .filter(|a| !matches!(a, Expr::NamedArg(.., Bracket::Square)))
             .count();
     let Some((params, body)) = lambda_reached(head, explicit) else {
-        return Ok(None);
+        return section_performs(cx, head, args, extra, live);
     };
     let in_order = extra == 0 && !args.iter().any(|a| matches!(a, Expr::NamedArg(..)));
     let mut bindings = Vec::with_capacity(params.len());
@@ -5777,6 +5777,40 @@ fn lambda_performs(
     Ok(Some(
         body_performs(cx, body, live)? || (params.len() < explicit && unjudged(cx)),
     ))
+}
+
+/// Whether `head`, a method section called in place, performs given `args` and
+/// `extra` more: `(.opened) box`, as `box.opened` does. `None` if it isn't a
+/// section, or its first argument isn't one written after it. A call in a bare
+/// row doesn't count, as its callbacks may turn out pure.
+fn section_performs(
+    cx: &Ctx,
+    head: &Expr,
+    args: &[&Expr],
+    extra: usize,
+    live: bool,
+) -> Result<Option<bool>> {
+    let mut section = head;
+    while let Expr::Bracketed(inner, _) = section {
+        section = inner;
+    }
+    let Expr::Lam(names, body, _) = section else {
+        return Ok(None);
+    };
+    let first = match args.first() {
+        Some(first) if extra == 0 && !matches!(first, Expr::NamedArg(..)) => first,
+        _ => return Ok(None),
+    };
+    if section.section_name().is_none() {
+        return Ok(None);
+    }
+    let ty = bound_names::read_type(cx, first)?;
+    let _names = bound_names::Mark::new();
+    bound_names::push(cx, &names[0].text, Known::Unknown, ty)?;
+    let before = cx.e.decl.bare_rows_pure.replace(true);
+    let performs = body_performs(cx, body, live);
+    cx.e.decl.bare_rows_pure.set(before);
+    Ok(Some(performs? || (args.len() > 1 && unjudged(cx))))
 }
 
 /// Whether the body of `lambda` performs, by what is known of its
