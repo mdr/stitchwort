@@ -41,6 +41,13 @@ KINDS = ("snippet", "output", "generated", "node")
 # Subcommands that take `--no-cache`.
 CACHED = ("check", "lint", "test", "run", "axioms", "build")
 KEYWORDS = ("def ", "theorem ", "type ", "instance ", "ability ", "interface ")
+# `audit`'s note of what it took from the check cache, whose numbers follow the
+# state of the cache. Only that note, whole: a chapter must quote any other line.
+CACHE_NOTE = re.compile(
+    r"^note: taken from the check cache, not checked again: [0-9]+ of [0-9]+ library files and namespaces"
+    r"(, and (1 declaration|[0-9]+ declarations) of the others)?\. `--no-cache` checks everything(\n|\Z)",
+    re.MULTILINE,
+)
 
 
 class Unmatched(Exception):
@@ -200,7 +207,8 @@ class Compiler:
 
     def output(self, spec):
         args, reads, file = spec.partition(" < ")
-        return self.run(args.split(), file.strip() if reads else None)[1]
+        printed = self.run(args.split(), file.strip() if reads else None)[1]
+        return CACHE_NOTE.sub("", printed)
 
     def generated(self, spec):
         args, bar, file = spec.partition(" | ")

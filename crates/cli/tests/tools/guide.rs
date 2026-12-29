@@ -14,7 +14,9 @@
 //!   and may be outside it (`../../../aoc/…`).
 //! - A fenced block right after `<!-- output: ARGS -->` is what
 //!   `stitchwort ARGS` prints (standard output, then standard error), run in
-//!   `docs/guide/examples/`, only the library coming from a cache; `ARGS` may end in `< FILE`
+//!   `docs/guide/examples/`, only the library coming from a cache, and
+//!   without `audit`'s note of what it took from there, whose numbers follow
+//!   the state of the cache; `ARGS` may end in `< FILE`
 //!   for standard input. `<!-- generated: ARGS | FILE -->` runs
 //!   `stitchwort ARGS -o DIR` and shows `DIR/FILE`. `<!-- node: SOURCE
 //!   SCRIPT -->` builds `SOURCE` with `build --js`, and shows what `node
@@ -253,6 +255,40 @@ fn new_folder(kind: &str) -> PathBuf {
     out
 }
 
+/// Whether `line` is `audit`'s note of what it took from the check cache.
+/// Only that note, whole: a chapter must quote any other line.
+fn is_cache_note(line: &str) -> bool {
+    let number = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    let Some(what) = line
+        .strip_prefix("note: taken from the check cache, not checked again: ")
+        .and_then(|rest| rest.strip_suffix(". `--no-cache` checks everything"))
+    else {
+        return false;
+    };
+    let (files, declarations) = match what.split_once(", and ") {
+        Some((files, declarations)) => (files, Some(declarations)),
+        None => (what, None),
+    };
+    files
+        .strip_suffix(" library files and namespaces")
+        .and_then(|counts| counts.split_once(" of "))
+        .is_some_and(|(cached, all)| number(cached) && number(all))
+        && declarations.is_none_or(|text| {
+            text == "1 declaration of the others"
+                || text
+                    .strip_suffix(" declarations of the others")
+                    .is_some_and(number)
+        })
+}
+
+/// What a command printed, less `audit`'s note about the cache.
+fn without_cache_note(printed: &str) -> String {
+    printed
+        .split_inclusive('\n')
+        .filter(|line| !is_cache_note(line.trim_end_matches('\n')))
+        .collect()
+}
+
 /// What an `output` or `generated` marker shows.
 fn output(kind: &str, spec: &str) -> String {
     match kind {
@@ -262,7 +298,7 @@ fn output(kind: &str, spec: &str) -> String {
                 None => (spec, None),
             };
             let args: Vec<&str> = args.split_whitespace().collect();
-            stitchwort(&args, stdin).1
+            without_cache_note(&stitchwort(&args, stdin).1)
         }
         "generated" => {
             let (args, file) = spec.split_once(" | ").expect("`generated: ARGS | FILE`");
@@ -398,6 +434,36 @@ fn chapters(filter: Option<&str>) -> Vec<PathBuf> {
         "STITCHWORT_GUIDE_CHAPTER={part:?} matches no chapter in docs/guide"
     );
     all
+}
+
+/// `audit`'s note about the cache is left out of what a chapter must quote,
+/// and no other line is: not one that only starts like it, or says more
+/// (SW-9097).
+#[test]
+fn only_the_note_about_the_check_cache_goes_unquoted() {
+    let audited = "audited 1 theorem: 0 failed, 0 with warnings, 1 passed\n";
+    let start = "note: taken from the check cache, not checked again: ";
+    let end = ". `--no-cache` checks everything";
+    let files = "75 of 112 library files and namespaces";
+    for what in [
+        files.to_string(),
+        format!("{files}, and 1 declaration of the others"),
+        format!("{files}, and 20 declarations of the others"),
+    ] {
+        let printed = format!("{audited}{start}{what}{end}\n");
+        assert_eq!(without_cache_note(&printed), audited);
+    }
+    for line in [
+        "note: a new note".to_string(),
+        format!("{start}{files}"),
+        format!("{start}{files}{end}. And more"),
+        format!("{start}{files}, and 2 theorems{end}"),
+        format!("{start}some of 112 library files and namespaces{end}"),
+        format!("  {start}{files}{end}"),
+    ] {
+        let printed = format!("{audited}{line}\n");
+        assert_eq!(without_cache_note(&printed), printed);
+    }
 }
 
 #[test]
