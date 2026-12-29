@@ -559,7 +559,7 @@ theorem viaMiddle ∀ (x y z: Nat) (h: x < y ∧ y < z): x < z := byFacts [lessT
 
 In the `else` of `if h: p n then … else …`, `h: ¬(p n = True)` counts as `p n = False` too, for a rule that asks for it.
 
-It never guesses: `lessTrans`'s `b` appears in neither the goal nor the call, and is fixed only because `h.left` says `x < y`. It never splits data or an `∨` either, so it fails fast; when a case split is what's needed, that's `cases`, and `cases then byFacts` does both. When it fails, the error shows each part of the goal it left open and the facts that came nearest; `byFacts then ?` shows those parts as goals. `stitchwort check --expand-facts` writes each `byFacts` back as the term it found (`k (g (f x))`, `Both (f h.left) h.right`).
+It never guesses: `lessTrans`'s `b` appears in neither the goal nor the call, and is fixed only because `h.left` says `x < y`. An `∃` in the goal is closed the same way: by a witness that a fact fixes, or that the shape of its equation leaves alone, as `Some k = Some x` leaves `k` for `x`. It never splits data or an `∨` either, so it fails fast; when a case split is what's needed, that's `cases`, and `cases then byFacts` does both. When it fails, the error shows each part of the goal it left open and the facts that came nearest; `byFacts then ?` shows those parts as goals. `stitchwort check --expand-facts` writes each `byFacts` back as the term it found (`k (g (f x))`, `Both (f h.left) h.right`).
 
 ## Induction that follows a function
 
