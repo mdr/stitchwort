@@ -4583,31 +4583,38 @@ fn premise_cost(g: &crate::unify::Unifier<'_>, part: &Value, prop: &Value) -> Re
 /// The number of data types, constructors and equations in a proposition: a
 /// measure of whether one is part of another.
 fn size(g: &Ev, value: &Value) -> Result<usize> {
-    // Walks by reference: copying a `Data` value copies its arguments
-    // (a vector) all the way down, which made counting quadratic.
-    let sum = |parts: &[&Value]| -> Result<usize> {
-        let mut total = 1;
-        for part in parts {
-            total += size(g, part)?;
+    let mut total = 0;
+    // A list on the heap: a proposition can hold a value as deep as a list
+    // is long.
+    let mut pending = vec![value.clone()];
+    while let Some(value) = pending.pop() {
+        total += 1;
+        match force(g, value)? {
+            Value::Data(_, parts) => pending.extend(parts.iter().rev().cloned()),
+            Value::Ctor(_, _, fields) => pending.extend(fields.iter().rev().cloned()),
+            Value::Eq(ty, x, y) => pending.extend([&y, &x, &ty].map(|part| (**part).clone())),
+            _ => {}
         }
-        Ok(total)
-    };
-    Ok(match &*stitchwort_core::value::force_ref(g, value)? {
-        Value::Data(_, parts) => {
-            let mut total = 1;
-            for part in parts.iter() {
-                total += size(g, part)?;
-            }
-            total
+    }
+    Ok(total)
+}
+
+#[cfg(test)]
+mod tests {
+    use stitchwort_core::{DataId, Value};
+
+    /// A proposition that holds a value a million constructors deep is
+    /// measured without overflowing the stack (SW-5161).
+    #[test]
+    fn a_deep_proposition_is_measured() {
+        let e = crate::Elaborator::test_elaborator();
+        let mut deep = Value::var_unmarked(0);
+        for _ in 0..1_000_000 {
+            deep = Value::Ctor(DataId(0), 1, vec![Value::var_unmarked(1), deep].into());
         }
-        Value::Ctor(_, _, fields) => {
-            let mut total = 1;
-            for field in fields.iter() {
-                total += size(g, field)?;
-            }
-            total
-        }
-        Value::Eq(ty, x, y) => sum(&[&**ty, &**x, &**y])?,
-        _ => 1,
-    })
+        let prop = Value::Data(DataId(0), vec![deep, Value::var_unmarked(2)].into());
+        // The data type, each constructor with its first field, the innermost
+        // variable and the second argument.
+        assert_eq!(super::size(&e.ev(), &prop).unwrap(), 2_000_003);
+    }
 }
