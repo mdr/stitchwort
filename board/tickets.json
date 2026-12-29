@@ -1,5 +1,5 @@
 {
-  "next": 9140,
+  "next": 9143,
   "tickets": [
     {
       "id": 47,
@@ -6774,7 +6774,7 @@
     {
       "id": 1979,
       "title": "[Opus] Panic hygiene: remove search.rs:1402's per-candidate catch (editor and CLI); guards for NO_ETA (unify.rs:1672, set/reset with no guard at :2030-2032: a panic between leaves eta off on that thread for good) and cancellable_at; Machine::reset",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -6785,10 +6785,12 @@
         "sev:major"
       ],
       "epic": "editor-playground",
-      "body": "From docs/proposals/lsp-failure-policy.md. Stage 2. D2701, D2743. Absorbs the rest of SW-1821, tactics review F3, driver review L7. 45 min.\n\nFrom docs/reviews/record-eta-as-merged.md: the NO_ETA panic leak is also SW-1901; do them as one.\n\nAudit note (22 Nov): Audit 22 Nov: line numbers moved: the per-candidate catch_unwind is now crates/elab/src/search.rs:1512, NO_ETA is set/reset at crates/elab/src/unify.rs:2707-2709 (static at :2280), still without a guard.\n\nBacklog grooming 27 Nov 2026: Per-candidate catch and NO_ETA lines moved again (`search.rs`, `unify.rs`); the ticket should name the symbols, not line numbers. Overlaps SW-1821 (already noted by the audit) and SW-1901: do as one lane.\n\nTriage (D3799, 2026-11-29): Panic hygiene: panic between set and reset leaves eta off for good. Panic rule gives major; hypothetical today. Do as one lane with SW-1821 and SW-1901. Size M. Evidence: search.rs per-candidate catch_unwind and unify.rs NO_ETA set/reset still unguarded (audit 22 Nov)\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Command: `none` Saw: not run Note: LSP panic/session behaviour; needs the language server.\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Command: `none` Saw: not run Note: Needs an injected panic (in-process fault test, a cargo test build); not reachable through the stdio protocol",
+      "body": "From docs/proposals/lsp-failure-policy.md. Stage 2. D2701, D2743. Absorbs the rest of SW-1821, tactics review F3, driver review L7. 45 min.\n\nFrom docs/reviews/record-eta-as-merged.md: the NO_ETA panic leak is also SW-1901; do them as one.\n\nAudit note (22 Nov): Audit 22 Nov: line numbers moved: the per-candidate catch_unwind is now crates/elab/src/search.rs:1512, NO_ETA is set/reset at crates/elab/src/unify.rs:2707-2709 (static at :2280), still without a guard.\n\nBacklog grooming 27 Nov 2026: Per-candidate catch and NO_ETA lines moved again (`search.rs`, `unify.rs`); the ticket should name the symbols, not line numbers. Overlaps SW-1821 (already noted by the audit) and SW-1901: do as one lane.\n\nTriage (D3799, 2026-11-29): Panic hygiene: panic between set and reset leaves eta off for good. Panic rule gives major; hypothetical today. Do as one lane with SW-1821 and SW-1901. Size M. Evidence: search.rs per-candidate catch_unwind and unify.rs NO_ETA set/reset still unguarded (audit 22 Nov)\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Command: `none` Saw: not run Note: LSP panic/session behaviour; needs the language server.\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Command: `none` Saw: not run Note: Needs an injected panic (in-process fault test, a cargo test build); not reachable through the stdio protocol\n\nThe catch around each search candidate stays (the orchestrator's call; D2701 and D2743 in docs/proposals/lsp-failure-policy.md recommended removing it): it has saved the other answers several times, the report counts and warns of it, and the benchmarks fail on one. Three of the guards have no test of their own. Model result (SW-5785, 1979, 9125, 3834, 5161): Opus on Overmind, worked.",
       "created": "2026-11-07",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "f80e5022df"
+      ]
     },
     {
       "id": 1981,
@@ -19375,7 +19377,7 @@
     {
       "id": 3834,
       "title": "[Sonnet] Reference evaluator plain mode builds number literals as Succ^n with no size guard: any definition with large literals (Float.Model's pow2 1074) exhausts memory; fail with E-RESOURCE past a size cap instead (SW-3829 finding; it took Matt's Mac out of memory)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -19388,7 +19390,9 @@
       "body": "Triage (D3799, 2026-11-29): Reference plain mode memory exhaustion on big literals. Size M. Evidence: none\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Gigabyte memory exhaustion on large literals; skipped as heavy.\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `read crates/core/src/reference.rs:180-193` Saw: plain mode nat() still builds Succ^n with no size cap Expected: E-RESOURCE past a cap Note: Overmind, at f120a5369. set_plain only called from tests",
       "created": "2026-11-17",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "df49bdfea1"
+      ]
     },
     {
       "id": 3835,
@@ -29995,7 +29999,7 @@
     {
       "id": 5161,
       "title": "Value-deep walks with no cap left from the SW-5127 audit: auto::size, cases::ctor_vars, closing::smaller_vars, omega Quoter::quote, ring::read_nat, pretty elide_agreeing size/go and list_pieces, check prop_mark; loop or guard each, with a probe through if h:, cases and the lemma search",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -30003,10 +30007,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "SW-5127 follow-up, 29 Nov 2026; probes and classification on SW-5127's note.",
+      "body": "SW-5127 follow-up, 29 Nov 2026; probes and classification on SW-5127's note.\n\nLeft: size, go and list_pieces in pretty.rs and prop_mark in check.rs, all in the kernel crate.",
       "created": "2026-11-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "331a261933"
+      ]
     },
     {
       "id": 5162,
@@ -40900,7 +40906,7 @@
     {
       "id": 5785,
       "title": "LSP: a panic in Checker::library is charged to the whole session (library_due stays set, so all 15 restarts are spent and checking stops for every project); quarantine it like a project",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [],
@@ -40908,7 +40914,9 @@
       "body": "From SW-5749 review (docs/reviews/SW-5749-review.md). Sonnet/Fable, 30 min.",
       "created": "2026-12-03",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "2baadea90d"
+      ]
     },
     {
       "id": 5786,
@@ -74596,7 +74604,8 @@
       "created": "2026-12-23",
       "updated": "2026-12-29",
       "commits": [
-        "e0739c3ae9"
+        "e0739c3ae9",
+        "a9c81fac7f"
       ]
     },
     {
@@ -98399,7 +98408,7 @@
     {
       "id": 9125,
       "title": "Our tests leave stitchwort-run-N and stitchwort-keys-N folders behind: about 3,300 of them on Overmind",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98410,7 +98419,9 @@
       "body": "Overmind, 29 Dec 2026. Like SW-9090.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "f1aa34a890"
+      ]
     },
     {
       "id": 9126,
@@ -98644,6 +98655,54 @@
       ],
       "epic": "dev-loop-speed",
       "body": "From docs/agent-feedback/2026-12.md. Each cost a lane 2 to 5 min today.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9140,
+      "title": "Deep walks with no cap in the kernel crate: size, go and list_pieces in pretty.rs (printing), prop_mark in check.rs (needs a kernel review)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Left by SW-5161, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9141,
+      "title": "records.rs reads a resource error from unify as 'no', so a check that ran out goes on as if the types differed",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found from reading by SW-5785's lane at records.rs:1720, 29 Dec 2026. Look for others of the kind.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9142,
+      "title": "About 50 test files still call temp_dir() directly instead of TempFolder",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Left by SW-9125, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
