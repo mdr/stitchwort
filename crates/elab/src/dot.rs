@@ -3549,6 +3549,35 @@ pub(crate) fn finishes(cx: &Ctx, call: &Expr, after: &[Arg]) -> Result<bool> {
     Ok(crate::named::goes_past_the_end(cx, &sig, &args))
 }
 
+/// Whether the method call `recv.field args`, with a value piped into it,
+/// names a parameter with a default, so that it can't be `recv.field`, its
+/// defaults filled, given the rest.
+pub(crate) fn says_of_a_default(
+    cx: &Ctx,
+    recv: &Expr,
+    field: &AstName,
+    args: &[Arg],
+) -> Result<bool> {
+    if helper(cx, recv, field).is_some() {
+        return Ok(false);
+    }
+    let Some(f) = target(cx, recv, field)? else {
+        return Ok(false);
+    };
+    let Some(defaults) = crate::defaults::of_head(cx, &Term::Def(f)) else {
+        return Ok(false);
+    };
+    let sig = crate::named::signature(cx, cx.g().def(f).ty_value())?.with_defaults(defaults);
+    // A name that the function's result has too is that one's.
+    Ok(args.iter().any(|arg| match arg {
+        Arg::NamedExplicit(name, _) => {
+            let mut called = sig.params.iter().filter(|p| *p.name == *name.text);
+            called.next().is_some_and(|p| p.default) && called.next().is_none()
+        }
+        _ => false,
+    }))
+}
+
 /// The function `recv.field` calls, as [`target`] finds it, and the
 /// receiver's place among its explicit parameters (`None` for a local
 /// definition named from outside, whose receiver isn't an argument): for
