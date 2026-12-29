@@ -73,6 +73,11 @@
 //! more. So it is with a callback handed such an array (`List.map`,
 //! [`Summary::gives`]).
 //!
+//! **Operations.** A function given to an ability's operation
+//! (`State.modify f`) is called by the handler, on a value it holds, which
+//! isn't seen here: a copy, charged and quiet, unless this definition read a
+//! value from the same ability and still holds it ([`An::operation_kept`]).
+//!
 //! **Items.** An array is judged apart from its items ([`Step::Items`]): a
 //! new array is unshared whatever was put in it, so changing it is in place,
 //! but an array read out of it is shared with any other use of what was put
@@ -142,7 +147,8 @@ pub enum Reason {
     /// known to hand it over at its last use.
     UnknownCallback,
     /// A copy: a parameter of a function stored in a record (a record of
-    /// functions, such as `Graph.Costs`), or of a named definition used as a
+    /// functions, such as `Graph.Costs`), of one given to an ability's
+    /// operation (`State.modify f`), or of a named definition used as a
     /// value where nothing says how it is called. Whether it is shared depends on
     /// how the record's users call the field, which the analysis doesn't
     /// see, so `f.time` charges a copy but nothing warns (consume-once.md
@@ -1382,6 +1388,7 @@ impl Elaborator {
             hands: start.hands,
             parts: Vec::new(),
             gives: start.gives,
+            operation_values: Vec::new(),
             verdicts: Vec::new(),
             told: Vec::new(),
         };
@@ -1603,6 +1610,9 @@ struct Occ {
     /// lifted `match` is given what it captures: the callee and the
     /// parameter, where the use it stands for is ([`An::place_of`]).
     stands_for: Option<(DefId, usize)>,
+    /// How many closures it is inside: lambdas, but not the rest of a
+    /// computation after a bind ([`An::bind_parts`]), which runs once.
+    closures: usize,
 }
 
 /// The most terms one [`An::surely_read`] looks at.
@@ -1647,6 +1657,12 @@ struct Leaf {
     lit_step: Option<Step>,
     /// Set for one argument of a call: [`Occ::stands_for`].
     stands_for: Option<(DefId, usize)>,
+    /// The closures around the term being ordered: [`Occ::closures`].
+    closures: usize,
+    /// The same inside each lambda, by its node, and each bind's rest.
+    closures_in: HashMap<usize, usize>,
+    /// The lambda (its node) that is the rest of the bind being ordered.
+    rest: Option<usize>,
     /// Variables passed bare to a call (its node) as a parameter the
     /// callee never reads. A record passed so isn't passed at run time,
     /// but the caller holds it, and the arrays in it, through the call.
@@ -1692,8 +1708,21 @@ struct An<'a> {
     hands: Hands,
     parts: Vec<usize>,
     gives: Gives,
+    /// The variables bound to what an operation answered, met so far.
+    operation_values: Vec<OperationValue>,
     verdicts: Vec<Verdict>,
     told: Vec<Verdict>,
+}
+
+/// A variable bound to an operation's answer, `let cells := State.get ()`,
+/// where that may hold an array.
+struct OperationValue {
+    key: Key,
+    /// How many closures it is bound inside ([`Occ::closures`]).
+    closures: usize,
+    /// The ability's data type of operations.
+    ability: DataId,
+    ty: Rc<Term>,
 }
 
 fn ptr(t: &Term) -> usize {
@@ -2320,6 +2349,7 @@ impl An<'_> {
                         fields: lf.proj.iter().rev().copied().collect(),
                         alias: lf.let_alias.take(),
                         stands_for: lf.stands_for.take(),
+                        closures: lf.closures,
                     });
                 }
                 lf.field_holder = None;
@@ -2349,6 +2379,7 @@ impl An<'_> {
                 };
                 match (glue, head) {
                     (Some(Glue::Let(comp, x, body)), _) => {
+                        lf.closures_in.insert(ptr(x), lf.closures);
                         self.order(comp, lam, Kind::Plain, span, keys, lf);
                         keys.push(((ptr(x), 0), lam));
                         self.order(body, lam, Kind::Plain, span, keys, lf);
@@ -2368,6 +2399,7 @@ impl An<'_> {
                             let full = args.len() >= def.arity();
                             let borrow = self.e.reading_native(*id).filter(|_| full);
                             let change = self.e.consuming_native(*id).filter(|_| full);
+                            let rest = self.bind_parts(t).map(|(_, next, _)| ptr(next));
                             for (k, (a, _)) in args.iter().enumerate() {
                                 // A variable, or a field of one, for a
                                 // parameter the callee's run body never
@@ -2405,6 +2437,7 @@ impl An<'_> {
                                 if matches!(&***a, Term::Var(_)) {
                                     lf.stands_for = Some((*id, k));
                                 }
+                                lf.rest = rest.filter(|_| k + 1 == args.len());
                                 if args.len() == def.arity() {
                                     match peel(a) {
                                         Term::Var(_) => lf.arg_call = Some((ptr(t), *id, k)),
@@ -2458,7 +2491,13 @@ impl An<'_> {
                 for j in 0..n {
                     keys.push(((ptr(t), j), lam + 1));
                 }
+                let around = lf.closures;
+                if lf.rest.take() != Some(ptr(t)) {
+                    lf.closures += 1;
+                }
+                lf.closures_in.insert(ptr(t), lf.closures);
                 self.order(body, lam + 1, Kind::Plain, span, keys, lf);
+                lf.closures = around;
                 keys.truncate(keys.len() - n);
             }
             Term::Let(_, _, v, b, _, mark) => {
@@ -2530,6 +2569,7 @@ impl An<'_> {
                         fields: Vec::new(),
                         alias: None,
                         stands_for: None,
+                        closures: lf.closures,
                     });
                 }
                 lf.last += 1;
@@ -2562,6 +2602,7 @@ impl An<'_> {
                         fields: Vec::new(),
                         alias: None,
                         stands_for: None,
+                        closures: lf.closures,
                     });
                 }
                 lf.last += 1;
@@ -2655,6 +2696,7 @@ impl An<'_> {
             Term::Def(id) => self.function_value(*id, span),
             Term::App(..) => match self.glue(t) {
                 Some(Glue::Let(comp, x, body)) => {
+                    self.note_operation(t, lf);
                     self.visit(comp, env, lam, span, false, lf);
                     let own = match self.judge(comp, &[], self.end(comp, lf), env, lf) {
                         Ok(roots) => Own::Roots(roots),
@@ -2680,7 +2722,10 @@ impl An<'_> {
                             env.pop();
                         }
                     }
-                    None => self.visit_app(t, env, lam, span, lf),
+                    None => {
+                        self.note_operation(t, lf);
+                        self.visit_app(t, env, lam, span, lf);
+                    }
                 },
             },
             // A lambda that isn't a known callee's callback.
@@ -2692,7 +2737,9 @@ impl An<'_> {
                     if erased.get(k).copied().unwrap_or(false) {
                         continue;
                     }
-                    if fields && matches!(peel(a), Term::Lam(..)) {
+                    if self.ability(*d) && matches!(peel(a), Term::Lam(..)) {
+                        self.visit_operand(a, *d, env, lam, span, lf);
+                    } else if fields && matches!(peel(a), Term::Lam(..)) {
                         self.visit_lambda(a, Reason::FieldFunction, env, lam, span, lf);
                     } else {
                         self.visit(a, env, lam, span, false, lf);
@@ -2891,7 +2938,10 @@ impl An<'_> {
         let own = if mark.is_proof() {
             Own::No(Reason::NotOwned)
         } else {
-            self.visit(v, env, lam, spans.0, false, lf);
+            match self.operand_of(v, b) {
+                Some(ability) => self.visit_operand(v, ability, env, lam, spans.0, lf),
+                None => self.visit(v, env, lam, spans.0, false, lf),
+            }
             match self.projection_of_var(v, env) {
                 Some(own) => own,
                 None => match self.judge(v, &[], self.end(v, lf), env, lf) {
@@ -2924,6 +2974,172 @@ impl An<'_> {
         bind(env, lam + 1, (ptr(lambda_node(t)), 0), owns);
         self.visit(body, env, lam + 1, innermost_span(t, span), false, lf);
         env.truncate(env.len() - n);
+    }
+
+    /// Whether `d` is an ability's operations (`State.modify f` is a
+    /// constructor of one).
+    fn ability(&self, d: DataId) -> bool {
+        self.e.tables.abilities.iter().any(|a| a.op_data == d)
+    }
+
+    /// The ability whose operation the lambda `v`, bound to a variable in `b`,
+    /// is given to, if that is all it is used for: `State.modify f` is
+    /// `(arg => … State.modify arg …) f`.
+    fn operand_of(&self, v: &Term, b: &Term) -> Option<DataId> {
+        if !matches!(peel(v), Term::Lam(..)) {
+            return None;
+        }
+        let (mut uses, mut given, mut ability) = (0, 0, None);
+        for (t, binders) in b.subterms() {
+            match t {
+                Term::Var(ix) if *ix == binders => uses += 1,
+                Term::Ctor(d, _, args) if self.ability(*d) => {
+                    let here = (args.iter())
+                        .filter(|a| matches!(peel(a), Term::Var(ix) if *ix == binders))
+                        .count();
+                    if here > 0 {
+                        given += here;
+                        ability = Some(*d);
+                    }
+                }
+                _ => {}
+            }
+        }
+        ability.filter(|_| uses == given)
+    }
+
+    /// The lambda `t` given to an operation of `ability`: the handler calls it
+    /// on a value of its own, so what it changes is charged a copy, and
+    /// warned of only where this definition holds a value the ability gave it.
+    fn visit_operand(
+        &mut self,
+        t: &Term,
+        ability: DataId,
+        env: &mut Vec<Slot>,
+        lam: usize,
+        span: Option<Span>,
+        lf: &Leaf,
+    ) {
+        let Some((n, body)) = lambdas(t) else { return };
+        let kept = self.operation_kept(ability, self.end(t, lf), lf);
+        let owns = (0..n)
+            .map(|_| match kept {
+                Some((reason, at)) => Own::Fails(reason, at),
+                None => Own::No(Reason::FieldFunction),
+            })
+            .collect();
+        bind(env, lam + 1, (ptr(lambda_node(t)), 0), owns);
+        self.visit(body, env, lam + 1, innermost_span(t, span), false, lf);
+        env.truncate(env.len() - n);
+    }
+
+    /// The parts of the bind `t` (`Effect.bind comp (x => rest)`, or one of
+    /// its kinds): the computation, the lambda of the rest, and the type of
+    /// what the computation answers.
+    fn bind_parts<'t>(&self, t: &'t Term) -> Option<(&'t Term, &'t Term, &'t Rc<Term>)> {
+        use stitchwort_core::env::RowGlue;
+        let (head, args) = crate::time::spine(t);
+        let Term::Def(id) = head else { return None };
+        let env = &self.e.kernel.env;
+        if !(env.is_effect_plumbing(*id) || matches!(env.row_glue(*id), Some(RowGlue::Bind))) {
+            return None;
+        }
+        let [.., (comp, _), (next, _)] = &args[..] else {
+            return None;
+        };
+        let next = peel(next);
+        if !matches!(next, Term::Lam(..)) {
+            return None;
+        }
+        // `next: a → …`: which argument `a` is.
+        let last = args.len() - 1;
+        let mut ty = env.def(*id).ty().strip_loc();
+        for _ in 0..last {
+            let Term::Pi(_, _, _, cod, _) = ty else {
+                return None;
+            };
+            ty = cod.strip_loc();
+        }
+        let Term::Pi(_, _, dom, _, _) = ty else {
+            return None;
+        };
+        let Term::Pi(_, _, answer, _, _) = dom.strip_loc() else {
+            return None;
+        };
+        let Term::Var(ix) = answer.strip_loc() else {
+            return None;
+        };
+        Some((comp, next, args.get(last.checked_sub(ix + 1)?)?.0))
+    }
+
+    /// Notes the variable that `t` binds to what an operation answered, if
+    /// `t` is a bind of one and the answer may hold an array.
+    fn note_operation(&mut self, t: &Term, lf: &Leaf) {
+        let Some((comp, next, ty)) = self.bind_parts(t) else {
+            return;
+        };
+        let ability = comp.subterms().find_map(|(t, _)| match t {
+            Term::Ctor(d, ..) if self.ability(*d) => Some(*d),
+            _ => None,
+        });
+        if let (Some(ability), Some(&closures)) = (ability, lf.closures_in.get(&ptr(next)))
+            && !self.e.holds_nothing(ty, &[])
+        {
+            self.operation_values.push(OperationValue {
+                key: (ptr(next), 0),
+                closures,
+                ability,
+                ty: ty.clone(),
+            });
+        }
+    }
+
+    /// Whether a value that an operation of `ability` answered is still held
+    /// after `cut`, so that the handler's next change of it copies: the use
+    /// that holds it.
+    fn operation_kept(
+        &self,
+        ability: DataId,
+        cut: usize,
+        lf: &Leaf,
+    ) -> Option<(Reason, Option<Span>)> {
+        for value in self
+            .operation_values
+            .iter()
+            .filter(|v| v.ability == ability)
+        {
+            for o in lf.occs.iter().filter(|o| o.key == value.key) {
+                if o.fields
+                    .first()
+                    .is_some_and(|j| self.field_holds_nothing(&value.ty, *j))
+                {
+                    continue;
+                }
+                if o.closures > value.closures {
+                    return Some((Reason::Captured, self.place_of(o, &[])));
+                }
+                let used = match o.kind {
+                    Kind::Read(call) => lf.end.get(&call).copied().unwrap_or(usize::MAX),
+                    _ => o.idx,
+                };
+                if used >= cut || matches!(o.kind, Kind::Plain | Kind::Field(_)) {
+                    return Some((Reason::UsedLater, self.place_of(o, &[])));
+                }
+            }
+        }
+        None
+    }
+
+    /// Whether field `j` of a record of type `ty` is of a type that holds no
+    /// array. One naming a parameter of the type may hold one.
+    fn field_holds_nothing(&self, ty: &Term, j: usize) -> bool {
+        let g = self.kernel();
+        let Term::Data(d, _) = ty.strip_loc() else {
+            return false;
+        };
+        record(g, *d)
+            && (g.env.data(*d).ctors()[0].fields.get(j))
+                .is_some_and(|(_, field)| self.e.holds_nothing(field, &[]))
     }
 
     fn visit_app(
@@ -3842,9 +4058,9 @@ impl An<'_> {
                 let roots = match owned {
                     // A later use is the more direct reason: even a callback
                     // that never keeps the array would copy here.
-                    Err((Reason::UnknownCallback, None)) => {
+                    Err((reason @ (Reason::UnknownCallback | Reason::FieldFunction), None)) => {
                         self.last_use(env[level].key, env[level].lam, ptr(t), path, cut, lf)?;
-                        return Err((Reason::UnknownCallback, None));
+                        return Err((reason, None));
                     }
                     roots => roots?,
                 };

@@ -1,0 +1,7 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.mark d5352e10905bcc154c079c4f238173a89049843fa2e9334f0e894d612b3003a9
+Main.markAll 0b1db7ae16066fd4a2723e1addbe66bad7c3877585d0658b0d748b2613054227
+Main.markNext 6852b5c7487308d17b8fb32a61b6428316d51cfbe723bb9a78e6928f4b4483de
