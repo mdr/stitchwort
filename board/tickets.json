@@ -1,5 +1,5 @@
 {
-  "next": 9166,
+  "next": 9170,
   "tickets": [
     {
       "id": 47,
@@ -74533,7 +74533,7 @@
     {
       "id": 7786,
       "title": "ability Std where … gives E-STD-NAMESPACE with a note that shows an internal name (%res); a field of a type named Std is refused at the field",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -74543,7 +74543,9 @@
       "body": "",
       "created": "2026-12-23",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "8c788355f3"
+      ]
     },
     {
       "id": 7787,
@@ -77833,7 +77835,7 @@
     {
       "id": 7984,
       "title": "A record update that waits for its type misses the fact of the if around it, and can't change a type parameter",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -77841,10 +77843,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Review of SW-7945, F2 and F3: if k == 0 then () else State.put { p | n = k, ok = arithmetic } fails when p is unannotated and checks when annotated. Say in docs/syntax.md, or mend.",
+      "body": "Review of SW-7945, F2 and F3: if k == 0 then () else State.put { p | n = k, ok = arithmetic } fails when p is unannotated and checks when annotated. Say in docs/syntax.md, or mend.\n\nSecond half left: a waiting update can't change a type parameter; docs/syntax.md says to write the base's type.",
       "created": "2026-12-24",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "2320a8d2f5"
+      ]
     },
     {
       "id": 7985,
@@ -82020,7 +82024,7 @@
     {
       "id": 8224,
       "title": "A record update ({ table | shape = … }) doesn't look for a proof field left out, though a full literal does; json.text with json.digits on one field: the second is silently ignored (from reading)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -82031,7 +82035,9 @@
       "body": "From SW-8208 and SW-8118.",
       "created": "2026-12-24",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "8c1c823c2b"
+      ]
     },
     {
       "id": 8225,
@@ -84841,7 +84847,7 @@
     {
       "id": 8384,
       "title": "A local def beside a match with a _ argument can give E-DUPLICATE, 'is the name of a local definition and of a declaration'",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -84852,7 +84858,9 @@
       "body": "Older than SW-8364, found by its review: programs 42, 43 and 45 on lane/SW-8363-review.",
       "created": "2026-12-25",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "347bad8ca7"
+      ]
     },
     {
       "id": 8385,
@@ -85959,7 +85967,7 @@
     {
       "id": 8447,
       "title": "A namespace that needs a library file that doesn't parse shows only the library's error, not its own other mistakes",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -85970,7 +85978,9 @@
       "body": "From SW-8432.",
       "created": "2026-12-25",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "aa76b1ab2b"
+      ]
     },
     {
       "id": 8448,
@@ -86630,7 +86640,7 @@
     {
       "id": 8483,
       "title": "call_param_types counts a parameter with a default as taking the first argument, so an argument may be judged run or passed by the wrong parameter",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -86641,7 +86651,9 @@
       "body": "From SW-8442; not reproduced. The error path was fixed (call_param_types_at); this one could change what is accepted, so reproduce first.",
       "created": "2026-12-25",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "aaa66c39c8"
+      ]
     },
     {
       "id": 8484,
@@ -95602,7 +95614,7 @@
     {
       "id": 8962,
       "title": "A sealed computation in a match's expression is refused: let a := match keep n byComputing with …, where keep wants [7].toBag.take 7 = Bag.empty, is E-MATCH-MOTIVE",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95613,7 +95625,9 @@
       "body": "Found by SW-7329, 28 Dec; the same before it. def keep (n: Nat) (h: [7].toBag.take 7 = (Bag.empty: Bag Nat)): Nat := n; let a := match keep n byComputing with | 0 => 1 | Succ j => j.",
       "created": "2026-12-28",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "8426a43e7b"
+      ]
     },
     {
       "id": 8963,
@@ -98825,7 +98839,7 @@
     {
       "id": 9143,
       "title": "Staged calls, what is left: ((.with (n => small n)) box) 3, and sections or lambdas called in place inside a thunk, Fail.toResult (() => (.checked) box 4), where box.checked 4 is accepted",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98833,10 +98847,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Left by SW-9136, 29 Dec 2026: performs_nothing in effects.rs tries the section plainly before its row is known. 30 to 45 min estimated. The second not retried on the new compiler. STITCHWORT_SHADOW_MEMO=1 finds a stale answer of the memo at once.\n\nLane lane/SW-9143 (W/SW-8665, Opus) with SW-8224, 7984, 8962, 9153, 9157, 8384, 8483, 8447, 7786; started 20:34 on 29 Dec 2026, expected 90 min.",
+      "body": "Left by SW-9136, 29 Dec 2026: performs_nothing in effects.rs tries the section plainly before its row is known. 30 to 45 min estimated. The second not retried on the new compiler. STITCHWORT_SHADOW_MEMO=1 finds a stale answer of the memo at once.\n\nLane lane/SW-9143 (W/SW-8665, Opus) with SW-8224, 7984, 8962, 9153, 9157, 8384, 8483, 8447, 7786; started 20:34 on 29 Dec 2026, expected 90 min.\n\nModel result (the lane's ten tickets): Opus, worked, 63 min (est. 90).",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "50d20695f7"
+      ]
     },
     {
       "id": 9144,
@@ -98997,7 +99013,7 @@
     {
       "id": 9153,
       "title": "step n …, with its statement to be read off an implication, isn't solved, in a tuple or out of one; Some (_ + 1) with nothing known of its type is E-TYPE-MISMATCH",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99005,10 +99021,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-7816's lane, 29 Dec 2026.",
+      "body": "Found by SW-7816's lane, 29 Dec 2026.\n\nLeft: step n arithmetic (k before => arithmetic), with no lambda, is still E-ARITHMETIC on _p (Succ k). Some (_ + 1) stays refused (D1196), with a note.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "25b9070220"
+      ]
     },
     {
       "id": 9154,
@@ -99066,7 +99084,7 @@
     {
       "id": 9157,
       "title": "let c: Thunk := one 3 says 'expected Thunk, but this has type Nat', while a computed call there passes unrun",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99077,7 +99095,9 @@
       "body": "Found by SW-9152's lane, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "9f60cf6056"
+      ]
     },
     {
       "id": 9158,
@@ -99203,6 +99223,70 @@
       ],
       "epic": "dev-loop-speed",
       "body": "Cost Overmind's lane about an hour on 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9166,
+      "title": "runs (comp 3), with a default before the computation parameter, runs comp 3 instead of passing it, while comp 3 |> runs passes it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-8483, 29 Dec 2026: the default is counted as taking the argument. Mending it changes the term of programs that check today; a plain bug (D4261).",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9167,
+      "title": "Two marks for a number's JSON form on one field, @[json.text, json.digits]: the first wins silently",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "Confirmed by SW-8224's lane, 29 Dec 2026. docs/syntax.md doesn't say that they exclude each other.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9168,
+      "title": "The list of what can't be checked until an error is fixed names the library's own declarations in a one-file check",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-8447, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9169,
+      "title": "dev: stage chosen hunks of one file for a commit, for lanes that batch tickets in one build",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Asked for by two lanes on 29 Dec 2026 (SW-8955: 8 min, SW-9143: 5 min). git apply --cached --unidiff-zero put hunks in the wrong place.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
