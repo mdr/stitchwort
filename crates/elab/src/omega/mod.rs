@@ -206,6 +206,7 @@ pub(crate) const LIBRARY: &[&str] = &[
     "Std.Int.modNonneg",
     "Std.Int.modLtAbs",
     "Std.Int.natAbsDichotomy",
+    "Std.Int.toNatCases",
 ];
 
 pub(crate) static LIBRARY_NAMES: LazyLock<Vec<ast::Name>> = LazyLock::new(|| {

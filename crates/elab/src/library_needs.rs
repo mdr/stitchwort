@@ -89,6 +89,8 @@ const FOR_PROOFS: &[&str] = &[
     "Std.Int.rangeFrom",
     "Std.Int.subNatNat",
     "Std.Int.subNatNatFrom",
+    "Std.Int.toNat",
+    "Std.Int.toNatCases",
     "Std.List.Any",
     "Std.List.Mem",
     "Std.List.memRangeBounds",

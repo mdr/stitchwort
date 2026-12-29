@@ -1,5 +1,5 @@
 //! What further tries of `arithmetic` as written know: of products of two
-//! unknowns, and of the arms of a long `match`.
+//! unknowns, of `Int.toNat`, and of the arms of a long `match`.
 //!
 //! **What `x % y` is for a `y` that isn't a number** (SW-8015).
 //!
@@ -11,6 +11,9 @@
 //! **Multiples of one product** (SW-9129). `q * (256 * p)` and `q * p` are two
 //! atoms. The laws of multiplication say that the first is `256 * (q * p)`
 //! ([`scaled_facts`]), a number of times what may be an atom already.
+//!
+//! **What `x.toNat` is** for an `Int` (SW-8172): `x`, or 0 where `x` is negative,
+//! by `Int.toNatCases x` ([`size_cases`]).
 //!
 //! **What more than 64 arms above rule out** (SW-7885,
 //! [`search::Limits::long_settling`]).
@@ -42,6 +45,8 @@ pub(super) struct Met {
     pub(super) quotient: bool,
     /// One with a number in a factor, `x * (k * y)`.
     pub(super) number: bool,
+    /// An `Int.toNat x`.
+    pub(super) to_nat: bool,
     /// A catch-all arm below more arms than the search had steps for.
     pub(super) long_match: bool,
 }
@@ -85,7 +90,8 @@ fn with_divisor<'v>(cx: &Ctx, x: &'v Value, y: &'v Value) -> Option<(&'v Value, 
     }
 }
 
-/// Notes in `lib` what the products of `quoter`, whose search failed, are.
+/// Notes in `lib` what the products of `quoter`, whose search failed, are, and
+/// whether it had an `Int.toNat x`.
 /// Computes nothing, since every failed search asks.
 pub(super) fn note_products(cx: &Ctx, lib: &Lib, quoter: &Quoter) {
     let mut met = lib.met.get();
@@ -93,6 +99,7 @@ pub(super) fn note_products(cx: &Ctx, lib: &Lib, quoter: &Quoter) {
         met.quotient |= !int && with_divisor(cx, x, y).is_some();
         met.number |= has_number(lib, x, *int) || has_number(lib, y, *int);
     }
+    met.to_nat |= (quoter.atoms.iter()).any(|atom| call_args(&atom.value, lib.to_nat).is_some());
     lib.met.set(met);
 }
 

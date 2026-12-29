@@ -2,11 +2,6 @@
 -- `arithmetic` and `auto` read a membership `x ∈ a ..< b` with these, so a
 -- program that writes a range and uses either loads this file.
 
---| `z.toNat` is `z` when `z` isn't negative, and 0 when it is.
-theorem Int.toNatCases ∀ (z: Int): (Nat.toInt (Int.toNat z) = z) ∨ ((z < 0) ∧ (Int.toNat z = 0)) := match z with
-  | OfNat k => Inl byComputing
-  | NegSucc k => Inr (Both byComputing byComputing)
-
 --| The run `Int.rangeFrom c s` holds the integers from `s` up to, not
 --| including, `s + c`.
 theorem Int.memRangeFrom ∀ (x: Int) (c: Nat) (s: Int) (h: x ∈ Int.rangeFrom c s): s ≤ x < s + c.toInt := match c, h with

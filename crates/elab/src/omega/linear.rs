@@ -160,25 +160,26 @@ pub(super) fn assuming(
     ))
 }
 
-/// `Int.natAbsDichotomy t` for each `t` in `sizes` (the arguments of the
-/// atoms `Int.natAbs t` that quoting found), as facts given by term, leaving
-/// out those already in `extra`. Its type is
+/// For each atom in `sizes`, by the law that says what it is and its
+/// argument, that law as a fact given by term, leaving out those already in
+/// `extra`: `Int.natAbsDichotomy t` for the atom `Int.natAbs t`, and
+/// `Int.toNatCases t` for `Int.toNat t`. The first's type is
 /// `(0 ≤ t ∧ (Int.natAbs t).toInt = t) ∨ (t < 0 ∧ (Int.natAbs t).toInt = 0 - t)`,
 /// proved in std by cases on `t` (`OfNat n`: both sides are `byComputing`; `NegSucc
 /// n`: likewise), so the kernel checks the fact like any lemma application.
-pub(super) fn nat_abs_dichotomies(
+pub(super) fn size_cases(
     cx: &mut Ctx,
     lib: &Lib,
     extra: &[Extra],
-    sizes: &[Value],
+    sizes: &[(DefId, Value)],
 ) -> Result<Vec<Extra>> {
     let mut known = Vec::new();
     for e in extra {
         known.push(cx.quote_or_written(&e.ty)?);
     }
     let mut made = Vec::new();
-    for t in sizes {
-        let (term, ty) = lemma(cx, lib.nat_abs_dichotomy, &[both(cx, t)?])?;
+    for (law, t) in sizes {
+        let (term, ty) = lemma(cx, *law, &[both(cx, t)?])?;
         let quoted = cx.quote_or_written(&ty)?;
         if known.iter().any(|k| crate::matching::same(k, &quoted)) {
             continue;
@@ -193,7 +194,10 @@ pub(super) fn nat_abs_dichotomies(
         made.push(Extra {
             term,
             ty,
-            name: format!("`Int.natAbsDichotomy {argument}`"),
+            name: match *law == lib.to_nat_cases {
+                true => format!("`Int.toNatCases {argument}`"),
+                false => format!("`Int.natAbsDichotomy {argument}`"),
+            },
             written: None,
         });
     }
@@ -201,8 +205,9 @@ pub(super) fn nat_abs_dichotomies(
 }
 
 /// Proves a linear goal (or `Void`) from the facts `reader` read. `sizes`
-/// gets the argument `t` of each atom `Int.natAbs t`, for
-/// [`nat_abs_dichotomies`] should this fail.
+/// gets the law and the argument `t` of each atom `Int.natAbs t`, and in a
+/// further try ([`knowing_products`]) of each `Int.toNat t`, for [`size_cases`]
+/// should this fail.
 pub(super) fn linear_once(
     cx: &mut Ctx,
     lib: &Lib,
@@ -210,7 +215,7 @@ pub(super) fn linear_once(
     expected: &Value,
     span: Span,
     reader: Reader,
-    sizes: &mut Vec<Value>,
+    sizes: &mut Vec<(DefId, Value)>,
 ) -> Result<Term> {
     let mut quoter = Quoter::default();
     let unknown = |what: &str| {
@@ -302,7 +307,11 @@ pub(super) fn linear_once(
     }
     for atom in &quoter.atoms {
         if let Some([t]) = call_args(&atom.value, lib.nat_abs).as_deref() {
-            sizes.push(t.clone());
+            sizes.push((lib.nat_abs_dichotomy, t.clone()));
+        } else if lib.products.get() != Products::Atoms
+            && let Some([t]) = call_args(&atom.value, lib.to_nat).as_deref()
+        {
+            sizes.push((lib.to_nat_cases, t.clone()));
         }
     }
     // What each operation atom is, proved by `byComputing`: the environment holds
