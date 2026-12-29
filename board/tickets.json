@@ -1,5 +1,5 @@
 {
-  "next": 9069,
+  "next": 9071,
   "tickets": [
     {
       "id": 47,
@@ -97225,7 +97225,7 @@
     {
       "id": 9065,
       "title": "L-COMPOSE: quiet where the inner function is itself partly applied to a variable, as day.map (dated.onDay at)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -97282,6 +97282,38 @@
       ],
       "epic": "std-library",
       "body": "Left by SW-9044, 29 Dec 2026: the fix changes two public statements in Json/RoundTrip.sw.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9069,
+      "title": "Driver tests leave their temporary caches behind: statements_first_a_false_promise_never_reaches... left about 100 folders of 115 MB, 12 GB a run",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "Found by Overmind, 29 Dec 2026: its disk was down to 1.4 GB. crates/driver/tests/projects/parallel.rs (library_cache, temp_dir) and check_cache.rs's temp_dir: a folder should go when its test ends, also when it fails.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9070,
+      "title": "Whereabouts.Hints gets no cache entry: apps/whereabouts checks 4 components again at every check",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Found by Overmind, 29 Dec 2026, the same with builds since 27 Dec. About 0.2 s here, but a namespace without an entry goes unnoticed: find why it isn't kept, and have something say so.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
