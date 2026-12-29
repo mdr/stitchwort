@@ -1622,6 +1622,22 @@ fn the_first_signal_again_leaves_a_clean_stop_its_time() {
     assert!(took.is_some(), "the later signal was lost");
 }
 
+/// `run --profile` prints its report on standard error when a signal ends
+/// it. With the program in the middle of a text there that nobody reads, the
+/// report can't be written, and a second signal ends the run all the same
+/// (SW-9048: nothing but SIGKILL did); without one the run ends in ten
+/// seconds.
+#[cfg(unix)]
+#[test]
+fn a_profiled_run_ends_though_nobody_reads_its_errors() {
+    let source = "import Std (IO, Text)\n\n\
+         def main(): {IO} () :=\n  \
+           IO.printError \"started\"\n  \
+           IO.printError (Text.repeat \"b\" 2000000)\n";
+    let took = time_to_end("profile-unread.sw", source, &["--profile"], &[500, 1000]);
+    assert!(took.is_some(), "still running after a minute");
+}
+
 #[cfg(unix)]
 #[test]
 fn sigterm_keeps_the_output_so_far_native() {

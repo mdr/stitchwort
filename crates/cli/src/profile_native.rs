@@ -21,6 +21,8 @@
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::Instant;
 use stitchwort_core::collections::{HashMap, HashSet};
 
 use serde_json::Value;
@@ -37,6 +39,28 @@ pub enum Outcome {
 
 /// Whether a signal stopped the run.
 static INTERRUPTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Since when [`say`] has been writing the piece it is writing.
+static WRITING_SINCE: Mutex<Option<Instant>> = Mutex::new(None);
+
+fn writing_since() -> MutexGuard<'static, Option<Instant>> {
+    WRITING_SINCE.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Writes `text` to standard error, a piece at a time, so that a slow reader
+/// is told from none: a signal gives up on one that takes no piece
+/// (`on_signal_hand_over`).
+fn say(text: &[u8]) {
+    use std::io::Write;
+    for piece in text.chunks(4096) {
+        *writing_since() = Some(Instant::now());
+        let written = std::io::stderr().write_all(piece);
+        *writing_since() = None;
+        if written.is_err() {
+            return;
+        }
+    }
+}
 
 /// What samply prints on standard error that isn't the program's.
 const SAMPLY_CHATTER: &[&str] = &["All tasks terminated.", "Stopping profile."];
@@ -90,25 +114,24 @@ pub fn run(
     #[cfg(unix)]
     {
         let samply_pid = nix::unistd::Pid::from_raw(child.id() as i32);
-        stitchwort_host::terminal::on_signal(move || {
-            INTERRUPTED.store(true, std::sync::atomic::Ordering::SeqCst);
-            let _ = nix::sys::signal::kill(samply_pid, nix::sys::signal::Signal::SIGINT);
-            loop {
-                std::thread::park();
-            }
-        });
+        stitchwort_host::terminal::on_signal_hand_over(
+            move || {
+                INTERRUPTED.store(true, std::sync::atomic::Ordering::SeqCst);
+                let _ = nix::sys::signal::kill(samply_pid, nix::sys::signal::Signal::SIGINT);
+            },
+            || *writing_since(),
+        );
     }
     let forward = child.stderr.take().map(|from| {
         std::thread::spawn(move || {
-            use std::io::{BufRead, Write};
-            let mut to = std::io::stderr();
-            for line in std::io::BufReader::new(from).split(b'\n') {
-                let Ok(line) = line else { break };
+            use std::io::BufRead;
+            let lines = std::io::BufReader::new(from).split(b'\n');
+            for mut line in lines.map_while(Result::ok) {
                 if SAMPLY_CHATTER.iter().any(|c| line == c.as_bytes()) {
                     continue;
                 }
-                let _ = to.write_all(&line);
-                let _ = to.write_all(b"\n");
+                line.push(b'\n');
+                say(&line);
             }
         })
     });
@@ -133,12 +156,12 @@ pub fn run(
     }
     match summarise(&saved) {
         Ok(profile) => {
-            eprint!("{}", profile.report(top));
+            say(profile.report(top).as_bytes());
             #[cfg(feature = "native")]
             {
                 let image = stitchwort_rt::code::compile(program);
                 let large = stitchwort_native::n1::large_bodies(program, &image, false);
-                eprint!("{}", profile.large_body_note(&large));
+                say(profile.large_body_note(&large).as_bytes());
             }
         }
         Err(e) => eprintln!("error: can't read samply's profile: {e}"),
