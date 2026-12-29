@@ -1317,7 +1317,9 @@ pub(super) fn in_place_lambda(
     args: &[Arg],
 ) -> Result<Option<(Term, Value)>> {
     match untyped_lambda(head).filter(|lambda| lambda.section_name().is_none()) {
-        Some(lambda) => lambda_given_arguments(cx, lambda, args, false),
+        Some(lambda) => {
+            Ok(lambda_given_arguments(cx, lambda, args, false)?.map(|(found, _)| found))
+        }
         None => Ok(None),
     }
 }
@@ -1326,13 +1328,16 @@ pub(super) fn in_place_lambda(
 /// place whose body performs, its arguments run already: `(b => b.opened)
 /// box`, or `(.opened) box`, with `Box.opened: Box → {Fail} Nat`. Only in the last check
 /// ([`crate::last_check`]) are the arguments taken first: what is accepted
-/// without keeps its term. `None` before, and for any other head.
+/// without keeps its term. `None` before, and for any other head. With how many
+/// of `args` were taken: not those after the body where it performs before it
+/// gives the function they go to, as in `(.checked) box 3` with `Box.checked:
+/// Box → {Fail} (Nat → Nat)`.
 #[inline(never)]
 pub(crate) fn performing_lambda(
     cx: &mut Ctx,
     head: &Expr,
     args: &[Arg],
-) -> Result<Option<(Term, Value)>> {
+) -> Result<Option<((Term, Value), usize)>> {
     let Some(lambda) = untyped_lambda(head).filter(|_| !args.is_empty()) else {
         return Ok(None);
     };
@@ -1360,7 +1365,7 @@ fn lambda_given_arguments(
     lambda: &Expr,
     args: &[Arg],
     once: bool,
-) -> Result<Option<(Term, Value)>> {
+) -> Result<Option<((Term, Value), usize)>> {
     let (names, _) = curried_lambda(lambda);
     let mut values = Vec::new();
     // Whether an argument is among them that is only taken in the last check.
@@ -1408,8 +1413,9 @@ fn lambda_given_arguments(
             term = Term::App(Rc::new(term), Rc::new(arg), Icit::Explicit);
         }
         match &args[values.len()..] {
-            [] => Ok((term, ty)),
-            rest => apply_args(cx, (term, ty), rest),
+            [] => Ok(((term, ty), args.len())),
+            _ if once && effects::is_comp_type(cx, &ty)? => Ok(((term, ty), values.len())),
+            rest => Ok((apply_args(cx, (term, ty), rest)?, args.len())),
         }
     };
     if others {
