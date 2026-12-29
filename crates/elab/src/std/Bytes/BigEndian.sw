@@ -89,7 +89,7 @@ theorem Bytes.littleEndianDigitsValue ∀ (digits: List Byte):
 theorem Bytes.littleEndianValueLt ∀ (digits: List Byte): Bytes.littleEndianValue digits < Nat.pow 256 digits.length :=
   match digits with
     | [] => byComputing
-    | [low, ..higher] => arithmetic [Bytes.littleEndianValueLt higher, Nat.powSucc 256 higher.length]
+    | [low, ..higher] => arithmetic [Bytes.littleEndianValueLt higher]
 
 --| Dividing by 256 and then by `p` is dividing by `256 * p`: the two
 --| quotient-and-remainder equations as one.
@@ -121,8 +121,7 @@ theorem Bytes.littleEndianValueDigitsMod ∀ (width n: Nat):
           (Nat.divModEq n 256)
           (Nat.divModEq rest power)
           (Nat.powSucc 256 fewer)
-      let small: rest % power * 256 + n % 256 < Nat.pow 256 (Succ fewer) :=
-        arithmetic [Nat.modLt n 256, Nat.powSucc 256 fewer]
+      let small: rest % power * 256 + n % 256 < Nat.pow 256 (Succ fewer) := arithmetic [Nat.modLt n 256]
       calc Bytes.littleEndianValue (Bytes.littleEndianDigits fewer rest) * 256 + n % 256
         _ = rest % power * 256 + n % 256 := rewrite Bytes.littleEndianValueDigitsMod fewer rest
         _ = n % Nat.pow 256 (Succ fewer) :=

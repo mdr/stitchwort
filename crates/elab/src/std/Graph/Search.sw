@@ -172,7 +172,7 @@ theorem Graph.boundWeaken ∀ [auto ord: Ord v] (settled: Map v Nat) (cost more:
     (bound: Graph.Bound settled cost vertex)
     (le: cost ≤ more):
     Graph.Bound settled more vertex :=
-  Exists.elim bound (found both => Witness found (Both both.left (arithmetic [both.right])))
+  Exists.elim bound (found both => Witness found (Both both.left (arithmetic)))
 
 --| What a search returns, for a `reach` that holds at the sources and along every edge.
 --| Each settled vertex is reached for its cost, each source is settled for no
@@ -201,7 +201,7 @@ theorem Graph.boundAlong ∀ [auto ord: Ord v] (graph: Graph v) (result: Map v N
     let along :=
       Graph.boundAlong graph result closed next
         (cost + weight)
-        (Graph.boundWeaken result (found + weight) (cost + weight) next stepped (arithmetic [both.right]))
+        (Graph.boundWeaken result (found + weight) (cost + weight) next stepped (arithmetic))
         rest
         finish
         later
@@ -619,7 +619,7 @@ theorem Graph.boundByWeaken ∀ (get: v → Option Nat) (cost more: Nat) (vertex
     (bound: Graph.BoundBy get cost vertex)
     (le: cost ≤ more):
     Graph.BoundBy get more vertex :=
-  Exists.elim bound (found both => Witness found (Both both.left (arithmetic [both.right])))
+  Exists.elim bound (found both => Witness found (Both both.left (arithmetic)))
 
 --| `Graph.SearchResult` for a result read by `get`, as the search over any
 --| cost table proves it. At [`Graph.mapCosts`] it is `SearchResult` itself.

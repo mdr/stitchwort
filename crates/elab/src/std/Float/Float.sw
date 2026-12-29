@@ -345,7 +345,7 @@ def Float.orderKey (x: Float): Int := Float.keyOf x.bits (Nat.leq 92233720368547
 theorem Float.keyOfInjective ∀ (a b: Nat):
     ∀ (p: Bool) => Nat.leq 9223372036854775808 a = p
       → ∀ (q: Bool) => Nat.leq 9223372036854775808 b = q → Float.keyOf a p = Float.keyOf b q → a = b
-  | True, hp, True, hq, e => arithmetic [Int.negSuccInjective e]
+  | True, hp, True, hq, e => arithmetic
   | True, hp, False, hq, e => Void.impossible (Int.negSuccNotOfNat (a - 9223372036854775808) b e)
   | False, hp, True, hq, e => Void.impossible (Int.ofNatNotNegSucc a (b - 9223372036854775808) e)
   | False, hp, False, hq, e => Int.ofNatInjective a b e
@@ -529,7 +529,7 @@ theorem Float.keysOfRankLe ∀ (m n: Nat)
         → (((Nat.equal m 0 ∨ Nat.equal m 9223372036854775808) ∧ (Nat.equal n 0 ∨ Nat.equal n 9223372036854775808))
           ∨ Int.leq (Float.keyOf m p) (Float.keyOf n q))
           = True
-  | True, hp, True, hq, h => Inr (arithmetic [Float.highBound m vm hp, Float.highBound n vn hq])
+  | True, hp, True, hq, h => Inr (arithmetic [Float.highBound n vn hq])
   | True, hp, False, hq, h =>
     Bool.orTrue ((Nat.equal m 0 ∨ Nat.equal m 9223372036854775808) ∧ (Nat.equal n 0 ∨ Nat.equal n 9223372036854775808))
   | False, hp, True, hq, h =>
@@ -549,8 +549,8 @@ theorem Float.keysOfRankLt ∀ (m n: Nat)
           = True
   | True, hp, True, hq, h =>
     let e0: Nat.equal m 0 = False := e => arithmetic
-    let eS: Nat.equal m 9223372036854775808 = False := e => arithmetic [Float.highBound m vm hp]
-    rewrite e0, eS then arithmetic [Float.highBound m vm hp]
+    let eS: Nat.equal m 9223372036854775808 = False := e => arithmetic
+    rewrite e0, eS then arithmetic
   | True, hp, False, hq, h =>
     let e0: Nat.equal m 0 = False := e => arithmetic
     match c: Nat.equal n 0 with
@@ -634,12 +634,12 @@ theorem Float.ieeeLtNotNaN ∀ (x y: Float)
 
 --| `<` is irreflexive and asymmetric, `<=` reflexive (but on the NaN).
 theorem Float.ieeeLtIrrefl ∀ (x: Float): Float.ieeeLt x x = False := match h: Float.ieeeLt x x with
-  | True => arithmetic [Float.ieeeLtRank x x h]
+  | True => arithmetic
   | False => byComputing
 
 theorem Float.ieeeLtAsymm ∀ (x y: Float) (h: Float.ieeeLt x y = True): Float.ieeeLt y x = False :=
   match k: Float.ieeeLt y x with
-    | True => arithmetic [Float.ieeeLtRank x y h, Float.ieeeLtRank y x k]
+    | True => arithmetic
     | False => byComputing
 
 theorem Float.ieeeLeRefl ∀ (x: Float) (nx: Float.isNaN x = False): Float.ieeeLe x x = True :=

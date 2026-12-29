@@ -475,8 +475,7 @@ theorem Mod.powEven ∀ [n: Nat]
     (even: e % 2 = 0):
     Mod.pow base e = Mod.pow (Mod.mul base base) (e / 2) :=
   match some: Nat.leq e 0 with
-    | True =>
-      rewrite (arithmetic [some.read]: e = 0) then Eq.trans (Mod.powZero base) (Mod.powZero (Mod.mul base base)).flipped
+    | True => rewrite (arithmetic: e = 0) then Eq.trans (Mod.powZero base) (Mod.powZero (Mod.mul base base)).flipped
     | False => rewrite Mod.powHalves base e some.read, even
 
 --| An odd power is the base times a power of the square.
@@ -485,7 +484,7 @@ theorem Mod.powOdd ∀ [n: Nat]
     (odd: e % 2 = 1):
     Mod.pow base e = Mod.mul base (Mod.pow (Mod.mul base base) (e / 2)) :=
   match some: Nat.leq e 0 with
-    | True => Void.impossible (arithmetic [some.read])
+    | True => Void.impossible (arithmetic)
     | False => rewrite Mod.powHalves base e some.read, odd
 
 --| [`Mod.powSucc`] with the exponent written `Succ e`.

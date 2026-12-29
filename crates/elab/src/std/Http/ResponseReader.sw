@@ -227,8 +227,7 @@ def Http.ResponseReader.lines (limits: Http.Limits) (silent: Bool) (head: Http.R
               [decreasing := arithmetic [
                 Bytes.lengthDrop bytes (at + 1),
                 Bytes.findFits (bytes.take head.left) searched "\n".utf8 at found,
-                Bytes.lengthTakeLe bytes head.left,
-                Http.ResponseReader.lineFeedLength
+                Bytes.lengthTakeLe bytes head.left
               ]]
 
 -- Chunks
@@ -318,7 +317,7 @@ def Http.ResponseReader.Chunks.read (chunks: Http.ResponseReader.Chunks) (bytes:
     | Onward next used =>
       -- Always so: going on takes a byte at least.
       if some: 0 < used ∧ 0 < bytes.length then
-        next.read (bytes.drop used) [decreasing := arithmetic [Bytes.lengthDrop bytes used, some.left, some.right]]
+        next.read (bytes.drop used) [decreasing := arithmetic [Bytes.lengthDrop bytes used]]
       else (Wanting next 0 0, bytes)
     | stopped => (stopped, bytes)
 

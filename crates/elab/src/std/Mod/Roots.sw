@@ -216,8 +216,8 @@ theorem Mod.existsPowHalfNegOne ∀ [p: Nat]
             Void.impossible
               (List.findNoneNotMem Mod.nonzeros ((g: Mod p) => Mod.pow g half != Mod.one) r differs member found)
           | False => DecEq.neFalse (Mod.pow r half) Mod.one differs
-      let bound := Mod.powRootsBound prime half Mod.nonzeros (arithmetic [prime.left]) Mod.distinctNonzeros all
-      Void.impossible (arithmetic [prime.left])
+      let bound := Mod.powRootsBound prime half Mod.nonzeros (arithmetic) Mod.distinctNonzeros all
+      Void.impossible (arithmetic)
     | Some g =>
       let (passes, member) := List.findSome Mod.nonzeros ((g: Mod p) => Mod.pow g half != Mod.one) g found
       let notOne: Mod.pow g half ≠ Mod.one := DecEq.neTrue passes

@@ -158,7 +158,7 @@ theorem Instant.readFractionBack ∀ (microsecond: Nat) (ending: List Char)
             + microsecond / 1000 % 100 / 10 * 10000
             + microsecond / 1000 % 100 % 10 * 1000
             = microsecond :=
-            arithmetic [short.read]
+            arithmetic
           Eq.trans
             (Instant.readThreeDigits
               (microsecond / 1000 / 100)

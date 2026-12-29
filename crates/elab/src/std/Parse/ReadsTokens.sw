@@ -108,7 +108,7 @@ theorem Parse.locatedToEndFromReads ∀ [inv: Parse.Invariant Char]
               (Both
                 (rewrite <- atSame, Parse.noteAt state (Expected "a token") then e)
                 (Both
-                  (rewrite <- atSame, Parse.noteAt state (Expected "a token") then arithmetic [honest.left])
+                  (rewrite <- atSame, Parse.noteAt state (Expected "a token") then arithmetic)
                   (Both (rewrite <- valueSame, List.appendNil found.reverse) byComputing))))
         | [char, ..chars] =>
           match Parse.runFromThenOk2
@@ -135,10 +135,8 @@ theorem Parse.locatedToEndFromReads ∀ [inv: Parse.Invariant Char]
                     | Inl (Both isTrue yesRun) =>
                       let lengths: state.at.rest.length = read1.length + middle.at.rest.length :=
                         rewrite starts1 then List.lengthAppend read1 middle.at.rest
-                      let sameLength: middle.at.offset - state.at.offset = read1.length :=
-                        arithmetic [honest.left, honest.right, honest1.left, honest1.right]
-                      let offsetSame: middle.at.offset = state.at.offset + read1.length :=
-                        arithmetic [honest.left, honest.right, honest1.left, honest1.right]
+                      let sameLength: middle.at.offset - state.at.offset = read1.length := arithmetic
+                      let offsetSame: middle.at.offset = state.at.offset + read1.length := arithmetic
                       let nonEmpty: read1 ≠ [] := isNil =>
                         let zero: read1.length = 0 := rewrite isNil
                         arithmetic
@@ -150,7 +148,7 @@ theorem Parse.locatedToEndFromReads ∀ [inv: Parse.Invariant Char]
                         after
                         (fine.after (rewrite <- e then starts1))
                         honest1
-                        (arithmetic [honest.left, honest.right, honest1.left, honest1.right])
+                        (arithmetic)
                         yesRun with
                         | Witness steps (Both joined (Both empty (Both zeroLeft (Both valueSame lexemes)))) =>
                           Witness

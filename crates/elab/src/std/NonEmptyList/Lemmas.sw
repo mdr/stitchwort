@@ -665,9 +665,7 @@ theorem NonEmptyList.sumByAppend ∀ (xs ys: NonEmptyList a) (f: a → Nat):
   arithmetic [
     NonEmptyList.sumByHead (xs.append ys) f,
     NonEmptyList.sumByHead xs f,
-    NonEmptyList.sumByHead ys f,
-    List.sumByAppend xs.tail ys.toList f,
-    List.sumByCons ys.tail ys.head f
+    List.sumByAppend xs.tail ys.toList f
   ]
 
 --| Summing a mapped list sums the composition.
@@ -720,10 +718,8 @@ theorem NonEmptyList.sumByReverseOnto ∀ (acc: NonEmptyList a) (ys: List a) (f:
     | [y, ..rest] =>
       arithmetic [
         NonEmptyList.sumByReverseOnto [y, acc.head, ..acc.tail] rest f,
-        NonEmptyList.sumByHead acc f,
         NonEmptyList.sumByHead [y, acc.head, ..acc.tail] f,
-        List.sumByCons rest y f,
-        List.sumByCons acc.tail acc.head f
+        List.sumByCons rest y f
       ]
 
 --| Reversing keeps the sum.

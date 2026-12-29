@@ -84,12 +84,7 @@ theorem Nat.ltPowBitLength ∀ (n: Nat): n < Nat.pow 2 (Nat.bitLength n)
     | True => rewrite Nat.bitLengthZero n some, (arithmetic: n = 0)
     | False =>
       rewrite Nat.bitLengthSome n some.read then
-        arithmetic [
-          Nat.ltPowBitLength (n / 2),
-          Nat.powSucc 2 (Nat.bitLength (n / 2)),
-          Nat.divModEq n 2,
-          Nat.modLess n 2 (Nat.succNotZero 1)
-        ]
+        arithmetic [Nat.ltPowBitLength (n / 2), Nat.divModEq n 2, Nat.modLess n 2 (Nat.succNotZero 1)]
 
 --| A number below `2 ^ k` has a bit length of at most `k`.
 theorem Nat.bitLengthLeOfLt ∀ (n k: Nat) (h: n < Nat.pow 2 k): Nat.bitLength n ≤ k
@@ -100,14 +95,7 @@ theorem Nat.bitLengthLeOfLt ∀ (n k: Nat) (h: n < Nat.pow 2 k): Nat.bitLength n
     | False =>
       match k with
         | Zero => arithmetic [Nat.leqFalse n 0 some]
-        | Succ k =>
-          rewrite Nat.bitLengthSome n some.read then
-            arithmetic [
-              Nat.bitLengthLeOfLt
-                (n / 2)
-                k
-                (arithmetic [Nat.powSucc 2 k, Nat.divModEq n 2, Nat.modLess n 2 (Nat.succNotZero 1)])
-            ]
+        | Succ k => rewrite Nat.bitLengthSome n some.read then arithmetic [Nat.bitLengthLeOfLt (n / 2) k (arithmetic)]
 
 --| A positive number is at least 2 to one less than its bit length.
 theorem Nat.powBitLengthLe ∀ (n: Nat) (positive: 0 < n): Nat.pow 2 (Nat.bitLength n - 1) ≤ n
@@ -120,7 +108,7 @@ theorem Nat.powBitLengthLe ∀ (n: Nat) (positive: 0 < n): Nat.pow 2 (Nat.bitLen
         let below := Nat.powBitLengthLe (n / 2) (Nat.leqFalse (n / 2) 0 half)
         let split := Nat.bitLengthSome (n / 2) half.read
         let step := Nat.powSucc 2 (Nat.bitLength (n / 2 / 2))
-        rewrite split at below then rewrite split then arithmetic [Nat.divModEq n 2]
+        rewrite split at below then rewrite split then arithmetic
 
 test "Nat.bitLength" :=
   Nat.bitLength 0 == 0
@@ -664,8 +652,6 @@ theorem Nat.xorSumParity ∀ (lowX lowY highX highY x y: Nat)
     Nat.divModEq y 2,
     Nat.divModEq (lowX + lowY) 2,
     Nat.divModEq (x + y) 2,
-    Nat.modLess x 2 (Nat.succNotZero 1),
-    Nat.modLess y 2 (Nat.succNotZero 1),
     Nat.modLess (lowX + lowY) 2 (Nat.succNotZero 1),
     Nat.modLess (x + y) 2 (Nat.succNotZero 1)
   ]
@@ -794,7 +780,7 @@ theorem Nat.fromBitsToBits ∀ (width n: Nat) (small: n < Nat.pow 2 width): Nat.
     | 0 => arithmetic
     | Succ width =>
       let split := Nat.divModEq n 2
-      let half := Nat.fromBitsToBits width (n / 2) (arithmetic [Nat.powSucc 2 width])
+      let half := Nat.fromBitsToBits width (n / 2) (arithmetic)
       rewrite Nat.fromBitsSnoc (Nat.toBits width (n / 2)) (n % 2 == 1), half, Nat.parityBit n then arithmetic
 
 --| Doubling a number and adding a bit: half of the result is the number.

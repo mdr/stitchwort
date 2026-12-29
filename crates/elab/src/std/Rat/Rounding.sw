@@ -70,7 +70,7 @@ theorem Rat.ceilMul ∀ (x: Rat): x.num ≤ x.ceil * x.den.toInt ∧ (x.ceil - 1
   let first: (0 - (0 - x.num) / x.den.toInt) * x.den.toInt = 0 - (0 - x.num) / x.den.toInt * x.den.toInt := algebra
   let second: (0 - (0 - x.num) / x.den.toInt - 1) * x.den.toInt = 0 - ((0 - x.num) / x.den.toInt + 1) * x.den.toInt :=
     algebra
-  Both (arithmetic [And.left bounds]) (arithmetic [And.right bounds])
+  Both (arithmetic) (arithmetic)
 
 --| `x` is at most `x.ceil`: `x ≤ Rat.ofInt x.ceil`.
 theorem Rat.leCeil ∀ (x: Rat): x ≤ Rat.ofInt x.ceil :=

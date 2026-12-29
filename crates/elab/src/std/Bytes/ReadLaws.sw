@@ -51,7 +51,7 @@ theorem Bytes.spanRun ∀ (passes: Byte → Bool) (run after: Bytes) (stop: Byte
       (run.append rest).length
       all
       stops
-      (arithmetic [Bytes.lengthAppend run rest, Bytes.lengthEmpty])
+      (arithmetic [Bytes.lengthAppend run rest])
   rewrite count, Bytes.takeAppendLength run rest, Bytes.dropAppendLength run rest
 
 --| With one more byte at the front, counting from one place on counts one

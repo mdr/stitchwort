@@ -743,7 +743,7 @@ theorem Parse.runsSatisfy ∀ (what: Text) (passes: t → Bool) (char: t) (rest:
       (state.advance rest 1).at
       (Both
         (rewrite Parse.runFromNextThere state passes char rest _ starts holds)
-        (Both byComputing (Both (arithmetic) (arithmetic [List.lengthAppend [char] rest]))))
+        (Both byComputing (Both (arithmetic) (arithmetic))))
 
 --| What `one` does with what `select` gave for the item it read: the value
 --| if there is one, else "expected `what`". Stated apart from `one` so that
@@ -1916,7 +1916,7 @@ theorem Parse.movesOfReads ∀ (reader: b → {Parse t} c) (spec: b → List t �
         rewrite starts then List.lengthAppend read after.at.rest
       match read with
         | [] => (nonEmpty argument [] value holds byComputing).impossible
-        | [char, ..more] => Both afterHonest.left (arithmetic [afterHonest.left, List.lengthAppend more after.at.rest])
+        | [char, ..more] => Both afterHonest.left (arithmetic)
 
 --| More fuel gives `loopFrom` the same result: for a `step` that
 --| [`Parse.Reads`] something (which keeps the marks honest, so that a round
@@ -1961,7 +1961,7 @@ theorem Parse.loopFromEnough ∀ [spec: List t → Option a → Prop] (step: () 
                     | True =>
                       let fewer: after.at.left < state.at.left := match read with
                         | [] => Void.impossible (arithmetic)
-                        | [char, ..others] => arithmetic [afterHonest.left, List.lengthAppend others after.at.rest]
+                        | [char, ..others] => arithmetic
                       Parse.loopFromEnough step reads more1 more2
                         [x, ..found]
                         after

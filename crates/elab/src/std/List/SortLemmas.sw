@@ -1579,7 +1579,7 @@ theorem List.lengthTakeRight ∀ (xs: List a) (n: Nat): List.length (List.takeRi
   match e: Nat.leq n (List.length xs) with
     | True =>
       let sum := List.lengthDrop xs (List.length xs - n) (Nat.subLe (List.length xs) n)
-      arithmetic [e.read]
+      arithmetic
     | False =>
       let past: List.length xs ≤ n := Nat.lessLe (List.length xs) n e.read
       Eq.cong List.length (List.takeRightAll xs n past)

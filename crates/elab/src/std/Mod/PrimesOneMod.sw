@@ -20,7 +20,7 @@ theorem Mod.negOneNeOne ∀ [p: Nat] (prime: Nat.Prime p) (odd: p ≠ 2): (-Mod.
     _ = Mod.one + -Mod.one := Eq.cong (t => Mod.one + t) same.flipped
     _ = Mod.zero := Mod.addNeg Mod.one
   let divides: Nat.divides p 2 = True := rewrite <- Mod.sizePrime prime then (Mod.ofNatEqZero 2).forward two
-  odd (arithmetic [Nat.dividesLe p 2 byComputing divides, prime.left])
+  odd (arithmetic [Nat.dividesLe p 2 byComputing divides])
 
 --| -1 to an even power is 1.
 theorem Mod.negOnePowEven ∀ [n: Nat] (t: Nat): Mod.pow (-Mod.one: Mod n) (2 * t) = Mod.one :=
@@ -71,7 +71,7 @@ theorem Mod.multipleEven ∀ [p: Nat]
     _ = Mod.one := Mod.powPrimeSubOne prime x nonzero
   if even: c % 2 = 0 then even
   else
-    let halves: c = 2 * (c / 2) + 1 := arithmetic [Nat.divModEq c 2, Nat.modLt c 2]
+    let halves: c = 2 * (c / 2) + 1 := arithmetic [Nat.divModEq c 2]
     Void.impossible
       (Mod.negOneNeOne prime odd
         (calc (-Mod.one: Mod p)
@@ -104,7 +104,7 @@ theorem Mod.primeOneModPowTwo ∀ [p: Nat]
     (h: Mod.pow x (Nat.pow 2 k) = -Mod.one):
     ∃ (c: Nat) => p = c * Nat.pow 2 (k + 1) + 1 :=
   match k with
-    | Zero => Mod.primeOneModPowTwoStep prime odd x 0 (p - 1) h (arithmetic [prime.left])
+    | Zero => Mod.primeOneModPowTwoStep prime odd x 0 (p - 1) h (arithmetic)
     | Succ j =>
       let square2: x * x = Mod.pow x 2 := calc x * x
         _ = x * Mod.pow x 1 := Eq.cong (t => x * t) (Mod.powOne x).flipped
@@ -144,7 +144,7 @@ theorem Nat.primeFactorPowFactorialSucc ∀ (bound e q: Nat)
   if small: q ≤ bound + 2 then
     let factor: (Mod.ofNat x: Mod q) = Mod.zero :=
       (Mod.ofNatEqZero x).backward
-        (rewrite Mod.sizePrime prime then Nat.dividesFactorial q (bound + 2) (arithmetic [prime.left]) small)
+        (rewrite Mod.sizePrime prime then Nat.dividesFactorial q (bound + 2) (arithmetic) small)
     let below := e - 1
     Void.impossible
       (Mod.negOneNeZero prime
@@ -172,7 +172,7 @@ theorem Nat.existsPrimeOneModPowTwoBelow ∀ (k bound: Nat):
   let positive: 1 ≤ x := Nat.factorialPositive (bound + 2)
   match k with
     | Zero =>
-      let (q, prime, divides) := Nat.existsPrimeFactor (Nat.pow x 1 + 1) (arithmetic [Nat.powPos x 1 positive])
+      let (q, prime, divides) := Nat.existsPrimeFactor (Nat.pow x 1 + 1) (arithmetic)
       let (above, _) := Nat.primeFactorPowFactorialSucc bound 1 q byComputing prime divides
       (q, q - 1, prime, above, arithmetic, Nat.dividesLe q (Nat.pow x 1 + 1) (arithmetic) divides)
     | Succ j =>

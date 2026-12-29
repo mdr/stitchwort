@@ -76,7 +76,7 @@ theorem paidAtKeeps ∀ (other guest id: Nat) (pay: Text)
   course after before done =>
     rewrite (paidAt guest id pay).savedIs course after done then
       {
-        fits = arithmetic [before.fits, List.lengthMap course.places _],
+        fits = arithmetic [List.lengthMap course.places _],
         apart = place there theirs =>
           match List.memMapIf _ _ _ place there with
             | (old, _, Inl (picked, same)) =>

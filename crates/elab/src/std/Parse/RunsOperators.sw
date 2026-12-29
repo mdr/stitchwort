@@ -422,7 +422,7 @@ theorem Parse.runsOperandsPrefix ∀ (what: Text) (levels: List (Parse.Level t a
               value
               formedLeft
               (rewrite List.appendAssoc right.reads more rest then runsLeft)
-              (arithmetic [tops.left])
+              (arithmetic)
               within
               (rewrite found then arithmetic)
               (arithmetic)

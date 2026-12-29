@@ -1403,7 +1403,7 @@ theorem opEnds ∀ (modes: Modes) (level: Nat) (op: Item) (after: List Item) (ki
     noCmp = low => rewrite peek then rungCmp op.kind level opIs above low,
     noAndOr = low => rewrite peek then rungAndOr op.kind level opIs above low,
     noIff = rewrite peek then facts.notIff,
-    noEnd = low => Void.impossible (arithmetic [facts.ranked])
+    noEnd = low => Void.impossible (arithmetic)
   }
 
 theorem binaryAtMost ∀ (tok: Tok) (isOp: binaryTok tok = True): tokLevel tok <= 16 := cases
@@ -1563,7 +1563,7 @@ theorem aboveCmp ∀ (expr: Expr) (read: List Item) (spelt: Spelt expr read) (fi
         | Inr high => arithmetic
     | Infix InfixArrow _ _ _, _, fits => Void.impossible (arithmetic)
     | Infix _ _ _ _, (_, _, _, _, never, _), _ => (Bool.falseNotTrue never).impossible
-    | other, spelt, _ => arithmetic [unaryLevel other read spelt byComputing]
+    | other, spelt, _ => arithmetic
 
 theorem rungCmpOf ∀ (tok: Tok) (isCmp: tok.isComparison = True): tokRung tok = 6 := cases
 
@@ -1575,7 +1575,7 @@ theorem plainLevel ∀ (expr: Expr) (read: List Item) (spelt: Spelt expr read) (
     | Infix InfixBinary _ operator _, (_, op, _, _, isOp, _, level, _), _ => arithmetic [binaryAboveArrow op.kind isOp]
     | Infix InfixArrow _ _ _, _, fits => Void.impossible (arithmetic)
     | Infix _ _ _ _, (_, _, _, _, never, _), _ => (Bool.falseNotTrue never).impossible
-    | other, spelt, _ => arithmetic [unaryLevel other read spelt byComputing]
+    | other, spelt, _ => arithmetic
 
 --| Whether a word is `&&`: what `conjunctionOf` joins on.
 def isAnd (word: Word): Bool := word.text == "&&" || word.text == "∧"
@@ -1743,13 +1743,7 @@ theorem conjFlat ∀ (depth: Nat) (expr: Expr) (read: List Item) (tail: List (It
           conjLeaf depth (Infix InfixBinary left operator right) read tail sp (arithmetic) free deep tailSpelt stop
     | Infix InfixArrow _ _ _, _, fits => Void.impossible (arithmetic)
     | Infix _ _ _ _, (_, _, _, _, never, _), _ => (Bool.falseNotTrue never).impossible
-    | other, spelt, _ =>
-      conjLeaf depth other read tail spelt
-        (arithmetic [unaryLevel other read spelt byComputing])
-        free
-        deep
-        tailSpelt
-        stop
+    | other, spelt, _ => conjLeaf depth other read tail spelt (arithmetic) free deep tailSpelt stop
 
 --| A logic chain's read, flattened: its first comparison and its links, which `groupLogic` with fuel enough regroups
 --| into the chain.
@@ -1837,8 +1831,7 @@ theorem orFlat ∀ (depth: Nat) (expr: Expr) (read: List Item)
         | Inr (Inr high) => orOfConj depth (Infix InfixBinary left operator right) read sp (arithmetic) free deep
     | Infix InfixArrow _ _ _, _, fits => Void.impossible (arithmetic)
     | Infix _ _ _ _, (_, _, _, _, never, _), _ => (Bool.falseNotTrue never).impossible
-    | other, spelt, _ =>
-      orOfConj depth other read spelt (arithmetic [unaryLevel other read spelt byComputing]) free deep
+    | other, spelt, _ => orOfConj depth other read spelt (arithmetic) free deep
 
 theorem leadNotExists ∀ (kind: Tok) (starts: leadKind kind = True): (kind == KwExists) = False := cases
 
