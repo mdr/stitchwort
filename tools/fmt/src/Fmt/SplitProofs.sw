@@ -89,7 +89,7 @@ theorem wordDropsComments ∀ (word: Word) (hoisted: Bool)
     (word.spelledAt hoisted).filter notComment = [word.text] :=
   let comments: word.comments.texts.all commentText = True := Bool.andRight clean
   let both: ((word.comments.above.map .text).all commentText && word.comments.after.toList.all commentText) = True :=
-    rewrite <- List.allAppendAnd (word.comments.above.map .text) word.comments.after.toList commentText then comments
+    rewrite <- List.allAppendBool (word.comments.above.map .text) word.comments.after.toList commentText then comments
   let aboveDrop := commentsDropped (word.comments.above.map .text) (Bool.andLeft both)
   let afterDrop := commentsDropped word.comments.after.toList (Bool.andRight both)
   let textKept: [word.text].filter notComment = [word.text] := rewrite Bool.andLeft clean

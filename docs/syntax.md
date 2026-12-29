@@ -1865,7 +1865,10 @@ theorem Tally.yesesEmpty: Tally.empty.yeses = 0 := byComputing
   generated for a record does (`a.yes = b.yes`): the home states its own
   with its functions if callers need one (`Bag.ext`, in counts).
 - **Sealed functions** (D3868, compute on values, not on variables): every
-  `def` in the home is opaque, and unfolds the home's earlier ones. Outside
+  `def` in the home is opaque, and unfolds the home's earlier ones. (Not
+  those of a namespace beneath the type's that uses it neither directly nor
+  through others: they can have no value of the type, so they are ordinary
+  definitions, whatever else is checked with them; SW-9046.) Outside
   the home, naming one in `unfolding` or using its generated equations
   (`f.unfold`, `f.eqK`, `f.induct`) is `E-ABSTRACT`, so a proof about a
   variable uses the home's lemmas, and `byComputing` on a variable is

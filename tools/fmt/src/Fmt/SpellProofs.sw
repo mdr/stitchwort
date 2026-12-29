@@ -1634,7 +1634,7 @@ def Word.commented (word: Word): Bool := word.comments.texts.all commentText
 
 theorem textsAll ∀ (above: List Note) (after: Option Text):
     ((above.map (note => note.text) ++ after.toList).all commentText) = (notesSound above && afterSound after) :=
-  rewrite List.allAppendAnd (above.map .text) after.toList commentText, List.allMapBool above commentText (.text) then
+  rewrite List.allAppendBool (above.map .text) after.toList commentText, List.allMapBool above commentText (.text) then
     match after with
       | None => byComputing
       | Some comment =>
