@@ -1,5 +1,5 @@
 {
-  "next": 9104,
+  "next": 9107,
   "tickets": [
     {
       "id": 47,
@@ -91534,7 +91534,7 @@
     {
       "id": 8750,
       "title": "Errors that still double with each level: in a lambda under lambdas (xs.flatMap (q => …), propagate_failed in check/compare.rs); a numeral, a list or Some 1 as the wrong argument under computed calls; a lambda with an error passed to a call with something expected, under ifs",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91704,7 +91704,7 @@
     {
       "id": 8758,
       "title": "Small: the 89 examples with undeclared warnings (warning_pins.tsv) could be cleaned, most L-MATCHES and W-UNREACHABLE; 16 std declarations take slightly different steps in a cargo build and a test build (features?); sql-only-reads-writes takes 34 s to be refused",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91741,7 +91741,7 @@
     {
       "id": 8760,
       "title": "An open row nothing says, three leftovers of SW-8727: a local def of a Prop with Open (...) in a body; Fail.context around a part that only fails, beside one that emits; Open prog and Open (() => prog ()) not interchangeable in a proof",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91751,7 +91751,7 @@
       "epic": "elaborator-kernel",
       "body": "From Overmind's SW-8727, 27 Dec. The first two are E-UNSOLVED: 'let p := ...' works for the first. The third is E-TYPE-MISMATCH.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -92547,7 +92547,7 @@
     {
       "id": 8803,
       "title": "Natives switched off: show the warning in the editor on the edited definition; one task that runs the set of agreement tests docs/natives.md names; check --std FILE says nothing of a native in another file that the edit turned off",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -92555,10 +92555,12 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "From SW-8785, 27 Dec.",
+      "body": "From SW-8785, 27 Dec.\n\nOn batch-120. check --std FILE names natives of other files that the edit switches off; task test:natives (42 tests). The editor's part is not done: the language server never checks library files, a stage of its own. Model result (SW-8803, 8936, 9102): Opus, worked, 31 min (est. 40).",
       "created": "2026-12-27",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "fe3d3994f6"
+      ]
     },
     {
       "id": 8804,
@@ -93515,7 +93517,7 @@
     {
       "id": 8855,
       "title": "Small finds of SW-8829's lane: the search for a law runs twice for one error (law-by-its-conclusion.sw); steps.withClock says it doesn't take a Sql.Steps first; writesAfter is told to use one transaction round the server",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93533,7 +93535,7 @@
     {
       "id": 8856,
       "title": "A stale match: name the changed test also inside a match on a write, and where more than one argument changed and the arm uses the equation",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93551,7 +93553,7 @@
     {
       "id": 8857,
       "title": "A switch that shows why a message search gave up: STITCHWORT_TRACE_NEAR",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93664,7 +93666,7 @@
     {
       "id": 8863,
       "title": "task test:affected reads an inventory of any age: compare its profiles or date first, and place stitchwort-driver::fuzz_copies",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95014,7 +95016,7 @@
     {
       "id": 8936,
       "title": "check --expand-facts can print (k.read h).impossible, which doesn't check; fmt takes over 40 s on one body with 20,000 let lines",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95022,10 +95024,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-8931, 28 Dec. The first is noted under SW-5495 too.",
+      "body": "Found by SW-8931, 28 Dec. The first is noted under SW-5495 too.\n\nThe first half was h.read k itself: a lambda at the head of a call without a type. The second half (fmt on 20,000 let lines) is performance work and waits: SW-9104.",
       "created": "2026-12-28",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "404642a62d"
+      ]
     },
     {
       "id": 8937,
@@ -95118,7 +95122,7 @@
     {
       "id": 8942,
       "title": "Debug switches for what lanes keep building for: where a message is made or left out, a retry that replaces an error, which failure a cases hands on, steps of each comparison; and task test:one and test:ready say what a run will cost",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95155,7 +95159,7 @@
     {
       "id": 8944,
       "title": "The arms that SW-8901 doesn't look at after one that ran out: those of a type with indices, those after a guard, and an if's else",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95694,7 +95698,7 @@
     {
       "id": 8976,
       "title": "f.induct is still missing where a number pattern takes part in the overlap (| 0, [_] then | m, [x, ..r]), and for a part of an indexed type such as Vec",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -95704,7 +95708,7 @@
       "epic": "proof-automation",
       "body": "Left by SW-4298 and SW-4299, 28 Dec.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -95726,7 +95730,7 @@
     {
       "id": 8978,
       "title": "The formatter twin's batch mode stops at examples/accept/text-patterns-prefix-recursion.sw and at the golden text-blocks.before.sw; the first answers normally when run alone",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96886,7 +96890,7 @@
     {
       "id": 9043,
       "title": "Effect.Always theorems that take a function or a property as a parameter are never searched for counterexamples: most of the library's",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96896,7 +96900,7 @@
       "epic": "audit-fuzzing",
       "body": "Found by SW-9037, 28 Dec.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -96965,7 +96969,7 @@
     {
       "id": 9047,
       "title": "In an abstract type's home, adding one definition checks every theorem there again and gives them no proof records",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -97245,7 +97249,7 @@
     {
       "id": 9063,
       "title": "Formatter: the arms of a match at the head of a call, (match ...) n, are indented by 8",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97316,7 +97320,7 @@
     {
       "id": 9067,
       "title": "Formatter: let answer := x |> match some | Err e => e is broken over four lines though it fits on one",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97515,7 +97519,7 @@
     {
       "id": 9078,
       "title": "lint --std --fix refuses a fix that drops the last use of a definition's generated equations ('added or removed'): ignore generated names",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97533,7 +97537,7 @@
     {
       "id": 9079,
       "title": "arithmetic [] with an empty list stands 59 times in our code (17 std, 42 tools/fmt) and no hint says so: does it mean anything else than arithmetic?",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97567,7 +97571,7 @@
     {
       "id": 9081,
       "title": "stitchwort uses NAME lists a definition too many on a first check, and one fewer once the project comes from the cache: time functions made for another namespace fall outside its range",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97585,7 +97589,7 @@
     {
       "id": 9082,
       "title": "L-REDUNDANT-BRACKETS also for (arithmetic) as an argument, and sweep it: about 770 lines in the library and tools/fmt",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97607,7 +97611,7 @@
     {
       "id": 9083,
       "title": "W-MODULE-NAME warns on good code: Quot.lift toNat toNatRespects q in a statement",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97625,7 +97629,7 @@
     {
       "id": 9084,
       "title": "L-MATCHES gives no fix when a pattern is '(' or ')'",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97643,7 +97647,7 @@
     {
       "id": 9085,
       "title": "Following W-UNREACHABLE's advice can lose f.induct: with the impossible arm deleted, match induct says E-NO-INDUCT",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97661,7 +97665,7 @@
     {
       "id": 9086,
       "title": "An example that is a project can't declare a warning it expects: five pins can't be cleared",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97679,7 +97683,7 @@
     {
       "id": 9087,
       "title": "stitchwort uses --unused never lists a recursive function that nothing uses: what is made from f counts as using f",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97697,7 +97701,7 @@
     {
       "id": 9088,
       "title": "Formatter: a one-arm match in brackets inside an arm still breaks its line, xs.filterMap (match some | Err e => e)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97716,7 +97720,7 @@
     {
       "id": 9089,
       "title": "Formatter: a lambda of several lines in brackets at the head of a call has its body at 8, not at 4",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97735,7 +97739,7 @@
     {
       "id": 9090,
       "title": "Tests that make temporary folders by hand: std_index_cache.rs, fuzz_elab.rs, soundness_fuzz.rs, proofs/cost_audit.rs",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97769,7 +97773,7 @@
     {
       "id": 9092,
       "title": "Several wrong arms: a match on a type with indices tells only the first, as do an if chain and guards after a branch that ran out",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97780,12 +97784,14 @@
       "body": "Left by SW-8944, 29 Dec 2026: families::check_case stops at the first error; a plain match tells them all.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "4f03bf565f"
+      ]
     },
     {
       "id": 9093,
       "title": "A stale match: no note about the changed test where a definition's own top-level match waits on it and the goal is too large; and arms with unknown names get the long warning, not the note naming the goal's call",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97796,12 +97802,14 @@
       "body": "Left by SW-8856, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "1d7683b88b"
+      ]
     },
     {
       "id": 9094,
       "title": "A misspelt function given to Quot.lift [b := …] in a statement becomes a parameter in silence",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97819,7 +97827,7 @@
     {
       "id": 9095,
       "title": "match induct (get xs i [ok := ok]) is refused with 'this isn't a variable of the context', although ok is one",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97837,7 +97845,7 @@
     {
       "id": 9096,
       "title": "lint --std --fix fails on macOS where the current folder has one called std: it is taken for the default target Std",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97855,7 +97863,7 @@
     {
       "id": 9097,
       "title": "The guide's quotations are out of date in five blocks: audit's line about the check cache changes from run to run, Text.concat's native is gone, and an error has a new note",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97873,7 +97881,7 @@
     {
       "id": 9098,
       "title": "admitted_matches::an_attempt_that_called_an_admitted_match_… expects 2 local retries and gets 4 on main: two are inside both_branches (SW-8932)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97891,7 +97899,7 @@
     {
       "id": 9099,
       "title": "No task runs the Python tests in dev/ (run-test_test.py, test-one-bin_test.py, cost_test.py, guide-refill_test.py and others)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97909,7 +97917,7 @@
     {
       "id": 9100,
       "title": "A misspelt function in a type's index, Vec a (dubble n), says 'can't work out an implicit argument' and never names dubble: it should be E-UNKNOWN-NAME",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97917,15 +97925,17 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-9094's lane, 29 Dec 2026. Names in an index bind by design, so the misspelling is to be told where the bound name turns out to be applied or never settled.",
+      "body": "Found by SW-9094's lane, 29 Dec 2026. Names in an index bind by design, so the misspelling is to be told where the bound name turns out to be applied or never settled.\n\nOn batch-120, diff read. Only the error changes: a function whose type can be worked out still binds. Model result (SW-9100, 9092, 9101, 9093): Opus, worked, 51 min (est. 75).",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "8f234d3351"
+      ]
     },
     {
       "id": 9101,
       "title": "A function that recurses on an implicit parameter by match gets no f.induct ('its arm is never reached'); the decreasing form does",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97936,12 +97946,14 @@
       "body": "Found by SW-9095's lane, 29 Dec 2026: def climb [left: Nat] … := match left with …",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "c49b405f48"
+      ]
     },
     {
       "id": 9102,
       "title": "test:affected takes a test with no recorded time for a quick one, so each new slow test runs for every front-end change until it is timed",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97952,12 +97964,14 @@
       "body": "Found by SW-8863's lane, 29 Dec 2026; mended for fuzz_copies only.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "ba412152a4"
+      ]
     },
     {
       "id": 9103,
       "title": "Formatter leftovers: a block in brackets at the head of a call, (let x := 1 …) y, and a doubly bracketed lambda stay at 8; a one-arm match in list, tuple or record brackets inside an arm still breaks",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -97966,6 +97980,54 @@
       ],
       "epic": "syntax-language",
       "body": "Left by SW-9088 and SW-9089, 29 Dec 2026. Both formatters.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9104,
+      "title": "fmt takes over 40 s on one body with 20,000 let lines",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "Split from SW-8936, 29 Dec 2026. Waits until Matt opens performance work again.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9105,
+      "title": "The editor never checks library files: edits to them show no errors or warnings (a native switched off among them)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Found by SW-8803's lane, 29 Dec 2026: the language server treats them as read-only. It would check an open library file on each edit and publish the results: a stage of its own.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9106,
+      "title": "No equations or f.induct where the body matches on a parameter the signature binds by itself: def size (xs: Vec a n) := match n with",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Left by SW-9101, 29 Dec 2026: the library index names equations from the source alone, which doesn't say what is bound.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
