@@ -211,6 +211,12 @@ test "Nat.divMod" := Nat.divMod 17 5 == MkPair 3 2 ∧ Nat.divMod 3 5 == MkPair 
 theorem Nat.modLess ∀ (n d: Nat) (ok: d ≠ 0): n % d < d :=
   Nat.subLtAdd n ((n / d) * d) d (Nat.divMulLe n d) (Nat.divFuelBound n n d ok (Nat.leRefl n))
 
+--| `n % d` is less than `d`, unless `d` is 0. `arithmetic` splits on this for
+--| an `n % d` that it can't do without.
+theorem Nat.modCases ∀ (n d: Nat): (d = 0) ∨ (n % d < d) := match d with
+  | Zero => Inl byComputing
+  | Succ k => Inr (Nat.modLess n (Succ k) (Nat.succNotZero k))
+
 --| Division with remainder is unique: if `n = q * d + r` and `r < d`, then
 --| `n / d = q` and `n % d = r`. Consequences for small numbers and for adding
 --| `d`, and a few facts about subtraction.

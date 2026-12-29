@@ -199,6 +199,7 @@ pub(crate) const LIBRARY: &[&str] = &[
     "Std.Nat.divFuelLe",
     "Std.Nat.divFuelBound",
     "Std.Nat.divFuelZero",
+    "Std.Nat.modCases",
     "Std.Nat.leAddLeft",
     "Std.Int.mulComm",
     "Std.Int.mulAssoc",
