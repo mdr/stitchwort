@@ -1,5 +1,5 @@
 {
-  "next": 9160,
+  "next": 9162,
   "tickets": [
     {
       "id": 47,
@@ -71871,14 +71871,16 @@
     {
       "id": 7625,
       "title": "if h: a = b in main on two million-element List.replicate lists fails to check with E-RESOURCE, but passes in a function",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [],
       "body": "Found by SW-7547's lane; the same before that change. Lists: List.replicate (n + 1000000) 7.\n\nIn lane/SW-9142 on Overmind, started 29 Dec 2026.",
       "created": "2026-12-23",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "afce29ac2a"
+      ]
     },
     {
       "id": 7626,
@@ -82297,7 +82299,7 @@
     {
       "id": 8240,
       "title": "auto can't prove 3 ≤ m from a catch-all arm where arithmetic's library isn't loaded",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -82305,7 +82307,7 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8161.\n\nIn lane/SW-8955 (rewrite, byFacts, auto and arithmetic: small gaps), started 29 Dec 2026, est. 100 min for the set.",
+      "body": "From SW-8161.\n\nIn lane/SW-8955 (rewrite, byFacts, auto and arithmetic: small gaps), started 29 Dec 2026, est. 100 min for the set.\n\nLeft by SW-8955's lane (29 Dec 2026): auto can't use arithmetic where the imports don't reach its library files, and widening that would change existing terms. It takes a separate set 'loaded but not in reach', an AutoArithmetic case that goes through allowed_alone, and the cache's keys and replay. No kernel change. It would accept reject/auto-without-arithmetic.sw and auto-omega-not-loaded.sw. An hour or two.",
       "created": "2026-12-24",
       "updated": "2026-12-29",
       "commits": []
@@ -82527,7 +82529,7 @@
     {
       "id": 8253,
       "title": "A plain rewrite could use what the arms above a catch-all say, where it now stops with E-REWRITE-PREMISE",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -82538,7 +82540,9 @@
       "body": "From the review of SW-8161, finding 3. Not rewrite repeatedly, which skips a rule whose premise isn't proved.\n\nIn lane/SW-8955 (rewrite, byFacts, auto and arithmetic: small gaps), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "6334060ca3"
+      ]
     },
     {
       "id": 8254,
@@ -83391,7 +83395,7 @@
     {
       "id": 8302,
       "title": "byFacts [rule _] can succeed with its _ unsettled and fail later as E-UNSOLVED; and big-number work isn't limited in byFacts' second search (3.3 s became 5.5 s)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -83399,10 +83403,12 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8265's review; the first was so before it.\n\nIn lane/SW-8955 (rewrite, byFacts, auto and arithmetic: small gaps), started 29 Dec 2026, est. 100 min for the set.",
+      "body": "From SW-8265's review; the first was so before it.\n\nIn lane/SW-8955 (rewrite, byFacts, auto and arithmetic: small gaps), started 29 Dec 2026, est. 100 min for the set.\n\nFirst half done. Left: big-number work isn't limited in byFacts' second search (speed).",
       "created": "2026-12-24",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "a95c25f593"
+      ]
     },
     {
       "id": 8303,
@@ -84223,7 +84229,7 @@
     {
       "id": 8349,
       "title": "arithmetic doesn't unfold Sql.Table.added in a listed fact; naming the fact with let before the match works",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -84234,7 +84240,9 @@
       "body": "From SW-8327 and SW-8328. \n\nIn lane/SW-8955 (rewrite, byFacts, auto and arithmetic: small gaps), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-25",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "9d68590773"
+      ]
     },
     {
       "id": 8350,
@@ -84307,7 +84315,7 @@
     {
       "id": 8354,
       "title": "rewrite with a rule headed by a parameter (run …) misses most of its places inside a function under another binder, where the same rule about a definition is used",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -84318,7 +84326,9 @@
       "body": "From SW-8325. One line in worth_a_look, but it would rewrite more places in proofs that work today.\n\nIn lane/SW-8955 (rewrite, byFacts, auto and arithmetic: small gaps), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-25",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "bf32992dae"
+      ]
     },
     {
       "id": 8355,
@@ -86198,7 +86208,7 @@
     {
       "id": 8460,
       "title": "A _ in a let's lambda used as a rewrite rule is refused (E-UNSOLVED), while the same lemma written in the rule works: it could become a premise about the argument",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -86209,7 +86219,9 @@
       "body": "From SW-8444 (examples/reject/rewrite-let-waiting-hole.sw).\n\nIn lane/SW-8955 (rewrite, byFacts, auto and arithmetic: small gaps), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-25",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "40adc3f8f1"
+      ]
     },
     {
       "id": 8461,
@@ -87801,7 +87813,7 @@
     {
       "id": 8548,
       "title": "byFacts on a goal ∃ x => … takes its witness only from a fact, not from a shape that fixes it (Some k = Some x)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87812,7 +87824,9 @@
       "body": "From SW-8513.\n\nIn lane/SW-8955 (rewrite, byFacts, auto and arithmetic: small gaps), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-26",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "a95c25f593"
+      ]
     },
     {
       "id": 8549,
@@ -95462,7 +95476,7 @@
     {
       "id": 8955,
       "title": "rewrite p, q still depends on the order where p's left side is only inside calls: rewrite p, q fails, q, p checks (onlyInCalls)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95470,10 +95484,12 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "Left by SW-5243, 28 Dec; docs/syntax.md says so. def twice (n: Nat): Nat := n + n; def four (n: Nat): Nat := twice n * 2; def also (n: Nat): Nat := twice n + 3; theorem onlyInCalls ∀ (a b: Nat) (p: twice a = b) (q: four a = b + 1): four a + also a = b + 1 + (b + 3) := rewrite p, q.\n\nIn lane/SW-8955 (rewrite, byFacts, auto and arithmetic: small gaps), started 29 Dec 2026, est. 100 min for the set.",
+      "body": "Left by SW-5243, 28 Dec; docs/syntax.md says so. def twice (n: Nat): Nat := n + n; def four (n: Nat): Nat := twice n * 2; def also (n: Nat): Nat := twice n + 3; theorem onlyInCalls ∀ (a b: Nat) (p: twice a = b) (q: four a = b + 1): four a + also a = b + 1 + (b + 3) := rewrite p, q.\n\nIn lane/SW-8955 (rewrite, byFacts, auto and arithmetic: small gaps), started 29 Dec 2026, est. 100 min for the set.\n\nWithin one rewrite, not across 'rewrite p then rewrite q'. Model result (the lane's ten tickets): Opus, worked, 88 min (est. 100).",
       "created": "2026-12-28",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "04b754f9b8"
+      ]
     },
     {
       "id": 8956,
@@ -98667,7 +98683,7 @@
     {
       "id": 9135,
       "title": "arithmetic on q * (1000000 * xs.length) ends in E-RESOURCE",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98675,10 +98691,12 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "Found by SW-9129's lane, 29 Dec 2026; the same before it.\n\nIn lane/SW-8955 (rewrite, byFacts, auto and arithmetic: small gaps), started 29 Dec 2026, est. 100 min for the set.",
+      "body": "Found by SW-9129's lane, 29 Dec 2026; the same before it.\n\nIn lane/SW-8955 (rewrite, byFacts, auto and arithmetic: small gaps), started 29 Dec 2026, est. 100 min for the set.\n\nreject/omega-mul-left-limit.sw is accepted now, and is a theorem of accept/arithmetic-very-large-multiplier.sw. Left: 1000000 * (x + y), refused with E-ARITHMETIC; the docs say to write (x + y) * 1000000.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "50563f05f6"
+      ]
     },
     {
       "id": 9136,
@@ -98789,7 +98807,7 @@
     {
       "id": 9142,
       "title": "About 50 test files still call temp_dir() directly instead of TempFolder",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98943,7 +98961,7 @@
     {
       "id": 9151,
       "title": "auto can't split a condition a || b into an [auto: p ∨ q] in a file without arithmetic",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -98951,7 +98969,7 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "Left by SW-7890: it needs Or.elim from the core registry. 29 Dec 2026.\n\nIn lane/SW-8955 (rewrite, byFacts, auto and arithmetic: small gaps), started 29 Dec 2026, est. 100 min for the set.",
+      "body": "Left by SW-7890: it needs Or.elim from the core registry. 29 Dec 2026.\n\nIn lane/SW-8955 (rewrite, byFacts, auto and arithmetic: small gaps), started 29 Dec 2026, est. 100 min for the set.\n\nLeft by SW-8955's lane (29 Dec 2026): auto can't use arithmetic where the imports don't reach its library files, and widening that would change existing terms. It takes a separate set 'loaded but not in reach', an AutoArithmetic case that goes through allowed_alone, and the cache's keys and replay. No kernel change. It would accept reject/auto-without-arithmetic.sw and auto-omega-not-loaded.sw. An hour or two.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
@@ -99013,7 +99031,7 @@
     {
       "id": 9155,
       "title": "search --at: one check may overrun its cap: cases took 135.7 M steps where 70 M was allowed, 40 s in the editor",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99025,7 +99043,8 @@
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": [
-        "eaddc0db18"
+        "eaddc0db18",
+        "ecd5fec27c"
       ]
     },
     {
@@ -99088,6 +99107,38 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Found by SW-8949's lane, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9160,
+      "title": "The kernel keeps k * x folded only for a variable x: folding it for sums and products would let arithmetic read 1000000 * (x + y)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Left by SW-9135, 29 Dec 2026. A kernel change: review and docs/core.md.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9161,
+      "title": "dev: one step that builds the lane's compiler and copies it to a name only when the build has ended well",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Two lanes copied an old binary on 29 Dec 2026 (SW-9152, SW-8955).",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
