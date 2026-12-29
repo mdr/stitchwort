@@ -1,5 +1,5 @@
 -- Fuel the lint `arbitrary-fuel` leaves alone.
-import Std (Nat, Option, Fail)
+import Std (Nat, Option, Fail, IO)
 
 -- Running out is an answer the caller handles.
 def findFrom: (fuel: Nat) → (n: Nat) → Option Nat
@@ -66,3 +66,20 @@ def power: (times: Nat) → (x: Nat) → Nat
   | Succ times, x => x * power times x
 
 def cube (x: Nat): Nat := power 3 x
+
+-- Running out performs an action, `IO`'s own or a definition's that has the
+-- ability: the last turn closes the shop, and the number is how many
+-- customers the caller asked for.
+def serve: (customers: Nat) → (n: Nat) → {IO} ()
+  | Zero, _ => IO.print "closed"
+  | Succ customers, n => if n == 0 then () else serve customers (n / 2)
+
+def close (n: Nat): {IO} () := IO.print "closed at ${n}"
+
+def serveTill: (customers: Nat) → (n: Nat) → {IO} ()
+  | Zero, n => close n
+  | Succ customers, n => if n == 0 then () else serveTill customers (n / 2)
+
+def servesThree (n: Nat): {IO} () :=
+  serve 3 n
+  serveTill 3 n

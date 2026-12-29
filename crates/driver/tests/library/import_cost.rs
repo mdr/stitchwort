@@ -22,7 +22,7 @@ const TOLERANCE_PERCENT: u64 = 10;
 
 /// `(name, program, checker steps to load it)`, recorded on the commit that
 /// added this test. To update after a deliberate change:
-/// `IMPORT_COST_PRINT=1 task test:one -- importing_std` prints the counts;
+/// `IMPORT_COST_PRINT=1 task test:one -- importing_std` prints the counts and the files loaded;
 /// paste them and say in the commit why std got dearer or cheaper.
 // Re-recorded 2 Dec 2026 (SW-5476): new Map/List proofs of 30 Nov (maxKeysBy/minKeysBy,
 // their winner lemmas, Map.invert) made Map dearer; accidental loads (Float's dot
@@ -94,9 +94,11 @@ const BOUNDS: &[(&str, &str, u64)] = &[
     ),
 ];
 
-fn steps(program: &str) -> u64 {
+/// The steps `program` takes, and the library files it loaded.
+fn steps(program: &str) -> (u64, Vec<String>) {
     let mut session = Session::for_stack(STACK);
     let before = session.elab.kernel.machine.budget.total_work();
+    let ready = session.elab.loaded_library_files();
     if let Err(ds) = session.load("import_cost.sw", program) {
         let text: String = ds
             .iter()
@@ -104,7 +106,10 @@ fn steps(program: &str) -> u64 {
             .collect();
         panic!("`{program}` doesn't check:\n{text}");
     }
-    session.elab.kernel.machine.budget.total_work() - before
+    let steps = session.elab.kernel.machine.budget.total_work() - before;
+    let mut loaded = session.elab.loaded_library_files();
+    loaded.retain(|file| !ready.contains(file));
+    (steps, loaded)
 }
 
 #[test]
@@ -112,12 +117,13 @@ fn importing_std_namespaces_stays_within_recorded_step_counts() {
     let counts = par_map(STACK, BOUNDS, |&(_, program, _)| steps(program));
     // Printing doesn't skip the comparison below: a bound that fails still fails.
     if std::env::var_os("IMPORT_COST_PRINT").is_some() {
-        for (&(name, ..), now) in BOUNDS.iter().zip(&counts) {
+        for (&(name, ..), (now, files)) in BOUNDS.iter().zip(&counts) {
             println!("{name}: {now}");
+            println!("  loads {} files: {}", files.len(), files.join(", "));
         }
     }
     let mut failures = Vec::new();
-    for (&(name, _, bound), now) in BOUNDS.iter().zip(counts) {
+    for (&(name, _, bound), (now, _)) in BOUNDS.iter().zip(counts) {
         if now * 100 > bound * (100 + TOLERANCE_PERCENT) {
             failures.push(format!(
                 "the {name} program took {now} steps, over the recorded {bound} by more than {TOLERANCE_PERCENT}%"

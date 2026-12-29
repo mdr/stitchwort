@@ -156,5 +156,5 @@ parser (used as the proof's ground) with the proofs about them.
 `dev/check-glossary.sh` (run from anywhere) checks that every `` `name` (path:line) `` reference in
 `GLOSSARY.md` and this page still names that line of an existing file, that every link here exists, and that
 every `.sw` file under `src/` (but `Tests/`) is in a group above. Line numbers drift when files are edited;
-rerun it after touching a file the glossary names and fix the references it reports. Nothing here is checked by the
+rerun it after touching a file the glossary names, with `--fix` to rewrite the references that moved. Nothing here is checked by the
 Stitchwort kernel; the theorem statements are.

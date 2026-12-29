@@ -412,17 +412,31 @@ pub struct ChangedMeaning {
     pub undecided: bool,
 }
 
+/// A file of the library that would load more of the library than it did.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AddedLoads {
+    pub path: String,
+    /// The files it would load too, itself or through another.
+    pub files: Vec<String>,
+}
+
 /// What the edits would break.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Problems {
     pub diagnostics: Vec<NewDiagnostic>,
     /// Those that use none of the others first.
     pub changed: Vec<ChangedMeaning>,
+    /// Only a trial of the library's own files looks for these.
+    pub loads: Vec<AddedLoads>,
 }
 
 impl Problems {
     pub fn is_empty(&self) -> bool {
-        self.diagnostics.is_empty() && self.changed.is_empty()
+        self.len() == 0
+    }
+
+    pub fn len(&self) -> usize {
+        self.diagnostics.len() + self.changed.len() + self.loads.len()
     }
 
     /// Each problem in plain words, for `doing` (`renaming `h` to `n``):
@@ -528,7 +542,21 @@ impl Problems {
                 c.name
             ));
         }
+        for l in &self.loads {
+            out.push(format!("{doing} {}", l.describe()));
+        }
         out
+    }
+}
+
+impl AddedLoads {
+    /// "would make List/Sum.sw load Int/Range.sw too".
+    pub fn describe(&self) -> String {
+        format!(
+            "would make {} load {} too",
+            self.path,
+            self.files.join(", ")
+        )
     }
 }
 
@@ -867,6 +895,7 @@ impl LiveProject {
         let mut problems = Problems {
             diagnostics: self.new_diagnostics(diagnostics_before),
             changed: Vec::new(),
+            loads: Vec::new(),
         };
         let mut accepted = Accepted::default();
         if self.fatal.is_empty() {

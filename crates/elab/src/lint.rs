@@ -261,7 +261,7 @@ pub const LINTS: &[Lint] = &[
         class: FixClass::SameTerm,
         looks: "statements",
         fix: Some("Write ∀ instead of ->"),
-        doc: "a statement's `A -> B` between propositions is written `∀ _: A, B`",
+        doc: "a statement's `(x: T) -> P`, for every `x`, is written `∀ (x: T) => P`",
     },
     Lint {
         name: "theorem-binders",
@@ -487,7 +487,8 @@ pub const LINTS: &[Lint] = &[
               type, is the composition `g ∘ f`, and `x => h (g (f x))` is `h ∘ g ∘ f`; not \
               `x => f x` (eta), nor a lambda that only calls methods of its parameter \
               (`method-section`'s), nor one that takes, passes along or makes a proof \
-              (`Function.compose` is between types in `Type`); not where the lambda builds a type",
+              (`Function.compose` is between types in `Type`); not where the lambda builds a type, nor \
+              where an inner call gives a function (`x => ys.map (f x)`)",
     },
     Lint {
         name: "fold",
@@ -708,7 +709,7 @@ pub const LINTS: &[Lint] = &[
         doc: "a `Nat` parameter used as fuel (matched as `Zero` or `Succ p` and passed on only \
               as `p`) that every call from the namespace's programs gives a number literal, or \
               a constant whose body is one, where running out gives an ordinary answer (not a \
-              failure, `None` or an `Err`) and a counting arm can stop early (an `if`, a \
+              failure, `None` or an `Err`, nor an action such as closing a socket) and a counting arm can stop early (an `if`, a \
               `match` or a guard); not a `decreasing` definition, and not when a call computes \
               the fuel, passes the function on, is a dot call or has named arguments \
               (docs/proposals/fuel.md §4.3)",
@@ -822,9 +823,9 @@ pub const LINTS: &[Lint] = &[
         fix: Some("Drop the redundant items"),
         doc: "an item of `arithmetic [h, ...]` that is a plain name in scope (a parameter, a \
               `let`, an `if` condition, a match equation) whose fact `arithmetic` reads from \
-              scope anyway: it still proves the goal without the item. The check retries the \
-              tactic without the item. Not an item that is an expression or an applied lemma, \
-              nor one the tactic needs. The fix drops the items, and the brackets of a list \
+              scope anyway: it still proves the goal without the item. Or a lemma's call that the \
+              proof found doesn't use. The check retries the tactic without the items. Not an \
+              item the tactic needs. The fix drops the items, and the brackets of a list \
               left empty, leaving `arithmetic`",
     },
     Lint {
@@ -1327,10 +1328,11 @@ pub(crate) struct LintFacts {
     /// non-empty list, a set, a map's keys or a bag: what `⊆` takes on a
     /// side, recorded as each membership's container is read.
     collections: stitchwort_core::collections::HashSet<Span>,
-    /// The lambdas shaped as compositions that `∘` can't write: they take or
-    /// make a proof, or one of their functions has a dependent type
+    /// The lambdas shaped as compositions that `∘` can't write, as they take
+    /// or make a proof or one of their functions has a dependent type, or
+    /// writes worse, as a call inside another gives a function
     /// ([`note_composition`]).
-    proof_compositions: stitchwort_core::collections::HashSet<Span>,
+    no_compositions: stitchwort_core::collections::HashSet<Span>,
     /// The `match h: o with` and `let { proof = h } := Fail.require …` (their
     /// spans) whose rewritten forms check ([`crate::lint_fact_hints`]).
     match_or_fail: stitchwort_core::collections::HashSet<Span>,
@@ -1351,6 +1353,9 @@ pub(crate) struct LintFacts {
     /// as well: an `arithmetic` checked more than once, in another context
     /// each time, needs the item if any of them does.
     arithmetic_items: stitchwort_core::collections::HashMap<Span, bool>,
+    /// The same of the listed calls of lemmas, which `arithmetic` doesn't
+    /// read from scope.
+    arithmetic_lemmas: stitchwort_core::collections::HashMap<Span, bool>,
     /// The `t` of each `cases then t` (its span), whether no case tried it
     /// each time the `cases` was checked: one in another's `t` is checked
     /// once for each case, and needs its own if any of them does.
@@ -1403,7 +1408,7 @@ enum Noted {
     BoolMembership(Span),
     Foldable(Span),
     Collection(Span),
-    ProofComposition(Span),
+    NoComposition(Span),
     DecreasingRedundant(Span),
     RedundantArm(Span),
     IfNameUnused(Span),
@@ -1411,6 +1416,7 @@ enum Noted {
     RequireEnsure(Span),
     BoolLiteralProp(Span),
     ArithmeticItem(Span, Option<bool>),
+    ArithmeticLemma(Span, Option<bool>),
     ThenUnused(Span, Option<bool>),
     NatDefaultedGroup(Span),
     MapElement(Span, Option<stitchwort_core::Value>),
@@ -1459,8 +1465,8 @@ impl LintFacts {
                 Noted::Collection(s) => {
                     self.collections.remove(&s);
                 }
-                Noted::ProofComposition(s) => {
-                    self.proof_compositions.remove(&s);
+                Noted::NoComposition(s) => {
+                    self.no_compositions.remove(&s);
                 }
                 Noted::DecreasingRedundant(s) => {
                     self.decreasing_redundant.remove(&s);
@@ -1481,6 +1487,9 @@ impl LintFacts {
                     self.bool_literal_props.remove(&s);
                 }
                 Noted::ArithmeticItem(s, old) => restore_entry(&mut self.arithmetic_items, s, old),
+                Noted::ArithmeticLemma(s, old) => {
+                    restore_entry(&mut self.arithmetic_lemmas, s, old)
+                }
                 Noted::ThenUnused(s, old) => restore_entry(&mut self.thens_unused, s, old),
                 Noted::NatDefaultedGroup(s) => {
                     self.nat_defaulted_groups.remove(&s);
@@ -1929,6 +1938,18 @@ impl Elaborator {
         }
     }
 
+    /// [`Self::note_lint_arithmetic_item`] for a lemma's call listed there.
+    pub(crate) fn note_lint_arithmetic_lemma(&self, item: Span, unused: bool) {
+        if self.recording_facts() {
+            let facts = &mut self.goals.borrow_mut().lint_facts;
+            let old = facts.arithmetic_lemmas.get(&item).copied();
+            facts
+                .arithmetic_lemmas
+                .insert(item, old.unwrap_or(true) && unused);
+            facts.log.push(Noted::ArithmeticLemma(item, old));
+        }
+    }
+
     /// The `t` written at `body` was, in this check of its `cases then t`,
     /// `unused` (no case tried it) or tried.
     pub(crate) fn note_lint_then_unused(&self, body: Span, unused: bool) {
@@ -1942,16 +1963,17 @@ impl Elaborator {
         }
     }
 
-    /// The composition-shaped lambda written at `lambda` involves a proof.
-    fn note_lint_proof_composition(&self, lambda: Span) {
+    /// The lambda written at `lambda` is shaped as a composition and has none to
+    /// suggest.
+    fn note_lint_no_composition(&self, lambda: Span) {
         if self.recording_facts() {
             {
                 let facts = &mut self.goals.borrow_mut().lint_facts;
                 LintFacts::add(
-                    &mut facts.proof_compositions,
+                    &mut facts.no_compositions,
                     &mut facts.log,
                     lambda,
-                    Noted::ProofComposition,
+                    Noted::NoComposition,
                 );
             }
         }
@@ -2906,20 +2928,15 @@ impl Elaborator {
     /// checker found items of `facts` it can do without.
     fn arithmetic_redundant(&self, facts: &[Expr], span: Span) -> Option<Diagnostic> {
         let noted = self.goals.borrow();
-        let items: Vec<(usize, &Expr)> = facts
-            .iter()
-            .enumerate()
-            .filter(|(_, f)| {
-                noted
-                    .lint_facts
-                    .arithmetic_items
-                    .get(&f.span())
-                    .copied()
-                    .unwrap_or(false)
-            })
-            .collect();
+        let flagged = |noted: &stitchwort_core::collections::HashMap<Span, bool>| {
+            (facts.iter().enumerate())
+                .filter(|(_, f)| noted.get(&f.span()) == Some(&true))
+                .collect::<Vec<(usize, &Expr)>>()
+        };
+        let items = flagged(&noted.lint_facts.arithmetic_items);
+        let unused = flagged(&noted.lint_facts.arithmetic_lemmas);
         if items.is_empty() {
-            return None;
+            return arithmetic_unused_diagnostic(&unused, span);
         }
         fn name(f: &Expr) -> String {
             let mut fields = Vec::new();
@@ -2952,6 +2969,9 @@ impl Elaborator {
             .with_label(span, "these facts are in scope without being listed");
         for (i, f) in &items {
             d = d.with_label(f.span(), format!("`{}` (item {})", name(f), i + 1));
+        }
+        for (i, f) in &unused {
+            d = d.with_label(f.span(), format!("not used either (item {})", i + 1));
         }
         Some(d.with_note(
             "`arithmetic` reads every hypothesis in scope; the goal is proved without these \
@@ -3195,7 +3215,7 @@ impl Elaborator {
                 if let Some(d) = method_section_diagnostic(expr) {
                     found.push(d);
                 }
-                if !(self.goals.borrow().lint_facts.proof_compositions).contains(&expr.span())
+                if !(self.goals.borrow().lint_facts.no_compositions).contains(&expr.span())
                     && let Some(d) = composition_diagnostic(expr)
                 {
                     found.push(d);
@@ -5057,9 +5077,9 @@ pub fn composition_of(expr: &Expr) -> Option<Vec<&Expr>> {
 }
 
 /// Notes the lambda `lambda`, if it is shaped as a composition ([`composition_of`])
-/// and its parameter, its result or the result of one of its calls is a proof:
-/// `Function.compose` is between types in `Type`, so there is no composition to
-/// suggest. To be called with the parameter, of type `parameter`, still bound
+/// and has no composition to suggest: its parameter, its result or the result of
+/// one of its calls is a proof (`Function.compose` is between types in `Type`),
+/// or a call inside another gives a function. To be called with the parameter, of type `parameter`, still bound
 /// and the body checked against `result`.
 pub(crate) fn note_composition(
     cx: &mut Ctx,
@@ -5070,17 +5090,17 @@ pub(crate) fn note_composition(
     if !cx.e.lints_on() || composition_of(lambda).is_none() {
         return Ok(());
     }
-    let proof = crate::undo::for_a_hint(cx, |cx| composes_proofs(cx, lambda, parameter, result))?;
+    let none = crate::undo::for_a_hint(cx, |cx| no_composition(cx, lambda, parameter, result))?;
     // Not known is no hint.
-    if proof.unwrap_or(true) {
-        cx.e.note_lint_proof_composition(lambda.span());
+    if none.unwrap_or(true) {
+        cx.e.note_lint_no_composition(lambda.span());
     }
     Ok(())
 }
 
 /// Whether `lambda`, as [`note_composition`] has it, has no composition to
 /// suggest.
-fn composes_proofs(cx: &mut Ctx, lambda: &Expr, parameter: &Value, result: &Value) -> Result<bool> {
+fn no_composition(cx: &mut Ctx, lambda: &Expr, parameter: &Value, result: &Value) -> Result<bool> {
     let Expr::Lam(_, body, _) = lambda else {
         return Ok(false);
     };
@@ -5088,19 +5108,24 @@ fn composes_proofs(cx: &mut Ctx, lambda: &Expr, parameter: &Value, result: &Valu
     // lambda passed where effects are still open is such a type.
     // A lambda that builds a type (`x => ProofBox (p x)`) has no composition
     // either: a type former used bare needs its argument (`E-STD`).
-    let mut proof = is_proof_type(cx, parameter)?
+    let mut none = is_proof_type(cx, parameter)?
         || is_proof_type(cx, result)?
         || matches!(force(&cx.g(), result.clone())?, Value::Sort(_));
-    // The calls inside the outermost: `f x` and `g (f x)` in `h (g (f x))`.
+    // The calls inside the outermost: `f x` and `g (f x)` in `h (g (f x))`. One
+    // that gives a function is a function given only some of its arguments:
+    // `day.map (dated.onDay at)` maps with `dated.onDay at`, which
+    // `day.map ∘ dated.onDay` no longer shows.
     let mut call = strip_brackets(body);
-    while !proof
+    while !none
         && let Expr::App(_, argument) = call
         && let inner @ Expr::App(..) = strip_brackets(argument)
     {
         let snapshot = Snapshot::take(cx);
-        let found = infer(cx, inner).and_then(|(_, ty)| is_proof_type(cx, &ty));
+        let found = infer(cx, inner).and_then(|(_, ty)| {
+            Ok(is_proof_type(cx, &ty)? || matches!(force(&cx.g(), ty)?, Value::Pi(..)))
+        });
         snapshot.restore(cx);
-        proof = match found {
+        none = match found {
             Ok(found) => found,
             Err(e) if crate::undo::fatal(&e) => return Err(e),
             // A call that has no type of its own keeps the hint.
@@ -5110,23 +5135,23 @@ fn composes_proofs(cx: &mut Ctx, lambda: &Expr, parameter: &Value, result: &Valu
     }
     // `Function.compose` takes non-dependent functions: `x => mk (idep x)`
     // with `mk: (n: Nat) → Box n` is `E-TYPE-MISMATCH` as `mk ∘ idep`.
-    if !proof && let Some(functions) = composition_of(lambda) {
+    if !none && let Some(functions) = composition_of(lambda) {
         for function in functions {
             let snapshot = Snapshot::take(cx);
             let found = infer(cx, function).and_then(|(_, ty)| is_dependent_function(cx, &ty));
             snapshot.restore(cx);
-            proof = match found {
+            none = match found {
                 Ok(found) => found,
                 Err(e) if crate::undo::fatal(&e) => return Err(e),
                 // A function with no type of its own keeps the hint.
                 Err(_) => false,
             };
-            if proof {
+            if none {
                 break;
             }
         }
     }
-    Ok(proof)
+    Ok(none)
 }
 
 /// `lambda` as the method section it is, if that may be the function itself
@@ -5259,6 +5284,28 @@ fn written_name(expr: &Expr) -> Option<String> {
             _ => return None,
         }
     }
+}
+
+/// `L-ARITHMETIC-REDUNDANT` on the `arithmetic [...]` at `span` that lists the
+/// lemmas' calls `unused` for nothing, each with its place in the list.
+fn arithmetic_unused_diagnostic(unused: &[(usize, &Expr)], span: Span) -> Option<Diagnostic> {
+    let message = match unused {
+        [] => return None,
+        [_] => "`arithmetic` proves this without a fact it is given".to_string(),
+        _ => format!(
+            "`arithmetic` proves this without {} facts it is given",
+            unused.len()
+        ),
+    };
+    let mut d = Diagnostic::hint(ARITHMETIC_REDUNDANT, message)
+        .with_label(span, "the proof found here doesn't use every fact listed");
+    for (i, f) in unused {
+        d = d.with_label(f.span(), format!("not used (item {})", i + 1));
+    }
+    Some(d.with_note(
+        "the quick fix drops what isn't used (an emptied list becomes plain `arithmetic`); it \
+         changes the proof, not the statement",
+    ))
 }
 
 /// The definition `signature` by `equations` as a fold over one of its list
