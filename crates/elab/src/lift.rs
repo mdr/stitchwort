@@ -38,7 +38,7 @@ use stitchwort_core::globals::{State, UpdateShown};
 use stitchwort_core::term::{Branch, NumArm};
 use stitchwort_core::value::{ELIDED, Head, eval, force};
 use stitchwort_core::{DefId, Ev, Icit, Name, Sort, Term, Value};
-use stitchwort_syntax::{Diagnostic, Kind, Span};
+use stitchwort_syntax::{CasesFailure, Diagnostic, Kind, Span};
 
 use crate::Elaborator;
 use crate::check::{Ctx, LetDef, Result};
@@ -4247,6 +4247,10 @@ impl Elaborator {
         if !names_one && printed.is_empty() && waits_at.is_empty() {
             return self.explain_computed_match(d);
         }
+        // A `cases` with a part open that nothing can prove (`rule m`, for a
+        // variable `rule`): no `match` is in the way, so a split on what a call
+        // did doesn't help, and no two of them are compared.
+        let unprovable = d.cases_failure() == Some(CasesFailure::Unprovable);
         // Longest first, so `f.%match1` isn't found inside `f.%match10`.
         let mut lifted: Vec<(String, Span, DefId)> = self
             .tables
@@ -4284,6 +4288,8 @@ impl Elaborator {
         // How many different generated helpers the message mentions inline:
         // each prints as `(match …)`, so two of them look like one.
         let mut inline_helpers = 0;
+        // Whether one of them isn't the library's.
+        let mut own_helper = false;
         // The offers to split on what a call did (`reify_offer`), by the
         // definition the call is of.
         let mut offers: Vec<(String, String)> = Vec::new();
@@ -4295,6 +4301,7 @@ impl Elaborator {
                 // Shown by the printer as `(match s with …)`: nothing to
                 // reword.
                 inline_helpers += 1;
+                own_helper |= !in_library(id);
                 if let Some(owner) = crate::equations::written_owner(&self.ev(), &bare)
                     && !in_statement(span)
                     && !owners.iter().any(|o| o == owner)
@@ -4312,6 +4319,7 @@ impl Elaborator {
                 // Not in the text, so there is no `(match …)` to explain;
                 // but the case waits there whatever the text says.
                 if waits_at.contains(&span)
+                    && !unprovable
                     && !in_statement(span)
                     && let Some(owner) = crate::equations::written_owner(&self.ev(), &bare)
                     && let Some(offer) = self.reify_offer(owner)
@@ -4332,6 +4340,7 @@ impl Elaborator {
                 .any(|s| s.replace(&quoted, "").contains(&bare));
             if inline {
                 inline_helpers += 1;
+                own_helper |= !in_library(id);
             }
             if inline
                 && !in_statement(span)
@@ -4364,6 +4373,7 @@ impl Elaborator {
             let mut kept = Vec::new();
             for owner in owners.drain(..) {
                 match self.reify_offer(&owner) {
+                    Some(_) if unprovable => {}
                     Some(offer) => {
                         offers.retain(|(o, _)| *o != owner);
                         d = d.with_note(offer);
@@ -4392,12 +4402,19 @@ impl Elaborator {
                 [_] => ("a library definition", "it"),
                 _ => ("library definitions", "them"),
             };
-            d = d.with_note(format!(
-                "`(match …)` is the `match` marked \"this `match`\" above, inside {inside}, {what}: \
-                 source has no name for it. Prove this from the library's theorems about {them} \
-                 (`stitchwort search {}` finds some), rather than by computing into the definition",
-                library[0]
-            ));
+            let is = format!(
+                "`(match …)` is the `match` marked \"this `match`\" above, inside {inside}, {what}"
+            );
+            d = d.with_note(if unprovable {
+                is
+            } else {
+                format!(
+                    "{is}: source has no name for it. Prove this from the library's theorems about \
+                     {them} (`stitchwort search {}` finds some), rather than by computing into the \
+                     definition",
+                    library[0]
+                )
+            });
         }
         waiting.retain(|(owner, _)| owners.contains(owner));
         owners.retain(|owner| waiting.iter().all(|(w, _)| w != owner));
@@ -4425,14 +4442,21 @@ impl Elaborator {
                  written again is equal to it)"
             ));
         }
-        if inline_helpers >= 2 {
-            d = d.with_note(
+        if inline_helpers >= 2 && !unprovable {
+            // The library's own can't be given a name by who reads this.
+            let advice = match own_helper {
+                true => {
+                    "; to prove something about both, name the step as a `def` and use it in both \
+                     places"
+                }
+                false => "",
+            };
+            d = d.with_note(format!(
                 "two different `(match …)` appear here, which print alike but are different \
                  hidden functions; two such functions are equal only when they split the same \
                  value and every branch gives the same result, and neither calls the \
-                 definition it's written in; to prove something about both, name the step as \
-                 a `def` and use it in both places",
-            );
+                 definition it's written in{advice}"
+            ));
         }
         self.explain_computed_match(d)
     }
