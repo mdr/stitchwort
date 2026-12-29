@@ -117,9 +117,9 @@ fn a_path_above_the_project_is_outside() {
 #[cfg(unix)]
 #[test]
 fn a_symlink_out_of_the_project_is_outside() {
+    use crate::temp_folder::TempFolder;
     use stitchwort_driver::project::DiskFiles;
-    let base = std::env::temp_dir().join(format!("sw-include-symlink-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&base);
+    let base = TempFolder::new("stitchwort-include-symlink");
     let root = base.join("proj");
     std::fs::create_dir_all(root.join("src")).unwrap();
     std::fs::create_dir_all(root.join("inputs")).unwrap();
@@ -144,7 +144,6 @@ fn a_symlink_out_of_the_project_is_outside() {
     };
     let outside = attempt("out.txt");
     let inside = attempt("in.txt");
-    let _ = std::fs::remove_dir_all(&base);
     assert_eq!(outside, Err(vec!["E-INCLUDE-OUTSIDE"]));
     assert_eq!(inside, Ok(()));
 }
