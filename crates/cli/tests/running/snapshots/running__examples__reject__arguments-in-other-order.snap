@@ -1,0 +1,47 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/arguments-in-other-order.sw:9:65 ]
+   │
+ 9 │ def total (xs: List Nat): Nat := xs.foldLeft (acc x => acc + x) 0
+   │                                                                 ┬  
+   │                                                                 ╰── expected `(_ → _ → _) → Nat → {_} (_ → _ → _)`, but this has type `Nat`
+   │ 
+   │ Note 1: a numeral is a number type's (`Nat`, `Int`, `Fin`, `Rat`, …) or a `CommutativeRing` type's
+   │ 
+   │ Note 2: this argument and the one before it fit in the other order
+───╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/arguments-in-other-order.sw:11:26 ]
+    │
+ 11 │ def first: Text := scale "metres" 3
+    │                          ────┬───  
+    │                              ╰───── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note: this argument and the one after it fit in the other order
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/arguments-in-other-order.sw:13:37 ]
+    │
+ 13 │ def second (n: Nat): Text := scale (Text.append "a" "b") (n + 1)
+    │                                     ─────────┬─────────  
+    │                                              ╰─────────── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note: this argument and the one after it fit in the other order
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/arguments-in-other-order.sw:15:26 ]
+    │
+ 15 │ def wrong: Text := scale "metres" "feet"
+    │                          ────┬───  
+    │                              ╰───── expected `Nat`, but this has type `Text`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/arguments-in-other-order.sw:17:27 ]
+    │
+ 17 │ def beside: Text := scale "metres" ?
+    │                           ────┬───  
+    │                               ╰───── expected `Nat`, but this has type `Text`
+────╯

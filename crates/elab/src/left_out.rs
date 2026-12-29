@@ -7,12 +7,18 @@
 //! parameter at its place, and with an unknown given there, and that argument
 //! and those after it each one place further on, the call has no error and
 //! fits what is expected of it. So an argument that is simply wrong keeps its
-//! own message, as do two that are swapped and a call with too many, which
-//! have no parameter left for the last one.
+//! own message, as does a call with too many, which has no parameter left for
+//! the last one.
+//!
+//! Two arguments beside each other in the wrong order, as in
+//! `xs.foldLeft (acc x => acc + x) 0`, are the other mistake looked for here:
+//! the error keeps its words and gets a note, only where the call with the two
+//! exchanged has no error, and the parameters have different types.
 //!
 //! It only words an error: nothing it finds is kept, and it isn't charged to
 //! the declaration.
 
+use stitchwort_core::budget::Limits;
 use stitchwort_core::{Icit, Term, Value};
 use stitchwort_syntax::ast::{Expr, SECTION};
 use stitchwort_syntax::{Diagnostic, Kind, Span};
@@ -30,7 +36,7 @@ pub(crate) fn explained<T>(
     cx: &mut Ctx,
     (call, mark): (&Expr, Mark),
     e: Diagnostic,
-    elaborate: impl FnOnce(&mut Ctx, &Expr) -> Result<T>,
+    elaborate: impl Fn(&mut Ctx, &Expr) -> Result<T>,
 ) -> Diagnostic {
     if !matches!(e.kind, Kind::Other | Kind::CannotInfer)
         || crate::undo::fatal(&e)
@@ -42,7 +48,13 @@ pub(crate) fn explained<T>(
     let Some(at) = e.labels.first().map(|label| label.span) else {
         return e;
     };
-    let (Expr::Var(function), args) = spine(call) else {
+    let (head, args) = spine(call);
+    if let Some(other) = swapped(cx, (call, mark), &args, at, &elaborate) {
+        return e.with_note(format!(
+            "this argument and the one {other} it fit in the other order"
+        ));
+    }
+    let Expr::Var(function) = head else {
         return e;
     };
     let Some(place) = args.iter().position(|arg| is_at(arg, at)) else {
@@ -53,7 +65,8 @@ pub(crate) fn explained<T>(
     let after = crate::undo::Snapshot::take(cx);
     let found = Elaborator::unnoted_in(cx, |cx| {
         let mut left_out = LeftOut::of(cx, call, &args, place)?;
-        if !fits(cx, &left_out.call, elaborate) {
+        let limits = cx.g().machine.budget.limits();
+        if !fits(cx, &left_out.call, limits, &elaborate) {
             return None;
         }
         if let Some(ty) = unknown_type(cx, left_out.unknown) {
@@ -66,6 +79,75 @@ pub(crate) fn explained<T>(
         Some(left_out) => left_out.error(&function.text, e),
         None => e,
     }
+}
+
+/// How many evaluation steps [`swapped`] may take for one order: far more than
+/// a call whose arguments are short needs, and little beside a declaration's.
+const SWAP_WORK: u64 = 1_000_000;
+
+/// Whether the parameters that `args[places]` take in `call` have one type,
+/// so that no order of the two fits better: exchanging them only changes what
+/// is known when each is checked.
+fn same_type(cx: &mut Ctx, call: &Expr, args: &[Arg], places: [usize; 2]) -> bool {
+    let types = || -> Option<bool> {
+        let (_, ty) = known_head(cx, spine(call).0)?;
+        let signature = crate::named::signature(cx, &ty).ok()?;
+        let given = crate::named::filled_by(cx, &signature, args)?;
+        let of = |place: usize| {
+            let at = given.iter().position(|by| *by == Some(place))?;
+            signature.params[at].ty.as_ref()
+        };
+        let level = cx.level() + signature.params.len();
+        let (one, other) = (of(places[0])?, of(places[1])?);
+        stitchwort_core::value::conv(&cx.g(), level, one, other).ok()
+    };
+    types().unwrap_or(false)
+}
+
+/// The value of `arg`, an explicit argument, without its brackets. `None` for
+/// a `_` or a `?`, which fits anywhere, so says nothing of the order.
+fn written<'a>(arg: &Arg<'a>) -> Option<&'a Expr> {
+    let Arg::Explicit(mut value) = *arg else {
+        return None;
+    };
+    while let Expr::Bracketed(inner, _) = value {
+        value = inner;
+    }
+    (!matches!(value, Expr::Hole(_) | Expr::Goal(_))).then_some(value)
+}
+
+/// Where the argument is that the one at `at` in `call` is to change places
+/// with, "before" or "after", if the call then has no error.
+fn swapped<T>(
+    cx: &mut Ctx,
+    (call, mark): (&Expr, Mark),
+    args: &[Arg],
+    at: Span,
+    elaborate: &impl Fn(&mut Ctx, &Expr) -> Result<T>,
+) -> Option<&'static str> {
+    let place = args.iter().position(|arg| {
+        written(arg).is_some_and(|value| value.span() == at)
+            || crate::check::argument_span(arg) == Some(at)
+    })?;
+    written(&args[place])?;
+    let mut limits = cx.g().machine.budget.limits();
+    limits.work = limits.work.min(SWAP_WORK);
+    [(place.checked_sub(1), "before"), (Some(place + 1), "after")]
+        .into_iter()
+        .find_map(|(other, word)| {
+            let other = other?;
+            written(args.get(other)?)?;
+            let exchanged = with_exchanged(call, args.len() - 1 - place.max(other))?;
+            cx.reset(mark);
+            let after = crate::undo::Snapshot::take(cx);
+            let goals = cx.e.pending_goals();
+            let fits = Elaborator::unnoted_in(cx, |cx| {
+                fits(cx, &exchanged, limits, elaborate) && cx.e.pending_goals() == goals
+            });
+            let fits = fits && !same_type(cx, call, args, [place, other]);
+            after.restore(cx);
+            fits.then_some(word)
+        })
 }
 
 /// Whether an error at `at` says that `arg` doesn't fit its place: it is at
@@ -249,17 +331,39 @@ fn with_unknown(call: &Expr, after: usize, unknown: &Expr) -> Expr {
     }
 }
 
-/// Whether `call` has no error. What finding out leaves behind outside the
+/// The call `call` with the argument that `after` others follow and the one
+/// before it exchanged.
+///
+/// Depth: one frame for each argument the call is written with.
+fn with_exchanged(call: &Expr, after: usize) -> Option<Expr> {
+    match call {
+        Expr::Bracketed(inner, _) => with_exchanged(inner, after),
+        Expr::App(f, last) if after == 0 => match &**f {
+            Expr::App(f, first) => {
+                let given = Expr::App(f.clone(), last.clone());
+                Some(Expr::App(Box::new(given), first.clone()))
+            }
+            _ => None,
+        },
+        Expr::App(f, arg) => {
+            let f = with_exchanged(f, after - 1)?;
+            Some(Expr::App(Box::new(f), arg.clone()))
+        }
+        _ => None,
+    }
+}
+
+/// Whether `call` has no error, found within `limits`. What finding out leaves behind outside the
 /// state a [`crate::undo::Snapshot`] keeps, which the caller restores, is put
 /// back here: some of it says whether a failed body is tried another way.
 fn fits<T>(
     cx: &mut Ctx,
     call: &Expr,
-    elaborate: impl FnOnce(&mut Ctx, &Expr) -> Result<T>,
+    limits: Limits,
+    elaborate: &impl Fn(&mut Ctx, &Expr) -> Result<T>,
 ) -> bool {
     let left = crate::undo::LeftForRetries::note(cx);
     cx.e.decl.in_left_out_trial.set(true);
-    let limits = cx.g().machine.budget.limits();
     let saved = cx.g().machine.budget.start_attempt(limits);
     let result = elaborate(cx, call);
     let stopped = cx.g().machine.budget.restore_attempt(saved);
@@ -293,8 +397,11 @@ pub(crate) fn check_whole(
 }
 
 /// Whether a call's own error may be one that [`explained`] words: a function
-/// applied by name, not a method called on a value or a section.
+/// applied by name or a method called on a value, not a section.
 pub(crate) fn may_explain(call: &Expr) -> bool {
     matches!(call, Expr::App(..) | Expr::Bracketed(..))
-        && matches!(spine(call), (Expr::Var(name), args) if !args.is_empty() && name.text != SECTION)
+        && match spine(call) {
+            (Expr::Var(name), args) => !args.is_empty() && name.text != SECTION,
+            (_, args) => args.len() > 1,
+        }
 }
