@@ -1,5 +1,5 @@
 {
-  "next": 9088,
+  "next": 9092,
   "tickets": [
     {
       "id": 47,
@@ -97229,7 +97229,7 @@
     {
       "id": 9063,
       "title": "Formatter: the arms of a match at the head of a call, (match ...) n, are indented by 8",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97237,10 +97237,13 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Shown by SW-5178's lane, 29 Dec 2026. Both formatters must agree.\n\n29 Dec: both formatters put the call's head inside the filled arguments (fill_call in printer/rules.rs, appFrom in Rules.sw); appDocs is used in 13 proof files of tools/fmt.",
+      "body": "Shown by SW-5178's lane, 29 Dec 2026. Both formatters must agree.\n\n29 Dec: both formatters put the call's head inside the filled arguments (fill_call in printer/rules.rs, appFrom in Rules.sw); appDocs is used in 13 proof files of tools/fmt.\n\nOn batch-119 with SW-9067, both formatters. No acceptance theorem or must-accept test changed, and the same sources are refused; six internal lemmas gained a condition that notBracketedMatch proves for all of slice 1. Five aoc files would be laid out anew, left for the AoC session: Common/Proofs/Consistency, Year2024/Day06/Proofs/Loops, Year2025/Day08/Proofs/Part2, Year2026/Day01/Proofs/Cost, Year2026/Day04/Proofs/Fewest. Model result (SW-9076, 9077, 9081, 9063, 9067): Opus on Overmind, worked, 127 min (est. 100).",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "d832c8ae14",
+        "2c2e09c2b6"
+      ]
     },
     {
       "id": 9064,
@@ -97297,7 +97300,7 @@
     {
       "id": 9067,
       "title": "Formatter: let answer := x |> match some | Err e => e is broken over four lines though it fits on one",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97308,7 +97311,10 @@
       "body": "Found by SW-9044, 29 Dec 2026 (Net/Net.sw, sendAfter). Both formatters must agree.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "fdf644a94d",
+        "2c2e09c2b6"
+      ]
     },
     {
       "id": 9068,
@@ -97652,6 +97658,70 @@
       ],
       "epic": "dev-loop-speed",
       "body": "Found by SW-9081's lane, 29 Dec 2026, in the one case tried.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9088,
+      "title": "Formatter: a one-arm match in brackets inside an arm still breaks its line, xs.filterMap (match some | Err e => e)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "Left by SW-9067, 29 Dec 2026. The brackets close it, so no arm after it can read as its own. Both formatters.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9089,
+      "title": "Formatter: a lambda of several lines in brackets at the head of a call has its body at 8, not at 4",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "Left by SW-9063, 29 Dec 2026. Both formatters.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9090,
+      "title": "Tests that make temporary folders by hand: std_index_cache.rs, fuzz_elab.rs, soundness_fuzz.rs, proofs/cost_audit.rs",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Left by SW-9077, 29 Dec 2026: use TempFolder, which goes when a test fails too.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9091,
+      "title": "check_cache: find a program whose entry still holds a position in another namespace's file, or show there is none",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "SW-9015 took such positions out of the test's entry, so a_position_in_another_namespaces_file_misses_only_when_that_file_changes no longer tests what its name says. Two programs tried, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
