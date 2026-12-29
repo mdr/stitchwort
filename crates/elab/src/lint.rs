@@ -823,9 +823,9 @@ pub const LINTS: &[Lint] = &[
         fix: Some("Drop the redundant items"),
         doc: "an item of `arithmetic [h, ...]` that is a plain name in scope (a parameter, a \
               `let`, an `if` condition, a match equation) whose fact `arithmetic` reads from \
-              scope anyway: it still proves the goal without the item. The check retries the \
-              tactic without the item. Not an item that is an expression or an applied lemma, \
-              nor one the tactic needs. The fix drops the items, and the brackets of a list \
+              scope anyway: it still proves the goal without the item. Or a lemma's call that the \
+              proof found doesn't use. The check retries the tactic without the items. Not an \
+              item the tactic needs. The fix drops the items, and the brackets of a list \
               left empty, leaving `arithmetic`",
     },
     Lint {
@@ -1353,6 +1353,9 @@ pub(crate) struct LintFacts {
     /// as well: an `arithmetic` checked more than once, in another context
     /// each time, needs the item if any of them does.
     arithmetic_items: stitchwort_core::collections::HashMap<Span, bool>,
+    /// The same of the listed calls of lemmas, which `arithmetic` doesn't
+    /// read from scope.
+    arithmetic_lemmas: stitchwort_core::collections::HashMap<Span, bool>,
     /// The `t` of each `cases then t` (its span), whether no case tried it
     /// each time the `cases` was checked: one in another's `t` is checked
     /// once for each case, and needs its own if any of them does.
@@ -1413,6 +1416,7 @@ enum Noted {
     RequireEnsure(Span),
     BoolLiteralProp(Span),
     ArithmeticItem(Span, Option<bool>),
+    ArithmeticLemma(Span, Option<bool>),
     ThenUnused(Span, Option<bool>),
     NatDefaultedGroup(Span),
     MapElement(Span, Option<stitchwort_core::Value>),
@@ -1483,6 +1487,9 @@ impl LintFacts {
                     self.bool_literal_props.remove(&s);
                 }
                 Noted::ArithmeticItem(s, old) => restore_entry(&mut self.arithmetic_items, s, old),
+                Noted::ArithmeticLemma(s, old) => {
+                    restore_entry(&mut self.arithmetic_lemmas, s, old)
+                }
                 Noted::ThenUnused(s, old) => restore_entry(&mut self.thens_unused, s, old),
                 Noted::NatDefaultedGroup(s) => {
                     self.nat_defaulted_groups.remove(&s);
@@ -1928,6 +1935,18 @@ impl Elaborator {
                 .arithmetic_items
                 .insert(item, old.unwrap_or(true) && redundant);
             facts.log.push(Noted::ArithmeticItem(item, old));
+        }
+    }
+
+    /// [`Self::note_lint_arithmetic_item`] for a lemma's call listed there.
+    pub(crate) fn note_lint_arithmetic_lemma(&self, item: Span, unused: bool) {
+        if self.recording_facts() {
+            let facts = &mut self.goals.borrow_mut().lint_facts;
+            let old = facts.arithmetic_lemmas.get(&item).copied();
+            facts
+                .arithmetic_lemmas
+                .insert(item, old.unwrap_or(true) && unused);
+            facts.log.push(Noted::ArithmeticLemma(item, old));
         }
     }
 
@@ -2909,20 +2928,15 @@ impl Elaborator {
     /// checker found items of `facts` it can do without.
     fn arithmetic_redundant(&self, facts: &[Expr], span: Span) -> Option<Diagnostic> {
         let noted = self.goals.borrow();
-        let items: Vec<(usize, &Expr)> = facts
-            .iter()
-            .enumerate()
-            .filter(|(_, f)| {
-                noted
-                    .lint_facts
-                    .arithmetic_items
-                    .get(&f.span())
-                    .copied()
-                    .unwrap_or(false)
-            })
-            .collect();
+        let flagged = |noted: &stitchwort_core::collections::HashMap<Span, bool>| {
+            (facts.iter().enumerate())
+                .filter(|(_, f)| noted.get(&f.span()) == Some(&true))
+                .collect::<Vec<(usize, &Expr)>>()
+        };
+        let items = flagged(&noted.lint_facts.arithmetic_items);
+        let unused = flagged(&noted.lint_facts.arithmetic_lemmas);
         if items.is_empty() {
-            return None;
+            return arithmetic_unused_diagnostic(&unused, span);
         }
         fn name(f: &Expr) -> String {
             let mut fields = Vec::new();
@@ -2955,6 +2969,9 @@ impl Elaborator {
             .with_label(span, "these facts are in scope without being listed");
         for (i, f) in &items {
             d = d.with_label(f.span(), format!("`{}` (item {})", name(f), i + 1));
+        }
+        for (i, f) in &unused {
+            d = d.with_label(f.span(), format!("not used either (item {})", i + 1));
         }
         Some(d.with_note(
             "`arithmetic` reads every hypothesis in scope; the goal is proved without these \
@@ -5267,6 +5284,28 @@ fn written_name(expr: &Expr) -> Option<String> {
             _ => return None,
         }
     }
+}
+
+/// `L-ARITHMETIC-REDUNDANT` on the `arithmetic [...]` at `span` that lists the
+/// lemmas' calls `unused` for nothing, each with its place in the list.
+fn arithmetic_unused_diagnostic(unused: &[(usize, &Expr)], span: Span) -> Option<Diagnostic> {
+    let message = match unused {
+        [] => return None,
+        [_] => "`arithmetic` proves this without a fact it is given".to_string(),
+        _ => format!(
+            "`arithmetic` proves this without {} facts it is given",
+            unused.len()
+        ),
+    };
+    let mut d = Diagnostic::hint(ARITHMETIC_REDUNDANT, message)
+        .with_label(span, "the proof found here doesn't use every fact listed");
+    for (i, f) in unused {
+        d = d.with_label(f.span(), format!("not used (item {})", i + 1));
+    }
+    Some(d.with_note(
+        "the quick fix drops what isn't used (an emptied list becomes plain `arithmetic`); it \
+         changes the proof, not the statement",
+    ))
 }
 
 /// The definition `signature` by `equations` as a fold over one of its list
