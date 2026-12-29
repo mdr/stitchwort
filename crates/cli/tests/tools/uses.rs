@@ -203,3 +203,90 @@ fn an_abandoned_local_definition_is_not_listed_as_unused_or_dead() {
     assert!(!unused.contains("E.localDef.go"), "{unused}");
     assert_eq!(dead.matches("E.localDef.go").count(), 1, "{dead}");
 }
+
+/// `B` names the time of `A.pick`, whose cost at `Item`'s order mentions
+/// `Item.key`, which `A.pick` doesn't, and of `A.climb`, which nothing else
+/// uses. The time functions are in `B`'s range of definitions when it is
+/// checked from source, and in none when it is replayed. `Lap.time` and
+/// `race.time` have a time function's name, but are `B`'s own definitions.
+fn timed_project(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("stitchwort-uses-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
+    std::fs::write(
+        dir.join("src/A.sw"),
+        "namespace A\n\nimport Std (Eq, Nat, Ord, Ordering, Pair, Text)\n\n\
+         type Item = { name: Text, price: Nat }\n\n\
+         def Item.key (item: Item): (Nat, Text) := (item.price, item.name)\n\n\
+         theorem Item.keyInjective ∀ (x y: Item) (h: x.key = y.key): x = y := match x, y with\n  \
+         | { name = n1, price = p1 }, { name = n2, price = p2 } => \
+         rewrite Eq.cong Pair.fst h, Eq.cong Pair.snd h\n\n\
+         instance Item.instOrd: Ord Item := Ord.byKey ((item: Item) => item.key) Item.keyInjective\n\n\
+         def pick (n: Nat) (a b: Item): Ordering :=\n  \
+         let k := match n with\n    \
+         | Zero => Ord.compare a b\n    \
+         | Succ j => match j with\n      \
+         | Zero => Ord.compare b a\n      \
+         | Succ i => Less\n  \
+         k\n\n\
+         def climb (n: Nat): Nat := n + 1\n\n\
+         def idle (n: Nat): Nat := n + 2\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("src/B.sw"),
+        "namespace B\n\nimport Std (Nat)\nimport A (Item, climb, pick)\n\n\
+         def seconds (n: Nat): Nat := n + 60\n\n\
+         type Lap = { length: Nat }\n\n\
+         def Lap.time (lap: Lap): Nat := seconds lap.length\n\n\
+         def race (n: Nat): Nat :=\n  \
+         def time (k: Nat): Nat := seconds k\n  \
+         time n\n\n\
+         theorem pickTime ∀ (n: Nat) (a b: Item): pick.time n a b = pick.time n a b := byComputing\n\n\
+         theorem climbTime: climb.time 0 = climb.time 0 := byComputing\n",
+    )
+    .unwrap();
+    dir
+}
+
+/// A time function is no user, and naming `f.time` is a use of `f`, whether
+/// the namespace that named it first is checked or replayed (SW-9081).
+#[test]
+fn time_functions_dont_change_who_uses_what_with_the_cache() {
+    let dir = timed_project("time");
+    let names = |users: &serde_json::Value| -> String {
+        let users = users.as_array().unwrap_or_else(|| panic!("{users}"));
+        let names = users.iter().map(|u| u["declaration"].as_str().unwrap());
+        names.collect::<Vec<_>>().join(" ")
+    };
+    let ask = |asked: &[&str], extra: &[&str]| -> serde_json::Value {
+        let out = stitchwort_cached(&dir, &[&["uses", "--json"], asked, extra].concat());
+        serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{out:?}"))
+    };
+    let answers = |extra: &[&str]| {
+        let used = ask(&["A.Item.key", "A.pick", "A.climb", "B.seconds"], extra);
+        let used = used["declarations"].as_array().unwrap();
+        let mut answers: Vec<_> = used.iter().map(|d| names(&d["users"])).collect();
+        answers.push(names(&ask(&["--unused", "A"], extra)["unused"]));
+        answers.push(names(&ask(&["--unused", "--dead", "A"], extra)["dead"]));
+        answers
+    };
+    let runs = [
+        ("from source", answers(&["--no-project-cache"])),
+        ("a first check", answers(&[])),
+        ("replayed", answers(&[])),
+    ];
+    let _ = std::fs::remove_dir_all(&dir);
+    let expected = [
+        "A.Item.instOrd A.Item.keyInjective",
+        "B.pickTime",
+        "B.climbTime",
+        "B.Lap.time B.race.time",
+        "A.idle",
+        "A.idle",
+    ];
+    for (how, answers) in runs {
+        assert_eq!(answers, expected, "{how}");
+    }
+}
