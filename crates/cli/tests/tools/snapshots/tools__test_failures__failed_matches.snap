@@ -19,12 +19,12 @@ expression: "&out"
   ✗ under a let                     ran  (`==` is False)
       left:  [3, 3]
       right: [3]
-      first difference at [1]: right ends, left has 3 (left has 2 elements, right has 1 element)
+      first difference at [1]: right ends, left goes on with 3 (left has 2 elements, right has 1 element)
       in: dump tree == expected  (t.sw:20:16)
   ✗ in a conjunction                ran  (`==` is False)
       left:  [3, 3]
       right: []
-      first difference at [0]: right ends, left has 3 (left has 2 elements, right has 0 elements)
+      first difference at [0]: right ends, left goes on with 3 (left has 2 elements, right has 0 elements)
       in: dump tree == []  (t.sw:23:16)
   ✗ an arm that isn't a comparison  ran  (evaluated to False)
       note: the `match` on `Err "zero"` takes an arm that is `False`

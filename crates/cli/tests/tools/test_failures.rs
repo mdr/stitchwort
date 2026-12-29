@@ -490,7 +490,7 @@ test "a symbol" := "start < finish ∧ finish ≤ 1440 → fine" == "é"
         "left:  <3 bytes: ff 00 0d>",
         "first difference at [1]: 00 vs 01",
         "left:  <30 bytes: c8 c9 ca cb cc cd ce cf d0 d1 d2 d3 d4 d5 d6 d7 …>",
-        "first difference at [30]: left ends, right has e6 (left has 30 bytes, right has 31 bytes)",
+        "first difference at [30]: left ends, right goes on with e6 (left has 30 bytes, right has 31 bytes)",
         "left:  \"start < finish ∧ finish ≤ 1440 → fine\"",
     ] {
         assert!(out.contains(expected), "no {expected:?} in:\n{out}");

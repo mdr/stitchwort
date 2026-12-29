@@ -16,5 +16,5 @@ expression: output
     │             "the column grams is text in the schema and integer in the table's description"
     │             "the column grams may be null in one of the schema and the description and not in the other"
     │         right: []
-    │         first difference at [0]: right ends, left has "the schema has no column owner: was it … (left has 3 elements, right has 0 elements)
+    │         first difference at [0]: right ends, left goes on with "the schema has no column owner: was it … (left has 3 elements, right has 0 elements)
 ────╯

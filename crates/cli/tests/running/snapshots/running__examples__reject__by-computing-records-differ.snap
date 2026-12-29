@@ -11,8 +11,6 @@ expression: output
     │ 
     │ Note 1: this statement is false:
     │         `finish 2 before = { finish 2 before | nextJob = 5 }` is false:
-    │           left:  { jobs = [{ id = 1, owner = "Ada Lovelace", done = False, notes = ["bring a ladder", "ring first"], at = { hour = 9, minute = 0 } }, { id = 2, owner = "Ada Lovelace", done = True, …
-    │           right: { jobs = [{ id = 1, owner = "Ada Lovelace", done = False, notes = ["bring a ladder", "ring first"], at = { hour = 9, minute = 0 } }, { id = 2, owner = "Ada Lovelace", done = True, …
     │           first difference at .nextJob: 4 vs 5
     │ 
     │ Note 2: `finish 2 before` and `{ finish 2 before | nextJob = 5 }` aren't equal
@@ -44,8 +42,6 @@ expression: output
     │ Note 1: this statement is false; a counterexample:
     │           n = 0
     │         `[job 1, job n, job 3] = [job 1, { job n | at = { hour = 9, minute = 30 } }, job 3]` is false at those values:
-    │           left:  [{ id = 1, owner = "Ada Lovelace", done = False, notes = ["bring a ladder", "ring first"], at = { hour = 9, minute = 0 } }, { id = 0, owner = "Ada Lovelace", done = False, notes = ["bring a ladder", …
-    │           right: [{ id = 1, owner = "Ada Lovelace", done = False, notes = ["bring a ladder", "ring first"], at = { hour = 9, minute = 0 } }, { id = 0, owner = "Ada Lovelace", done = False, notes = ["bring a ladder", …
     │           first difference at [1].at.minute: 0 vs 30
     │ 
     │ Note 2: `[job 1, job n, job 3]` and `[job 1, { job n | at = { hour = 9, minute = 30 } }, job 3]` aren't equal
@@ -61,9 +57,7 @@ expression: output
     │ 
     │ Note 1: this statement is false:
     │         `finish 2 before = { finish 2 before | jobs = [job 1, { job 2 | done = True }] }` is false:
-    │           left:  { jobs = [{ id = 1, owner = "Ada Lovelace", done = False, notes = ["bring a ladder", "ring first"], at = { hour = 9, minute = 0 } }, { id = 2, owner = "Ada Lovelace", done = True, …
-    │           right: { jobs = [{ id = 1, owner = "Ada Lovelace", done = False, notes = ["bring a ladder", "ring first"], at = { hour = 9, minute = 0 } }, { id = 2, owner = "Ada Lovelace", done = True, …
-    │           first difference at .jobs[2]: right ends, left has { id = 3, owner = "Ada Lovelace", done =… (left has 3 elements, right has 2 elements)
+    │           first difference at .jobs[2]: right ends, left goes on with { id = 3, owner = "Ada Lovelace", done =… (left has 3 elements, right has 2 elements)
     │ 
     │ Note 2: `finish 2 before` and `{ finish 2 before | jobs = [job 1, { job 2 | done = True }] }` aren't equal
     │ 
@@ -78,8 +72,6 @@ expression: output
     │ 
     │ Note 1: this statement is false:
     │         `before = { before | last = Some { job 3 | at = { hour = 10, minute = 0 } } }` is false:
-    │           left:  { jobs = [{ id = 1, owner = "Ada Lovelace", done = False, notes = ["bring a ladder", "ring first"], at = { hour = 9, minute = 0 } }, { id = 2, owner = "Ada Lovelace", done = False, …
-    │           right: { jobs = [{ id = 1, owner = "Ada Lovelace", done = False, notes = ["bring a ladder", "ring first"], at = { hour = 9, minute = 0 } }, { id = 2, owner = "Ada Lovelace", done = False, …
     │           first difference at .last.Some.value.at.hour: 9 vs 10
     │ 
     │ Note 2: `before` and `{ before | last = Some { job 3 | at = { hour = 10, minute = 0 } } }` aren't equal
@@ -95,8 +87,6 @@ expression: output
     │ 
     │ Note 1: this statement is false:
     │         `before = { before | till = (6, { hour = 9, minute = 5 }), nextJob = 7, closed = True }` is false:
-    │           left:  { jobs = [{ id = 1, owner = "Ada Lovelace", done = False, notes = ["bring a ladder", "ring first"], at = { hour = 9, minute = 0 } }, { id = 2, owner = "Ada Lovelace", done = False, …
-    │           right: { jobs = [{ id = 1, owner = "Ada Lovelace", done = False, notes = ["bring a ladder", "ring first"], at = { hour = 9, minute = 0 } }, { id = 2, owner = "Ada Lovelace", done = False, …
     │           first difference at .till.0: 5 vs 6
     │ 
     │ Note 2: they also differ in:
