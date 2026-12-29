@@ -242,7 +242,7 @@ def checkGrid (rows: List (List a)): {Fail} Grid a :=
     match firstRagged rows with
       | Some (index, row) =>
         Fail.fail "line ${index + 1}: expected ${firstWidth rows} cells, as on the first line, got ${row.length}"
-      | None => Grid.of rows [nonEmpty := Decidable.toBoolOfNot (DecEq.decide (firstWidth rows) 0) empty]
+      | None => Grid.of rows [nonEmpty := Decidable.holdsFalse (DecEq.decide (firstWidth rows) 0) empty]
 
 --| The first row not as long as the first, with its index.
 def firstRagged (rows: List (List a)): Option (Nat, List a) :=

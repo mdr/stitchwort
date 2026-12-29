@@ -35,7 +35,7 @@ theorem Decidable.refute ∀ [p: Prop] (d: Decidable p) (e: d.holds = False): ¬
 --| [`Decidable.refute`], which has no field of its own.
 -- In the core: the reader writes it for a fact `d.holds = False` built from
 -- `¬p` (docs/proposals/bool-as-proposition.md §5.4, step 2).
-theorem Decidable.toBoolOfNot ∀ [p: Prop] (d: Decidable p) (n: ¬p): Decidable.holds d = False := match d with
+theorem Decidable.holdsFalse ∀ [p: Prop] (d: Decidable p) (n: ¬p): Decidable.holds d = False := match d with
   | { holds = True, sound = s, complete = c } => Void.impossible (n (s byComputing))
   | { holds = False, sound = s, complete = c } => byComputing
 

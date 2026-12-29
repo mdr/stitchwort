@@ -40,7 +40,7 @@ theorem windowsShort ∀ (m: Nat) (xs: List Nat) (h: xs.length ≤ m): slidingWi
   | [x, ..rest] =>
     Eq.trans
       (List.filterSkip _ _ _
-        (rewrite List.takeAll rest m (arithmetic) then Decidable.toBoolOfNot _ (same => arithmetic)))
+        (rewrite List.takeAll rest m (arithmetic) then Decidable.holdsFalse _ (same => arithmetic)))
       (windowsShort m rest (arithmetic))
 
 --| Two windows next to each other share all but their ends, so the later sum

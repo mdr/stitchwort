@@ -489,8 +489,7 @@ impl PrimOp {
                 | TextNative::TextUncons
                 | TextNative::TextTrim
                 | TextNative::NatToText
-                | TextNative::TextToNat
-                | TextNative::TextConcat => 1,
+                | TextNative::TextToNat => 1,
                 // `getLt`'s proof is erased.
                 TextNative::TextGet | TextNative::TextGetLt => 2,
                 TextNative::TextFold | TextNative::TextGetOr | TextNative::TextSlice => 3,

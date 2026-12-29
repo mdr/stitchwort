@@ -68,6 +68,6 @@ theorem List.windowsTails ∀ (xs: List a) (size: Nat):
                 (List.map (List.tails rest) (.take size))
                 (.length == size)
                 (List.take [x, ..rest] size)
-                (rewrite List.takeAll [x, ..rest] size (arithmetic) then Decidable.toBoolOfNot _ (same => arithmetic)))
+                (rewrite List.takeAll [x, ..rest] size (arithmetic) then Decidable.holdsFalse _ (same => arithmetic)))
 
 theorem List.windowsExample: List.windows [1, 2, 3, 4] 3 = [[1, 2, 3], [2, 3, 4]] := byComputing

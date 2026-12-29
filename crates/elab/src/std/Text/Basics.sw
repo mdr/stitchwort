@@ -270,7 +270,6 @@ def Text.joinWith: (texts: List Text) → (separator: Text) → Text
   | [text, ..texts], separator =>
     MkText (Text.joinTextChars (Text.toList separator) (Text.toList text) (Text.charListsOf texts))
 
--- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The texts one after another: `Text.concat ["ab", "", "c"]` is `"abc"`. When
 --| a program runs it makes one text of the total length, so joining many
 --| pieces once is linear where `++` in a loop copies what came before each

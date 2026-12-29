@@ -4484,7 +4484,7 @@ impl Tree<'_> {
             None => {
                 let decision = self.guard_arg(&node, 2, fvals)?;
                 // A `Bool` stated over the proposition `P` tested: the facts
-                // are `d.complete h` and `Decidable.toBoolOfNot d r`, its
+                // are `d.complete h` and `Decidable.holdsFalse d r`, its
                 // `c = True` and `c = False`.
                 let tested = self.shapes[j]
                     .as_ref()

@@ -18,7 +18,7 @@ theorem DecEq.neFalse ∀ [auto eq: DecEq a] (x y: a) (h: ((x != y): Bool) = Fal
 
 --| `x != y` true says they differ; the converse of [`DecEq.trueOfNe`].
 theorem DecEq.neTrue ∀ [auto eq: DecEq a] [x y: a] (h: ((x != y): Bool) = True): x ≠ y := same =>
-  Bool.falseNotTrue (rewrite Decidable.toBoolOfNot (Decidable.not (DecEq.decide x y)) (differ => differ same) at h)
+  Bool.falseNotTrue (rewrite Decidable.holdsFalse (Decidable.not (DecEq.decide x y)) (differ => differ same) at h)
 
 --| `x ≠ y` says `x != y`; the converse of [`DecEq.neTrue`].
 theorem DecEq.trueOfNe ∀ [auto eq: DecEq a] [x y: a] (h: x ≠ y): ((x != y): Bool) = True :=
@@ -26,7 +26,7 @@ theorem DecEq.trueOfNe ∀ [auto eq: DecEq a] [x y: a] (h: x ≠ y): ((x != y): 
 
 --| `x ≠ y` says `x == y` is false; the converse of [`DecEq.soundFalse`].
 theorem DecEq.falseOfNe ∀ [auto eq: DecEq a] [x y: a] (h: x ≠ y): (x == y) = False :=
-  Decidable.toBoolOfNot (DecEq.decide x y) h
+  Decidable.holdsFalse (DecEq.decide x y) h
 
 --| A nonzero factor on the right doesn't change `==`: cancelling, as a `Bool`.
 -- It is here, not beside [`Nat.mulRightCancel`] in std/Nat/Arith.sw, because

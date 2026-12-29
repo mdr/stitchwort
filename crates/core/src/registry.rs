@@ -89,7 +89,6 @@ const LIBRARY: &[Builtin] = &[
     Builtin::TextGetOr,
     Builtin::TextGetLt,
     Builtin::TextSlice,
-    Builtin::TextConcat,
     Builtin::TextContains,
     Builtin::TextSplit,
     Builtin::TextJoin,
@@ -429,7 +428,7 @@ builtins! {
     // A test fact on a decision that doesn't compute reads as its
     // proposition through these (crates/elab/src/reading.rs, step 2)
     Refute = "Decidable.refute": Def => "[p] d e",
-    ToBoolOfNot = "Decidable.toBoolOfNot": Def => "[p] d n",
+    HoldsFalse = "Decidable.holdsFalse": Def => "[p] d n",
     // `match h: c < x` on a comparison its decision reduces to `Bool.decTrue b`
     // for matches on `b` itself (crates/elab/src/matching.rs)
     DecTrue = "Bool.decTrue": Def => "b",
@@ -524,7 +523,6 @@ builtins! {
     TextGetOr = "Text.getOr": Def,
     TextGetLt = "Text.getLt": Def,
     TextSlice = "Text.slice": Def,
-    TextConcat = "Text.concat": Def,
     // `Array` (std/Array/Array.sw): one buffer at run time, its operations
     // natives bound by content hash (crates/rt/src/natives.rs)
     Array = "Array": Data,

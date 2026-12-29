@@ -1297,7 +1297,7 @@ struct BranchLib {
     deceq_decide: Option<DefId>,
     inspect: Option<DefId>,
     to_bool: DefId,
-    /// `Decidable` and `Decidable.refute` and `Decidable.toBoolOfNot`, if
+    /// `Decidable` and `Decidable.refute` and `Decidable.holdsFalse`, if
     /// std is loaded: a guard on a decided proposition that the definition
     /// tests by its `Bool` is stated as the proposition only with them and
     /// the decision's `sound` and `complete` fields.
@@ -1369,7 +1369,7 @@ impl Decided {
         })
     }
 
-    /// The proof `which` (0 `d.complete`, 1 `Decidable.toBoolOfNot`, 2
+    /// The proof `which` (0 `d.complete`, 1 `Decidable.holdsFalse`, 2
     /// `d.sound`, 3 `Decidable.refute`; for a conjunction, its decision's)
     /// of the proposition and the `Bool`, applied to `h`.
     fn lemma(&self, lib: &BranchLib, which: usize, h: Term) -> R<Term> {
@@ -1517,7 +1517,7 @@ impl BranchLib {
     }
 
     /// `which` applied to `h`, for the decision `d` of `p`: 0 `d.complete`
-    /// (`p` to `holds d = True`), 1 `toBoolOfNot` (`¬p` to `holds d = False`),
+    /// (`p` to `holds d = True`), 1 `holdsFalse` (`¬p` to `holds d = False`),
     /// 2 `d.sound` (back to `p`), 3 `refute d` (`holds d = False` to `¬p`).
     fn to_bool_lemma(&self, which: usize, p: Term, d: Term, h: Term) -> R<Term> {
         let (decidable, of_not, refute) = self
@@ -5288,7 +5288,7 @@ impl Elaborator {
             to_bool_lemmas: (|| {
                 Some((
                     r.data(Builtin::Decidable)?,
-                    self.lookup_def(&lemmas.to_bool_of_not.text)?,
+                    self.lookup_def(&lemmas.holds_false.text)?,
                     self.lookup_def(&lemmas.refute.text)?,
                 ))
             })(),

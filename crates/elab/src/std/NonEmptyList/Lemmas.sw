@@ -777,7 +777,8 @@ theorem NonEmptyList.anyAppend ∀ (xs ys: NonEmptyList a) (p: a → Bool): (xs.
     List.anyAppend xs.toList ys.toList p
 
 --| Every element of `append` passes if every element of both lists does, and only then.
-theorem NonEmptyList.allAppend ∀ (xs ys: NonEmptyList a) (p: a → Bool): (xs.append ys).all p = (xs.all p ∧ ys.all p) :=
+theorem NonEmptyList.allAppendBool ∀ (xs ys: NonEmptyList a) (p: a → Bool):
+    (xs.append ys).all p = (xs.all p ∧ ys.all p) :=
   rewrite NonEmptyList.allToList (xs.append ys) p,
       NonEmptyList.appendToList xs ys,
       NonEmptyList.allToList xs p,
@@ -785,7 +786,8 @@ theorem NonEmptyList.allAppend ∀ (xs ys: NonEmptyList a) (p: a → Bool): (xs.
     List.allAppendBool xs.toList ys.toList p
 
 --| `all` over a mapped list tests the composition.
-theorem NonEmptyList.allMap ∀ (xs: NonEmptyList a) (f: a → b) (p: b → Bool): (xs.map f).all p = xs.all (x => p (f x)) :=
+theorem NonEmptyList.allMapBool ∀ (xs: NonEmptyList a) (f: a → b) (p: b → Bool):
+    (xs.map f).all p = xs.all (x => p (f x)) :=
   match p (f xs.head) with
     | True => List.allMapBool xs.tail p f
     | False => byComputing

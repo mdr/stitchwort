@@ -29,7 +29,7 @@ theorem frontOrOwn ∀ (box: Cell) (direction: Direction) (cell: Cell)
         (cellsOf (box.step direction))
         (other => other ∉ cellsOf box)
         covered
-        (rewrite Decidable.toBoolOfNot (List.decMem cell (cellsOf box)) notOwn))
+        (rewrite Decidable.holdsFalse (List.decMem cell (cellsOf box)) notOwn))
 
 --| A cell some boxes move into is free for them: not a wall, and every box
 --| covering it is in `group`, so moves too.

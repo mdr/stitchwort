@@ -769,15 +769,6 @@ impl<'p> Interp<'p> {
                             .collect();
                         V::Text(piece.into())
                     }
-                    TextConcat => {
-                        let mut out = String::new();
-                        let mut l = args[0].clone();
-                        while let V::Ctor(1, cell) = l {
-                            out.push_str(&text(&cell[0])?);
-                            l = cell[1].clone();
-                        }
-                        V::Text(out.into())
-                    }
                 }
             }
             PrimOp::Delay(_) | PrimOp::Tick | PrimOp::DirectEntry => {

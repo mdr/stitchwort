@@ -1436,16 +1436,31 @@ fn written_after_a_signal_to_the_group() -> usize {
 #[cfg(unix)]
 #[test]
 fn a_signal_does_not_cut_off_a_large_text() {
+    a_signal_leaves_a_large_text_whole("large-text.sw", "print");
+}
+
+/// The same on standard error (SW-9040).
+#[cfg(unix)]
+#[test]
+fn a_signal_does_not_cut_off_a_large_error() {
+    a_signal_leaves_a_large_text_whole("large-error.sw", "printError");
+}
+
+/// `print` is what the program writes its large text with.
+#[cfg(unix)]
+fn a_signal_leaves_a_large_text_whole(file: &str, print: &str) {
     let path = source_file(
-        "large-text.sw",
-        "import Std (IO, Nat, Text)\n\n\
-         def spin: Nat -> Nat -> Nat\n  \
-           | 0, acc => acc\n  \
-           | Succ n, acc => spin n (acc + 1)\n\n\
-         def main(): {IO} () :=\n  \
-           IO.print \"first\"\n  \
-           IO.print (Text.repeat \"b\" 2000000)\n  \
-           IO.print (Nat.toText (spin 100000000000 0))\n",
+        file,
+        &format!(
+            "import Std (IO, Nat, Text)\n\n\
+             def spin: Nat -> Nat -> Nat\n  \
+               | 0, acc => acc\n  \
+               | Succ n, acc => spin n (acc + 1)\n\n\
+             def main(): {{IO}} () :=\n  \
+               IO.{print} \"first\"\n  \
+               IO.{print} (Text.repeat \"b\" 2000000)\n  \
+               IO.{print} (Nat.toText (spin 100000000000 0))\n"
+        ),
     );
     let whole = "first\n".len() + 2_000_001;
     for runner in ["--native", "--machine", "--js"] {
@@ -1454,34 +1469,83 @@ fn a_signal_does_not_cut_off_a_large_text() {
         }
         let mut written = Vec::new();
         while written.len() < 4 && written.last() != Some(&whole) {
-            written.push(written_when_signalled_part_way(runner, &path));
+            written.push(written_when_signalled_part_way(runner, print, &path));
         }
         assert_eq!(written.last(), Some(&whole), "{runner}: {written:?}");
     }
 }
 
-/// How many bytes of a run's output its reader finds that takes the first
-/// 100,000, signals the run, and takes the rest 350 ms later.
+/// How many bytes of a run's output, on the stream `print` writes to, its
+/// reader finds that takes the first 100,000, signals the run, and takes the
+/// rest 350 ms later.
 #[cfg(unix)]
-fn written_when_signalled_part_way(runner: &str, path: &Path) -> usize {
+fn written_when_signalled_part_way(runner: &str, print: &str, path: &Path) -> usize {
     use std::io::Read;
     use std::os::unix::process::CommandExt;
+    let on_errors = print == "printError";
+    let piped_if = |piped| if piped { Stdio::piped() } else { Stdio::null() };
     let mut run = Group(spawn(
         common::cli_with("run", &[runner])
             .args(["--cache-dir", CACHE])
             .arg(path)
             .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
+            .stdout(piped_if(!on_errors))
+            .stderr(piped_if(on_errors))
             .process_group(0),
     ));
-    let mut output = run.0.stdout.take().unwrap();
+    let mut output: Box<dyn Read> = if on_errors {
+        Box::new(run.0.stderr.take().unwrap())
+    } else {
+        Box::new(run.0.stdout.take().unwrap())
+    };
     let mut said = vec![0; 100_000];
     output.read_exact(&mut said).expect("the text's beginning");
     nix::sys::signal::killpg(run.id(), nix::sys::signal::Signal::SIGTERM).expect("signal the run");
     std::thread::sleep(Duration::from_millis(350));
     output.read_to_end(&mut said).expect("the rest");
     said.len()
+}
+
+/// A program that asked for a clean stop is ended a second after its limit.
+/// Where nobody reads what it prints, that end waits half a second for it,
+/// and a further signal ends the wait at once, whichever of the threads that
+/// wait for one the system gives it to (SW-9040). Lost, it leaves the run to
+/// end 1.5 s after the first signal or later, never sooner; a slow machine
+/// can only make an end later, so one of four tries is enough.
+#[cfg(unix)]
+#[test]
+fn a_second_signal_past_the_stop_limit_ends_the_run_at_once() {
+    use nix::sys::signal::{Signal, kill};
+    use std::io::Read;
+    let path = source_file(
+        "stop-unread.sw",
+        "import Std (Duration, IO, Net, Text)\n\n\
+         def main(): {IO} () :=\n  \
+           Net.stopCleanly (Duration.ofMillis 1)\n  \
+           IO.print (Text.repeat \"b\" 2000000)\n",
+    );
+    let lost = Duration::from_millis(1500);
+    let mut took = Vec::new();
+    while took.len() < 4 && took.last().is_none_or(|took| *took >= lost) {
+        let mut run = Group(spawn(
+            common::cli_with("run", &["--machine"])
+                .args(["--cache-dir", CACHE])
+                .arg(&path)
+                .stdin(Stdio::null())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::null()),
+        ));
+        let mut output = run.0.stdout.take().unwrap();
+        output.read_exact(&mut [0; 1000]).expect("the beginning");
+        let since = std::time::Instant::now();
+        kill(run.id(), Signal::SIGTERM).expect("ask it to stop");
+        std::thread::sleep(Duration::from_millis(1150));
+        // Refused if the run has ended already, which `took` then says.
+        let _ = kill(run.id(), Signal::SIGTERM);
+        let _ = run.0.wait();
+        took.push(since.elapsed());
+    }
+    assert!(took.last().is_some_and(|took| *took < lost), "{took:?}");
 }
 
 #[cfg(unix)]

@@ -557,7 +557,7 @@ const REAL: &[Real] = &[
     Real { label: "dyAfter's step: the induction hypothesis", kind: "induction hypothesis", path: "Day17/Proofs/Motion.sw",
         from: "| Succ n => arithmetic [dyAfter n (step probe)]", until: None, to: "| Succ n => ?", want: &["dyAfter"], exclude: &[] },
     Real { label: "differ: `(x == y) = False` from `x ≠ y`", kind: "works", path: "Day12/Proofs/Neighbours.sw",
-        from: "match e: x == y with", until: Some("\n\n"), to: "?", want: &["toBoolOfNot", "equalFalse", "soundFalse"], exclude: &[] },
+        from: "match e: x == y with", until: Some("\n\n"), to: "?", want: &["holdsFalse", "equalFalse", "soundFalse"], exclude: &[] },
     Real { label: "appendStep: `List.appendAssoc` backwards", kind: "works", path: "Day12/Proofs/Rules.sw",
         from: "Eq.flipped (List.appendAssoc sofar.caves [y] more)", until: None, to: "?", want: &["appendAssoc"], exclude: &[] },
     Real { label: "visitsMember's `Cons x rest, Inl same`", kind: "context order", path: "Day12/Proofs/Rules.sw",

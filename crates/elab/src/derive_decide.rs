@@ -509,7 +509,7 @@ impl Elaborator {
         );
 
         // The test's two readings: `T.%holds p … = True ↔ T p …`, and
-        // `… = False ↔ ¬T p …` from `Decidable.refute` and `toBoolOfNot`.
+        // `… = False ↔ ¬T p …` from `Decidable.refute` and `holdsFalse`.
         let reads_name = n(&format!("{ty_name}.%holdsReads"));
         let reads_false_name = n(&format!("{ty_name}.%holdsReadsFalse"));
         let iff = |a: Expr, b: Expr| apps(var("Std.Iff"), vec![a, b]);
@@ -542,7 +542,7 @@ impl Elaborator {
             var("Std.Decidable.refute"),
             vec![decided.clone(), var("%e")],
         );
-        let to_bool = apps(var("Std.Decidable.toBoolOfNot"), vec![decided, var("%n")]);
+        let to_bool = apps(var("Std.Decidable.holdsFalse"), vec![decided, var("%n")]);
         let reads_false = (
             signature(
                 &reads_false_name,

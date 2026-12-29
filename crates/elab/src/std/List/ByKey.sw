@@ -37,7 +37,7 @@ theorem List.notMemOfNotIn ∀ [auto eq: DecEq k] (z: k) (zs: List k) (h: Bool.n
   Decidable.refute (List.decMem z zs) (match d: Decidable.holds (List.decMem z zs) with | False => byComputing)
 
 theorem List.notInOfNotMem ∀ [auto eq: DecEq k] (z: k) (zs: List k) (out: z ∉ zs): Bool.not (z ∈ zs) = True :=
-  rewrite Decidable.toBoolOfNot (List.decMem z zs) out
+  rewrite Decidable.holdsFalse (List.decMem z zs) out
 
 --| What `differenceBy` keeps: the items of `xs` whose key no item of `ys` has.
 theorem List.memDifferenceBy ∀ [auto eq: DecEq k] (x: a) (xs ys: List a) (key: a → k):
