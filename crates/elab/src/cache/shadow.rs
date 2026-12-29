@@ -193,7 +193,7 @@ use stitchwort_syntax::ast::Decl;
 
 /// Part of every list's key: a change to what a list holds, or to what
 /// the recorder records, bumps it.
-const SHADOW_FORMAT: u32 = 18;
+const SHADOW_FORMAT: u32 = 19;
 
 /// The prefix of a list's unit.
 pub const UNIT_PREFIX: &str = "sh.";
@@ -729,14 +729,11 @@ impl Elaborator {
             recorded.scanned = recorded.scanned.or(recorded.diagnostic_scanned);
         }
         let mut asked: BTreeMap<Ask, Key> = recorded.asked.into_iter().collect();
-        // Noted where the reader can't answer it: answered now.
-        if let Some(answer) = asked.get_mut(&Ask::AbstractHomes) {
-            *answer = self.shadow_answer(&Ask::AbstractHomes, &[0; 32]);
-        }
         // Noted unanswered, and answered from the rows there were before
         // the component: the ones it pushed are its own.
         for (ask, answer) in asked.iter_mut() {
             match ask {
+                Ask::AbstractHomes => *answer = self.homes_answer(base_datas),
                 Ask::Abilities => *answer = self.abilities_answer(pending.abilities_at),
                 Ask::Skips(path) => *answer = self.skips_answer(path, pending.skips_at),
                 Ask::Reading(polarity, head) => {
@@ -929,18 +926,7 @@ impl Elaborator {
                 let done = self.tables.equations_done.iter().any(|k| k == key);
                 reads::answer_of([&[u8::from(done)][..]])
             }
-            Ask::AbstractHomes => {
-                let mut homes: Vec<String> = (self.tables.abstract_homes.rows_unrecorded())
-                    .iter()
-                    // The same homes seal more once the namespace uses one.
-                    .map(|(d, home)| {
-                        let counts = self.home_counts(home);
-                        format!("{} {home} {counts}", g.data(*d).path())
-                    })
-                    .collect();
-                homes.sort();
-                reads::answer_strs(homes.iter().map(String::as_str))
-            }
+            Ask::AbstractHomes => self.homes_answer(g.env.data_count()),
             Ask::Abilities => self.abilities_answer(self.tables.abilities.count()),
             Ask::Skips(path) => self.skips_answer(path, self.tables.equation_skips.count()),
             Ask::Reading(polarity, head) => {
@@ -1119,6 +1105,28 @@ impl Elaborator {
         let seen = crate::auto::visible(self, id);
         self.kernel.env.resume_reads(paused);
         seen
+    }
+
+    /// [`Ask::AbstractHomes`]' answer: the homes of the first `upto` data
+    /// types that are abstract, each with its type and whether it counts
+    /// for the namespace being checked, which seals more once it uses one.
+    ///
+    /// A list has those from before the component, as when it is asked again
+    /// (SW-9124). An abstract type that the component declares itself is its
+    /// output: its home is the namespace, so the row follows from the source,
+    /// which is in the list's key.
+    fn homes_answer(&self, upto: usize) -> Key {
+        let g = &self.ev();
+        let mut homes: Vec<String> = (self.tables.abstract_homes.rows_unrecorded())
+            .iter()
+            .filter(|(d, _)| d.0 < upto)
+            .map(|(d, home)| {
+                let counts = self.home_counts(home);
+                format!("{} {home} {counts}", g.data(*d).path())
+            })
+            .collect();
+        homes.sort();
+        reads::answer_strs(homes.iter().map(String::as_str))
     }
 
     /// [`Ask::Abilities`]' answer: those of the first `upto` abilities the
