@@ -604,7 +604,7 @@ theorem tripNonzero ∀ (k: Float) (n: Int)
   let z: Float := k * 0.1 * 10.0
   Or.elim
     [goal := Float.round (k * 0.1 * 10.0) = k]
-    (Float.Theory.boolCases (Int.leq (OfNat 0) (Float.Theory.units k)))
+    (Bool.trueOrFalse (Int.leq (OfNat 0) (Float.Theory.units k)))
     (nonneg =>
       let pos: Int.less (Float.Theory.units 0.0) (Float.Theory.units k) = True :=
         J
@@ -1056,7 +1056,7 @@ theorem slackBelow ∀ (k: Float) (i: Int)
   let lt: Int.less (Float.Theory.units (c / 0.1)) (Float.Theory.units k) = True :=
     Or.elim
       [goal := Int.less (Float.Theory.units (c / 0.1)) (Float.Theory.units k) = True]
-      (Float.Theory.boolCases (Int.leq (OfNat 0) (Float.Theory.units k)))
+      (Bool.trueOrFalse (Int.leq (OfNat 0) (Float.Theory.units k)))
       (nonneg =>
         let kPos: Int.less (OfNat 0) (Float.Theory.units k) = True :=
           posOfNonzero
@@ -1190,7 +1190,7 @@ theorem slackAbove ∀ (k: Float) (i: Int)
   let lt: Int.less (Float.Theory.units k) (Float.Theory.units (c / 0.1)) = True :=
     Or.elim
       [goal := Int.less (Float.Theory.units k) (Float.Theory.units (c / 0.1)) = True]
-      (Float.Theory.boolCases (Int.leq (OfNat 0) (Float.Theory.units k)))
+      (Bool.trueOrFalse (Int.leq (OfNat 0) (Float.Theory.units k)))
       (nonneg =>
         let kPos: Int.less (OfNat 0) (Float.Theory.units k) = True :=
           posOfNonzero
@@ -1462,7 +1462,7 @@ theorem labelRound ∀ (k: Float) (i: Int)
     Or.elim
       [goal := ((Int.leq (OfNat 0) (Float.Theory.units k) = True) ∧ (Int.leq (OfNat 0) (Float.Theory.units z) = True))
         ∨ ((Int.less (Float.Theory.units k) (OfNat 0) = True) ∧ (Int.leq (Float.Theory.units z) (OfNat 0) = True))]
-      (Float.Theory.boolCases (Int.leq (OfNat 0) (Float.Theory.units k)))
+      (Bool.trueOrFalse (Int.leq (OfNat 0) (Float.Theory.units k)))
       (nonneg =>
         let kPos: Int.less (OfNat 0) (Float.Theory.units k) = True :=
           posOfNonzero
@@ -1684,7 +1684,7 @@ theorem floorTenthBelow ∀ (x c: Float) (g: Int) (e: Nat)
   let k: Float := Float.floor (x / 0.1)
   Or.elim
     [goal := Int.leq g (Int.add (Float.Theory.units x) (OfNat e)) = True]
-    (Float.Theory.boolCases (Int.less (Float.Theory.units x) (Float.Theory.units c)))
+    (Bool.trueOrFalse (Int.less (Float.Theory.units x) (Float.Theory.units c)))
     (below =>
       let q: x / 0.1 <= c / 0.1 :=
         Float.divMonotone x c 0.1 byComputing byComputing (floatLeOfLt x c (Float.Theory.lessOfUnits x c below))
@@ -1700,7 +1700,7 @@ theorem ceilTenthAbove ∀ (x c: Float) (g: Int) (e: Nat)
   let k: Float := Float.ceil (x / 0.1)
   Or.elim
     [goal := Int.leq (Float.Theory.units x) (Int.add g (OfNat e)) = True]
-    (Float.Theory.boolCases (Int.less (Float.Theory.units c) (Float.Theory.units x)))
+    (Bool.trueOrFalse (Int.less (Float.Theory.units c) (Float.Theory.units x)))
     (above =>
       let q: c / 0.1 <= x / 0.1 :=
         Float.divMonotone c x 0.1 byComputing byComputing (floatLeOfLt c x (Float.Theory.lessOfUnits c x above))
@@ -1791,7 +1791,7 @@ theorem slackSum ∀ (g d: Float)
     Or.elim
       [goal := ((Int.leq (OfNat 0) sum = True) ∧ (Int.leq (OfNat 0) s = True))
         ∨ ((Int.less sum (OfNat 0) = True) ∧ (Int.leq s (OfNat 0) = True))]
-      (Float.Theory.boolCases (Int.leq (OfNat 0) sum))
+      (Bool.trueOrFalse (Int.leq (OfNat 0) sum))
       (nonneg =>
         let atLeast: -0.0 <= g + d :=
           Float.Theory.addAtLeast g d
@@ -2726,13 +2726,13 @@ theorem quotientNear ∀ (c: Float)
     Or.elim
       [goal := ((Int.less (OfNat 0) uc = True) ∧ (Int.leq (OfNat 0) uq = True))
         ∨ (((Int.less uc (OfNat 0) = True) ∧ (Int.leq uq (OfNat 0) = True)) ∨ (uc = OfNat 0))]
-      (Float.Theory.boolCases (Int.less (OfNat 0) uc))
+      (Bool.trueOrFalse (Int.less (OfNat 0) uc))
       (pos => Inl (Both pos (divNonnegUnits c 0.1 byComputing byComputing byComputing pos)))
       (npos =>
         Or.elim
           [goal := ((Int.less (OfNat 0) uc = True) ∧ (Int.leq (OfNat 0) uq = True))
             ∨ (((Int.less uc (OfNat 0) = True) ∧ (Int.leq uq (OfNat 0) = True)) ∨ (uc = OfNat 0))]
-          (Float.Theory.boolCases (Int.less uc (OfNat 0)))
+          (Bool.trueOrFalse (Int.less uc (OfNat 0)))
           (neg => Inr (Inl (Both neg (divNonposUnits c 0.1 byComputing byComputing byComputing neg))))
           (nneg => Inr (Inr (zeroOfNeither uc npos nneg))))
   quotientNearArith uq uc (Float.Model.pow2 1019) cb qc.left qc.right sign
