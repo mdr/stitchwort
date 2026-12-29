@@ -354,7 +354,7 @@ def exprKind: Tok → Bool := matches
 def exprAll (items: List Item): Bool := items.all (item => exprKind item.kind)
 
 theorem exprAppend ∀ (first rest: List Item): exprAll (first ++ rest) = (exprAll first && exprAll rest) :=
-  List.allAppendAnd first rest (item => exprKind item.kind)
+  List.allAppendBool first rest (item => exprKind item.kind)
 
 theorem exprLineKind ∀ (kind: Tok) (expr: exprKind kind = True): lineKind kind = True := cases
 
@@ -758,7 +758,7 @@ theorem startFacts ∀ (kind: Tok)
   cases
 
 theorem lineAppend ∀ (first rest: List Item): lineAll (first ++ rest) = (lineAll first && lineAll rest) :=
-  List.allAppendAnd first rest (item => lineKind item.kind)
+  List.allAppendBool first rest (item => lineKind item.kind)
 
 theorem linePlainKind ∀ (kind: Tok) (line: lineKind kind = True): plainKind kind = True := cases
 

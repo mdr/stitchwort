@@ -421,18 +421,18 @@ theorem textsParked ∀ (q: Text → Bool) (comment: Comment) (previous: Leaf) (
         | { leading, blankLines, trailing } =>
           let split :=
             rewrite textsCons { token, trivia = { leading, blankLines, trailing } } earlier,
-                List.allAppendAnd (triviaTexts { leading, blankLines, trailing }) (leafTexts earlier) q at kept then
+                List.allAppendBool (triviaTexts { leading, blankLines, trailing }) (leafTexts earlier) q at kept then
               kept
           let triv := Bool.andLeft split
           let lead: (leading.map .text).all q = True :=
-            Bool.andLeft (rewrite List.allAppendAnd (leading.map .text) (optionText trailing) q at triv then triv)
+            Bool.andLeft (rewrite List.allAppendBool (leading.map .text) (optionText trailing) q at triv then triv)
           rewrite textsCons { token, trivia = { leading, blankLines, trailing = Some comment } } earlier,
-              List.allAppendAnd
+              List.allAppendBool
                 (triviaTexts { leading, blankLines, trailing = Some comment })
                 (leafTexts earlier)
                 q then
             Bool.andIntro
-              (rewrite List.allAppendAnd (leading.map .text) (optionText (Some comment)) q then
+              (rewrite List.allAppendBool (leading.map .text) (optionText (Some comment)) q then
                 Bool.andIntro lead (Bool.andIntro said byComputing))
               (Bool.andRight split)
 
@@ -453,14 +453,14 @@ theorem splitTexts ∀ (q: Text → Bool) (trivia: Trivia)
     (trivia.leading.map (comment => comment.text)).all q = True ∧ (optionText trivia.trailing).all q = True :=
   match trivia with
     | { leading, blankLines, trailing } =>
-      let split := rewrite List.allAppendAnd (leading.map .text) (optionText trailing) q at all then all
+      let split := rewrite List.allAppendBool (leading.map .text) (optionText trailing) q at all then all
       (Bool.andLeft split, Bool.andRight split)
 
 theorem textsOfAppend ∀ (q: Text → Bool) (xs ys: List Comment)
     (hx: (xs.map (comment => comment.text)).all q = True)
     (hy: (ys.map (comment => comment.text)).all q = True):
     ((xs ++ ys).map (comment => comment.text)).all q = True :=
-  rewrite List.mapAppend xs ys .text, List.allAppendAnd (xs.map .text) (ys.map .text) q then Bool.andIntro hx hy
+  rewrite List.mapAppend xs ys .text, List.allAppendBool (xs.map .text) (ys.map .text) q then Bool.andIntro hx hy
 
 theorem textsOfLeading ∀ (q: Text → Bool) (xs ys: List Comment) (ot: List Text)
     (hx: (xs.map (comment => comment.text)).all q = True)
@@ -468,8 +468,8 @@ theorem textsOfLeading ∀ (q: Text → Bool) (xs ys: List Comment) (ot: List Te
     (ho: ot.all q = True):
     ((xs ++ ys).map (comment => comment.text) ++ ot).all q = True :=
   rewrite List.mapAppend xs ys .text,
-      List.allAppendAnd ((xs.map .text) ++ (ys.map .text)) ot q,
-      List.allAppendAnd (xs.map .text) (ys.map .text) q then
+      List.allAppendBool ((xs.map .text) ++ (ys.map .text)) ot q,
+      List.allAppendBool (xs.map .text) (ys.map .text) q then
     Bool.andIntro (Bool.andIntro hx hy) ho
 
 --| A last comma that starts its line moves its comments above the closer: the texts move with them.
@@ -562,19 +562,20 @@ theorem textsMovedPlain ∀ (q: Text → Bool) (comma closer previous: Leaf) (ta
   let (movedFst, movedSnd) := commaDeletedPlain comma closer [previous, ..tail] starts nolead
   let split1 :=
     rewrite textsCons comma [closer, ..after],
-        List.allAppendAnd (triviaTexts comma.trivia) (leafTexts [closer, ..after]) q at coming then
+        List.allAppendBool (triviaTexts comma.trivia) (leafTexts [closer, ..after]) q at coming then
       coming
   let commaHeld := Bool.andLeft split1
   let commaAll: (optionText comma.trivia.trailing).all q = True := rewrite nolead at commaHeld then commaHeld
   let closerPart := Bool.andRight split1
   let split2 :=
-    rewrite textsCons closer after, List.allAppendAnd (triviaTexts closer.trivia) (leafTexts after) q at closerPart then
+    rewrite textsCons closer after,
+        List.allAppendBool (triviaTexts closer.trivia) (leafTexts after) q at closerPart then
       closerPart
   let parkedAll := textsParkedAll q comma.trivia.trailing [previous, ..tail] kept commaAll
   rewrite movedFst, movedSnd then
     (
       rewrite textsCons closer (parked comma.trivia.trailing [previous, ..tail]),
-          List.allAppendAnd
+          List.allAppendBool
             (triviaTexts closer.trivia)
             (leafTexts (parked comma.trivia.trailing [previous, ..tail]))
             q then
@@ -596,17 +597,18 @@ theorem textsMovedStarts ∀ (q: Text → Bool) (comma closer previous: Leaf) (t
       ∧ (leafTexts after).all q = True :=
   let split1 :=
     rewrite textsCons comma [closer, ..after],
-        List.allAppendAnd (triviaTexts comma.trivia) (leafTexts [closer, ..after]) q at coming then
+        List.allAppendBool (triviaTexts comma.trivia) (leafTexts [closer, ..after]) q at coming then
       coming
   let closerPart := Bool.andRight split1
   let split2 :=
-    rewrite textsCons closer after, List.allAppendAnd (triviaTexts closer.trivia) (leafTexts after) q at closerPart then
+    rewrite textsCons closer after,
+        List.allAppendBool (triviaTexts closer.trivia) (leafTexts after) q at closerPart then
       closerPart
   let movedAll := movedTextsStarts q comma closer [previous, ..tail] starts (Bool.andLeft split1) (Bool.andLeft split2)
   rewrite commaDeletedStartsSnd comma closer [previous, ..tail] starts then
     (
       rewrite textsCons (commaDeleted comma closer [previous, ..tail]).fst [previous, ..tail],
-          List.allAppendAnd
+          List.allAppendBool
             (triviaTexts (commaDeleted comma closer [previous, ..tail]).fst.trivia)
             (leafTexts [previous, ..tail])
             q then
@@ -650,10 +652,10 @@ theorem textsWithout ∀ (q: Text → Bool) (behind rest: List Leaf)
     | eq3 rear leaf after _ ih =>
       let (b, f) := laidNop leaf rear after back fwd
       let split :=
-        rewrite textsCons leaf after, List.allAppendAnd (triviaTexts leaf.trivia) (leafTexts after) q at coming then
+        rewrite textsCons leaf after, List.allAppendBool (triviaTexts leaf.trivia) (leafTexts after) q at coming then
           coming
       ih b f
-        (rewrite textsCons leaf rear, List.allAppendAnd (triviaTexts leaf.trivia) (leafTexts rear) q then
+        (rewrite textsCons leaf rear, List.allAppendBool (triviaTexts leaf.trivia) (leafTexts rear) q then
           Bool.andIntro (Bool.andLeft split) kept)
         (Bool.andRight split)
 
@@ -758,7 +760,7 @@ theorem leavesCommentTexts ∀ (leaves: List Leaf)
     | [leaf, ..rest] =>
       let split :=
         rewrite textsCons leaf rest,
-            List.allAppendAnd (triviaTexts leaf.trivia) (leafTexts rest) commentText at all then
+            List.allAppendBool (triviaTexts leaf.trivia) (leafTexts rest) commentText at all then
           all
       Bool.andIntro (Bool.andLeft split) (leavesCommentTexts rest (Bool.andRight split))
 
@@ -1042,11 +1044,11 @@ theorem textsReverseOnto ∀ (q: Text → Bool) (xs acc: List Leaf):
       calc (leafTexts (rest.reverseOnto [x, ..acc])).all q
         _ = ((leafTexts rest).all q && (leafTexts [x, ..acc]).all q) := textsReverseOnto q rest [x, ..acc]
         _ = ((leafTexts rest).all q && ((triviaTexts x.trivia).all q && (leafTexts acc).all q)) :=
-          rewrite textsCons x acc, List.allAppendAnd (triviaTexts x.trivia) (leafTexts acc) q
+          rewrite textsCons x acc, List.allAppendBool (triviaTexts x.trivia) (leafTexts acc) q
         _ = ((triviaTexts x.trivia).all q && ((leafTexts rest).all q && (leafTexts acc).all q)) :=
           Bool.andLeftComm _ _ _
         _ = ((leafTexts [x, ..rest]).all q && (leafTexts acc).all q) :=
-          rewrite textsCons x rest, List.allAppendAnd (triviaTexts x.trivia) (leafTexts rest) q then cases
+          rewrite textsCons x rest, List.allAppendBool (triviaTexts x.trivia) (leafTexts rest) q then cases
 
 theorem laidOnto ∀ (behind rest: List Leaf)
     (back: laidBack behind = True)
@@ -1254,7 +1256,7 @@ theorem onceSettledProved ∀ (lexed: Lexed)
       tokensB markedToken (token start => byComputing) (rewrite <- markedTokens leaves then marked)
   let rawSplit :=
     rewrite leavesTextsSplit leaves lexed.end,
-        List.allAppendAnd (leafTexts leaves) (triviaTexts lexed.end) (text =>
+        List.allAppendBool (leafTexts leaves) (triviaTexts lexed.end) (text =>
           text.startsWith "--" && !text.contains "\n") at raw then
       raw
   let rawLeavesB: (leafTexts lexedB.leaves).all (text => text.startsWith "--" && !text.contains "\n") = True :=
@@ -1271,7 +1273,7 @@ theorem onceSettledProved ∀ (lexed: Lexed)
         byComputing
   let rawB: (lexedTexts lexedB).all (text => text.startsWith "--" && !text.contains "\n") = True :=
     rewrite leavesTextsSplit lexedB.leaves lexedB.end,
-        List.allAppendAnd (leafTexts lexedB.leaves) (triviaTexts lexedB.end) (text =>
+        List.allAppendBool (leafTexts lexedB.leaves) (triviaTexts lexedB.end) (text =>
           text.startsWith "--" && !text.contains "\n") then
       Bool.andIntro rawLeavesB (Bool.andRight rawSplit)
   let settled := lexedB.settled
@@ -1300,7 +1302,7 @@ theorem onceSettledProved ∀ (lexed: Lexed)
     rewrite <- reversedWords then homedWords (settled.leaves.reverseOnto []) homedS bareR markedR
   let textsSplit :=
     rewrite leavesTextsSplit settled.leaves settled.end,
-        List.allAppendAnd (leafTexts settled.leaves) (triviaTexts settled.end) commentText at textsS then
+        List.allAppendBool (leafTexts settled.leaves) (triviaTexts settled.end) commentText at textsS then
       textsS
   let wordTextsS := wordsCommentTexts settled.leaves (leavesCommentTexts settled.leaves (Bool.andLeft textsSplit))
   let endTextsS: lexedB.settled.end.comments.texts.all commentText = True :=

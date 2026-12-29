@@ -44,7 +44,7 @@ theorem leavesPlainTexts ∀ (leaves: List Leaf)
     | [] => byComputing
     | [leaf, ..rest] =>
       let split :=
-        rewrite textsCons leaf rest, List.allAppendAnd (triviaTexts leaf.trivia) (leafTexts rest) plainEnd at all then
+        rewrite textsCons leaf rest, List.allAppendBool (triviaTexts leaf.trivia) (leafTexts rest) plainEnd at all then
           all
       Bool.andIntro (Bool.andLeft split) (leavesPlainTexts rest (Bool.andRight split))
 
@@ -89,14 +89,14 @@ theorem onceTextsPlain ∀ (lexed: Lexed)
   let withinB: alphabet1 lexedB.leaves = True := tokensB (.kind.within1) (token start => byComputing) within
   let split :=
     rewrite leavesTextsSplit leaves lexed.end,
-        List.allAppendAnd (leafTexts leaves) (triviaTexts lexed.end) plainEnd at unreturned then
+        List.allAppendBool (leafTexts leaves) (triviaTexts lexed.end) plainEnd at unreturned then
       unreturned
   let leavesB: (leafTexts lexedB.leaves).all plainEnd = True :=
     rewrite swapped, textsReverseOnto plainEnd out [] then
       Bool.andIntro (textsWithout plainEnd [] leaves byComputing laid byComputing (Bool.andLeft split)) byComputing
   let textsB: (lexedTexts lexedB).all plainEnd = True :=
     rewrite leavesTextsSplit lexedB.leaves lexedB.end,
-        List.allAppendAnd (leafTexts lexedB.leaves) (triviaTexts lexedB.end) plainEnd then
+        List.allAppendBool (leafTexts lexedB.leaves) (triviaTexts lexedB.end) plainEnd then
       Bool.andIntro leavesB (Bool.andRight split)
   let settled := lexedB.settled
   let textsS: (lexedTexts settled).all plainEnd = True :=
@@ -110,7 +110,7 @@ theorem onceTextsPlain ∀ (lexed: Lexed)
     _ = wordsOf settled.leaves := wordsOfUnstarted settled.leaves
   let textsSplit :=
     rewrite leavesTextsSplit settled.leaves settled.end,
-        List.allAppendAnd (leafTexts settled.leaves) (triviaTexts settled.end) plainEnd at textsS then
+        List.allAppendBool (leafTexts settled.leaves) (triviaTexts settled.end) plainEnd at textsS then
       textsS
   let wordTextsS := wordsPlainTexts settled.leaves (leavesPlainTexts settled.leaves (Bool.andLeft textsSplit))
   let endTextsS: lexedB.settled.end.comments.texts.all plainEnd = True :=

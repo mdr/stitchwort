@@ -24,7 +24,7 @@ import Fmt.StandsProofs (..)
 theorem commentsUnreturned ∀ (comments: Comments)
     (texts: comments.texts.all plainEnd = True):
     comments.above.all Note.unreturned = True ∧ afterUnreturned comments.after = True :=
-  let split := rewrite List.allAppendAnd (comments.above.map .text) comments.after.toList plainEnd at texts then texts
+  let split := rewrite List.allAppendBool (comments.above.map .text) comments.after.toList plainEnd at texts then texts
   let aboveMap: (comments.above.map .text).all plainEnd = True := Bool.andLeft split
   let aboveAll: comments.above.all (note => plainEnd note.text) = True :=
     rewrite List.allMapBool comments.above plainEnd (.text) at aboveMap then aboveMap
@@ -64,23 +64,23 @@ theorem exprUnreturned ∀ (expr: Expr)
     | Atom kind word => Bool.andLeft words
     | Paren open inner close =>
       let tail := Bool.andRight words
-      let split := rewrite List.allAppendAnd inner.words [close] Word.unreturned at tail then tail
+      let split := rewrite List.allAppendBool inner.words [close] Word.unreturned at tail then tail
       Bool.andIntro
         (Bool.andLeft words)
         (Bool.andIntro (exprUnreturned inner within (Bool.andLeft split)) (Bool.andLeft (Bool.andRight split)))
     | Tuple _ items _ close | ListOf _ items _ close =>
       let tail := Bool.andRight words
-      let split := rewrite List.allAppendAnd (itemsWords items) [close] Word.unreturned at tail then tail
+      let split := rewrite List.allAppendBool (itemsWords items) [close] Word.unreturned at tail then tail
       Bool.andIntro
         (Bool.andLeft words)
         (Bool.andIntro (itemsUnreturned items within (Bool.andLeft split)) (Bool.andLeft (Bool.andRight split)))
     | App head arguments =>
-      let split := rewrite List.allAppendAnd head.words (itemsWords arguments) Word.unreturned at words then words
+      let split := rewrite List.allAppendBool head.words (itemsWords arguments) Word.unreturned at words then words
       Bool.andIntro
         (exprUnreturned head (Bool.andLeft within) (Bool.andLeft split))
         (itemsUnreturned arguments (Bool.andRight within) (Bool.andRight split))
     | Infix kind left operator right =>
-      let split := rewrite List.allAppendAnd left.words [operator, ..right.words] Word.unreturned at words then words
+      let split := rewrite List.allAppendBool left.words [operator, ..right.words] Word.unreturned at words then words
       let rest := Bool.andRight split
       match kind with
         | InfixBinary =>
@@ -105,7 +105,7 @@ theorem itemsUnreturned ∀ (items: List Expr)
   match items with
     | [] => byComputing
     | [first, ..rest] =>
-      let split := rewrite List.allAppendAnd first.words (itemsWords rest) Word.unreturned at words then words
+      let split := rewrite List.allAppendBool first.words (itemsWords rest) Word.unreturned at words then words
       Bool.andIntro
         (exprUnreturned first (Bool.andLeft within) (Bool.andLeft split))
         (itemsUnreturned rest (Bool.andRight within) (Bool.andRight split))
@@ -132,7 +132,7 @@ theorem declUnreturned ∀ (decl: Decl)
           } =>
           let tail := Bool.andRight (Bool.andRight (Bool.andRight words))
           let split :=
-            rewrite List.allAppendAnd result.words
+            rewrite List.allAppendBool result.words
                   ([fixedWord ":=" colonEq] ++ value.words)
                   Word.unreturned at tail then
               tail

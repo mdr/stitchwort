@@ -101,7 +101,7 @@ theorem addPlain ∀ (asm: Assembly) (source: Text) (lexeme: Parse.Located Lexem
           let lead: (asm.pending.reverse.map (.text) ++ []).all plainEnd = True :=
             rewrite List.appendNil (asm.pending.reverse.map .text) then waiting
           Bool.andIntro
-            (rewrite List.allAppendAnd (asm.pending.reverse.map (.text) ++ []) (leafTexts asm.leaves) plainEnd then
+            (rewrite List.allAppendBool (asm.pending.reverse.map (.text) ++ []) (leafTexts asm.leaves) plainEnd then
               Bool.andIntro lead (Bool.andLeft plain))
             byComputing
 
@@ -121,7 +121,7 @@ theorem assemblePlain ∀ (source: Text) (lexemes: List (Parse.Located Lexeme)):
     _ = (leafTexts done.leaves.reverse ++ triviaTexts (assemble source lexemes).end).all plainEnd :=
       rewrite leavesTextsSplit done.leaves.reverse (assemble source lexemes).end
     _ = ((leafTexts done.leaves.reverse).all plainEnd && (triviaTexts (assemble source lexemes).end).all plainEnd) :=
-      List.allAppendAnd (leafTexts done.leaves.reverse) (triviaTexts (assemble source lexemes).end) plainEnd
+      List.allAppendBool (leafTexts done.leaves.reverse) (triviaTexts (assemble source lexemes).end) plainEnd
     _ = True :=
       rewrite textsReverseOnto plainEnd done.leaves [],
           List.appendNil (done.pending.reverse.map .text),
