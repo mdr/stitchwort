@@ -11,12 +11,13 @@ use std::process::{Command, Output, Stdio};
 use serde_json::Value;
 
 use crate::library::RunCache;
+use crate::temp_folder::TempFolder;
 
 /// A test's own folder, removed when dropped, and the cache that its runs
 /// share: the library's entries, from the cache that all these tests share,
 /// and what the runs before it in this folder left.
 struct Folder {
-    dir: PathBuf,
+    dir: TempFolder,
     cache: OnceCell<RunCache>,
 }
 
@@ -24,12 +25,6 @@ impl Deref for Folder {
     type Target = Path;
     fn deref(&self) -> &Path {
         &self.dir
-    }
-}
-
-impl Drop for Folder {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.dir);
     }
 }
 
@@ -70,9 +65,7 @@ fn command(dir: &Path, args: &[&str]) -> Command {
 }
 
 fn scratch(name: &str) -> Folder {
-    let dir =
-        std::env::temp_dir().join(format!("stitchwort-lint-fix-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = TempFolder::new(&format!("stitchwort-lint-fix-{name}"));
     std::fs::create_dir_all(dir.join("src")).unwrap();
     Folder {
         dir,
@@ -401,7 +394,6 @@ fn lint_std_lists_a_hint_of_a_library_file() {
     );
     assert!(report.contains("library file"), "{report}");
     let found = on_the_library(&["--std-dir", dir, "check", "--std", "Parse.Tokens"]);
-    let _ = std::fs::remove_dir_all(&copy);
     assert!(
         !String::from_utf8_lossy(&found.stderr).contains("L-UNUSED-PATTERN"),
         "check shows no library hint"
@@ -433,7 +425,6 @@ fn lint_std_lists_a_hint_of_a_core_file_and_fix_leaves_it() {
         dir,
         "core/Show.sw",
     ]);
-    let _ = std::fs::remove_dir_all(&copy);
     let text = String::from_utf8_lossy(&fixed.stdout);
     assert!(text.contains("core: fix by hand"), "{text}");
 }
@@ -484,7 +475,6 @@ fn lint_std_fix_accepts_a_convertible_fix_that_moves_a_hash_and_writes_nothing()
     ]);
     let text = String::from_utf8_lossy(&out.stdout);
     let unchanged = std::fs::read_to_string(&path).unwrap() == before;
-    let _ = std::fs::remove_dir_all(&copy);
     assert!(
         text.contains("fixed method-section (convertible): Parse/ReadsChars.sw:")
             && text.contains("3 fixes, 0 refused, 0 skipped"),
@@ -502,7 +492,6 @@ fn lint_std_fix_accepts_a_convertible_fix_that_moves_a_hash_and_writes_nothing()
 /// untouched `Option.getOr` is.
 #[test]
 fn lint_std_old_terms_are_judged_by_conversion() {
-    let id = std::process::id();
     let std = repository().join("crates/elab/src/std");
     let edited = std_copy(
         "edited",
@@ -519,8 +508,9 @@ fn lint_std_old_terms_are_judged_by_conversion() {
             ),
         ],
     );
-    let names = std::env::temp_dir().join(format!("stitchwort-lint-std-names-{id}.json"));
-    let old = std::env::temp_dir().join(format!("stitchwort-lint-std-old-{id}.json"));
+    let lists = TempFolder::new("stitchwort-lint-std-lists");
+    let names = lists.join("names.json");
+    let old = lists.join("old.json");
     std::fs::write(
         &names,
         r#"["Std.Option.isSome", "Std.Option.merge", "Std.Option.getOr"]"#,
@@ -544,9 +534,6 @@ fn lint_std_old_terms_are_judged_by_conversion() {
     let dumped = json(&std, "--terms-of", &names);
     std::fs::write(&old, dumped["terms"].to_string()).unwrap();
     let judged = json(&edited, "--old-terms", &old);
-    let _ = std::fs::remove_dir_all(&edited);
-    let _ = std::fs::remove_file(&names);
-    let _ = std::fs::remove_file(&old);
     assert_eq!(
         judged["convertible"],
         serde_json::json!({
@@ -574,7 +561,6 @@ fn lint_std_fix_writes_a_fix_that_keeps_every_hash() {
     ]);
     let text = String::from_utf8_lossy(&out.stdout).to_string();
     let after = std::fs::read_to_string(copy.join("Parse/Tokens.sw")).unwrap();
-    let _ = std::fs::remove_dir_all(&copy);
     assert!(
         text.contains("fixed unused-pattern (convertible): Parse/Tokens.sw:"),
         "{text}\n{}",
@@ -642,7 +628,6 @@ fn lint_std_fix_without_dry_run_writes_the_fixed_file_and_it_checks() {
     let check = on_the_library(&["--std-dir", dir, "check", "--std", "Option/Option.sw"]);
     let checked = check.status.success();
     let errors = String::from_utf8_lossy(&check.stderr).to_string();
-    let _ = std::fs::remove_dir_all(&copy);
     assert!(checked, "{errors}\n{after}");
 }
 
@@ -680,7 +665,6 @@ fn lint_std_fix_skips_a_refused_site_and_writes_the_rest() {
         copy.to_str().unwrap(),
         "Float/Float.sw",
     ]);
-    let _ = std::fs::remove_dir_all(&copy);
     let refused_text = String::from_utf8_lossy(&refused.stdout).to_string();
     assert!(
         refused_text
@@ -723,7 +707,6 @@ fn lint_std_fix_blames_the_fix_a_failing_declaration_mentions() {
         "Float/Float.sw",
         "Parse/ReadsChars.sw",
     ]);
-    let _ = std::fs::remove_dir_all(&copy);
     let text = String::from_utf8_lossy(&out.stdout).to_string();
     let progress = String::from_utf8_lossy(&out.stderr).to_string();
     assert!(
@@ -758,7 +741,6 @@ fn lint_std_fix_may_drop_the_last_use_of_generated_equations() {
         dir,
         "Nat/Iterate.sw",
     ]);
-    let _ = std::fs::remove_dir_all(&copy);
     let text = String::from_utf8_lossy(&out.stdout).to_string();
     let progress = String::from_utf8_lossy(&out.stderr).to_string();
     assert!(
@@ -785,7 +767,6 @@ fn lint_std_fix_refuses_a_fix_that_loads_another_library_file() {
         "Nat/Iterate.sw",
         "Option/Option.sw",
     ]);
-    let _ = std::fs::remove_dir_all(&copy);
     let text = String::from_utf8_lossy(&out.stdout).to_string();
     let progress = String::from_utf8_lossy(&out.stderr).to_string();
     assert!(
@@ -1054,10 +1035,8 @@ type Edit = (&'static str, &'static str, &'static str);
 /// test plants the hint it needs rather than relying on the library's own
 /// state (a lint sweep fixes the real ones). An anchor that isn't there is
 /// an error, never a silent no-op.
-fn std_copy(name: &str, edits: &[Edit]) -> PathBuf {
-    let copy =
-        std::env::temp_dir().join(format!("stitchwort-lint-std-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&copy);
+fn std_copy(name: &str, edits: &[Edit]) -> TempFolder {
+    let copy = TempFolder::new(&format!("stitchwort-lint-std-{name}"));
     copy_dir(&repository().join("crates/elab/src/std"), &copy);
     for (file, from, to) in edits {
         let path = copy.join(file);
@@ -1577,7 +1556,6 @@ fn lint_std_fix_vec_brackets_is_not_refused_by_the_definition_of_append() {
         dir,
         "Vec/Vec.sw",
     ]);
-    let _ = std::fs::remove_dir_all(&copy);
     let text = String::from_utf8_lossy(&out.stdout);
     let report = String::from_utf8_lossy(&out.stderr);
     assert!(

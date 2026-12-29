@@ -6,6 +6,8 @@ mod diagnostics;
 mod library;
 #[path = "../../../driver/tests/support/temp_folder.rs"]
 mod temp_folder;
+#[path = "../support/temp_path.rs"]
+mod temp_path;
 
 mod caching;
 mod check_cache;

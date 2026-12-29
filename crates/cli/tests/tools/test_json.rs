@@ -2,10 +2,11 @@
 //! Testing panel use (SW-1121): one JSON object, a result per test with
 //! where it is declared, and the same exit status as the text output.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 
 use crate::library::{FRESH, Fresh as _};
+use crate::temp_folder::TempFolder;
 
 use serde_json::Value;
 
@@ -16,10 +17,8 @@ test "bad one" := part1 1 == 3
 test "second part" := 1 < 2 && part1 1 == 5
 "#;
 
-fn folder(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("stitchwort-json-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+fn folder(name: &str) -> TempFolder {
+    let dir = TempFolder::new(&format!("stitchwort-json-{name}"));
     std::fs::write(dir.join("t.sw"), SOURCE).unwrap();
     dir
 }
@@ -149,12 +148,8 @@ test "uses a broken def" := broken 1 == 2
 test "uses it indirectly" := twice 1 == 4
 "#;
 
-fn project_with_errors(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "stitchwort-json-errors-{}-{name}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&dir);
+fn project_with_errors(name: &str) -> TempFolder {
+    let dir = TempFolder::new(&format!("stitchwort-json-errors-{name}"));
     std::fs::create_dir_all(dir.join("src")).unwrap();
     std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
     std::fs::write(dir.join("src/a.sw"), WITH_ERRORS).unwrap();
@@ -168,7 +163,6 @@ fn tests_that_dont_use_a_declaration_with_an_error_still_run() {
         .args(["test", "--json", FRESH])
         .current_dir(&dir)
         .fresh_output();
-    let _ = std::fs::remove_dir_all(&dir);
     let stdout = String::from_utf8(output.stdout).unwrap();
     let stderr = String::from_utf8(output.stderr).unwrap();
     // The errors are still reported, and the run fails.
@@ -225,7 +219,6 @@ fn a_run_with_an_error_prints_the_tests_and_fails() {
         .args(["test", FRESH])
         .current_dir(&dir)
         .fresh_output();
-    let _ = std::fs::remove_dir_all(&dir);
     let stdout = String::from_utf8(output.stdout).unwrap();
     assert_eq!(output.status.code(), Some(1), "{stdout}");
     assert!(stdout.contains("✓ independent passes"), "{stdout}");
@@ -245,19 +238,13 @@ fn a_run_with_an_error_prints_the_tests_and_fails() {
 
 #[test]
 fn a_file_with_an_error_still_runs_the_tests_that_dont_use_it() {
-    let dir = std::env::temp_dir().join(format!(
-        "stitchwort-json-errors-{}-file",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempFolder::new("stitchwort-json-errors-file");
     std::fs::write(
         dir.join("t.sw"),
         WITH_ERRORS.replace("namespace Demo\n\n", ""),
     )
     .unwrap();
     let (v, ok) = json(&dir, &["--json", FRESH]);
-    let _ = std::fs::remove_dir_all(&dir);
     assert!(!ok);
     assert_eq!(v["ok"], false);
     let outcomes: Vec<_> = v["tests"]
@@ -275,12 +262,7 @@ fn a_file_with_an_error_still_runs_the_tests_that_dont_use_it() {
 /// passed). SW-2230's `weird2` was the case until it became supported.
 #[test]
 fn a_decreasing_definition_whose_generated_lemmas_are_refused_fails_its_tests() {
-    let dir = std::env::temp_dir().join(format!(
-        "stitchwort-json-errors-{}-decreasing",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempFolder::new("stitchwort-json-errors-decreasing");
     std::fs::write(
         dir.join("t.sw"),
         r#"def climbBoth (n: Nat) (i: Nat): Nat
@@ -296,7 +278,6 @@ test "independent" := 1 + 1 == 2
     )
     .unwrap();
     let (v, ok) = json(&dir, &["--json", FRESH]);
-    let _ = std::fs::remove_dir_all(&dir);
     assert!(!ok);
     let outcomes: Vec<_> = v["tests"]
         .as_array()
@@ -381,17 +362,13 @@ theorem useOne: bad 1 = 1 := byComputing
 
 /// A project whose namespace `B` imports a healthy and a broken name from
 /// `A`, with `A`'s text `lib`.
-fn importer_project(name: &str, lib: &str) -> PathBuf {
+fn importer_project(name: &str, lib: &str) -> TempFolder {
     source_project(name, lib, IMPORTER)
 }
 
 /// A project of two files, `A`'s text and `B`'s.
-fn source_project(name: &str, a: &str, b: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "stitchwort-json-importer-{}-{name}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&dir);
+fn source_project(name: &str, a: &str, b: &str) -> TempFolder {
+    let dir = TempFolder::new(&format!("stitchwort-json-importer-{name}"));
     std::fs::create_dir_all(dir.join("src")).unwrap();
     std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
     std::fs::write(dir.join("src/a.sw"), a).unwrap();
@@ -453,7 +430,6 @@ fn project_tests(dir: &Path, args: &[&str]) -> (Vec<Row>, String, bool) {
 fn an_importer_of_a_namespace_with_an_error_is_checked_and_its_tests_run() {
     let dir = importer_project("checked", LIB_WITH_AN_ERROR);
     let (tests, stderr, ok) = project_tests(&dir, &[FRESH]);
-    let _ = std::fs::remove_dir_all(&dir);
     assert!(!ok, "{stderr}");
     let outcomes: Vec<(&str, &str, &str)> = (tests.iter())
         .map(|(ns, name, outcome, _)| (ns.as_str(), name.as_str(), outcome.as_str()))
@@ -501,7 +477,6 @@ fn an_importer_of_a_namespace_with_an_error_is_checked_and_its_tests_run() {
 fn an_import_of_a_name_lost_to_a_syntax_error_says_so_once() {
     let dir = source_project("syntax", LIB_WITH_A_SYNTAX_ERROR, SYNTAX_IMPORTER);
     let (tests, stderr, ok) = project_tests(&dir, &[FRESH]);
-    let _ = std::fs::remove_dir_all(&dir);
     assert!(!ok, "{stderr}");
     assert_eq!(stderr.matches("[E-PARSE]").count(), 1, "{stderr}");
     assert_eq!(stderr.matches("[E-USES-FAILED]").count(), 1, "{stderr}");
@@ -532,7 +507,6 @@ fn a_user_of_a_name_lost_to_a_syntax_error_waits_and_has_no_error_of_its_own() {
         format!("{SYNTAX_IMPORTER}\ntheorem keeps (h: use 1 = 1): 1 = 1 := byComputing\n");
     let dir = source_project("syntax-waits", LIB_WITH_A_SYNTAX_ERROR, &importer);
     let (_, stderr, _) = project_tests(&dir, &[FRESH]);
-    let _ = std::fs::remove_dir_all(&dir);
     assert!(!stderr.contains("error: in `B.use`"), "{stderr}");
     assert!(!stderr.contains("error: in"), "{stderr}");
     assert!(
@@ -572,7 +546,6 @@ fn a_member_of_a_failed_group_without_an_error_is_not_blamed_for_the_others() {
         "namespace B\n\ndef b: Nat := 1\n\ntest \"b\" := b == 1\n",
     );
     let (_, stderr, _) = project_tests(&dir, &[FRESH]);
-    let _ = std::fs::remove_dir_all(&dir);
     // `isEven` isn't an error of its own either: it waits for `isOdd`, and
     // so does what uses it.
     assert!(stderr.contains("1 error: in `A.isOdd`"), "{stderr}");
@@ -600,7 +573,6 @@ fn a_use_of_a_duplicate_waits_and_is_not_counted_as_an_error() {
         "namespace B\n\ndef b: Nat := 1\n\ntest \"b\" := b == 1\n",
     );
     let (_, stderr, _) = project_tests(&dir, &[FRESH]);
-    let _ = std::fs::remove_dir_all(&dir);
     assert!(stderr.contains("1 error: in `A.a`"), "{stderr}");
     assert!(
         stderr.contains("1 declaration can't be checked until an error is fixed:"),
@@ -620,7 +592,6 @@ fn a_marked_type_with_an_error_is_not_listed_as_waiting_for_itself() {
         "namespace B\n\ndef b: Nat := 1\n\ntest \"b\" := b == 1\n",
     );
     let (_, stderr, _) = project_tests(&dir, &[FRESH]);
-    let _ = std::fs::remove_dir_all(&dir);
     assert!(stderr.contains("1 error: in `A.Tree`"), "{stderr}");
     assert!(
         stderr.contains("1 declaration can't be checked until an error is fixed:"),
@@ -640,7 +611,6 @@ fn a_marked_type_waiting_for_an_error_is_listed_once() {
         "namespace B\n\ndef b: Nat := 1\n\ntest \"b\" := b == 1\n",
     );
     let (_, stderr, _) = project_tests(&dir, &[FRESH]);
-    let _ = std::fs::remove_dir_all(&dir);
     assert!(stderr.contains("1 error: in `A.Inner`"), "{stderr}");
     assert!(
         stderr.contains("1 declaration can't be checked until an error is fixed:"),
@@ -664,7 +634,6 @@ fn a_group_the_kernel_refuses_blames_the_member_the_error_is_in() {
         importer,
     );
     let (_, stderr, _) = project_tests(&dir, &[FRESH]);
-    let _ = std::fs::remove_dir_all(&dir);
     assert!(stderr.contains("B.usesF"), "{stderr}");
     assert!(stderr.contains("needs `g` ("), "{stderr}");
     assert!(stderr.contains("b.sw:9:"), "{stderr}");
@@ -683,7 +652,6 @@ fn a_group_refused_as_a_whole_is_every_members_error() {
         theorem usesG (h: g 1 = 1): 1 = 1 := byComputing\n\ntest \"t\" := True\n";
     let dir = source_project("whole-group", "namespace A\n\ndef a: Nat := 1\n", importer);
     let (_, stderr, _) = project_tests(&dir, &[FRESH]);
-    let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(stderr.matches("[E-TERMINATION]").count(), 1, "{stderr}");
     assert!(
         stderr.contains("3 declarations rely on a declaration with an error")
@@ -707,7 +675,6 @@ fn a_group_with_a_lost_name_in_one_member_and_an_error_in_another_blames_the_err
         theorem usesF (h: f 1 = 1): 1 = 1 := byComputing\n\ntest \"t\" := True\n";
     let dir = source_project("lost-and-error", LIB_WITH_A_SYNTAX_ERROR, importer);
     let (_, stderr, _) = project_tests(&dir, &[FRESH]);
-    let _ = std::fs::remove_dir_all(&dir);
     assert!(stderr.contains("B.usesF"), "{stderr}");
     assert!(stderr.contains("needs `g` ("), "{stderr}");
     assert!(stderr.contains("b.sw:11:"), "{stderr}");
@@ -732,7 +699,6 @@ fn the_imports_error_label_is_where_the_error_is_reported() {
             .arg("check")
             .current_dir(&dir)
             .fresh_output();
-        let _ = std::fs::remove_dir_all(&dir);
         let stderr = String::from_utf8(output.stderr).unwrap();
         assert!(!output.status.success(), "{stderr}");
         assert_eq!(stderr.matches(code).count(), 1, "{stderr}");
@@ -781,7 +747,6 @@ fn an_importer_follows_its_dependency_through_the_cache() {
     // Broken again: not the fixed answer from the cache.
     std::fs::write(dir.join("src/a.sw"), LIB_WITH_AN_ERROR).unwrap();
     let (broken, stderr, ok) = project_tests(&dir, &args);
-    let _ = std::fs::remove_dir_all(&dir);
     assert!(!ok);
     assert_eq!(stderr.matches("[E-USES-FAILED]").count(), 1, "{stderr}");
     assert_eq!(without(broken), without(first));
@@ -820,11 +785,7 @@ test "calls callsBadSig" := callsBadSig 1 == 1
 /// [`STAND_INS`] as a project: (check's stderr, check's success, test's
 /// JSON, test's text stdout, test's success).
 fn stand_ins(name: &str) -> (String, bool, Value, String, bool) {
-    let dir = std::env::temp_dir().join(format!(
-        "stitchwort-json-stand-ins-{}-{name}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = TempFolder::new(&format!("stitchwort-json-stand-ins-{name}"));
     std::fs::create_dir_all(dir.join("src")).unwrap();
     std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
     std::fs::write(dir.join("src/a.sw"), STAND_INS).unwrap();
@@ -837,7 +798,6 @@ fn stand_ins(name: &str) -> (String, bool, Value, String, bool) {
     let check = run(&["check", FRESH]);
     let json = run(&["test", "--json", FRESH]);
     let text = run(&["test", FRESH]);
-    let _ = std::fs::remove_dir_all(&dir);
     let stdout = String::from_utf8(json.stdout).unwrap();
     assert_eq!(json.status.success(), text.status.success());
     (
@@ -896,11 +856,7 @@ fn a_theorem_with_a_broken_proof_stands_in_for_its_statement() {
 /// through a broken definition is `waiting` for it.
 #[test]
 fn audit_says_a_theorem_relies_on_a_declaration_with_an_error() {
-    let dir = std::env::temp_dir().join(format!(
-        "stitchwort-json-stand-ins-{}-audit",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = TempFolder::new("stitchwort-json-stand-ins-audit");
     std::fs::create_dir_all(dir.join("src")).unwrap();
     std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
     std::fs::write(dir.join("src/a.sw"), STAND_INS).unwrap();
@@ -908,7 +864,6 @@ fn audit_says_a_theorem_relies_on_a_declaration_with_an_error() {
         .args(["audit", "--no-search", "--json", FRESH])
         .current_dir(&dir)
         .fresh_output();
-    let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(output.status.code(), Some(1));
     let v: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(v["ok"], false);
@@ -1014,7 +969,6 @@ fn a_test_with_an_error_of_its_own_is_a_failed_result() {
     let stdout = String::from_utf8(text.stdout).unwrap();
     let stderr = String::from_utf8(text.stderr).unwrap();
     let v: Value = serde_json::from_slice(&json.stdout).unwrap();
-    let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(text.status.code(), Some(1), "{stdout}{stderr}");
     assert_eq!(json.status.code(), Some(1));
     assert!(stdout.contains("✓ fine"), "{stdout}");
@@ -1061,7 +1015,6 @@ fn check_summarises_errors_and_what_waits_for_them() {
         .args(["check", FRESH])
         .current_dir(&dir)
         .fresh_output();
-    let _ = std::fs::remove_dir_all(&dir);
     let stderr = String::from_utf8(output.stderr).unwrap();
     assert_eq!(output.status.code(), Some(1), "{stderr}");
     let summary = stderr.lines().skip_while(|l| !l.starts_with("1 error:"));
@@ -1108,7 +1061,6 @@ fn a_user_s_own_mistake_is_reported_beside_what_waits_for_the_error() {
         "namespace B\n\ndef b: Nat := 1\n\ntest \"b\" := b == 1\n",
     );
     let (_, stderr, _) = project_tests(&dir, &[FRESH]);
-    let _ = std::fs::remove_dir_all(&dir);
     assert!(stderr.contains("write `Some seven`"), "{stderr}");
     assert!(stderr.contains("7 errors: "), "{stderr}");
     let waiting: Vec<&str> = (stderr.lines())
@@ -1143,7 +1095,6 @@ fn a_test_that_casts_along_a_gap_is_not_run() {
             let mut args = vec!["--json", FRESH];
             args.extend(runner);
             let (stdout, stderr, ok) = run(&dir, &args);
-            let _ = std::fs::remove_dir_all(&dir);
             assert!(!ok, "{stdout}{stderr}");
             let v: Value = serde_json::from_str(&stdout).expect(&stderr);
             let test = |name: &str| {
@@ -1190,7 +1141,6 @@ fn a_main_that_casts_along_a_gap_is_not_run() {
     let ran = call(&["run", "--strict", "t.sw"]);
     let evaluated = call(&["eval", "t.sw", "if cast natIsBool 7 then 1 else 2"]);
     let built = call(&["build", "--strict", "--js", "t.sw"]);
-    let _ = std::fs::remove_dir_all(&dir);
     assert!(
         stopped.contains("[E-UNREACHABLE]")
             && stopped.contains("reached `?` at t.sw:1:34 (`natIsBool` isn't written yet)"),
@@ -1214,7 +1164,6 @@ fn a_test_that_matches_on_an_empty_gap_says_what_it_relies_on() {
         let mut args = vec!["--json", FRESH];
         args.extend(runner);
         let (stdout, stderr, ok) = run(&dir, &args);
-        let _ = std::fs::remove_dir_all(&dir);
         assert!(!ok, "{stdout}{stderr}");
         let v: Value = serde_json::from_str(&stdout).expect(&stderr);
         assert_eq!(v["tests"][0]["outcome"], "failed", "{v}");
@@ -1245,7 +1194,6 @@ fn a_failed_test_says_what_it_assumed() {
         "{stdout}"
     );
     let (stdout, _, _) = run(&dir, &["--json", FRESH]);
-    let _ = std::fs::remove_dir_all(&dir);
     let v: Value = serde_json::from_str(&stdout).unwrap();
     assert_eq!(v["tests"][0]["outcome"], "failed");
     assert_eq!(v["tests"][0]["assuming"][0]["declaration"], "Main.two");
@@ -1267,7 +1215,6 @@ fn a_declaration_with_an_error_is_not_counted_as_relying() {
         .args(["check", "t.sw", FRESH])
         .current_dir(&dir)
         .fresh_output();
-    let _ = std::fs::remove_dir_all(&dir);
     let stderr = String::from_utf8(output.stderr).unwrap();
     assert!(!output.status.success());
     assert!(stderr.contains("[E-UNKNOWN-NAME]"), "{stderr}");
@@ -1300,7 +1247,6 @@ fn a_body_that_does_not_parse_stands_in_for_its_statement() {
             .current_dir(&dir)
             .fresh_output();
         let (stdout, _, ok) = run(&dir, &[FRESH]);
-        let _ = std::fs::remove_dir_all(&dir);
         let stderr = String::from_utf8(output.stderr).unwrap();
         assert_eq!(output.status.code(), Some(1), "{stderr}");
         assert!(!ok, "{stdout}");
@@ -1349,7 +1295,6 @@ fn an_error_free_member_of_a_failed_group_is_not_counted_as_an_error() {
         theorem usesF (h: f 1 = 1): 1 = 1 := byComputing\n\ntest \"t\" := True\n";
     let dir = source_project("counted", "namespace A\n\ndef a: Nat := 1\n", importer);
     let (_, stderr, _) = project_tests(&dir, &[FRESH]);
-    let _ = std::fs::remove_dir_all(&dir);
     assert!(stderr.contains("1 error: in `B.g`"), "{stderr}");
     assert!(!stderr.contains("2 errors"), "{stderr}");
     assert!(stderr.contains("B.f "), "{stderr}");
@@ -1365,7 +1310,6 @@ fn a_typo_under_a_failed_wildcard_import_waits_at_the_import() {
         theorem usesTypo (h: typo 1 = 1): 1 = 1 := byComputing\n\ntest \"t\" := True\n";
     let dir = source_project("typo", "namespace A\n\ndef a: Nat := 1\n", importer);
     let (_, stderr, _) = project_tests(&dir, &[FRESH]);
-    let _ = std::fs::remove_dir_all(&dir);
     assert!(stderr.contains("needs `import Missing (..)` ("), "{stderr}");
     assert!(stderr.contains("b.sw:3:8"), "{stderr}");
     assert!(!stderr.contains("needs `fooo`"), "{stderr}");
@@ -1384,7 +1328,6 @@ fn check_summary_counts_only_the_errors_it_shows_after_a_syntax_error() {
         .arg(FRESH)
         .current_dir(&dir)
         .fresh_output();
-    let _ = std::fs::remove_dir_all(&dir);
     let stderr = String::from_utf8(output.stderr).unwrap();
     assert!(stderr.contains("W-AFTER-SYNTAX-ERROR"), "{stderr}");
     assert!(
@@ -1411,7 +1354,6 @@ fn an_import_of_everything_brings_what_parsed() {
             .arg(FRESH)
             .current_dir(&dir)
             .fresh_output();
-        let _ = std::fs::remove_dir_all(&dir);
         String::from_utf8(output.stderr).unwrap()
     };
     let stderr = run("everything-parsed", "");
@@ -1435,7 +1377,6 @@ fn several_namespaces_are_tested_in_one_run() {
     );
     let (just_a, _, _) = project_tests(&dir, &[FRESH, "A"]);
     let (both, stderr, ok) = project_tests(&dir, &[FRESH, "A", "B"]);
-    let _ = std::fs::remove_dir_all(&dir);
     assert!(ok, "{stderr}");
     let names = |rows: &[Row]| rows.iter().map(|r| r.1.clone()).collect::<Vec<_>>();
     assert_eq!(names(&just_a), ["a holds"]);

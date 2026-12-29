@@ -4,13 +4,15 @@
 use std::path::PathBuf;
 use std::process::Command;
 
+use crate::temp_folder::TempFolder;
+use crate::temp_path::TempPath;
+
 /// Writes `source` to a temporary file called `name`.
-fn source_file(name: &str, source: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("stitchwort-timings-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
+fn source_file(name: &str, source: &str) -> TempPath {
+    let dir = TempFolder::new("stitchwort-timings");
     let path = dir.join(name);
     std::fs::write(&path, source).expect("write source");
-    path
+    TempPath::new(dir, path)
 }
 
 /// A row of the declaration table: name, elaboration ms, kernel ms, total ms, steps,
@@ -209,8 +211,7 @@ fn the_largest_read_back_and_deepest_frames_are_reported() {
 /// on the layout, not the numbers.
 #[test]
 fn check_timings_lists_namespaces_and_declarations() {
-    let base = std::env::temp_dir().join(format!("stitchwort-timings-flag-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&base);
+    let base = TempFolder::new("stitchwort-timings-flag");
     let dir = base.join("proj");
     std::fs::create_dir_all(dir.join("src")).unwrap();
     std::fs::write(dir.join("stitchwort.yaml"), "").unwrap();
@@ -282,9 +283,7 @@ fn check_timings_lists_namespaces_and_declarations() {
 /// the project's components, once per run, whatever the cache answered for.
 #[test]
 fn check_timings_counts_components_elaborated_and_cached() {
-    let base =
-        std::env::temp_dir().join(format!("stitchwort-timings-counts-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&base);
+    let base = TempFolder::new("stitchwort-timings-counts");
     let dir = base.join("proj");
     std::fs::create_dir_all(dir.join("src")).unwrap();
     std::fs::write(dir.join("stitchwort.yaml"), "").unwrap();
@@ -328,8 +327,7 @@ fn check_timings_counts_components_elaborated_and_cached() {
 /// definition (SW-7099); `STITCHWORT_NO_EQUATIONS=1` leaves them out.
 #[test]
 fn check_timings_lists_equations_as_their_own_row() {
-    let base = std::env::temp_dir().join(format!("stitchwort-timings-eqs-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&base);
+    let base = TempFolder::new("stitchwort-timings-eqs");
     let dir = base.join("proj");
     std::fs::create_dir_all(dir.join("src")).unwrap();
     std::fs::write(dir.join("stitchwort.yaml"), "").unwrap();

@@ -3,23 +3,24 @@
 //! An internal budget that gives up is an ordinary error, in a check that
 //! finished, and still exits 1.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Output, Stdio};
 use std::time::Duration;
 
 use crate::library::{FRESH, Fresh as _, RunCache};
+use crate::temp_folder::TempFolder;
+use crate::temp_path::TempPath;
 
 /// A project folder named `proj` in a fresh temporary folder for `test`.
-fn project(test: &str, files: &[(&str, &str)]) -> PathBuf {
-    let base = std::env::temp_dir().join(format!("stitchwort-early-{}-{test}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&base);
+fn project(test: &str, files: &[(&str, &str)]) -> TempPath {
+    let base = TempFolder::new(&format!("stitchwort-early-{test}"));
     let dir = base.join("proj");
     for (path, text) in files {
         let full = dir.join(path);
         std::fs::create_dir_all(full.parent().unwrap()).unwrap();
         std::fs::write(full, text).unwrap();
     }
-    dir
+    TempPath::new(base, dir)
 }
 
 fn stitchwort(cwd: &Path, args: &[&str]) -> Output {

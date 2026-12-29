@@ -2,10 +2,10 @@
 //! command, on a file written to a temporary folder.
 
 use std::path::Path;
-use std::path::PathBuf;
 use std::process::Command;
 
 use crate::library::{FRESH, Fresh as _};
+use crate::temp_folder::TempFolder;
 
 const SOURCE: &str = r#"import Std (List)
 
@@ -23,15 +23,12 @@ test "huge value" := List.range 0 100000 == []
 test "not a comparison" := List.all [1, 2, 3] (n => n < 3)
 "#;
 
-fn folder(name: &str) -> PathBuf {
+fn folder(name: &str) -> TempFolder {
     folder_with(name, SOURCE)
 }
 
-fn folder_with(name: &str, source: &str) -> PathBuf {
-    let dir =
-        std::env::temp_dir().join(format!("stitchwort-failures-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+fn folder_with(name: &str, source: &str) -> TempFolder {
+    let dir = TempFolder::new(&format!("stitchwort-failures-{name}"));
     std::fs::write(dir.join("t.sw"), source).unwrap();
     dir
 }

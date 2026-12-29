@@ -5,6 +5,7 @@ use std::path::Path;
 use std::process::{Command, Output};
 
 use crate::library::{FRESH, Fresh as _};
+use crate::temp_folder::TempFolder;
 
 fn stitchwort(cwd: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_stitchwort"))
@@ -94,8 +95,7 @@ fn an_unknown_name_is_an_error() {
 /// In a project the name is given in full, as for `run`.
 #[test]
 fn a_project_name_is_given_in_full() {
-    let base = std::env::temp_dir().join(format!("stitchwort-axioms-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&base);
+    let base = TempFolder::new("stitchwort-axioms");
     let dir = base.join("proj");
     std::fs::create_dir_all(dir.join("src")).unwrap();
     std::fs::write(dir.join("stitchwort.yaml"), "").unwrap();
@@ -107,7 +107,6 @@ fn a_project_name_is_given_in_full() {
     let same = stitchwort(&dir, &["axioms", "Proof.same"]);
     let plain = stitchwort(&dir, &["axioms", "Proof.plain"]);
     let both = stitchwort(&dir, &["axioms", "Proof.same", "Proof.plain"]);
-    let _ = std::fs::remove_dir_all(&base);
     assert_eq!(
         String::from_utf8_lossy(&same.stderr),
         "",
@@ -130,8 +129,7 @@ fn a_project_name_is_given_in_full() {
 /// run (SW-4966); an error in the namespace itself, or one it imports, is.
 #[test]
 fn a_project_report_ignores_other_namespaces_errors() {
-    let base = std::env::temp_dir().join(format!("stitchwort-axioms-scope-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&base);
+    let base = TempFolder::new("stitchwort-axioms-scope");
     let dir = base.join("proj");
     std::fs::create_dir_all(dir.join("src")).unwrap();
     std::fs::write(dir.join("stitchwort.yaml"), "").unwrap();
@@ -150,7 +148,6 @@ fn a_project_report_ignores_other_namespaces_errors() {
     }
     let good = stitchwort(&dir, &["axioms", "Good.plain"]);
     let dep = stitchwort(&dir, &["axioms", "Dep.y"]);
-    let _ = std::fs::remove_dir_all(&base);
     assert_eq!(String::from_utf8_lossy(&good.stderr), "");
     assert_eq!(
         String::from_utf8_lossy(&good.stdout),
@@ -165,9 +162,7 @@ fn a_project_report_ignores_other_namespaces_errors() {
 /// without `Std.`, and from inside one, beside the project's own names.
 #[test]
 fn a_library_name_is_found_with_and_without_a_project() {
-    let dir = std::env::temp_dir().join(format!("stitchwort-axioms-std-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempFolder::new("stitchwort-axioms-std");
     let run = |args: &[&str]| {
         let output = stitchwort(&dir, args);
         (
@@ -193,16 +188,13 @@ fn a_library_name_is_found_with_and_without_a_project() {
         run(&["axioms", "Mine.ext"]),
         ("no axioms are used\n".to_string(), String::new())
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// The end of one definition's full name is told that name; what several or
 /// none end in is not.
 #[test]
 fn the_end_of_a_full_name_is_told_the_name() {
-    let dir = std::env::temp_dir().join(format!("stitchwort-axioms-end-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempFolder::new("stitchwort-axioms-end");
     std::fs::write(
         dir.join("prog.sw"),
         "namespace Prog\n\ndef slowConstant: Nat := 5\n\ndef A.size: Nat := 1\n\n\
@@ -224,5 +216,4 @@ fn the_end_of_a_full_name_is_told_the_name() {
             format!("error: there's no definition `{name}`\n")
         );
     }
-    let _ = std::fs::remove_dir_all(&dir);
 }

@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::library::{FRESH, Fresh as _};
+use crate::temp_folder::TempFolder;
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -33,11 +34,8 @@ fn stitchwort(args: &[&str], cwd: &Path) -> (Option<i32>, String, String) {
     )
 }
 
-fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("stitchwort-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+fn scratch(name: &str) -> TempFolder {
+    TempFolder::new(&format!("stitchwort-{name}"))
 }
 
 /// The words after `stitchwort ` inside backticks, up to the first thing
@@ -76,7 +74,6 @@ fn guide_commands_exist() {
             "the guide names `stitchwort {command}`, which the CLI doesn't have:\n{err}"
         );
     }
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -99,7 +96,6 @@ fn guide_examples_check() {
         );
     }
     assert!(count >= 2, "the guide has {count} sw blocks");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -113,7 +109,6 @@ fn agent_guide_prints_the_guide_under_the_version() {
         "first line `{first}` doesn't name the version"
     );
     assert!(out.ends_with(&guide()), "the guide follows the first line");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -147,5 +142,4 @@ fn new_agent_writes_agents_md() {
     assert!(!dir.join("plain/AGENTS.md").exists());
     let (status, _, _) = stitchwort(&["new", "plain"], &dir);
     assert_eq!(status, Some(2));
-    let _ = std::fs::remove_dir_all(&dir);
 }

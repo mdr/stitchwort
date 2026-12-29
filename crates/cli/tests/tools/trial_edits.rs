@@ -1,10 +1,11 @@
 //! `stitchwort trial-edits` and `stitchwort hash` (SW-2648, SW-2647): the
 //! trial check for arbitrary edits, and for an edited copy of the library.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Output};
 
 use crate::library::{FRESH, Fresh as _};
+use crate::temp_folder::TempFolder;
 
 use serde_json::Value;
 
@@ -25,11 +26,8 @@ fn json(output: &Output) -> Value {
     })
 }
 
-fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("stitchwort-trial-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+fn scratch(name: &str) -> TempFolder {
+    TempFolder::new(&format!("stitchwort-trial-{name}"))
 }
 
 const BEFORE: &str = "\
@@ -173,7 +171,6 @@ fn trial_edits_reports_by_promise_and_applies_only_when_asked() {
         text.contains("the first difference is at body (`100` → `101`)"),
         "{text}"
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// An edited copy of the library: one theorem given another proof of the
@@ -214,8 +211,6 @@ fn trial_edits_compares_an_edited_library_with_the_original() {
         result["proofsChanged"],
         serde_json::json!(["Std.Bool.toNatOdd"])
     );
-    let _ = std::fs::remove_dir_all(&copy);
-    let _ = std::fs::remove_dir_all(&cwd);
 }
 
 /// `hash --json --uses` writes `uses` for every declaration, as an empty
@@ -273,7 +268,6 @@ fn hash_json_uses_separates_statement_mentions_from_the_proof_s() {
         serde_json::json!(["Laws.same"])
     );
     assert_eq!(find("Laws.inProof")["statementUses"], serde_json::json!([]));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// `hash` on a project that doesn't check reports the errors on standard
@@ -324,7 +318,6 @@ fn hash_reports_the_errors_that_stop_a_project_checking() {
             "{args:?} should report the check's errors"
         );
     }
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 fn copy_dir(from: &Path, to: &Path) {
@@ -394,7 +387,6 @@ def twice: Nat := limit + limit
         "error: no declaration or namespace `Laws.limits`\n\
          error: no declaration or namespace `Std.Nat`\n"
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// `hash --std` takes a declaration, or a file as `check --std` does, and
@@ -428,6 +420,4 @@ fn hash_std_of_a_name_loads_only_the_files_it_needs() {
     assert!(one.lines().all(|l| file.contains(l)), "{one}\n{file}");
     let missing = hash(&["Std.Bool.noSuchThing"]);
     assert_eq!(missing.status.code(), Some(1), "{missing:?}");
-    let _ = std::fs::remove_dir_all(&copy);
-    let _ = std::fs::remove_dir_all(&cwd);
 }

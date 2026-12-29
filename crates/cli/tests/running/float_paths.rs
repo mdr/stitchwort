@@ -33,6 +33,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::library::{FRESH, Fresh as _};
+use crate::temp_folder::TempFolder;
 
 use stitchwort_cli::driver::Session;
 
@@ -308,8 +309,7 @@ fn the_four_paths_agree_on_canonical_bits() {
     let mut values: Vec<u64> = EDGES.to_vec();
     values.extend(random_patterns(10));
     let (source, count) = program(&values);
-    let dir = std::env::temp_dir().join(format!("stitchwort-float-paths-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let dir = TempFolder::new("stitchwort-float-paths");
     let path = dir.join("paths.sw");
     std::fs::write(&path, &source).expect("write source");
 
@@ -350,7 +350,6 @@ fn the_four_paths_agree_on_canonical_bits() {
         numbers("Rust runtime", &stitchwort_run(&path, false), count),
     ));
     paths.push(("Node", numbers("Node", &stitchwort_run(&path, true), count)));
-    let _ = std::fs::remove_dir_all(&dir);
 
     let (base_name, base) = &paths[0];
     let mut wrong = Vec::new();
@@ -442,13 +441,11 @@ fn to_text_is_string_and_to_source_reads_back() {
     src.push_str(
         "def main(): {IO} () := IO.print (List.append texts sources |> Text.join '\\n')\n",
     );
-    let dir = std::env::temp_dir().join(format!("stitchwort-float-text-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let dir = TempFolder::new("stitchwort-float-text");
     let path = dir.join("text.sw");
     std::fs::write(&path, &src).expect("write source");
     let rust = stitchwort_run(&path, false);
     let node = stitchwort_run(&path, true);
-    let _ = std::fs::remove_dir_all(&dir);
     let rust: Vec<&str> = rust.lines().collect();
     let node: Vec<&str> = node.lines().collect();
     assert_eq!(rust.len(), 2 * values.len(), "{rust:?}");
@@ -629,8 +626,7 @@ fn add_and_sub_round_like_the_hardware() {
     src.push_str(
         "def main(): {IO} () := IO.print (results |> List.map (n => n.toText) |> Text.join '\\n')\n",
     );
-    let dir = std::env::temp_dir().join(format!("stitchwort-float-round-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let dir = TempFolder::new("stitchwort-float-round");
     let path = dir.join("round.sw");
     std::fs::write(&path, &src).expect("write source");
 
@@ -651,7 +647,6 @@ fn add_and_sub_round_like_the_hardware() {
         ),
         ("Node", numbers("Node", &stitchwort_run(&path, true), count)),
     ];
-    let _ = std::fs::remove_dir_all(&dir);
     let mut wrong = Vec::new();
     for (name, results) in &paths {
         for (i, (got, want)) in results.iter().zip(&expected).enumerate() {
@@ -855,8 +850,7 @@ fn agree_with_the_machine(
     src.push_str(
         "def main(): {IO} () := IO.print (results |> List.map (n => n.toText) |> Text.join '\\n')\n",
     );
-    let dir = std::env::temp_dir().join(format!("stitchwort-float-{tag}-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let dir = TempFolder::new(&format!("stitchwort-float-{tag}"));
     let path = dir.join(format!("{tag}.sw"));
     std::fs::write(&path, &src).expect("write source");
 
@@ -877,7 +871,6 @@ fn agree_with_the_machine(
         ),
         ("Node", numbers("Node", &stitchwort_run(&path, true), count)),
     ];
-    let _ = std::fs::remove_dir_all(&dir);
     let mut wrong = Vec::new();
     for (name, results) in &paths {
         for (i, (got, want)) in results.iter().zip(&expected).enumerate() {

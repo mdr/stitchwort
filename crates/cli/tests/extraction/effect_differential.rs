@@ -55,8 +55,10 @@ use std::fmt::Write as _;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
+
+use crate::temp_folder::TempFolder;
 
 use stitchwort_cli::driver::{Session, par_map};
 use stitchwort_cli::run::RunError;
@@ -1371,12 +1373,7 @@ const BUILD_CACHE: &str = concat!(env!("CARGO_TARGET_TMPDIR"), "/build-tests-cac
 /// `source` built into an executable by `stitchwort build FLAGS` and run
 /// with no input: what it printed and how it ended.
 fn run_built(source: &str, flags: &[&str]) -> Run {
-    let dir: PathBuf = std::env::temp_dir().join(format!(
-        "stitchwort-effect-diff-build-{}-{}",
-        std::process::id(),
-        RUNS.fetch_add(1, Ordering::Relaxed)
-    ));
-    std::fs::create_dir_all(&dir).expect("temp dir");
+    let dir = TempFolder::new("stitchwort-effect-diff-build");
     std::fs::write(dir.join("generated.sw"), source).expect("write the source");
     let built = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
         .args(["build", "generated.sw"])
@@ -1388,7 +1385,6 @@ fn run_built(source: &str, flags: &[&str]) -> Run {
         .output()
         .expect("run stitchwort build");
     if !built.status.success() {
-        let _ = std::fs::remove_dir_all(&dir);
         return Run {
             stdout: String::new(),
             end: format!(
@@ -1405,7 +1401,6 @@ fn run_built(source: &str, flags: &[&str]) -> Run {
         .spawn()
         .expect("run the executable");
     let output = output_within(child, JS_TIMEOUT);
-    let _ = std::fs::remove_dir_all(&dir);
     let Some(output) = output else {
         return Run {
             stdout: String::new(),
@@ -1536,7 +1531,6 @@ fn end_of(result: Result<(), RunError>) -> String {
     }
 }
 
-static RUNS: AtomicUsize = AtomicUsize::new(0);
 /// Only the first disagreement found is shrunk: the others are reported by
 /// seed, which is enough to rerun them.
 static SHRINKING: AtomicBool = AtomicBool::new(false);
@@ -1544,12 +1538,7 @@ static SHRINKING: AtomicBool = AtomicBool::new(false);
 /// Runs a `run --js` program under Node with `input`.
 fn run_js(program: &stitchwort_js::run::Program, input: &str) -> Run {
     use stitchwort_js::run::{EXIT_FAIL, EXIT_RESOURCE};
-    let dir: PathBuf = std::env::temp_dir().join(format!(
-        "stitchwort-effect-diff-{}-{}",
-        std::process::id(),
-        RUNS.fetch_add(1, Ordering::Relaxed)
-    ));
-    std::fs::create_dir_all(&dir).expect("temp dir");
+    let dir = TempFolder::new("stitchwort-effect-diff");
     std::fs::write(dir.join("program.mjs"), &program.module).expect("write program");
     std::fs::write(dir.join("run.mjs"), &program.launcher).expect("write launcher");
     let input_file = dir.join("input.txt");
@@ -1564,7 +1553,6 @@ fn run_js(program: &stitchwort_js::run::Program, input: &str) -> Run {
         .spawn()
         .expect("run node (in the nix dev shell)");
     let Some(output) = output_within(child, JS_TIMEOUT) else {
-        let _ = std::fs::remove_dir_all(&dir);
         return Run {
             stdout: String::new(),
             end: "resource".into(),
@@ -1580,7 +1568,6 @@ fn run_js(program: &stitchwort_js::run::Program, input: &str) -> Run {
             String::from_utf8_lossy(&output.stderr)
         ),
     };
-    let _ = std::fs::remove_dir_all(&dir);
     Run {
         stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
         end,

@@ -4,20 +4,18 @@
 
 use std::process::{Command, Stdio};
 
+use crate::temp_folder::TempFolder;
+
 fn dev_doc(name: &str, source: &str) -> std::process::Output {
-    let dir =
-        std::env::temp_dir().join(format!("stitchwort-dev-doc-{}-{name}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("make a folder");
+    let dir = TempFolder::new(&format!("stitchwort-dev-doc-{name}"));
     let file = dir.join("input.sw");
     std::fs::write(&file, source).expect("write the input");
-    let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+    Command::new(env!("CARGO_BIN_EXE_stitchwort"))
         .args(["dev", "doc"])
         .arg(&file)
         .stdin(Stdio::null())
         .output()
-        .expect("run stitchwort");
-    std::fs::remove_dir_all(&dir).ok();
-    output
+        .expect("run stitchwort")
 }
 
 #[test]

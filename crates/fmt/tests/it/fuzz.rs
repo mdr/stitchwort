@@ -42,6 +42,7 @@ use std::path::{Path, PathBuf};
 #[path = "../../../syntax/tests/support/fuzz_gen.rs"]
 mod fuzz_gen;
 
+use crate::temp_folder::TempFolder;
 use fuzz_gen::{MAX_LEN, Retry, Rng, read_corpus};
 use stitchwort_fmt::{Error, format};
 use stitchwort_syntax::{SourceMap, parse_module};
@@ -305,9 +306,8 @@ fn parses_with(text: &str, dump: Option<&Path>, parse: impl FnOnce(&str) -> bool
 
 #[test]
 fn a_parser_panic_leaves_the_input_in_the_dump() {
-    let dir = std::env::temp_dir().join(format!("stitchwort-fmt-fuzz-dump-{}", std::process::id()));
+    let dir = TempFolder::new("stitchwort-fmt-fuzz-dump");
     let path = dir.join("dump.sw");
-    std::fs::create_dir_all(&dir).expect("can't create the dump directory");
     let input = "theorem e:(()):=byWalking";
     let panicked = catch_unwind(|| {
         parses_with(input, Some(&path), |text| {
@@ -324,7 +324,6 @@ fn a_parser_panic_leaves_the_input_in_the_dump() {
         input,
         "the dump should hold the input that panicked"
     );
-    std::fs::remove_dir_all(&dir).expect("can't remove the dump directory");
 }
 
 /// How a refused case is counted.

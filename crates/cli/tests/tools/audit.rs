@@ -4,10 +4,11 @@
 //! `--json`; and `check --counterexamples` printing the vacuity verdict
 //! without `--verbose`.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Output};
 
 use crate::library::{FRESH, Fresh as _};
+use crate::temp_folder::TempFolder;
 
 fn stitchwort(cwd: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_stitchwort"))
@@ -18,11 +19,8 @@ fn stitchwort(cwd: &Path, args: &[&str]) -> Output {
 }
 
 /// A fresh folder for one test.
-fn folder(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("stitchwort-audit-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+fn folder(name: &str) -> TempFolder {
+    TempFolder::new(&format!("stitchwort-audit-{name}"))
 }
 
 /// Audits `source` as a file `a.sw`, with `args`: (exit code, stdout).
@@ -32,7 +30,6 @@ fn audit_file(name: &str, source: &str, args: &[&str]) -> (i32, String) {
     let mut all = vec!["audit", "a.sw"];
     all.extend(args);
     let output = stitchwort(&dir, &all);
-    let _ = std::fs::remove_dir_all(&dir);
     (
         output.status.code().unwrap_or(-1),
         String::from_utf8(output.stdout).unwrap(),
@@ -85,7 +82,6 @@ fn an_unknown_axiom_in_the_allowlist_is_an_error() {
     let dir = folder("unknown-axiom");
     std::fs::write(dir.join("a.sw"), CLEAN).unwrap();
     let output = stitchwort(&dir, &["audit", "a.sw", "--allowed-axioms", "propext"]);
-    let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(output.status.code(), Some(2));
     assert!(
         String::from_utf8_lossy(&output.stderr)
@@ -549,7 +545,6 @@ fn a_project_audits_namespaces_and_names_with_its_own_allowlist() {
     )
     .unwrap();
     let bad_config = stitchwort(&dir, &["audit"]);
-    let _ = std::fs::remove_dir_all(&dir);
     let stdout = |o: &Output| String::from_utf8_lossy(&o.stdout).to_string();
     assert_eq!(everything.status.code(), Some(1), "{}", stdout(&everything));
     assert_eq!(
@@ -600,7 +595,6 @@ fn audit_of_a_project_file_resolves_the_projects_imports() {
     .unwrap();
     let whole = stitchwort(&dir, &["audit", "src/use.sw"]);
     let named = stitchwort(&dir, &["audit", "src/use.sw", "usesLib"]);
-    let _ = std::fs::remove_dir_all(&dir);
     let stdout = |o: &Output| String::from_utf8_lossy(&o.stdout).to_string();
     assert_eq!(whole.status.code(), Some(0), "{}", stdout(&whole));
     assert_eq!(
@@ -627,7 +621,6 @@ fn a_namespace_with_no_theorems_is_noted_but_not_an_error() {
     let empty = stitchwort(&dir, &["audit", "--no-search", "Bare"]);
     let mixed = stitchwort(&dir, &["audit", "--no-search", "Bare", "Other"]);
     let unknown = stitchwort(&dir, &["audit", "--no-search", "Nope"]);
-    let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(
         empty.status.code(),
         Some(0),
@@ -667,7 +660,6 @@ fn an_unknown_theorem_is_an_error() {
     let dir = folder("unknown-theorem");
     std::fs::write(dir.join("a.sw"), CLEAN).unwrap();
     let output = stitchwort(&dir, &["audit", "a.sw", "nope"]);
-    let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(output.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&output.stderr).contains("there's no theorem `nope`"));
 }
@@ -680,7 +672,6 @@ fn check_counterexamples_prints_never_held_hypotheses_without_verbose() {
     let dir = folder("check");
     std::fs::write(dir.join("a.sw"), format!("{CLEAN}\n{VACUOUS}")).unwrap();
     let output = stitchwort(&dir, &["check", "a.sw", "--counterexamples"]);
-    let _ = std::fs::remove_dir_all(&dir);
     assert!(output.status.success());
     assert_eq!(
         String::from_utf8_lossy(&output.stdout),
@@ -741,7 +732,7 @@ import A (double)
 theorem quadOne: double 2 = 4 := byComputing
 "#;
 
-fn project_with_errors(name: &str) -> PathBuf {
+fn project_with_errors(name: &str) -> TempFolder {
     let dir = folder(name);
     std::fs::create_dir_all(dir.join("src")).unwrap();
     std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
@@ -759,7 +750,6 @@ fn audit_gives_a_verdict_per_theorem_in_a_project_with_errors() {
     let output = stitchwort(&dir, &["audit", "--no-search"]);
     // Places start with the project folder's name.
     let folder = format!("{}/", dir.file_name().unwrap().to_string_lossy());
-    let _ = std::fs::remove_dir_all(&dir);
     let stdout = String::from_utf8(output.stdout)
         .unwrap()
         .replace(&folder, "");
@@ -776,7 +766,6 @@ fn audit_gives_a_verdict_per_theorem_in_a_project_with_errors() {
 fn audit_json_has_a_status_for_a_theorem_with_an_error_or_waiting_for_one() {
     let dir = project_with_errors("errors-json");
     let output = stitchwort(&dir, &["audit", "--no-search", "--json"]);
-    let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(output.status.code(), Some(1));
     let v: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(v["ok"], false);
@@ -807,7 +796,6 @@ fn audit_json_has_a_status_for_a_theorem_with_an_error_or_waiting_for_one() {
 fn audit_fails_for_an_error_elsewhere_even_if_every_theorem_passes() {
     let dir = project_with_errors("errors-elsewhere");
     let output = stitchwort(&dir, &["audit", "--no-search", "B"]);
-    let _ = std::fs::remove_dir_all(&dir);
     let stdout = String::from_utf8(output.stdout).unwrap();
     assert_eq!(output.status.code(), Some(1), "{stdout}");
     assert!(
@@ -833,7 +821,6 @@ fn an_audit_with_a_failed_import_does_not_exit_0() {
     std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
     std::fs::write(dir.join("src/a.sw"), source).unwrap();
     let output = stitchwort(&dir, &["audit", "--json"]);
-    let _ = std::fs::remove_dir_all(&dir);
     let out = String::from_utf8(output.stdout).unwrap();
     assert_eq!(output.status.code(), Some(1), "{out}");
     assert!(
@@ -845,7 +832,7 @@ fn an_audit_with_a_failed_import_does_not_exit_0() {
 /// A project with a definition of each kind of coverage (SW-5447): `double`
 /// has a theorem about it, `triple` only an example, `quad` only a test
 /// (and a theorem whose proof, not statement, uses `lonely`).
-fn coverage_project(name: &str) -> PathBuf {
+fn coverage_project(name: &str) -> TempFolder {
     let dir = folder(name);
     std::fs::create_dir_all(dir.join("src")).unwrap();
     std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
@@ -871,7 +858,6 @@ fn coverage_project(name: &str) -> PathBuf {
 fn coverage_lists_untouched_first_with_counts() {
     let dir = coverage_project("coverage-text");
     let output = stitchwort(&dir, &["audit", "--coverage", "Cov"]);
-    let _ = std::fs::remove_dir_all(&dir);
     let out = String::from_utf8(output.stdout).unwrap().replace(
         &format!("{}/", dir.file_name().unwrap().to_str().unwrap()),
         "",
@@ -892,7 +878,6 @@ fn coverage_lists_untouched_first_with_counts() {
 fn coverage_json_has_the_counts_and_each_definition() {
     let dir = coverage_project("coverage-json");
     let output = stitchwort(&dir, &["audit", "--coverage", "--json"]);
-    let _ = std::fs::remove_dir_all(&dir);
     let out = String::from_utf8(output.stdout).unwrap().replace(
         &format!("{}/", dir.file_name().unwrap().to_str().unwrap()),
         "",
@@ -933,7 +918,6 @@ fn a_list_of_a_type_named_nat_is_not_a_list_of_std_nat() {
     let dir = folder("own-nat-list");
     std::fs::write(dir.join("a.sw"), source).unwrap();
     let output = stitchwort(&dir, &["audit", "a.sw"]);
-    let _ = std::fs::remove_dir_all(&dir);
     // The counterexample is in the diagnostic, on stderr.
     let out = String::from_utf8(output.stderr).unwrap();
     assert!(out.contains("ys = [0, 0, 0, 0, 0, 0, 0]"), "{out}");
@@ -1431,7 +1415,7 @@ fn json_lists_what_main_trusts() {
 }
 
 /// A project's folder with `files` (path and text) under `src`.
-fn project(name: &str, files: &[(&str, &str)]) -> PathBuf {
+fn project(name: &str, files: &[(&str, &str)]) -> TempFolder {
     let dir = folder(name);
     std::fs::create_dir_all(dir.join("src")).unwrap();
     std::fs::write(dir.join("stitchwort.yaml"), "").unwrap();
@@ -1496,7 +1480,6 @@ fn a_project_s_program_is_listed_as_a_file_s_is() {
     assert_eq!(json["unlisted_programs"], serde_json::json!([]));
     // No program there: said, not left out.
     let (code, out, err) = audit_in(&dir, &["Shop.Sums"]);
-    let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(code, 0, "{err}");
     assert!(!out.contains("trusts"), "{out}");
     assert!(
@@ -1531,7 +1514,6 @@ fn of_a_project_s_several_programs_one_is_asked_for() {
         serde_json::json!(["Shop.Desk.Old.main", "Shop.Desk.main"])
     );
     let (_, out, err) = audit_in(&dir, &["Shop.Desk"]);
-    let _ = std::fs::remove_dir_all(&dir);
     assert!(out.starts_with("Shop.Desk.main:\n"), "{out}");
     assert!(!err.contains("programs"), "{err}");
 }
@@ -1545,7 +1527,6 @@ fn a_main_that_can_t_be_run_is_said_to_have_no_list() {
     let (code, _, err) = audit_in(&dir, &["Shop"]);
     let (named, _, named_err) = audit_in(&dir, &["Shop.main"]);
     let (missing, _, missing_err) = audit_in(&dir, &["Shop.mian"]);
-    let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(code, 0, "{err}");
     let why = "`main` must have type `() -> {IO} ()`";
     assert!(
@@ -1621,7 +1602,6 @@ fn a_namespaced_main_is_listed_and_a_file_with_no_main_is_told_what_was_looked_f
         let dir = folder(name);
         std::fs::write(dir.join("a.sw"), source).unwrap();
         let output = stitchwort(&dir, &["audit", "a.sw", "--no-search"]);
-        let _ = std::fs::remove_dir_all(&dir);
         (
             String::from_utf8(output.stdout).unwrap(),
             String::from_utf8(output.stderr).unwrap(),
@@ -1728,5 +1708,4 @@ fn an_audit_says_how_much_came_from_the_check_cache() {
         )),
         "{note}"
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }

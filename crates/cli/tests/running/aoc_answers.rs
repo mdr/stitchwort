@@ -6,6 +6,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 
+use crate::temp_folder::TempFolder;
+
 /// Held while creating pipes and spawning children. On macOS, std makes a
 /// pipe with `pipe` and then sets close-on-exec on each end in a second step
 /// (no `pipe2`; std/src/sys/pipe/unix.rs), so a child spawned by another test
@@ -501,11 +503,7 @@ fn year2026_day02() {
 /// days defined twice).
 #[test]
 fn every_day_from_the_whole_projects_cache() {
-    let cache = std::env::temp_dir().join(format!(
-        "stitchwort-aoc-answers-cache-{}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&cache);
+    let cache = TempFolder::new("stitchwort-aoc-answers-cache");
     let cache_dir = cache.to_str().unwrap();
     let output = spawn(
         Command::new(env!("CARGO_BIN_EXE_stitchwort"))
@@ -531,5 +529,4 @@ fn every_day_from_the_whole_projects_cache() {
     stitchwort_driver::driver::par_map(1 << 20, &days, |(year, day, _, _)| {
         check_with(year, day, &["--cache-dir", cache_dir]);
     });
-    let _ = std::fs::remove_dir_all(&cache);
 }

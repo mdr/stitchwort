@@ -8,6 +8,7 @@
 //! runs in debug builds.
 
 use crate::common::*;
+use crate::temp_folder::TempFolder;
 use stitchwort_driver::driver::with_stack;
 use stitchwort_native::n1::{Options, listing};
 use stitchwort_rt::Program;
@@ -97,8 +98,8 @@ fn the_code_is_the_same_wherever_the_program_is() {
 /// stretches cover them, and the program runs as before.
 #[test]
 fn the_pc_map_file_places_each_body_where_it_was_loaded() {
-    let path = std::env::temp_dir().join(format!("sw-pc-map-{}.txt", std::process::id()));
-    let _ = std::fs::remove_file(&path);
+    let folder = TempFolder::new("sw-pc-map");
+    let path = folder.join("map.txt");
     // SAFETY: nextest runs each test in a process of its own, so no other
     // thread reads the environment while it is set.
     #[allow(unsafe_code)]
@@ -111,7 +112,6 @@ fn the_pc_map_file_places_each_body_where_it_was_loaded() {
     });
     assert!(ran.1.is_ok(), "{ran:?}");
     let text = std::fs::read_to_string(&path).expect("a map file");
-    let _ = std::fs::remove_file(&path);
     // (start, size, symbol, end of the last stretch)
     let mut bodies: Vec<(u64, u64, String, u64)> = Vec::new();
     for line in text.lines() {

@@ -4,6 +4,8 @@
 use std::path::PathBuf;
 use std::process::{Command, Output};
 
+use crate::temp_folder::TempFolder;
+
 fn run(dir: &std::path::Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_stitchwort"))
         .current_dir(dir)
@@ -14,9 +16,8 @@ fn run(dir: &std::path::Path, args: &[&str]) -> Output {
         .expect("run stitchwort")
 }
 
-fn project() -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("stitchwort-dev-term-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
+fn project() -> TempFolder {
+    let dir = TempFolder::new("stitchwort-dev-term");
     std::fs::create_dir_all(dir.join("src")).expect("create src");
     std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").expect("write config");
     std::fs::write(
@@ -49,7 +50,7 @@ fn finds_a_library_name_as_it_is_printed() {
     let file = project.join("src/main.sw");
     let file = file.to_str().expect("a UTF-8 path");
     let names = ["Bool.orOfNotTrue", "Std.Bool.orOfNotTrue"];
-    for (dir, before) in [(&project, None), (&nowhere, None), (&nowhere, Some(file))] {
+    for (dir, before) in [(&*project, None), (&nowhere, None), (&nowhere, Some(file))] {
         let args: Vec<&str> = before.into_iter().chain(names).collect();
         let out = run(dir, &args);
         let (stdout, stderr) = (text(&out.stdout), text(&out.stderr));
@@ -113,8 +114,7 @@ fn an_unknown_name_among_known_ones_still_prints_the_rest() {
 /// checked on its own, as `check FILE` does, so no project is needed.
 #[test]
 fn prints_a_declaration_from_a_file_with_no_project() {
-    let dir = std::env::temp_dir().join(format!("stitchwort-dev-term-file-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let dir = TempFolder::new("stitchwort-dev-term-file");
     std::fs::write(
         dir.join("probe.sw"),
         "namespace Probe\n\ndef double (n: Nat): Nat := n + n\n",
@@ -132,8 +132,7 @@ fn prints_a_declaration_from_a_file_with_no_project() {
 /// bound, so the kernel doesn't compute it (SW-412).
 #[test]
 fn an_open_equality_operand_is_put_in_place() {
-    let dir = std::env::temp_dir().join(format!("stitchwort-dev-term-eq-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let dir = TempFolder::new("stitchwort-dev-term-eq");
     std::fs::write(
         dir.join("probe.sw"),
         "namespace Probe\n\n\
@@ -335,8 +334,7 @@ fn raw_prints_every_node_of_a_term() {
 /// (SW-6878: a hash move its wrapper caused had no visible cause).
 #[test]
 fn raw_shows_the_wrapper_the_readable_form_hides() {
-    let dir = std::env::temp_dir().join(format!("stitchwort-dev-term-raw-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let dir = TempFolder::new("stitchwort-dev-term-raw");
     std::fs::write(
         dir.join("probe.sw"),
         "namespace Probe\n\nimport Std (Effect)\n\ndef pure (n: Nat) [e: Effect.Effects]: {e} Nat := n\n",
@@ -358,8 +356,7 @@ fn raw_shows_the_wrapper_the_readable_form_hides() {
 /// fold, which the ordinary form writes as `match` and `handle` (SW-8116).
 #[test]
 fn core_writes_out_what_the_readable_form_folds() {
-    let dir = std::env::temp_dir().join(format!("stitchwort-dev-term-core-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let dir = TempFolder::new("stitchwort-dev-term-core");
     std::fs::write(
         dir.join("probe.sw"),
         "namespace Probe\n\n\
@@ -402,11 +399,7 @@ fn core_writes_out_what_the_readable_form_folds() {
 /// each with its hash.
 #[test]
 fn helpers_lists_lifted_helpers_with_hashes() {
-    let dir = std::env::temp_dir().join(format!(
-        "stitchwort-dev-term-helpers-{}",
-        std::process::id()
-    ));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let dir = TempFolder::new("stitchwort-dev-term-helpers");
     std::fs::write(
         dir.join("probe.sw"),
         "namespace Probe\n\nimport Std (Bool, Nat)\n\ndef sum (a b: Bool): Nat :=\n  (match a with\n    | True => 1\n    | False => 0) + (match b with\n    | True => 2\n    | False => 3)\n",
@@ -433,8 +426,7 @@ fn helpers_lists_lifted_helpers_with_hashes() {
 /// and both are called from `nested`'s term (SW-6907).
 #[test]
 fn helpers_marks_a_helper_that_repeats_an_earlier_one() {
-    let dir = std::env::temp_dir().join(format!("stitchwort-dev-term-same-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let dir = TempFolder::new("stitchwort-dev-term-same");
     std::fs::write(
         dir.join("probe.sw"),
         "namespace Probe\n\nimport Std (Nat)\n\ndef rem (a b: Nat) [auto ok: b ≠ 0]: Nat := a % b\n\ndef nested (a b c d: Nat): Nat :=\n  if b ≠ 0 ∧ c ≠ 0 then if d ≠ 0 ∧ a > b then rem (rem a b) d + rem a c else rem a c else 0\n",
@@ -473,7 +465,7 @@ fn prints_a_derived_step_declaration() {
 /// run twin (SW-6607), passing the `let`, which `double` has none of.
 #[test]
 fn prints_a_run_body() {
-    let dir = std::env::temp_dir().join(format!("stitchwort-dev-term-run-{}", std::process::id()));
+    let dir = TempFolder::new("stitchwort-dev-term-run");
     std::fs::create_dir_all(dir.join("src")).expect("create src");
     std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").expect("write config");
     std::fs::write(

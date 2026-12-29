@@ -294,11 +294,10 @@ impl Client {
 }
 
 /// A new empty folder for a test.
-fn temp_dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("stitchwort-lsp-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir.canonicalize().unwrap()
+fn temp_dir(name: &str) -> TempPath {
+    let folder = TempFolder::new(&format!("stitchwort-lsp-{name}"));
+    let dir = folder.canonicalize().unwrap();
+    TempPath::new(folder, dir)
 }
 
 /// [`shared_cache`], full. A test that calls this, [`use_shared_cache`],
@@ -391,7 +390,6 @@ fn a_long_wait_says_whether_the_library_cache_is_being_filled() {
         .unwrap();
     entry.set_modified(hour).unwrap();
     assert!(cache_progress(&cache, waited).contains("nothing was written"));
-    let _ = std::fs::remove_dir_all(&cache);
 }
 
 fn uri(path: &Path) -> String {
@@ -423,7 +421,7 @@ fn copy_dir(from: &Path, to: &Path) {
 /// and these files of the AoC project: those at `paths` in it, each a file or
 /// a folder. For a test that wants a real program's files and not every day of
 /// the project, which takes minutes to check.
-fn part_of_aoc(name: &str, paths: &[&str]) -> PathBuf {
+fn part_of_aoc(name: &str, paths: &[&str]) -> TempPath {
     let dir = temp_dir(name);
     let from = repo().join("aoc");
     std::fs::copy(from.join("stitchwort.yaml"), dir.join("stitchwort.yaml")).unwrap();
@@ -466,6 +464,8 @@ fn aoc() -> PathBuf {
 
 use crate::diagnostics::{error_codes_json as codes, errors_json};
 use crate::library::{FRESH, Fresh as _};
+use crate::temp_folder::TempFolder;
+use crate::temp_path::TempPath;
 
 /// The codes of the errors and open goals (severity 3), without lint hints.
 fn codes_with_goals(diagnostics: &[Value]) -> Vec<String> {
@@ -545,7 +545,6 @@ fn a_file_on_its_own_as_you_type() {
         "{back}"
     );
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// `include "data/input.txt"` in a project's file: go to definition on the
@@ -596,7 +595,6 @@ fn an_include_goes_to_its_file_and_is_a_link() {
     );
     assert_eq!(links[0]["target"], target, "{links:?}");
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// An `include` whose file is missing has no link and no definition; the
@@ -629,7 +627,6 @@ fn a_missing_include_has_no_link_or_definition() {
     );
     assert_eq!(links, json!([]), "{links}");
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Inside a library document reached by navigation, the names it uses lead
@@ -669,7 +666,6 @@ fn navigation_works_inside_a_library_document() {
     let refs = client.at("textDocument/references", &std_uri, line as u32, col + 6);
     assert!(refs.as_array().unwrap().len() >= 2, "{refs}");
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// In a project, whose diagnostics are published before the library is
@@ -707,7 +703,6 @@ fn a_project_s_library_navigation_is_right_as_soon_as_it_is_checked() {
     let hover = client.at("textDocument/hover", &std_uri, line as u32, col);
     assert!(hover.to_string().contains("consSome"), "{hover}");
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// The built-in names have no declaration of their own, and lead to
@@ -763,7 +758,6 @@ theorem back (a b: Nat) (p: a = b): b = a := J (y q => y = a) byComputing p
     }
     assert!(missing.is_empty(), "no definition for {missing:?}");
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A library document still answers inside itself after the namespaces
@@ -819,7 +813,6 @@ fn library_navigation_survives_later_namespace_answers() {
     }
     assert!(answered > 0, "no name in Set.insert navigates");
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Hover shows a declaration's doc after its type and kind: `--|` lines, or
@@ -866,7 +859,6 @@ fn hover_shows_the_doc() {
     let double = hover_text(&mut client, 7, "double");
     assert!(double.contains("Doubles `n`.\nMore."), "{double}");
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Hover on a function shows its declaration's header with the parameters
@@ -933,7 +925,6 @@ fn hover_shows_the_parameters_by_name() {
         "{pick}"
     );
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A name bound by the pattern of a handler clause's argument
@@ -961,7 +952,6 @@ fn a_name_in_a_handler_clause_s_pattern_has_a_type_and_a_definition() {
         "{definition}"
     );
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Hover on a library theorem prints its statement as the check index does:
@@ -984,7 +974,6 @@ fn hover_on_a_library_statement_applies_the_decision() {
         "{shown}"
     );
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Hover on a definition with arms shows its generated equations: the count
@@ -1014,7 +1003,6 @@ fn hover_shows_the_generated_equations() {
     let plain = hover["contents"]["value"].as_str().unwrap();
     assert!(!plain.contains("Equations"), "{plain}");
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// The server never runs a test, so a test that loops forever (a bug,
@@ -1036,7 +1024,6 @@ fn a_looping_test_never_runs() {
         "{hover}"
     );
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// The server never performs a program's file operations
@@ -1067,7 +1054,6 @@ test "vandalise writes the marker on a pretend disk" :=
     client.shutdown();
     assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
     assert!(!dir.join("marker.txt").exists());
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A false theorem's error carries the counterexample the search found, as
@@ -1089,7 +1075,6 @@ fn a_false_theorem_gets_a_counterexample_note() {
         "{message}"
     );
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Several notes are numbered as on the command line (`Note 1:`, `Note 2:`),
@@ -1111,7 +1096,6 @@ fn several_notes_are_numbered_like_the_command_line() {
         "{message}"
     );
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// What `check --index` says about a project: the extension's lookups,
@@ -1598,7 +1582,6 @@ fn small_navigation_issues() {
     );
     assert_eq!(first["end"], json!({"line": 6, "character": 8}), "{answer}");
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 const IMPLICIT_LAMBDA_PROGRAM: &str = "def idf: [a: Type] -> a -> a := [a: Type] => (x: a) => x\n\ndef lets: Nat :=\n  let pick := [a: Type] (x: a) (y: a) => x\n  pick 1 2\n";
@@ -1638,7 +1621,6 @@ fn implicit_lambda_parameters_hover_with_their_types() {
         "```stitchwort\n[a: Type] → a → a → a\n```\nlocal `pick`"
     );
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A check made stale by an edit stops, and what it would have said is never
@@ -1992,7 +1974,6 @@ fn hover_over_a_selection_gives_the_type_of_the_expression() {
         "{found}"
     );
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Parenthesised receivers, a pipe, and a parenthesised value, each on a
@@ -2055,7 +2036,6 @@ fn hover_over_a_selection_covers_parentheses_and_trims_whitespace() {
     // Whitespace around the selection doesn't count.
     assert_eq!(hover(&mut client, 3, " (a)"), (list.into(), "(a)".into()));
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -2108,7 +2088,6 @@ fn selection_ranges_walk_outward_through_the_expressions() {
         "{texts:?}"
     );
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A `decreasing` function calling itself under a lambda (line 3) and not
@@ -2154,7 +2133,6 @@ fn a_recursive_call_of_a_decreasing_function_navigates_to_it() {
         .collect();
     assert!(found.contains(&3) && found.contains(&4), "{refs}");
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Text with interpolations (SW-304): `${n + 1}` and the whole literal are
@@ -2234,7 +2212,6 @@ fn text_literals_and_interpolations_are_expressions() {
         "{texts:?}"
     );
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Declarations that end in a closing parenthesis (SW-303).
@@ -2272,7 +2249,6 @@ fn outline_ranges_keep_the_closing_parenthesis() {
         "{outline}"
     );
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A declaration whose body has a broken line in the middle (SW-3199).
@@ -2335,7 +2311,6 @@ fn outline_range_of_a_declaration_whose_body_does_not_parse() {
         "{second}"
     );
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A call whose lambda argument is postponed (SW-300): the generic `acc + f x`
@@ -2364,7 +2339,6 @@ fn a_call_with_a_postponed_lambda_navigates_to_the_function() {
     let text = hover["contents"]["value"].as_str().unwrap();
     assert!(text.contains("foldLeft"), "{text}");
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Selecting a type declaration shows nothing of what is derived for it
@@ -2393,7 +2367,6 @@ fn selecting_a_type_declaration_shows_no_derived_types() {
         assert!(!found.to_string().contains('%'), "{found}");
     }
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// `Eq.flipped` and `Eq.trans` have results that do not depend on their explicit
@@ -2419,7 +2392,6 @@ fn eq_sym_and_eq_trans_navigate_to_their_definitions() {
         assert!(text.contains(&format!(" {name} ")), "{text}");
     }
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// The logic notation in both spellings (D1200-D1203).
@@ -2489,7 +2461,6 @@ fn logic_operators_hover_and_find_references_as_their_definitions() {
         );
     }
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Two declarations that need formatting, with a comment between them.
@@ -2626,7 +2597,6 @@ fn an_open_goal_is_an_information_diagnostic() {
     let found = client.diagnostics(&uri, 2);
     assert!(goals(&found).is_empty(), "{found:?}");
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -2684,7 +2654,6 @@ fn goals_stay_while_their_declaration_does_not_parse() {
     let found = client.diagnostics(&uri, 8);
     assert_eq!(codes(&found), ["E-PARSE"], "{found:?}");
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -2732,7 +2701,6 @@ fn goal_at_answers_for_the_goal_at_or_near_the_cursor() {
     client.diagnostics(&uri, 3);
     assert_eq!(goal_at(&mut client, 3, 2), Value::Null);
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// `stitchwort/contextAt`: the type and the names in scope at a cursor that
@@ -2777,7 +2745,6 @@ fn context_at_answers_anywhere_in_an_expression() {
     );
     assert_eq!(arm["step"]["adds"], json!(["y", "rest"]), "{arm:?}");
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// `kind` tells a goal to prove from the type of a program's expression.
@@ -2803,7 +2770,6 @@ fn context_at_says_whether_the_type_is_a_proposition() {
     let program = context_at(&mut client, 0, 30);
     assert_eq!(program["kind"], "program", "{program:?}");
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// On a rewrite rule the answer has the step: the goal before and after
@@ -2840,7 +2806,6 @@ fn context_at_a_step_and_has_type() {
     assert_eq!(program["hasType"], "Nat", "{program:?}");
     assert_eq!(program["step"], serde_json::Value::Null);
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// The `rewrite`, `at` and `in` keywords answer with their first rule's
@@ -2891,7 +2856,6 @@ fn context_at_a_rewrite_keyword_shows_the_rule_step() {
     assert_eq!(context_at(&mut client, 7, 13)["step"], target["step"]);
     assert_eq!(context_at(&mut client, 7, 20)["step"], target["step"]);
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -2926,7 +2890,6 @@ fn context_at_in_a_projects_file_reads_the_editors_text() {
         .collect();
     assert_eq!(names, ["a", "b"], "{found:?}");
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// The result named `name` of a `stitchwort/search` answer.
@@ -2982,7 +2945,6 @@ fn type_search_from_a_file_gives_the_name_and_its_import() {
     let answer = search(&mut client, "List.length (");
     assert!(answer["error"]["code"].is_string(), "{answer}");
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// `stitchwort/search` from a project's file reads the editor's unsaved
@@ -3029,7 +2991,6 @@ fn type_search_in_a_projects_file_reads_the_editors_text() {
         "{spec}"
     );
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A newer `stitchwort/search` for a document supersedes the older one
@@ -3053,7 +3014,6 @@ fn a_newer_type_search_supersedes_and_a_cancelled_one_is_answered() {
     client.notify("$/cancelRequest", json!({"id": second}));
     assert_eq!(client.response(&second), Err(-32800));
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Runs the "Search for a proof" action among `actions` (D3519): the
@@ -3121,7 +3081,6 @@ fn a_code_action_at_a_goal_offers_what_closes_it() {
     assert_eq!(answer["version"], 1);
     assert_eq!(actions(&mut client, 0, 3), Value::Null);
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// The code action at a `?` in a project's file (SW-915, D2100): the goal
@@ -3191,7 +3150,6 @@ fn a_code_action_at_a_goal_in_a_project_offers_what_closes_it() {
         "{proofs:?}"
     );
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -3260,7 +3218,6 @@ fn named_arguments_hover_and_complete_parameter_names() {
     client.diagnostics(&uri, 5);
     assert!(complete(&mut client, 3, 15).is_empty());
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -3299,7 +3256,6 @@ fn parameter_defaults_show_in_hover_and_completion() {
         .unwrap_or_else(|| panic!("no `step`: {found}"));
     assert_eq!(step["detail"], "step := 1", "{found}");
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -3364,7 +3320,6 @@ fn hover_on_a_call_lists_the_defaults_it_used() {
     let shown = hover_at(&mut client, 9, "trimmed");
     assert!(shown.contains("`by` left out: its default `1`"), "{shown}");
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -3392,7 +3347,6 @@ fn record_updates_hover_as_written() {
         assert!(shown.contains(expected), "{hover}");
     }
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 // ---- proof actions: versions, supersession, a bounded pool (SW-1125) ----
@@ -3462,7 +3416,6 @@ fn a_code_action_edit_names_its_document_version_when_the_client_can_use_it() {
     assert_eq!(change["textDocument"], json!({"uri": uri, "version": 1}));
     assert!(change["edits"][0]["newText"].is_string(), "{change}");
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A document edited while its search runs gets no stale edit: the request
@@ -3484,7 +3437,6 @@ fn a_document_edited_during_a_search_gets_no_stale_edit() {
     assert_eq!(client.response(&id), Ok(Value::Null));
     assert!(started.elapsed() < Duration::from_secs(10));
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A newer request for a document supersedes the older one (no action for
@@ -3507,7 +3459,6 @@ fn a_newer_action_request_supersedes_and_a_cancelled_one_is_answered() {
     // RequestCancelled.
     assert_eq!(client.response(&second), Err(-32800));
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A proof search whose request is cancelled stops part way and gives its
@@ -3552,7 +3503,6 @@ fn a_cancelled_proof_search_frees_its_worker() {
         started.elapsed()
     );
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Closing the editor while a proof search runs doesn't wait for the search
@@ -3583,14 +3533,13 @@ fn shutdown_during_a_proof_search_is_prompt() {
     let started = Instant::now();
     client.shutdown();
     let took = started.elapsed();
-    let _ = std::fs::remove_dir_all(&dir);
     assert!(took < Duration::from_secs(10), "shutdown took {took:?}");
 }
 
 /// Opens `SWAP` in a lone file whose shared library cache (the user-level
 /// one) is `cache`, starts the search, and waits until it is running (loading
 /// the library).
-fn start_search_over(name: &str, cache: &Path) -> (Client, String, RequestId, PathBuf) {
+fn start_search_over(name: &str, cache: &Path) -> (Client, String, RequestId, TempPath) {
     let dir = temp_dir(name);
     let file = dir.join("swap.sw");
     std::fs::write(&file, SWAP).unwrap();
@@ -3615,7 +3564,7 @@ fn start_search_over(name: &str, cache: &Path) -> (Client, String, RequestId, Pa
 
 /// [`start_search_over`] an empty cache, and into the load, which takes
 /// minutes.
-fn start_search_in_cold_load(name: &str) -> (Client, String, RequestId, PathBuf, PathBuf) {
+fn start_search_in_cold_load(name: &str) -> (Client, String, RequestId, TempPath, TempPath) {
     let cache = temp_dir(&format!("{name}-cache"));
     let (client, uri, search, dir) = start_search_over(name, &cache);
     std::thread::sleep(Duration::from_secs(3));
@@ -3628,15 +3577,13 @@ fn start_search_in_cold_load(name: &str) -> (Client, String, RequestId, PathBuf,
 /// (SW-7158).
 #[test]
 fn a_search_cancelled_during_a_cold_library_load_frees_its_worker() {
-    let (client, _uri, search, dir, cache) = start_search_in_cold_load("cold-cancel");
+    let (client, _uri, search, _dir, _cache) = start_search_in_cold_load("cold-cancel");
     let mut client = client;
     let started = Instant::now();
     client.notify("$/cancelRequest", json!({"id": search}));
     assert_eq!(client.response(&search), Err(-32800));
     client.shutdown();
     let took = started.elapsed();
-    let _ = std::fs::remove_dir_all(&dir);
-    let _ = std::fs::remove_dir_all(&cache);
     assert!(
         took < Duration::from_secs(10),
         "the cancel and shutdown took {took:?}"
@@ -3647,12 +3594,10 @@ fn a_search_cancelled_during_a_cold_library_load_frees_its_worker() {
 /// wait for the load (SW-7158).
 #[test]
 fn shutdown_during_a_search_s_cold_library_load_is_prompt() {
-    let (client, _uri, _search, dir, cache) = start_search_in_cold_load("cold-shutdown");
+    let (client, _uri, _search, _dir, _cache) = start_search_in_cold_load("cold-shutdown");
     let started = Instant::now();
     client.shutdown();
     let took = started.elapsed();
-    let _ = std::fs::remove_dir_all(&dir);
-    let _ = std::fs::remove_dir_all(&cache);
     assert!(took < Duration::from_secs(10), "shutdown took {took:?}");
 }
 
@@ -3669,7 +3614,7 @@ fn a_search_after_one_cancelled_in_a_cold_load_finds_the_proof() {
     use_shared_cache(&project);
     let cache = project.join(".stitchwort/cache");
     let missing = take_out_library_files(&cache.join("check"));
-    let (mut client, uri, search, dir) = start_search_over("cold-then-search", &cache);
+    let (mut client, uri, search, _dir) = start_search_over("cold-then-search", &cache);
     wait_for_the_first(&missing);
     client.notify("$/cancelRequest", json!({"id": search}));
     assert_eq!(client.response(&search), Err(-32800));
@@ -3685,8 +3630,6 @@ fn a_search_after_one_cancelled_in_a_cold_load_finds_the_proof() {
         missing.iter().all(|entry| entry.exists()),
         "the second search didn't load the whole library"
     );
-    let _ = std::fs::remove_dir_all(&dir);
-    let _ = std::fs::remove_dir_all(&project);
 }
 
 /// Removes the entries of a few library files that the tests' programs don't
@@ -3761,7 +3704,6 @@ fn proof_searches_are_bounded_by_the_pool() {
     }
     assert_eq!(peak.load(Ordering::SeqCst), 2);
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Opens library file `path` (served as a `stitchwort-std:` document) and
@@ -3821,7 +3763,6 @@ fn projections_on_locals_navigate_in_library_documents() {
         missing.join("\n")
     );
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// The names inside a library test (`test "…" := …`) navigate in the
@@ -3852,7 +3793,6 @@ fn names_in_library_tests_navigate() {
     assert!(definition["uri"].is_string(), "{definition}");
     assert!(shown.contains("Set.example"), "{shown}");
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Run icons (SW-1121, D2513): a lens above each test, one for all of them
@@ -3903,8 +3843,7 @@ fn code_lenses_sit_above_tests_and_main() {
 /// range: from the editor's text when the file is open, from disk when not.
 #[test]
 fn tests_request_lists_tests_open_or_on_disk() {
-    let dir = std::env::temp_dir().join(format!("sw-tests-request-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempFolder::new("sw-tests-request");
     let on_disk = dir.join("disk.sw");
     std::fs::write(&on_disk, "namespace D\n\ntest \"from disk\" := 1 == 1\n").unwrap();
     let disk_uri = format!("file://{}", on_disk.display());
@@ -3937,7 +3876,6 @@ fn tests_request_lists_tests_open_or_on_disk() {
     );
     assert_eq!(missing, json!([]));
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A file that offers each kind of quick fix the server has for a
@@ -4033,7 +3971,6 @@ fn every_quick_fix_of_the_server_is_in_check_index() {
         "{published:?}"
     );
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// The code actions for the lint diagnostic `d` in `uri`: (title, kind,
@@ -4134,7 +4071,6 @@ fn lints_are_warnings_or_hints_with_their_fixes() {
         )
     );
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// `to-set` is a convertible lint, so its fix is a command that runs the
@@ -4206,7 +4142,6 @@ fn convertible_and_proved_equal_lint_fixes_are_commands() {
         )
     );
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// `unused-pattern` is a hint with a convertible fix, so the editor offers
@@ -4244,7 +4179,6 @@ fn an_unused_pattern_hint_offers_underscore_as_a_command() {
     assert_eq!(first["command"]["command"], "stitchwort.lintFix");
     assert_eq!(first["command"]["arguments"][0]["edits"][0]["newText"], "_");
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A file on its own has no project to try a lint's fix on, so the server
@@ -4282,7 +4216,6 @@ fn a_lint_fix_command_on_a_file_on_its_own_is_tried_on_the_file() {
     let refused = run(&mut client, &wrong).expect_err("the fix is refused");
     assert!(refused.starts_with("not applied: "), "{refused}");
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Closing the editor while the checker is loading a cold library (a
@@ -4307,7 +4240,6 @@ fn shutdown_during_a_cold_library_load_is_prompt() {
         .map(|e| e.file_name().to_string_lossy().into_owned())
         .filter(|name| name.starts_with(".tmp"))
         .collect();
-    let _ = std::fs::remove_dir_all(&dir);
     assert!(temporary.is_empty(), "{temporary:?}");
     // Far less than the load, which takes minutes, and enough for a busy machine.
     assert!(took < Duration::from_secs(30), "shutdown took {took:?}");
@@ -4347,13 +4279,12 @@ fn an_edit_during_a_cold_library_load_leaves_the_project_working() {
         "{diagnostics:?}"
     );
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// [`cold_fill_project`] with the library's entries in its check cache and
 /// none of the project's, so that the fill has something to do, without
 /// elaborating the library.
-fn fill_project(name: &str, slowness: Slowness) -> PathBuf {
+fn fill_project(name: &str, slowness: Slowness) -> TempPath {
     let dir = cold_fill_project(name, slowness);
     use_shared_cache(&dir);
     dir
@@ -4364,7 +4295,7 @@ fn fill_project(name: &str, slowness: Slowness) -> PathBuf {
 /// an error, so there is something to report; `Slow` has a few theorems
 /// ([`Slowness::Theorems`], a fraction of a second each time) or one that
 /// takes minutes to check ([`Slowness::Endless`]), which only a stop ends.
-fn cold_fill_project(name: &str, slowness: Slowness) -> PathBuf {
+fn cold_fill_project(name: &str, slowness: Slowness) -> TempPath {
     let dir = temp_dir(name);
     let write = |path: &str, text: &str| {
         let file = dir.join(path);
@@ -4540,8 +4471,6 @@ fn a_startup_fill_gives_the_same_diagnostics() {
     };
     // Base, Mid and Slow; the rest have or use a problem.
     assert!(fill.ran && fill.filled == 3, "{fill:?}");
-    let _ = std::fs::remove_dir_all(&off);
-    let _ = std::fs::remove_dir_all(&on);
 }
 
 /// Shutting the server down while its start-up fill is checking a
@@ -4583,7 +4512,6 @@ fn shutdown_during_a_startup_fill_writes_nothing_partial() {
         "{done:?}"
     );
     drop(done);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A `let` that takes about 17 million steps in each way its declaration is
@@ -4670,7 +4598,6 @@ fn an_error_held_back_is_shown_until_an_edit_or_the_answer() {
     assert_eq!(errors[0]["range"], again[0]["range"], "{after:?}");
     assert!(!last.1.iter().any(is_provisional), "{after:?}");
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A declaration accepted after an error it was shown with leaves nothing
@@ -4701,5 +4628,4 @@ fn an_error_held_back_goes_when_its_declaration_is_accepted() {
         assert!(errors_json(diagnostics).is_empty(), "{all:?}");
     }
     client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
 }

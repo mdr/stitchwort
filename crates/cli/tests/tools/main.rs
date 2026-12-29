@@ -7,6 +7,10 @@ mod library;
 #[cfg(unix)]
 #[path = "../support/signals.rs"]
 mod signals;
+#[path = "../../../driver/tests/support/temp_folder.rs"]
+mod temp_folder;
+#[path = "../support/temp_path.rs"]
+mod temp_path;
 
 mod agent_guide;
 mod audit;
