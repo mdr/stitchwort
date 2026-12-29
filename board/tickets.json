@@ -91534,7 +91534,7 @@
     {
       "id": 8750,
       "title": "Errors that still double with each level: in a lambda under lambdas (xs.flatMap (q => …), propagate_failed in check/compare.rs); a numeral, a list or Some 1 as the wrong argument under computed calls; a lambda with an error passed to a call with something expected, under ifs",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91704,7 +91704,7 @@
     {
       "id": 8758,
       "title": "Small: the 89 examples with undeclared warnings (warning_pins.tsv) could be cleaned, most L-MATCHES and W-UNREACHABLE; 16 std declarations take slightly different steps in a cargo build and a test build (features?); sql-only-reads-writes takes 34 s to be refused",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93517,7 +93517,7 @@
     {
       "id": 8855,
       "title": "Small finds of SW-8829's lane: the search for a law runs twice for one error (law-by-its-conclusion.sw); steps.withClock says it doesn't take a Sql.Steps first; writesAfter is told to use one transaction round the server",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93535,7 +93535,7 @@
     {
       "id": 8856,
       "title": "A stale match: name the changed test also inside a match on a write, and where more than one argument changed and the arm uses the equation",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93553,7 +93553,7 @@
     {
       "id": 8857,
       "title": "A switch that shows why a message search gave up: STITCHWORT_TRACE_NEAR",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93666,7 +93666,7 @@
     {
       "id": 8863,
       "title": "task test:affected reads an inventory of any age: compare its profiles or date first, and place stitchwort-driver::fuzz_copies",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95122,7 +95122,7 @@
     {
       "id": 8942,
       "title": "Debug switches for what lanes keep building for: where a message is made or left out, a retry that replaces an error, which failure a cases hands on, steps of each comparison; and task test:one and test:ready say what a run will cost",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95159,7 +95159,7 @@
     {
       "id": 8944,
       "title": "The arms that SW-8901 doesn't look at after one that ran out: those of a type with indices, those after a guard, and an if's else",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95730,7 +95730,7 @@
     {
       "id": 8978,
       "title": "The formatter twin's batch mode stops at examples/accept/text-patterns-prefix-recursion.sw and at the golden text-blocks.before.sw; the first answers normally when run alone",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97249,7 +97249,7 @@
     {
       "id": 9063,
       "title": "Formatter: the arms of a match at the head of a call, (match ...) n, are indented by 8",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97320,7 +97320,7 @@
     {
       "id": 9067,
       "title": "Formatter: let answer := x |> match some | Err e => e is broken over four lines though it fits on one",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97519,7 +97519,7 @@
     {
       "id": 9078,
       "title": "lint --std --fix refuses a fix that drops the last use of a definition's generated equations ('added or removed'): ignore generated names",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97537,7 +97537,7 @@
     {
       "id": 9079,
       "title": "arithmetic [] with an empty list stands 59 times in our code (17 std, 42 tools/fmt) and no hint says so: does it mean anything else than arithmetic?",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97571,7 +97571,7 @@
     {
       "id": 9081,
       "title": "stitchwort uses NAME lists a definition too many on a first check, and one fewer once the project comes from the cache: time functions made for another namespace fall outside its range",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97589,7 +97589,7 @@
     {
       "id": 9082,
       "title": "L-REDUNDANT-BRACKETS also for (arithmetic) as an argument, and sweep it: about 770 lines in the library and tools/fmt",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97611,7 +97611,7 @@
     {
       "id": 9083,
       "title": "W-MODULE-NAME warns on good code: Quot.lift toNat toNatRespects q in a statement",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97629,7 +97629,7 @@
     {
       "id": 9084,
       "title": "L-MATCHES gives no fix when a pattern is '(' or ')'",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97647,7 +97647,7 @@
     {
       "id": 9085,
       "title": "Following W-UNREACHABLE's advice can lose f.induct: with the impossible arm deleted, match induct says E-NO-INDUCT",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97665,7 +97665,7 @@
     {
       "id": 9086,
       "title": "An example that is a project can't declare a warning it expects: five pins can't be cleared",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97683,7 +97683,7 @@
     {
       "id": 9087,
       "title": "stitchwort uses --unused never lists a recursive function that nothing uses: what is made from f counts as using f",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97701,7 +97701,7 @@
     {
       "id": 9088,
       "title": "Formatter: a one-arm match in brackets inside an arm still breaks its line, xs.filterMap (match some | Err e => e)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97720,7 +97720,7 @@
     {
       "id": 9089,
       "title": "Formatter: a lambda of several lines in brackets at the head of a call has its body at 8, not at 4",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97739,7 +97739,7 @@
     {
       "id": 9090,
       "title": "Tests that make temporary folders by hand: std_index_cache.rs, fuzz_elab.rs, soundness_fuzz.rs, proofs/cost_audit.rs",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97809,7 +97809,7 @@
     {
       "id": 9094,
       "title": "A misspelt function given to Quot.lift [b := …] in a statement becomes a parameter in silence",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97827,7 +97827,7 @@
     {
       "id": 9095,
       "title": "match induct (get xs i [ok := ok]) is refused with 'this isn't a variable of the context', although ok is one",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97845,7 +97845,7 @@
     {
       "id": 9096,
       "title": "lint --std --fix fails on macOS where the current folder has one called std: it is taken for the default target Std",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97863,7 +97863,7 @@
     {
       "id": 9097,
       "title": "The guide's quotations are out of date in five blocks: audit's line about the check cache changes from run to run, Text.concat's native is gone, and an error has a new note",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97881,7 +97881,7 @@
     {
       "id": 9098,
       "title": "admitted_matches::an_attempt_that_called_an_admitted_match_… expects 2 local retries and gets 4 on main: two are inside both_branches (SW-8932)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97899,7 +97899,7 @@
     {
       "id": 9099,
       "title": "No task runs the Python tests in dev/ (run-test_test.py, test-one-bin_test.py, cost_test.py, guide-refill_test.py and others)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
