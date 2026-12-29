@@ -217,7 +217,12 @@ pub(crate) fn plan_indexed<'a>(
             })
             .or_else(|| overflow.first().copied());
         if let Some(arg) = past {
-            return Err(past_the_end(defaults, &params[left_out].name, arg));
+            return Err(past_the_end(
+                defaults,
+                &params[left_out].name,
+                arg,
+                receiver.is_some(),
+            ));
         }
     }
     let last = filled
@@ -245,11 +250,33 @@ pub(crate) fn plan_indexed<'a>(
     Ok(slots)
 }
 
+/// Whether a positional argument of `args` comes after all of the header's
+/// parameters in a call that leaves a default out, with the receiver of a dot
+/// call as the first argument: [`plan`] refuses it ([`past_the_end`]).
+pub(crate) fn goes_past_the_end(cx: &Ctx, sig: &Signature, args: &[Arg]) -> bool {
+    let Some(defaults) = &sig.defaults else {
+        return false;
+    };
+    let Ok((filled, overflow)) = fill(cx, sig, args, Some(0), false) else {
+        return false;
+    };
+    let left_out = (sig.params.iter().zip(&filled)).any(|(p, f)| p.default && f.is_none());
+    let past = (filled.iter().skip(defaults.header))
+        .any(|f| matches!(f, Some(Fill::Arg(Arg::Explicit(_) | Arg::Piped(_)))));
+    left_out && (past || !overflow.is_empty())
+}
+
 /// `E-DEFAULT-POSITIONAL` (docs/proposals/signature-defaults.md §6.3): the
 /// positional argument `arg` comes after all of the header's parameters,
 /// in a call that leaves out `left_out`, which has a default.
-fn past_the_end(defaults: &HeadDefaults, left_out: &Name, arg: Arg) -> Diagnostic {
+/// Called by a dot (`dotted`), it is to be called by its name: `(x.f) a` is
+/// `x.f a`.
+fn past_the_end(defaults: &HeadDefaults, left_out: &Name, arg: Arg, dotted: bool) -> Diagnostic {
     let f = &defaults.name;
+    let by_name = match dotted {
+        true => ", by the function's name",
+        false => "",
+    };
     Diagnostic::error(
         "E-DEFAULT-POSITIONAL",
         format!(
@@ -263,7 +290,7 @@ fn past_the_end(defaults: &HeadDefaults, left_out: &Name, arg: Arg) -> Diagnosti
          `({left_out} := …)`"
     ))
     .with_note(format!(
-        "to apply the result of the call to this argument, put the call in brackets: \
+        "to apply the result of the call to this argument, put the call in brackets{by_name}: \
          `({f} …) …`"
     ))
 }
