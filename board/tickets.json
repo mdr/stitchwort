@@ -1,5 +1,5 @@
 {
-  "next": 9081,
+  "next": 9082,
   "tickets": [
     {
       "id": 47,
@@ -97532,6 +97532,22 @@
       ],
       "epic": "std-library",
       "body": "Measured by SW-8786's lane, 29 Dec 2026. Matching on the password's list first proves it in 0.17 M steps, but that changes the definition behind a trusted native, whose hash moves, and the proof that both are equal ran out. About an hour on Opus, with a review.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9081,
+      "title": "stitchwort uses NAME lists a definition too many on a first check, and one fewer once the project comes from the cache: time functions made for another namespace fall outside its range",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Found by Overmind, 29 Dec 2026, through check_cache::a_position_in_another_namespaces_file_misses_only_when_that_file_changes; in main since SW-9015 (batch 116). Example: uses Item.key gives 3 users at first and 2 from the cache; the 2 are right, as pick only meets Item.key through its Ord instance. uses --unused and --dead read the same ranges. Mend: users_of (crates/driver/src/uses.rs) leaves out time functions and their helpers' wherever they were made.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
