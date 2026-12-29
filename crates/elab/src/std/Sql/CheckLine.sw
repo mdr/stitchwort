@@ -104,8 +104,7 @@ def Sql.CheckText.Rule.function (rule: Sql.CheckText.Rule) (columns: List Sql.Sc
 def Sql.CheckText.Rule.names (rule: Sql.CheckText.Rule) (column: Text): Bool := match rule with
   | OneOf one _ => one == column
   | Together first rest => first.names column || rest.names column
-  | Compares one _ other => [one, other].any (matches
-    | Column name _ if name == column)
+  | Compares one _ other => [one, other].any (matches | Column name _ if name == column)
 
 --| What a program can say of a check of the table's, for its author to
 --| copy: the line that declares it under its own name with

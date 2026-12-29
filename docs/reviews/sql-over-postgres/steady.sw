@@ -62,11 +62,7 @@ def tabled (table: List Net.Exchange) (prog: () → {Net | e} a): {e} (a, Nat) :
           | Some exchange =>
             resume
               (Ok ())
-              (Bytes.concat [
-                waiting,
-                ..exchange.does.filterMap (match some
-                  | Net.Step.Says bytes => bytes)
-              ])
+              (Bytes.concat [waiting, ..exchange.does.filterMap (match some | Net.Step.Says bytes => bytes)])
               strange
           | None => resume (Ok ()) waiting (strange + 1))
       | Net.receive _, resume => waiting strange =>

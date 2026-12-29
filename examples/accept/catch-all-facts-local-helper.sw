@@ -9,9 +9,6 @@ def oneArm (c: Unit) (n: Nat): Nat :=
     | Succ j => go j
   match n with
     | 3 => go n
-    | _ =>
-      (let p: n ≠ 3 := (match c with
-         | Trivial => auto);
-       go 1)
+    | _ => (let p: n ≠ 3 := (match c with | Trivial => auto); go 1)
 
 test "the catch-all arm" := oneArm Trivial 5 == 0

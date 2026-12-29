@@ -29,11 +29,4 @@ theorem firstBigPairFoundOrNot ∀ (xs: List (Nat, Nat)): firstBigPair xs = None
 theorem noBigMeansNone ∀ (xs: List (Nat, Nat)) (none: firstBigPair xs = None) (a b: Nat): ¬((a, b) ∈ xs ∧ a < b) :=
   (member, less) =>
     match c: xs.find (match | (a, b) => a < b) with
-      | None =>
-        List.findNoneNotMem xs
-          (match
-            | (a, b) => a < b)
-          (a, b)
-          less
-          member
-          c
+      | None => List.findNoneNotMem xs (match | (a, b) => a < b) (a, b) less member c

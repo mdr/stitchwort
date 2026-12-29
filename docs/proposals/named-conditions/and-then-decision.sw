@@ -13,9 +13,7 @@ def AndThen.decide [p: Prop] [q: p → Prop] (dp: Decidable p)
     | { holds = True, sound = s, complete = c } =>
       match dq (s byComputing) with
         | { holds = True, sound = s2, complete = c2 } => Decidable.yes (BothThen (s byComputing) (s2 byComputing))
-        | { holds = False, sound = s2, complete = c2 } => Decidable.no ((h: AndThen p q) =>
-          match h with
-            | BothThen l r => Bool.falseNotTrue (c2 r))
-    | { holds = False, sound = s, complete = c } => Decidable.no (h =>
-      match h with
-        | BothThen l r => Bool.falseNotTrue (c l))
+        | { holds = False, sound = s2, complete = c2 } =>
+          Decidable.no ((h: AndThen p q) => match h with | BothThen l r => Bool.falseNotTrue (c2 r))
+    | { holds = False, sound = s, complete = c } =>
+      Decidable.no (h => match h with | BothThen l r => Bool.falseNotTrue (c l))
