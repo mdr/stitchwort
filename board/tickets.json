@@ -39079,7 +39079,7 @@
     {
       "id": 5654,
       "title": "Comprehension hover shows List.map for a NonEmptyList source, without the toList it is read through",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
@@ -74597,7 +74597,7 @@
     {
       "id": 7791,
       "title": "arithmetic's printed counterexample can break a listed ≠ fact (a = 0, b = 0 beside a ≠ b)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -75048,7 +75048,7 @@
     {
       "id": 7819,
       "title": "Three patterns on an abstract type outside its home say \"isn't a constructor\" instead of E-ABSTRACT: a type renamed by an import, Tally { yes, .. }, and Counts.Voter n",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -77007,7 +77007,7 @@
     {
       "id": 7939,
       "title": "A costly hypothesis nothing needs makes byFacts fail with E-CASES-BUDGET",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -78337,7 +78337,7 @@
     {
       "id": 8015,
       "title": "arithmetic turns % into a subtraction it then can't use",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -78762,7 +78762,7 @@
     {
       "id": 8040,
       "title": "A bare Secret in a library file is refused as ambiguous (Std.Secret or Secret.Secret), but only when the library's doc examples load it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -79695,7 +79695,7 @@
     {
       "id": 8094,
       "title": "rename --json shows generated names (%json%…) in declaration and uses",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86659,7 +86659,7 @@
     {
       "id": 8489,
       "title": "Three noisy notes on a failed cases that split a program's value (rename and match reify, a library match, two alike matches)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97018,7 +97018,7 @@
     {
       "id": 9047,
       "title": "In an abstract type's home, adding one definition checks every theorem there again and gives them no proof records",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98164,7 +98164,7 @@
     {
       "id": 9111,
       "title": "hash_stability::projects doesn't always check the projects: a second run replays them from the full check cache, though hash_snapshot.rs says it checks",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98198,7 +98198,7 @@
     {
       "id": 9113,
       "title": "check --std refuses --counterexamples, so named library files can't be searched",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98216,7 +98216,7 @@
     {
       "id": 9114,
       "title": "The check cache can report a proof as checked that no longer checks: the key covers a statement's unfolding list, and the kernel uses its closure",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98305,7 +98305,7 @@
     {
       "id": 9119,
       "title": "A variable piped past a function's header slips through where a literal is refused: n |> box.scaled 3 is accepted, 4 |> box.scaled 3 is E-DEFAULT-POSITIONAL (D1351)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98323,7 +98323,7 @@
     {
       "id": 9120,
       "title": "Calls through a dot or a pipe with defaults: box.plain 3 4 is E-NOT-A-FUNCTION though Box.plain box 3 4 checks; n |> (box.scaled 3 (plus := 2)) says there is no parameter plus; n |> (box.checked 3) is E-TYPE-MISMATCH in a function that may fail",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98341,7 +98341,7 @@
     {
       "id": 9121,
       "title": "(.opened) box, a method section called in place, is E-ABILITY in a function that may fail",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98360,7 +98360,7 @@
     {
       "id": 9122,
       "title": "What a check lists more than once: each use of a name that a named import doesn't have, beside the import's own error; and in a stopped check an ambiguous name, once per use",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98378,7 +98378,7 @@
     {
       "id": 9123,
       "title": "The E-NO-EQUATION note for f.induct doesn't give the reason that the manual promises",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98430,7 +98430,7 @@
     {
       "id": 9126,
       "title": "Reasons for a missing f.induct say 'stage 2a' to the user, and stitchwort doc doesn't show the reason for definitions that call each other",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98448,7 +98448,7 @@
     {
       "id": 9127,
       "title": "(box => n |> box.scaled 3) (make 2) is refused as E-TYPE-MISMATCH ('nothing says what type this has'), where the literal form gives E-DEFAULT-POSITIONAL",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
