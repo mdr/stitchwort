@@ -4270,8 +4270,48 @@ impl Tree<'_> {
                     ),
                 }
             }
-            _ => self.leaf(fvals, path),
+            _ => match self.impossible(t, fvals, path)? {
+                Some(proof) => Ok(proof),
+                None => self.leaf(fvals, path),
+            },
         }
+    }
+
+    /// At a leaf no arm covers, since a hypothesis rules its case out: the
+    /// checker filled in `Void.absurd void` or `Void.impossible void` there
+    /// (`impossible_case`), and `void`, read here, proves the goal as well.
+    /// The theorem has no case for it, as the definition has no arm. `None`
+    /// for any other leaf.
+    fn impossible(&self, t: &Term, fvals: &[PV], path: &[u32]) -> R<Option<Term>> {
+        let g = self.g();
+        let Term::App(f, void, Icit::Explicit) = t.strip_loc() else {
+            return Ok(None);
+        };
+        let Term::App(via, _, Icit::Implicit) = f.strip_loc() else {
+            return Ok(None);
+        };
+        let Term::Def(via) = via.strip_loc() else {
+            return Ok(None);
+        };
+        let registry = g.env.registry();
+        let from_void = [Builtin::VoidAbsurd, Builtin::VoidImpossible];
+        if !(from_void.iter()).any(|&b| registry.def(b) == Some(*via))
+            || self.d.row_at(path).is_some()
+        {
+            return Ok(None);
+        }
+        let mut terms: Vec<Option<Term>> = Vec::new();
+        for v in fvals {
+            terms.push(match v {
+                PV::Rec => None,
+                v => Some(self.term(v)?),
+            });
+        }
+        let void = remap(&g, void, fvals.len(), self.depth(), &|l| terms[l].clone())?.ok_or_else(
+            || Stop::Skip("why a case can't happen couldn't be read in the proof".into()),
+        )?;
+        let goal = self.goal_here(fvals)?;
+        Ok(Some(self.e.branch_lib()?.exfalso(goal, void)))
     }
 
     /// Argument `i` of the `if` `node` at a guard, here.
