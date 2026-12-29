@@ -1,0 +1,37 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-DEFAULT-POSITIONAL] Error: this argument comes after all of `scaler`'s parameters, but `factor` was left out and has a default
+   ╭─[ reject/param-default-piped.sw:9:41 ]
+   │
+ 9 │ def piped (n: Nat): Nat := n |> (scaler 5)
+   │                                         ┬  
+   │                                         ╰── after the last parameter
+   │ 
+   │ Note 1: a parameter with a default is given by name only: to give `factor`, write `(factor := …)`
+   │ 
+   │ Note 2: `|>` makes the value before it the first argument of the call, in brackets or not: to apply the call's result to that value, write it after the brackets: `(scaler …) …`
+───╯
+[E-DEFAULT-POSITIONAL] Error: this argument comes after all of `scaler`'s parameters, but `factor` was left out and has a default
+    ╭─[ reject/param-default-piped.sw:10:39 ]
+    │
+ 10 │ def pipedLiteral: Nat := 3 |> (scaler 5)
+    │                                       ┬  
+    │                                       ╰── after the last parameter
+    │ 
+    │ Note 1: a parameter with a default is given by name only: to give `factor`, write `(factor := …)`
+    │ 
+    │ Note 2: `|>` makes the value before it the first argument of the call, in brackets or not: to apply the call's result to that value, write it after the brackets: `(scaler …) …`
+────╯
+[E-DEFAULT-POSITIONAL] Error: this argument comes after all of `scaler`'s parameters, but `factor` was left out and has a default
+    ╭─[ reject/param-default-piped.sw:11:35 ]
+    │
+ 11 │ def pipedBare: Nat := 3 |> scaler 5
+    │                                   ┬  
+    │                                   ╰── after the last parameter
+    │ 
+    │ Note 1: a parameter with a default is given by name only: to give `factor`, write `(factor := …)`
+    │ 
+    │ Note 2: `|>` makes the value before it the first argument of the call, in brackets or not: to apply the call's result to that value, write it after the brackets: `(scaler …) …`
+────╯
