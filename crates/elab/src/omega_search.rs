@@ -223,6 +223,9 @@ pub(crate) struct Limits {
     /// with, and splitting on `q` finds another fractional solution further
     /// along each time, since `y` has no bound.
     pub settle: bool,
+    /// The most chain steps ([`Limits::chains`]) on one path that cost no
+    /// depth.
+    pub chain: usize,
 }
 
 pub(crate) const LIMITS: Limits = Limits {
@@ -231,6 +234,7 @@ pub(crate) const LIMITS: Limits = Limits {
     splits: 8,
     chains: false,
     settle: false,
+    chain: CHAIN,
 };
 
 impl Limits {
@@ -245,11 +249,25 @@ impl Limits {
             ..self
         }
     }
+
+    /// [`Limits::settling`] for what the arms of a long `match` rule out, where
+    /// it gave up ([`LONG_CHAIN`]).
+    pub(crate) fn long_settling(self) -> Limits {
+        Limits {
+            rows: self.rows,
+            chain: LONG_CHAIN,
+            ..self.settling()
+        }
+    }
 }
 
 /// The most chain steps ([`Limits::chains`]) on one path that cost no depth:
 /// the certificate nests once per step, and what reads it recurses as deep.
 pub(crate) const CHAIN: usize = 64;
+
+/// [`CHAIN`] in a further try: enough for a pattern for each ASCII character.
+/// The rows, and the steps of checking the proof, grow with its square.
+pub(crate) const LONG_CHAIN: usize = 128;
 
 struct Search<'p> {
     n: usize,
@@ -668,7 +686,7 @@ impl Search<'_> {
 
     /// Both cases of `self.cases[k]` refuted, for [`Limits::chains`]. When
     /// elimination contradicts one case at once, the other carries on at
-    /// this depth (within [`CHAIN`] cases on the path); otherwise both are
+    /// this depth (within [`Limits::chain`] cases on the path); otherwise both are
     /// one level down.
     fn chained_case(
         &mut self,
@@ -680,7 +698,7 @@ impl Search<'_> {
         used: &[usize],
     ) -> Result<(Tree, Tree), Failure> {
         let entered = self.enter_case(k, base, splits)?;
-        let step = used.len() <= CHAIN && entered.one_sided();
+        let step = used.len() <= self.limits.chain && entered.one_sided();
         let below = if step { depth } else { depth + 1 };
         self.resume_case(entered, base, cases, splits, below, used)
     }
@@ -696,7 +714,7 @@ impl Search<'_> {
         depth: usize,
         used: &[usize],
     ) -> Result<Option<Tree>, Failure> {
-        if used.len() >= CHAIN {
+        if used.len() >= self.limits.chain {
             return Ok(None);
         }
         for &k in cases.iter().filter(|k| !used.contains(k)) {
@@ -1585,6 +1603,7 @@ mod tests {
             splits: 0,
             chains: false,
             settle: false,
+            chain: CHAIN,
         };
         let p = problem(
             2,

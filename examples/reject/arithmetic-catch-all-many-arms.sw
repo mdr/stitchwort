@@ -1,9 +1,9 @@
 -- expect-error: E-ARITHMETIC
--- The last arm knows 100 numbers that `n` is not, more than `arithmetic` can
+-- The last arm knows 140 numbers that `n` is not, more than `arithmetic` can
 -- split on: it says so, and shows no model with an `n` that an arm rules out.
 import Std (Nat)
 
-theorem past ∀ (n: Nat): n < 100 ∨ 100 ≤ n := match n with
+theorem past ∀ (n: Nat): n < 140 ∨ 140 ≤ n := match n with
   | 0 => Inl arithmetic
   | 1 => Inl arithmetic
   | 2 => Inl arithmetic
@@ -104,4 +104,44 @@ theorem past ∀ (n: Nat): n < 100 ∨ 100 ≤ n := match n with
   | 97 => Inl arithmetic
   | 98 => Inl arithmetic
   | 99 => Inl arithmetic
+  | 100 => Inl arithmetic
+  | 101 => Inl arithmetic
+  | 102 => Inl arithmetic
+  | 103 => Inl arithmetic
+  | 104 => Inl arithmetic
+  | 105 => Inl arithmetic
+  | 106 => Inl arithmetic
+  | 107 => Inl arithmetic
+  | 108 => Inl arithmetic
+  | 109 => Inl arithmetic
+  | 110 => Inl arithmetic
+  | 111 => Inl arithmetic
+  | 112 => Inl arithmetic
+  | 113 => Inl arithmetic
+  | 114 => Inl arithmetic
+  | 115 => Inl arithmetic
+  | 116 => Inl arithmetic
+  | 117 => Inl arithmetic
+  | 118 => Inl arithmetic
+  | 119 => Inl arithmetic
+  | 120 => Inl arithmetic
+  | 121 => Inl arithmetic
+  | 122 => Inl arithmetic
+  | 123 => Inl arithmetic
+  | 124 => Inl arithmetic
+  | 125 => Inl arithmetic
+  | 126 => Inl arithmetic
+  | 127 => Inl arithmetic
+  | 128 => Inl arithmetic
+  | 129 => Inl arithmetic
+  | 130 => Inl arithmetic
+  | 131 => Inl arithmetic
+  | 132 => Inl arithmetic
+  | 133 => Inl arithmetic
+  | 134 => Inl arithmetic
+  | 135 => Inl arithmetic
+  | 136 => Inl arithmetic
+  | 137 => Inl arithmetic
+  | 138 => Inl arithmetic
+  | 139 => Inl arithmetic
   | _ => Inr arithmetic

@@ -645,6 +645,7 @@ const AUTO_LIMITS: search::Limits = search::Limits {
     splits: 2,
     chains: false,
     settle: false,
+    chain: search::CHAIN,
 };
 
 /// `arithmetic` for an `auto` argument nothing else proves (`auto.rs`): as

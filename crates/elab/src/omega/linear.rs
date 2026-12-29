@@ -476,9 +476,22 @@ pub(super) fn linear_once(
                 }
             }
             if quoted.len() > stated {
-                match again(&problem) {
+                let mut found = again(&problem);
+                // In a further try, more of the arms, once it found nothing
+                // with as many as before.
+                if lib.products.get() != Products::Atoms
+                    && matches!(found, Err(search::Failure::Budget | search::Failure::Depth))
+                {
+                    let made = std::cell::Cell::new(0);
+                    found = search::refute_counted(&problem, limits.long_settling(), &made);
+                }
+                match found {
                     Err(search::Failure::Budget | search::Failure::Depth) => {
                         lib.cut_short.set(true);
+                        lib.met.set(Met {
+                            long_match: true,
+                            ..lib.met.get()
+                        });
                         left_out = quoted.split_off(stated);
                     }
                     // Proved, or a model that agrees with the arms' facts.

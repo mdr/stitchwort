@@ -1,0 +1,21 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `81 ≤ n`
+    ╭─[ reject/arithmetic-catch-all-long-false.sw:86:14 ]
+    │
+ 86 │   | _ => Inr arithmetic
+    │              ─────┬────  
+    │                   ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           n = 80
+    │         `n < 80 ∨ 81 ≤ n` is false
+    │ 
+    │ Note 2: facts: `n ≠ 0` (the arms above), `n ≠ 1` (the arms above), `n ≠ 2` (the arms above), `n ≠ 3` (the arms above), `n ≠ 4` (the arms above), `n ≠ 5` (the arms above), `n ≠ 6` (the arms above), `n ≠ 7` (the arms above), `n ≠ 8` (the arms above), `n ≠ 9` (the arms above), `n ≠ 10` (the arms above), `n ≠ 11` (the arms above), … and 68 more facts joined to the goal (left out for length: `--full-goals` lists them)
+    │ 
+    │ Note 3: atoms: `n`
+    │ 
+    │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): n = 80
+────╯

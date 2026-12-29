@@ -1,5 +1,5 @@
-//! What further tries of `arithmetic` as written know of products of two
-//! unknowns.
+//! What further tries of `arithmetic` as written know: of products of two
+//! unknowns, and of the arms of a long `match`.
 //!
 //! **What `x % y` is for a `y` that isn't a number** (SW-8015).
 //!
@@ -11,6 +11,9 @@
 //! **Multiples of one product** (SW-9129). `q * (256 * p)` and `q * p` are two
 //! atoms. The laws of multiplication say that the first is `256 * (q * p)`
 //! ([`scaled_facts`]), a number of times what may be an atom already.
+//!
+//! **What more than 64 arms above rule out** (SW-7885,
+//! [`search::Limits::long_settling`]).
 //!
 //! Only a further try has those facts, and only where the definition fails
 //! without and has nothing else to try
@@ -31,13 +34,16 @@ pub(super) enum Products {
     Multiples,
 }
 
-/// Which products a failed search had, and so which tries are worth making.
-#[derive(Clone, Copy, Default)]
+/// Which products and other things a failed search had, and so which tries are
+/// worth making.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct Met {
     /// `x / y * y`.
-    quotient: bool,
+    pub(super) quotient: bool,
     /// One with a number in a factor, `x * (k * y)`.
-    number: bool,
+    pub(super) number: bool,
+    /// A catch-all arm below more arms than the search had steps for.
+    pub(super) long_match: bool,
 }
 
 /// `x` and `y` if `value` is `x / y` as written or computed, by the function
@@ -264,9 +270,10 @@ pub(super) fn in_brackets(shown: String) -> String {
 }
 
 /// `prove`, and if it fails after a search that met a quotient times its
-/// divisor or a product with a number in a factor, `again` with what is known
-/// of those, where the definition has no other way left. The last failure is
-/// the one reported, so its model is of remainders that add up.
+/// divisor, a product with a number in a factor or another thing that [`Met`]
+/// lists, `again` with what is known of those, where the definition has no
+/// other way left. The last failure is the one reported, so its model is of
+/// remainders that add up.
 pub(super) fn knowing_products(
     cx: &mut Ctx,
     lib: &Lib,
@@ -280,7 +287,7 @@ pub(super) fn knowing_products(
         settled => return settled,
     };
     let met = lib.met.get();
-    if !met.quotient && !met.number {
+    if met == Met::default() {
         return Err(first);
     }
     let total = crate::known_arms::steps(cx.e);
