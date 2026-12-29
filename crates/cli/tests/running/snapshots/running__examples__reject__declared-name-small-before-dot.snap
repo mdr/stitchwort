@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: the name `move` can't be followed by a `.`
+   ╭─[ reject/declared-name-small-before-dot.sw:6:13 ]
+   │
+ 6 │ theorem move.keepsCount ∀ (n: Nat): n = n := byComputing
+   │             ┬  
+   │             ╰── here
+   │ 
+   │ Note: what is before a `.` in a declared name is a type or a namespace, and starts with a capital letter: write `Move.keepsCount`, or a name of one word, `moveKeepsCount`
+───╯
+[E-PARSE] Error: the name `List.map` can't be followed by a `.`
+   ╭─[ reject/declared-name-small-before-dot.sw:8:13 ]
+   │
+ 8 │ def List.map.twice (n: Nat): Nat := n + n
+   │             ┬  
+   │             ╰── here
+   │ 
+   │ Note: what is before a `.` in a declared name is a type or a namespace, and starts with a capital letter: write `List.Map.twice`, or a name of one word, `List.mapTwice`
+───╯

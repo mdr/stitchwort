@@ -505,11 +505,15 @@ impl Elaborator {
             Declaration::Data(d) => self.ev().data(d).name().to_string(),
             Declaration::Def(id) => self.ev().def(id).name().to_string(),
         };
+        self.renamed_here(declaration).unwrap_or(declared)
+    }
+
+    /// The other name this file imports `declaration` under, if it has one.
+    pub(crate) fn renamed_here(&self, declaration: Declaration) -> Option<String> {
         let full = NameScope::full_name(self, declaration);
         self.scope.while_printing(|| {
             (self.aliases(&full).into_iter())
                 .find(|alias| NameScope::names(self, alias, declaration))
-                .unwrap_or(declared)
         })
     }
 

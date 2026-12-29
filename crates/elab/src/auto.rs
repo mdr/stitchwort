@@ -4014,7 +4014,7 @@ fn mentions_match(cx: &Ctx, prop: &Value) -> bool {
         .any(|(t, _)| matches!(t, Term::Def(id) if crate::carry::is_user_match_helper(&g, *id)))
 }
 
-fn decidable(cx: &Ctx) -> Result<DataId> {
+pub(crate) fn decidable(cx: &Ctx) -> Result<DataId> {
     builtin_data(cx, Builtin::Decidable)
 }
 

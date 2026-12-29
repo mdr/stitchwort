@@ -1169,14 +1169,11 @@ pub(super) fn explicit_arg_ready<'a>(
     let (dom, cod) = match function_parts(cx, &ty) {
         Ok(parts) => parts,
         Err(e) => {
-            return Err(not_a_function_hint(
-                cx,
-                &term,
-                previous_function_name,
-                value,
-                named_head,
-                e,
-            )?);
+            let e = not_a_function_hint(cx, &term, previous_function_name, value, named_head, e)?;
+            return Err(match cx.type_as_function_note(&term, None, &ty) {
+                Some(note) => e.with_note(note),
+                None => e,
+            });
         }
     };
     // A proof search (`arithmetic`, `cases`, `algebra`, `rewrite`, `byComputing`) is

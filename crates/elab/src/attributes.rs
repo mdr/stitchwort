@@ -590,7 +590,14 @@ pub(crate) enum FieldProblem {
 /// The error for a proof field of the type `ty`, marked with `mark`, whose
 /// fact can't be decided: `d` is the search's error, in the function that
 /// reads a value, where the fact is decided again.
-pub(crate) fn mark_proof_error(mark: &crate::marks::Mark, ty: &str, d: &Diagnostic) -> Diagnostic {
+///
+/// `later` are the module's decision procedures that are checked after the mark.
+pub(crate) fn mark_proof_error(
+    mark: &crate::marks::Mark,
+    ty: &str,
+    d: &Diagnostic,
+    later: &[String],
+) -> Diagnostic {
     let mut out = Diagnostic::error(
         "E-MARK-FIELD",
         format!(
@@ -601,6 +608,13 @@ pub(crate) fn mark_proof_error(mark: &crate::marks::Mark, ty: &str, d: &Diagnost
     );
     if let Some(span) = d.primary_span() {
         out = out.with_label(span, "no way to decide this");
+    }
+    for name in later {
+        out = out.with_note(format!(
+            "`{name}` is an instance in this module, but it's checked after the mark on `{ty}`, \
+             since it converts a `{ty}` or uses what does. If it decides this fact, the two wait \
+             for each other: move what it converts out of `{name}`"
+        ));
     }
     out.with_note(
         "a proof field isn't written: reading a value checks the fact again, so it needs a \

@@ -85,6 +85,63 @@ impl Elaborator {
         }
     }
 
+    /// The note that says why `d`, written `shown`, has no generated `ext`, for
+    /// the message when source names one that doesn't exist.
+    #[cold]
+    pub(crate) fn ext_refusal(&self, d: DataId, shown: &str) -> Option<String> {
+        let why = self.why_no_ext(d)?;
+        Some(format!(
+            "`{shown}` has no generated `ext` (two values are equal when their fields are): {why}"
+        ))
+    }
+
+    /// The conditions of [`Self::derive_record_ext`], and of the plan it asks
+    /// for, that `d` doesn't meet. `None` where none of them says it.
+    fn why_no_ext(&self, d: DataId) -> Option<String> {
+        let data = self.kernel.data(d);
+        if self.is_interface(d) {
+            return Some("it is an interface".to_string());
+        }
+        if data.sort() == Sort::Prop {
+            return Some(
+                "it is a proposition, and two proofs of one are always equal: `byComputing` \
+                 proves it"
+                    .to_string(),
+            );
+        }
+        if data.ctors().len() != 1 {
+            return Some(format!(
+                "it is made only for a type with one constructor, and this one has {}. Split both \
+                 values with `cases` or a `match`",
+                data.ctors().len()
+            ));
+        }
+        if !data.indices().is_empty() {
+            return Some("its type has indices, for which it isn't made".to_string());
+        }
+        let ctor = &data.ctors()[0];
+        for (k, (field, ty)) in ctor.fields.iter().enumerate() {
+            let mut earlier = (0..k).filter(|j| ty.mentions(k - 1 - j));
+            if ctor.field_sorts[k] == Sort::Prop {
+                if let Some(j) = earlier.find(|j| ctor.field_sorts[*j] == Sort::Prop) {
+                    return Some(format!(
+                        "what its field `{field}` proves is about `{}`, a proof field before it, \
+                         for which it isn't made",
+                        ctor.fields[j].0
+                    ));
+                }
+            } else if let Some(j) = earlier.next() {
+                return Some(format!(
+                    "the type of its field `{field}` depends on `{}`, a field before it, so the \
+                     two values' `{field}` can have different types, and `=` can't be written \
+                     between them. Take both values apart with a `match`",
+                    ctor.fields[j].0
+                ));
+            }
+        }
+        None
+    }
+
     /// Whether the module declares `T.ext` for the item being checked.
     fn declares_ext(&self) -> bool {
         let Some(item) = self.unit.module.item else {

@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MARK-FIELD] Error: `Parcel` is marked `@[json]`, and this fact about its fields can't be decided when a value is read
+    ╭─[ reject/json-mark-proof-decided-later.sw:13:40 ]
+    │
+ 13 │ type Parcel = { weight: SafeNat, fits: Clean weight.value }
+    │                                        ─────────┬────────  
+    │                                                 ╰────────── no way to decide this
+    │ 
+    │ Note 1: `decideClean` is an instance in this module, but it's checked after the mark on `Parcel`, since it converts a `Parcel` or uses what does. If it decides this fact, the two wait for each other: move what it converts out of `decideClean`
+    │ 
+    │ Note 2: a proof field isn't written: reading a value checks the fact again, so it needs a `Decidable` instance; state it with a function that returns a `Bool`, or give the type its conversion by hand
+────╯

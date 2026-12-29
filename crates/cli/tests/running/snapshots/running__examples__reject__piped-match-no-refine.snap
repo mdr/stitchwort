@@ -23,11 +23,9 @@ expression: output
     │                  ──────┬─────  
     │                        ╰─────── this arm gives the `match` its type, `0 ≤ n`
     │ 
-    │ Note 1: `True = True` as written
+    │ Note 1: no type is expected of this `match`, so the first arm checked gives it one: the arm marked, since arms are checked in the order of the cases, not as written. If this arm is the one that is right, change that one, or state the type
     │ 
-    │ Note 2: no type is expected of this `match`, so the first arm checked gives it one: the arm marked, since arms are checked in the order of the cases, not as written. If this arm is the one that is right, change that one, or state the type
-    │ 
-    │ Note 3: a piped `match` doesn't refine the goal by the value matched: write `match b with | …`, which does
+    │ Note 2: a piped `match` doesn't refine the goal by the value matched: write `match b with | …`, which does
 ────╯
 [E-TYPE-MISMATCH] Error: type mismatch
     ╭─[ reject/piped-match-no-refine.sw:24:17 ]

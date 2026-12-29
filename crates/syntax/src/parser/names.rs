@@ -107,6 +107,33 @@ impl<'t> Parser<'t> {
         }
     }
 
+    /// The error for the `.` after `name`, the name of a definition, which ends
+    /// at its first part with a small letter: why no more can follow, and two
+    /// names that can be used. Nothing where no name follows the `.`.
+    #[cold]
+    #[inline(never)]
+    pub(super) fn no_dot_after(&self, name: &Token) -> Result<()> {
+        let Some(Tok::Lower(rest) | Tok::Upper(rest)) = self.peek_at(1) else {
+            return Ok(());
+        };
+        let text = name_text(name);
+        let (before, last) = match text.rsplit_once('.') {
+            Some((before, last)) => (format!("{before}."), last),
+            None => (String::new(), text),
+        };
+        Err(error(
+            self.here(),
+            format!("the name `{text}` can't be followed by a `.`"),
+        )
+        .with_note(format!(
+            "what is before a `.` in a declared name is a type or a namespace, and starts with a \
+             capital letter: write `{before}{}.{rest}`, or a name of one word, `{before}{last}{}`",
+            capitalised(last),
+            capitalised(rest),
+        ))
+        .into())
+    }
+
     /// An uppercase name that's declared here, so it can't be qualified.
     pub(super) fn upper(&mut self, what: &str) -> Result<&'t Token> {
         let name = self.upper_q(what)?;
@@ -373,5 +400,14 @@ impl<'t> Parser<'t> {
                  {path} (x as y)` or `import {path} (..)`"
             )),
         }
+    }
+}
+
+/// `text` with a capital first letter.
+fn capitalised(text: &str) -> String {
+    let mut chars = text.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().chain(chars).collect(),
+        None => String::new(),
     }
 }

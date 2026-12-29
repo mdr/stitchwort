@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MARK] Error: `Keyed` can't be marked `@[json]`: it has an `auto` parameter
+   ╭─[ reject/json-mark-refused-used.sw:6:3 ]
+   │
+ 6 │ @[json]
+   │   ──┬─  
+   │     ╰─── marked here
+   │ 
+   │ Note: give it a conversion by hand: an instance of the format's interface
+───╯
+[E-INSTANCE-NONE] Error: no `Json.Codec` instance for `Keyed SafeNat`
+    ╭─[ reject/json-mark-refused-used.sw:12:45 ]
+    │
+ 12 │ def written (keyed: Keyed SafeNat): Text := Json.encodeText keyed
+    │                                             ──────────┬──────────  
+    │                                                       ╰──────────── this needs `Json.Codec (Keyed SafeNat)`
+    │ 
+    │ Note: the mark on `Keyed` can't be used, as the error there says, so it gives no instance: declare an instance of `Json.Codec` for `Keyed` by hand in `Main`
+────╯

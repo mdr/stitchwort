@@ -17,8 +17,6 @@ expression: output
  16 │ def withoutDefault: Crate := { size = 8, small = nonsense }
     │                                                  ────┬───  
     │                                                      ╰───── expected `8 < 10`, but this has type `Nat`
-    │ 
-    │ Note: `True = True` as written
 ────╯
 [E-TYPE-MISMATCH] Error: type mismatch
     ╭─[ reject/proof-field-with-default.sw:18:29 ]

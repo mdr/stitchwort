@@ -53,7 +53,7 @@
 
 use stitchwort_core::value::{Head, force};
 use stitchwort_core::{Icit, Term, Value};
-use stitchwort_syntax::ast::{Bracket, Expr, Name};
+use stitchwort_syntax::ast::{Bracket, Decl, Expr, Name};
 use stitchwort_syntax::{Diagnostic, Span};
 
 use stitchwort_core::ResourceError;
@@ -211,7 +211,58 @@ pub(crate) fn shadowing_note(name: &str) -> String {
     )
 }
 
+/// `d`, the error for a term that isn't a type where one is wanted: marked in a
+/// type's declaration, for [`Elaborator::explain_taken_name`].
+#[cold]
+pub(crate) fn type_wanted(cx: &crate::check::Ctx, mut d: Diagnostic) -> Diagnostic {
+    if cx.e.decl.declaring_type.borrow().is_some() {
+        d.detail_mut().type_wanted = true;
+    }
+    d
+}
+
 impl Elaborator {
+    /// `d`, an error of `decl`, a type's declaration. No name is bound
+    /// automatically there, so a small letter's name that a definition or an
+    /// operation has (`args`, of `IO`) may have been meant for a parameter:
+    /// where a type is wanted ([`type_wanted`]), the error points to what has
+    /// the name and says so.
+    #[cold]
+    pub(crate) fn explain_taken_name(&self, decl: &Decl, d: Diagnostic) -> Diagnostic {
+        let (Decl::Data { name: own, .. }, Some(at)) = (decl, d.primary_span()) else {
+            return d;
+        };
+        if !d.detail.as_ref().is_some_and(|d| d.type_wanted) {
+            return d;
+        }
+        let refs = crate::module::decl_refs(decl, &[]);
+        let taken = refs.iter().find_map(|(r, _)| match r {
+            crate::module::Ref::Name(name) if name.span == at => Some(*name),
+            _ => None,
+        });
+        let Some(name) = taken.filter(|n| n.text.starts_with(char::is_lowercase)) else {
+            return d;
+        };
+        let Resolved::Found {
+            global: Global::Def(_) | Global::Op(..),
+            span,
+            ref rest,
+            ..
+        } = self.resolve(&name.text)
+        else {
+            return d;
+        };
+        if !rest.is_empty() || name.text.contains('.') {
+            return d;
+        }
+        d.with_label(span, format!("`{}` is defined here", name.text))
+            .with_note(format!(
+                "`{0}` here is the declaration of that name. To let it stand for any type, make \
+                 it a parameter: `type {1} ({0}: Type) = …`",
+                name.text, own.text
+            ))
+    }
+
     /// `d`, an error in a signature with the names `shadowing`
     /// ([`AutoBound::shadowing`]): if it is at one of them, it points to the
     /// declaration too, and says first what the name means.

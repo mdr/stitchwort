@@ -1,0 +1,49 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/type-as-function.sw:12:57 ]
+    │
+ 12 │ def ids (numbers: List Nat): List ToolId := numbers.map ToolId
+    │                                                         ───┬──  
+    │                                                            ╰──── expected `Nat → {_} _`, but this has type `Type`
+    │ 
+    │ Note: `ToolId` is a type, not a function: the function that makes one is `value => { value }`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/type-as-function.sw:14:57 ]
+    │
+ 14 │ def sizes (numbers: List Nat): List Size := numbers.map Size
+    │                                                         ──┬─  
+    │                                                           ╰─── expected `Nat → {_} _`, but this has type `Type`
+    │ 
+    │ Note: `Size` is a type, not a function: a function that makes one is `width => { width, height = … }`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/type-as-function.sw:16:59 ]
+    │
+ 16 │ def shapes (numbers: List Nat): List Shape := numbers.map Shape
+    │                                                           ──┬──  
+    │                                                             ╰──── expected `Nat → {_} _`, but this has type `Type`
+    │ 
+    │ Note: `Shape` is a type, not a function: its values are made with its constructors, `Circle` and `Dot`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/type-as-function.sw:18:56 ]
+    │
+ 18 │ def texts (numbers: List Nat): List Nat := numbers.map Nat
+    │                                                        ─┬─  
+    │                                                         ╰─── expected `Nat → {_} _`, but this has type `Type`
+    │ 
+    │ Note: `Nat` is a type, not a function
+────╯
+[E-NOT-A-FUNCTION] Error: this isn't a function
+    ╭─[ reject/type-as-function.sw:20:36 ]
+    │
+ 20 │ def first (number: Nat): ToolId := ToolId number
+    │                                    ──────┬──────  
+    │                                          ╰──────── it's applied to an argument, but its type is `Type`
+    │ 
+    │ Note: `ToolId` is a type, not a function: a value of it is written `{ value = … }`
+────╯

@@ -434,6 +434,33 @@ fn writes_name(text: &str, name: &str) -> bool {
     })
 }
 
+/// The error for `tactic` (`arithmetic` or `algebra`) in the library's core,
+/// which is checked before the files that its proofs apply. It is a fault of the
+/// file, not a proof that wasn't found, so no other way is tried
+/// ([`Kind::WrongProof`]). `None` anywhere else.
+pub(crate) fn before_the_library(cx: &Ctx, tactic: &'static str, span: Span) -> Option<Diagnostic> {
+    if cx.e.session.library.is_some() || !cx.e.unit.loading_prelude {
+        return None;
+    }
+    let code = match tactic {
+        "algebra" => "E-ALGEBRA",
+        _ => "E-ARITHMETIC",
+    };
+    Some(
+        Diagnostic::error(
+            code,
+            format!("`{tactic}` can't be used in the library's core"),
+        )
+        .with_kind(Kind::WrongProof)
+        .with_label(span, "used here")
+        .with_note(format!(
+            "`{tactic}` makes its proofs from lemmas in library files that need the core, \
+                 which is checked before them: prove this from the lemmas above it, or move it to \
+                 a library file outside `std/core`"
+        )),
+    )
+}
+
 /// Why a proof can't apply the library's `key`, for an internal error: a
 /// library that doesn't declare it was refused as the session started, so
 /// this says all that is known about where the name went.

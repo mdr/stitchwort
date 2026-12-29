@@ -436,6 +436,41 @@ pub const NESTED_MATCH_NOTE: &str = "an arm belongs to the nearest `match` befor
      brackets: put the inner `match` in brackets, `(match … with …)`, or write its arms on lines \
      of their own, further in than the outer `match`'s";
 
+/// The note for an arm such as `| [], _ | _, [] =>`, whose `|` was meant to
+/// separate `rows`, each a pattern for every column of the `match`.
+fn rows_note(rows: &[String]) -> String {
+    let arms: Vec<String> = rows.iter().map(|row| format!("`| {row} => …`")).collect();
+    format!(
+        "a `|` inside an arm is between patterns for one value, so this isn't read as {} cases: \
+         write an arm for each with the same body, {}",
+        rows.len(),
+        arms.join(", "),
+    )
+}
+
+/// [`rows_note`] for an arm of a definition, whose `patterns` were read as they
+/// are written; `None` if its `|`s don't make rows of `columns` patterns.
+#[cold]
+pub fn or_rows_note(patterns: &[crate::ast::Pattern], columns: usize) -> Option<String> {
+    use crate::ast::Pattern;
+    let mut rows: Vec<Vec<String>> = vec![Vec::new()];
+    for pattern in patterns {
+        let alternatives = match pattern {
+            Pattern::Or(alternatives, _) => alternatives.as_slice(),
+            one => std::slice::from_ref(one),
+        };
+        for (i, one) in alternatives.iter().enumerate() {
+            if i > 0 {
+                rows.push(Vec::new());
+            }
+            rows.last_mut().expect("one at least").push(one.shown());
+        }
+    }
+    let rows_of_columns = rows.len() > 1 && rows.iter().all(|row| row.len() == columns);
+    let rows: Vec<String> = rows.iter().map(|row| row.join(", ")).collect();
+    rows_of_columns.then(|| rows_note(&rows))
+}
+
 const NO_PARTNER: u32 = u32::MAX;
 
 /// The message for a computation type written where an expression is read,
