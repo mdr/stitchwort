@@ -8823,6 +8823,31 @@ pub(crate) fn calls_itself(e: &Elaborator, f: DefId) -> bool {
     induct::calls_itself(&e.ev(), f)
 }
 
+/// Why `f` has no `f.induct`, if it is one of several definitions that call
+/// each other (D2181): a group is one component of the kernel's, with each
+/// one's own helpers. `None` if it isn't, or has one.
+fn in_a_group(e: &Elaborator, f: DefId) -> Option<String> {
+    let def = e.kernel.def(f);
+    let group = def.group().as_ref()?;
+    let own = format!("{}.", def.path());
+    let other = (group.iter().map(|id| e.kernel.def(*id)))
+        .find(|other| {
+            other.path() != def.path()
+                && !other.path().starts_with(&own)
+                && !other.path().contains('%')
+                && !def.path().starts_with(&format!("{}.", other.path()))
+        })?
+        .name();
+    let made = e.scope.get(&format!("{}.induct", def.path())).is_some();
+    (!made).then(|| {
+        format!(
+            "`{}` and `{other}` call each other, and `induct` is only made for a definition \
+             that calls itself alone",
+            def.name()
+        )
+    })
+}
+
 /// `E-NO-EQUATION` if `name` is an equation the source implies that wasn't
 /// generated, with the reason (D2176, D2185).
 pub(crate) fn no_equation(e: &Elaborator, name: &ast::Name) -> Option<Diagnostic> {
@@ -8849,10 +8874,11 @@ pub(crate) fn no_equation(e: &Elaborator, name: &ast::Name) -> Option<Diagnostic
     };
     let why = match lazy {
         Some(why) => why,
-        None => (e.equation_skips_of(*f).rev())
-            .find(|(_, s, _)| s == suffix)?
-            .2
-            .clone(),
+        None => match (e.equation_skips_of(*f).rev()).find(|(_, s, _)| s == suffix) {
+            Some((_, _, why)) => why.clone(),
+            None if induct => in_a_group(e, *f)?,
+            None => return None,
+        },
     };
     Some(
         Diagnostic::error(

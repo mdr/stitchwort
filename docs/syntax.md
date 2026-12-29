@@ -2141,7 +2141,7 @@ ignores the motive's last argument.
   with a nested pattern on an indexed type, or a catch-all whose earlier alternative
   differs from it only inside a field of a type parameter's type, at a type
   with variables (`Some None`, then `_`, on `Option (Option a)`); a mutual
-  group. A lifted `match`'s
+  group (`examples/reject/function-induct-group.sw`). A lifted `match`'s
   catch-all alternative gets its case, taking the facts that the earlier
   alternatives didn't match (`compare x k ≠ Less`), as its equation does
   (`examples/accept/function-induct-catchall.sw`); so do number literals (`0`,
