@@ -3887,6 +3887,22 @@ fn ability_label(cx: &mut Ctx, expr: &Expr) -> Result<Label> {
         if found.is_none() {
             d = d.with_unknown_name(&name.text);
         }
+        if let Some((Global::Data(interface), _)) = found
+            && cx.e.is_interface(interface)
+        {
+            let given: Option<String> = (args.iter())
+                .map(|arg| match arg {
+                    Expr::Var(arg) => Some(format!(" {}", arg.text)),
+                    _ => None,
+                })
+                .collect();
+            return Err(d.with_note(format!(
+                "`{0}` is an interface: a function asks for it with a parameter, `[auto {1}: {0}{2}]`",
+                name.text,
+                crate::interfaces::dictionary_name(&name.text),
+                given.as_deref().unwrap_or(" …"),
+            )));
+        }
         if found.is_none()
             && let Some(d) = cx.e.lost_to_a_syntax_error(&name.text, &d)
         {
@@ -3913,6 +3929,10 @@ fn ability_label(cx: &mut Ctx, expr: &Expr) -> Result<Label> {
             }
         } else if found.is_none() && crate::scope::reserved_near(&name.text) == Some("Partial") {
             d = d.with_note("did you mean `Partial`?");
+        } else if found.is_none()
+            && let Some(note) = cx.e.comparing_interface(&name.text)
+        {
+            d = d.with_note(note);
         }
         return Err(d);
     };

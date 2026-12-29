@@ -1,0 +1,40 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `Eq`
+   ╭─[ reject/comparing-interface.sw:7:27 ]
+   │
+ 7 │ def asParameter [auto eq: Eq a] (x y: a): Bool := x == y
+   │                           ─┬  
+   │                            ╰── not in scope
+   │ 
+   │ Note: the interface of the types whose values `==` compares is `DecEq`, and a function asks for it with a parameter, `[auto decEq: DecEq a]`; an equation is written `x = y`
+───╯
+[E-UNKNOWN-NAME] Error: unknown name `Eq`
+   ╭─[ reject/comparing-interface.sw:9:25 ]
+   │
+ 9 │ instance Colour.instEq: Eq Colour := { decide = _ => _ => True }
+   │                         ─┬  
+   │                          ╰── not in scope
+   │ 
+   │ Note: the interface of the types whose values `==` compares is `DecEq`, and a function asks for it with a parameter, `[auto decEq: DecEq a]`; an equation is written `x = y`
+───╯
+[E-ABILITY] Error: `Eq` isn't an ability
+    ╭─[ reject/comparing-interface.sw:11:25 ]
+    │
+ 11 │ def asAbility (x y: a): {Eq a} Bool := x == y
+    │                         ─────┬─────  
+    │                              ╰─────── rows list abilities, declared with `ability`
+    │ 
+    │ Note: the interface of the types whose values `==` compares is `DecEq`, and a function asks for it with a parameter, `[auto decEq: DecEq a]`; an equation is written `x = y`
+────╯
+[E-ABILITY] Error: `DecEq` isn't an ability
+    ╭─[ reject/comparing-interface.sw:13:34 ]
+    │
+ 13 │ def interfaceAsAbility (x y: a): {DecEq a} Bool := x == y
+    │                                  ───────┬──────  
+    │                                         ╰──────── rows list abilities, declared with `ability`
+    │ 
+    │ Note: `DecEq` is an interface: a function asks for it with a parameter, `[auto decEq: DecEq a]`
+────╯
