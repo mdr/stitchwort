@@ -3111,6 +3111,9 @@ impl Elaborator {
         else {
             unreachable!()
         };
+        if ability.text == scope::STD && !self.unit.loading_prelude {
+            return Err(derive::named_std("an ability", ability.span));
+        }
         let ability_key = self.check_new_name(ability)?;
         let n = |text: String| ast::Name { text, span: *span };
         let var = |text: &str| Expr::Var(n(text.to_string()));
