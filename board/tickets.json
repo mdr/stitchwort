@@ -1,5 +1,5 @@
 {
-  "next": 9076,
+  "next": 9078,
   "tickets": [
     {
       "id": 47,
@@ -96542,7 +96542,7 @@
     {
       "id": 9025,
       "title": "Search and the language server may check a slow library file twice: their workers stop waiting for another's file after 60 s",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96552,13 +96552,15 @@
       "epic": "dev-loop-speed",
       "body": "Seen in one run by SW-9013's lane, 28 Dec, not traced.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "30930a4be2"
+      ]
     },
     {
       "id": 9026,
       "title": "Tests that load only the library files they use check those from source even when the 64 MiB test cache is full",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96568,8 +96570,10 @@
       "epic": "test-infra",
       "body": "Found by SW-9013, 28 Dec.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "9b03290799"
+      ]
     },
     {
       "id": 9027,
@@ -97043,7 +97047,7 @@
     {
       "id": 9053,
       "title": "The lint_fix:: tests set STITCHWORT_LIBRARY_CACHE=0, so each checks the library from nothing, 10 to 13 minutes on Overmind: let them share the filled one",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97051,10 +97055,12 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "Found by Overmind, 29 Dec 2026, checking batch 115.",
+      "body": "Found by Overmind, 29 Dec 2026, checking batch 115.\n\nOn batch-118; the product change (check_cache.rs) read. lint_fix tests: 7 to 13 s each over a full cache, were 10 to 13 min. Model result (SW-9053, 9069, 9026, 9025, 9061, 9062; on Overmind): Opus, worked, 72 min (est. 80).",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "5359accba5"
+      ]
     },
     {
       "id": 9054,
@@ -97177,7 +97183,7 @@
     {
       "id": 9061,
       "title": "tools/fmt: SpellProofs.sw has its own allAppendBool, which repeats List.allAppendBool",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97188,12 +97194,14 @@
       "body": "Left by SW-9050, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "32c2c11ac9"
+      ]
     },
     {
       "id": 9062,
       "title": "docs/proposals/decidable-record.md's header still calls D3483 to D3485 open, though SW-2746 built them",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97204,7 +97212,9 @@
       "body": "Read by SW-9051's lane, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "1654c6aab4"
+      ]
     },
     {
       "id": 9063,
@@ -97217,7 +97227,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Shown by SW-5178's lane, 29 Dec 2026. Both formatters must agree.",
+      "body": "Shown by SW-5178's lane, 29 Dec 2026. Both formatters must agree.\n\n29 Dec: both formatters put the call's head inside the filled arguments (fill_call in printer/rules.rs, appFrom in Rules.sw); appDocs is used in 13 proof files of tools/fmt.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
@@ -97311,7 +97321,7 @@
     {
       "id": 9069,
       "title": "Driver tests leave their temporary caches behind: statements_first_a_false_promise_never_reaches... left about 100 folders of 115 MB, 12 GB a run",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97322,12 +97332,14 @@
       "body": "Found by Overmind, 29 Dec 2026: its disk was down to 1.4 GB. crates/driver/tests/projects/parallel.rs (library_cache, temp_dir) and check_cache.rs's temp_dir: a folder should go when its test ends, also when it fails.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "dab1af31e1"
+      ]
     },
     {
       "id": 9070,
       "title": "Whereabouts.Hints gets no cache entry: apps/whereabouts checks 4 components again at every check",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97335,7 +97347,7 @@
         "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "Found by Overmind, 29 Dec 2026, the same with builds since 27 Dec. About 0.2 s here, but a namespace without an entry goes unnoticed: find why it isn't kept, and have something say so.",
+      "body": "Found by Overmind, 29 Dec 2026, the same with builds since 27 Dec. About 0.2 s here, but a namespace without an entry goes unnoticed: find why it isn't kept, and have something say so.\n\nClosed 29 Dec 2026, a rule on purpose: a namespace with an export def gets no entry (encode in crates/elab/src/cache/mod.rs, docs check-cache.md), since the check that exports can cross to JavaScript runs after the entry would be written. 0.2 s a check. From reading, not from a test.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
@@ -97416,6 +97428,38 @@
       ],
       "epic": "diagnostics",
       "body": "Left by SW-5483, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9076,
+      "title": "check_cache::a_copy_helper_made_by_another_namespace_replays fails since about SW-9003: definition 4508 is Bee.pushInto.%copy0_1c0 where Aye.keep is expected",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "Found by Overmind, 29 Dec 2026, on 2edaca53cd and so in main. Five tests like it were corrected in 0c9eb79922. Show the cause before correcting the test: a replay that makes definitions in another order would be a fault of the cache.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9077,
+      "title": "Driver tests in include.rs, test_cache_key.rs, trial.rs and project.rs make temporary folders by hand, and a failing one leaves them: use TempFolder",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Left by SW-9069, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
