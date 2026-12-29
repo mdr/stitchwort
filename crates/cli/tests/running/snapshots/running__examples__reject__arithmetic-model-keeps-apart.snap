@@ -1,0 +1,30 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `c ≤ d`
+   ╭─[ reject/arithmetic-model-keeps-apart.sw:5:97 ]
+   │
+ 5 │ theorem apart ∀ (a b c d: Nat) (e f: Int) (h: a ≠ b) (k: b ≠ 0) (l: e ≠ f) (m: f ≠ 0): c ≤ d := arithmetic
+   │                                                                                                 ─────┬────  
+   │                                                                                                      ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+   │ 
+   │ Note 1: this statement is false; a counterexample:
+   │           a = 0
+   │           b = 1
+   │           c = 1
+   │           d = 0
+   │           e = 0
+   │           f = 1
+   │         `a ≠ b` holds
+   │         `b ≠ 0` holds
+   │         `e ≠ f` holds
+   │         `f ≠ 0` holds
+   │         `c ≤ d` is false
+   │ 
+   │ Note 2: facts: `a ≠ b` (h), `b ≠ 0` (k), `e ≠ f` (l), `f ≠ 0` (m)
+   │ 
+   │ Note 3: atoms: `c`, `d`, `a`, `b`, `e`, `f`
+   │ 
+   │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): c = 1, d = 0, a = 0, b = 1, e = 0, f = 1
+───╯
