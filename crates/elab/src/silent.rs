@@ -229,6 +229,8 @@ fn rewording(cx: &Ctx, expr: &Expr) -> Rewording {
     };
     let expr = unbracketed(expr);
     match crate::logic::classify(cx, expr) {
+        // Each side of a named condition stands on its own, however written.
+        _ if cx.named_condition => Rewording::None,
         Some(Logic::Not(inner, _)) if negated(inner) => Rewording::Opposite,
         None if matches!(expr, Expr::Binary(BinOp::EqEq, ..)) => Rewording::Equation,
         _ => Rewording::None,

@@ -21,20 +21,20 @@ expression: output
    │ Note: the interface of the types whose values `==` compares is `DecEq`, and a function asks for it with a parameter, `[auto decEq: DecEq a]`; an equation is written `x = y`
 ───╯
 [E-ABILITY] Error: `Eq` isn't an ability
-    ╭─[ reject/comparing-interface.sw:11:25 ]
+    ╭─[ reject/comparing-interface.sw:11:26 ]
     │
  11 │ def asAbility (x y: a): {Eq a} Bool := x == y
-    │                         ─────┬─────  
-    │                              ╰─────── rows list abilities, declared with `ability`
+    │                          ─┬  
+    │                           ╰── rows list abilities, declared with `ability`
     │ 
     │ Note: the interface of the types whose values `==` compares is `DecEq`, and a function asks for it with a parameter, `[auto decEq: DecEq a]`; an equation is written `x = y`
 ────╯
 [E-ABILITY] Error: `DecEq` isn't an ability
-    ╭─[ reject/comparing-interface.sw:13:34 ]
+    ╭─[ reject/comparing-interface.sw:13:35 ]
     │
  13 │ def interfaceAsAbility (x y: a): {DecEq a} Bool := x == y
-    │                                  ───────┬──────  
-    │                                         ╰──────── rows list abilities, declared with `ability`
+    │                                   ──┬──  
+    │                                     ╰──── rows list abilities, declared with `ability`
     │ 
     │ Note: `DecEq` is an interface: a function asks for it with a parameter, `[auto decEq: DecEq a]`
 ────╯

@@ -60,6 +60,12 @@ fn parts(expr: &Expr) -> (&[Scrutinee], &[Alt], stitchwort_syntax::Span, MatchKi
     (scrutinees, alts, *span, *kind)
 }
 
+/// The variables of `term`, by level, but not those an unknown in it is only
+/// applied to because they are in scope.
+pub(crate) fn known_levels(term: &Term, level: usize) -> Vec<usize> {
+    near::known_levels(term, level)
+}
+
 /// A `match` where no type is expected: its type is a new unknown, which the
 /// first alternative usually determines.
 pub(crate) fn infer_match(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
@@ -67,9 +73,16 @@ pub(crate) fn infer_match(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
     let goal = cx.eval(&unknown_type(cx, expr))?;
     crate::effects::note_unjudged_type(cx, expr, &goal)?;
     let whole = crate::row_joins::Whole::Other;
-    crate::row_joins::check_joining(cx, expr.span(), whole, goal, |cx, goal| {
-        check_match(cx, expr, goal)
-    })
+    crate::both_branches::match_told(
+        cx,
+        (expr, None, false),
+        |cx| {
+            crate::row_joins::check_joining(cx, expr.span(), whole, goal, |cx, goal| {
+                check_match(cx, expr, goal)
+            })
+        },
+        &mut |cx, other| crate::check::infer(cx, other).map(|(term, _)| term),
+    )
 }
 
 /// A new unknown for the type of a `match` where none is expected. It can't
@@ -596,12 +609,26 @@ fn note_match_step(cx: &Ctx, alts: &[Alt], span: stitchwort_syntax::Span, goal: 
 /// then compares `_j False` with what it proves, which no unknown applied
 /// to a constructor solves, folded or not, and the argument is checked again
 /// once the unknown is known.
+///
+/// With the errors of the arms beside it where what is matched is wrong
+/// ([`crate::both_branches::match_told`]).
 pub(crate) fn check_match_named(
     cx: &mut Ctx,
     expr: &Expr,
     expected: &Value,
     named: &Value,
 ) -> Result<Term> {
+    crate::both_branches::match_told(
+        cx,
+        (expr, Some(named), false),
+        |cx| check_named(cx, expr, expected, named),
+        &mut |cx, other| crate::check::check(cx, other, named),
+    )
+}
+
+/// [`check_match_named`], but for what a wrong value hides.
+#[inline(never)]
+fn check_named(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Value) -> Result<Term> {
     let _scope = stitchwort_core::open_counts::scope("match");
     if !crate::goals::is_prop_call(&cx.g(), named) {
         return check_match(cx, expr, expected);

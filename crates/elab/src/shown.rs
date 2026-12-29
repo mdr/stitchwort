@@ -721,7 +721,7 @@ fn walk(
         let mut found = Found::ended(
             format!("{path}[{n}]"),
             format!(
-                "{ended}, {side} has {} (left has {}, right has {})",
+                "{ended}, {side} goes on with {} (left has {}, right has {})",
                 short(&print(g, scope, extra)),
                 count("element", a.len()),
                 count("element", b.len()),
@@ -756,7 +756,7 @@ fn walk(
             Found::ended(
                 format!("{path}[{n}]"),
                 format!(
-                    "{ended}, {side} has {} (left has {}, right has {})",
+                    "{ended}, {side} goes on with {} (left has {}, right has {})",
                     hex(extra),
                     count("byte", a.len()),
                     count("byte", b.len()),
@@ -806,7 +806,7 @@ fn text_difference(path: &str, a: &[char], b: &[char]) -> Option<Found> {
             Found::ended(
                 format!("{path}[{n}]"),
                 format!(
-                    "{ended}, {side} has {} (left has {}, right has {})",
+                    "{ended}, {side} goes on with {} (left has {}, right has {})",
                     c(extra),
                     count("character", a.len()),
                     count("character", b.len()),

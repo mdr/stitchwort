@@ -16,7 +16,7 @@ expression: shown
   ✗ in a list           ran  (`==` is False)
       left:  [Set.fromList [1, 2]]
       right: []
-      first difference at [0]: right ends, left has Set.fromList [1, 2] (left has 1 element, right has 0 elements)
+      first difference at [0]: right ends, left goes on with Set.fromList [1, 2] (left has 1 element, right has 0 elements)
   ✗ in a map            ran  (`==` is False)
       left:  Map.fromList [(1, Set.fromList [1, 2])]
       right: Map.fromList []

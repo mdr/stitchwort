@@ -65,8 +65,19 @@
 //!   run with the abilities it has. It may have been taken for a plain value
 //!   only as the line failed.
 //!
-//! The lines below a `let` that takes a value apart aren't checked, nor the arms
-//! of a `match` on a wrong value: nothing says what their names are.
+//! **A wrong value that is taken apart** (SW-8949, SW-8950), by a `let` with a
+//! pattern or a `match`, hides the lines below and the arms
+//! ([`behind_match`]). Where a type is written for the value, `(value: T)`,
+//! the whole `match` is checked on an unknown of that type. Else each arm is
+//! checked by itself, and its names have no type, but for those of a tuple
+//! written out, `let (a, b) := (x, y)`, whose part is right. What the function
+//! that a wrong value calls gives isn't taken for its type: a guard or an arm
+//! may be right for what was meant. Not told is
+//! what isn't told below a wrong line, and all but certain errors where the
+//! right value might have said more of a type that an arm is checked with
+//! ([`refined_by`]). In a proof that is so of all, so the look is taken only
+//! where the code behind has a name that nothing binds. A guard is checked only in the first way, as are the
+//! patterns.
 //!
 //! **What it costs** a declaration that fails so: at most the steps it took to
 //! fail, or [`LEAST`] if that is more. Nothing elsewhere.
@@ -81,14 +92,15 @@ use std::cell::{Cell, RefCell};
 
 use stitchwort_core::globals::KernelMark;
 use stitchwort_core::registry::Builtin;
-use stitchwort_core::value::Head;
+use stitchwort_core::value::{Head, force};
 use stitchwort_core::{DataId, Sort, Term, Value};
-use stitchwort_syntax::ast::{Expr, Name as AstName};
+use stitchwort_syntax::ast::{Alt, Expr, MatchKind, Name as AstName, Pattern, Scrutinee};
 use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::Elaborator;
 use crate::cases_followed::BodyBefore;
 use crate::check::{Ctx, IfBranch, Result};
+use crate::module::Ref;
 use crate::undo::{self, Snapshot};
 use crate::{effects, lift, retries};
 
@@ -542,17 +554,313 @@ pub(crate) fn behind_line(
         let checked = check(cx);
         let hangs = cx.metas().unwatch_solved(watched);
         cx.reset(mark);
-        only(cx, noted, checked, |e| {
-            if proof || hangs || e.cases_failure().is_some() {
-                return e.is_certain();
-            }
-            !e.told_if_run()
-                && !crate::check::wants_test_fact(e)
-                && (uses.is_empty() || !not_known(e))
-                && (typed || !e.primary_span().is_some_and(|at| of_a_use(&uses, at)))
-                && (line.performs || e.kind != Kind::Ability)
-        })
+        let behind = Behind {
+            only_certain: proof || hangs,
+            uses,
+            typed,
+            performs: line.performs,
+        };
+        only(cx, noted, checked, |e| behind.told(e))
     })
+}
+
+/// What code behind a mistake is checked with, which decides what of its
+/// errors is told.
+struct Behind {
+    /// Whether another error may be there only for what the wrong code should
+    /// have been.
+    only_certain: bool,
+    /// Where the names are used that the wrong code gives a value.
+    uses: Vec<Span>,
+    /// Whether the types of all those are known.
+    typed: bool,
+    /// [`Line::performs`].
+    performs: bool,
+}
+
+impl Behind {
+    fn told(&self, e: &Diagnostic) -> bool {
+        if self.only_certain || e.cases_failure().is_some() {
+            return e.is_certain();
+        }
+        !e.told_if_run()
+            && !crate::check::wants_test_fact(e)
+            && (self.uses.is_empty() || !not_known(e))
+            && (self.typed || !e.primary_span().is_some_and(|at| of_a_use(&self.uses, at)))
+            && (self.performs || e.kind != Kind::Ability)
+    }
+}
+
+/// What stands in for the value of a `match` that failed, where its type is
+/// known. Not a name of the reader's, as [`TESTED`].
+const MATCHED: &str = "%matched";
+
+/// `check`, the check of `expr`, a `match` or a `let` with a pattern, whose
+/// type is `goal`; with the errors of the code behind what it takes apart, if
+/// that is what fails ([the module](self)). `again` checks another expression
+/// in its place, and `performs` is [`Line::performs`].
+#[inline]
+pub(crate) fn match_told<T>(
+    cx: &mut Ctx,
+    (expr, goal, performs): (&Expr, Option<&Value>, bool),
+    check: impl FnOnce(&mut Ctx) -> Result<T>,
+    again: &mut dyn FnMut(&mut Ctx, &Expr) -> Result<Term>,
+) -> Result<T> {
+    let before = before_line(cx, goal);
+    check(cx).map_err(|e| behind_match(cx, e, before, (expr, goal, performs), again))
+}
+
+#[cold]
+#[inline(never)]
+fn behind_match(
+    cx: &mut Ctx,
+    e: Diagnostic,
+    before: Option<Before>,
+    (expr, goal, performs): (&Expr, Option<&Value>, bool),
+    again: &mut dyn FnMut(&mut Ctx, &Expr) -> Result<Term>,
+) -> Diagnostic {
+    let Expr::Match {
+        scrutinees,
+        alts,
+        span,
+        kind,
+    } = expr
+    else {
+        return e;
+    };
+    // The others take a variable of the compiler's apart.
+    if !matches!(kind, MatchKind::Match | MatchKind::Let | MatchKind::LetElse) {
+        return e;
+    }
+    let made_up = |s: &Scrutinee| matches!(&s.expr, Expr::Var(name) if name.text.starts_with('%'));
+    let failed: Vec<Span> = scrutinees.iter().map(|s| s.expr.span()).collect();
+    if scrutinees.iter().any(made_up) || !e.primary_span().is_some_and(|at| within(&failed, at)) {
+        return e;
+    }
+    if before.is_none() {
+        // Only a certain error is told in a proof, and to look for one costs
+        // what the proof took to fail.
+        let proof = |goal| crate::check::proof_expected(cx, goal).unwrap_or(true);
+        if goal.is_some_and(proof) && !alts.iter().any(|alt| uses_unknown_name(cx, alt)) {
+            return e;
+        }
+        let arms = alts.iter().filter_map(|alt| match kind {
+            MatchKind::Match => Some(alt.span),
+            // The value is inside a `let`'s.
+            _ => alt.body.as_ref().map(Expr::span),
+        });
+        note(cx, &e, failed, arms.collect());
+        return e;
+    }
+    let wrong = e.primary_span();
+    with_other(cx, e, before, &mut |cx| {
+        let proof = goal.is_some_and(|goal| crate::check::proof_expected(cx, goal).unwrap_or(true));
+        let mut behind = Behind {
+            only_certain: proof || refined_by(cx, goal, alts)?,
+            uses: Vec::new(),
+            typed: true,
+            performs,
+        };
+        if let [scrutinee] = &scrutinees[..]
+            && let Some(ty) = written_type(&scrutinee.expr)
+            && let Some(known) = type_of_failed(cx, Some(ty), None)?
+        {
+            let name = AstName {
+                text: MATCHED.to_string(),
+                span: scrutinee.expr.span(),
+            };
+            let on_any = Expr::Match {
+                scrutinees: vec![Scrutinee {
+                    name: scrutinee.name.clone(),
+                    expr: Expr::Var(name),
+                }],
+                alts: alts.clone(),
+                span: *span,
+                kind: *kind,
+            };
+            behind.uses.push(scrutinee.expr.span());
+            let names = vec![(MATCHED.to_string(), Some(known))];
+            return checked_behind(cx, names, behind, &mut |cx| again(cx, &on_any));
+        }
+        let mut found = Vec::new();
+        for alt in alts {
+            let Some(body) = &alt.body else {
+                continue;
+            };
+            let mut names = Vec::new();
+            for (scrutinee, pattern) in scrutinees.iter().zip(&alt.patterns) {
+                names_in(cx, pattern, &scrutinee.expr, wrong, &mut names)?;
+                names.extend((scrutinee.name.iter()).map(|h| (h.text.clone(), None)));
+            }
+            let behind = Behind {
+                uses: (names.iter()).flat_map(|(x, _)| uses(body, x)).collect(),
+                typed: names.iter().all(|(_, known)| known.is_some()),
+                ..behind
+            };
+            // What one arm says of a type around the `match` may be wrong for
+            // the next.
+            let before = Snapshot::take(cx);
+            match checked_behind(cx, names, behind, &mut |cx| again(cx, body)) {
+                Ok(_) => before.restore(cx),
+                Err(e) if undo::stops_arms(&e) => return Err(e),
+                Err(e) => found.push(before.restore_with(cx, e)),
+            }
+        }
+        match undo::first_failed(found) {
+            Some((first, others)) => {
+                cx.e.attempt.branch_errors.borrow_mut().extend(others);
+                Err(first)
+            }
+            None => Ok(Term::Var(0)),
+        }
+    })
+}
+
+/// Whether the body of `alt` has a name that nothing binds or declares.
+fn uses_unknown_name(cx: &Ctx, alt: &Alt) -> bool {
+    alt.body.as_ref().is_some_and(|body| {
+        crate::module::free_names_of(body)
+            .iter()
+            .any(|used| matches!(used, Ref::Name(name) if cx.e.is_unknown(name)))
+    })
+}
+
+/// `check`, of code behind a mistake, with `names` in scope, each with its
+/// type if that is known, and only those of its errors that `behind` tells.
+fn checked_behind(
+    cx: &mut Ctx,
+    names: Vec<(String, Option<Typed>)>,
+    mut behind: Behind,
+    check: &mut dyn FnMut(&mut Ctx) -> Result<Term>,
+) -> Result<Term> {
+    let noted = cx.e.attempt.branch_errors.borrow().len();
+    let mark = cx.mark();
+    let no = crate::check::builtin_ctor(cx, Builtin::False)?;
+    bind_false_fact(cx, no)?;
+    let mut unknowns = Vec::new();
+    for (name, known) in names {
+        unknowns.extend(bind_unknown(cx, &name, known, false)?);
+    }
+    let watched = cx.metas().watch(unknowns.into_iter());
+    let checked = check(cx);
+    behind.only_certain |= cx.metas().unwatch_solved(watched);
+    cx.reset(mark);
+    only(cx, noted, checked, |e| behind.told(e))
+}
+
+/// The type written for `value` in it, `(value: ty)`.
+fn written_type(mut value: &Expr) -> Option<&Expr> {
+    while let Expr::Bracketed(inner, _) = value {
+        value = inner;
+    }
+    match value {
+        Expr::Ann(_, ty, _) => Some(ty),
+        _ => None,
+    }
+}
+
+/// The names that `pattern` binds, with the type of each that is a part of the
+/// tuple that `value` is written as, if that part is right: not the one with
+/// the mistake, at `wrong`. What that one calls may be the mistake, so its type
+/// may be another.
+///
+/// Depth: one frame for each tuple inside another, as written.
+fn names_in(
+    cx: &mut Ctx,
+    pattern: &Pattern,
+    mut value: &Expr,
+    wrong: Option<Span>,
+    names: &mut Vec<(String, Option<Typed>)>,
+) -> Result<()> {
+    while let Expr::Bracketed(inner, _) = value {
+        value = inner;
+    }
+    match (pattern, value) {
+        (Pattern::Tuple(a, b, _), Expr::Tuple(x, y, _)) => {
+            names_in(cx, a, x, wrong, names)?;
+            names_in(cx, b, y, wrong, names)?;
+        }
+        (Pattern::Var(name), _) => {
+            let known = match wrong.is_some_and(|at| lift::within(value.span(), at)) {
+                true => None,
+                false => type_of_right(cx, value)?,
+            };
+            names.push((name.text.clone(), known));
+        }
+        _ => {
+            let mut bound = Vec::new();
+            crate::autobind::pattern_vars(pattern, &mut bound);
+            names.extend(bound.into_iter().map(|name| (name, None)));
+        }
+    }
+    Ok(())
+}
+
+/// The type that `value` says it has ([`type_of_failed`]), if it checks.
+fn type_of_right(cx: &mut Ctx, value: &Expr) -> Result<Option<Typed>> {
+    let before = Snapshot::take(cx);
+    let checked = crate::check::infer(cx, value);
+    before.restore(cx);
+    match checked {
+        Ok(_) => type_of_failed(cx, None, Some(value)),
+        Err(e) if undo::stops_arms(&e) && !e.is_certain() => Err(e),
+        Err(_) => Ok(None),
+    }
+}
+
+/// Whether what a `match` with these `alts` is on may say more of a type that
+/// its arms are checked with: of its own, `goal`, or a variable's. An arm that
+/// isn't right for the type as it stands may be right for that one. A
+/// `match` can say what a value in a type is, and what type a variable stands
+/// for only by a constructor of a type with indices.
+fn refined_by(cx: &Ctx, goal: Option<&Value>, alts: &[Alt]) -> Result<bool> {
+    let mut patterns: Vec<&Pattern> = alts.iter().flat_map(|alt| &alt.patterns).collect();
+    let mut says_types = false;
+    while let Some(pattern) = patterns.pop() {
+        if let Pattern::Ctor(name, ..) | Pattern::CtorFields { ctor: name, .. } = pattern {
+            says_types |= match cx.e.named(&name.text) {
+                Some((crate::Global::Ctor(d, _), _)) => !cx.g().data(*d).indices().is_empty(),
+                _ => true,
+            };
+        }
+        match pattern {
+            Pattern::Ctor(_, args, _) | Pattern::Or(args, _) => patterns.extend(args),
+            Pattern::Tuple(a, b, _) | Pattern::Cons(a, b, _) => patterns.extend([&**a, &**b]),
+            Pattern::Named(_, p, _) | Pattern::Prefix { rest: p, .. } => patterns.push(p),
+            Pattern::Record { fields, .. } | Pattern::CtorFields { fields, .. } => {
+                patterns.extend(fields.iter().map(|(_, p)| p));
+            }
+            Pattern::Var(_)
+            | Pattern::Wildcard(_)
+            | Pattern::Absurd(_)
+            | Pattern::Num(..)
+            | Pattern::NegNum(..)
+            | Pattern::Char(..)
+            | Pattern::Text(..)
+            | Pattern::TextRest(_)
+            | Pattern::Nil(_) => {}
+        }
+    }
+    let level = cx.level();
+    for ty in goal.into_iter().chain(cx.types.iter()) {
+        let term = cx.quote_folded(ty)?;
+        for of in crate::matching::known_levels(&term, level) {
+            if says_types || !is_type(cx, &cx.types[of])? {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
+/// Whether something of type `ty` is a type, or a function that gives one.
+fn is_type(cx: &Ctx, ty: &Value) -> Result<bool> {
+    let g = cx.g();
+    let mut ty = force(&g, ty.clone())?;
+    while let Value::Pi(_, _, _, codomain, _) = &ty {
+        ty = force(&g, codomain.apply(&g, Value::dummy_var())?)?;
+    }
+    Ok(matches!(ty, Value::Sort(_)))
 }
 
 /// Whether `at` is at one of the `uses` of a name, or around one.
@@ -561,19 +869,28 @@ fn of_a_use(uses: &[Span], at: Span) -> bool {
         .any(|&of| lift::within(at, of) || lift::within(of, at))
 }
 
+/// A type, and how it is written.
+type Typed = (Value, Term);
+
 /// Puts `name` in scope for the lines below a `let` that failed, its value an
-/// unknown, whose number it gives, and whether its type is known. Its type is what is written, `ann`, or what
-/// `value` says by itself; else a variable of its own, and then the name can't
-/// be used ([`known_name`]). Not an unknown: a `match` with one in its context
-/// waits for it.
+/// unknown, whose number it gives, and whether its type is known.
 fn bind_failed(
     cx: &mut Ctx,
     name: &AstName,
     ann: Option<&Expr>,
     value: Option<&Expr>,
 ) -> Result<(Option<usize>, bool)> {
+    let known = type_of_failed(cx, ann, value)?;
+    let typed = known.is_some();
+    let unknown = bind_unknown(cx, &name.text, known, ann.is_some())?;
+    Ok((unknown, typed))
+}
+
+/// The type of what `value` was to give: what is written for it, `ann`, or
+/// what `value` says by itself.
+fn type_of_failed(cx: &mut Ctx, ann: Option<&Expr>, value: Option<&Expr>) -> Result<Option<Typed>> {
     let before = Snapshot::take(cx);
-    let known = match (ann, value) {
+    Ok(match (ann, value) {
         (Some(ann), _) => match Elaborator::settled_annotation(cx, ann) {
             Ok(ty) => Some((cx.eval(&ty)?, ty)),
             Err(e) if undo::stops_arms(&e) => return Err(e),
@@ -587,8 +904,19 @@ fn bind_failed(
             None => None,
         },
         (None, None) => None,
-    };
-    let typed = known.is_some();
+    })
+}
+
+/// Puts `name` in scope, its value an unknown, whose number it gives. If its
+/// type isn't `known`, that is a variable of its own, and then the name can't
+/// be used ([`known_name`]). Not an unknown: a `match` with one in its context
+/// waits for it.
+fn bind_unknown(
+    cx: &mut Ctx,
+    name: &str,
+    known: Option<Typed>,
+    written: bool,
+) -> Result<Option<usize>> {
     let (ty, ty_term) = match known {
         Some(known) => known,
         None => {
@@ -601,13 +929,14 @@ fn bind_failed(
         Term::Meta(m) => Some(*m),
         _ => None,
     };
-    let shown = name.text.as_str().into();
-    let written = ann.map(|_| crate::dot::Written::With(ty_term.clone().into(), cx.env.clone()));
-    cx.define(Some(&name.text), shown, ty, ty_term, value)?;
+    let shown = name.into();
+    let written =
+        written.then(|| crate::dot::Written::With(ty_term.clone().into(), cx.env.clone()));
+    cx.define(Some(name), shown, ty, ty_term, value)?;
     if let Some(written) = written {
         cx.set_written(written);
     }
-    Ok((unknown, typed))
+    Ok(unknown)
 }
 
 /// Refuses a use of `name`, the variable at `level`, below a `let` that failed

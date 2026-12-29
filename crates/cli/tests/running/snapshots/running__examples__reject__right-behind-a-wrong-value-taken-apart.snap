@@ -1,0 +1,81 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/right-behind-a-wrong-value-taken-apart.sw:11:19 ]
+    │
+ 11 │   let (a, b) := n.nope
+    │                   ──┬─  
+    │                     ╰─── looked in `Nat`
+────╯
+[E-UNKNOWN-FIELD] Error: `List` has no field or function `nope`
+    ╭─[ reject/right-behind-a-wrong-value-taken-apart.sw:18:29 ]
+    │
+ 18 │   let (b, a, c) := (a, b, a.nope)
+    │                             ──┬─  
+    │                               ╰─── looked in `List`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/right-behind-a-wrong-value-taken-apart.sw:23:30 ]
+    │
+ 23 │   let (few, all) := (xs.take "a", xs)
+    │                              ─┬─  
+    │                               ╰─── expected `Nat`, but this has type `Text`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/right-behind-a-wrong-value-taken-apart.sw:28:58 ]
+    │
+ 28 │ def anotherFunction (xs: List Nat): Nat := match xs.take "a" with
+    │                                                          ─┬─  
+    │                                                           ╰─── expected `Nat`, but this has type `Text`
+────╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/right-behind-a-wrong-value-taken-apart.sw:33:19 ]
+    │
+ 33 │   let (a, b) := n.nope
+    │                   ──┬─  
+    │                     ╰─── looked in `Nat`
+────╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/right-behind-a-wrong-value-taken-apart.sw:41:41 ]
+    │
+ 41 │ def refined (n: Nat): Bits n := match n.nope with
+    │                                         ──┬─  
+    │                                           ╰─── looked in `Nat`
+────╯
+[E-UNKNOWN-FIELD] Error: `Typed` has no field or function `nope`
+    ╭─[ reject/right-behind-a-wrong-value-taken-apart.sw:50:48 ]
+    │
+ 50 │ def valueOf (typed: Typed a): a := match typed.nope with
+    │                                                ──┬─  
+    │                                                  ╰─── looked in `Typed`
+────╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/right-behind-a-wrong-value-taken-apart.sw:55:17 ]
+    │
+ 55 │   let item := n.nope
+    │                 ──┬─  
+    │                   ╰─── looked in `Nat`
+────╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/right-behind-a-wrong-value-taken-apart.sw:62:24 ]
+    │
+ 62 │   let shown := match n.nope with
+    │                        ──┬─  
+    │                          ╰─── looked in `Nat`
+────╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/right-behind-a-wrong-value-taken-apart.sw:68:32 ]
+    │
+ 68 │   let (a, b) := (Ask.ask (), n.nope)
+    │                                ──┬─  
+    │                                  ╰─── looked in `Nat`
+────╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/right-behind-a-wrong-value-taken-apart.sw:74:11 ]
+    │
+ 74 │   match n.nope with
+    │           ──┬─  
+    │             ╰─── looked in `Nat`
+────╯

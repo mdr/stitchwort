@@ -25,7 +25,7 @@ expression: output
    │       `x ++ y = y` is false at those values:
    │         left:  <1 byte: 00>
    │         right: "".utf8
-   │         first difference at [0]: right ends, left has 00 (left has 1 byte, right has 0 bytes)
+   │         first difference at [0]: right ends, left goes on with 00 (left has 1 byte, right has 0 bytes)
 ───╯
 [GOAL] Goal: in `nestedLeft`
     ╭─[ goals/bytes-append-goals.sw:11:71 ]

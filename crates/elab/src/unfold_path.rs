@@ -292,7 +292,7 @@ pub(crate) type Oracle<'o, 'e> = dyn Fn(&mut Ctx<'e>, &Term, usize) -> Result<bo
 
 /// The calls one walk may unfold, whether or not they turn out to be on the
 /// path: each costs an unfolding, a read-back and a walk of it.
-const MAX_TRIES: usize = 64;
+pub(crate) const MAX_TRIES: usize = 64;
 
 /// How many calls [`opened_nearest`] opens one inside another, at most.
 const NEAREST: usize = 4;
@@ -313,7 +313,19 @@ pub(crate) fn opened<'e>(
     relevant: &[usize],
     oracle: &Oracle<'_, 'e>,
 ) -> Result<Option<Term>> {
-    Ok(opened_within(cx, target, keys, relevant, oracle, usize::MAX)?.0)
+    Ok(opened_or_stopped(cx, target, keys, relevant, oracle)?.0)
+}
+
+/// [`opened`], and whether it stopped at [`MAX_TRIES`] calls, so that there may
+/// be more to find.
+pub(crate) fn opened_or_stopped<'e>(
+    cx: &mut Ctx<'e>,
+    target: &Term,
+    keys: &[Key],
+    relevant: &[usize],
+    oracle: &Oracle<'_, 'e>,
+) -> Result<(Option<Term>, bool)> {
+    opened_within(cx, target, keys, relevant, oracle, usize::MAX)
 }
 
 /// [`opened`] with calls opened at most one inside another, then two, up to

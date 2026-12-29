@@ -612,6 +612,26 @@ fn is_false_eq_true(g: &Ev, goal: &Value) -> bool {
         && is_ctor(&rhs, true_ix)
 }
 
+/// Whether `goal` is a comparison of numbers or an equation between two, as
+/// `arithmetic` proves.
+fn compares_numbers(g: &Ev, goal: &Value) -> bool {
+    let reg = g.env.registry();
+    let Ok(Value::Eq(ty, lhs, _)) = force(g, goal.clone()) else {
+        return false;
+    };
+    let compared = [Builtin::Leq, Builtin::IntLeq, Builtin::IntLess];
+    let number = |d| {
+        [Builtin::Nat, Builtin::Int]
+            .iter()
+            .any(|&b| reg.is_data(b, d))
+    };
+    match (force(g, (*ty).clone()), force(g, (*lhs).clone())) {
+        (Ok(Value::Data(d, _)), _) if number(d) => true,
+        (_, Ok(Value::Neutral(Head::Def(id), _))) => compared.iter().any(|&b| reg.is_def(b, id)),
+        _ => false,
+    }
+}
+
 /// Whether `computed` is `written` with parts left out as `…` and nothing
 /// else changed: a `computes to` line would then say less than the line
 /// above it.
@@ -2563,10 +2583,13 @@ impl Elaborator {
         if let Some(a) = arm
             && !a.facts.is_empty()
         {
-            diagnostic = diagnostic.with_note(
-                "the `≠` lines are known from the arms above; `auto` and `byDecision` \
-                 prove them",
-            );
+            let mut note = "the `≠` lines are known from the arms above; `auto` and `byDecision` \
+                            prove them"
+                .to_string();
+            if compares_numbers(g, &p.expected) {
+                note.push_str(", and `arithmetic` uses those about numbers");
+            }
+            diagnostic = diagnostic.with_note(note);
         }
         diagnostic.detail_mut().goal = Some(GoalData {
             owner: p.owner.to_string(),

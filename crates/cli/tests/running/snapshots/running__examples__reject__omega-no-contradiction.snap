@@ -16,7 +16,7 @@ expression: output
    │         `xs = []` is false at those values:
    │           left:  [0]
    │           right: []
-   │           first difference at [0]: right ends, left has 0 (left has 1 element, right has 0 elements)
+   │           first difference at [0]: right ends, left goes on with 0 (left has 1 element, right has 0 elements)
    │ 
    │ Note 2: `arithmetic` proves `a <= b`, `a < b` and `a = b` between `Nat`s or `Int`s built from `+`, `-`, numbers, multiplication, division and remainder by a number, `Nat.toInt`, `Int.natAbs`, `Nat.max` and `Nat.min`, `Void`, and `Not`, `Or`, `&&`, `||`, `not` and `… = True`/`False` around comparisons
    │ 

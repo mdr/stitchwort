@@ -1,0 +1,43 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[W-MATCH-NOT-FOUND] Warning: this `match` didn't find its expression in the goal, so every arm has the goal unchanged
+    ╭─[ reject/match-near-many-calls.sw:16:9 ]
+    │
+ 16 │   match look (n * 2) (n * 9) with
+    │         ─────────┬─────────  
+    │                  ╰─────────── looked for `look (n * 2) (n * 9)`
+    │ 
+    │ Note 1: in the goal `many n + many (n * 7) + many (n * 9) + many (n * 11) = 7`
+    │ 
+    │ Note 2: only the expression's own term is found in what the goal computes to, not another equal to it: write the expression as the goal shows it (or `rewrite` the goal to the form you want, or bind it with a `let` before the `match`)
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/match-near-many-calls.sw:17:12 ]
+    │
+ 17 │     | 0 => byComputing
+    │            ─────┬─────  
+    │                 ╰─────── `many n + many (n * 7) + many (n * 9) + many (n * 11)` and `7` aren't equal
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           n = 0
+    │         `many n + many (n * 7) + many (n * 9) + many (n * 11) = 7` is false at those values:
+    │           left:  0
+    │           right: 7
+    │ 
+    │ Note 2: computing the left side gives `… + … + (… + …) + (… + … + (… + …)) + (… + … + (… + …) + (… + … + (… + …))) + (… + … + (… + …) + (… + … + (… + …)) + (… + … + (… + …) + (… + … + look … 0)))`
+    │ 
+    │ Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/match-near-many-calls.sw:18:12 ]
+    │
+ 18 │     | _ => byComputing
+    │            ─────┬─────  
+    │                 ╰─────── `many n + many (n * 7) + many (n * 9) + many (n * 11)` and `7` aren't equal
+    │ 
+    │ Note 1: computing the left side gives `… + … + (… + …) + (… + … + (… + …)) + (… + … + (… + …) + (… + … + (… + …))) + (… + … + (… + …) + (… + … + (… + …)) + (… + … + (… + …) + (… + … + look … 0)))`
+    │ 
+    │ Note 2: (see the note above: "`byComputing` proves `a =…")
+────╯

@@ -9851,6 +9851,13 @@ fn note_written_arm(
     alternatives: bool,
     later: &[Span],
 ) -> Result<()> {
+    // The false fact in scope behind a mistake makes every arm impossible, and
+    // the look at each has steps of its own, which the limit of the last check
+    // doesn't count (`both_branches`).
+    if cx.e.decl.both_branches.looking() {
+        families::note_arm_case(cx, span, alternatives, None, later);
+        return Ok(());
+    }
     let bound: Vec<usize> = aliases.iter().map(|&(_, level)| level).collect();
     let why = undo::for_a_hint(cx, |cx| {
         Ok(match impossible_reason(cx, &bound)? {

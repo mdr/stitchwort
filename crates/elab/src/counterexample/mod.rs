@@ -2146,10 +2146,17 @@ impl Elaborator {
                 }
             };
             let (left, right) = (listed(left, &left_term), listed(right, &right_term));
-            text.push_str(&format!("{at}:\n  left:  {left}\n  right: {right}"));
-            if let (Some(l), Some(r)) = (&left_term, &right_term)
-                && let Some(difference) = shown::first_difference_in(g, Some(self), l, r)
-            {
+            let difference = match (&left_term, &right_term) {
+                (Some(l), Some(r)) => shown::first_difference_in(g, Some(self), l, r),
+                _ => None,
+            };
+            text.push_str(&format!("{at}:"));
+            // Two sides cut off before they differ say nothing beside where
+            // they do.
+            if difference.is_none() || left != right || !left.ends_with('…') {
+                text.push_str(&format!("\n  left:  {left}\n  right: {right}"));
+            }
+            if let Some(difference) = difference {
                 text.push_str(&format!("\n  {difference}"));
             }
         }
