@@ -76279,16 +76279,16 @@
     {
       "id": 7893,
       "title": "match h: n = 5 with | True => f h: h is n == 5, not n = 5, so the note's advice (match h: … with) doesn't hold for equalities",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:medium"
       ],
-      "body": "From SW-7869. Also: matching n again under h: n ≤ 5 leaves m ≤ 4, so the bound can't be found; the same under if h:.",
+      "body": "From SW-7869. Also: matching n again under h: n ≤ 5 leaves m ≤ 4, so the bound can't be found; the same under if h:.\n\nIn lane/SW-9152 (proof gaps, calls that perform as arguments, goals as written), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -76312,16 +76312,16 @@
     {
       "id": 7895,
       "title": "Goals print a ≥ xs.length as xs.length ≤ a, and b > 5 as 6 ≤ b; and a ? for data under a plain Bool if doesn't list the test's fact",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
-      "body": "From SW-7875. Also: when a theorem's statement holds a ?, its body's goal isn't listed (the old compiler listed one).",
+      "body": "From SW-7875. Also: when a theorem's statement holds a ?, its body's goal isn't listed (the old compiler listed one).\n\nIn lane/SW-9152 (proof gaps, calls that perform as arguments, goals as written), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -76587,31 +76587,31 @@
     {
       "id": 7912,
       "title": "After rewrite ok, goals and errors print the branch's proof as a long record (ok = { holds = True, sound = e => e transported …): show …",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
-      "body": "From SW-7887's lane. Also there: E-REWRITE-MOTIVE for ok: a = b could suggest cases; std proofs with Decidable.elimEq (PartitionPoint, Iterate, Rat) could be shortened; cases on a whole record whose proof field is name ≠ \"\" is E-CASES where separate variables work.",
+      "body": "From SW-7887's lane. Also there: E-REWRITE-MOTIVE for ok: a = b could suggest cases; std proofs with Decidable.elimEq (PartitionPoint, Iterate, Rat) could be shortened; cases on a whole record whose proof field is name ≠ \"\" is E-CASES where separate variables work.\n\nIn lane/SW-9152 (proof gaps, calls that perform as arguments, goals as written), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
       "id": 7913,
       "title": "both f say n, with f a local helper that performs or is partial and has no written type, is refused where both say f n is accepted: the row is taken from the first argument",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
-      "body": "From SW-7883's lane; on main too for {Ask} helpers. Writing f's type works. Near docs/proposals/row-settling-order.md.",
+      "body": "From SW-7883's lane; on main too for {Ask} helpers. Writing f's type works. Near docs/proposals/row-settling-order.md.\n\nIn lane/SW-9152 (proof gaps, calls that perform as arguments, goals as written), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -80196,7 +80196,7 @@
     {
       "id": 8120,
       "title": "A computed call as an argument or operand, f ((if c then loud else quiet) x), is still a type mismatch",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -80204,15 +80204,15 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Left by SW-8056: run_first and run_argument decide before the call is elaborated. What would work: a retry at the failure point in comp_app_at.",
+      "body": "Left by SW-8056: run_first and run_argument decide before the call is elaborated. What would work: a retry at the failure point in comp_app_at.\n\nIn lane/SW-9152 (proof gaps, calls that perform as arguments, goals as written), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
       "id": 8121,
       "title": "In an {IO} function passOn c, c a named computation, is a type mismatch, and syntax.md says a computed call passes unrun where a computation is expected",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -80220,9 +80220,9 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Found by SW-8056 (d.sw).",
+      "body": "Found by SW-8056 (d.sw).\n\nIn lane/SW-9152 (proof gaps, calls that perform as arguments, goals as written), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -80990,7 +80990,7 @@
     {
       "id": 8165,
       "title": "[x => x, f] where f performs Fail is refused, though [f, x => x] checks",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -80998,9 +80998,9 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Batch 42 does the same. See SW-8124 (the first item sets a list's type). From SW-8115.",
+      "body": "Batch 42 does the same. See SW-8124 (the first item sets a list's type). From SW-8115.\n\nIn lane/SW-9152 (proof gaps, calls that perform as arguments, goals as written), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -98837,7 +98837,7 @@
     {
       "id": 9147,
       "title": "Small message findings of 29 Dec: let (A, B) := p still says unknown name B; 'looked in IO.%res' shows an internal name; W-MODULE-NAME says 'in this module' of an operation of IO; numbers.map Box with a parameterised type says only 'needs 1 argument(s)'; Counts.Pair's parameters by position uses the declared name (data_auto.rs); E-NAMESPACE-CYCLE for arithmetic in Nat/Arith.sw doesn't mention arithmetic; List.map ToolId numbers gets no note",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -98845,7 +98845,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Findings of lane/SW-7850.",
+      "body": "Findings of lane/SW-7850.\n\nIn lane/SW-9152 (proof gaps, calls that perform as arguments, goals as written), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
@@ -98885,7 +98885,7 @@
     {
       "id": 9150,
       "title": "A large hypothesis that nobody needs (f: x ≠ full 22) makes cases fail with E-CASES",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -98893,7 +98893,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "Found by SW-9141's lane, 29 Dec 2026.\n\nProgram: type Tree = | Leaf | Node (left: Tree) (right: Tree); def full: Nat -> Tree | 0 => Leaf | Succ n => (let t := full n; Node t t); def pick (x: Tree) (n: Nat): Nat := match x with | Leaf => 0 | Node a b => n; theorem a4 (x: Tree) (n: Nat) (f: x ≠ full 22): pick x n ≤ n := cases. Accepted with full 5, E-CASES at the second case with full 22. It is not E-CASES-BUDGET, so SW-7939's further check doesn't step in. (b && True) = b beside the same fact is accepted.",
+      "body": "Found by SW-9141's lane, 29 Dec 2026.\n\nProgram: type Tree = | Leaf | Node (left: Tree) (right: Tree); def full: Nat -> Tree | 0 => Leaf | Succ n => (let t := full n; Node t t); def pick (x: Tree) (n: Nat): Nat := match x with | Leaf => 0 | Node a b => n; theorem a4 (x: Tree) (n: Nat) (f: x ≠ full 22): pick x n ≤ n := cases. Accepted with full 5, E-CASES at the second case with full 22. It is not E-CASES-BUDGET, so SW-7939's further check doesn't step in. (b && True) = b beside the same fact is accepted.\n\nIn lane/SW-9152 (proof gaps, calls that perform as arguments, goals as written), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
@@ -98917,7 +98917,7 @@
     {
       "id": 9152,
       "title": "arithmetic doesn't prove a % b < b from b ≠ 0 where b is a variable",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -98925,7 +98925,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "Found by SW-7816's lane, 29 Dec 2026.",
+      "body": "Found by SW-7816's lane, 29 Dec 2026.\n\nIn lane/SW-9152 (proof gaps, calls that perform as arguments, goals as written), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
@@ -98949,7 +98949,7 @@
     {
       "id": 9154,
       "title": "Hidden facts show as (_) in E-ARITHMETIC's notes under a guard: say 'the guard's test'",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -98957,7 +98957,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-7816's lane, 29 Dec 2026.",
+      "body": "Found by SW-7816's lane, 29 Dec 2026.\n\nIn lane/SW-9152 (proof gaps, calls that perform as arguments, goals as written), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
