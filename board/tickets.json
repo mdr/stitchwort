@@ -1,5 +1,5 @@
 {
-  "next": 9151,
+  "next": 9155,
   "tickets": [
     {
       "id": 47,
@@ -74628,7 +74628,7 @@
     {
       "id": 7792,
       "title": "cases refuses a condition of two calls: if h: isSmall n && isOdd n",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -74638,7 +74638,9 @@
       "body": "Review of SW-7762, 23 Dec 2026.\n\nIn lane/SW-7816 (facts that conditions give and proofs don't get), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-23",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "ab3396457a"
+      ]
     },
     {
       "id": 7793,
@@ -74999,7 +75001,7 @@
     {
       "id": 7815,
       "title": "cases can't split through if h: a && b where both are calls: a decision's record has to be carried along two equations",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -75009,22 +75011,26 @@
       "body": "SW-7762's lane, its item 4: transported_inside only carries a record's proofs when the scrutinee is a decision's test.\n\nIn lane/SW-7816 (facts that conditions give and proofs don't get), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "ab3396457a"
+      ]
     },
     {
       "id": 7816,
       "title": "arithmetic in the else of an unnamed || sees none of the condition's facts, where auto does",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:medium"
       ],
-      "body": "SW-7762's lane.\n\nIn lane/SW-7816 (facts that conditions give and proofs don't get), started 29 Dec 2026, est. 100 min for the set.",
+      "body": "SW-7762's lane.\n\nIn lane/SW-7816 (facts that conditions give and proofs don't get), started 29 Dec 2026, est. 100 min for the set.\n\nModel result (the lane's nine tickets): Opus, worked, 59 min (est. 100). Three of the nine worked already. cases now proves cases-split-kernel-refuses.sw (SW-7868), moved to accept/cases-header-lookup.sw; no example pins 'holds a proof about the value as it is' any more.",
       "created": "2026-12-24",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "ef98d0e7cc"
+      ]
     },
     {
       "id": 7817,
@@ -75918,7 +75924,7 @@
     {
       "id": 7872,
       "title": "An unnamed match on b >= n || x == 3 isn't retried with its equation, though the same if is: xs.getLt b refused in the False arm",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -75928,7 +75934,9 @@
       "body": "From SW-7814: auto_wants_equation retries only when the goal mentions the matched expression itself.\n\nIn lane/SW-7816 (facts that conditions give and proofs don't get), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "6d3aae1dd9"
+      ]
     },
     {
       "id": 7873,
@@ -76134,7 +76142,7 @@
     {
       "id": 7885,
       "title": "arithmetic in the last arm of a match on number patterns isn't told what the earlier patterns excluded",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -76144,7 +76152,9 @@
       "body": "From SW-7807: match code with | 0 | … | 92 => … | _ => …; stringEscapedCode has a pattern of 93 nested Succs because of it.\n\nIn lane/SW-7816 (facts that conditions give and proofs don't get), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "5389de5d41"
+      ]
     },
     {
       "id": 7886,
@@ -76219,7 +76229,7 @@
     {
       "id": 7890,
       "title": "[auto ok: e = 9 ∨ e = 7] isn't found under a guard that gives e = 7",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -76229,7 +76239,9 @@
       "body": "From SW-7814's second review; both compilers refuse it.\n\nIn lane/SW-7816 (facts that conditions give and proofs don't get), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "1270d8278d"
+      ]
     },
     {
       "id": 7891,
@@ -77777,7 +77789,7 @@
     {
       "id": 7982,
       "title": "In a tuple argument, f … args loses the expected type of its second component where (f … args) hypothesis doesn't",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -77788,7 +77800,9 @@
       "body": "From SW-7968, on docs/guide/examples/notes.sw with the theorem stated as '… = 201 → … = \"POST\"': 'this is a function, but the expected type is _holds …'.\n\nIn lane/SW-7816 (facts that conditions give and proofs don't get), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "d5b3614b91"
+      ]
     },
     {
       "id": 7983,
@@ -80940,7 +80954,7 @@
     {
       "id": 8163,
       "title": "A lambda as a constructor's argument, Some (x => x + 1), is refused where its type comes later",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -80948,10 +80962,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "One call to lambda_of_unknown_type, once it is known which callers of ctor_app rely on the failure. From SW-8115.\n\nIn lane/SW-7816 (facts that conditions give and proofs don't get), started 29 Dec 2026, est. 100 min for the set.",
+      "body": "One call to lambda_of_unknown_type, once it is known which callers of ctor_app rely on the failure. From SW-8115.\n\nIn lane/SW-7816 (facts that conditions give and proofs don't get), started 29 Dec 2026, est. 100 min for the set.\n\nWorks already, pinned by examples/accept/lambda-unknown-type-inside.sw (found by SW-7816's lane, 29 Dec 2026).",
       "created": "2026-12-24",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "3b1f73af21"
+      ]
     },
     {
       "id": 8164,
@@ -81094,7 +81110,7 @@
     {
       "id": 8172,
       "title": "arithmetic doesn't connect x / 60000000 with x / 1000000 / 60, doesn't know Int.toNat, and needs the quotient given for (hour * 60 + minute) % 60 = minute",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -81105,7 +81121,9 @@
       "body": "Met in Instant/Laws.sw (SW-8144). Beside SW-8150 and SW-8161.\n\nIn lane/SW-7816 (facts that conditions give and proofs don't get), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "82bf5f7a21"
+      ]
     },
     {
       "id": 8173,
@@ -98876,6 +98894,70 @@
       ],
       "epic": "proof-automation",
       "body": "Found by SW-9141's lane, 29 Dec 2026.\n\nProgram: type Tree = | Leaf | Node (left: Tree) (right: Tree); def full: Nat -> Tree | 0 => Leaf | Succ n => (let t := full n; Node t t); def pick (x: Tree) (n: Nat): Nat := match x with | Leaf => 0 | Node a b => n; theorem a4 (x: Tree) (n: Nat) (f: x ≠ full 22): pick x n ≤ n := cases. Accepted with full 5, E-CASES at the second case with full 22. It is not E-CASES-BUDGET, so SW-7939's further check doesn't step in. (b && True) = b beside the same fact is accepted.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9151,
+      "title": "auto can't split a condition a || b into an [auto: p ∨ q] in a file without arithmetic",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "Left by SW-7890: it needs Or.elim from the core registry. 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9152,
+      "title": "arithmetic doesn't prove a % b < b from b ≠ 0 where b is a variable",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "Found by SW-7816's lane, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9153,
+      "title": "step n …, with its statement to be read off an implication, isn't solved, in a tuple or out of one; Some (_ + 1) with nothing known of its type is E-TYPE-MISMATCH",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-7816's lane, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9154,
+      "title": "Hidden facts show as (_) in E-ARITHMETIC's notes under a guard: say 'the guard's test'",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-7816's lane, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
