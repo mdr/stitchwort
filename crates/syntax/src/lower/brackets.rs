@@ -4,7 +4,8 @@
 //! [`crate::ast::Module::redundant_brackets`].
 //!
 //! A pair is redundant when it holds an atom (a name, a dotted name, a
-//! literal, or something already in brackets of its own: a list, a record,
+//! literal, a keyword that is a whole proof, `arithmetic`, `algebra` or
+//! `cases`, or something already in brackets of its own: a list, a record,
 //! another pair of brackets, a tuple or an annotation) and stands as an
 //! argument or an operand. Dropping the pair must keep the term, so nothing
 //! else is reported:
@@ -13,6 +14,9 @@
 //!   `-5`), and so does a receiver (`(x).f`), a list item, a head (`(f) x`);
 //! - a method section `(.f)` takes the arguments after it if unbracketed;
 //! - `(at)` in a rewrite rule stays: `at` is reserved there;
+//! - `(arithmetic)` and `(algebra)` stay before a `[`, which would become
+//!   their list of facts, and `(cases)` before a `then` or an `in`, which
+//!   would become its own;
 //! - the pair must be written on one line with only blanks inside, and stand
 //!   between blanks or other brackets, so that dropping it joins no tokens.
 
@@ -83,15 +87,17 @@ impl<'f> Lower<'f> {
             return None;
         }
         let atom = match &inner {
-            Element::Leaf(leaf) => matches!(
-                leaf.tok(),
-                Tok::Lower(_)
-                    | Tok::Upper(_)
-                    | Tok::Num(_)
-                    | Tok::Float(_)
-                    | Tok::Str(_)
-                    | Tok::Char(_)
-            ),
+            Element::Leaf(leaf) => {
+                matches!(
+                    leaf.tok(),
+                    Tok::Lower(_)
+                        | Tok::Upper(_)
+                        | Tok::Num(_)
+                        | Tok::Float(_)
+                        | Tok::Str(_)
+                        | Tok::Char(_)
+                ) || self.whole_proof(leaf.tok(), span.end as usize)
+            }
             Element::Node(node) => is_atom_node(*node),
         };
         if !atom {
@@ -107,6 +113,36 @@ impl<'f> Lower<'f> {
         let close_after = after.is_none_or(|c| c.is_whitespace() || ")]},".contains(c));
         (open_before && close_after).then_some(span)
     }
+
+    /// Whether the keyword `tok` is a whole proof by itself, and still would
+    /// be if the brackets round it, which end at `end`, were dropped: it must
+    /// not take what follows as a part of its own.
+    fn whole_proof(&self, tok: &Tok, end: usize) -> bool {
+        let next = || self.text.get(end..).map_or("", after_trivia);
+        match tok {
+            Tok::KwArithmetic | Tok::KwAlgebra => !next().starts_with('['),
+            Tok::KwCases => {
+                let next = next();
+                let word = next
+                    .split(|c: char| !c.is_alphanumeric() && c != '_')
+                    .next();
+                !matches!(word, Some("then" | "in")) && !next.starts_with('∈')
+            }
+            _ => false,
+        }
+    }
+}
+
+/// `text` from its first token on: without the blanks, line breaks and
+/// comments before it.
+fn after_trivia(text: &str) -> &str {
+    let mut rest = text.trim_start();
+    while rest.starts_with("--") {
+        rest = rest
+            .split_once('\n')
+            .map_or("", |(_, below)| below.trim_start());
+    }
+    rest
 }
 
 /// Whether `paren` is `(at)`. After a rewrite rule `at` introduces the

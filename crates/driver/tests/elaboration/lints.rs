@@ -1512,6 +1512,12 @@ fn redundant_brackets_keep_the_term_where_they_fire() {
         "def usesField (xs: List Nat): Nat := twice (n => n + 1) (xs.length)",
         "def usesNumber: Nat := twice (n => n + 1) (3)",
         "def usesOperand (xs: List Nat): Bool := (xs.length) == (3)",
+        "def below (n k: Nat) (h: n < k): Nat := n\n\n\
+         def usesArithmetic (n: Nat): Nat := below n (n + 1) (arithmetic)",
+        "def square (n: Nat) (h: n * n = n * n): Nat := n\n\n\
+         def usesAlgebra (n: Nat): Nat := square n (algebra)",
+        "def square (n: Nat) (h: n = n): Nat := n\n\n\
+         def usesCases (n: Nat): Nat := square n (cases)",
     ] {
         let text = format!("{base}{body}\n");
         let before = checked("redundant.sw", &text);
@@ -1545,6 +1551,32 @@ fn redundant_brackets_are_not_found_in_the_unsafe_cases() {
         // These are found, with a blank inside dropped too.
         ("def a (n: Nat): Nat := add2 ( n ) n", 1),
         ("def a (n: Nat): Nat := add2 (n)\n  n", 1),
+        // A keyword that is a whole proof is one piece, but not where it
+        // would take what comes next as its own.
+        (
+            "def a: 1 < 2 → List Nat → Nat := _ _ => 1\n\ndef b: Nat := a (arithmetic) [1]",
+            0,
+        ),
+        (
+            "def a: 1 = 1 → List Nat → Nat := _ _ => 1\n\ndef b: Nat := a (algebra)\n  -- why\n  [1]",
+            0,
+        ),
+        (
+            "def a: 1 = 1 → Bool := _ => True\n\ndef b: Nat := if a (cases) then 1 else 2",
+            0,
+        ),
+        (
+            "def a: 1 < 2 → Bool := _ => True\n\ndef b: Nat := if a (arithmetic) then 1 else 2",
+            1,
+        ),
+        (
+            "def a: 1 < 2 → Nat → Nat := _ n => n\n\ndef b: Nat := a (arithmetic) 1",
+            1,
+        ),
+        (
+            "def a (n: Nat): 1 < 2 → Nat := _ => n\n\ndef b: Nat := a 1 (arithmetic [Nat.zeroLe 1])",
+            0,
+        ),
     ] {
         assert_eq!(redundant(&format!("{base}{body}\n")), count, "{body}");
     }
