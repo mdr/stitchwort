@@ -1,5 +1,5 @@
 {
-  "next": 9124,
+  "next": 9129,
   "tickets": [
     {
       "id": 47,
@@ -39067,14 +39067,14 @@
     {
       "id": 5654,
       "title": "Comprehension hover shows List.map for a NonEmptyList source, without the toList it is read through",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "editor-playground",
       "body": "Found by SW-5653: crates/driver/src/comprehension_hover.rs works from text alone; for a NonEmptyList generator source it shows a call that isn't the real term.",
       "created": "2026-12-03",
-      "updated": "2026-12-03",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -75029,7 +75029,7 @@
     {
       "id": 7819,
       "title": "Three patterns on an abstract type outside its home say \"isn't a constructor\" instead of E-ABSTRACT: a type renamed by an import, Tally { yes, .. }, and Counts.Voter n",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -75038,7 +75038,7 @@
       ],
       "body": "docs/reviews/SW-7714-messages.md, finding 6. Also there: a nested && test prints as if if if ... in E-AUTO-FALSE's headline; and a list on the line after `let items := [..]` may be read as an argument (not checked on main).",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -78736,7 +78736,7 @@
     {
       "id": 8040,
       "title": "A bare Secret in a library file is refused as ambiguous (Std.Secret or Secret.Secret), but only when the library's doc examples load it",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -78746,7 +78746,7 @@
       "epic": "elaborator-kernel",
       "body": "Found by SW-8000, worked round in Postgres/Scram.sw by writing Std.Secret. Needs the Postgres doc examples plus another example file; Exchange.sw's bare Secret is fine. Recipe: extract the std doc examples into a project with sources: [std], check with STITCHWORT_JOBS=2.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -79047,7 +79047,7 @@
     {
       "id": 8058,
       "title": "box |> (b => b.note) is E-ABILITY where boxes.map (b => b.note) checks; (box.staged) () is E-DEFAULT-POSITIONAL though its note says to bracket the call",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -79667,7 +79667,7 @@
     {
       "id": 8094,
       "title": "rename --json shows generated names (%json%…) in declaration and uses",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -79677,7 +79677,7 @@
       "epic": "diagnostics",
       "body": "Found by SW-7881.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -85631,7 +85631,7 @@
     {
       "id": 8435,
       "title": "A check stopped halfway lists the errors that its report would have folded into a broken import: 51 for the sixth trial's project",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86628,7 +86628,7 @@
     {
       "id": 8489,
       "title": "Three noisy notes on a failed cases that split a program's value (rename and match reify, a library match, two alike matches)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -86638,7 +86638,7 @@
       "epic": "diagnostics",
       "body": "From SW-8396: sql-only-reads-writes got better in its case line and longer.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -94186,7 +94186,7 @@
     {
       "id": 8889,
       "title": "STITCHWORT_TRACE_CASES can change which error is reported: making a case's text (case_path::shown) leaves something behind though Budget::unseen gives its steps back",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95456,7 +95456,7 @@
     {
       "id": 8961,
       "title": "A match on a proof-carrying value in a let is refused (E-LOCAL-DEFINITION) when a later match needs a local definition that uses the let; match h: m on such a let too",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96904,7 +96904,7 @@
     {
       "id": 9043,
       "title": "Effect.Always theorems that take a function or a property as a parameter are never searched for counterexamples: most of the library's",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96985,7 +96985,7 @@
     {
       "id": 9047,
       "title": "In an abstract type's home, adding one definition checks every theorem there again and gives them no proof records",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96997,7 +96997,9 @@
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": [
-        "efb40371a6"
+        "efb40371a6",
+        "a6c21d06ee",
+        "e17a3c1767"
       ]
     },
     {
@@ -98057,7 +98059,7 @@
     {
       "id": 9107,
       "title": "hash_stability::projects goes red by whether the tests' library cache was full: Std.List.reverse.time stands first after a replay, third from source",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98075,7 +98077,7 @@
     {
       "id": 9108,
       "title": "f.induct is still missing where a character literal takes part in an overlap",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98093,7 +98095,7 @@
     {
       "id": 9109,
       "title": "(byComputing: Goal 3) and let done: Goal 3 := byComputing, with Goal a local Prop, are E-TYPE-MISMATCH: nothing says which equation this proves",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98111,7 +98113,7 @@
     {
       "id": 9110,
       "title": "Two messages: the mismatch of prog and () => prog () for an opaque def doesn't name Function.thunkEta; E-NO-INDUCT's 'which splits an indexed family' should say that the call uses what the match binds",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98129,7 +98131,7 @@
     {
       "id": 9111,
       "title": "hash_stability::projects doesn't always check the projects: a second run replays them from the full check cache, though hash_snapshot.rs says it checks",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98140,7 +98142,9 @@
       "body": "Found by SW-9107's lane, 29 Dec 2026. Suggested, not tried: use_library_check_cache there.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "63501026f2"
+      ]
     },
     {
       "id": 9112,
@@ -98177,7 +98181,7 @@
     {
       "id": 9114,
       "title": "The check cache can report a proof as checked that no longer checks: the key covers a statement's unfolding list, and the kernel uses its closure",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98185,10 +98189,13 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by the Fable review of SW-9047 (docs/reviews/SW-9047-home-records.md, finding 1), confirmed on main 29 Dec 2026 without any abstract type. Q: opaque def secret: Nat := 5; opaque def width: Nat unfolding secret := 0. P: theorem secretIsFive: secret = 5 unfolding width := byComputing. Change width's list to another definition: check accepts from the cache, check --no-cache refuses (E-REFL). The statement stays true, since opacity only removes conversions: no false theorem comes of it. Mend: each list member's own transparency set goes into the statement hash, into sealed_answer, and into unhashed for an opaque definition. SW-9047 waits for it.",
+      "body": "Found by the Fable review of SW-9047 (docs/reviews/SW-9047-home-records.md, finding 1), confirmed on main 29 Dec 2026 without any abstract type. Q: opaque def secret: Nat := 5; opaque def width: Nat unfolding secret := 0. P: theorem secretIsFive: secret = 5 unfolding width := byComputing. Change width's list to another definition: check accepts from the cache, check --no-cache refuses (E-REFL). The statement stays true, since opacity only removes conversions: no false theorem comes of it. Mend: each list member's own transparency set goes into the statement hash, into sealed_answer, and into unhashed for an opaque definition. SW-9047 waits for it.\n\nKeys read by the orchestrator, 29 Dec: brought_by gives the closure check::transparency gives; what sealed_together leaves out is covered by Ask::Sealed inside the home, and nothing outside it can list a sealed definition. The old cache accepts the ticket's program, the new one refuses it. Model result (SW-9111, 9114, 9047): Opus on Overmind, worked.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "3736a556d4",
+        "e17a3c1767"
+      ]
     },
     {
       "id": 9115,
@@ -98201,7 +98208,7 @@
         "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "Finding 2 of docs/reviews/SW-9047-home-records.md, 29 Dec 2026: by reading. Misses only, no wrong answer.",
+      "body": "Finding 2 of docs/reviews/SW-9047-home-records.md, 29 Dec 2026: by reading. Misses only, no wrong answer.\n\nNot small: a helper lifted from a statement can be reached by later theorems (SW-9047's lane, 29 Dec).",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
@@ -98209,7 +98216,7 @@
     {
       "id": 9116,
       "title": "A call of a lambda or of a staged method that performs is refused in a function that may fail: (b => b.note) box is E-TYPE-MISMATCH, (Box.staged box 3) 4 is E-ABILITY",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98227,7 +98234,7 @@
     {
       "id": 9117,
       "title": "4 |> (Box.scaled box 3) is E-DEFAULT-POSITIONAL, and its note says to add the brackets it already has; (box |> .later) 3 is refused the same way",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98245,7 +98252,7 @@
     {
       "id": 9118,
       "title": "docs/syntax.md says a lifted match with a number literal above 64 has no f.induct, but two probes with 100 have one",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98263,7 +98270,7 @@
     {
       "id": 9119,
       "title": "A variable piped past a function's header slips through where a literal is refused: n |> box.scaled 3 is accepted, 4 |> box.scaled 3 is E-DEFAULT-POSITIONAL (D1351)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98271,15 +98278,17 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-9117's lane, 29 Dec 2026. D1351 (docs/proposals/signature-defaults.md, 6.3) and docs/syntax.md: a positional argument after the parameters ran out, with a default left out, is an error, with both fixes named. A plain bug (D4261).",
+      "body": "Found by SW-9117's lane, 29 Dec 2026. D1351 (docs/proposals/signature-defaults.md, 6.3) and docs/syntax.md: a positional argument after the parameters ran out, with a default left out, is an error, with both fixes named. A plain bug (D4261).\n\nD1351's rule covers it; a text search found no use in examples, std, tools/fmt, games/rogue, aoc or docs. Model result (SW-9119, 9120, 9121, 9122, 9123): Opus, worked, 40 min (est. 70).",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "731b270cee"
+      ]
     },
     {
       "id": 9120,
       "title": "Calls through a dot or a pipe with defaults: box.plain 3 4 is E-NOT-A-FUNCTION though Box.plain box 3 4 checks; n |> (box.scaled 3 (plus := 2)) says there is no parameter plus; n |> (box.checked 3) is E-TYPE-MISMATCH in a function that may fail",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98290,12 +98299,14 @@
       "body": "Found by SW-9117's lane, 29 Dec 2026. With 4 in place of n the second checks.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "71a2e9183a"
+      ]
     },
     {
       "id": 9121,
       "title": "(.opened) box, a method section called in place, is E-ABILITY in a function that may fail",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98306,12 +98317,15 @@
       "body": "Left by SW-9116, 29 Dec 2026: whether the call performs is judged before the section's argument is known.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "1892e5202f",
+        "72f4cd893a"
+      ]
     },
     {
       "id": 9122,
       "title": "What a check lists more than once: each use of a name that a named import doesn't have, beside the import's own error; and in a stopped check an ambiguous name, once per use",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98322,12 +98336,14 @@
       "body": "Found by SW-8435's lane, 29 Dec 2026. A finished check lists an ambiguous name once per file.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "5463aff851"
+      ]
     },
     {
       "id": 9123,
       "title": "The E-NO-EQUATION note for f.induct doesn't give the reason that the manual promises",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98336,6 +98352,88 @@
       ],
       "epic": "diagnostics",
       "body": "Found by SW-9118's lane, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": [
+        "059717a624"
+      ]
+    },
+    {
+      "id": 9124,
+      "title": "An abstract type's own declaration never replays after an edit in its namespace: its list of homes has itself in it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "From reading, SW-9047's lane, 29 Dec 2026. A miss only.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9125,
+      "title": "Our tests leave stitchwort-run-N and stitchwort-keys-N folders behind: about 3,300 of them on Overmind",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "Overmind, 29 Dec 2026. Like SW-9090.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9126,
+      "title": "Reasons for a missing f.induct say 'stage 2a' to the user, and stitchwort doc doesn't show the reason for definitions that call each other",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-9123's lane, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9127,
+      "title": "(box => n |> box.scaled 3) (make 2) is refused as E-TYPE-MISMATCH ('nothing says what type this has'), where the literal form gives E-DEFAULT-POSITIONAL",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Left by SW-9119, 29 Dec 2026: the receiver's type is found late.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9128,
+      "title": "Calls that perform a stage at a time, still refused: box.with (k => …may fail…) 3 where Box.with returns {e} (Nat -> Nat); (.each (n => Fail.fail …)) box; (.checked) box 3",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Left by SW-9120 and SW-9121, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
