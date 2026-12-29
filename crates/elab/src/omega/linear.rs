@@ -276,14 +276,17 @@ pub(super) fn linear_once(
                 Some(fins) => fin_facts(cx, lib, &value, fins)?,
                 None => Vec::new(),
             }
-        } else if lib.quotients.get() == Quotients::Bounded && next_product < quoter.products.len()
-        {
+        } else if lib.products.get() != Products::Atoms && next_product < quoter.products.len() {
             let (_, x, y, int) = quoter.products[next_product].clone();
             next_product += 1;
-            match int {
-                false => quotient_facts(cx, lib, &quoter, &x, &y)?,
-                true => Vec::new(),
+            let mut facts = match lib.products.get() {
+                Products::Multiples => scaled_facts(cx, lib, &quoter, &x, &y, int)?,
+                _ => Vec::new(),
+            };
+            if !int {
+                facts.extend(quotient_facts(cx, lib, &quoter, &x, &y)?);
             }
+            facts
         } else {
             break;
         };
@@ -494,9 +497,7 @@ pub(super) fn linear_once(
                 certs.push(cert);
             }
             Err(failure) => {
-                if lib.quotients.get() == Quotients::Unmet && remainder::met(cx, &quoter) {
-                    lib.quotients.set(Quotients::Met);
-                }
+                remainder::note_products(cx, lib, &quoter);
                 let what = if neg.is_some() {
                     "the facts and the goal's negation"
                 } else {
