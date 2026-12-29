@@ -773,6 +773,55 @@ def fib: Nat → Nat
     });
 }
 
+/// SW-9155: a check made of many short `cases` stops at its work cap. The
+/// budget itself looks at the cap only after so many steps of one attempt, and
+/// this check went on to over three times its cap.
+#[test]
+fn a_check_of_many_short_cases_stops_at_its_work_cap() {
+    const PARTS: usize = 150;
+    let part = "Bool.not (Bool.not b) = b";
+    let goal = vec![part; PARTS].join(" ∧ ");
+    let proof = format!(
+        "{}cases{}",
+        "Both cases (".repeat(PARTS - 1),
+        ")".repeat(PARTS - 1)
+    );
+    with_session(STACK, Session::for_stack, |session| {
+        load(session, "import Std (Bool)\n");
+        let proof = session
+            .parse_expression(
+                "<test>",
+                &format!("((b => {proof}): ∀ (b: Bool) => {goal})"),
+            )
+            .unwrap();
+        let mut check = |cap: Option<u64>| {
+            let budget = &session.elab.kernel.machine.budget;
+            let began = budget.clock();
+            budget.set_work_cap(cap.map(|cap| began + cap));
+            let error = session.elab.check_proof(&proof).err();
+            let budget = &session.elab.kernel.machine.budget;
+            budget.set_work_cap(None);
+            (error, budget.clock() - began, budget.take_timed_out())
+        };
+        // The first check also finds what later ones have.
+        let (error, ..) = check(None);
+        assert!(error.is_none(), "{error:?}");
+        let (error, whole, timed_out) = check(None);
+        assert!(error.is_none() && !timed_out, "{error:?}");
+        // A cap that isn't reached changes nothing, the count of work included.
+        let (error, capped, timed_out) = check(Some(2 * whole));
+        assert!(error.is_none() && !timed_out, "{error:?}");
+        assert_eq!(whole, capped);
+
+        let cap = whole / 10;
+        let (error, took, timed_out) = check(Some(cap));
+        eprintln!("{whole} of work in all; {took} with a cap of {cap}");
+        assert_eq!(error.expect("the cap is too low").code, "E-RESOURCE");
+        assert!(timed_out, "the cap didn't stop it");
+        assert!(took < 2 * cap, "took {took}, with a cap of {cap}");
+    });
+}
+
 /// SW-1240: every phase of the search stops at the deadline, not only the
 /// checks. A large term in the goal made rewrite planning print it for each
 /// call it saw, running past `--time` by seconds; the search returns within

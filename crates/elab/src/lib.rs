@@ -203,6 +203,7 @@ mod scan_tests;
 mod scope;
 mod seals;
 pub mod search;
+mod search_cap;
 mod set_operators;
 mod shared;
 pub mod shown;

@@ -672,9 +672,11 @@ impl Checker<'_> {
         let limit = (began + self.per_check).min(self.deadline.max(began));
         let budget = &self.session.elab.kernel.machine.budget;
         budget.take_timed_out();
-        if let Some(cap) = self.work_cap {
-            budget.set_work_cap(Some(cap.min(budget.clock() + self.per_check_work)));
-        }
+        // With no cap on its work a check still has one, out of reach: it has
+        // `cases` look at the time between its cases (`search_cap` in elab).
+        budget.set_work_cap(Some(self.work_cap.map_or(u64::MAX, |cap| {
+            cap.min(budget.clock() + self.per_check_work)
+        })));
         let checked = match &self.snapshot {
             Some(snapshot) => {
                 let Ok(expr) = self.session.parse_expression("<search --at>", &body) else {
