@@ -587,16 +587,17 @@ impl<P> Journal<P> {
             .collect()
     }
 
-    /// How many segments there are: [`Journal::units_from`] the next.
+    /// How many segments there are: [`Journal::segments_from`] the next.
     pub(crate) fn segments(&self) -> usize {
         self.segments.len()
     }
 
-    /// The units of the segments from the `n`th on.
-    pub(crate) fn units_from(&self, n: usize) -> impl Iterator<Item = UnitId> + '_ {
+    /// The segments from the `n`th on: each one's unit, and where the logs
+    /// were as it began.
+    pub(crate) fn segments_from(&self, n: usize) -> impl Iterator<Item = (UnitId, &P)> + '_ {
         self.segments[n.min(self.segments.len())..]
             .iter()
-            .map(|s| s.unit)
+            .map(|s| (s.unit, &s.at))
     }
 
     /// Whether anything is open, so that the tables log.

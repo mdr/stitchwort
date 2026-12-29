@@ -591,10 +591,8 @@ both: as eager as before, and cheap.
   No entry may hold another file's step-count function (`f.time`): a reader
   that loads the library in another order, a day's files before the rest,
   would make `f.time` first and miss the holder's entry on every visit,
-  since the bundle is read-only (SW-5807). A library file's entry is
-  written without them (SW-9003); between the two loads the script would
-  rewrite one that held one (`with_time_functions_apart`), and the load
-  back fails the build if any entry does.
+  since the bundle is read-only (SW-5807). So every entry is
+  written without them (SW-9003), a project namespace's too (SW-9015).
 - **Staying in step.** The cache is made by the same WebAssembly that reads
   it, from the same `std.bundle`. Every entry is found by its key, which
   covers the compiler build (version and source fingerprint, which includes

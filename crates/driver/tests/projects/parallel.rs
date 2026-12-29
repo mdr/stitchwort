@@ -604,6 +604,112 @@ fn a_library_files_entry_is_the_same_in_any_order() {
     let _ = std::fs::remove_dir_all(&one);
 }
 
+/// Two namespaces that need neither each other, `Par.Early` and `Par.Late`.
+/// Both name the time of `Count.count` and of the library's
+/// `List.length`, in a definition, a proof and a time function of their own,
+/// and both are in the home of `Par`'s abstract type with sealed definitions
+/// of their own.
+fn sharing_a_home() -> MemoryFiles {
+    let home = "namespace Par\n\nabstract type Tally = { votes: Nat }\n\n\
+         def Tally.empty: Tally := { votes = 0 }\n\n\
+         def Tally.vote (tally: Tally): Tally := { votes = tally.votes + 1 }\n";
+    let base = "namespace Count\n\ndef count (n: Nat): Nat :=\n  match n with\n    \
+         | 0 => 0\n    | Succ k => count k + 1\n";
+    let user = |ns: &str| {
+        let text = format!(
+            "namespace Par.{ns}\n\nimport Par (Tally)\nimport Count (count)\nimport Std (List, Nat)\n\n\
+             def twice (tally: Tally): Tally := tally.vote.vote\n\n\
+             def counted (n: Nat): Nat := count (n + 1)\n\n\
+             def cost (n: Nat) (xs: List Nat): Nat := count.time n + List.length.time xs\n\n\
+             theorem keep ∀ (n: Nat) (h: count.time n ≤ 3): count.time n + 1 ≤ 4 :=\n  \
+             arithmetic\n\n\
+             theorem costs ∀ (n: Nat): counted.time n = counted.time n := byComputing\n\n\
+             theorem voted: (twice Tally.empty).votes = 2 := byComputing\n"
+        );
+        (format!("src/Par/{ns}.sw"), text)
+    };
+    let files = [
+        ("stitchwort.yaml".to_string(), CONFIG.to_string()),
+        ("src/Par.sw".to_string(), home.to_string()),
+        ("src/Count.sw".to_string(), base.to_string()),
+        user("Early"),
+        user("Late"),
+    ];
+    MemoryFiles {
+        files: files.into_iter().collect(),
+        reversed: false,
+    }
+}
+
+/// A namespace's entry is the same bytes whatever the session that wrote it
+/// had checked before: a time function of another unit's definition is in no
+/// entry (SW-9015), and a definition in an abstract type's home unfolds no
+/// sealed definition of a namespace its own doesn't use (SW-9016). `Par.Late`
+/// checked after `Par.Early` and without it, workers in random orders, and
+/// then every component taken from its record.
+#[test]
+fn a_namespaces_entry_is_the_same_in_any_order() {
+    let files = sharing_a_home();
+    let is_namespace = |name: &str| name.contains("-ns.");
+    let namespaces = |dir: &Path| -> Vec<(String, Vec<u8>)> {
+        (entries(dir).into_iter())
+            .filter(|(name, _)| is_namespace(name))
+            .collect()
+    };
+    let one = temp_dir("namespace-order-one");
+    let kept = Kept::Dir(one.clone());
+    let first = check(&files, &kept, 1, None, Load::Everything);
+    let accepted = first.report.starts_with("accepted true");
+    assert!(accepted, "{}", first.report);
+    let expected = namespaces(&one);
+    assert_eq!(expected.len(), 4);
+    let same = |dir: &Path, count: usize, what: &str| {
+        let found = namespaces(dir);
+        assert_eq!(found.len(), count, "{what}");
+        let differ: Vec<&str> = (found.iter())
+            .filter(|entry| !expected.contains(entry))
+            .map(|(name, _)| name.as_str())
+            .collect();
+        assert!(differ.is_empty(), "{what}: these differ: {differ:?}");
+        let _ = std::fs::remove_dir_all(dir);
+    };
+    let library = |dir: &Path| {
+        for (name, bytes) in entries(&one) {
+            if name.contains("-std.") {
+                std::fs::write(dir.join("check").join(name), bytes).unwrap();
+            }
+        }
+    };
+
+    let dir = salted_like(&one, "namespace-order-alone");
+    library(&dir);
+    let late = Target::Namespaces(vec!["Par.Late".to_string()]);
+    let kept = Kept::Dir(dir.clone());
+    check_target(&files, &kept, 1, None, Load::Everything, &late);
+    same(&dir, 3, "`Par.Late` without `Par.Early`");
+
+    for seed in 0..6 {
+        let dir = salted_like(&one, "namespace-order-seed");
+        library(&dir);
+        let kept = Kept::Dir(dir.clone());
+        let checked = check(&files, &kept, 3, Some(seed), Load::Everything);
+        assert_eq!(first.report, checked.report, "seed {seed}");
+        same(&dir, 4, &format!("three workers, seed {seed}"));
+    }
+
+    let dir = salted_like(&one, "namespace-order-records");
+    for (name, bytes) in entries(&one) {
+        if !is_namespace(&name) {
+            std::fs::write(dir.join("check").join(name), bytes).unwrap();
+        }
+    }
+    let kept = Kept::Dir(dir.clone());
+    let checked = check(&files, &kept, 1, None, Load::Everything);
+    assert_eq!(first.report, checked.report);
+    same(&dir, 4, "from records");
+    let _ = std::fs::remove_dir_all(&one);
+}
+
 /// A failure in the middle of the graph (an error, an open goal, a syntax
 /// error in `Par.Left`): reported as with one job, everything not above it
 /// filled, and what is above it left to the check after the fill.

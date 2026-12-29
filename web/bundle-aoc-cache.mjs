@@ -26,14 +26,10 @@
 // main-thread stack (`node --stack-size=3500`) that the deepest namespaces fit in,
 // so that their entries are made too.
 //
-// A step-count function (`f.time`) is in the entry of whichever namespace named
-// it first, which follows the order the project was checked in. A reader who
-// opens another day checks in another order, makes `f.time` before the entry
-// that holds it arrives, and that entry is then not used: the namespace would be
-// checked in the tab on every visit (SW-5823). So the project is checked again
-// from its entries with `set_time_functions_apart`, which writes such entries
-// again to depend on `f.time` (and those of the namespaces that use them, if their
-// keys change), until a check writes nothing; each namespace's last entry is kept.
+// A reader who opens another day checks in another order. The entries are the
+// same in any order: a step-count function (`f.time`) that a namespace names
+// and doesn't define is in no entry, but made before one that needs it
+// (SW-5823, SW-9015).
 // A namespace whose check fails has no entry, and the build says so rather than
 // passing quietly: the page checks it in the tab, where the same limits may
 // refuse it as the build's did.
@@ -97,11 +93,9 @@ async function instance(tag, guard) {
 /**
  * Checks the project in a new server of `web`, from the entries `restored`; the entries it
  * wrote, and the namespaces it reported errors in, each with the first line of its error.
- * With `apart`, an entry that holds a time function of a definition outside its namespace is written again.
  */
-function check(web, cacheFile, restored, apart) {
+function check(web, cacheFile, restored) {
   const server = new web.LanguageServer();
-  server.set_time_functions_apart(apart);
   for (const { unit, key, entry } of restored) server.restore_cache_entry(ROOT, unit, key, entry);
   if (!server.load_library_cache(new Uint8Array(gunzipSync(readFileSync(join(pkg, cacheFile)))))) {
     throw new Error(`${cacheFile} isn't this build's library cache`);
@@ -148,20 +142,15 @@ function lastPerUnit(entries) {
   return [...new Map(entries.map((e) => [e.unit, e])).values()];
 }
 
-/** The entries to ship, the namespaces that failed to check, and how many the checks with time functions apart wrote again. */
+/** The entries to ship, and the namespaces that failed to check. A check from the entries must write none. */
 function make(web, cacheFile) {
-  const initial = check(web, cacheFile, [], false);
-  let entries = lastPerUnit(initial.entries);
-  const failed = new Map(initial.failed);
-  let rewritten = 0;
-  for (let pass = 0; pass < 4; pass++) {
-    const again = check(web, cacheFile, entries, true);
-    for (const [name, error] of again.failed) if (!failed.has(name)) failed.set(name, error);
-    if (again.entries.length === 0) return { entries, failed, rewritten };
-    rewritten += again.entries.length;
-    entries = lastPerUnit([...entries, ...again.entries]);
+  const { entries: wrote, failed } = check(web, cacheFile, []);
+  const entries = lastPerUnit(wrote);
+  const again = check(web, cacheFile, entries).entries;
+  if (again.length > 0) {
+    throw new Error(`${cacheFile}: checking from the entries wrote again ${again.map((e) => e.unit).join(", ")}`);
   }
-  throw new Error(`${cacheFile}: the entries still change after 4 checks from them`);
+  return { entries, failed };
 }
 
 /**
@@ -229,14 +218,13 @@ for (const [dir, guard, cacheFile] of [
 ]) {
   const t0 = performance.now();
   const web = await instance(dir, guard);
-  const { entries, failed, rewritten } = make(web, cacheFile);
+  const { entries, failed } = make(web, cacheFile);
   const made = ((performance.now() - t0) / 1000).toFixed(1);
-  // The lists come from the entries as shipped, after the last pass.
   const { library, replayed } = lister(web, dir, cacheFile);
   const out = write(join(pkg, "projects", dir), entries, library);
   const seconds = ((performance.now() - t0) / 1000).toFixed(1);
   console.log(
-    `${dir}: ${out.count} entries in ${out.files} files (${rewritten} written again to depend on time functions), ${out.bytes} bytes gzipped, in ${made} s; ` +
+    `${dir}: ${out.count} entries in ${out.files} files, ${out.bytes} bytes gzipped, in ${made} s; ` +
       `${out.lists} days' library lists (${replayed.namespaces} namespaces replayed, ${replayed.checked} checked again), ${seconds} s in all`,
   );
   // A namespace with no entry is checked in the reader's tab instead, which the

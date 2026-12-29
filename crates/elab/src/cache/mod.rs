@@ -69,17 +69,14 @@
 //!   there are none (docs/proposals/check-cache-trust.md).
 //! - **Time functions** (`f.time`, `crate::time`) are made by the first
 //!   unit that names them, which need not be `f`'s. A library file's entry
-//!   holds only those of its own definitions: one of another file's is in
-//!   no entry (`Owners::enter_apart`), and the entry names it, so that it
-//!   is made first where it isn't yet (`make_time_dependencies`). So the
-//!   entry is the same whatever else the writing session had loaded
-//!   (SW-9003). A project namespace's entry holds the ones it was first to
-//!   name, which depends on what the writing session had loaded, and no key
-//!   covers that. Replay keeps one per definition: an entry that holds one
-//!   made already is a miss (`decode`), and the namespace is elaborated and
-//!   its entry rewritten to depend on it, which loads in every session. The
-//!   readers of the namespace entries the playground ships can't rewrite
-//!   them, so their maker does (`set_time_functions_apart`).
+//!   holds only those of its own definitions, and so does a project
+//!   namespace's: one of another unit's is in no entry
+//!   (`Owners::enter_apart`), and the entry names it, so that it is made
+//!   first where it isn't yet (`make_time_dependencies`). So the entry is
+//!   the same whatever else the writing session had loaded (SW-9003,
+//!   SW-9015), and loads in every session. The records of a namespace's
+//!   components (`def_record`, `proof_record`) hold none either, and say
+//!   which ones the component asked for, for the namespace's entry.
 //!
 //! This module only encodes and replays. Where entries are kept is the
 //! [`Store`] a host gives the elaborator (the CLI's is a directory).
@@ -124,7 +121,7 @@ use stitchwort_syntax::{Diagnostic, Label, Severity};
 
 /// The version of the entry format, part of every key: a change to what an
 /// entry holds or how it is written bumps it, and old entries are misses.
-pub const FORMAT: u32 = 66;
+pub const FORMAT: u32 = 67;
 
 const MAGIC: &[u8; 8] = b"SWCHECK\0";
 
@@ -728,34 +725,6 @@ impl Elaborator {
     /// made only from an entry whose proofs this build's kernel checked.
     pub fn set_load_without_proofs(&mut self, on: bool) {
         self.options.without_proofs = on;
-    }
-
-    /// Whether an entry (a library file's or a project namespace's) that
-    /// holds a time function of a definition outside its unit is a miss
-    /// (off by default). The time function is then made first, apart from
-    /// any unit, and the unit is elaborated: with a store that keeps what
-    /// is written, its entry is rewritten to depend on the time function,
-    /// as every entry written since would.
-    ///
-    /// For the session that makes entries their readers can't rewrite: the
-    /// namespace entries the playground ships for a project, whose reader
-    /// checks the day they open first. (No library file's entry holds one
-    /// of another file's; the makers of a `LibraryBundle` confirm it with
-    /// this.) Which namespace's entry holds `f.time` depends on the order
-    /// the writing session checked them in; a reader that takes them in
-    /// another order makes `f.time` before the holder's entry arrives, and
-    /// that entry then misses for good, since the reader can't rewrite it
-    /// (docs/reviews/SW-5693-std-cache-split-sizing.md §5.3). With every
-    /// such entry rewritten, none holds a time function that anything
-    /// loaded before it could have made, so the entries replay in any
-    /// order that loads a unit's needs first.
-    ///
-    /// A rewritten namespace entry can have another interface digest, and
-    /// the namespaces that use it then get new keys and are written again
-    /// too: the maker keeps each unit's last entry, and checks again until
-    /// nothing is written.
-    pub fn set_time_functions_apart(&mut self, on: bool) {
-        self.options.times_apart = on;
     }
 
     /// With `on`, nothing is elaborated: a library file or project
@@ -2223,9 +2192,13 @@ impl Elaborator {
         if self.loaded_library_files().len() != capture.library_loaded {
             return Err("a library file loaded part way through".to_string());
         }
-        // Nor anything else nested (equations made on demand): its
-        // declarations would be the entry's, and its names not.
-        if (self.session.journal.units_from(capture.segments)).any(|u| u != capture.unit) {
+        // Nor anything else nested (equations made on demand), but for time
+        // functions made apart, which the entry leaves out: its declarations
+        // would be the entry's, and its names not.
+        let owners = &self.session.owners;
+        if (self.session.journal.segments_from(capture.segments))
+            .any(|(u, _)| u != capture.unit && !owners.is_apart(u))
+        {
             return Err("a nested unit ran part way through".to_string());
         }
         let writes = self.write_set(capture.transaction, |u| u == capture.unit);
@@ -2322,8 +2295,8 @@ impl Elaborator {
             library: false,
             interface: self.interface_pass_of(ns),
             core: false,
-            apart: Rc::default(),
-            times: Vec::new(),
+            apart: self.made_apart(before.defs),
+            times: self.times_asked(0),
             digest: true,
             record: None,
         };
@@ -2422,11 +2395,6 @@ impl Elaborator {
             (self.snapshot(), loaded, self.session.journal.segments())
         });
         let d = (self.decode(&deps, head, &pre.early, self.loads_proofs(hit))).map_err(late)?;
-        if self.options.times_apart && self.make_held_time_functions(&d) {
-            return Err(Miss::Late(
-                "it holds a time function of a definition outside it".to_string(),
-            ));
-        }
         let mut warnings = std::mem::take(&mut pre.warnings);
         let base_defs = self.kernel.env.def_count();
         self.admit_replayed(&d.defs, &d.datas, &d.bound, &d.rest.tables, false, hit)
@@ -3314,10 +3282,10 @@ struct UnitOut {
     /// float primitives.
     core: bool,
     /// The definitions made while it was elaborated that are no part of it
-    /// ([`OwnDefs`]): only a library file has any.
+    /// ([`OwnDefs`], [`Elaborator::made_apart`]).
     apart: Rc<[DefId]>,
-    /// The time functions a library file's entry depends on whether or not
-    /// it mentions them (`Elaborator::times_asked`).
+    /// The time functions its entry depends on whether or not it mentions
+    /// them (`Elaborator::times_asked`).
     times: Vec<DefId>,
     /// Whether its entry's stamp holds its interface digest: not for an
     /// equations segment (`equations_entry`), whose digest no key reads.
@@ -3607,6 +3575,16 @@ fn debug(what: &str) {
 }
 
 impl Elaborator {
+    /// The definitions from `base` on that were made apart from the unit they
+    /// were made in (`Owners::enter_apart`), in order.
+    fn made_apart(&self, base: usize) -> Rc<[DefId]> {
+        let owners = &self.session.owners;
+        (base..self.kernel.env.def_count())
+            .filter(|&id| owners.is_apart(owners.of_def(id)))
+            .map(DefId)
+            .collect()
+    }
+
     /// The names entries give the files a library entry may refer to.
     fn std_file_names(&self) -> HashMap<FileId, String> {
         let index = self.library_index().expect("a library is installed");
@@ -3634,10 +3612,7 @@ impl Elaborator {
         let writes = self.write_set(&capture.transaction, |u| {
             u > capture.after && !owners.is_apart(u)
         });
-        let apart = (capture.before.defs..self.kernel.env.def_count())
-            .filter(|&id| owners.is_apart(owners.of_def(id)))
-            .map(DefId)
-            .collect();
+        let apart = self.made_apart(capture.before.defs);
         // The names: those that changed, then the new ones in the order
         // they were declared, then the members marked. (The journal's log
         // doesn't keep that order: `ScopeOp`.)
@@ -3679,7 +3654,7 @@ impl Elaborator {
             interface: false,
             core: false,
             apart,
-            times: self.times_asked(),
+            times: self.times_asked(0),
             digest,
             record: None,
         };
@@ -4355,9 +4330,15 @@ impl Elaborator {
             e.str(b.name());
         }
         // The time functions asked for: replay needs them only in the
-        // header's dependencies, where these references put them.
-        e.w.usize(unit.times.len());
-        for &time in &unit.times {
+        // header's dependencies, where these references put them. Not in a
+        // namespace's digest: its proofs ask for some, which an interface
+        // pass doesn't check and no namespace above can see.
+        let times = match digest && !unit.library {
+            true => &[][..],
+            false => &unit.times[..],
+        };
+        e.w.usize(times.len());
+        for &time in times {
             e.def(time);
         }
 
@@ -5169,6 +5150,8 @@ struct Decoded {
     defs: Vec<DefEntry>,
     datas: Vec<DataEntry>,
     bound: Vec<(u8, usize, Builtin)>,
+    /// The time functions the unit asked for (`Elaborator::times_asked`).
+    times: Vec<DefId>,
     rest: Rest,
 }
 
@@ -5350,40 +5333,29 @@ impl Elaborator {
     }
 
     /// Makes the time functions (`f.time`, `crate::time`) among `deps` that
-    /// aren't made yet, before an entry that depends on them is decoded.
-    /// They are made on demand by the first unit that names them, so the
-    /// unit that made one when the entry was written may not be loaded in
-    /// this session; made here it has the hash the entry expects, or the
-    /// entry misses as for any other dependency. In a unit of their own:
-    /// the names they add are no namespace's, should the replay miss after
-    /// this and the namespace be elaborated and written.
+    /// aren't made yet and whose definitions are here, before an entry that
+    /// depends on them is decoded. They are made on demand by the first unit
+    /// that names them, so the unit that made one when the entry was written
+    /// may not be loaded in this session; made here it has the hash the entry
+    /// expects, or the entry misses as for any other dependency. Apart from
+    /// any unit: the names they add are no namespace's, should the replay
+    /// miss after this and the namespace be elaborated and written.
     fn make_time_dependencies(&mut self, deps: &[Dep]) {
-        let times: Vec<&str> = (deps.iter())
-            .filter(|(kind, _, _)| *kind == 0)
-            .map(|(_, path, _)| path.as_str())
-            .collect();
-        self.make_time_functions(&times);
-    }
-
-    /// Makes the time functions among the full paths `wanted` that aren't
-    /// made yet and whose definitions are here, in a unit of their own.
-    /// Whether there were any to make.
-    fn make_time_functions(&mut self, wanted: &[&str]) -> bool {
         self.session.paths.borrow_mut().sync(&self.kernel.env);
         let missing: Vec<(DefId, bool)> = {
             let paths = self.session.paths.borrow();
-            (wanted.iter())
-                .filter(|path| !paths.has_def(path))
-                .filter_map(|path| {
+            (deps.iter())
+                .filter(|(kind, path, _)| *kind == 0 && !paths.has_def(path))
+                .filter_map(|(_, path, _)| {
                     let (owner, failing) = crate::time::owner_path(path)?;
                     Some((DefId(paths.unique_def(owner)?), failing))
                 })
                 .collect()
         };
         if missing.is_empty() {
-            return false;
+            return;
         }
-        let outer = self.session.owners.enter(self.ids());
+        let outer = self.session.owners.enter_apart(self.ids());
         self.unit_changed();
         // An operation of its own, as `decode`: its steps aren't those of
         // the declaration an entry loads for. Outside any operation they
@@ -5397,21 +5369,6 @@ impl Elaborator {
         self.kernel.machine.budget.restore(saved);
         self.session.owners.leave(self.ids(), outer);
         self.unit_changed();
-        true
-    }
-
-    /// For `set_time_functions_apart`: makes the time functions the decoded
-    /// entry holds whose definitions are loaded already, and says whether
-    /// there were any. A definition of the entry's own unit isn't here
-    /// before the entry is admitted, so one that is here is another unit's:
-    /// a session that loads units in another order could make its time
-    /// function before this entry arrives.
-    fn make_held_time_functions(&mut self, d: &Decoded) -> bool {
-        let held: Vec<&str> = (d.defs.iter())
-            .map(|def| &*def.path)
-            .filter(|path| crate::time::owner_path(path).is_some())
-            .collect();
-        self.make_time_functions(&held)
     }
 
     /// Reads the rest of an entry, in this session: its dependencies must
@@ -5617,8 +5574,9 @@ impl Elaborator {
         body.refs.n_defs = n_defs;
         body.refs.n_datas = n_datas;
         // The time functions it asked for, dependencies as checked above.
+        let mut times = Vec::new();
         for _ in 0..body.count()? {
-            body.def()?;
+            times.push(body.def()?);
         }
         let mut rest = read_tables(&mut body, library_files, early.len())?;
         // Part B: the proofs of the theorems read without one above, in
@@ -5712,6 +5670,7 @@ impl Elaborator {
             defs,
             datas,
             bound,
+            times,
             rest,
         })
     }
@@ -5728,9 +5687,6 @@ impl Elaborator {
         let d = self.decode(&deps, head, &[], self.loads_proofs(hit))?;
         if !d.rest.tables.tests.is_empty() {
             return bad("a library file's entry with tests");
-        }
-        if self.options.times_apart && self.make_held_time_functions(&d) {
-            return bad("it holds another file's time function");
         }
         self.admit_replayed(&d.defs, &d.datas, &d.bound, &d.rest.tables, true, hit)?;
         self.replay_tables(d.rest, &[]);
@@ -7563,6 +7519,7 @@ mod tests {
             defs,
             datas,
             bound: Vec::new(),
+            times: Vec::new(),
             rest: super::Rest {
                 tables: state::TablesDelta::marking_done(done),
                 ..super::Rest::default()

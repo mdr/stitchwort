@@ -216,9 +216,11 @@ impl Elaborator {
     /// (§6a rule 1), so that inside the home everything computes as if
     /// nothing were sealed. Empty outside a home.
     ///
-    /// In a library file, only those of the files it needs, in an order that
-    /// the source gives: what else the session has loaded, which the file
-    /// can't mention, would otherwise be in its check cache entry (SW-9003).
+    /// In a library file, only those of the files it needs, and in a project
+    /// namespace those of its own and of the namespaces it uses, in an order
+    /// that the source gives: what else the session has loaded, which the
+    /// unit can't mention, would otherwise be in its check cache entry
+    /// (SW-9003, SW-9016).
     pub(crate) fn sealed_before(&self, id: DefId, ids: &[DefId]) -> Vec<DefId> {
         let g = self.ev();
         let Some(home) = self.sealing_home(g.def(id).path()) else {
@@ -241,6 +243,21 @@ impl Elaborator {
             // The core is file 0, which no file lists as needed.
             sealed.retain(|id| owner(id).is_none_or(|f| f == 0 || needed.contains(&f)));
             sealed.sort_by_key(|id| (owner(id), *id));
+        } else if let Some(closure) = &self.unit.module.closure {
+            // Its own come last, which no other namespace has a range for.
+            let place = |id: &DefId| {
+                let ranges = &self.tables.namespace_defs;
+                let holds = |ns: &String| ranges.get(ns).is_some_and(|r| r.contains(&id.0));
+                match ranges.keys().any(holds) {
+                    true => closure.iter().position(holds),
+                    false => Some(closure.len()),
+                }
+            };
+            let mut placed: Vec<(usize, DefId)> = (sealed.into_iter())
+                .filter_map(|id| Some((place(&id)?, id)))
+                .collect();
+            placed.sort();
+            sealed = placed.into_iter().map(|(_, id)| id).collect();
         }
         sealed
     }

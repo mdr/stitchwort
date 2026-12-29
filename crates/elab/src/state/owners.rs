@@ -16,9 +16,10 @@
 //! That relies on nothing about the order ids are given out in.
 //!
 //! A unit can be apart ([`Owners::enter_apart`]): the time functions made
-//! while a library file is elaborated, of definitions from before it
-//! (`Elaborator::time_of`). They are no part of the file, so its check cache
-//! entry depends on them and doesn't hold them.
+//! while a library file or a project namespace is elaborated, of definitions
+//! from before it (`Elaborator::time_of`), or for an entry about to be
+//! replayed. They are no part of the unit, so its check cache entry depends
+//! on them and doesn't hold them.
 
 use stitchwort_core::collections::HashSet;
 

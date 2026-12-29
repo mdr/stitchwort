@@ -106,7 +106,7 @@ class ExampleRun(unittest.TestCase):
 
     def test_past_a_limit_the_example_is_stopped_and_the_limit_named(self):
         [example, *_], _ = RUN.matching("", ["reject"])
-        with self.assertRaisesRegex(RUN.Stopped, "`lint` was stopped, over the time limit: 1 s"):
+        with self.assertRaisesRegex(RUN.Stopped, r"`lint` was stopped, over the time limit: \d+ s, limit 1 s"):
             self.compiler("sleep 30", (500, 1)).run(example, "lint")
 
     def test_a_stopped_example_is_run_again_after_the_others(self):

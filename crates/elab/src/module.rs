@@ -550,7 +550,7 @@ impl Elaborator {
             // Checked without the cache: what it now holds has no digest.
             self.forget_namespace_digest(ns);
         }
-        let run = |e: &mut Self| match (&cached, namespace, closure) {
+        let check = |e: &mut Self| match (&cached, namespace, closure) {
             (Some(cache_key), Some(ns), Some(closure)) => {
                 e.elaborate_namespace_cached(ns, files, closure, cache_key)
             }
@@ -568,6 +568,13 @@ impl Elaborator {
                 e.elaborate_namespace_untimed(namespace, files, closure),
                 false,
             ),
+        };
+        let run = |e: &mut Self| {
+            let found = check(e);
+            if closure.is_some() {
+                e.times_asked_end();
+            }
+            found
         };
         if !crate::timings::enabled() {
             return run(self).0;
@@ -765,6 +772,9 @@ impl Elaborator {
     #[inline(never)]
     fn module_order(&mut self, namespace: Option<&str>, planned: &mut Planned) -> usize {
         self.capture_after_needs();
+        if self.unit.module.closure.is_some() {
+            self.times_asked_begin();
+        }
         // After the loads: each library file loaded sets its own.
         self.unit.omega_for_auto = self.arithmetic_reached(&planned.needs);
         // Readings order the library too, so a library use of a test is

@@ -132,7 +132,7 @@ use stitchwort_syntax::ast::Decl;
 
 /// Part of every record's key: a change to what a record holds or how it
 /// is written bumps it.
-const RECORD_FORMAT: u32 = 7;
+const RECORD_FORMAT: u32 = 8;
 
 /// The prefix of a proof record's unit, before its first theorem's path.
 pub const UNIT_PREFIX: &str = "pr.";
@@ -203,6 +203,9 @@ pub(crate) struct ProofPending {
     /// How long the unit's include trace was before the proofs: what they
     /// included is the rest.
     includes_from: usize,
+    /// How many time functions the namespace had asked for before the proofs
+    /// (`Elaborator::times_asked`): the rest are theirs.
+    times_from: usize,
     /// Replayed from a record: nothing to write.
     replayed: bool,
     /// The proof is of the statement read again (`statement_again.rs`), so
@@ -259,6 +262,7 @@ struct RecordIn {
     warnings: Vec<(usize, Diagnostic)>,
     includes: Vec<(String, Key)>,
     questions: Vec<(Question, Key)>,
+    times: Vec<DefId>,
 }
 
 /// How a statement is hashed: other declarations by path and interface
@@ -381,6 +385,7 @@ impl Elaborator {
             table_logs: self.tables.positions(),
             scope_logs: self.scope.positions(),
             includes_from: self.unit.include_trace.borrow().len(),
+            times_from: self.times_asked_len(),
             replayed: false,
             of_another_statement: std::cell::Cell::new(false),
             library_loaded: self.loaded_library_files().len(),
@@ -865,8 +870,8 @@ impl Elaborator {
         }
         // What the proofs read besides declarations, which replay checks
         // and then notes as read, for the namespace's entry: the files
-        // they included and the questions they asked of the project's
-        // namespace list.
+        // they included, the questions they asked of the project's
+        // namespace list and the time functions they asked for.
         let trace = self.unit.include_trace.borrow();
         let Some(included) = trace.get(pending.includes_from..) else {
             return Err("the include trace was cleared".to_string());
@@ -884,6 +889,11 @@ impl Elaborator {
             e.w.u8(tag);
             e.str(text);
             e.w.raw(answer);
+        }
+        let times = self.times_asked(pending.times_from);
+        e.w.usize(times.len());
+        for time in times {
+            e.def(time);
         }
         if let Some(why) = e.out.problem.take() {
             return Err(why);
@@ -1001,6 +1011,7 @@ impl Elaborator {
         for (question, _) in &record.questions {
             self.session.project.note_asked(question);
         }
+        self.note_times_asked(&record.times);
         Ok(record.warnings)
     }
 
@@ -1215,6 +1226,10 @@ impl Elaborator {
             };
             questions.push((question, body.r.array::<32>()?));
         }
+        let mut times = Vec::new();
+        for _ in 0..body.count()? {
+            times.push(body.def()?);
+        }
         if !body.r.done() {
             return bad("bytes after the record");
         }
@@ -1229,6 +1244,7 @@ impl Elaborator {
             warnings,
             includes,
             questions,
+            times,
         })
     }
 
