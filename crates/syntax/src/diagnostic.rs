@@ -1326,6 +1326,16 @@ impl Diagnostic {
             .is_some_and(|d| d.generic_notes.iter().any(|n| n == note))
     }
 
+    /// Takes out the notes added with [`Diagnostic::with_generic_note`]: for
+    /// an error whose cause has been found, and isn't the concept they explain.
+    pub fn without_generic_notes(mut self) -> Self {
+        if let Some(detail) = &mut self.0.detail {
+            let generic = std::mem::take(&mut detail.generic_notes);
+            self.0.notes.retain(|note| !generic.contains(note));
+        }
+        self
+    }
+
     pub fn primary_span(&self) -> Option<Span> {
         self.labels.first().map(|label| label.span)
     }

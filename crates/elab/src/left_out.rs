@@ -50,7 +50,7 @@ pub(crate) fn explained<T>(
     };
     let (head, args) = spine(call);
     if let Some(other) = swapped(cx, (call, mark), &args, at, &elaborate) {
-        return e.with_note(format!(
+        return e.without_generic_notes().with_note(format!(
             "this argument and the one {other} it fit in the other order"
         ));
     }
