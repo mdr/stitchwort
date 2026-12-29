@@ -1686,6 +1686,18 @@ pub(crate) fn dot_read(
     }
 }
 
+/// What a `.read` gave, to be given arguments (`h.read k`). A fact `e =
+/// False` whose test has no reading of its own gives a lambda
+/// ([`refutes`]), whose type can't be inferred in a call's head: it is
+/// named there, `(let read: ¬e := …; read) k`.
+pub(crate) fn as_function(cx: &Ctx, (term, ty): (Term, Value)) -> Result<(Term, Value)> {
+    if !matches!(term, Term::Lam(..)) {
+        return Ok((term, ty));
+    }
+    let says = cx.quote_folded(&ty)?;
+    Ok((Term::let_("read".into(), says, term, Term::Var(0)), ty))
+}
+
 /// `h` (the term `rterm`, of type `rty`) as the proposition its test
 /// reads as, where it is a test fact whose test has a reading: for a field
 /// of a fact (`h.left` is `h.read.left`, §6.6).

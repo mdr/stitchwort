@@ -51,3 +51,7 @@ theorem movedBlocks ∀ (f: Nat → Nat → Nat → Nat) (x y a b: Nat)
 
 -- Two facts that refute each other prove anything.
 theorem notOther ∀ (a: Prop) (h: a) (k: ¬a) (g: Nat → Prop): g 0 := byFacts
+
+-- And a test that is `False` refutes the same test where it is `True`,
+-- whatever the test.
+theorem bothValues ∀ (p: Nat → Bool) (no: p 0 = False) (yes: p 0 = True) (g: Nat → Prop): g 0 := byFacts
