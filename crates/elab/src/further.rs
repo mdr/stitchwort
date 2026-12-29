@@ -86,7 +86,14 @@
 //! (`omega/multiples.rs`, SW-9135); and `rewrite` puts a rule off until after
 //! a later one (`shown_only_retried`, SW-8955), proves a premise from the arms
 //! above a last one (`premise_from_arms`, SW-8253) and looks under other
-//! binders for a rule headed by a parameter (`rewrite_once`, SW-8354).
+//! binders for a rule headed by a parameter (`rewrite_once`, SW-8354). So do a
+//! plain `if` with a record update in a branch that waits for its type, which is
+//! given the test's fact (`check/checking.rs`, `waiting_wants_fact`, SW-7984), a
+//! `let` of a computation's type, which is given a call unrun
+//! (`effects::run_or_pass`, SW-9157), and a `match` on a computation through
+//! sealed definitions, which is then admitted alone ([`crate::local`],
+//! SW-8962), and a call whose type is an unknown property of a variable reads it
+//! off the type expected (`check/apply.rs`, `property_read_off`, SW-9153).
 //!
 //! **A call that can't be judged** before it is elaborated, as performing or
 //! not, is left to the second check too ([`Checks::unjudged`]): the first

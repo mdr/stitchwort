@@ -1775,6 +1775,10 @@ fn prepare<'a>(
     Ok((g, top, sides))
 }
 
+/// For `_ + 1` where a function is expected, as if `_` were its parameter.
+const HOLE_AS_PARAMETER: &str = "a `_` stands for a value that the compiler is to work out, not \
+                                 for a function's argument: name the argument, as in `n => n + 1`";
+
 /// What the group is called in messages.
 fn what(top: Option<BinOp>) -> &'static str {
     if top.is_some() {
@@ -1837,6 +1841,14 @@ fn group_with(
                         title,
                         format!("but `{}` is expected here", cx.show(e)),
                     );
+                    let hole = g
+                        .leaves
+                        .iter()
+                        .any(|leaf| matches!(leaf.expr, Expr::Hole(_)));
+                    let notes = match hole && matches!(force(&cx.g(), e.clone())?, Value::Pi(..)) {
+                        true => vec![HOLE_AS_PARAMETER.to_string()],
+                        false => notes,
+                    };
                     return Err(notes.into_iter().fold(error, Diagnostic::with_note));
                 }
             },

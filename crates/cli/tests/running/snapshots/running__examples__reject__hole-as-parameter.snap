@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: `+` works on `Nat`, `Int`, `Float` and `Rat`
+   ╭─[ reject/hole-as-parameter.sw:5:46 ]
+   │
+ 5 │ def next (ns: List Nat): List Nat := ns.map (_ + 1)
+   │                                              ──┬──  
+   │                                                ╰──── but `Nat → {_e} _b` is expected here
+   │ 
+   │ Note: a `_` stands for a value that the compiler is to work out, not for a function's argument: name the argument, as in `n => n + 1`
+───╯

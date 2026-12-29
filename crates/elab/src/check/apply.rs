@@ -1619,6 +1619,29 @@ pub(super) fn by_arguments_in_place(
     Ok(Some((Term::app(term.clone(), arg), ty)))
 }
 
+/// Whether the call's type `ty` is `expected` with the unknown it applies to a
+/// variable in scope read off there, every use of the variable being the
+/// argument: `?p n` as `n ≤ 5 → n ≤ 6`, in `step n (h => …) (k before h => …)`
+/// with `step [p: Nat → Prop] (n: Nat) …: p n` (SW-9153). It is one solution of
+/// several, so only where the definition doesn't check otherwise
+/// ([`crate::further`]).
+#[inline(never)]
+fn property_read_off(cx: &mut Ctx, ty: &Value, expected: &Value) -> Result<bool> {
+    if !matches!(force(&cx.g(), ty.clone())?, Value::Neutral(Head::Meta(_), given) if !given.is_empty())
+    {
+        return Ok(false);
+    }
+    let steps = crate::known_arms::steps(cx.e);
+    let further = &cx.e.decl.further;
+    if (further.allowed_alone(cx.span, steps, u64::MAX)).is_none() {
+        return Ok(false);
+    }
+    let found = crate::undo::unify_reading_arguments(cx, ty, expected)?;
+    let took = crate::known_arms::steps(cx.e) - steps;
+    cx.e.decl.further.tried(cx.span, found, took);
+    Ok(found)
+}
+
 /// An explicit argument, where it is in its application.
 pub(super) struct Position<'a, 'b> {
     value: &'a Expr,
@@ -1851,6 +1874,7 @@ pub(super) fn finish_application(
                     Some(named) => crate::undo::unify_abstracting(cx, &ty, named)?,
                     None => false,
                 }
+                || property_read_off(cx, &ty, expected)?
                 || proofs_first(cx, &mut term, &ty, expected, &mut after_expected)?)
         {
             return Err(match first_error.take() {
