@@ -1118,6 +1118,86 @@ fn a_text_decision_over_several_lines_is_found() {
     }
 }
 
+/// How many of `findings` each entry of `allowed` covers, and what is said of
+/// the findings that none does. Which of a file's hits are new can't be told
+/// where an entry covers several, so then every hit it could cover is listed,
+/// with its count and theirs.
+fn matched(findings: &[Finding], allowed: &[&Allowed]) -> (Vec<usize>, Vec<String>) {
+    let covers = |a: &Allowed, f: &Finding| {
+        f.file.trim_start_matches("crates/") == a.file.trim_start_matches("crates/")
+            && a.rule == f.rule
+            && f.text.contains(a.needle)
+    };
+    let shown = |f: &Finding| {
+        let (file, line, rule) = (&f.file, f.line, f.rule.describe());
+        format!("{file}:{line}: {rule} — {}", f.text)
+    };
+    let mut used = vec![0usize; allowed.len()];
+    let mut over = vec![false; allowed.len()];
+    let mut problems = Vec::new();
+    for f in findings {
+        let mut could = (0..allowed.len()).filter(|&i| covers(allowed[i], f));
+        match could.clone().find(|&i| used[i] < allowed[i].count) {
+            Some(i) => used[i] += 1,
+            // The last that could cover it: the ones before it are full too.
+            None => match could.next_back() {
+                Some(i) => over[i] = true,
+                None => problems.push(shown(f)),
+            },
+        }
+    }
+    for (a, _) in allowed.iter().zip(over).filter(|(_, over)| *over) {
+        let hits: Vec<String> = (findings.iter())
+            .filter(|f| covers(a, f))
+            .map(|f| format!("  {}", shown(f)))
+            .collect();
+        problems.push(format!(
+            "{} ({}{}) expected {} hit(s), found {}; the new ones are among:\n{}",
+            a.file,
+            a.rule.name(),
+            match a.needle {
+                "" => String::new(),
+                needle => format!(", `{needle}`"),
+            },
+            a.count,
+            hits.len(),
+            hits.join("\n")
+        ));
+    }
+    (used, problems)
+}
+
+/// A file over its count says so, with every hit the new ones are among; a
+/// hit that no entry could cover is said alone.
+#[test]
+fn a_file_over_its_count_says_how_many_were_expected() {
+    let hit = |file: &str, line: usize| Finding {
+        file: format!("crates/{file}"),
+        line,
+        rule: Rule::AnyCode,
+        text: format!("line {line}"),
+    };
+    let allowed = Allowed {
+        file: "elab/src/dot.rs",
+        rule: Rule::AnyCode,
+        needle: "",
+        count: 2,
+        reason: "",
+    };
+    let findings: Vec<Finding> = (1..=4)
+        .map(|line| hit("elab/src/dot.rs", line))
+        .chain([hit("elab/src/auto.rs", 9)])
+        .collect();
+    let (used, problems) = matched(&findings, &[&allowed]);
+    assert_eq!(used, [2]);
+    assert_eq!(problems.len(), 2, "{problems:?}");
+    assert!(problems[0].starts_with("crates/elab/src/auto.rs:9: "));
+    assert!(problems[1].contains("expected 2 hit(s), found 4"));
+    for line in 1..=4 {
+        assert!(problems[1].contains(&format!("dot.rs:{line}: ")));
+    }
+}
+
 /// A choice by an error's code is found in whatever form and whatever the
 /// code, and a code that is only made, passed on or compared with another
 /// diagnostic's isn't one (SW-8345).
@@ -1196,30 +1276,7 @@ fn no_code_or_message_text_decisions() {
         })
         .collect();
     let allowed: Vec<&Allowed> = ALLOWED.iter().chain(&choices).collect();
-    let mut used = vec![0usize; allowed.len()];
-    let mut problems = Vec::new();
-    for f in &findings {
-        let matched = allowed
-            .iter()
-            .enumerate()
-            .find(|(i, a)| {
-                f.file.trim_start_matches("crates/") == a.file.trim_start_matches("crates/")
-                    && a.rule == f.rule
-                    && f.text.contains(a.needle)
-                    && used[*i] < a.count
-            })
-            .map(|(i, _)| i);
-        match matched {
-            Some(i) => used[i] += 1,
-            None => problems.push(format!(
-                "{}:{}: {} — {}",
-                f.file,
-                f.line,
-                f.rule.describe(),
-                f.text
-            )),
-        }
-    }
+    let (used, mut problems) = matched(&findings, &allowed);
     for (i, a) in allowed.iter().enumerate() {
         if used[i] != a.count {
             problems.push(format!(
