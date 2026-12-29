@@ -153,6 +153,19 @@ tasks:
     cmds:
       - cargo build --release -p stitchwort-cli -p stitchwort-standalone {{.DEV_FEATURES}}
 
+  build:as:
+    deps: [quiet:gate]
+    dir: '{{.USER_WORKING_DIR}}'
+    desc: 'Build the compiler and copy it to a new folder, with its runtime library and std, only once the build has ended well (task build:as -- [--old PATH] FOLDER)'
+    summary: |
+      dev/build-as, for a compiler that you keep, to run or to compare. It
+      builds what users get, as `build:base` does, and says when the copy is
+      byte for byte another one beside it, or the one that --old names (then
+      it fails): two that are the same compare as no change. A FOLDER that is
+      there is refused. Run it in the background.
+    cmds:
+      - "nice -n 15 python3 '{{.ROOT_DIR}}/dev/build-as' {{.CLI_ARGS}}"
+
   build:base:
     deps: [quiet:gate]
     desc: "Build a baseline release binary from a commit into a scratch folder, compiled locally (task build:base -- [--dev] [--out DIR] [COMMIT])"

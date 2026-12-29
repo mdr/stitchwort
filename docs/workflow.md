@@ -1050,6 +1050,12 @@ Each task's summary (`task --summary NAME`) has the details.
   otherwise fill them within its own limit (SW-9165). From empty it takes
   minutes: run it in the background.
 
+- `task build:as -- FOLDER` for a compiler that you keep, to run or to compare:
+  it builds, and copies the compiler, its runtime library and std to FOLDER
+  only when the build has ended well. `--old PATH` names the one it should
+  differ from: two lanes tested an old compiler as their new one in a day
+  (SW-9161).
+
 ### Lane count and load
 
 At most three build lanes run at once (D3542; D3548 raised two to three,
