@@ -10738,6 +10738,10 @@ fn tree_command(
 }
 
 #[cfg(test)]
+#[path = "../../driver/tests/support/temp_folder.rs"]
+mod temp_folder;
+
+#[cfg(test)]
 mod session_tests {
     use std::cell::RefCell;
     use std::sync::atomic::AtomicBool;
@@ -10771,8 +10775,7 @@ mod session_tests {
     /// the last one is, whose process is about to exit.
     #[test]
     fn test_of_several_files_keeps_only_the_last_session() {
-        let dir = std::env::temp_dir().join(format!("stitchwort-sessions-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).expect("make the folder");
+        let dir = crate::temp_folder::TempFolder::new("stitchwort-sessions");
         let files = ["a.sw", "b.sw", "c.sw"].map(|name| {
             let file = dir.join(name);
             std::fs::write(&file, "test \"one\" := 1 + 1 == 2\n").expect("write");
@@ -10792,7 +10795,6 @@ mod session_tests {
             let code = test(&files, &cache, None, false, None, false, &output);
             (code == ExitCode::SUCCESS, made_and_alive())
         });
-        let _ = std::fs::remove_dir_all(&dir);
         assert!(passed);
         assert_eq!(counts, (3, 1), "sessions made, and still alive");
     }

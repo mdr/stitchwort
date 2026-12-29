@@ -459,21 +459,18 @@ fn remove_old_texts(folder: &Path, grace: Duration) {
 mod tests {
     use super::*;
     use crate::check_cache::{CheckCache, LibraryOnly};
+    use crate::temp_folder::TempFolder;
     use stitchwort_elab::cache::Store;
 
     const UNIT: &str = "std.List.Sort";
     const KEY: Key = [1; 32];
 
     /// A new folder, removed when dropped.
-    struct Scratch(PathBuf);
+    struct Scratch(TempFolder);
 
     impl Scratch {
         fn new(name: &str) -> Scratch {
-            let name = format!("stitchwort-library-cache-{name}-{}", std::process::id());
-            let folder = std::env::temp_dir().join(name);
-            let _ = std::fs::remove_dir_all(&folder);
-            std::fs::create_dir_all(&folder).unwrap();
-            Scratch(folder)
+            Scratch(TempFolder::new(&format!("stitchwort-library-cache-{name}")))
         }
 
         /// The cache of the project `project`, for the build `build` and the
@@ -491,12 +488,6 @@ mod tests {
 
         fn shared(&self) -> PathBuf {
             self.0.join("shared")
-        }
-    }
-
-    impl Drop for Scratch {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.0);
         }
     }
 

@@ -631,8 +631,7 @@ fn the_c_means_what_cranelift_means() {
     let mut objects = build.compile(&parts).expect("clang compiles it").objects;
     objects.push(c.into_object().finish().emit().expect("an object"));
 
-    let dir = std::env::temp_dir().join(format!("stitchwort-meaning-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("a folder");
+    let dir = crate::temp_folder::TempFolder::new("stitchwort-meaning");
     let library = dir.join("cases.so");
     let mut link = std::process::Command::new("cc");
     let shared = if cfg!(target_os = "macos") {
@@ -677,7 +676,6 @@ fn the_c_means_what_cranelift_means() {
             ));
         }
     }
-    let _ = std::fs::remove_dir_all(&dir);
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
 

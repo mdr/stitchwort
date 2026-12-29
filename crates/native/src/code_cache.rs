@@ -448,6 +448,7 @@ fn decode(bytes: &[u8], build: &str) -> Option<HashMap<Key, Entry>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::temp_folder::TempFolder;
 
     fn entry() -> Entry {
         Entry {
@@ -504,7 +505,7 @@ mod tests {
     /// decides the code as well (SW-7471).
     #[test]
     fn code_another_version_of_this_crate_made_is_not_used() {
-        let dir = std::env::temp_dir().join(format!("sw-code-source-{}", std::process::id()));
+        let dir = TempFolder::new("sw-code-source");
         let path = dir.join("native-code");
         let mut other = CodeCache::open_exactly(path.clone(), "build-a-another");
         other.insert([1; 32], entry());
@@ -514,18 +515,16 @@ mod tests {
         own.insert([2; 32], entry());
         own.save().expect("saves");
         assert_eq!(CodeCache::open(path, "build-a").entries.len(), 1);
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn concurrent_saves_to_one_file_keep_every_entry() {
-        let dir = std::env::temp_dir().join(format!("sw-code-cache-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let path = dir.join("cache.bin");
         let threads = 8u8;
         let rounds = 20u8;
         for round in 0..rounds {
-            let _ = std::fs::remove_dir_all(&dir);
+            let dir = TempFolder::new("sw-code-cache");
+            // In a folder that isn't there either.
+            let path = dir.join("new/cache.bin");
             // Every run opens the (absent) file first, as concurrent
             // processes starting together would, then all save.
             let caches: Vec<CodeCache> = (0..threads)
@@ -548,6 +547,5 @@ mod tests {
             let read = CodeCache::open(path.clone(), "build-a");
             assert_eq!(read.entries.len(), usize::from(threads), "round {round}");
         }
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }

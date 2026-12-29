@@ -2027,14 +2027,15 @@ impl Store for LibraryOnly {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::temp_folder::TempFolder;
 
     /// Stores opened at the same time in a new folder agree on its salt, so
     /// that each reads the others' entries (SW-8879).
     #[test]
     fn stores_opened_at_once_in_a_new_folder_share_its_salt() {
-        let dir = std::env::temp_dir().join(format!("stitchwort-salt-{}", std::process::id()));
         for _ in 0..200 {
-            let _ = std::fs::remove_dir_all(&dir);
+            let folder = TempFolder::new("stitchwort-salt");
+            let dir = folder.join("cache");
             let together = std::sync::Barrier::new(4);
             let salts: Vec<_> = std::thread::scope(|s| {
                 let open = || {
@@ -2047,7 +2048,6 @@ mod tests {
             let kept = CheckCache::at(&dir).salt("std.List.Sort");
             assert!(salts.iter().all(|s| *s == kept), "{salts:?}, then {kept:?}");
         }
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -2202,9 +2202,7 @@ mod tests {
     /// be read.
     #[test]
     fn shared_library_entries_are_read_and_nothing_else_is_shared() {
-        let dir =
-            std::env::temp_dir().join(format!("stitchwort-share-library-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let dir = TempFolder::new("stitchwort-share-library");
         let (from, to) = (dir.join("from"), dir.join("to"));
         let store = CheckCache::at(&from);
         let library = ["std.List.Sort", "eqs.std.List.Sort", "tix.std.List.Sort"];
@@ -2227,15 +2225,11 @@ mod tests {
                 assert_eq!(shared.read(unit, &[1; 32]), None, "{unit}");
             }
         }
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn a_library_only_cache_keeps_library_entries_and_no_namespace_entries() {
-        let dir =
-            std::env::temp_dir().join(format!("stitchwort-library-only-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = TempFolder::new("stitchwort-library-only");
         let store = LibraryOnly(CheckCache::at(&dir));
         store.write("std.List.Sort+nav+ty", &[1; 32], b"entry");
         store.write("ns.Aoc.Common+nav+ty", &[2; 32], b"namespace");
@@ -2249,7 +2243,6 @@ mod tests {
             CheckCache::at(&dir).read("ns.Aoc.Common+nav+ty", &[2; 32]),
             None
         );
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A read that finds no entry for a library file tells the host, once
@@ -2261,11 +2254,7 @@ mod tests {
         on_library_misses(Duration::ZERO, |dir| {
             TOLD.lock().unwrap().push(dir.to_path_buf())
         });
-        let dir = std::env::temp_dir().join(format!(
-            "stitchwort-check-cache-first-miss-{}",
-            std::process::id()
-        ));
-        let _ = std::fs::remove_dir_all(&dir);
+        let dir = TempFolder::new("stitchwort-check-cache-first-miss");
         let cache = CheckCache::at(&dir).without_installed();
         let key = [3u8; 32];
         cache.write("std.List.Sort", &key, b"entry");
@@ -2275,7 +2264,6 @@ mod tests {
         assert!(cache.read("std.List.Append", &key).is_none());
         assert!(cache.read("std.Nat.Arith", &key).is_none());
         assert_eq!(*TOLD.lock().unwrap(), vec![dir.clone()]);
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// With a wait asked for, a miss is told of only once that long has gone
@@ -2383,14 +2371,7 @@ mod tests {
     /// carry-over listing still finds the newest build's entries.
     #[test]
     fn a_sweep_keeps_only_the_newest_other_builds() {
-        let nanos = SystemTime::now()
-            .duration_since(SystemTime::UNIX_EPOCH)
-            .map_or(0, |d| d.as_nanos());
-        let dir = std::env::temp_dir().join(format!(
-            "stitchwort-check-cache-builds-{}-{nanos}",
-            std::process::id()
-        ));
-        let _ = std::fs::remove_dir_all(&dir);
+        let dir = TempFolder::new("stitchwort-check-cache-builds");
         let units = ["ns.A", "ns.B", "ns.C"];
         let key = [7u8; 32];
         let now = SystemTime::now();
@@ -2433,21 +2414,13 @@ mod tests {
             next.read_others("ns.B", &key),
             vec![b"5".to_vec(), b"4".to_vec()]
         );
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn writes_from_many_threads_at_once_keep_their_own_temp_files() {
         const THREADS: usize = 8;
         const ENTRIES: usize = 32;
-        let nanos = SystemTime::now()
-            .duration_since(SystemTime::UNIX_EPOCH)
-            .map_or(0, |d| d.as_nanos());
-        let dir = std::env::temp_dir().join(format!(
-            "stitchwort-check-cache-threads-{}-{nanos}",
-            std::process::id()
-        ));
-        let _ = std::fs::remove_dir_all(&dir);
+        let dir = TempFolder::new("stitchwort-check-cache-threads");
         // Make the folder and its header first, so that what the threads
         // race is writing entries, not making the header.
         let _ = CheckCache::at(&dir);
@@ -2500,7 +2473,6 @@ mod tests {
             .map(|entry| entry.path())
             .collect();
         assert!(temps.is_empty(), "temporary files left: {temps:?}");
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
