@@ -30302,7 +30302,7 @@
     {
       "id": 5178,
       "title": "Formatter lays out (match … ).map f badly: the match's arms break over lines and .map hangs with its argument on the next line (examples/accept/let-map-over-call-result.sw foldMappedMatch)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -30312,7 +30312,7 @@
       "epic": "syntax-language",
       "body": "Found by SW-5169's lane, 29 Nov 2026.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-11-29",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -96486,7 +96486,7 @@
     {
       "id": 9024,
       "title": "The server tests' setup step fills its library cache on one thread (11.5 min on Overmind): use SW-9013's several workers",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96496,7 +96496,7 @@
       "epic": "test-infra",
       "body": "Found by SW-9013, 28 Dec.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -96859,7 +96859,7 @@
     {
       "id": 9046,
       "title": "Whether a definition is sealed by an abstract type's home that its namespace doesn't use depends on what was loaded first: seal only by homes it is in or uses",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96891,7 +96891,7 @@
     {
       "id": 9048,
       "title": "run --profile writes its report at a signal through the standard error lock, so an unread printError could stop the signal from ending the run",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96907,7 +96907,7 @@
     {
       "id": 9049,
       "title": "During a clean stop, a duplicate of the first signal ends the program at once: the 200 ms 'same request' rule isn't applied there",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96923,7 +96923,7 @@
     {
       "id": 9050,
       "title": "List.allAppendAnd and List.allAppendBool state the same thing: keep one",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96939,7 +96939,7 @@
     {
       "id": 9051,
       "title": "dev/hash-run takes a cache folder, so that a lane doesn't read and write the user's own cache; and bool-and-prop.md's header still says D3479 to D3482 are open",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
