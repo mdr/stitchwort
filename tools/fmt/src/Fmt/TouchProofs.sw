@@ -1468,7 +1468,7 @@ theorem appSteps ∀ (head: Expr) (arguments: List Expr) (around: Around) (first
           seq
           frontSeq
           hugs
-          (arithmetic)
+          arithmetic
           short))
 
 -- Chains.

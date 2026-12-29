@@ -472,7 +472,7 @@ theorem runsCommaListFrom ∀ (modes: Modes) (ends: Nat → {Parse Item} Bool) (
           | Succ more, None, noComma => Parse.runsPure ([current, ..found].reverse, False) rest)
     | [(comma, read, value), ..later], Succ more, enough, (open, isComma, goesOn, element, others) =>
       let inside :=
-        runsCommaListFrom modes ends next later rest more (count + 1) value [current, ..found] (arithmetic) others
+        runsCommaListFrom modes ends next later rest more (count + 1) value [current, ..found] arithmetic others
       runsLook
         (() => modes.peek) _
         (Some comma.kind)

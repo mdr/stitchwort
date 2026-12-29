@@ -108,8 +108,8 @@ theorem leftNestedParsed ∀ (level: Nat) (first: Expr) (links: List (Word, Expr
           firstParsed
           nextParsed
           spelled
-          (arithmetic)
-          (arithmetic)
+          arithmetic
+          arithmetic
           (same => arithmetic)
           (same => arithmetic)
           own)
@@ -130,7 +130,7 @@ theorem rightNestedParsed ∀ (level: Nat) (first: Expr) (links: List (Word, Exp
     (linksParsed: List.All (RightLink level) links):
     Parsed level (rightNested first links) :=
   match links, linksParsed with
-    | [], _ => parsedWeaken firstParsed (arithmetic)
+    | [], _ => parsedWeaken firstParsed arithmetic
     | [(operator, next), ..rest], (Both spelled (Both needs (Both own nextParsed)), restParsed) =>
       infixParsedAt first
         (rightNested next rest)
@@ -141,8 +141,8 @@ theorem rightNestedParsed ∀ (level: Nat) (first: Expr) (links: List (Word, Exp
         firstParsed
         (rightNestedParsed level next rest high nextParsed restParsed)
         spelled
-        (arithmetic)
-        (arithmetic)
+        arithmetic
+        arithmetic
         (same => arithmetic)
         (same => arithmetic)
         own

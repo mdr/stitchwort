@@ -848,7 +848,7 @@ theorem runKept ∀ (input: List Item) (seen: Seen) (frame: FrameRest expression
         found
         middle.at
         byComputing
-        (Both byComputing (arithmetic))
+        (Both byComputing arithmetic)
         started with
         | Witness read (Both starts (Both honest (readEq, carried))) =>
           let same: found = decl := Result.okInjective rest

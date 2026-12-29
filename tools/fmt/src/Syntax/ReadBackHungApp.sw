@@ -64,7 +64,7 @@ theorem signArgHung ∀ (modes: Modes)
   let numeralAfter: negativeNumeral [sign, ..more ++ later] = negativeNumeral [sign, ..more] := rewrite isMore
   let openMore: openHead modes more = True := rewrite isMore then openHeadOf modes next others openNext
   match depth, deep, inner with
-    | Zero, deep, _ => Void.impossible (arithmetic)
+    | Zero, deep, _ => Void.impossible arithmetic
     | Succ below, deep, inner =>
       let base: BaseReads (TreeN (Succ below)) modes sign more later (Prefix operator operand) :=
         match negative: negativeNumeral [sign, ..more] with
@@ -86,8 +86,8 @@ theorem signArgHung ∀ (modes: Modes)
                         (rewrite isWord),
                         signs,
                         atomHung modes quiet False operand more later below s1
-                          (belowLess below (Succ below) (arithmetic) inner)
-                          (arithmetic)
+                          (belowLess below (Succ below) arithmetic inner)
+                          arithmetic
                           operandSpelt
                           atomic
                           free
@@ -138,7 +138,7 @@ theorem argumentHung ∀ (modes: Modes)
   let open := (leadHung modes state first (more ++ later) quiet lead bound hungItems).left
   let openRead: openHead modes read = True := rewrite isRead then openHeadOf modes first more open
   let entered := (speltHung modes argument read later state spelt bound hung).left
-  let innerBelow := belowLess below (Succ below) (arithmetic) inner
+  let innerBelow := belowLess below (Succ below) arithmetic inner
   let atom: AtomReads (TreeN below) modes False read later argument := match signed: argument.signed with
     | False =>
       atomHung modes quiet False argument read later below state innerBelow deep spelt
@@ -232,7 +232,7 @@ theorem argsHung ∀ (modes: Modes)
             below
             state
             inner
-            (arithmetic)
+            arithmetic
             argSpelt
             fits
             (Bool.andLeft free)
@@ -252,7 +252,7 @@ theorem argsHung ∀ (modes: Modes)
           argsHung modes quiet more later rest below
             (state.enters read)
             inner
-            (arithmetic)
+            arithmetic
             moreSpelt
             (Bool.andRight free)
             lineLater
@@ -341,7 +341,7 @@ theorem appHung ∀ (modes: Modes)
     = (argRead ++ Parse.loopReads [] steps) ++ rest :=
     rewrite isArg then (List.appendAssoc [argFirst, ..argMore] (Parse.loopReads [] steps) rest).flipped
   match depth, deep, inner with
-    | Zero, deep, _ => Void.impossible (arithmetic)
+    | Zero, deep, _ => Void.impossible arithmetic
     | Succ below, deep, inner => Inr (
       headRead,
       argRead,
@@ -356,7 +356,7 @@ theorem appHung ∀ (modes: Modes)
         (Succ below)
         state
         inner
-        (arithmetic)
+        arithmetic
         headSpelt
         headAtomic
         (Bool.andLeft free)
@@ -384,7 +384,7 @@ theorem appHung ∀ (modes: Modes)
         below
         (state.enters headRead)
         inner
-        (arithmetic)
+        arithmetic
         argSpelt
         argFits
         (Bool.andLeft (Bool.andRight free))
@@ -404,7 +404,7 @@ theorem appHung ∀ (modes: Modes)
       argsHung modes quiet more steps rest below
         ((state.enters headRead).enters argRead)
         inner
-        (arithmetic)
+        arithmetic
         argsSpelt
         (Bool.andRight (Bool.andRight free))
         lineSteps
@@ -534,7 +534,7 @@ theorem unaryHung ∀ (modes: Modes)
       )
     | True =>
       match expr, spelt, signed, depth, deep, inner with
-        | Prefix _ _, _, _, Zero, deep, _ => Void.impossible (arithmetic)
+        | Prefix _ _, _, _, Zero, deep, _ => Void.impossible arithmetic
         | Prefix operator operand, (sign, more, isRead, isSign, isWord, numeral, operandUnary, operandSpelt), _, Succ
               below, deep, inner =>
           let openItems: openHead modes [sign, ..more] = True := rewrite <- isRead then facts.openFirst
@@ -575,8 +575,8 @@ theorem unaryHung ∀ (modes: Modes)
               (rewrite peekOperand then notExists),
               (rewrite peekOperand then notForall),
               unaryHung modes quiet operand more rest below s1
-                (belowLess below (Succ below) (arithmetic) inner)
-                (arithmetic)
+                (belowLess below (Succ below) arithmetic inner)
+                arithmetic
                 operandSpelt
                 free
                 {
