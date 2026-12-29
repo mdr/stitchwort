@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/in-place-section-not-allowed.sw:10:31 ]
+    │
+ 10 │ def quiet (box: Box): Nat := (.checked) box 4
+    │                               ───────┬───────  
+    │                                      ╰───────── expected `Nat`, but this has type `{Fail} Nat`
+    │ 
+    │ Note: it would run here, and give a value of the type expected, if the enclosing function could perform `Fail`: add that to the function's type (`-> {Fail …} …`), or handle it
+────╯
