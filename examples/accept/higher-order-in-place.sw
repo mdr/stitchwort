@@ -1,3 +1,4 @@
+-- expect-warning: W-NO-EFFECT
 -- Higher-order code that composes functions without writing their types
 -- (SW-5451): a lambda called in place takes its parameters' types from
 -- its arguments, a fold of pure functions settles its row as the empty

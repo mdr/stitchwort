@@ -6,8 +6,6 @@ import Std (Bool)
 
 type Code = | C0 | C1 | C2
 
-def isC1: Code → Bool
-  | C1 => True
-  | _ => False
+def isC1: Code → Bool := matches | C1
 
 theorem eitherHolds ∀ (d: Bool) (k: Code) (hk: k = C1): (d || isC1 k) = True := cases d then byComputing

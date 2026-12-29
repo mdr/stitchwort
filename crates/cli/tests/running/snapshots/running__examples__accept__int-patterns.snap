@@ -1,0 +1,23 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+    ╭─[ accept/int-patterns.sw:46:5 ]
+    │
+ 46 │   | (-0) => 2
+    │     ──┬─  
+    │       ╰─── never chosen
+    │ 
+    │ Note: the earlier arms together cover it
+────╯
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+    ╭─[ accept/int-patterns.sw:98:5 ]
+    │
+ 97 │   | _ => 1
+    │     ┬  
+    │     ╰── this arm matches everything it does
+ 98 │   | 5 => 2
+    │     ┬  
+    │     ╰── never chosen
+────╯

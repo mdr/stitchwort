@@ -1,3 +1,4 @@
+-- expect-warning: L-THEOREM-BINDERS
 -- `forall (x: T) => P`, or `∀ (x: T) => P`, is the function type `(x: T) ->
 -- P` (D3458): the same term, so the same hash, whichever is written. Like
 -- `exists`, it takes several parameters, and its body runs to the end of

@@ -34,7 +34,7 @@ test "bookings keep their order" :=
 
 test "a left out list or option is its default" :=
   let booking := makeBooking "a" (room := Some "blue")
-  booking.guests.length == 0 && booking.room == Some "blue" && booking.notes == None
+  booking.guests.isEmpty && booking.room == Some "blue" && booking.notes == None
 
 -- A default may use the parameters before it.
 def range (start stop: Nat) (step: Nat := 1): List Nat := [start, stop, step]

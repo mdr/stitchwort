@@ -8,18 +8,15 @@ def turnOf (c: Char) (n: Nat): Option Turn := match c with
   | 'R' => Some (Right n)
   | _ => None
 
-def isVowel: Char → Bool
-  | 'a' => True
-  | 'e' => True
-  | 'i' => True
-  | 'o' => True
-  | 'u' => True
-  | _ => False
+def isVowel: Char → Bool := matches
+  | 'a'
+  | 'e'
+  | 'i'
+  | 'o'
+  | 'u'
 
 -- Nested in list and tuple patterns.
-def startsWithHash: List Char → Bool
-  | ['#', _] => True
-  | _ => False
+def startsWithHash: List Char → Bool := matches | ['#', _]
 
 def charPair: Pair Char Nat → Nat
   | ('a', n) => n + 1

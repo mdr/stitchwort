@@ -1,3 +1,4 @@
+-- expect-warning: W-REDUNDANT
 -- Number patterns on `Int` (docs/proposals/integers.md, "Number patterns on
 -- `Int`"): a literal `k` is `OfNat k` and `-k` is `NegSucc (k - 1)` around a
 -- number pattern on the `Nat` field, so a match on `Int` numbers is a `case`
@@ -34,9 +35,7 @@ theorem pick5: pick 3 True = 9 := byComputing
 
 -- The sign split is real evidence: a whole branch with no numbers in it is
 -- the catch-all, even for an unknown magnitude.
-def zeroOrOther: Int → Bool
-  | 0 => True
-  | _ => False
+def zeroOrOther: Int → Bool := matches | 0
 
 theorem negativeIsOther ∀ (k: Nat): zeroOrOther (NegSucc k) = False := byComputing
 

@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+    ╭─[ accept/lint-match-some-kept.sw:27:12 ]
+    │
+ 27 │ ╭─▶ def withP (d: Nat): Nat → Option Nat
+    ┆ ┆   
+ 30 │ ├─▶   | _ => None
+    │ │                   
+    │ ╰─────────────────── never chosen
+    │     
+    │     Note: the earlier arms together cover it
+────╯

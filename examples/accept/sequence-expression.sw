@@ -1,3 +1,4 @@
+-- expect-warning: W-NO-EFFECT
 -- A sequence expression `(a; b)` runs `a`, then gives `b`'s value (SW-888,
 -- D1700). It is the block's two lines `a` and `b` written on one line, with
 -- the same tree, so `a`'s value is dropped as a block line's is, its effects

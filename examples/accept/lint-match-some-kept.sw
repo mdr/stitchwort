@@ -1,3 +1,4 @@
+-- expect-warning: W-REDUNDANT
 -- A `match` with `None` arms that `match some` can't drop stays as written:
 -- a `None` arm above a `Some` arm that takes some of its values would, with
 -- the arm gone, send those values to the `Some` arm.

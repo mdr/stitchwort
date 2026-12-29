@@ -1,3 +1,4 @@
+-- expect-warning: L-BOOL-COMPARE
 -- Patterns can be nested, and numbers can be used as patterns: `2` means
 -- `Succ (Succ Zero)`. Equations are tried from top to bottom.
 
@@ -17,9 +18,7 @@ def zipSum: List Nat → List Nat → List Nat
   | [x, ..xs], [y, ..ys] => [x + y, ..zipSum xs ys]
   | _, _ => []
 
-def hasTwo: List a → Bool
-  | [_, _] => True
-  | _ => False
+def hasTwo: List a → Bool := matches | [_, _]
 
 def describe: Nat → Nat
   | 3 => 30

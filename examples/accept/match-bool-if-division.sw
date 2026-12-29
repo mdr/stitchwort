@@ -1,3 +1,4 @@
+-- expect-warning: W-UNREACHABLE
 -- SW-1688: an `if` on a comparison whose branches divide. Division is total,
 -- so `/` takes no `auto` proof of a nonzero divisor, the branches don't use
 -- the comparison's proof, and the `if` is `ifThenElse` on its `Bool`,

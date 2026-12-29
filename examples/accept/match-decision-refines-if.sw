@@ -1,3 +1,4 @@
+-- expect-warning: W-UNREACHABLE
 -- SW-1719, SW-2751: a plain `if` on a decided proposition and an `if h:` are
 -- the same term, `Decidable.elim` on the decision, whether or not the
 -- branches use the proof. So a `match` on the decision, or on its test,

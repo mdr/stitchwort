@@ -18,7 +18,7 @@ def numberAndFlag: Pair Nat Bool := MkPair [b := Bool] [a := Nat] 1 True
 
 -- With nothing else to say the type: `Nil` alone wouldn't know what its
 -- items are, and `1` would be a `Nat`.
-test "an empty list of a named type" := (Nil [a := Int]).length == 0
+test "an empty list of a named type" := (Nil [a := Int]).isEmpty
 test "a literal takes the named type" := MkPair [a := Int] [b := Text] 1 "x" == MkPair (1: Int) "x"
 
 -- Beside the constructor's own implicit fields.

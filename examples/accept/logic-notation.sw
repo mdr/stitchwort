@@ -55,7 +55,7 @@ theorem orderly ∀ (n: Nat): n ≤ n + 1 ∨ n ≥ n + 1 := Inl (arithmetic)
 theorem distinct: 1 ≠ 2 := arithmetic
 
 -- Where a `Bool` is expected, membership is decided, as `<=` is.
-def seenBefore (seen: List Nat) (x: Nat): Bool := if x ∈ seen then True else False
+def seenBefore (seen: List Nat) (x: Nat): Bool := x ∈ seen
 
 def fresh (seen xs: List Nat): List Nat := xs.filter (x => x !in seen)
 

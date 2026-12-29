@@ -1,0 +1,93 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-NAMED-ARGUMENTS] Hint: this call passes 2 literals by position
+    ╭─[ accept/rat-literals.sw:24:26 ]
+    │
+ 24 │ test "a half" := half == Rat.fraction 1 2
+    │                          ────────┬────┬─┬  
+    │                                  ╰───────── name the literal arguments
+    │                                       │ │  
+    │                                       ╰──── `n` (argument 1)
+    │                                         │  
+    │                                         ╰── `d` (argument 2)
+    │ 
+    │ Note: a bare number or boolean says nothing at the call: `f (atLeast := 1) (atMost := 3)` is the same call, the same term
+────╯
+try: name the literal arguments
+[L-LITERAL-DIVISION] Warning: `7 / 2` is `Nat` division, which rounds down to `3`
+    ╭─[ accept/rat-literals.sw:28:42 ]
+    │
+ 28 │ test "7 / 2 at Nat still rounds down" := 7 / 2 == 3
+    │                                          ──┬──  
+    │                                            ╰──── nothing here says the type, so it is `Nat`'s division
+    │ 
+    │ Note: for an exact fraction write `(7 / 2: Rat)`; to say floor division is meant, write `(7 / 2: Nat)`
+────╯
+[L-NAMED-ARGUMENTS] Hint: this call passes 2 literals by position
+    ╭─[ accept/rat-literals.sw:33:41 ]
+    │
+ 33 │ test "three quarters" := (0.75: Rat) == Rat.fraction 3 4
+    │                                         ────────┬────┬─┬  
+    │                                                 ╰───────── name the literal arguments
+    │                                                      │ │  
+    │                                                      ╰──── `n` (argument 1)
+    │                                                        │  
+    │                                                        ╰── `d` (argument 2)
+    │ 
+    │ Note: a bare number or boolean says nothing at the call: `f (atLeast := 1) (atMost := 3)` is the same call, the same term
+────╯
+try: name the literal arguments
+[L-NAMED-ARGUMENTS] Hint: this call passes 2 literals by position
+    ╭─[ accept/rat-literals.sw:34:48 ]
+    │
+ 34 │ test "minus three quarters" := (-0.75: Rat) == Rat.fraction (-3) 4 ∧ (-0.75: Rat).num == -3
+    │                                                ─────────┬─────┬──┬  
+    │                                                         ╰─────────── name the literal arguments
+    │                                                               │  │  
+    │                                                               ╰───── `n` (argument 1)
+    │                                                                  │  
+    │                                                                  ╰── `d` (argument 2)
+    │ 
+    │ Note: a bare number or boolean says nothing at the call: `f (atLeast := 1) (atMost := 3)` is the same call, the same term
+────╯
+try: name the literal arguments
+[L-NAMED-ARGUMENTS] Hint: this call passes 2 literals by position
+    ╭─[ accept/rat-literals.sw:39:8 ]
+    │
+ 39 │     == Rat.fraction 123456789012345678901234567890123456789 1000000000000000000000000000000000000000
+    │        ────────────────────────────────┬─────────────┬──────────────────────────┬───────────────────  
+    │                                        ╰────────────────────────────────────────────────────────────── `n` (argument 1)
+    │                                                      │                          │                     
+    │                                                      ╰──────────────────────────────────────────────── name the literal arguments
+    │                                                                                 │                     
+    │                                                                                 ╰───────────────────── `d` (argument 2)
+    │ 
+    │ Note: a bare number or boolean says nothing at the call: `f (atLeast := 1) (atMost := 3)` is the same call, the same term
+────╯
+try: name the literal arguments
+[L-NAMED-ARGUMENTS] Hint: this call passes 2 literals by position
+     ╭─[ accept/rat-literals.sw:119:37 ]
+     │
+ 119 │   Float.toRat (0.1: Float) == Some (Rat.fraction 3602879701896397 36028797018963968)
+     │                                     ─────────────────────┬─┬──────────────┬────────  
+     │                                                          ╰─────────────────────────── `n` (argument 1)
+     │                                                            │              │          
+     │                                                            ╰───────────────────────── name the literal arguments
+     │                                                                           │          
+     │                                                                           ╰────────── `d` (argument 2)
+     │ 
+     │ Note: a bare number or boolean says nothing at the call: `f (atLeast := 1) (atMost := 3)` is the same call, the same term
+─────╯
+try: name the literal arguments
+[L-UNUSED-IMPORT] Hint: `Set` is imported but not used
+   ╭─[ accept/rat-literals.sw:8:18 ]
+   │
+ 8 │ import Std (Rat, Set, Float)
+   │                  ─┬─  
+   │                   ╰─── nothing in this file uses `Set`
+   │ 
+   │ Note: dot calls (`xs.toSet`), pipe sections (`|> .size`) and instances are found from types and need no import
+───╯
+try: remove the unused import

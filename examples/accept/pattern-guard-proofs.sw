@@ -1,3 +1,4 @@
+-- expect-warning: W-UNREACHABLE
 -- Proofs see a guard as the `if` it is (docs/proposals/pattern-guards.md §3).
 import Std (Option, List, Void, Exists)
 

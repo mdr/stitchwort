@@ -1,3 +1,4 @@
+-- expect-warning: L-BOOL-COMPARE
 -- A method section whose argument's type isn't known where it's written
 -- waits for it (docs/proposals/postponement.md, K3). `.drop 1` is
 -- `x => x.drop 1`; bound by a `let`, nothing says what `x` is until `g xs`

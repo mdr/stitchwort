@@ -1,3 +1,4 @@
+-- expect-warning: L-MATCH-LAMBDA
 -- A `match` inside a lambda, written again in a proof's body: the proof's
 -- `match` becomes a helper only once the body is elaborated, and is compared
 -- with the program's then, by what it does.

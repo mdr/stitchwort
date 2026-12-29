@@ -1,3 +1,4 @@
+-- expect-warning: L-LITERAL-DIVISION
 -- Numerals, decimals and `/` where a `Rat` is expected
 -- (docs/proposals/rat-literals.md §3-§5): a whole numeral is that number, a
 -- decimal is that fraction exactly (read from its digits, never through a

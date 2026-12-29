@@ -1,0 +1,25 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-NO-VALUES] Warning: `Loop` has no values: every constructor needs a value of `Loop` first
+    ╭─[ accept/proof-irrelevance.sw:76:6 ]
+    │
+ 76 │ type Loop: Prop = | MkLoop (next: Loop)
+    │      ──┬─                         ──┬─  
+    │        ╰──────────────────────────────── this type can never be built
+    │                                     │   
+    │                                     ╰─── a `Loop` is needed here
+    │ 
+    │ Note: a value is built from finitely many constructors, so a type whose every constructor holds one of itself is empty. Give a constructor without that field (an end case, as `Nil` is for a list), or, for an endless stream, a function from the position: `Nat -> a`
+────╯
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ accept/proof-irrelevance.sw:92:10 ]
+    │
+ 92 │   | Succ m => byComputing
+    │          ┬  
+    │          ╰── `m` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`

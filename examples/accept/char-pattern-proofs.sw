@@ -25,10 +25,9 @@ theorem isItself ∀ (c: Char): (c = 'x') ∨ (c = c) := match c with
 
 -- Proof by cases over a function that classifies characters: on each digit
 -- the goal mentions the character itself.
-def isBit: Char → Bool
-  | '0' => True
-  | '1' => True
-  | _ => False
+def isBit: Char → Bool := matches
+  | '0'
+  | '1'
 
 def bitValue: Char → Nat
   | '1' => 1

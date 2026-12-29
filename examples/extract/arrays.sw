@@ -1,3 +1,4 @@
+-- expect-warning: W-ARRAY-COPY
 -- Arrays (std/Array/Array.sw) in the generated JS, where an array is a
 -- version array (docs/proposals/arrays.md §4.3): the same answers as the
 -- list definitions, with `set` and `push` O(1) on the newest version. At the

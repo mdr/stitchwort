@@ -140,7 +140,6 @@ theorem summaryMatches ∀ (local remote: Trip) (summary: Summary)
     | False =>
       match d: local.legs == legs with
         | True => Inr (Both h (DecEq.sound d))
-        | False => (Option.noneNotSome summary h).impossible
 
 -- So if each copy's summary was made from its legs, the merged one is made
 -- from the merged legs.

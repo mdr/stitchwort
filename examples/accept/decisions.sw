@@ -1,3 +1,4 @@
+-- expect-warning: W-UNREACHABLE
 -- Automatic proofs, decision procedures, `if`, and division.
 
 import Std (Bool, Void)

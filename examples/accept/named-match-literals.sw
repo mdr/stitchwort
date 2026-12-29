@@ -1,3 +1,4 @@
+-- expect-warning: W-UNREACHABLE
 -- The equation of a named `match` on a test of literals alone says what it
 -- proves where it is used: in the `True` arm `h: 3 ≤ 5` tells `most` its
 -- `k`, as it does under `if h: 3 ≤ 5` and over a variable (SW-7869).

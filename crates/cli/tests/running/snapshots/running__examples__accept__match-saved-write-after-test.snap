@@ -1,0 +1,53 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-MATCH-UNCONFIRMED] Warning: this `match` refined the goal and hypotheses as they are written, without checking for copies of its expression hidden inside calls
+     ╭─[ accept/match-saved-write-after-test.sw:106:22 ]
+     │
+ 106 │         match draft: invoice.state != State.Draft with
+     │                      ──────────────┬─────────────  
+     │                                    ╰─────────────── this is refined where the goal and hypotheses show it
+     │ 
+     │ Note 1: the goal or a hypothesis is too large once its calls are computed, so the usual search, over what they compute to, couldn't run
+     │ 
+     │ Note 2: a copy left inside a call shows up as an error in an arm; the proof itself is checked in full
+     │ 
+     │ Note 3: to let the full search run, make the large argument a variable: state a lemma for any `n`
+─────╯
+[W-MATCH-UNCONFIRMED] Warning: this `match` refined the goal and hypotheses as they are written, without checking for copies of its expression hidden inside calls
+     ╭─[ accept/match-saved-write-after-test.sw:127:20 ]
+     │
+ 127 │       match draft: invoice.state != State.Draft with
+     │                    ──────────────┬─────────────  
+     │                                  ╰─────────────── this is refined where the goal and hypotheses show it
+     │ 
+     │ Note 1: the goal or a hypothesis is too large once its calls are computed, so the usual search, over what they compute to, couldn't run
+     │ 
+     │ Note 2: a copy left inside a call shows up as an error in an arm; the proof itself is checked in full
+     │ 
+     │ Note 3: to let the full search run, make the large argument a variable: state a lemma for any `n`
+─────╯
+[L-UNUSED-IMPORT] Hint: `Int` is imported but not used
+   ╭─[ accept/match-saved-write-after-test.sw:8:37 ]
+   │
+ 8 │ import Std (auto, Bool, Date, Fail, Int, Json, List, Nat, Option, Result, Spelling, Sql, Text, Throw)
+   │                                     ─┬─  
+   │                                      ╰─── nothing in this file uses `Int`
+   │ 
+   │ Note: dot calls (`xs.toSet`), pipe sections (`|> .size`) and instances are found from types and need no import
+───╯
+try: remove the unused import
+[L-SPLIT-TRANSACTION] Warning: `patchedAlone` changes the database because of what it read there, and somebody else may change it in between
+    ╭─[ accept/match-saved-write-after-test.sw:92:3 ]
+    │
+ 92 │ ╭─▶   match (patchTo invoice patch).save with
+    ┆ ┆   
+ 94 │ ├─▶     | Ok _ => ()
+    │ │                      
+    │ ╰────────────────────── written here (`Sql.Write.save`): what `Sql.Reading.fetch` found may no longer be so
+    │     
+    │     Note 1: put the read and the write in one `Sql.transaction (() => …)`: then nobody comes between them. If a caller has one already, one here too does no harm
+    │     
+    │     Note 2: if the write is right whatever others did meanwhile, say why: `@[allow "split-transaction"] -- why`
+────╯

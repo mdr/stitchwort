@@ -1,0 +1,38 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-ARITHMETIC-REDUNDANT] Hint: `arithmetic` already reads `given` from scope
+    ╭─[ accept/argument-order-expected.sw:21:77 ]
+    │
+ 21 │   positiveSum (entry => entry.snd * Bool.toNat (entry.fst == pair)) counts (arithmetic [given])
+    │                                                                             ─────────┬────┬───  
+    │                                                                                      ╰────────── these facts are in scope without being listed
+    │                                                                                           │     
+    │                                                                                           ╰───── `given` (item 1)
+    │ 
+    │ Note: `arithmetic` reads every hypothesis in scope; the goal is proved without these items too. The quick fix drops them (an emptied list becomes plain `arithmetic`); it changes the proof, not the statement
+────╯
+try: drop what it doesn't need
+[L-MATCH-LAMBDA] Warning: this lambda only matches on its parameter: write `match |`
+    ╭─[ accept/argument-order-expected.sw:50:26 ]
+    │
+ 50 │ ╭─▶   List.sumByCong xs _ _ (n =>
+    ┆ ┆   
+ 53 │ ├─▶       | Succ k => countIsLength (Succ k))
+    │ │                                               
+    │ ╰─────────────────────────────────────────────── write `match | p => e`, without the parameter and `match … with`
+    │     
+    │     Note: `match | p => e` is the lambda `x => match x with | p => e`, the same term (docs/syntax.md, "Clause lambdas"); the quick fix "Write `match |`" does it
+────╯
+try: write `match |`
+[L-UNUSED-IMPORT] Hint: `Eq` is imported but not used
+    ╭─[ accept/argument-order-expected.sw:11:25 ]
+    │
+ 11 │ import Std (Bool, Char, Eq, List, Nat, Option)
+    │                         ─┬  
+    │                          ╰── nothing in this file uses `Eq`
+    │ 
+    │ Note: dot calls (`xs.toSet`), pipe sections (`|> .size`) and instances are found from types and need no import
+────╯
+try: remove the unused import

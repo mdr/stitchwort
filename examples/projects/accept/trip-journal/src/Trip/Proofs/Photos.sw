@@ -25,7 +25,6 @@ theorem stillHoldsGives ∀ (albums: List Album) (id: Nat) (o: Option Nat)
                 albums
                 inAlbums
                 (Both (rewrite DecEq.sound same) h)
-        | None => cases
 
 -- Every photo of the merged albums has an owner among them that holds it.
 theorem ownerGives ∀ (local remote merged: List Album) (id: Nat)

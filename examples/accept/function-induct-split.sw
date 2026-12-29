@@ -3,7 +3,7 @@
 -- (`Next count None` and `Next count (Some value)`), number literals (`0` is
 -- `Zero`, `1` is `Succ Zero`) with a catch-all after them, and an alternative
 -- that follows an overlapping one (`Some n` after `Some 0`, with `n ≠ 0`).
-import Std (Eq, List, Nat, Option, Void)
+import Std (Eq, List, Nat, Option)
 
 type Step = | Halt | Next (count: Nat) (printed: Option Nat)
 
@@ -58,10 +58,7 @@ theorem weighCounts ∀ (xs: List Nat): List.length xs ≤ weigh xs + 1 :=
   weigh.induct
     (xs result => List.length xs ≤ result + 1)
     arithmetic
-    (x rest none =>
-      match rest with
-        | [] => arithmetic
-        | [y, ..ys] => (Option.someNotNone y none).impossible)
+    (x rest none => match rest with | [] => arithmetic)
     (x rest zero ih => arithmetic)
     (x rest n some notZero ih => arithmetic)
     xs

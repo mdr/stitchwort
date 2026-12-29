@@ -1,0 +1,44 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ accept/number-patterns.sw:47:5 ]
+    │
+ 47 │   | n, s => "something else"
+    │     ┬  
+    │     ╰── `n` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ accept/number-patterns.sw:47:8 ]
+    │
+ 47 │   | n, s => "something else"
+    │        ┬  
+    │        ╰── `s` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ accept/number-patterns.sw:86:5 ]
+    │
+ 86 │   | n => 1
+    │     ┬  
+    │     ╰── `n` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+    ╭─[ accept/number-patterns.sw:87:5 ]
+    │
+ 86 │   | n => 1
+    │     ┬  
+    │     ╰── this arm matches everything it does
+ 87 │   | 404 => 2
+    │     ─┬─  
+    │      ╰─── never chosen
+────╯
