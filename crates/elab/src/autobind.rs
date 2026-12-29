@@ -166,7 +166,7 @@ impl Elaborator {
         if d.labels.iter().all(|l| l.span != defined) {
             d = d.with_label(defined, format!("`{}` is defined here", name.text));
         }
-        d.notes.insert(0, shadowing_note(&name.text));
+        d.add_note_at(0, shadowing_note(&name.text));
         d
     }
 }

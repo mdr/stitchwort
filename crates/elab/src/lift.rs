@@ -4501,7 +4501,7 @@ impl Elaborator {
         }
         for note in notes.into_iter().rev() {
             if !d.notes.contains(&note) {
-                d.notes.insert(0, note);
+                d.add_note_at(0, note);
             }
         }
         d
@@ -4567,7 +4567,7 @@ impl Elaborator {
             )
         };
         if !d.notes.contains(&note) {
-            d.notes.insert(0, note);
+            d.add_note_at(0, note);
         }
         d
     }

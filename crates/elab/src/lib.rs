@@ -1630,6 +1630,7 @@ impl Elaborator {
     }
 
     pub fn new() -> Self {
+        trace::watch_errors();
         // Glued evaluation (docs/proposals/folded-calls.md) is on while
         // elaborating; `STITCHWORT_GLUE=0` turns it off for programs, for
         // comparison (the library always glues: `Elaborator::gluing`).
@@ -5284,7 +5285,7 @@ impl Elaborator {
     /// what was admitted early, which isn't elaborated again, are kept.
     pub(crate) fn forget_not_found_since(&self, warned: usize) {
         let mut i = 0;
-        self.attempt.lambda_warnings.borrow_mut().retain(|w| {
+        trace::retain(&mut self.attempt.lambda_warnings.borrow_mut(), |w| {
             i += 1;
             i <= warned || !self.not_found_again(w)
         });
@@ -5351,7 +5352,7 @@ impl Elaborator {
         let instead: Vec<Diagnostic> = (branches.iter_mut().filter(|e| e.is_untold()))
             .flat_map(Diagnostic::take_told_beside)
             .collect();
-        branches.retain(|e| !e.is_untold());
+        trace::retain(&mut branches, |e| !e.is_untold());
         branches.extend(instead);
         let fatal = undo::fatal(&d);
         if shown {
@@ -9924,7 +9925,7 @@ fn in_alternative(
     if !typed.is_empty() {
         note.push_str(&format!(", where {}", typed.join(" and ")));
     }
-    error.notes.push(note.clone());
+    error.add_note(note.clone());
     error.detail_mut().alternative = Some(stitchwort_syntax::AlternativeError {
         arm,
         shown: vec![shown.to_string()],

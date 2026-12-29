@@ -811,3 +811,122 @@ fn trace_unification_does_not_panic_out_of_context() {
     assert!(stderr.contains("[unify] "), "no trace:\n{stderr}");
     assert!(!stderr.contains("panicked"), "{stderr}");
 }
+
+/// What `stitchwort check` prints on standard error for the example `name`
+/// with `value` for the switch `var`, or without it.
+fn traced(name: &str, var: &str, value: Option<&str>) -> String {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples")
+        .join(name);
+    let mut command = Command::new(env!("CARGO_BIN_EXE_stitchwort"));
+    command.args(["check", FRESH]).arg(&path);
+    if let Some(value) = value {
+        command.env(var, value);
+    }
+    String::from_utf8_lossy(&command.fresh_output().stderr).into_owned()
+}
+
+/// `STITCHWORT_TRACE_NEAR` prints what the search for what a goal has in place
+/// of a `match`'s scrutinee looked at and how each comparison came out, only
+/// while a declaration matching the filter is checked (SW-8857).
+#[test]
+fn traces_the_search_for_a_near_miss_only_when_asked() {
+    let var = "STITCHWORT_TRACE_NEAR";
+    let run = |value| traced("reject/match-near-call.sw", var, value);
+    let on = run(Some("pickIsZero"));
+    for line in [
+        "[near] scrutinee at ",
+        "[near]   goal of 12 nodes: ",
+        "[near]     look rows _ row with the goal's look rows False row: fits",
+        "[near]       but its arguments differ: equal only once computed",
+        "[near]   nothing to say: the goal has the scrutinee",
+        "[near]   found something in ",
+    ] {
+        assert!(on.contains(line), "no `{line}`:\n{on}");
+    }
+    let off = run(None);
+    assert!(!off.contains("[near]"), "{off}");
+    assert!(!run(Some("NoSuchDeclaration")).contains("[near]"));
+    // The trace changes nothing of what the error says.
+    let said = |text: &str| -> Vec<String> {
+        let lines = text.lines().filter(|line| !line.starts_with("[near]"));
+        lines.map(str::to_string).collect()
+    };
+    assert_eq!(said(&on), said(&off));
+}
+
+/// `STITCHWORT_TRACE_NEAR` says that a search ran out, and of what (SW-8857).
+#[test]
+fn traces_why_the_search_for_a_near_miss_gave_up() {
+    let on = traced(
+        "reject/match-near-goal-too-large.sw",
+        "STITCHWORT_TRACE_NEAR",
+        Some("1"),
+    );
+    assert!(on.contains("[near]   goal too large to read: "), "{on}");
+}
+
+/// `STITCHWORT_TRACE_ERRORS` prints where in the compiler each error, note and
+/// hint is made, and where one is left out, only while a declaration matching
+/// the filter is checked (SW-8942).
+#[test]
+fn traces_where_errors_are_made_and_left_out_only_when_asked() {
+    let var = "STITCHWORT_TRACE_ERRORS";
+    let run = |value| traced("reject/match-near-call.sw", var, value);
+    let on = run(Some("pickIsZero"));
+    for line in [
+        "[errors] E-REFL made at crates/elab/src/",
+        "[errors]   by check::",
+        "[errors]   E-REFL is at ",
+        "[errors]   E-REFL note: computing the left side gives ",
+        "[errors] dropped, left out: W-MATCH-NOT-FOUND at ",
+    ] {
+        assert!(on.contains(line), "no `{line}`:\n{on}");
+    }
+    assert!(!run(None).contains("[errors]"));
+    assert!(!run(Some("NoSuchDeclaration")).contains("[errors]"));
+}
+
+/// `STITCHWORT_TRACE_CASES` says what each attempt of a `cases` failed with, and
+/// which of them the `cases` gives (SW-8942).
+#[test]
+fn traces_which_failure_a_cases_gives() {
+    let on = traced(
+        "reject/cases-or-hypothesis-open.sw",
+        "STITCHWORT_TRACE_CASES",
+        Some("1"),
+    );
+    let after = |start: &str| {
+        let line = on.lines().find(|line| line.starts_with(start));
+        let line = line.unwrap_or_else(|| panic!("no `{start}`:\n{on}"));
+        line[start.len()..].to_string()
+    };
+    let first = after("[cases] attempt (`∨` first) failed: ");
+    let second = after("[cases] attempt (the goal first) failed: ");
+    assert_ne!(first, second);
+    assert_eq!(after("[cases] gives: "), first);
+}
+
+/// `STITCHWORT_RETRY_METRICS=trace` has a method call's second try, by dot
+/// notation, and the error that it came to (SW-8764).
+#[test]
+fn traces_the_second_try_of_a_method_call() {
+    let dir = std::env::temp_dir().join(format!("stitchwort-dot-retry-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let file = dir.join("dot.sw");
+    let program = "import Std (List, Nat)\n\ndef bad (xs: List Nat): List Nat := xs.append 3\n";
+    std::fs::write(&file, program).expect("the program written");
+    let out = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+        .args(["check", FRESH])
+        .arg(&file)
+        .env("STITCHWORT_RETRY_METRICS", "trace")
+        .fresh_output();
+    let _ = std::fs::remove_dir_all(&dir);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    for line in [
+        "retry dot_notation: fired at ",
+        "retry dot_notation: failed again E-TYPE-MISMATCH at ",
+    ] {
+        assert!(stderr.contains(line), "no `{line}`:\n{stderr}");
+    }
+}

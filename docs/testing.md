@@ -63,6 +63,17 @@ Tests are only useful while they aren't friction, so they run in four tiers, eac
 
 `task test:one -- FILTER` runs the tests matching a nextest filter (nextest hides a passing test's stdout and stderr: add `--no-capture`, as `task test:one -- --no-capture FILTER`, to see what it prints) (arguments after `--` reach nextest with their spaces and quotes intact: the task passes them through the shell as written, and `test:affected` passes its filter as a single argument) (a filterset naming a package, such as `-E 'package(stitchwort-cli) & binary(lsp)'`; one with no `package(...)`, such as a bare name, is refused unless `WORKSPACE=1`, SW-6993), at the broad sample. A filterset expression has to be given with `-E`: `task test:one -- 'binary(tools) & test(...)'` passes one plain test name, which matches nothing, and the task falls back to building the whole workspace. Give it with `-E` (`task test:one -- -E 'binary(tools) & test(...)'`), or use `cargo nextest run -E '…'` directly for a filter. A bare name matches test names only, so a whole test binary needs `-E 'binary(name)'` (for example `task test:one -- -E 'binary(hash_stability)'`, with `EXAMPLES=` for particular examples). The default profile leaves out the heavy set's two memory-heavy tests, `nesting::long_blocks` and `nesting::long_pattern_blocks` (5.8 GB and past 3 GB), and `--ignore-default-filter` with an exact name runs one. `task test:gate` is `nix flake check` (the broad tier in the Nix sandbox, plus a build from clean), and `task test:all:nix` builds `.#stitchwort-all` (the all tier in the sandbox; only when Matt asks).
 
+**What a run will cost.** `task test:one` (`DRY=1` too) and `task test:ready` first say on standard error what is known of it without building (`dev/run-cost`, `dev/cost.py`; about 0.3 s, SW-8942):
+
+```
+$ task test:one DRY=1 -- -E 'package(stitchwort-cli) & binary(tools) & test(/kernel_dump::/)'
+cost: tools (stitchwort-cli) has to be built again, compiles cli, driver, elab, fmt, syntax and what uses them: crates/cli/src/../../../docs/testing.md, crates/driver/src/declhash.rs, crates/driver/src/fixes.rs and 44 more
+cost: 20 tests (as last built), never timed (task test:inventory times them)
+cost: the tests' cache of the library is older than crates/driver/src/declhash.rs, crates/driver/src/fixes.rs, crates/driver/src/uses.rs and 51 more: the first test that needs the library checks what it uses of it, for minutes if all
+```
+
+These are the packages that changed, not every crate cargo compiles. The tests are counted in the binary as last built, so a new test isn't among them, and the times are from the last inventory. The cache is judged by the files' times, so a file only touched counts as changed. A line is left out where nothing is known, and these lines never stop a run.
+
 ### The all tier's two halves
 
 The first all-tier run on Overmind (11 Dec 2026, SW-6536) stopped at its three-hour cap with 424 of 4,144 tests done: nextest starts the longest tests first (the priority overrides below), seven of them ran into their caps, and the rest waited. So the all tier is two nextest profiles that together run every test once:
@@ -409,7 +420,7 @@ HASH_DUMP=/tmp/rogue.txt HASH_DUMP_PROJECT=games/rogue cargo test --release -p s
 
 - `HASH_DUMP_PROJECT` is a project directory relative to the repository's root; `aoc` if unset. It can be a probe project (a folder with `stitchwort.yaml` and one namespace) to compare a base build and a lane build on one shape: the dump names every lifted helper (`f.%match2`), so a change in helper numbering shows as a changed name with the same hash (SW-7328, SW-7370). Dump with each build's own binary, copied aside before the second build.
 - To see whether a probe retries, run `check --no-cache` with `STITCHWORT_RETRY_METRICS=trace` and filter its stderr for the probe's file name (`… 2>&1 | grep -A1 probe.sw`): the trace also prints a line for every retry in the library it loads (SW-7370). What it prints (`crates/elab/src/retries.rs`, whose head has a table of the retries; SW-8359):
-  - `retry SITE: fired at FILE:LINE:COL after CODE: MESSAGE` when a second attempt starts (the first 60 characters of the error that caused it; no `after` for a retry that follows no error), and `retry SITE: rescued` or `retry SITE: failed again CODE` when it ends. What runs inside a retry is indented by two more spaces, so a fire's outcome is the next `retry SITE:` line with the same indent, not always the next line. A fire with no outcome was given up before its second attempt came to anything.
+  - `retry SITE: fired at FILE:LINE:COL after CODE: MESSAGE` when a second attempt starts (the first 60 characters of the error that caused it; no `after` for a retry that follows no error), and `retry SITE: rescued` or `retry SITE: failed again CODE at FILE:LINE:COL: MESSAGE` when it ends. What runs inside a retry is indented by two more spaces, so a fire's outcome is the next `retry SITE:` line with the same indent, not always the next line. A fire with no outcome was given up before its second attempt came to anything.
   - `arm FILE:LINE:COL: known to fail`: a `match` arm not checked again, since the same check of it has failed already in this attempt at the body; `arm …: not kept: REASON`: one that failed after some work and will be checked again, and why (`known_arms.rs`).
   - `row_order seed: own row N at …: ABILITIES` (or `row argument N`): what each ability row starts with in the body's second check, for `row_order` or `rows_known` (`effects.rs`).
   - `row_joins: at … the items are given the type …` (or `fields are given the row`): the type with all the abilities that the items of a list, `if` or `match`, or a record's fields, are given (`row_joins.rs`).
@@ -568,12 +579,14 @@ How to read the value column: a *switch* is off when unset, empty, `0` or `false
 | `STITCHWORT_TIER` | The test tier a profile claims (`quick`, `broad`, `all`, `all-heavy`); an unknown name panics. | name | tests | [Tiers](#tiers) |
 | `STITCHWORT_TIER_LOG` | A file `dev/tier-step` appends each step's name, kind, start and duration to. | path | tiers | [Tier reports](#tier-reports) |
 | `STITCHWORT_TIMINGS` | Prints the timing tables, as `check --timings` does. | switch | `check` | |
-| `STITCHWORT_TRACE_CASES` | Prints each case of a `cases`: how it was reached, its steps by phase, and how it closed. | switch or name | `check` | [Debugging inference](#debugging-inference) |
+| `STITCHWORT_TRACE_CASES` | Prints each case of a `cases`: how it was reached, its steps by phase, and how it closed; what each attempt failed with, and which failure the `cases` gives. | switch or name | `check` | [Debugging inference](#debugging-inference) |
 | `STITCHWORT_TRACE_DERIVE` | `1` prints each derivation as it is generated and elaborated. | `1` | `check` | [Tracing a derivation failure](#tracing-a-derivation-failure) |
+| `STITCHWORT_TRACE_ERRORS` | Prints where in the compiler each error, note and hint is made, and where one is dropped, left out or given in place of another. | switch or name | `check` | [Why a message says what it says](#why-a-message-says-what-it-says) |
 | `STITCHWORT_TRACE_GUARDS` | Prints the guard decisions of `match`. | set | `check` | |
 | `STITCHWORT_TRACE_HOST` | Prints each operation a program has the host perform, by name and sizes. No effect with `--js`. | switch | `run`, built programs | [Tracing host calls](#tracing-host-calls) |
 | `STITCHWORT_TRACE_MATCH` | Prints what a proof `match` generalises. | switch or name | `check` | [Debugging inference](#debugging-inference) |
 | `STITCHWORT_TRACE_MISMATCH` | Prints both types of each mismatch in full. | switch or name | `check` | [Debugging inference](#debugging-inference) |
+| `STITCHWORT_TRACE_NEAR` | Prints the search for what a goal has in place of a `match`'s scrutinee: the goal's size, the calls compared and how each came out, and why it said nothing. | switch or name | `check` | [Why a message says what it says](#why-a-message-says-what-it-says) |
 | `STITCHWORT_TRACE_RESOURCE` | `1` prints which elaborator pass the resource error came from. | `1` | `check` | [Tracing a resource error](#tracing-a-resource-error) |
 | `STITCHWORT_TRACE_REWRITE` | Prints each search a `rewrite` makes. | switch or name | `check` | [Debugging inference](#debugging-inference) |
 | `STITCHWORT_TRACE_ROWS` | Prints the effect-row decisions. | switch or name | `check` | [Debugging inference](#debugging-inference) |
@@ -652,29 +665,91 @@ A derived declaration (`T.ext`, the enum index family, `Finite`, `Ord`, `==`, `S
 
 These switches print what inference decided, to stderr, so a lane needn't add an `eprintln!` and rebuild (SW-5462, SW-7019). Each is read once (`crates/elab/src/trace.rs`); with them unset, a hook is a load of a cached flag and nothing is formatted.
 
-- `STITCHWORT_TRACE_UNIFY=1` prints each comparison the unifier makes (`a ≟ b`, each side printed as a value is in messages, with the variables in scope named `x0`, `x1`, … by level; an unsolved unknown is `?7`), how it was resolved (`=> equal`, `=> equal if their parts are`, `=> different`, a pair put aside), and each unknown it solves (`solved ?7 := …`, printed under the pair that solved it). A pair's parts are indented one level below it, and a comparison nested inside another (a call's arguments tried on their own) too, so the tree of comparisons reads as a tree.
+- `STITCHWORT_TRACE_UNIFY=1` prints each comparison the unifier makes (`a ≟ b`, each side printed as a value is in messages, with the variables in scope named `x0`, `x1`, … by level; an unsolved unknown is `?7`), how it was resolved (`=> equal`, `=> equal if their parts are`, `=> different`, a pair put aside), and each unknown it solves (`solved ?7 := …`, printed under the pair that solved it). The evaluation steps a comparison took follow it, `=> equal (7 steps)`, without those of its parts, which have lines of their own; none are given where it took none. A pair's parts are indented one level below it, and a comparison nested inside another (a call's arguments tried on their own) too, so the tree of comparisons reads as a tree.
 - `STITCHWORT_TRACE_ROWS=1` prints the effect-row decisions, as `[rows] …` lines: an argument held back (`postponed`, or `open_rows` for a pure function passed where the row is unknown), what `pure_fits_unknown_row` answered, a held pure argument checked once the other arguments have had their say, a row settled empty or from an argument's abilities, and a row comparison postponed.
 - `STITCHWORT_TRACE_MATCH=1` prints what a proof `match` generalises, as `[match] …` lines, one block per attempt at binding its scrutinees. The header names the attempt (`first`, `hidden equation`, `scrutinees named, decision's proofs carried`, `proofs taken out, by term`, `proofs taken out, by place`, …) and the scrutinees (`(as h)` for one with an equation); then come each proof taken out (`takes out proof … (argument 2, known by its term | by its place, in a call of `f`)`, with the type its variable gets), each term a decision's proofs were carried along (`transported`, `decided if`), the `motive`, and whether it was accepted (`motive accepted`), ill-formed (`motive ill-formed: …`, the kernel's message), or not yet buildable (checked when lifted). A `match` put aside for an unknown prints `waits … blocked on ?7`, and one no attempt could generalise prints `blocked: …`, the subterm and argument position the usual note names. Terms print with the variables in scope by name. For a `match` with an unnamed scrutinee, the hidden-equation memos' look-ups print too: `memo key:` (the goal and hypotheses as written) with `WantedMemo:` and `AutoMemo:` each `miss` or `hit (…)` with the stored answer; a context that couldn't be read prints as a miss, since it is never stored (SW-7033).
-- `STITCHWORT_TRACE_CASES=1` (or a declaration name) prints each case of a `cases`, as `[cases] …` lines (SW-8091): a header for each attempt (`the goal first`, `hypotheses first`, `what the program tests, whole`, …); then for each case the splits that reached it, the evaluation steps it took and those the attempt had taken before it (as the 20 million limit counts them), and whether it was split, closed (by the phase named) or not closed; the nodes of its goal, read back unfolded, where it was split; and its steps by phase, dearest first, with how often each phase was entered. A step is counted for the innermost phase running, so the phases add up to the case's steps; `elsewhere` is what no phase covers. Where a rewrite past a sealed call fails, which `cases` drops, a line gives its error (SW-8567). A case that is split ends where its first arm's goal is ready, so working that goal out is the split's. Only proofs that run out or take long need it.
+- `STITCHWORT_TRACE_CASES=1` (or a declaration name) prints each case of a `cases`, as `[cases] …` lines (SW-8091): a header for each attempt (`the goal first`, `hypotheses first`, `what the program tests, whole`, …); then for each case the splits that reached it, the evaluation steps it took and those the attempt had taken before it (as the 20 million limit counts them), and whether it was split, closed (by the phase named) or not closed; the nodes of its goal, read back unfolded, where it was split; and its steps by phase, dearest first, with how often each phase was entered. A step is counted for the innermost phase running, so the phases add up to the case's steps; `elsewhere` is what no phase covers. Where a rewrite past a sealed call fails, which `cases` drops, a line gives its error (SW-8567). A case that is split ends where its first arm's goal is ready, so working that goal out is the split's. An attempt that fails says with what (`attempt (hypotheses first) failed: CODE at PLACE: MESSAGE`; `failed again, not made again` where that is known from before), and `gives:` is the failure that the `cases` hands on ("Why a message says what it says"). Only proofs that run out or take long need it.
 - `STITCHWORT_TRACE_REWRITE=1` (or a declaration name) prints each search a `rewrite` step makes, as `[rewrite] …` lines: a header for each attempt in the chain (`attempt (unfolded | folded | as written, converting | bounded; no decision proofs carried | decision proofs carried where other | … everywhere, accessor calls met, goal's proofs carried) in the goal | the target`) with the rule's two sides, how many occurrences it found, the `motive` it built, and what `check_motive` said: `checked, well-formed`, `ill-formed: …` (the kernel's message), or `skipped: the motive holds an unsolved unknown`, in which case the motive is kept and the later `[deferred] check_kept_motives: …` line gives its result at the end of the declaration part. A `round trip:` line says whether the motive gives the goal back. Start from the attempt after the last well-formed one when a rewrite fails (SW-7023).
 - `STITCHWORT_TRACE_MISMATCH=1` (or a declaration name) prints both types of each type mismatch, as `[mismatch] expected: …` and `[mismatch] found: …` lines, as `stitchwort dev term --core --full` prints a term: with implicit arguments, moves between rows and calls the compiler made, which the message leaves out (SW-8781). A `computed:` line follows where computing the type gives another text. A mismatch that a retry throws away is printed too.
 - `STITCHWORT_DUMP_KERNEL_RAW=1`, with `STITCHWORT_DUMP_KERNEL`, prints the dumped terms as `stitchwort dev term --core` prints them: a bind as `Effect.bind …`, not `let`, case-tree arms shown, no `if … then … else …`, so a decided `if` shows as the call it is (`Decidable.elim …`) with the test it is passed (SW-7023, SW-8116). With `STITCHWORT_DUMP_KERNEL_FULL=1` too, implicit arguments and types are printed as well.
 - **The filter.** A value other than `1`, `true`, `yes` or `all` is a name: `STITCHWORT_TRACE_UNIFY=twice` traces only while a declaration whose full name contains `twice` is checked, and the same for the others. A whole file, and with it the standard library loaded on the way, traces far too much, so name the declaration (a project's; the library's own declarations aren't labelled for the filter). `0`, `false` and the empty string are off.
 
 ```
-$ STITCHWORT_TRACE_UNIFY=useIt stitchwort check --no-cache Probe.Main
-[unify] ?0 ≟ Nat
-[unify]    solved ?0 := Nat
-[unify] => equal
-[unify] Nat ≟ Nat
-[unify] => equal
+$ STITCHWORT_TRACE_UNIFY=two stitchwort check --no-cache probe.sw
+[unify] ?0 ≟ ?2
+[unify]    solved ?0 := ?2
+[unify] => equal (3 steps)
+[unify] _ ≟ ?2
+[unify] => equal (4 steps)
+[unify] Nat ≟ _
+[unify]    solved ?2 := Nat
+[unify] => equal (7 steps)
 ```
 
 Use `--no-cache` (a cached namespace isn't elaborated, so nothing prints). Printing reads each side back, so a traced run is slower and prints a lot: trace one declaration on a cut-down probe ("Debugging environment variables"). An unknown the trace meets prints as `?7`, including one that is a dictionary, not as the type instance search would look for (SW-6338). Test: `kernel_dump::traces_unification_and_rows_only_when_asked` (and `kernel_dump::traces_a_proof_match_only_when_asked`, `kernel_dump::traces_a_rewrite_only_when_asked`, `kernel_dump::dumps_a_decided_if_as_its_helper_call_in_raw_mode`); the dictionary is `trace::tests::an_unsolved_dictionary_prints_as_an_unknown`.
 
+### Why a message says what it says
+
+Four switches answer what lanes used to build the compiler again for, only to add prints (SW-8857, SW-8942, SW-8764). Each is off unless set, and takes a declaration's name to trace only that one ("Debugging inference", **The filter**). They print only and change nothing that a check gives, so they aren't in the check cache's keys: what is replayed from the cache prints nothing. A file with an error has no entry, so its own errors always print; add `--no-cache` for one that passes, with a filter, as the library is then checked too. With several workers their lines mix: `STITCHWORT_JOBS=1`.
+
+**Where does this message come from, and why isn't that one there?** `STITCHWORT_TRACE_ERRORS=NAME`. Each error, warning and hint as it is made, with the place in the compiler's source and the functions that asked for it, innermost first; then each label (`is at`) and note, with the place that added it. `dropped` is an error that a search or an attempt met and went on from; `left out`, one taken off a list, as when another says the same; `given on … instead of …`, a choice between the errors of two ways; `not told`, an error beside another that isn't reported. Look for the message's text, then upwards for the `made` line with its code. The errors of attempts that were undone are there too, so the last one made is not always the one reported.
+
+```
+$ STITCHWORT_TRACE_ERRORS=pickIsZero stitchwort check examples/reject/match-near-call.sw
+[errors] E-REFL made at crates/elab/src/check/messages.rs:2090: `byComputing` can't prove this
+[errors]   by check::messages::sides_not_equal < <Elaborator>::naming_locals < check::messages::refl_error < check::checking::rfl_against_equation < check::checking::check_value_against < check::checking::check_value
+[errors]   E-REFL is at match-near-call.sw:22:17: `(match look rows False row with …)` and `0` aren't equal (crates/elab/src/check/messages.rs:2090)
+[errors]   E-REFL note: computing the left side gives `(match (rows.reverseOnto []).find (row1 => row1.equal row) with …)` (crates/elab/src/check/messages.rs:2105)
+…
+[errors] left out: W-MATCH-NOT-FOUND at match-near-call.sw:21:19: this `match` didn't find its expression in the goal, so every arm has the goal unchanged (crates/elab/src/lib.rs:5288)
+[errors] dropped, with the attempt that found it: E-REFL at match-near-call.sw:23:19: `byComputing` can't prove this (crates/elab/src/state/attempt.rs:483)
+```
+
+Not seen: a note or label put into the lists of a diagnostic directly (`d.labels.push`; add notes with `add_note` and `add_note_at`), an error dropped by an `Err(_) =>` or an `.ok()` of its own (call `trace::error_dropped` there, or use `undo::attempt`), and a function that the build put into its caller, in the list after `by`. A lint that finds nothing says nothing here.
+
+**Why does a failed `match` not say what the goal has instead?** `STITCHWORT_TRACE_NEAR=NAME` (`crates/elab/src/matching/near.rs`). For each scrutinee looked for: the goal's size and text, or that it was too large to read; how many calls of the scrutinee's function it has; each comparison with one of them, where `_` or `?7` is the argument left open, and how it came out; and what the search found, or why it has nothing to say: an error in it, which the check drops, or its limit of steps. `not looked for` says that no search was made, and why.
+
+```
+$ STITCHWORT_TRACE_NEAR=pickIsZero stitchwort check examples/reject/match-near-call.sw
+[near] scrutinee at match-near-call.sw:21:19, after E-REFL: `byComputing` can't prove this
+[near]   goal of 12 nodes: (match look rows False row with …) = 0
+[near]     look rows True row with the goal's look rows False row: different
+[near]   calls of look: 1 in the goal, 0 more once the calls that hide them are opened
+[near]     look _ True row with the goal's look rows False row: fits
+[near]       but its arguments differ: equal only once computed
+[near]     look rows _ row with the goal's look rows False row: fits
+[near]     look rows True _ with the goal's look rows False row: different
+[near]   found something in 861 steps
+[near] scrutinee at match-near-call.sw:18:81, after E-REFL: `byComputing` can't prove this
+[near]   goal of 8 nodes: pick rows n = 0
+[near]   calls of look: 0 in the goal, 1 more once the calls that hide them are opened
+```
+
+**Which of its attempts does a `cases` answer for?** `STITCHWORT_TRACE_CASES=NAME`: the lines `attempt (…) failed` and `gives`. The order of preference is at the head of `crates/elab/src/cases_says.rs`.
+
+```
+$ STITCHWORT_TRACE_CASES=1 stitchwort check examples/reject/cases-or-hypothesis-open.sw 2>&1 | grep -E 'failed|gives'
+[cases] attempt (`∨` first) failed: E-CASES at cases-or-hypothesis-open.sw:7:50: `cases` split the `∨` hypothesis `h`, and found nothing more to split on and nothing that closes the goal in …
+[cases] attempt (the goal first) failed: E-CASES at cases-or-hypothesis-open.sw:7:50: `cases` found nothing to split on, and nothing closes the goal
+[cases] attempt (hypotheses first) failed: E-CASES at cases-or-hypothesis-open.sw:7:50: `cases` found nothing to split on, and nothing closes the goal
+[cases] gives: E-CASES at cases-or-hypothesis-open.sw:7:50: `cases` split the `∨` hypothesis `h`, and found nothing more to split on and nothing that closes the goal in the case where `a` ho…
+```
+
+**Was this checked twice, and did the second try change the error?** `STITCHWORT_RETRY_METRICS=trace` (its lines are described under "Hash dumps"). A method call's second try, by dot notation after its prefix form failed, is the site `dot_notation`; one that then waits for an unknown has no outcome.
+
+```
+$ STITCHWORT_RETRY_METRICS=trace stitchwort check probe.sw    # def bad (xs: List Nat): List Nat := xs.append 3
+retry dot_notation: fired at probe.sw:3:40 after E-TYPE-MISMATCH: type mismatch
+retry dot_notation: failed again E-TYPE-MISMATCH at probe.sw:3:47: type mismatch
+```
+
+**Which comparison is it, and which one is dear?** `STITCHWORT_TRACE_UNIFY=NAME`, which gives each comparison's steps ("Debugging inference").
+
+Tests: `kernel_dump::traces_where_errors_are_made_and_left_out_only_when_asked`, `kernel_dump::traces_the_search_for_a_near_miss_only_when_asked`, `kernel_dump::traces_which_failure_a_cases_gives`, `kernel_dump::traces_the_second_try_of_a_method_call`.
+
 ### Finding where a message is built
 
-The release binary keeps its symbols, so a debugger shows which code builds an error, with no `eprintln!` and no rebuild. Stop at a function on the way, named by a regular expression, and print who called it:
+`STITCHWORT_TRACE_ERRORS` (above) says this for most messages. For the others, the release binary keeps its symbols, so a debugger shows which code builds an error, with no `eprintln!` and no rebuild. Stop at a function on the way, named by a regular expression, and print who called it:
 
 ```
 /usr/bin/lldb --batch -o 'breakpoint set -r note_origin' -o run -o bt -- ./target/release/stitchwort check --no-cache FILE.sw

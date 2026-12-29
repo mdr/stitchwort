@@ -578,7 +578,7 @@ fn in_alternative(mut error: Diagnostic, shown: &str, alt: &InductAlt) -> Diagno
         return error;
     }
     let note = format!("this error is in the alternative {shown}");
-    error.notes.push(note.clone());
+    error.add_note(note.clone());
     error.detail_mut().alternative = Some(stitchwort_syntax::AlternativeError {
         arm: alt.span,
         shown: vec![shown.to_string()],

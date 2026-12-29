@@ -14,6 +14,7 @@ pub mod equivalence;
 mod lexer;
 pub mod lower;
 mod negation;
+pub mod origin;
 mod parser;
 mod source;
 pub mod stack;

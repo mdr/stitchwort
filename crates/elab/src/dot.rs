@@ -4190,10 +4190,18 @@ fn as_dot_notation(
     first: Option<Diagnostic>,
     fails: Option<Box<FailedReceiver>>,
 ) -> Result<Dotted> {
+    let fired = (first.as_ref()).map(|first| {
+        crate::retries::fire(crate::retries::Site::DotNotation, Some(field.span), first)
+    });
     let done = dot_or_block_knowing(cx, recv, field, args, fails);
     let Some(first) = first else {
         return done;
     };
+    if let Some(fired) = fired
+        && !matches!(done, Ok(Dotted::Blocked(_)))
+    {
+        fired.outcome(&done);
+    }
     let all: Vec<Arg> = std::iter::once(Arg::Explicit(recv))
         .chain(args.iter().copied())
         .collect();

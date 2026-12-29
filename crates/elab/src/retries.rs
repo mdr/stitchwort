@@ -3,7 +3,7 @@
 //! docs/proposals/error-retry-cost.md).
 //!
 //! A retry is elaborating something again, after it failed or, for the
-//! last, came out in a form to improve. Thirty-seven sites do:
+//! last, came out in a form to improve. Thirty-eight sites do:
 //!
 //! | [`Site`] | The second attempt |
 //! |---|---|
@@ -44,6 +44,7 @@
 //! | `tactic_afresh` | a tactic on its goal computed again, after it failed on one made before an unknown in it was solved (`queue::again_afresh`, SW-1844) |
 //! | `said_where` | the body as far as a `match` that the error is in an arm of, once it has failed for good, to say what the goal asks there; it always "fails" (`said_where.rs`, SW-8872) |
 //! | `both_branches` | the body, once it has failed for good in a branch or the condition of an `if`, or in a line with others below it, for the mistakes in what it didn't come to (`both_branches.rs`, SW-8899, SW-8920, SW-8932), or in an argument whose first arm gave it its type, for those against the parameter's (SW-8929) |
+//! | `dot_notation` | a method call by dot notation, after its prefix form failed (`dot.rs`, `as_dot_notation`); a call that then waits for an unknown has no outcome |
 //!
 //! For each, a count of fires (the first attempt failed, the second ran),
 //! rescues (the second succeeded) and fails-again (it failed too); for
@@ -132,9 +133,10 @@ pub(crate) enum Site {
     TacticAfresh,
     SaidWhere,
     BothBranches,
+    DotNotation,
 }
 
-const N: usize = 37;
+const N: usize = 38;
 
 const NAMES: [&str; N] = [
     "pure_first",
@@ -174,6 +176,7 @@ const NAMES: [&str; N] = [
     "tactic_afresh",
     "said_where",
     "both_branches",
+    "dot_notation",
 ];
 
 #[derive(Clone, Copy, Default)]
@@ -246,6 +249,9 @@ impl Site {
             // A refusal of the `match` as written, which the second way isn't
             // about.
             Site::MatchCarried => false,
+            // Dot notation's own error is told of a call that is wrong both
+            // ways (`compare::dot_error`).
+            Site::DotNotation => false,
             // The first way may not have failed (`fire_unfailed`).
             Site::RowOrder => false,
             Site::PureFirst
@@ -316,6 +322,7 @@ pub(crate) fn ran_out_after<T>(first: &Diagnostic, mut again: Result<T>) -> Resu
         && said_beside(e)
         && is_the_programs(first)
     {
+        crate::trace::error_replaced(first, e);
         let detail = e.detail_mut();
         detail.failed_first = Some(first.clone());
         // What the second way found before it ran out is of that way alone.
@@ -471,7 +478,7 @@ pub(crate) fn report_first(d: &mut Diagnostic, checking: &str, advice: usize) {
             ran_out.message
         )
     };
-    d.notes.push(note);
+    d.add_note(note);
     d.notes.extend(more);
 }
 
@@ -582,10 +589,11 @@ impl Fired {
         };
         if tracing() {
             let depth = DEPTH.with(Cell::get);
-            let code = result.as_ref().err().map_or("", |e| e.code);
+            let error = (result.as_ref().err()).map(crate::trace::described);
             eprintln!(
-                "{:indent$}retry {name}: {what} {code}",
+                "{:indent$}retry {name}: {what} {}",
                 "",
+                error.unwrap_or_default(),
                 indent = depth * 2
             );
         }

@@ -2458,8 +2458,16 @@ pub(crate) fn dot_error<T>(args: &[Arg], first: Diagnostic, second: Result<T>) -
         _ => false,
     };
     match second {
-        Err(e) if only_reported(&e) && no_further(&e) => Err(first),
-        second => second,
+        Err(e) if only_reported(&e) && no_further(&e) => {
+            crate::trace::error_replaced(&first, &e);
+            Err(first)
+        }
+        second => {
+            if let Err(e) = &second {
+                crate::trace::error_replaced(e, &first);
+            }
+            second
+        }
     }
 }
 

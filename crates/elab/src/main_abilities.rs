@@ -363,7 +363,7 @@ impl Elaborator {
             call.push_str(&format!(" {argument}"));
         }
         let at = refused.advice.min(error.notes.len());
-        error.notes.insert(
+        error.add_note_at(
             at,
             format!(
                 "to handle `{}`, give what performs it to a handler: `{call} (() => …)`",

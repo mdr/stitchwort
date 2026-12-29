@@ -9,6 +9,8 @@ crate's Cargo.toml and build.rs and the workspace's Cargo.lock. The standard
 library isn't among them: it is read when the compiler runs.
 """
 
+import os
+import re
 import tomllib
 from pathlib import Path
 
@@ -78,3 +80,26 @@ def named(files):
     """A few of `files`, for a message."""
     more = f" and {len(files) - 3} more" if len(files) > 3 else ""
     return ", ".join(files[:3]) + more
+
+
+def owner_of(binary, digest):
+    """The package whose test binary `binary` is, with `digest` at the end of its
+    name, by the build folder it is in; `None` if that doesn't say."""
+    for folder in (binary.parent.parent / ".fingerprint").glob(f"*-{digest}"):
+        if any(folder.glob("test-*")):
+            return folder.name.removesuffix(f"-{digest}")
+    return None
+
+
+def candidates(name, package):
+    """The builds of the test binary `name`, newest first, each with its
+    package."""
+    release = ROOT / "target" / os.environ.get("CARGO_BUILD_TARGET", "") / "release"
+    found = []
+    for path in (release / "deps").glob(f"{name}-*"):
+        if not re.fullmatch(r"[0-9a-f]{16}", path.name.removeprefix(f"{name}-")):
+            continue
+        owner = owner_of(path, path.name[-16:])
+        if owner and package in (None, owner):
+            found.append((path, owner))
+    return sorted(found, key=lambda f: f[0].stat().st_mtime, reverse=True)

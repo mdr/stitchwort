@@ -68,7 +68,7 @@ pub fn explain(g: &Ev, members: &[(DefId, Term)], mut diagnostic: Diagnostic) ->
     if diagnostic.kind == Kind::PartialRecursion {
         diagnostic.notes.clear();
     }
-    diagnostic.notes.insert(
+    diagnostic.add_note_at(
         0,
         format!(
             "`{lemma}` is given `{theorem}` for every `{x}`, and may use it at the very value \

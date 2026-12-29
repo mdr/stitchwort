@@ -223,6 +223,10 @@ tasks:
       A library unit test filter (`package(x) & test(...)`, no `binary`) still
       builds all the package's test binaries. DRY=1 prints the command instead
       of running it.
+      First it says on standard error what the run will cost, as far as that
+      is known without building (dev/run-cost): what has to be built and why,
+      how many tests run and how long they took when last timed, and whether
+      the tests' cache of the library is cold. DRY=1 gives these lines too.
     cmds:
       - |
         set -- {{.CLI_ARGS}}
@@ -252,6 +256,7 @@ tasks:
           set -- --test "$bin" "$@"
         fi
         scope=$('{{.SCOPE}}' -- "$@")
+        '{{.ROOT_DIR}}/dev/run-cost' $scope -- "$@"
         if [ -n '{{.DRY}}' ]; then
           printf 'BIN=%s\n' "${bin:-<none>}"
           printf 'cargo nextest run --release %s' "$scope"

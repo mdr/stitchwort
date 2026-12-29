@@ -66,7 +66,10 @@ impl Failures {
         );
         let ran_out_open = self.ran_out_open.take().filter(|_| says_little);
         match self.unprovable.take().or(ran_out_open) {
-            Some(telling) => telling.with_kind(error.kind),
+            Some(telling) => {
+                crate::trace::error_replaced(&telling, &error);
+                telling.with_kind(error.kind)
+            }
             None => error,
         }
     }

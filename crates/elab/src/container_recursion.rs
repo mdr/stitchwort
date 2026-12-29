@@ -69,7 +69,7 @@ impl Elaborator {
         if d.kind == Kind::PartialRecursion {
             d.notes.clear();
         }
-        d.notes.insert(0, note);
+        d.add_note_at(0, note);
         d
     }
 

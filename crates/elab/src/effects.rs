@@ -1324,7 +1324,7 @@ pub(crate) fn not_allowed_in_test(mut d: Diagnostic) -> Diagnostic {
             first.message = ALLOWED.to_string();
         }
     } else {
-        d.notes.push(ALLOWED.to_string());
+        d.add_note(ALLOWED.to_string());
     }
     d.notes.retain(|n| !n.contains("function's type"));
     d.with_note(format!(

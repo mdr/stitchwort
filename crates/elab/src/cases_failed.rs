@@ -432,7 +432,8 @@ pub(crate) fn aside<T>(cx: &Ctx, read: impl FnOnce() -> Result<Option<T>>) -> Op
     let budget = &g.machine.budget;
     match budget.aside(budget.limits(), || crate::check::within_read_work(&g, read)) {
         Ok(read) => read.flatten(),
-        Err(_) => {
+        Err(e) => {
+            crate::trace::error_dropped(&e, "read on the side");
             crate::undo::recovered(cx);
             None
         }
