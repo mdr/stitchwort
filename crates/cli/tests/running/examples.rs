@@ -3,7 +3,8 @@
 //! - `accept/` and `extract/`: must check without errors, and their tests must pass.
 //!   One that declares a warning on a `-- expect-warning: <CODE>` line at the
 //!   top of the file must report it, and its rendered warnings are
-//!   snapshot-tested.
+//!   snapshot-tested. A project under `projects/accept/` declares it on a
+//!   `# expect-warning: <CODE>` line at the top of its `stitchwort.yaml`.
 //! - `reject/` and `soundness/`: must fail with the error code declared on a
 //!   `-- expect-error: <CODE>` line at the top of the file. Failing with any other
 //!   code (or panicking) is a test failure. The rendered errors are snapshot-tested.
@@ -36,6 +37,17 @@ const EXPECT_ERROR: &str = "-- expect-error:";
 const EXPECT_WARNING: &str = "-- expect-warning:";
 const EXPECT_TEST_FAILURE: &str = "-- expect-test-failure:";
 const EXPECT_METRICS: &str = "-- metrics:";
+
+/// What a project's `stitchwort.yaml` declares after `prefix`
+/// (`# expect-error:`) in its leading comment lines.
+fn project_declares(path: &Path, prefix: &str) -> Option<String> {
+    std::fs::read_to_string(path.join("stitchwort.yaml"))
+        .expect("a project has a stitchwort.yaml")
+        .lines()
+        .take_while(|line| line.starts_with('#'))
+        .find_map(|line| line.strip_prefix(prefix))
+        .map(|code| code.trim().to_string())
+}
 
 struct Example {
     /// Path relative to `examples/`, e.g. `reject/non-positive.sw`.
@@ -609,7 +621,8 @@ fn undeclared_warnings(name: &str, session: &Session) -> Option<String> {
         format!(
             "{name} gives warnings that it doesn't declare. Mend the example, or the warning if \
              it is wrong; if the warning is the example's point, declare it \
-             (`{EXPECT_WARNING} CODE`):\n{}",
+             (`{EXPECT_WARNING} CODE`, or `# expect-warning: CODE` in a project's \
+             `stitchwort.yaml`):\n{}",
             rendered(&session.sources, &over)
         )
     })
@@ -933,10 +946,28 @@ fn project_failures_in(name: &str, path: &Path, session: &mut Session) -> Vec<St
         return failures;
     }
     if path.ends_with(Path::new("examples/projects/accept").join(name)) {
-        failures.extend(undeclared_warnings(
-            &format!("projects/accept/{name}"),
-            session,
-        ));
+        match project_declares(path, "# expect-warning:") {
+            Some(expected) => {
+                if !session.warnings.iter().any(|d| d.code == expected) {
+                    failures.push(format!("{name} doesn't warn {expected}\n"));
+                }
+                let warnings = mask_std_lines(&rendered(&session.sources, &session.warnings));
+                // A mismatch is collected, not raised, so the others show.
+                let checked = std::panic::catch_unwind(|| {
+                    insta::assert_snapshot!(format!("projects__accept__{name}"), warnings)
+                });
+                if let Err(payload) = checked {
+                    failures.push(format!(
+                        "{name}: warnings differ: {}",
+                        panic_text(&*payload)
+                    ));
+                }
+            }
+            None => failures.extend(undeclared_warnings(
+                &format!("projects/accept/{name}"),
+                session,
+            )),
+        }
     }
     for result in session.run_tests(&Cache::disabled()) {
         if result.outcome != Outcome::Passed {
@@ -1098,14 +1129,7 @@ fn rejected_projects_fail_for_the_expected_reason() {
         &all,
         |(name, _)| name.clone(),
         |(name, path)| {
-            let config = std::fs::read_to_string(path.join("stitchwort.yaml"))
-                .expect("a project has a stitchwort.yaml");
-            let Some(expected) = config
-                .lines()
-                .take_while(|line| line.starts_with('#'))
-                .find_map(|line| line.strip_prefix("# expect-error:"))
-                .map(str::trim)
-            else {
+            let Some(expected) = project_declares(path, "# expect-error:") else {
                 panic!(
                     "projects/reject/{name} must declare the error it expects, e.g. `# expect-error: E-NAMESPACE-CYCLE`"
                 );

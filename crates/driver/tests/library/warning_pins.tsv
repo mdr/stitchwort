@@ -7,12 +7,8 @@
 #                  the same names in the cli test tools::warning_pins; the files are
 #                  as `check` prints them, without the project folder;
 #                  none gives any now.
-#   examples       accepted examples that declare no `-- expect-warning:`, hints apart
+#   examples       accepted examples that declare no `-- expect-warning:` (a project, no
+#                  `# expect-warning:` in its stitchwort.yaml), hints apart
 #                  (SW-8753): examples::accepted_examples_check, accepted_projects_check
 #                  and dev/example-run. The file is the name under examples/.
 examples	accept/walk-nested-bind.sw	L-BOOL-COMPARE	1
-examples	projects/accept/lint-import-shadow	L-IMPORT-SHADOW	1
-examples	projects/accept/lint-levels	L-MATCH-SOME	1
-examples	projects/accept/lint-split-callers	L-SPLIT-TRANSACTION	4
-examples	projects/accept/wildcard-precedence	L-IMPORT-SHADOW	1
-examples	projects/accept/wildcard-sibling-wins	L-IMPORT-SHADOW	1

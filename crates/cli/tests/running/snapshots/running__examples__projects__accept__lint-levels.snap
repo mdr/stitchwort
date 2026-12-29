@@ -1,0 +1,28 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-MATCH-LAMBDA] Hint: this lambda only matches on its parameter: write `match |`
+   ╭─[ lint-levels/src/main.sw:6:60 ]
+   │
+ 6 │ ╭─▶ def costs (operators: List Op): List Nat := operators.map (op =>
+   ┆ ┆   
+ 9 │ ├─▶     | Multiply => 2)
+   │ │                          
+   │ ╰────────────────────────── write `match | p => e`, without the parameter and `match … with`
+   │     
+   │     Note: `match | p => e` is the lambda `x => match x with | p => e`, the same term (docs/syntax.md, "Clause lambdas"); the quick fix "Write `match |`" does it
+───╯
+try: write `match |`
+[L-MATCH-SOME] Warning: this lambda only matches on its parameter: write `match some |`
+    ╭─[ lint-levels/src/main.sw:16:69 ]
+    │
+ 16 │ ╭─▶ def addCosts (operators: List Op): List Nat := operators.filterMap (op =>
+    ┆ ┆   
+ 19 │ ├─▶     | _ => None)
+    │ │                      
+    │ ╰────────────────────── write `match some | p => e`, without the `Some`s and the `None` arms
+    │     
+    │     Note: `match some | p => e` is the lambda `x => match x with | p => Some e | _ => None`, the same term when `_ => None` is the only `None` arm and the last one, and otherwise a convertible term, so the hash may change (docs/syntax.md, "Clause lambdas"); the quick fix "Write `match some |`" does it
+────╯
+try: write `match some |`

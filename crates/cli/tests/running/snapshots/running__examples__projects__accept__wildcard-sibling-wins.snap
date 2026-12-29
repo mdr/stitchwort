@@ -1,0 +1,19 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-IMPORT-SHADOW] Warning: `closerAhead` here means this declaration, not `Lib.closerAhead` from `import Lib (..)`
+   ╭─[ wildcard-sibling-wins/src/app.sw:4:1 ]
+   │
+ 4 │ import Lib (..)
+   │ ───────┬───────  
+   │        ╰───────── `Lib` also declares `closerAhead`
+   │
+   ├─[ wildcard-sibling-wins/src/helpers.sw:3:5 ]
+   │
+ 3 │ def closerAhead (xs: List Nat): Bool := xs.isEmpty
+   │     ─────┬─────  
+   │          ╰─────── `closerAhead` means this declaration
+   │ 
+   │ Note: write `Lib.closerAhead` in full to mean the imported one, or rename this declaration
+───╯

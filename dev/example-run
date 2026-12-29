@@ -309,8 +309,8 @@ def accepted(compiler, example):
         raise Wrong(f"it should check but doesn't:\n{output}")
     wrong, warnings = [], None
     code = example.declared("expect-warning")
-    if code and not example.is_project:
-        warnings = output
+    if code:
+        warnings = mask_std_lines(output) if example.is_project else output
         if not has_code(output, code):
             wrong.append(f"it doesn't warn {code}")
     elif undeclared := undeclared_warnings(example, output):

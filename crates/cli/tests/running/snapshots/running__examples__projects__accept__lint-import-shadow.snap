@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-IMPORT-SHADOW] Warning: `helper` here means this declaration, not `Lib.helper` from `import Lib (..)`
+   ╭─[ lint-import-shadow/src/use.sw:6:5 ]
+   │
+ 3 │ import Lib (..)
+   │ ───────┬───────  
+   │        ╰───────── `Lib` also declares `helper`
+   │ 
+ 6 │ def helper (n: Nat): Nat := n + 2
+   │     ───┬──  
+   │        ╰──── `helper` means this declaration
+   │ 
+   │ Note: write `Lib.helper` in full to mean the imported one, or rename this declaration
+───╯
