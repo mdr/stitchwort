@@ -1479,6 +1479,10 @@ struct Occ {
     /// variable, which holds what the use does only as far as it is used
     /// (`alias_holds`).
     alias: Option<Key>,
+    /// When the use is a variable passed with no place of its own, as a
+    /// lifted `match` is given what it captures: the callee and the
+    /// parameter, where the use it stands for is ([`An::place_of`]).
+    stands_for: Option<(DefId, usize)>,
 }
 
 /// The most terms one [`An::surely_read`] looks at.
@@ -1521,6 +1525,8 @@ struct Leaf {
     in_literal: bool,
     /// Set with `in_literal`: [`Occ::step`].
     lit_step: Option<Step>,
+    /// Set for one argument of a call: [`Occ::stands_for`].
+    stands_for: Option<(DefId, usize)>,
     /// Variables passed bare to a call (its node) as a parameter the
     /// callee never reads. A record passed so isn't passed at run time,
     /// but the caller holds it, and the arrays in it, through the call.
@@ -1666,25 +1672,133 @@ impl An<'_> {
         .then(|| branch.names.len() - 1 - field)
     }
 
-    /// Where `id`'s body first uses its parameter `k`: the variable's own
-    /// location in it.
-    fn callee_use_span(&self, id: DefId, k: usize) -> Option<Span> {
-        let def = self.kernel().def(id);
-        let n = def.arity();
-        if k >= n || !self.e.analysable(id) {
-            return None;
-        }
-        let tree = def.computing_body()?.peel_lams(n);
-        let mut before: Option<&Term> = None;
-        for (t, binders) in tree.subterms() {
-            if let (Term::Var(ix), Some(Term::Loc(at, _))) = (t, before)
-                && *ix == binders + n - 1 - k
-            {
-                return Some(*at);
+    /// Where to point for the use `o`, which may hold the part at `path` of
+    /// the variable: at the variable, or, for one passed with no place of its
+    /// own ([`Occ::stands_for`]), at the use inside the callee.
+    fn place_of(&self, o: &Occ, path: &[Step]) -> Option<Span> {
+        (o.stands_for)
+            .and_then(|(callee, k)| self.use_inside(callee, k, path))
+            .or(o.span)
+    }
+
+    /// The place in the body `id` runs of a use of its parameter `k`: the
+    /// first in the source that may hold the part at `path`, or else (every
+    /// use reads another field) the first. A `match` on the parameter has the
+    /// whole `match` as its place. A variable handed on with no place of its
+    /// own is followed into the callee.
+    fn use_inside(&self, id: DefId, k: usize, path: &[Step]) -> Option<Span> {
+        let g = self.kernel();
+        let mut best: Option<(bool, u32, Span)> = None;
+        let mut offer = |fields: &[usize], at: Option<Span>| {
+            let Some(at) = at else { return };
+            let apart = disjoint(fields, path);
+            if best.is_none_or(|(a, start, _)| (apart, at.start) < (a, start)) {
+                best = Some((apart, at.start, at));
             }
-            before = Some(t);
+        };
+        let mut work = vec![(id, k)];
+        let mut seen: HashSet<(DefId, usize)> = work.iter().copied().collect();
+        while let Some((id, k)) = work.pop() {
+            let n = g.def(id).arity();
+            if k >= n || !self.e.analysable(id) {
+                continue;
+            }
+            let Some(body) = (self.e.analysed_body(id)).filter(|b| b.count_lams() >= n) else {
+                continue;
+            };
+            // Each term with the binders it is under, the location right
+            // around it and the record fields read from it, outermost first.
+            let mut pending = vec![(body.peel_lams(n), n - 1 - k, None::<Span>, Vec::new())];
+            while let Some((t, var, at, fields)) = pending.pop() {
+                match t {
+                    Term::Loc(s, x) => pending.push((x, var, Some(*s), fields)),
+                    Term::Ann(x, _) => pending.push((x, var, at, fields)),
+                    Term::Var(ix) => {
+                        if *ix == var {
+                            offer(&fields, at);
+                        }
+                    }
+                    Term::Proj(d, j, x) => {
+                        let mut below = fields;
+                        let array = g.env.registry().is_data(Builtin::Array, *d);
+                        below.insert(0, if record(g, *d) && !array { *j } else { UNNAMED });
+                        pending.push((x, var, at, below));
+                    }
+                    Term::Case(ix, _, branches) => {
+                        if *ix == var {
+                            offer(&[], at);
+                        }
+                        pending.extend(branches.iter().filter_map(|branch| {
+                            let body = branch.body.as_ref()?;
+                            Some((&**body, var + branch.names.len(), None, Vec::new()))
+                        }));
+                    }
+                    Term::NumCase(ix, arms, default) => {
+                        if *ix == var {
+                            offer(&[], at);
+                        }
+                        pending.extend(arms.iter().map(|arm| (&*arm.body, var, None, Vec::new())));
+                        pending.push((default, var, None, Vec::new()));
+                    }
+                    Term::App(..) => {
+                        let (head, args) = crate::time::spine(t);
+                        let Term::Def(callee) = head else {
+                            pending.push((head, var, None, Vec::new()));
+                            pending
+                                .extend(args.iter().map(|(a, _)| (&***a, var, None, Vec::new())));
+                            continue;
+                        };
+                        let def = g.def(*callee);
+                        if def.proof() || def.ty().is_type_former_type() {
+                            continue;
+                        }
+                        let field =
+                            (self.projection_field(*callee)).filter(|_| args.len() == def.arity());
+                        let erased = self.e.erased_params(*callee, args.len());
+                        for (p, (a, _)) in args.iter().enumerate().filter(|(p, _)| !erased[*p]) {
+                            if let Some(j) = field {
+                                let mut below = fields.clone();
+                                below.insert(0, j);
+                                pending.push((a, var, at, below));
+                            } else if matches!(&***a, Term::Var(ix) if *ix == var) {
+                                if seen.insert((*callee, p)) {
+                                    work.push((*callee, p));
+                                }
+                            } else {
+                                pending.push((a, var, None, Vec::new()));
+                            }
+                        }
+                    }
+                    Term::Let(_, _, v, b, _, mark) => {
+                        if !mark.is_proof() {
+                            pending.push((v, var, None, Vec::new()));
+                        }
+                        pending.push((b, var + 1, None, Vec::new()));
+                    }
+                    Term::Ctor(d, c, args) => {
+                        let erased = &g.env.data(*d).ctors()[*c].field_erased;
+                        pending.extend((args.iter().enumerate()).filter_map(|(p, a)| {
+                            (!erased.get(p).copied().unwrap_or(false)).then_some((
+                                &**a,
+                                var,
+                                None,
+                                Vec::new(),
+                            ))
+                        }));
+                    }
+                    Term::J(_, base, _, mark) => {
+                        if !mark.is_proof() {
+                            pending.push((base, var, None, Vec::new()));
+                        }
+                    }
+                    Term::Data(..) | Term::Pi(..) | Term::Sort(_) | Term::Eq(..) => {}
+                    _ => t.for_each_child(|child, under| {
+                        pending.push((child, var + under, None, Vec::new()));
+                    }),
+                }
+            }
         }
-        None
+        best.map(|(.., at)| at)
     }
 
     /// Whether the body `id` runs surely never reads its parameter `k`: a
@@ -2079,12 +2193,14 @@ impl An<'_> {
                         step: lf.lit_step.take(),
                         fields: lf.proj.iter().rev().copied().collect(),
                         alias: lf.let_alias.take(),
+                        stands_for: lf.stands_for.take(),
                     });
                 }
                 lf.field_holder = None;
                 lf.arg_call = None;
                 lf.in_literal = false;
                 lf.lit_step = None;
+                lf.stands_for = None;
                 lf.last += 1;
             }
             Term::App(..) if self.if_parts(t).is_some() => {
@@ -2160,14 +2276,9 @@ impl An<'_> {
                                 } else {
                                     Kind::Plain
                                 };
-                                // A variable passed bare (a lifted `match`'s
-                                // captures have no location of their own)
-                                // is used where the callee uses it.
-                                let span = if matches!(&***a, Term::Var(_)) {
-                                    self.callee_use_span(*id, k).or(span)
-                                } else {
-                                    span
-                                };
+                                if matches!(&***a, Term::Var(_)) {
+                                    lf.stands_for = Some((*id, k));
+                                }
                                 if args.len() == def.arity() {
                                     match peel(a) {
                                         Term::Var(_) => lf.arg_call = Some((ptr(t), *id, k)),
@@ -2195,6 +2306,7 @@ impl An<'_> {
                                 }
                                 lf.arg_call = None;
                                 lf.literal_call = None;
+                                lf.stands_for = None;
                             }
                         }
                     }
@@ -2291,6 +2403,7 @@ impl An<'_> {
                         step: None,
                         fields: Vec::new(),
                         alias: None,
+                        stands_for: None,
                     });
                 }
                 lf.last += 1;
@@ -2322,6 +2435,7 @@ impl An<'_> {
                         step: None,
                         fields: Vec::new(),
                         alias: None,
+                        stands_for: None,
                     });
                 }
                 lf.last += 1;
@@ -3871,7 +3985,12 @@ impl An<'_> {
                             && matches!(o.kind, Kind::Field(k) if k != *j)
                             && o.lam <= env[at].lam)
                 }) {
-                    return Err((Reason::LiveRecord, o.span));
+                    let step = if is_record {
+                        Step::Field(*j)
+                    } else {
+                        Step::Ctor(*c, *j)
+                    };
+                    return Err((Reason::LiveRecord, self.place_of(o, &[step])));
                 }
                 let is_array = self.e.kernel.env.registry().is_data(Builtin::Array, *d);
                 let step = if is_array {
@@ -3933,7 +4052,7 @@ impl An<'_> {
         let here = change.map(|o| &o.arms);
         for o in lf.occs.iter().filter(|o| o.key == key) {
             if o.lam > bound_lam {
-                return Err((Reason::Captured, o.span));
+                return Err((Reason::Captured, self.place_of(o, path)));
             }
             if o.ptr == at || self.gone_with_call(o) {
                 continue;
@@ -3967,7 +4086,7 @@ impl An<'_> {
                 _ => o.idx,
             };
             if used >= cut {
-                return Err((later, o.span));
+                return Err((later, self.place_of(o, path)));
             }
             match o.kind {
                 Kind::Borrow(_) | Kind::Change(_) | Kind::Read(_) => {}
@@ -3980,7 +4099,7 @@ impl An<'_> {
                 _ if o
                     .holder
                     .is_some_and(|h| self.holder_gone(h, o.lam, change, lf)) => {}
-                _ => return Err((Reason::UsedLater, o.span)),
+                _ => return Err((Reason::UsedLater, self.place_of(o, path))),
             }
         }
         Ok(())
@@ -4003,7 +4122,7 @@ impl An<'_> {
                 && !here.is_some_and(|here| other_arm(here, &o.arms))
         }) {
             if path.contains(&Step::Items) {
-                return Err((Reason::UsedLater, o.span));
+                return Err((Reason::UsedLater, self.place_of(o, path)));
             }
             // An unnamed step is somewhere in the value: its items, for any use
             // but a change of the value itself.

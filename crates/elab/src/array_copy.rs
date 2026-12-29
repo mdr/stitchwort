@@ -243,7 +243,9 @@ impl Elaborator {
         };
         let mut d = Diagnostic::warning(CODE, format!("{change}: {why}"))
             .with_label(v.site, "copies the whole array, O(size)");
-        if let Some(at) = v.at
+        // A `match` on the array has the whole `match` as its place, which may
+        // be the change's own.
+        if let Some(at) = v.at.filter(|at| *at != v.site)
             && !label.is_empty()
         {
             // An earlier use that may still hold the array: `(a.push 1, a.push 2)`.
