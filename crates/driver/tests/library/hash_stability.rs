@@ -21,7 +21,8 @@ use stitchwort_driver::driver::{
     Session, Tier, par_map, par_map_with_at_most, tier, tier_sample_by, with_session,
 };
 use stitchwort_driver::hash_snapshot::{
-    Example, Library, STACK, Worker, helpers_made_twice, library_lines, lines,
+    Example, Library, STACK, Snapshot, Worker, helpers_made_twice, library_lines, lines,
+    same_but_for_library_times,
 };
 use stitchwort_driver::project::{DiskFiles, Target};
 
@@ -387,6 +388,77 @@ fn no_helper_twice(name: &str, lines: &str) {
     assert!(twice.is_empty(), "{name}: declared twice: {twice:?}");
 }
 
+/// `lines` against the snapshot `name`, but for where the library's time
+/// functions stand (`hash_snapshot::same_but_for_library_times`).
+fn assert_recorded(name: String, lines: String) {
+    // The checkout `insta` reads: another one's when `dev/run-test` runs a
+    // binary built here.
+    let root = std::env::var_os("INSTA_WORKSPACE_ROOT").map_or_else(
+        || Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."),
+        PathBuf::from,
+    );
+    let lines = (Snapshot::named(&root, &name).as_recorded(lines))
+        .unwrap_or_else(|e| panic!("can't read the snapshot of {name}: {e}"));
+    insta::assert_snapshot!(name, lines);
+}
+
+/// A library time function, or a copy helper, may stand elsewhere among a
+/// program's lines, as it does when a project was replayed (SW-9107), and
+/// nothing else may: not another line, nor one of these that is missing, is
+/// there twice or has another hash.
+#[test]
+fn only_the_librarys_time_functions_may_stand_elsewhere() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let snapshot = Snapshot::named(&root, "project-cost-pilot");
+    let held = snapshot.lines().expect("readable").expect("recorded");
+    let lines: Vec<&str> = held.lines().collect();
+    let at = |path: &str| {
+        let found = lines
+            .iter()
+            .position(|l| l.rsplit_once(' ').unwrap().0 == path);
+        found.unwrap_or_else(|| panic!("no {path} in {held}"))
+    };
+    let moved = |from: usize| {
+        let mut lines = lines.clone();
+        let line = lines.remove(from);
+        lines.insert(if from == 0 { 1 } else { 0 }, line);
+        lines.join("\n")
+    };
+    let is_held = |lines: &str| {
+        let same = snapshot.holds(lines).expect("readable");
+        // What the test compares, and what an update records.
+        let compared = snapshot.as_recorded(lines.to_string()).expect("readable");
+        assert_eq!(compared, if same { &held } else { lines });
+        same
+    };
+    let time = at("Std.List.reverse.time");
+    assert!(is_held(&held));
+    assert_ne!(moved(time), held);
+    assert!(is_held(&moved(time)));
+    // The program's own, a time function too.
+    assert!(!is_held(&moved(at("CostPilot.Lists.reverseTimeIs"))));
+    assert!(!is_held(&moved(at("CostPilot.Lists.revNaive.time"))));
+    let line = lines[time];
+    let last = if line.ends_with('0') { "1" } else { "0" };
+    let another = format!("{}{last}", &line[..line.len() - 1]);
+    assert!(!is_held(&held.replace(line, &another)), "another hash");
+    assert!(!is_held(&held.replace(&format!("{line}\n"), "")), "missing");
+    assert!(!is_held(&format!("{line}\n{held}")), "there twice");
+    let extra = format!("Std.List.append.time {}\n{held}", "0".repeat(64));
+    assert!(!is_held(&extra), "one more");
+
+    let same = |a: &str, b: &str| same_but_for_library_times(a, b);
+    assert!(same("P.f 1\nStd.g.failTime 2\n", "Std.g.failTime 2\nP.f 1"));
+    assert!(same("P.f 1\nStd.g.%copy0_1 2\n", "Std.g.%copy0_1 2\nP.f 1"));
+    // Not a library definition of another kind, nor one of a program's.
+    assert!(!same("P.f 1\nStd.g.eq1 2\n", "Std.g.eq1 2\nP.f 1\n"));
+    assert!(!same("P.f 1\nP.g.time 2\n", "P.g.time 2\nP.f 1\n"));
+    assert!(!same(
+        "P.f 1\ndata Std.time 2\n",
+        "data Std.time 2\nP.f 1\n"
+    ));
+}
+
 /// The core and every library file, with every declaration's hash, sorted by
 /// name (the library's files load after the core, so declaration order is no
 /// longer the prelude's source order). Moving a declaration between files
@@ -441,7 +513,7 @@ fn examples() {
             };
             let name = example.snapshot.clone().expect("a snapshot's name");
             no_helper_twice(&name, &lines);
-            insta::assert_snapshot!(name, lines);
+            assert_recorded(name, lines);
             None
         })
         .into_iter()
@@ -1017,7 +1089,7 @@ fn projects() {
             .lines(&example)
             .unwrap_or_else(|errors| panic!("{name} doesn't load: {errors:#?}"));
         no_helper_twice(&name, &lines);
-        insta::assert_snapshot!(name, lines);
+        assert_recorded(name, lines);
     });
 }
 

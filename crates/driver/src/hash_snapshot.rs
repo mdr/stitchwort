@@ -55,6 +55,31 @@ pub fn library_lines(session: &Session) -> String {
     sorted.join("\n") + "\n"
 }
 
+/// Whether `a` and `b` are the same lines but for where the library's time
+/// functions and copy helpers stand among them, and blank space at the end.
+/// A program that is checked makes each as the first declaration that names
+/// it comes up; one of a project that is replayed from the check cache makes
+/// all it asked for first (SW-9107). That each is there as often, with its
+/// hash, still counts, and so does the order of every other line.
+pub fn same_but_for_library_times(a: &str, b: &str) -> bool {
+    let parts = |lines: &str| {
+        let (mut times, others): (Vec<String>, Vec<String>) = (lines.trim_end().lines())
+            .map(str::to_string)
+            .partition(|line| is_library_time(line));
+        times.sort_unstable();
+        (times, others)
+    };
+    parts(a) == parts(b)
+}
+
+/// Whether a line is of a time function (`Std.List.reverse.time`,
+/// `.failTime`) or a copy helper (`f.%copy0`) of a library definition.
+fn is_library_time(line: &str) -> bool {
+    let path = line.rsplit_once(' ').map_or(line, |(path, _)| path);
+    let last = path.rsplit_once('.').map_or(path, |(_, last)| last);
+    path.starts_with("Std.") && (last == "time" || last == "failTime" || last.starts_with("%copy"))
+}
+
 /// The helpers made twice under one name, which is a fault: a `match` or
 /// lifted proof admitted early keeps its name when the body is retried.
 pub fn helpers_made_twice(lines: &str) -> Vec<&str> {
@@ -281,11 +306,21 @@ impl Snapshot {
         Ok(Some((head.to_string(), lines.to_string())))
     }
 
-    /// Whether it holds `lines`, as `insta` compares them: but for blank
-    /// space at the end.
+    /// Whether it holds `lines`, but for what
+    /// [`same_but_for_library_times`] leaves free.
     pub fn holds(&self, lines: &str) -> std::io::Result<bool> {
         let held = self.lines()?;
-        Ok(held.is_some_and(|held| held.trim_end() == lines.trim_end()))
+        Ok(held.is_some_and(|held| same_but_for_library_times(&held, lines)))
+    }
+
+    /// The lines to compare with it exactly, as `insta` does: its own where
+    /// it holds `lines`, otherwise `lines`, whose difference is then shown
+    /// or recorded.
+    pub fn as_recorded(&self, lines: String) -> std::io::Result<String> {
+        Ok(match self.lines()? {
+            Some(held) if same_but_for_library_times(&held, &lines) => held,
+            _ => lines,
+        })
     }
 
     /// Records `lines`, keeping the head of a file that is there.
