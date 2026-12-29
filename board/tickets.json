@@ -74533,7 +74533,7 @@
     {
       "id": 7786,
       "title": "ability Std where … gives E-STD-NAMESPACE with a note that shows an internal name (%res); a field of a type named Std is refused at the field",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -74542,7 +74542,7 @@
       ],
       "body": "",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -77833,7 +77833,7 @@
     {
       "id": 7984,
       "title": "A record update that waits for its type misses the fact of the if around it, and can't change a type parameter",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -77843,7 +77843,7 @@
       "epic": "elaborator-kernel",
       "body": "Review of SW-7945, F2 and F3: if k == 0 then () else State.put { p | n = k, ok = arithmetic } fails when p is unannotated and checks when annotated. Say in docs/syntax.md, or mend.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -82020,7 +82020,7 @@
     {
       "id": 8224,
       "title": "A record update ({ table | shape = … }) doesn't look for a proof field left out, though a full literal does; json.text with json.digits on one field: the second is silently ignored (from reading)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -82030,7 +82030,7 @@
       "epic": "elaborator-kernel",
       "body": "From SW-8208 and SW-8118.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -84841,7 +84841,7 @@
     {
       "id": 8384,
       "title": "A local def beside a match with a _ argument can give E-DUPLICATE, 'is the name of a local definition and of a declaration'",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -84851,7 +84851,7 @@
       "epic": "elaborator-kernel",
       "body": "Older than SW-8364, found by its review: programs 42, 43 and 45 on lane/SW-8363-review.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -85959,7 +85959,7 @@
     {
       "id": 8447,
       "title": "A namespace that needs a library file that doesn't parse shows only the library's error, not its own other mistakes",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -85969,7 +85969,7 @@
       "epic": "diagnostics",
       "body": "From SW-8432.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -86630,7 +86630,7 @@
     {
       "id": 8483,
       "title": "call_param_types counts a parameter with a default as taking the first argument, so an argument may be judged run or passed by the wrong parameter",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -86640,7 +86640,7 @@
       "epic": "elaborator-kernel",
       "body": "From SW-8442; not reproduced. The error path was fixed (call_param_types_at); this one could change what is accepted, so reproduce first.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -95602,7 +95602,7 @@
     {
       "id": 8962,
       "title": "A sealed computation in a match's expression is refused: let a := match keep n byComputing with …, where keep wants [7].toBag.take 7 = Bag.empty, is E-MATCH-MOTIVE",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -95612,7 +95612,7 @@
       "epic": "elaborator-kernel",
       "body": "Found by SW-7329, 28 Dec; the same before it. def keep (n: Nat) (h: [7].toBag.take 7 = (Bag.empty: Bag Nat)): Nat := n; let a := match keep n byComputing with | 0 => 1 | Succ j => j.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -98825,7 +98825,7 @@
     {
       "id": 9143,
       "title": "Staged calls, what is left: ((.with (n => small n)) box) 3, and sections or lambdas called in place inside a thunk, Fail.toResult (() => (.checked) box 4), where box.checked 4 is accepted",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -98833,7 +98833,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Left by SW-9136, 29 Dec 2026: performs_nothing in effects.rs tries the section plainly before its row is known. 30 to 45 min estimated. The second not retried on the new compiler. STITCHWORT_SHADOW_MEMO=1 finds a stale answer of the memo at once.",
+      "body": "Left by SW-9136, 29 Dec 2026: performs_nothing in effects.rs tries the section plainly before its row is known. 30 to 45 min estimated. The second not retried on the new compiler. STITCHWORT_SHADOW_MEMO=1 finds a stale answer of the memo at once.\n\nLane lane/SW-9143 (W/SW-8665, Opus) with SW-8224, 7984, 8962, 9153, 9157, 8384, 8483, 8447, 7786; started 20:34 on 29 Dec 2026, expected 90 min.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
@@ -98997,7 +98997,7 @@
     {
       "id": 9153,
       "title": "step n …, with its statement to be read off an implication, isn't solved, in a tuple or out of one; Some (_ + 1) with nothing known of its type is E-TYPE-MISMATCH",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -99066,7 +99066,7 @@
     {
       "id": 9157,
       "title": "let c: Thunk := one 3 says 'expected Thunk, but this has type Nat', while a computed call there passes unrun",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
