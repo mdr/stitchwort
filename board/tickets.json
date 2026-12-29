@@ -1,5 +1,5 @@
 {
-  "next": 9133,
+  "next": 9134,
   "tickets": [
     {
       "id": 47,
@@ -98522,6 +98522,22 @@
       ],
       "epic": "editor-playground",
       "body": "Left by SW-5654, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9133,
+      "title": "The warning_pins test over the guide's 74 examples checks the library again for each, about a minute apiece: use the shared library cache and --no-project-cache, as SW-8027 did for goal_index",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "Overmind, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
