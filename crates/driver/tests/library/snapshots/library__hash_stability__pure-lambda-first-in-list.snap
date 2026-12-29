@@ -1,0 +1,8 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.risky aaade0525232e67f9007cd53c99b00f31f871bea82e14f5ef206d43eba5835de
+Main.lambdaFirst 5876aa11cee788abc12b421533c4612732d23d1f7a74cc4ddbeb310c9e7bcb61
+Main.lambdaLast 46ab4013bb2222f869a1f093e1847e6f9b7b9821cdb5c5e7b4977cbf0eb8fb79
+Main.test "whichever comes first" 01ed3a697094a9c3816dbba7cb242e8f59cc6806dfd7a92c56f6e755c1434a60
