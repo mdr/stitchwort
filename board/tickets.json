@@ -17197,7 +17197,7 @@
     {
       "id": 3542,
       "title": "[DeepSeek] Messages: E-NONEXHAUSTIVE prints its '| Blue => ?' line above the error box and says 'alternative' where other errors say 'arm' (from SW-3539, helpful-errors.md)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -17207,7 +17207,7 @@
       "epic": "diagnostics",
       "body": "Triage (D3799, 2026-11-29): Confirmed in the snapshot. Size S. Evidence: crates/cli/tests/running/snapshots/running__examples__reject__match-nonexhaustive.snap still prints the arm line above the box and says 'alternative'\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-11-16",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": [
         "3ce0c976c0"
       ]
@@ -17215,7 +17215,7 @@
     {
       "id": 3543,
       "title": "[DeepSeek] Messages: An unclosed '(' error doesn't point at the bracket that's still open (from SW-3539, helpful-errors.md)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -17225,7 +17225,7 @@
       "epic": "diagnostics",
       "body": "Triage (D3799, 2026-11-29): Unclosed ( error doesn't point at the open bracket. Size S. Evidence: running__examples__reject__recover-open-call-paren.snap points at the line end, not the open bracket\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md\n\nOn batch-115, with SW-3544, 3542, 9038, 5436, 7787 and 7533. Model result: Opus, worked, 55 min (est. 60).",
       "created": "2026-11-16",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": [
         "e9a734eb9f"
       ]
@@ -17233,7 +17233,7 @@
     {
       "id": 3544,
       "title": "[DeepSeek] Messages: The '::' error says it found ':' (from SW-3539, helpful-errors.md)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -17243,7 +17243,7 @@
       "epic": "diagnostics",
       "body": "Triage (D3799, 2026-11-29): Wording only; cosmetic. Size S. Evidence: running__examples__reject__list-cons-colons.snap still says 'found `:`' (with a note)\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-11-16",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": [
         "b7eaddf1c3"
       ]
@@ -35124,7 +35124,7 @@
     {
       "id": 5436,
       "title": "Hidden-constructor messages: a match whose arms use a constructor hidden by the file's own type says only 'these patterns match a Turn, but the argument has type Either Nat Text' (no note on which name hid which); importing a type whose constructor hides a prelude one (Cell.None) gives no W-CTOR-HIDES; import Std.Key (Key) says 'Key has no Key' instead of suggesting import Std (Key)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -35135,7 +35135,7 @@
       "epic": "diagnostics",
       "body": "From SW-5434's probes (1 Dec 2026), F1-F3 in its report.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-01",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": [
         "d80c1c424f"
       ]
@@ -70352,7 +70352,7 @@
     {
       "id": 7533,
       "title": "axioms FILE NAME: a short name (slowConstant) says there's no definition; it needs Prog.slowConstant in full, or the message should suggest it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -70361,7 +70361,7 @@
       "epic": "dev-loop-speed",
       "body": "From SW-4998's lane.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-23",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": [
         "94aae722eb"
       ]
@@ -72361,7 +72361,7 @@
     {
       "id": 7660,
       "title": "L-SHADOW fires on parser code that threads rest through nested matches (10 times in docs/proposals/http/reader.sw, L-LET-ELSE 4 times): look at the hint or the idiom",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -72369,9 +72369,10 @@
       ],
       "body": "Found by SW-7652.",
       "created": "2026-12-23",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": [
-        "13cee42dbe"
+        "13cee42dbe",
+        "ffc1077b81"
       ]
     },
     {
@@ -74499,7 +74500,7 @@
     {
       "id": 7787,
       "title": "x.eq on a definition is E-UNKNOWN-NAME 'no such equation': say that a method named eq exists; [auto eq: Eq a] could suggest DecEq",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -74508,7 +74509,7 @@
       ],
       "body": "Findings 1 and 2 of docs/proposals/typed-database.md.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-23",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": [
         "880a1e6fd0"
       ]
@@ -75891,7 +75892,7 @@
     {
       "id": 7874,
       "title": "Hint: the tactic after cases then was never used, because every case was impossible (it can hide a typo or a broken proof)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -75900,10 +75901,12 @@
       ],
       "body": "From SW-7730's second review: cases then nonexistentLemma n with an Empty in scope checks. main does the same when a hypothesis closes the goal.\n\nOn batch-115: L-THEN-UNUSED, with a fix that keeps the term. Fired 39 times in tools/fmt (all fixed, 25 files), 4 in aoc/ (left to the AoC session: Common/Proofs/Plane.sw:73, :76, :79; Year2018/Day05/Proofs/React.sw:20), 0 in the library. Model result (7874, 7660, 8093, 9030): Opus, worked, 34 min (est. 65).",
       "created": "2026-12-24",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": [
         "63a58c7274",
-        "b3f3263259"
+        "b3f3263259",
+        "ffc1077b81",
+        "40a0ed3c24"
       ]
     },
     {
@@ -79625,7 +79628,7 @@
     {
       "id": 8093,
       "title": "A lint hint suggests List.foldRight for a function that computes a type",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -79635,9 +79638,10 @@
       "epic": "diagnostics",
       "body": "Found by SW-7962; in the snapshot of examples/reject/computed-type-mismatch.sw.",
       "created": "2026-12-24",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": [
-        "38c029ab5d"
+        "38c029ab5d",
+        "ffc1077b81"
       ]
     },
     {
@@ -96063,7 +96067,7 @@
     {
       "id": 9000,
       "title": "Text.joinWith and List.joinWith have no native on any runner: 1,000 texts of 5 million characters run until the memory cap",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96073,7 +96077,7 @@
       "epic": "effects-native",
       "body": "Found by SW-8990, 28 Dec.\n\nOn batch-115, the native read line by line: same code as Text.join, length added up with the separators' before anything is copied, reference definition unchanged. Model result: Opus on Overmind, worked.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": [
         "439957c75d"
       ]
@@ -96207,7 +96211,7 @@
     {
       "id": 9008,
       "title": "A signal while a program writes a large block may cut the block off",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96217,7 +96221,7 @@
       "epic": "effects-native",
       "body": "Read in the code by SW-8999's lane, 28 Dec, not measured; there before it. Show it first.\n\nOn batch-115, diff read. Shown first: 0 of 40 large prints came out whole, then all. A program stuck in a write to a reader that never reads now ends 0.5 s after the signal (was 0.22 s). Model result: Opus on Overmind, worked.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": [
         "3ae3d2bb9e"
       ]
@@ -96542,7 +96546,7 @@
     {
       "id": 9027,
       "title": "stitchwort audit panics (remainder by zero) searching for a counterexample to an Effect.Always statement of an always-failing function with a Text parameter",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96552,7 +96556,7 @@
       "epic": "audit-fuzzing",
       "body": "crates/elab/src/counterexample/inputs.rs:191. Program: docs/reviews/SW-9021-probes/search-panic.sw. Reproduced by the orchestrator. docs/reviews/SW-9021-misleading-statements.md, 28 Dec.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": [
         "81d4ea867c"
       ]
@@ -96560,7 +96564,7 @@
     {
       "id": 9028,
       "title": "audit warns of an Effect.Always spec whose function never finished on any input searched",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96570,7 +96574,7 @@
       "epic": "audit-fuzzing",
       "body": "The one form of the worst trap that nothing tells: 'every result is good' of a function that never gives one; the hypothesis forms are warned of already. 116 Spec theorems in the library and 30 in aoc/ could be looked at; it should fire on almost none. docs/reviews/SW-9021-misleading-statements.md, 28 Dec.\n\nOn batch-114. Effect.Always is found by the registry, not by name; warns only when at least 100 inputs, or all there are, ran to an end without a result. Model result (9027-9029): Opus, worked, 45 min (est. 50). To run on Overmind: audit with the search on, over Std, aoc, games/rogue and tools/fmt.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": [
         "410235656a"
       ]
@@ -96578,7 +96582,7 @@
     {
       "id": 9029,
       "title": "audit's summary says how many theorems passed without being searched",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96588,7 +96592,7 @@
       "epic": "audit-fuzzing",
       "body": "A hypothesis that is a ∀, or a parameter of an empty type, isn't tried, and only --verbose says so. docs/reviews/SW-9021-misleading-statements.md, 28 Dec.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": [
         "f488574945"
       ]
@@ -96596,7 +96600,7 @@
     {
       "id": 9030,
       "title": "Warn of a pattern's variable with the name of a constant in scope: | Some limit => binds a new limit",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96606,9 +96610,10 @@
       "epic": "diagnostics",
       "body": "Count its firings over the library, aoc/, games/rogue and tools/fmt before building; with many true uses it stays a hint. docs/reviews/SW-9021-misleading-statements.md, 28 Dec.\n\nOrchestrator's call: for programs only, constants only, no automatic fix. 0 firings in our programs, 8 in proofs, none a mistake. docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": [
-        "ab7946f288"
+        "ab7946f288",
+        "ffc1077b81"
       ]
     },
     {
@@ -96733,7 +96738,7 @@
     {
       "id": 9038,
       "title": "rewrite h then ? can say 'the proof checks without this rewrite, drop the rewrite', which is false: ? checks against anything",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96743,7 +96748,7 @@
       "epic": "diagnostics",
       "body": "rewrite.rs, without_rewrite. Found by SW-9036, 28 Dec. docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": [
         "ccd530ca8c"
       ]
