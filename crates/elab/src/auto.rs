@@ -1138,6 +1138,9 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
                 }
                 Parts::NotTried => {}
             }
+            if let Some(proof) = either_further(cx, &goal, &parts)? {
+                return Ok(proof);
+            }
             // Stuck, and what it asks about is a declaration that has an
             // error, known only by its type: this one waits for that error
             // to be fixed, and the report says so, not what didn't compute.
@@ -1270,6 +1273,81 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
             Err(error)
         }
     }
+}
+
+/// A proof of a goal `p ∨ q`, whose sides may be disjunctions too, where the
+/// rest of the search failed: from the first side that is a fact in scope or a
+/// part of one (`parts`), or by `arithmetic`, which also takes a disjunction in
+/// scope apart. Only for a goal that is all known, since a side would settle an
+/// unknown one way of several, and only where the definition fails without
+/// ([`crate::further::Checks::allowed_alone`]).
+#[inline(never)]
+fn either_further(cx: &mut Ctx, goal: &Value, parts: &[(Term, Value)]) -> Result<Option<Term>> {
+    let or = builtin_data(cx, Builtin::Or)?;
+    if !matches!(goal, Value::Data(d, _) if *d == or) || interfaces::has_unsolved(cx, goal)? {
+        return Ok(None);
+    }
+    let (at, total) = (cx.span, crate::known_arms::steps(cx.e));
+    let Some(steps) = (cx.e.decl.further).allowed_alone(at, total, RANGE_STEPS) else {
+        return Ok(None);
+    };
+    let before = cx.g().machine.budget.total_work();
+    let mut found = by_a_side(cx, or, goal, parts)?;
+    if found.is_none() && cx.e.arithmetic_for_auto() != AutoArithmetic::No {
+        found = crate::omega::prove_either_for_auto(cx, goal, at, steps)?;
+    }
+    let took = cx.g().machine.budget.total_work() - before;
+    (cx.e.decl.further).tried(at, found.is_some(), took);
+    Ok(found)
+}
+
+/// How many disjunctions and sides of them [`by_a_side`] looks at.
+const MAX_SIDES: usize = 32;
+
+/// A proof of `goal`, a disjunction (`or`), from the first of its sides that is
+/// a fact in scope or one of `parts`.
+fn by_a_side(
+    cx: &mut Ctx,
+    or: DataId,
+    goal: &Value,
+    parts: &[(Term, Value)],
+) -> Result<Option<Term>> {
+    let mut left = vec![(Vec::new(), goal.clone())];
+    for _ in 0..MAX_SIDES {
+        let Some((path, side)) = left.pop() else {
+            break;
+        };
+        // The goal itself was looked for already.
+        if !path.is_empty()
+            && let Some(proof) = a_fact(cx, &side, parts)?
+        {
+            let side_of = |proof, &c: &usize| Term::ctor(or, c, vec![proof]);
+            return Ok(Some(path.iter().rev().fold(proof, side_of)));
+        }
+        if let Value::Data(d, sides) = force(&cx.g(), side)?
+            && d == or
+        {
+            for (c, side) in sides.iter().enumerate().rev() {
+                left.push(([&path[..], &[c]].concat(), side.clone()));
+            }
+        }
+    }
+    Ok(None)
+}
+
+/// The latest fact in scope that is `goal`, or one of `parts` that is.
+fn a_fact(cx: &mut Ctx, goal: &Value, parts: &[(Term, Value)]) -> Result<Option<Term>> {
+    for level in (0..cx.level()).rev() {
+        let ty = cx.types[level].clone();
+        if !matches!(
+            force(&cx.g(), ty.clone())?,
+            Value::Neutral(Head::Meta(_), _)
+        ) && attempt(cx, |cx| Ok(cx.unify(&ty, goal)?.then_some(())))?.is_some()
+        {
+            return Ok(Some(Term::Var(cx.level() - 1 - level)));
+        }
+    }
+    from_hypothesis_parts(cx, goal, parts)
 }
 
 /// What [`by_parts`] found.

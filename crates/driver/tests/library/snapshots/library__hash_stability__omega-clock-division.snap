@@ -1,0 +1,8 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.inTwoSteps 8dc77a1e906a2edf8ce15870b19c5a9857c9e98b9c54646d8e674c8196a3efb3
+Main.inTwoStepsInt 25743405d248ccfedd5c1bd979f24c2303c90cbcea25507ce8a7cf24bab19849
+Main.minuteOf 6dac6f69da99ceb7a977d0bbe7ed2b8070c9fe754ec053b783eb6816b49c0da2
+Main.hourOf d8be7b0a5c35fe4835cd9b9462f7d2c392ebd60f40787c07e5465f92aad8ddae

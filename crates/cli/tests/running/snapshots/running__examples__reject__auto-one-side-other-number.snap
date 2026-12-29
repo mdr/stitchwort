@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-STUCK] Error: can't decide `n = 80 ∨ n = 443` here
+   ╭─[ reject/auto-one-side-other-number.sw:8:44 ]
+   │
+ 8 │ def plain (n: Nat): Nat := if n == 81 then port n else 0
+   │                                            ───┬──  
+   │                                               ╰──── it involves values that aren't known here, and computing it doesn't settle it
+   │ 
+   │ Note: establish it first, with `if h: … then … else …` or `match h: … with`
+───╯
+[E-AUTO-STUCK] Error: can't decide `n = 80 ∨ n = 443` here
+    ╭─[ reject/auto-one-side-other-number.sw:10:56 ]
+    │
+ 10 │ def either (n: Nat): Nat := if n == 80 || n == 81 then port n else 0
+    │                                                        ───┬──  
+    │                                                           ╰──── it involves values that aren't known here, and computing it doesn't settle it
+    │ 
+    │ Note: (see the note above: "establish it first, with…")
+────╯

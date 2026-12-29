@@ -1,0 +1,25 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `(hour * 60 + minute) % 60 = minute`
+   ╭─[ reject/omega-clock-division-false.sw:5:95 ]
+   │
+ 5 │ theorem minuteOf ∀ (hour minute: Nat) (h: minute ≤ 60): (hour * 60 + minute) % 60 = minute := arithmetic
+   │                                                                                               ─────┬────  
+   │                                                                                                    ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+   │ 
+   │ Note 1: this statement is false; a counterexample:
+   │           hour = 0
+   │           minute = 60
+   │         `minute ≤ 60` holds
+   │         `(hour * 60 + minute) % 60 = minute` is false at those values:
+   │           left:  0
+   │           right: 60
+   │ 
+   │ Note 2: facts: `minute ≤ 60` (h), `((hour * 60 + minute) / 60) * 60 ≤ hour * 60 + minute` (what `(hour * 60 + minute) / 60` is), `hour * 60 + minute ≤ 59 + ((hour * 60 + minute) / 60) * 60` (what `(hour * 60 + minute) / 60` is)
+   │ 
+   │ Note 3: atoms: `(hour * 60 + minute) % 60`, `hour`, `minute`, `(hour * 60 + minute) / 60`
+   │ 
+   │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): (hour * 60 + minute) % 60 = 0, hour = 0, minute = 60, (hour * 60 + minute) / 60 = 1
+───╯

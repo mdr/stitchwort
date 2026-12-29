@@ -1,8 +1,6 @@
--- expect-error: E-CASES
 -- `lookup` compares the keys, and its proofs of what it decided are typed by
--- the key as it is. `cases` splits the key all the same, and the kernel
--- refuses that split's type once the proof is done (SW-7868). The message
--- names the value and what to write; the second theorem is written so.
+-- the key as it is. `cases` splits the key and carries those proofs along
+-- (SW-7868, SW-7792); a split by hand on what `caller` did works too.
 import Std (List, Option, Result, State, Text, Throw)
 
 type Refusal = | NoToken | UnknownToken

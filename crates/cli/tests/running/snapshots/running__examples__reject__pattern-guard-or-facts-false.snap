@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `2 + n ≤ limit`
+    ╭─[ reject/pattern-guard-or-facts-false.sw:10:28 ]
+    │
+ 10 │   | n => gap (n + 1) limit arithmetic
+    │                            ─────┬────  
+    │                                 ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+    │ 
+    │ Note 1: facts: `n < limit` (_), `skip ≠ 3` (_)
+    │ 
+    │ Note 2: atoms: `n`, `limit`, `skip`
+    │ 
+    │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): n = 0, limit = 1, skip = 0
+────╯

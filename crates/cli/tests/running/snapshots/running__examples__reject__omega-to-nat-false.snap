@@ -1,0 +1,25 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `x.toNat.toInt = x`
+   ╭─[ reject/omega-to-nat-false.sw:5:47 ]
+   │
+ 5 │ theorem back ∀ (x: Int): x.toNat.toInt = x := arithmetic
+   │                                               ─────┬────  
+   │                                                    ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+   │ 
+   │ Note 1: this statement is false; a counterexample:
+   │           x = -1
+   │         `x.toNat.toInt = x` is false at those values:
+   │           left:  0
+   │           right: -1
+   │ 
+   │ Note 2: facts: `x < 0` (case), `x.toNat = 0` (case)
+   │ 
+   │ Note 3: atoms: `x.toNat`, `x`
+   │ 
+   │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): x.toNat = 0, x = -1
+   │ 
+   │ Note 5: in the case `x < 0 ∧ x.toNat = 0` of the disjunction from `Int.toNatCases x`
+───╯

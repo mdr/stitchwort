@@ -271,10 +271,10 @@ pub(super) fn linear_unsplit(
         Err(e) => e,
     };
     snapshot.restore(cx);
-    // Atoms `Int.natAbs t` the facts don't say anything about yet: try again
-    // with `Int.natAbsDichotomy t` among them, a disjunction split like any
+    // Atoms such as `Int.natAbs t` the facts don't say anything about yet: try
+    // again with `Int.natAbsDichotomy t` among them, a disjunction split like any
     // other (costing nothing when one side contradicts the facts at once).
-    let dichotomies = nat_abs_dichotomies(cx, lib, extra, &sizes)?;
+    let dichotomies = size_cases(cx, lib, extra, &sizes)?;
     if !dichotomies.is_empty() {
         let mut extra = extra.to_vec();
         extra.extend(dichotomies);
