@@ -1359,7 +1359,7 @@ fn around(cx: &Ctx, (goal, of): (&Value, Of)) -> Option<Around> {
 /// elaborating something, and those of the context.
 #[derive(PartialEq, Eq)]
 pub(crate) struct Modes {
-    counts: [usize; 14],
+    counts: [usize; 15],
     switches: [bool; 20],
     holes_retry: HolesRetry,
     check: crate::further::Check,
@@ -1406,6 +1406,7 @@ pub(crate) fn modes(cx: &Ctx) -> Option<Modes> {
         unrefined_guards,
         guard_no_retry,
         plain_bool_ifs,
+        plain_bool_guards,
         errors_only,
         coverage_only,
         only_tested,
@@ -1553,6 +1554,7 @@ pub(crate) fn modes(cx: &Ctx) -> Option<Modes> {
             unrefined_guards.get(),
             guard_no_retry.get(),
             plain_bool_ifs.get(),
+            plain_bool_guards.get(),
             only_tested.get(),
         ],
         switches: [
