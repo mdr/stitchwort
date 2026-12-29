@@ -192,7 +192,7 @@ theorem appFromHug ∀ (kinds: Text → Tok) (id keep: Nat) (between betweenFron
 
 --| A call's hug (`appDocs`') hangs as its function's element, given its arguments' facts.
 theorem appDocsHug ∀ (kinds: Text → Tok) (head argument: Expr) (rest: List Expr) (around: Around) (indent column: Nat)
-    (plain: head.isBracketedMatch = False)
+    (plain: head.isBracketedClauses = False)
     (headHangs: ElHangs kinds (head.el around) indent column False head.trails wordStart)
     (facts: ArgsHang kinds around.site head (around.at + head.size) [argument, ..rest]) (opened: Doc)
     (same: (appDocs head [argument, ..rest] around).hug = Some opened):

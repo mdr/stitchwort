@@ -17,7 +17,7 @@ import Syntax.LexProofs (Laid, MayFollow)
 import Fmt (..)
 import Fmt.PrintLexProofs (Follows)
 import Fmt.SpellProofs (..)
-import Fmt.CalmProofs (bracketIs, lambdaHugNone, matchedNone, notBracketedMatch, plainDef, plainDefIs)
+import Fmt.CalmProofs (bracketIs, lambdaHugNone, matchedNone, notBracketedClauses, plainDef, plainDefIs)
 import Fmt.PrintLexProofs (Printable, pieceFold, printedLexes)
 import Syntax (Comments, Decl, DefBody, DefKind, lex)
 import Syntax (InfixKind, Note)
@@ -1849,7 +1849,7 @@ theorem appPasses ∀ (kinds: Text → Tok) (head: Expr) (arguments: List Expr) 
     argumentsSeq kinds around.site head (around.at + head.size) arguments head.words filled within joinable
   let short: 1 + keptFront head arguments ≤ ([head.el around, ..front] ++ [lastDoc]).length :=
     rewrite List.lengthAppend front [lastDoc] then arithmetic [keptShort head arguments]
-  rewrite appDocsIsOneFirst head arguments around (notBracketedMatch head headWithin) then
+  rewrite appDocsIsOneFirst head arguments around (notBracketedClauses head headWithin) then
     appFromPasses kinds
       (around.at + 1)
       (1 + keptFront head arguments)
@@ -2090,7 +2090,7 @@ theorem callHugPasses ∀ (kinds: Text → Tok) (value: Expr) (inside: Around)
           filled
           (Bool.andRight within)
           each
-      rewrite appDocsIsOneFirst head arguments inside (notBracketedMatch head (Bool.andLeft within)) then
+      rewrite appDocsIsOneFirst head arguments inside (notBracketedClauses head (Bool.andLeft within)) then
         appFromHugPasses kinds
           (inside.at + 1)
           (1 + keptFront head arguments)

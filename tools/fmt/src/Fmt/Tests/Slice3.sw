@@ -88,6 +88,13 @@ test "the arms of a `match` in brackets that heads a call are at 2 from its line
         "def f: Nat :=\n  (match n with\n    | 0 => a\n    | _ => b) aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb x (g x)\n"
         "def f: Nat :=\n  (match n with\n    | 0 => a\n    | _ => b) aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n      bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb x\n      (g x)\n"
 
+test "the body of a lambda in brackets that heads a call is at 2 from its line, the arguments after it at 4 (SW-9089)" :=
+  let one := "def f: Nat :=\n  (n =>\n    let x := 1\n    x + n) y\n"
+  let filled := "def f: Nat :=\n  (n =>\n    let x := 1\n    x + n) y z\n    (g x)\n"
+  let argument := "def f: Nat :=\n  g x\n    (n =>\n      let x := 1\n      x + n)\n    y\n"
+  let short := "def f: Nat := (n => n + 1) y\n"
+  formats one one && formats filled filled && formats argument argument && formats short short
+
 test "a comment before the comma doesn't displace the next matched expression (SW-8971)" :=
   formats
       "def f: Nat :=\n  (match longNamelongNamelongNamelongName a, -- c\n    longNamelongNamelongNamelongName b with\n    | Some n, _ => n\n    | None, _ => 2)\n"

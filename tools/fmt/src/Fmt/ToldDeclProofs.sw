@@ -9,7 +9,7 @@ import Fmt.AppHolds (AppHolds, appFromHolds)
 import Fmt.JoinProofs (AllJoinable, DeclJoins, Joinable, WordJoins, closerNotComma)
 import Fmt.TreeJoinProofs (lexKind)
 import Fmt.TriviaStatements (..)
-import Fmt.CalmProofs (bracketFrom, bracketIs, notBracketedMatch, plainDef, plainDefIs)
+import Fmt.CalmProofs (bracketFrom, bracketIs, notBracketedClauses, plainDef, plainDefIs)
 import Fmt.SpellProofs (..)
 import Fmt.ToldWordProofs (..)
 import Fmt.TrailsProofs (Coded, codedSnoc, trailsBackCoded)
@@ -1134,7 +1134,7 @@ theorem appDocsShape ∀ (head: Expr) (arguments: List Expr) (around: Around) (p
       each
       whole
   let picked := pickShape (argumentDocs around.site head (around.at + head.size) arguments).snd last lastIs
-  rewrite <- joined, appDocsIsOneFirst head arguments around (notBracketedMatch head headWithin) then
+  rewrite <- joined, appDocsIsOneFirst head arguments around (notBracketedClauses head headWithin) then
     appFromShape
       (around.at + 1)
       (1 + keptFront head arguments)

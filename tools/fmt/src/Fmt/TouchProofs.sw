@@ -29,7 +29,7 @@ import Fmt.JoinProofs (
   trailsBackAppend
 )
 import Fmt.TreeJoinProofs (lexKind)
-import Fmt.CalmProofs (bracketIs, notBracketedMatch)
+import Fmt.CalmProofs (bracketIs, notBracketedClauses)
 
 -- Comments.
 
@@ -1449,7 +1449,7 @@ theorem appSteps ∀ (head: Expr) (arguments: List Expr) (around: Around) (first
     (Ends (App head arguments).trails)
     sound
     loose
-    (rewrite appDocsIsOneFirst head arguments inside (notBracketedMatch head headWithin) then
+    (rewrite appDocsIsOneFirst head arguments inside (notBracketedClauses head headWithin) then
       stepsSpacing same
         (appFromSteps
           (inside.at + 1)
@@ -1780,7 +1780,7 @@ theorem callHugSteps ∀ (value: Expr) (inside: Around)
       let same: joinSpacing ([headSpacing, ..initSpacings arguments] ++ [lastSpacing arguments])
         = (App head arguments).spacing False :=
         rewrite callJoin headSpacing arguments filled, freeFirst head headWithin
-      rewrite appDocsIsOneFirst head arguments inside (notBracketedMatch head headWithin), <- same then
+      rewrite appDocsIsOneFirst head arguments inside (notBracketedClauses head headWithin), <- same then
         appFromHugSteps
           (inside.at + 1)
           (1 + keptFront head arguments)

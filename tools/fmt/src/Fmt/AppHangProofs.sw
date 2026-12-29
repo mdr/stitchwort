@@ -701,7 +701,7 @@ theorem keptArgsHang ∀ (kinds: Text → Tok) (site: Site) (previous: Expr) (at
 
 --| `appDocs` as `appFrom` takes it, the count of elements kept on the call's line written `k + 1`.
 theorem appDocsIs ∀ (head: Expr) (arguments: List Expr) (around: Around)
-    (plain: head.isBracketedMatch = False):
+    (plain: head.isBracketedClauses = False):
     appDocs head arguments around
       = appFrom
         (around.at + 1)
@@ -721,7 +721,7 @@ theorem appDocsIs ∀ (head: Expr) (arguments: List Expr) (around: Around)
 --| line of its own, it starts after no waiting comment (`elUnheld`), at a line start, where its comments change
 --| nothing; filling lines, only where no comment sits between the elements, so it has none above it.
 theorem appDocsHangs ∀ (kinds: Text → Tok) (head argument: Expr) (rest: List Expr) (around: Around) (indent column: Nat)
-    (plain: head.isBracketedMatch = False)
+    (plain: head.isBracketedClauses = False)
     (headHangs: ∀ (inset: Nat) => ElHangs kinds (head.el around) inset column False head.trails wordStart)
     (facts: ArgsHang kinds around.site head (around.at + head.size) [argument, ..rest]):
     ElHangs kinds
@@ -820,7 +820,7 @@ theorem appDocsHangs ∀ (kinds: Text → Tok) (head argument: Expr) (rest: List
 
 --| A call (`App`) as an element, framed, the call's own-line comments written elsewhere or none.
 theorem appElHangs ∀ (kinds: Text → Tok) (head argument: Expr) (rest: List Expr) (around: Around) (indent column: Nat)
-    (plain: head.isBracketedMatch = False)
+    (plain: head.isBracketedClauses = False)
     (bare: (App head [argument, ..rest]).firstWord.leading around around.at = [])
     (headHangs: ∀ (inset seat: Nat) => ElHangs kinds
       (head.el { around | hoisted = True })

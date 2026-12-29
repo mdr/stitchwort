@@ -851,13 +851,13 @@ def argumentDocs (site: Site) (previous: Expr) (at: Nat): List Expr → (List Do
 --| its own line at 2. Plain arguments only (all simple) fill lines at 4
 --| (D3569). The `IdGroup` of a filled front is keyed by the call's first
 --| token, which no other call in the declaration starts with. A function
---| that is a `match` in brackets is outside what is filled (`appBeside`).
+--| that is a `match` or lambda in brackets is outside what is filled (`appBeside`).
 def appDocs (head: Expr) (arguments: List Expr) (around: Around): Applied :=
   let headDoc := head.el around
   let (front, last) := argumentDocs around.site head (around.at + head.size) arguments
   let (lastDoc, hug) := last.getOrElse (Nothing, None)
   let keep := 1 + keptFront head arguments
-  (if head.isBracketedMatch then appBeside else appFrom)
+  (if head.isBracketedClauses then appBeside else appFrom)
     (around.at + 1)
     keep
     (commentBetween head arguments)
@@ -886,14 +886,15 @@ def appFrom (id keep: Nat) (between betweenFront: Bool) (headDoc: Doc) (front: L
     let options := [Flatten all] ++ optionList hugged ++ [Doc.concat [frontDoc, restDoc]]
     { doc = Choice options, hug = hugged }
 
---| A `match` in brackets, or a field or method of one (`(match x with …).f`).
-def Expr.isBracketedMatch: Expr → Bool
-  | Paren _ (Match _ _ _ _) _ => True
-  | FieldAccess (Some target) _ _ => target.isBracketedMatch
+--| A `match` or lambda in brackets, or a field or method of one (`(match x with …).f`).
+def Expr.isBracketedClauses: Expr → Bool
+  | Paren _ (Match _ _ _ _) _ | Paren _ (Binding BindsLambda _ _ _ _) _ => True
+  | FieldAccess (Some target) _ _ => target.isBracketedClauses
   | _ => False
 
 --| `appFrom`, but arguments that fill lines do so beside the function rather than with it, so its own lines aren't
---| indented as theirs are: the arms of `(match x with …) n` stay at 2 from the bracket's line.
+--| indented as theirs are: the arms of `(match x with …) n`, and the body of `(x => …) n`, stay at 2 from the
+--| bracket's line.
 def appBeside (id keep: Nat) (between betweenFront: Bool) (headDoc: Doc) (front: List Doc)
     (lastDoc: Doc) (hug: Option Doc):
     Applied :=
@@ -1563,17 +1564,9 @@ def Expr.isQuantifier: Expr → Bool := matches | Binding BindsForall _ _ _ _ | 
 def Expr.takesSemi (expr: Expr): Bool := endsWhole expr expr.endings
 
 def endsWhole (expr: Expr): List Ending → Bool
-  | [] =>
-    !(expr
-      |> matches
-        | Rewrite _ _ _ _)
+  | [] => !(expr |> matches | Rewrite _ _ _ _)
   | [{ last, opener }, ..rest] =>
-    if last.isOpen then endsWhole last rest
-    else
-      opener.isSome
-        || !(expr
-          |> matches
-            | Calc _ _ _ | Rewrite _ _ _ _)
+    if last.isOpen then endsWhole last rest else opener.isSome || !(expr |> matches | Calc _ _ _ | Rewrite _ _ _ _)
 
 --| Whether the element is a construct that takes in a whole expression at its end.
 def Expr.isOpen: Expr → Bool := matches
