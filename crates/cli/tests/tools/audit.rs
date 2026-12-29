@@ -1677,3 +1677,56 @@ fn the_guide_s_service_can_listen_print_and_read_its_port_and_nothing_else() {
         assert!(!line.contains(name), "{line}");
     }
 }
+
+/// SW-9022: how much came from the check cache, and how much was checked, in
+/// `--json` and in a note beside the report, which stays as it was.
+#[test]
+fn an_audit_says_how_much_came_from_the_check_cache() {
+    let dir = project(
+        "cache-share",
+        &[(
+            "a.sw",
+            "namespace A\n\ndef one: Nat := 1\n\ntheorem oneIs: one = 1 := byComputing\n",
+        )],
+    );
+    let cache = crate::library::RunCache::new();
+    let audit = |args: &[&str]| {
+        let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+            .args(["audit", "--no-search"])
+            .args(cache.flags())
+            .args(args)
+            .current_dir(&dir)
+            .output()
+            .unwrap();
+        (
+            String::from_utf8(output.stdout).unwrap(),
+            String::from_utf8(output.stderr).unwrap(),
+        )
+    };
+    let json = || -> serde_json::Value { serde_json::from_str(&audit(&["--json"]).0).unwrap() };
+    let first = json();
+    assert!(first["checked"]["files"].as_u64() >= Some(1), "{first}");
+    assert_eq!(first["checked"]["declarations"], 2, "{first}");
+    // All of it was kept by the first run.
+    let again = json();
+    assert_eq!(
+        again["checked"],
+        serde_json::json!({ "files": 0, "declarations": 0 })
+    );
+    let files = again["from_cache"]["files"].as_u64().unwrap();
+    assert!(files >= 1, "{again}");
+    assert_eq!(first["theorems"], again["theorems"]);
+    let (report, note) = audit(&[]);
+    assert_eq!(
+        report,
+        "audited 1 theorem: 0 failed, 0 with warnings, 1 passed\n"
+    );
+    assert!(
+        note.contains(&format!(
+            "note: taken from the check cache, not checked again: {files} of {files} library \
+             files and namespaces. `--no-cache` checks everything\n"
+        )),
+        "{note}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

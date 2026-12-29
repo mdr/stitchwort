@@ -1,4 +1,4 @@
-import Postgres.SignInWith (Password, PasswordSentInTheClear)
+import Postgres.SignInWith (Password)
 import Postgres.Frontend (SaslInitial)
 import Postgres.Scram.Refusal (
   Garbled,
@@ -114,7 +114,7 @@ def Postgres.Tests.Scram.connect (settings: Postgres.Settings) (secret: Text) (s
           let after := connection.drop
           (if after.isOpen then "still open" else "signed in", "${connection.settings}")))
   let heard := script.map (.hears) ++ unexpected.map (.heard)
-  (said, unexpected, sent.contains secret ∨ heard.any (bytes => bytes.toTextLossy.contains secret))
+  (said, unexpected, sent.contains secret ∨ heard.any (.toTextLossy.contains secret))
 
 test "Postgres.connect: with a password, a server that asks nothing, asks for the password itself, offers no SCRAM-SHA-256 or names absurd work is refused, and hears no password" :=
   let attempt := (says: Bytes) =>

@@ -75,8 +75,8 @@
 
 use std::cell::{Cell, RefCell};
 
-use stitchwort_core::Value;
 use stitchwort_core::globals::KernelMark;
+use stitchwort_core::{Term, Value};
 use stitchwort_syntax::{CasesFailure, Diagnostic, Kind, Limit, Span};
 
 use crate::Elaborator;
@@ -131,6 +131,11 @@ pub(crate) struct Checks {
     /// The `match`es being checked against an unknown type, by it and where
     /// their arms' bodies are (`effects::with_arms_of`), innermost last.
     pub(crate) arms: RefCell<Vec<(Value, Vec<Span>)>>,
+    /// The `if`s and `match`es whose branches are being run, of a type `t`
+    /// that was unknown (`effects::values_decide`), innermost last: `t`, how
+    /// many variables were in scope, and, once a branch has shown it, the type
+    /// that the branches' values have.
+    pub(crate) deciding: RefCell<Vec<(Value, usize, Option<Term>)>>,
     /// Set while a call that can't be judged, and couldn't run, is left as
     /// written whatever is beside it (`effects::plainly_or_run_branches`).
     pub(crate) values_fit: Cell<bool>,
@@ -183,6 +188,7 @@ impl Checks {
         self.tries.take();
         self.unjudged.set(false);
         self.arms.take();
+        self.deciding.take();
     }
 
     /// Whether a call that can't be judged before it is elaborated may

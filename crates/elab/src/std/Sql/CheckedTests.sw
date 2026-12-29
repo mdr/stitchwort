@@ -1,4 +1,4 @@
-import Sql.Clash (Taken, CantHold, CheckFails, NoSuchRow)
+import Sql.Clash (CheckFails, NoSuchRow)
 import Sql.Value (Whole)
 
 @[sql]
@@ -15,7 +15,7 @@ type Sql.Table.Checked.Hall = { bookings: List Sql.Table.Checked.Booking }
 def Sql.Table.Checked.bookings: Sql.Table Sql.Table.Checked.Hall Sql.Table.Checked.Booking :=
   Sql.table .bookings (key := .id)
     |> .withCheck "ends_after_start" (booking => booking.ends.all (ends => booking.starts < ends))
-    |> .withCheck "no_thirteen" (booking => booking.room != 13)
+    |> .withCheck "no_thirteen" (.room != 13)
 
 def Sql.Table.Checked.hall: Sql.Table.Checked.Hall := {
   bookings = [

@@ -83,6 +83,7 @@ theorem Bytes.toNatsSmall ∀ (bytes: Bytes): List.All (n => n < 256) bytes.toNa
 def Bytes.empty: Bytes := { toList = [] }
 
 --| The lists one after another.
+@[allow "fold"] -- the native of `Bytes.concat` is pinned to it as it is
 def Bytes.concatLists: (pieces: List Bytes) → List Byte
   | [] => []
   | [piece, ..pieces] => List.append piece.toList (Bytes.concatLists pieces)
@@ -205,6 +206,7 @@ def Bytes.foldLeft (bytes: Bytes) (initial: a) (step: a → Byte → a): a := by
 def Char.utf8Bytes (char: Char): List Byte := List.map (Char.utf8 char) Byte.wrap
 
 --| The UTF-8 encodings of the characters, one after another.
+@[allow "fold"] -- the proofs go down the list with it
 def Bytes.encodeUtf8: (chars: List Char) → List Byte
   | [] => []
   | [char, ..chars] => List.append (Char.utf8Bytes char) (Bytes.encodeUtf8 chars)

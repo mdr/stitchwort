@@ -1016,6 +1016,7 @@ pub(super) fn infer_if(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
     let ty = cx.eval(&ty)?;
     let whole = crate::row_joins::Whole::If;
     let _made_up = made_up::begin(cx, &ty);
+    effects::note_unjudged_type(cx, expr, &ty)?;
     let (term, ty) = crate::row_joins::check_joining(cx, expr.span(), whole, ty, |cx, ty| {
         check_if(cx, binder.as_ref(), cond, then, otherwise, ty, ty)
     })?;

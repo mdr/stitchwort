@@ -1,8 +1,22 @@
 # Bool and Prop: where a decidable fact lives (SW-2692)
 
-**Status:** draft 1, 10 November 2026. Design only; nothing built. Started
-under D3478. Open decisions: D3479 to D3482 ([§9](#9-questions-for-matt)).
-Code was read at `1a8d531aa`. Migration cost is not counted (D2303).
+**Status:** draft 1, 10 November 2026, started under D3478. Matt said yes to
+all four questions of [§9](#9-questions-for-matt) that day (SW-2692):
+
+- D3479, tests first: the rule of [§6.1](#61-the-rule-a-std-author-follows),
+  now in the [proving guide](../proving-guide.md#where-a-fact-lives)
+  (SW-2705).
+- D3480, `Decidable` as a test with its two proofs: built, as
+  [decidable-record.md](decidable-record.md) has it (SW-2733, SW-2746,
+  SW-2761).
+- D3481, no `propext`: there is none. The other half, `rewrite` with an `↔`
+  under the connectives, isn't built (SW-2706; D3640 makes it stage 3 of
+  [simp-revisited.md](simp-revisited.md)).
+- D3482, a `Bool` where a proposition is expected: built, as
+  [bool-as-proposition.md](bool-as-proposition.md) has it (SW-2734).
+
+The rest is as written then. Code was read at `1a8d531aa`. Migration cost
+is not counted (D2303).
 
 How claims are marked:
 

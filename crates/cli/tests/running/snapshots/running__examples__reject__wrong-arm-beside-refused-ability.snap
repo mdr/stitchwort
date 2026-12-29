@@ -15,6 +15,8 @@ expression: output
  18 │     | 1 => (if c then twice else twice) n
     │             ──────────────┬──────────────  
     │                           ╰──────────────── expected `Nat`, but this has type `{Ask} Nat`
+    │ 
+    │ Note: it would run here, and give a value of the type expected, if the enclosing function could perform `Ask`: add that to the function's type (`-> {Ask …} …`), or handle it
 ────╯
 [E-TYPE-MISMATCH] Error: type mismatch
     ╭─[ reject/wrong-arm-beside-refused-ability.sw:19:13 ]
@@ -23,7 +25,9 @@ expression: output
     │             ──────────────┬──────────────  
     │                           ╰──────────────── expected `Nat`, but this has type `{Ask} Nat`
     │ 
-    │ Note: this arithmetic is on `Nat` because `Nat` is expected here
+    │ Note 1: it would run here, and give a value of the type expected, if the enclosing function could perform `Ask`: add that to the function's type (`-> {Ask …} …`), or handle it
+    │ 
+    │ Note 2: this arithmetic is on `Nat` because `Nat` is expected here
 ────╯
 [E-ABILITY] Error: this may perform `Ask`, which isn't allowed here
     ╭─[ reject/wrong-arm-beside-refused-ability.sw:20:12 ]
@@ -57,5 +61,7 @@ expression: output
     │             ──────────────┬──────────────  
     │                           ╰──────────────── expected `Nat`, but this has type `{Ask} Nat`
     │ 
-    │ Note: this arithmetic is on `Nat` because `Nat` is expected here
+    │ Note 1: it would run here, and give a value of the type expected, if the enclosing function could perform `Ask`: add that to the function's type (`-> {Ask …} …`), or handle it
+    │ 
+    │ Note 2: this arithmetic is on `Nat` because `Nat` is expected here
 ────╯

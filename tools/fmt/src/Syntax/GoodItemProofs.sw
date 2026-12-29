@@ -609,7 +609,7 @@ theorem wordTextSpelled ∀ (c: Char) (word read: List Char) (kind: Tok)
               (Bool.falseNotTrue
                 (Eq.trans (wordKindNotNumeral False (Text.fromList [c, ..word])).flipped numeral)).impossible)
     | Inr (Both (Both (Witness rest isDot) scanned) which) =>
-      let notAll: (word ++ read).all isWordChar = False := rewrite List.allAppendAnd word read isWordChar, all, isDot
+      let notAll: (word ++ read).all isWordChar = False := rewrite List.allAppendBool word read isWordChar, all, isDot
       let scan: qualScan1 c.isAsciiUppercase c.isAsciiUppercase (word ++ read) = Some (kind == Upper) :=
         rewrite qualScanWord c.isAsciiUppercase c.isAsciiUppercase word read all then scanned
       match which with
@@ -982,7 +982,7 @@ theorem nameSpellsText ∀ (kind: Tok) (text: Text) (first: Char)
           match named with
             | Witness lastUpper (Both found which) =>
               let notAll: (others ++ qualChars [(letter, word), ..more]).all isWordChar = False :=
-                rewrite List.allAppendAnd others (qualChars [(letter, word), ..more]) isWordChar, all
+                rewrite List.allAppendBool others (qualChars [(letter, word), ..more]) isWordChar, all
               let scanned: qualScan1 first.isAsciiUppercase first.isAsciiUppercase
                 (others ++ qualChars [(letter, word), ..more])
                 = Some (qualLast first.isAsciiUppercase [(letter, word), ..more]) :=
@@ -1209,7 +1209,7 @@ theorem concatFine ∀ (source: Text) (rounds: List (List (Parse.Located Lexeme)
     lexemesFine source rounds.concat = rounds.all (lexemesFine source) :=
   match rounds with
     | [] => byComputing
-    | [round, ..more] => rewrite List.allAppendAnd round more.concat (lexemeFixed source), concatFine source more
+    | [round, ..more] => rewrite List.allAppendBool round more.concat (lexemeFixed source), concatFine source more
 
 --| The lexemes of any source that lexes, all of slice 1's alphabet, are spelled as their kinds are, where they stand
 --| in the source.

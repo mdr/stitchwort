@@ -118,19 +118,19 @@ def Sql.Schema.Table.faults (shape: Sql.Schema.Table) (schema: Sql.Schema) (tabl
     table.references.map (reference => { column = reference.column, target = reference.target, key = reference.key })
   let gone := table.columns.filter (field => !(shape.columns.any (.name == field.name)))
   let unread := shape.columns.filter (column => column.name ∉ names)
+  let faultsOf := (field: Sql.Field row) => shape.fieldFaults (table.isMade field.name) field
   let differing: List Text := match gone, unread with
     | [field], [column] =>
       if field.kind == column.kind then
         [
           "${shape.name}.${field.name} is not in the schema, and the schema's ${shape.name}.${column.name} is not among the table's columns: was ${field.name} renamed to ${column.name}?",
-          ..(table.columns.filter (.name != field.name)).flatMap (field =>
-            shape.fieldFaults (table.isMade field.name) field)
+          ..(table.columns.filter (.name != field.name)).flatMap faultsOf
         ]
       else
-        table.columns.flatMap (field => shape.fieldFaults (table.isMade field.name) field)
+        table.columns.flatMap faultsOf
           ++ ["the schema's column ${shape.name}.${column.name} is not among the table's columns"]
     | _, _ =>
-      table.columns.flatMap (field => shape.fieldFaults (table.isMade field.name) field)
+      table.columns.flatMap faultsOf
         ++ unread.map (column => "the schema's column ${shape.name}.${column.name} is not among the table's columns")
   [
     ..differing,

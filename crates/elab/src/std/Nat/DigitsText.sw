@@ -201,7 +201,7 @@ theorem Nat.lowDigitsAllZero ∀ (places n: Nat):
         _ = ((Nat.lowDigits k (n / 10)).map Nat.digitChar ++ [Nat.digitChar (n % 10)]).all (== '0') :=
           Eq.cong (chars => List.all chars (== '0')) (List.mapAppend (Nat.lowDigits k (n / 10)) [n % 10] Nat.digitChar)
         _ = (((Nat.lowDigits k (n / 10)).map Nat.digitChar).all (== '0') && [Nat.digitChar (n % 10)].all (== '0')) :=
-          List.allAppendAnd ((Nat.lowDigits k (n / 10)).map Nat.digitChar) [Nat.digitChar (n % 10)] (== '0')
+          List.allAppendBool ((Nat.lowDigits k (n / 10)).map Nat.digitChar) [Nat.digitChar (n % 10)] (== '0')
         _ = ((n / 10 % Nat.pow 10 k == 0) && (Nat.digitChar (n % 10) == '0')) :=
           rewrite Nat.lowDigitsAllZero k (n / 10), Nat.allZeroSingle (Nat.digitChar (n % 10))
         _ = (n / 10 % Nat.pow 10 k * 10 + n % 10 == 0) := Nat.digitCharZero (n / 10 % Nat.pow 10 k) (n % 10) last

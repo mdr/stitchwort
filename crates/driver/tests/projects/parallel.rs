@@ -710,6 +710,65 @@ fn a_namespaces_entry_is_the_same_in_any_order() {
     let _ = std::fs::remove_dir_all(&one);
 }
 
+/// `Par.Base` is beneath the home of `Par`'s abstract type and doesn't use
+/// it, so its definitions are not sealed, whether `Par` was checked before it
+/// (`Aaa` needs it, and is first) or not at all (SW-9046: `User`'s proof was
+/// refused in the first case and accepted in the second). `Par.Through` can
+/// have a `Tally`, though it doesn't import `Par` either, so its definitions
+/// are sealed: a proof about one that only computes is refused outside.
+#[test]
+fn a_home_seals_only_the_namespaces_that_use_it() {
+    let tally = "namespace Par\n\nabstract type Tally = { votes: Nat }\n\n\
+         def Tally.empty: Tally := { votes = 0 }\n";
+    let start = "import Par (Tally)\n\ndef start: Tally := Tally.empty\n";
+    let base = "import Std (Nat)\n\ndef next (n: Nat): Nat := n + 1\n";
+    let through = "import Aaa (start)\nimport Std (Nat)\n\ndef votes: Nat := start.votes\n\ndef raised (n: Nat): Nat := n + 1\n";
+    let user = "import Par.Base (next)\nimport Std (Nat)\n\n\
+         theorem nextIs ∀ (n: Nat): next n = n + 1 := byComputing\n";
+    let outside = "import Par.Through (raised)\nimport Std (Nat)\n\n\
+         theorem raisedIs ∀ (n: Nat): raised n = n + 1 := byComputing\n";
+    let source = |ns: &str, text: &str| {
+        let path = format!("src/{}.sw", ns.replace('.', "/"));
+        (path, format!("namespace {ns}\n\n{text}"))
+    };
+    let files = |last: (&str, &str)| MemoryFiles {
+        files: [
+            ("stitchwort.yaml".to_string(), CONFIG.to_string()),
+            ("src/Par.sw".to_string(), tally.to_string()),
+            source("Aaa", start),
+            source("Par.Base", base),
+            source("Par.Through", through),
+            source(last.0, last.1),
+        ]
+        .into_iter()
+        .collect(),
+        reversed: false,
+    };
+    let library = library_cache("sealed-by-use");
+    let checked = |files: &MemoryFiles, target: &Target| {
+        let kept = Kept::MemoryOver(MemoryStore::default(), library.clone());
+        check_target(files, &kept, 1, None, Load::Everything, target).report
+    };
+
+    let using = files(("User", user));
+    let alone = Target::Namespaces(vec!["User".to_string()]);
+    for target in [&Target::Everything, &alone] {
+        let report = checked(&using, target);
+        assert!(report.starts_with("accepted true"), "{report}");
+    }
+
+    let outside = files(("Outside", outside));
+    let alone = Target::Namespaces(vec!["Outside".to_string()]);
+    for target in [&Target::Everything, &alone] {
+        let report = checked(&outside, target);
+        assert!(
+            report.starts_with("accepted false") && report.contains("E-REFL"),
+            "{report}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&library);
+}
+
 /// A failure in the middle of the graph (an error, an open goal, a syntax
 /// error in `Par.Left`): reported as with one job, everything not above it
 /// filled, and what is above it left to the check after the fill.

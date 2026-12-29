@@ -190,7 +190,7 @@ def Http.Endpoint.callOrFail (endpoint: Http.Endpoint a b) (to: Http.Origin) (ho
 --| rule about every request its proof is an [`Http.Route.handles`], as a
 --| `Route.on`'s is.
 def Http.Route.serving (endpoint: Http.Endpoint a b) (handler: a → {Throw Http.ApiError, Fail | e} b): Http.Route e :=
-  Http.Route.described endpoint.method endpoint.path (given => endpoint.write (handler given)) endpoint.answers
+  Http.Route.described endpoint.method endpoint.path (endpoint.write ∘ handler) endpoint.answers
 
 -- Tests
 

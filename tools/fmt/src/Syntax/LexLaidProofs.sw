@@ -104,17 +104,17 @@ theorem withTrailingRaw ∀ (leaves: List Leaf) (comment: Comment)
       let leading := last.trivia.leading.map .text
       let oldSplit: (leafTexts [last, ..earlier]).all rawText
         = ((leading ++ optionText last.trivia.trailing).all rawText && (leafTexts earlier).all rawText) :=
-        List.allAppendAnd (leading ++ optionText last.trivia.trailing) (leafTexts earlier) rawText
+        List.allAppendBool (leading ++ optionText last.trivia.trailing) (leafTexts earlier) rawText
       let oldParts := rewrite oldSplit at old then old
       let lastOld := Bool.andLeft oldParts
       let leadOk :=
         Bool.andLeft
-          (rewrite List.allAppendAnd leading (optionText last.trivia.trailing) rawText at lastOld then lastOld)
+          (rewrite List.allAppendBool leading (optionText last.trivia.trailing) rawText at lastOld then lastOld)
       calc (leafTexts (withTrailing [last, ..earlier] comment)).all rawText
         _ = ((leading ++ [comment.text]).all rawText && (leafTexts earlier).all rawText) :=
-          List.allAppendAnd (leading ++ [comment.text]) (leafTexts earlier) rawText
+          List.allAppendBool (leading ++ [comment.text]) (leafTexts earlier) rawText
         _ = ((leading.all rawText && [comment.text].all rawText) && (leafTexts earlier).all rawText) :=
-          rewrite List.allAppendAnd leading [comment.text] rawText
+          rewrite List.allAppendBool leading [comment.text] rawText
         _ = True := rewrite leadOk, raw, Bool.andRight oldParts
 
 --| One lexeme added keeps the assembly fine, when the lexeme is and a comment's line break comes next.
@@ -200,7 +200,7 @@ theorem addTokenFine ∀ (asm: Assembly) (source: Text) (kind: Tok) (offset leng
   let leadRaw: (asm.pending.reverse.map (.text) ++ []).all rawText = True :=
     rewrite List.appendNil (asm.pending.reverse.map .text), textsReversed asm.pending rawText then pendingRaw
   let textsNew: ((asm.pending.reverse.map (.text) ++ []) ++ leafTexts asm.leaves).all rawText = True :=
-    rewrite List.allAppendAnd (asm.pending.reverse.map (.text) ++ []) (leafTexts asm.leaves) rawText, leadRaw then
+    rewrite List.allAppendBool (asm.pending.reverse.map (.text) ++ []) (leafTexts asm.leaves) rawText, leadRaw then
       textsOld
   Bool.andIntro
     (Bool.andIntro leadOk (Bool.andIntro pendingOk (Bool.andLeft fine)))
@@ -242,7 +242,7 @@ theorem assembleLaid ∀ (source: Text) (lexemes: List (Parse.Located Lexeme))
       _ = (leafTexts done.leaves.reverse ++ triviaTexts (assemble source lexemes).end).all rawText :=
         rewrite leavesTextsSplit done.leaves.reverse (assemble source lexemes).end
       _ = ((leafTexts done.leaves.reverse).all rawText && (triviaTexts (assemble source lexemes).end).all rawText) :=
-        List.allAppendAnd (leafTexts done.leaves.reverse) (triviaTexts (assemble source lexemes).end) rawText
+        List.allAppendBool (leafTexts done.leaves.reverse) (triviaTexts (assemble source lexemes).end) rawText
       _ = True :=
         rewrite textsReverseOnto rawText done.leaves [],
             List.appendNil (done.pending.reverse.map .text),
@@ -323,7 +323,7 @@ theorem nextBreak ∀ (next read tail: List Char) (offset: Nat) (rounds: List (L
     | [], each => byComputing
     | [round, ..more], Witness first (Witness later (Both split (Both fine rest))) =>
       let both: (round.all (.value.within) && more.concat.all .value.within) = True :=
-        rewrite List.allAppendAnd round more.concat (.value.within) at within then within
+        rewrite List.allAppendBool round more.concat (.value.within) at within then within
       match fine (Bool.andLeft both) with
         | Witness value (Both isRound chunk) =>
           match first with
@@ -360,7 +360,7 @@ theorem roundsFine ∀ (source: Text) (before rest read tail: List Char) (rounds
     | [], each => byComputing
     | [round, ..more], Witness first (Witness later (Both split (Both fine rest1))) =>
       let both: (round.all (.value.within) && more.concat.all .value.within) = True :=
-        rewrite List.allAppendAnd round more.concat (.value.within) at within then within
+        rewrite List.allAppendBool round more.concat (.value.within) at within then within
       match fine (Bool.andLeft both) with
         | Witness value (Both isRound chunk) =>
           let restIs: rest = first ++ (later ++ tail) := rewrite cover, split then List.appendAssoc first later tail

@@ -44,7 +44,7 @@ theorem Instant.ofPartsParts ∀ (instant: Instant):
   let same: instant.date.days * 86400000000
     + (((instant.hour * 60 + instant.minute) * 60 + instant.second) * 1000000 + instant.microsecond).toInt
     = instant.sinceEpoch :=
-    arithmetic [whole]
+    arithmetic
   rewrite Instant.partsAreTime instant, same
 
 --| One moment is before another when its microseconds are fewer, so what

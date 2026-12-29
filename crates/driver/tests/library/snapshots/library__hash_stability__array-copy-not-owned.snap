@@ -3,3 +3,4 @@ source: crates/driver/tests/library/hash_stability.rs
 expression: "lines(session, d, f)"
 ---
 Main.firstCell aa1ebdf55f19f61f9a3dd489e1adfa21f0756b7f6f41681174ad024049a59f47
+Main.firstOfSame 6b7e102ba1912c2e952436599eb3327f0205887573787d107210259e48b50e39

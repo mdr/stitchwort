@@ -298,6 +298,7 @@ def Sql.Members.add [auto eq: DecEq k] (get: row → k) (new: row):
 --| Rows put into groups by a key: every row is in exactly one group, with
 --| the other rows that have its key ([`Sql.Members.keepAll`],
 --| [`Sql.Members.haveKey`]).
+@[allow "fold"] -- the proofs go down the list with it
 def Sql.Members.of [auto eq: DecEq k] (get: row → k): (rows: List row) → List (Sql.Members k row)
   | [] => []
   | [first, ..rest] => Sql.Members.add get first (Sql.Members.of get rest)

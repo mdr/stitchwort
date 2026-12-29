@@ -1548,6 +1548,99 @@ fn a_second_signal_past_the_stop_limit_ends_the_run_at_once() {
     assert!(took.last().is_some_and(|took| *took < lost), "{took:?}");
 }
 
+/// Runs `source` on the machine with `flags` until it says `started`, sends
+/// it SIGTERM at each of `at` milliseconds after that while it still runs, and
+/// says how long after the first it ended. `None`: not within a minute.
+/// What it writes after `started` nobody reads.
+#[cfg(unix)]
+fn time_to_end(file: &str, source: &str, flags: &[&str], at: &[u64]) -> Option<Duration> {
+    use std::io::Read;
+    let path = source_file(file, source);
+    let mut run = Group(spawn(
+        common::cli_with("run", &["--machine"])
+            .args(flags)
+            .args(["--cache-dir", CACHE])
+            .arg(&path)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped()),
+    ));
+    // Kept open and unread to the end.
+    let mut errors = run.0.stderr.take().unwrap();
+    // What is said of an empty library cache comes first.
+    let (mut said, mut byte) = (Vec::new(), [0]);
+    while !said.ends_with(b"started\n") {
+        errors.read_exact(&mut byte).expect("the beginning");
+        said.push(byte[0]);
+    }
+    let since = std::time::Instant::now();
+    for at in at {
+        std::thread::sleep(Duration::from_millis(*at).saturating_sub(since.elapsed()));
+        // Refused if the run has ended, which the time then says.
+        let _ = nix::sys::signal::kill(run.id(), nix::sys::signal::Signal::SIGTERM);
+    }
+    while since.elapsed() < Duration::from_secs(60) {
+        if run.0.try_wait().expect("ask after the run").is_some() {
+            return Some(since.elapsed());
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    None
+}
+
+/// A supervisor that signals both the process group and the process sends a
+/// program two signals for one stop. The second takes nothing from the time
+/// that the program asked for (SW-9049: it ended at once): 1 ms here, and the
+/// second that any program has beyond its limit. A slow machine may send the
+/// two too far apart, so one of four tries is enough. A signal later than
+/// that ends the run at once, though the first came twice.
+#[cfg(unix)]
+#[test]
+fn the_first_signal_again_leaves_a_clean_stop_its_time() {
+    let stopping = |limit: &str| {
+        format!(
+            "import Std (Duration, IO, Nat, Net)\n\n\
+             def spin: Nat -> Nat -> Nat\n  \
+               | 0, acc => acc\n  \
+               | Succ n, acc => spin n (acc + 1)\n\n\
+             def main(): {{IO}} () :=\n  \
+               Net.stopCleanly ({limit})\n  \
+               IO.printError \"started\"\n  \
+               IO.print (Nat.toText (spin 100000000000 0))\n"
+        )
+    };
+    let whole = Duration::from_secs(1);
+    let mut took = Vec::new();
+    while took.len() < 4 && !took.last().is_some_and(|took| *took >= Some(whole)) {
+        let short = stopping("Duration.ofMillis 1");
+        took.push(time_to_end("stop-twice.sw", &short, &[], &[0, 5]));
+    }
+    assert!(
+        took.last().is_some_and(|took| *took >= Some(whole)),
+        "{took:?}"
+    );
+
+    let long = stopping("Duration.ofSeconds 600");
+    let took = time_to_end("stop-thrice.sw", &long, &[], &[0, 5, 400]);
+    assert!(took.is_some(), "the later signal was lost");
+}
+
+/// `run --profile` prints its report on standard error when a signal ends
+/// it. With the program in the middle of a text there that nobody reads, the
+/// report can't be written, and a second signal ends the run all the same
+/// (SW-9048: nothing but SIGKILL did); without one the run ends in ten
+/// seconds.
+#[cfg(unix)]
+#[test]
+fn a_profiled_run_ends_though_nobody_reads_its_errors() {
+    let source = "import Std (IO, Text)\n\n\
+         def main(): {IO} () :=\n  \
+           IO.printError \"started\"\n  \
+           IO.printError (Text.repeat \"b\" 2000000)\n";
+    let took = time_to_end("profile-unread.sw", source, &["--profile"], &[500, 1000]);
+    assert!(took.is_some(), "still running after a minute");
+}
+
 #[cfg(unix)]
 #[test]
 fn sigterm_keeps_the_output_so_far_native() {

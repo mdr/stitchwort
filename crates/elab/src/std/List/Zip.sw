@@ -743,14 +743,6 @@ theorem List.isEmptyReverseOnto ∀ (xs acc: List a): (xs.reverseOnto acc).isEmp
     | [] => byComputing
     | [x, ..rest] => rewrite List.isEmptyReverseOnto rest [x, ..acc] then cases
 
---| A test over a join holds of both parts: `all` over `++` is the `&&` of the two `all`s.
-theorem List.allAppendAnd ∀ (xs ys: List a) (p: a → Bool): (xs ++ ys).all p = (xs.all p && ys.all p) := match xs with
-  | [] => byComputing
-  | [x, ..rest] =>
-    match p x with
-      | True => List.allAppendAnd rest ys p
-      | False => byComputing
-
 --| A test that holds of both of two lists holds of their join.
 theorem List.allAppendTrue ∀ (xs ys: List a) (p: a → Bool)
     (first: xs.all p = True)

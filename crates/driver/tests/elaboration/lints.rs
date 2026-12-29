@@ -1001,6 +1001,10 @@ fn shadow_names_the_binder_it_hides_and_has_no_fix() {
         first("let n := n + 1"),
         first("| [x, .._] => x"),
         first("match rest.head with") + 1,
+        first("rows.map (n =>"),
+        first("(initial := n)"),
+        first("let x <- o"),
+        first("[for x in rows.take x"),
     ];
     want.sort_unstable();
     let mut lines = lines;

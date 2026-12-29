@@ -152,10 +152,42 @@ impl Elaborator {
     /// The home that seals declaration key `key`: the home of an abstract
     /// type that `key` is in. A program without a namespace line, one home
     /// with nothing outside it, seals nothing.
+    ///
+    /// Only a home that the namespace being checked is or uses counts
+    /// ([`Self::home_counts`]). Of a home and one beneath it, the outer,
+    /// whichever the session loaded first.
     fn sealing_home(&self, key: &str) -> Option<&str> {
         (self.tables.abstract_homes_all().values())
             .map(String::as_str)
-            .find(|home| !home.is_empty() && under(key, home))
+            .filter(|home| !home.is_empty() && under(key, home) && self.home_counts(home))
+            .min_by_key(|home| home.len())
+    }
+
+    /// Whether `home`, of a type that the session has loaded, is a namespace
+    /// that the one being checked is or uses, directly or through others.
+    ///
+    /// `Par.Base` is beneath `Par`, the home of `Tally`. If it doesn't use
+    /// `Par`, whether `Par` is loaded when it is checked depends on what else
+    /// the session was asked for (SW-9046), and sealing `Par.Base` would hide
+    /// nothing: no declaration of it can have a `Tally` in it. What it uses
+    /// through others counts, since that is enough to have one. With
+    /// `Count.start: Par.Tally`, `Par.Base` can take `Count.start` apart,
+    /// being in the home, without importing `Par`, and its definitions would
+    /// show everybody the representation if they weren't sealed. The
+    /// namespaces used directly or through others are also those that are
+    /// always loaded, and those that a namespace's key in the check cache
+    /// covers.
+    ///
+    /// Every library type's home counts: a library file that declares
+    /// something in one names the type, so it needs the type's file.
+    pub(crate) fn home_counts(&self, home: &str) -> bool {
+        let module = &self.unit.module;
+        let Some(closure) = &module.closure else {
+            return true;
+        };
+        home.starts_with("Std.")
+            || module.namespace.as_deref() == Some(home)
+            || closure.iter().any(|namespace| namespace == home)
     }
 
     /// Whether definition `id`, just declared, is sealed: checked as

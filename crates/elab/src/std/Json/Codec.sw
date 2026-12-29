@@ -495,7 +495,7 @@ def Json.toObject (scope: Described.Scope) (shape: Described.Shape) (entries: Li
               else
                 (Json.toFound (scope.inside shape) alt.fields entries).flatMap (found => Json.inOrder found alt.fields)
                   |> .map (Described.fieldsData index)
-        | Some other => (Json.mismatch "text" other).mapError (error => error.under (AtKey tag))
+        | Some other => (Json.mismatch "text" other).mapError (.under (AtKey tag))
     | _ => Err (Mismatch [] (Described.Reason.own "a reference to a shape that is no record or union"))
 
 @[noReceiver]
@@ -523,7 +523,7 @@ def Json.toFound (scope: Described.Scope) (fields: List Described.Field):
     (entries: List (Text, Json)) → Result (List (Text, Described.Data)) Json.Error
   | [] => Ok []
   | [(key, json), ..rest] =>
-    match fields.find (field => field.name == key) with
+    match fields.find (.name == key) with
       | None => Json.toFound scope fields rest
       | Some field =>
         let value :=
@@ -679,12 +679,11 @@ def Json.notWord (words: List Text) (text: Text): Described.Refusal :=
 --| The value whose word the data is, where `words` has each word with its
 --| value. `@[json]` on a type whose constructors have no fields reads by it.
 @[noReceiver]
-def Json.readWord (words: List (Text, a)) (data: Described.Data): Result a Described.Refusal := match data with
-  | DText text =>
-    match words.lookup text with
-      | Some value => Ok value
-      | None => Err (Json.notWord (words.map Pair.fst) text)
-  | _ => Described.notA "one of ${Spelling.listed (words.map Pair.fst)}"
+def Json.readWord (words: List (Text, a)) (data: Described.Data): Result a Described.Refusal :=
+  let DText text := data else Described.notA "one of ${Spelling.listed (words.map Pair.fst)}"
+  match words.lookup text with
+    | Some value => Ok value
+    | None => Err (Json.notWord (words.map Pair.fst) text)
 
 --| [`Json.readWord`] for a list of words that may grow: a text that is
 --| none of them is the value `other` makes of it.

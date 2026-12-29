@@ -1,0 +1,67 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-ARRAY-COPY] Warning: this `push` copies its array: it is a field of a record that is used again afterwards
+    ╭─[ accept/array-copy-label-in-match.sw:10:16 ]
+    │
+ 10 │   let grown := duo.left.push 1
+    │                ───────┬───────  
+    │                       ╰───────── copies the whole array, O(size)
+    │ 
+ 13 │     | Succ _ => duo.right.size + duo.left.size + grown.size
+    │                                  ─┬─  
+    │                                   ╰─── the record is used again here
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯
+[W-ARRAY-COPY] Warning: this `push` copies its array: it is used again afterwards
+    ╭─[ accept/array-copy-label-in-match.sw:16:16 ]
+    │
+ 16 │   let grown := cells.push 1
+    │                ──────┬─────  
+    │                      ╰─────── copies the whole array, O(size)
+    │ 
+ 19 │     | Succ m => grown.size + m + cells.size
+    │                                  ──┬──  
+    │                                    ╰──── used again here
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯
+[W-ARRAY-COPY] Warning: this call of `put` copies the array it changes: it is a field of a record that is used again afterwards
+    ╭─[ accept/array-copy-label-in-match.sw:26:51 ]
+    │
+ 26 │     def putAndOld (game: Game) (i: Nat): Nat := match put game i with
+    │                                                       ─────┬────  
+    │                                                            ╰────── copies the whole array, O(size)
+    │ 
+ 28 │ ╭─▶     match game with
+ 29 │ ├─▶       | { cells = old, .. } => cells.getOr 0 0 + old.getOr 0 0
+    │ │                                                                    
+    │ ╰──────────────────────────────────────────────────────────────────── the record is used again here
+    │     
+    │     Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯
+[L-RANGE] Hint: write `List.range 0 n` as the range `0 ..< n`
+    ╭─[ accept/array-copy-label-in-match.sw:31:64 ]
+    │
+ 31 │ def pushPop (pushed: Array Nat) (n: Nat): (Array Nat, Nat) := (List.range 0 n).foldLeft (pushed, 0) (state i =>
+    │                                                                ───────┬──────  
+    │                                                                       ╰──────── write `0 ..< n`
+    │ 
+    │ Note: `a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, "Ranges"); the quick fix "Write a range" does it
+────╯
+try: write a range
+[W-ARRAY-COPY] Warning: this `pop` copies its array: it is used again afterwards
+    ╭─[ accept/array-copy-label-in-match.sw:32:9 ]
+    │
+ 32 │   match state.fst.pop with
+    │         ──────┬──────  
+    │               ╰──────── copies the whole array, O(size)
+    │ 
+ 34 │     | None => state)
+    │               ──┬──  
+    │                 ╰──── used again here
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯

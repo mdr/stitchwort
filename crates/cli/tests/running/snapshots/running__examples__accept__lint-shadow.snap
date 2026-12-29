@@ -3,13 +3,13 @@ source: crates/cli/tests/running/examples.rs
 expression: warnings
 ---
 [L-SHADOW] Hint: `m` hides the `m` bound by the enclosing lambda (see the second label); give it its own name
-   ╭─[ accept/lint-shadow.sw:9:65 ]
+   ╭─[ accept/lint-shadow.sw:9:73 ]
    │
- 9 │   List.foldRight xs Map.empty (x m => List.foldRight [x] m (key m => Map.insert m key [x]))
-   │                                  ┬                              ┬  
-   │                                  ╰───────────────────────────────── the `m` it hides
-   │                                                                 │  
-   │                                                                 ╰── this lambda binds `m` again
+ 9 │   List.foldRight xs Map.empty (x m => List.foldRight [x] Map.empty (key m => Map.insert m key [x]))
+   │                                  ┬                                      ┬  
+   │                                  ╰───────────────────────────────────────── the `m` it hides
+   │                                                                         │  
+   │                                                                         ╰── this lambda binds `m` again
    │ 
    │ Note: two things with one name in one scope read as one; renaming the inner (or the outer) one is the author's choice, so there is no quick fix (docs/syntax.md, "Lints")
 ───╯
@@ -106,6 +106,51 @@ expression: warnings
  38 │   | Some x => x
     │          ┬  
     │          ╰── this match arm binds `x` again
+    │ 
+    │ Note: two things with one name in one scope read as one; renaming the inner (or the outer) one is the author's choice, so there is no quick fix (docs/syntax.md, "Lints")
+────╯
+[L-SHADOW] Hint: `n` hides the `n` bound by the enclosing parameter (see the second label); give it its own name
+    ╭─[ accept/lint-shadow.sw:42:68 ]
+    │
+ 42 │ def otherCallback (n: Nat) (rows: List Nat): List Nat := rows.map (n => n + 1)
+    │                    ┬                                               ┬  
+    │                    ╰────────────────────────────────────────────────── the `n` it hides
+    │                                                                    │  
+    │                                                                    ╰── this lambda binds `n` again
+    │ 
+    │ Note: two things with one name in one scope read as one; renaming the inner (or the outer) one is the author's choice, so there is no quick fix (docs/syntax.md, "Lints")
+────╯
+[L-SHADOW] Hint: `n` hides the `n` bound by the enclosing parameter (see the second label); give it its own name
+    ╭─[ accept/lint-shadow.sw:45:61 ]
+    │
+ 45 │ def laterArgument (n: Nat): Nat := [1, 2].foldRight (f := x n => x + n) (initial := n)
+    │                    ┬                                        ┬  
+    │                    ╰─────────────────────────────────────────── the `n` it hides
+    │                                                             │  
+    │                                                             ╰── this lambda binds `n` again
+    │ 
+    │ Note: two things with one name in one scope read as one; renaming the inner (or the outer) one is the author's choice, so there is no quick fix (docs/syntax.md, "Lints")
+────╯
+[L-SHADOW] Hint: `x` hides the `x` bound by the enclosing parameter (see the second label); give it its own name
+    ╭─[ accept/lint-shadow.sw:49:7 ]
+    │
+ 48 │ def otherBind (x: Nat) (o: Option Nat): Option Nat :=
+    │                ┬  
+    │                ╰── the `x` it hides
+ 49 │   let x <- o
+    │       ┬  
+    │       ╰── this lambda binds `x` again
+    │ 
+    │ Note: two things with one name in one scope read as one; renaming the inner (or the outer) one is the author's choice, so there is no quick fix (docs/syntax.md, "Lints")
+────╯
+[L-SHADOW] Hint: `x` hides the `x` bound by the enclosing parameter (see the second label); give it its own name
+    ╭─[ accept/lint-shadow.sw:53:62 ]
+    │
+ 53 │ def comprehended (x: Nat) (rows: List Nat): List Nat := [for x in rows.take x => x + 1]
+    │                   ┬                                          ┬  
+    │                   ╰───────────────────────────────────────────── the `x` it hides
+    │                                                              │  
+    │                                                              ╰── this lambda binds `x` again
     │ 
     │ Note: two things with one name in one scope read as one; renaming the inner (or the outer) one is the author's choice, so there is no quick fix (docs/syntax.md, "Lints")
 ────╯

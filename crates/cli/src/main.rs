@@ -7905,6 +7905,53 @@ struct AuditArgs {
     coverage: bool,
 }
 
+/// How much of what an audit rests on came from the check cache, which an
+/// entry is trusted by, and how much this run checked: library files and
+/// namespaces, and of the namespaces it checked, their declarations, each of
+/// which may have come from a record of its own.
+#[derive(Default)]
+struct CacheShare {
+    files: [usize; 2],
+    declarations: [usize; 2],
+}
+
+impl CacheShare {
+    /// Adds what `session` has loaded: from the cache first, then checked.
+    fn add(&mut self, session: &Session) {
+        let s = session.elab.check_cache_stats();
+        self.files[0] += s.core_hits + s.hits + s.namespace_hits;
+        self.files[1] += s.core_misses + s.misses + s.namespace_misses;
+        self.declarations[0] += s.proof_hits + s.def_hits;
+        self.declarations[1] += s.proof_misses + s.def_misses;
+    }
+
+    /// The line that says so, if anything came from the cache.
+    fn line(&self) -> Option<String> {
+        let [files, checked] = self.files;
+        let of_files = format!(
+            "{files} of {} library files and namespaces",
+            files + checked
+        );
+        let what = match (files, self.declarations[0]) {
+            (0, 0) => return None,
+            (_, 0) => of_files,
+            (_, 1) => format!("{of_files}, and 1 declaration of the others"),
+            (_, n) => format!("{of_files}, and {n} declarations of the others"),
+        };
+        Some(format!(
+            "note: taken from the check cache, not checked again: {what}. `--no-cache` checks everything"
+        ))
+    }
+
+    /// One of the two counts, for `--json`: from the cache (0) or checked (1).
+    fn json(&self, which: usize) -> serde_json::Value {
+        serde_json::json!({
+            "files": self.files[which],
+            "declarations": self.declarations[which],
+        })
+    }
+}
+
 /// What a program trusts beyond the kernel, as `audit` lists it.
 struct ProgramTrust {
     /// Its `main`'s full name (`main` in a file with no `namespace` line).
@@ -8108,6 +8155,7 @@ fn audit(
         };
         let mut audits = Vec::new();
         let mut trusts = Vec::new();
+        let mut share = CacheShare::default();
         let mut errors = 0;
         // Each file gets its own session, as for `check`.
         for file in files {
@@ -8146,9 +8194,17 @@ fn audit(
                     ),
                 }
             }
+            share.add(&session);
             drop(session);
         }
-        return print_audit(&audits, &trusts, &[], &options.allowed, errors, args);
+        let found = Audited {
+            audits: &audits,
+            trusts: &trusts,
+            unlisted: &[],
+            errors,
+            share,
+        };
+        return print_audit(&found, &options.allowed, args);
     }
     let std_only = !targets.is_empty() && targets.iter().all(|t| is_std_target(t));
     // The library's own tests count towards its coverage.
@@ -8308,8 +8364,17 @@ fn audit(
         unlisted = several;
     }
     let errors = session.errors().has.len().max(usize::from(!loaded));
+    let mut share = CacheShare::default();
+    share.add(&session);
     discard(session);
-    print_audit(&audits, &trusts, &unlisted, &options.allowed, errors, args)
+    let found = Audited {
+        audits: &audits,
+        trusts: &trusts,
+        unlisted: &unlisted,
+        errors,
+        share,
+    };
+    print_audit(&found, &options.allowed, args)
 }
 
 /// For `audit FILE [NAME...]` where the file (or every file) is a source
@@ -8453,18 +8518,27 @@ fn audit_loaded(
     Ok(audits)
 }
 
-/// Prints `audit`'s findings, as text or JSON, and gives its exit status.
-/// `unlisted` are the `main`s whose trust isn't listed because there are
-/// several.
-fn print_audit(
-    audits: &[stitchwort_driver::audit::TheoremAudit],
-    trusts: &[ProgramTrust],
-    unlisted: &[String],
-    allowed: &BTreeSet<String>,
+/// What an audit found.
+struct Audited<'a> {
+    audits: &'a [stitchwort_driver::audit::TheoremAudit],
+    trusts: &'a [ProgramTrust],
+    /// The `main`s whose trust isn't listed because there are several.
+    unlisted: &'a [String],
+    /// How many errors there are in what was loaded.
     errors: usize,
-    args: &AuditArgs,
-) -> ExitCode {
+    share: CacheShare,
+}
+
+/// Prints `audit`'s findings, as text or JSON, and gives its exit status.
+fn print_audit(found: &Audited, allowed: &BTreeSet<String>, args: &AuditArgs) -> ExitCode {
     use stitchwort_driver::audit;
+    let Audited {
+        audits,
+        trusts,
+        unlisted,
+        errors,
+        ref share,
+    } = *found;
     // The counts cover every audited declaration, generated ones included;
     // only the number before the colon is the theorems written in source.
     let failed = audits
@@ -8495,6 +8569,8 @@ fn print_audit(
             "strict": args.strict,
             "allowed_axioms": allowed,
             "searched": !args.no_search,
+            "from_cache": share.json(0),
+            "checked": share.json(1),
             "theorems": audits,
             "unlisted_programs": unlisted,
             "trust": trusts.iter().map(|ProgramTrust { main, file, trust, .. }| serde_json::json!({
@@ -8629,6 +8705,10 @@ fn print_audit(
          warnings{strict}, {} passed{goals}{in_project}",
         audits.len() - failed - warned
     );
+    // On the error stream: the report is the same whatever was cached.
+    if let Some(line) = share.line() {
+        eprintln!("{line}");
+    }
     exit(ok)
 }
 

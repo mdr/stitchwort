@@ -51,7 +51,7 @@ theorem Sql.Mixture.turnSound ∀ (mixture: Sql.Mixture request db a) (rule: db 
         | [] => sound
         | [{ asked, next }, ..later] =>
           let inEarlier := (one member => waiting one (List.memTake mixture.open one place member))
-          let inLater: ∀ (one ∈ later) => one ∈ mixture.open := one member =>
+          let inLater: later ⊆ mixture.open := one member =>
             List.memDrop mixture.open one place (rewrite at then Inr member)
           let kept :=
             waiting

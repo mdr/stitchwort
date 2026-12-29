@@ -586,7 +586,7 @@ theorem openForeign ∀ (first: Bool) (piece open close: Parse.Located Lexeme) (
       match piece.length > 0 with
         | True => rewrite foundOut, Bool.andFalse piece.value.within
         | False => foundOut
-  rewrite List.allAppendAnd [close, ..inner.reverse] [open, ..withPiece] (.value.within),
+  rewrite List.allAppendBool [close, ..inner.reverse] [open, ..withPiece] (.value.within),
       pieceOut,
       Bool.andFalse open.value.within,
       Bool.andFalse ([close, ..inner.reverse].all .value.within)
@@ -703,7 +703,7 @@ theorem foreignKept ∀ (v: List (Parse.Located Lexeme)) (found more: List (List
     ForeignRounds ([v, ..found].reverse ++ more) :=
   let cut: ([v, ..found].reverse ++ more).all (.all .value.within)
     = (([v, ..found].reverseOnto []).all (.all .value.within) && more.all (.all .value.within)) :=
-    List.allAppendAnd ([v, ..found].reverseOnto []) more (.all .value.within)
+    List.allAppendBool ([v, ..found].reverseOnto []) more (.all .value.within)
   let outsideV: v.all (.value.within) = False := outside
   rewrite cut, List.allReverseOntoAnd [v, ..found] [] (.all .value.within), outsideV
 
@@ -1157,7 +1157,7 @@ theorem concatWithin ∀ (rounds: List (List (Parse.Located Lexeme))):
       = rounds.all (round => round.all (lexeme => lexeme.value.within)) :=
   match rounds with
     | [] => byComputing
-    | [round, ..more] => rewrite List.allAppendAnd round more.concat .value.within, concatWithin more
+    | [round, ..more] => rewrite List.allAppendBool round more.concat .value.within, concatWithin more
 
 --| The lexer's lexemes, all of the alphabet, are rounds of `item` joined, each fine and read in turn from the start
 --| of the source.

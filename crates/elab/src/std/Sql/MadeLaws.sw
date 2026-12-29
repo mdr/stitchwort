@@ -16,11 +16,10 @@ theorem Sql.Add.allowedNumbered ∀ (add: Sql.Add db) (state: db)
     (outcome: Result (Nat, db) Sql.Clash) (allowed: add.Allows state outcome):
     ∃ (key: Nat) => add.fresh state key = True ∧ add.numbered key state = outcome :=
   match outcome with
-    | Ok (key, after) => Witness key (Both allowed.left (Eq.cong (r => r.map (after => (key, after))) allowed.right))
+    | Ok (key, after) => Witness key (Both allowed.left (Eq.cong (.map (after => (key, after))) allowed.right))
     | Err clash =>
       match allowed with
-        | Witness key (Both fresh refused) =>
-          Witness key (Both fresh (Eq.cong (r => r.map (after => (key, after))) refused))
+        | Witness key (Both fresh refused) => Witness key (Both fresh (Eq.cong (.map (after => (key, after))) refused))
 
 --| The model's outcome when run is one a database may give, whichever
 --| gap it leaves.

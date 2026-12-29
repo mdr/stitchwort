@@ -71,6 +71,36 @@ theorem armAsks: asks (() => arm True 0) = 2 := byComputing
 
 theorem otherBranchAsks: asks (() => branch True False 4) = 0 := byComputing
 
+-- The call in a list at the end of a branch, and given back by `same`, which
+-- takes a value of any type.
+def same (value: a): a := value
+
+def listBranch (quiet asked: Bool) (n: Nat): {Ask} Nat :=
+  (if asked then [(if quiet then askTwice else askOnce) ()] else [n]).length
+
+theorem listBranchAsks: asks (() => listBranch True True 4) = 2 := byComputing
+
+def listBranchLast (quiet asked: Bool) (n: Nat): {Ask} Nat :=
+  (if asked then [n] else [(if quiet then askTwice else askOnce) ()]).length
+
+theorem listBranchLastAsks: asks (() => listBranchLast True False 4) = 2 := byComputing
+
+def listArm (quiet: Bool) (n: Nat): {Ask} Nat :=
+  ignore
+    (match n with
+      | 0 => [(if quiet then askTwice else askOnce) ()]
+      | more => [more])
+
+theorem listArmAsks: asks (() => listArm True 0) = 2 := byComputing
+
+def givenBack (quiet: Bool) (n: Nat): {Ask} Nat := [same ((if quiet then askTwice else askOnce) ()), n].length
+
+theorem givenBackAsks: asks (() => givenBack True 4) = 2 := byComputing
+
+def givenBackLast (quiet: Bool) (n: Nat): {Ask} Nat := [n, same ((if quiet then askTwice else askOnce) ())].length
+
+theorem givenBackLastAsks: asks (() => givenBackLast True 4) = 2 := byComputing
+
 def alone (quiet: Bool): {Ask} Nat := [(if quiet then askTwice else askOnce) ()].length
 
 theorem aloneAsks: asks (() => alone True) = 0 := byComputing
@@ -83,4 +113,8 @@ def two (n: Nat): Thunk := n + 1
 
 def kept (quiet: Bool): Nat :=
   let many: List Thunk := [(if quiet then one else two) 3, 4]
+  many.length
+
+def keptInBranch (quiet: Bool): Nat :=
+  let many: List Thunk := if quiet then [(if quiet then one else two) 3] else [4]
   many.length

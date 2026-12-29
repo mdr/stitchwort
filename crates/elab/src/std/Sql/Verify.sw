@@ -197,9 +197,9 @@ def Sql.Verify.drift: Text :=
 --| table of the schema that is not among those given gets a note, since
 --| nobody has said that it fits; a program may leave one out on purpose.
 def Sql.Schema.compared (schema: Sql.Schema) (tables: List Sql.Described): Sql.Verify.Report := {
-  stops = tables.flatMap (table =>
-    (table.faults schema).map (fault =>
-      "${fault}\n  change the table value to say what the schema says, or the schema by a migration")),
+  stops = [ for table in tables,
+                fault in table.faults schema =>
+            "${fault}\n  change the table value to say what the schema says, or the schema by a migration" ],
   notes = match tables with
     | [] => [
       if !schema.tables.isEmpty => "the program's tables were not compared with the schema, so a renamed column is only found by the first request that uses it, and a unique column that a table value leaves out when an insert it refuses fails: give them to `Sql.overPostgres`, as `tables := [Jobs.table.described, …]`"
@@ -550,7 +550,7 @@ def Sql.Verify.behind (written recorded: List Sql.Schema.Migration): List Text :
 --| built with: what a newer copy's deployment runs. One with a number
 --| between the program's own is not such a one.
 def Sql.Verify.later (written recorded: List Sql.Schema.Migration): List Sql.Schema.Migration :=
-  recorded.filter (other => written.all (one => one.number < other.number))
+  recorded.filter (other => written.all (.number < other.number))
 
 --| In SQL, whether the type `t` is a domain with a check, its own or
 --| that of a domain it is made from, and so on down.
@@ -696,8 +696,7 @@ def Sql.Verify.Seen.reached (seen: Sql.Verify.Seen) (schema: Sql.Schema): Sql.Ve
       ]
       | [Some name, Some "domain", Some column, Some domain, Some filled, .._] =>
         if lacks name column then
-          let null :=
-            (seen.nullTaken.find (.take 2 == [Some name, Some column])).map (row => row.drop 2 == [Some "true"])
+          let null := (seen.nullTaken.find (.take 2 == [Some name, Some column])).map (.drop 2 == [Some "true"])
           Sql.Verify.ofDomain "${name}.${column}" domain (filled == "default") null
         else []
       | [Some name, Some "open", Some split, .._] => [

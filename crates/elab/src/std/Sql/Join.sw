@@ -107,8 +107,7 @@ def Sql.Query.join (left: Sql.Query db a) (right: Sql.Query db b) (on: Sql.On a 
   name = "${left.table} join ${right.table}",
   columns = Sql.joinColumns left right,
   source = Sql.joinPieces "join" left right on,
-  rows = state =>
-    (left.rows state).flatMap (l => ((right.rows state).filter (on.matches l)).map (r => { left = l, right = r })),
+  rows = state => [for l in left.rows state, r in (right.rows state).filter (on.matches l) => { left = l, right = r }],
   read = cells =>
     match left.read (cells.take left.columns.length), right.read (cells.drop left.columns.length) with
       | Ok l, Ok r => Ok { left = l, right = r }
@@ -280,7 +279,7 @@ def Sql.ifAny (of: FieldOf row a): Sql.Expr (Sql.Joined other (Option row)) (Opt
     said = _ => "\"r\"." ++ Sql.name column.name,
     column = {
       name = column.name,
-      get = pair => pair.right.map column.get,
+      get = .right.map column.get,
       put = pair x =>
         match x with
           | Some value => { pair | right = pair.right.map (r => column.put r value) }
@@ -297,7 +296,7 @@ def Sql.ifAnyValue (of: FieldOf row (Option a)): Sql.Expr (Sql.Joined other (Opt
     said = _ => "\"r\"." ++ Sql.name column.name,
     column = {
       name = column.name,
-      get = pair => pair.right.flatMap column.get,
+      get = .right.flatMap column.get,
       put = pair x => { pair | right = pair.right.map (r => column.put r x) }
     }
   }
@@ -314,7 +313,7 @@ instance Sql.Dated.instant: Sql.Dated Instant Date :=
   { day = .date, onDay = instant day => { sinceEpoch = day.days * 86400000000 + instant.sinceEpoch % 86400000000 } }
 
 instance Sql.Dated.option [auto dated: Sql.Dated a b]: Sql.Dated (Option a) (Option b) :=
-  { day = moment => moment.map dated.day, onDay = moment day => moment.flatMap (at => day.map (dated.onDay at)) }
+  { day = .map dated.day, onDay = moment day => moment.flatMap (at => day.map (dated.onDay at)) }
 
 --| The day a moment is on, in UTC, whatever the connection's time zone:
 --| see [`Sql.dayOf`].
@@ -428,7 +427,7 @@ def Sql.yearOf [auto calendar: Sql.OnCalendar a b] (of: FieldOf row a): Sql.Expr
 --| field as it is: `(Sql.dayOf (.placed)).passes (Sql.is day)`. A field's
 --| own is [`Sql.Test.on`].
 def Sql.Expr.passes (expr: Sql.Expr row a) (check: Sql.Test a): Sql.Condition row :=
-  { said = naming => check.pieces (expr.said naming), truth = check.truth ∘ expr.column.get }
+  { said = check.pieces ∘ expr.said, truth = check.truth ∘ expr.column.get }
 
 --| A whole row read by a shape: every value, and no cell over.
 def Sql.Shape.whole (shape: Sql.Shape row f) (table: Text) (cells: List Sql.Cell): Result f Sql.Unread :=
