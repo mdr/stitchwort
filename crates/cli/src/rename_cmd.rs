@@ -252,9 +252,7 @@ fn run(args: &Args) -> u8 {
             code == CLEAN,
             status,
             write,
-            &problems,
-            &messages,
-            &problems.changed_told(&doing, names),
+            &problem_json(&problems, &messages, &problems.changed_told(&doing, names)),
             &overridden,
         ));
     } else {
@@ -303,30 +301,13 @@ fn edit_path(edit: &Edit) -> &str {
     }
 }
 
-fn result_json(
-    plan: &RenamePlan,
-    ok: bool,
-    status: &str,
-    written: bool,
+/// The problems as JSON. `messages` are what the text output says, those of
+/// the diagnostics first.
+fn problem_json(
     problems: &stitchwort_driver::live::Problems,
     messages: &[String],
     changed: &[stitchwort_driver::live::ToldChange],
-    overridden: &[String],
-) -> Value {
-    let edits: Vec<Value> = plan
-        .edits
-        .iter()
-        .map(|e| {
-            json!({
-                "file": edit_path(e),
-                "line": e.range[0] + 1,
-                "column": e.range[1] + 1,
-                "endLine": e.range[2] + 1,
-                "endColumn": e.range[3] + 1,
-                "newText": e.new_text,
-            })
-        })
-        .collect();
+) -> Vec<Value> {
     let mut list = Vec::new();
     for (d, message) in problems.diagnostics.iter().zip(messages) {
         list.push(json!({
@@ -351,6 +332,31 @@ fn result_json(
             "message": told.message,
         }));
     }
+    list
+}
+
+fn result_json(
+    plan: &RenamePlan,
+    ok: bool,
+    status: &str,
+    written: bool,
+    problems: &[Value],
+    overridden: &[String],
+) -> Value {
+    let edits: Vec<Value> = plan
+        .edits
+        .iter()
+        .map(|e| {
+            json!({
+                "file": edit_path(e),
+                "line": e.range[0] + 1,
+                "column": e.range[1] + 1,
+                "endLine": e.range[2] + 1,
+                "endColumn": e.range[3] + 1,
+                "newText": e.new_text,
+            })
+        })
+        .collect();
     json!({
         "ok": ok,
         "version": 1,
@@ -361,7 +367,7 @@ fn result_json(
         "old": plan.old,
         "new": plan.new,
         "edits": edits,
-        "problems": list,
+        "problems": problems,
         "overridden": overridden,
         "notes": plan.notes,
         "moves": plan.moves.iter().map(|(from, to)| json!({ "from": from, "to": to })).collect::<Vec<_>>(),
