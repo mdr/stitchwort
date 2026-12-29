@@ -208,5 +208,153 @@ expression: json
       68
     ],
     "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "counterexample": {
+      "bindings": [
+        {
+          "name": "b",
+          "value": "True"
+        },
+        {
+          "name": "c",
+          "value": "False"
+        }
+      ],
+      "types": [],
+      "verdict": "false"
+    },
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "b",
+          "type": "Bool"
+        },
+        {
+          "name": "c",
+          "type": "Bool"
+        }
+      ],
+      "lemma": "theorem firstOfAndGoal1 (b: Bool) (c: Bool): ((b && True) && c) = b := ?",
+      "target": "((b && True) && c) = b"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "b: Bool\nc: Bool\n⊢ ((b && True) && c) = b",
+        "range": [
+          18,
+          60,
+          18,
+          61
+        ]
+      }
+    ],
+    "message": "in `firstOfAnd`",
+    "notes": [
+      "this statement is false; a counterexample:\n  b = True\n  c = False\n`((b && True) && c) = b` is false at those values:\n  left:  False\n  right: True"
+    ],
+    "range": [
+      18,
+      60,
+      18,
+      61
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "counterexample": {
+      "bindings": [
+        {
+          "name": "b",
+          "value": "False"
+        },
+        {
+          "name": "c",
+          "value": "True"
+        }
+      ],
+      "types": [],
+      "verdict": "false"
+    },
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "b",
+          "type": "Bool"
+        },
+        {
+          "name": "c",
+          "type": "Bool"
+        }
+      ],
+      "lemma": "theorem firstOfOrGoal1 (b: Bool) (c: Bool): ((b || False) || c) = b := ?",
+      "target": "((b || False) || c) = b"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "b: Bool\nc: Bool\n⊢ ((b || False) || c) = b",
+        "range": [
+          20,
+          60,
+          20,
+          61
+        ]
+      }
+    ],
+    "message": "in `firstOfOr`",
+    "notes": [
+      "this statement is false; a counterexample:\n  b = False\n  c = True\n`((b || False) || c) = b` is false at those values:\n  left:  True\n  right: False"
+    ],
+    "range": [
+      20,
+      60,
+      20,
+      61
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "b",
+          "type": "Bool"
+        }
+      ],
+      "lemma": "theorem nestedGoal1 (b: Bool): b = ((b && True) && True) := ?",
+      "target": "b = ((b && True) && True)"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "b: Bool\n⊢ b = ((b && True) && True)",
+        "range": [
+          22,
+          57,
+          22,
+          58
+        ]
+      }
+    ],
+    "message": "in `nested`",
+    "notes": [],
+    "range": [
+      22,
+      57,
+      22,
+      58
+    ],
+    "severity": "goal"
   }
 ]
