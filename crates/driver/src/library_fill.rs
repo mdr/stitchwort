@@ -31,7 +31,7 @@ use stitchwort_elab::cache::{Key, Store};
 
 use crate::check_cache::{ClaimStore, Claims, LIBRARY_UNIT_PREFIX};
 use crate::driver::Session;
-use crate::parallel::CLAIM_PATIENCE;
+use crate::parallel::CLAIM_LOOK_EVERY;
 
 /// The most workers a fill uses, the command's own thread among them: each
 /// comes to hold the whole library.
@@ -75,7 +75,7 @@ struct Shared {
 impl Shared {
     fn new(files: usize) -> Shared {
         Shared {
-            claims: Arc::new(Claims::new(CLAIM_PATIENCE)),
+            claims: Arc::new(Claims::new(CLAIM_LOOK_EVERY)),
             next: AtomicUsize::new(1),
             files,
             chains: None,
@@ -498,6 +498,37 @@ mod tests {
             let _ = std::fs::remove_dir_all(&dir);
         });
         assert!(test.expect("a thread").join().is_ok());
+    }
+
+    /// A helper waits for a file that another is in the middle of however
+    /// long that takes, so none is checked twice (SW-9025: after a minute it
+    /// checked the file too, and any file may take that on a busy machine).
+    #[test]
+    fn no_file_is_checked_twice() {
+        let (dir, help) = in_a_new_folder("once");
+        let shared = Arc::new(Shared {
+            claims: Arc::new(Claims::new(Duration::from_millis(1))),
+            ..Shared::new(6)
+        });
+        let checked: usize = std::thread::scope(|threads| {
+            let helpers: Vec<_> = (0..2)
+                .map(|worker| {
+                    let (help, shared) = (&help, &shared);
+                    let helper = std::thread::Builder::new().stack_size(STACK);
+                    let helper = helper.spawn_scoped(threads, move || {
+                        let session = walk(worker, help, shared);
+                        session.elab.check_cache_stats().misses
+                    });
+                    helper.expect("a thread")
+                })
+                .collect();
+            (helpers.into_iter())
+                .map(|helper| helper.join().expect("the files check"))
+                .sum()
+        });
+        assert_eq!(shared.claims.gave_up(), 0);
+        assert_eq!(checked, shared.ready().len());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Every file is taken once, after those it needs, and the longest chain

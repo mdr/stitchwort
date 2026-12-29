@@ -926,7 +926,7 @@ fn library_files_are_elaborated_once_between_workers() {
 /// A worker that claimed a library file and finished elaborating it
 /// without writing an entry (it failed) lets go of the claim at once, so
 /// another waiting for it reads again and elaborates it, rather than
-/// waiting out the claims' patience (SW-4723).
+/// waiting for as long as the first one's thread is there (SW-4723).
 #[test]
 fn an_abandoned_library_file_does_not_stall_a_waiting_worker() {
     use std::sync::Arc;
@@ -954,7 +954,7 @@ fn an_abandoned_library_file_does_not_stall_a_waiting_worker() {
     assert_eq!(waited, None);
     assert!(
         started.elapsed() < Duration::from_secs(10),
-        "the waiter waited for the patience to run out"
+        "the waiter wasn't woken when the claim was let go"
     );
     assert_eq!(claims.gave_up(), 0);
 }

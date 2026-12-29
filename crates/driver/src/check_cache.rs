@@ -767,35 +767,74 @@ impl Store for MemoryStore {
 /// that two of them needing the same uncached file don't both elaborate it
 /// ([`ClaimStore`]). Shared by the workers, in memory.
 pub struct Claims {
-    /// Each library file's unit and key, with the worker elaborating it.
-    held: std::sync::Mutex<std::collections::BTreeMap<(String, Key), usize>>,
+    table: std::sync::Mutex<ClaimTable>,
     changed: std::sync::Condvar,
-    /// How long a worker waits for another's file before elaborating it
-    /// itself.
-    patience: Duration,
-    /// How many waits ran out.
+    /// How often a worker that waits for another's file looks whether that
+    /// one's thread is still there.
+    look_every: Duration,
+    /// How many waits were given up.
     gave_up: AtomicU64,
 }
 
+#[derive(Default)]
+struct ClaimTable {
+    /// Each library file's unit and key, with the worker elaborating it.
+    held: std::collections::BTreeMap<(String, Key), Claim>,
+    /// By worker: the file it waits for.
+    waiting: std::collections::BTreeMap<usize, (String, Key)>,
+}
+
+struct Claim {
+    worker: usize,
+    /// Gone once the worker's thread has ended, however it ended.
+    thread: std::sync::Weak<()>,
+}
+
+thread_local! {
+    static THIS_THREAD: std::sync::Arc<()> = std::sync::Arc::new(());
+}
+
+impl ClaimTable {
+    /// Whether `worker` would wait for ever for the file `id`: the thread
+    /// that has it, or one that this one waits for in turn, has ended, or
+    /// waits for `worker`.
+    fn never_comes(&self, id: &(String, Key), worker: usize) -> bool {
+        let mut next = Some(id);
+        // No further than there are waits: others may wait in a circle that
+        // `worker` isn't in, which one of them breaks.
+        for _ in 0..=self.waiting.len() {
+            let Some(claim) = next.and_then(|id| self.held.get(id)) else {
+                return false;
+            };
+            if claim.worker == worker || claim.thread.strong_count() == 0 {
+                return true;
+            }
+            next = self.waiting.get(&claim.worker);
+        }
+        false
+    }
+}
+
 impl Claims {
-    /// Claims whose waits last at most `patience`.
-    pub fn new(patience: Duration) -> Claims {
+    /// Claims whose waiting workers look every `look_every` whether the
+    /// thread they wait for is still there.
+    pub fn new(look_every: Duration) -> Claims {
         Claims {
-            held: Default::default(),
+            table: Default::default(),
             changed: std::sync::Condvar::new(),
-            patience,
+            look_every,
             gave_up: AtomicU64::new(0),
         }
     }
 
-    /// How many waits ran out, so a worker elaborated a file another was
-    /// elaborating.
+    /// How many waits were given up, so a worker elaborated a file another
+    /// had claimed.
     pub fn gave_up(&self) -> u64 {
         self.gave_up.load(Ordering::Relaxed)
     }
 
-    fn held(&self) -> std::sync::MutexGuard<'_, std::collections::BTreeMap<(String, Key), usize>> {
-        self.held.lock().unwrap_or_else(|e| e.into_inner())
+    fn table(&self) -> std::sync::MutexGuard<'_, ClaimTable> {
+        self.table.lock().unwrap_or_else(|e| e.into_inner())
     }
 }
 
@@ -813,9 +852,12 @@ impl Claims {
 ///   holds unwritten claims only on the files it is in the middle of, each
 ///   needing the next; the library's files have no cycle, so the waits
 ///   can't make one. A file whose elaboration fails is never written, and
-///   its claim is let go as its elaboration ends ([`Store::abandon`]); a
-///   wait that runs out of patience
-///   elaborates the file itself, which changes no result.
+///   its claim is let go as its elaboration ends ([`Store::abandon`]).
+/// - **How long a wait lasts.** As long as the other worker takes, which for
+///   the longest files is minutes on a busy machine. Only a file that would
+///   never come does the waiting worker elaborate itself, which changes no
+///   result: a thread has ended with a claim or (against the above) the
+///   waits go round in a circle.
 /// - **Exactness.** A claim decides only who elaborates first. Whoever
 ///   does writes the same bytes the other would have, by the cache's own
 ///   invariant (replay equals elaboration); a worker that finds the entry
@@ -850,9 +892,9 @@ impl ClaimStore {
     /// elaboration failed), waking those waiting for them.
     pub fn end_job(&self) {
         self.active.set(false);
-        let mut held = self.claims.held();
-        held.retain(|_, worker| *worker != self.worker);
-        drop(held);
+        let mut table = self.claims.table();
+        table.held.retain(|_, claim| claim.worker != self.worker);
+        drop(table);
         self.claims.changed.notify_all();
     }
 
@@ -861,11 +903,11 @@ impl ClaimStore {
     fn release(&self, unit: &str, key: &Key) {
         if self.claimed(unit) {
             let id = (unit.to_string(), *key);
-            let mut held = self.claims.held();
-            if held.get(&id) == Some(&self.worker) {
-                held.remove(&id);
+            let mut table = self.claims.table();
+            if (table.held.get(&id)).is_some_and(|claim| claim.worker == self.worker) {
+                table.held.remove(&id);
             }
-            drop(held);
+            drop(table);
             self.claims.changed.notify_all();
         }
     }
@@ -904,34 +946,33 @@ impl Store for ClaimStore {
             return Some(entry);
         }
         let id = (unit.to_string(), *key);
-        let deadline = std::time::Instant::now() + self.claims.patience;
-        let mut held = self.claims.held();
-        loop {
-            match held.get(&id) {
-                Some(&worker) if worker != self.worker => {
-                    let now = std::time::Instant::now();
-                    if now >= deadline {
-                        self.claims.gave_up.fetch_add(1, Ordering::Relaxed);
-                        return None;
-                    }
-                    held = (self.claims.changed)
-                        .wait_timeout(held, deadline - now)
-                        .unwrap_or_else(|e| e.into_inner())
-                        .0;
-                }
-                Some(_) => return None,
-                None => {
-                    // Read again under the lock: the owner writes before it
-                    // lets go, so an entry that isn't here now isn't being
-                    // made by anyone.
-                    if let Some(entry) = self.inner.read(unit, key) {
-                        return Some(entry);
-                    }
-                    held.insert(id, self.worker);
-                    return None;
-                }
+        let mut table = self.claims.table();
+        while let Some(claim) = table.held.get(&id) {
+            if claim.worker == self.worker {
+                return None;
             }
+            if table.never_comes(&id, self.worker) {
+                self.claims.gave_up.fetch_add(1, Ordering::Relaxed);
+                break;
+            }
+            table.waiting.insert(self.worker, id.clone());
+            table = (self.claims.changed)
+                .wait_timeout(table, self.claims.look_every)
+                .unwrap_or_else(|e| e.into_inner())
+                .0;
+            table.waiting.remove(&self.worker);
         }
+        // Read again under the lock: the owner writes before it lets go, so
+        // an entry that isn't here now isn't being made by anyone.
+        if let Some(entry) = self.inner.read(unit, key) {
+            return Some(entry);
+        }
+        let claim = Claim {
+            worker: self.worker,
+            thread: THIS_THREAD.with(std::sync::Arc::downgrade),
+        };
+        table.held.insert(id, claim);
+        None
     }
 
     fn write(&self, unit: &str, key: &Key, entry: &[u8]) {
@@ -2251,6 +2292,90 @@ mod tests {
         let at = |seconds| start + Duration::from_secs(seconds);
         let told: Vec<bool> = [0, 1, 2, 4, 5, 60].map(|s| misses.miss(at(s))).into();
         assert_eq!(told, [false, false, false, true, false, false]);
+    }
+
+    /// Claims whose waiting workers look every few milliseconds whether the
+    /// other is still there, and a maker of the workers' stores.
+    fn claims() -> (
+        std::sync::Arc<Claims>,
+        impl Fn(usize) -> ClaimStore + Send + Sync + Clone,
+    ) {
+        let claims = std::sync::Arc::new(Claims::new(Duration::from_millis(10)));
+        let (memory, table) = (MemoryStore::default(), claims.clone());
+        let store = move |worker| {
+            let store = ClaimStore::new(std::rc::Rc::new(memory.clone()), table.clone(), worker);
+            store.begin_job();
+            store
+        };
+        (claims, store)
+    }
+
+    /// A worker waits for a library file as long as another takes to check it
+    /// (SW-9025: it checked the file too after a minute).
+    #[test]
+    fn a_library_file_that_takes_long_is_waited_for() {
+        let (claims, store) = claims();
+        let (unit, key) = ("std.Long", [7u8; 32]);
+        let owner = store(0);
+        assert_eq!(owner.read(unit, &key), None);
+        let waited = std::thread::scope(|threads| {
+            let waiter = threads.spawn(|| store(1).read(unit, &key));
+            std::thread::sleep(Duration::from_millis(300));
+            owner.write(unit, &key, b"entry");
+            waiter.join().unwrap()
+        });
+        assert_eq!(waited.as_deref(), Some(&b"entry"[..]));
+        assert_eq!(claims.gave_up(), 0);
+    }
+
+    /// A worker whose thread has ended with a claim is waited for no longer,
+    /// by one that waits for it nor by one that waits for that one, though it
+    /// never let go of the claim.
+    #[test]
+    fn a_library_file_whose_worker_has_gone_is_taken_over() {
+        let (claims, store) = claims();
+        let key = [7u8; 32];
+        std::thread::scope(|threads| {
+            let gone = threads.spawn(|| {
+                let store = store(0);
+                assert_eq!(store.read("std.Left", &key), None);
+                std::mem::forget(store);
+            });
+            gone.join().unwrap();
+        });
+        let next = store(1);
+        assert_eq!(next.read("std.Left", &key), None);
+        assert_eq!(claims.gave_up(), 1);
+        next.write("std.Left", &key, b"entry");
+        assert!(store(2).read("std.Left", &key).is_some());
+    }
+
+    /// Two workers that wait for each other, which the library's files can't
+    /// bring about, don't wait for ever.
+    #[test]
+    fn library_files_that_wait_for_each_other_are_checked() {
+        let (claims, store) = claims();
+        let key = [7u8; 32];
+        let first = store(0);
+        assert_eq!(first.read("std.One", &key), None);
+        std::thread::scope(|threads| {
+            let (claimed, is_claimed) = std::sync::mpsc::channel();
+            let store = store.clone();
+            let second = threads.spawn(move || {
+                let second = store(1);
+                assert_eq!(second.read("std.Two", &key), None);
+                claimed.send(()).unwrap();
+                let one = second.read("std.One", &key);
+                second.write("std.Two", &key, b"two");
+                one
+            });
+            is_claimed.recv().unwrap();
+            let two = first.read("std.Two", &key);
+            first.write("std.One", &key, b"one");
+            let one = second.join().unwrap();
+            assert!(two.is_none() || one.is_none());
+        });
+        assert_eq!(claims.gave_up(), 1);
     }
 
     /// A folder holding many old builds is trimmed to the two newest other

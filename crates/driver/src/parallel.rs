@@ -301,7 +301,8 @@ pub struct Fill {
     /// `interface_made`, `deferred` and `interface_hits` say what the
     /// interface jobs did.
     pub stats: Stats,
-    /// Waits for another worker's library file that ran out of patience.
+    /// Waits for another worker's library file that were given up
+    /// ([`Claims::gave_up`]). Never expected.
     pub claims_gave_up: u64,
     /// Panics in workers other than the first, each of which stopped the
     /// fill and left the rest to the check after it: right answer, one
@@ -440,9 +441,9 @@ fn library_digest() -> &'static [u8; 32] {
     })
 }
 
-/// How long a worker waits for a library file another is elaborating
-/// before elaborating it itself (a belt: the claims can't deadlock).
-pub(crate) const CLAIM_PATIENCE: Duration = Duration::from_secs(60);
+/// How often a worker that waits for a library file another is elaborating
+/// looks whether that one's thread is still there.
+pub(crate) const CLAIM_LOOK_EVERY: Duration = Duration::from_secs(5);
 
 /// A namespace's proof job: stage 1's job.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -797,7 +798,7 @@ pub fn fill(files: &(dyn Files + Sync), project: &str, target: &Target, jobs: &J
         config: &config,
         scan: &scan,
     };
-    let claims = Arc::new(Claims::new(CLAIM_PATIENCE));
+    let claims = Arc::new(Claims::new(CLAIM_LOOK_EVERY));
     let interfaces = Arc::new(Interfaces::default());
     // Worker 0 is the caller's thread, whose session also plans the fill.
     let Some(mut first) = Worker::new(0, &read, jobs, &claims, &interfaces) else {
