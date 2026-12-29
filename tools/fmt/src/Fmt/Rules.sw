@@ -114,8 +114,8 @@ def Site.body: Site := { arm = False, inHeader = False, place = AtBlock }
 def BlockPlace.into (place: BlockPlace): Expr → BlockPlace
   | Paren _ inner _ =>
     (match place with
-          | AtBlock => InParen
-          | _ => place).into inner
+      | AtBlock => InParen
+      | _ => place).into inner
   | Prefix _ operand => place.into operand
   | Binding _ _ _ _ _ |
       LetIn _ _ _ |
@@ -843,13 +843,14 @@ def argumentDocs (site: Site) (previous: Expr) (at: Nat): List Expr → (List Do
 --| and its leading simple arguments on the line and each other argument on
 --| its own line at 2. Plain arguments only (all simple) fill lines at 4
 --| (D3569). The `IdGroup` of a filled front is keyed by the call's first
---| token, which no other call in the declaration starts with.
+--| token, which no other call in the declaration starts with. A function
+--| that is a `match` in brackets is outside what is filled (`appBeside`).
 def appDocs (head: Expr) (arguments: List Expr) (around: Around): Applied :=
   let headDoc := head.el around
   let (front, last) := argumentDocs around.site head (around.at + head.size) arguments
   let (lastDoc, hug) := last.getOrElse (Nothing, None)
   let keep := 1 + keptFront head arguments
-  appFrom
+  (if head.isBracketedMatch then appBeside else appFrom)
     (around.at + 1)
     keep
     (commentBetween head arguments)
@@ -877,6 +878,28 @@ def appFrom (id keep: Nat) (between betweenFront: Bool) (headDoc: Doc) (front: L
     let restDoc := if fillFront then IfBroken id (Nest 4 rest) (Nest 2 rest) else Nest 2 rest
     let options := [Flatten all] ++ optionList hugged ++ [Doc.concat [frontDoc, restDoc]]
     { doc = Choice options, hug = hugged }
+
+--| A `match` in brackets, or a field or method of one (`(match x with …).f`).
+def Expr.isBracketedMatch: Expr → Bool
+  | Paren _ (Match _ _ _ _) _ => True
+  | FieldAccess (Some target) _ _ => target.isBracketedMatch
+  | _ => False
+
+--| `appFrom`, but arguments that fill lines do so beside the function rather than with it, so its own lines aren't
+--| indented as theirs are: the arms of `(match x with …) n` stay at 2 from the bracket's line.
+def appBeside (id keep: Nat) (between betweenFront: Bool) (headDoc: Doc) (front: List Doc)
+    (lastDoc: Doc) (hug: Option Doc):
+    Applied :=
+  let laid := appFrom id keep between betweenFront headDoc front lastDoc hug
+  let docs := [Nothing, ..front] ++ [lastDoc]
+  if keep == docs.length then if between then laid else { doc = Doc.concat [headDoc, Nest 4 (Fill docs)], hug = None }
+  else if keep > 2 && !betweenFront then
+    let beside := IdGroup id (Nest 4 (Fill (docs.take keep))) False
+    let rest := Doc.concat (docs.drop keep |> .concatMap (doc => [HardLine, doc]))
+    let broken := Doc.concat [headDoc, beside, IfBroken id (Nest 4 rest) (Nest 2 rest)]
+    let options := [Flatten (spaced ([headDoc, ..front] ++ [lastDoc]))] ++ optionList laid.hug ++ [broken]
+    { laid | doc = Choice options }
+  else laid
 
 -- Operator chains.
 

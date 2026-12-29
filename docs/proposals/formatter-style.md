@@ -583,7 +583,10 @@ to that argument's opening bracket fits on the line, the call stays on the
 line (the other arguments with it) and the last argument opens downwards:
 its body or items go below at 2, and it closes on its last line. A
 parenthesised call is not huggable: hugging it gives Lisp-style staircases.
-Samples in §4.
+A function that is alternatives in brackets, or a field of them, is laid out
+on its own, not with the arguments: `(match x with`, its arms at 2 from that
+line, then `…) n` or `….f n`, with the arguments that don't fit there at 4
+(SW-9063). Samples in §4.
 
 **S24. Named arguments** `(name := value)` are bracketed arguments: in a
 broken call each gets its own line. Settled: they are what the call reads

@@ -59,6 +59,19 @@ test "an `if` in a block keeps its `else` at or right of the line it starts on (
   formats "def f: Nat :=\n  let -- c\n    y := if a then 1 else if b then 2 else 3;\n  y + 1\n"
       "def f: Nat :=\n  let -- c\n    y := if a then 1\n    else if b then 2\n    else 3;\n  y + 1\n"
 
+test "the arms of a `match` in brackets that heads a call are at 2 from its line, the arguments after it at 4 (SW-9063)" :=
+  let one := "def f: Nat :=\n  (match n with\n    | 0 => a\n    | _ => b) x\n"
+  let filled := "def f: Nat :=\n  (match n with\n    | 0 => a\n    | _ => b) x y\n    (g x)\n"
+  let below := "def f: Nat :=\n  (match n with\n    | 0 => a\n    | _ => b)\n    (g x)\n"
+  let argument := "def f: Nat :=\n  g x\n    (match n with\n      | 0 => a\n      | _ => b)\n"
+  formats one one
+    && formats filled filled
+    && formats below below
+    && formats argument argument
+    && formats
+        "def f: Nat :=\n  (match n with\n    | 0 => a\n    | _ => b) aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb x (g x)\n"
+        "def f: Nat :=\n  (match n with\n    | 0 => a\n    | _ => b) aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n      bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb x\n      (g x)\n"
+
 test "a comment before the comma doesn't displace the next matched expression (SW-8971)" :=
   formats
       "def f: Nat :=\n  (match longNamelongNamelongNamelongName a, -- c\n    longNamelongNamelongNamelongName b with\n    | Some n, _ => n\n    | None, _ => 2)\n"

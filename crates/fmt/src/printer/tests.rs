@@ -1399,6 +1399,44 @@ fn an_operator_after_a_match_block_stays_outside_its_arms() {
     }
 }
 
+/// The arms of a `match` or clause lambda in brackets at the head of a call
+/// are at 2 from the bracket's line, whatever arguments follow (SW-9063).
+#[test]
+fn alternatives_at_the_head_of_a_call_are_not_indented_with_its_arguments() {
+    let cases = |head: &str, call: &str| {
+        format!("def f: Nat :=\n  ({head}\n    | 0 => a\n    | _ => b){call}\n")
+    };
+    for head in ["match n with", "matches", "match"] {
+        for call in [
+            " x",
+            " x y",
+            ".f x",
+            ".f.g x y",
+            "\n    (g x)",
+            " x y\n    (g x)",
+        ] {
+            let text = cases(head, call);
+            check(&text, &text);
+        }
+    }
+    // Arguments that don't fit on the last arm's line go on at 4.
+    let (a, b) = (long(60), long(60));
+    check(
+        &cases("match n with", &format!(" {a} {b} x")),
+        &cases("match n with", &format!(" {a}\n      {b} x")),
+    );
+    check(
+        &cases("match n with", &format!(" {a} {b} x (g x)")),
+        &cases("match n with", &format!(" {a}\n      {b} x\n      (g x)")),
+    );
+    // As an argument, a `match` stands at the arguments' indentation.
+    let argument = "def f: Nat :=\n  g x\n    (match n with\n      | 0 => a\n      | _ => b)\n";
+    check(argument, argument);
+    // One alternative that fits stays on the call's line.
+    let one = "def f: Nat := (match n with | m => a) x\n";
+    check(one, one);
+}
+
 /// A unary minus before a numeral that heads an application keeps its
 /// space: `- 2 n` is `Neg (App 2 n)`, where `-2 n` would apply the negative
 /// numeral (`App (Neg 2) n`) (SW-3716).

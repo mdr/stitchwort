@@ -215,7 +215,7 @@ first), the type's or value's column, whether the next leaf starts an item, whet
 **Element.** In the printer proofs, a node of the tree that is laid out as one unit: an atom, a bracket, a
 call's argument, an operator chain. `DeclElements` says every element of a declaration's type and value meets
 its hang facts; the proof is an induction over the expression (`AnyFacts`). **Defined:** `DeclElements`
-(Fmt/DeclFactsProofs.sw:86), `declElements1` (Fmt/ElementsProofs.sw:1228).
+(Fmt/DeclFactsProofs.sw:86), `declElements1` (Fmt/ElementsProofs.sw:1234).
 
 **Lays.** From a given place and trace, every way a document may print puts its words where the predicate
 `next` lists them. It does not follow the printer's modes: a `Line` may be a space or a break wherever it
@@ -229,7 +229,7 @@ opener's indentation, remembered for a closer comments put on a line of its own)
 (crates/elab/src/std/Doc/Places.sw:55), `Mark` and `CloserLine` constructors (crates/elab/src/std/Doc/Doc.sw:103).
 
 **Led.** An element with own-line comments above its first token: those comments start the line, and the
-first token starts the line after them. **Defined:** `Led` (Fmt/ElementsApp.sw:20), `LedAt` (Fmt/ElementsKeys.sw:381).
+first token starts the line after them. **Defined:** `Led` (Fmt/ElementsApp.sw:20), `LedAt` (Fmt/ElementsKeys.sw:382).
 
 **Seat, Seated.** Where an element may start: at a line start at a given column, mid-line, or after a waiting
 comment only if the code before ends its line with one. **Defined:** `Seated` (Fmt/HangProofs.sw:696).
@@ -298,7 +298,7 @@ satisfying `pre`, the document may print and leave a position satisfying `post`.
 closers and trailing comments are of the kinds the rules write (`Marked`), and its words are the texts.
 `Expr.spelt`/`Decl.spelt` are the texts the rules print for a tree. **Defined:** `Spells` (Fmt/SpellProofs.sw:27),
 `Expr.spelt` (Fmt/SpellProofs.sw:374); Std's `Uniform` and `Marked` in crates/elab/src/std/Doc/Words.sw (lines
-307 and 763). Proved of slice 1 by `printedSpells` (Fmt/SpellProofs.sw:1600).
+307 and 763). Proved of slice 1 by `printedSpells` (Fmt/SpellProofs.sw:1601).
 
 **Joins, Follows.** `Joins` says what the printer puts next to what: each printed piece may stand after the one
 before. `Follows kinds word next` is the caller's relation: `word` still lexes as itself before `next`. A
