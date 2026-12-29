@@ -1,5 +1,5 @@
 {
-  "next": 9162,
+  "next": 9166,
   "tickets": [
     {
       "id": 47,
@@ -71875,7 +71875,7 @@
       "agent": "",
       "where": "",
       "labels": [],
-      "body": "Found by SW-7547's lane; the same before that change. Lists: List.replicate (n + 1000000) 7.\n\nIn lane/SW-9142 on Overmind, started 29 Dec 2026.",
+      "body": "Found by SW-7547's lane; the same before that change. Lists: List.replicate (n + 1000000) 7.\n\nIn lane/SW-9142 on Overmind, started 29 Dec 2026.\n\nNot reproduced (29 Dec 2026): about 25 shapes, up to 12 million elements, pass under 3 GB on every route. Mended earlier; afce29ac2a is a test only.",
       "created": "2026-12-23",
       "updated": "2026-12-29",
       "commits": [
@@ -98927,7 +98927,7 @@
     {
       "id": 9149,
       "title": "An if on a recursive call is exponential when proved by computing: g 18 takes 8 s, g 20 over 25 s",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -98935,7 +98935,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-9141's lane, 29 Dec 2026. Ask it for the program.\n\nProgram: def g: Nat → Nat | 0 => 1 | Succ n => if g n == 0 then 1 else 0; theorem t: g 18 = g 18 + 0 := byComputing. g 14 in 0.7 s, g 16 in 2.2 s, g 18 in 7.3 s (Overmind, under load): about twice for each step of n. The false g 18 = 0 is refused in 3.6 s.\n\nIn lane/SW-9142 on Overmind, started 29 Dec 2026.",
+      "body": "Found by SW-9141's lane, 29 Dec 2026. Ask it for the program.\n\nProgram: def g: Nat → Nat | 0 => 1 | Succ n => if g n == 0 then 1 else 0; theorem t: g 18 = g 18 + 0 := byComputing. g 14 in 0.7 s, g 16 in 2.2 s, g 18 in 7.3 s (Overmind, under load): about twice for each step of n. The false g 18 = 0 is refused in 3.6 s.\n\nIn lane/SW-9142 on Overmind, started 29 Dec 2026.\n\nCause (Overmind's lane, 29 Dec 2026): the implicit proposition argument [(g n = 0)] of Decidable.holds is evaluated though nothing reads it, so g n runs twice a level: 770,474 steps at 13, 1,540,522 at 14; by Nat.equal 1,108 at 14. Place: def_call_args and the Term::App arms of eval_step in crates/core/src/value.rs. A kernel change. Orchestrator's call: a trial first, on a branch that isn't merged: evaluate an argument of an erased parameter glued, count the std hashes that move and the terms read back differently. A merge only after a separate kernel review, with docs/core.md.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
@@ -99039,7 +99039,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "Found by SW-9146's lane, 29 Dec 2026.\n\nIn lane/SW-9142 on Overmind, started 29 Dec 2026.",
+      "body": "Found by SW-9146's lane, 29 Dec 2026.\n\nIn lane/SW-9142 on Overmind, started 29 Dec 2026.\n\nhittingDistinct doesn't overrun: cases needs 109.5 M there and is stopped at 70 M as it should be. This mend doesn't make that goal cheaper.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": [
@@ -99139,6 +99139,70 @@
       ],
       "epic": "dev-loop-speed",
       "body": "Two lanes copied an old binary on 29 Dec 2026 (SW-9152, SW-8955).",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9162,
+      "title": "A failing argument under nested Eq.flipped is elaborated a Fibonacci number of times (2, 3, 5, 8 at depths 1 to 4)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-9155's lane on Overmind, 29 Dec 2026; it made the search on dyAfter dear. theorem v4 (a b: Nat): a = b := Eq.flipped (Eq.flipped (Eq.flipped (Eq.flipped cases)))",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9163,
+      "title": "run --reference gives E-RESOURCE on = of two lists of a million",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-7625's lane, 29 Dec 2026: if List.replicate 1000000 7 = List.replicate 1000000 7 then …, in main and in a function. The other ways of running it work.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9164,
+      "title": "Unit tests inside src/ still call temp_dir() directly",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Left by SW-9142: native's meaning.rs and code_cache.rs; the driver's library_cache, fingerprint, library_fill and check_cache; lsp's lib.rs; the cli's main.rs.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9165,
+      "title": "dev: a command that fills the tests' library cache with no time limit, since each elab edit empties it and the refill runs into nextest's 600 s",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Cost Overmind's lane about an hour on 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
