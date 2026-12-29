@@ -1,0 +1,12 @@
+L-ARITHMETIC-REDUNDANT	aoc/src/Aoc/Year2021/Day15/Proofs/Levels.sw:123	Hint: `arithmetic` already reads `cave.grid.widthIs` from scope
+L-ARITHMETIC-REDUNDANT	aoc/src/Aoc/Year2026/Day06/Day06.sw:54	Hint: `arithmetic` already reads `square.odd` from scope
+L-ARITHMETIC-REDUNDANT	aoc/src/Aoc/Year2026/Day08/Proofs/Correct.sw:16	Hint: `arithmetic` already reads `seed.long` from scope
+L-ARITHMETIC-REDUNDANT	aoc/src/Aoc/Year2026/Day08/Proofs/Correct.sw:19	Hint: `arithmetic` already reads `seed.long` from scope
+L-FLAT-MAP	aoc/src/Aoc/Year2021/Day12/Day12.sw:133	Hint: a `map` straight into a `concat`: write `xs.flatMap f`, one pass with no intermediate list
+L-FLAT-MAP	aoc/src/Aoc/Year2024/Day19/Spec/Spec.sw:18	Hint: a `map` straight into a `concat`: write `xs.flatMap f`, one pass with no intermediate list
+L-THEN-UNUSED	aoc/src/Aoc/Common/Proofs/Plane.sw:73	Hint: no case needed this `then`
+L-THEN-UNUSED	aoc/src/Aoc/Common/Proofs/Plane.sw:76	Hint: no case needed this `then`
+L-THEN-UNUSED	aoc/src/Aoc/Common/Proofs/Plane.sw:79	Hint: no case needed this `then`
+L-THEN-UNUSED	aoc/src/Aoc/Year2018/Day05/Proofs/React.sw:20	Hint: no case needed this `then`
+L-UNUSED-IMPORT	aoc/src/Aoc/Common/Proofs/GridParse.sw:8	Hint: `Decidable` is imported but not used
+L-UNUSED-IMPORT	aoc/src/Aoc/Year2020/Day04/Proofs/Rules.sw:7	Hint: `Option` is imported but not used
