@@ -1,0 +1,58 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/sql-match-test-with-two-changes.sw:27:15 ]
+    │
+ 26 │   match (heldOn shelf).value now + pieces.toInt > most.toInt with
+    │          ─────────────────────────┬─────────────────────────  
+    │                                   ╰─────────────────────────── not in the goal, so this `match` decides nothing there: the goal's next decision is on `most.toInt - 1 < (heldOn shelf).value now + pieces.toInt + 1`
+ 27 │     | True => before
+    │               ───┬──  
+    │                  ╰──── this has the `found` type below
+    │ 
+    │ Note: expected: Sql.Within rule (left _ => rule left) closed start now way (_ => let _ := put shelf pieces most; rest ())
+    │          found: rule start
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/sql-match-test-with-two-changes.sw:28:16 ]
+    │
+ 26 │   match (heldOn shelf).value now + pieces.toInt > most.toInt with
+    │          ─────────────────────────┬─────────────────────────  
+    │                                   ╰─────────────────────────── not in the goal, so this `match` decides nothing there: the goal's next decision is on `most.toInt - 1 < (heldOn shelf).value now + pieces.toInt + 1`
+    │ 
+ 28 │     | False => before
+    │                ───┬──  
+    │                   ╰──── this has the `found` type below
+    │ 
+    │ Note: expected: Sql.Within rule (left _ => rule left) closed start now way (_ => let _ := put shelf pieces most; rest ())
+    │          found: rule start
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/sql-match-test-with-two-changes.sw:38:16 ]
+    │
+ 37 │   match full: (heldOn shelf).value now + pieces.toInt > most.toInt with
+    │                ─────────────────────────┬─────────────────────────  
+    │                                         ╰─────────────────────────── not in the goal, which has `most.toInt - 1 < (heldOn shelf).value now + pieces.toInt + 1`
+ 38 │     | True => (_ => before) full
+    │                ────────┬────────  
+    │                        ╰────────── this has the `found` type below
+    │ 
+    │ Note: expected: Sql.Within rule (left _ => rule left) closed start now way (_ => let _ := put shelf pieces most; rest ())
+    │          found: rule start
+────╯
+[E-TYPE-MISMATCH] Error: `way.asked` here, but `way` is expected
+    ╭─[ reject/sql-match-test-with-two-changes.sw:39:16 ]
+    │
+ 37 │   match full: (heldOn shelf).value now + pieces.toInt > most.toInt with
+    │                ─────────────────────────┬─────────────────────────  
+    │                                         ╰─────────────────────────── not in the goal, which has `most.toInt - 1 < (heldOn shelf).value now + pieces.toInt + 1`
+    │ 
+ 39 │     | False => goesOn _ full
+    │                ──────┬──────  
+    │                      ╰──────── this has the `found` type below
+    │ 
+    │ Note: expected: Sql.Within rule (left _ => rule left) closed start now way (_ => let _ := put shelf pieces most; rest ())
+    │          found: Sql.Within rule (left _ => rule left) closed start now way.asked rest
+────╯
