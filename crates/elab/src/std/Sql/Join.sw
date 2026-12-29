@@ -107,8 +107,7 @@ def Sql.Query.join (left: Sql.Query db a) (right: Sql.Query db b) (on: Sql.On a 
   name = "${left.table} join ${right.table}",
   columns = Sql.joinColumns left right,
   source = Sql.joinPieces "join" left right on,
-  rows = state =>
-    (left.rows state).flatMap (l => ((right.rows state).filter (on.matches l)).map (r => { left = l, right = r })),
+  rows = state => [for l in left.rows state, r in (right.rows state).filter (on.matches l) => { left = l, right = r }],
   read = cells =>
     match left.read (cells.take left.columns.length), right.read (cells.drop left.columns.length) with
       | Ok l, Ok r => Ok { left = l, right = r }

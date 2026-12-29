@@ -197,9 +197,9 @@ def Sql.Verify.drift: Text :=
 --| table of the schema that is not among those given gets a note, since
 --| nobody has said that it fits; a program may leave one out on purpose.
 def Sql.Schema.compared (schema: Sql.Schema) (tables: List Sql.Described): Sql.Verify.Report := {
-  stops = tables.flatMap (table =>
-    (table.faults schema).map (fault =>
-      "${fault}\n  change the table value to say what the schema says, or the schema by a migration")),
+  stops = [ for table in tables,
+                fault in table.faults schema =>
+            "${fault}\n  change the table value to say what the schema says, or the schema by a migration" ],
   notes = match tables with
     | [] => [
       if !schema.tables.isEmpty => "the program's tables were not compared with the schema, so a renamed column is only found by the first request that uses it, and a unique column that a table value leaves out when an insert it refuses fails: give them to `Sql.overPostgres`, as `tables := [Jobs.table.described, …]`"

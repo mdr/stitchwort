@@ -741,8 +741,8 @@ def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema) (tries: 
     (notes: List Text → {Net, Clock, Entropy, Fail | e} () := _ => ())
     (prog: () → {Sql db, Net, Clock, Entropy, Fail | e} a):
     {Net, Clock, Entropy, Fail | e} a :=
-  let declared := tables.flatMap (table => table.checks.map (check => (table.name, check)))
-  let spelled := tables.flatMap (table => table.spelled.map ((column, words) => (table.name, column, words)))
+  let declared := [for table in tables, check in table.checks => (table.name, check)]
+  let spelled := [for table in tables, (column, words) in table.spelled => (table.name, column, words)]
   let first: Sql.Door () :=
     { settings, schema = schema.asUsedBy tables, accepted, told = [], tell = (), statementWithin, declared, spelled }
   let attempts := tries.max 1
