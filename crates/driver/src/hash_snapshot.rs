@@ -197,6 +197,7 @@ impl Worker {
             Library::TestCache => {
                 let folder = test_std_cache_dir(session.elab.options.limits.stack);
                 session.use_library_check_cache(&folder);
+                session.take_library_from_full_test_cache(&test_std_cache_dir);
             }
             Library::Cache(folder) => session.use_library_check_cache(folder),
         }
