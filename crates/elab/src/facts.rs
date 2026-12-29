@@ -51,6 +51,12 @@
 //! It is made only in the second check of a definition that fails without
 //! ([`crate::further`], SW-8340).
 //!
+//! **After that**, where nothing else is left for the second check, a
+//! search that has two things more: the witness of an `∃` part is what the
+//! shape of its fact allows alone, as an unknown of a premise is (SW-8548);
+//! and a listed term whose `_` nothing would settle is passed over
+//! ([`settling_items`], SW-8302).
+//!
 //! It never splits data or an `∨`, rewrites with a lemma, unfolds to
 //! search, or uses a lemma that isn't in scope or listed. The facts are
 //! computed once, when they are taken apart; candidates are matched to a
@@ -289,6 +295,11 @@ struct Search<'a> {
     further: bool,
     /// Whether the search met something only a further one uses.
     has_more: bool,
+    /// Whether this is a further search with the ways added later
+    /// ([`crate::further::Checks::allowed_alone`]).
+    later: bool,
+    /// Whether the search met something only such a one uses.
+    has_later: bool,
 }
 
 /// What a rule being applied is called in `E-FACTS`, and its conclusion with
@@ -347,10 +358,18 @@ fn facts_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
             used: false,
         });
     }
+    let before_run = Snapshot::take(cx);
     let mut search = Search::new(call, items);
     let first = search.run(cx, expected);
     let (found, search) = match first {
-        Ok(Some(found)) => (found, search),
+        Ok(Some(found)) => settling_items(
+            cx,
+            call,
+            expected,
+            (found, search),
+            &before_items,
+            before_run,
+        )?,
         // Not a search that found nothing: its code may tell the caller
         // something `E-FACTS` doesn't.
         Err(e) => return Err(e),
@@ -394,7 +413,23 @@ fn further_search<'a>(
     before_items: &Snapshot,
 ) -> Result<Option<((Term, Txt), Search<'a>)>> {
     let has_more = failed.has_more || !unwritten_facts(cx).is_empty();
-    if call.body.is_some() || !has_more && cx.unnamed_scrutinees().is_empty() {
+    if call.body.is_some() {
+        return Ok(None);
+    }
+    let mut failed = failed;
+    if failed.has_later {
+        let total = crate::known_arms::steps(cx.e);
+        let further = &cx.e.decl.further;
+        if let Some(allowed) = further.allowed_alone(call.span, total, FURTHER_STEPS) {
+            let items = std::mem::take(&mut failed.items);
+            let (found, search) = searched(cx, call, expected, items, before_items, allowed, true)?;
+            if let Some(found) = found {
+                return Ok(Some((found, search)));
+            }
+            failed.items = search.items;
+        }
+    }
+    if !has_more && cx.unnamed_scrutinees().is_empty() {
         return Ok(None);
     }
     let total = crate::known_arms::steps(cx.e);
@@ -405,9 +440,41 @@ fn further_search<'a>(
         wants_equations(cx, call, expected, failed.items, allowed)?;
         return Ok(None);
     }
+    let (found, search) = searched(
+        cx,
+        call,
+        expected,
+        failed.items,
+        before_items,
+        allowed,
+        false,
+    )?;
+    if let Some(found) = found {
+        return Ok(Some((found, search)));
+    }
+    let total = crate::known_arms::steps(cx.e);
+    if let Some(allowed) = (cx.e.decl.further).allowed(call.span, total, FURTHER_STEPS) {
+        wants_equations(cx, call, expected, search.items, allowed)?;
+    }
+    Ok(None)
+}
+
+/// One further search with the listed terms `items`, within `allowed` steps,
+/// with the ways added later if `later`. What it did is undone if it finds
+/// nothing.
+fn searched<'a>(
+    cx: &mut Ctx,
+    call: &'a ast::Facts,
+    expected: &Value,
+    items: Vec<Item>,
+    before_items: &Snapshot,
+    allowed: u64,
+    later: bool,
+) -> Result<(Option<(Term, Txt)>, Search<'a>)> {
     let snapshot = Snapshot::take(cx);
-    let mut search = Search::new(call, failed.items);
+    let mut search = Search::new(call, items);
     search.further = true;
+    search.later = later;
     let limits = stitchwort_core::Limits {
         work: allowed,
         stack: 128 * 1024,
@@ -436,15 +503,56 @@ fn further_search<'a>(
         _ => None,
     };
     (cx.e.decl.further).tried(call.span, found.is_some(), took);
-    if let Some(found) = found {
-        return Ok(Some((found, search)));
+    if found.is_none() {
+        snapshot.restore(cx);
     }
-    snapshot.restore(cx);
+    Ok((found, search))
+}
+
+/// `first`, what the search found, or where a listed term that it used is left
+/// with a `_` of its own that nothing settled (`byFacts [rule _]`), what a
+/// search that doesn't take such a use finds, if anything: the `_` would be
+/// refused once the definition is done (SW-8302). `before` is from before the
+/// first search.
+fn settling_items<'a>(
+    cx: &mut Ctx,
+    call: &'a ast::Facts,
+    expected: &Value,
+    first: ((Term, Txt), Search<'a>),
+    before_items: &Snapshot,
+    before: Snapshot,
+) -> Result<((Term, Txt), Search<'a>)> {
+    let (found, mut search) = first;
+    let mut unsettled = false;
+    for item in search.items.iter().filter(|item| item.used) {
+        unsettled = unsettled || item_waits(cx, item)?;
+    }
+    if !unsettled || call.body.is_some() {
+        return Ok((found, search));
+    }
     let total = crate::known_arms::steps(cx.e);
-    if let Some(allowed) = (cx.e.decl.further).allowed(call.span, total, FURTHER_STEPS) {
-        wants_equations(cx, call, expected, search.items, allowed)?;
+    let Some(allowed) = (cx.e.decl.further).allowed_alone(call.span, total, FURTHER_STEPS) else {
+        return Ok((found, search));
+    };
+    before.restore(cx);
+    let mut items = std::mem::take(&mut search.items);
+    items.iter_mut().for_each(|item| item.used = false);
+    let (settled, mut search) = searched(cx, call, expected, items, before_items, allowed, true)?;
+    if let Some(settled) = settled {
+        return Ok((settled, search));
     }
-    Ok(None)
+    let mut items = std::mem::take(&mut search.items);
+    items.iter_mut().for_each(|item| item.used = false);
+    let mut search = Search::new(call, items);
+    let again = search.run(cx, expected)?;
+    Ok((again.unwrap_or(found), search))
+}
+
+/// Whether the listed term `item` has an unknown of its own not yet solved. It
+/// is read in its own context, a part of `cx`'s.
+fn item_waits(cx: &Ctx, item: &Item) -> Result<bool> {
+    let term = item.term.shift(&cx.g(), cx.level() - item.at, 0)?;
+    has_unknown(cx, &cx.eval(&term)?)
 }
 
 /// Asks the unnamed `match`es around `cx` for their equations if a further
@@ -512,6 +620,8 @@ impl<'a> Search<'a> {
             written: None,
             further: false,
             has_more: false,
+            later: false,
+            has_later: false,
         }
     }
 
@@ -1293,9 +1403,16 @@ impl<'a> Search<'a> {
                 let (ty, text) = (item.ty.clone(), item.text.clone());
                 let name = item.written.clone();
                 let used = self.items.iter().map(|i| i.used).collect::<Vec<_>>();
+                let before = self.later.then(|| Snapshot::take(cx));
                 if let Some(found) = self.apply(cx, term, ty, text, &name, goal, depth)? {
-                    self.items[i].used = true;
-                    return Ok(Some(found));
+                    match before {
+                        // Its `_` would be refused ([`settling_items`]).
+                        Some(before) if item_waits(cx, &self.items[i])? => before.restore(cx),
+                        _ => {
+                            self.items[i].used = true;
+                            return Ok(Some(found));
+                        }
+                    }
                 }
                 for (item, was) in self.items.iter_mut().zip(used) {
                     item.used = was;
@@ -1357,7 +1474,8 @@ impl<'a> Search<'a> {
     /// A goal `∃ x => P x`: `Witness w proof`, `w` fixed by a fact that
     /// `P w` is, or that a side of it is if `P w` is an `∧`, the rest of it
     /// then proved as a premise is. The witness is never guessed: without
-    /// such a fact, `None`.
+    /// such a fact, `None`, or in the last further search the value that the
+    /// shape of a side allows alone ([`shape_fixes`]).
     fn witness(&mut self, cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Option<(Term, Txt)>> {
         let g = cx.g();
         let reg = g.env.registry();
@@ -1426,6 +1544,50 @@ impl<'a> Search<'a> {
                         Txt::s("Witness").applied(vec![shown, proof.1]),
                     )));
                 }
+            }
+            // The shape of a side may fix it, as `Some k = Some x` does.
+            let binders = [(Icit::Explicit, args[0].clone(), m.clone())];
+            if !self.later {
+                let found = !self.has_later
+                    && worth_it(cx, |cx| {
+                        for side in &sides {
+                            if !shape_fixes(cx, side, &binders)?.is_empty() {
+                                return Ok(true);
+                            }
+                        }
+                        Ok(false)
+                    });
+                self.has_later |= found;
+                return Ok(None);
+            }
+            for side in &sides {
+                let fixed = shape_fixes(cx, side, &binders)?;
+                if fixed.is_empty() {
+                    continue;
+                }
+                if !self.count() {
+                    return Ok(None);
+                }
+                let before = Snapshot::take(cx);
+                let mut fits = true;
+                for (unknown, value) in &fixed {
+                    fits = fits && crate::undo::unify(cx, unknown, value)?;
+                }
+                if fits && solved(cx, &m)? {
+                    let premise = cx.eval(&cx.quote_folded(&premise)?)?;
+                    let mark = cx.mark();
+                    let saved = self.save();
+                    let proof = self.node(cx, premise, Vec::new(), depth + 1, false, false);
+                    cx.reset(mark);
+                    self.restore(saved);
+                    if let Some((proof, written)) = proof? {
+                        let shown = value_text(cx, &m)?;
+                        let term = Term::ctor(d, 0, vec![m.clone(), proof]);
+                        let text = Txt::s("Witness").applied(vec![shown, written]);
+                        return Ok(Some((term, text)));
+                    }
+                }
+                before.restore(cx);
             }
             Ok(None)
         })();
@@ -2118,7 +2280,11 @@ fn worth_it(cx: &mut Ctx, look: impl FnOnce(&mut Ctx) -> Result<bool>) -> bool {
 /// What `h: ty` says of a test's value, where `ty` is `¬(e = True)` or `¬(e =
 /// False)`: `e = False` or `e = True`, with its proof and the name of the
 /// lemma that gives it.
-fn other_value(cx: &mut Ctx, h: Term, ty: &Value) -> Result<Option<(Term, Value, &'static str)>> {
+pub(crate) fn other_value(
+    cx: &mut Ctx,
+    h: Term,
+    ty: &Value,
+) -> Result<Option<(Term, Value, &'static str)>> {
     let g = cx.g();
     let Value::Pi(_, Icit::Explicit, dom, cod, _) = force(&g, ty.clone())? else {
         return Ok(None);

@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-FACTS-UNUSED] Warning: `byFacts` didn't use this term
+    ╭─[ accept/facts-listed-hole.sw:11:56 ]
+    │
+ 11 │ theorem other ∀ (n: Nat) (h: 5 ≤ n): 3 ≤ n := byFacts [loose _, tight]
+    │                                                        ───┬───  
+    │                                                           ╰───── unused
+    │ 
+    │ Note: remove it from the brackets: every part of the goal closed without it
+────╯
