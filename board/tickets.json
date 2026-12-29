@@ -92726,7 +92726,7 @@
     {
       "id": 8815,
       "title": "[H, n].length never runs the computed call H, while [n, H].length and [H, n].sort run it: the order of items decides, against the rule docs/syntax.md had (unrun only where nothing beside it says the item's type). Make it run",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92734,9 +92734,9 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8795, 27 Dec. H is (if c then helper else other) (). It changes what an accepted program does, so tell Matt before it merges; the lane wrote today's meaning into docs/syntax.md and bound-names-perform.md section 8: put the rule back there.\n\nTaken up 28 Dec, orchestrator's call: Matt said of the same kind of fault (D4261, a method on a constructor silently not run) that a plain bug needs no decision. Tell him in a line when it merges.\n\nOn batch-113 (7ff98d80b9). A value beside a call left unrun is refused, so the second check runs the call (value_beside_unrun). Library hashes identical; no program of ours found that changes. Two shapes left: see the next ticket. Model result: Opus, worked, 61 min (est. 45).",
+      "body": "From SW-8795, 27 Dec. H is (if c then helper else other) (). It changes what an accepted program does, so tell Matt before it merges; the lane wrote today's meaning into docs/syntax.md and bound-names-perform.md section 8: put the rule back there.\n\nTaken up 28 Dec, orchestrator's call: Matt said of the same kind of fault (D4261, a method on a constructor silently not run) that a plain bug needs no decision. Tell him in a line when it merges.\n\nOn batch-113 (7ff98d80b9). A value beside a call left unrun is refused, so the second check runs the call (value_beside_unrun). Library hashes identical; no program of ours found that changes. Two shapes left: see the next ticket. Model result: Opus, worked, 61 min (est. 45).\n\nIn main 29 Dec. AoC, the roguelike and tools/fmt accepted without the cache, 62 named tests and all reject examples pass on Overmind. The roguelike's hashes are the same as before; tools/fmt's and AoC's still being compared.",
       "created": "2026-12-27",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": [
         "5ccb89568a"
       ]
@@ -96109,12 +96109,13 @@
       "epic": "dev-loop-speed",
       "body": "Found by SW-8975, 28 Dec; there before it. With one worker all 330 agree. A digest that varies makes others' entries miss.\n\nlane/SW-9003 at 99983c3ac7, diff read by the orchestrator, no fault found; merge only when Overmind's run of the whole library with the third mend is the same as before (hash --std, accepted). Three causes: a .time function in the entry of the first file that named it; instances in the order of session numbers; an abstract type's home listing every sealed definition loaded so far.\n\nSix tests in check_cache:: failed in main after the merge: five compared the order of definitions and are corrected (4c341b9d16, in main). The digest pins (digest::the_digest_of_a_fixed_project_is_pinned) still fail, and the format number doesn't explain it alone: being traced on Overmind.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": [
         "99983c3ac7",
         "a88bc78867",
         "88f1370ba5",
-        "4c341b9d16"
+        "4c341b9d16",
+        "a9c4243114"
       ]
     },
     {
