@@ -347,7 +347,28 @@ impl Quoter {
         lib: &Lib,
         value: &Value,
     ) -> Result<Option<(Value, Value, BigUint)>> {
-        let (numerator, fuel, divisor, step) =
+        let Some((numerator, fuel, divisor, step)) = self.quotient(cx, lib, value)? else {
+            return Ok(None);
+        };
+        // A divisor of 0 only as `Nat.divFuel f x 0`, which is what
+        // `Nat.divZero`'s fact is about: a `Nat.divStep` by 0 always computes
+        // (its comparison `Nat.leq 0 x` is `True`), so it isn't stuck here.
+        Ok(match force(&cx.g(), divisor)? {
+            Value::Nat(k) if *k != BigUint::default() || !step => {
+                Some((numerator, fuel, (*k).clone()))
+            }
+            _ => None,
+        })
+    }
+
+    /// [`Quoter::division`] by anything, and whether it is a `Nat.divStep`.
+    pub(super) fn quotient(
+        &self,
+        cx: &Ctx,
+        lib: &Lib,
+        value: &Value,
+    ) -> Result<Option<(Value, Value, Value, bool)>> {
+        Ok(Some(
             if let Some([fuel, n, d]) = call_args(value, lib.div_fuel).as_deref() {
                 (n.clone(), fuel.clone(), d.clone(), false)
             } else if let Some([n, d]) = call_args(value, lib.div).as_deref() {
@@ -370,16 +391,8 @@ impl Quoter {
                 (n.clone(), cx.eval(&fuel)?, d.clone(), true)
             } else {
                 return Ok(None);
-            };
-        // A divisor of 0 only as `Nat.divFuel f x 0`, which is what
-        // `Nat.divZero`'s fact is about: a `Nat.divStep` by 0 always computes
-        // (its comparison `Nat.leq 0 x` is `True`), so it isn't stuck here.
-        Ok(match force(&cx.g(), divisor)? {
-            Value::Nat(k) if *k != BigUint::default() || !step => {
-                Some((numerator, fuel, (*k).clone()))
-            }
-            _ => None,
-        })
+            },
+        ))
     }
 
     /// `a - b`, `Nat.max a b` or `Nat.min a b`, including `max` and `min`

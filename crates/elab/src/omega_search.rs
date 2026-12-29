@@ -995,6 +995,7 @@ pub(crate) fn refute_counted(
     let mut merged: Vec<Rat> = vec![Rat::int(0); n];
     let mut rational = false;
     let mut too_deep = false;
+    let tried = order.clone();
     for group in order {
         let mut base: Vec<usize> = Vec::new();
         let mut atoms: Vec<usize> = Vec::new();
@@ -1058,6 +1059,15 @@ pub(crate) fn refute_counted(
             }
         }
     }
+    // What `a != b` says of atoms that no row mentions was no group's: it
+    // refutes nothing, but the model has to keep to it.
+    let alone: Vec<&Case> = (problem.cases.iter())
+        .filter(|c| {
+            let group = component(&mut parent, &c.atoms(n));
+            group.is_some() && !tried.contains(&group)
+        })
+        .collect();
+    choose_apart(&alone, &mut merged);
     // One group out of depth leaves its atoms without values, so no model
     // of the whole is shown.
     Err(match first_failure {
@@ -1066,6 +1076,36 @@ pub(crate) fn refute_counted(
         Some(_) => Failure::Integer(merged),
         None => Failure::Budget,
     })
+}
+
+/// Gives the atoms of `cases` the smallest values, one atom after another,
+/// for which one side of each case holds. No row mentions these atoms, so each
+/// case is an `a != b` (the other facts with cases have rows that always
+/// hold), and once all its atoms but one have a value, it rules out at most
+/// one value of that one.
+fn choose_apart(cases: &[&Case], model: &mut [Rat]) {
+    let n = model.len();
+    let atoms: Vec<Vec<usize>> = (cases.iter())
+        .map(|c| c.atoms(n).a)
+        .map(|a| (0..n).filter(|&j| a[j] != 0).collect())
+        .collect();
+    for j in 0..n {
+        // The cases whose last atom this is.
+        let decided: Vec<&Case> = (cases.iter().zip(&atoms))
+            .filter(|(_, atoms)| atoms.last() == Some(&j))
+            .map(|(c, _)| *c)
+            .collect();
+        for v in 0..=decided.len() {
+            if decided.is_empty() {
+                break;
+            }
+            model[j] = Rat::int(v as i128);
+            let holds = |c: &&Case| holds_all(&c.left, model) || holds_all(&c.right, model);
+            if decided.iter().all(holds) {
+                break;
+            }
+        }
+    }
 }
 
 /// Replays a certificate over the input rows the way `Std.Omega.check` does,
@@ -1352,6 +1392,49 @@ mod tests {
         let cert = refute(&p, LIMITS).expect("proved");
         assert!(replay(&p, &cert));
         assert!(matches!(cert, Cert::Cases(1, ..)), "{cert:?}");
+    }
+
+    /// The model keeps to each `x != y`, also of atoms no row mentions
+    /// (SW-7791).
+    #[test]
+    fn a_model_keeps_to_what_is_apart() {
+        // |- x0 <= x1, beside x2 != x3, x3 != x4, x2 != x4, x4 != 0,
+        // x5 + 1 != x2 and x0 != 1.
+        let mut p = problem(6, &[], Some(row(-1, &[1, -1, 0, 0, 0, 0])));
+        for (fact, difference) in [
+            row(0, &[0, 0, 1, -1, 0, 0]),
+            row(0, &[0, 0, 0, 1, -1, 0]),
+            row(0, &[0, 0, 1, 0, -1, 0]),
+            row(0, &[0, 0, 0, 0, 1, 0]),
+            row(1, &[0, 0, -1, 0, 0, 1]),
+            row(-1, &[1, 0, 0, 0, 0, 0]),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let below = Row {
+                c: -1 - difference.c,
+                a: difference.a.iter().map(|x| -x).collect(),
+            };
+            let above = Row {
+                c: difference.c - 1,
+                a: difference.a,
+            };
+            p.cases.push(Case {
+                fact,
+                left: vec![below],
+                right: vec![above],
+            });
+        }
+        let Err(Failure::Integer(model)) = refute(&p, LIMITS) else {
+            panic!("a model");
+        };
+        assert!(p.rows.iter().all(|(_, r)| holds_all(&[r.clone()], &model)));
+        for c in &p.cases {
+            let holds = holds_all(&c.left, &model) || holds_all(&c.right, &model);
+            assert!(holds, "{c:?} in {model:?}");
+        }
+        assert!(model.iter().all(|v| v.n >= 0), "{model:?}");
     }
 
     /// `x_i != 0` for `n` `Nat`s, as fact `i`, and the goal `bound <= Σ x_i`.

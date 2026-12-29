@@ -69,6 +69,14 @@
 //! unknown in it was solved is run on it computed again
 //! (`queue::again_afresh`, SW-1844).
 //!
+//! **A way added since** would still change what an accepted definition is,
+//! one that takes the second check: the tactic may fail there too, and what
+//! is around it go on from that. So one asks [`Checks::allowed_alone`], which
+//! says yes only where the first check left nothing else for the second:
+//! without that way there would be no second check, and the definition would
+//! have failed. `arithmetic` bounds `x / y * y` by `x` so
+//! (`omega/remainder.rs`, SW-8015).
+//!
 //! **A call that can't be judged** before it is elaborated, as performing or
 //! not, is left to the second check too ([`Checks::unjudged`]): the first
 //! takes it to perform nothing (docs/proposals/bound-names-perform.md).
@@ -106,6 +114,11 @@ pub(crate) struct Checks {
     /// The tactics that failed: in the first check, with more to try; in the
     /// second, for all that.
     noted: RefCell<Vec<Span>>,
+    /// Whether a tactic that failed in the first check has more to try by
+    /// [`Checks::allowed_alone`].
+    noted_alone: Cell<bool>,
+    /// Whether that is all this second check is for.
+    alone: Cell<bool>,
     /// Whether a further try of the second check succeeded.
     found: Cell<bool>,
     /// The tactics whose error from the further try says more than the one
@@ -150,6 +163,7 @@ pub(crate) struct Checks {
 /// What [`Checks`] had noted when a search for a message began.
 pub(crate) struct Noted {
     noted: Vec<Span>,
+    noted_alone: bool,
     found: bool,
     clearer: Vec<Span>,
     failing: u64,
@@ -176,12 +190,16 @@ pub(crate) struct ArmNotes {
 
 impl Checks {
     pub(crate) fn is_empty(&self) -> bool {
-        self.check.get() == Check::Outside && self.noted.borrow().is_empty()
+        self.check.get() == Check::Outside
+            && self.noted.borrow().is_empty()
+            && !self.noted_alone.get()
     }
 
     fn begin(&self, check: Check) {
         self.check.set(check);
         self.noted.take();
+        self.noted_alone.set(false);
+        self.alone.set(false);
         self.found.set(false);
         self.clearer.take();
         self.failing.set(0);
@@ -210,6 +228,7 @@ impl Checks {
     pub(crate) fn noted_so_far(&self) -> Noted {
         Noted {
             noted: self.noted.borrow().clone(),
+            noted_alone: self.noted_alone.get(),
             found: self.found.get(),
             clearer: self.clearer.borrow().clone(),
             failing: self.failing.get(),
@@ -221,6 +240,7 @@ impl Checks {
 
     pub(crate) fn put_back(&self, before: Noted) {
         self.noted.replace(before.noted);
+        self.noted_alone.set(before.noted_alone);
         self.found.set(before.found);
         self.clearer.replace(before.clearer);
         self.failing.set(before.failing);
@@ -242,6 +262,11 @@ impl Checks {
 
     /// Whether the first check left something for the second.
     fn left_some(&self) -> bool {
+        self.noted_alone.get() || self.left_more()
+    }
+
+    /// Whether it left something that isn't by [`Checks::allowed_alone`].
+    fn left_more(&self) -> bool {
         self.unjudged.get() || !self.noted.borrow().is_empty()
     }
 
@@ -314,6 +339,21 @@ impl Checks {
                 let left = others.saturating_add(FAILING_STEPS).saturating_sub(failing);
                 Some(left.min(most))
             }
+        }
+    }
+
+    /// [`Checks::allowed`] for a way to go on that a definition which takes
+    /// the second check without it must not meet ([the module](self)): only
+    /// where nothing else was left for that check, and in no other, since what
+    /// is around a tactic may go on from its failure there.
+    pub(crate) fn allowed_alone(&self, at: Span, total: u64, most: u64) -> Option<u64> {
+        match self.check.get() {
+            Check::First => {
+                self.noted_alone.set(true);
+                None
+            }
+            Check::Second if self.alone.get() => self.allowed(at, total, most),
+            Check::Second | Check::Outside => None,
         }
     }
 
@@ -489,6 +529,7 @@ impl Elaborator {
         self.decl.further.begin(Check::First);
         let first = attempt(self);
         let left = self.decl.further.left_some();
+        let alone = !self.decl.further.left_more();
         let first = match first {
             Err(e) if e.is_certain() => Err(self.without_what_it_may_mend(&before, e)),
             first => first,
@@ -512,6 +553,7 @@ impl Elaborator {
         let telling = progress::retrying(self, &e);
         let saved = self.kernel.machine.budget.start_attempt(limits);
         self.decl.further.begin(Check::Second);
+        self.decl.further.alone.set(alone);
         (self.decl.further.start).set(steps(self).saturating_sub(spent));
         let second = attempt(self);
         // The declaration's time or stack, which end it.

@@ -307,6 +307,9 @@ struct Manner {
     /// Whether a value that a fact has in a long range is split before the
     /// range's numbers are ([`ranges_try`], SW-8772).
     ranges: bool,
+    /// Whether facts that cost too much to read are left out
+    /// ([`crate::spared_facts`], SW-7939).
+    spares: bool,
 }
 
 /// What a try does in a case that waits for a call of a definition sealed
@@ -379,6 +382,7 @@ impl Way {
                 large: false,
                 binders: false,
                 ranges: false,
+                spares: false,
             },
             early: Early::No,
         }
@@ -507,6 +511,8 @@ pub(crate) struct Run {
     /// How it splits what a running program tests, and whether it goes on
     /// past a sealed call.
     manner: Manner,
+    /// The facts it leaves out, if [`Manner::spares`].
+    spared: crate::spared_facts::SparedFacts,
     /// What the home of each sealed definition met says of it, if this try
     /// goes by that ([`through_seal`]): `None` for one it can't go past.
     laws: RefCell<Vec<(DefId, Option<Law>)>>,
@@ -917,7 +923,8 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
         && e.kind == Kind::CasesBudget
         && let Expr::Cases { span, .. } = expr
     {
-        cx.e.decl.cases_followed.note(*span);
+        let costly = || crate::spared_facts::any_costly(cx, &visible(cx));
+        cx.e.decl.cases_followed.note(*span, costly);
     }
     result
 }
@@ -926,7 +933,8 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
 /// body is checked again for it ([`crate::cases_followed`]): it goes under a
 /// goal's binders at once and splits what the program tests as the program
 /// does, a case of any size, past sealed calls ([`large_try`]'s way). The
-/// steps are the declaration's, which has few of them in that check.
+/// steps are the declaration's, which has few of them in that check. In a
+/// check after that one it leaves out the facts that cost too much to read.
 #[inline(never)]
 fn followed(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     let Expr::Cases {
@@ -956,6 +964,7 @@ fn followed(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
                 large: true,
                 binders: true,
                 ranges: false,
+                spares: cx.e.decl.cases_followed.spares(),
             },
             early: Early::No,
         };
@@ -1031,6 +1040,7 @@ fn large_try(
                     large: true,
                     binders: false,
                     ranges: false,
+                    spares: false,
                 },
                 early: Early::No,
             };
@@ -1249,6 +1259,7 @@ fn program_tries(
         large: false,
         binders: false,
         ranges: false,
+        spares: false,
     };
     let Expr::Cases {
         targets,
@@ -2129,6 +2140,7 @@ fn new_run(
     Rc::new(Run {
         outer: cx.cases.clone(),
         manner,
+        spared: Default::default(),
         early,
         rests: Cell::new(0),
         laws: RefCell::new(Vec::new()),
@@ -4883,12 +4895,18 @@ fn by_fact(cx: &Ctx, goal: &Value, parts: &mut Option<Parts>) -> Result<Option<T
 }
 
 /// The hypotheses that can be referred to, by level, latest first: a
-/// variable's latest copy, never a stale one.
+/// variable's latest copy, never a stale one. Without those the `cases`
+/// around leaves out.
 fn visible(cx: &Ctx) -> Vec<usize> {
     (0..cx.level())
         .rev()
         .filter(|&l| cx.name_of_level(l).is_some())
+        .filter(|&l| !left_out(cx, l))
         .collect()
+}
+
+fn left_out(cx: &Ctx, level: usize) -> bool {
+    (cx.cases.as_ref()).is_some_and(|run| run.manner.spares && run.spared.leaves_out(cx, level))
 }
 
 pub(crate) fn by_hypothesis(cx: &Ctx, goal: &Value) -> Result<Option<Term>> {
@@ -8859,7 +8877,7 @@ const LARGE_NODES: u64 = 100_000;
 /// case no longer were.
 fn too_large_to_split(cx: &Ctx, run: &Run, goal: &Value, most: u64) -> Result<bool> {
     let mut left = most;
-    for l in (0..cx.level()).filter(|&l| !stale(cx, l)) {
+    for l in (0..cx.level()).filter(|&l| !stale(cx, l) && !left_out(cx, l)) {
         match fact_nodes(cx, run, l, left)? {
             Some(nodes) => left -= nodes,
             None => return Ok(true),

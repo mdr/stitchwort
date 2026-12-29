@@ -409,14 +409,33 @@ fn summed(cx: &Ctx, value: &Value) -> Option<Value> {
     (adds && rest.is_none() && k == BigUint::default()).then(|| xs.clone())
 }
 
-/// `k` when the subtraction `op` is `x - x / k * k`, which `x % k` computes to.
-pub(super) fn remainder<'q>(cx: &Ctx, quoter: &'q Quoter, op: &Op) -> Option<&'q BigUint> {
+/// `k` as shown when the subtraction `op` is `x - x / k * k`, which `x % k`
+/// computes to.
+pub(super) fn remainder(cx: &Ctx, quoter: &Quoter, op: &Op) -> Option<String> {
+    if let [Part::V(product)] = &op.b.0[..] {
+        return remainder_by_unknown(cx, quoter, op, *product);
+    }
     let [Part::V(q), Part::MulRight(k)] = &op.b.0[..] else {
         return None;
     };
     let division = quoter.divisions.iter().find(|d| d.q == *q)?;
     let same_numerator = render(cx, quoter, &division.quoted) == render(cx, quoter, &op.a);
-    (division.divisor == *k && same_numerator).then_some(&division.divisor)
+    (division.divisor == *k && same_numerator).then(|| division.divisor.to_string())
+}
+
+/// [`remainder`] for a `k` that isn't a number, `product` being the atom
+/// `x / k * k`.
+fn remainder_by_unknown(cx: &Ctx, quoter: &Quoter, op: &Op, product: usize) -> Option<String> {
+    let (_, quotient, by, _) =
+        (quoter.products.iter()).find(|(i, _, _, int)| *i == product && !int)?;
+    let (x, k) = division_of(cx, quotient)?;
+    let taken_from = call_args(
+        &quoter.atoms[op.t].value,
+        builtin_def(cx, Builtin::Sub).ok()?,
+    )?;
+    let same = |a: &Value, b: &Value| cx.show(a) == cx.show(b);
+    let shown = in_brackets(cx.show(by));
+    (same(&k, by) && same(&x, taken_from.first()?)).then_some(shown)
 }
 
 /// A quoted term as a message shows it: `k * x`, `x + 1`, atoms as the
