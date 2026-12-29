@@ -1,5 +1,5 @@
 {
-  "next": 9114,
+  "next": 9116,
   "tickets": [
     {
       "id": 47,
@@ -96983,7 +96983,7 @@
         "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "Found by SW-9016's lane, 29 Dec 2026: sealed_before counts as a scan of the whole session (abstract_types.rs:229), and the theorems got no proof records ('has a mark a record can't hold').\n\n29 Dec: built on Overmind (efb40371a6 on lane/SW-9103), not merged: proof records are now written for theorems that unfold sealed definitions and for opaque helpers. A mistake there would accept a false theorem without a sound, so a Fable review comes first (orchestrator's call).",
+      "body": "Found by SW-9016's lane, 29 Dec 2026: sealed_before counts as a scan of the whole session (abstract_types.rs:229), and the theorems got no proof records ('has a mark a record can't hold').\n\n29 Dec: built on Overmind (efb40371a6 on lane/SW-9103), not merged: proof records are now written for theorems that unfold sealed definitions and for opaque helpers. A mistake there would accept a false theorem without a sound, so a Fable review comes first (orchestrator's call).\n\nReviewed by Fable (docs/reviews/SW-9047-home-records.md): no false theorem; merge after SW-9114, with the tests of findings 1 and 3 and the two proposals corrected (finding 4).",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": [
@@ -98154,6 +98154,38 @@
       ],
       "epic": "audit-fuzzing",
       "body": "Found by SW-9043's lane, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9114,
+      "title": "The check cache can report a proof as checked that no longer checks: the key covers a statement's unfolding list, and the kernel uses its closure",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by the Fable review of SW-9047 (docs/reviews/SW-9047-home-records.md, finding 1), confirmed on main 29 Dec 2026 without any abstract type. Q: opaque def secret: Nat := 5; opaque def width: Nat unfolding secret := 0. P: theorem secretIsFive: secret = 5 unfolding width := byComputing. Change width's list to another definition: check accepts from the cache, check --no-cache refuses (E-REFL). The statement stays true, since opacity only removes conversions: no false theorem comes of it. Mend: each list member's own transparency set goes into the statement hash, into sealed_answer, and into unhashed for an opaque definition. SW-9047 waits for it.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9115,
+      "title": "A home proof's data helpers (a local def, a data-valued match) count as sealed definitions for every theorem after it, so an edit there checks them all again",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Finding 2 of docs/reviews/SW-9047-home-records.md, 29 Dec 2026: by reading. Misses only, no wrong answer.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
