@@ -1289,17 +1289,55 @@ pub(super) fn in_place_lambda(
     head: &Expr,
     args: &[Arg],
 ) -> Result<Option<(Term, Value)>> {
+    match untyped_lambda(head) {
+        Some(lambda) => lambda_given_arguments(cx, lambda, args, false),
+        None => Ok(None),
+    }
+}
+
+/// `head args`, where `head` is a lambda without parameter types called in
+/// place whose body performs, its arguments run already: `(b => b.opened)
+/// box`, with `Box.opened: Box → {Fail} Nat`. Only in the last check
+/// ([`crate::last_check`]) are the arguments taken first: what is accepted
+/// without keeps its term. `None` before, and for any other head.
+#[inline(never)]
+pub(crate) fn performing_lambda(
+    cx: &mut Ctx,
+    head: &Expr,
+    args: &[Arg],
+) -> Result<Option<(Term, Value)>> {
+    let Some(lambda) = untyped_lambda(head).filter(|_| !args.is_empty()) else {
+        return Ok(None);
+    };
+    if !cx.e.decl.last_check.arguments_first() {
+        cx.e.decl.last_check.note_lambda(lambda.span());
+        return Ok(None);
+    }
+    lambda_given_arguments(cx, lambda, args, true)
+}
+
+/// The lambda without parameter types that `head` is, bracketed or not; not a
+/// method section.
+fn untyped_lambda(head: &Expr) -> Option<&Expr> {
     let mut lambda = head;
     while let Expr::Bracketed(inner, _) = lambda {
         lambda = inner;
     }
-    if !matches!(lambda, Expr::Lam(..)) || lambda.section_name().is_some() {
-        return Ok(None);
-    }
+    (matches!(lambda, Expr::Lam(..)) && lambda.section_name().is_none()).then_some(lambda)
+}
+
+/// [`in_place_lambda`] of `lambda`. If it fails that is the error, and not
+/// `None`, where an argument is only taken in the last check, or `once`.
+fn lambda_given_arguments(
+    cx: &mut Ctx,
+    lambda: &Expr,
+    args: &[Arg],
+    once: bool,
+) -> Result<Option<(Term, Value)>> {
     let (names, _) = curried_lambda(lambda);
     let mut values = Vec::new();
     // Whether an argument is among them that is only taken in the last check.
-    let mut others = false;
+    let mut others = once;
     for arg in args.iter().take(names.len()) {
         match arg {
             Arg::Explicit(e @ (Expr::Var(_) | Expr::Field(..) | Expr::App(..)))
