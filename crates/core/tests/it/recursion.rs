@@ -171,8 +171,6 @@ const ALLOWED: &[&str] = &[
     "crates/elab/src/lib.rs:without_alternatives",
     "crates/elab/src/library/index_cache.rs:key",
     "crates/elab/src/lift.rs:in_helper",
-    "crates/elab/src/literal_facts.rs:differs",
-    "crates/elab/src/literal_facts.rs:tree",
     "crates/elab/src/logic.rs:conjunction_lhs",
     "crates/elab/src/logic.rs:equation_side",
     "crates/elab/src/matching/as_written.rs:agree",

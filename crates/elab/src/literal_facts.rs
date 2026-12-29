@@ -203,6 +203,7 @@ fn closed_literal(value: &Value) -> bool {
 /// where one doesn't, or `None` for a literal it can't match on.
 fn tree(cx: &Ctx, mut todo: Vec<(usize, Value)>) -> Result<Option<Term>> {
     let g = cx.g();
+    g.machine.budget.nesting("elaborator")?;
     let unit = Term::data(builtin_data(cx, Builtin::Unit)?, Vec::new());
     let Some((ix, lit)) = todo.pop() else {
         return Ok(Some(Term::data(
@@ -271,6 +272,7 @@ fn tree(cx: &Ctx, mut todo: Vec<(usize, Value)>) -> Result<Option<Term>> {
 /// since a case outside a definition's tree can't be run to find out.
 fn differs(cx: &Ctx, x: &Value, lit: &Value) -> Result<Option<bool>> {
     let g = cx.g();
+    g.machine.budget.nesting("elaborator")?;
     let (x, lit) = (force(&g, x.clone())?, force(&g, lit.clone())?);
     if let Value::Nat(n) = &lit {
         return Ok(match stitchwort_core::native::view(&g, &x)? {
@@ -337,7 +339,7 @@ pub(crate) fn uses_marks(g: &stitchwort_core::Ev<'_>, proof: &Term) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use stitchwort_core::Value;
+    use stitchwort_core::{DataId, Value};
 
     use super::closed_literal;
 
@@ -348,5 +350,16 @@ mod tests {
         assert!(closed_literal(&crate::met::doubled(60, Value::Refl)));
         let open = Value::var_unmarked(0);
         assert!(!closed_literal(&crate::met::doubled(60, open)));
+    }
+
+    /// A literal a million constructors deep takes no stack to recognise
+    /// (SW-3143).
+    #[test]
+    fn a_deep_literal_is_recognised() {
+        let mut deep = Value::Refl;
+        for _ in 0..1_000_000 {
+            deep = Value::Ctor(DataId(0), 1, vec![Value::Refl, deep].into());
+        }
+        assert!(closed_literal(&deep));
     }
 }
