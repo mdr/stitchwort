@@ -1,5 +1,5 @@
 {
-  "next": 9082,
+  "next": 9087,
   "tickets": [
     {
       "id": 47,
@@ -91702,7 +91702,7 @@
     {
       "id": 8758,
       "title": "Small: the 89 examples with undeclared warnings (warning_pins.tsv) could be cleaned, most L-MATCHES and W-UNREACHABLE; 16 std declarations take slightly different steps in a cargo build and a test build (features?); sql-only-reads-writes takes 34 s to be refused",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91710,10 +91710,12 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From SW-8748's lane, 27 Dec.",
+      "body": "From SW-8748's lane, 27 Dec.\n\nOn batch-119. 178 undeclared warnings in 89 examples: 54 mended in 38 examples, 106 declared in 42, 18 still pinned in 9 (five projects, which can't declare one; three doubtful W-MODULE-NAME; one shared text). Steps between builds: the invariants feature, on in dev and test builds, has an assertion that calls ready (queue.rs:550), a likely cause, not measured. sql-only-reads-writes: 28.5 of 29 s are renameReads, 370 M steps. Model result (SW-8758, 9078, 9079): Opus, worked, 36 min (est. 75).",
       "created": "2026-12-27",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "5a1dc1fae8"
+      ]
     },
     {
       "id": 8759,
@@ -97491,7 +97493,7 @@
     {
       "id": 9078,
       "title": "lint --std --fix refuses a fix that drops the last use of a definition's generated equations ('added or removed'): ignore generated names",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97502,12 +97504,14 @@
       "body": "SW-9074, 29 Dec 2026: it then halved its way through 18 rounds, 12 minutes (Nat.mul.eq1, eq2, induct).",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "96cd23d0dc"
+      ]
     },
     {
       "id": 9079,
       "title": "arithmetic [] with an empty list stands 59 times in our code (17 std, 42 tools/fmt) and no hint says so: does it mean anything else than arithmetic?",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97518,7 +97522,9 @@
       "body": "SW-9074, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "70c7434394"
+      ]
     },
     {
       "id": 9080,
@@ -97548,6 +97554,86 @@
       ],
       "epic": "dev-loop-speed",
       "body": "Found by Overmind, 29 Dec 2026, through check_cache::a_position_in_another_namespaces_file_misses_only_when_that_file_changes; in main since SW-9015 (batch 116). Example: uses Item.key gives 3 users at first and 2 from the cache; the 2 are right, as pick only meets Item.key through its Ord instance. uses --unused and --dead read the same ranges. Mend: users_of (crates/driver/src/uses.rs) leaves out time functions and their helpers' wherever they were made.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9082,
+      "title": "L-REDUNDANT-BRACKETS also for (arithmetic) as an argument, and sweep it: about 770 lines in the library and tools/fmt",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Orchestrator's call, 29 Dec 2026, from SW-9079: f arithmetic checks and is the same term. Its list of single pieces has names and literals but not the keyword. The brackets must stay before a [, or the next argument becomes the list of facts. aoc has about 490 more, for its own session.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9083,
+      "title": "W-MODULE-NAME warns on good code: Quot.lift toNat toNatRespects q in a statement",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "SW-8758, 29 Dec 2026: quot-lift, lift-call-over-applied, large-type-stuck-parameter; still pinned for it.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9084,
+      "title": "L-MATCHES gives no fix when a pattern is '(' or ')'",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "SW-8758, 29 Dec 2026: two arms with those patterns reproduce it. Bracket counting is a guess at the cause.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9085,
+      "title": "Following W-UNREACHABLE's advice can lose f.induct: with the impossible arm deleted, match induct says E-NO-INDUCT",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "SW-8758, 29 Dec 2026: 'a leaf of the definition's case tree belongs to no arm', on get in one of the examples.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9086,
+      "title": "An example that is a project can't declare a warning it expects: five pins can't be cleared",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "SW-8758, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
