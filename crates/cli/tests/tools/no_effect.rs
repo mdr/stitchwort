@@ -5,7 +5,7 @@
 use stitchwort_cli::driver::Session;
 use stitchwort_syntax::{Diagnostic, Severity};
 
-const PARSERS: &str = "import Std (Nat, List, Parse)\n\
+const PARSERS: &str = "import Std (Bool, Char, Nat, List, Option, Parse)\n\
                        import Std.Parse (char, natDigits)\n\n\
                        def shortNumber(): {Parse Char} Nat := natDigits (atLeast := 1) (atMost := 3)\n\n";
 
@@ -161,4 +161,48 @@ fn deeply_nested_callbacks_with_statement_lines_check_quickly() {
         took < std::time::Duration::from_secs(10),
         "20 levels took {took:?}"
     );
+}
+
+/// Each call here is left as written, being worked out by an `if`, and nothing
+/// reads the list, `Option` or tuple it is in (SW-9073).
+#[test]
+fn a_computation_in_a_discarded_value_warns_that_it_is_never_run() {
+    let call = "(if short then shortNumber else shortNumber) ()";
+    for line in [
+        format!("ignore [{call}]"),
+        format!("ignore (Some ({call}))"),
+        format!("let _ := [{call}]"),
+        format!("let _ := Some ({call})"),
+        format!("let _ := (1, {call})"),
+    ] {
+        let w = one(&format!(
+            "def ignore (value: a): () := ()\n\ndef f (short: Bool): {{Parse Char}} Nat :=\n  \
+             {line}\n  shortNumber()\n"
+        ));
+        let [whole, part] = &w.labels[..] else {
+            panic!("{line}: {w:?}")
+        };
+        assert_eq!(part.message, "this computation is never run", "{line}");
+        let before = (part.span.start - whole.span.start) as usize;
+        let value = line.strip_prefix("let _ := ").unwrap_or(&line);
+        assert_eq!(Some(before), value.find("if short"), "{line}: {w:?}");
+    }
+}
+
+/// A call runs where its place needs its value, or where its function's name
+/// tells what it performs, and a value kept under a name may be read.
+#[test]
+fn a_computation_that_runs_or_is_kept_does_not_warn() {
+    let call = "(if short then shortNumber else shortNumber) ()";
+    for line in [
+        "let _ := [shortNumber()]".to_string(),
+        "let _ := [1, 2]".to_string(),
+        format!("let _ := [1, {call}]"),
+        format!("let kept := [{call}]"),
+    ] {
+        let found = warnings(&format!(
+            "def f (short: Bool): {{Parse Char}} Nat :=\n  {line}\n  shortNumber()\n"
+        ));
+        assert!(found.is_empty(), "{line}: {found:#?}");
+    }
 }

@@ -4015,6 +4015,27 @@ pub(crate) fn note_unjudged_type(cx: &Ctx, expr: &Expr, expected: &Value) -> Res
     Ok(())
 }
 
+/// The calls that can't be judged ([`computed_head`]) among the arguments of the
+/// calls and the items of the literals that `expr` is made of, in the order
+/// written. Where `expr` performs nothing they are left as written.
+pub(crate) fn unjudged_parts<'e>(cx: &Ctx, expr: &'e Expr) -> Result<Vec<&'e Expr>> {
+    let mut found = Vec::new();
+    let mut left = vec![expr];
+    while let Some(e) = left.pop() {
+        if computed_head(cx, e)?.is_some() {
+            found.push(e);
+            continue;
+        }
+        match e {
+            Expr::Bracketed(inner, _) | Expr::NamedArg(_, inner, _, _) => left.push(inner),
+            Expr::App(a, b) | Expr::Tuple(a, b, _) => left.extend([&**b, &**a]),
+            Expr::List(items, _) => left.extend(items.iter().rev()),
+            _ => {}
+        }
+    }
+    Ok(found)
+}
+
 /// Whether the value of `expr` is that of a call that can't be judged, or a
 /// literal that has one in it, or what a function that takes any type gives
 /// back of one ([`given_back`]): `id (f x)`.
@@ -4261,6 +4282,70 @@ pub(crate) fn value_beside_unrun(cx: &mut Ctx, expr: &Expr, named: &Value) -> Re
         // type to be checked at all.
         Ok(None) | Err(_) => Ok(()),
     }
+}
+
+/// Whether running `expr`, whose plain way failed with `e` against `expected`,
+/// would only fail with it again: `e` says that a call left unrun has to run,
+/// and `expr` is an `if` on a test, or a `match` on values, that perform
+/// nothing, so nothing but its branches would run, and the plain way ran those
+/// already. Only what is around it can mend that ([`values_decide`],
+/// [`Places`]).
+///
+/// Without this each `[] else if` before `[f x]` doubled the steps: the `if`
+/// after it was checked both ways in both ways of this one (SW-9071).
+///
+/// The run must be in the same abilities. And it has only `expected`, where the
+/// plain way had the type as the place has it, `named`, which may say that a
+/// call left unrun settled it ([`settled_by_unjudged`]). So the run refuses the
+/// same value where `expected` says that too, or `named` doesn't, or the value
+/// is a literal: its items are then refused, by their own type.
+pub(crate) fn runs_as_plain(
+    cx: &Ctx,
+    expr: &Expr,
+    (expected, named): (&Value, &Value),
+    e: &Diagnostic,
+) -> Result<bool> {
+    if !e.is_unrun() || cx.row_around.is_none() {
+        return Ok(false);
+    }
+    let performs = match expr {
+        Expr::If { cond, .. } => may_perform(cx, cond)?,
+        Expr::Match { scrutinees, .. } => {
+            let mut performs = false;
+            for s in scrutinees {
+                performs |= may_perform(cx, &s.expr)?;
+            }
+            performs
+        }
+        _ => true,
+    };
+    Ok(!performs
+        && !is_unknown(cx, expected)?
+        && !is_comp_type(cx, expected)?
+        && (settled_by_unjudged(cx, expr, expected)?
+            || !settled_by_unjudged(cx, expr, named)?
+            || e.primary_span()
+                .is_some_and(|at| ends_in_literal_at(cx, expr, at))))
+}
+
+/// Whether a branch of `expr`, or of one that is a branch of it, is the literal
+/// at `at`.
+fn ends_in_literal_at(cx: &Ctx, expr: &Expr, at: Span) -> bool {
+    let mut left = vec![expr];
+    while let Some(e) = left.pop() {
+        match e {
+            Expr::Bracketed(inner, _) if e.span() != at => left.push(inner),
+            Expr::If {
+                then, otherwise, ..
+            } => left.extend([&**then, &**otherwise]),
+            Expr::Match { alts, .. } => {
+                left.extend(alts.iter().filter_map(|alt| alt.body.as_ref()))
+            }
+            _ if e.span() == at => return literal_parts(cx, &mut e.clone()).is_some(),
+            _ => {}
+        }
+    }
+    false
 }
 
 /// Whether the code around allows what every computation in the type `ty`
@@ -5022,6 +5107,12 @@ pub(crate) fn holds_computation(cx: &Ctx, ty: &Value) -> Result<bool> {
         }
     }
     Ok(false)
+}
+
+/// Whether `ty` is that of a computation which performs an ability.
+pub(crate) fn performs_something(cx: &Ctx, ty: &Value) -> Result<bool> {
+    Ok(comp_parts(cx, &force(&cx.g(), ty.clone())?)?
+        .is_some_and(|(row, _)| row.labels.iter().any(|l| l.ability != REC)))
 }
 
 /// Whether the argument `at` of the data type `d`, among its `args`, is a
@@ -6477,6 +6568,12 @@ fn comp_check_in_unhinted(
                 performs |= scrutinee_runs(cx, row, &s.expr, open)?;
             }
             if !performs {
+                if let (ast::MatchKind::Let, [value], [alt]) = (kind, &scrutinees[..], &alts[..])
+                    && matches!(alt.patterns[..], [Pattern::Wildcard(_)])
+                    && literal_parts(cx, &mut value.expr.clone()).is_some()
+                {
+                    crate::no_effect::warn_unread(cx, &value.expr)?;
+                }
                 return values_decide(cx, expr, t, |cx| {
                     branches(cx, row, t, as_written, |cx, expected| {
                         crate::matching::check_match(cx, expr, expected)

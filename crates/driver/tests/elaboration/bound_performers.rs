@@ -617,6 +617,37 @@ fn a_computed_call_runs_by_the_place_it_is_in() {
     }
 }
 
+/// The branch `[f x]` may come after many that say only that they are lists:
+/// each `[] else if` before it doubled the steps, since the `if` after it was
+/// checked as plain code and run in both the plain check and the run of the one
+/// around it (SW-9071). Ten took 1.5 s, and sixteen ran out.
+#[test]
+fn empty_branches_before_a_computed_call_take_even_steps() {
+    let steps = |empty: usize| {
+        let branches: String = (0..empty)
+            .map(|n| format!("if n == {n} then [] else "))
+            .collect();
+        let call = "(if n == 0 then helper else helper) ()";
+        let text = format!(
+            "{HEADER}\ndef dropped (value: a): () := ()\n\ndef chain (n: Nat): {{Ask}} () :=\n  \
+             dropped ({branches}if n == {empty} then [{call}] else [n])\n  helper()\n  ()\n"
+        );
+        let mut session = Session::with_test_library();
+        let before = session.elab.kernel.machine.budget.total_work();
+        let errors = session.load("test.sw", &text).err().unwrap_or_default();
+        let refused = errors.iter().any(|d| d.severity == Severity::Error);
+        assert!(!refused, "{errors:#?}\n{text}");
+        session.elab.kernel.machine.budget.total_work() - before
+    };
+    let (none, five, ten) = (steps(0), steps(5), steps(10));
+    println!("{none} steps with no empty branch, {five} with five, {ten} with ten");
+    let (first, second) = (five.saturating_sub(none), ten.saturating_sub(five));
+    assert!(
+        second < 5 * first,
+        "five empty branches add {first} steps, and five more {second}"
+    );
+}
+
 /// An unrun call of an ability the function doesn't have changes nothing for
 /// the one before it.
 #[test]

@@ -1728,6 +1728,9 @@ pub(super) fn performing_special(
         let plain = |cx: &mut Ctx| Ok((check_value(cx, expr, expected, named)?, expected.clone()));
         return match pure_first(cx, expr, Some(expected), plain)? {
             PureFirst::Done((term, _)) => Ok(Some(term)),
+            PureFirst::Run(Some(e)) if effects::runs_as_plain(cx, expr, (expected, named), &e)? => {
+                Err(e)
+            }
             PureFirst::Run(plain_error) => {
                 let _noted = (plain_error.as_ref()).map(|e| crate::progress::retrying(cx.e, e));
                 let noted = cx.e.attempt.branch_errors.borrow().len();
@@ -3886,7 +3889,7 @@ pub(super) fn is_int_range(cx: &mut Ctx, a: &Expr, b: &Expr) -> Result<bool> {
 /// ([`append_against`]).
 pub(super) fn append(cx: &mut Ctx, at: Span, a: &Expr, b: &Expr) -> Result<(Term, Value)> {
     if holds_lambda(a) {
-        cx.e.decl.last_check.note_inferred(at, a.span());
+        cx.e.decl.last_check.note_left(at, a.span());
     }
     let (a, ty) = infer(cx, a)?;
     let (a, ty) = insert(cx, a, ty)?;
