@@ -23,6 +23,7 @@ use stitchwort_elab::cache::{Key, Stats, Store, canonical_dump, canonical_dump_w
 use stitchwort_elab::timings;
 
 use crate::check_cache::{STACK, seed_std};
+use crate::temp_folder::TempFolder;
 
 /// Where a check keeps its entries.
 #[derive(Clone)]
@@ -198,18 +199,8 @@ fn check_as(
 }
 
 /// A new, empty directory.
-fn temp_dir(name: &str) -> PathBuf {
-    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_nanos());
-    let dir = std::env::temp_dir().join(format!(
-        "stitchwort-parallel-{name}-{}-{n}-{nanos}",
-        std::process::id()
-    ));
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+fn temp_dir(name: &str) -> TempFolder {
+    TempFolder::new(&format!("stitchwort-parallel-{name}"))
 }
 
 /// A new directory whose cache has the library's entries and no other, for a
@@ -218,7 +209,7 @@ fn temp_dir(name: &str) -> PathBuf {
 /// is nearly all of its time. Every such folder has the same salt.
 ///
 /// Not for a test of how a fill checks the library's files.
-fn library_cache(name: &str) -> PathBuf {
+fn library_cache(name: &str) -> TempFolder {
     let dir = temp_dir(name);
     seed_std(&dir);
     dir
@@ -226,7 +217,7 @@ fn library_cache(name: &str) -> PathBuf {
 
 /// A directory whose cache has `like`'s salt, so that the same entries are
 /// the same bytes in both.
-fn salted_like(like: &Path, name: &str) -> PathBuf {
+fn salted_like(like: &Path, name: &str) -> TempFolder {
     let dir = temp_dir(name);
     std::fs::create_dir_all(dir.join("check")).unwrap();
     std::fs::copy(like.join("check/header"), dir.join("check/header")).unwrap();
@@ -1796,7 +1787,7 @@ fn statements_first_a_digest_mismatch_costs_a_recheck_and_is_counted() {
 
 /// A copy of the entries in `from`, to run another check over without
 /// changing it.
-fn copy_check_dir(from: &Path, name: &str) -> PathBuf {
+fn copy_check_dir(from: &Path, name: &str) -> TempFolder {
     let dir = temp_dir(name);
     std::fs::create_dir_all(dir.join("check")).unwrap();
     for e in std::fs::read_dir(from.join("check")).unwrap().flatten() {
@@ -1920,13 +1911,8 @@ fn statements_first_a_false_promise_never_reaches_a_checked_and_a_fixed_proof_is
         // the broken source again over the same cache, loading everything
         let d5 = copy_check_dir(&dir, "probe-d5");
         let again5 = check(&broken, &Kept::Dir(d5.clone()), 1, None, Load::Everything);
-        let seq_all = check(
-            &broken,
-            &Kept::Dir(library_cache("probe-x")),
-            1,
-            None,
-            Load::Everything,
-        );
+        let all = library_cache("probe-x");
+        let seq_all = check(&broken, &Kept::Dir(all.clone()), 1, None, Load::Everything);
         assert_eq!(seq_all.report, again5.report, "seed {seed:?}");
         assert_eq!(
             again5.stats.namespace_hits, 0,

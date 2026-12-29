@@ -27,7 +27,7 @@ theorem viaMatch (n: Nat): double n = n + n := match n with
   | _ => byComputing
 ";
 
-pub(super) fn project(name: &str, text: &str) -> PathBuf {
+pub(super) fn project(name: &str, text: &str) -> TempFolder {
     temp_project(name, &[("src/P/A.sw", text)])
 }
 
@@ -475,7 +475,7 @@ theorem viaFile: ∃ (n: Nat) => n = 1 := Witness (include \"in.txt\").length by
 theorem other: 2 = 2 := byComputing
 ";
 
-fn including_project(name: &str) -> PathBuf {
+fn including_project(name: &str) -> TempFolder {
     temp_project(name, &[("src/P/A.sw", INCLUDING), ("src/P/in.txt", "x")])
 }
 
@@ -616,7 +616,7 @@ const NEAR: &str = "def Nat.nearDouble (n: Nat): Nat := n + n\n";
 /// `P.Extra` loads `Far.sw`; `P.Proofs` reaches only `Near.sw`. `Extra`
 /// sorts first, so a check of the whole project has `Far.sw` loaded while
 /// `Proofs`'s proofs are checked.
-fn reach_project(name: &str, proofs: &str) -> PathBuf {
+fn reach_project(name: &str, proofs: &str) -> TempFolder {
     temp_project(
         name,
         &[
