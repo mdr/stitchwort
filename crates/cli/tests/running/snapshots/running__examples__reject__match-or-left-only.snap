@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-STUCK] Error: can't decide `i < xs.length` here
+   ╭─[ reject/match-or-left-only.sw:6:13 ]
+   │
+ 6 │   | True => xs.getLt i
+   │             ─────┬────  
+   │                  ╰────── it involves values that aren't known here, and computing it doesn't settle it
+   │ 
+   │ Note: establish it first, with `if h: … then … else …` or `match h: … with`
+───╯
