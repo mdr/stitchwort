@@ -8657,6 +8657,46 @@ pub fn is_generated_name(g: &stitchwort_core::Ev, name: &str) -> bool {
     is_equation_name(name) || is_function_induct(g, name)
 }
 
+impl Elaborator {
+    /// Each definition the compiler made for another to the written one it
+    /// comes from in the end: `f` for `f.%match1`, `f.eq2`, `f.eq2.%match1`,
+    /// `f.induct`, `f.unfold` and `f.time`. A local definition inside `f` is
+    /// written, so it isn't here.
+    ///
+    /// No source can write a `%` name or a reserved one after a definition
+    /// ([`reserved_suffix`], D2176). Whatever else is made for a definition
+    /// is given its place, and a written one has a place of its own.
+    pub fn made_from(&self) -> HashMap<DefId, DefId> {
+        let defs = self.kernel.env.defs();
+        let by_path: HashMap<&str, DefId> = (defs.iter().enumerate())
+            .map(|(i, def)| (&**def.path(), DefId(i)))
+            .collect();
+        let maker = |id: DefId| -> Option<DefId> {
+            let def = &defs[id.0];
+            let path: &str = def.path();
+            if let Some((owner, _)) = path.split_once(".%") {
+                return by_path.get(owner).copied();
+            }
+            if let Some(owner) = reserved_suffix(path).and_then(|(f, _)| by_path.get(f)) {
+                return Some(*owner);
+            }
+            std::iter::successors(path.rsplit_once('.'), |(owner, _)| owner.rsplit_once('.'))
+                .filter_map(|(owner, _)| by_path.get(owner).copied())
+                .find(|owner| defs[owner.0].span() == def.span())
+        };
+        (0..defs.len())
+            .map(DefId)
+            .filter_map(|id| {
+                let mut from = maker(id)?;
+                while let Some(next) = maker(from) {
+                    from = next;
+                }
+                Some((id, from))
+            })
+            .collect()
+    }
+}
+
 // ------------------------------------------------------------ E-NO-EQUATION
 
 /// Whether `f` calls itself, directly or through its own helpers. Used to
