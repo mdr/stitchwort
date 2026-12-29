@@ -58,7 +58,8 @@
 //! reading them back with calls folded, also when `x` is a sum, so `x` is
 //! quoted once. Past [`MUL_LEFT_LIMIT`] a computed `k * x` is the copies
 //! past the limit as sums around `MulLeft limit x`, and a folded one is
-//! refused. `a - b`, `Nat.max a b` and
+//! refused, to be read turned round where nothing else is left
+//! (`multiples.rs`). `a - b`, `Nat.max a b` and
 //! `Nat.min a b` (stage 2) are atoms with an operation fact saying what
 //! they are (`FSub`/`FMax`/`FMin`, proved by `byComputing` since the environment
 //! holds the atom's own term), whose rows always hold and whose two cases
@@ -133,6 +134,7 @@ mod explain;
 mod known_tests;
 mod library;
 mod linear;
+mod multiples;
 mod one_field;
 mod prove;
 mod quote;
@@ -147,6 +149,7 @@ use self::explain::*;
 use self::known_tests::*;
 use self::library::*;
 use self::linear::*;
+use self::multiples::*;
 use self::one_field::*;
 pub(crate) use self::prove::*;
 pub(crate) use self::quote::*;
@@ -300,9 +303,12 @@ fn omega_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
                 prove,
             )
         };
-        knowing_tests(cx, *span, facts, &extra, known, |cx, extra| {
-            prove_with_chains(cx, &lib, expected, extra, *span)
-        })
+        let usual = |cx: &mut Ctx| {
+            knowing_tests(cx, *span, facts, &extra, known, |cx, extra| {
+                prove_with_chains(cx, &lib, expected, extra, *span)
+            })
+        };
+        turning_multiples(cx, &lib, *span, expected, &extra, usual)
     })
     .or_else(|e| {
         if crate::undo::fatal(&e) {

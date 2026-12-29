@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `xs.length * 1000001 = r`
+   ╭─[ reject/arithmetic-very-large-multiplier-false.sw:4:99 ]
+   │
+ 4 │ theorem wrong ∀ (xs: List Nat) (r: Nat) (is: 1000000 * xs.length = r): xs.length * 1000001 = r := arithmetic
+   │                                                                                                   ─────┬────  
+   │                                                                                                        ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+   │ 
+   │ Note 1: facts: `xs.length * 1000000 = r` (is)
+   │ 
+   │ Note 2: atoms: `xs.length`, `r`
+   │ 
+   │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): xs.length = 1, r = 1000000
+───╯
