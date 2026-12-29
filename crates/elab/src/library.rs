@@ -1682,12 +1682,13 @@ pub(crate) struct LibraryState {
     pub state: Vec<LoadState>,
     /// The files being loaded, outermost first.
     pub stack: Vec<usize>,
-    /// While a file is elaborated: how many definitions there were before
-    /// it, so those numbered lower aren't its own.
+    /// While a file or a project namespace is elaborated: how many
+    /// definitions there were before it (for a namespace, once its library
+    /// files had loaded), so those numbered lower aren't its own.
     pub elaborating_from: Option<usize>,
-    /// The definitions from before the file whose time functions (`failTime`
+    /// The definitions from before the unit whose time functions (`failTime`
     /// if `true`) it asked for by name, or for those of its own, made by then
-    /// or not (`Elaborator::times_asked`).
+    /// or not, in order and as often as it asked (`Elaborator::times_asked`).
     pub times_asked: Vec<(DefId, bool)>,
     /// The files loaded so far, in order.
     pub order: Vec<usize>,

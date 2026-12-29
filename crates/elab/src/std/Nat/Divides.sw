@@ -100,7 +100,7 @@ theorem Nat.modMulOfModZero ∀ (q z m: Nat) (h: z % m = 0): (q * z) % m = 0 := 
 
 --| A number from 1 up is divided by nothing bigger than itself.
 theorem Nat.dividesSmall ∀ (d n: Nat) (h1: 1 ≤ n) (h2: n < d): Nat.divides d n = False := match d with
-  | Succ d => Decidable.toBoolOfNot (Nat.decEq (n % Succ d) 0) (e =>
+  | Succ d => Decidable.holdsFalse (Nat.decEq (n % Succ d) 0) (e =>
     Bool.falseNotTrue (rewrite <- Nat.modSmall n (Succ d) h2, e at h1))
 
 theorem Nat.dividesLe ∀ (d n: Nat) (hn: 1 ≤ n) (h: Nat.divides d n = True): d ≤ n := match e: Nat.leq d n with

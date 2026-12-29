@@ -454,7 +454,7 @@ theorem repBlockCount ∀ (x n: Nat)
             (Nat.pow 10 (Succ j) - Nat.pow 10 j)
             (Nat.pow 10 j)
             (b h1 h2 =>
-              Decidable.toBoolOfNot (Nat.decEq (writeTimes (Succ j) b n) x) (e =>
+              Decidable.holdsFalse (Nat.decEq (writeTimes (Succ j) b n) x) (e =>
                 Bool.trueNotFalse
                   (Eq.trans
                     (Eq.flipped (rewrite e at repDigits j b h1 (arithmetic [Nat.powTenPredLe (Succ j)]) n arithmetic))

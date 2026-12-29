@@ -10,5 +10,5 @@ expression: output
    │ │                                                             
    │ ╰───────────────────────────────────────────────────────────── an arm is missing here
    │     
-   │     Note: here the argument has type `Fin (Succ (Succ n✝¹))`, so it can be 1
+   │     Note: here the argument has type `Fin (n✝¹ + 2)`, so it can be 1
 ───╯

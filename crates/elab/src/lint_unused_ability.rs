@@ -76,16 +76,22 @@ impl Elaborator {
                 continue;
             }
             let name = written_name(ability);
+            // A caller, or a proof about the function, may read an ability's
+            // type (what `Throw` throws) off this row.
+            let elsewhere = match ability {
+                Expr::App(..) => "; callers and proofs may need the row changed too",
+                _ => "",
+            };
             found.push(
                 Diagnostic::hint(
                     UNUSED_ABILITY,
                     format!("`{name}` is declared but never performed"),
                 )
                 .with_label(ability.span(), format!("nothing here performs `{name}`"))
-                .with_note(
+                .with_note(format!(
                     "the body calls no operation of this ability and no call it makes needs it; \
-                     the quick fix \"Drop the ability from the row\" removes it",
-                ),
+                     the quick fix \"Drop the ability from the row\" removes it{elsewhere}"
+                )),
             );
         }
         found

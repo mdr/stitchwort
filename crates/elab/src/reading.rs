@@ -1276,7 +1276,7 @@ fn applied(cx: &Ctx, f: DefId, args: Vec<Term>) -> Term {
 /// `arg`: for a reading `Iff.forward (r args) arg` or `Iff.backward (r
 /// args) arg`; for a decision `d: Decidable p`, `Decidable.sound d arg` and
 /// `Decidable.complete d arg` at `True`, `Decidable.refute d arg` and
-/// `Decidable.toBoolOfNot d arg` at `False`.
+/// `Decidable.holdsFalse d arg` at `False`.
 fn step_proof(cx: &Ctx, step: &Step, forward: bool, arg: Term) -> Result<Term> {
     let g = cx.g();
     let reg = g.env.registry();
@@ -1303,7 +1303,7 @@ fn step_proof(cx: &Ctx, step: &Step, forward: bool, arg: Term) -> Result<Term> {
                 (true, true) => crate::check::decidable_field(cx, 1)?,
                 (true, false) => crate::check::decidable_field(cx, 2)?,
                 (false, true) => crate::check::builtin_def(cx, Builtin::Refute)?,
-                (false, false) => crate::check::builtin_def(cx, Builtin::ToBoolOfNot)?,
+                (false, false) => crate::check::builtin_def(cx, Builtin::HoldsFalse)?,
             };
             applied(cx, f, vec![prop.clone(), decision.clone(), arg])
         }
@@ -1386,7 +1386,7 @@ pub(crate) fn candidates(cx: &Ctx, expected: &Value) -> Result<Option<Candidates
     }
     let plain = !polarity;
     if plain {
-        // `Decidable.toBoolOfNot (Bool.decTrue e) p : (Bool.decTrue
+        // `Decidable.holdsFalse (Bool.decTrue e) p : (Bool.decTrue
         // e).holds = False`, which is `e = False`.
         let reg = cx.g().env.registry();
         let (bool_data, true_ctor) = reg.ctor(Builtin::True).expect("in the core");

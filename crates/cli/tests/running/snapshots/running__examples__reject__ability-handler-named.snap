@@ -1,0 +1,44 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ABILITY] Error: this may perform `IO`, which isn't allowed here
+    ╭─[ reject/ability-handler-named.sw:11:3 ]
+    │
+ 11 │   IO.print "hi"
+    │   ──────┬──────  
+    │         ╰──────── `IO` isn't in the abilities of the enclosing function or handler
+    │ 
+    │ Note 1: add `IO` to the function's type (`-> {IO …} …`), or handle it
+    │ 
+    │ Note 2: to handle `IO`, give what performs it to a handler: `Std.IO.simulate input (() => …)`
+────╯
+[E-ABILITY] Error: this may perform `State`, which isn't allowed here
+    ╭─[ reject/ability-handler-named.sw:14:34 ]
+    │
+ 14 │ def current (n: Nat): Nat := n + State.get()
+    │                                  ─────┬─────  
+    │                                       ╰─────── `State` isn't in the abilities of the enclosing function or handler
+    │ 
+    │ Note 1: add `State` to the function's type (`-> {State …} …`), or handle it
+    │ 
+    │ Note 2: to handle `State`, give what performs it to a handler: `State.run init (() => …)`
+────╯
+[E-ABILITY] Error: this may perform `Ask`, which isn't allowed here
+    ╭─[ reject/ability-handler-named.sw:16:32 ]
+    │
+ 16 │ def asked (n: Nat): Nat := n + Ask.ask()
+    │                                ────┬────  
+    │                                    ╰────── `Ask` isn't in the abilities of the enclosing function or handler
+    │ 
+    │ Note: add `Ask` to the function's type (`-> {Ask …} …`), or handle it
+────╯
+[E-ABILITY] Error: this may perform `Clock`, which isn't allowed here
+    ╭─[ reject/ability-handler-named.sw:18:39 ]
+    │
+ 18 │ def pausing (length: Duration): () := Clock.pause length
+    │                                       ─────────┬────────  
+    │                                                ╰────────── `Clock` isn't in the abilities of the enclosing function or handler
+    │ 
+    │ Note: add `Clock` to the function's type (`-> {Clock …} …`), or handle it
+────╯

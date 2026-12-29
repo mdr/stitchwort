@@ -1773,7 +1773,7 @@ theorem addAfterAdd: (n => n + 1) ∘ (n => n + 2) = (n => n + 3) := Function.ex
 audited 1 theorem: 0 failed, 0 with warnings, 1 passed
 ```
 
-A project can narrow the allowed axioms in its `stitchwort.yaml` ([projects.md](../projects.md)). A warning about hypotheses means the counterexample search found no input that satisfies them, which is evidence and not proof, so read the statement. [syntax.md](../syntax.md#auditing-theorems-stitchwort-audit) has the rest.
+A project can narrow the allowed axioms in its `stitchwort.yaml` ([projects.md](../projects.md)). A warning about hypotheses means the counterexample search found no input that satisfies them, which is evidence and not proof, so read the statement. To answer the warning, add a witness: a theorem with no parameters whose proof is the warned theorem applied directly to values and proofs of its hypotheses. For `theorem rare (n: Nat) (h: n * n = 15241578750190521): n + 0 = n`, that is `theorem rareExample: 123456789 + 0 = 123456789 := rare 123456789 byComputing`. One that only uses the warned theorem inside a longer proof doesn't count. [syntax.md](../syntax.md#auditing-theorems-stitchwort-audit) has the rest.
 
 ## A worked example: Advent of Code 2025, day 1
 

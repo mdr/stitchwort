@@ -9,7 +9,9 @@ expression: output
    │                                             ─────────────┬────────────  
    │                                                          ╰────────────── `Fail` isn't in the abilities of the enclosing function or handler
    │ 
-   │ Note: add `Fail` to the function's type (`-> {Fail …} …`), or handle it
+   │ Note 1: add `Fail` to the function's type (`-> {Fail …} …`), or handle it
+   │ 
+   │ Note 2: to handle `Fail`, give what performs it to a handler: `Fail.toResult (() => …)`
 ───╯
 [E-ABILITY] Error: this may perform `Fail`, which isn't allowed here
     ╭─[ reject/map-effectful-callback-pure.sw:13:51 ]
@@ -18,5 +20,7 @@ expression: output
     │                                                   ─────────────┬────────────  
     │                                                                ╰────────────── `Fail` isn't in the abilities of the enclosing function or handler
     │ 
-    │ Note: add `Fail` to the function's type (`-> {Fail …} …`), or handle it
+    │ Note 1: add `Fail` to the function's type (`-> {Fail …} …`), or handle it
+    │ 
+    │ Note 2: to handle `Fail`, give what performs it to a handler: `Fail.toResult (() => …)`
 ────╯

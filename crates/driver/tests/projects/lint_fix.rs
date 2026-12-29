@@ -1453,6 +1453,50 @@ fn same_term_fixes_in_a_theorem_statement_are_applied() {
     })
 }
 
+const LEADING_ARROW: &str = "\
+namespace Leading
+
+import Std (Nat, Eq)
+
+theorem addZero ∀ (m: Nat): (n: Nat) -> m + n + 0 = m + n := n => byComputing
+
+theorem already: ∀ (n: Nat) => n + 0 = n := n => byComputing
+";
+
+/// SW-5228: written with a `∀`, a statement that starts with an arrow raises
+/// `L-THEOREM-BINDERS`, whose own fix the same run makes, in that theorem
+/// alone when only `forall-arrow` was asked for.
+#[test]
+fn an_arrow_that_starts_a_statement_becomes_a_binder_in_one_run() {
+    run(|| {
+        for (selection, theorem_already) in [
+            (
+                Selection::Named("forall-arrow"),
+                "theorem already: ∀ (n: Nat) => n + 0 = n",
+            ),
+            (Selection::Unasked, "theorem already ∀ (n: Nat): n + 0 = n"),
+        ] {
+            let mut live = project(&[("src/leading.sw", LEADING_ARROW)], CONFIG);
+            let report = lint_fix::fix(&mut live, selection, &|_| true).expect("fixed");
+            assert!(report.clean(), "{report:?}");
+            assert!(report.refused.is_empty(), "{report:?}");
+            let named = applied(&report);
+            assert!(
+                named.contains(&("forall-arrow", Some("addZero"))),
+                "{named:?}"
+            );
+            assert!(
+                named.contains(&("theorem-binders", Some("addZero"))),
+                "{named:?}"
+            );
+            let text = &report.after["src/leading.sw"];
+            assert!(!text.contains("->"), "{text}");
+            assert!(!text.contains("=> m + n + 0"), "{text}");
+            assert!(text.contains(theorem_already), "{text}");
+        }
+    })
+}
+
 const FOLLOW_ON: &str = "\
 namespace Follow
 

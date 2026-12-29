@@ -1003,18 +1003,20 @@ import { execFileSync as __execFileSync } from "node:child_process";
         leaveKeys();
         flush();
         const bytes = Buffer.from(op[SHAPE.printErrorText] + "\n", "utf8");
-        let offset = 0;
-        while (offset < bytes.length) {
-          try {
-            offset += __fs.writeSync(2, bytes, offset, bytes.length - offset);
-          } catch (e) {
-            if (e.code === "EAGAIN") {
-              pause();
-              continue;
+        writing(() => {
+          let offset = 0;
+          while (offset < bytes.length) {
+            try {
+              offset += __fs.writeSync(2, bytes, offset, bytes.length - offset);
+            } catch (e) {
+              if (e.code === "EAGAIN") {
+                pause();
+                continue;
+              }
+              break;
             }
-            break;
           }
-        }
+        });
         return { tag: SHAPE.unit };
       }
       case SHAPE.args: {

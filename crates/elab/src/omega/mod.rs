@@ -188,7 +188,7 @@ pub(crate) const LIBRARY: &[&str] = &[
     "Std.Bool.notOfTrue",
     "Std.Or.elim",
     "Std.Decidable.refute",
-    "Std.Decidable.toBoolOfNot",
+    "Std.Decidable.holdsFalse",
     "Std.Decidable.notNotOf",
     "Std.Nat.max",
     "Std.Nat.min",

@@ -464,8 +464,9 @@ pub fn fix_host<H: FixHost>(
     find: &dyn Fn(&H) -> Vec<Candidate>,
 ) -> Result<Report, FixError> {
     let mut report = Report::default();
+    let mut raised = BTreeSet::new();
     for class in CLASSES {
-        fix_class(host, selection, class, find, &mut report)?;
+        fix_class(host, selection, class, find, &mut raised, &mut report)?;
         if !report.clean() {
             break;
         }
@@ -599,11 +600,15 @@ fn locate(units: Option<&[Unit]>, text: &str, c: &Candidate) -> Located {
 /// declaration of its file.
 type Key = (String, &'static str, Option<String>);
 
+/// Applies the fixes of `class` that `selection` picks, and those of the
+/// findings `raised`: what a fix of an earlier class left behind, whose own
+/// fix is made in the same run whether or not it was asked for.
 fn fix_class<H: FixHost>(
     host: &mut H,
     selection: Selection,
     class: FixClass,
     find: &dyn Fn(&H) -> Vec<Candidate>,
+    raised: &mut BTreeSet<Key>,
     report: &mut Report,
 ) -> Result<(), FixError> {
     let mut refused: BTreeSet<Key> = BTreeSet::new();
@@ -631,7 +636,8 @@ fn fix_class<H: FixHost>(
         let mut by_file: BTreeMap<String, Vec<(Candidate, Located)>> = BTreeMap::new();
         let mut layouts: BTreeMap<String, Option<Vec<Unit>>> = BTreeMap::new();
         for c in find(host) {
-            if c.class != class || !selection.wants(c.lint, c.class, c.level) {
+            let wanted = selection.wants(c.lint, c.class, c.level);
+            if c.class != class || !(wanted || raised.iter().any(|(_, lint, _)| *lint == c.lint)) {
                 continue;
             }
             if host.excluded(&c.path) {
@@ -645,6 +651,9 @@ fn fix_class<H: FixHost>(
                 .or_insert_with(|| units(&text));
             let at = locate(layout.as_deref(), &text, &c);
             let key = (c.path.clone(), c.lint, at.declaration.clone());
+            if !wanted && !raised.contains(&key) {
+                continue;
+            }
             if let Some(why) = host.unjudged(class, &c.path) {
                 if skipped.insert((c.path.clone(), at.line, c.lint)) {
                     report.skipped.push(fixed(&c, &at, why, &report.history));
@@ -758,7 +767,8 @@ fn fix_class<H: FixHost>(
             edits.len()
         ));
         let started = std::time::Instant::now();
-        let (problems, attempt) = host.attempt(&edits, class)?;
+        let (mut problems, attempt) = host.attempt(&edits, class)?;
+        let raises = take_fixed_later(&mut problems, &tried, class);
         host.progress(&format!(
             "  {} ({:.1} s)",
             if problems.is_empty() {
@@ -783,6 +793,7 @@ fn fix_class<H: FixHost>(
                 limit = limit.saturating_mul(2);
             }
             host.keep(attempt);
+            raised.extend(raises);
             host.kept_files(&edits)?;
             report.header_unformatted.extend(header_unformatted);
             for (path, line, name) in unit_unformatted {
@@ -855,6 +866,35 @@ fn fix_class<H: FixHost>(
             }
         }
     }
+}
+
+/// Takes out of `problems` each finding, in a declaration that `tried` fixed,
+/// of a lint whose own fix a later class of the run makes and which keeps the
+/// statement: moving a `∀` before the colon, once `forall-arrow` has written
+/// it at the start of a theorem's statement.
+fn take_fixed_later(
+    problems: &mut Problems,
+    tried: &[(Candidate, Located)],
+    class: FixClass,
+) -> Vec<Key> {
+    let order = |class: FixClass| CLASSES.iter().position(|c| *c == class);
+    let mut later = Vec::new();
+    problems.diagnostics.retain(|d| {
+        let Some(lint) = stitchwort_elab::lint::by_code(d.code) else {
+            return true;
+        };
+        let fixed =
+            (tried.iter()).any(|(c, at)| c.path == d.path && at.declaration == d.declaration);
+        let taken = fixed
+            && d.declaration.is_some()
+            && lint.class == FixClass::SameStatement
+            && order(class) < order(lint.class);
+        if taken {
+            later.push((d.path.clone(), lint.name, d.declaration.clone()));
+        }
+        !taken
+    });
+    later
 }
 
 /// How many extra halving trials to spend on `blamed` of `tried` fixes

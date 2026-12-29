@@ -41,7 +41,7 @@ struct Shipped {
 
 fn shipped(n: u8) -> Shipped {
     let files = small_aoc();
-    let (entries, _) = make(&files, &day(n));
+    let entries = make(&files, &day(n));
     let options = Options::new(STACK);
     let bytes = common::cached_bundle(&options, STACK);
     let whole = Arc::new(LibraryBundle::decode(&bytes).expect("this build's bundle"));

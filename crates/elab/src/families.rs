@@ -561,23 +561,57 @@ fn warn_unreached(
             let held = w.labels.first().is_some_and(|l| blocked.contains(&l.span));
             !(held && w.message == CANT_HAPPEN)
         });
-        for (span, why, alternative, _) in here.impossible {
+        let needs = |span: Span| arms_needed(&here.impossible, span);
+        for (span, why, alternative, _) in &here.impossible {
+            let (span, alternative) = (*span, *alternative);
             let warned =
                 (warnings.iter()).any(|w| w.labels.first().is_some_and(|l| l.span == span));
             if !deleted.contains(&span) || blocked.contains(&span) || warned {
                 continue;
             }
-            warnings.push(
-                Diagnostic::warning("W-UNREACHABLE", CANT_HAPPEN)
-                    .with_label(span, why)
-                    .with_note(match alternative {
-                        true => "this alternative of the pattern can be deleted",
-                        false => "the arm can be deleted",
-                    }),
-            );
+            let what = match alternative {
+                true => "this alternative of the pattern can be deleted",
+                false => "the arm can be deleted",
+            };
+            let mut warning =
+                Diagnostic::warning("W-UNREACHABLE", CANT_HAPPEN).with_label(span, why.clone());
+            let needs = needs(span);
+            for later in &needs {
+                warning = warning.with_label(*later, "would take its case");
+            }
+            warnings.push(match needs.is_empty() {
+                true => warning.with_note(what),
+                false => warning.with_note(format!(
+                    "{what} together with what is marked after it, which would otherwise take its \
+                     case and may not check for it"
+                )),
+            });
         }
     }
     Ok(())
+}
+
+/// The arms that have to go with the one at `span` when it is deleted, in
+/// the order they are written: the later ones that would take a case it
+/// covers, and those that would then take theirs. Such an arm may be right
+/// only for the cases it has now (`| _, never => never.impossible`), so the
+/// one at `span` deleted alone can leave a `match` that doesn't check.
+fn arms_needed(impossible: &[(Span, String, bool, Vec<Span>)], span: Span) -> Vec<Span> {
+    let mut needed = vec![span];
+    let mut next = 0;
+    while let Some(&at) = needed.get(next) {
+        next += 1;
+        for (_, _, _, later) in impossible.iter().filter(|(s, ..)| *s == at) {
+            for l in later {
+                if !needed.contains(l) {
+                    needed.push(*l);
+                }
+            }
+        }
+    }
+    needed.remove(0);
+    needed.sort_by_key(|s| (s.start, s.end));
+    needed
 }
 
 /// The arms (or or-pattern alternatives) a hypothesis rules out that

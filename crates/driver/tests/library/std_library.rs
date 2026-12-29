@@ -2379,6 +2379,28 @@ fn the_handlers_for_a_main_are_found_by_their_types() {
     );
 }
 
+/// The handler that a message names for an ability performed where it isn't
+/// allowed, in a function other than `main` (SW-9018), found by its type.
+#[test]
+fn the_handlers_for_other_functions_are_found_by_their_types() {
+    let index = LibraryIndex::standard(STACK).unwrap();
+    let named: Vec<String> = (index.own_handlers().iter())
+        .map(|h| format!("{} {}", h.key, h.arguments.join(" ")))
+        .collect();
+    assert_eq!(
+        named,
+        [
+            "Std.Abort.toOption ",
+            "Std.Each.collectIn ",
+            "Std.Emit.toListIn ",
+            "Std.Fail.toResult ",
+            "Std.IO.simulate input",
+            "Std.State.run init",
+            "Std.Throw.toResult ",
+        ]
+    );
+}
+
 /// What the messages say `main` may have is what the runner takes.
 #[test]
 fn the_abilities_of_main_are_the_runners() {

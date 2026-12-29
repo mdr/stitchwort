@@ -18,5 +18,7 @@ expression: output
     │                               ────────────────┬────────────────  
     │                                               ╰────────────────── `Throw` isn't in the abilities of the enclosing function or handler
     │ 
-    │ Note: add `Throw` to the function's type (`-> {Throw Text} …`), or handle it
+    │ Note 1: add `Throw` to the function's type (`-> {Throw Text} …`), or handle it
+    │ 
+    │ Note 2: to handle `Throw`, give what performs it to a handler: `Throw.toResult (() => …)`
 ────╯

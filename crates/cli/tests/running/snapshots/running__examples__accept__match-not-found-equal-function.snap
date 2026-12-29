@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-MATCH-NOT-FOUND] Warning: this `match` didn't find its expression in the goal, so every arm has the goal unchanged
+    ╭─[ accept/match-not-found-equal-function.sw:22:82 ]
+    │
+ 22 │ theorem matched ∀ (xs: List (Option Nat)): firstBig xs = firstBig xs := match c: xs.find isLarge with
+    │                                                                                  ───────┬───────  
+    │                                                                                         ╰───────── looked for `xs.find isLarge`
+    │ 
+    │ Note 1: in the goal `firstBig xs = firstBig xs`
+    │ 
+    │ Note 2: only the expression's own term is found in what the goal computes to, not another equal to it: write the expression as the goal shows it (or `rewrite` the goal to the form you want, or bind it with a `let` before the `match`)
+────╯

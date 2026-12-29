@@ -65,6 +65,26 @@ What a statement can check and still not say:
 - The compiler applies congruence lemmas (`…Cong`) itself, so keep the shape
   of their parameters.
 
+### Where a fact lives
+
+A new predicate is one of four things (D3479;
+[the reasons](proposals/bool-and-prop.md#61-the-rule-a-std-author-follows)).
+Ask in this order:
+
+1. **Will a program branch on it, filter by it or store it?** A test: a
+   function to `Bool`, and the fact is the test (`a ≤ b`, `k ∈ set`,
+   `c.isDigit`). Don't define a proposition for it as well.
+2. **Does it follow the shape of some data?** A proposition by recursion on
+   that data (`List.All`, `List.Pairwise`), with a `Decidable` instance if
+   its parts can be decided.
+3. **Is it a derivation with choices**, several ways to reach one
+   conclusion? An inductive family.
+4. **Otherwise** a statement: `∀`, `∃`, `∧` and `=` over the above.
+
+A lemma about a test is an equation between `Bool`s where both sides are
+tests, never a `= True ↔` twin; one about a proposition is a `↔` where it
+holds both ways. Write a negative fact as `¬p`.
+
 ### A statement that spells out a match
 
 Put the `match` in a small helper definition, and state the theorem about the

@@ -3009,6 +3009,9 @@ impl<'g> Printer<'g> {
                 if let Some(n) = nat_literal(self.g, term) {
                     return (n.to_string(), Prec::Atom);
                 }
+                if let Some((x, k)) = past_unnamed(self.g, names, term) {
+                    return (format!("{x} + {k}"), Prec::Add);
+                }
                 if let Some(c) = char_literal(self.g, term) {
                     return (format!("'{}'", escape(&[c], '\'')), Prec::Atom);
                 }
@@ -6627,6 +6630,27 @@ fn nat_literal(g: &Ev, term: &Term) -> Option<BigUint> {
             _ => return None,
         }
     }
+}
+
+/// `Succ (Succ n✝)` as `n✝` and 2: two or more `Succ`s on a variable the
+/// source can't name, so the `Succ`s are the compiler's reading of a pattern
+/// (`_`, a number) and `n✝ + 2`, which computes to them, is easier to read.
+/// On a variable with a name they stay as the pattern that named it has them.
+fn past_unnamed(g: &Ev, names: &[Name], term: &Term) -> Option<(Name, usize)> {
+    let mut k = 0;
+    let mut term = term.strip_loc();
+    while let Term::Ctor(d, 1, args) = term
+        && is(g, Builtin::Nat, *d)
+        && let [n] = &args[..]
+    {
+        k += 1;
+        term = n.strip_loc();
+    }
+    let Term::Var(ix) = term else {
+        return None;
+    };
+    let name = &names[names.len().checked_sub(ix + 1)?];
+    (k >= 2 && name.contains('✝')).then(|| (name.clone(), k))
 }
 
 /// Whether `term` is a closed `Rat`, which the printer shows as a value

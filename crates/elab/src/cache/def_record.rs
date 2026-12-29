@@ -43,15 +43,18 @@
 //! file the record names (a library file such as the core, a file it
 //! included, or another file of its own namespace, whose text it keeps a
 //! hash of), written as a reference to that file. A position in a file the
-//! record can't name can't be written.
+//! record can't name can't be written. A time function of a definition from
+//! before the namespace, which the component may be the first to name, is
+//! outside it too (`Owners::enter_apart`): it is made before the record is
+//! looked at, and the record says which ones the component asked for.
 //!
 //! A record is written only for a component that checked (no error, no
 //! open goal, not relying on one), never for an error (D4022), and not
 //! where checking it did something a record can't put back: a library
 //! file loaded or a nested unit run part way through (a library
-//! definition's equations made on demand), a data type's `Ord` left
-//! waiting for its `DecEq` instance, a derive left waiting, or a failure
-//! noted for later.
+//! definition's equations made on demand, not a time function), a data
+//! type's `Ord` left waiting for its `DecEq` instance, a derive left
+//! waiting, or a failure noted for later.
 //!
 //! **At a hit**, before anything changes: the seal and the build (V3,
 //! V4); every declaration the record names is there, final, not a stand-in
@@ -79,7 +82,7 @@ use stitchwort_syntax::ast::Decl;
 
 /// Part of every definition record's key: a change to what a record holds
 /// or how it is written bumps it.
-const DEF_RECORD_FORMAT: u32 = 4;
+const DEF_RECORD_FORMAT: u32 = 5;
 
 /// The prefix of a definition record's unit, before its namespace.
 pub const UNIT_PREFIX: &str = "dr.";
@@ -113,6 +116,9 @@ pub(crate) struct DefPending {
     includes_from: usize,
     library_loaded: usize,
     segments: usize,
+    /// How many time functions the namespace had asked for
+    /// (`Elaborator::times_asked`): the rest are the component's.
+    times_from: usize,
     extensions_before: HashSet<String>,
     /// The sizes of the module's and session's tables that a successful
     /// component never writes and a record can't hold ([`Elaborator::guards`]).
@@ -292,10 +298,19 @@ impl Elaborator {
         if !self.session.journal.is_open() {
             return None;
         }
+        let key = (self.unit.module.shadow_hit.as_ref()).map(|list| filed_under(&own, list));
+        let found = (key.as_ref()).and_then(|key| store.read(&unit, key));
+        // Before the component begins: they are no part of it.
+        if let (Some(key), Some(bytes)) = (&key, &found)
+            && let Ok((entry, _)) = split(bytes)
+            && let Ok((_, deps, _)) = open(entry, key, store.salt(&unit))
+        {
+            self.make_time_dependencies(&deps);
+        }
         self.scope.begin_component_uses();
         let mut pending = DefPending {
             unit,
-            key: (self.unit.module.shadow_hit.as_ref()).map(|list| filed_under(&own, list)),
+            key,
             own,
             before: self.snapshot(),
             origin,
@@ -306,6 +321,7 @@ impl Elaborator {
             includes_from: self.unit.include_trace.borrow().len(),
             library_loaded: self.loaded_library_files().len(),
             segments: self.session.journal.segments(),
+            times_from: self.times_asked_len(),
             extensions_before: (self.own_extensions(false).into_iter())
                 .map(|(k, _)| k.clone())
                 .collect(),
@@ -313,7 +329,6 @@ impl Elaborator {
             replayed: false,
             found: None,
         };
-        let found = (pending.key.as_ref()).and_then(|key| store.read(&pending.unit, key));
         if found.is_none() {
             let why = match pending.key {
                 Some(_) => "no record under its key",
@@ -444,16 +459,44 @@ impl Elaborator {
         if self.loaded_library_files().len() != pending.library_loaded {
             return Err("a library file loaded part way through".to_string());
         }
-        if self.session.journal.segments() != pending.segments {
+        // Its parts of the logs: those of the time functions made apart
+        // while it was checked aren't its own (`Owners::enter_apart`). Each
+        // begins where its segment does, the first (`None`) where the
+        // component did.
+        let owners = &self.session.owners;
+        let unit = owners.current();
+        let nested: Vec<_> = self
+            .session
+            .journal
+            .segments_from(pending.segments)
+            .collect();
+        if (nested.iter()).any(|&(u, _)| u != unit && !owners.is_apart(u)) {
             return Err("a nested unit ran part way through".to_string());
         }
+        let begins: Vec<_> = std::iter::once((unit, None))
+            .chain(nested.into_iter().map(|(u, at)| (u, Some(at))))
+            .collect();
+        let parts: Vec<_> = (begins.iter().enumerate())
+            .filter(|(_, (u, _))| *u == unit)
+            .map(|(i, &(_, at))| (at, begins.get(i + 1).and_then(|&(_, end)| end)))
+            .collect();
         let writes = WriteSet {
-            scope: self
-                .scope
-                .writes(|pick| vec![(pick(&pending.scope_logs), None)]),
-            tables: self
-                .tables
-                .writes(|pick| vec![(pick(&pending.table_logs), None)]),
+            scope: self.scope.writes(|pick| {
+                (parts.iter())
+                    .map(|(at, end)| {
+                        let at = at.map_or(&pending.scope_logs, |at| at.scope());
+                        (pick(at), end.map(|end| pick(end.scope())))
+                    })
+                    .collect()
+            }),
+            tables: self.tables.writes(|pick| {
+                (parts.iter())
+                    .map(|(at, end)| {
+                        let at = at.map_or(&pending.table_logs, |at| at.tables());
+                        (pick(at), end.map(|end| pick(end.tables())))
+                    })
+                    .collect()
+            }),
         };
         // The names, as `namespace_parts` sorts a namespace's: those that
         // were there (its items' own, entered before anything was checked)
@@ -514,14 +557,18 @@ impl Elaborator {
             ..PreOut::default()
         };
         let files = &self.unit.module.files;
+        let own = OwnDefs {
+            base: pending.before.defs,
+            apart: self.made_apart(pending.before.defs),
+        };
         let unit = UnitOut {
             file_names: self.namespace_file_names(),
             own_files: files.iter().filter_map(|f| f.id).collect(),
             library: false,
             interface: false,
             core: false,
-            apart: Rc::default(),
-            times: Vec::new(),
+            apart: own.apart.clone(),
+            times: self.times_asked(pending.times_from),
             digest: false,
             record: Some(RecordOut {
                 origin: pending.origin,
@@ -544,7 +591,7 @@ impl Elaborator {
         // Which member declared each definition.
         let g = &self.ev();
         let mut def_items = Vec::new();
-        for id in (pending.before.defs..g.env.def_count()).map(DefId) {
+        for id in own.ids(g) {
             if let Some(item) = self.unit.module.def_items.get(&id) {
                 let Some(m) = pending.items.iter().position(|i| i == item) else {
                     return Err(format!(
@@ -552,7 +599,7 @@ impl Elaborator {
                         g.def(id).path()
                     ));
                 };
-                def_items.push((id.0 - pending.before.defs, m));
+                def_items.push((own.before(id), m));
             }
         }
         w.usize(def_items.len());
@@ -782,6 +829,7 @@ impl Elaborator {
         let base = pending.before.defs;
         self.admit_replayed(&d.defs, &d.datas, &d.bound, &d.rest.tables, false, hit)?;
         self.replay_tables(d.rest, &[]);
+        self.note_times_asked(&d.times);
         for (k, m) in extras.def_items {
             self.unit.module.note_def(DefId(base + k), pending.items[m]);
         }

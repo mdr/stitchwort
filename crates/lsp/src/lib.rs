@@ -170,11 +170,6 @@ pub struct Options {
     /// (unit, key, entry), put in a project's cache when it is first loaded, or
     /// at the next tick if it is loaded already.
     pub restored: Arc<Mutex<RestoredEntries>>,
-    /// Whether the projects loaded from now on check with
-    /// `Elaborator::set_time_functions_apart`: for the host that makes the
-    /// namespace entries a page ships (`web/bundle-aoc-cache.mjs`), whose
-    /// readers check the project in another order and can't rewrite them.
-    pub time_functions_apart: Arc<AtomicBool>,
     /// For tests: every namespace entry a project's in-memory check cache
     /// (the one used with `library`) is asked for, and whether it had it.
     #[doc(hidden)]
@@ -706,7 +701,6 @@ impl Options {
             exhausted: Arc::default(),
             entry_sink: None,
             restored: Arc::default(),
-            time_functions_apart: Arc::default(),
             namespace_log: None,
             settings: Arc::default(),
             refresh_tokens: false,
@@ -4247,26 +4241,14 @@ pub fn library_bundle_from(
     let made = session.elab.check_cache_stats();
     drop(session);
     let bundle = Arc::new(recorder.finish(left_out));
-    // The page loads a program's library files before the rest, so no
-    // entry may hold a time function another file could make first: none
-    // is written holding one, which this confirms.
-    let left_out = bundle.left_out.clone();
-    let (bundle, rewritten) = stitchwort_driver::check_cache::with_time_functions_apart(
-        bundle,
-        session_for(options),
-        made.uncacheable,
-        |session| session.elab.load_libraries_except(&left_out).is_ok(),
-    )?;
     let mut again = session_for(options);
-    again.elab.set_time_functions_apart(true);
     again
         .elab
         .set_check_cache(Rc::new(BundleStore(bundle.clone())));
     let loaded = again.elab.load_libraries_except(&bundle.left_out);
     let replayed = again.elab.check_cache_stats();
     let summary = format!(
-        "{} library files' entries, {rewritten} rewritten to depend on time functions; \
-         {} not cacheable; left out: {:?}",
+        "{} library files' entries; {} not cacheable; left out: {:?}",
         bundle.len(),
         made.uncacheable,
         bundle.left_out,
@@ -6401,9 +6383,6 @@ impl Checker {
                 &self.options,
             );
             session.elab.set_check_cache(store);
-            (session.elab).set_time_functions_apart(
-                self.options.time_functions_apart.load(Ordering::Relaxed),
-            );
             skip = bundle.left_out.clone();
             partial = !bundle.is_whole();
         }

@@ -2984,7 +2984,7 @@ impl Elaborator {
                 "%e",
             ));
             // The test's two readings (§5.4), from its two proofs; the
-            // negative one by `Decidable.refute` and `toBoolOfNot` on the
+            // negative one by `Decidable.refute` and `holdsFalse` on the
             // decision the instance is made of.
             let as_reading = |name: &ast::Name, ty: Expr, body: Expr| {
                 let mut sig = signature(name, ty, false);
@@ -3033,7 +3033,7 @@ impl Elaborator {
                 var("Std.Decidable.refute"),
                 vec![decision.clone(), var("%e")],
             );
-            let to_bool = apps(var("Std.Decidable.toBoolOfNot"), vec![decision, var("%n")]);
+            let to_bool = apps(var("Std.Decidable.holdsFalse"), vec![decision, var("%n")]);
             readings.push(as_reading(
                 &n(&format!("{prefix}sameReadsFalse")),
                 pair(iff(

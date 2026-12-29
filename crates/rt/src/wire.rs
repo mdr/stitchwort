@@ -208,7 +208,6 @@ tags!(
         TextNative::TextGetOr,
         TextNative::TextGetLt,
         TextNative::TextSlice,
-        TextNative::TextConcat,
         TextNative::TextJoinWith
     ]
 );

@@ -46,7 +46,6 @@ pub enum TextNative {
     TextGetOr,
     TextGetLt,
     TextSlice,
-    TextConcat,
     TextJoinWith,
 }
 
@@ -56,10 +55,7 @@ impl TextNative {
     pub fn joins(self) -> bool {
         matches!(
             self,
-            TextNative::TextAppend
-                | TextNative::TextJoin
-                | TextNative::TextJoinWith
-                | TextNative::TextConcat
+            TextNative::TextAppend | TextNative::TextJoin | TextNative::TextJoinWith
         )
     }
 
@@ -193,11 +189,6 @@ const TEXT_NATIVES: &[(Builtin, TextNative, &str)] = &[
         Builtin::TextSlice,
         TextNative::TextSlice,
         "aa8bda6b263615bf8eea69d3d7bc3b964e382e4185c004316db169438fa87540",
-    ),
-    (
-        Builtin::TextConcat,
-        TextNative::TextConcat,
-        "38ce6872fbb00b2cb83f74dd333fb01bee7204b6845b8374232ea79b063b0c50",
     ),
     (
         Builtin::TextJoinWith,

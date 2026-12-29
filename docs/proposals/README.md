@@ -129,7 +129,7 @@ status line now says the wrong thing; the details are in
 | [ring-algebra.md](ring-algebra.md) | `algebra` and finite sums over any commutative ring (`Mod n` first): a std `CommutativeRing` interface with one soundness proof, against lifting `Mod n` goals to `Int` | proposed: one D question (§8) | SW-5982; SW-5980, SW-5981, SW-5983 |
 | [simp.md](simp.md) | Automatic case splitting, and where `simp` fits | built, stage 1 as `cases`: `crates/elab/src/cases.rs` | SW-592 |
 | [decide.md](decide.md) | `decide`: check every case of a finite statement | built: `crates/elab/src/derive_finite.rs` (SW-807) | SW-800, SW-807 |
-| [bool-and-prop.md](bool-and-prop.md) | Whether a decidable fact lives in `Bool` or `Prop`: tests first, `Decidable` as a `Bool` with proofs, no `propext` | proposed: D3479-D3482 open | SW-2692 |
+| [bool-and-prop.md](bool-and-prop.md) | Whether a decidable fact lives in `Bool` or `Prop`: tests first, `Decidable` as a `Bool` with proofs, no `propext` | D3479 decided (tests first, §6.1; the rule is in the [proving guide](../proving-guide.md#where-a-fact-lives)); D3480 and D3482 built, as decidable-record.md and bool-as-proposition.md | SW-2692, SW-2705 |
 | [counterexample-search.md](counterexample-search.md) | Search for a counterexample when a proof fails | built, stages 1-2: `crates/elab/src/counterexample/`; stages 3-4 not built | SW-330, SW-436 |
 | [proof-reification.md](proof-reification.md) | `match reify`: proofs that look inside a computation | built, R1-R2: `crates/elab/src/reify.rs` | SW-419, SW-420; open SW-660 |
 | [tailrec.md](tailrec.md) | A checked `@[tailrec]` attribute | built: `crates/elab/src/tailrec.rs` | SW-1213, SW-1222 |

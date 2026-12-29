@@ -138,7 +138,9 @@ def Http.Client.waiting (to: Http.Origin) (limit: Http.RateLimit) (most: Nat := 
         resume (Http.Client.sendWaiting limit longest deadline call most)
 
 --| A `POST` is never sent again after an answer that isn't a 4xx, whatever
---| the rule.
+--| the rule. After a 4xx the rule decides. Where no answer came at all this
+--| says nothing, since [`Http.Call.mayRepeat`] is about an answer;
+--| [`Http.Client.waiting`] sends nothing again then.
 theorem Http.Call.postOnce ∀ (call: Http.Call) (response: Http.Response)
     (post: call.request.method = Post)
     (other: response.status.code < 400 ∨ 500 ≤ response.status.code):

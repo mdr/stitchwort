@@ -2587,10 +2587,12 @@ fn propagated_row(
 /// `W-LAMBDA-SHADOW` (docs/proposals/lambda-syntax.md §7.2): a lambda with two
 /// or more parameters whose first is a plain name that, in the scope around
 /// the lambda, is a function: `map x => …` where `map (x => …)` was probably
-/// meant. Returns the lambda's first two parameters then, and records the
-/// warning (once per lambda). Called for the lambda as written, not for the
-/// rest of its parameters that checking peels off one at a time.
-pub(super) fn lambda_shadow(
+/// meant. Returns the lambda's first two parameters then. Called for the
+/// lambda as written, not for the rest of its parameters that checking
+/// peels off one at a time. An error in the lambda gets the advice as a
+/// note ([`shadow_note`]); one that checks gets the warning, unless
+/// [`shadow_is_meant`].
+pub(super) fn shadowing_lambda(
     cx: &mut Ctx,
     names: &[AstName],
     span: Span,
@@ -2607,25 +2609,57 @@ pub(super) fn lambda_shadow(
     if !names_a_function(cx, &first.text)? {
         return Ok(None);
     }
+    Ok(Some((first.clone(), second.clone())))
+}
+
+/// Whether the lambda with the first parameter `first` and the body `body`,
+/// checked against `expected`, a function type from `dom`, can only mean a
+/// parameter by that name, though a function has it too:
+/// - the body uses it and it isn't a function (`next acc => next + acc`).
+///   Were the call `next (acc => …)` meant, the body wouldn't use it, or
+///   would call it, as `map x => map x` does;
+/// - it has the name the type gives it (`next acc => …` for `∀ (next: Nat)
+///   (acc: Nat) => …`).
+///
+/// Asked once the body is checked, when the parameter's type is known if it
+/// ever is. One still unknown isn't taken for a function.
+pub(super) fn shadow_is_meant(
+    cx: &Ctx,
+    first: &AstName,
+    body: &Expr,
+    dom: &Value,
+    expected: &Value,
+) -> Result<bool> {
+    let g = cx.g();
+    if matches!(&force(&g, expected.clone())?, Value::Pi(x, ..) if **x == *first.text) {
+        return Ok(true);
+    }
+    Ok(crate::lint::mentions_variable(body, &first.text)
+        && !matches!(force(&g, dom.clone())?, Value::Pi(..)))
+}
+
+/// Records `W-LAMBDA-SHADOW`, once per lambda, for one whose first two
+/// parameters are `first` and `second`, as seen from around it.
+pub(super) fn warn_lambda_shadow(cx: &Ctx, (first, second): &(AstName, AstName)) {
+    let hidden = hidden_function_name(cx, &first.text);
     let mut seen = cx.e.attempt.lambda_warnings.borrow_mut();
-    if !seen
+    if seen
         .iter()
         .any(|w| w.labels.first().is_some_and(|l| l.span == first.span))
     {
-        seen.push(
-            Diagnostic::warning(
-                "W-LAMBDA-SHADOW",
-                format!(
-                    "this lambda's first parameter `{}` hides the function `{}`",
-                    first.text,
-                    hidden_function_name(cx, &first.text)
-                ),
-            )
-            .with_label(first.span, format!("`{}` is a parameter here", first.text))
-            .with_note(shadow_advice(first, second)),
-        );
+        return;
     }
-    Ok(Some((first.clone(), second.clone())))
+    seen.push(
+        Diagnostic::warning(
+            "W-LAMBDA-SHADOW",
+            format!(
+                "this lambda's first parameter `{}` hides the function `{hidden}`",
+                first.text
+            ),
+        )
+        .with_label(first.span, format!("`{}` is a parameter here", first.text))
+        .with_note(shadow_advice(first, second)),
+    );
 }
 
 /// The function `name` names, in full where it's declared outside the

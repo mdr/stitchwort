@@ -550,7 +550,7 @@ impl Elaborator {
             // Checked without the cache: what it now holds has no digest.
             self.forget_namespace_digest(ns);
         }
-        let run = |e: &mut Self| match (&cached, namespace, closure) {
+        let check = |e: &mut Self| match (&cached, namespace, closure) {
             (Some(cache_key), Some(ns), Some(closure)) => {
                 e.elaborate_namespace_cached(ns, files, closure, cache_key)
             }
@@ -568,6 +568,13 @@ impl Elaborator {
                 e.elaborate_namespace_untimed(namespace, files, closure),
                 false,
             ),
+        };
+        let run = |e: &mut Self| {
+            let found = check(e);
+            if closure.is_some() {
+                e.times_asked_end();
+            }
+            found
         };
         if !crate::timings::enabled() {
             return run(self).0;
@@ -765,6 +772,9 @@ impl Elaborator {
     #[inline(never)]
     fn module_order(&mut self, namespace: Option<&str>, planned: &mut Planned) -> usize {
         self.capture_after_needs();
+        if self.unit.module.closure.is_some() {
+            self.times_asked_begin();
+        }
         // After the loads: each library file loaded sets its own.
         self.unit.omega_for_auto = self.arithmetic_reached(&planned.needs);
         // Readings order the library too, so a library use of a test is
@@ -4733,6 +4743,7 @@ impl Elaborator {
                     let d = self.explain_lifted(d);
                     let d = self.explain_not_read_back(items[i].decl, d);
                     let d = self.explain_main_ability(items[i].decl, items[i].equations, d);
+                    let d = self.name_handler(items[i].decl, d);
                     (
                         items[i].position,
                         self.name_misplaced_core_item(&items[i], d),
@@ -6166,7 +6177,7 @@ pub(crate) static WALK_MARKER: std::sync::LazyLock<ast::Name> =
 /// (`equations.rs`, `BranchLib`); so does a conjunction of them (decided by
 /// `Decidable.and`).
 pub(crate) struct GuardLemmas {
-    pub(crate) to_bool_of_not: ast::Name,
+    pub(crate) holds_false: ast::Name,
     pub(crate) refute: ast::Name,
     pub(crate) dec_true: ast::Name,
     pub(crate) not_not_of: ast::Name,
@@ -6176,7 +6187,7 @@ pub(crate) struct GuardLemmas {
 impl GuardLemmas {
     pub(crate) fn names(&self) -> [&ast::Name; 5] {
         [
-            &self.to_bool_of_not,
+            &self.holds_false,
             &self.refute,
             &self.dec_true,
             &self.not_not_of,
@@ -6187,7 +6198,7 @@ impl GuardLemmas {
 
 pub(crate) static GUARD_LEMMAS: std::sync::LazyLock<GuardLemmas> =
     std::sync::LazyLock::new(|| GuardLemmas {
-        to_bool_of_not: guard_lemma("Std.Decidable.toBoolOfNot"),
+        holds_false: guard_lemma("Std.Decidable.holdsFalse"),
         refute: guard_lemma("Std.Decidable.refute"),
         dec_true: guard_lemma("Std.Bool.decTrue"),
         not_not_of: guard_lemma("Std.Decidable.notNotOf"),

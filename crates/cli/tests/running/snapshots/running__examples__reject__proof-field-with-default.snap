@@ -1,0 +1,29 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/proof-field-with-default.sw:14:38 ]
+    │
+ 14 │ def crate: Crate := { size = 8, ok = nonsense, small = byDecision }
+    │                                      ────┬───  
+    │                                          ╰───── expected `8 = 8`, but this has type `Nat`
+    │ 
+    │ Note: `ok` has a default value, so it may be left out
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/proof-field-with-default.sw:16:50 ]
+    │
+ 16 │ def withoutDefault: Crate := { size = 8, small = nonsense }
+    │                                                  ────┬───  
+    │                                                      ╰───── expected `8 < 10`, but this has type `Nat`
+    │ 
+    │ Note: `True = True` as written
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/proof-field-with-default.sw:18:29 ]
+    │
+ 18 │ def data: Crate := { size = "8" }
+    │                             ─┬─  
+    │                              ╰─── expected `Nat`, but this has type `Text`
+────╯

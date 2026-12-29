@@ -1869,7 +1869,6 @@ pub(crate) fn text_native_js(op: TextNative) -> &'static str {
         TextNative::TextSplit => "(t) => (s) => listOf(t.split(encodeChar(s)))",
         TextNative::TextJoin => join_texts!("(ts) => (s) =>", "encodeChar(s)"),
         TextNative::TextJoinWith => join_texts!("(ts) => (s) =>", "s"),
-        TextNative::TextConcat => join_texts!("(ts) =>", r#""""#),
         // Decimal, without leading zeros.
         TextNative::NatToText => "(n) => n.toString()",
         // One or more ASCII digits and nothing else; leading zeros are fine.

@@ -95,6 +95,12 @@ pub const REFERENCE_STEPS: u64 = 1_000_000;
 /// evaluator may take.
 const CONFIRM_STEPS: u64 = 50_000_000;
 
+/// Evaluation steps that one search for a bad result ([`Sought::BadResult`])
+/// may spend on running the computation, over all its inputs: it runs on the
+/// reference evaluator, where this is under a second. Counted in steps, the
+/// search is the same on every run.
+const RESULT_STEPS: u64 = 5_000_000;
+
 /// After this many inputs in a row ran out of steps, or this many in all,
 /// the search stops.
 const OUT_OF_STEPS_IN_A_ROW: usize = 20;
@@ -243,6 +249,12 @@ pub struct SearchLog {
     pub hypotheses: Vec<String>,
     pub rejected_by: Vec<usize>,
     pub out_of_steps: usize,
+    /// In a search about every result of a computation
+    /// ([`Elaborator::search_counterexample`]): how many inputs it gave a
+    /// result for, and for how many it can't be said whether the results are
+    /// good, as that depends on what an operation answers.
+    pub results: usize,
+    pub unanswered: usize,
     /// The largest total size enumerated, and the size random inputs grew
     /// to.
     pub enumerated_size: usize,
@@ -422,11 +434,18 @@ struct Checker {
     sides: Option<(Term, Term)>,
     /// What each of the statement's binders stands for, in order.
     slots: Vec<Slot>,
-    /// If the search is for an input that a computation gives a result for
-    /// ([`Elaborator::search_for_result`]), and not for one that the
-    /// statement is false at: that computation. The term above then says
-    /// only whether the hypotheses hold.
+    /// If the search runs the computation that the statement is about: that
+    /// computation. The term above then says only whether the hypotheses
+    /// hold.
     result_of: Option<Computation>,
+    /// With `result_of`: what the statement says of each result, if the
+    /// search is for a result that it's false of, and not for any result
+    /// ([`Elaborator::search_for_result`]).
+    claim: Option<Claim>,
+    /// With `claim`: the steps spent on running the computation so far, and
+    /// how many times it gave a result.
+    spent: Cell<u64>,
+    results: Cell<usize>,
 }
 
 /// The computation that a statement `Effect.Always P comp` is about. Its
@@ -435,9 +454,54 @@ struct Computation {
     comp: Term,
     /// `res: op → Type`, the type of the response to each operation.
     res: Term,
+    /// The type of `comp`'s results.
+    result: Term,
+    /// `P`.
+    property: Term,
+}
+
+/// What a search that runs a [`Computation`] looks for.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Sought {
+    /// Any result.
+    Result,
+    /// A result that `P` is false of.
+    BadResult,
+}
+
+/// `P` of `Effect.Always P comp`, made runnable.
+struct Claim {
+    /// A closed function of the checker's binders and a result: 0 if `P`
+    /// holds of the result, 1 if it's false.
+    fails: Term,
+    binders: Vec<Binder>,
+    /// `comp` as shown.
+    computation: String,
+}
+
+/// How running a computation ended.
+enum End {
+    /// With a result, in which `responses` variables may be free: each
+    /// stands for any response of its type to an operation performed.
+    Result { value: Value, responses: Vec<Value> },
+    /// With an operation that has no response (`Fail`'s), whatever the
+    /// responses before it.
+    NoResult,
+    /// It depends on a response.
+    Unknown,
 }
 
 impl Checker {
+    /// Whether the search is for any result of a computation.
+    fn seeks_a_result(&self) -> bool {
+        self.result_of.is_some() && self.claim.is_none()
+    }
+
+    /// Whether running the computation has taken all the steps it may.
+    fn spent_all(&self) -> bool {
+        self.spent.get() > RESULT_STEPS
+    }
+
     /// Whether some parameter is taken from a hypothesis that could be
     /// checked instead.
     fn takes_by_choice(&self) -> bool {
@@ -620,12 +684,23 @@ impl Elaborator {
     /// or not, within `budget` (`check --counterexamples` runs it on every
     /// theorem, D1159): what the search did, and the note if it found a
     /// counterexample. Leaves the metavariables cleared.
+    ///
+    /// Nothing decides `Effect.Always P comp`, "every result of `comp`
+    /// satisfies `P`", as it stands. For such a statement the search runs
+    /// `comp`, and an input that it gives a result for that `P` is false of
+    /// is a counterexample.
     pub fn search_counterexample(
         &mut self,
         def: DefId,
         budget: Budget,
     ) -> (SearchLog, Option<String>) {
-        self.search_about(def, budget, None)
+        let (log, note) = self.search_about(def, budget, None);
+        if log.out_of_scope.is_some()
+            && let Some((_, computation)) = self.always_about(def)
+        {
+            return self.search_about(def, budget, Some((computation, Sought::BadResult)));
+        }
+        (log, note)
     }
 
     /// For a theorem `def` that states `Effect.Always P comp`, "every result
@@ -639,13 +714,19 @@ impl Elaborator {
     /// `_ => Void`: that says that `comp` never gives a result.
     pub fn search_for_result(&mut self, def: DefId, budget: Budget) -> Option<(String, SearchLog)> {
         let (shown, computation) = self.always_about(def)?;
-        let (log, _) = self.search_about(def, budget, Some(computation));
+        let g = &self.ev();
+        if let Term::Lam(_, _, claim, _) = computation.property.strip_loc()
+            && let Term::Data(d, _) = claim.strip_loc()
+            && g.env.registry().is_data(Builtin::Void, *d)
+        {
+            return None;
+        }
+        let (log, _) = self.search_about(def, budget, Some((computation, Sought::Result)));
         Some((shown, log))
     }
 
     /// The computation that theorem `def`'s statement is about, if as written
-    /// it is `Effect.Always P comp` under its binders, and `P` isn't
-    /// `_ => Void`; and `comp` as shown.
+    /// it is `Effect.Always P comp` under its binders; and `comp` as shown.
     fn always_about(&self, def: DefId) -> Option<(String, Computation)> {
         let g = &self.ev();
         let mut names: Vec<Name> = Vec::new();
@@ -657,16 +738,10 @@ impl Elaborator {
         let (Term::Def(head), args) = written.spine() else {
             return None;
         };
-        let [_, res, _, property, comp] = args[..] else {
+        let [_, res, result, property, comp] = args[..] else {
             return None;
         };
         if always(g) != Some(*head) {
-            return None;
-        }
-        if let Term::Lam(_, _, claim, _) = property.strip_loc()
-            && let Term::Data(d, _) = claim.strip_loc()
-            && g.env.registry().is_data(Builtin::Void, *d)
-        {
             return None;
         }
         let reduced = comp.beta_normal(g).unwrap_or_else(|_| comp.clone());
@@ -674,17 +749,20 @@ impl Elaborator {
         let computation = Computation {
             comp: comp.clone(),
             res: res.clone(),
+            result: result.clone(),
+            property: property.clone(),
         };
         Some((shown, computation))
     }
 
-    /// The search of [`Elaborator::search_counterexample`], or with
-    /// `result_of` that of [`Elaborator::search_for_result`].
+    /// The search of [`Elaborator::search_counterexample`] for an input that
+    /// the statement of `def` is false at, or with `about` for one that the
+    /// computation gives the result sought for.
     fn search_about(
         &mut self,
         def: DefId,
         budget: Budget,
-        result_of: Option<Computation>,
+        about: Option<(Computation, Sought)>,
     ) -> (SearchLog, Option<String>) {
         let started = clock::now();
         let theorem = self.kernel.def(def).name().to_string();
@@ -694,7 +772,7 @@ impl Elaborator {
         };
         let saved = self.kernel.machine.budget.start(limits);
         let datas = (self.kernel.env.def_count(), self.kernel.env.data_count());
-        let built = self.build_checker(def, result_of);
+        let built = self.build_checker(def, about);
         let ran_out = self.kernel.machine.budget.exhausted();
         self.clear_metas();
         self.kernel.machine.budget.restore(saved);
@@ -756,6 +834,85 @@ impl Elaborator {
         (log, note)
     }
 
+    /// For hypothesis `index` of theorem `def`, as the search counts them:
+    /// the list, as shown, that it says something of, if that is computed
+    /// from a list the theorem takes and is of the same type, as in
+    /// `Map.get (naps.filter lasting |> .groupBy .guard) guard = Some group`.
+    /// The theorem could then be stated for any list in its place.
+    pub fn list_made_from_a_parameter(&self, def: DefId, index: usize) -> Option<String> {
+        let g = &self.ev();
+        let _op = g.machine.budget.operation(Limits {
+            work: self.options.limits.work.min(STATEMENT_STEPS),
+            ..self.options.limits
+        });
+        let is_list = |ty: &Value| -> bool {
+            matches!(ty, Value::Data(d, _) if g.env.registry().is_data(Builtin::List, *d))
+        };
+        let statement = g.def(def).ty_value();
+        let erased = stitchwort_core::check::telescope(g, statement, g.def(def).span()).ok()?;
+        let mut names: Vec<Name> = Vec::new();
+        let mut env: Vec<Value> = Vec::new();
+        // The parameters that are lists: their levels and types.
+        let mut lists: Vec<(usize, Value)> = Vec::new();
+        let mut hypotheses = 0;
+        let mut written = g.def(def).ty().strip_loc();
+        while let Term::Pi(x, _, dom, cod, _) = written {
+            let level = env.len();
+            let (_, _, erased) = erased.params.get(level)?;
+            let ty = force(g, eval(g, &env, dom).ok()?).ok()?;
+            if *erased && !stitchwort_core::check::is_type_former(g, level, &ty).ok()? {
+                if hypotheses == index {
+                    let list = dom.subterms().find_map(|(term, depth)| match term {
+                        Term::App(_, list, Icit::Explicit) if depth == 0 => {
+                            let (Term::Def(_), args) = list.spine() else {
+                                return None;
+                            };
+                            let taken = |(at, _): &&(usize, Value)| {
+                                args.iter().any(|a| a.mentions(level - 1 - at))
+                            };
+                            let of = self.type_of_call(list, &env)?;
+                            (lists.iter().filter(taken))
+                                .any(|(_, ty)| {
+                                    is_list(&of)
+                                        && stitchwort_core::value::conv(g, level, ty, &of)
+                                            == Ok(true)
+                                })
+                                .then_some(list)
+                        }
+                        _ => None,
+                    })?;
+                    let reduced = list.beta_normal(g).ok()?;
+                    let shown =
+                        stitchwort_core::pretty::term_for_message_in(g, self, &names, &reduced);
+                    return Some(shown);
+                }
+                hypotheses += 1;
+            } else if is_list(&ty) {
+                lists.push((level, ty));
+            }
+            names.push(x.clone());
+            env.push(Value::var_unmarked(level));
+            written = cod.strip_loc();
+        }
+        None
+    }
+
+    /// The type of `call`, a definition applied to arguments, in `env`.
+    fn type_of_call(&self, call: &Term, env: &[Value]) -> Option<Value> {
+        let g = &self.ev();
+        let (Term::Def(head), args) = call.spine() else {
+            return None;
+        };
+        let mut ty = g.def(*head).ty_value().clone();
+        for arg in args {
+            let Value::Pi(_, _, _, cod, _) = force(g, ty).ok()? else {
+                return None;
+            };
+            ty = cod.apply(g, eval(g, env, arg).ok()?).ok()?;
+        }
+        force(g, ty).ok()
+    }
+
     /// Whether the theorem `def`'s statement is in scope for the search:
     /// `Err` says why not. For measuring (the proposal's §12); leaves the
     /// metavariables cleared.
@@ -778,8 +935,12 @@ impl Elaborator {
     }
 
     /// The checker of theorem `def`'s statement, or why there's none; with
-    /// `result_of`, of its hypotheses alone ([`Checker::result_of`]).
-    fn build_checker(&self, def: DefId, result_of: Option<Computation>) -> Result<Checker, String> {
+    /// `about`, of its hypotheses alone ([`Checker::result_of`]).
+    fn build_checker(
+        &self,
+        def: DefId,
+        about: Option<(Computation, Sought)>,
+    ) -> Result<Checker, String> {
         let g = &self.ev();
         let span = g.def(def).span();
         let mut cx = Ctx::new(self, span);
@@ -795,6 +956,8 @@ impl Elaborator {
         let mut steps = Vec::new();
         let mut params = Vec::new();
         let mut slots = Vec::new();
+        // The value of each of the statement's binders in the context.
+        let mut values: Vec<Value> = Vec::new();
         // What the context binds, and each hypothesis so far.
         let mut binders: Vec<Binder> = Vec::new();
         let mut hypotheses_so_far: Vec<Term> = Vec::new();
@@ -823,7 +986,7 @@ impl Elaborator {
         let mut position = 0;
         while let Value::Pi(x, icit, dom, cod, _) = ty.clone() {
             // Past the binders written is what `Effect.Always` computes to.
-            if result_of.is_some() && position == written_binders.len() {
+            if about.is_some() && position == written_binders.len() {
                 break;
             }
             let dom = force(g, (*dom).clone()).map_err(|e| e.to_string())?;
@@ -839,6 +1002,7 @@ impl Elaborator {
                 }
                 type_params.push(x.clone());
                 slots.push(Slot::Fixed(Term::Data(nat, Vec::new())));
+                values.push(nat_ty.clone());
                 cod.apply(g, nat_ty.clone())
             } else if is_erased {
                 // A hypothesis: decided, and assumed from here on.
@@ -876,17 +1040,20 @@ impl Elaborator {
                         return Err(format!("nothing decides `{}`: {why}", cx.show(&dom)));
                     }
                 };
-                shown_hypotheses.push(if erased.len() == written_binders.len() {
-                    shown_written(position - 1, &written_binders[position - 1].1)
-                } else {
-                    cx.show(&dom)
-                });
+                shown_hypotheses.push(
+                    if about.is_some() || erased.len() == written_binders.len() {
+                        shown_written(position - 1, &written_binders[position - 1].1)
+                    } else {
+                        cx.show(&dom)
+                    },
+                );
                 hypotheses_so_far.push(prop);
                 binders.push(Binder::Proof);
                 steps.push(step);
                 slots.push(Slot::Proof);
                 let level = cx.level();
                 cx.bind(&x, dom);
+                values.push(cx.env[level].clone());
                 cod.apply(g, cx.env[level].clone())
             } else if icit == Icit::Auto
                 && crate::interfaces::interface_goal(self, &dom)
@@ -899,6 +1066,7 @@ impl Elaborator {
                 let found = self.zonk(&meta, cx.level()).map_err(failed)?;
                 let value = cx.eval(&found).map_err(failed)?;
                 slots.push(Slot::Fixed(found));
+                values.push(value.clone());
                 cod.apply(g, value)
             } else {
                 // A data parameter: an input. Its type mustn't depend on the
@@ -919,11 +1087,12 @@ impl Elaborator {
                 });
                 let level = cx.level();
                 cx.bind(&x, dom);
+                values.push(cx.env[level].clone());
                 cod.apply(g, cx.env[level].clone())
             };
             ty = force(g, next.map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
         }
-        let conclusion = match &result_of {
+        let conclusion = match &about {
             None => statement_part(&cx, &ty)?,
             Some(_) => {
                 let zero = Rc::new(Term::Nat(Rc::new(BigUint::from(0u32))));
@@ -931,7 +1100,7 @@ impl Elaborator {
                 Term::Eq(Some(nat), Rc::clone(&zero), zero)
             }
         };
-        let shown_conclusion = if erased.len() == written_binders.len() {
+        let shown_conclusion = if about.is_some() || erased.len() == written_binders.len() {
             shown_written(written_binders.len(), &written_conclusion)
         } else {
             cx.show(&ty)
@@ -948,11 +1117,45 @@ impl Elaborator {
             .and_then(|d| d.term(&cx))
             .map_err(|e| format!("nothing decides the conclusion: {}", e.message))?;
         let hypotheses = shown_hypotheses.len();
-        let subject = result_of.as_ref().map_or(&conclusion, |c| &c.comp);
-        let constants = self.constants(hypotheses_so_far.iter().chain([subject]));
+        let subjects = match &about {
+            None => vec![&conclusion],
+            Some((c, Sought::Result)) => vec![&c.comp],
+            Some((c, Sought::BadResult)) => vec![&c.comp, &c.property],
+        };
+        let constants = self.constants(hypotheses_so_far.iter().chain(subjects));
         let term = assemble(&cx, steps, conclusion, decided, hypotheses).map_err(failed)?;
+        let claim = match &about {
+            Some((computation, Sought::BadResult)) => {
+                let result = eval(g, &values, &computation.result).map_err(|e| e.to_string())?;
+                let property =
+                    eval(g, &values, &computation.property).map_err(|e| e.to_string())?;
+                let level = cx.level();
+                cx.bind("result", result);
+                let prop = apply(g, property, cx.env[level].clone()).map_err(|e| e.to_string())?;
+                let prop = statement_part(&cx, &prop)?;
+                let decision = crate::bind::decide(&mut cx, &prop)
+                    .and_then(|d| d.term(&cx))
+                    .map_err(|e| {
+                        format!("nothing decides what it says of a result: {}", e.message)
+                    })?;
+                let number = |n: u32| under(1, &Term::Nat(Rc::new(BigUint::from(n))));
+                let nat = Term::Data(nat, Vec::new());
+                let decided =
+                    by_deciding(&cx, prop, nat, decision, number(0), number(1)).map_err(failed)?;
+                Some(under(cx.level(), &decided))
+            }
+            _ => None,
+        };
         drop(cx);
         let term = self.finish(&term, 0).map_err(failed)?;
+        let claim = match (claim, &about) {
+            (Some(fails), Some((computation, _))) => Some(Claim {
+                fails: self.finish(&fails, 0).map_err(failed)?,
+                binders,
+                computation: shown_written(written_binders.len(), &computation.comp),
+            }),
+            _ => None,
+        };
         let taken = given(&derived);
         let generated = (0..params.len()).filter(|p| !taken.contains(p)).collect();
         Ok(Checker {
@@ -968,7 +1171,10 @@ impl Elaborator {
             shown_conclusion,
             sides,
             slots,
-            result_of,
+            result_of: about.map(|(computation, _)| computation),
+            claim,
+            spent: Cell::new(0),
+            results: Cell::new(0),
         })
     }
 
@@ -1045,7 +1251,7 @@ impl Elaborator {
             Runner::Reference
         });
         let mut found = first.found.map(|i| {
-            let i = if checker.derived.is_empty() || checker.result_of.is_some() {
+            let i = if checker.derived.is_empty() || checker.seeks_a_result() {
                 i
             } else {
                 let size = |input: &[Term]| inputs.size_tuple(&plans, input).total;
@@ -1130,14 +1336,15 @@ impl Elaborator {
         }
         // Nothing discarded: the hypotheses held for every input tried, so
         // for as large ones as were made (SW-903), if they were all run.
-        if log.discarded == 0 && !log.timed_out {
+        if log.discarded == 0 && !log.timed_out && !checker.spent_all() {
             log.held_size = log.enumerated_size.max(log.random_size);
             log.held_shape = log.tried_shape;
         }
+        log.results = checker.results.get();
         let (mut input, mut fast, phase) = found?;
         log.found_by = Some(phase);
         // That there is such an input is all that is asked.
-        if checker.result_of.is_some() {
+        if checker.seeks_a_result() {
             log.found = Some(Vec::new());
             return None;
         }
@@ -1224,7 +1431,7 @@ impl Elaborator {
     ) -> Option<Batch> {
         let g = &self.ev();
         let falsified = checker.hypotheses as u64 + 1;
-        let out_of_steps_limit = if checker.takes_by_choice() || checker.result_of.is_some() {
+        let out_of_steps_limit = if checker.takes_by_choice() || checker.seeks_a_result() {
             // One is enough to make the inputs the other way, and to leave
             // it open whether there is a result.
             1
@@ -1250,6 +1457,7 @@ impl Elaborator {
                         }
                     }
                     None => log.out_of_steps += 1,
+                    Some(code) if code > falsified => log.unanswered += 1,
                     Some(_) => {
                         log.held_size = log.held_size.max(size.total);
                         log.held_shape = log.held_shape.max(size.shape);
@@ -1260,9 +1468,12 @@ impl Elaborator {
                 found = Some(i);
                 return false;
             }
-            in_a_row = if result.is_none() { in_a_row + 1 } else { 0 };
+            let unknown = result.is_none_or(|code| code > falsified);
+            in_a_row = if unknown { in_a_row + 1 } else { 0 };
             if counted
-                && (in_a_row >= OUT_OF_STEPS_IN_A_ROW || log.out_of_steps >= out_of_steps_limit)
+                && (in_a_row >= OUT_OF_STEPS_IN_A_ROW
+                    || log.out_of_steps + log.unanswered >= out_of_steps_limit
+                    || checker.spent_all())
             {
                 stopped = true;
                 return false;
@@ -1491,8 +1702,10 @@ impl Elaborator {
 
     /// `checker` applied to `input` on the reference evaluator, within
     /// `steps`: its result, `None` if it didn't finish, `Err` if the check
-    /// was cancelled. In a search for a result, one stands for a false
-    /// conclusion, so that it ends the search.
+    /// was cancelled. Where the search runs a computation, a result of the
+    /// kind sought stands for a false conclusion, so that it ends the
+    /// search; and in a search for a bad result the number after that says
+    /// that the end depends on a response.
     fn run_reference(
         &self,
         checker: &Checker,
@@ -1501,30 +1714,50 @@ impl Elaborator {
     ) -> Result<Option<u64>, ()> {
         let code = self.run_checker(checker, input, steps)?;
         let held = checker.hypotheses as u64;
-        match &checker.result_of {
-            Some(computation) if code == Some(held) => {
-                match self.gives_result(checker, computation, input, steps) {
-                    Ok(Some(true)) => Ok(Some(held + 1)),
-                    Ok(Some(false)) => Ok(Some(held)),
-                    Err(ResourceError::Cancelled) => Err(()),
-                    Ok(None) | Err(_) => Ok(None),
+        let Some(computation) = checker.result_of.as_ref().filter(|_| code == Some(held)) else {
+            return Ok(code);
+        };
+        let budget = &self.kernel.machine.budget;
+        let before = budget.total_work();
+        let run = || {
+            let end = self.run_computation(checker, computation, input, steps, true)?;
+            Ok(match (end, &checker.claim) {
+                (End::NoResult, _) => Some(held),
+                (End::Result { .. }, None) => Some(held + 1),
+                (End::Unknown, None) => None,
+                (End::Unknown, Some(_)) => Some(held + 2),
+                (End::Result { value, responses }, Some(claim)) => {
+                    checker.results.set(checker.results.get() + 1);
+                    match self.fails(claim, input, value, steps)? {
+                        Some(false) => Some(held),
+                        // A statement about every response of a type with no
+                        // values is true.
+                        Some(true) if self.all_have_values(&responses, steps) => Some(held + 1),
+                        _ => Some(held + 2),
+                    }
                 }
-            }
-            _ => Ok(code),
+            })
+        };
+        let result = run();
+        let spent = budget.total_work().saturating_sub(before);
+        checker.spent.set(checker.spent.get().saturating_add(spent));
+        match result {
+            Ok(code) => Ok(code),
+            Err(ResourceError::Cancelled) => Err(()),
+            Err(_) => Ok(None),
         }
     }
 
-    /// Whether `computation` gives a result at `input`, run within `steps`:
-    /// `false` when it performs an operation that has no response (`Fail`'s),
-    /// whatever the responses before it. `None` if that depends on a
-    /// response.
-    fn gives_result(
+    /// Runs `computation` at `input` within `steps`, with proofs erased, as
+    /// a program runs, if `erasing`.
+    fn run_computation(
         &self,
         checker: &Checker,
         computation: &Computation,
         input: &[Term],
         steps: u64,
-    ) -> Result<Option<bool>, ResourceError> {
+        erasing: bool,
+    ) -> Result<End, ResourceError> {
         let g = &self.ev();
         let done = g.env.registry().ctor(Builtin::Done).map(|(_, c)| c);
         let env = self.binders_at(checker, input);
@@ -1534,36 +1767,97 @@ impl Elaborator {
         });
         let responses = eval(g, &env, &computation.res)?;
         let counted = g.machine.budget.count_number_words(true);
+        // Types aren't computed so: they would be erased.
+        let as_run = |f: &dyn Fn() -> Result<Value, ResourceError>| {
+            let _erasing = erasing.then(|| g.machine.erasure.running());
+            f()
+        };
         let run = || {
-            // The computation runs as a program does, for definitions by
-            // well-founded recursion. Types don't: they would be erased.
-            let mut comp = {
-                let _erasing = g.machine.erasure.running();
-                force(g, eval(g, &env, &computation.comp)?)?
-            };
-            // The responses so far, each a variable.
-            for level in 0.. {
+            let mut comp = as_run(&|| force(g, eval(g, &env, &computation.comp)?))?;
+            // The types of the responses so far, each response a variable.
+            let mut given: Vec<Value> = Vec::new();
+            loop {
                 let Value::Ctor(_, c, parts) = comp else {
-                    return Ok(None);
+                    return Ok(End::Unknown);
                 };
                 if Some(c) == done {
-                    return Ok(Some(true));
+                    return Ok(match &parts[..] {
+                        [value] => End::Result {
+                            value: value.clone(),
+                            responses: given,
+                        },
+                        _ => End::Unknown,
+                    });
                 }
                 let [operation, rest] = &parts[..] else {
-                    return Ok(None);
+                    return Ok(End::Unknown);
                 };
                 let response = force(g, apply(g, responses.clone(), operation.clone())?)?;
                 if matches!(&response, Value::Data(d, _) if g.data(*d).ctors().is_empty()) {
-                    return Ok(Some(false));
+                    return Ok(End::NoResult);
                 }
-                let _erasing = g.machine.erasure.running();
-                comp = force(g, apply(g, rest.clone(), Value::var_unmarked(level))?)?;
+                let level = given.len();
+                given.push(response);
+                comp = as_run(&|| force(g, apply(g, rest.clone(), Value::var_unmarked(level))?))?;
             }
-            Ok(None)
+        };
+        let end = run();
+        g.machine.budget.count_number_words(counted);
+        end
+    }
+
+    /// Whether `claim` is false of the result `value` at `input`, run as
+    /// the checker is; `None` if that depends on a response in `value`.
+    fn fails(
+        &self,
+        claim: &Claim,
+        input: &[Term],
+        value: Value,
+        steps: u64,
+    ) -> Result<Option<bool>, ResourceError> {
+        let g = &self.ev();
+        let _op = g.machine.budget.operation(Limits {
+            work: steps,
+            ..self.options.limits
+        });
+        let _erasing = g.machine.erasure.running();
+        let counted = g.machine.budget.count_number_words(true);
+        let run = || {
+            let mut fails = eval(g, &[], &claim.fails)?;
+            for binder in &claim.binders {
+                let argument = match binder {
+                    Binder::Data(p) => eval(g, &[], &input[*p])?,
+                    Binder::Proof => stitchwort_core::erase::erased(),
+                };
+                fails = apply(g, fails, argument)?;
+            }
+            force(g, apply(g, fails, value)?)
         };
         let result = run();
         g.machine.budget.count_number_words(counted);
-        result
+        Ok(match result? {
+            Value::Nat(k) => Some(*k != BigUint::from(0u32)),
+            Value::Ctor(_, 0, _) => Some(false),
+            _ => None,
+        })
+    }
+
+    /// Whether each of `types`, those of the responses to the operations a
+    /// computation performed, surely has a value: one that is made here. A
+    /// type that depends on an earlier response is taken to have none.
+    fn all_have_values(&self, types: &[Value], steps: u64) -> bool {
+        let g = &self.ev();
+        let _op = g.machine.budget.operation(Limits {
+            work: steps,
+            ..self.options.limits
+        });
+        let mut inputs = Inputs::new(g, MAX_INPUTS);
+        types.iter().enumerate().all(|(level, ty)| {
+            let closed =
+                quote_internal(g, level, ty).is_ok_and(|ty| !(0..level).any(|ix| ty.mentions(ix)));
+            closed
+                && (inputs.plan(ty)).is_some_and(|plan| !inputs.enumerate(&[plan], 1).0.is_empty())
+        })
     }
 
     /// The values of the statement's binders at `input`: the inputs, and
@@ -1683,6 +1977,35 @@ impl Elaborator {
         }
     }
 
+    /// The result of `computation` at `input`, printed and cut. `None` if
+    /// what an operation answers is part of it.
+    fn shown_result(
+        &self,
+        checker: &Checker,
+        computation: &Computation,
+        input: &[Term],
+    ) -> Option<String> {
+        let g = &self.ev();
+        // In full first, as a side of an equation is.
+        [false, true].into_iter().find_map(|erasing| {
+            let end = self.run_computation(checker, computation, input, CONFIRM_STEPS, erasing);
+            let Ok(End::Result { value, responses }) = end else {
+                return None;
+            };
+            let _op = g.machine.budget.operation(Limits {
+                size: shown::SHOWN_NODES,
+                work: CONFIRM_STEPS,
+                ..self.options.limits
+            });
+            let _erasing = erasing.then(|| g.machine.erasure.running());
+            let level = responses.len();
+            let term = quote_internal(g, level, &value).ok()?;
+            let own = !(0..level).any(|ix| term.mentions(ix));
+            (own && (erasing || is_data(&term)))
+                .then(|| shown::cut(&stitchwort_core::pretty::term_in(g, self, &[], &term)))
+        })
+    }
+
     /// The note for a confirmed counterexample (§9.1), and whether it shows
     /// a side that is a list of texts one to a line.
     fn counterexample_text(
@@ -1717,6 +2040,19 @@ impl Elaborator {
             "\n`{}` is false",
             shown::cut(&checker.shown_conclusion)
         ));
+        // With bindings, what follows are values at that instance, not
+        // expressions in the bound variables.
+        let at = if bindings.is_empty() {
+            ""
+        } else {
+            " at those values"
+        };
+        if let (Some(claim), Some(computation)) = (&checker.claim, &checker.result_of)
+            && let Some(result) = self.shown_result(checker, computation, input)
+        {
+            let computation = shown::cut(&claim.computation);
+            text.push_str(&format!("{at}: `{computation}` gives {result}"));
+        }
         if let Some((left, right)) = &checker.sides {
             // The sides' values at the counterexample, each in its own
             // operation with a small limit on what's shown.
@@ -1763,13 +2099,6 @@ impl Elaborator {
                 }
             };
             let (left, right) = (listed(left, &left_term), listed(right, &right_term));
-            // With bindings, the sides are values at that instance, not
-            // expressions in the bound variables.
-            let at = if bindings.is_empty() {
-                ""
-            } else {
-                " at those values"
-            };
             text.push_str(&format!("{at}:\n  left:  {left}\n  right: {right}"));
             if let (Some(l), Some(r)) = (&left_term, &right_term)
                 && let Some(difference) = shown::first_difference_in(g, Some(self), l, r)
@@ -2170,6 +2499,25 @@ fn is_data(term: &Term) -> bool {
     })
 }
 
+/// `yes` or `no`, of type `result`, by what `decision` says of `prop`: each
+/// a function of the proof that it gives.
+fn by_deciding(
+    cx: &Ctx,
+    prop: Term,
+    result: Term,
+    decision: Term,
+    yes: Term,
+    no: Term,
+) -> crate::check::Result<Term> {
+    let elim = Term::Def(builtin_def(cx, Builtin::ElimDec)?);
+    let head = Term::app_icit(
+        Term::app_icit(elim, prop, Icit::Implicit),
+        result,
+        Icit::Implicit,
+    );
+    Ok(Term::app(Term::app(Term::app(head, decision), yes), no))
+}
+
 /// The checker's term from its steps: the conclusion's decision innermost,
 /// each hypothesis's around what follows it, each data parameter a lambda.
 fn assemble(
@@ -2179,7 +2527,6 @@ fn assemble(
     decided: Term,
     hypotheses: usize,
 ) -> crate::check::Result<Term> {
-    let elim = builtin_def(cx, Builtin::ElimDec)?;
     let nat = builtin_data(cx, Builtin::Nat)?;
     let number = |n: usize| Term::Nat(Rc::new(BigUint::from(n)));
     let constant = |n: usize, after: usize| -> Term {
@@ -2193,24 +2540,17 @@ fn assemble(
             )
         })
     };
-    let decide = |prop: Term, result: Term, decision: Term, yes: Term, no: Term| {
-        let head = Term::app_icit(
-            Term::app_icit(Term::Def(elim), prop, Icit::Implicit),
-            result,
-            Icit::Implicit,
-        );
-        Term::app(Term::app(Term::app(head, decision), yes), no)
-    };
     let lam =
         |name: Name, body: Term| Term::Lam(name, Icit::Explicit, Rc::new(body), ProofMark::Unknown);
     let nat_ty = Term::Data(nat, Vec::new());
-    let mut body = decide(
+    let mut body = by_deciding(
+        cx,
         conclusion,
         nat_ty.clone(),
         decided,
         lam("_".into(), number(hypotheses)),
         lam("_".into(), number(hypotheses + 1)),
-    );
+    )?;
     // The types of the inputs after the current step, innermost first.
     let mut later: Vec<(Name, Term)> = Vec::new();
     for step in steps.into_iter().rev() {
@@ -2235,13 +2575,14 @@ fn assemble(
                         ProofMark::Unknown,
                     )
                 });
-                body = decide(
+                body = by_deciding(
+                    cx,
                     prop,
                     result,
                     decision,
                     lam("h".into(), body),
                     constant(index, later.len()),
-                );
+                )?;
             }
             // It holds for the inputs the checker is run on, which were
             // made so; its proof is only ever a proof, which running
