@@ -39067,14 +39067,14 @@
     {
       "id": 5654,
       "title": "Comprehension hover shows List.map for a NonEmptyList source, without the toList it is read through",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "editor-playground",
       "body": "Found by SW-5653: crates/driver/src/comprehension_hover.rs works from text alone; for a NonEmptyList generator source it shows a call that isn't the real term.",
       "created": "2026-12-03",
-      "updated": "2026-12-03",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -75029,7 +75029,7 @@
     {
       "id": 7819,
       "title": "Three patterns on an abstract type outside its home say \"isn't a constructor\" instead of E-ABSTRACT: a type renamed by an import, Tally { yes, .. }, and Counts.Voter n",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -75038,7 +75038,7 @@
       ],
       "body": "docs/reviews/SW-7714-messages.md, finding 6. Also there: a nested && test prints as if if if ... in E-AUTO-FALSE's headline; and a list on the line after `let items := [..]` may be read as an argument (not checked on main).",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -78736,7 +78736,7 @@
     {
       "id": 8040,
       "title": "A bare Secret in a library file is refused as ambiguous (Std.Secret or Secret.Secret), but only when the library's doc examples load it",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -78746,7 +78746,7 @@
       "epic": "elaborator-kernel",
       "body": "Found by SW-8000, worked round in Postgres/Scram.sw by writing Std.Secret. Needs the Postgres doc examples plus another example file; Exchange.sw's bare Secret is fine. Recipe: extract the std doc examples into a project with sources: [std], check with STITCHWORT_JOBS=2.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -79667,7 +79667,7 @@
     {
       "id": 8094,
       "title": "rename --json shows generated names (%json%…) in declaration and uses",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -79677,7 +79677,7 @@
       "epic": "diagnostics",
       "body": "Found by SW-7881.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -86628,7 +86628,7 @@
     {
       "id": 8489,
       "title": "Three noisy notes on a failed cases that split a program's value (rename and match reify, a library match, two alike matches)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -86638,7 +86638,7 @@
       "epic": "diagnostics",
       "body": "From SW-8396: sql-only-reads-writes got better in its case line and longer.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -98393,7 +98393,7 @@
     {
       "id": 9126,
       "title": "Reasons for a missing f.induct say 'stage 2a' to the user, and stitchwort doc doesn't show the reason for definitions that call each other",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -98409,7 +98409,7 @@
     {
       "id": 9127,
       "title": "(box => n |> box.scaled 3) (make 2) is refused as E-TYPE-MISMATCH ('nothing says what type this has'), where the literal form gives E-DEFAULT-POSITIONAL",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
