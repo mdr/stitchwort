@@ -3896,7 +3896,12 @@ impl Elaborator {
     fn means_nothing_anywhere(&self, name: &ast::Name, d: &Diagnostic) -> bool {
         d.kind == stitchwort_syntax::Kind::UnknownName
             && d.unknown_name_data() == Some(name.text.as_str())
-            && self.unit.module.unbound.contains(&name.span)
+            && self.is_unknown(name)
+    }
+
+    /// Whether nothing binds or declares `name`, as it is written there.
+    pub(crate) fn is_unknown(&self, name: &ast::Name) -> bool {
+        self.unit.module.unbound.contains(&name.span)
             && matches!(self.resolve(&name.text), Resolved::Missing)
             && !crate::RESERVED.contains(&name.text.as_str())
             && !self.scope.followers.contains_key(name.text.as_str())

@@ -342,6 +342,46 @@ def renamed (c: Bool) (n: Nat) (xs: List Nat) (o: Option Nat): {State Nat, Emit 
     );
 }
 
+/// A wrong `let` above twenty right lines with a `match` each: the lines are
+/// looked at once after it failed. The look at whether each of their arms could
+/// be left out isn't part of that: with it, a wrong `let a` took 34 M steps and
+/// the right program 2.7 M (SW-8949). Now it takes 0.9 M, and 1.1 M with a
+/// pattern.
+#[test]
+fn the_lines_below_a_wrong_let_are_looked_at_once() {
+    let lines: String = (0..20)
+        .map(|i| {
+            format!(
+                "  let v{i} := match xs.map (x => x + {i}) with\n    | [] => n + {i}\n    \
+                 | [y, ..rest] => if y < {i} then rest.length else y\n"
+            )
+        })
+        .collect();
+    let sum: Vec<String> = (0..20).map(|i| format!("v{i}")).collect();
+    let steps = stitchwort_driver::driver::par_map(STACK, &[()], |()| {
+        let mut session = session();
+        load(&mut session, "import Std (List, Nat)\n");
+        let mark = session.mark();
+        ["a", "(a, b)"].map(|names| {
+            let text = format!(
+                "import Std (List, Nat)\n\ndef big (n: Nat) (xs: List Nat): Nat :=\n  \
+                 let {names} := n.nope\n{lines}  {}\n",
+                sum.join(" + ")
+            );
+            let (steps, errors) = load(&mut session, &text);
+            assert_eq!(
+                errors,
+                ["E-UNKNOWN-FIELD: `Nat` has no field or function `nope`"]
+            );
+            session.rewind(&mark);
+            steps
+        })
+    })
+    .remove(0);
+    println!("steps to fail: {steps:?}");
+    assert!(steps.iter().all(|&took| took < 3_000_000), "{steps:?}");
+}
+
 /// Right programs that check only the second way (SW-8761), whose first way
 /// fails after both kinds of question that aren't noted as looks: whether the
 /// goal mentions the `()` of a thunk, and what form a type has.

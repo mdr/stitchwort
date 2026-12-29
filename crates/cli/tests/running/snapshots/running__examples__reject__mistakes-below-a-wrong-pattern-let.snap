@@ -1,0 +1,112 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/mistakes-below-a-wrong-pattern-let.sw:10:19 ]
+    │
+ 10 │   let (a, b) := n.nope
+    │                   ──┬─  
+    │                     ╰─── looked in `Nat`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mistakes-below-a-wrong-pattern-let.sw:11:18 ]
+    │
+ 11 │   let sum := n + "a"
+    │              ┬   ─┬─  
+    │              ╰──────── this arithmetic is on `Nat` because of this
+    │                   │   
+    │                   ╰─── expected `Nat`, but this has type `Text`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mistakes-below-a-wrong-pattern-let.sw:16:41 ]
+    │
+ 16 │   let (m, (few, other)) := (n, (xs.take "a", xs))
+    │                                         ─┬─  
+    │                                          ╰─── expected `Nat`, but this has type `Text`
+────╯
+[E-UNKNOWN-FIELD] Error: `List` has no field or function `nope`
+    ╭─[ reject/mistakes-below-a-wrong-pattern-let.sw:17:21 ]
+    │
+ 17 │   let size := other.nope
+    │                     ──┬─  
+    │                       ╰─── looked in `List`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mistakes-below-a-wrong-pattern-let.sw:18:7 ]
+    │
+ 18 │   m + "b" + few.length
+    │       ─┬─  
+    │        ╰─── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note: this arithmetic is on `Nat` because `Nat` is expected here
+────╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/mistakes-below-a-wrong-pattern-let.sw:21:32 ]
+    │
+ 21 │   let (a, b) := (Ask.ask (), n.nope)
+    │                                ──┬─  
+    │                                  ╰─── looked in `Nat`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mistakes-below-a-wrong-pattern-let.sw:22:25 ]
+    │
+ 22 │   let c := Ask.ask () + "c"
+    │            ─────┬────   ─┬─  
+    │                 ╰──────────── this arithmetic is on `Nat` because of this
+    │                          │   
+    │                          ╰─── expected `Nat`, but this has type `Text`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mistakes-below-a-wrong-pattern-let.sw:23:7 ]
+    │
+ 23 │   n + "d"
+    │       ─┬─  
+    │        ╰─── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note: this arithmetic is on `Nat` because `Nat` is expected here
+────╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/mistakes-below-a-wrong-pattern-let.sw:26:19 ]
+    │
+ 26 │   let Some k := n.nope else n + "e"
+    │                   ──┬─  
+    │                     ╰─── looked in `Nat`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mistakes-below-a-wrong-pattern-let.sw:26:33 ]
+    │
+ 26 │   let Some k := n.nope else n + "e"
+    │                                 ─┬─  
+    │                                  ╰─── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note: this arithmetic is on `Nat` because `Nat` is expected here
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `nothing`
+    ╭─[ reject/mistakes-below-a-wrong-pattern-let.sw:31:22 ]
+    │
+ 31 │   let (low, high) := nothing n
+    │                      ───┬───  
+    │                         ╰───── not in scope
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `nowhere`
+    ╭─[ reject/mistakes-below-a-wrong-pattern-let.sw:33:3 ]
+    │
+ 33 │   nowhere low
+    │   ───┬───  
+    │      ╰───── not in scope
+────╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/mistakes-below-a-wrong-pattern-let.sw:37:24 ]
+    │
+ 37 │   let (low, high) := n.nope
+    │                        ──┬─  
+    │                          ╰─── looked in `Nat`
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `nowhere`
+    ╭─[ reject/mistakes-below-a-wrong-pattern-let.sw:38:21 ]
+    │
+ 38 │   let other: Nat := nowhere
+    │                     ───┬───  
+    │                        ╰───── not in scope
+────╯

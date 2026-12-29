@@ -13,7 +13,7 @@ definition whose right version some compiler refuses is counted under
 "refused" and left out of the rest. An error may say too little and still count
 as told: this counts places, it doesn't read messages.
 
-Definition N is made from N (and --performing and --conditions) alone, so a worst case is made again by
+Definition N is made from N (and --performing, --conditions and --taken-apart) alone, so a worst case is made again by
 `--seed N --count 1`; its two versions are kept in the folder that the last
 line names. Checks run in batches of --batch definitions, each under a memory
 and a time limit (dev/cap); a batch that is stopped, or crashes, is halved
@@ -82,11 +82,12 @@ class Definition:
     """Definition `seed`: `lines` holds (line, its right version, its
     mistakes), without the signature."""
 
-    def __init__(self, seed, performing, conditions):
+    def __init__(self, seed, performing, conditions, taken_apart):
         self.seed, self.random = seed, random.Random(seed)
         self.performs = self.random.random() < performing
         self.rate = self.random.choice([0.1, 0.2, 0.4, 0.7])
         self.conditions = conditions
+        self.taken_apart = taken_apart
         self.lines = []
         while len(self.lines) < 3 or not any(wrong for _, _, wrong in self.lines):
             self.lines = around("  ", self.expression(3, 2, True), "")
@@ -100,6 +101,11 @@ class Definition:
         if self.random.random() < self.rate * self.conditions:
             return (wrong, right, 1)
         return (right, right, 0)
+
+    def takes_apart(self):
+        """Whether what a `match` or a `let` takes apart is written over some
+        lines too. The definitions without --taken-apart stay as they were."""
+        return self.taken_apart > 0 and self.random.random() < self.taken_apart
 
     def expression(self, depth, indent, typed):
         """A Nat over some lines. `typed` says that a Nat is expected there."""
@@ -122,6 +128,8 @@ class Definition:
         if kind < 0.72:
             on = pick(["n", "m", f"{F} n", "n + 1"] + [f"{TWICE} n", "twice m"] * self.performs)
             lines = [(f"match {on} with",) * 2 + (0,)]
+            if self.takes_apart():
+                lines = around("match (", self.expression(depth - 1, indent + 4, False), ") with")
             for pattern in pick(["0 _", "0 1 _", "3 _", "0 3 5 _"]).split():
                 left = [(pattern, pattern, 0)]
                 if pattern in "35":
@@ -137,6 +145,9 @@ class Definition:
         annotated = self.random.random() < 0.4
         value = self.expression(depth - 1, indent + 4, annotated)
         body = self.expression(depth - 1, indent + 2, typed)
+        if self.takes_apart():
+            value = around("(m, (", value, "))")
+            return around("(let (x, y) := ", value, ";") + around(f"{pad}  y + x + (", body, "))")
         return around(f"(let y{': Nat' * annotated} := ", value, ";") + around(f"{pad}  ", body, ")")
 
 
@@ -233,6 +244,8 @@ def main():
     parser.add_argument("--performing", type=float, default=0.5, help="the share that may perform (0.5)")
     parser.add_argument("--conditions", type=float, default=0.5,
                         help="how often a condition is wrong, against an arm (0.5; 0 for arms and branches only)")
+    parser.add_argument("--taken-apart", type=float, default=0,
+                        help="how often a `match` is on code that may be wrong, and a `let` has a pattern (0)")
     parser.add_argument("--batch", type=int, default=50, help="definitions to a check (50)")
     parser.add_argument("--memory", type=float, default=2000, help="MB for one check (2000)")
     parser.add_argument("--seconds", type=float, default=120, help="seconds for one check (120)")
@@ -245,7 +258,7 @@ def main():
     names = ["first", "second"][: len(args.compilers)]
     compilers = [Compiler(c, out / n, (args.memory, args.seconds)) for c, n in zip(args.compilers, names)]
 
-    made = [Definition(s, args.performing, args.conditions) for s in range(args.seed, args.seed + args.count)]
+    made = [Definition(s, args.performing, args.conditions, args.taken_apart) for s in range(args.seed, args.seed + args.count)]
     results = []
     for compiler in compilers:
         wrong, right = {}, {}
@@ -275,6 +288,7 @@ def main():
         return (lines is None, blamed, untold, again)
 
     options = "".join(f" --{o} {getattr(args, o)}" for o in ("performing", "conditions") if getattr(args, o) != 0.5)
+    options += f" --taken-apart {args.taken_apart}" * (args.taken_apart != 0)
     kept = out / "worst"
     kept.mkdir(exist_ok=True)
     for name, (wrong, _) in zip(names, results):

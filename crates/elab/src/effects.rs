@@ -6531,7 +6531,31 @@ fn prop_logic_in(cx: &mut Ctx, expr: &Expr, row: &Row, t: &Value) -> Result<Opti
 }
 
 /// [`comp_check`], or [`comp_check_written`] if `as_written`.
+///
+/// Depth: its own call is for an arm behind a wrong value, or once for the
+/// `match` on an unknown in that value's place: one frame for each `match`
+/// inside another's arm, as written.
 fn comp_check_in(
+    cx: &mut Ctx,
+    expr: &Expr,
+    row: &Row,
+    t: &Value,
+    as_written: bool,
+) -> Result<Term> {
+    if matches!(expr, Expr::Match { .. }) {
+        return crate::both_branches::match_told(
+            cx,
+            (expr, Some(t), row.performs_known()),
+            |cx| comp_check_hinted(cx, expr, row, t, as_written),
+            &mut |cx, other| comp_check_in(cx, other, row, t, as_written),
+        );
+    }
+    comp_check_hinted(cx, expr, row, t, as_written)
+}
+
+/// [`comp_check_in`], but for what a `match` on a wrong value hides.
+#[inline]
+fn comp_check_hinted(
     cx: &mut Ctx,
     expr: &Expr,
     row: &Row,

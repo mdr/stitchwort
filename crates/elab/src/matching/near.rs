@@ -977,7 +977,7 @@ fn has_unknown(term: &Term) -> bool {
 
 /// The variables of `term`, by level, but not those an unknown in it is only
 /// applied to because they are in scope.
-fn known_levels(term: &Term, level: usize) -> Vec<usize> {
+pub(super) fn known_levels(term: &Term, level: usize) -> Vec<usize> {
     let mut out = Vec::new();
     let mut pending = vec![(term, 0)];
     while let Some((t, under)) = pending.pop() {

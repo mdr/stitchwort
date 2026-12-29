@@ -1,0 +1,111 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/mistakes-in-arms-of-a-wrong-value.sw:10:17 ]
+    │
+ 10 │   let size := n.nope
+    │                 ──┬─  
+    │                   ╰─── looked in `Nat`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mistakes-in-arms-of-a-wrong-value.sw:12:16 ]
+    │
+ 12 │     | 0 => n + "a"
+    │                ─┬─  
+    │                 ╰─── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note: this arithmetic is on `Nat` because `Nat` is expected here
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mistakes-in-arms-of-a-wrong-value.sw:13:16 ]
+    │
+ 13 │     | k => n + "b" + k.half
+    │                ─┬─  
+    │                 ╰─── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note: this arithmetic is on `Nat` because `Nat` is expected here
+────╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/mistakes-in-arms-of-a-wrong-value.sw:15:37 ]
+    │
+ 15 │ def direct (n: Nat): Nat := match n.nope with
+    │                                     ──┬─  
+    │                                       ╰─── looked in `Nat`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mistakes-in-arms-of-a-wrong-value.sw:17:17 ]
+    │
+ 17 │   | None => n + "c"
+    │                 ─┬─  
+    │                  ╰─── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note: this arithmetic is on `Nat` because `Nat` is expected here
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mistakes-in-arms-of-a-wrong-value.sw:20:55 ]
+    │
+ 20 │ def typeWritten (xs: List Nat): Nat := match (xs.take "a": List Nat) with
+    │                                                       ─┬─  
+    │                                                        ╰─── expected `Nat`, but this has type `Text`
+────╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/mistakes-in-arms-of-a-wrong-value.sw:22:26 ]
+    │
+ 22 │   | [few, ..rest] => few.nope
+    │                          ──┬─  
+    │                            ╰─── looked in `Nat`
+────╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/mistakes-in-arms-of-a-wrong-value.sw:24:42 ]
+    │
+ 24 │ def twoValues (n m: Nat): Nat := match n.nope, m with
+    │                                          ──┬─  
+    │                                            ╰─── looked in `Nat`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mistakes-in-arms-of-a-wrong-value.sw:25:17 ]
+    │
+ 25 │   | 0, 0 => n + "d"
+    │                 ─┬─  
+    │                  ╰─── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note: this arithmetic is on `Nat` because `Nat` is expected here
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mistakes-in-arms-of-a-wrong-value.sw:26:17 ]
+    │
+ 26 │   | _, k => m + "e"
+    │                 ─┬─  
+    │                  ╰─── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note: this arithmetic is on `Nat` because `Nat` is expected here
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mistakes-in-arms-of-a-wrong-value.sw:28:58 ]
+    │
+ 28 │ def performing (n: Nat): {Ask} Nat := match Ask.ask () + "f" with
+    │                                             ─────┬────   ─┬─  
+    │                                                  ╰──────────── this arithmetic is on `Nat` because of this
+    │                                                           │   
+    │                                                           ╰─── expected `Nat`, but this has type `Text`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mistakes-in-arms-of-a-wrong-value.sw:29:23 ]
+    │
+ 29 │   | 0 => Ask.ask () + "g"
+    │                       ─┬─  
+    │                        ╰─── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note: this arithmetic is on `Nat` because `Nat` is expected here
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mistakes-in-arms-of-a-wrong-value.sw:30:14 ]
+    │
+ 30 │   | _ => n + "h"
+    │              ─┬─  
+    │               ╰─── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note: this arithmetic is on `Nat` because `Nat` is expected here
+────╯
