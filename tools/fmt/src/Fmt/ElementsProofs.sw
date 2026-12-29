@@ -209,7 +209,7 @@ theorem parenAny ∀ (open: Word) (inner: Expr) (close: Word)
   let hangs: ∀ (around: Around) => (Paren open inner close).plainAt around = True
     → HangsAt lexKind around.before (Paren open inner close).trails ((Paren open inner close).el around) :=
     around bare indent column =>
-      let innerAround := around.next open.trails 1
+      let innerAround := around.inBrackets.next open.trails 1
       let keys := anyKeys inner innerAround (around.at + 1) innerWithin (Nat.leRefl _)
       rewrite parenTrails open inner close (rewrite isClose) (Inr (codedLex inner innerWithin innerLexical)) then
         match above: inner.lead.comments.above with
@@ -945,7 +945,7 @@ theorem ledHangs ∀ [expr: Expr] (around: Around) (indent: Nat)
             edgeNotedNodeHangs
               (Paren open inner close)
               open
-              (at => parenDoc open inner close { at | hoisted = True })
+              (at => parenDoc open inner close { at | hoisted = True }.inBrackets)
               around
               indent
               (Paren open inner close).trails

@@ -1143,13 +1143,17 @@ theorem elCalm ∀ (expr: Expr) (around: Around)
       framedCalm
         (Paren open inner close)
         around
-        (parenDoc open inner close { around | hoisted = True })
-        (parenDoc (open.kept around.item False) (inner.calm False) (close.kept False True) { around | hoisted = True })
+        (parenDoc open inner close { around | hoisted = True }.inBrackets)
+        (parenDoc
+          (open.kept around.item False)
+          (inner.calm False)
+          (close.kept False True)
+          { around | hoisted = True }.inBrackets)
         around.item
         byComputing
         (goodWithin (Paren open inner close) good)
         (parenKept open inner close
-          { around | hoisted = True }
+          { around | hoisted = True }.inBrackets
           around.item
           byComputing
           (parenGood open inner close good)

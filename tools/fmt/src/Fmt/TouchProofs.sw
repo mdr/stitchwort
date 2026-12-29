@@ -826,7 +826,7 @@ theorem parenSteps ∀ (open: Word) (inner: Expr) (close: Word) (around: Around)
       (Ends (Paren open inner close).trails) :=
   let (opener, closer, innerJoins) := joinable
   let (closeSound, isCloser) := closer
-  let inside := { around | hoisted = True }
+  let inside := { around | hoisted = True }.inBrackets
   let innerAround := inside.next open.trails 1
   let closeAround := inside.next inner.trails (1 + inner.size)
   framedSteps open _

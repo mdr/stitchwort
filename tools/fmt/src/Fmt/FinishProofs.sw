@@ -377,8 +377,8 @@ theorem elFinishes ∀ (kinds: Text → Tok) (expr: Expr)
       framedFinishes
         (Paren open inner close).firstWord
         around
-        (parenDoc open inner close inside)
-        (parenFinishes open inner close inside closer)
+        (parenDoc open inner close inside.inBrackets)
+        (parenFinishes open inner close inside.inBrackets closer)
     | Tuple open items comma close, (opener, closer, each) =>
       framedFinishes
         (Tuple open items comma close).firstWord

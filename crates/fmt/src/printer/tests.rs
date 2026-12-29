@@ -1432,6 +1432,35 @@ def f (o: Option Nat): Nat := match o with
     check(two, two);
 }
 
+/// Inside an arm, a one-line `match` or clause lambda keeps its line in round
+/// brackets, whatever holds them: no arm can come before they close
+/// (SW-9088).
+#[test]
+fn brackets_in_an_arm_keep_their_one_alternative_on_its_line() {
+    let text = "\
+def f (o: Option Nat): Nat := match o with
+  | Some x => xs.filterMap (match some | Err e => e)
+  | None => g (match x with | Err e => e) (y => match y with | Err e => e)
+  | Other => (y |> matches | Err e => e) || (match o with | Err e => e)
+  | Lines => g x (y =>
+    let z := y
+    match z with | Err e => e)
+";
+    check(text, text);
+    // The one alternative's own body is inside an arm again.
+    let nested = "\
+def f (o: Option Nat): Nat := match o with
+  | Some x =>
+    g
+      (match x with
+        | Err e =>
+          match e with
+            | Err d => d)
+  | None => 0
+";
+    check(nested, nested);
+}
+
 /// The arms of a `match` or clause lambda in brackets at the head of a call
 /// are at 2 from the bracket's line, whatever arguments follow (SW-9063).
 #[test]

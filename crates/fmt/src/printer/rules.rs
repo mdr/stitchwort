@@ -799,6 +799,15 @@ impl<'a> Rules<'a> {
     /// so after the bracket they would sit left of its first.
     fn paren(&mut self, node: Node<'_>) -> Doc {
         let children: Vec<Element> = node.children().collect();
+        // No enclosing construct's alternative can follow before the closing
+        // bracket, so a one-arm `match` may share the line (S20).
+        let depth = std::mem::take(&mut self.arm_depth);
+        let doc = self.paren_parts(&children);
+        self.arm_depth = depth;
+        doc
+    }
+
+    fn paren_parts(&mut self, children: &[Element<'_>]) -> Doc {
         let mut parts = Vec::new();
         for (k, &el) in children.iter().enumerate() {
             if Self::kind(el) == Some(NodeKind::Block) {
@@ -2190,6 +2199,8 @@ impl<'a> Rules<'a> {
             NodeKind::Paren => {
                 let inner: Vec<Element> = node.children().collect();
                 let (mut normal, mut hug) = (Vec::new(), Vec::new());
+                // As in `paren`.
+                let depth = std::mem::take(&mut self.arm_depth);
                 for (k, &el) in inner.iter().enumerate() {
                     if k > 0 {
                         let space = self.space_el(inner[k - 1], el);
@@ -2219,6 +2230,7 @@ impl<'a> Rules<'a> {
                         }
                     }
                 }
+                self.arm_depth = depth;
                 (Doc::concat(normal), Doc::concat(hug))
             }
             _ => {

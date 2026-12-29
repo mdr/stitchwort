@@ -540,7 +540,8 @@ alternative may share the line (`|> matches | ['#', ..digits] => …`,
 enclosing construct follow it (an arm's, or the definition's own after a
 `match` in its header), which would read as its own (SW-3582). A line of a
 block that another line follows has none after it, so one alternative shares
-its line there, in an arm too (SW-9067). `match x
+its line there, in an arm too (SW-9067), and so it does in round brackets,
+which close before any other can come (SW-9088). `match x
 with` and `handle e with` end their line. Samples in §4.
 
 **S21. An arm** is `| patterns => body`: the body after `=>` if it fits,

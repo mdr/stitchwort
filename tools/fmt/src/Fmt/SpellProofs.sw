@@ -1177,11 +1177,11 @@ theorem elSpells ∀ (expr: Expr) (around: Around)
       framedExprSpells
         (Paren open inner close)
         around
-        (parenDoc open inner close { around | hoisted = True })
+        (parenDoc open inner close { around | hoisted = True }.inBrackets)
         within
         sound
         (parenSpells open inner close
-          { around | hoisted = True }
+          { around | hoisted = True }.inBrackets
           within
           (Bool.andLeft sound)
           (Bool.andRight (Bool.andRight sound))

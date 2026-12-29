@@ -1320,19 +1320,19 @@ theorem elShape ∀ (expr: Expr) (around: Around) (prior: List Word)
         within
         (leadSound (Paren open inner close) sound)
         (parenShape open inner close
-          { around | hoisted = True }
+          { around | hoisted = True }.inBrackets
           (Bool.andLeft sound)
           (Bool.andRight (Bool.andRight sound))
           (Bool.notTrue _ (Bool.andLeft nonCloser))
           (closeHomes close
             (inner.words.reverse ++ [open]) _
-            ({ around | hoisted = True }.next inner.trails (1 + inner.size))
+            ({ around | hoisted = True }.inBrackets.next inner.trails (1 + inner.size))
             (codedSnoc inner.words.reverse open (Bool.notTrue _ (Bool.andLeft nonCloser)))
             (trailsBackCoded inner.words.reverse [open] (codedOf inner within (Bool.andRight nonCloser))).flipped
             byComputing
             (rewrite bracketBackWords open inner.words close at homed then homed))
           (elShape inner
-            ({ around | hoisted = True }.next open.trails 1)
+            ({ around | hoisted = True }.inBrackets.next open.trails 1)
             ([open] ++ prior)
             within
             (Bool.andLeft (Bool.andRight sound))

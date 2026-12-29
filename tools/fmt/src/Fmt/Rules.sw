@@ -136,6 +136,10 @@ def Around.into (around: Around) (expr: Expr): Around := around.placed (around.s
 
 def Around.placed (around: Around) (place: BlockPlace): Around := { around | site = { around.site | place } }
 
+--| The surroundings inside round brackets: no arm of an enclosing `match` can come before they close, so a
+--| `match` there may keep its one arm on its line (`paren`, S20).
+def Around.inBrackets (around: Around): Around := { around | site = around.site.outsideArms }
+
 --| The surroundings of a declaration's body.
 def Around.body (around: Around) (value: Expr): Around := { around | site = { Site.body | place = AtBlock.into value } }
 
@@ -396,7 +400,7 @@ def Expr.el (expr: Expr) (around: Around): Doc :=
   let inside := { around | hoisted = True }
   match expr with
     | Atom _ word => word.leaf around around.at
-    | Paren open inner close => expr.framed around (parenDoc open inner close inside)
+    | Paren open inner close => expr.framed around (parenDoc open inner close inside.inBrackets)
     | Tuple open items _ close => expr.framed around (commaBracket (list := False) open items close inside)
     | ListOf open items _ close => expr.framed around (commaBracket (list := True) open items close inside)
     | App head arguments => expr.framed around (appDocs head arguments inside).doc
@@ -777,7 +781,7 @@ def huggedLambda (open: Word) (params: List Param) (arrow: Word) (body: Expr) (c
   let lambda := Binding BindsLambda None params arrow body
   let openDoc := open.opening { around | hoisted = True } close
   let closeDoc := close.leaf (around.next lambda.trails (1 + lambda.size)) around.at
-  let (flat, opened) := lambdaBoth params arrow body False (around.next open.trails 1)
+  let (flat, opened) := lambdaBoth params arrow body False (around.inBrackets.next open.trails 1)
   (
     framedBy open around (Doc.concat [openDoc, flat, closeDoc]),
     Some (framedBy open around (Doc.concat [openDoc, opened, closeDoc]))
@@ -788,7 +792,7 @@ def huggedLambda (open: Word) (params: List Param) (arrow: Word) (body: Expr) (c
 def huggedBlock (open: Word) (first: Statement) (rest: List Statement) (result: Expr) (close: Word) (around: Around):
     (Doc, Option Doc) :=
   let block := Block first rest result
-  let inner := around.next open.trails 1
+  let inner := around.inBrackets.next open.trails 1
   let doc :=
     framedBy open around
       (Doc.concat [

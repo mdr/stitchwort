@@ -1995,7 +1995,7 @@ theorem elPasses ∀ (kinds: Text → Tok) (expr: Expr)
         around _ _
         within
         (opener, closer, innerJoins)
-        (parenPasses kinds open inner close inside within opener closer (place =>
+        (parenPasses kinds open inner close inside.inBrackets within opener closer (place =>
           elPasses kinds inner within innerJoins place))
     | Tuple open items comma close, (opener, closer, each) =>
       framedExprPasses kinds

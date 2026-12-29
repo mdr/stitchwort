@@ -231,7 +231,7 @@ theorem blankItemHangs ∀ (expr: Expr) (around: Around) (indent: Nat) (state: H
           fresh
     | Paren open inner close, _ =>
       blankNodeAt
-        (at => parenDoc open inner close { at | hoisted = True })
+        (at => parenDoc open inner close { at | hoisted = True }.inBrackets)
         (at => byComputing)
         byComputing
         hoisted
