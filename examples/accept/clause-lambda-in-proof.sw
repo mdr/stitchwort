@@ -13,12 +13,7 @@ theorem firstBigSound ∀ (xs: List (Nat, Nat)) (a: Nat)
     ∃ (b: Nat) => (a, b) ∈ xs ∧ a < b :=
   match c: xs.find (match | (a, b) => a < b) with
     | Some (x, y) =>
-      let (passes, member) :=
-        List.findSome xs
-          (match
-            | (a, b) => a < b)
-          (x, y)
-          c
+      let (passes, member) := List.findSome xs (match | (a, b) => a < b) (x, y) c
       rewrite <- Option.someInjective found then (y, member, passes)
 
 def firstBigPair (xs: List (Nat, Nat)): Option (Nat, Nat) := xs.find (match | (a, b) => a < b)
@@ -34,11 +29,4 @@ theorem firstBigPairFoundOrNot ∀ (xs: List (Nat, Nat)): firstBigPair xs = None
 theorem noBigMeansNone ∀ (xs: List (Nat, Nat)) (none: firstBigPair xs = None) (a b: Nat): ¬((a, b) ∈ xs ∧ a < b) :=
   (member, less) =>
     match c: xs.find (match | (a, b) => a < b) with
-      | None =>
-        List.findNoneNotMem xs
-          (match
-            | (a, b) => a < b)
-          (a, b)
-          less
-          member
-          c
+      | None => List.findNoneNotMem xs (match | (a, b) => a < b) (a, b) less member c

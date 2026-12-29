@@ -23,7 +23,7 @@ def allPositive: List Nat → Bool
 
 test "all positive" := allPositive [1, 2, 3]
 
-test "not all positive" := allPositive [1, 0, 3] == False
+test "not all positive" := !allPositive [1, 0, 3]
 
 -- A number pattern.
 @[tailrec]

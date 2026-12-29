@@ -382,8 +382,7 @@ theorem List.isRunEnd ∀ (sep: Nat → Bool) (n lo: Nat)
           (Eq.trans found.flipped
             (calc sep (Nat.firstFrom sep (Succ (n - lo)) lo)
               _ = ¬(¬(sep (Nat.firstFrom sep (Succ (n - lo)) lo))) :=
-                match sep (Nat.firstFrom sep (Succ (n - lo)) lo) with
-                  | True => byComputing
+                match sep (Nat.firstFrom sep (Succ (n - lo)) lo) with | True => byComputing
               _ = False :=
                 rewrite List.allRangeElim
                   (c => ¬(sep c))

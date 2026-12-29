@@ -1,0 +1,23 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-UNREACHABLE] Warning: this case can't happen
+    ╭─[ accept/literal-match-facts.sw:41:5 ]
+    │
+ 41 │     | _ => (Option.noneNotSome command found).impossible
+    │     ──────────────────────────┬─────────────────────────  
+    │                               ╰─────────────────────────── here `found` is `None = Some command`, which can't hold
+    │ 
+    │ Note: the arm can be deleted
+────╯
+[L-UNUSED-IMPORT] Hint: `Void` is imported but not used
+   ╭─[ accept/literal-match-facts.sw:7:27 ]
+   │
+ 7 │ import Std (List, Option, Void)
+   │                           ──┬─  
+   │                             ╰─── nothing in this file uses `Void`
+   │ 
+   │ Note: dot calls (`xs.toSet`), pipe sections (`|> .size`) and instances are found from types and need no import
+───╯
+try: remove the unused import

@@ -552,7 +552,7 @@ theorem Rat.compareTrans ∀ (x y z: Rat)
   Int.compareOfLess
     (x.num * z.den.toInt)
     (z.num * x.den.toInt)
-    (Int.ltOfMulLtMul (x.num * z.den.toInt) (z.num * x.den.toInt) y.den.toInt positiveY (arithmetic))
+    (Int.ltOfMulLtMul (x.num * z.den.toInt) (z.num * x.den.toInt) y.den.toInt positiveY arithmetic)
 
 --| Rationals in order of value, so they go in `Set`s and `Map`s.
 instance Rat.instOrd: Ord Rat := Ord.fromCompare Rat.compare Rat.compareEqual Rat.compareFlip Rat.compareTrans

@@ -34,10 +34,10 @@ theorem Bytes.countWhileRun ∀ (passes: Byte → Bool) (before run after: List 
   match run, fuel with
     | [], Succ less => rewrite Bytes.getAfterLength before after stop, stops
     | [byte, ..rest], Succ less =>
-      let next := Bytes.countWhileRun passes (before ++ [byte]) rest after stop less all.right stops (arithmetic)
+      let next := Bytes.countWhileRun passes (before ++ [byte]) rest after stop less all.right stops arithmetic
       rewrite Bytes.getAfterLength before (rest ++ [stop, ..after]) byte, all.left then
         (rewrite List.lengthAppend before [byte], List.appendAssoc before [byte] (rest ++ [stop, ..after]) at next then
-          Eq.trans next (arithmetic))
+          Eq.trans next arithmetic)
 
 --| `span` cuts at the first byte that doesn't pass.
 theorem Bytes.spanRun ∀ (passes: Byte → Bool) (run after: Bytes) (stop: Byte)
@@ -93,4 +93,4 @@ theorem Bytes.trimBlanksSolid ∀ (bytes: Bytes)
         | Some byte => rewrite List.allMem _ byte _ solid (List.memOfGet bytes.toList before byte found)
   calc bytes.trimBlanks
     _ = bytes.dropEndWhile Byte.isBlank := rewrite front
-    _ = bytes := rewrite end, Bytes.takeAll bytes bytes.length (arithmetic)
+    _ = bytes := rewrite end, Bytes.takeAll bytes bytes.length arithmetic

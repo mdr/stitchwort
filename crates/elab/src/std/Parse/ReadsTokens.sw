@@ -148,7 +148,7 @@ theorem Parse.locatedToEndFromReads ∀ [inv: Parse.Invariant Char]
                         after
                         (fine.after (rewrite <- e then starts1))
                         honest1
-                        (arithmetic)
+                        arithmetic
                         yesRun with
                         | Witness steps (Both joined (Both empty (Both zeroLeft (Both valueSame lexemes)))) =>
                           Witness
@@ -185,17 +185,7 @@ theorem Parse.locatedToEndReads ∀ [inv: Parse.Invariant Char]
       ∧ after.left = 0
       ∧ value = Parse.locatedSteps state.at.offset steps
       ∧ Parse.LexemesRead spec steps :=
-  Parse.locatedToEndFromReads lexeme spec reads
-    (state.at.left + 1)
-    []
-    total
-    state
-    value
-    after
-    fine
-    honest
-    (arithmetic [])
-    h
+  Parse.locatedToEndFromReads lexeme spec reads (state.at.left + 1) [] total state value after fine honest arithmetic h
 
 --| `all input (() => locatedToEnd lexeme)` gave `found`: the input is what
 --| the steps read, one after another, `found` is their values with where
@@ -240,7 +230,7 @@ theorem Parse.allLocatedToEnd ∀ [inv: Parse.Invariant Char] (input: Text)
                 v0
                 mid0.at
                 fits
-                (Both byComputing (arithmetic []))
+                (Both byComputing arithmetic)
                 ran0 with
                 | Witness steps (Both joined (Both empty (Both zeroLeft (Both valueSame lexemes)))) =>
                   let honest0: mid0.at.left = mid0.at.rest.length := rewrite empty, zeroLeft

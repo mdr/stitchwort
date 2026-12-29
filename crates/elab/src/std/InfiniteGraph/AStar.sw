@@ -492,7 +492,7 @@ theorem InfiniteGraph.aStarRelaxLowers ∀ [auto ord: Ord v] (costs: Graph.Costs
                 InfiniteGraph.aStarRelaxLowers costs heuristic cost rest more lowered vertex
                   (cost + weight)
                   (rewrite equal then costs.getSet best next (cost + weight))
-              Witness found (Both final (arithmetic))
+              Witness found (Both final arithmetic)
             | False =>
               InfiniteGraph.aStarRelaxLowers costs heuristic cost rest more lowered vertex known
                 (Eq.trans (costs.getSetOther best next (cost + weight) vertex same.read) got)
@@ -1030,7 +1030,7 @@ theorem InfiniteGraph.aStarRelaxUntouched ∀ [auto ord: Ord v] (costs: Graph.Co
               let equal := same.read
               let less := Graph.improvesTrue costs best next (cost + weight) better known (rewrite <- equal then got)
               let notLess := noLess weight (Inl (rewrite equal))
-              Void.impossible (arithmetic)
+              Void.impossible arithmetic
             | False =>
               let entry := (cost + weight + heuristic next, (cost + weight, next))
               let (stays, kept) :=
@@ -1150,7 +1150,7 @@ theorem InfiniteGraph.aStarExpandExpanded ∀ [auto ord: Ord v] (graph: Infinite
       match member with
         | Inl isVertex =>
           rewrite <- isVertex then
-            let (stays, kept) := untouched vertex cost current (arithmetic)
+            let (stays, kept) := untouched vertex cost current arithmetic
             (
               reached,
               cost,
@@ -1167,7 +1167,7 @@ theorem InfiniteGraph.aStarExpandExpanded ∀ [auto ord: Ord v] (graph: Infinite
         | Inr old =>
           let (reachedOld, known, got, low, stale) := each other old
           let floorLow := above key cost vertex there
-          let (stays, kept) := untouched other known got (arithmetic)
+          let (stays, kept) := untouched other known got arithmetic
           (
             reachedOld,
             known,
@@ -1319,7 +1319,7 @@ theorem InfiniteGraph.aStarOfBound ∀ [auto ord: Ord v] (graph: InfiniteGraph v
     let (expanded, distinct, longer, reachable) :=
       InfiniteGraph.aStarGaveUp graph sources heuristic goal expansions consistent returned
     let fits := bounded expanded distinct reachable
-    Void.impossible (arithmetic)
+    Void.impossible arithmetic
 
 --| On a 3 by 3 grid that wraps around, at most 9 vertices are reachable:
 --| both coordinates stay below 3 along every edge, and at most 3 times 3

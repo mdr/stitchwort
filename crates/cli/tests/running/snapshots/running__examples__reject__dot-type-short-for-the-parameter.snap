@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-DOT-NO-RECEIVER] Error: `Sql.Steps.withClock` is written to take a `Sql.Stepping.Steps` first, not a `Sql.Steps`, so `kept.withClock` can't call it
+    ╭─[ reject/dot-type-short-for-the-parameter.sw:17:3 ]
+    │
+ 17 │   kept.withClock
+    │   ───────┬──────  
+    │          ╰──────── `Sql.Steps.withClock: ∀ [db r a: Type] [failing: Bool] [rule: db → Prop] [prog: () → {Fail, Throw r, Sql db} a] => Sql.Stepping.Steps failing rule (x => prog x) → Sql.Stepping.StepsWithClock failing rule (_ => prog ())`
+    │ 
+    │ Note: `Sql.Steps` is short for `Sql.Stepping.Steps`, so the value fits, but dot notation takes only a function whose first argument is written as a `Sql.Steps`; call it directly: `Sql.Steps.withClock kept`
+────╯
+[E-DOT-NO-RECEIVER] Error: `Sql.Steps.withClock` is written to take a `Sql.Stepping.Steps` first, not a `Sql.Steps`, so `(…).withClock` can't call it
+    ╭─[ reject/dot-type-short-for-the-parameter.sw:22:4 ]
+    │
+ 22 │   (kept ()).withClock
+    │    ─────────┬────────  
+    │             ╰────────── `Sql.Steps.withClock: ∀ [db r a: Type] [failing: Bool] [rule: db → Prop] [prog: () → {Fail, Throw r, Sql db} a] => Sql.Stepping.Steps failing rule (x => prog x) → Sql.Stepping.StepsWithClock failing rule (_ => prog ())`
+    │ 
+    │ Note: `Sql.Steps` is short for `Sql.Stepping.Steps`, so the value fits, but dot notation takes only a function whose first argument is written as a `Sql.Steps`; call it directly: `Sql.Steps.withClock steps`
+────╯

@@ -799,6 +799,15 @@ impl<'a> Rules<'a> {
     /// so after the bracket they would sit left of its first.
     fn paren(&mut self, node: Node<'_>) -> Doc {
         let children: Vec<Element> = node.children().collect();
+        // No enclosing construct's alternative can follow before the closing
+        // bracket, so a one-arm `match` may share the line (S20).
+        let depth = std::mem::take(&mut self.arm_depth);
+        let doc = self.paren_parts(&children);
+        self.arm_depth = depth;
+        doc
+    }
+
+    fn paren_parts(&mut self, children: &[Element<'_>]) -> Doc {
         let mut parts = Vec::new();
         for (k, &el) in children.iter().enumerate() {
             if Self::kind(el) == Some(NodeKind::Block) {
@@ -1857,12 +1866,21 @@ impl<'a> Rules<'a> {
     /// A block's lines, each at the block's column (S17).
     fn block(&mut self, node: Node<'_>) -> Doc {
         let mut parts = Vec::new();
-        for (k, line) in node.children().enumerate() {
+        let mut lines = node.children().enumerate().peekable();
+        while let Some((k, line)) = lines.next() {
             if k > 0 {
                 self.mark_item(line);
                 parts.push(Doc::HardLine);
             }
+            // Only the last line can have an enclosing construct's next
+            // alternative after it, which a one-line `match` there would
+            // take as its own (S20).
+            let depth = self.arm_depth;
+            if lines.peek().is_some() {
+                self.arm_depth = 0;
+            }
             parts.push(self.el(line));
+            self.arm_depth = depth;
         }
         Doc::concat(parts)
     }
@@ -2181,6 +2199,8 @@ impl<'a> Rules<'a> {
             NodeKind::Paren => {
                 let inner: Vec<Element> = node.children().collect();
                 let (mut normal, mut hug) = (Vec::new(), Vec::new());
+                // As in `paren`.
+                let depth = std::mem::take(&mut self.arm_depth);
                 for (k, &el) in inner.iter().enumerate() {
                     if k > 0 {
                         let space = self.space_el(inner[k - 1], el);
@@ -2210,6 +2230,7 @@ impl<'a> Rules<'a> {
                         }
                     }
                 }
+                self.arm_depth = depth;
                 (Doc::concat(normal), Doc::concat(hug))
             }
             _ => {
@@ -2295,8 +2316,8 @@ impl<'a> Rules<'a> {
         let fill_front = keep > 2 && !self.comment_between(&children[..keep]);
         let front_id = self.fresh_id();
         let front = if fill_front {
-            let items = self.fill_items(&children[..keep], &docs[..keep]);
-            Doc::IdGroup(front_id, Box::new(Doc::nest(4, Doc::Fill(items))), false)
+            let (function, fill) = self.call_fill(&children[..keep], &docs[..keep]);
+            Doc::concat([function, Doc::IdGroup(front_id, Box::new(fill), false)])
         } else {
             self.join_docs(&children[..keep], &docs[..keep])
         };
@@ -2330,8 +2351,48 @@ impl<'a> Rules<'a> {
         if self.comment_between(children) {
             return None;
         }
-        let items = self.fill_items(children, docs);
-        Some(Doc::nest(4, Doc::Fill(items)))
+        let (function, fill) = self.call_fill(children, docs);
+        Some(Doc::concat([function, fill]))
+    }
+
+    /// Whether a call's function is alternatives or a lambda in brackets,
+    /// `(match x with …)` or `(x => …)`, or a field or method of them,
+    /// `(match x with …).f`.
+    fn bracketed_clauses(el: Element<'_>) -> bool {
+        let Element::Node(node) = el else {
+            return false;
+        };
+        match node.kind() {
+            NodeKind::Paren => node.children().any(|child| {
+                matches!(
+                    Self::kind(child),
+                    Some(
+                        NodeKind::Match
+                            | NodeKind::Induct
+                            | NodeKind::Reify
+                            | NodeKind::Handle
+                            | NodeKind::ClauseLambda
+                            | NodeKind::Lambda
+                    )
+                )
+            }),
+            NodeKind::FieldAccess => node.children().next().is_some_and(Self::bracketed_clauses),
+            _ => false,
+        }
+    }
+
+    /// A call's elements that fill lines at 4: its function if that is
+    /// alternatives or a lambda in brackets, whose arms or body would be
+    /// indented as the lines are if it were in the fill, and then the fill.
+    fn call_fill(&self, children: &[Element<'_>], docs: &[Doc]) -> (Doc, Doc) {
+        let fill = |docs: &[Doc]| Doc::nest(4, Doc::Fill(self.fill_items(children, docs)));
+        if Self::bracketed_clauses(children[0]) {
+            let mut beside = docs.to_vec();
+            let function = std::mem::replace(&mut beside[0], Doc::Nil);
+            (function, fill(&beside))
+        } else {
+            (Doc::Nil, fill(docs))
+        }
     }
 
     /// The elements as the items of a fill. Pieces written with nothing

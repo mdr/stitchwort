@@ -150,6 +150,7 @@ fn list(targets: &[String], args: &Args) -> ExitCode {
             "files": files,
             "lints": lints,
             "declarations": declarations,
+            "made": declhash::made_names(&session),
             "needs": session.elab.library_file_needs(),
         });
         let read = |path: &Path| -> Result<Value, String> {
@@ -250,6 +251,8 @@ fn list(targets: &[String], args: &Args) -> ExitCode {
 struct Found {
     findings: Vec<LintFinding>,
     hashes: Vec<DeclHash>,
+    /// The declarations the compiler made for others (`f.eq1`).
+    made: BTreeSet<String>,
     /// The terms the child dumped (`--terms-of`), with their hashes.
     terms: Value,
     /// Whether each old term the child was given (`--old-terms`) whose hash
@@ -262,6 +265,11 @@ struct Found {
 }
 
 impl Found {
+    /// Whether the compiler made `name`, or made it for one it made.
+    fn made(&self, name: &str) -> bool {
+        self.made.contains(name) || self.made.contains(declhash::owner(name))
+    }
+
     /// The library files that loading `path` loads, itself included.
     fn loaded_by(&self, path: &str) -> BTreeSet<&str> {
         let mut loaded = BTreeSet::new();
@@ -356,6 +364,10 @@ fn found_from(value: &Value) -> Result<Found, String> {
         .and_then(Value::as_array)
         .and_then(|d| d.iter().map(trial_cmd::decl_from_json).collect())
         .ok_or("can't read the library's hashes")?;
+    let made = value
+        .get("made")
+        .and_then(|m| serde_json::from_value(m.clone()).ok())
+        .ok_or("can't read which of the library's declarations are generated")?;
     let terms = value.get("terms").cloned().unwrap_or(Value::Null);
     let convertible = value
         .get("convertible")
@@ -372,6 +384,7 @@ fn found_from(value: &Value) -> Result<Found, String> {
     Ok(Found {
         findings,
         hashes,
+        made,
         terms,
         convertible,
         ran_out,
@@ -642,7 +655,11 @@ impl FixHost for StdHost {
                         undecided: c.undecided,
                     });
                 }
-                for n in diff.added.iter().chain(&diff.removed) {
+                // A library definition's equations come and go with the
+                // proofs that name them (SW-9078).
+                let added = diff.added.iter().filter(|n| !found.made(n));
+                let removed = diff.removed.iter().filter(|n| !self.found.made(n));
+                for n in added.chain(removed) {
                     problems.diagnostics.push(NewDiagnostic {
                         path: file_of(n).unwrap_or_default(),
                         range: [0; 4],

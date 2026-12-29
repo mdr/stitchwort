@@ -1,0 +1,59 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-MATCHES] Warning: this definition's arms only match: write `:= matches |`
+    ╭─[ accept/or-patterns.sw:14:1 ]
+    │
+ 14 │ ╭─▶ def isVowel: Char → Bool
+    ┆ ┆   
+ 16 │ ├─▶   | _ => False
+    │ │                    
+    │ ╰──────────────────── write `:= matches | p`, without the last `_ => False`
+    │     
+    │     Note: `def f: A → Bool := matches | p => c` is `def f: A → Bool | p => c | _ => False`, and an alternative with no `=> c` gives `True`: the same term (docs/syntax.md, "Clause lambdas"); the quick fix "Write `matches |`" does it
+────╯
+try: write `matches |`
+[L-MATCHES] Warning: this definition's arms only match: write `:= matches |`
+    ╭─[ accept/or-patterns.sw:24:1 ]
+    │
+ 24 │ ╭─▶ def smallSome: Option Nat → Bool
+    ┆ ┆   
+ 26 │ ├─▶   | _ => False
+    │ │                    
+    │ ╰──────────────────── write `:= matches | p`, without the last `_ => False`
+    │     
+    │     Note: `def f: A → Bool := matches | p => c` is `def f: A → Bool | p => c | _ => False`, and an alternative with no `=> c` gives `True`: the same term (docs/syntax.md, "Clause lambdas"); the quick fix "Write `matches |`" does it
+────╯
+try: write `matches |`
+[L-MATCHES] Warning: this definition's arms only match: write `:= matches |`
+    ╭─[ accept/or-patterns.sw:32:1 ]
+    │
+ 32 │ ╭─▶ def secondIsSign: List Char → Bool
+    ┆ ┆   
+ 34 │ ├─▶   | _ => False
+    │ │                    
+    │ ╰──────────────────── write `:= matches | p`, without the last `_ => False`
+    │     
+    │     Note: `def f: A → Bool := matches | p => c` is `def f: A → Bool | p => c | _ => False`, and an alternative with no `=> c` gives `True`: the same term (docs/syntax.md, "Clause lambdas"); the quick fix "Write `matches |`" does it
+────╯
+try: write `matches |`
+[W-UNREACHABLE] Warning: this case can't happen
+    ╭─[ accept/or-patterns.sw:46:3 ]
+    │
+ 46 │   | _ => cases
+    │   ──────┬─────  
+    │         ╰─────── here `found` is `False = True`, which can't hold
+    │ 
+    │ Note: the arm can be deleted
+────╯
+[L-UNUSED-IMPORT] Hint: `Void` is imported but not used
+   ╭─[ accept/or-patterns.sw:4:19 ]
+   │
+ 4 │ import Std (Bool, Void)
+   │                   ──┬─  
+   │                     ╰─── nothing in this file uses `Void`
+   │ 
+   │ Note: dot calls (`xs.toSet`), pipe sections (`|> .size`) and instances are found from types and need no import
+───╯
+try: remove the unused import

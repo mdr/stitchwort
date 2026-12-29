@@ -24,10 +24,7 @@ def T (n: Nat): Type := match n with
 
 def oneArm (c: Unit) (n: Nat): Nat := match n with
   | 3 => 0
-  | _ =>
-    (let p: n ≠ 3 := (match c with
-       | Trivial => auto);
-     1)
+  | _ => (let p: n ≠ 3 := (match c with | Trivial => auto); 1)
 
 def nonTail (c: Bool) (n: Nat): Nat := match n with
   | 3 => 0

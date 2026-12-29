@@ -246,7 +246,7 @@ theorem List.sumBySet ∀ (xs: List a) (i: Nat) (value fallback: a) (f: a → Na
   match xs, i with
     | [x, ..rest], Zero => rewrite List.sumByCons rest value f, List.sumByCons rest x f then arithmetic
     | [x, ..rest], Succ j =>
-      let later := List.sumBySet rest j value fallback f (arithmetic)
+      let later := List.sumBySet rest j value fallback f arithmetic
       rewrite List.sumByCons (rest.set j value) x f, List.sumByCons rest x f then arithmetic
 
 --| [`List.sumBySet`] from what was found at the index: putting `new` where

@@ -146,8 +146,7 @@ theorem Nat.leSquare ∀ (n: Nat): n ≤ n * n := match n with
 --| A square is 1 only for 1.
 theorem Nat.mulSelfOne ∀ (n: Nat) (square: n * n = 1): n = 1 := match n with
   | 1 => byComputing
-  | Succ (Succ more) =>
-    Void.impossible (arithmetic [Nat.leMulRight 2 (Succ (Succ more)) (Succ (Succ more)) (arithmetic)])
+  | Succ (Succ more) => Void.impossible (arithmetic [Nat.leMulRight 2 (Succ (Succ more)) (Succ (Succ more)) arithmetic])
 
 --| The greatest common divisor, by Euclid's algorithm: `Nat.gcd 12 18` is 6,
 --| and `Nat.gcd n 0` is `n`, so `Nat.gcd 0 0` is 0.
@@ -199,7 +198,7 @@ theorem Nat.gcdDivides ∀ (a b: Nat): (∃ (x: Nat) => a = x * Nat.gcd a b) ∧
     decreasing b
 :=
   match b with
-    | Zero => Both (Witness 1 (algebra)) (Witness 0 byComputing)
+    | Zero => Both (Witness 1 algebra) (Witness 0 byComputing)
     | Succ c =>
       let divided := Nat.divModEq a (Succ c)
       match Nat.gcdDivides (Succ c) (a % Succ c) [decreasing := Nat.modLt a (Succ c)] with
@@ -213,7 +212,7 @@ theorem Nat.gcdBezout ∀ (a b: Nat): ∃ (s: Int) => ∃ (t: Int) => s * a.toIn
     decreasing b
 :=
   match b with
-    | Zero => Witness 1 (Witness 0 (algebra))
+    | Zero => Witness 1 (Witness 0 algebra)
     | Succ c =>
       let divided := Eq.cong Nat.toInt (Nat.divModEq a (Succ c))
       match Nat.gcdBezout (Succ c) (a % Succ c) [decreasing := Nat.modLt a (Succ c)] with
@@ -266,7 +265,7 @@ theorem Nat.factorialPositive ∀ (n: Nat): 1 ≤ Nat.factorial n := match n wit
 --| Every `k` from 1 to `n` divides `n!` (Mathlib's `Nat.dvd_factorial`).
 theorem Nat.dividesFactorial ∀ (k n: Nat) (positive: 1 ≤ k) (within: k ≤ n): Nat.divides k (Nat.factorial n) = True :=
   match n with
-    | Zero => Void.impossible (arithmetic)
+    | Zero => Void.impossible arithmetic
     | Succ m =>
       if same: k = Succ m then
         rewrite same, Nat.factorialSucc m, Nat.mulComm (Succ m) (Nat.factorial m) then

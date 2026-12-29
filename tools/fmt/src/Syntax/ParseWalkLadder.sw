@@ -318,9 +318,7 @@ theorem compareParsed ∀ (lhs second: Expr) (operator: Word)
     (secondParsed: Parsed 12 second):
     Parsed 6 (Infix InfixBinary lhs operator second) :=
   let (spelled, needs, own) := op
-  infixParsedAt lhs second operator 6 12 12 lhsParsed secondParsed spelled
-    (arithmetic)
-    (arithmetic)
+  infixParsedAt lhs second operator 6 12 12 lhsParsed secondParsed spelled arithmetic arithmetic
     (same => arithmetic)
     (same => arithmetic)
     own
@@ -466,8 +464,8 @@ theorem conjunctionCons ∀ (first: Expr) (and: Word) (pair: (Expr, List (Word, 
       infixParsedAt first right and 5 6 5 firstParsed
         (parsedWeaken rightParsed byComputing)
         spelled
-        (arithmetic)
-        (arithmetic)
+        arithmetic
+        arithmetic
         (same => arithmetic)
         (same => arithmetic)
         own,
@@ -520,8 +518,8 @@ theorem groupAfterSucc ∀ (more: Nat) (pair: (Expr, List (Word, Expr)))
             conjunctionParsed
             (rest next links nextParsed linksOk)
             spelled
-            (arithmetic)
-            (arithmetic)
+            arithmetic
+            arithmetic
             (same => arithmetic)
             (same => arithmetic)
             own
@@ -615,7 +613,7 @@ theorem arrowParsed ∀ (left right: Expr) (arrow: Word)
     let (leftShaped, leftLexical, leftHigh) := leftParsed leftWithin
     let (rightShaped, rightLexical, rightHigh) := rightParsed rightWithin
     (
-      Both leftShaped (Both rightShaped (Both (arithmetic) (arithmetic))),
+      Both leftShaped (Both rightShaped (Both arithmetic arithmetic)),
       Both leftLexical (Both spelled rightLexical),
       arithmetic
     )

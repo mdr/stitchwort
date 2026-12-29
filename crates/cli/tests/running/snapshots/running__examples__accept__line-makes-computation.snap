@@ -25,9 +25,9 @@ expression: warnings
     │
  16 │ ╭─▶   (match n with
     ┆ ┆   
- 18 │ ├─▶         | _ => Box.hello) box
-    │ │                                   
-    │ ╰─────────────────────────────────── performs nothing
+ 18 │ ├─▶     | _ => Box.hello) box
+    │ │                               
+    │ ╰─────────────────────────────── performs nothing
     │     
     │     Note: its value is a computation that is never run: the line only makes it. If it performs an ability that the enclosing function's type doesn't have, add that ability there to run it here; if it isn't wanted, remove the line
 ────╯

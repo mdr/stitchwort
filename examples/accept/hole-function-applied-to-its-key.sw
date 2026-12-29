@@ -11,7 +11,7 @@ def total (cost: Nat → Nat → Nat) (keys: List Nat): Nat := match keys with
   | [] => 0
   | [key, ..rest] => cost key 0 + total cost rest
 
-theorem lessAtMost ∀ (a b: Nat): less a b ≤ a := arithmetic []
+theorem lessAtMost ∀ (a b: Nat): less a b ≤ a := arithmetic
 
 theorem totalOne ∀ (key: Nat) (cost: Nat → Nat → Nat) (bound: Nat)
     (cheap: ∀ (other: Nat) => cost key other ≤ bound):
@@ -40,7 +40,7 @@ def cost3 (a b c: Nat): Nat := match a with
   | Zero => b + c
   | Succ k => cost3 k b c + 1
 
-theorem cost3Bound ∀ (a b: Nat): cost3 a b 7 ≤ cost3 a b 7 := arithmetic []
+theorem cost3Bound ∀ (a b: Nat): cost3 a b 7 ≤ cost3 a b 7 := arithmetic
 
 theorem atZero ∀ (key: Nat) (cost: Nat → Nat → Nat)
     (cheap: ∀ (other: Nat) => cost key other ≤ cost key other):

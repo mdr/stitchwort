@@ -19,6 +19,7 @@ import Fmt (..)
 import Fmt.HangProofs (..)
 import Fmt.MarkProofs (allKeysFrom, keysFrom)
 import Fmt.AppHangProofs (appDocsIs, argAround)
+import Fmt.CalmProofs (notBracketedClauses)
 import Fmt.ExprHangProofs (..)
 import Fmt.QuietKeyProofs (ArgKeys, allKeysAppend, allKeysIf, appFromKeys, chainOfKeys, keysIf, pieceKeys)
 import Fmt.EdgeKeyProofs (notesAboveKeys)
@@ -321,10 +322,10 @@ theorem anyKeys ∀ (expr: Expr) (around: Around) (low: Nat)
     | Paren open inner close, within =>
       framedKeysAt low open around _ floor
         (keysConcat low _
-          (rewrite openingKeysAt low open close inside floor,
-              parenInnerPlain inner (inside.next open.trails 1) within,
-              anyKeys inner (inside.next open.trails 1) low within after,
-              leafKeysAt low inside.at close (inside.next inner.trails (1 + inner.size)) floor))
+          (rewrite openingKeysAt low open close inside.inBrackets floor,
+              parenInnerPlain inner (inside.inBrackets.next open.trails 1) within,
+              anyKeys inner (inside.inBrackets.next open.trails 1) low within after,
+              leafKeysAt low inside.inBrackets.at close (inside.inBrackets.next inner.trails (1 + inner.size)) floor))
     | Tuple open items _ close, within =>
       framedKeysAt low open around
         (commaBracket (list := False) open items close inside)
@@ -351,7 +352,7 @@ theorem anyKeys ∀ (expr: Expr) (around: Around) (low: Nat)
         around
         (appDocs head arguments inside).doc
         floor
-        (rewrite appDocsIs head arguments inside then
+        (rewrite appDocsIs head arguments inside (notBracketedClauses head (Bool.andLeft within)) then
           appFromKeys low _ _ _ _ _ _ _ _ (rewrite anyKeys head inside low (Bool.andLeft within) floor, all) hug)
     | Infix InfixBinary left operator right, within =>
       framedKeysAt low
@@ -498,7 +499,7 @@ theorem ledItemHangs ∀ (expr: Expr) (around: Around) (indent: Nat) (state: Han
       notedNodeAt
         (Paren open inner close)
         open
-        (at => parenDoc open inner close { at | hoisted = True })
+        (at => parenDoc open inner close { at | hoisted = True }.inBrackets)
         around
         indent
         (Paren open inner close).trails

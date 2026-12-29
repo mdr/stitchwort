@@ -1,3 +1,4 @@
+-- expect-warning: W-MATCH-UNCONFIRMED
 -- A loop of adds to a table of nine columns, one of them of an enum. The
 -- `match` on a turn's add is written inside a lambda of `forEachAdded`, so it
 -- waits until the law says what the turn is, and its goal is too large to

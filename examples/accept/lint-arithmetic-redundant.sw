@@ -8,7 +8,8 @@
 -- leaves that item alone. In a `decreasing` definition whose recursive call
 -- needs `h` (`countDown`), `if-name-unused` stays quiet and the listed `h` is
 -- this lint's. A lemma's call that isn't in scope is flagged where the proof
--- found doesn't mention it and there is one without it.
+-- found doesn't mention it and there is one without it. So is a list written
+-- empty, which says nothing.
 import Std (Nat)
 
 theorem fromParameter ∀ (a b: Nat) (ordered: a < b): a ≤ b := arithmetic [ordered]
@@ -56,3 +57,5 @@ theorem oneOfTwo ∀ (a b: Nat): a * b ≤ b * a := arithmetic [Nat.zeroLe a, Na
 
 -- `both` is read from scope with its two parts.
 theorem partsOfProof ∀ (a b c: Nat) (both: a ≤ b ∧ b ≤ c): a ≤ c := arithmetic [both.left, both.right]
+
+theorem emptyList ∀ (a b: Nat) (ordered: a < b): a ≤ b := arithmetic []

@@ -76,7 +76,7 @@ theorem Parse.readsNatSplit ∀ (total: Nat) (state: Parse.State Char) (value: N
       Witness
         [first, ..others]
         (rewrite <- atSame then
-          Both starts (Both (Both (arithmetic) (arithmetic)) (Both some (Both all valueSame.flipped))))
+          Both starts (Both (Both arithmetic arithmetic) (Both some (Both all valueSame.flipped))))
 
 --| `nat` reads one or more digits, and gives their value.
 theorem Parse.readsNat [inv: Parse.Invariant Char]:
@@ -1089,8 +1089,8 @@ theorem Parse.readsNatDigitsSplit ∀ (atLeast atMost total: Nat) (state: Parse.
         (rewrite <- atSame then
           Both starts
             (Both
-              (Both (arithmetic) (arithmetic))
-              (Both all (Both (arithmetic) (Both (Both (arithmetic) (arithmetic)) valueSame.flipped)))))
+              (Both arithmetic arithmetic)
+              (Both all (Both arithmetic (Both (Both arithmetic arithmetic) valueSame.flipped)))))
     | False =>
       let failed := rewrite Parse.runFromNatDigitsMisfit state atLeast atMost digits rest _ starts all stops fits at h
       match long: ((atMost < digits.length): Bool) with

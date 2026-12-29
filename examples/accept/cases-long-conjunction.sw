@@ -6,10 +6,9 @@
 -- of budget.
 type Tile = | Floor | Wall | Door | Water
 
-def Tile.open: Tile → Bool
-  | Floor => True
-  | Door => True
-  | _ => False
+def Tile.open: Tile → Bool := matches
+  | Floor
+  | Door
 
 def Tile.dry: Tile → Bool
   | Water => False

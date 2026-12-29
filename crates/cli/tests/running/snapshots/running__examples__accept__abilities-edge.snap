@@ -1,0 +1,33 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+   ╭─[ accept/abilities-edge.sw:8:14 ]
+   │
+ 8 │   | MkPair x y => x
+   │              ┬  
+   │              ╰── `y` is never used
+   │ 
+   │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+───╯
+try: write `_`
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ accept/abilities-edge.sw:11:12 ]
+    │
+ 11 │   | MkPair x y => y
+    │            ┬  
+    │            ╰── `x` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+[W-NO-EFFECT] Warning: this line does nothing: it performs no effects, and its value is dropped
+    ╭─[ accept/abilities-edge.sw:59:3 ]
+    │
+ 59 │   3
+    │   ┬  
+    │   ╰── performs nothing
+    │ 
+    │ Note: remove the line, or bind its value with `let` if it's meant for later
+────╯

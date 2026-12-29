@@ -1,4 +1,7 @@
+use std::panic::Location;
+
 use crate::Span;
+use crate::origin::{self, Event};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Severity {
@@ -894,9 +897,17 @@ impl Diagnostic {
     }
 
     /// Drops the errors beside this one that aren't to be `kept`.
+    #[track_caller]
     pub fn keep_beside(mut self, kept: impl Fn(&Diagnostic) -> bool) -> Self {
+        let at = Location::caller();
         if let Some(detail) = &mut self.detail {
-            detail.beside.retain(kept);
+            detail.beside.retain(|e| {
+                let kept = kept(e);
+                if !kept {
+                    origin::tell(e, Event::Untold, at);
+                }
+                kept
+            });
         }
         self
     }
@@ -914,15 +925,17 @@ impl Diagnostic {
 
     /// [`Self::keep_beside`], where which are `noted`, for choosing what is
     /// tried, and which are `told` differ.
+    #[track_caller]
     pub fn keep_beside_for(
         mut self,
         noted: impl Fn(&Diagnostic) -> bool,
         told: impl Fn(&Diagnostic) -> bool,
     ) -> Self {
+        let at = Location::caller();
         if let Some(detail) = &mut self.detail {
             detail.beside.retain_mut(|e| {
                 let (noted, told) = (noted(e), told(e));
-                e.keep_for(noted, told);
+                e.keep_for_at(noted, told, at);
                 !e.is_dropped()
             });
         }
@@ -931,11 +944,19 @@ impl Diagnostic {
 
     /// Has this error no longer `noted`, for choosing what is tried, or no
     /// longer `told`.
+    #[track_caller]
     pub fn keep_for(&mut self, noted: bool, told: bool) {
+        self.keep_for_at(noted, told, Location::caller());
+    }
+
+    fn keep_for_at(&mut self, noted: bool, told: bool, at: &'static Location<'static>) {
         if !noted {
             self.detail_mut().unnoted = true;
         }
         if !told {
+            if !self.is_untold() {
+                origin::tell(self, Event::Untold, at);
+            }
             self.detail_mut().untold = true;
         }
     }
@@ -1048,7 +1069,11 @@ impl Diagnostic {
     }
 
     /// Has it not told ([`Detail::untold`]).
+    #[track_caller]
     pub fn mark_untold(&mut self) {
+        if !self.is_untold() {
+            origin::tell(self, Event::Untold, Location::caller());
+        }
         self.detail_mut().untold = true;
     }
 
@@ -1100,6 +1125,7 @@ impl Diagnostic {
 
     /// Adds `note`, which says which function a `.name` called
     /// ([`Detail::method_note`]).
+    #[track_caller]
     pub fn with_method_note(self, note: String) -> Self {
         let mut d = self.with_note(note);
         d.detail_mut().method_note = true;
@@ -1109,8 +1135,9 @@ impl Diagnostic {
     /// [`Self::with_method_note`] for a note that says what to write and has
     /// been checked: before the others, which are what the reader could try
     /// without it.
+    #[track_caller]
     pub fn with_checked_method_note(mut self, note: String) -> Self {
-        self.notes.insert(0, note);
+        self.add_note_at(0, note);
         self.detail_mut().method_note = true;
         self
     }
@@ -1192,66 +1219,79 @@ impl Diagnostic {
         self
     }
 
+    #[track_caller]
     pub fn error(code: &'static str, message: impl Into<String>) -> Self {
         Self::new(Severity::Error, code, message)
     }
 
+    #[track_caller]
     pub fn warning(code: &'static str, message: impl Into<String>) -> Self {
         Self::new(Severity::Warning, code, message)
     }
 
+    #[track_caller]
     pub fn hint(code: &'static str, message: impl Into<String>) -> Self {
         Self::new(Severity::Hint, code, message)
     }
 
+    #[track_caller]
     pub fn goal(message: impl Into<String>) -> Self {
         Self::new(Severity::Goal, "GOAL", message)
     }
 
     /// An `E-RESOURCE` error: ran out of `limit`.
+    #[track_caller]
     pub fn resource(limit: Limit, message: impl Into<String>) -> Self {
         Self::error("E-RESOURCE", message).with_kind(Kind::Resource(limit))
     }
 
     /// An `E-CANNOT-INFER` error ([`Kind::CannotInfer`]).
+    #[track_caller]
     pub fn cannot_infer(message: impl Into<String>) -> Self {
         Self::error("E-CANNOT-INFER", message).with_kind(Kind::CannotInfer)
     }
 
     /// An `E-ABILITY` error ([`Kind::Ability`]).
+    #[track_caller]
     pub fn ability(message: impl Into<String>) -> Self {
         Self::error("E-ABILITY", message).with_kind(Kind::Ability)
     }
 
     /// An `E-PARTIAL` error ([`Kind::Partial`]).
+    #[track_caller]
     pub fn partial(message: impl Into<String>) -> Self {
         Self::error("E-PARTIAL", message).with_kind(Kind::Partial)
     }
 
     /// An `E-NOT-A-CONSTRUCTOR` error ([`Kind::NotAConstructor`]).
+    #[track_caller]
     pub fn not_a_constructor(message: impl Into<String>) -> Self {
         Self::error("E-NOT-A-CONSTRUCTOR", message).with_kind(Kind::NotAConstructor)
     }
 
     /// An `E-AUTO-NONE` error: nothing decides the proposition
     /// ([`Kind::NoInstance`]).
+    #[track_caller]
     pub fn auto_none(message: impl Into<String>) -> Self {
         Self::error("E-AUTO-NONE", message).with_kind(Kind::NoInstance)
     }
 
     /// An `E-INSTANCE-NONE` error: no instance found
     /// ([`Kind::NoInstance`]).
+    #[track_caller]
     pub fn instance_none(message: impl Into<String>) -> Self {
         Self::error("E-INSTANCE-NONE", message).with_kind(Kind::NoInstance)
     }
 
     /// An `E-UNKNOWN-NAME` error ([`Kind::UnknownName`]).
+    #[track_caller]
     pub fn unknown_name(message: impl Into<String>) -> Self {
         Self::error("E-UNKNOWN-NAME", message).with_kind(Kind::UnknownName)
     }
 
     /// An `E-UNKNOWN-NAME` error for the bare name `name`: `unknown name
     /// \`name\``, with the name recorded ([`Detail::unknown_name`]).
+    #[track_caller]
     pub fn bare_unknown_name(name: impl Into<String>) -> Self {
         let name = name.into();
         let message = format!("unknown name `{name}`");
@@ -1259,27 +1299,32 @@ impl Diagnostic {
     }
 
     /// An `E-REWRITE-PREMISE` error ([`Kind::RewritePremise`]).
+    #[track_caller]
     pub fn rewrite_premise(message: impl Into<String>) -> Self {
         Self::error("E-REWRITE-PREMISE", message).with_kind(Kind::RewritePremise)
     }
 
     /// An `E-REWRITE-BUDGET` error ([`Kind::RewriteBudget`]).
+    #[track_caller]
     pub fn rewrite_budget(message: impl Into<String>) -> Self {
         Self::error("E-REWRITE-BUDGET", message).with_kind(Kind::RewriteBudget)
     }
 
     /// An `E-INSTANCE-BUDGET` error ([`Kind::InstanceBudget`]).
+    #[track_caller]
     pub fn instance_budget(message: impl Into<String>) -> Self {
         Self::error("E-INSTANCE-BUDGET", message).with_kind(Kind::InstanceBudget)
     }
 
     /// An `E-CASES-BUDGET` error ([`Kind::CasesBudget`]).
+    #[track_caller]
     pub fn cases_budget(message: impl Into<String>) -> Self {
         Self::error("E-CASES-BUDGET", message).with_kind(Kind::CasesBudget)
     }
 
+    #[track_caller]
     fn new(severity: Severity, code: &'static str, message: impl Into<String>) -> Self {
-        Diagnostic::from(DiagnosticData {
+        let made = Diagnostic::from(DiagnosticData {
             severity,
             kind: Kind::Other,
             code,
@@ -1287,7 +1332,9 @@ impl Diagnostic {
             labels: Vec::new(),
             notes: Vec::new(),
             detail: None,
-        })
+        });
+        origin::tell(&made, Event::Made, Location::caller());
+        made
     }
 
     /// What it says, taken out of its box.
@@ -1295,27 +1342,46 @@ impl Diagnostic {
         *self.0
     }
 
+    #[track_caller]
     pub fn with_label(mut self, span: Span, message: impl Into<String>) -> Self {
-        self.labels.push(Label {
+        let label = Label {
             span,
             message: message.into(),
-        });
+        };
+        origin::tell(&self, Event::Label(&label), Location::caller());
+        self.labels.push(label);
         self
     }
 
+    #[track_caller]
     pub fn with_note(mut self, note: impl Into<String>) -> Self {
-        self.notes.push(note.into());
+        self.add_note(note);
         self
+    }
+
+    /// Adds a note, after the others.
+    #[track_caller]
+    pub fn add_note(&mut self, note: impl Into<String>) {
+        self.add_note_at(self.notes.len(), note);
+    }
+
+    /// Adds a note before the one at `index`, so before all of them at 0.
+    #[track_caller]
+    pub fn add_note_at(&mut self, index: usize, note: impl Into<String>) {
+        let note = note.into();
+        origin::tell(self, Event::Note(&note), Location::caller());
+        self.notes.insert(index, note);
     }
 
     /// Adds a note that explains a concept, the same text whatever this
     /// error's specifics (no name or value of the user's in it). The command
     /// line prints it in full once per run and later errors point back to it;
     /// the index and the editor keep it in every diagnostic.
+    #[track_caller]
     pub fn with_generic_note(mut self, note: impl Into<String>) -> Self {
         let note = note.into();
         self.detail_mut().generic_notes.push(note.clone());
-        self.notes.push(note);
+        self.add_note(note);
         self
     }
 

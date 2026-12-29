@@ -55,7 +55,7 @@ theorem atomHung ∀ (modes: Modes)
         )
     | Paren open body close, (first, inside, last, isRead, isOpen, isOpenWord, isClose, isCloseWord, bodySpelt) =>
       match depth, deep with
-        | Zero, deep => Void.impossible (arithmetic)
+        | Zero, deep => Void.impossible arithmetic
         | Succ below, deep =>
           let lineItems: lineAll [first, ..inside ++ [last]] = True := rewrite <- isRead then facts.lineRead
           let openItems: openHead modes [first, ..inside ++ [last]] = True := rewrite <- isRead then facts.openFirst
@@ -78,15 +78,11 @@ theorem atomHung ∀ (modes: Modes)
             boundsCong modes s1 (state.entered first.leaf) (rewrite isS1) enteredBound
           let lastOpen := deepStops modes last quiet deepLast (rewrite isClose)
           let bodyTree: TreeN (Succ below) { modes = innerModes, level = LevelFull } inside [last, ..rest] body :=
-            inner below
-              (arithmetic [])
-              innerModes
-              body
-              inside
+            inner below arithmetic innerModes body inside
               [last, ..rest]
               s1
               innerQuiet
-              (arithmetic)
+              arithmetic
               bodySpelt
               free
               lineInside
@@ -138,7 +134,7 @@ theorem atomHung ∀ (modes: Modes)
     | Tuple open [one, two, ..others] comma close, (first, read1, separator, read2, steps, last, isRead, isBare, isOpen,
         isOpenWord, isComma, isClose, isCloseWord, oneSpelt, twoSpelt, stepsSpelt) =>
       match depth, deep with
-        | Zero, deep => Void.impossible (arithmetic)
+        | Zero, deep => Void.impossible arithmetic
         | Succ below, deep =>
           let elements := [separator, ..read2] ++ (commaReads steps ++ [last])
           let lineItems: lineAll [first, ..read1 ++ elements] = True := rewrite <- isRead then facts.lineRead
@@ -198,15 +194,11 @@ theorem atomHung ∀ (modes: Modes)
             deepStops lined separator linedQuiet deepSeparator (rewrite isComma)
           let goal: Goal := { modes = innerModes, level = LevelFull }
           let oneTree: TreeN (Succ below) goal read1 (elements ++ rest) one :=
-            inner below
-              (arithmetic [])
-              innerModes
-              one
-              read1
+            inner below arithmetic innerModes one read1
               (elements ++ rest)
               s1
               innerQuiet
-              (arithmetic)
+              arithmetic
               oneSpelt
               (Bool.andLeft free)
               line1
@@ -217,15 +209,11 @@ theorem atomHung ∀ (modes: Modes)
               deep1
               (rewrite isComma)
           let twoTree: TreeN (Succ below) goal read2 ((commaReads steps ++ [last]) ++ rest) two :=
-            inner below
-              (arithmetic [])
-              innerModes
-              two
-              read2
+            inner below arithmetic innerModes two read2
               ((commaReads steps ++ [last]) ++ rest)
               s2
               innerQuiet
-              (arithmetic)
+              arithmetic
               twoSpelt
               (Bool.andLeft (Bool.andRight free))
               line2
@@ -239,7 +227,7 @@ theorem atomHung ∀ (modes: Modes)
             tupleStepsHung innerModes innerQuiet others steps 2 last rest below
               (s2.enters read2)
               inner
-              (arithmetic)
+              arithmetic
               stepsSpelt
               (Bool.andRight (Bool.andRight free))
               lineCommas
@@ -339,7 +327,7 @@ theorem atomHung ∀ (modes: Modes)
     | ListOf open [one, ..others] comma close, (first, read1, steps, last, isRead, isBare, isOpen, isOpenWord, isClose,
         isCloseWord, oneSpelt, stepsSpelt) =>
       match depth, deep with
-        | Zero, deep => Void.impossible (arithmetic)
+        | Zero, deep => Void.impossible arithmetic
         | Succ below, deep =>
           let elements := commaReads steps ++ [last]
           let lineItems: lineAll [first, ..read1 ++ elements] = True := rewrite <- isRead then facts.lineRead
@@ -385,15 +373,11 @@ theorem atomHung ∀ (modes: Modes)
           let openInner2 :=
             (leadHung innerModes s1 second (more ++ (elements ++ rest)) innerQuiet starts s1Bound hungSecond).left
           let oneTree: TreeN (Succ below) goal read1 (elements ++ rest) one :=
-            inner below
-              (arithmetic [])
-              innerModes
-              one
-              read1
+            inner below arithmetic innerModes one read1
               (elements ++ rest)
               s1
               innerQuiet
-              (arithmetic)
+              arithmetic
               oneSpelt
               (Bool.andLeft free)
               line1
@@ -412,7 +396,7 @@ theorem atomHung ∀ (modes: Modes)
             listStepsHung innerModes innerQuiet others steps 1 last rest below
               (s1.enters read1)
               inner
-              (arithmetic)
+              arithmetic
               stepsSpelt
               (Bool.andRight free)
               lineCommas
@@ -528,16 +512,7 @@ theorem tupleStepsHung ∀ (modes: Modes)
           runsTupleEndsGo modes count
             (read ++ tail)
             (rewrite isRead, peekFirst modes first (inside ++ tail) openFirst then notClose),
-          inner depth
-            (arithmetic [])
-            modes
-            expr
-            read
-            tail
-            state.nextItem
-            quiet
-            (arithmetic)
-            exprSpelt
+          inner depth arithmetic modes expr read tail state.nextItem quiet arithmetic exprSpelt
             (Bool.andLeft free)
             lineRead
             (lineJoin (commaReads later) [last, ..rest] lineLater lineRest)
@@ -553,7 +528,7 @@ theorem tupleStepsHung ∀ (modes: Modes)
             depth
             (state.nextItem.enters read)
             inner
-            (arithmetic)
+            arithmetic
             moreSpelt
             (Bool.andRight free)
             lineLater
@@ -622,16 +597,7 @@ theorem listStepsHung ∀ (modes: Modes)
             runsAtOn modes RBracket (read ++ tail)),
           (
             (rewrite firstPeek then notSpread),
-            inner depth
-              (arithmetic [])
-              modes
-              expr
-              read
-              tail
-              state.nextItem
-              quiet
-              (arithmetic)
-              exprSpelt
+            inner depth arithmetic modes expr read tail state.nextItem quiet arithmetic exprSpelt
               (Bool.andLeft free)
               lineRead
               (lineJoin (commaReads later) [last, ..rest] lineLater lineRest)
@@ -648,7 +614,7 @@ theorem listStepsHung ∀ (modes: Modes)
             depth
             (state.nextItem.enters read)
             inner
-            (arithmetic)
+            arithmetic
             moreSpelt
             (Bool.andRight free)
             lineLater

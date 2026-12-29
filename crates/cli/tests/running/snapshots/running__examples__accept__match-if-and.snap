@@ -1,0 +1,48 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-UNREACHABLE] Warning: this case can't happen
+    ╭─[ accept/match-if-and.sw:26:11 ]
+    │
+ 26 │           | [] => (Option.noneNotSome found r).impossible
+    │           ───────────────────────┬───────────────────────  
+    │                                  ╰───────────────────────── here `r` is `None = Some found`, which can't hold
+    │ 
+    │ Note: the arm can be deleted
+────╯
+[L-FOLD] Hint: this definition is `List.sumBy`: write it with that
+    ╭─[ accept/match-if-and.sw:32:5 ]
+    │
+ 32 │     def marks (target count: Nat) (ys: List Nat): Nat := match ys with
+    │         ──┬──  
+    │           ╰──── `marks target count ys` is `ys.sumBy (y => …)`
+    │ 
+ 35 │ ╭─▶     (z =>
+    ┆ ┆   
+ 41 │ ├─▶       + marks target count more
+    │ │                                     
+    │ ╰───────────────────────────────────── what this element adds, `…` above
+    │     
+    │     Note: `List.sumBy` says what the fold does without a step to read. There is no quick fix: the definition becomes another term, so proofs that use its equations (`f.eq1`, `f.eq2`, `match induct`) or compute it need restating with `List.sumBy`'s lemmas, and a definition kept recursive for its proofs can stay as it is (`@[allow "fold"]`)
+────╯
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ accept/match-if-and.sw:40:18 ]
+    │
+ 40 │           | Succ k => 0) y
+    │                  ┬  
+    │                  ╰── `k` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ accept/match-if-and.sw:74:14 ]
+    │
+ 74 │           | [m, ..rest] => viaLambda target count rest)) y
+    │              ┬  
+    │              ╰── `m` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`

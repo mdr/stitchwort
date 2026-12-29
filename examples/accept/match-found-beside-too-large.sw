@@ -1,3 +1,4 @@
+-- expect-warning: W-MATCH-UNCONFIRMED
 -- `isBig token` is only inside `kept token`, beside a digest too large to
 -- compute in full: the `match` opens `kept token` and no more, so `digest`
 -- stays a call and each arm is the hypothesis as it is written. The warning

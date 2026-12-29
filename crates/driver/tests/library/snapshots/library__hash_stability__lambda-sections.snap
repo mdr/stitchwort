@@ -50,5 +50,5 @@ Main.test "a disjunction section" 962ee00035bd70bfc4a9351fdb4fe33a0517c3e3408668
 Main.equivalenceSection b1c877209f560d157c36b16040317273f2a52232e603360cc82229b10efbf6f9
 Main.test "minus is negation" ba7badb1c4c24229ee714cc11ef97fd9f2f80c35629ab5c68642652e87eeb374
 Main.test "a bare operator" c680c96f55407bbf798a253ce620579a13f40e0638d17fcd0730bef3805f4107
-Main.test "a bare conjunction" 5e97ec01bb901c7c8fa6eb142ecab352dd95aaee78b4f0c5c44171801a1c07be
+Main.test "a bare conjunction" 88b76cf87e8f05ee22440b277e6ec33f4c038bb296a1c219d02f70d6739ecb40
 Main.test "a bare subtraction" 3b40c490a242dc7df8316000e49f4a43dccadaef6887802bd3ed1972cebd3661

@@ -353,6 +353,12 @@ fn infer_named_fields(cx: &mut Ctx, expr: &Expr) -> Result<Option<(Term, Value)>
 /// [`infer_inner`] of code that performs operations.
 #[inline(never)]
 fn infer_performing(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
+    crate::known_arms::failing_once(cx, expr, None, |cx| infer_plain_or_run(cx, expr))
+}
+
+/// `expr`, which may perform operations, inferred as a value first and run if
+/// that fails.
+fn infer_plain_or_run(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
     match pure_first(cx, expr, None, |cx| infer_value(cx, expr))? {
         PureFirst::Done(found) => Ok(found),
         PureFirst::Run(plain_error) => {
@@ -505,10 +511,16 @@ impl PureFirst {
     ) -> Diagnostic {
         match plain_error {
             Some(plain) if run_error.kind != Kind::Ability && !finds_result(&plain, &run_error) => {
+                crate::trace::error_replaced(&plain, &run_error);
                 let plain = crate::undo::wrong_too_noted(cx, plain, &run_error, noted);
                 crate::retries::error_with_ran_out(plain, run_error)
             }
-            _ => run_error,
+            plain => {
+                if let Some(plain) = plain {
+                    crate::trace::error_replaced(&run_error, &plain);
+                }
+                run_error
+            }
         }
     }
 }

@@ -299,8 +299,7 @@ theorem givesDataIndicesPart ∀ (modes: Modes) (atColon: Bool):
     | True => Parse.givesThen givesFixedFrom (colon _ =>
       Parse.givesThen Parse.givesMark (here _ =>
         Parse.givesThen (givesDataIndices (here.left + 1) modes []) (steps _ =>
-          match steps with
-            | (found, last) => Parse.givesDone ())))
+          match steps with | (found, last) => Parse.givesDone ())))
     | False => Parse.givesDone ()
 
 -- `type` and `interface`: fields, constructors and the synonym.

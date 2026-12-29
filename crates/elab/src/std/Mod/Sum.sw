@@ -184,7 +184,7 @@ theorem Mod.sumPowRootApart ∀ [n: Nat]
         | Zero =>
           Void.impossible
             (Bool.falseNotTrue
-              (Eq.trans apart.flipped (Iff.backward (Nat.dividesIff (Nat.pow 2 (0 + 1)) k) (Witness q (arithmetic)))))
+              (Eq.trans apart.flipped (Iff.backward (Nat.dividesIff (Nat.pow 2 (0 + 1)) k) (Witness q arithmetic))))
         | Succ m =>
           let apartHalf: Nat.divides (Nat.pow 2 (m + 1)) q = False := match d: Nat.divides (Nat.pow 2 (m + 1)) q with
             | False => byComputing

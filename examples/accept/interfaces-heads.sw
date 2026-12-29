@@ -11,7 +11,7 @@ instance Size.instNat: Size Nat := { size = n => n }
 instance Size.instList [auto s: Size a]: Size (List a) := { size = xs => xs.foldLeft 0 (n x => n + Size.size x) }
 
 instance Size.instPair [auto sa: Size a] [auto sb: Size b]: Size (a, b) :=
-  { size = p => match p with | (x, y) => Size.size x + Size.size y }
+  { size = match | (x, y) => Size.size x + Size.size y }
 
 -- An indexed family applied to variables, values among them.
 instance Size.instVec [auto s: Size a]: Size (Vec a n) := { size = v => n }
@@ -25,10 +25,9 @@ instance Size.instTagged: Size (Tagged tag) := { size = t => tag }
 type Optional (a: Type) = Option a
 
 instance Size.instOptional [auto s: Size a]: Size (Optional a) := {
-  size = m =>
-    match m with
-      | Some x => Size.size x
-      | None => 0
+  size = match
+    | Some x => Size.size x
+    | None => 0
 }
 
 test "nat" := Size.size 4 == 4

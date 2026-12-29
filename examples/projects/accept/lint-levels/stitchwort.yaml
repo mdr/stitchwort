@@ -1,3 +1,4 @@
+# expect-warning: L-MATCH-SOME
 # A project's lint levels: `match-lambda` is a hint here, `matches` is off,
 # and `match-some` keeps its default, warning. No lint reports on
 # `src/excluded.sw`. (crates/driver/tests/elaboration/lints.rs reads what

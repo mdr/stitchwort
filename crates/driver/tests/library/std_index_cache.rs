@@ -2,25 +2,18 @@
 //! cache is the one building gives, field by field, and any change to what
 //! the index is made from is a miss.
 
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use stitchwort_driver::driver::Session;
 use stitchwort_elab::{IndexCache, LibraryIndex, library_files, prelude};
 
+use crate::temp_folder::TempFolder;
+
 const STACK: usize = 16 * 1024 * 1024;
 
 /// A new, empty folder for one test.
-fn scratch(name: &str) -> PathBuf {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_nanos());
-    let dir = std::env::temp_dir().join(format!(
-        "stitchwort-index-cache-{name}-{}-{nanos}",
-        std::process::id()
-    ));
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+fn scratch(name: &str) -> TempFolder {
+    TempFolder::new(&format!("stitchwort-index-cache-{name}"))
 }
 
 /// Every field of the index a reader uses, written out: two indexes are
@@ -82,7 +75,6 @@ fn a_cached_std_index_is_the_built_one() {
     assert_same(&built, &cached);
     let fresh = LibraryIndex::build(prelude(), library_files(), STACK).unwrap();
     assert_same(&fresh, &cached);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A small library: two files, one using the other.
@@ -154,7 +146,6 @@ fn a_change_to_the_library_misses_the_cached_index() {
 
     let (_, hit) = cache.index(prelude(), &[A, B], STACK / 2).unwrap();
     assert!(!hit, "another stack budget");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A damaged or cut-short entry is passed over silently: the index is
@@ -180,7 +171,6 @@ fn a_damaged_cached_index_is_built_again() {
             "and is written again"
         );
     }
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// An index that doesn't build is reported as before, and nothing is
@@ -207,7 +197,6 @@ fn an_index_that_does_not_build_cleanly_is_not_cached() {
         again.files[2].parse_errors.len(),
         index.files[2].parse_errors.len()
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// The check cache finds, under a cached index, every library entry a
@@ -251,5 +240,4 @@ fn a_cached_std_index_gives_the_same_check_cache_keys() {
     assert_eq!(read.misses, 0, "every library file is found");
     assert_eq!(read.hits, written.written + written.hits);
     assert_eq!(listing(), before, "and nothing new is written");
-    let _ = std::fs::remove_dir_all(&dir);
 }

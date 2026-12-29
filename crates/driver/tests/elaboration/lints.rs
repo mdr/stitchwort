@@ -888,7 +888,7 @@ fn if_name_unused_stays_quiet_where_the_name_is_needed() {
 /// the `if h:` whose name `if-name-unused` flags to that lint, but not one in
 /// a `decreasing` definition whose recursive call needs `h`, where that lint
 /// is quiet; a record's proof field listed (`weight.ok`) is dropped as a
-/// name is, and so is a lemma's call the proof doesn't use; what it writes checks with nothing left to report.
+/// name is, and so are a lemma's call the proof doesn't use and an empty list; what it writes checks with nothing left to report.
 #[test]
 fn arithmetic_redundant_fixes_drop_the_items_and_check_again() {
     let name = "lint-arithmetic-redundant.sw";
@@ -901,7 +901,7 @@ fn arithmetic_redundant_fixes_drop_the_items_and_check_again() {
             .filter(|d| d.code == "L-ARITHMETIC-REDUNDANT")
             .count()
     };
-    assert_eq!(redundant(&found), 9, "{found:#?}");
+    assert_eq!(redundant(&found), 10, "{found:#?}");
     let fixed = with_fixes(name, &text, &before);
     for written in [
         "(ordered: a < b): a ≤ b := arithmetic\n",
@@ -914,6 +914,7 @@ fn arithmetic_redundant_fixes_drop_the_items_and_check_again() {
         "  if h: 0 < n then\n    let below: n - 1 < n := arithmetic\n",
         "  if a < b then\n    let below: a < b + 1 := arithmetic\n",
         "(weight: Weight): weight.grams ≤ 30000 := arithmetic\n",
+        "theorem emptyList ∀ (a b: Nat) (ordered: a < b): a ≤ b := arithmetic\n",
     ] {
         assert!(fixed.contains(written), "{written}\n{fixed}");
     }
@@ -1511,6 +1512,12 @@ fn redundant_brackets_keep_the_term_where_they_fire() {
         "def usesField (xs: List Nat): Nat := twice (n => n + 1) (xs.length)",
         "def usesNumber: Nat := twice (n => n + 1) (3)",
         "def usesOperand (xs: List Nat): Bool := (xs.length) == (3)",
+        "def below (n k: Nat) (h: n < k): Nat := n\n\n\
+         def usesArithmetic (n: Nat): Nat := below n (n + 1) (arithmetic)",
+        "def square (n: Nat) (h: n * n = n * n): Nat := n\n\n\
+         def usesAlgebra (n: Nat): Nat := square n (algebra)",
+        "def square (n: Nat) (h: n = n): Nat := n\n\n\
+         def usesCases (n: Nat): Nat := square n (cases)",
     ] {
         let text = format!("{base}{body}\n");
         let before = checked("redundant.sw", &text);
@@ -1544,6 +1551,32 @@ fn redundant_brackets_are_not_found_in_the_unsafe_cases() {
         // These are found, with a blank inside dropped too.
         ("def a (n: Nat): Nat := add2 ( n ) n", 1),
         ("def a (n: Nat): Nat := add2 (n)\n  n", 1),
+        // A keyword that is a whole proof is one piece, but not where it
+        // would take what comes next as its own.
+        (
+            "def a: 1 < 2 → List Nat → Nat := _ _ => 1\n\ndef b: Nat := a (arithmetic) [1]",
+            0,
+        ),
+        (
+            "def a: 1 = 1 → List Nat → Nat := _ _ => 1\n\ndef b: Nat := a (algebra)\n  -- why\n  [1]",
+            0,
+        ),
+        (
+            "def a: 1 = 1 → Bool := _ => True\n\ndef b: Nat := if a (cases) then 1 else 2",
+            0,
+        ),
+        (
+            "def a: 1 < 2 → Bool := _ => True\n\ndef b: Nat := if a (arithmetic) then 1 else 2",
+            1,
+        ),
+        (
+            "def a: 1 < 2 → Nat → Nat := _ n => n\n\ndef b: Nat := a (arithmetic) 1",
+            1,
+        ),
+        (
+            "def a (n: Nat): 1 < 2 → Nat := _ => n\n\ndef b: Nat := a 1 (arithmetic [Nat.zeroLe 1])",
+            0,
+        ),
     ] {
         assert_eq!(redundant(&format!("{base}{body}\n")), count, "{body}");
     }
@@ -1990,6 +2023,26 @@ def zeros (xs: List Nat): List Nat := xs.filter (n =>
     | _ => False)
 "#;
     assert_eq!(lint_codes("matches.sw", text), vec!["L-MATCHES"]);
+}
+
+/// A bracket in a character or a text is no bracket of the code's: the fix is
+/// there, whichever way they'd be out of balance (SW-9084).
+#[test]
+fn matches_has_its_fix_where_a_pattern_is_a_bracket() {
+    for (pattern, body) in [("'('", "True"), ("')'", "True"), ("'a'", "c != ')'")] {
+        let text = format!(
+            "import Std (Bool, Char, List)\n\n\
+             def kept (cs: List Char) (c: Char): List Char := cs.filter (x =>\n  \
+             match x with\n    | {pattern} => {body}\n    | 'z' => True\n    | _ => False)\n"
+        );
+        let before = checked("matches.sw", &text);
+        assert_eq!(lints(&before).len(), 1, "{text}");
+        let fixed = with_fixes("matches.sw", &text, &before);
+        assert!(fixed.contains("cs.filter (matches"), "{fixed}");
+        let after = checked("matches.sw", &fixed);
+        assert!(lints(&after).iter().all(|d| d.code != "L-MATCHES"));
+        assert_eq!(hashes(&before, &text), hashes(&after, &fixed), "{fixed}");
+    }
 }
 
 /// `sum-by` is about speed, so it stays quiet in a definition that only a

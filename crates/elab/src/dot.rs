@@ -3439,6 +3439,22 @@ fn no_receiver(
     // The call written in full, with the value in the first parameter of
     // the receiver's type, if there is one.
     let mut placed = false;
+    // What the receiver's type is short for, where the first parameter is that:
+    // `Sql.Stepping.Steps` of a `Sql.Steps`.
+    let first = (params.iter())
+        .find(|p| p.icit == Icit::Explicit)
+        .and_then(|p| match p.ty.strip_loc().spine().0 {
+            Term::Def(id) => Some(*id),
+            _ => None,
+        });
+    let stands_for = first.filter(|first| match owner {
+        TyHead::Def(short) => {
+            let body = stitchwort_core::value::body_seen(&g, short);
+            let of = body.map(|body| body.peel_lams(g.def(short).arity()).spine().0.clone());
+            matches!(of, Some(Term::Def(id)) if id == *first)
+        }
+        _ => false,
+    });
     let mut names: Vec<String> = Vec::new();
     let level = cx.level();
     for (depth, p) in params.iter().enumerate() {
@@ -3448,7 +3464,8 @@ fn no_receiver(
         let env: Vec<Value> = (0..depth).map(|k| Value::var_unmarked(level + k)).collect();
         let fits = !placed
             && value.is_some()
-            && heads(&g, Ty::Term(p.ty.clone(), env)).is_ok_and(|h| h.contains(&owner));
+            && (stands_for.is_some()
+                || heads(&g, Ty::Term(p.ty.clone(), env)).is_ok_and(|h| h.contains(&owner)));
         if fits {
             placed = true;
             names.push(value.clone().expect("checked above"));
@@ -3461,6 +3478,28 @@ fn no_receiver(
     } else {
         format!("`{key} {}`", names.join(" "))
     };
+    if let Some(first) = stands_for {
+        let first = scope::display(&namespace(cx, TyHead::Def(first))).to_string();
+        let whole = match &value {
+            Some(_) => call,
+            None => format!("`(…).{}`", field.text),
+        };
+        return cx
+            .error(
+                "E-DOT-NO-RECEIVER",
+                format!(
+                    "`{key}` is written to take {} first, not {}, so {whole} can't call it",
+                    crate::a_type(&first),
+                    crate::a_type(&ns)
+                ),
+                format!("`{key}: {shown_ty}`"),
+            )
+            .with_note(format!(
+                "`{ns}` is short for `{first}`, so the value fits, but dot notation takes only a \
+                 function whose first argument is written as {}; call it directly: {direct}",
+                crate::a_type(&ns)
+            ));
+    }
     cx.error(
         "E-DOT-NO-RECEIVER",
         format!(
@@ -4151,10 +4190,18 @@ fn as_dot_notation(
     first: Option<Diagnostic>,
     fails: Option<Box<FailedReceiver>>,
 ) -> Result<Dotted> {
+    let fired = (first.as_ref()).map(|first| {
+        crate::retries::fire(crate::retries::Site::DotNotation, Some(field.span), first)
+    });
     let done = dot_or_block_knowing(cx, recv, field, args, fails);
     let Some(first) = first else {
         return done;
     };
+    if let Some(fired) = fired
+        && !matches!(done, Ok(Dotted::Blocked(_)))
+    {
+        fired.outcome(&done);
+    }
     let all: Vec<Arg> = std::iter::once(Arg::Explicit(recv))
         .chain(args.iter().copied())
         .collect();

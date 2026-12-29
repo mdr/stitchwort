@@ -21,9 +21,7 @@ export def fib: Nat → Nat
   | 1 => 1
   | Succ (Succ n) => fib n + fib (Succ n)
 
-export def hasTwo: List Nat → Bool
-  | Cons _ (Cons _ Nil) => True
-  | _ => False
+export def hasTwo: List Nat → Bool := matches | Cons _ (Cons _ Nil)
 
 export def describe: Nat → Nat
   | 3 => 30

@@ -109,9 +109,7 @@ theorem Sql.Table.changeKeepsAll ∀ [table: Sql.Table db row] [state after: db]
     (saved: (table.change new).apply state = Ok after):
     table.checks.all (.holds new) = True :=
   match made: table.made with
-    | None =>
-      (match kept: table.broken new with
-        | None => table.brokenNone new kept)
+    | None => (match kept: table.broken new with | None => table.brokenNone new kept)
     | Some column =>
       match inKey: table.key.columns.contains column.name with
         | True =>

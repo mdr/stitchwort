@@ -1,0 +1,23 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-UNREACHABLE] Warning: this case can't happen
+    ╭─[ accept/pattern-guard-proofs.sw:18:3 ]
+    │
+ 18 │   | False => (Option.noneNotSome y h).impossible
+    │   ───────────────────────┬──────────────────────  
+    │                          ╰──────────────────────── here `h` is `None = Some y`, which can't hold
+    │ 
+    │ Note: the arm can be deleted
+────╯
+[L-UNUSED-IMPORT] Hint: `Void` is imported but not used
+   ╭─[ accept/pattern-guard-proofs.sw:3:27 ]
+   │
+ 3 │ import Std (Option, List, Void, Exists)
+   │                           ──┬─  
+   │                             ╰─── nothing in this file uses `Void`
+   │ 
+   │ Note: dot calls (`xs.toSet`), pipe sections (`|> .size`) and instances are found from types and need no import
+───╯
+try: remove the unused import

@@ -440,8 +440,7 @@ theorem Http.Routes.underHandles ∀ [e: Effect.Effects]
       Both
         (Http.Route.Handles.Given (refused =>
           Http.Route.underKeeps route prefix request holds (rest =>
-            match (kept rest).left with
-              | Http.Route.Handles.Given keeps => keeps refused)))
+            match (kept rest).left with | Http.Route.Handles.Given keeps => keeps refused)))
         (Http.Routes.underHandles others prefix request holds (rest => (kept rest).right))
 
 --| A route that says of its answers what a description of the service should
@@ -497,8 +496,7 @@ theorem Http.Routes.handlesKeep ∀ [e: Effect.Effects]
     | [], each => ()
     | [route, ..others], each =>
       Both
-        (match each.left with
-          | Http.Route.Handles.Given keeps => keeps refused)
+        (match each.left with | Http.Route.Handles.Given keeps => keeps refused)
         (Http.Routes.handlesKeep others request holds refused each.right)
 
 --| [`Http.Routes.everyRespond`] for a property that no refusal can break, such

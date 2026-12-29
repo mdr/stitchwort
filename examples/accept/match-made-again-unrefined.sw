@@ -1,3 +1,4 @@
+-- expect-warning: W-MATCH-UNCONFIRMED
 -- `match isBig token` finds its expression inside `kept token` and gives the
 -- `False` arm a goal about `listed 0 rows`, which needs `heavy 0`: too deep a
 -- recursion. The arm proves the goal as it stands without the `match`, so the

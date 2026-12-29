@@ -14,6 +14,4 @@ theorem below ∀ (a c: Nat) (h: a ≤ c): a ≤ c := h
 theorem leafNeeds ∀ (b: Bool) (g: Nat → Nat) (n: Nat): pick b ≤ pick b :=
   cases then (match g n with
     | 0 => arithmetic
-    | Succ _ =>
-      (match below (pick b) (g n) arithmetic with
-        | _ => arithmetic))
+    | Succ _ => (match below (pick b) (g n) arithmetic with | _ => arithmetic))

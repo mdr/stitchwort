@@ -257,7 +257,7 @@ pub(crate) fn follows_from_outer<'d, E: Iterator<Item = &'d Diagnostic>>(
     arms: &[Span],
     errors: impl Fn() -> E,
 ) {
-    warnings.retain(|w| {
+    crate::trace::retain(warnings, |w| {
         let Some(at) = w.primary_span().filter(|_| w.kind == Kind::MatchNotFound) else {
             return true;
         };

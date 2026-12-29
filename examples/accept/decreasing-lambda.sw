@@ -1,3 +1,4 @@
+-- expect-warning: L-MATCH-LAMBDA
 -- Recursive calls inside a function passed to another (docs/proposals/
 -- well-founded-recursion.md, stage 3a): `List.sumBy xs (d => … weight d …)`.
 -- The call needs its proof that the measure is smaller, as any recursive

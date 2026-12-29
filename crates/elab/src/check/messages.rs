@@ -4,6 +4,7 @@ use stitchwort_core::budget::read_words;
 use stitchwort_core::value::{quote_as_written, quote_as_written_or, quote_shown_within_words};
 
 impl<'e> Ctx<'e> {
+    #[track_caller]
     pub fn error(
         &self,
         code: &'static str,

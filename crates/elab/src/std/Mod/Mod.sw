@@ -484,7 +484,7 @@ theorem Mod.powOdd ∀ [n: Nat]
     (odd: e % 2 = 1):
     Mod.pow base e = Mod.mul base (Mod.pow (Mod.mul base base) (e / 2)) :=
   match some: Nat.leq e 0 with
-    | True => Void.impossible (arithmetic)
+    | True => Void.impossible arithmetic
     | False => rewrite Mod.powHalves base e some.read, odd
 
 --| [`Mod.powSucc`] with the exponent written `Succ e`.

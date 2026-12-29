@@ -785,21 +785,21 @@ theorem Http.Reader.feedEmptyAlike ∀ (reader: Http.Reader): Http.Reader.Alike 
           sameLimits = byComputing,
           sameStage = byComputing,
           sameNeed = byComputing,
-          sameSize = arithmetic [],
+          sameSize = arithmetic,
           sameBytes = Http.Reader.joinEmpty unread pieces
         }
         | InLength head length => {
           sameLimits = byComputing,
           sameStage = byComputing,
           sameNeed = byComputing,
-          sameSize = arithmetic [],
+          sameSize = arithmetic,
           sameBytes = Http.Reader.joinEmpty unread pieces
         }
         | InChunks head left done => {
           sameLimits = byComputing,
           sameStage = byComputing,
           sameNeed = byComputing,
-          sameSize = arithmetic [],
+          sameSize = arithmetic,
           sameBytes = Http.Reader.joinEmpty unread pieces
         }
         | Refusing refusal =>

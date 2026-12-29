@@ -367,6 +367,39 @@ class SelectorLogFiles(unittest.TestCase):
         self.assertEqual(gitdir != common, linked)
 
 
+class InventoryAge(unittest.TestCase):
+    """SW-8863: an inventory six weeks old was read without a word."""
+
+    def dry_run(self, inventory):
+        import subprocess
+        with tempfile.NamedTemporaryFile("w", suffix=".json") as f:
+            json.dump(inventory, f)
+            f.flush()
+            return subprocess.run([os.path.join(here, "test-affected"), "--dry-run", "--no-crate-graph", "--inventory", f.name,
+                                   "--paths", "crates/elab/src/omega.rs"], capture_output=True, text=True).stdout
+
+    def test_an_old_inventory_is_said_to_be_old_and_a_current_one_is_not(self):
+        old = {"profiles": ["merge"], "tests": INV}
+        out = self.dry_run(old)
+        self.assertIn("NOTE: the test inventory is out of date", out)
+        self.assertRegex(out, r"it lacks the profiles .*quick")
+        self.assertRegex(out, r"it lacks \d+ tests that the sources have")
+        current = {"profiles": inv_mod.profile_names(), "tests": INV, "unlisted": sorted(inv_mod.source_tests())}
+        self.assertNotIn("out of date", self.dry_run(current))
+
+
+class ArrayCopies(unittest.TestCase):
+    INV = INV + [dict(test("driver::fuzz_copies", name), time=None, time_known=False)
+                 for name in ("no_copy_goes_uncharged", "a_change_that_means_nothing_keeps_the_time", "a_panic_is_one_programs_outcome")]
+
+    def test_its_long_tests_run_for_a_change_to_copies_or_times_only(self):
+        res, _ = pick(["crates/elab/src/array_copy.rs"], inv=self.INV, budget=1000)
+        self.assertIn("no_copy_goes_uncharged", ids_of(res))
+        res, _ = pick(["crates/driver/src/search.rs"], inv=self.INV, budget=1000)
+        self.assertNotIn("no_copy_goes_uncharged", ids_of(res))
+        self.assertIn("a_panic_is_one_programs_outcome", ids_of(res))
+
+
 class Quoting(unittest.TestCase):
     def test_a_filter_with_spaces_and_regexes_survives_the_task_pipeline(self):
         """The filter goes to `task test:selected` as one argv element, never

@@ -43,7 +43,7 @@ theorem logicLinksHung ∀ (modes: Modes)
     (ends: EndsAt modes 5 rest):
     LogicReads (TreeN depth) modes links rest :=
   match links, linksSpelt with
-    | [], _ => ends.noAndOr (arithmetic [])
+    | [], _ => ends.noAndOr arithmetic
     | [(op, read, value), ..later], (andOr, apart, operand, laterSpelt) =>
       let after := Parse.loopReads [] (linkSteps later)
       let (lineRead, lineAfter) := lineSplit read after (Bool.andRight lineLinks)
@@ -184,11 +184,11 @@ theorem logicOperatorHung ∀ (modes: Modes)
     logicAfterLinksHung modes quiet depth links after first expr
       (state.enters firstRead)
       linksSpelt
-      (group (Succ links.length) (arithmetic []))
+      (group (Succ links.length) arithmetic)
       firstBound
       hungLinks
       deepLinks
-      (ends.noAndOr (arithmetic []))
+      (ends.noAndOr arithmetic)
       (logicLinksHung modes quiet depth cmp links after
         (state.enters firstRead)
         linksSpelt
@@ -287,25 +287,16 @@ theorem arrowHung ∀ (modes: Modes)
         peekFirst modes rightFirst (rightMore ++ rest) openRight,
         startNotBrace rightFirst.kind rightStarts
   match depth, deep with
-    | Zero, deep => Void.impossible (arithmetic)
+    | Zero, deep => Void.impossible arithmetic
     | Succ below, deep =>
       let sub := TreeN (Succ below)
       let leftEnds: EndsAt modes 5 [arrow, ..after] :=
         opEnds modes 5 arrow after InfixArrow openOp isOp
           (rewrite speltApart right rightRead rest rightSpelt then apart)
-          (rewrite isArrow then arithmetic [])
+          (rewrite isArrow then arithmetic)
       let rightTree: sub { modes = allowBraceOn modes (rightRead ++ rest), level = LevelFull } rightRead rest right :=
         rewrite allowed then
-          inner below
-            (arithmetic [])
-            modes
-            right
-            rightRead
-            rest
-            next
-            quiet
-            (arithmetic)
-            rightSpelt
+          inner below arithmetic modes right rightRead rest next quiet arithmetic rightSpelt
             (Bool.andRight free)
             lineRight
             lineRest
@@ -332,7 +323,7 @@ theorem arrowHung ∀ (modes: Modes)
           state
           inner
           isRead
-          (arithmetic)
+          arithmetic
           leftSpelt
           (autoPlacedInner left (Bool.andLeft free))
           {
@@ -401,10 +392,10 @@ theorem inlinePlainHung ∀ (modes: Modes)
         hung = hung,
         deepItems = deepItems
       }
-      (endsAtUp modes 1 5 rest (arithmetic []) restEnds)
+      (endsAtUp modes 1 5 rest arithmetic restEnds)
       fits
       noSection
-      (Inl (byComputing, byComputing, restEnds.noEnd (arithmetic [])))
+      (Inl (byComputing, byComputing, restEnds.noEnd arithmetic))
   (
     open,
     inlinePlainOf modes item
@@ -462,5 +453,4 @@ theorem inlineHung ∀ (modes: Modes)
     | Infix _ _ _ _, (_, _, _, _, never, _) => (Bool.falseNotTrue never).impossible
     | other, spelt =>
       inlinePlainHung modes quiet other item more rest depth state inner deep spelt free lineRead lineRest open bound
-          hung deepItems ends
-          (arithmetic)
+          hung deepItems ends arithmetic

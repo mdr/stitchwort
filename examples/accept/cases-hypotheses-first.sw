@@ -19,12 +19,11 @@ def isWordStart (char: Char): Bool := char.isAsciiLetter || char == '_'
 
 def isOperatorChar (char: Char): Bool := "=|&!<+-*/%".any (symbol => symbol == char)
 
-def isSign: Char → Bool
-  | '(' => True
-  | ')' => True
-  | ',' => True
-  | '.' => True
-  | _ => False
+def isSign: Char → Bool := matches
+  | '('
+  | ')'
+  | ','
+  | '.'
 
 theorem wordNotOperator ∀ (c: Char) (starts: isWordStart c = True): isOperatorChar c = False := cases
 

@@ -1943,7 +1943,7 @@ fn guard_arms(
         let goal_term = cx.quote_folded(&motive)?;
         let mut cases: [Option<Term>; 2] = [None, None];
         let mut failed = Vec::new();
-        for holds in [true, false] {
+        let mut case = |cx: &mut Ctx, holds: bool| -> Result<Term> {
             let value = Value::Ctor(bool_data, usize::from(holds), Vec::new().into());
             let goal = stitchwort_core::value::eval(&g, &cx.env, &goal_term)?;
             let refined = cx.refined(x, &value, &goal)?;
@@ -1955,10 +1955,19 @@ fn guard_arms(
             cx.reset(case_mark);
             cx.guard_copies = saved_copies;
             cx.restore_values(saved_values);
-            match result {
+            result
+        };
+        for holds in [true, false] {
+            match case(cx, holds) {
                 Ok(term) => cases[usize::from(holds)] = Some(term),
                 Err(e) if crate::undo::stops_arms(&e) || g.machine.budget.exhausted().is_some() => {
-                    return Err(crate::retries::stopped_beside(cx, e, failed));
+                    let stop = crate::retries::stopped_beside(cx, e, failed);
+                    return Err(match holds {
+                        true => crate::arms_after_stop::looked_at(cx, stop, 0..1, &mut |cx, _| {
+                            case(cx, false).map(|_| ())
+                        }),
+                        false => stop,
+                    });
                 }
                 Err(e) => failed.push(e),
             }

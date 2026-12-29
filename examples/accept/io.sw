@@ -53,9 +53,8 @@ def readThree(): {IO} List (Option Text) :=
   let c := IO.readLine()
   [a, b, c]
 
-def maybesAre: List (Option Text) → Bool
+def maybesAre: List (Option Text) → Bool := matches
   | [a, b, c] => if isSomeText "x" a then (if isNone b then isNone c else False) else False
-  | _ => False
 
 test "end of input keeps giving None" := maybesAre (result (IO.simulate ["x"] readThree))
 

@@ -59,6 +59,42 @@ test "an `if` in a block keeps its `else` at or right of the line it starts on (
   formats "def f: Nat :=\n  let -- c\n    y := if a then 1 else if b then 2 else 3;\n  y + 1\n"
       "def f: Nat :=\n  let -- c\n    y := if a then 1\n    else if b then 2\n    else 3;\n  y + 1\n"
 
+test "a `match` with one arm keeps its line in a line of an arm's block, but not in the last or as the arm's body (SW-9067)" :=
+  let written :=
+    "def f (o: Option Nat): Nat := match o with\n  | Some x =>\n    let w := match y with | Err e => e\n    match z with | Err e => e\n    match w with\n      | Err e => e\n  | None =>\n    match y with\n      | Err e => e\n"
+  let two :=
+    "def f (o: Option Nat): Nat := match o with\n  | Some x =>\n    let w := match y with\n      | Ok v => v\n      | Err e => e\n    w\n  | None => 0\n"
+  formats written written && formats two two
+
+test "a `match` with one arm keeps its line in round brackets inside an arm, where no arm can come next (SW-9088)" :=
+  let written :=
+    "def f (o: Option Nat): Nat := match o with\n  | Some x => g (match x with | Err e => e) (y => match y with | Err e => e)\n  | None => (match o with | Err e => e) + 1\n"
+  let block :=
+    "def f (o: Option Nat): Nat := match o with\n  | Some x => g x (y =>\n    let z := y\n    match z with | Err e => e)\n  | None => 0\n"
+  let nested :=
+    "def f (o: Option Nat): Nat := match o with\n  | Some x =>\n    g\n      (match x with\n        | Err e =>\n          match e with\n            | Err d => d)\n  | None => 0\n"
+  formats written written && formats block block && formats nested nested
+
+test "the arms of a `match` in brackets that heads a call are at 2 from its line, the arguments after it at 4 (SW-9063)" :=
+  let one := "def f: Nat :=\n  (match n with\n    | 0 => a\n    | _ => b) x\n"
+  let filled := "def f: Nat :=\n  (match n with\n    | 0 => a\n    | _ => b) x y\n    (g x)\n"
+  let below := "def f: Nat :=\n  (match n with\n    | 0 => a\n    | _ => b)\n    (g x)\n"
+  let argument := "def f: Nat :=\n  g x\n    (match n with\n      | 0 => a\n      | _ => b)\n"
+  formats one one
+    && formats filled filled
+    && formats below below
+    && formats argument argument
+    && formats
+        "def f: Nat :=\n  (match n with\n    | 0 => a\n    | _ => b) aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb x (g x)\n"
+        "def f: Nat :=\n  (match n with\n    | 0 => a\n    | _ => b) aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n      bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb x\n      (g x)\n"
+
+test "the body of a lambda in brackets that heads a call is at 2 from its line, the arguments after it at 4 (SW-9089)" :=
+  let one := "def f: Nat :=\n  (n =>\n    let x := 1\n    x + n) y\n"
+  let filled := "def f: Nat :=\n  (n =>\n    let x := 1\n    x + n) y z\n    (g x)\n"
+  let argument := "def f: Nat :=\n  g x\n    (n =>\n      let x := 1\n      x + n)\n    y\n"
+  let short := "def f: Nat := (n => n + 1) y\n"
+  formats one one && formats filled filled && formats argument argument && formats short short
+
 test "a comment before the comma doesn't displace the next matched expression (SW-8971)" :=
   formats
       "def f: Nat :=\n  (match longNamelongNamelongNamelongName a, -- c\n    longNamelongNamelongNamelongName b with\n    | Some n, _ => n\n    | None, _ => 2)\n"

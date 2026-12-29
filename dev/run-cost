@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""Say on standard error what a `task test:one` will cost, before it starts:
+what has to be built, how many tests run and how long they took when last
+timed, and whether the tests' cache of the library is cold (SW-8942). Builds
+nothing, and never fails the task.
+
+    dev/run-cost [--workspace | -p PACKAGE...] -- [the nextest arguments]
+
+The selection is what dev/test-scope prints. How many tests there are is asked
+of the binaries that are there, so it is as they were last built, and only for a
+filter that is `package(…) & binary(…) & test(…)` or a part of that: for any
+other, `task test:count` asks nextest. A cache is judged by the times of files:
+one that a branch change made older may be full all the same.
+"""
+
+import sys
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import built  # noqa: E402
+import cost  # noqa: E402
+
+
+def main():
+    args = sys.argv[1:]
+    split = args.index("--") if "--" in args else len(args)
+    scope, args = args[:split], args[split + 1 :]
+    packages = [scope[i + 1] for i, word in enumerate(scope[:-1]) if word == "-p"]
+    only = args[args.index("--test") + 1] if "--test" in args[:-1] else None
+    if not packages:
+        cost.say("the filter confines the run to no package: every test binary is built")
+        return
+    picks = cost.picked_by(args)
+    times, found, builds, missing = cost.known_times(), [], [], False
+    for package in packages:
+        for name in [only] if only else cost.binaries_of(package):
+            there = built.candidates(name, package)
+            binary = there[0][0] if there else None
+            newer = built.newer_sources(binary, package, dev=True) if binary else None
+            builds.append(cost.to_build(name, package, newer))
+            tests = cost.tests_of(binary) if binary and picks else None
+            if tests is None:
+                missing = True
+                continue
+            suite = package if name == package.replace("-", "_") else f"{package}::{name}"
+            found += [f"{suite} {test}" for test in tests if picks(test)]
+    builds = [build for build in builds if build]
+    cost.say(*(builds or ["nothing has to be built"]))
+    if missing:
+        cost.say("how many tests isn't known before the build (or: task test:count)")
+    else:
+        cost.say(cost.how_many(found, times, stale=bool(builds)))
+    cost.say(cost.library(packages))
+
+
+try:
+    main()
+except Exception as e:  # noqa: BLE001 - a guess that fails mustn't stop the run
+    print(f"cost: not known ({type(e).__name__}: {e})", file=sys.stderr)

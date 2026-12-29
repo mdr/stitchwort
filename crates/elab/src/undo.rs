@@ -624,6 +624,7 @@ pub(crate) fn for_a_hint<'e, T>(
     match found {
         Ok(found) => Ok(Some(found)),
         Err(e) if e.is_resource() => {
+            crate::trace::error_dropped(&e, "looking for a hint or a warning");
             recovered(cx);
             Ok(None)
         }
@@ -674,11 +675,16 @@ pub(crate) fn transaction<T>(
 
 /// Runs `f`, or if it fails (other than by running out of resources),
 /// undoes what it did and gives `None`.
+#[track_caller]
 pub(crate) fn attempt<T>(cx: &mut Ctx, f: impl FnOnce(&mut Ctx) -> Result<T>) -> Result<Option<T>> {
+    let at = std::panic::Location::caller();
     transaction(cx, |cx| match f(cx) {
         Ok(found) => Ok(Some(found)),
         Err(e) if fatal(&e) => Err(e),
-        Err(_) => Ok(None),
+        Err(e) => {
+            crate::trace::error_dropped_at(&e, "to go on another way", at);
+            Ok(None)
+        }
     })
 }
 

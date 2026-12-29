@@ -1,0 +1,64 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-MATCH-LAMBDA] Warning: this lambda only matches on its parameter: write `match |`
+    ╭─[ accept/match-in-lambda-restated.sw:8:47 ]
+    │
+  8 │ ╭─▶ def label (xs: List Nat): List Nat := xs.map (n =>
+    ┆ ┆   
+ 11 │ ├─▶     | Succ k => k)
+    │ │                        
+    │ ╰──────────────────────── write `match | p => e`, without the parameter and `match … with`
+    │     
+    │     Note: `match | p => e` is the lambda `x => match x with | p => e`, the same term (docs/syntax.md, "Clause lambdas"); the quick fix "Write `match |`" does it
+────╯
+try: write `match |`
+[L-MATCH-LAMBDA] Warning: this lambda only matches on its parameter: write `match |`
+    ╭─[ accept/match-in-lambda-restated.sw:17:20 ]
+    │
+ 17 │ ╭─▶       List.map zs (n =>
+    ┆ ┆   
+ 20 │ ├─▶           | Succ k => k))
+    │ │                               
+    │ ╰─────────────────────────────── write `match | p => e`, without the parameter and `match … with`
+    │     
+    │     Note: `match | p => e` is the lambda `x => match x with | p => e`, the same term (docs/syntax.md, "Clause lambdas"); the quick fix "Write `match |`" does it
+────╯
+try: write `match |`
+[L-MATCH-LAMBDA] Warning: this lambda only matches on its parameter: write `match |`
+    ╭─[ accept/match-in-lambda-restated.sw:31:32 ]
+    │
+ 31 │ ╭─▶   List.mapMap xs (m => m + 1) (n =>
+    ┆ ┆   
+ 34 │ ├─▶       | Succ k => k)
+    │ │                          
+    │ ╰────────────────────────── write `match | p => e`, without the parameter and `match … with`
+    │     
+    │     Note: `match | p => e` is the lambda `x => match x with | p => e`, the same term (docs/syntax.md, "Clause lambdas"); the quick fix "Write `match |`" does it
+────╯
+try: write `match |`
+[L-MATCH-LAMBDA] Warning: this lambda only matches on its parameter: write `match |`
+    ╭─[ accept/match-in-lambda-restated.sw:44:40 ]
+    │
+ 44 │ ╭─▶   rewrite List.mapMap xs (m => m + 1) (n =>
+    ┆ ┆   
+ 47 │ ├─▶       | Succ k => k)
+    │ │                          
+    │ ╰────────────────────────── write `match | p => e`, without the parameter and `match … with`
+    │     
+    │     Note: `match | p => e` is the lambda `x => match x with | p => e`, the same term (docs/syntax.md, "Clause lambdas"); the quick fix "Write `match |`" does it
+────╯
+try: write `match |`
+[L-MATCH-LAMBDA] Warning: this lambda only matches on its parameter: write `match |`
+    ╭─[ accept/match-in-lambda-restated.sw:58:15 ]
+    │
+ 58 │ ╭─▶     = ys.map (m =>
+    ┆ ┆   
+ 61 │ ├─▶         | Succ j => j))
+    │ │                             
+    │ ╰───────────────────────────── write `match | p => e`, without the parameter and `match … with`
+    │     
+    │     Note: `match | p => e` is the lambda `x => match x with | p => e`, the same term (docs/syntax.md, "Clause lambdas"); the quick fix "Write `match |`" does it
+────╯
+try: write `match |`

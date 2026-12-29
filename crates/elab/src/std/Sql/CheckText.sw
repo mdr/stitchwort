@@ -170,12 +170,10 @@ def Sql.CheckText.operand: (pieces: List Sql.CheckText.Piece) → Option Sql.Che
 --| breaks the check).
 def Sql.CheckText.words: (pieces: List Sql.CheckText.Piece) → Option (List Text)
   | [Word "ARRAY", Square items] =>
-    ((Sql.CheckText.piecesBetween items (matches
-      | Sign ",")).map
-      (item =>
-        match Sql.CheckText.operand item with
-          | Some (Phrase text) => Some text
-          | _ => None)).allSome
+    ((Sql.CheckText.piecesBetween items (matches | Sign ",")).map (item =>
+      match Sql.CheckText.operand item with
+        | Some (Phrase text) => Some text
+        | _ => None)).allSome
   | [Round inner] => Sql.CheckText.words inner
   | [Round inner, Sign "::", Word "text", Square []] => Sql.CheckText.words inner
   | _ => None

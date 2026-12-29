@@ -17,6 +17,7 @@ use stitchwort_core::{DataId, DefId, Term};
 
 use stitchwort_elab::search::{constants, data_types};
 
+use crate::audit::Generated;
 use crate::driver::Session;
 use crate::live::Promise;
 use crate::live::trial::{Decl, Statement};
@@ -190,6 +191,19 @@ pub fn session_hashes_where(
         });
     }
     out
+}
+
+/// The full names of the definitions the compiler made for another one: an
+/// equation (`f.eq2`), `f.induct`, `T.ext`. The library's equations are made
+/// only where something names them.
+pub fn made_names(session: &Session) -> Vec<String> {
+    let g = &session.elab.ev();
+    let made = Generated::new(g);
+    (0..g.env.defs().len())
+        .map(DefId)
+        .filter(|&id| made.contains(g, id))
+        .map(|id| g.def(id).path().to_string())
+        .collect()
 }
 
 /// What definition `i`'s type and body mention, by full name.

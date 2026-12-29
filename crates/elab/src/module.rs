@@ -1067,7 +1067,7 @@ impl Elaborator {
         let mut diagnostics: Vec<Diagnostic> = diagnostics.into_iter().map(|(_, d)| d).collect();
         // The names of an import that failed (and was reported) aren't
         // reported again where they're used.
-        diagnostics.retain(|d| !self.lost_to_a_failed_import(d));
+        crate::trace::retain(&mut diagnostics, |d| !self.lost_to_a_failed_import(d));
         // First what may be behind the rest: a library file that lost a name
         // used here to a syntax error.
         let library = self.unparsed_library_errors(files, &diagnostics);
@@ -1082,7 +1082,7 @@ impl Elaborator {
             let Some(at) = d.primary_span() else { continue };
             let open = (self.unparsed_imports_at(at.file)).find(|import| import.brings.is_none());
             if let Some(import) = open {
-                d.notes.push(format!(
+                d.add_note(format!(
                     "the `import` on line {} didn't parse; this name may come from it",
                     import.line
                 ));
@@ -1094,7 +1094,7 @@ impl Elaborator {
             .iter()
             .any(|d| d.severity == Severity::Error && d.code != FAILED_DEPENDENCY)
         {
-            diagnostics.retain(|d| d.code != FAILED_DEPENDENCY);
+            crate::trace::retain(&mut diagnostics, |d| d.code != FAILED_DEPENDENCY);
         }
         // An ambiguous name is one error per file, not one for each use
         // (SW-3685). Every use was still an error while checking, so the file
@@ -1400,7 +1400,7 @@ impl Elaborator {
             }
             // First: that the statement is false outranks the notes on how the
             // proof failed (docs/proposals/helpful-errors.md §3.2, item 6).
-            d.notes.insert(0, note);
+            d.add_note_at(0, note);
             d.detail_mut().counterexample = data.map(|b| *b);
         }
     }
@@ -1922,7 +1922,7 @@ impl Elaborator {
         for (_, d) in found.iter_mut().filter(|(_, d)| about_meaning(d)) {
             for note in &notes {
                 if !d.notes.contains(note) {
-                    d.notes.push(note.clone());
+                    d.add_note(note.clone());
                 }
             }
         }

@@ -29,14 +29,10 @@ def label: Shape → Text
   | Polygon { points = [p, .._], .. } => "from a point"
   | _ => "dot"
 
-def textOf: Shape → Option Text
-  | Circle { text, .. } => Some text
-  | _ => None
+def textOf: Shape → Option Text := match some | Circle { text, .. } => text
 
 -- `C { .. }` matches any `C`.
-def isPolygon: Shape → Bool
-  | Polygon { .. } => True
-  | _ => False
+def isPolygon: Shape → Bool := matches | Polygon { .. }
 
 -- Coverage is the positional pattern's: these three arms are exhaustive.
 def duration: Shape → Nat
@@ -72,9 +68,7 @@ def firstText (xs: List Shape): Option Text := match xs with
   | [Circle { text, .. }, ..rest] => Some text
   | _ => None
 
-def bothCircles: (Shape, Shape) → Bool
-  | (Circle { .. }, Circle { .. }) => True
-  | _ => False
+def bothCircles: (Shape, Shape) → Bool := matches | (Circle { .. }, Circle { .. })
 
 def nestedOption: Option Shape → Nat
   | Some (Polygon { points = [p], .. }) => 1

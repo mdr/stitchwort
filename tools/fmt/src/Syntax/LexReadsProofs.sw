@@ -103,7 +103,7 @@ theorem tokenLocated ∀ (kind: Tok) (count: Nat) (start after later: Parse.Mark
     (taken: taken0 = after.rest.take count):
     Parse.ReadsAt later (() => located (TokenLexeme kind) start) (rest lexeme =>
       TokenRead start kind count ([] ++ (taken0 ++ rest)) lexeme) :=
-  let length: later.offset - start.offset = taken0.length := rewrite moved2, afterAt then arithmetic []
+  let length: later.offset - start.offset = taken0.length := rewrite moved2, afterAt then arithmetic
   Parse.readsAtWeaken (atLocated (TokenLexeme kind) start later) (rest lexeme made =>
     match made with
       | Both nothing isLexeme =>
@@ -893,7 +893,7 @@ theorem commentRound ∀ (self: Place → {Parse Char} List (Parse.Located Lexem
                       let fine: chunkFine read (start.rest.drop read.length) CommentLexeme = True :=
                         rewrite next, ends, chunk, raw
                       let movedAll: after2.offset = start.offset + read.length :=
-                        rewrite moved2, none2, moved then arithmetic []
+                        rewrite moved2, none2, moved then arithmetic
                       rewrite none2, none3, isLexeme then
                         Parse.readsAtDone after3 _ (singleRound start after2 read CommentLexeme movedAll fine))))
 
@@ -1191,7 +1191,7 @@ theorem lexemesRounds ∀ (source: Text) (found: List (Parse.Located Lexeme))
               (Parse.runFromMark first (m =>
                 (Parse.manyFrom (m.left + 1) (() => item self0 source TopLevel) [] m, Parse.mark()))).flipped
               ranMany
-          let honest: Parse.Honest source.toList.length first.at := Both byComputing (arithmetic [])
+          let honest: Parse.Honest source.toList.length first.at := Both byComputing arithmetic
           match atManyFromOr
             (() => item self0 source TopLevel)
             RoundFine

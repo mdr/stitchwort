@@ -91,7 +91,7 @@ test "x + 1" := addOne (-1) == 0
 test "1 - x" := oneMinus 3 == -2
 test "x * -2" := timesMinusTwo 3 == -6
 test "0 == x" := isZero 0
-test "x == 0" := if isZeroRight 1 then False else True
+test "x == 0" := !isZeroRight 1
 test "if leaf" := pick True (-1) == 0
 test "pos % 100" := dialOf (-18) == 82
 test "n.toInt + i" := shifted 2 (-5) == -3

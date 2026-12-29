@@ -46,7 +46,7 @@ theorem Rat.divBounds ∀ (n: Int) (d: Nat)
   let high := Int.modLtAbs n d.toInt [ok := nonzero]
   let first: n / d.toInt * d.toInt = d.toInt * (n / d.toInt) := algebra
   let second: (n / d.toInt + 1) * d.toInt = d.toInt * (n / d.toInt) + d.toInt := algebra
-  Both (arithmetic) (arithmetic)
+  Both arithmetic arithmetic
 
 --| `x.floor` times the denominator is at most the numerator.
 theorem Rat.floorMulLe ∀ (x: Rat): x.floor * x.den.toInt ≤ x.num := And.left (Rat.divBounds x.num x.den x.denPos)
@@ -70,7 +70,7 @@ theorem Rat.ceilMul ∀ (x: Rat): x.num ≤ x.ceil * x.den.toInt ∧ (x.ceil - 1
   let first: (0 - (0 - x.num) / x.den.toInt) * x.den.toInt = 0 - (0 - x.num) / x.den.toInt * x.den.toInt := algebra
   let second: (0 - (0 - x.num) / x.den.toInt - 1) * x.den.toInt = 0 - ((0 - x.num) / x.den.toInt + 1) * x.den.toInt :=
     algebra
-  Both (arithmetic) (arithmetic)
+  Both arithmetic arithmetic
 
 --| `x` is at most `x.ceil`: `x ≤ Rat.ofInt x.ceil`.
 theorem Rat.leCeil ∀ (x: Rat): x ≤ Rat.ofInt x.ceil :=

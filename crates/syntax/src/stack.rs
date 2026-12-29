@@ -179,11 +179,7 @@ pub mod probe {
         };
         eprintln!("DEEPEST {}", HIGHEST.load(Relaxed).saturating_sub(*here));
         eprintln!("IN {declaration}");
-        // The debug form is `Backtrace [{ fn: "name" }, ...]`, with a file
-        // and line after the name where the binary has them.
-        let text = format!("{trace:?}");
-        for (index, part) in text.split("{ fn: \"").skip(1).enumerate() {
-            let name = part.split('"').next().unwrap_or("");
+        for (index, name) in super::functions(trace).iter().enumerate() {
             eprintln!("{index} {name}");
         }
     }
@@ -199,6 +195,16 @@ pub mod probe {
         let last = highest.saturating_sub(LAST.swap(usize::MAX, Relaxed));
         (deepest, last)
     }
+}
+
+/// The names of the functions on the stack where `trace` was taken, innermost
+/// first. (`Backtrace` offers only its text.)
+pub fn functions(trace: &std::backtrace::Backtrace) -> Vec<String> {
+    // The debug form is `Backtrace [{ fn: "name" }, ...]`, with a file and line
+    // after the name where the binary has them.
+    (format!("{trace:?}").split("{ fn: \"").skip(1))
+        .map(|part| part.split('"').next().unwrap_or("").to_string())
+        .collect()
 }
 
 /// The lowest stack address a pass may reach.

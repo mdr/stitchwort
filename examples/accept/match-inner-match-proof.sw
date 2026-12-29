@@ -1,3 +1,4 @@
+-- expect-warning: W-UNREACHABLE
 -- Proving things about a definition with a `match` inside an arm (SW-194).
 -- `reach` has an inner `match` as an operand of `||`, so it is a generated
 -- function that source can't name. Matching on the condition still refines

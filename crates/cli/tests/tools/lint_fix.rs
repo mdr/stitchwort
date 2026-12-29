@@ -740,6 +740,34 @@ fn lint_std_fix_blames_the_fix_a_failing_declaration_mentions() {
     assert!(!progress.contains("round 3"), "{progress}");
 }
 
+/// SW-9078: a fix that takes the last mention of a library definition's
+/// equations, which are made only where one is named, is kept: that they are
+/// gone is no change of the library.
+#[test]
+fn lint_std_fix_may_drop_the_last_use_of_generated_equations() {
+    let copy = std_copy("equations", &[PLANTED_EQUATION_USE]);
+    let dir = copy.to_str().unwrap();
+    let out = on_the_library(&[
+        "--std-dir",
+        dir,
+        "lint",
+        "--std",
+        "--fix=arithmetic-redundant",
+        "--dry-run",
+        "--std-root",
+        dir,
+        "Nat/Iterate.sw",
+    ]);
+    let _ = std::fs::remove_dir_all(&copy);
+    let text = String::from_utf8_lossy(&out.stdout).to_string();
+    let progress = String::from_utf8_lossy(&out.stderr).to_string();
+    assert!(
+        text.contains("1 fix, 0 refused, 0 skipped"),
+        "{text}\n{progress}"
+    );
+    assert!(!progress.contains("round 2"), "{progress}");
+}
+
 /// SW-5483: a fix that makes its library file load another is refused, though
 /// nothing it means changed and both files are loaded here; the fixes of the
 /// other file, which stay within it, are made. No declaration fails, so
@@ -1096,6 +1124,21 @@ def Nat.plantedMapTwice (option: Option Nat): Option Nat :=
     | Some x => Some (Succ (Succ x))
     | None => None
   mapped
+
+--| One more step is a step first.",
+);
+
+/// An `arithmetic-redundant` hint in `Nat/Iterate.sw` on the only mention of
+/// an equation of `Nat.plantedTwice`.
+const PLANTED_EQUATION_USE: Edit = (
+    "Nat/Iterate.sw",
+    "--| One more step is a step first.",
+    "\
+def Nat.plantedTwice: Nat → Nat
+  | Zero => Zero
+  | Succ n => Succ (Succ (Nat.plantedTwice n))
+
+theorem Nat.plantedLess ∀ (a b: Nat) (less: a < b): a ≤ b := arithmetic [Nat.plantedTwice.eq1]
 
 --| One more step is a step first.",
 );

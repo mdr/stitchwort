@@ -928,6 +928,8 @@ The wrong order is now an error where it is written, in a route or in a proof:
  6 │ def asked (job: JobId) (mechanic: MechanicId): Text := assigned mechanic job
    │                                                                 ────┬───
    │                                                                     ╰───── expected `JobId`, but this has type `MechanicId`
+   │
+   │ Note: this argument and the one after it fit in the other order
 ───╯
 1 error: in `asked`
 ```

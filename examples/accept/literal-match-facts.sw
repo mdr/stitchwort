@@ -1,3 +1,4 @@
+-- expect-warning: W-UNREACHABLE
 -- What a catch-all arm knows after literal patterns
 -- (docs/proposals/literal-match-facts.md): that the value is none of the
 -- literals above it. So in a proof's `_` arm, a program's own match on the

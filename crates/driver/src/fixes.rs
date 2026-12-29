@@ -9,6 +9,7 @@
 //! columns, end exclusive) of the diagnostic's own file; an insertion has an
 //! empty range.
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use stitchwort_syntax::{Diagnostic, MissingCases, SourceMap, Tok};
@@ -565,8 +566,8 @@ fn arithmetic_item_ranges(
 
 /// The edit for `L-ARITHMETIC-REDUNDANT` on the `arithmetic [...]` at
 /// `from..to`, `data` being the positions of the items to drop (`0 2`): they
-/// go, and a list left empty goes with its brackets, leaving `arithmetic`.
-/// None if the text there isn't an `arithmetic` list of that many items.
+/// go, and a list left empty goes with its brackets, leaving `arithmetic`, as
+/// does one written empty (`data` is empty then). None if the text there isn't an `arithmetic` list of that many items.
 fn arithmetic_redundant(text: &str, from: usize, to: usize, data: &str) -> Option<Vec<Edit>> {
     use stitchwort_syntax::ast::Expr;
     let line_start = text.get(..from)?.rfind('\n').map_or(0, |i| i + 1);
@@ -580,11 +581,11 @@ fn arithmetic_redundant(text: &str, from: usize, to: usize, data: &str) -> Optio
     };
     let omega = *omega;
     let dropped: Vec<usize> = data
-        .split(' ')
+        .split_whitespace()
         .map(str::parse)
         .collect::<Result<_, _>>()
         .ok()?;
-    if dropped.is_empty() || dropped.iter().any(|&i| i >= facts.len()) {
+    if dropped.is_empty() != facts.is_empty() || dropped.iter().any(|&i| i >= facts.len()) {
         return None;
     }
     let spans = arithmetic_item_ranges(&written, facts, omega.end as usize)?;
@@ -1105,7 +1106,7 @@ fn named_arguments(text: &str, from: usize, to: usize, data: &str) -> Option<Vec
 /// at `to`, with the closing brackets its span leaves out: a span stops
 /// before the `)` of a last argument written in brackets.
 fn through_brackets(text: &str, from: usize, to: usize) -> Option<usize> {
-    let written = text.get(from..to)?;
+    let written = without_literals(text.get(from..to)?);
     let mut open = written.matches('(').count() as isize - written.matches(')').count() as isize;
     let mut end = to;
     while open > 0 {
@@ -2767,7 +2768,7 @@ fn clause_arms(padded: &str, code: &str, keyword: &str, arms: &[KeptArm<'_>]) ->
         let head = padded.get(arm_span.start as usize..body_start)?;
         // A body wholly in brackets starts inside them, so the head ends
         // with the `(`s and the `)`s close after the body's text.
-        let open = head.chars().fold(0usize, |depth, c| match c {
+        let open = (without_literals(head).chars()).fold(0usize, |depth, c| match c {
             '(' => depth + 1,
             ')' => depth.saturating_sub(1),
             _ => depth,
@@ -2852,13 +2853,39 @@ pub(crate) fn lint_new_text(text: &str, code: &str, from: usize, to: usize) -> O
     }
 }
 
+/// `text` with each text and character literal in it blanked out, byte for
+/// byte: what is left has the brackets and operators that are code, where
+/// `'('` is none. As it is if it can't be read as tokens.
+fn without_literals(text: &str) -> Cow<'_, str> {
+    use stitchwort_syntax::lex;
+    if !text.contains(['\'', '"']) {
+        return Cow::Borrowed(text);
+    }
+    let mut sources = SourceMap::new();
+    let file = sources.add("fix", text.to_string());
+    let Ok(tokens) = lex(file, text) else {
+        return Cow::Borrowed(text);
+    };
+    let mut code = text.to_string();
+    for token in tokens {
+        if matches!(
+            token.tok,
+            Tok::Char(_) | Tok::Str(_) | Tok::StrStart(_) | Tok::StrMid(_) | Tok::StrEnd(_)
+        ) {
+            let at = token.span.range();
+            code.replace_range(at.clone(), &"_".repeat(at.len()));
+        }
+    }
+    Cow::Owned(code)
+}
+
 /// `from..to` with the brackets it is missing: the `(`s just before it that
 /// its own `)`s close, and the `)`s just after it that close its own `(`s
 /// (a span ends before the bracket that closes its last argument). None if
 /// they aren't there.
 pub(crate) fn bracket_range(text: &str, from: usize, to: usize) -> Option<(usize, usize)> {
     let (mut open, mut before) = (0usize, 0usize);
-    for c in text.get(from..to)?.chars() {
+    for c in without_literals(text.get(from..to)?).chars() {
         match c {
             '(' => open += 1,
             ')' if open > 0 => open -= 1,
@@ -2894,7 +2921,7 @@ fn wholly_bracketed(text: &str) -> bool {
         return false;
     }
     let mut depth = 0usize;
-    for (i, c) in text.char_indices() {
+    for (i, c) in without_literals(text).char_indices() {
         match c {
             '(' => depth += 1,
             ')' => {
@@ -2937,8 +2964,9 @@ fn to_set(written: &str) -> Option<String> {
 fn sides(written: &str) -> Option<(&str, &str)> {
     let mut depth = 0i32;
     let mut at = None;
-    let bytes = written.as_bytes();
-    for (i, c) in written.char_indices() {
+    let code = without_literals(written);
+    let bytes = code.as_bytes();
+    for (i, c) in code.char_indices() {
         match c {
             '(' | '[' | '{' => depth += 1,
             ')' | ']' | '}' => depth -= 1,
@@ -3006,7 +3034,8 @@ fn is_empty(written: &str) -> Option<String> {
 }
 
 fn balanced(t: &str) -> Option<&str> {
-    (t.matches('(').count() == t.matches(')').count()).then_some(t)
+    let code = without_literals(t);
+    (code.matches('(').count() == code.matches(')').count()).then_some(t)
 }
 
 /// `text` without the brackets around all of it, where the lambda body

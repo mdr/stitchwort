@@ -105,6 +105,9 @@ def Site.header: Site := { arm = False, inHeader = True, place = Deeper }
 --| The same inside an alternative.
 def Site.inArm (site: Site): Site := { site | arm = True }
 
+--| The same outside any alternative.
+def Site.outsideArms (site: Site): Site := { site | arm = False }
+
 --| A declaration's body: the lines of a block.
 def Site.body: Site := { arm = False, inHeader = False, place = AtBlock }
 
@@ -114,8 +117,8 @@ def Site.body: Site := { arm = False, inHeader = False, place = AtBlock }
 def BlockPlace.into (place: BlockPlace): Expr → BlockPlace
   | Paren _ inner _ =>
     (match place with
-          | AtBlock => InParen
-          | _ => place).into inner
+      | AtBlock => InParen
+      | _ => place).into inner
   | Prefix _ operand => place.into operand
   | Binding _ _ _ _ _ |
       LetIn _ _ _ |
@@ -132,6 +135,10 @@ def BlockPlace.into (place: BlockPlace): Expr → BlockPlace
 def Around.into (around: Around) (expr: Expr): Around := around.placed (around.site.place.into expr)
 
 def Around.placed (around: Around) (place: BlockPlace): Around := { around | site = { around.site | place } }
+
+--| The surroundings inside round brackets: no arm of an enclosing `match` can come before they close, so a
+--| `match` there may keep its one arm on its line (`paren`, S20).
+def Around.inBrackets (around: Around): Around := { around | site = around.site.outsideArms }
 
 --| The surroundings of a declaration's body.
 def Around.body (around: Around) (value: Expr): Around := { around | site = { Site.body | place = AtBlock.into value } }
@@ -393,7 +400,7 @@ def Expr.el (expr: Expr) (around: Around): Doc :=
   let inside := { around | hoisted = True }
   match expr with
     | Atom _ word => word.leaf around around.at
-    | Paren open inner close => expr.framed around (parenDoc open inner close inside)
+    | Paren open inner close => expr.framed around (parenDoc open inner close inside.inBrackets)
     | Tuple open items _ close => expr.framed around (commaBracket (list := False) open items close inside)
     | ListOf open items _ close => expr.framed around (commaBracket (list := True) open items close inside)
     | App head arguments => expr.framed around (appDocs head arguments inside).doc
@@ -774,7 +781,7 @@ def huggedLambda (open: Word) (params: List Param) (arrow: Word) (body: Expr) (c
   let lambda := Binding BindsLambda None params arrow body
   let openDoc := open.opening { around | hoisted = True } close
   let closeDoc := close.leaf (around.next lambda.trails (1 + lambda.size)) around.at
-  let (flat, opened) := lambdaBoth params arrow body False (around.next open.trails 1)
+  let (flat, opened) := lambdaBoth params arrow body False (around.inBrackets.next open.trails 1)
   (
     framedBy open around (Doc.concat [openDoc, flat, closeDoc]),
     Some (framedBy open around (Doc.concat [openDoc, opened, closeDoc]))
@@ -785,7 +792,7 @@ def huggedLambda (open: Word) (params: List Param) (arrow: Word) (body: Expr) (c
 def huggedBlock (open: Word) (first: Statement) (rest: List Statement) (result: Expr) (close: Word) (around: Around):
     (Doc, Option Doc) :=
   let block := Block first rest result
-  let inner := around.next open.trails 1
+  let inner := around.inBrackets.next open.trails 1
   let doc :=
     framedBy open around
       (Doc.concat [
@@ -843,13 +850,14 @@ def argumentDocs (site: Site) (previous: Expr) (at: Nat): List Expr → (List Do
 --| and its leading simple arguments on the line and each other argument on
 --| its own line at 2. Plain arguments only (all simple) fill lines at 4
 --| (D3569). The `IdGroup` of a filled front is keyed by the call's first
---| token, which no other call in the declaration starts with.
+--| token, which no other call in the declaration starts with. A function
+--| that is a `match` or lambda in brackets is outside what is filled (`appBeside`).
 def appDocs (head: Expr) (arguments: List Expr) (around: Around): Applied :=
   let headDoc := head.el around
   let (front, last) := argumentDocs around.site head (around.at + head.size) arguments
   let (lastDoc, hug) := last.getOrElse (Nothing, None)
   let keep := 1 + keptFront head arguments
-  appFrom
+  (if head.isBracketedClauses then appBeside else appFrom)
     (around.at + 1)
     keep
     (commentBetween head arguments)
@@ -877,6 +885,29 @@ def appFrom (id keep: Nat) (between betweenFront: Bool) (headDoc: Doc) (front: L
     let restDoc := if fillFront then IfBroken id (Nest 4 rest) (Nest 2 rest) else Nest 2 rest
     let options := [Flatten all] ++ optionList hugged ++ [Doc.concat [frontDoc, restDoc]]
     { doc = Choice options, hug = hugged }
+
+--| A `match` or lambda in brackets, or a field or method of one (`(match x with …).f`).
+def Expr.isBracketedClauses: Expr → Bool
+  | Paren _ (Match _ _ _ _) _ | Paren _ (Binding BindsLambda _ _ _ _) _ => True
+  | FieldAccess (Some target) _ _ => target.isBracketedClauses
+  | _ => False
+
+--| `appFrom`, but arguments that fill lines do so beside the function rather than with it, so its own lines aren't
+--| indented as theirs are: the arms of `(match x with …) n`, and the body of `(x => …) n`, stay at 2 from the
+--| bracket's line.
+def appBeside (id keep: Nat) (between betweenFront: Bool) (headDoc: Doc) (front: List Doc)
+    (lastDoc: Doc) (hug: Option Doc):
+    Applied :=
+  let laid := appFrom id keep between betweenFront headDoc front lastDoc hug
+  let docs := [Nothing, ..front] ++ [lastDoc]
+  if keep == docs.length then if between then laid else { doc = Doc.concat [headDoc, Nest 4 (Fill docs)], hug = None }
+  else if keep > 2 && !betweenFront then
+    let beside := IdGroup id (Nest 4 (Fill (docs.take keep))) False
+    let rest := Doc.concat (docs.drop keep |> .concatMap (doc => [HardLine, doc]))
+    let broken := Doc.concat [headDoc, beside, IfBroken id (Nest 4 rest) (Nest 2 rest)]
+    let options := [Flatten (spaced ([headDoc, ..front] ++ [lastDoc]))] ++ optionList laid.hug ++ [broken]
+    { laid | doc = Choice options }
+  else laid
 
 -- Operator chains.
 
@@ -1285,16 +1316,20 @@ def Expr.endAfter (expr: Expr) (semi: Bool) (around: Around): Doc := match expr 
   | _ => Doc.concat [Doc.text " ", expr.endEl semi around]
 
 --| A block's lines, each at the block's column (`block`, S17); an author's
---| blank line above a line after the first is kept.
+--| blank line above a line after the first is kept. Only the last line can have an enclosing `match`'s next arm after
+--| it, so a `match` in the others may keep its one arm on its line, inside an arm too (S20).
 def blockDoc (first: Statement) (rest: List Statement) (result: Expr) (semi: Bool) (outer: Around): Doc :=
   let around := outer.placed AtBlock
-  Doc.concat [first.el around, ..laterLines around.site result semi first.trails (around.at + first.size) rest]
+  Doc.concat [
+    first.el { around | site = around.site.outsideArms },
+    ..laterLines around.site result semi first.trails (around.at + first.size) rest
+  ]
 
 def laterLines (site: Site) (result: Expr) (semi before: Bool) (at: Nat): List Statement → List Doc
   | [] => [HardLine, result.endEl semi { before, hoisted = False, item = True, at, site }]
   | [statement, ..rest] => [
     HardLine,
-    statement.el { before, hoisted = False, item = True, at, site },
+    statement.el { before, hoisted = False, item = True, at, site = site.outsideArms },
     ..laterLines site result semi statement.trails (at + statement.size) rest
   ]
 
@@ -1529,17 +1564,9 @@ def Expr.isQuantifier: Expr → Bool := matches | Binding BindsForall _ _ _ _ | 
 def Expr.takesSemi (expr: Expr): Bool := endsWhole expr expr.endings
 
 def endsWhole (expr: Expr): List Ending → Bool
-  | [] =>
-    !(expr
-      |> matches
-        | Rewrite _ _ _ _)
+  | [] => !(expr |> matches | Rewrite _ _ _ _)
   | [{ last, opener }, ..rest] =>
-    if last.isOpen then endsWhole last rest
-    else
-      opener.isSome
-        || !(expr
-          |> matches
-            | Calc _ _ _ | Rewrite _ _ _ _)
+    if last.isOpen then endsWhole last rest else opener.isSome || !(expr |> matches | Calc _ _ _ | Rewrite _ _ _ _)
 
 --| Whether the element is a construct that takes in a whole expression at its end.
 def Expr.isOpen: Expr → Bool := matches

@@ -910,6 +910,9 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
         result => result,
     };
     let result = result.map_err(|e| said.report(e));
+    if let Err(e) = &result {
+        crate::trace::cases_gives(e);
+    }
     if let Err(e) = &result
         && e.kind == Kind::CasesBudget
         && let Expr::Cases { span, .. } = expr
@@ -1400,7 +1403,11 @@ fn all_tries(
         {
             left.closed.set(true);
         }
-        return result.map_err(|e| said.report(e));
+        return result.map_err(|e| {
+            let e = said.report(e);
+            crate::trace::cases_gives(&e);
+            e
+        });
     };
     tries(cx, expr, expected, manner, Some(told), said)
 }
@@ -1918,14 +1925,17 @@ fn attempt(
             (out_of_cases, split_or, wants),
         );
         if let Err(e) = &result {
+            trace_failed(way, e, false);
             said.note(e);
             snapshot.restore(cx);
         }
         return result;
     }
     let asked = Asked { span, way };
+    let mut known = false;
     let found = match cases_failed::known(cx, asked, expected) {
         Some(found) => {
+            known = true;
             crate::metrics::collect("cases: known to fail");
             cx.e.decl.known_arms.take_whole(found.whole);
             found
@@ -1939,8 +1949,17 @@ fn attempt(
     split_or.set(split_or.get() || found.split_or);
     wants.add(&found.wants);
     found.marks.set(cx.e);
+    trace_failed(way, &found.error, known);
     said.note(&found.error);
     Err(found.error)
+}
+
+/// `STITCHWORT_TRACE_CASES`: an attempt made in this `way` failed.
+#[inline(never)]
+fn trace_failed(way: Way, error: &Diagnostic, known: bool) {
+    if crate::trace::cases_on() {
+        crate::trace::cases_failed(&way_name(way), error, known);
+    }
 }
 
 /// [`attempt`]'s try of a `cases` with no `t` and no named values: the
@@ -2182,7 +2201,7 @@ fn attempt_failed(
     // The other cases that failed were kept for the definition to report
     // after this one (`check_tree`): one error says it for the `cases`.
     let others = cx.e.attempt.branch_errors.borrow().len() - errors;
-    cx.e.attempt.branch_errors.borrow_mut().truncate(errors);
+    crate::trace::truncate(&mut cx.e.attempt.branch_errors.borrow_mut(), errors);
     if run.wants.early.get() {
         // Nobody reads it: the try is made again, or isn't needed.
         return Err(error);
@@ -3330,11 +3349,11 @@ fn by_body(cx: &mut Ctx, run: &Run, body: &Expr, goal: &Value) -> Result<Result<
         }
         Err(e) if crate::undo::fatal(&e) => Err(e),
         Err(e) => {
-            cx.e.attempt.branch_errors.borrow_mut().truncate(errors);
+            crate::trace::truncate(&mut cx.e.attempt.branch_errors.borrow_mut(), errors);
             // The warnings are the attempt's own, as its errors are: the case
             // closes another way, and `t`'s real error is what `open_case`
             // reports if nothing does.
-            cx.e.attempt.lambda_warnings.borrow_mut().truncate(warnings);
+            crate::trace::truncate(&mut cx.e.attempt.lambda_warnings.borrow_mut(), warnings);
             snapshot.restore(cx);
             if run.left_open.borrow().is_none()
                 && let Some(mut left) = run.left_by_term.take()

@@ -1,0 +1,49 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-SPLIT-TRANSACTION] Warning: `Front.counting` changes the database because of what it read there, and somebody else may change it in between
+    ╭─[ lint-split-callers/src/front.sw:12:5 ]
+    │
+ 12 │ ╭─▶     let _ := (Bookings.table.insert { room = count, guest = "Ada" }).save
+ 13 │ ├─▶     Http.ok "saved")
+    │ │                          
+    │ ╰────────────────────────── written here (`Sql.Write.save`): what `Sql.Query.fetch` found may no longer be so
+    │     
+    │     Note 1: the handler runs later, any number of times, so no `Sql.transaction` can hold this read and its write: read it again in the handler, in one `Sql.transaction (() => …)` with the write, and go by what was found there
+    │     
+    │     Note 2: if what was read can't change while the program runs, or the write is right whatever others did meanwhile, say why: `@[allow "split-transaction"] -- why`
+────╯
+[L-SPLIT-TRANSACTION] Warning: `Desk.wrong` runs `Rooms.booked`, which changes the database because of what it read there, and somebody else may change it in between
+    ╭─[ lint-split-callers/src/main.sw:20:64 ]
+    │
+ 20 │ def wrong (): {Fail, Throw Text, IO} Bool := onDatabase (() => bare "k" 1)
+    │                                                                ─────┬────  
+    │                                                                     ╰────── `Service.bare` runs it
+    │ 
+    │ Note 1: run it in a `Sql.transaction (() => …)`, here or where it is written: then nobody comes between its read and its write
+    │ 
+    │ Note 2: if the write is right whatever others did meanwhile, say why at `Rooms.booked`: `@[allow "split-transaction"] -- why`
+────╯
+[L-SPLIT-TRANSACTION] Warning: `Desk.wrongTwice` runs `Rooms.booked`, which changes the database because of what it read there, and somebody else may change it in between
+    ╭─[ lint-split-callers/src/main.sw:23:69 ]
+    │
+ 23 │ def wrongTwice (): {Fail, Throw Text, IO} Bool := onDatabase (() => bareTwice "k" 1)
+    │                                                                     ───────┬───────  
+    │                                                                            ╰───────── `Service.bareTwice` runs it
+    │ 
+    │ Note 1: run it in a `Sql.transaction (() => …)`, here or where it is written: then nobody comes between its read and its write
+    │ 
+    │ Note 2: if the write is right whatever others did meanwhile, say why at `Rooms.booked`: `@[allow "split-transaction"] -- why`
+────╯
+[L-SPLIT-TRANSACTION] Warning: `Desk.wrongHelper` runs `Rooms.helper`, which changes the database because of what it read there, and somebody else may change it in between
+    ╭─[ lint-split-callers/src/main.sw:26:70 ]
+    │
+ 26 │ def wrongHelper (): {Fail, Throw Text, IO} Bool := onDatabase (() => bareHelper 1)
+    │                                                                      ──────┬─────  
+    │                                                                            ╰─────── `Service.bareHelper` runs it
+    │ 
+    │ Note 1: run it in a `Sql.transaction (() => …)`, here or where it is written: then nobody comes between its read and its write
+    │ 
+    │ Note 2: if the write is right whatever others did meanwhile, say why at `Rooms.helper`: `@[allow "split-transaction"] -- why`
+────╯

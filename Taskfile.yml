@@ -223,6 +223,10 @@ tasks:
       A library unit test filter (`package(x) & test(...)`, no `binary`) still
       builds all the package's test binaries. DRY=1 prints the command instead
       of running it.
+      First it says on standard error what the run will cost, as far as that
+      is known without building (dev/run-cost): what has to be built and why,
+      how many tests run and how long they took when last timed, and whether
+      the tests' cache of the library is cold. DRY=1 gives these lines too.
     cmds:
       - |
         set -- {{.CLI_ARGS}}
@@ -252,6 +256,7 @@ tasks:
           set -- --test "$bin" "$@"
         fi
         scope=$('{{.SCOPE}}' -- "$@")
+        '{{.ROOT_DIR}}/dev/run-cost' $scope -- "$@"
         if [ -n '{{.DRY}}' ]; then
           printf 'BIN=%s\n' "${bin:-<none>}"
           printf 'cargo nextest run --release %s' "$scope"
@@ -510,7 +515,8 @@ tasks:
   test:quick:
     desc: Quick tier, under 90 s on a 10-core M1 Pro; the verifier's budget and Overmind's rolling check
     summary: |
-      A wide smoke test: the feature sets, rustfmt, the parser and kernel,
+      A wide smoke test: the feature sets, rustfmt, the dev tools' quick
+      tests, the parser and kernel,
       a sample of the accepted and rejected examples, 14 of the AoC days'
       answers, a quarter of the examples' hash snapshots, and more (the
       `quick` profile in .config/nextest.toml). Clippy is in the broad tier.
@@ -530,6 +536,7 @@ tasks:
       - '{{.STEP}} features -- task test:features'
       - '{{.STEP}} "flake sources" -- task test:flake-sources'
       - '{{.STEP}} fmt -- cargo fmt --check'
+      - '{{.STEP}} "dev tools" -- task test:dev-tools -- --quick'
       - '{{.STEP}} glossary -- tools/fmt/dev/check-glossary.sh'
       - '{{.STEP}} "sf check" -- task sf:check'
       - '{{.STEP}} "book check" -- task book:check'
@@ -816,19 +823,15 @@ tasks:
       - target/release/stitchwort dev warm-tests --jobs {{.JOBS}} target/tmp
 
   test:dev-tools:
-    desc: The tests of the Python tools in dev (dev/*_test.py), all of them even when one fails (about a minute, no build)
+    desc: 'The tests of the Python tools in dev (dev/*_test.py), side by side (about 25 s, no build; NAME=cost,run-test for some)'
     summary: |
-      Two slow ones have tasks of their own: dev/with-postgres_test.py (task
-      test:with-postgres) and dev/bundle-projects_test.py (task test:bundles).
+      Runs them all even when one fails, and prints what failed. JOBS=n
+      run at a time (default 4). `-- --quick` leaves out the three slow
+      files, about 6 s: the quick tier runs it so. Two others have tasks
+      of their own: dev/with-postgres_test.py (task test:with-postgres) and
+      dev/bundle-projects_test.py (task test:bundles).
     cmds:
-      - |
-        failed=
-        for test in dev/*_test.py; do
-          case $test in dev/with-postgres_test.py | dev/bundle-projects_test.py) continue ;; esac
-          echo "== $test"
-          python3 -W ignore "$test" || failed="$failed $test"
-        done
-        [ -z "$failed" ] || { echo "failed:$failed"; exit 1; }
+      - '{{.ROOT_DIR}}/dev/test-dev-tools --jobs {{.JOBS | default "4"}} {{.CLI_ARGS}} {{.NAME | default "" | replace "," " "}}'
 
   test:bundles:
     desc: Check the playground project manifests (web/bundle-projects.sh; no WebAssembly build or browser)

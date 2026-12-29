@@ -15,7 +15,10 @@
 //! - the call's arguments in the motive's places (after the fixed prefix) are
 //!   distinct variables of the context; the **motive** is the goal with the
 //!   call replaced by the motive's result parameter and those variables by the
-//!   motive's other parameters;
+//!   motive's other parameters. An implicit or `auto` argument there, given
+//!   by name or left out, is the elaborated call's: a variable too, but a
+//!   proof may be any term, as nothing depends on which it is
+//!   ([`hidden_target`]);
 //! - the variables in scope whose types mention the call or one of those
 //!   variables (and, in turn, those whose types mention one of them) are
 //!   **generalised** as a `match` on an expression generalises
@@ -34,14 +37,14 @@ use stitchwort_core::Ev;
 use stitchwort_core::ProofMark;
 
 use stitchwort_core::collections::HashMap;
-use stitchwort_core::value::{DUMMY_LEVEL, force};
+use stitchwort_core::value::{DUMMY_LEVEL, Head, force};
 use stitchwort_core::{Icit, Name, Term, Value};
-use stitchwort_syntax::ast::{Expr, InductAlt};
+use stitchwort_syntax::ast::{Bracket, Expr, InductAlt};
 use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::check::{Ctx, Result, check, infer, insert, quote_unfolded};
 use crate::lift;
-use crate::matching::{free_levels, is_var, occurs, same_shifted};
+use crate::matching::{free_levels, is_var, same_shifted, same_shifted_but_proofs};
 
 /// `match induct …` where no type is expected: its type is a new unknown,
 /// which the motive then can't be worked out from.
@@ -135,6 +138,8 @@ struct Abstract<'a> {
     base: usize,
     depth: usize,
     call: &'a Term,
+    /// Whether the call is found up to its proofs ([`is_call`]).
+    but_proofs: bool,
     /// The level of the motive's result parameter.
     result: usize,
     /// Where each variable that is replaced goes.
@@ -144,7 +149,7 @@ struct Abstract<'a> {
 impl Abstract<'_> {
     fn apply(&self, g: &Ev, term: &Term) -> Result<Term> {
         let hook = |t: &Term, under: usize| {
-            same_shifted(self.call, t, under, 0)
+            is_call(g, self.call, t, under, self.but_proofs)
                 .then(|| Term::Var(self.depth + under - 1 - self.result))
         };
         lift::replace_with(
@@ -158,6 +163,89 @@ impl Abstract<'_> {
             &hook,
         )
     }
+}
+
+/// Whether `t`, under `under` binders, is `call`; with `but_proofs`, up to
+/// its proof arguments: the call's own may be one the search found, and the
+/// goal's another.
+fn is_call(g: &Ev, call: &Term, t: &Term, under: usize, but_proofs: bool) -> bool {
+    match but_proofs {
+        true => same_shifted_but_proofs(g, call, t, under, 0),
+        false => same_shifted(call, t, under, 0),
+    }
+}
+
+/// What the call has in one of the motive's places.
+struct Target {
+    term: Term,
+    /// The variable it is, which the motive abstracts; a proof may be none.
+    level: Option<usize>,
+}
+
+/// Which of `f`'s arguments is in each of the last `k` places of `f.induct`,
+/// the motive's, read off its conclusion `motive … (f …)`.
+fn argument_places(induct_ty: &Term, k: usize) -> Vec<Option<usize>> {
+    let (mut conclusion, mut params) = (induct_ty.strip_loc(), 0);
+    while let Term::Pi(_, _, _, cod, _) = conclusion {
+        conclusion = cod.strip_loc();
+        params += 1;
+    }
+    let mut places = vec![None; k];
+    if let Some(call) = conclusion.spine().1.last() {
+        for (i, arg) in call.spine().1.into_iter().enumerate() {
+            if let Term::Var(ix) = arg.strip_loc()
+                && *ix < k
+                && *ix < params
+            {
+                places[k - 1 - ix] = Some(i);
+            }
+        }
+    }
+    places
+}
+
+/// The target for `f`'s implicit or `auto` parameter `name`, of type `ty`,
+/// for which the elaborated call has `arg`; `taken` are the variables that
+/// are targets already.
+fn hidden_target(
+    cx: &Ctx,
+    (name, ty): (&Name, &Value),
+    arg: Option<&Term>,
+    taken: &[Target],
+    (span, call): (Span, Span),
+) -> Result<Target> {
+    let unknown = || {
+        motive_error(
+            span,
+            format!("`match induct` needs the call's argument `{name}`, which isn't known here"),
+        )
+        .with_label(call, format!("`{name}` is left out of this call"))
+        .with_note(format!("give it by name: `[{name} := …]`"))
+    };
+    let term = arg.ok_or_else(unknown)?.clone();
+    let level = match force(&cx.g(), cx.eval(&term)?)? {
+        Value::Neutral(Head::Meta(_), _) => {
+            return Err(unknown());
+        }
+        Value::Neutral(Head::Var(l, _, _), spine) if spine.is_empty() => Some(l),
+        _ => None,
+    }
+    .filter(|l| is_var(&cx.env[*l], *l) && taken.iter().all(|t| t.level != Some(*l)));
+    if level.is_none() && !crate::rewrite::is_proof_type(cx, ty)? {
+        return Err(motive_error(
+            span,
+            "the arguments of the call in the motive's places must be distinct variables",
+        )
+        .with_label(
+            call,
+            format!("the argument `{name}` isn't a variable of its own here"),
+        )
+        .with_note(
+            "the motive abstracts them, which a term can't be; generalise them first \
+             (a fixed prefix and a proof may be any terms)",
+        ));
+    }
+    Ok(Target { term, level })
 }
 
 /// `match induct …` checked against `goal`.
@@ -190,11 +278,13 @@ pub(crate) fn check_induct(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Te
         )
         .with_label(call.span(), "this isn't a function applied to arguments"));
     };
-    let args: Vec<&Expr> = owned_args.iter().collect();
+    let args: Vec<&Expr> = (owned_args.iter())
+        .filter(|a| !matches!(a, Expr::NamedArg(_, _, _, Bracket::Square)))
+        .collect();
     // The call, as the goal says it, for the occurrence test.
     let (call_term, call_ty) = infer(cx, call)?;
     let (call_term, _) = insert(cx, call_term, call_ty)?;
-    let call_normal = quote_unfolded(&g, base, &cx.eval(&call_term)?)?;
+    let mut call_normal = quote_unfolded(&g, base, &cx.eval(&call_term)?)?;
     // `f.induct`.
     let induct_name = stitchwort_syntax::ast::Name {
         text: format!("{}.induct", head.text),
@@ -208,18 +298,21 @@ pub(crate) fn check_induct(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Te
     // left uninserted: inserted here, they would be unknowns that nothing
     // solves, and an instance argument's search would fail on its unknown
     // type (`Ord _v`; SW-6249).
-    let (_, induct_ty) = match looked_up {
+    let (induct_term, induct_ty) = match looked_up {
         Ok(found) => found,
         Err(d) => return Err(no_induct(d, &head.text, call.span())),
     };
     // The fixed prefix: the explicit parameters before the motive.
     let mut prefix = 0;
+    let mut fixed_names: Vec<Name> = Vec::new();
     for (name, icit) in telescope(cx, &induct_ty)? {
         if &*name == "motive" {
             break;
         }
         if icit == Icit::Explicit {
             prefix += 1;
+        } else {
+            fixed_names.push(name);
         }
     }
     if args.len() < prefix {
@@ -235,8 +328,18 @@ pub(crate) fn check_induct(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Te
         ));
     }
     let mut applied = Expr::Var(induct_name.clone());
-    for a in &args[..prefix] {
-        applied = Expr::App(Box::new(applied), Box::new((*a).clone()));
+    let mut explicit = 0;
+    for a in &owned_args {
+        let fixed = match a {
+            Expr::NamedArg(x, _, _, Bracket::Square) => fixed_names.iter().any(|n| **n == *x.text),
+            _ => {
+                explicit += 1;
+                explicit <= prefix
+            }
+        };
+        if fixed {
+            applied = Expr::App(Box::new(applied), Box::new(a.clone()));
+        }
     }
     let (with_prefix, ty) = crate::Elaborator::unnoted_in(cx, |cx| infer(cx, &applied))?;
     let (with_prefix, ty) = insert(cx, with_prefix, ty)?;
@@ -264,48 +367,82 @@ pub(crate) fn check_induct(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Te
     }
     // The targets are distinct variables.
     let written = &args[prefix..];
-    if written.len() != k {
+    let icits: Vec<Icit> = after[ncases..].iter().map(|(_, icit)| *icit).collect();
+    let taken = icits.iter().filter(|i| **i == Icit::Explicit).count();
+    let hidden = taken < k;
+    if written.len() != taken {
         return Err(motive_error(
             call.span(),
             format!(
-                "`{}` is given {} argument{} after the fixed prefix, but it takes {k}",
+                "`{}` is given {} argument{} after the fixed prefix, but it takes {taken}",
                 head.text,
                 written.len(),
                 if written.len() == 1 { "" } else { "s" },
             ),
         ));
     }
-    let mut targets: Vec<usize> = Vec::new();
-    for a in written {
-        let level = match a {
-            Expr::Var(name) => cx.lookup(&name.text).filter(|&l| is_var(&cx.env[l], l)),
-            _ => None,
-        };
-        match level {
-            Some(l) if !targets.contains(&l) => targets.push(l),
-            Some(_) => {
-                return Err(motive_error(
-                    span,
-                    "the arguments of the call in the motive's places must be distinct variables",
-                )
-                .with_label(a.span(), "this variable is already one of them")
-                .with_note(
-                    "generalise them first: state the theorem for a fresh variable and apply it",
-                ));
-            }
-            None => {
-                return Err(motive_error(
-                    span,
-                    "the arguments of the call in the motive's places must be distinct variables",
-                )
-                .with_label(a.span(), "this isn't a variable of the context")
-                .with_note(
-                    "the motive abstracts them, which a term can't be; generalise them first \
-                     (a fixed prefix may be any terms)",
-                ));
-            }
-        }
+    // An `auto` proof left out of the call is still to be searched for.
+    if hidden {
+        let value = cx.eval(&call_term)?;
+        cx.e.settle(cx, [&value], &mut Default::default())?;
+        call_normal = quote_unfolded(&g, base, &cx.eval(&call_term)?)?;
     }
+    let places = match induct_term.strip_loc() {
+        Term::Def(id) if hidden => argument_places(g.def(*id).ty(), k),
+        _ => vec![None; k],
+    };
+    let call_args = call_term.spine().1;
+    let mut written = written.iter();
+    let mut targets: Vec<Target> = Vec::new();
+    let mut place_ty = (*motive_ty).clone();
+    for (icit, place) in icits.iter().zip(places) {
+        let Value::Pi(name, _, dom, cod, _) = force(&g, place_ty)? else {
+            unreachable!("counted")
+        };
+        let target = if *icit == Icit::Explicit {
+            let a = written.next().expect("counted");
+            let level = match a {
+                Expr::Var(name) => cx.lookup(&name.text).filter(|&l| is_var(&cx.env[l], l)),
+                _ => None,
+            };
+            match level {
+                Some(l) if targets.iter().all(|t| t.level != Some(l)) => Target {
+                    term: Term::Var(base - 1 - l),
+                    level,
+                },
+                Some(_) => {
+                    return Err(motive_error(
+                        span,
+                        "the arguments of the call in the motive's places must be distinct \
+                         variables",
+                    )
+                    .with_label(a.span(), "this variable is already one of them")
+                    .with_note(
+                        "generalise them first: state the theorem for a fresh variable and \
+                         apply it",
+                    ));
+                }
+                None => {
+                    return Err(motive_error(
+                        span,
+                        "the arguments of the call in the motive's places must be distinct \
+                         variables",
+                    )
+                    .with_label(a.span(), "this isn't a variable of the context")
+                    .with_note(
+                        "the motive abstracts them, which a term can't be; generalise them \
+                         first (a fixed prefix may be any terms)",
+                    ));
+                }
+            }
+        } else {
+            let arg = place.and_then(|i| call_args.get(i).copied());
+            hidden_target(cx, (&name, &dom), arg, &targets, (span, call.span()))?
+        };
+        place_ty = cod.apply(&g, cx.eval(&target.term)?)?;
+        targets.push(target);
+    }
+    let levels: Vec<usize> = targets.iter().filter_map(|t| t.level).collect();
     // `with ?`: an alternative for every case, naming its binders, whose
     // body is a hole, so each case's goal is listed.
     let listing = alts.is_empty();
@@ -382,16 +519,18 @@ pub(crate) fn check_induct(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Te
     // target, and those whose types mention one generalised.
     let mut copied: Vec<usize> = Vec::new();
     for (l, ty) in type_terms.iter().enumerate() {
-        if targets.contains(&l) {
+        if levels.contains(&l) {
             continue;
         }
         let free = free_levels(ty, base);
         let unrefined = is_var(&cx.env[l], l) || cx.lets[l].is_some();
         if unrefined
-            && (occurs(&call_normal, ty)
+            && (ty
+                .subterms()
+                .any(|(t, under)| is_call(&g, &call_normal, t, under, hidden))
                 || free
                     .iter()
-                    .any(|f| targets.contains(f) || copied.contains(f)))
+                    .any(|f| levels.contains(f) || copied.contains(f)))
         {
             copied.push(l);
         }
@@ -420,8 +559,10 @@ pub(crate) fn check_induct(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Te
             cur = cod.open(&g, cx.level() - 1, binder)?;
         }
         let mut map: HashMap<usize, usize> = HashMap::default();
-        for (i, &l) in targets.iter().enumerate() {
-            map.insert(l, base + i);
+        for (i, target) in targets.iter().enumerate() {
+            if let Some(l) = target.level {
+                map.insert(l, base + i);
+            }
         }
         let result = base + k;
         let mut copy_types: Vec<(Name, Term)> = Vec::new();
@@ -431,6 +572,7 @@ pub(crate) fn check_induct(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Te
                 base,
                 depth,
                 call: &call_normal,
+                but_proofs: hidden,
                 result,
                 map: &map,
             };
@@ -445,6 +587,7 @@ pub(crate) fn check_induct(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Te
             base,
             depth,
             call: &call_normal,
+            but_proofs: hidden,
             result,
             map: &map,
         };
@@ -515,12 +658,15 @@ pub(crate) fn check_induct(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Te
         cur = cod.apply(&g, cx.eval(&case)?)?;
         term = Term::app(term, case);
     }
-    for &l in &targets {
-        let Value::Pi(_, _, _, cod, binder) = force(&g, cur)? else {
+    for target in targets {
+        let Value::Pi(_, icit, _, cod, binder) = force(&g, cur)? else {
             unreachable!("counted")
         };
-        cur = cod.open(&g, l, binder)?;
-        term = Term::app(term, Term::Var(base - 1 - l));
+        cur = match target.level {
+            Some(l) => cod.open(&g, l, binder)?,
+            None => cod.apply(&g, cx.eval(&target.term)?)?,
+        };
+        term = Term::app_icit(term, target.term, icit);
     }
     // Applied to the variables the motive took as premises.
     for &l in &copied {
@@ -578,7 +724,7 @@ fn in_alternative(mut error: Diagnostic, shown: &str, alt: &InductAlt) -> Diagno
         return error;
     }
     let note = format!("this error is in the alternative {shown}");
-    error.notes.push(note.clone());
+    error.add_note(note.clone());
     error.detail_mut().alternative = Some(stitchwort_syntax::AlternativeError {
         arm: alt.span,
         shown: vec![shown.to_string()],
@@ -726,11 +872,11 @@ fn alternative(
     let g = cx.g();
     let mark = cx.mark();
     let result = (|| -> Result<Term> {
-        let mut lams: Vec<Name> = Vec::new();
+        let mut lams: Vec<(Name, Icit)> = Vec::new();
         let mut cur = ty.clone();
         let mut cur_shape = shape_ty.clone();
         for b in &alt.binders {
-            let Value::Pi(name, _, dom, cod, _) = force(&g, cur)? else {
+            let Value::Pi(name, icit, dom, cod, _) = force(&g, cur)? else {
                 unreachable!("counted")
             };
             let shown: Name = if b.text == "_" {
@@ -743,7 +889,7 @@ fn alternative(
             } else {
                 cx.bind(&b.text, (*dom).clone());
             }
-            lams.push(shown);
+            lams.push((shown, icit));
             cur = cod.apply(&g, cx.last_var())?;
             if let Value::Pi(_, _, _, cod, binder) = force(&g, cur_shape.clone())? {
                 cur_shape = cod.open(&g, cx.level() - 1, binder)?;
@@ -751,7 +897,7 @@ fn alternative(
         }
         let mut premises = Vec::new();
         for &l in copied {
-            let Value::Pi(name, _, dom, cod, binder) = force(&g, cur)? else {
+            let Value::Pi(name, icit, dom, cod, binder) = force(&g, cur)? else {
                 return Err(motive_error(
                     alt.span,
                     "the case's premises aren't as the motive made them",
@@ -761,7 +907,7 @@ fn alternative(
             let level = cx.level() - 1;
             cx.rebind(l, level);
             premises.push(level);
-            lams.push(name);
+            lams.push((name, icit));
             cur = cod.open(&g, level, binder)?;
         }
         let for_case =
@@ -770,8 +916,8 @@ fn alternative(
         let checked = check(cx, &alt.body, &cur);
         cx.statement = saved;
         let mut body = checked?;
-        for name in lams.into_iter().rev() {
-            body = Term::Lam(name, Icit::Explicit, Rc::new(body), ProofMark::Unknown);
+        for (name, icit) in lams.into_iter().rev() {
+            body = Term::Lam(name, icit, Rc::new(body), ProofMark::Unknown);
         }
         Ok(body)
     })();

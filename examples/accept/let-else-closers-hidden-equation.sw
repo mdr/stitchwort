@@ -50,9 +50,7 @@ theorem zeroSum ∀ (a b: Nat) (h: a + b = 0): a = 0 := arithmetic
 theorem needBoth ∀ (f g: Nat → Nat) (n: Nat): f n + g n ≤ f n + g n := match f n with
   | 0 =>
     match g n with
-      | 0 =>
-        (match zeroSum (f n) (g n) arithmetic with
-          | _ => arithmetic)
+      | 0 => (match zeroSum (f n) (g n) arithmetic with | _ => arithmetic)
       | _ => arithmetic
   | _ => arithmetic
 

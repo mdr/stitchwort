@@ -1204,9 +1204,7 @@ def typeSynonym (modes: Modes) (name: Word): {Parse Item} Expr :=
 def ambiguousSynonym (name: Word) (what: Text): Text :=
   "`type ${name.text} = …` names a type, but this looks like ${what}"
 
-def annotatedArgument: Expr → Bool := matches
-  | App _ arguments => arguments.any (matches
-    | Annotation _ _ _ _ _)
+def annotatedArgument: Expr → Bool := matches | App _ arguments => arguments.any (matches | Annotation _ _ _ _ _)
 
 --| `{IO, Fail}` after `type T =`: the row's names, `IO, Fail` or `IO, …`.
 def abilityRowInBraces: List Item → Option Text

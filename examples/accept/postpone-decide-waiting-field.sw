@@ -21,9 +21,9 @@ def empty (b: Box): Bool :=
   let check := r => r.items = []
   check b
 
-test "has" := has { items = [1, 3] } == True
+test "has" := has { items = [1, 3] }
 
-test "has not" := has { items = [1, 2] } == False
+test "has not" := !has { items = [1, 2] }
 
 test "as annotated" := has { items = [3] } == annotated { items = [3] }
 

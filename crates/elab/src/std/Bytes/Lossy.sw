@@ -119,16 +119,16 @@ theorem Bytes.decodeLossyChar ∀ (char: Char) (rest: List Nat) (fuel: Nat):
   let top := Char.toNatLe char
   match char, top with
     | MkChar n valid, top =>
-      let low := Nat.modLess n 64 (arithmetic)
-      let middle := Nat.modLess (n / 64) 64 (arithmetic)
-      let high := Nat.modLess (n / 4096) 64 (arithmetic)
+      let low := Nat.modLess n 64 arithmetic
+      let middle := Nat.modLess (n / 64) 64 arithmetic
+      let high := Nat.modLess (n / 4096) 64 arithmetic
       let split := Nat.divModEq n 64
       let splitMiddle := Nat.divModEq (n / 64) 64
       let splitHigh := Nat.divModEq (n / 4096) 64
       let twice := Nat.div64Div64 n
       let thrice := Nat.div4096Div64 n
       match one: Nat.leq n 127 with
-        | True => Bytes.decodeLossyStep [n, ..rest] fuel (MkChar n valid) 0 (Bytes.firstUtf8One n rest (arithmetic))
+        | True => Bytes.decodeLossyStep [n, ..rest] fuel (MkChar n valid) 0 (Bytes.firstUtf8One n rest arithmetic)
         | False =>
           match two: Nat.leq n 2047 with
             | True =>
@@ -143,11 +143,11 @@ theorem Bytes.decodeLossyChar ∀ (char: Char) (rest: List Nat) (fuel: Nat):
                       (192 + n / 64)
                       (128 + n % 64)
                       rest
-                      (arithmetic)
-                      (arithmetic)
-                      (arithmetic)
-                      (arithmetic)
-                      (arithmetic)
+                      arithmetic
+                      arithmetic
+                      arithmetic
+                      arithmetic
+                      arithmetic
                   _ = (Some n, 2) := rewrite (arithmetic: (192 + n / 64 - 192) * 64 + (128 + n % 64 - 128) = n))
             | False =>
               match three: Nat.leq n 65535 with
@@ -158,19 +158,19 @@ theorem Bytes.decodeLossyChar ∀ (char: Char) (rest: List Nat) (fuel: Nat):
                         Bytes.secondOfThreeBelow
                           (224 + n / 4096)
                           (128 + n / 64 % 64)
-                          (arithmetic)
-                          (arithmetic)
-                          (arithmetic)
-                          (arithmetic)
+                          arithmetic
+                          arithmetic
+                          arithmetic
+                          arithmetic
                       | True =>
                         match inside: Nat.leq n 57343 with
                           | False =>
                             Bytes.secondOfThreeAbove
                               (224 + n / 4096)
                               (128 + n / 64 % 64)
-                              (arithmetic)
-                              (arithmetic)
-                              (arithmetic)
+                              arithmetic
+                              arithmetic
+                              arithmetic
                   Bytes.decodeLossyStep
                     [224 + n / 4096, 128 + n / 64 % 64, 128 + n % 64, ..rest]
                     fuel
@@ -186,12 +186,12 @@ theorem Bytes.decodeLossyChar ∀ (char: Char) (rest: List Nat) (fuel: Nat):
                           (128 + n / 64 % 64)
                           (128 + n % 64)
                           rest
-                          (arithmetic)
-                          (arithmetic)
-                          (arithmetic)
+                          arithmetic
+                          arithmetic
+                          arithmetic
                           allowed
-                          (arithmetic)
-                          (arithmetic)
+                          arithmetic
+                          arithmetic
                       _ = (Some n, 3) :=
                         rewrite (arithmetic: (224 + n / 4096 - 224) * 4096
                           + (128 + n / 64 % 64 - 128) * 64
@@ -219,21 +219,21 @@ theorem Bytes.decodeLossyChar ∀ (char: Char) (rest: List Nat) (fuel: Nat):
                           (128 + n / 64 % 64)
                           (128 + n % 64)
                           rest
-                          (arithmetic)
-                          (arithmetic)
-                          (arithmetic)
-                          (arithmetic)
+                          arithmetic
+                          arithmetic
+                          arithmetic
+                          arithmetic
                           (Bytes.secondOfFourIn
                             (240 + n / 262144)
                             (128 + n / 4096 % 64)
-                            (arithmetic)
-                            (arithmetic)
-                            (arithmetic)
-                            (arithmetic))
-                          (arithmetic)
-                          (arithmetic)
-                          (arithmetic)
-                          (arithmetic)
+                            arithmetic
+                            arithmetic
+                            arithmetic
+                            arithmetic)
+                          arithmetic
+                          arithmetic
+                          arithmetic
+                          arithmetic
                       _ = (Some n, 4) :=
                         rewrite (arithmetic: (240 + n / 262144 - 240) * 262144
                           + (128 + n / 4096 % 64 - 128) * 4096
@@ -280,7 +280,7 @@ theorem Bytes.decodeLossyEncodeUtf8 ∀ (chars: List Char) (fuel: Nat)
           rewrite Char.utf8BytesValues char
         _ = [char, ..Bytes.decodeLossy fuel (List.map (Bytes.encodeUtf8 chars) (.value))] :=
           Bytes.decodeLossyChar char (List.map (Bytes.encodeUtf8 chars) (.value)) fuel
-        _ = [char, ..chars] := rewrite Bytes.decodeLossyEncodeUtf8 chars fuel (arithmetic)
+        _ = [char, ..chars] := rewrite Bytes.decodeLossyEncodeUtf8 chars fuel arithmetic
 
 --| A text's UTF-8 reads back as the text, lossily too: [`Bytes.toTextLossy`]
 --| changes nothing in bytes that are UTF-8. (With [`Bytes.utf8RoundTrip`]:

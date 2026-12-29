@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-REWRITE-UNUSED] Warning: `conditional` never applied
+    ╭─[ accept/rewrite-repeatedly-catch-all.sw:16:32 ]
+    │
+ 16 │       Inr (rewrite repeatedly [conditional, plain])
+    │                                ─────┬─────  
+    │                                     ╰─────── the goal never had a place this rewrites
+    │ 
+    │ Note: take it out of the list: a rule that isn't used hides which ones the proof needs
+────╯

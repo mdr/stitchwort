@@ -92,10 +92,10 @@ theorem List.takeOfDropCons ∀ (xs: List a) (k: Nat) (y: a) (ys: List a)
     List.take xs (k + 1) = List.append (List.take xs k) [y] ∧ k < List.length xs :=
   match xs, k with
     | [], Zero => cases
-    | [x, ..xs], Zero => Both (rewrite List.consInjectiveHead d) (arithmetic)
+    | [x, ..xs], Zero => Both (rewrite List.consInjectiveHead d) arithmetic
     | [x, ..xs], Succ k =>
       let (Both taken below) := List.takeOfDropCons xs k y ys d
-      Both (rewrite taken) (arithmetic)
+      Both (rewrite taken) arithmetic
 
 --| A longer prefix of `Nat`s sums to at least as much, since every element
 --| is non-negative. [`List.sumDropTakeLe`] compares a slice with the prefix
@@ -109,7 +109,7 @@ theorem List.sumTakeMono ∀ (xs: List Nat) (i j: Nat)
     | [x, ..xs], Succ i, Succ j =>
       let ih: List.sumBy (List.take xs i) (y => y) ≤ List.sumBy (List.take xs j) (y => y) :=
         rewrite List.sumIsSumBy (List.take xs i), List.sumIsSumBy (List.take xs j) then
-          List.sumTakeMono xs i j (arithmetic)
+          List.sumTakeMono xs i j arithmetic
       rewrite List.sumIsSumBy [x, ..List.take xs i],
           List.sumIsSumBy [x, ..List.take xs j],
           List.sumByCons (List.take xs i) x (y => y),

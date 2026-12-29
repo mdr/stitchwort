@@ -340,10 +340,10 @@ theorem Stream.sliceTake ∀ (s: Stream a) (from until count: Nat)
   List.extGet ((s.take count).slice from until) (s.slice from until) (i =>
     if inside: i < until - from then
       rewrite List.getSlice (s.take count) from until i inside, Stream.getSlice s from until i inside then
-        Stream.takeGet s count (from + i) (arithmetic)
+        Stream.takeGet s count (from + i) arithmetic
     else
       let past: (s.slice from until).length ≤ i := rewrite Stream.lengthSlice s from until then arithmetic
-      rewrite List.getSlicePast (s.take count) from until i (arithmetic), List.getPast (s.slice from until) i past)
+      rewrite List.getSlicePast (s.take count) from until i arithmetic, List.getPast (s.slice from until) i past)
 
 test "Stream.slice" :=
   (Stream.iterate (+ 1) 0).slice 2 5 == [2, 3, 4]

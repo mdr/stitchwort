@@ -178,7 +178,7 @@ theorem innerLowers ∀ (expr: Expr) (around: Around) (indent low: Nat)
       framedInnerLowers
         (Paren open inner close)
         open
-        (parenDoc open inner close { around | hoisted = True })
+        (parenDoc open inner close { around | hoisted = True }.inBrackets)
         around
         indent
         low
@@ -539,16 +539,16 @@ theorem parenLedElHangs ∀ (kinds: Text → Tok) (open: Word) (inner: Expr) (cl
     (closeComments: NotesComment close.comments.above)
     (closeTrailed: TrailsComment close)
     (bare: open.leading around around.at = [])
-    (plain: parenInner inner (around.next open.trails 1) = inner.el (around.next open.trails 1))
+    (plain: parenInner inner (around.inBrackets.next open.trails 1) = inner.el (around.inBrackets.next open.trails 1))
     (innerLed: ∀ (inset: Nat) (state: HangState) (place: Place) => LedAt kinds
-      (inner.el (around.next open.trails 1))
+      (inner.el (around.inBrackets.next open.trails 1))
       inset
       open.trails
       inner.trails
       state
       place)
-    (lowers: ∀ (inset: Nat) => StartLowers (inner.el (around.next open.trails 1)) inset (around.at + 1))
-    (keys: keysFrom (around.at + 1) (inner.el (around.next open.trails 1)) = True):
+    (lowers: ∀ (inset: Nat) => StartLowers (inner.el (around.inBrackets.next open.trails 1)) inset (around.at + 1))
+    (keys: keysFrom (around.at + 1) (inner.el (around.inBrackets.next open.trails 1)) = True):
     ElHangs kinds
       (Expr.el (Paren open inner close) around)
       indent
@@ -556,7 +556,7 @@ theorem parenLedElHangs ∀ (kinds: Text → Tok) (open: Word) (inner: Expr) (cl
       around.before
       (close.trails || inner.trails)
       wordStart :=
-  let inside := { around | hoisted = True }
+  let inside := { around | hoisted = True }.inBrackets
   framedHangs open (parenDoc open inner close inside) indent column (close.trails || inner.trails) bare (inset seat =>
     parenLedHangs kinds open inner close inside inset seat opener byComputing openTrailed closer closeComments
         closeTrailed plain
@@ -582,17 +582,17 @@ theorem parenPlainElHangs ∀ (kinds: Text → Tok) (open: Word) (inner: Expr) (
     (closeComments: NotesComment close.comments.above)
     (closeTrailed: TrailsComment close)
     (bare: open.leading around around.at = [])
-    (plain: parenInner inner (around.next open.trails 1) = inner.el (around.next open.trails 1))
+    (plain: parenInner inner (around.inBrackets.next open.trails 1) = inner.el (around.inBrackets.next open.trails 1))
     (innerHangs: ∀ (inset: Nat) => ElHangs kinds
-      (inner.el (around.next open.trails 1))
+      (inner.el (around.inBrackets.next open.trails 1))
       inset
       inset
       open.trails
       inner.trails
       wordStart)
     (lowers: open.trails = True
-      → ∀ (inset: Nat) => HeldLowers (inner.el (around.next open.trails 1)) inset (around.at + 1))
-    (keys: keysFrom (around.at + 1) (inner.el (around.next open.trails 1)) = True):
+      → ∀ (inset: Nat) => HeldLowers (inner.el (around.inBrackets.next open.trails 1)) inset (around.at + 1))
+    (keys: keysFrom (around.at + 1) (inner.el (around.inBrackets.next open.trails 1)) = True):
     ElHangs kinds
       (Expr.el (Paren open inner close) around)
       indent
@@ -600,7 +600,7 @@ theorem parenPlainElHangs ∀ (kinds: Text → Tok) (open: Word) (inner: Expr) (
       around.before
       (close.trails || inner.trails)
       wordStart :=
-  let inside := { around | hoisted = True }
+  let inside := { around | hoisted = True }.inBrackets
   framedHangs open (parenDoc open inner close inside) indent column (close.trails || inner.trails) bare (inset seat =>
     Bool.inspect open.trails
       (_ => ElHangs kinds (parenDoc open inner close inside) inset seat False (close.trails || inner.trails) wordStart)
@@ -608,7 +608,7 @@ theorem parenPlainElHangs ∀ (kinds: Text → Tok) (open: Word) (inner: Expr) (
         parenHeldHangs kinds open inner close inside inset seat opener byComputing openTrailed trails closer
             closeComments closeTrailed plain
             (elBefore kinds
-              (inner.el (around.next open.trails 1))
+              (inner.el (around.inBrackets.next open.trails 1))
               inset
               inset
               open.trails
@@ -622,7 +622,7 @@ theorem parenPlainElHangs ∀ (kinds: Text → Tok) (open: Word) (inner: Expr) (
         parenHangs kinds open inner close inside inset seat opener byComputing openTrailed quiet closer closeComments
             closeTrailed plain
             (elUnheld kinds
-              (inner.el (around.next open.trails 1))
+              (inner.el (around.inBrackets.next open.trails 1))
               inset
               inset
               open.trails

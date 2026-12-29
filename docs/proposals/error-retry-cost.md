@@ -1825,7 +1825,10 @@ fires, and finds the error at once. The same is asked if all that a known arm co
   note on a row outside it or seed for one.
 - *Unknowns are compared by what they are*, not by number: a lambda is mostly checked against `Nat → {?e} ?b`,
   with others each time. All that is recorded of an unknown by its number is compared, or has to be
-  nothing (`cases_failed::Unknown`). An error that prints an unknown isn't kept.
+  nothing (`cases_failed::Unknown`). An error that prints an unknown is given again only for unknowns with the
+  same numbers, since the number may be in it (SW-8750).
+- *So is that of code that may perform operations* (SW-8750), which is checked as a value and then run:
+  `if`s in each other's `else` did that twice a level, and an `if` in a call's argument about five times.
 - *An error that a run may mend* (`told_if_run`, section 27), or that is of an ability, isn't kept. A receiver's
   is known only under the same row around it, which is what sets that mark.
 - *Every field of the context is compared, or is named with why not* (SW-8943): `Ctx::read_by_checks` takes

@@ -232,9 +232,12 @@ def answer (stage: Text) (path: Path): {Files, IO} Bool :=
   if answer.status == 0 then IO.write answer.out else IO.printError answer.message
   answer.status == 0
 
---| One batch block: the path's own line, the metadata line, then the answer.
+--| One batch block's first two lines: the path's own, and the metadata. A
+--| message can hold a token as it was written, a text block's lines too, so
+--| only its first line is there.
 def block (path: Path) (answer: Answer): Text :=
-  "\u{1e}${path}\n\u{1f}${answer.status}\u{1f}${answer.out.length}\u{1f}${answer.message}\n"
+  let message := answer.message.lines.head.getOrElse ""
+  "\u{1e}${path}\n\u{1f}${answer.status}\u{1f}${answer.out.length}\u{1f}${message}\n"
 
 --| Prints one file's answer as a batch block. A refusal is in the block, not
 --| the process's exit status, so it doesn't stop the files after it.

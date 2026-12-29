@@ -661,9 +661,9 @@ What `main` trusts beyond the kernel (each explained by `--trust`):
     Effect.foldComp, Effect.foldD, Effect.lift, Effect.mapSig, Effect.now, Effect.pfix,
     Effect.runPure, Effect.translate, Int.add, Int.decEq, Int.div, Int.less, Int.modNat, Int.mul,
     Int.natAbs, Int.neg, Int.sub, Int.toText, Nat.add, Nat.divFuel, Nat.equal, Nat.leq, Nat.mul,
-    Nat.sub, Nat.toInt, Nat.toText, Text.append, Text.compare, Text.concat, Text.contains,
-    Text.decEq, Text.drop, Text.fromList, Text.join, Text.length, Text.repeat, Text.splitList,
-    Text.take, Text.toInt, Text.toList, Text.toNat, Text.trim, Text.utf8
+    Nat.sub, Nat.toInt, Nat.toText, Text.append, Text.compare, Text.contains, Text.decEq, Text.drop,
+    Text.fromList, Text.join, Text.joinWith, Text.length, Text.repeat, Text.splitList, Text.take,
+    Text.toInt, Text.toList, Text.toNat, Text.trim, Text.utf8
 audited 3 theorems and 37 generated lemmas: 0 failed, 0 with warnings, 40 passed
 ```
 
@@ -1505,7 +1505,7 @@ What `main` trusts beyond the kernel (each explained by `--trust`):
     Effect.bindD, Effect.foldComp, Effect.foldD, Effect.lift, Effect.mapSig, Effect.now, Effect.pfix,
     Effect.runPure, Effect.translate, Int.add, Int.decEq, Int.div, Int.modNat, Int.mul, Int.natAbs,
     Int.toText, Nat.add, Nat.divFuel, Nat.equal, Nat.leq, Nat.mul, Nat.sub, Nat.toInt, Nat.toText,
-    Text.append, Text.concat, Text.contains, Text.decEq, Text.drop, Text.fromList, Text.join,
+    Text.append, Text.contains, Text.decEq, Text.drop, Text.fromList, Text.join, Text.joinWith,
     Text.splitList, Text.take, Text.toList, Text.toNat, Text.trim, Text.utf8
 audited 0 theorems and 1 generated lemma: 0 failed, 0 with warnings, 1 passed
 ```

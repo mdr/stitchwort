@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-IMPORT-SHADOW] Warning: `size` here means this declaration, not `Lib.size` from `import Lib (..)`
+   ╭─[ wildcard-precedence/src/day.sw:7:5 ]
+   │
+ 3 │ import Lib (..)
+   │ ───────┬───────  
+   │        ╰───────── `Lib` also declares `size`
+   │ 
+ 7 │ def size(): Nat := 100
+   │     ──┬─  
+   │       ╰─── `size` means this declaration
+   │ 
+   │ Note: write `Lib.size` in full to mean the imported one, or rename this declaration
+───╯

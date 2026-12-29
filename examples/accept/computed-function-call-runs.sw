@@ -17,8 +17,8 @@ def lineIf (c: Nat): {IO} Nat :=
 
 def lineMatch (c: Nat): {IO} Nat :=
   (match c with
-        | 0 => shout
-        | _ => whisper) "line, match"
+    | 0 => shout
+    | _ => whisper) "line, match"
   0
 
 def lineField (c: Nat): {IO} Nat :=

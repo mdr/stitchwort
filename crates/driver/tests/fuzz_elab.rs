@@ -63,7 +63,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::mpsc;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
 
 use stitchwort_core::budget::{Budget, Limits};
@@ -75,6 +75,10 @@ use stitchwort_syntax::{FileId, SourceMap, Span, parse_module_recovering};
 
 #[path = "support/heap_cap.rs"]
 mod heap_cap;
+#[path = "support/temp_folder.rs"]
+mod temp_folder;
+
+use temp_folder::TempFolder;
 
 /// The default number of cases, about 20 s in the broad tier (four times as
 /// many in the all tier); `FUZZ_CASES` sets another count.
@@ -624,18 +628,20 @@ impl Store for LibraryOnly {
     }
 }
 
-/// The directory of the shared library cache, made on first use.
-fn shared_library_dir() -> &'static Path {
-    static DIR: OnceLock<PathBuf> = OnceLock::new();
-    DIR.get_or_init(|| {
-        let dir =
-            std::env::temp_dir().join(format!("stitchwort-fuzz-elab-std-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        // Makes the salt before any two checks race to.
-        let _ = CheckCache::at(&dir);
-        dir
-    })
+/// The directory of the shared library cache: the one somebody still holds,
+/// or a new one. It goes when nobody holds it, which a folder kept in the
+/// static itself never would.
+fn shared_library() -> Arc<TempFolder> {
+    static DIR: Mutex<Weak<TempFolder>> = Mutex::new(Weak::new());
+    let mut held = DIR.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(dir) = held.upgrade() {
+        return dir;
+    }
+    let dir = Arc::new(TempFolder::new("stitchwort-fuzz-elab-std"));
+    // Makes the salt before any two checks race to.
+    let _ = CheckCache::at(&dir);
+    *held = Arc::downgrade(&dir);
+    dir
 }
 
 /// `None` if the check held more heap than the cap and was cancelled.
@@ -659,7 +665,7 @@ fn check(text: &str, cache: &CacheUse) -> Option<Report> {
     match cache {
         CacheUse::SharedLibrary => session
             .elab
-            .set_check_cache(Rc::new(LibraryOnly(CheckCache::at(shared_library_dir())))),
+            .set_check_cache(Rc::new(LibraryOnly(CheckCache::at(&shared_library())))),
         CacheUse::Own(dir) => session.use_check_cache(dir),
     }
     stitchwort_elab::record_kernel_rejections(true);
@@ -754,6 +760,9 @@ enum Ran {
 /// named for `label`, so a stack overflow, which aborts the process, names
 /// its case.
 fn run_watched(label: &str, text: &str, cache: &CacheUse) -> Ran {
+    // Held here and not by the check, whose thread may be left running with
+    // the folder still to be removed.
+    let _library = shared_library();
     let (tx, rx) = mpsc::channel();
     let text = text.to_string();
     let cache = cache.clone();
@@ -783,16 +792,6 @@ fn run_watched(label: &str, text: &str, cache: &CacheUse) -> Ran {
         // The thread is left running; the test fails and the process ends.
         Err(_) => Ran::Hung,
     }
-}
-
-fn temp_dir(case: usize) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "stitchwort-fuzz-elab-{}-{case}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
 }
 
 struct Case {
@@ -887,7 +886,7 @@ fn run_case(case: &Case, seed: u64, out_dir: &Path, tally: &mut Tally, starting:
     }
     if case.number.is_multiple_of(CACHE_EVERY) && report.reached {
         tally.cache_checked += 1;
-        let dir = temp_dir(case.number);
+        let dir = TempFolder::new(&format!("stitchwort-fuzz-elab-{}", case.number));
         starting();
         let cold = run_watched(
             &format!("case {} (cache)", case.number),
@@ -900,7 +899,6 @@ fn run_case(case: &Case, seed: u64, out_dir: &Path, tally: &mut Tally, starting:
             &case.text,
             &CacheUse::Own(dir.clone()),
         );
-        let _ = std::fs::remove_dir_all(&dir);
         match (cold, warm) {
             (Ran::Done(cold), Ran::Done(warm)) => {
                 note_heavy(case, "cold cache", &cold);
@@ -954,6 +952,8 @@ fn mutated_examples_check_without_internal_errors() {
     let cases = env_number("FUZZ_CASES").map_or(default, |n| n as usize);
     let seed = env_number("FUZZ_SEED").unwrap_or(SEED);
     let corpus_only = std::env::var("FUZZ_CORPUS").is_ok_and(|v| v == "1");
+    // One library cache for the whole run.
+    let _library = shared_library();
     let corpus = read_corpus();
     let out_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/fuzz-elab");
     let started = Instant::now();
@@ -1085,7 +1085,6 @@ fn mutated_examples_check_without_internal_errors() {
         handles.into_iter().map(|h| h.join().unwrap()).collect()
     });
 
-    let _ = std::fs::remove_dir_all(shared_library_dir());
     let total = all.len();
     let sum = |f: fn(&Tally) -> usize| tallies.iter().map(f).sum::<usize>();
     let pct = |n: usize| 100.0 * n as f64 / total.max(1) as f64;

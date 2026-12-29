@@ -6,8 +6,9 @@
 use std::collections::BTreeSet;
 
 use serde::Serialize;
-use stitchwort_core::DefId;
 use stitchwort_core::assumption::Decl;
+use stitchwort_core::collections::HashMap;
+use stitchwort_core::{DefId, Ev};
 
 use crate::audit::Generated;
 use crate::driver::Session;
@@ -23,10 +24,60 @@ pub struct User {
     pub line: usize,
 }
 
-/// Whether the definition is a user-written one or a lifted helper of one
-/// (`f.%match1`), which is credited to `f`.
-fn owner(path: &str) -> &str {
-    path.split_once(".%").map_or(path, |(head, _)| head)
+/// What a program's definitions refer to. Naming what the compiler made from
+/// `f` (`f.eq2`, `f.time`) is a use of `f` too, except in `f` and what was
+/// made from it.
+///
+/// A time function refers to nothing. It is made when something first names
+/// it (`f.time`), in whichever namespace that is, or in none when that
+/// namespace comes from the check cache; and its body mentions what no source
+/// does, such as the parts of an instance `f` compares by.
+struct Mentions {
+    time_owners: HashMap<DefId, DefId>,
+    made_from: HashMap<DefId, DefId>,
+}
+
+impl Mentions {
+    fn new(session: &Session) -> Self {
+        Mentions {
+            time_owners: session.elab.time_owners(),
+            made_from: session.elab.made_from(),
+        }
+    }
+
+    fn is_time(&self, id: DefId) -> bool {
+        self.time_owners.contains_key(&id)
+    }
+
+    /// The written definition that `id` is, or was made from.
+    fn written(&self, id: DefId) -> DefId {
+        self.made_from.get(&id).copied().unwrap_or(id)
+    }
+
+    /// Calls `each` with every definition that `id` mentions, time functions
+    /// aside, and the one each was made from.
+    fn of(&self, g: &Ev, id: DefId, each: &mut dyn FnMut(DefId)) {
+        stitchwort_core::assumption::mentions(g, Decl::Def(id), &mut |d| {
+            if let Decl::Def(used) = d {
+                if !self.is_time(used) {
+                    each(used);
+                }
+                each(self.written(used));
+            }
+        });
+    }
+
+    /// The written definitions that `id` uses: what it mentions, but for the
+    /// one it is or was made from.
+    fn used_by(&self, g: &Ev, id: DefId, each: &mut dyn FnMut(DefId)) {
+        let own = self.written(id);
+        self.of(g, id, &mut |used| {
+            let used = self.written(used);
+            if used != own {
+                each(used);
+            }
+        });
+    }
 }
 
 impl Session {
@@ -56,32 +107,35 @@ impl Session {
     pub fn users_of(&self, namespaces: &[String], target: DefId) -> Vec<User> {
         let g = self.elab.ev();
         let made = Generated::new(&g);
+        let mentions = Mentions::new(self);
         let mut seen = BTreeSet::new();
         let mut users = BTreeSet::new();
         for ns in namespaces {
             for i in self.elab.namespace_def_range(ns) {
-                if !seen.insert(i) || i == target.0 {
+                if !seen.insert(i) {
                     continue;
                 }
                 let id = DefId(i);
-                let def = g.def(id);
-                let path = def.path().to_string();
-                let helper = path.contains(".%");
-                if !helper && made.contains(&g, id) {
+                let helper = g.def(id).path().contains(".%");
+                if mentions.is_time(id) || (!helper && made.contains(&g, id)) {
+                    continue;
+                }
+                // A helper (`f.%match1`) is credited to `f`.
+                let user = mentions.written(id);
+                if user == mentions.written(target) {
                     continue;
                 }
                 let mut hit = false;
-                stitchwort_core::assumption::mentions(&g, Decl::Def(id), &mut |d| {
-                    hit |= d == Decl::Def(target)
+                mentions.of(&g, id, &mut |used| {
+                    hit |= used == target;
                 });
                 if !hit {
                     continue;
                 }
-                let name = owner(&path).to_string();
-                if *name == **g.def(target).path() {
-                    continue;
-                }
-                users.insert(self.user_at(&g, id, name));
+                // A helper of a type has no definition to be credited to.
+                let path = g.def(user).path().to_string();
+                let name = path.split(".%").next().unwrap_or(&path);
+                users.insert(self.user_at(&g, user, name.to_string()));
             }
         }
         users.into_iter().collect()
@@ -89,27 +143,25 @@ impl Session {
 
     /// The written definitions in the namespaces `scope` (and under them)
     /// that no declaration of `namespaces`, the whole project, refers to
-    /// besides itself. Tests, and theorems named `…Example`, are left out:
-    /// nothing is meant to use them.
+    /// besides itself and what the compiler made from it, so one used only
+    /// by its own recursion is among them. Tests, and theorems named
+    /// `…Example`, are left out: nothing is meant to use them.
     pub fn unused_in(&self, namespaces: &[String], scope: &[String]) -> Vec<User> {
         let g = self.elab.ev();
         let made = Generated::new(&g);
+        let mentions = Mentions::new(self);
         let mut seen = BTreeSet::new();
         let mut mentioned = BTreeSet::new();
         let mut candidates = Vec::new();
         let tests: BTreeSet<DefId> = self.elab.tests().iter().map(|t| t.def).collect();
         for ns in namespaces {
             for i in self.elab.namespace_def_range(ns) {
-                if !seen.insert(i) {
+                let id = DefId(i);
+                if !seen.insert(i) || mentions.is_time(id) {
                     continue;
                 }
-                let id = DefId(i);
-                stitchwort_core::assumption::mentions(&g, Decl::Def(id), &mut |d| {
-                    if let Decl::Def(used) = d
-                        && used != id
-                    {
-                        mentioned.insert(used);
-                    }
+                mentions.used_by(&g, id, &mut |used| {
+                    mentioned.insert(used);
                 });
                 let path = g.def(id).path().to_string();
                 let in_scope = scope.iter().any(|s| {
@@ -144,6 +196,7 @@ impl Session {
     pub fn dead_in(&self, namespaces: &[String], scope: &[String], roots: &[DefId]) -> Vec<User> {
         let g = self.elab.ev();
         let made = Generated::new(&g);
+        let mentions = Mentions::new(self);
         let in_scope = |path: &str| {
             scope.iter().any(|s| {
                 path.strip_prefix(s.as_str())
@@ -155,6 +208,7 @@ impl Session {
         for ns in namespaces {
             all.extend(self.elab.namespace_def_range(ns));
         }
+        all.retain(|&i| !mentions.is_time(DefId(i)));
         let mut pending: Vec<DefId> = roots.to_vec();
         for &i in &all {
             let id = DefId(i);
@@ -168,11 +222,7 @@ impl Session {
             if !reachable.insert(id) {
                 continue;
             }
-            stitchwort_core::assumption::mentions(&g, Decl::Def(id), &mut |d| {
-                if let Decl::Def(used) = d {
-                    pending.push(used);
-                }
-            });
+            mentions.of(&g, id, &mut |used| pending.push(used));
         }
         let mut dead: Vec<User> = all
             .into_iter()

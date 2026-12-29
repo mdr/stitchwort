@@ -271,7 +271,7 @@ def Sql.Made.insert (made: Sql.Made db row) (make: Nat → row): Sql.Add db := {
           | False => byComputing
           | True =>
             let is: made.column.get r = (made.table.rows state).sumBy made.column.get + 1 + gap := DecEq.sound same
-            Void.impossible (arithmetic)))
+            Void.impossible arithmetic))
 }
 
 --| An add that is always refused, with nothing sent.

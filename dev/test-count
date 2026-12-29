@@ -24,6 +24,10 @@ import os
 import subprocess
 import sys
 
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cost  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -33,29 +37,6 @@ def out(cmd):
         sys.stderr.write(r.stderr[-3000:])
         sys.exit(2)
     return r.stdout
-
-
-def timings():
-    """{test id: seconds} from the first timings store found, or {}."""
-    common = subprocess.run(
-        ["git", "rev-parse", "--git-common-dir"], cwd=ROOT, capture_output=True, text=True
-    ).stdout.strip()
-    roots = [ROOT]
-    if common:
-        roots.append(os.path.dirname(os.path.abspath(os.path.join(ROOT, common))))
-    for root in roots:
-        path = os.path.join(root, "target", "test-timings.json")
-        if os.path.exists(path):
-            try:
-                store = json.load(open(path))
-            except ValueError:
-                continue
-            return {
-                k: min(v.values(), key=lambda e: e["time"])["time"]
-                for k, v in store.get("tests", store).items()
-                if isinstance(v, dict) and v and all(isinstance(e, dict) and "time" in e for e in v.values())
-            }
-    return {}
 
 
 def main():
@@ -78,7 +59,7 @@ def main():
     text = out(
         ["cargo", "nextest", "list", "--release"] + scope + extra + ["--message-format", "json"] + args
     )
-    times = timings()
+    times = cost.known_times()
     rows = []
     for bid, suite in json.loads(text)["rust-suites"].items():
         for name, case in suite["testcases"].items():

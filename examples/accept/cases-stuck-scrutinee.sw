@@ -18,15 +18,14 @@ type Expr =
   | Binary (operator: Op) (left: Expr) (right: Expr)
   | If (condition: Expr) (whenTrue: Expr) (whenFalse: Expr)
 
-def Expr.isPostfix: Expr → Bool
-  | Var _ => True
-  | Num _ => True
-  | Str _ => True
-  | Bracketed _ _ _ => True
-  | ListLit _ _ => True
-  | Call _ _ _ => True
-  | Field _ _ => True
-  | _ => False
+def Expr.isPostfix: Expr → Bool := matches
+  | Var _
+  | Num _
+  | Str _
+  | Bracketed _ _ _
+  | ListLit _ _
+  | Call _ _ _
+  | Field _ _
 
 def Expr.isOperand: Expr → Bool
   | Negate _ => True

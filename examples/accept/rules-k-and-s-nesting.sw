@@ -16,9 +16,7 @@ type Same (a: Type) (x: a): a → Prop = | MkSame: Same a x x
 
 -- `h`'s type mentions `x`, which the outer match refines to `0`.
 def carry2 (x y: Nat) (h: Same Nat x y) (n: Nat): Nat := match x with
-  | Zero =>
-    (match h with
-      | MkSame => n)
+  | Zero => (match h with | MkSame => n)
   | Succ k => n
 
 theorem refinedOk ∀ (h: Same Nat 0 0): carry2 0 0 h 4 = 4 := byComputing

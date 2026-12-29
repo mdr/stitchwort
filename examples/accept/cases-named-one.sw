@@ -4,9 +4,7 @@ import Std (Bool, Nat)
 
 type Colour = | Red | Green | Blue
 
-def warm: Colour → Bool
-  | Red => True
-  | _ => False
+def warm: Colour → Bool := matches | Red
 
 def bonus (c: Colour) (n: Nat): Nat := if warm c then n + 2 else n + 1
 

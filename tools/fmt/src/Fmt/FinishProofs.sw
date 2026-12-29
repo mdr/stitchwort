@@ -12,7 +12,7 @@ import Syntax (Comments, Expr, InfixKind, Tok, Word)
 import Fmt (..)
 import Fmt.SpellProofs (appDocsIsOneFirst)
 import Fmt.JoinProofs (AllJoinable, CloserJoins, Joinable, Token, WordJoins, closerCloses, closesToken, keptShort)
-import Fmt.CalmProofs (bracketFrom, bracketIs, lambdaHugNone, matchedNone, plainDef)
+import Fmt.CalmProofs (bracketFrom, bracketIs, lambdaHugNone, matchedNone, notBracketedClauses, plainDef)
 
 -- Words.
 
@@ -124,7 +124,7 @@ theorem dropFinishes ∀ (docs: List Doc) (count: Nat)
       match more, differs with
         | Zero, never => cases
     | [doc, next, ..rest], Zero, ends => ends
-    | [doc, next, ..rest], Succ more, ends => dropFinishes [next, ..rest] more ends (arithmetic) differs
+    | [doc, next, ..rest], Succ more, ends => dropFinishes [next, ..rest] more ends arithmetic differs
 
 --| Each doc after a line break: the last still finishes the docs.
 theorem hardFinishes ∀ (docs: List Doc)
@@ -263,6 +263,7 @@ theorem argumentsFinish ∀ (kinds: Text → Tok) (site: Site) (previous: Expr) 
 
 --| A call finishes with its last argument, in each layout and its hug.
 theorem appFinishes ∀ (kinds: Text → Tok) (head: Expr) (arguments: List Expr) (around: Around)
+    (headWithin: head.within1 = True)
     (within: allWithin1 arguments = True)
     (joinable: AllJoinable kinds arguments)
     (filled: arguments ≠ []):
@@ -274,7 +275,7 @@ theorem appFinishes ∀ (kinds: Text → Tok) (head: Expr) (arguments: List Expr
     argumentsFinish kinds around.site head (around.at + head.size) arguments filled within joinable
   let short: 1 + keptFront head arguments ≤ ([head.el around, ..front] ++ [lastDoc]).length :=
     rewrite List.lengthAppend front [lastDoc] then arithmetic [keptShort head arguments]
-  rewrite appDocsIsOneFirst head arguments around then
+  rewrite appDocsIsOneFirst head arguments around (notBracketedClauses head headWithin) then
     appFromFinishes
       (around.at + 1)
       (1 + keptFront head arguments)
@@ -376,8 +377,8 @@ theorem elFinishes ∀ (kinds: Text → Tok) (expr: Expr)
       framedFinishes
         (Paren open inner close).firstWord
         around
-        (parenDoc open inner close inside)
-        (parenFinishes open inner close inside closer)
+        (parenDoc open inner close inside.inBrackets)
+        (parenFinishes open inner close inside.inBrackets closer)
     | Tuple open items comma close, (opener, closer, each) =>
       framedFinishes
         (Tuple open items comma close).firstWord
@@ -395,7 +396,7 @@ theorem elFinishes ∀ (kinds: Text → Tok) (expr: Expr)
         (App head arguments).firstWord
         around
         (appDocs head arguments inside).doc
-        (appFinishes kinds head arguments inside (Bool.andRight within) each filled).left
+        (appFinishes kinds head arguments inside (Bool.andLeft within) (Bool.andRight within) each filled).left
     | Infix kind left operator right, (leftJoins, operatorJoins, rightJoins) =>
       match kind with
         | InfixBinary =>
@@ -450,7 +451,7 @@ theorem callHugFinishes ∀ (kinds: Text → Tok) (value: Expr) (inside: Around)
     HugFinishes (value.callHug inside) :=
   match value, joinable with
     | App head arguments, (headJoins, each, filled) =>
-      (appFinishes kinds head arguments inside (Bool.andRight within) each filled).right
+      (appFinishes kinds head arguments inside (Bool.andLeft within) (Bool.andRight within) each filled).right
     | Atom _ _ | Paren _ _ _ | Tuple _ _ _ _ | ListOf _ _ _ _ | Infix _ _ _ _ | Prefix _ _, _ => byComputing
 
 --| The hug after a space, if there is one, finishes with a word.

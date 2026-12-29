@@ -85,7 +85,7 @@ theorem Nat.hasSmallDivisorComplete ∀ (n d j: Nat)
                 _ = Nat.divides (d + 2) n := (Nat.dividesMod (d + 2) n).flipped
                 _ = True := dividesAtD)
           rewrite Nat.hasSmallDivisorMiss n d within hit then
-            Nat.hasSmallDivisorComplete n (d + 1) j (arithmetic) square divides [decreasing := arithmetic]
+            Nat.hasSmallDivisorComplete n (d + 1) j arithmetic square divides [decreasing := arithmetic]
 
 theorem Nat.primeExample: Nat.Prime 97 := Nat.primeOfIsPrime 97 byComputing
 
@@ -103,7 +103,7 @@ theorem Nat.hasSmallDivisorOfFactors ∀ (n d t: Nat)
     Nat.hasSmallDivisorComplete n 0 d dBig (arithmetic [Nat.leMulRight d t d order]) (rewrite e then Nat.dividesMul d t)
   else
     Nat.hasSmallDivisorComplete n 0 t tBig
-      (arithmetic [Nat.leMulRight t d t (arithmetic), Nat.mulComm d t])
+      (arithmetic [Nat.leMulRight t d t arithmetic, Nat.mulComm d t])
       (rewrite e, Nat.mulComm t d then Nat.dividesMul t d)
 
 theorem Nat.primeOfIsPrime ∀ (n: Nat) (decided: Nat.isPrime n = True): Nat.Prime n :=
@@ -113,12 +113,12 @@ theorem Nat.primeOfIsPrime ∀ (n: Nat) (decided: Nat.isPrime n = True): Nat.Pri
   Both two.read (d divides =>
     let (t, e) := Iff.forward (Nat.dividesIff d n) divides
     match d with
-      | Zero => Void.impossible (arithmetic)
+      | Zero => Void.impossible arithmetic
       | Succ Zero => Inl byComputing
       | Succ (Succ k) =>
         match t with
-          | Zero => Void.impossible (arithmetic)
-          | Succ Zero => Inr (arithmetic)
+          | Zero => Void.impossible arithmetic
+          | Succ Zero => Inr arithmetic
           | Succ (Succ m) =>
             Void.impossible
               (Bool.falseNotTrue
@@ -126,13 +126,13 @@ theorem Nat.primeOfIsPrime ∀ (n: Nat) (decided: Nat.isPrime n = True): Nat.Pri
                   (Nat.hasSmallDivisorOfFactors n (Succ (Succ k)) (Succ (Succ m)) e arithmetic arithmetic))))
 
 theorem Nat.isPrimeOfPrime ∀ (n: Nat) (prime: Nat.Prime n): Nat.isPrime n = True := match isTwo: Nat.leq 2 n with
-  | False => Void.impossible (arithmetic)
+  | False => Void.impossible arithmetic
   | True =>
     match c: Nat.hasSmallDivisor n 0 with
       | True =>
         let (j, above, square, divides) := Nat.hasSmallDivisorSound n 0 c
         match prime.right j divides with
-          | Inl one => Void.impossible (arithmetic)
+          | Inl one => Void.impossible arithmetic
           | Inr same => Void.impossible (arithmetic [Nat.leMulRight 2 j j above])
       | False => byComputing
 
@@ -194,7 +194,7 @@ theorem Nat.existsPrimeAbove ∀ (bound: Nat): ∃ (p: Nat) => Nat.Prime p ∧ b
       (Nat.notDividesBothSucc p
         (Nat.factorial bound)
         prime.left
-        (Nat.dividesFactorial p bound (arithmetic) small)
+        (Nat.dividesFactorial p bound arithmetic small)
         divides)
   else (p, prime, arithmetic)
 

@@ -624,6 +624,25 @@ fn the_range_hint_stays_quiet_in_a_library_file_that_does_not_load_ranges() {
     let _ = std::fs::remove_dir_all(&scratch);
 }
 
+/// `Std` is the whole library, also in a folder that has one of that name, or
+/// `std` where the file system ignores case (SW-9096): the target is read
+/// before the lint's name, which is refused here to end the run early.
+#[test]
+fn std_is_the_library_where_the_folder_has_one_of_that_name() {
+    let scratch = scratch_dir("std-beside");
+    std::fs::create_dir_all(scratch.join("Std")).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+        .args(["lint", "--std", "Std", "--fix=no-such-lint"])
+        .current_dir(&scratch)
+        .stdin(Stdio::null())
+        .output()
+        .expect("run stitchwort");
+    let _ = std::fs::remove_dir_all(&scratch);
+    let said = String::from_utf8_lossy(&output.stderr);
+    assert!(said.contains("no-such-lint"), "{said}");
+    assert!(!said.contains("standard library folder"), "{said}");
+}
+
 /// A `new` type in a library file has an order: no `T.ext` is generated
 /// there for the usual one to be stated with, so it gets a record's
 /// (SW-7679; it was an internal error deriving `Ord`).

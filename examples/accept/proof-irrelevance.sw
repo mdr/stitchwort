@@ -1,3 +1,4 @@
+-- expect-warning: W-NO-VALUES
 -- The kernel's comparison skips proofs at proof positions: constructors'
 -- proof fields, data types' proof parameters and the arguments a
 -- definition never computes with (docs/proposals/proof-irrelevance.md).

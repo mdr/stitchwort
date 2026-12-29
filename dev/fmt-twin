@@ -476,6 +476,13 @@ def parse_batch(output: str, paths: list) -> tuple:
     return answers, len(paths), None
 
 
+def stopped_at(paths: list, complete: int) -> str:
+    """The file whose block wasn't found, and the one before it: a block that
+    is longer than its header says hides the next file's."""
+    before = f" (after {paths[complete - 1]})" if complete else ""
+    return f"{paths[complete]}{before}"
+
+
 def self_test() -> int:
     """Check the block parser on a crafted batch with a refusal in the middle."""
     paths = ["/tmp/one.sw", "/tmp/refused.sw", "/tmp/three.sw"]
@@ -493,7 +500,9 @@ def self_test() -> int:
             and answers[0] == {"exit": 0, "out": first, "err": ""}
             and answers[1] == {"exit": 2, "out": "", "err": refused}
             and answers[2] == {"exit": 0, "out": third, "err": ""}
-            and done == 1 and problem is not None):
+            and done == 1 and problem is not None
+            and stopped_at(paths, done) == "/tmp/refused.sw (after /tmp/one.sw)"
+            and stopped_at(paths, 0) == paths[0]):
         print(f"self-test: the block parser read {complete} blocks, kept the refusal in the middle, "
               f"and stopped at block {done + 1} when the output was cut short")
         return 0
@@ -540,11 +549,12 @@ def run_batch_chunk(sw, exe, stage, paths, key, timeout, limit) -> tuple:
     if why is not None or status != 0:
         if complete < len(paths):
             notes.append(
-                f"the batch run stopped at {paths[complete]}"
+                f"the batch run stopped at {stopped_at(paths, complete)}"
                 + (f" (exit {status}: {first_line(stderr)})" if status else "")
                 + f": {why or 'no block'}; answered it and the rest of the chunk one process a file")
         else:
-            notes.append(f"the batch run answered all {len(paths)} files but exited {status}: {first_line(stderr)}")
+            notes.append(f"the batch run answered all {len(paths)} files but "
+                         + (f"there were {why}, {paths[-1]}" if why else f"exited {status}: {first_line(stderr)}"))
     results = []
     for index, path in enumerate(paths):
         want, cached = wants[index]
@@ -626,7 +636,7 @@ def engine_chunk(exe: Path, paths: list, timeout: float, limit: float) -> tuple:
     parsed, complete, why = parse_batch(output, [str(path) for path in paths])
     notes = []
     if why is not None and complete < len(paths):
-        notes.append(f"the batch run stopped at {paths[complete]}: {why}; answered the rest one process a file")
+        notes.append(f"the batch run stopped at {stopped_at(paths, complete)}: {why}; answered the rest one process a file")
     out = []
     for index, path in enumerate(paths):
         out.append((path, parsed[index] if index < complete else twin_answer(exe, "engine", path, timeout, limit)))
@@ -789,7 +799,7 @@ def slice_chunk(exe: Path, stage: str, paths: list, timeout: float, limit: float
     parsed, complete, why = parse_batch(output, [str(path) for path in paths])
     notes = []
     if why is not None and complete < len(paths):
-        notes.append(f"the batch run stopped at {paths[complete]}: {why}; answered the rest one process a file")
+        notes.append(f"the batch run stopped at {stopped_at(paths, complete)}: {why}; answered the rest one process a file")
     out = [(path, parsed[index] if index < complete else twin_answer(exe, stage, path, timeout, limit))
            for index, path in enumerate(paths)]
     return out, notes

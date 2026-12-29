@@ -103,7 +103,7 @@ theorem Bag.fromListTimeAtMost ∀ [auto ord: Ord k] (xs: List k) (compareTime: 
     Bag.fromList.time xs compareTime
       ≤ ((3 * Nat.log2 (xs.toBag.entries.length + 1) + 3) * (bound + 36) + 11) * xs.length + 6 :=
   let start: ∀ (e f s: Nat) => e ≤ 4 → f ≤ s + 1 → 1 + (e + f) ≤ s + 6 := e f s he hf => arithmetic
-  start (Bag.empty.time [k := k]) _ _ (arithmetic) (Bag.foldAddTimeAtMost xs Bag.empty compareTime bound cheap)
+  start (Bag.empty.time [k := k]) _ _ arithmetic (Bag.foldAddTimeAtMost xs Bag.empty compareTime bound cheap)
 
 --| `xs.toBag` is O(n log d) for `n` items, `d` of them distinct, and a
 --| comparison of constant cost `c`: `Bag.fromList.time ∈ O (n * (d.log2 +
@@ -117,7 +117,7 @@ theorem Bag.fromListTimeBound ∀ [auto ord: Ord k] (c: Nat):
   let perItem: ∀ (d: Nat) => (3 * Nat.log2 (d + 1) + 3) * (c + 36) + 11 ≤ each * (Nat.log2 d + 1) := d =>
     let log := Nat.log2 d
     let wider := Nat.leMulRight (3 * Nat.log2 (d + 1) + 3) (3 * log + 6) (c + 36) (arithmetic [Nat.log2Succ d])
-    let halves := Cost.mulLe (3 * (c + 36)) (log + 2) (2 * (log + 1)) (arithmetic)
+    let halves := Cost.mulLe (3 * (c + 36)) (log + 2) (2 * (log + 1)) arithmetic
     let e1: (3 * log + 6) * (c + 36) = 3 * (c + 36) * (log + 2) := algebra
     let e2: 3 * (c + 36) * (2 * (log + 1)) = 6 * (c + 36) * (log + 1) := algebra
     let e3: each * (log + 1) = 6 * (c + 36) * (log + 1) + 11 * (log + 1) := algebra

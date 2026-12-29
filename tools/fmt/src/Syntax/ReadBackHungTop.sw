@@ -26,7 +26,7 @@ import Syntax.ReadBackHungFull (fullHungStep)
 
 --| `fullHung` at every depth below `limit`, by induction on `limit`.
 theorem fullHungUpTo ∀ (limit depth: Nat) (below: depth < limit): FullHungAt depth := match limit with
-  | Succ smaller => fullHungStep depth (inside less => fullHungUpTo smaller inside (arithmetic))
+  | Succ smaller => fullHungStep depth (inside less => fullHungUpTo smaller inside arithmetic)
 
 --| What `expr` reads, on any lines: a spelt expression at the start of a type, a value or a bracket's item
 --| (`state.start`), or after `->` (`state.glue`), whose leaves and what follows keep the line rule. Inline where its
@@ -48,7 +48,7 @@ theorem fullHung ∀ (modes: Modes)
   fullHungUpTo
     (Succ depth)
     depth
-    (arithmetic [])
+    arithmetic
     modes
     expr
     read
@@ -207,31 +207,23 @@ theorem readsBackHung ∀ (seen: Seen) (group: List Leaf) (keyword name colon co
     rewrite allowed then
       (
         Succ result.nest,
-        fullHung Modes.start startQuiet result typeRead after result.nest HangState.atTop
-          (arithmetic [])
-          typeSpelt
-          typePlaced
-          typeLine
-          lineAfter
-          (Inl byComputing)
-          byComputing
-          fromColon
-          deepType
-          (rewrite isColonEq)
+        fullHung Modes.start startQuiet result typeRead after result.nest HangState.atTop arithmetic typeSpelt
+            typePlaced typeLine lineAfter
+            (Inl byComputing)
+            byComputing
+            fromColon
+            deepType
+            (rewrite isColonEq)
       )
   let valueTree: Tree { modes = body, level = LevelFull } valueRead [] value := (
     Succ value.nest,
-    fullHung body bodyQuiet value valueRead [] value.nest HangState.atTop
-      (arithmetic [])
-      valueSpelt
-      valuePlaced
-      valueLine
-      byComputing
-      (Inl byComputing)
-      byComputing
-      valueHung
-      deepValue
-      byComputing
+    fullHung body bodyQuiet value valueRead [] value.nest HangState.atTop arithmetic valueSpelt valuePlaced valueLine
+        byComputing
+        (Inl byComputing)
+        byComputing
+        valueHung
+        deepValue
+        byComputing
   )
   rewrite isItems then
     declarationTree seen keyword name colon colonEq typeRead valueRead result value {

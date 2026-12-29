@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MATCH-MOTIVE] Error: the arguments of the call in the motive's places must be distinct variables
+    ╭─[ reject/match-induct-implicit-not-variable.sw:11:64 ]
+    │
+ 11 │ theorem climbs ∀ (from: Nat): from ≤ climb [left := 3] from := match induct (climb [left := 3] from) with
+    │                                                                ──────────────────┬──────┬──────────  
+    │                                                                                  ╰─────────────────── this `match induct`
+    │                                                                                         │            
+    │                                                                                         ╰──────────── the argument `left` isn't a variable of its own here
+    │ 
+    │ Note 1: the explicit `f.induct`, with the motive written out, is the fallback (docs/proposals/function-equations.md §5.3)
+    │ 
+    │ Note 2: the motive abstracts them, which a term can't be; generalise them first (a fixed prefix and a proof may be any terms)
+────╯

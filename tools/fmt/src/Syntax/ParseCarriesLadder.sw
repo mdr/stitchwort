@@ -374,7 +374,7 @@ theorem keptGroupAfter ∀ (more: Nat) (pair: (Expr, List (Word, Expr))) (before
             (operator, restN, single, binary, same, nextCarried),
             linksRounds
           ) =>
-          let group := again next links restN others1 nextCarried linksRounds (arithmetic)
+          let group := again next links restN others1 nextCarried linksRounds arithmetic
           let joined := keptInfix operator binary conjCarried group
           rewrite same, split, split1, single then
             (rewrite List.appendAssoc before taken [operator, ..restN ++ others1] at joined then joined)
@@ -1012,7 +1012,7 @@ theorem readsBlockOffset ∀ (more: Nat) (self: Goal → {Parse Item} Expr) (mod
       match got with
         | Inl (empty, same) => Inl (empty, same, lineCarried)
         | Inr (Inl (line2, same, carried)) => Inr (rewrite same then arithmetic)
-        | Inr (Inr length) => Inr (arithmetic))
+        | Inr (Inr length) => Inr arithmetic)
     | False => Parse.readsDone _ (Inl (byComputing, byComputing, lineCarried))
 
 theorem readsBlockItems ∀ (more: Nat) (self: Goal → {Parse Item} Expr) (modes: Modes) (column: Nat) (many: Bool)
@@ -1109,7 +1109,7 @@ theorem readsBlockResult ∀ (statements: List Statement) (read: List Item)
         | Inr (Inl (line, same, carried)) =>
           Parse.readsDone value
             (rewrite List.appendNil read then (rewrite <- List.consInjectiveHead same at carried then carried))
-        | Inr (Inr length) => Std.Void.impossible (arithmetic)
+        | Inr (Inr length) => Std.Void.impossible arithmetic
     | [ExprStatement value, last, ..earlier], got =>
       match rev: List.reverse [last, ..earlier] with
         | [first, ..rest] => Parse.readsDone _ (keptFullOut _ byComputing)

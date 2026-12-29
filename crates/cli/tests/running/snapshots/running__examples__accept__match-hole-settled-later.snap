@@ -1,0 +1,59 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-MATCH-NOT-FOUND] Warning: this `match` didn't find its expression in the goal, so every arm has the goal unchanged
+    ╭─[ accept/match-hole-settled-later.sw:52:21 ]
+    │
+ 52 │   rewrite (match h: at xs i _ with
+    │                     ────┬────  
+    │                         ╰────── looked for `at xs i _ok`
+    │ 
+    │ Note 1: in the goal `a = b`
+    │ 
+    │ Note 2: only the expression's own term is found in what the goal computes to, not another equal to it: write the expression as the goal shows it (or `rewrite` the goal to the form you want, or bind it with a `let` before the `match`)
+────╯
+[L-REWRITE-THEN-COMPUTING] Warning: `rewrite … then byComputing` is `rewrite …`: closing the goal by computing is what a rewrite without `then` does
+    ╭─[ accept/match-hole-settled-later.sw:54:33 ]
+    │
+ 54 │ ╭─▶         | False => same: a = b) then
+ 55 │ ├─▶     byComputing
+    │ │                     
+    │ ╰───────────────────── drop this
+    │     
+    │     Note: the quick fix "Drop `then byComputing`" does it (docs/syntax.md, `rewrite`)
+────╯
+try: drop `then byComputing`
+[L-REWRITE-THEN-COMPUTING] Warning: `rewrite … then byComputing` is `rewrite …`: closing the goal by computing is what a rewrite without `then` does
+    ╭─[ accept/match-hole-settled-later.sw:63:43 ]
+    │
+ 63 │ ╭─▶         | False => lemma False h): a = b) then
+ 64 │ ├─▶     byComputing
+    │ │                     
+    │ ╰───────────────────── drop this
+    │     
+    │     Note: the quick fix "Drop `then byComputing`" does it (docs/syntax.md, `rewrite`)
+────╯
+try: drop `then byComputing`
+[W-MATCH-NOT-FOUND] Warning: this `match` didn't find its expression in the goal, so every arm has the goal unchanged
+    ╭─[ accept/match-hole-settled-later.sw:68:22 ]
+    │
+ 68 │   rewrite ((match h: at xs _ _ with
+    │                      ────┬────  
+    │                          ╰────── looked for `at xs _i _ok`
+    │ 
+    │ Note 1: in the goal `a = b`
+    │ 
+    │ Note 2: (see the note above: "only the expression's own…")
+────╯
+[L-REWRITE-THEN-COMPUTING] Warning: `rewrite … then byComputing` is `rewrite …`: closing the goal by computing is what a rewrite without `then` does
+    ╭─[ accept/match-hole-settled-later.sw:70:34 ]
+    │
+ 70 │ ╭─▶         | False => same): a = b) then
+ 71 │ ├─▶     byComputing
+    │ │                     
+    │ ╰───────────────────── drop this
+    │     
+    │     Note: the quick fix "Drop `then byComputing`" does it (docs/syntax.md, `rewrite`)
+────╯
+try: drop `then byComputing`

@@ -80,9 +80,7 @@ theorem List.distinctMapFilter ∀ (xs: List a) (key: a → k) (p: a → Bool)
                 (List.memMapOfSub key
                   (List.filter xs p)
                   xs
-                  (y inFiltered =>
-                    match List.memFilter xs p inFiltered with
-                      | Both inXs py => inXs)
+                  (y inFiltered => match List.memFilter xs p inFiltered with | Both inXs py => inXs)
                   (key x)
                   m))
             (List.distinctMapFilter xs key p d)

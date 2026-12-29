@@ -109,7 +109,7 @@ theorem Doc.Proofs.ifStepsBound ∀ (condition: Bool) (yes no: Doc) (bound: Nat)
 --| The branch an `IfBroken` takes costs no more steps than both.
 theorem Doc.Proofs.pickSteps ∀ (modes: List (Nat, Mode)) (id: Nat) (broken flat: Doc):
     (pickBranch modes id broken flat).steps ≤ broken.steps + flat.steps :=
-  ifStepsBound (brokenIn modes id) broken flat _ (arithmetic) (arithmetic)
+  ifStepsBound (brokenIn modes id) broken flat _ arithmetic arithmetic
 
 --| Whatever option a `Choice` takes costs at most the options' steps and one.
 theorem Doc.Proofs.chooseSteps ∀ (printer: Printer) (total indent: Nat) (rest: List Cmd) (options: List Doc):
@@ -118,7 +118,7 @@ theorem Doc.Proofs.chooseSteps ∀ (printer: Printer) (total indent: Nat) (rest:
     | [] | [_] => arithmetic
     | [option, next, ..others] =>
       let later := chooseSteps printer total indent rest [next, ..others]
-      ifStepsBound _ option (printer.choose total indent rest [next, ..others]) _ (arithmetic) (arithmetic)
+      ifStepsBound _ option (printer.choose total indent rest [next, ..others]) _ arithmetic arithmetic
 
 --| A bound on the cost of both results of an `if` bounds the `if`'s result.
 theorem Doc.Proofs.ifPairBound ∀ (condition: Bool) (yes no: (Printer, List Cmd)) (bound: Nat)
@@ -138,8 +138,8 @@ theorem Doc.Proofs.stepLighter ∀ (printer: Printer) (total: Nat) (cmd: Cmd) (r
         (printer.write indent " " 1, [Print indent Flat item, ..rest])
         (printer.newline indent, [Print indent Break item, ..rest])
         (item.steps + 1 + stackCost rest)
-        (arithmetic)
-        (arithmetic)
+        arithmetic
+        arithmetic
     | Print indent mode doc =>
       match doc with
         | Doc.Nothing | BreakParent | Chunk _ _ | Closing _ => arithmetic
@@ -148,18 +148,18 @@ theorem Doc.Proofs.stepLighter ∀ (printer: Printer) (total: Nat) (cmd: Cmd) (r
             (printer.write indent " " 1, rest)
             (printer.newline indent, rest)
             (1 + stackCost rest)
-            (arithmetic)
-            (arithmetic)
+            arithmetic
+            arithmetic
         | SoftLine =>
-          ifPairBound _ (printer, rest) (printer.newline indent, rest) (1 + stackCost rest) (arithmetic) (arithmetic)
+          ifPairBound _ (printer, rest) (printer.newline indent, rest) (1 + stackCost rest) arithmetic arithmetic
         | HardLine | LineStart | Mark _ | CloserLine _ => arithmetic
         | LineStartHere =>
           ifPairBound _
             ({ printer | owed = Some indent, lineIndent = indent }, rest)
             (printer.newline indent, rest)
             (1 + stackCost rest)
-            (arithmetic)
-            (arithmetic)
+            arithmetic
+            arithmetic
         | Blank |
             LineSuffix _ |
             Nest _ _ |
@@ -216,11 +216,11 @@ theorem Doc.Proofs.runFuelEnough ∀ (printer: Printer) (total fuel extra: Nat) 
     | Succ more, [] => byComputing
     | Zero, [cmd, ..rest] =>
       let positive := costPositive cmd
-      Void.impossible (arithmetic)
+      Void.impossible arithmetic
     | Succ more, [cmd, ..rest] =>
       let lighter := stepLighter printer total cmd rest
       match stepped: printer.step total cmd rest with
-        | (next, remaining) => runFuelEnough next total more extra remaining (arithmetic)
+        | (next, remaining) => runFuelEnough next total more extra remaining arithmetic
 
 --| Every doc has at least one node.
 theorem Doc.Proofs.sizePositive ∀ (doc: Doc): 1 ≤ doc.size := match doc with
@@ -306,7 +306,7 @@ theorem Doc.Proofs.printStepsEnough ∀ (printer: Printer) (total extra: Nat) (d
     printer.run total (3 * doc.size + 3 + extra) [Print indent mode doc]
       = printer.run total (3 * doc.size + 3) [Print indent mode doc] :=
   let bound := stepsUnderSize doc
-  runFuelEnough printer total (3 * doc.size + 3) extra [Print indent mode doc] (arithmetic)
+  runFuelEnough printer total (3 * doc.size + 3) extra [Print indent mode doc] arithmetic
 
 --| The steps `fits` can take measuring `stack`.
 def Doc.Proofs.pairSteps: List (Nat, Mode, Doc) → Nat
@@ -363,7 +363,7 @@ theorem Doc.Proofs.fitsFromEnough ∀ (fuel extra width: Nat) (modes: List (Nat,
             | Zero | Succ _ => byComputing
         | [(indent, mode, doc), ..stack], _ =>
           let positive := stepsPositive doc
-          Void.impossible (arithmetic)
+          Void.impossible arithmetic
     | Succ more =>
       match stack with
         | [] =>
@@ -376,36 +376,36 @@ theorem Doc.Proofs.fitsFromEnough ∀ (fuel extra width: Nat) (modes: List (Nat,
                 left
                 lineIndent
                 suffix
-                (arithmetic)
+                arithmetic
         | [(indent, mode, doc), ..stack] =>
           let same := (at to: Nat) (waits: Trailing) (fewer: fitsNeed stack rest ≤ more) =>
             fitsFromEnough more extra width modes stack rest at to waits fewer
           match doc with
-            | Doc.Nothing | Blank | Mark _ => rewrite same left lineIndent suffix (arithmetic)
-            | LineSuffix comment => rewrite same left lineIndent suffix.noted (arithmetic)
-            | BreakParent => rewrite same left lineIndent suffix (arithmetic)
+            | Doc.Nothing | Blank | Mark _ => rewrite same left lineIndent suffix arithmetic
+            | LineSuffix comment => rewrite same left lineIndent suffix.noted arithmetic
+            | BreakParent => rewrite same left lineIndent suffix arithmetic
             | Chunk text textWidth =>
               match suffix with
-                | Clear => rewrite same (left - textWidth) lineIndent Clear (arithmetic)
+                | Clear => rewrite same (left - textWidth) lineIndent Clear arithmetic
                 | Pending held flatBreak =>
                   match spaces: text.all (char => char == ' ') with
-                    | True => rewrite same left lineIndent (Pending (held + textWidth) flatBreak) (arithmetic)
+                    | True => rewrite same left lineIndent (Pending (held + textWidth) flatBreak) arithmetic
                     | False =>
                       let broken := Nat.max indent (lineIndent + 2)
-                      rewrite same (width - broken - textWidth) broken Clear (arithmetic)
+                      rewrite same (width - broken - textWidth) broken Clear arithmetic
             | Closing text =>
               match suffix with
-                | Clear => rewrite same (left - text.length) lineIndent Clear (arithmetic)
+                | Clear => rewrite same (left - text.length) lineIndent Clear arithmetic
                 | Pending held flatBreak =>
-                  rewrite same (left - held - text.length) lineIndent (Pending 0 flatBreak) (arithmetic)
+                  rewrite same (left - held - text.length) lineIndent (Pending 0 flatBreak) arithmetic
             | Line =>
               match suffix with
-                | Clear => rewrite same (left - 1) lineIndent Clear (arithmetic)
-                | Pending held _ => rewrite same left lineIndent (Pending held True) (arithmetic)
+                | Clear => rewrite same (left - 1) lineIndent Clear arithmetic
+                | Pending held _ => rewrite same left lineIndent (Pending held True) arithmetic
             | SoftLine =>
               match suffix with
-                | Clear => rewrite same left lineIndent Clear (arithmetic)
-                | Pending held _ => rewrite same left lineIndent (Pending held True) (arithmetic)
+                | Clear => rewrite same left lineIndent Clear arithmetic
+                | Pending held _ => rewrite same left lineIndent (Pending held True) arithmetic
             | HardLine | LineStart | LineStartHere | CloserLine _ => byComputing
             | Nest extraIndent inner =>
               rewrite fitsFromEnough more extra width modes
@@ -414,7 +414,7 @@ theorem Doc.Proofs.fitsFromEnough ∀ (fuel extra width: Nat) (modes: List (Nat,
                 left
                 lineIndent
                 suffix
-                (arithmetic)
+                arithmetic
             | Flatten inner =>
               rewrite fitsFromEnough more extra width modes
                 [(indent, Flat, inner), ..stack]
@@ -422,7 +422,7 @@ theorem Doc.Proofs.fitsFromEnough ∀ (fuel extra width: Nat) (modes: List (Nat,
                 left
                 lineIndent
                 suffix
-                (arithmetic)
+                arithmetic
             | Group inner hard | NarrowGroup _ inner hard =>
               let measured := if hard then Break else mode
               rewrite fitsFromEnough more extra width modes
@@ -431,7 +431,7 @@ theorem Doc.Proofs.fitsFromEnough ∀ (fuel extra width: Nat) (modes: List (Nat,
                 left
                 lineIndent
                 suffix
-                (arithmetic)
+                arithmetic
             | Align inner | AlignInset inner | FromLine _ inner | Displaced inner =>
               rewrite fitsFromEnough more extra width modes
                 [(indent, mode, inner), ..stack]
@@ -439,7 +439,7 @@ theorem Doc.Proofs.fitsFromEnough ∀ (fuel extra width: Nat) (modes: List (Nat,
                 left
                 lineIndent
                 suffix
-                (arithmetic)
+                arithmetic
             | IdGroup id inner hard =>
               let measured := if hard then Break else mode
               rewrite fitsFromEnough more extra width modes
@@ -448,7 +448,7 @@ theorem Doc.Proofs.fitsFromEnough ∀ (fuel extra width: Nat) (modes: List (Nat,
                 left
                 lineIndent
                 suffix
-                (arithmetic)
+                arithmetic
             | IfBroken id broken flat =>
               let picked := pickBranch modes id broken flat
               let bound := pickSteps modes id broken flat
@@ -458,7 +458,7 @@ theorem Doc.Proofs.fitsFromEnough ∀ (fuel extra width: Nat) (modes: List (Nat,
                 left
                 lineIndent
                 suffix
-                (arithmetic)
+                arithmetic
             | Concat docs =>
               let laid := pairStepsMap indent mode docs stack
               rewrite fitsFromEnough more extra width modes
@@ -467,7 +467,7 @@ theorem Doc.Proofs.fitsFromEnough ∀ (fuel extra width: Nat) (modes: List (Nat,
                 left
                 lineIndent
                 suffix
-                (arithmetic)
+                arithmetic
             | Fill items =>
               match mode with
                 | Flat =>
@@ -480,7 +480,7 @@ theorem Doc.Proofs.fitsFromEnough ∀ (fuel extra width: Nat) (modes: List (Nat,
                     left
                     lineIndent
                     suffix
-                    (arithmetic)
+                    arithmetic
                 | Break =>
                   match items with
                     | [] => byComputing
@@ -491,13 +491,13 @@ theorem Doc.Proofs.fitsFromEnough ∀ (fuel extra width: Nat) (modes: List (Nat,
                         left
                         lineIndent
                         suffix
-                        (arithmetic)
+                        arithmetic
             | OneLineBelow inner => byComputing
             | Choice options =>
               match mode with
                 | Flat =>
                   match picked: options.head with
-                    | None => rewrite same left lineIndent suffix (arithmetic)
+                    | None => rewrite same left lineIndent suffix arithmetic
                     | Some option =>
                       let bound := headSteps options option picked
                       rewrite fitsFromEnough more extra width modes
@@ -506,10 +506,10 @@ theorem Doc.Proofs.fitsFromEnough ∀ (fuel extra width: Nat) (modes: List (Nat,
                         left
                         lineIndent
                         suffix
-                        (arithmetic)
+                        arithmetic
                 | Break =>
                   match picked: options.last with
-                    | None => rewrite same left lineIndent suffix (arithmetic)
+                    | None => rewrite same left lineIndent suffix arithmetic
                     | Some option =>
                       let bound := lastSteps options option picked
                       rewrite fitsFromEnough more extra width modes
@@ -518,7 +518,7 @@ theorem Doc.Proofs.fitsFromEnough ∀ (fuel extra width: Nat) (modes: List (Nat,
                         left
                         lineIndent
                         suffix
-                        (arithmetic)
+                        arithmetic
 
 --| What the work list can still cost `fits`, all calls together: a
 --| command's steps, and one more step for each node, which reading it out
@@ -580,7 +580,7 @@ theorem Doc.Proofs.ifBothBound ∀ (condition: Bool) (yes no: Doc) (bound: Nat)
 theorem Doc.Proofs.pickWeight ∀ (modes: List (Nat, Mode)) (id: Nat) (broken flat: Doc):
     (pickBranch modes id broken flat).steps + (pickBranch modes id broken flat).size
       ≤ broken.steps + flat.steps + broken.size + flat.size :=
-  ifBothBound (brokenIn modes id) broken flat _ (arithmetic) (arithmetic)
+  ifBothBound (brokenIn modes id) broken flat _ arithmetic arithmetic
 
 --| Whatever option a `Choice` takes weighs at most the options' sizes and one.
 theorem Doc.Proofs.chooseWeight ∀ (printer: Printer) (total indent: Nat) (rest: List Cmd) (options: List Doc):
@@ -590,7 +590,7 @@ theorem Doc.Proofs.chooseWeight ∀ (printer: Printer) (total indent: Nat) (rest
     | [] | [_] => arithmetic
     | [option, next, ..others] =>
       let later := chooseWeight printer total indent rest [next, ..others]
-      ifBothBound _ option (printer.choose total indent rest [next, ..others]) _ (arithmetic) (arithmetic)
+      ifBothBound _ option (printer.choose total indent rest [next, ..others]) _ arithmetic arithmetic
 
 --| A bound on the weight of both results of an `if` bounds the `if`'s result.
 theorem Doc.Proofs.ifPairWeight ∀ (condition: Bool) (yes no: (Printer, List Cmd)) (bound: Nat)
@@ -610,8 +610,8 @@ theorem Doc.Proofs.stepWeight ∀ (printer: Printer) (total: Nat) (cmd: Cmd) (re
         (printer.write indent " " 1, [Print indent Flat item, ..rest])
         (printer.newline indent, [Print indent Break item, ..rest])
         (item.steps + 1 + item.size + stackWeight rest)
-        (arithmetic)
-        (arithmetic)
+        arithmetic
+        arithmetic
     | Print indent mode doc =>
       match doc with
         | Doc.Nothing | BreakParent | Chunk _ _ | Closing _ => arithmetic
@@ -620,18 +620,18 @@ theorem Doc.Proofs.stepWeight ∀ (printer: Printer) (total: Nat) (cmd: Cmd) (re
             (printer.write indent " " 1, rest)
             (printer.newline indent, rest)
             (2 + stackWeight rest)
-            (arithmetic)
-            (arithmetic)
+            arithmetic
+            arithmetic
         | SoftLine =>
-          ifPairWeight _ (printer, rest) (printer.newline indent, rest) (2 + stackWeight rest) (arithmetic) (arithmetic)
+          ifPairWeight _ (printer, rest) (printer.newline indent, rest) (2 + stackWeight rest) arithmetic arithmetic
         | HardLine | LineStart | Mark _ | CloserLine _ => arithmetic
         | LineStartHere =>
           ifPairWeight _
             ({ printer | owed = Some indent, lineIndent = indent }, rest)
             (printer.newline indent, rest)
             (2 + stackWeight rest)
-            (arithmetic)
-            (arithmetic)
+            arithmetic
+            arithmetic
         | Blank |
             LineSuffix _ |
             Nest _ _ |
@@ -691,7 +691,7 @@ theorem Doc.Proofs.chooseEnough ∀ (printer: Printer) (total extra indent: Nat)
     printer.choose (total + extra) indent rest options = printer.choose total indent rest options :=
   match options with
     | [option, next, ..others] =>
-      let later := chooseEnough printer total extra indent rest [next, ..others] (arithmetic)
+      let later := chooseEnough printer total extra indent rest [next, ..others] arithmetic
       match option with
         | OneLineBelow inner =>
           rewrite fitsFromEnough total extra printer.width printer.modes
@@ -700,7 +700,7 @@ theorem Doc.Proofs.chooseEnough ∀ (printer: Printer) (total extra indent: Nat)
                 (printer.width - indent - 2)
                 (indent + 2)
                 Clear
-                (arithmetic),
+                arithmetic,
               later
         | _ =>
           rewrite fitsFromEnough total extra printer.width printer.modes
@@ -709,7 +709,7 @@ theorem Doc.Proofs.chooseEnough ∀ (printer: Printer) (total extra indent: Nat)
                 printer.left
                 printer.lineIndent
                 printer.waiting
-                (arithmetic),
+                arithmetic,
               later
     | _ => cases
 
@@ -727,7 +727,7 @@ theorem Doc.Proofs.stepEnough ∀ (printer: Printer) (total extra: Nat) (cmd: Cm
         (printer.left - 1)
         printer.lineIndent
         Clear
-        (arithmetic)
+        arithmetic
     | Print indent mode doc =>
       match doc with
         | Group inner hard =>
@@ -737,7 +737,7 @@ theorem Doc.Proofs.stepEnough ∀ (printer: Printer) (total extra: Nat) (cmd: Cm
             printer.left
             printer.lineIndent
             printer.waiting
-            (arithmetic)
+            arithmetic
         | NarrowGroup max inner hard =>
           rewrite fitsFromEnough total extra printer.width printer.modes
             [(indent, Flat, inner)]
@@ -745,7 +745,7 @@ theorem Doc.Proofs.stepEnough ∀ (printer: Printer) (total extra: Nat) (cmd: Cm
             (Nat.min printer.left (max - printer.owed.getOrElse printer.column))
             printer.lineIndent
             printer.waiting
-            (arithmetic)
+            arithmetic
         | IdGroup id inner hard =>
           rewrite fitsFromEnough total extra printer.width printer.modes
             [(indent, Flat, inner)]
@@ -753,7 +753,7 @@ theorem Doc.Proofs.stepEnough ∀ (printer: Printer) (total extra: Nat) (cmd: Cm
             printer.left
             printer.lineIndent
             printer.waiting
-            (arithmetic)
+            arithmetic
         | Fill items =>
           match items with
             | [] => byComputing
@@ -768,11 +768,11 @@ theorem Doc.Proofs.stepEnough ∀ (printer: Printer) (total extra: Nat) (cmd: Cm
                 printer.left
                 printer.lineIndent
                 printer.waiting
-                (arithmetic)
+                arithmetic
         | Choice options =>
           match mode with
             | Flat => byComputing
-            | Break => rewrite chooseEnough printer total extra indent rest options (arithmetic)
+            | Break => rewrite chooseEnough printer total extra indent rest options arithmetic
         | _ => byComputing
 
 --| Once `fits`'s budget covers the work list's weight, a larger budget
@@ -785,7 +785,7 @@ theorem Doc.Proofs.runTotalEnough ∀ (printer: Printer) (total extra fuel: Nat)
       let heavier := stepWeight printer total cmd rest
       rewrite stepEnough printer total extra cmd rest enough then
         match stepped: printer.step total cmd rest with
-          | (next, remaining) => runTotalEnough next total extra more remaining (arithmetic)
+          | (next, remaining) => runTotalEnough next total extra more remaining arithmetic
     | _, _ => cases
 
 --| `print`'s budget, 3 * size + 3, is enough both for the printer's steps
@@ -797,7 +797,7 @@ theorem Doc.Proofs.printBudgetEnough ∀ (printer: Printer) (doc: Doc) (indent: 
       = printer.run (3 * doc.size + 3) (3 * doc.size + 3) [Print indent mode doc] :=
   let bound := stepsUnderSize doc
   rewrite printStepsEnough printer (3 * doc.size + 3 + extraTotal) extraFuel doc indent mode then
-    runTotalEnough printer (3 * doc.size + 3) extraTotal (3 * doc.size + 3) [Print indent mode doc] (arithmetic)
+    runTotalEnough printer (3 * doc.size + 3) extraTotal (3 * doc.size + 3) [Print indent mode doc] arithmetic
 
 --| A flat `Line` reached while a trailing comment waits holds a space,
 --| written only if a closer follows: with

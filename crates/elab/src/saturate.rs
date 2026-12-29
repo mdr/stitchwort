@@ -100,7 +100,7 @@ pub fn explain(mut diagnostic: Diagnostic, expanded: &[Expanded]) -> Diagnostic 
              smaller must be among the ones given"
         );
         if !diagnostic.notes.contains(&note) {
-            diagnostic.notes.insert(0, note);
+            diagnostic.add_note_at(0, note);
         }
     }
     diagnostic

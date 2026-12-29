@@ -311,7 +311,7 @@ theorem Doc.Proofs.leadsReads ∀ (word: Text) (doc: Doc) (printer: Printer) (in
   match fuel, reads with
     | Zero, _ =>
       let positive := stepsPositive doc
-      Void.impossible (arithmetic)
+      Void.impossible arithmetic
     | Succ more, Witness next (Witness later (Both steps laterReads)) =>
       match doc, leads, steps with
         | Chunk text width, same, steps =>
@@ -334,7 +334,7 @@ theorem Doc.Proofs.leadsReads ∀ (word: Text) (doc: Doc) (printer: Printer) (in
             owed
             filled
             solid
-            (arithmetic)
+            arithmetic
         | Nest deeper inner, leads, steps =>
           let moved := pairPrinter next printer later [Print (indent + deeper) mode inner, ..rest] steps
           let stack := pairStack next printer later [Print (indent + deeper) mode inner, ..rest] steps
@@ -352,7 +352,7 @@ theorem Doc.Proofs.leadsReads ∀ (word: Text) (doc: Doc) (printer: Printer) (in
             owed
             filled
             solid
-            (arithmetic)
+            arithmetic
         | Flatten inner, leads, steps =>
           let moved := pairPrinter next printer later [Print indent Flat inner, ..rest] steps
           let stack := pairStack next printer later [Print indent Flat inner, ..rest] steps
@@ -364,7 +364,7 @@ theorem Doc.Proofs.leadsReads ∀ (word: Text) (doc: Doc) (printer: Printer) (in
             owed
             filled
             solid
-            (arithmetic)
+            arithmetic
         | Group inner _ | NarrowGroup _ inner _, leads, steps =>
           let bound: 1 + inner.steps ≤ Succ more := enough
           match steps with
@@ -378,7 +378,7 @@ theorem Doc.Proofs.leadsReads ∀ (word: Text) (doc: Doc) (printer: Printer) (in
                 owed
                 filled
                 solid
-                (arithmetic)
+                arithmetic
             | Inr (Both _ broken) =>
               let moved := pairPrinter next printer later [Print indent Break inner, ..rest] broken
               let stack := pairStack next printer later [Print indent Break inner, ..rest] broken
@@ -389,7 +389,7 @@ theorem Doc.Proofs.leadsReads ∀ (word: Text) (doc: Doc) (printer: Printer) (in
                 owed
                 filled
                 solid
-                (arithmetic)
+                arithmetic
         | IdGroup id inner hard, leads, steps =>
           let bound: 1 + inner.steps ≤ Succ more := enough
           match steps with
@@ -410,7 +410,7 @@ theorem Doc.Proofs.leadsReads ∀ (word: Text) (doc: Doc) (printer: Printer) (in
                 owed
                 filled
                 solid
-                (arithmetic)
+                arithmetic
             | Inr (Both _ broken) =>
               let moved := pairPrinter next (printer.record id Break) later [Print indent Break inner, ..rest] broken
               let stack := pairStack next (printer.record id Break) later [Print indent Break inner, ..rest] broken
@@ -428,7 +428,7 @@ theorem Doc.Proofs.leadsReads ∀ (word: Text) (doc: Doc) (printer: Printer) (in
                 owed
                 filled
                 solid
-                (arithmetic)
+                arithmetic
 
 --| A document that leads with a word that isn't spaces prints it first,
 --| at every width: no space, line break or comment comes before it.
@@ -455,7 +455,7 @@ theorem Doc.Proofs.printedLeads ∀ (word: Text) (doc: Doc) (width: Nat)
       byComputing
       filled
       solid
-      (arithmetic)
+      arithmetic
   match flushAtop word ran first with | (front, same) => (front.reverse, (rewrite same, List.reverseSnoc front word))
 
 --| A document that leads with a word isn't empty.
@@ -819,12 +819,12 @@ theorem Doc.Proofs.readingFinishes ∀ (last: Text → Prop) (printer: Printer) 
     | _, [], _, Inl never => cases
     | Zero, [cmd, ..rest], _, _ =>
       let positive := costPositive cmd
-      Void.impossible (arithmetic)
+      Void.impossible arithmetic
     | Succ more, [cmd, ..rest], Witness next (Witness later (Both steps laterReads)), ahead =>
       let lighter := readingLighter printer cmd rest (next, later) steps
       readingFinishes last next more later final laterReads solid
         (stepFinishes last printer cmd rest (next, later) steps solid ahead)
-        (arithmetic)
+        arithmetic
 
 --| Through a reading of a marked work list, the comments that wait are
 --| the document's trailing comments.
@@ -899,7 +899,7 @@ theorem Doc.Proofs.printedFinishes ∀ (last closer suffix: Text → Prop) (doc:
       reads
       solid
       (Inl (Inr (ends, byComputing)))
-      (arithmetic)
+      arithmetic
   let quiet: Every suffix ran.suffixes :=
     readingQuiet closer suffix
       (Printer.start width)

@@ -9,7 +9,5 @@ theorem refined ∀ (f: Nat → Nat) (xs: List Nat) (h: xs.length ≤ xs.length)
   | [] => arithmetic
   | [x, ..rest] =>
     match f x with
-      | 0 =>
-        (match zeroSum (f x) 0 arithmetic with
-          | _ => arithmetic)
+      | 0 => (match zeroSum (f x) 0 arithmetic with | _ => arithmetic)
       | _ => arithmetic

@@ -65,7 +65,7 @@ theorem Nat.partitionPointBounds ∀ (low high: Nat) (p: Nat → Bool)
       match held: p middle with
         | True =>
           let { atLeastLow, atMostHigh, holdsBefore, failsAt } :=
-            Nat.partitionPointBounds (middle + 1) high p (arithmetic)
+            Nat.partitionPointBounds (middle + 1) high p arithmetic
           let found := Nat.partitionPoint (middle + 1) high p
           let same: Nat.partitionPoint low high p = found := rewrite Nat.partitionPointSplit low high p apart.read, held
           {
@@ -80,7 +80,7 @@ theorem Nat.partitionPointBounds ∀ (low high: Nat) (p: Nat → Bool)
             failsAt = rewrite same then failsAt
           }
         | False =>
-          let { atLeastLow, atMostHigh, holdsBefore, failsAt } := Nat.partitionPointBounds low middle p (arithmetic)
+          let { atLeastLow, atMostHigh, holdsBefore, failsAt } := Nat.partitionPointBounds low middle p arithmetic
           let found := Nat.partitionPoint low middle p
           let same: Nat.partitionPoint low high p = found := rewrite Nat.partitionPointSplit low high p apart.read, held
           {
@@ -98,7 +98,7 @@ theorem Nat.partitionPointBounds ∀ (low high: Nat) (p: Nat → Bool)
         atLeastLow = rewrite done then Nat.leRefl low,
         atMostHigh = rewrite done then ordered,
         holdsBefore = rewrite done then Inl byComputing,
-        failsAt = rewrite done then Inl (arithmetic)
+        failsAt = rewrite done then Inl arithmetic
       }
 
 --| When `p` holds up to some point and fails after it, the answer is that
@@ -115,11 +115,11 @@ theorem Nat.partitionPointSpec ∀ (low high: Nat) (p: Nat → Bool)
   Both
     (n atLeast under =>
       match before with
-        | Inl first => Void.impossible (arithmetic)
-        | Inr holds => monotone n (found - 1) (arithmetic) holds)
+        | Inl first => Void.impossible arithmetic
+        | Inr holds => monotone n (found - 1) arithmetic holds)
     (n atLeast under =>
       match after with
-        | Inl last => Void.impossible (arithmetic)
+        | Inl last => Void.impossible arithmetic
         | Inr fails =>
           match held: p n with
             | False => byComputing
