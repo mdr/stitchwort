@@ -1,5 +1,5 @@
 {
-  "next": 9104,
+  "next": 9106,
   "tickets": [
     {
       "id": 47,
@@ -92547,7 +92547,7 @@
     {
       "id": 8803,
       "title": "Natives switched off: show the warning in the editor on the edited definition; one task that runs the set of agreement tests docs/natives.md names; check --std FILE says nothing of a native in another file that the edit turned off",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -92555,10 +92555,12 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "From SW-8785, 27 Dec.",
+      "body": "From SW-8785, 27 Dec.\n\nOn batch-120. check --std FILE names natives of other files that the edit switches off; task test:natives (42 tests). The editor's part is not done: the language server never checks library files, a stage of its own. Model result (SW-8803, 8936, 9102): Opus, worked, 31 min (est. 40).",
       "created": "2026-12-27",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "fe3d3994f6"
+      ]
     },
     {
       "id": 8804,
@@ -95014,7 +95016,7 @@
     {
       "id": 8936,
       "title": "check --expand-facts can print (k.read h).impossible, which doesn't check; fmt takes over 40 s on one body with 20,000 let lines",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95022,10 +95024,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-8931, 28 Dec. The first is noted under SW-5495 too.",
+      "body": "Found by SW-8931, 28 Dec. The first is noted under SW-5495 too.\n\nThe first half was h.read k itself: a lambda at the head of a call without a type. The second half (fmt on 20,000 let lines) is performance work and waits: SW-9104.",
       "created": "2026-12-28",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "404642a62d"
+      ]
     },
     {
       "id": 8937,
@@ -97941,7 +97945,7 @@
     {
       "id": 9102,
       "title": "test:affected takes a test with no recorded time for a quick one, so each new slow test runs for every front-end change until it is timed",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97952,7 +97956,9 @@
       "body": "Found by SW-8863's lane, 29 Dec 2026; mended for fuzz_copies only.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "ba412152a4"
+      ]
     },
     {
       "id": 9103,
@@ -97966,6 +97972,38 @@
       ],
       "epic": "syntax-language",
       "body": "Left by SW-9088 and SW-9089, 29 Dec 2026. Both formatters.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9104,
+      "title": "fmt takes over 40 s on one body with 20,000 let lines",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "Split from SW-8936, 29 Dec 2026. Waits until Matt opens performance work again.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9105,
+      "title": "The editor never checks library files: edits to them show no errors or warnings (a native switched off among them)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Found by SW-8803's lane, 29 Dec 2026: the language server treats them as read-only. It would check an open library file on each edit and publish the results: a stage of its own.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
