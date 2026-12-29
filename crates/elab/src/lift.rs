@@ -2376,12 +2376,10 @@ impl Elaborator {
                 }
                 match &d.local {
                     Some(local) => {
-                        // One with facts is lifted afresh on each attempt
-                        // (never admitted early): an earlier attempt's,
-                        // admitted then, is replaced.
-                        if facts.contains_key(&i) {
-                            (self.decl.local_helpers).retain(|(key, _, _)| *key != local.key);
-                        }
+                        // One lifted again, by a later attempt that didn't
+                        // find it admitted early (never one with facts, nor
+                        // one of a batch that failed), replaces the earlier.
+                        (self.decl.local_helpers).retain(|(key, _, _)| *key != local.key);
                         self.decl
                             .local_helpers
                             .push((local.key.clone(), id, local.whole));
