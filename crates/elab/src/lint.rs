@@ -487,7 +487,8 @@ pub const LINTS: &[Lint] = &[
               type, is the composition `g ∘ f`, and `x => h (g (f x))` is `h ∘ g ∘ f`; not \
               `x => f x` (eta), nor a lambda that only calls methods of its parameter \
               (`method-section`'s), nor one that takes, passes along or makes a proof \
-              (`Function.compose` is between types in `Type`); not where the lambda builds a type",
+              (`Function.compose` is between types in `Type`); not where the lambda builds a type, nor \
+              where an inner call gives a function (`x => ys.map (f x)`)",
     },
     Lint {
         name: "fold",
@@ -1327,10 +1328,11 @@ pub(crate) struct LintFacts {
     /// non-empty list, a set, a map's keys or a bag: what `⊆` takes on a
     /// side, recorded as each membership's container is read.
     collections: stitchwort_core::collections::HashSet<Span>,
-    /// The lambdas shaped as compositions that `∘` can't write: they take or
-    /// make a proof, or one of their functions has a dependent type
+    /// The lambdas shaped as compositions that `∘` can't write, as they take
+    /// or make a proof or one of their functions has a dependent type, or
+    /// writes worse, as a call inside another gives a function
     /// ([`note_composition`]).
-    proof_compositions: stitchwort_core::collections::HashSet<Span>,
+    no_compositions: stitchwort_core::collections::HashSet<Span>,
     /// The `match h: o with` and `let { proof = h } := Fail.require …` (their
     /// spans) whose rewritten forms check ([`crate::lint_fact_hints`]).
     match_or_fail: stitchwort_core::collections::HashSet<Span>,
@@ -1403,7 +1405,7 @@ enum Noted {
     BoolMembership(Span),
     Foldable(Span),
     Collection(Span),
-    ProofComposition(Span),
+    NoComposition(Span),
     DecreasingRedundant(Span),
     RedundantArm(Span),
     IfNameUnused(Span),
@@ -1459,8 +1461,8 @@ impl LintFacts {
                 Noted::Collection(s) => {
                     self.collections.remove(&s);
                 }
-                Noted::ProofComposition(s) => {
-                    self.proof_compositions.remove(&s);
+                Noted::NoComposition(s) => {
+                    self.no_compositions.remove(&s);
                 }
                 Noted::DecreasingRedundant(s) => {
                     self.decreasing_redundant.remove(&s);
@@ -1942,16 +1944,17 @@ impl Elaborator {
         }
     }
 
-    /// The composition-shaped lambda written at `lambda` involves a proof.
-    fn note_lint_proof_composition(&self, lambda: Span) {
+    /// The lambda written at `lambda` is shaped as a composition and has none to
+    /// suggest.
+    fn note_lint_no_composition(&self, lambda: Span) {
         if self.recording_facts() {
             {
                 let facts = &mut self.goals.borrow_mut().lint_facts;
                 LintFacts::add(
-                    &mut facts.proof_compositions,
+                    &mut facts.no_compositions,
                     &mut facts.log,
                     lambda,
-                    Noted::ProofComposition,
+                    Noted::NoComposition,
                 );
             }
         }
@@ -3195,7 +3198,7 @@ impl Elaborator {
                 if let Some(d) = method_section_diagnostic(expr) {
                     found.push(d);
                 }
-                if !(self.goals.borrow().lint_facts.proof_compositions).contains(&expr.span())
+                if !(self.goals.borrow().lint_facts.no_compositions).contains(&expr.span())
                     && let Some(d) = composition_diagnostic(expr)
                 {
                     found.push(d);
@@ -5057,9 +5060,9 @@ pub fn composition_of(expr: &Expr) -> Option<Vec<&Expr>> {
 }
 
 /// Notes the lambda `lambda`, if it is shaped as a composition ([`composition_of`])
-/// and its parameter, its result or the result of one of its calls is a proof:
-/// `Function.compose` is between types in `Type`, so there is no composition to
-/// suggest. To be called with the parameter, of type `parameter`, still bound
+/// and has no composition to suggest: its parameter, its result or the result of
+/// one of its calls is a proof (`Function.compose` is between types in `Type`),
+/// or a call inside another gives a function. To be called with the parameter, of type `parameter`, still bound
 /// and the body checked against `result`.
 pub(crate) fn note_composition(
     cx: &mut Ctx,
@@ -5070,17 +5073,17 @@ pub(crate) fn note_composition(
     if !cx.e.lints_on() || composition_of(lambda).is_none() {
         return Ok(());
     }
-    let proof = crate::undo::for_a_hint(cx, |cx| composes_proofs(cx, lambda, parameter, result))?;
+    let none = crate::undo::for_a_hint(cx, |cx| no_composition(cx, lambda, parameter, result))?;
     // Not known is no hint.
-    if proof.unwrap_or(true) {
-        cx.e.note_lint_proof_composition(lambda.span());
+    if none.unwrap_or(true) {
+        cx.e.note_lint_no_composition(lambda.span());
     }
     Ok(())
 }
 
 /// Whether `lambda`, as [`note_composition`] has it, has no composition to
 /// suggest.
-fn composes_proofs(cx: &mut Ctx, lambda: &Expr, parameter: &Value, result: &Value) -> Result<bool> {
+fn no_composition(cx: &mut Ctx, lambda: &Expr, parameter: &Value, result: &Value) -> Result<bool> {
     let Expr::Lam(_, body, _) = lambda else {
         return Ok(false);
     };
@@ -5088,19 +5091,24 @@ fn composes_proofs(cx: &mut Ctx, lambda: &Expr, parameter: &Value, result: &Valu
     // lambda passed where effects are still open is such a type.
     // A lambda that builds a type (`x => ProofBox (p x)`) has no composition
     // either: a type former used bare needs its argument (`E-STD`).
-    let mut proof = is_proof_type(cx, parameter)?
+    let mut none = is_proof_type(cx, parameter)?
         || is_proof_type(cx, result)?
         || matches!(force(&cx.g(), result.clone())?, Value::Sort(_));
-    // The calls inside the outermost: `f x` and `g (f x)` in `h (g (f x))`.
+    // The calls inside the outermost: `f x` and `g (f x)` in `h (g (f x))`. One
+    // that gives a function is a function given only some of its arguments:
+    // `day.map (dated.onDay at)` maps with `dated.onDay at`, which
+    // `day.map ∘ dated.onDay` no longer shows.
     let mut call = strip_brackets(body);
-    while !proof
+    while !none
         && let Expr::App(_, argument) = call
         && let inner @ Expr::App(..) = strip_brackets(argument)
     {
         let snapshot = Snapshot::take(cx);
-        let found = infer(cx, inner).and_then(|(_, ty)| is_proof_type(cx, &ty));
+        let found = infer(cx, inner).and_then(|(_, ty)| {
+            Ok(is_proof_type(cx, &ty)? || matches!(force(&cx.g(), ty)?, Value::Pi(..)))
+        });
         snapshot.restore(cx);
-        proof = match found {
+        none = match found {
             Ok(found) => found,
             Err(e) if crate::undo::fatal(&e) => return Err(e),
             // A call that has no type of its own keeps the hint.
@@ -5110,23 +5118,23 @@ fn composes_proofs(cx: &mut Ctx, lambda: &Expr, parameter: &Value, result: &Valu
     }
     // `Function.compose` takes non-dependent functions: `x => mk (idep x)`
     // with `mk: (n: Nat) → Box n` is `E-TYPE-MISMATCH` as `mk ∘ idep`.
-    if !proof && let Some(functions) = composition_of(lambda) {
+    if !none && let Some(functions) = composition_of(lambda) {
         for function in functions {
             let snapshot = Snapshot::take(cx);
             let found = infer(cx, function).and_then(|(_, ty)| is_dependent_function(cx, &ty));
             snapshot.restore(cx);
-            proof = match found {
+            none = match found {
                 Ok(found) => found,
                 Err(e) if crate::undo::fatal(&e) => return Err(e),
                 // A function with no type of its own keeps the hint.
                 Err(_) => false,
             };
-            if proof {
+            if none {
                 break;
             }
         }
     }
-    Ok(proof)
+    Ok(none)
 }
 
 /// `lambda` as the method section it is, if that may be the function itself
