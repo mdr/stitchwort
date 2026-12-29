@@ -15063,7 +15063,7 @@
     {
       "id": 3141,
       "title": "[Sonnet] SW-2658 follow-ups: trial check before offering 'Move ∀ variables before the colon', W-THEOREM-FORALL for std, the arrow fix merging a chain into one ∀ group",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -17644,7 +17644,7 @@
     {
       "id": 3597,
       "title": "[Sonnet] Warning for facts listed in arithmetic [..] that it doesn't use (e.g. Toy chainTree's [leftLevel, range.left] closes without them); SW-3586",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -36025,7 +36025,7 @@
     {
       "id": 5483,
       "title": "Lint fixes can add library loads unseen (SW-5476: a dot-call fix in Float.toSafeInt pulled in Result and four List files, +2.8M steps; the range sweep made every List import load Int/Range.sw): make the lint --fix trial compare loaded library files before and after each std fix and refuse or flag one that adds a load; and print loaded files in IMPORT_COST_PRINT output",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92229,7 +92229,7 @@
     {
       "id": 8786,
       "title": "Small: Crypto.pbkdf2HmacSha256 of an unknown password with a literal round count probably unrolls every round in a proof; stitchwort new list looks as if it writes the reserved namespace List.Main; E-RESOURCE while deriving prints 'has no its decision procedure'",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92364,7 +92364,7 @@
     {
       "id": 8793,
       "title": "Building one driver test also builds the js, native and bench crates; run-test --binary needs --package but its usage says it is optional; scan_tests should print every match when a count is exceeded",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93042,7 +93042,7 @@
     {
       "id": 8830,
       "title": "Word search matches only the beginnings of words: carry doesn't find carries",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95728,7 +95728,7 @@
     {
       "id": 8979,
       "title": "tools/fmt/dev/check-glossary.sh: a --fix option that updates the file:line references that moved",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96207,7 +96207,7 @@
     {
       "id": 9006,
       "title": "A lambda in a tuple doesn't wait for the expected type: tag (x => x + 1, 2) 3 against Tag (Nat → {Fail} Nat, Nat) 3 is refused, in a constructor it's accepted; the same for the left side of ++",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96552,7 +96552,7 @@
     {
       "id": 9025,
       "title": "Search and the language server may check a slow library file twice: their workers stop waiting for another's file after 60 s",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96570,7 +96570,7 @@
     {
       "id": 9026,
       "title": "Tests that load only the library files they use check those from source even when the 64 MiB test cache is full",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97057,7 +97057,7 @@
     {
       "id": 9053,
       "title": "The lint_fix:: tests set STITCHWORT_LIBRARY_CACHE=0, so each checks the library from nothing, 10 to 13 minutes on Overmind: let them share the filled one",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97193,7 +97193,7 @@
     {
       "id": 9061,
       "title": "tools/fmt: SpellProofs.sw has its own allAppendBool, which repeats List.allAppendBool",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97211,7 +97211,7 @@
     {
       "id": 9062,
       "title": "docs/proposals/decidable-record.md's header still calls D3483 to D3485 open, though SW-2746 built them",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97261,7 +97261,7 @@
     {
       "id": 9065,
       "title": "L-COMPOSE: quiet where the inner function is itself partly applied to a variable, as day.map (dated.onDay at)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97279,7 +97279,7 @@
     {
       "id": 9066,
       "title": "L-ARBITRARY-FUEL: quiet where the zero case performs an action, as the last turn of Net.echo closes the socket",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97313,7 +97313,7 @@
     {
       "id": 9068,
       "title": "Json.bareNotNull and Json.notNatAndBool end in False where the library's rule is Void (L-BOOL-FALSE-PROP)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97331,7 +97331,7 @@
     {
       "id": 9069,
       "title": "Driver tests leave their temporary caches behind: statements_first_a_false_promise_never_reaches... left about 100 folders of 115 MB, 12 GB a run",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97365,7 +97365,7 @@
     {
       "id": 9071,
       "title": "Each leading [] in an else-if chain before [f x] doubles the steps: 10 of them add about 1.5 s, and 16 alternating branches run out",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97383,7 +97383,7 @@
     {
       "id": 9072,
       "title": "[x => x.nope] ++ fs against an expected type reports a type mismatch and hides the unknown field",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97401,7 +97401,7 @@
     {
       "id": 9073,
       "title": "ignore [CALL] and ignore (Some CALL), where CALL is a computed call, never run it: should that warn?",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97420,7 +97420,7 @@
     {
       "id": 9074,
       "title": "Sweep the facts that arithmetic is given and doesn't use: 152 in the library, at least 16 in tools/fmt, two examples",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97439,7 +97439,7 @@
     {
       "id": 9075,
       "title": "lint --fix: when every problem is an added load, it also prints '0 of 4 fixes are in or reachable from the failing declarations'",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97457,7 +97457,7 @@
     {
       "id": 9076,
       "title": "check_cache::a_copy_helper_made_by_another_namespace_replays fails since about SW-9003: definition 4508 is Bee.pushInto.%copy0_1c0 where Aye.keep is expected",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97475,7 +97475,7 @@
     {
       "id": 9077,
       "title": "Driver tests in include.rs, test_cache_key.rs, trial.rs and project.rs make temporary folders by hand, and a failing one leaves them: use TempFolder",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
