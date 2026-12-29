@@ -6917,7 +6917,7 @@ impl Elaborator {
                     Some(h) => ("arm", h),
                     None => ("arm", 0),
                 };
-                return Err(error(
+                let e = error(
                     "E-ARITY",
                     span,
                     format!(
@@ -6925,7 +6925,15 @@ impl Elaborator {
                         patterns.len() - h,
                         arity - h
                     ),
-                ));
+                );
+                let rows =
+                    stitchwort_syntax::or_rows_note(&patterns[h..], arity - h).or_else(|| {
+                        stitchwort_syntax::or_rows_note(&first_patterns[h..], patterns.len() - h)
+                    });
+                return Err(match rows {
+                    Some(note) => e.with_note(note),
+                    None => e,
+                });
             }
         }
         let span = first_span.to(equations.last().expect("non-empty").2);

@@ -1,0 +1,27 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: this alternative has 3 patterns, but the `match` has 2 scrutinees
+   ╭─[ reject/or-pattern-of-rows.sw:8:5 ]
+   │
+ 8 │     | [], _ | _, [] => 0
+   │     ───────┬───────  
+   │            ╰───────── here
+   │ 
+   │ Note: a `|` inside an arm is between patterns for one value, so this isn't read as 2 cases: write an arm for each with the same body, `| [], _ => …`, `| _, [] => …`
+───╯
+[E-PARSE] Error: this alternative has 2 patterns, but the first has 3
+    ╭─[ reject/or-pattern-of-rows.sw:13:3 ]
+    │
+ 12 │   | [], _ | _, [] => 0
+    │     ─┬  
+    │      ╰── the first alternative has 3
+ 13 │   | [x, .._], [y, .._] => x + y
+    │   ──────────┬─────────  
+    │             ╰─────────── here
+    │ 
+    │ Note 1: every alternative of a clause lambda has one pattern for each parameter
+    │ 
+    │ Note 2: a `|` inside an arm is between patterns for one value, so this isn't read as 2 cases: write an arm for each with the same body, `| [], _ => …`, `| _, [] => …`
+────╯
