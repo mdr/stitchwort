@@ -38,7 +38,7 @@ Main.Reason.%json%to 9ed94ec274bb903605efea6ddf65cdf947b7516c984dbf8f2ff6c85c5b8
 Main.Reason.%json%shape 1dd2088d264544644a492d3396d51cf33ddd5c98c44532082ed43825dd9340ff
 Main.Reason.%json%from 60d2f9c3aa9538373b82740f71c713680aa5576ca4defd5dc6c793ba489bcc0f
 Main.Reason.%instJson 670a07108e6b104283dbc358444eb8acc3dc850c72966e73d6f02edb042a8598
-Main.Reason.%json%key b88c11ff5c50f4564032dc86a1be11fcc34c64a5fd819ac71a0dc97ab64489a0
+Main.Reason.%json%key 1aa0d93453e99a3e4d5c8fe3bf67bd9a87063ae4dbd4bb3da7b2452add4b6dd6
 Main.Issue.reason d3d32fba66453297f5095ba025ff5137eee3973babe157fa73b75a9fb972bc44
 Main.Issue.before 068ffad130d5b82c12d1472a2888be01fbb3280688244a8998e6fdee96235d36
 Main.Issue.now 6e583f70df71b1550fad34181f7ac16469c85624c00389e960f5c92678655033
@@ -188,16 +188,16 @@ Main.Lamp.%json%to 2c147be1488de05011f4de1edcf885885ae3e0b6de68bdec87fbb12df1455
 Main.Lamp.%json%shape 5b25af978fed020f246e3aef60e1396902a5c0cc4485d4387cb3d22038f0c296
 Main.Lamp.%json%from 2bb6622cf7e5ac2c27460a99455889ae000213e1ef357b0f13295cf773f1faf8
 Main.Lamp.%instJson b01e7173d438413359ca04a985b0519d88802be5da325863e3fd41592b7d16c1
-Main.Reason.read ac0128257019ae5fd4e89338cfbb6068dfd93b07398d4a8e81aa0e036e745c83
-Main.test "an unknown word is kept, whatever the style, and written as it is" 74f3e7707d97179efe5ee0c962806eef46085b6c9039aeff2fafa3c15b2f7cf9
-Main.test "it takes no other JSON, and says so" 0627396d6b5810f62154ad7449875c685d35ce646ae1955303cca754e94f4504
-Main.test "a kept word that is a known one is written as it is, and read as the known constructor" da3f462b8af06ae442a5728765f61b9862d7f18a9e3bfcbc26e83bb797359fac
-Main.Reason.readBack 296af4bccff9ccc6c3736274f8e6fa61a8a2a05fb3ef8086e7c38900f3fba05b
-Main.test "in an option, a list and as a default" cf136179cea2628e5bf4374f666e7777f34dcc6ef3f32f90a6474334f634bc3b
-Main.Source.read 18fc1518d757884612fca2c40ab4da364004d2d026ecb31b70bfb2c43018b350
-Main.test "an object with an unknown tag keeps the tag alone" 5a9237dee0c52f220e0cd8fac6c874d4d9aec278a03dd2ee7550f3780a9b0db8
-Main.test "a known tag is still held to its fields, and a tag must be there and be text" edf86a7f32f8e939992b933d6bbb9d520dc517542355df996f13a4dc327ad20f
-Main.Source.unlistedReadBack 707f78d444e66f92751cae7966fdd1cdaf4d4959b69a2946e317bad9aa0a54ae
+Main.Reason.read e9729773bbf45b3ad89c44272a5a01add4351ce5e907df58821606a8bc138be0
+Main.test "an unknown word is kept, whatever the style, and written as it is" 7a8470407b029bdbc24beadd374297eab99fe5cb032c1d2a748d37c5faf409d2
+Main.test "it takes no other JSON, and says so" 9b9b94116704fa595ed29d55f001ea973399ed4828bbbbf5df975c1738d26f83
+Main.test "a kept word that is a known one is written as it is, and read as the known constructor" dc841945219e964f0e9c57dadfcfb5e8f042203a5e1173df551606e1768803ad
+Main.Reason.readBack 988bb56c0226734ec2fdbc834d705286048048bed2db75bffb25b1a96007329b
+Main.test "in an option, a list and as a default" c18e7d4fb8b24c55aef6ddf4e11be928985c5df4d8ec422a15b1ac64fdb2e28c
+Main.Source.read 553df7255d492fa0971af135332bea2d085efbc8daf6da94ef17b11d316521f3
+Main.test "an object with an unknown tag keeps the tag alone" e900c5d371e51aeb300fcc75bf17644753756c1e6f46b78c65efefb1b358cd2a
+Main.test "a known tag is still held to its fields, and a tag must be there and be text" 59a7488ee2f799671fd2266a78baac1f2d04e6941b37494d16ecc143c9efc263
+Main.Source.unlistedReadBack 5e50844d7722d00b33495804195539432490199a0a2ca53592d8857adefe6736
 Main.test "the form, to pin in a test" e86eb05cb0cb13c33e5cca73effff06a7452e6097c5a657bd0d2ffaa4f62af69
 Main.test "a type that names the key for its tag is an object" 7cd1ad1c4c3eb15c2f22b688a87f30595201761d1994d493bf2cb2cb765cf1e0
 Main.test "an OpenAPI document doesn't close the list" bb37dcf97e9f3580e83c93ff308822e287d7675efc6003b7340039e1e721a8ad

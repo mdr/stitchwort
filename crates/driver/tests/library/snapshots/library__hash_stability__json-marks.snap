@@ -647,7 +647,7 @@ Main.Colour.%json%to a5b10c1763d3e96da11428f67f718dc1d66d7c6e4bc98d6621c92df34b3
 Main.Colour.%json%shape 9b7fbc5c77a495901b50714c03ca0857bb71c6b9b729115197074c7049e7639c
 Main.Colour.%json%from b4ffc6dd7347f1a86ed3f276bf514249a826d259c0de29eb188c93bea34ad8ea
 Main.Colour.%instJson d87b6d38ef7fa213db9657bb054186fb84a41f5c71eda0171e1f25bac4613863
-Main.Colour.%json%key bfe2a9db165e8cbfa69c5997e0ba5936ae23a0f8f21a459a09236fdb7c4a2446
+Main.Colour.%json%key bfa023aa79f43f1c43077a9ef6e27606fde1ea981a34861684ee18e78b1d526f
 Main.Weight.%json%field%grams b5373b1e566b94f0fd93fc3c743eae167070cd1da4811c410ee85314a6ff963b
 Main.Weight.%json%to 9fdc108fad6efa4765a3de3bf9c3277b9c22f05ea490a8ef444b03d0a4811aba
 Main.Weight.%json%shape c07b6080b9ca80d164ac2f9c16accc0db7b879c535c17bc64037b72321e2f14a
@@ -798,26 +798,26 @@ Main.codecOf 5e9e82f0a34cc905a083b77b2cbe323812b873dc842e915a0f126218b128e63e
 Main.Crate.sent abb9f6f78f46d66d1897c7a207dc5e21ee1867bdc2a00a33dd59dc42c2acf050
 Main.Parcel.small 7a55e68929ed777ef33ccfe9e2f38a60ac62642918cac765805628b3743be3f3
 Main.test "a record, out" fa697f8cbe97ec532372dc8f6a7e5169e9150327365ff2b18d81928537ab7a85
-Main.test "a record, back: the proof is found again" 960619c112a25089f45b0d2ea83af9c7c017bbfd077ad0b90819e7a86a1c4bae
-Main.test "a value that fails a proof field's fact is refused, with the fact" 74f4399029e5faa0c4f6750263c3c948d0c29aa5d9fbb8d611cbf0900bef516c
-Main.test "the refusal says where: the path to the record whose fact fails" c1cf09a36424e69c49f959bc7705fdc229d93a67720de5058ea570e001e29407
+Main.test "a record, back: the proof is found again" 6229b4b868935e1586d18fe3c501b67425f1279084d184fe85e4fda47858cb87
+Main.test "a value that fails a proof field's fact is refused, with the fact" 541f766edeb0d50ddaf3e83bc8d0a9388648f1dcb77562f0edf652aab4bb09ef
+Main.test "the refusal says where: the path to the record whose fact fails" 9ab00f9c190c0fa47c94da6f98037e332e3950b31e664c3eba18244096978d62
 Main.test "the outline" 984e7063d9eeebf40f74a374959e5414b124ff41e983090f0c3827b06e46e512
-Main.test "a union, out and back" eff5cad2cae65996b7e4a65e88b2eaff9ad223e1fc7d9b4dfec4a55858114bb6
-Main.test "numbers of any size" 67046111153d4593163915ea95094ce440580caa8d0869cf189b1bd5216caa76
+Main.test "a union, out and back" 53a15b404638b9ada459f5683555dbe30647c1dcfdd04eef3cec165ea27e0056
+Main.test "numbers of any size" 63be37800556a0473865afd2a204cc855e3d42b1615ad8ee3bcaac38a5ca878e
 Main.test "a page of ids" 27bf48952ca34fd260b39091cc5fa01548e7b451a2f2ed81657664c0518d7aaf
 Main.test "a type declared below its use" e5585d132612910be9d052b9b3fed8e6207ac15cf92e479734beb4bef5fc0386
 Main.Tree.sample 9feb03d374eecc4e018a64930143d1014192b49284d41d06d8d9d53b1e895091
-Main.test "a tree, out and back" 9e0d22583a6b5cc29adb832fde550265396fc9e2ed5409b83757eb5b9e73e691
+Main.test "a tree, out and back" 1f52fea2af9cac094617127cdb2aed90c9a49c669711f4e2cee7d7c603579ffd
 Main.test "a folder" 6f9179a1585eb32d1d2961cc45aeea8ad846431a7bdd7639dfc46cce4378875a
-Main.test "the path to what is wrong, through the marks" 6dea43cbe2b7b4f7e5ad3839802bbdc7f2ecdf733e1da56cf8af544fc198a21b
+Main.test "the path to what is wrong, through the marks" b0cb6ca4dac33cb01ca7592555823d5be16c3d22e64b09f3ef94664f27954f8c
 Main.Defaults.parts b26132420497490eadabb6163010d66dcda000f37f32d3ad4da223576e24bab7
-Main.Defaults.comesBack 2a60a14fc18f7bcab4ab9f403239cea4582019ca113134aa0c8d05929c9825e3
+Main.Defaults.comesBack 961d2fd8bdb2f8e33a895061a1e169335472abff077583bde7425e1f7dbecdc3
 Main.test "a None beside a default is written, as null" 3297dadcccc0985cf96c4dca4d630ca94eb3caa362de7ac3058918187fb3714f
-Main.test "fields with defaults come back as they were" 8f5e40bc5a096752f31d7ae8fc0c0cb43f1917003da9096e950a6ea2a03de831
-Main.test "missing keys are the defaults" 2fea217e1d20e7d126a67ced4e8a3f552aadbc046a02a9720e2459da429d764f
-Main.test "a bound as a parameter" 602fc5f211988c6859a3ec4ceb0801cc96a3ccb9708b2e7b9c3b9401a9970aa5
-Main.test "defaults of fields that hold the type" 4521538743fce4dfc0708a9dc2bc39ded57f6afebee0b66d9912d15d9223dd42
-Main.test "a proof field that names no other field" 8e371f6e5b52afc939a146e44ebb71e199a5c7047e6b9ceedf886994e0d2ed8f
+Main.test "fields with defaults come back as they were" a0db193d4ff0e35950016f65cb85d0d4a8c2d78d385c726fcd18db790d090aa2
+Main.test "missing keys are the defaults" 6e24a25346fd056a70f851bff90ce6a3ced77c6fc8fe2f20a2575b65d95bc1e7
+Main.test "a bound as a parameter" 225ba94dcc07290641e3a90ffa2ff2f4ec2bb6e52fb4ec451c92b5c17a5cac2c
+Main.test "defaults of fields that hold the type" 15fb6cdab6ab946dce9918732f1ff14a43f8da85d72e8bf4ce30c0f4f82d8693
+Main.test "a proof field that names no other field" 371c218f5250e821a935588c9ab0071585ab7fb7dce6c02af74e05b1b0415cce
 Main.test "an instance declared above the marked type it needs" c7456b4b43e2adb8d4c84e0fc07c4ef21de3cfe5ec6be2fa321c0e3201e05eda
-Main.test "a fact decided by an instance declared below the type" b31d634018e5e23ec4e11d9757a8c086f0ef473d17171d804c764c814462e29c
-Main.test "a field named as a parameter" 03a7eef1536a76983c163dbcdbcce9f64309ad6d159cdd91d766e863fd8dd7b0
+Main.test "a fact decided by an instance declared below the type" fae74ed11ced048c083a39336e2ab2729a04ea1c7845fc0c4c4950ec4ba12cc1
+Main.test "a field named as a parameter" 82f6d67e4b8d8b82c714d84fa34bfa16ea0c75391f5c0e53bd032eef7991c064

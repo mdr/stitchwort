@@ -53,7 +53,7 @@ test "what is wrong, and where" :=
     == ["created: expected a whole number of seconds since 1970, found \"2026-12-24T14:08:01Z\"",
       "created: expected a whole number of seconds since 1970, found 1.5",
       "seen[1]: expected a whole number of seconds since 1970, found null", "level: a level is 0 or 1",
-      "plain: expected a moment such as \"2026-12-24T14:08:01Z\", found 1303479228"]
+      "plain: expected a moment such as \"2026-12-24T14:08:01Z\" (six decimals at most), found 1303479228"]
 
 -- What the seconds leave out is lost, so the law has a condition.
 @[json]
