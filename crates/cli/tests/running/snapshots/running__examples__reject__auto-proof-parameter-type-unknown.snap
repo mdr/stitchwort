@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNSOLVED] Error: can't work out an implicit argument
+    ╭─[ reject/auto-proof-parameter-type-unknown.sw:10:18 ]
+    │
+ 10 │ def once: Nat := ignore (k => least 2)
+    │                  ──────────┬─────────  
+    │                            ╰─────────── the compiler couldn't work out what goes here
+    │ 
+    │ Note: `ignore`'s implicit `a`, not worked out; give it with `[a := …]`
+────╯
+[E-UNSOLVED] Error: can't work out an implicit argument
+    ╭─[ reject/auto-proof-parameter-type-unknown.sw:11:20 ]
+    │
+ 11 │ def nested: Nat := ignore (k => ignore (j => least 2))
+    │                    ─────────────────┬────────────────  
+    │                                     ╰────────────────── the compiler couldn't work out what goes here
+    │ 
+    │ Note: `ignore`'s implicit `a`, not worked out; give it with `[a := …]`
+────╯
