@@ -2040,7 +2040,13 @@ fn discharge(
         if by_hypothesis(cx, &value, &ty, equation.rule_metas, remaining)? {
             continue;
         }
-        if let Some(proof) = crate::omega::prove_rule_premise(cx, &ty, rule.span)? {
+        if let Some(proof) = crate::omega::prove_rule_premise(cx, &ty, rule.span, false)? {
+            let proof = cx.eval(&proof)?;
+            if cx.unify(&value, &proof)? {
+                continue;
+            }
+        }
+        if let Some(proof) = premise_from_arms(cx, &ty, rule.span)? {
             let proof = cx.eval(&proof)?;
             if cx.unify(&value, &proof)? {
                 continue;
@@ -2055,6 +2061,49 @@ fn discharge(
         ));
     }
     Ok(())
+}
+
+/// The most steps [`premise_from_arms`] may take.
+const ARMS_STEPS: u64 = 2_000_000;
+
+/// The premise `ty` of the rule at `at` by `arithmetic` with what the arms
+/// above a catch-all say, which it is first tried without: only where the
+/// definition fails without ([`crate::further::Checks::allowed_alone`],
+/// SW-8253), and not where a failure makes the caller skip the rule, as
+/// `rewrite repeatedly` does.
+fn premise_from_arms(cx: &mut Ctx, ty: &Value, at: Span) -> Result<Option<Term>> {
+    if cx.failure_skips_rule || crate::cases::left_to_last_try(cx) || !below_other_arms(cx)? {
+        return Ok(None);
+    }
+    let total = crate::known_arms::steps(cx.e);
+    let Some(steps) = (cx.e.decl.further).allowed_alone(at, total, ARMS_STEPS) else {
+        return Ok(None);
+    };
+    let snapshot = Snapshot::take(cx);
+    let before = cx.g().machine.budget.total_work();
+    let tried = crate::omega::within_try(cx, crate::omega::try_limits(steps), |cx| {
+        crate::omega::prove_rule_premise(cx, ty, at, true)
+    });
+    let took = cx.g().machine.budget.total_work() - before;
+    let found = matches!(tried, Some(Ok(Some(_))));
+    (cx.e.decl.further).tried(at, found, took);
+    tried.unwrap_or_else(|| {
+        snapshot.restore(cx);
+        cx.e.decl.further.ran_out();
+        Ok(None)
+    })
+}
+
+/// Whether a number in scope is known not to be what arms above are for.
+fn below_other_arms(cx: &Ctx) -> Result<bool> {
+    let g = cx.g();
+    for value in cx.env.iter() {
+        let apart = stitchwort_core::value::apart_of(&force(&g, value.clone())?);
+        if !apart.numbers(&g).is_empty() {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// Whether `ty` is the type of proofs: an equation, a proposition, or a

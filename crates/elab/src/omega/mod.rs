@@ -631,9 +631,15 @@ fn reading_ranges(lib: &mut Lib, ranges: bool) {
 /// (`rewrite.rs`, `discharge`), without what the arms above a catch-all say.
 /// `rewrite repeatedly` skips a rule whose premise isn't proved, so proving
 /// more premises makes it rewrite more, and a goal that a hypothesis closed as
-/// it was left would no longer close.
-pub(crate) fn prove_rule_premise(cx: &mut Ctx, goal: &Value, span: Span) -> Result<Option<Term>> {
-    let set = |lib: &mut Lib| lib.arms = false;
+/// it was left would no longer close. With `arms`, with them: a later try of a
+/// `rewrite` that fails for such a premise.
+pub(crate) fn prove_rule_premise(
+    cx: &mut Ctx,
+    goal: &Value,
+    span: Span,
+    arms: bool,
+) -> Result<Option<Term>> {
+    let set = |lib: &mut Lib| lib.arms = arms;
     let mut left = Left::default();
     prove_premise_within(cx, goal, span, search::LIMITS, set, &[], &mut left)
 }
