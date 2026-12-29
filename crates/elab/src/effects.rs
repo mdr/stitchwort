@@ -40,7 +40,7 @@ use std::rc::Rc;
 
 use stitchwort_core::partial::Primitive;
 use stitchwort_core::registry::Builtin;
-use stitchwort_core::value::{Elim, Head, Spine, apply, eval, force};
+use stitchwort_core::value::{Elim, Head, Spine, apply, apply_icit, eval, force};
 use stitchwort_core::{DataId, DefId, Icit, Name, ProofMark, Sort, Term, Value};
 use stitchwort_syntax::ast;
 use stitchwort_syntax::ast::{
@@ -3977,6 +3977,193 @@ pub(crate) fn marked_unrun(cx: &Ctx, ty: &Value, e: Diagnostic) -> Diagnostic {
     }
 }
 
+/// Notes `expected`, the type `expr` is about to be checked against, if it
+/// is unknown and `expr` gives what a call that can't be judged
+/// ([`unjudged`]) does, or a literal with that in it: left as written, the
+/// call may settle the type as a computation's ([`value_beside_unrun`]).
+pub(crate) fn note_unjudged_type(cx: &Ctx, expr: &Expr, expected: &Value) -> Result<()> {
+    if let Value::Neutral(Head::Meta(m), _) = expected
+        && cx.e.decl.further.may_have_met_unjudged()
+        && gives_unjudged(cx, &mut expr.clone())?
+    {
+        cx.e.attempt.unjudged_types.borrow_mut().push(*m);
+    }
+    Ok(())
+}
+
+/// Whether the value of `expr` is that of a call that can't be judged, or a
+/// literal that has one in it.
+fn gives_unjudged(cx: &Ctx, expr: &mut Expr) -> Result<bool> {
+    cx.g().machine.budget.nesting(crate::check::PASS)?;
+    if computed_head(cx, expr)?.is_some() || branches_end_in_computed_call(cx, expr)? {
+        return Ok(true);
+    }
+    for part in literal_parts(cx, expr).unwrap_or_default() {
+        if gives_unjudged(cx, part)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// Checks the `match` `expr` against `goal` by `check`. Its arms are checked
+/// against the type that `goal` is by then, which doesn't say what settled
+/// it: so while they are, `goal` is kept for [`value_beside_unrun`], if it is
+/// unknown and an arm is a call that can't be judged.
+pub(crate) fn with_arms_of<T>(
+    cx: &mut Ctx,
+    expr: &Expr,
+    goal: &Value,
+    check: impl FnOnce(&mut Ctx) -> Result<T>,
+) -> Result<T> {
+    let arms = match expr {
+        Expr::Match { alts, .. }
+            if cx.e.decl.further.may_have_met_unjudged()
+                && is_unknown(cx, goal)?
+                && gives_unjudged(cx, &mut expr.clone())? =>
+        {
+            let bodies = alts.iter().filter_map(|alt| alt.body.as_ref());
+            bodies.map(Expr::span).collect()
+        }
+        _ => return check(cx),
+    };
+    (cx.e.decl.further.arms.borrow_mut()).push((goal.clone(), arms));
+    let checked = check(cx);
+    cx.e.decl.further.arms.borrow_mut().pop();
+    checked
+}
+
+/// Whether the type `named`, which `expr` is about to be checked against, was
+/// unknown when a call that can't be judged was ([`note_unjudged_type`]).
+fn settled_by_unjudged(cx: &Ctx, expr: &Expr, named: &Value) -> Result<bool> {
+    if cx.e.attempt.unjudged_types.borrow().is_empty() {
+        return Ok(false);
+    }
+    if leads_to_unjudged(cx, named)? {
+        return Ok(true);
+    }
+    let arms = cx.e.decl.further.arms.borrow();
+    for (goal, bodies) in arms.iter() {
+        if bodies.contains(&expr.span()) && leads_to_unjudged(cx, goal)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// Whether `ty` is one of the unknowns noted ([`note_unjudged_type`]), or was
+/// solved with one, and so on.
+fn leads_to_unjudged(cx: &Ctx, ty: &Value) -> Result<bool> {
+    let noted = cx.e.attempt.unjudged_types.borrow();
+    let g = cx.g();
+    let mut ty = ty.clone();
+    while let Value::Neutral(Head::Meta(m), spine) = &ty {
+        if noted.contains(m) {
+            return Ok(true);
+        }
+        let Some(mut solution) = g.meta_solution(*m) else {
+            return Ok(false);
+        };
+        for elim in spine.iter() {
+            let Elim::App(arg, icit) = elim else {
+                return Ok(false);
+            };
+            solution = apply_icit(&g, solution, arg.clone(), *icit)?;
+        }
+        ty = solution;
+    }
+    Ok(false)
+}
+
+/// Refuses `expr`, about to be checked against `named`, if it is a value, or
+/// holds one, where only a call that can't be judged, left unrun, says that a
+/// computation goes: `n` in `[f x, n]`, whose first item makes the list one
+/// of computations, and `[n]` in `[[f x], [n]]`. A value would fit, as a
+/// computation that performs nothing, and the call would never run. But the
+/// value says that the place needs one, so the call has to run, whichever of
+/// the two is written first (SW-8815): this is the error that `[n, f x]` has
+/// with `f x` left unrun, after which the call is run ([`Places`]).
+///
+/// Where running it fails too, this is told: the abilities are the likely
+/// reason, since any other is found by the run and told instead.
+///
+/// `named` is the type as the place has it, before it is forced.
+pub(crate) fn value_beside_unrun(cx: &mut Ctx, expr: &Expr, named: &Value) -> Result<()> {
+    if cx.e.decl.further.values_fit.get()
+        || !settled_by_unjudged(cx, expr, named)?
+        || !holds_computation(cx, named)?
+    {
+        return Ok(());
+    }
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let queued = crate::queue::queued(cx);
+    let found = crate::check::infer_unrun(cx, expr)
+        .and_then(|(term, ty)| insert(cx, term, ty))
+        .and_then(|(_, ty)| {
+            // Or it is a computation only as long as a number in it waits:
+            // `if c then 1 else f x`.
+            let waits = computation_refused_later(cx, queued)?;
+            let ty = match comp_parts(cx, &force(&cx.g(), ty.clone())?)? {
+                Some((_, value)) if waits => value,
+                _ => ty,
+            };
+            let refused = waits || value_for_computation(cx, &ty, named)?;
+            Ok(refused.then(|| {
+                (cx.mismatch(named, &ty).with_unrun()).with_note(
+                    "a call written before this, which goes to a place of the same type, gives \
+                     a computation. It would run there, and give a value too, if the \
+                     enclosing function's type had the abilities it performs",
+                )
+            }))
+        });
+    snapshot.restore(cx);
+    match found {
+        Ok(Some(refused)) => Err(refused),
+        // One inside it was refused for the same reason: a branch of an `if`.
+        Err(e) if crate::undo::fatal(&e) || e.is_unrun() => Err(e),
+        // It has such a call too, which has to run for it to be anything:
+        // `if c then n else f x`.
+        Err(e) if gives_unjudged(cx, &mut expr.clone())? => Err(e),
+        // Its own check says what is wrong, if anything is: it may need the
+        // type to be checked at all.
+        Ok(None) | Err(_) => Ok(()),
+    }
+}
+
+/// Whether `found` has a value's type where `expected` has a computation's:
+/// itself, or in the same argument of the same data type.
+fn value_for_computation(cx: &Ctx, found: &Value, expected: &Value) -> Result<bool> {
+    let g = cx.g();
+    let mut left = vec![(found.clone(), expected.clone())];
+    while let Some((found, expected)) = left.pop() {
+        if is_comp_type(cx, &expected)? {
+            let value = match force(&g, found.clone())? {
+                // A number, whose type waits to be known.
+                Value::Neutral(Head::Meta(m), _) => waits_for_value(cx, 0, |ty| {
+                    let ty = force(&g, ty.clone())?;
+                    Ok(matches!(ty, Value::Neutral(Head::Meta(n), _) if n == m))
+                })?,
+                _ => !is_comp_type(cx, &found)?,
+            };
+            if value {
+                return Ok(true);
+            }
+            continue;
+        }
+        if let (Value::Data(d, found), Value::Data(e, expected)) =
+            (force(&g, found)?, force(&g, expected)?)
+            && d == e
+        {
+            for (at, pair) in found.iter().zip(expected.iter()).enumerate() {
+                if is_type_argument(cx, d, &expected, at)? {
+                    left.push((pair.0.clone(), pair.1.clone()));
+                }
+            }
+        }
+    }
+    Ok(false)
+}
+
 /// The most steps [`look_aside`] may take.
 const AWAITING_WORK: u64 = 10_000;
 
@@ -4514,8 +4701,9 @@ fn is_type_argument(cx: &Ctx, d: DataId, args: &[Value], at: usize) -> Result<bo
 /// Whether it runs is decided by the place it is written in, so that both
 /// checks do the same: one that turns out a computation runs in a place that
 /// needs a value (an operand, a parameter of a known type, a scrutinee whose
-/// patterns take it apart), which the first check refuses, and stays as
-/// written, unrun, in one that takes any type ([`Places`]).
+/// patterns take it apart, an item beside a value), which the first check
+/// refuses, and stays as written, unrun, in one that takes any type
+/// ([`Places`], [`value_beside_unrun`]).
 fn unjudged(cx: &Ctx) -> bool {
     let decl = &cx.e.decl;
     (!decl.bare_rows_pure.get() || decl.further.unjudged_counted.get())
@@ -7263,9 +7451,11 @@ fn check_or_run_computed(
 /// block ending in a call of a computed function, and `plainly` gives a
 /// computation or fails (one branch is a value, another a computation), it is
 /// elaborated with `run` instead, as it is when the call is by name. What
-/// `plainly` gave stands where `run` fails too, and where its result is still
-/// a computation: then a branch's call couldn't run in this row, and the line
-/// or the `let` has to say what it says of any value never run. Where both
+/// `plainly` gave stands where `run` fails too, or what it gives with a value
+/// fitting beside a call left unrun ([`value_beside_unrun`]), and where its
+/// result is still a computation: then a branch's call couldn't run in this
+/// row, and the line or the `let` has to say what it says of any value never
+/// run. Where both
 /// fail, the mistakes told are those the run found: `plainly` fails at every
 /// branch that performs, though the row allows it
 /// ([`crate::undo::told_by_run`]). The last part says whether it was run.
@@ -7302,6 +7492,21 @@ fn plainly_or_run_branches(
             return Ok((c, ty, true));
         }
         if let Some(e) = failed {
+            // Refused only so that the call would run, which it can't here: it
+            // is left as written after all, with a value beside it.
+            if e.is_unrun()
+                && let Some(Some((term, ty))) = crate::undo::attempt(cx, |cx| {
+                    crate::undo::transaction(cx, |cx| {
+                        let before = cx.e.decl.further.values_fit.replace(true);
+                        let left = plainly(cx, expr);
+                        cx.e.decl.further.values_fit.set(before);
+                        let (term, ty) = left?;
+                        Ok(is_comp_type(cx, &ty)?.then_some((term, ty)))
+                    })
+                })?
+            {
+                return Ok((term, ty, false));
+            }
             return Err(match run_failed {
                 Some(run) => crate::undo::told_by_run(e, run),
                 None => e,
@@ -8832,9 +9037,9 @@ impl Places {
 /// stays as written with the computations in it: `[f x]` in `[[f x]].length`.
 /// If the whole is then refused, it is elaborated again with that literal's
 /// parts as places of their own, and a call in it runs if what is around the
-/// literal needs a value there: `[[1], [f x]]`, `[f x] == xs`. Not at once,
-/// since one that is accepted as written may have such a place: in
-/// `[f x, n].length` the first item says that the items are computations.
+/// literal, or beside it in the literal, needs a value there: `[[1], [f x]]`,
+/// `[f x] == xs`, and `[f x, n].length`, where `n` is refused as a computation
+/// ([`value_beside_unrun`]).
 ///
 /// So with a place of which only a field is wanted: `into (f x) (v => v.take
 /// 1)`, whose `v` could be the computation, run where its field is wanted, if

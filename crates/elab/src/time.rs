@@ -895,6 +895,8 @@ impl Elaborator {
         // file's (`Owners::enter_apart`), and the entry of each file that
         // asks depends on it. What it calls was there before it too, so one
         // such unit is enough for all.
+        // Depth: one frame more, since nothing in a unit apart is asked by a
+        // file (`asked_by_a_file`).
         if apart {
             let outer = self.session.owners.enter_apart(self.ids());
             self.unit_changed();
