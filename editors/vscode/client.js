@@ -160,6 +160,9 @@ function goalHtml(answer) {
 // each a line the server wrote.
 const factRows = (facts) => (facts || []).map((fact) => `<div class="h">${escapeHtml(fact)}</div>`).join('');
 
+// What the server says of the names it leaves out, under the goal.
+const noteRows = (notes) => (notes || []).map((note) => `<div class="computed">${escapeHtml(note)}</div>`).join('');
+
 // The `computes to` line under a goal or hypothesis printed as written, when
 // what it computes to prints differently (D3522), dimmed by the panel's style;
 // none when that is over 240 characters, too long to help (D3954; the
@@ -170,18 +173,9 @@ const computesHtml = (computed) => {
   return `<div class="computed">computes to ${escapeHtml(computed)}</div>`;
 };
 
-// The context list of an answer, as rows.
-const hypothesisRows = (context) =>
-  (context || [])
-    .map((h) => {
-      const value = h.value === undefined ? '' : ` := <span class="v">${escapeHtml(h.value)}</span>`;
-      return `<div class="h"><span class="n">${escapeHtml(h.name)}</span>: ${escapeHtml(h.type)}${value}</div>${computesHtml(h.typeComputed)}`;
-    })
-    .join('');
-
 // The body of the Goals panel for the server's `stitchwort/contextAt` answer
-// ({range, type, checked, kind, hasType, locals, facts, declaration, step}): `⊢ T`
-// for a proof being checked against a goal, `expected T` for a program
+// ({range, type, checked, kind, hasType, locals, facts, notes, declaration, step}):
+// `⊢ T` for a proof being checked against a goal, `expected T` for a program
 // expression checked against a type (and `has type U` below it when the type
 // found differs, D3499), and `has type T` where there was no expected type.
 // On a step of a proof (a rewrite rule, an arm, a calc line, a parameter, a
@@ -218,12 +212,12 @@ function contextHtml(answer) {
       if (step.rule) parts.push(line('rule', 'rule ', step.rule));
       parts.push(line('goal', `after ${sign}`, step.after), computesHtml(step.afterComputed));
     }
-    return `${owner}${rows}${parts.join('')}`;
+    return `${owner}${rows}${parts.join('')}${noteRows(answer.notes)}`;
   }
   const label = !answer.checked ? 'has type ' : answer.kind === 'proof' ? '⊢ ' : 'expected ';
   const found =
     answer.checked && answer.hasType ? `<div class="found">has type ${escapeHtml(answer.hasType)}</div>` : '';
-  return `${owner}${rows}<div class="goal">${label}${escapeHtml(answer.type)}</div>${computesHtml(answer.typeComputed)}${found}`;
+  return `${owner}${rows}<div class="goal">${label}${escapeHtml(answer.type)}</div>${computesHtml(answer.typeComputed)}${found}${noteRows(answer.notes)}`;
 }
 
 const positionInRange = (p, r) =>

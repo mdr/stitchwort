@@ -58,7 +58,7 @@ expression: "run(&dir, &[FRESH])"
   ✗ option                                ran  (`==` is False)
       left:  Some 1
       right: None
-      first difference at the top: Some 1 vs None (different constructors: Some and None)
+      first difference: Some 1 vs None (different constructors: Some and None)
   ✗ list of lists                         ran  (`==` is False)
       left:  [[1, 2], [3]]
       right: [[1, 2], [4]]

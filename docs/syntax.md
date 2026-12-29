@@ -3071,7 +3071,7 @@ theorem timesOne ∀ (n: Nat): n * 1 = n :=
 
 ### The goal at a point, `stitchwort goal --at`
 
-`stitchwort goal --at FILE:LINE[:COL]` prints the goal and the names in scope at a point of a file, without a `?` there (stages 2 and 3 of [goal-at-any-point.md](proposals/goal-at-any-point.md)): the command-line form of the editor's Goals panel (above), for agents and scripts. It also answers in the standard library's files (`crates/elab/src/std/Nat/Arith.sw:20`, a core file too), checking the file from source with the cache off for the core (SW-3595). Facts in scope without a name are listed after the names, as `check` lists them for a `?`: `_: p n` in the `then` of `if p n`, `k ≠ 5` in an arm below `| 5` (SW-8293).
+`stitchwort goal --at FILE:LINE[:COL]` prints the goal and the names in scope at a point of a file, without a `?` there (stages 2 and 3 of [goal-at-any-point.md](proposals/goal-at-any-point.md)): the command-line form of the editor's Goals panel (above), for agents and scripts. It also answers in the standard library's files (`crates/elab/src/std/Nat/Arith.sw:20`, a core file too), checking the file from source with the cache off for the core (SW-3595). Facts in scope without a name are listed after the names, as `check` lists them for a `?`: `_: p n` in the `then` of `if p n`, `k ≠ 5` in an arm below `| 5` (SW-8293). So is the note that says how many hypotheses a later one of the same name hides (SW-8406).
 
 ```
 $ stitchwort goal --at chain.sw:9

@@ -303,6 +303,8 @@ struct Unnamed {
     written: Vec<(usize, Rc<Term>)>,
     /// [`ArmGoal::facts`].
     known: Vec<String>,
+    /// [`Pending::superseded`].
+    superseded: usize,
 }
 
 impl Unnamed {
@@ -329,6 +331,19 @@ fn fact_lines(known: &[String], guards: &[String]) -> Vec<String> {
     (known.iter().cloned())
         .chain(guards.iter().map(|fact| format!("_: {fact}")))
         .collect()
+}
+
+/// What is told where [`Pending::superseded`] isn't none.
+fn superseded_note(superseded: usize) -> Option<String> {
+    let (n, are, them) = match superseded {
+        0 => return None,
+        1 => ("1 earlier hypothesis".to_string(), "isn't", "it"),
+        n => (format!("{n} earlier hypotheses"), "aren't", "them"),
+    };
+    Some(format!(
+        "{n} hidden by a later one of the same name (as a `match` or `rewrite … at` binds) \
+         {are} listed, as nothing shown mentions {them}"
+    ))
 }
 
 /// A step of a proof: a place where the goal changes
@@ -432,6 +447,8 @@ pub struct StepAt {
     pub locals: Vec<Hypothesis>,
     /// [`ContextAt::facts`], after the step.
     pub facts: Vec<String>,
+    /// [`ContextAt::notes`], after the step.
+    pub notes: Vec<String>,
     /// Those of `locals` the step added.
     pub adds: Vec<String>,
     pub rule: Option<String>,
@@ -465,6 +482,9 @@ pub struct ContextAt {
     /// The facts there that have no name, a line each (`_: p n`, `k ≠ 5`),
     /// as a `?` there lists them.
     pub facts: Vec<String>,
+    /// What a `?` there would be told of its list: how many hypotheses are
+    /// left out of it.
+    pub notes: Vec<String>,
     /// The declaration it is in, as written (`addZero`).
     pub declaration: Option<String>,
     /// The step at the position, if it is on one; `ty`, `locals` and `facts`
@@ -2045,6 +2065,7 @@ impl Elaborator {
                 found: None,
                 locals: step.locals.clone(),
                 facts: step.facts.clone(),
+                notes: step.notes.clone(),
                 declaration: None,
                 step: None,
                 steps: Vec::new(),
@@ -2111,7 +2132,9 @@ impl Elaborator {
         let names = cx.shown_names(true);
         let guards = guard_levels(cx);
         let Listed {
-            context, hidden, ..
+            context,
+            hidden,
+            superseded,
         } = listed(cx, &names, (&cx.env, &cx.types), &note.after, None, &guards);
         let known = shown_facts(&crate::arm_display::facts(cx), &context);
         let facts = Unnamed {
@@ -2119,6 +2142,7 @@ impl Elaborator {
             guards,
             written: cx.guard_written.clone(),
             known,
+            superseded,
         };
         let proof = crate::rewrite::is_proof_type(cx, &note.after).unwrap_or(false);
         self.goals.borrow_mut().probe.steps.push(StepPending {
@@ -2242,13 +2266,16 @@ impl Elaborator {
         // `arm_goal`.
         let keep: &[usize] = if view.is_some() { &[] } else { &guards };
         let Listed {
-            context, hidden, ..
+            context,
+            hidden,
+            superseded,
         } = listed(cx, &names, (env, types), ty, computed, keep);
         let facts = Unnamed {
             hidden,
             guards,
             written: cx.guard_written.clone(),
             known: shown_facts(&known, &context),
+            superseded,
         };
         goals.probe.pending = Some(ProbePending {
             span,
@@ -2331,6 +2358,7 @@ impl Elaborator {
                     proof: s.proof,
                     locals,
                     facts: fact_lines(&s.facts.known, &guards),
+                    notes: superseded_note(s.facts.superseded).into_iter().collect(),
                     adds,
                     rule: s.note.rule.as_ref().map(show),
                     target: s.note.target.clone(),
@@ -2376,6 +2404,7 @@ impl Elaborator {
                     found,
                     locals,
                     facts: fact_lines(&p.facts.known, &guards),
+                    notes: superseded_note(p.facts.superseded).into_iter().collect(),
                     declaration: None,
                     step: None,
                     steps: Vec::new(),
@@ -2549,15 +2578,8 @@ impl Elaborator {
                  write `Void`",
             );
         }
-        if p.superseded > 0 {
-            let (n, are, them) = match p.superseded {
-                1 => ("1 earlier hypothesis".to_string(), "isn't", "it"),
-                n => (format!("{n} earlier hypotheses"), "aren't", "them"),
-            };
-            diagnostic = diagnostic.with_note(format!(
-                "{n} hidden by a later one of the same name (as a `match` or `rewrite … \
-                 at` binds) {are} listed, as nothing shown mentions {them}"
-            ));
+        if let Some(note) = superseded_note(p.superseded) {
+            diagnostic = diagnostic.with_note(note);
         }
         if lines
             .iter()

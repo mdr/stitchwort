@@ -16,7 +16,7 @@ expression: output
     │         `Span.read high low = None` is false at those values:
     │           left:  Some { low = 0, high = 1, ok = … }
     │           right: None
-    │           first difference at the top: Some { low = 0, high = 1, ok = … } vs None (different constructors: Some and None)
+    │           first difference: Some { low = 0, high = 1, ok = … } vs None (different constructors: Some and None)
     │ 
     │ Note 2: goal: `Span.read high low = None`
     │ 

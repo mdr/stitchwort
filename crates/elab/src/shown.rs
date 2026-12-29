@@ -472,30 +472,23 @@ impl Found {
     }
 
     fn render(self) -> Option<String> {
-        let at = if self.path.is_empty() {
-            "the top".to_string()
-        } else {
-            self.path.clone()
+        // Where the two sides differ as a whole, there is no place to name.
+        let mut at = match self.path.is_empty() {
+            true => String::new(),
+            false => format!(" at {}", self.path),
         };
-        let at = match self.place {
-            Some((line, column)) => format!("{at} (line {line}, column {column})"),
-            None => at,
-        };
+        if let Some((line, column)) = self.place {
+            at.push_str(&format!(" (line {line}, column {column})"));
+        }
         let mut out = if let Some(whole) = self.whole {
-            // A sentence about the two sides needs no place when they are the
-            // whole values.
-            if self.path.is_empty() {
-                format!("first difference: {whole}")
-            } else {
-                format!("first difference at {at}: {whole}")
-            }
+            format!("first difference{at}: {whole}")
         } else {
             // A bare number, character or the like at the top: the sides
             // above say it all.
             if self.path.is_empty() && self.note.is_none() {
                 return None;
             }
-            let mut out = format!("first difference at {at}: {} vs {}", self.left, self.right);
+            let mut out = format!("first difference{at}: {} vs {}", self.left, self.right);
             if let Some(note) = self.note {
                 out.push_str(&format!(" ({note})"));
             }

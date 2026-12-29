@@ -133,6 +133,14 @@ test('goals panel: the facts without a name stand between the names and the goal
   assert.match(cfg.goalHtml({ owner: '`f`', goal: 'a', context: locals, facts }), rows);
 });
 
+test('goals panel: what is left out of the names is said under the goal (SW-8406)', () => {
+  const notes = ['1 earlier hypothesis isn\'t listed'];
+  const step = { form: 'arm', kind: 'proof', after: 'a' };
+  for (const answer of [{ type: 'a', checked: true, kind: 'proof', locals: [], notes }, { type: 'a', checked: true, kind: 'proof', locals: [], notes, step }]) {
+    assert.match(cfg.contextHtml(answer), /a<\/div><div class="computed">1 earlier hypothesis isn(&#39;|')t listed<\/div>$/);
+  }
+});
+
 test('goals panel: a goal as written has a dimmed computes-to line under it, left out past 240 characters (D3954)', () => {
   const html = cfg.goalHtml({ owner: '`f`', goal: 'beats Rock Rock = False', goalComputed: 'False = False', context: [] });
   assert.match(html, /⊢ beats Rock Rock = False<\/div><div class="computed">computes to False = False<\/div>/);

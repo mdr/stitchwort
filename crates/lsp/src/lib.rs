@@ -6888,6 +6888,7 @@ fn context_at(
                 "hasType": c.found,
                 "locals": c.locals,
                 "facts": c.facts,
+                "notes": c.notes,
                 "declaration": c.declaration,
                 "step": step,
             })
