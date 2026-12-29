@@ -7685,17 +7685,48 @@ fn run_condition(
         return Ok(None);
     }
     if binder.is_some() {
-        return Err(cx
+        let refused = cx
             .error(
                 "E-ABILITY",
                 "`if h: P` needs a proposition, which can't perform operations",
                 "here",
             )
-            .with_kind(Kind::Ability));
+            .with_kind(Kind::Ability);
+        return Err(wrong_in_condition(cx, cond)?.unwrap_or(refused));
     }
     let bool_ty = Value::Data(data(cx, Builtin::Bool)?, Vec::new().into());
     let c = comp_check(cx, cond, row, &bool_ty)?;
     Ok(Some((c, bool_ty)))
+}
+
+/// The mistake in `cond`, the condition of an `if h: P` that was taken to
+/// perform something only because it can't be elaborated, as a condition
+/// that performs nothing is checked. Of the kind that the refusal is of, so
+/// that what is tried next doesn't hang on it. Looked for only where the error
+/// may be told, and on steps of its own.
+#[cold]
+#[inline(never)]
+fn wrong_in_condition(cx: &mut Ctx, cond: &Expr) -> Result<Option<Diagnostic>> {
+    if cx.e.only_tested() {
+        return Ok(None);
+    }
+    let found = crate::undo::for_a_hint(cx, |cx| {
+        let before = crate::undo::Snapshot::take(cx);
+        let outer = std::mem::replace(&mut cx.named_condition, true);
+        let read = crate::logic::condition(cx, cond, "if");
+        cx.named_condition = outer;
+        Ok(match read {
+            Ok(_) => {
+                before.restore(cx);
+                None
+            }
+            Err(e) => Some(before.restore_with(cx, e)),
+        })
+    })?;
+    Ok(found
+        .flatten()
+        .filter(|e| e.kind != Kind::Ability && !crate::undo::stops_arms(e))
+        .map(|e| e.with_kind(Kind::Ability)))
 }
 
 /// Whether `pattern` matches a value of any type, taking nothing apart.
