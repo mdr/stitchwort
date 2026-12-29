@@ -31,6 +31,27 @@ class RunTest(unittest.TestCase):
                 capture_output=True, text=True,
             )
 
+    def test_the_build_folder_says_whose_a_binary_is(self):
+        with tempfile.TemporaryDirectory() as folder:
+            binary = Path(folder) / "deps" / "library-0123456789abcdef"
+            binary.parent.mkdir()
+            binary.write_text(BINARY)
+            os.chmod(binary, 0o755)
+
+            def run():
+                return subprocess.run(
+                    [sys.executable, str(TOOL), "--binary", str(binary), "library", "a::one"],
+                    capture_output=True, text=True,
+                )
+
+            ran = run()
+            self.assertEqual(ran.returncode, 2)
+            self.assertIn("--package", ran.stderr)
+            owner = Path(folder) / ".fingerprint" / "stitchwort-driver-0123456789abcdef"
+            owner.mkdir(parents=True)
+            (owner / "test-integration-test-library").write_text("")
+            self.assertIn("asked: a::one --exact", run().stdout)
+
     def test_the_tests_own_verdict(self):
         ran = self.run_tool("a::one")
         self.assertEqual(ran.returncode, 0)

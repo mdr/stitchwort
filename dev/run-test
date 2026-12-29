@@ -14,7 +14,8 @@ crate's folder, two at a time (STITCHWORT_TEST_THREADS), at low priority, with
 
 It refuses a binary with a source newer than it. A TEST that matches no test
 is told, before the others run and again after them, and the run then fails.
---binary names one built in another checkout, whose tests it runs on
+--binary names one built in another checkout (with --package if it was moved out
+of its build folder, which says whose it is), whose tests it runs on
 this checkout's examples, snapshots and library: only hash_stability's
 `examples` and `projects` read all of these where they are told to, and
 whether its sources are the same as here is for you to know.
@@ -49,6 +50,15 @@ def split_known(tests, names):
     return known, [test for test in tests if test not in known]
 
 
+def owner_of(binary, digest):
+    """The package whose test binary `binary` is, with `digest` at the end of its
+    name, by the build folder it is in; `None` if that doesn't say."""
+    for folder in (binary.parent.parent / ".fingerprint").glob(f"*-{digest}"):
+        if any(folder.glob("test-*")):
+            return folder.name.removesuffix(f"-{digest}")
+    return None
+
+
 def candidates(name, package):
     """The builds of the test binary `name`, newest first, each with its
     package."""
@@ -57,12 +67,9 @@ def candidates(name, package):
     for path in (release / "deps").glob(f"{name}-*"):
         if not re.fullmatch(r"[0-9a-f]{16}", path.name.removeprefix(f"{name}-")):
             continue
-        digest = path.name[-16:]
-        for folder in (release / ".fingerprint").glob(f"*-{digest}"):
-            owner = folder.name.removesuffix(f"-{digest}")
-            is_test = any(folder.glob("test-*"))
-            if is_test and package in (None, owner):
-                found.append((path, owner))
+        owner = owner_of(path, path.name[-16:])
+        if owner and package in (None, owner):
+            found.append((path, owner))
     return sorted(found, key=lambda f: f[0].stat().st_mtime, reverse=True)
 
 
@@ -76,11 +83,13 @@ def main():
     args = parser.parse_args()
 
     if args.binary:
-        if not args.package:
-            refuse("--binary needs --package, whose folder the tests run in")
-        binary, package = args.binary.resolve(), args.package
+        binary = args.binary.resolve()
         if not binary.is_file():
             refuse(f"no file {binary}")
+        package = args.package or owner_of(binary, binary.name[-16:])
+        if not package:
+            refuse(f"{binary} isn't in its build folder, which would say whose it is:"
+                   " name the crate whose folder the tests run in with --package")
     else:
         found = candidates(args.bin, args.package)
         owners = sorted({owner for _, owner in found})
