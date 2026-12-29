@@ -1002,6 +1002,7 @@ def Net.expecting (script: List (List Net.Exchange)) (prog: () → {Net | e} a):
 --| Sends back whatever arrives from `socket`, for at most `turns` receives,
 --| until the caller hangs up, is quiet for five seconds or is gone; then
 --| closes the socket.
+@[allow "arbitrary-fuel"] -- how many receives a test lets it answer; it closes the socket after the last
 def Net.echo (socket: Socket): (turns: Nat) → {Net} ()
   | 0 => Net.close socket
   | Succ turns =>
@@ -1012,6 +1013,7 @@ def Net.echo (socket: Socket): (turns: Nat) → {Net} ()
 
 --| Echoes to one caller at a time, for at most `callers` of them, until
 --| `accept` says to stop; then stops listening.
+@[allow "arbitrary-fuel"] -- how many callers a test lets it serve; it stops listening after the last
 def Net.serveEcho (listener: Listener): (callers: Nat) → {Net} ()
   | 0 => Net.stopListening listener
   | Succ callers =>

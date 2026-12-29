@@ -28,6 +28,7 @@ def Bytes.littleEndianDigits: (width: Nat) → (n: Nat) → List Byte
   | Succ fewer, n => [Byte.wrap n, ..Bytes.littleEndianDigits fewer (n / 256)]
 
 --| The number whose base-256 digits these are, least significant first.
+@[allow "fold"] -- the proofs go down the list with it
 def Bytes.littleEndianValue: (digits: List Byte) → Nat
   | [] => 0
   | [low, ..higher] => Bytes.littleEndianValue higher * 256 + low.value

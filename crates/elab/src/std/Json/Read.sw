@@ -243,6 +243,7 @@ def Json.Reader.items (fuel depth: Nat) (read: List Json) (chars: List Char):
 --| holds the entries so far, last first, and `seen` their keys: a key used
 --| twice is refused (RFC 8259 §4: names should be unique, and what a reader
 --| does with two is unpredictable).
+@[allow "insert-new"] -- the proofs go by `contains` and `insert`
 def Json.Reader.members (fuel depth: Nat) (seen: Set Text) (read: List (Text, Json)) (chars: List Char):
     Result (Json, List Char) Json.Reader.Stop :=
   match fuel with
