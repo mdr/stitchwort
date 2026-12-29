@@ -5,10 +5,11 @@
 
 use std::collections::BTreeMap;
 
+use stitchwort_driver::at;
 use stitchwort_driver::comprehension_hover::expansions;
 use stitchwort_driver::declhash::DeclHash;
 use stitchwort_driver::driver::{Session, with_stack};
-use stitchwort_driver::live::{LiveProject, Progress};
+use stitchwort_driver::live::{LiveProject, Place, Progress};
 use stitchwort_syntax::Severity;
 
 const STACK: usize = 16 * 1024 * 1024;
@@ -85,6 +86,53 @@ fn the_accepted_examples_expand_to_the_same_terms() {
                 .collect::<Vec<_>>()
                 .join("\n");
             same_hashes(&text);
+        }
+    })
+}
+
+/// A source that isn't a list is shown read through its `toList`, a name or
+/// any other expression (SW-5654).
+#[test]
+fn a_container_is_read_through_its_to_list() {
+    const TEXT: &str = "namespace Demo
+
+import Std (List, Map, Nat, NonEmptyList, Text)
+
+type Rota = { names: NonEmptyList Nat }
+
+def a (xs: NonEmptyList Nat) (ys: List Nat): List Nat := [for x in xs, y in ys => x + y]
+
+def b (rota: Rota) (ages: Map Text Nat): List Nat := [for x in rota.names, (_, n) in ages => x + n]
+
+def c (xs: NonEmptyList Nat): List Nat := [for n in xs.reverse => n]
+";
+    with_stack(STACK, || {
+        let mut session = Session::editor_for_stack(STACK);
+        session.use_test_std_cache();
+        let files = BTreeMap::from([("src/Demo.sw".to_string(), TEXT.to_string())]);
+        let mut live = LiveProject::new(session, "hover", Some(CONFIG.to_string()), files);
+        while let Progress::Checked { .. } = live.step().expect("not cancelled") {}
+        let answers = live.answers();
+        let place = Place::Program("src/Demo.sw".to_string());
+        let file = &answers[&place];
+        assert!(file.diagnostics.is_empty(), "{:?}", file.diagnostics);
+        let shown: Vec<String> = (TEXT.match_indices("[for"))
+            .map(|(offset, _)| {
+                let (line, column) = at::position_at(TEXT, offset + 2);
+                at::hover_at(file, &place, Some(TEXT), line, column, None)
+                    .expect("a hover")
+                    .markdown
+            })
+            .collect();
+        for (hover, calls) in shown.iter().zip([
+            ["Std.List.flatMap (xs.toList) (x", "Std.List.map (ys) (y"],
+            [
+                "Std.List.flatMap ((rota.names).toList) (x",
+                "Std.List.map (ages.toList) (",
+            ],
+            ["Std.List.map ((xs.reverse).toList) (n", ""],
+        ]) {
+            assert!(calls.iter().all(|call| hover.contains(call)), "{hover}");
         }
     })
 }
