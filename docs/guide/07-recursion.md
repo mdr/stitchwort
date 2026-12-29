@@ -128,7 +128,7 @@ def countDown (n step: Nat): Nat
 1 error: in `countDown`
 ```
 
-The message shows the fact as you wrote it. The note gives the usual fix: test the fact with an `if`. In a definition with `decreasing`, an `if` puts its condition in scope for the recursive calls under it, true in the `then` branch and false in the `else`, and the call finds it there. The test needs no name; `if h: … then … else …` still works when a proof needs `h` itself. Euclid's algorithm needs this, since `arithmetic` doesn't know how large `a % b` is for a variable `b`: `a % b < b` holds whenever `b != 0`, and the test puts it in scope:
+The message shows the fact as you wrote it. The note gives the usual fix: test the fact with an `if`. In a definition with `decreasing`, an `if` puts its condition in scope for the recursive calls under it, true in the `then` branch and false in the `else`, and the call finds it there. The test needs no name; `if h: … then … else …` still works when a proof needs `h` itself. Euclid's algorithm needs this: `a % b < b` holds only when `b` isn't 0, and for a variable `b` a recursive call doesn't look for that by itself. The test puts the fact in scope:
 
 <!-- snippet: recursion.sw#gcd -->
 ```stitchwort
@@ -140,7 +140,7 @@ def gcd (a b: Nat): Nat
 test "gcd" := gcd 84 36 == 12
 ```
 
-Here the `else` runs only when `b` is 0 (`a % 0` is `a`, [chapter 2](02-values-and-definitions.md#dividing-by-zero)), where `gcd a 0` is `a` anyway; the test is there to give the compiler the fact. Proofs about `gcd` see the `if` as written, without the fact it gave the call.
+Here the `else` runs only when `b` is 0 (`a % 0` is `a`, [chapter 2](02-values-and-definitions.md#dividing-by-zero)), where `gcd a 0` is `a` anyway; the test is there to give the compiler the fact. Testing `b != 0` instead works if the call asks for the proof, `gcd b (a % b) [decreasing := arithmetic]`. Proofs about `gcd` see the `if` as written, without the fact it gave the call.
 
 The fact comes from a check that fails as well. An `if` line whose branch fails ([chapter 8](08-abilities.md#failing-fail-and-abort)) leaves the function when its condition holds, so the lines below it know the condition is false, just as an `else` branch would; here that is `rounds ≠ 0`, so `rounds - 1 < rounds`:
 
