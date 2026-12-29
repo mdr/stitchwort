@@ -32,10 +32,12 @@ def performingLet (box: Box): {Fail} Nat :=
 
 test "performing" := Fail.orElse 0 (() => performing { note = 10 } + performingLet { note = 10 }) == 47
 
--- A pipe into a lambda that uses a dot on what it is given.
-def piped (box: Box): Nat := box |> (b => b.note)
+-- A pipe into a lambda whose method performs, as `boxes.map (b => b.opened)`.
+def Box.opened (box: Box): {Fail} Nat := if box.note == 0 then Fail.fail "empty" else box.note
+
+def piped (box: Box): {Fail} Nat := box |> (b => b.opened)
 def pipedLet (box: Box): {Fail} Nat :=
-  let n := box |> (b => b.note)
+  let n := box |> (b => b.opened)
   n + 1
 
-theorem pipedRuns: piped { note = 10 } = 10 := byComputing
+test "piped" := Fail.orElse 0 (() => piped { note = 10 } + pipedLet { note = 10 }) == 21
