@@ -523,7 +523,7 @@ def Net.Faults.allowed (faults: Net.Faults) (askedAt: Option Duration) (now limi
   match faults.stopWithin with
     | None => limit
     | Some within =>
-      let ends := [faults.stopAt, askedAt].filterMap (asked => asked.map (at => at.toMicros + within.toMicros))
+      let ends := [faults.stopAt, askedAt].filterMap (.map (.toMicros + within.toMicros))
       Duration.ofMicros (ends.foldLeft limit.toMicros (left end => Nat.min left (end - now.toMicros)))
 
 --| Where [`Net.scripted`] is in its script: the port of each listener, in

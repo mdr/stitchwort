@@ -550,7 +550,7 @@ def Sql.Verify.behind (written recorded: List Sql.Schema.Migration): List Text :
 --| built with: what a newer copy's deployment runs. One with a number
 --| between the program's own is not such a one.
 def Sql.Verify.later (written recorded: List Sql.Schema.Migration): List Sql.Schema.Migration :=
-  recorded.filter (other => written.all (one => one.number < other.number))
+  recorded.filter (other => written.all (.number < other.number))
 
 --| In SQL, whether the type `t` is a domain with a check, its own or
 --| that of a domain it is made from, and so on down.
@@ -696,8 +696,7 @@ def Sql.Verify.Seen.reached (seen: Sql.Verify.Seen) (schema: Sql.Schema): Sql.Ve
       ]
       | [Some name, Some "domain", Some column, Some domain, Some filled, .._] =>
         if lacks name column then
-          let null :=
-            (seen.nullTaken.find (.take 2 == [Some name, Some column])).map (row => row.drop 2 == [Some "true"])
+          let null := (seen.nullTaken.find (.take 2 == [Some name, Some column])).map (.drop 2 == [Some "true"])
           Sql.Verify.ofDomain "${name}.${column}" domain (filled == "default") null
         else []
       | [Some name, Some "open", Some split, .._] => [

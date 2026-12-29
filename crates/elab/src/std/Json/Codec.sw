@@ -495,7 +495,7 @@ def Json.toObject (scope: Described.Scope) (shape: Described.Shape) (entries: Li
               else
                 (Json.toFound (scope.inside shape) alt.fields entries).flatMap (found => Json.inOrder found alt.fields)
                   |> .map (Described.fieldsData index)
-        | Some other => (Json.mismatch "text" other).mapError (error => error.under (AtKey tag))
+        | Some other => (Json.mismatch "text" other).mapError (.under (AtKey tag))
     | _ => Err (Mismatch [] (Described.Reason.own "a reference to a shape that is no record or union"))
 
 @[noReceiver]
@@ -523,7 +523,7 @@ def Json.toFound (scope: Described.Scope) (fields: List Described.Field):
     (entries: List (Text, Json)) → Result (List (Text, Described.Data)) Json.Error
   | [] => Ok []
   | [(key, json), ..rest] =>
-    match fields.find (field => field.name == key) with
+    match fields.find (.name == key) with
       | None => Json.toFound scope fields rest
       | Some field =>
         let value :=

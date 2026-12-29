@@ -29,7 +29,7 @@ def Sql.Field.settling (field: Sql.Field row): Sql.Order row := {
 }
 
 --| A row's place in several orders, the first of them first.
-def Sql.Order.places (orders: List (Sql.Order row)) (r: row): List (Int, List Int) := orders.map (order => order.rank r)
+def Sql.Order.places (orders: List (Sql.Order row)) (r: row): List (Int, List Int) := orders.map (.rank r)
 
 --| Whether `first` may come before `second` in the orders: at its place or
 --| before it.
@@ -46,7 +46,7 @@ type Sql.Order.Before (row: Type) (orders: List (Sql.Order row)) (first second: 
 --| Of the rows with each value of a key, the one with the least place.
 def Sql.Members.firsts [auto eq: DecEq k] (get: row → k) (place: row → List (Int, List Int)) (rows: List row):
     List row :=
-  (Sql.Members.of get rows).filterMap (group => group.members.minBy place)
+  (Sql.Members.of get rows).filterMap (.members.minBy place)
 
 --| The orders and then every column of the query, which settles the rows
 --| they leave level.

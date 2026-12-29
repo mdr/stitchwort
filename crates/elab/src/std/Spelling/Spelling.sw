@@ -43,7 +43,7 @@ def Spelling.shared (text: Text): Text :=
 --| than one value has.
 def Spelling.faults (word: a → Text) [auto finite: Finite a] [auto same: DecEq a]: List Text :=
   let values: List a := Finite.all
-  values.filter (x => !(values.find (y => word y == word x) == Some x)) |> .map (x => Spelling.shared (word x))
+  values.filter (x => !(values.find (y => word y == word x) == Some x)) |> .map (Spelling.shared ∘ word)
 
 --| A `word` with no [`Spelling.faults`] gives each value back from its word.
 theorem Spelling.backOfApart ∀ [word: a → Text] [auto finite: Finite a] [auto same: DecEq a]
@@ -55,8 +55,7 @@ theorem Spelling.backOfApart ∀ [word: a → Text] [auto finite: Finite a] [aut
       let values: List a := Finite.all
       let kept: x ∈ values.filter (x => !(values.find (y => word y == word x) == Some x)) :=
         List.memFilterIntro values _ (Finite.complete x) (rewrite found)
-      let listed: Spelling.shared (word x) ∈ Spelling.faults word :=
-        List.memMap _ x kept (x => Spelling.shared (word x))
+      let listed: Spelling.shared (word x) ∈ Spelling.faults word := List.memMap _ x kept (Spelling.shared ∘ word)
       (rewrite apart at listed then listed).impossible
 
 --| The spelling in which each value is written as `word` of it, for a type

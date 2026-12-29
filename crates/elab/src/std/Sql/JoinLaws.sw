@@ -184,13 +184,12 @@ theorem Sql.Members.addLength ∀ [auto eq: DecEq k] (get: row → k) (new: row)
     | [first, ..rest] =>
       match same: get new == first.key with
         | True =>
-          rewrite List.sumByCons rest { key = first.key, members = [new, ..first.members] } (group =>
-                group.members.length),
-              List.sumByCons rest first (group => group.members.length) then
+          rewrite List.sumByCons rest { key = first.key, members = [new, ..first.members] } (.members.length),
+              List.sumByCons rest first (.members.length) then
             arithmetic
         | False =>
-          rewrite List.sumByCons (Sql.Members.add get new rest) first (group => group.members.length),
-              List.sumByCons rest first (group => group.members.length),
+          rewrite List.sumByCons (Sql.Members.add get new rest) first (.members.length),
+              List.sumByCons rest first (.members.length),
               Sql.Members.addLength get new rest then
             arithmetic
 
