@@ -782,7 +782,12 @@ impl HelperWalk<'_> {
                     };
                     match self.without_unstated(ih)? {
                         Some(ih) => self.out.push(ih),
-                        None => return why("which splits an indexed family"),
+                        None => {
+                            return why(
+                                "which splits an indexed family, and the call uses something \
+                                 that it binds",
+                            );
+                        }
                     }
                 }
                 Ok(())
