@@ -76,7 +76,9 @@
 //! without that way there would be no second check, and the definition would
 //! have failed. These do: `arithmetic` bounds `x / y * y` by `x`
 //! (`omega/remainder.rs`, SW-8015), says what `x.toNat` is (SW-8172) and uses
-//! up to twice as many arms above a last one (SW-7885); an `[auto]` argument
+//! up to twice as many arms above a last one (SW-7885); `arithmetic` as `auto`,
+//! `cases` and a premise of `rewrite` ask it takes more one-sided case splits
+//! than its depth (`omega/mod.rs`, `chains_further`, SW-8016); an `[auto]` argument
 //! proves `p ∨ q` from one side (`auto.rs`, `either_further`, SW-7890); a
 //! guarded arm and those below it know a `Bool` condition (`check/checking.rs`,
 //! `guard_with_fact`, SW-7816); a split of `cases` carries the whole record
