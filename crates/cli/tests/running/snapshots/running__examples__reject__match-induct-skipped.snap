@@ -3,13 +3,13 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-NO-INDUCT] Error: `match induct` needs `pick.induct`, and `pick` has none
-    ╭─[ reject/match-induct-skipped.sw:13:17 ]
+    ╭─[ reject/match-induct-skipped.sw:12:79 ]
     │
- 13 │   match induct (pick d xs) with
-    │                 ────┬────  
-    │                     ╰────── this call
+ 12 │ theorem pickLe ∀ (xs: List (Option (Option a))): pick xs ≥ 0 := match induct (pick xs) with
+    │                                                                               ───┬───  
+    │                                                                                  ╰───── this call
     │ 
-    │ Note 1: why: `pick.eq2.alt2` takes a hypothesis `notListed` for earlier character arms, which stage 2a's proof doesn't establish
+    │ Note 1: why: two patterns differ inside a field whose type is a type parameter's, at a type with variables, which stage 2a's proof doesn't establish
     │ 
     │ Note 2: `f.induct` is generated for a recursive definition where it can be stated and proved (docs/proposals/function-equations.md §5); recurse in the proof instead, as the definition does, with its equations for the steps
 ────╯

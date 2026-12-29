@@ -2126,10 +2126,7 @@ ignores the motive's last argument.
   that call each other aren't followed
   (`examples/reject/match-induct-nontail-cycle.sw`).
 - **Not generated** (`E-NO-EQUATION` with the reason, and in `doc`'s list): a
-  definition with a case whose equation isn't generated (above), or with an
-  overlap hypothesis that a character `match` refines (one that a number
-  `match` refines is proved, `0, [_]` before `n, [x, ..rest]`:
-  `examples/accept/function-induct-number-overlap.sw`); one that
+  definition with a case whose equation isn't generated (above); one that
   calls itself with an argument that depends on a binder (a function given to
   `List.map`), or, inside a `match` on an indexed family that isn't in tail
   position, on a part that the `match` binds
@@ -2147,7 +2144,11 @@ ignores the motive's last argument.
   `1`, then `_` with `x % 3 ≠ 0 → x % 3 ≠ 1`), nested patterns on types with
   several constructors (`Next after None` and `Next after (Some value)`), and
   an alternative after one it overlaps (`Some n` after `Some 0`, with `n ≠ 0`)
-  (`examples/accept/function-induct-split.sw`). A definition that doesn't call itself has none
+  (`examples/accept/function-induct-split.sw`), and numbers and characters in
+  an overlap: `0, [_]` before `n, [x, ..rest]`
+  (`examples/accept/function-induct-number-overlap.sw`), `[' ', ..r]` before
+  `[c, ..r]`, whose case takes `notListed: c ∉ [' ']`
+  (`examples/accept/function-induct-character-overlap.sw`). A definition that doesn't call itself has none
   (`E-UNKNOWN-NAME`, with a note). `theorem f.induct` beside `def f` is
   `E-DUPLICATE`.
 - **Where.** Made with the equations (a program's eagerly, std's on demand);
