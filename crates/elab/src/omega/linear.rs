@@ -23,11 +23,15 @@ pub(super) fn read_context<'l>(cx: &mut Ctx, lib: &'l Lib, extra: &[Extra]) -> R
         let name = cx
             .name_of_level(level)
             .map_or_else(|| cx.names[level].to_string(), str::to_string);
-        // The fact of an `if` whose test was given no name has none to show.
-        let name = if name == crate::check::TEST_FACT {
-            "the `if`'s test".to_string()
-        } else {
-            name
+        // The fact of an `if` whose test was given no name, or of a guard
+        // (`| n if n < 5`), has none to show.
+        // Nor has what the left of an `&&` says on its right.
+        let test = (cx.guard_written.iter()).any(|(guarded, _)| *guarded == level);
+        let name = match name.as_str() {
+            crate::check::TEST_FACT => "the `if`'s test".to_string(),
+            "_" if test => "the `if`'s test".to_string(),
+            "_" if cx.guard_facts.contains(&level) => "known here".to_string(),
+            _ => name,
         };
         let proof = Term::Var(cx.level() - 1 - level);
         let ty = cx.types[level].clone();
