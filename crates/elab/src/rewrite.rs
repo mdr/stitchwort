@@ -392,7 +392,14 @@ fn rewrite_at(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<(Te
     // As in a goal `rewrite`: rules a guard's refinement left nothing to
     // find, skipped if the proof checks without them.
     let mut pointless: Vec<(usize, Diagnostic)> = Vec::new();
-    for (index, rule) in rules.iter().enumerate() {
+    let mut order: Vec<usize> = (0..rules.len()).collect();
+    let mut at_rule = 0;
+    while let Some(&index) = order.get(at_rule) {
+        if put_off(cx, rules, &mut order, at_rule, place, &ty, &mut remaining)? {
+            continue;
+        }
+        at_rule += 1;
+        let rule = &rules[index];
         let before = cx.e.records_steps(rule.span).then(|| ty.clone());
         match rewrite_once(
             cx,
@@ -651,12 +658,19 @@ fn chained_rules(expr: &Expr) -> Vec<Span> {
 /// by its first `rewrite`. If this fails too, `usual`'s error stands, unless
 /// this found the rule that `usual` didn't: then that error would blame a rule
 /// that is right.
+///
+/// Where the goal shows the left side of a rule before it nowhere, only inside
+/// calls, that rule still opens all of them, and the one that found nothing is
+/// not found this time either. Then `again` is run a last time with such rules
+/// put off until after it ([`put_off`]), as `rewrite q, p` would make them; that
+/// was added later, so only where the definition fails without
+/// ([`crate::further::Checks::allowed_alone`], SW-8955).
 fn shown_only_retried<T>(
     cx: &mut Ctx,
     expr: &Expr,
     goal: Option<&Value>,
     usual: impl FnOnce(&mut Ctx) -> Result<T>,
-    again: impl FnOnce(&mut Ctx) -> Result<T>,
+    again: impl Fn(&mut Ctx) -> Result<T>,
 ) -> Result<T> {
     let rules = chained_rules(expr);
     let heard = |cx: &Ctx| {
@@ -694,23 +708,7 @@ fn shown_only_retried<T>(
     cx.written_goal = written;
     let before = Snapshot::take(cx);
     let fired = crate::retries::fire(crate::retries::Site::RewriteShown, None, &error);
-    {
-        let mut places = cx.e.decl.rewrite_places.borrow_mut();
-        places.chained.extend(&rules);
-        places.shown_only.extend(&rules[..missed]);
-    }
-    let g = cx.g();
-    let second = g.machine.budget.tentative(|| {
-        g.machine.budget.tighten(SHOWN_ONLY_STEPS);
-        again(cx)
-    });
-    let found = {
-        let mut places = cx.e.decl.rewrite_places.borrow_mut();
-        let found = places.made.contains(&rules[missed]);
-        places.take_opened(&rules);
-        places.shown_only.retain(|rule| !rules.contains(rule));
-        found
-    };
+    let (second, mut found) = shown_only(cx, &rules, missed, false, SHOWN_ONLY_STEPS, &again);
     let second = match second {
         Ok(Some(done)) => {
             fired.outcome(&Ok(()));
@@ -723,6 +721,32 @@ fn shown_only_retried<T>(
     fired.outcome::<()>(&Err(second.as_ref().unwrap_or(&error).clone()));
     crate::undo::recovered(cx);
     let mut undone = before.restore_saying(cx);
+    let mut second = second;
+    let same_rewrite = matches!(expr, Expr::Rewrite { rules, .. } if missed < rules.len());
+    if !found && same_rewrite && !second.as_ref().is_some_and(fatal) {
+        let (at, total) = (expr.span(), crate::known_arms::steps(cx.e));
+        if let Some(steps) = (cx.e.decl.further).allowed_alone(at, total, SHOWN_ONLY_STEPS) {
+            let before = Snapshot::take(cx);
+            let (third, third_found) = shown_only(cx, &rules, missed, true, steps, &again);
+            let took = crate::known_arms::steps(cx.e).saturating_sub(total);
+            (cx.e.decl.further).tried(at, third_found, took);
+            match third {
+                Ok(Some(done)) => return Ok(done),
+                Err(e) if fatal(&e) && !crate::undo::recoverable(cx, &e) => return Err(e),
+                Ok(None) => {
+                    cx.e.decl.further.ran_out();
+                    before.restore(cx);
+                }
+                Err(e) => {
+                    crate::undo::recovered(cx);
+                    undone = before.restore_saying(cx);
+                    if third_found {
+                        (second, found) = (Some(e), true);
+                    }
+                }
+            }
+        }
+    }
     Err(match second {
         // The rule that found nothing is right, and the mistake is what this
         // try came to.
@@ -730,6 +754,80 @@ fn shown_only_retried<T>(
         Some(second) => said.again_after(cx, error, &undone.with(second)),
         None => said.again_with(cx, error),
     })
+}
+
+/// `again`, within `steps`, with the rules before the one at `missed`
+/// replacing only what the goal shows, and with `late` those that it doesn't
+/// show put off until after that one; and whether that one found something
+/// (with `late`, and those before it).
+fn shown_only<T>(
+    cx: &mut Ctx,
+    rules: &[Span],
+    missed: usize,
+    late: bool,
+    steps: u64,
+    again: impl Fn(&mut Ctx) -> Result<T>,
+) -> (Result<Option<T>>, bool) {
+    {
+        let mut places = cx.e.decl.rewrite_places.borrow_mut();
+        places.chained.extend(rules);
+        places.shown_only.extend(&rules[..missed]);
+        if late {
+            places.late.push(rules[missed]);
+        }
+    }
+    let g = cx.g();
+    let done = g.machine.budget.tentative(|| {
+        g.machine.budget.tighten(steps);
+        again(cx)
+    });
+    let mut places = cx.e.decl.rewrite_places.borrow_mut();
+    let made = |rule: &Span| places.made.contains(rule);
+    // One put off that finds nothing after the later one either isn't right.
+    let found = made(&rules[missed]) && (!late || rules[..missed].iter().all(made));
+    places.take_opened(rules);
+    places.shown_only.retain(|rule| !rules.contains(rule));
+    places.late.retain(|rule| !rules.contains(rule));
+    (done, found)
+}
+
+/// Whether the rule at `at` in `order`, the order in which `rules` are made,
+/// was moved behind a later one: it is to be put off, since that one found
+/// nothing after it ([`shown_only`]), and the goal doesn't show its left side.
+/// Those put off keep their order.
+fn put_off(
+    cx: &mut Ctx,
+    rules: &[RewriteRule],
+    order: &mut Vec<usize>,
+    at: usize,
+    place: Place,
+    goal: &Value,
+    remaining: &mut u64,
+) -> Result<bool> {
+    let index = order[at];
+    let behind = {
+        let places = cx.e.decl.rewrite_places.borrow();
+        if !places.shown_only.contains(&rules[index].span) {
+            return Ok(false);
+        }
+        (order.iter().skip(at + 1)).position(|&i| places.late.contains(&rules[i].span))
+    };
+    let Some(behind) = behind else {
+        return Ok(false);
+    };
+    let snapshot = Snapshot::take(cx);
+    let mut stats = Stats::default();
+    let shown = as_shown(cx, &rules[index], place, goal, remaining, &mut stats)?.is_some();
+    snapshot.restore(cx);
+    if shown {
+        return Ok(false);
+    }
+    let missed = order[at + 1 + behind];
+    order.remove(at);
+    let after = at + behind + 1;
+    let others = order[after..].iter().take_while(|&&i| i < missed).count();
+    order.insert(after + others, index);
+    Ok(true)
 }
 
 /// Notes that `rule` didn't leave every call of the goal as it was: it opened
@@ -832,6 +930,9 @@ pub(crate) struct Places {
     missed: Option<Span>,
     /// The rules being made again, that replace only what the goal shows.
     shown_only: Vec<Span>,
+    /// Of the rules after those, the ones that such a rule is put off until
+    /// after where the goal doesn't show it ([`put_off`]).
+    late: Vec<Span>,
     /// How many `rewrite`s inside one another are listening.
     depth: usize,
     /// How many second tries the outermost of them and those inside it have
@@ -862,6 +963,7 @@ impl Places {
             && self.made.is_empty()
             && self.missed.is_none()
             && self.shown_only.is_empty()
+            && self.late.is_empty()
             && self.depth == 0
             && self.tries == 0
             && !self.trying
@@ -1176,7 +1278,22 @@ fn rewrite_goal_inner(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Ter
     // The rules that found nothing because a guard's refinement already
     // replaced what they rewrite: skipped, if the proof checks without them.
     let mut pointless: Vec<(usize, Diagnostic)> = Vec::new();
-    for (index, rule) in rules.iter().enumerate() {
+    let mut order: Vec<usize> = (0..rules.len()).collect();
+    let mut at_rule = 0;
+    while let Some(&index) = order.get(at_rule) {
+        if put_off(
+            cx,
+            rules,
+            &mut order,
+            at_rule,
+            Place::Goal,
+            &goal,
+            &mut remaining,
+        )? {
+            continue;
+        }
+        at_rule += 1;
+        let rule = &rules[index];
         match rewrite_once(
             cx,
             rule,
@@ -1271,7 +1388,7 @@ fn rewrite_goal_inner(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Ter
         return Err(failed);
     }
     before.restore(cx);
-    let rule = rules.last().expect("a step's rule");
+    let rule = &rules[*order.last().expect("a step's rule")];
     let taken = steps.len();
     while steps.len() < taken + NESTED_IFS {
         let attempt = Snapshot::take(cx);
