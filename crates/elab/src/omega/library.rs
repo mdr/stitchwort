@@ -58,6 +58,9 @@ pub(super) struct Lib {
     /// Whether what is being proved is one side of the goal alone, for a
     /// failure's message.
     pub(super) alone: std::cell::Cell<Alone>,
+    /// Whether a quotient times its divisor comes with its bound, which is
+    /// what makes `x % y` more than a subtraction ([`bounding_quotients`]).
+    pub(super) quotients: std::cell::Cell<Quotients>,
     pub(super) ordering: DataId,
     pub(super) ordering_dec_eq: DefId,
     pub(super) less: (DataId, usize),
@@ -695,6 +698,7 @@ impl Lib {
             either: std::cell::Cell::new(Either::Unmet),
             goal_splits: std::cell::Cell::new(0),
             alone: std::cell::Cell::new(Alone::No),
+            quotients: std::cell::Cell::new(Quotients::Unmet),
             ordering: builtin_data(cx, Builtin::Ordering)?,
             ordering_dec_eq: def("Std.Ordering.decEq")?,
             less: builtin_ctor(cx, Builtin::OrderingLess)?,

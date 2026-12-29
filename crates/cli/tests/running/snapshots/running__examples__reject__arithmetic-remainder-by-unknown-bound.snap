@@ -1,0 +1,24 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `a % p ≤ p`
+   ╭─[ reject/arithmetic-remainder-by-unknown-bound.sw:7:52 ]
+   │
+ 7 │ theorem lessThanDivisor ∀ (a p: Nat): a % p ≤ p := arithmetic
+   │                                                    ─────┬────  
+   │                                                         ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+   │ 
+   │ Note 1: this statement is false; a counterexample:
+   │           a = 1
+   │           p = 0
+   │         `a % p ≤ p` is false
+   │ 
+   │ Note 2: facts: `a / p * p ≤ a` (what `a / p` is)
+   │ 
+   │ Note 3: atoms: `a % p`, `a`, `a / p * p`, `p`
+   │ 
+   │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): a % p = 1, a = 1, a / p * p = 0, p = 0
+   │ 
+   │ Note 5: unsupported structure: `a / p * p` is an atom (a product of two unknowns isn't linear)
+───╯

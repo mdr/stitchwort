@@ -256,6 +256,7 @@ pub(super) fn linear_once(
     // has its bound and, over `Fin.ofNatLt`, its value. Quoting these may
     // find more atoms and divisions.
     let (mut next_division, mut next_int_division, mut next_fin) = (0, 0, 0);
+    let mut next_product = 0;
     loop {
         let facts = if next_division < quoter.divisions.len() {
             let division = quoter.divisions[next_division].clone();
@@ -271,6 +272,14 @@ pub(super) fn linear_once(
             match &lib.fins {
                 Some(fins) => fin_facts(cx, lib, &value, fins)?,
                 None => Vec::new(),
+            }
+        } else if lib.quotients.get() == Quotients::Bounded && next_product < quoter.products.len()
+        {
+            let (_, x, y, int) = quoter.products[next_product].clone();
+            next_product += 1;
+            match int {
+                false => quotient_facts(cx, lib, &quoter, &x, &y)?,
+                true => Vec::new(),
             }
         } else {
             break;
@@ -482,6 +491,9 @@ pub(super) fn linear_once(
                 certs.push(cert);
             }
             Err(failure) => {
+                if lib.quotients.get() == Quotients::Unmet && remainder::met(cx, &quoter) {
+                    lib.quotients.set(Quotients::Met);
+                }
                 let what = if neg.is_some() {
                     "the facts and the goal's negation"
                 } else {
