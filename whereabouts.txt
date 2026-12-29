@@ -1,0 +1,143 @@
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:93	Hint: `arithmetic` already reads `ha`, `hb`, `h` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:95	Hint: `arithmetic` already reads `h` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:98	Hint: `arithmetic` already reads `ha` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:104	Hint: `arithmetic` already reads `h0`, `h` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:107	Hint: `arithmetic` already reads `h`, `e` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:109	Hint: `arithmetic` already reads `h0` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:112	Hint: `arithmetic` already reads `h`, `e` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:407	Hint: `arithmetic` already reads `y1` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:412	Hint: `arithmetic` already reads `y2` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:418	Hint: `arithmetic` already reads `yu`, `z1` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:424	Hint: `arithmetic` already reads `yd`, `z2` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:427	Hint: `arithmetic` already reads `bv`, `top` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:434	Hint: `arithmetic` already reads `yu`, `bv`, `top` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:515	Hint: `arithmetic` already reads `en`, `eu`, `eh`, `ep`, `bv`, `v1`, `zu`, `zd`, `s1`, `s2` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:515	Hint: `arithmetic` already reads `en`, `eu`, `eh`, `ep`, `bv`, `v1`, `zu`, `zd`, `s1`, `s2` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:519	Hint: `arithmetic` already reads `en`, `eu`, `eh`, `ep`, `bv`, `v1`, `zu`, `zd`, `s1`, `s2` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:519	Hint: `arithmetic` already reads `en`, `eu`, `eh`, `ep`, `bv`, `v1`, `zu`, `zd`, `s1`, `s2` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:522	Hint: `arithmetic` already reads `h`, `nz` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:533	Hint: `arithmetic` already reads `ku`, `bv`, `v1` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:533	Hint: `arithmetic` already reads `ku`, `bv`, `v1` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:724	Hint: `arithmetic` already reads `kAbs`, `bv`, `v1`, `kPos`, `tPos`, `cPos`, `qPos`, `et`, `ec`, `eq`, `t1`, `ed`, `ew`, `s2`, `q1` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:743	Hint: `arithmetic` already reads `kAbs`, `bv`, `v1`, `kPos`, `tPos`, `cPos`, `qPos`, `et`, `ec`, `eq`, `t2`, `ed`, `ew`, `s1`, `q2` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:762	Hint: `arithmetic` already reads `kAbs`, `bv`, `v1`, `kNeg`, `tNeg`, `cNeg`, `qNeg`, `et`, `ec`, `eq`, `t2`, `ed`, `ew`, `s2`, `q2` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:781	Hint: `arithmetic` already reads `kAbs`, `bv`, `v1`, `kNeg`, `tNeg`, `cNeg`, `qNeg`, `et`, `ec`, `eq`, `t1`, `ed`, `ew`, `s1`, `q1` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:790	Hint: `arithmetic` already reads `bv`, `up` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:790	Hint: `arithmetic` already reads `bv`, `down` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:799	Hint: `arithmetic` already reads `up` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:799	Hint: `arithmetic` already reads `down` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:802	Hint: `arithmetic` already reads `e`, `bv` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:810	Hint: `arithmetic` already reads `el`, `eh`, `a`, `b` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:904	Hint: `arithmetic` already reads `nz` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:1012	Hint: `arithmetic` already reads `kAbs`, `vb`, `kPos`, `tPos`, `et`, `t2`, `dLo`, `ew`, `s1` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:1025	Hint: `arithmetic` already reads `kAbs`, `vb`, `kNeg`, `tNeg`, `et`, `t2`, `dHi`, `ew`, `s2` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:1305	Hint: `arithmetic` already reads `h` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:1354	Hint: `arithmetic` already reads `up`, `top` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:1354	Hint: `arithmetic` already reads `down`, `top` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:1374	Hint: `arithmetic` already reads `en`, `eu`, `eh`, `ep`, `v1`, `t1`, `t2`, `z1`, `z2`, `s1`, `s2` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:1375	Hint: `arithmetic` already reads `en`, `eu`, `eh`, `ep`, `v1`, `t1`, `t2`, `z1`, `z2`, `s1`, `s2` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:1380	Hint: `arithmetic` already reads `en`, `eu`, `eh`, `ep`, `v1`, `t1`, `t2`, `z1`, `z2`, `s1`, `s2` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:1381	Hint: `arithmetic` already reads `en`, `eu`, `eh`, `ep`, `v1`, `t1`, `t2`, `z1`, `z2`, `s1`, `s2` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:1388	Hint: `arithmetic` already reads `bv`, `t1`, `v1` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:1594	Hint: `arithmetic` already reads `pp`, `el`, `eh`, `a`, `b` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:1639	Hint: `arithmetic` already reads `h` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:1668	Hint: `arithmetic` already reads `ab`, `bc` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:1728	Hint: `arithmetic` already reads `w2`, `gLo`, `gHi`, `nSize`, `err`, `b1`, `b2` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:1728	Hint: `arithmetic` already reads `w2`, `gLo`, `gHi`, `nSize`, `err`, `b1`, `b2` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:1732	Hint: `arithmetic` already reads `w2`, `gLo`, `gHi`, `nSize`, `err`, `b1`, `b2` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:1732	Hint: `arithmetic` already reads `w2`, `gLo`, `gHi`, `nSize`, `err`, `b1`, `b2` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:1741	Hint: `arithmetic` already reads `w2`, `gLo`, `gHi`, `nSize`, `top` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:1826	Hint: `arithmetic` already reads `ed`, `ee`, `h` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:1833	Hint: `arithmetic` already reads `ed`, `ee`, `h` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:1957	Hint: `arithmetic` already reads `ee`, `pw`, `dHi`, `near`, `fs` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2027	Hint: `arithmetic` already reads `h` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2030	Hint: `arithmetic` already reads `eu`, `h` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2037	Hint: `arithmetic` already reads `h1`, `h2`, `eu` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2045	Hint: `arithmetic` already reads `er`, `ew`, `ee`, `g` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2053	Hint: `arithmetic` already reads `pv`, `scaled`, `big` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2055	Hint: `arithmetic` already reads `h` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2167	Hint: `arithmetic` already reads `ee`, `pw`, `dn`, `core`, `s1`, `s2`, `mono` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2298	Hint: `arithmetic` already reads `ea`, `ef`, `low`, `high`, `er` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2298	Hint: `arithmetic` already reads `ea`, `ef`, `low`, `high`, `er` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2298	Hint: `arithmetic` already reads `n` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2301	Hint: `arithmetic` already reads `ea`, `ef`, `low`, `high`, `er` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2302	Hint: `arithmetic` already reads `ea`, `ef`, `low`, `high`, `er` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2302	Hint: `arithmetic` already reads `n`, `ea`, `ef`, `low`, `high`, `er` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2306	Hint: `arithmetic` already reads `e` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2318	Hint: `arithmetic` already reads `e2`, `pos` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2322	Hint: `arithmetic` already reads `e2` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2329	Hint: `arithmetic` already reads `e2` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2331	Hint: `arithmetic` already reads `h` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2343	Hint: `arithmetic` already reads `pp` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2397	Hint: `arithmetic` already reads `h` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2400	Hint: `arithmetic` already reads `h` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2405	Hint: `arithmetic` already reads `h` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2412	Hint: `arithmetic` already reads `e`, `h`, `m` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2424	Hint: `arithmetic` already reads `p2` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2426	Hint: `arithmetic` already reads `e1`, `e2`, `er` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2426	Hint: `arithmetic` already reads `s2`, `er` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2427	Hint: `arithmetic` already reads `er` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2430	Hint: `arithmetic` already reads `h` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2489	Hint: `arithmetic` already reads `pp`, `el`, `eh`, `a`, `b` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2513	Hint: `arithmetic` already reads `h` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2661	Hint: `arithmetic` already reads `a`, `b` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2681	Hint: `arithmetic` already reads `cb`, `up`, `down`, `b1`, `b2` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2681	Hint: `arithmetic` already reads `cb`, `up`, `down`, `b1`, `b2` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2687	Hint: `arithmetic` already reads `cb`, `up`, `down`, `b1`, `b2` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2687	Hint: `arithmetic` already reads `cb`, `up`, `down`, `b1`, `b2` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2688	Hint: `arithmetic` already reads `cb`, `up`, `down`, `z` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2688	Hint: `arithmetic` already reads `cb`, `up`, `down`, `z` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2757	Hint: `arithmetic` already reads `a`, `b`, `c`, `d`, `e`, `eD`, `ev`, `eU`, `e2` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2776	Hint: `arithmetic` already reads `a`, `b`, `c`, `d`, `e`, `eD`, `ev`, `eU`, `e2` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2876	Hint: `arithmetic` already reads `h`, `e2` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:2945	Hint: `arithmetic` already reads `h` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3027	Hint: `arithmetic` already reads `pq`, `h1`, `h2`, `h3` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3117	Hint: `arithmetic` already reads `pq`, `h1`, `h2`, `h3` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3217	Hint: `arithmetic` already reads `h`, `pp` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3225	Hint: `arithmetic` already reads `dn`, `s1`, `s2`, `gap` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3548	Hint: `arithmetic` already reads `el`, `ed`, `h` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3548	Hint: `arithmetic` already reads `eh`, `ed`, `h` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3568	Hint: `arithmetic` already reads `n1a`, `n1b`, `e1`, `n2a`, `n2b`, `e2`, `n3a`, `n3b`, `enh`, `dist` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3569	Hint: `arithmetic` already reads `n1a`, `n1b`, `e1`, `n2a`, `n2b`, `e2`, `n3a`, `n3b`, `enh`, `dist` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3693	Hint: `arithmetic` already reads `hi`, `e`, `big` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3700	Hint: `arithmetic` already reads `lo`, `e`, `big` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3733	Hint: `arithmetic` already reads `hu`, `small`, `fA`, `gA`, `fB`, `gB`, `fHi`, `tLo`, `tHi`, `lLo`, `aBelow`, `bAbove`, `a1`, `b1` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3740	Hint: `arithmetic` already reads `hu`, `small`, `fA`, `gA`, `fB`, `gB`, `narrow`, `a1`, `b0` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3741	Hint: `arithmetic` already reads `hu`, `small`, `fB`, `gB`, `bAbove`, `b0` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3742	Hint: `arithmetic` already reads `hu`, `small`, `fA`, `gA`, `fB`, `gB`, `fHi`, `tLo`, `narrow`, `a1`, `b2` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3746	Hint: `arithmetic` already reads `hu`, `small`, `gB`, `tHi`, `lLo`, `bAbove`, `b1` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3748	Hint: `arithmetic` already reads `hu`, `small`, `fA`, `aBelow`, `a0` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3748	Hint: `arithmetic` already reads `hu`, `small`, `gB`, `bAbove`, `b0` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3753	Hint: `arithmetic` already reads `hu`, `small`, `fA`, `gA`, `fB`, `gB`, `narrow`, `a0`, `b2` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3754	Hint: `arithmetic` already reads `hu`, `small`, `fA`, `aBelow`, `a0` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3755	Hint: `arithmetic` already reads `hu`, `small`, `gA`, `fLo`, `lHi`, `aBelow`, `a2` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3771	Hint: `arithmetic` already reads `lo2` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3771	Hint: `arithmetic` already reads `hi2` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3787	Hint: `arithmetic` already reads `hu`, `small`, `f`, `g`, `fLo`, `fHi`, `xLo`, `xHi` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3787	Hint: `arithmetic` already reads `hu`, `small`, `f`, `g`, `fLo`, `fHi`, `xLo`, `xHi` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3817	Hint: `arithmetic` already reads `fsA`, `mb` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3817	Hint: `arithmetic` already reads `csB`, `ma` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3820	Hint: `arithmetic` already reads `fc`, `cc`, `sw`, `uwHi`, `k1` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3821	Hint: `arithmetic` already reads `fc`, `ufLo`, `k2` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3821	Hint: `arithmetic` already reads `cc`, `sw`, `uwHi`, `mb`, `fsA`, `fc`, `ulHi`, `k3` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3823	Hint: `arithmetic` already reads `fc`, `ufLo`, `k4` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3823	Hint: `arithmetic` already reads `fsA`, `mb`, `ulHi`, `k5` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3824	Hint: `arithmetic` already reads `csB`, `ma`, `ulLo`, `k6` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3824	Hint: `arithmetic` already reads `cc`, `sw`, `uwHi`, `mb`, `ulHi`, `k7` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3832	Hint: `arithmetic` already reads `a`, `lh`, `hu`, `small` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3840	Hint: `arithmetic` already reads `b`, `lh`, `hu`, `small` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3858	Hint: `arithmetic` already reads `h` from scope
+L-ARITHMETIC-REDUNDANT	whereabouts/src/Whereabouts/Hints/Proofs.sw:3859	Hint: `arithmetic` already reads `h` from scope
+L-CONJUNCTION-RECORD	whereabouts/src/Whereabouts/Hints/Proofs.sw:3811	Hint: this theorem concludes 9 facts joined by `∧`
+L-CONJUNCTION-RECORD	whereabouts/src/Whereabouts/Hints/Proofs.sw:4065	Hint: this takes a conjunction apart three or more deep
+L-CONJUNCTION-RECORD	whereabouts/src/Whereabouts/Hints/Proofs.sw:4065	Hint: this takes a conjunction apart three or more deep
+L-CONJUNCTION-RECORD	whereabouts/src/Whereabouts/Hints/Proofs.sw:4066	Hint: this takes a conjunction apart three or more deep
+L-CONJUNCTION-RECORD	whereabouts/src/Whereabouts/Hints/Proofs.sw:4066	Hint: this takes a conjunction apart three or more deep
+L-CONJUNCTION-RECORD	whereabouts/src/Whereabouts/Hints/Proofs.sw:4127	Hint: this takes a conjunction apart three or more deep
+L-CONJUNCTION-RECORD	whereabouts/src/Whereabouts/Hints/Proofs.sw:4165	Hint: this takes a conjunction apart three or more deep
+L-CONJUNCTION-RECORD	whereabouts/src/Whereabouts/Hints/Proofs.sw:4201	Hint: this takes a conjunction apart three or more deep
+L-CONJUNCTION-RECORD	whereabouts/src/Whereabouts/Hints/Proofs.sw:4202	Hint: this takes a conjunction apart three or more deep
+L-CONJUNCTION-RECORD	whereabouts/src/Whereabouts/Hints/Proofs.sw:4203	Hint: this takes a conjunction apart three or more deep
+L-RANGE	whereabouts/src/Whereabouts/Hints/Tests.sw:120	Hint: write `List.range 0 200` as the range `0 ..< 200`
+L-UNUSED-IMPORT	whereabouts/src/Whereabouts/Hints/Tests.sw:7	Hint: `Nat` is imported but not used
+L-UNUSED-IMPORT	whereabouts/src/Whereabouts/Hints/Tests.sw:7	Hint: `Text` is imported but not used

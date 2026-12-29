@@ -1,0 +1,119 @@
+L-ARBITRARY-FUEL	std/Crypto/Crypto.sw:140	Hint: `Crypto.Sha256.extend` takes a fuel that every call gives as a number
+L-ARBITRARY-FUEL	std/Net/Net.sw:990	Hint: `Net.echo` takes a fuel that every call gives as a number
+L-ARBITRARY-FUEL	std/Net/Net.sw:1002	Hint: `Net.serveEcho` takes a fuel that every call gives as a number
+L-ARITHMETIC-REDUNDANT	std/Bytes/BigEndian.sw:124	Hint: `arithmetic` already reads `under` from scope
+L-ARITHMETIC-REDUNDANT	std/Instant/Laws.sw:47	Hint: `arithmetic` already reads `whole` from scope
+L-BOOL-FALSE-PROP	std/Json/RoundTrip.sw:345	Hint: `False` here is the `Bool`, read as `False = True`: write `Void`
+L-BOOL-FALSE-PROP	std/Json/RoundTrip.sw:842	Hint: `False` here is the `Bool`, read as `False = True`: write `Void`
+L-COMPOSE	std/Described/Described.sw:365	Hint: write this lambda as a composition: `Described.Refusal.of ∘ Described.Reason.hidden`
+L-COMPOSE	std/Http/Endpoint.sw:193	Hint: write this lambda as a composition: `endpoint.write ∘ handler`
+L-COMPOSE	std/Json/Codec.sw:630	Hint: write this lambda as a composition: `inner.described.toData ∘ to`
+L-COMPOSE	std/Json/Codec.sw:633	Hint: write this lambda as a composition: `Described.Refusal.of ∘ Described.Reason.hidden`
+L-COMPOSE	std/Json/Codec.sw:668	Hint: write this lambda as a composition: `inner.described.toData ∘ to`
+L-COMPOSE	std/Json/Codec.sw:898	Hint: write this lambda as a composition: `inner.toText ∘ to`
+L-COMPOSE	std/Spelling/Spelling.sw:46	Hint: write this lambda as a composition: `Spelling.shared ∘ word`
+L-COMPOSE	std/Spelling/Spelling.sw:59	Hint: write this lambda as a composition: `Spelling.shared ∘ word`
+L-COMPOSE	std/Sql/Join.sw:317	Hint: write this lambda as a composition: `day.map ∘ dated.onDay`
+L-COMPOSE	std/Sql/Join.sw:380	Hint: write this lambda as a composition: `day.map ∘ calendar.onDay`
+L-COMPOSE	std/Sql/Join.sw:431	Hint: write this lambda as a composition: `check.pieces ∘ expr.said`
+L-COMPREHENSION	std/Sql/Join.sw:111	Hint: this nest of `flatMap`s is a list comprehension: write `[for … => …]`
+L-COMPREHENSION	std/Sql/OverPostgres.sw:744	Hint: this nest of `flatMap`s is a list comprehension: write `[for … => …]`
+L-COMPREHENSION	std/Sql/OverPostgres.sw:745	Hint: this nest of `flatMap`s is a list comprehension: write `[for … => …]`
+L-COMPREHENSION	std/Sql/Verify.sw:200	Hint: this nest of `flatMap`s is a list comprehension: write `[for … => …]`
+L-FOLD	std/Bytes/BigEndian.sw:31	Hint: this definition is a right fold: write it with `List.foldRight`
+L-FOLD	std/Bytes/Bytes.sw:86	Hint: this definition is a right fold: write it with `List.foldRight`
+L-FOLD	std/Bytes/Bytes.sw:208	Hint: this definition is a right fold: write it with `List.foldRight`
+L-FOLD	std/Json/Json.sw:183	Hint: this definition is a right fold: write it with `List.foldRight`
+L-FOLD	std/Sql/Totals.sw:301	Hint: this definition is a right fold: write it with `List.foldRight`
+L-INSERT-NEW	std/Json/Read.sw:258	Hint: this looks the key up in the set, then inserts it: `insertNew` does both
+L-LET-ELSE	std/Json/Codec.sw:682	Hint: this `match` has a way out and a nested rest: write `let p := e else x`
+L-LET-ELSE	std/Json/Read.sw:152	Hint: this `match` has a way out and a nested rest: write `let p := e else x`
+L-LET-ELSE	std/Json/Read.sw:253	Hint: this `match` has a way out and a nested rest: write `let p := e else x`
+L-LET-ELSE	std/Json/Unread.sw:54	Hint: this `match` has a way out and a nested rest: write `let p := e else x`
+L-LET-ELSE	std/Net/Net.sw:993	Hint: this `match` has a way out and a nested rest: write `let p := e else x`
+L-LET-ELSE	std/Postgres/Scram.sw:190	Hint: this `match` has a way out and a nested rest: write `let p := e else x`
+L-LET-ELSE	std/Postgres/Scram.sw:256	Hint: this `match` has a way out and a nested rest: write `let p := e else x`
+L-MATCH-SOME	std/Sql/MigrateTests.sw:253	Warning: this `match` only gives `Some`s and `None`s: write `x |> match some |`
+L-METHOD-SECTION	std/Http/Client.sw:814	Hint: write this lambda as a method section: `.until.all …`
+L-METHOD-SECTION	std/Json/Codec.sw:498	Hint: write this lambda as a method section: `.under …`
+L-METHOD-SECTION	std/Json/Codec.sw:526	Hint: write this lambda as a method section: `.name …`
+L-METHOD-SECTION	std/Postgres/ScramTests.sw:117	Hint: write this lambda as a method section: `.toTextLossy.contains …`
+L-METHOD-SECTION	std/Sql/CheckedTests.sw:18	Hint: write this lambda as a method section: `.room …`
+L-METHOD-SECTION	std/Sql/First.sw:32	Hint: write this lambda as a method section: `.rank …`
+L-METHOD-SECTION	std/Sql/First.sw:49	Hint: write this lambda as a method section: `.members.minBy …`
+L-METHOD-SECTION	std/Sql/Join.sw:283	Hint: write this lambda as a method section: `.right.map …`
+L-METHOD-SECTION	std/Sql/Join.sw:300	Hint: write this lambda as a method section: `.right.flatMap …`
+L-METHOD-SECTION	std/Sql/Join.sw:317	Hint: write this lambda as a method section: `.map …`
+L-METHOD-SECTION	std/Sql/JoinLaws.sw:187	Hint: write this lambda as a method section: `.members.length`
+L-METHOD-SECTION	std/Sql/JoinLaws.sw:189	Hint: write this lambda as a method section: `.members.length`
+L-METHOD-SECTION	std/Sql/JoinLaws.sw:192	Hint: write this lambda as a method section: `.members.length`
+L-METHOD-SECTION	std/Sql/JoinLaws.sw:193	Hint: write this lambda as a method section: `.members.length`
+L-METHOD-SECTION	std/Sql/JoinLaws.sw:210	Hint: write this lambda as a method section: `.total`
+L-METHOD-SECTION	std/Sql/JoinLaws.sw:212	Hint: write this lambda as a method section: `.total`
+L-METHOD-SECTION	std/Sql/JoinLaws.sw:237	Hint: write this lambda as a method section: `.total`
+L-METHOD-SECTION	std/Sql/JoinLaws.sw:239	Hint: write this lambda as a method section: `.total`
+L-METHOD-SECTION	std/Sql/MadeLaws.sw:19	Hint: write this lambda as a method section: `.map …`
+L-METHOD-SECTION	std/Sql/MadeLaws.sw:23	Hint: write this lambda as a method section: `.map …`
+L-METHOD-SECTION	std/Sql/Verify.sw:553	Hint: write this lambda as a method section: `.number …`
+L-METHOD-SECTION	std/Sql/Verify.sw:700	Hint: write this lambda as a method section: `.drop …`
+L-NAMED-ARGUMENTS	std/Instant/Instant.sw:217	Hint: this call passes 2 literals by position
+L-NAMED-ARGUMENTS	std/Json/Read.sw:142	Hint: this call passes 2 literals by position
+L-NAMED-ARGUMENTS	std/Json/Read.sw:165	Hint: this call passes 2 literals by position
+L-NAMED-ARGUMENTS	std/Json/Read.sw:288	Hint: this call passes 2 literals by position
+L-NAMED-ARGUMENTS	std/Sql/OverPostgres.sw:607	Hint: this call passes 2 literals by position
+L-NAMED-ARGUMENTS	std/Sql/OverPostgres.sw:614	Hint: this call passes 2 literals by position
+L-NAMED-ARGUMENTS	std/Sql/OverPostgres.sw:621	Hint: this call passes 2 literals by position
+L-NAMED-ARGUMENTS	std/Sql/OverPostgres.sw:788	Hint: this call passes 2 literals by position
+L-NAMED-ARGUMENTS	std/Sql/OverPostgres.sw:821	Hint: this call passes 2 literals by position
+L-PROOF-CHAIN	std/Date/Laws.sw:352	Hint: a chain of equalities is written with `trans` nested; a `calc` states each step
+L-PROOF-CHAIN	std/Sql/JoinLaws.sw:209	Hint: a chain of equalities is written with `trans` nested; a `calc` states each step
+L-PROOF-CHAIN	std/Sql/JoinLaws.sw:236	Hint: a chain of equalities is written with `trans` nested; a `calc` states each step
+L-REDUNDANT-BRACKETS	std/Json/Tests/Codec.sw:429	Hint: these brackets change nothing: drop them
+L-REDUNDANT-BRACKETS	std/Json/Tests/Codec.sw:430	Hint: these brackets change nothing: drop them
+L-REDUNDANT-BRACKETS	std/Json/Tests/Codec.sw:432	Hint: these brackets change nothing: drop them
+L-SHADOW	std/Described/Described.sw:325	Hint: `number` hides the `number` bound by the enclosing match arm (see the second label); give it its own name
+L-SHADOW	std/Described/Described.sw:337	Hint: `number` hides the `number` bound by the enclosing match arm (see the second label); give it its own name
+L-SHADOW	std/Http/OpenApi.sw:257	Hint: `name` hides the `name` bound by the enclosing parameter (see the second label); give it its own name
+L-SHADOW	std/Http/Serve.sw:255	Hint: `why` hides the `why` bound by the enclosing `let` (see the second label); give it its own name
+L-SHADOW	std/Json/Codec.sw:491	Hint: `case` hides the `case` bound by the enclosing match arm (see the second label); give it its own name
+L-SHADOW	std/Json/Read.sw:29	Hint: `char` hides the `char` bound by the enclosing pattern (see the second label); give it its own name
+L-SHADOW	std/Json/Tests/Codec.sw:19	Hint: `grams` hides the `grams` bound by the enclosing match arm (see the second label); give it its own name
+L-SHADOW	std/Json/Tests/Codec.sw:42	Hint: `weight` hides the `weight` bound by the enclosing match arm (see the second label); give it its own name
+L-SHADOW	std/Json/Tests/Codec.sw:43	Hint: `note` hides the `note` bound by the enclosing match arm (see the second label); give it its own name
+L-SHADOW	std/Json/Tests/Codec.sw:43	Hint: `fragile` hides the `fragile` bound by the enclosing match arm (see the second label); give it its own name
+L-SHADOW	std/Json/Tests/Codec.sw:64	Hint: `parcel` hides the `parcel` bound by the enclosing match arm (see the second label); give it its own name
+L-SHADOW	std/Json/Tests/Codec.sw:65	Hint: `others` hides the `others` bound by the enclosing match arm (see the second label); give it its own name
+L-SHADOW	std/Json/Tests/Codec.sw:65	Hint: `limit` hides the `limit` bound by the enclosing match arm (see the second label); give it its own name
+L-SHADOW	std/Json/Tests/Codec.sw:97	Hint: `points` hides the `points` bound by the enclosing match arm (see the second label); give it its own name
+L-SHADOW	std/Json/Tests/Codec.sw:97	Hint: `closed` hides the `closed` bound by the enclosing match arm (see the second label); give it its own name
+L-SHADOW	std/Json/Tests/Codec.sw:119	Hint: `label` hides the `label` bound by the enclosing pattern (see the second label); give it its own name
+L-SHADOW	std/Json/Tests/Codec.sw:119	Hint: `children` hides the `children` bound by the enclosing pattern (see the second label); give it its own name
+L-SHADOW	std/Sql/FailuresLaws.sw:370	Hint: `good` hides the `good` bound by the enclosing parameter (see the second label); give it its own name
+L-SHADOW	std/Sql/FailuresLaws.sw:372	Hint: `good` hides the `good` bound by the enclosing parameter (see the second label); give it its own name
+L-SHADOW	std/Sql/FailuresLaws.sw:378	Hint: `good` hides the `good` bound by the enclosing parameter (see the second label); give it its own name
+L-SHADOW	std/Sql/FailuresLaws.sw:384	Hint: `good` hides the `good` bound by the enclosing parameter (see the second label); give it its own name
+L-SHADOW	std/Sql/First.sw:134	Hint: `same` hides the `same` bound by the enclosing match arm (see the second label); give it its own name
+L-SHADOW	std/Sql/Keeps.sw:112	Hint: `inside` hides the `inside` bound by the enclosing lambda (see the second label); give it its own name
+L-SHADOW	std/Sql/MapAnswer.sw:57	Hint: `kept` hides the `kept` bound by the enclosing parameter (see the second label); give it its own name
+L-SHADOW	std/Sql/MapAnswer.sw:107	Hint: `kept` hides the `kept` bound by the enclosing parameter (see the second label); give it its own name
+L-SHADOW	std/Sql/Migrate.sw:777	Hint: `after` hides the `after` bound by the enclosing parameter (see the second label); give it its own name
+L-SHADOW	std/Sql/Migrate.sw:1170	Hint: `host` hides the `host` bound by the enclosing parameter (see the second label); give it its own name
+L-SHADOW	std/Sql/Migrate.sw:1171	Hint: `port` hides the `port` bound by the enclosing parameter (see the second label); give it its own name
+L-SHADOW	std/Sql/Migrate.sw:1172	Hint: `user` hides the `user` bound by the enclosing parameter (see the second label); give it its own name
+L-SHADOW	std/Sql/Migrate.sw:1173	Hint: `database` hides the `database` bound by the enclosing parameter (see the second label); give it its own name
+L-SHADOW	std/Sql/Migrate.sw:1189	Hint: `folder` hides the `folder` bound by the enclosing parameter (see the second label); give it its own name
+L-SHADOW	std/Sql/Migrate.sw:1340	Hint: `folder` hides the `folder` bound by the enclosing match arm (see the second label); give it its own name
+L-SHADOW	std/Sql/OverPostgres.sw:563	Hint: `doubts` hides the `doubts` bound by the enclosing parameter (see the second label); give it its own name
+L-SHADOW	std/Sql/OverPostgres.sw:584	Hint: `link` hides the `link` bound by the enclosing match arm (see the second label); give it its own name
+L-SHADOW	std/Sql/Schema.sw:126	Hint: `field` hides the `field` bound by the enclosing match arm (see the second label); give it its own name
+L-SHADOW	std/Sql/Schema.sw:130	Hint: `field` hides the `field` bound by the enclosing match arm (see the second label); give it its own name
+L-SHADOW	std/Sql/Schema.sw:293	Hint: `schema` hides the `schema` bound by the enclosing parameter (see the second label); give it its own name
+L-SHADOW	std/Sql/Schema.sw:294	Hint: `schema` hides the `schema` bound by the enclosing lambda (see the second label); give it its own name
+L-SHADOW	std/Sql/SchemaTests.sw:124	Hint: `bike` hides the `bike` bound by the enclosing parameter (see the second label); give it its own name
+L-SUBSET	std/Sql/KeepsLaws.sw:54	Hint: write `∀ (x ∈ a) => x ∈ b` as `a ⊆ b`
+L-UNUSED-ABILITY	std/Sql/OverPostgresTests.sw:441	Hint: `Throw` is declared but never performed
+L-UNUSED-ABILITY	std/Sql/StepsCalling.sw:650	Hint: `Throw` is declared but never performed
+L-UNUSED-ABILITY	std/Sql/StepsCalling.sw:699	Hint: `Throw` is declared but never performed
+L-UNUSED-IMPORT	std/Postgres/ScramTests.sw:1	Hint: `PasswordSentInTheClear` is imported but not used
+L-UNUSED-IMPORT	std/Sql/CheckedTests.sw:1	Hint: `Taken` is imported but not used
+L-UNUSED-IMPORT	std/Sql/CheckedTests.sw:1	Hint: `CantHold` is imported but not used
