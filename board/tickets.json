@@ -1,5 +1,5 @@
 {
-  "next": 9174,
+  "next": 9176,
   "tickets": [
     {
       "id": 47,
@@ -95790,7 +95790,7 @@
     {
       "id": 8972,
       "title": "stitchwort fmt: a block of several lines applied to an argument on a line left of it (f v, if ... else c, then d further left) is printed wrong",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95798,10 +95798,12 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Left by SW-8964, 28 Dec: 2 of 34,298 random programs. The file is left unchanged.",
+      "body": "Left by SW-8964, 28 Dec: 2 of 34,298 random programs. The file is left unchanged.\n\nThe ticket had no program, so it isn't certain that the mend is for the same fault. Rust formatter only: the self-hosted one refuses sequences.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "7707177c6d"
+      ]
     },
     {
       "id": 8973,
@@ -98302,7 +98304,7 @@
     {
       "id": 9112,
       "title": "Formatter leftovers: rewrite … then, ∀ x => and calc in brackets at the head of a call stay at 8",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98313,7 +98315,9 @@
       "body": "Left by SW-9103, 29 Dec 2026. Both formatters.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "bb844364a5"
+      ]
     },
     {
       "id": 9113,
@@ -98363,7 +98367,7 @@
         "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "Finding 2 of docs/reviews/SW-9047-home-records.md, 29 Dec 2026: by reading. Misses only, no wrong answer.\n\nNot small: a helper lifted from a statement can be reached by later theorems (SW-9047's lane, 29 Dec).",
+      "body": "Finding 2 of docs/reviews/SW-9047-home-records.md, 29 Dec 2026: by reading. Misses only, no wrong answer.\n\nNot small: a helper lifted from a statement can be reached by later theorems (SW-9047's lane, 29 Dec).\n\nLeft by lane/SW-9112 (29 Dec 2026): it needs a lasting mark that tells a proof's helpers from a statement's, so a small design note first.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
@@ -98516,7 +98520,7 @@
     {
       "id": 9124,
       "title": "An abstract type's own declaration never replays after an edit in its namespace: its list of homes has itself in it",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98527,7 +98531,9 @@
       "body": "From reading, SW-9047's lane, 29 Dec 2026. A miss only.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "b7bc7a64d0"
+      ]
     },
     {
       "id": 9125,
@@ -98658,7 +98664,7 @@
     {
       "id": 9132,
       "title": "The comprehension hover shows a source of a program's own ToList type without the toList: the check should record that it was read through it",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98669,7 +98675,9 @@
       "body": "Left by SW-5654, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "08cbad3a03"
+      ]
     },
     {
       "id": 9133,
@@ -99376,6 +99384,38 @@
       ],
       "epic": "dev-loop-speed",
       "body": "Found by SW-9165, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9174,
+      "title": "Both formatters: other bracketed heads of a call still stand at 8 columns (an operator, a call, an annotation, a prefix: (a + (match n with …)) z)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "Left by SW-9112, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9175,
+      "title": "stitchwort test FILE repeated a parse error after it was mended, until check --exact ran: seen once, not reduced",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Seen by Overmind's lane on SW-9112, 29 Dec 2026. A saved result kept past its source: reproduce first.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
