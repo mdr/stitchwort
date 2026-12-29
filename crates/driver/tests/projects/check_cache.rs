@@ -13,6 +13,7 @@
 //! This is the only test that uses the cache: every other test, the
 //! snapshots and the benchmark run without it (D286).
 
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
@@ -1157,11 +1158,8 @@ fn a_session_reads_the_entries_that_hold_more_than_its_own() {
             (from_source.loaded, 0, 0),
             "nav {nav}"
         );
-        assert!(
-            read.dump == from_source.dump,
-            "nav {nav}: the editor's entries changed the result: {}",
-            first_difference(&from_source.dump, &read.dump)
-        );
+        let what = format!("nav {nav}: the editor's entries changed the result");
+        assert_same_but_for_times(&what, &from_source, &read);
     }
     assert_eq!(entries(&dir), left);
 
@@ -1990,16 +1988,66 @@ fn assert_same_but_for_times(what: &str, fresh: &Run, other: &Run) {
         "{what}: {}",
         lines_apart(&fresh.by_name, &other.by_name)
     );
-    let others = |run: &Run| -> Vec<String> {
-        let time = |path: &str| {
-            path.ends_with(".time") || path.ends_with(".failTime") || path.contains(".%copy")
-        };
-        (run.made.iter().filter(|p| !time(p)).cloned()).collect()
-    };
     assert!(
-        others(fresh) == others(other),
+        made_but_for_times(&fresh.made) == made_but_for_times(&other.made),
         "{what}: definitions that aren't time functions are in another order"
     );
+}
+
+/// The paths of `made` that aren't time functions', in their order.
+fn made_but_for_times(made: &[String]) -> Vec<String> {
+    let time = |path: &str| {
+        path.ends_with(".time") || path.ends_with(".failTime") || path.contains(".%copy")
+    };
+    (made.iter().filter(|p| !time(p)).cloned()).collect()
+}
+
+/// [`assert_same_but_for_times`] lets a time function stand elsewhere, and
+/// nothing else: not another definition, nor a time function with another
+/// body or another hash.
+#[test]
+fn only_time_functions_may_stand_elsewhere() {
+    const TIME: &str = "Std.Map.Tree.size.time";
+    const OTHER: &str = "Std.Map.raw";
+    let fresh = run(&small_program(), false, None);
+    let mut other = run(&small_program(), false, None);
+    assert!(other.dump == fresh.dump);
+    // The numbers differ whenever the order does.
+    other.dump.push_str("other numbers\n");
+    let mut differs = |change: &dyn Fn(&mut Run)| {
+        other.by_name.clone_from(&fresh.by_name);
+        other.made.clone_from(&fresh.made);
+        change(&mut other);
+        catch_unwind(AssertUnwindSafe(|| {
+            assert_same_but_for_times("planted", &fresh, &other);
+        }))
+        .is_err()
+    };
+    let to_the_front = |run: &mut Run, path: &str| {
+        let at = run.made.iter().position(|p| p == path).expect(path);
+        assert!(at > 0);
+        run.made[..=at].rotate_right(1);
+    };
+    // Adds to the line `after` lines below the one that starts with `row`.
+    let edit = |run: &mut Run, row: &str, after: usize| {
+        let mut lines: Vec<String> = run.by_name.lines().map(str::to_string).collect();
+        let at = lines.iter().position(|l| l.starts_with(row)).expect(row);
+        assert_eq!(lines[at + after].starts_with(' '), after > 0);
+        lines[at + after].push('0');
+        run.by_name = lines.join("\n") + "\n";
+    };
+    assert!(!differs(&|_| ()));
+    assert!(!differs(&|run| to_the_front(run, TIME)));
+    assert!(differs(&|run| to_the_front(run, OTHER)));
+    assert!(differs(&|run| run.made.retain(|p| p != OTHER)));
+    assert!(differs(&|run| edit(run, &format!("hash def {TIME} "), 0)));
+    assert!(differs(&|run| {
+        let row = (run.by_name.lines())
+            .find(|l| l.starts_with("def ") && l.contains(&format!(" {TIME} ")))
+            .expect("the time function's row")
+            .to_string();
+        edit(run, &row, 1);
+    }));
 }
 
 /// Every declaration's content hash, sorted by its path.
@@ -2795,11 +2843,7 @@ fn assert_replay_changes_nothing(dir: &Path) -> String {
         (1, 1),
         "`A` was replayed and `B` elaborated"
     );
-    assert!(
-        warm.dump == fresh.dump,
-        "replaying a namespace changed the result: {}",
-        first_difference(&fresh.dump, &warm.dump)
-    );
+    assert_same_but_for_times("replaying a namespace changed the result", &fresh, &warm);
     warm.dump
 }
 
@@ -2986,11 +3030,8 @@ fn an_edited_definition_has_a_statement_that_needed_its_row_total_read_again() {
             (hits, misses),
             "{step}"
         );
-        assert!(
-            warm.dump == fresh.dump,
-            "{step}: the cache changed the result: {}",
-            first_difference(&fresh.dump, &warm.dump)
-        );
+        let what = format!("{step}: the cache changed the result");
+        assert_same_but_for_times(&what, &fresh, &warm);
         assert!(warm.dump.contains("\naccepted true\n"), "{step}");
         let id = (warm.dump.lines())
             .find_map(|line| {
@@ -4032,19 +4073,23 @@ fn a_warm_run_makes_no_deferred_equation_again() {
                 .generate_deferred_equations()
                 .expect("the equations are made");
             (
-                canonical_dump(&session.elab),
+                (dump_by_name(&session), made_but_for_times(&made(&session))),
                 session.elab.check_cache_stats(),
             )
         })
     };
+    let same = |fresh: &(String, Vec<String>), other: &(String, Vec<String>)| {
+        assert!(fresh.0 == other.0, "{}", lines_apart(&fresh.0, &other.0));
+        assert!(fresh.1 == other.1, "definitions in another order");
+    };
     let (fresh, _) = run_equations(None);
     let store = MemoryStore::default();
     let (cold, c) = run_equations(Some(&store));
-    assert!(cold == fresh, "{}", first_difference(&fresh, &cold));
+    same(&fresh, &cold);
     assert!(c.equation_misses > 0, "{c:?}");
     assert_eq!(c.equation_segments_encoded, c.equation_misses, "{c:?}");
     let (warm, w) = run_equations(Some(&store));
-    assert!(warm == fresh, "{}", first_difference(&fresh, &warm));
+    same(&fresh, &warm);
     assert_eq!(
         (w.equation_misses, w.equation_hits, w.refused),
         (0, c.equation_misses, 0),
