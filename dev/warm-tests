@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Fill the caches of the standard library that the tests share (`task
+test:warm`): once after a build, before tests that load the library.
+
+  dev/warm-tests [--jobs N] [--workers N]
+
+A change to the compiler or the library empties these caches, and the first test
+that needs one would fill it within its own time limit. This has no limit. What
+is stopped goes on where it was, and full caches are found so in a second.
+
+--jobs is how many caches are filled at a time (default 1), --workers how many
+check the library for each (default 2; the language server's takes one).
+
+Builds nothing. The entries are for the build that writes them, so it refuses,
+with exit code 3, if target/release/stitchwort is older than its sources: the
+tests, built from these, would find nothing.
+"""
+
+import argparse
+import os
+import sys
+
+sys.dont_write_bytecode = True
+import built  # noqa: E402
+
+
+def main():
+    parser = argparse.ArgumentParser(usage=__doc__)
+    parser.add_argument("--jobs", type=int, default=1)
+    parser.add_argument("--workers", type=int, default=2)
+    args = parser.parse_args()
+    target = built.ROOT / "target"
+    compiler = target / os.environ.get("CARGO_BUILD_TARGET", "") / "release/stitchwort"
+    if not compiler.is_file():
+        sys.exit(refuse(f"no compiler at {compiler}"))
+    newer, _ = built.code_only(built.newer_sources(compiler, "stitchwort-cli", dev=False))
+    if newer:
+        sys.exit(refuse(f"{compiler} is older than its sources ({built.named(newer)})"))
+    os.environ["STITCHWORT_TEST_THREADS"] = str(args.workers)
+    os.nice(19)
+    command = [str(compiler), "dev", "warm-tests", "--jobs", str(args.jobs), str(target / "tmp")]
+    os.execv(compiler, command)
+
+
+def refuse(why):
+    print(f"warm-tests: {why}: build it first", file=sys.stderr)
+    return 3
+
+
+if __name__ == "__main__":
+    main()

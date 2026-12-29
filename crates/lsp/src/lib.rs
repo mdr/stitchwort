@@ -22,6 +22,10 @@
 #[cfg(test)]
 use stitchwort_test_alloc as _;
 
+#[cfg(test)]
+#[path = "../../driver/tests/support/temp_folder.rs"]
+mod temp_folder;
+
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
@@ -7645,6 +7649,7 @@ fn goals_kept(before: &[lsp_types::Diagnostic], file: &FileAnswers) -> Vec<lsp_t
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::temp_folder::TempFolder;
 
     /// A project on disk whose check cache holds entries an earlier build
     /// of Stitchwort wrote, with this build's kernel side: the editor's
@@ -7655,13 +7660,7 @@ mod tests {
         const STACK: usize = 16 * 1024 * 1024;
         stitchwort_driver::driver::with_stack(STACK, || {
             stitchwort_elab::load_std_text().unwrap();
-            let nanos = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map_or(0, |d| d.as_nanos());
-            let dir = std::env::temp_dir().join(format!(
-                "stitchwort-lsp-carry-{}-{nanos}",
-                std::process::id()
-            ));
+            let dir = TempFolder::new("stitchwort-lsp-carry");
             let write = |path: &str, text: &str| {
                 let full = dir.join(path);
                 std::fs::create_dir_all(full.parent().unwrap()).unwrap();
@@ -7713,7 +7712,7 @@ mod tests {
             while checker.work.values().any(Work::pending) {
                 checker.step(&dir);
             }
-            let Some(Work::Project(work)) = checker.work.get(&dir) else {
+            let Some(Work::Project(work)) = checker.work.get(&*dir) else {
                 panic!("the project is kept");
             };
             let stats = work.live.session.elab.check_cache_stats();
@@ -7729,7 +7728,6 @@ mod tests {
                 .collect();
             assert_eq!(shown.len(), 1, "shown once: {shown:?}");
             assert!(shown[0].contains("2 namespaces"), "{shown:?}");
-            let _ = std::fs::remove_dir_all(&dir);
         });
     }
 
@@ -7741,14 +7739,7 @@ mod tests {
         const STACK: usize = 16 * 1024 * 1024;
         stitchwort_driver::driver::with_stack(STACK, || {
             stitchwort_elab::load_std_text().unwrap();
-            let nanos = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map_or(0, |d| d.as_nanos());
-            let dir = std::env::temp_dir().join(format!(
-                "stitchwort-lsp-waiting-{}-{nanos}",
-                std::process::id()
-            ));
-            std::fs::create_dir_all(&dir).unwrap();
+            let dir = TempFolder::new("stitchwort-lsp-waiting");
             let path = dir.join("Lone.sw");
             std::fs::write(&path, "namespace Lone\n").unwrap();
             let options = Options::new(STACK);
@@ -7791,7 +7782,6 @@ mod tests {
                 })
                 .collect();
             assert_eq!(versions, [Some(2)]);
-            let _ = std::fs::remove_dir_all(&dir);
         });
     }
 

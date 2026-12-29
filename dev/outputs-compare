@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""The files that two compilers say different things of (`task
+outputs:compare`).
+
+    dev/outputs-compare [--command check|test|run] BASE[=STD] NEW[=STD] PATH...
+
+A PATH is a .sw file, a project's folder, or a folder of .sw files, such as
+examples/reject. Each is checked (or tested, or run) by both compilers, --jobs
+at a time, and the changes in what they printed and in the exit code are shown
+as a diff. Times, the notes on the library's progress, and where the library
+and the caches are don't count.
+
+A compiler's library is STD, or the folder `std` beside it. Each keeps the
+library that it has checked under --out, as `dev/steps-compare` does, so a first
+run takes minutes. A command is stopped past --memory MB or --seconds
+(dev/cap): run again, one that was checking the library goes on from there.
+
+Exit code: 0 if all are the same, 1 if some differ, 2 if a command was stopped.
+"""
+
+import argparse
+import concurrent.futures
+import difflib
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ready  # noqa: E402
+
+DEV = Path(__file__).resolve().parent
+STOPPED = {124: "its time", 137: "its memory"}
+TIME = re.compile(r"\b\d+(\.\d+)? ?(ms|s|min)\b")
+
+
+def programs(paths):
+    """The files and project folders that `paths` name."""
+    found = []
+    for path in paths:
+        if not path.exists():
+            sys.exit(f"outputs-compare: no {path}")
+        if path.is_file() or (path / "stitchwort.yaml").is_file():
+            found.append(path)
+        else:
+            found += sorted(path.glob("*.sw"))
+    return found
+
+
+def plain(text, compiler, cache):
+    """`text` without what differs from one run or folder to the next."""
+    path, env = compiler
+    for place, name in ((cache, "CACHE"), (env.get("STITCHWORT_STD_DIR"), "STD"), (path.parent, "COMPILER")):
+        text = text.replace(str(place), name) if place else text
+    lines = [line for line in text.splitlines()
+             if not re.match(r"cap: |note: (checking the |\d+ of the \d+ )", line)]
+    return [TIME.sub("TIME", line) for line in lines]
+
+
+def said(compiler, cache, program, args):
+    path, env = compiler
+    folder, target = (program, []) if program.is_dir() else (program.parent, [program.name])
+    command = [str(DEV / "cap"), str(args.memory), str(args.seconds), str(path), args.command, "--color=never",
+               "--no-project-cache", "--cache-dir", str(cache), *target]
+    done = subprocess.run(command, cwd=folder, env={**env, "STITCHWORT_LIBRARY_NOTE": "0"},
+                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    return done.returncode, plain(done.stdout.decode(errors="replace"), compiler, cache)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("base", metavar="BASE[=STD]")
+    parser.add_argument("new", metavar="NEW[=STD]")
+    parser.add_argument("paths", nargs="+", type=Path, metavar="PATH")
+    parser.add_argument("--command", choices=["check", "test", "run"], default="check")
+    parser.add_argument("--jobs", type=int, default=2)
+    parser.add_argument("--memory", type=int, default=3000, metavar="MB")
+    parser.add_argument("--seconds", type=int, default=300)
+    parser.add_argument("--out", type=Path, default=DEV.parent / "target/outputs-compare", help="folder for the caches")
+    args = parser.parse_args()
+    sides = [(ready.compiler(text), args.out.resolve() / side) for text, side in ((args.base, "base"), (args.new, "new"))]
+    found = programs(args.paths)
+
+    def both(program):
+        return [said(compiler, cache, program.resolve(), args) for compiler, cache in sides]
+
+    differ = stopped = 0
+    with concurrent.futures.ThreadPoolExecutor(max(1, args.jobs)) as pool:
+        for program, answers in zip(found, pool.map(both, found)):
+            over = [f"{side} was stopped: over {STOPPED[code]}"
+                    for side, (code, _) in zip(("BASE", "NEW"), answers) if code in STOPPED]
+            if over:
+                stopped += 1
+                print(f"== {program}: {'; '.join(over)}", flush=True)
+            elif answers[0] != answers[1]:
+                differ += 1
+                codes = " to ".join(str(code) for code, _ in answers)
+                print(f"== {program}" + (f": exit {codes}" if answers[0][0] != answers[1][0] else ""))
+                for line in list(difflib.unified_diff(answers[0][1], answers[1][1], n=1, lineterm=""))[2:]:
+                    print(line)
+                sys.stdout.flush()
+    print(f"{differ} differ, {len(found) - differ - stopped} the same" + (f", {stopped} stopped" if stopped else ""))
+    sys.exit(2 if stopped else 1 if differ else 0)
+
+
+if __name__ == "__main__":
+    main()
