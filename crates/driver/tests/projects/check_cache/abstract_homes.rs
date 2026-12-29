@@ -229,15 +229,144 @@ fn a_definition_made_opaque_or_not_checks_the_theorem_that_reads_it_again() {
     assert_verifies(&project.dir, &project.cache);
 }
 
+/// What a sealed definition unfolds of another namespace, every declaration
+/// after it unfolds too, and no hash says so (`width` is `0`, and can't
+/// reach `secret`; SW-9114). When it unfolds something else, a theorem and a
+/// definition that needed that are checked again, and refused: whether the
+/// list that changes is the sealed definition's own, or that of one it
+/// lists.
+#[test]
+fn a_change_to_what_a_sealed_definition_unfolds_checks_the_home_again() {
+    let q = "namespace Q\n\nopaque def secret: Nat := 5\n\nopaque def other: Nat := 6\n\n\
+         opaque def width: Nat\n    unfolding secret\n:= 0\n";
+    let needs = "theorem secretIsFive: secret = 5 := byComputing\n\n\
+         def five: Vec Nat secret := [1, 2, 3, 4, 5]\n\n\
+         theorem plain: 3 = 3 := byComputing\n";
+    let p = |unfolds: &str| {
+        format!(
+            "namespace P\n\nimport Q (secret, width)\nimport Std (Vec)\n\n\
+             abstract type Floor = {{ taken: Nat }}\n\n\
+             opaque def outer: Nat\n    unfolding {unfolds}\n:= 0\n\n{needs}"
+        )
+    };
+    let cases = [
+        ("own", "secret", "src/P.sw", p("Q.other")),
+        (
+            "listed",
+            "width",
+            "src/Q.sw",
+            with(q, "unfolding secret", "unfolding other"),
+        ),
+    ];
+    for (name, unfolds, path, after) in cases {
+        let before = p(unfolds);
+        let files = [("src/P.sw", &before[..]), ("src/Q.sw", q)];
+        let project = Edited::new(&format!("closure-{name}"), &files, 2);
+        assert!(accepted(&project.dir), "{name}");
+        assert_eq!(project.edit(path, &after), (0, 2), "{name}");
+        assert!(!accepted(&project.dir), "{name}");
+        assert_verifies(&project.dir, &project.cache);
+    }
+}
+
+/// Outside the home a closed computation (`booked`) is proved by a helper
+/// that unfolds the sealed definitions it reaches. The proof is checked again
+/// when one of those changes, or is sealed no longer; and when one that they
+/// unfold does, since the kernel reads all of those to work out what the
+/// helper unfolds. A theorem that only mentions `Floor.count` isn't checked
+/// again for what that unfolds.
+#[test]
+fn a_theorem_outside_the_home_is_checked_again_for_what_it_reaches() {
+    let user = "namespace R\n\nimport P (Floor)\n\n\
+         theorem booked: Floor.empty.book.count = 1 := byComputing\n\n\
+         theorem mentions ∀ (floor: Floor): floor.count = floor.count := byComputing\n";
+    let count = "def Floor.count (floor: Floor): Nat := floor.taken\n";
+    let more = "def Floor.more (floor: Floor): Nat := floor.taken + 9\n\n";
+    let before = home(SEALED, "");
+    let cases: [(&str, String, (usize, usize), bool); 4] = [
+        (
+            "one it reaches changed",
+            with(
+                &before,
+                count,
+                &with(count, "floor.taken", "floor.taken + 1"),
+            ),
+            (0, 2),
+            false,
+        ),
+        ("another changed", with(&before, "+ 7", "+ 8"), (1, 1), true),
+        (
+            "another added before them",
+            with(
+                &before,
+                "def Floor.empty",
+                &format!("{more}def Floor.empty"),
+            ),
+            (2, 0),
+            true,
+        ),
+        (
+            "none sealed",
+            with(&before, "abstract type", "type"),
+            (0, 2),
+            true,
+        ),
+    ];
+    for (k, (what, after, expected, holds)) in cases.iter().enumerate() {
+        let files = [("src/P.sw", &before[..]), ("src/R.sw", user)];
+        let project = Edited::new(&format!("outside-{k}"), &files, 2);
+        assert_eq!(project.edit("src/P.sw", after), *expected, "{what}");
+        assert_eq!(accepted(&project.dir), *holds, "{what}");
+        assert_verifies(&project.dir, &project.cache);
+    }
+}
+
+/// A sealed definition with an error isn't unfolded by the theorems after
+/// it, which are checked without it, and recorded. Mended, it is, so they
+/// are checked again.
+#[test]
+fn mending_a_sealed_definition_checks_the_theorems_after_it_again() {
+    let broken = with(SEALED, "floor.taken + 7", "floor.nothing");
+    let project = Edited::new("mended", &[("src/P.sw", &home(&broken, THEOREMS))], N);
+    assert!(!accepted(&project.dir));
+    assert_eq!(project.edit("src/P.sw", &home(SEALED, THEOREMS)), (0, N));
+    assert!(accepted(&project.dir));
+    assert_verifies(&project.dir, &project.cache);
+}
+
+/// `P.Rooms`, beneath the home of [`SEALED`], with a sealed definition of
+/// its own.
+const ROOMS: &str = "\
+namespace P.Rooms
+
+import P (Floor)
+
+def two: Floor := Floor.empty.book.book
+
+theorem twoCount: two.count = 2 := byComputing
+
+theorem alone: 5 = 5 := byComputing
+";
+
+/// Its own sealed definition changed checks again the theorems of `P.Rooms`.
+/// `P` is replayed whole, from its namespace's entry, so its theorem counts
+/// as neither.
+#[test]
+fn a_sealed_definition_beneath_the_home_changed_checks_the_theorems_after_it() {
+    let before = home(SEALED, "theorem plain: 3 = 3 := byComputing\n");
+    let files = [("src/P.sw", &before[..]), ("src/P/Rooms.sw", ROOMS)];
+    let project = Edited::new("own", &files, 3);
+    let after = with(ROOMS, "empty.book.book", "empty.book");
+    assert_eq!(project.edit("src/P/Rooms.sw", &after), (0, 2));
+    assert!(!accepted(&project.dir));
+    assert_verifies(&project.dir, &project.cache);
+}
+
 /// `P.Rooms` is beneath the home and uses it, so its theorems unfold the
 /// sealed definitions of `P` as well as its own. One of `P`'s changed, or
 /// moved, checks them again; a theorem of `P` changed doesn't.
 #[test]
 fn a_used_namespaces_sealed_definition_changed_checks_the_theorems_that_unfold_it() {
-    let rooms = "namespace P.Rooms\n\nimport P (Floor)\n\n\
-         def two: Floor := Floor.empty.book.book\n\n\
-         theorem twoCount: two.count = 2 := byComputing\n\n\
-         theorem alone: 5 = 5 := byComputing\n";
     let theorem = "theorem plain: 3 = 3 := byComputing\n";
     let count = "def Floor.count (floor: Floor): Nat := floor.taken\n";
     let files = |sealed: &str, theorems: &str| home(sealed, theorems);
@@ -274,7 +403,7 @@ fn a_used_namespaces_sealed_definition_changed_checks_the_theorems_that_unfold_i
     for (k, (what, after, expected, holds)) in cases.iter().enumerate() {
         let project = Edited::new(
             &format!("used-{k}"),
-            &[("src/P.sw", &before), ("src/P/Rooms.sw", rooms)],
+            &[("src/P.sw", &before), ("src/P/Rooms.sw", ROOMS)],
             3,
         );
         assert_eq!(project.edit("src/P.sw", after), *expected, "{what}");

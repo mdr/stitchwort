@@ -102,11 +102,11 @@
 //!
 //! SW-9047 narrowed the scan that every declaration in an abstract type's
 //! home made: [`Ask::Sealed`], the home's sealed definitions before it, which
-//! it unfolds (`Elaborator::sealed_before`), in order, each by path and
-//! content. So a declaration there is checked again when one of those is
-//! edited, added, removed or moved, or is sealed no longer, whether or not
-//! it uses that one; not when a theorem is edited, or a definition after
-//! it.
+//! it unfolds (`Elaborator::sealed_before`), in order, with what those bring,
+//! each by path and content. So a declaration there is checked again when one
+//! of those is edited, added, removed or moved, unfolds something else, or is
+//! sealed no longer, whether or not it uses that one; not when a theorem is
+//! edited, or a definition after it.
 //!
 //! SW-6372 narrowed the rest of day 7's scans the same way:
 //!
@@ -193,7 +193,7 @@ use stitchwort_syntax::ast::Decl;
 
 /// Part of every list's key: a change to what a list holds, or to what
 /// the recorder records, bumps it.
-const SHADOW_FORMAT: u32 = 17;
+const SHADOW_FORMAT: u32 = 18;
 
 /// The prefix of a list's unit.
 pub const UNIT_PREFIX: &str = "sh.";
@@ -1059,11 +1059,17 @@ impl Elaborator {
     /// What opaque definition `id` brings to a declaration that unfolds it
     /// ([`Self::brought_by`]), each by path and interface hash: `id`'s own
     /// hash has only what `id` can reach of it, and a change to the rest can
-    /// change what the kernel accepts of its reader (SW-9114).
+    /// change what the kernel accepts of its reader (SW-9114). Not the
+    /// sealed definitions of `id`'s own home, every one before it, which are
+    /// a question of their own ([`Self::sealed_together`]): an edit to one
+    /// would check again whatever reads any after it.
     fn brought_answer(&self, id: DefId) -> Vec<u8> {
         let g = &self.ev();
         let mut w = Writer::default();
         for other in self.brought_by(&[id]) {
+            if self.sealed_together(id, other) {
+                continue;
+            }
             w.str(g.def(other).path());
             match interface_hash(g, other) {
                 Ok(Some(hash)) => w.raw(&hash.0),

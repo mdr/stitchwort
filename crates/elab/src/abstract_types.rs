@@ -271,19 +271,42 @@ impl Elaborator {
 
     /// The answer to [`Ask::Sealed`] of the declaration keyed `path`: the
     /// sealed definitions among the first `below` definitions that it
-    /// unfolds, in order, each by its path and its interface hash, which
-    /// covers its body and what that may unfold. `None` if one has no hash
-    /// (the budget ran out): no list is written then, and none holds.
+    /// unfolds, in order, and then what else it unfolds for them
+    /// ([`Self::brought_by`]), each by its path and its interface hash.
+    /// `None` if one has no hash (the budget ran out): no list is written
+    /// then, and none holds.
     pub(crate) fn sealed_answer(&self, path: &str, below: usize) -> Option<[u8; 32]> {
         let g = &self.ev();
         let sealed = self.sealed_for(path, |id| id.0 < below);
-        let mut hashes = Vec::with_capacity(sealed.len());
-        for &id in &sealed {
+        let listed: HashSet<DefId> = sealed.iter().copied().collect();
+        let mut brought = self.brought_by(&sealed);
+        brought.retain(|id| !listed.contains(id));
+        let mut hashes = Vec::with_capacity(sealed.len() + brought.len());
+        for &id in sealed.iter().chain(&brought) {
             hashes.push(stitchwort_core::hash::interface_hash(g, id).ok()??.0);
         }
-        let parts = (sealed.iter().zip(&hashes))
+        let count = sealed.len().to_le_bytes();
+        let parts = (sealed.iter().chain(&brought).zip(&hashes))
             .flat_map(|(&id, hash)| [g.def(id).path().as_bytes(), &hash[..]]);
-        Some(reads::answer_of(parts))
+        Some(reads::answer_of(std::iter::once(&count[..]).chain(parts)))
+    }
+
+    /// Whether sealed definition `id` and `other` are sealed by one home, so
+    /// that nothing depends on whether a list with `id` brings `other`
+    /// unless its own answer to [`Ask::Sealed`] says so:
+    ///
+    /// - A declaration in the home asks that, whatever it lists. (An
+    ///   instance doesn't, and can't list anything.)
+    /// - One outside can't list `id`. The helper of a closed computation
+    ///   lists every sealed definition that the computation reaches, and
+    ///   its sides were found equal with those and no other unfolded
+    ///   ([`closed_sealed`]). What more is unfolded with them only makes
+    ///   more things equal.
+    pub(crate) fn sealed_together(&self, id: DefId, other: DefId) -> bool {
+        self.is_sealed(id)
+            && self.is_sealed(other)
+            && self.sealing_home(self.kernel.def(id).path())
+                == self.sealing_home(self.kernel.def(other).path())
     }
 
     /// The sealed definitions that the declaration keyed `path` unfolds, of

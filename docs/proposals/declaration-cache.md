@@ -177,6 +177,13 @@ source alone. Recursive, mutual and `decreasing` theorems are included (one reco
 component). Everything else is checked as today. Using the same rule means Lemma B′ is
 relied on exactly where `check --jobs` already relies on it.
 
+*Since SW-9047 (December 2026)* the rule speaks of the source only. In an abstract type's
+home a theorem with no `unfolding` clause unfolds the home's sealed definitions before it
+(abstract-types.md §6a rule 1), and the helpers of its proof are opaque and unfold them too.
+Outside the home, a closed computation is proved by such a helper. These theorems have
+records as well: a record holds each definition's opaque mark and list. A theorem with a
+clause of its own still has none, but a definition record (cache-end-state.md, stage 5).
+
 ### 5.2 The flow, the record and the key
 
 In the component loop of `elaborate_namespace_untimed` (`module.rs:513`), for such a
@@ -240,7 +247,11 @@ It rests on what is validated at the hit, not on the key:
 The kernel's verdict on a term depends only on the term and the declarations reachable from
 it (Lemma W, parallel-checking.md §2.3, which the namespace cache and `check --jobs` already
 rest on), and by Lemma B′ on theorems' statements alone. V1 and V2 say those are what they
-were when the kernel accepted this term. So the theorem really is proved, whatever the
+were when the kernel accepted this term. (*Since SW-9047* the verdict depends on what the
+theorem may unfold too, which is the closure of its list. So V1's statement hash covers the
+list, in order, and all that it brings, each by path and interface hash. The interface hashes
+alone don't say it: since SW-6177 a definition's hash leaves out what it can't itself reach
+of what it unfolds, SW-9114.) So the theorem really is proved, whatever the
 elaborator would do with the proof's text today. This is a narrower trust than a namespace
 hit's: that one believes "same text and same dependency digests give the same result", which
 needs the key to be complete; this one believes only "the kernel accepted exactly this term

@@ -87,13 +87,16 @@
 //! and the helpers lifted from its proof are opaque and unfold them too. The
 //! kernel accepted the proof under exactly that list, so the record is tied
 //! to it: the hash of the statement, part of the key and checked at a hit
-//! (V1), covers the list just worked out, each definition by path and
-//! interface hash, in order. The record holds each definition's list and
-//! whether it is opaque, and is refused unless a statement's list is the one
-//! it has now followed by helpers of the record. A sealed definition's
+//! (V1), covers the list just worked out, in order, and what else the kernel
+//! unfolds for it (`Elaborator::brought_by`), each definition by path and
+//! interface hash. The list alone isn't enough: a sealed definition's
 //! interface hash covers its body, that it is opaque, and what of its own
-//! list checking it can meet. The lists are given to the kernel before the
-//! trusted admission, which works the transparency sets out from them again.
+//! list checking it can meet, but not the rest of that list, which the proof
+//! may meet (SW-9114). The record holds each definition's list and whether
+//! it is opaque, and is refused unless a statement's list is the one it has
+//! now followed by helpers of the record. The lists are given to the kernel
+//! before the trusted admission, which works the transparency sets out from
+//! them again.
 //!
 //! **At a hit** (D4021), before anything changes: the seal and the build
 //! (V3, V4); every declaration the record names is there, final, not a
@@ -145,7 +148,7 @@ use stitchwort_syntax::ast::Decl;
 
 /// Part of every record's key: a change to what a record holds or how it
 /// is written bumps it.
-const RECORD_FORMAT: u32 = 9;
+const RECORD_FORMAT: u32 = 10;
 
 /// The prefix of a proof record's unit, before its first theorem's path.
 pub const UNIT_PREFIX: &str = "pr.";
@@ -626,12 +629,15 @@ impl Elaborator {
                 Some(body) => terms.term(&mut refs, body).ok()?,
                 None => u32::MAX,
             };
-            // What the proof may unfold, in order: the same term checks or
-            // not by it.
+            // What the proof may unfold: the list in order, and what else
+            // that brings, which the hashes of the listed don't say. The
+            // same term checks or not by it.
             let mut unfolding = Writer::default();
-            unfolding.usize(def.unfolding().len());
-            for &unfolded in def.unfolding().iter() {
-                codec::Refs::def(&mut refs, &mut unfolding, unfolded);
+            for ids in [&def.unfolding()[..], &self.brought_by(def.unfolding())] {
+                unfolding.usize(ids.len());
+                for &unfolded in ids {
+                    codec::Refs::def(&mut refs, &mut unfolding, unfolded);
+                }
             }
             if refs.failed {
                 return None;
