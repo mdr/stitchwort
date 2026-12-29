@@ -4733,6 +4733,7 @@ impl Elaborator {
                     let d = self.explain_lifted(d);
                     let d = self.explain_not_read_back(items[i].decl, d);
                     let d = self.explain_main_ability(items[i].decl, items[i].equations, d);
+                    let d = self.name_handler(items[i].decl, d);
                     (
                         items[i].position,
                         self.name_misplaced_core_item(&items[i], d),

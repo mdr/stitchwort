@@ -11,5 +11,7 @@ expression: output
     │ 
     │ Note 1: add `State` to the function's type (`-> {State Nat} …`), or handle it
     │ 
-    │ Note 2: a `let` runs the call it is given: for a handler to handle `State`, write the call inside the handler
+    │ Note 2: to handle `State`, give what performs it to a handler: `State.run init (() => …)`
+    │ 
+    │ Note 3: a `let` runs the call it is given: for a handler to handle `State`, write the call inside the handler
 ────╯

@@ -7,6 +7,10 @@
 //! `A` by means of the abilities `R`. Where those come down to what `main`
 //! itself may perform, the program really runs that way; a handler for tests
 //! (`Clock.fixed`) needs no `R`, so it isn't taken for one.
+//!
+//! In any other function the ability may be handled too, and the functions
+//! that need no `R` are then the ones to name (SW-9018), where the ability is
+//! one that a program can perform by itself.
 
 use std::collections::BTreeSet;
 
@@ -60,13 +64,46 @@ impl LibraryIndex {
         (self.files.iter())
             .filter(|file| file.text.contains("| e}"))
             .flat_map(|file| &file.module().decls)
-            .filter_map(|decl| host_handler(decl, &abilities))
+            .filter_map(|decl| handler(decl, &abilities))
+            .filter(|(handler, whole)| *whole && !handler.uses.is_empty())
+            .map(|(handler, _)| handler)
+            .collect()
+    }
+
+    /// For each ability that the program alone can perform, such as `State`,
+    /// the function of its namespace that does, by means of no other: the one
+    /// that needs the fewest arguments, and of those the first declared. Not
+    /// for one that also has a [`HostHandler`] (`Clock`): whether the real one
+    /// or one for tests is meant, its type can't say.
+    pub fn own_handlers(&self) -> Vec<HostHandler> {
+        let abilities = self.abilities();
+        let (own, host): (Vec<_>, Vec<_>) = (self.files.iter())
+            .filter(|file| file.text.contains("| e}"))
+            .flat_map(|file| &file.module().decls)
+            .filter_map(|decl| handler(decl, &abilities))
+            .map(|(handler, _)| handler)
+            .partition(|h| h.uses.is_empty());
+        let host: BTreeSet<&str> = host.iter().map(|h| h.ability.as_str()).collect();
+        (abilities.iter())
+            .filter(|ability| !host.contains(ability.as_str()))
+            .filter_map(|ability| {
+                (own.iter())
+                    .filter(|h| {
+                        h.ability == *ability
+                            && (h.key.strip_prefix(ability.as_str()))
+                                .is_some_and(|rest| rest.starts_with('.'))
+                    })
+                    .min_by_key(|h| h.arguments.len())
+                    .cloned()
+            })
             .collect()
     }
 }
 
-/// `decl` as a [`HostHandler`], if its type is one's.
-fn host_handler(decl: &Decl, abilities: &BTreeSet<String>) -> Option<HostHandler> {
+/// `decl` as a handler, if its type is one's: one that takes the program last
+/// and performs one of its abilities. With whether what it gives is the
+/// program's own result.
+fn handler(decl: &Decl, abilities: &BTreeSet<String>) -> Option<(HostHandler, bool)> {
     let Decl::Signature {
         name,
         ty,
@@ -117,25 +154,27 @@ fn host_handler(decl: &Decl, abilities: &BTreeSet<String>) -> Option<HostHandler
     };
     // The program's own result, whatever it is, and its other abilities,
     // whatever they are.
-    let (Expr::Var(made), Expr::Var(given)) = (&**made, &**given) else {
+    let Expr::Var(made) = &**made else {
         return None;
     };
-    if made.text != given.text || row.tail.as_ref()?.text != left.tail.as_ref()?.text {
+    let whole = matches!(&**given, Expr::Var(given) if given.text == made.text);
+    if row.tail.as_ref()?.text != left.tail.as_ref()?.text {
         return None;
     }
     let performed = labels(row, abilities)?;
     let uses = labels(left, abilities)?;
     let mut handled = performed.iter().filter(|a| !uses.contains(a));
     let ability = handled.next()?.clone();
-    if handled.next().is_some() || uses.is_empty() || performed.len() != uses.len() + 1 {
+    if handled.next().is_some() || performed.len() != uses.len() + 1 {
         return None;
     }
-    Some(HostHandler {
+    let handler = HostHandler {
         key: format!("Std.{}", name.text),
         ability,
         uses,
         arguments,
-    })
+    };
+    Some((handler, whole))
 }
 
 /// The full names of the abilities `row` writes, or `None` if one isn't
@@ -300,6 +339,40 @@ fn in_local_function(body: &[Decl], at: Span) -> bool {
 }
 
 impl Elaborator {
+    /// `error`, found in `decl`: if it is that `decl` performs an ability its
+    /// row hasn't, and the library has a function to handle that one with
+    /// ([`LibraryIndex::own_handlers`]), with how it is called. Not in `main`,
+    /// which is run, so that adding the ability or [`explain_main_ability`]'s
+    /// handler is what is meant.
+    ///
+    /// [`explain_main_ability`]: Self::explain_main_ability
+    pub(crate) fn name_handler(&self, decl: &Decl, mut error: Diagnostic) -> Diagnostic {
+        let Some(refused) = error.refused_ability().cloned() else {
+            return error;
+        };
+        if !refused.to_handle || matches!(decl, Decl::Signature { name, .. } if name.text == "main")
+        {
+            return error;
+        }
+        let handlers = (self.library_index()).map_or_else(Vec::new, |index| index.own_handlers());
+        let Some(handler) = handlers.iter().find(|h| h.ability == refused.ability) else {
+            return error;
+        };
+        let mut call = self.shortest_written(&handler.key);
+        for argument in &handler.arguments {
+            call.push_str(&format!(" {argument}"));
+        }
+        let at = refused.advice.min(error.notes.len());
+        error.notes.insert(
+            at,
+            format!(
+                "to handle `{}`, give what performs it to a handler: `{call} (() => …)`",
+                refused.name
+            ),
+        );
+        error
+    }
+
     /// `error`, found in `decl` with the equations `body`: if `decl` is a
     /// program's `main` and the error is that it performs an ability its
     /// row hasn't, with the advice that fits `main`. Its type can't have

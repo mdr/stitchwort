@@ -1383,6 +1383,7 @@ fn not_allowed(cx: &Ctx, label: &Label, to: &Row) -> Diagnostic {
         ability: order.path.clone(),
         name,
         advice: error.notes.len(),
+        to_handle: !thrown_unsettled,
     });
     match &cx.row_around {
         Some(around) if around.allows(cx, label.ability) => error.with_told_if_run(),

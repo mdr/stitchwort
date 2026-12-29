@@ -11,5 +11,7 @@ expression: output
     │ 
     │ Note 1: add `Fail` to the function's type (`-> {Fail …} …`), or handle it
     │ 
-    │ Note 2: the rest of a block after `<-` is the function passed to the type's `flatMap`; here that is `Monad.flatMap`, which takes a pure function, since the type's `Monad` instance has no definition for it to call by name (its `flatMap` is a lambda) or the value is read through a `Monad` dictionary. Write the instance's `flatMap` as a named function whose callback may perform abilities, `(k: a → {e} M b): {e} M b`
+    │ Note 2: to handle `Fail`, give what performs it to a handler: `Fail.toResult (() => …)`
+    │ 
+    │ Note 3: the rest of a block after `<-` is the function passed to the type's `flatMap`; here that is `Monad.flatMap`, which takes a pure function, since the type's `Monad` instance has no definition for it to call by name (its `flatMap` is a lambda) or the value is read through a `Monad` dictionary. Write the instance's `flatMap` as a named function whose callback may perform abilities, `(k: a → {e} M b): {e} M b`
 ────╯

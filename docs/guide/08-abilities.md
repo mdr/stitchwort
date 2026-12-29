@@ -20,7 +20,9 @@ def total (prices: List Nat): Nat :=
    │   ──────────────────────┬─────────────────────
    │                         ╰─────────────────────── `IO` isn't in the abilities of the enclosing function or handler
    │
-   │ Note: add `IO` to the function's type (`-> {IO …} …`), or handle it
+   │ Note 1: add `IO` to the function's type (`-> {IO …} …`), or handle it
+   │
+   │ Note 2: to handle `IO`, give what performs it to a handler: `IO.simulate input (() => …)`
 ───╯
 1 error: in `total`
 ```
