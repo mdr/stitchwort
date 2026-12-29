@@ -121,7 +121,7 @@ use stitchwort_syntax::{Diagnostic, Label, Severity};
 
 /// The version of the entry format, part of every key: a change to what an
 /// entry holds or how it is written bumps it, and old entries are misses.
-pub const FORMAT: u32 = 68;
+pub const FORMAT: u32 = 69;
 
 const MAGIC: &[u8; 8] = b"SWCHECK\0";
 
@@ -4461,6 +4461,16 @@ impl Elaborator {
                     e.span_after(*at, &mut prev);
                     e.str(text);
                 }
+                let mut sources: Vec<Span> = (nav.read_as_lists.iter())
+                    .map(|(at, ())| *at)
+                    .filter(|at| own(&at.file))
+                    .collect();
+                sources.sort_by_key(|at| (at.file.index(), at.start, at.end));
+                e.w.usize(sources.len());
+                let mut prev = 0;
+                for at in sources {
+                    e.span_after(at, &mut prev);
+                }
                 let mut types: Vec<(&(FileId, u32, u32), &String)> = nav
                     .local_types
                     .iter()
@@ -4947,6 +4957,7 @@ struct NavEntry {
     exprs: Vec<(Span, String)>,
     expr_unfolded: Vec<(Span, String)>,
     call_defaults: Vec<(Span, String)>,
+    read_as_lists: Vec<Span>,
     local_types: Vec<(Span, String)>,
     local_unfolded: Vec<(Span, String)>,
     locals: Vec<(Span, String, Span)>,
@@ -6500,6 +6511,9 @@ impl Elaborator {
             for (at, used) in entry.call_defaults {
                 nav.call_defaults.insert(at, used);
             }
+            for at in entry.read_as_lists {
+                nav.read_as_lists.add(at);
+            }
             for (at, ty) in entry.local_types {
                 nav.local_types.insert((at.file, at.start, at.end), ty);
             }
@@ -6597,6 +6611,7 @@ fn read_tables(b: &mut Body, files: usize, early: usize) -> Read<Rest> {
             exprs: Vec::new(),
             expr_unfolded: Vec::new(),
             call_defaults: Vec::new(),
+            read_as_lists: Vec::new(),
             local_types: Vec::new(),
             local_unfolded: Vec::new(),
             locals: Vec::new(),
@@ -6642,6 +6657,11 @@ fn read_tables(b: &mut Body, files: usize, early: usize) -> Read<Rest> {
         for _ in 0..n {
             nav.call_defaults
                 .push((b.span_after(&mut prev)?, b.string()?));
+        }
+        let n = b.count()?;
+        let mut prev = 0;
+        for _ in 0..n {
+            nav.read_as_lists.push(b.span_after(&mut prev)?);
         }
         let n = b.count()?;
         let mut prev = 0;

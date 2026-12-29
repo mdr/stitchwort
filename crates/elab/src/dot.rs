@@ -928,6 +928,7 @@ fn through_to_list(cx: &mut Ctx, recv: &Expr, rterm: Term, rty: Value) -> Result
     let snapshot = crate::undo::Snapshot::take(cx);
     let list = crate::check::builtin_data(cx, Builtin::List)?;
     if let Some(term) = crate::check::to_list_by_instance(cx, rterm.clone(), &rty, &item)? {
+        cx.e.note_read_as_list(recv.span());
         return Ok((term, Value::Data(list, vec![item].into())));
     }
     snapshot.restore(cx);
