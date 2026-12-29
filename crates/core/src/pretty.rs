@@ -4468,8 +4468,8 @@ impl<'g> Printer<'g> {
             return false;
         }
         if let Some((_, then, otherwise)) = self.bool_if(test)
-            && !self.both_constants(&then, &otherwise)
             && (self.is_ctor(&otherwise.1, Builtin::False) || self.is_ctor(&then.1, Builtin::True))
+            && self.connective(test).is_some()
         {
             return false;
         }
@@ -4498,23 +4498,29 @@ impl<'g> Printer<'g> {
     /// `if a then True else False` is both `a && True` and `a || False`
     /// (SW-946). As the last operand of a chain it's printed with the
     /// chain's operator (`p && q && True`, `p || q || False`, as a fold of
-    /// `List.all` or `List.any` computes); on its own it stays the `if`,
-    /// since either operator reads as a slip for the other. Each pastes back
-    /// to the same term.
+    /// `List.all` or `List.any` computes), and as the first operand too
+    /// (`(p && True) && q`); on its own it stays the `if`, since either
+    /// operator reads as a slip for the other ([`Self::connective`]). Each
+    /// pastes back to the same term.
     fn bool_logic(&self, names: &mut Vec<Name>, term: &Term) -> Option<(String, Prec)> {
+        let op = self.connective(term)?;
         let (cond, then, otherwise) = self.bool_if(term)?;
-        if self.both_constants(&then, &otherwise) {
-            return None;
-        }
         // `||` and `&&` group to the right.
-        let (op, prec, left, (x, rhs)) = if self.is_ctor(&otherwise.1, Builtin::False) {
-            ("&&", Prec::And, Prec::Eq, then)
-        } else if self.is_ctor(&then.1, Builtin::True) {
-            ("||", Prec::Or, Prec::And, otherwise)
+        let (prec, left, (x, rhs)) = if op == "&&" {
+            (Prec::And, Prec::Eq, then)
         } else {
-            return None;
+            (Prec::Or, Prec::And, otherwise)
         };
-        let lhs = self.print(names, cond, left);
+        let lhs = match self.bool_if(cond) {
+            Some((first, then, otherwise))
+                if self.both_constants(&then, &otherwise) && self.connective(cond).is_none() =>
+            {
+                let first = self.print(names, first, left);
+                let constant = if op == "&&" { "True" } else { "False" };
+                format!("({first} {op} {constant})")
+            }
+            _ => self.print(names, cond, left),
+        };
         names.push(x);
         let rhs = match self.bool_if(&rhs) {
             Some((last, then, otherwise)) if self.both_constants(&then, &otherwise) => {
@@ -4529,6 +4535,23 @@ impl<'g> Printer<'g> {
         };
         names.pop();
         Some((format!("{lhs} {op} {rhs}"), prec))
+    }
+
+    /// The operator that `term` is printed with, `&&` or `||`. `if a then
+    /// True else False` has none, unless its test is of that shape too: a
+    /// nest of `if`s can't be read, so it is `(a && True) && True`.
+    fn connective(&self, term: &Term) -> Option<&'static str> {
+        let (cond, then, otherwise) = self.bool_if(term)?;
+        if self.both_constants(&then, &otherwise) {
+            let (_, then, otherwise) = self.bool_if(cond)?;
+            self.both_constants(&then, &otherwise).then_some("&&")
+        } else if self.is_ctor(&otherwise.1, Builtin::False) {
+            Some("&&")
+        } else if self.is_ctor(&then.1, Builtin::True) {
+            Some("||")
+        } else {
+            None
+        }
     }
 
     /// `if a then … else …` on `Bool`s: `a`, and each branch's parameter

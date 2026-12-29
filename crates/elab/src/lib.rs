@@ -8934,6 +8934,23 @@ impl Elaborator {
         })
     }
 
+    /// The record or `new` type that `written` names alone, its constructor not
+    /// found by that name: a `new` type renamed by an import or named with
+    /// its namespace, or a record written before braces.
+    fn type_for_pattern(&self, written: &str) -> Option<DataId> {
+        match self.resolve_any(written) {
+            scope::Resolved::Found {
+                global: Global::Data(d),
+                rest,
+                ..
+            } if rest.is_empty() => {
+                let data = self.kernel.data(d);
+                (data.record() || data.new_type()).then_some(d)
+            }
+            _ => None,
+        }
+    }
+
     /// [`Self::ctor_named`] for a pattern: outside an abstract type's home,
     /// one of its constructors there takes a value apart (`E-ABSTRACT`).
     /// `ty` is the type the pattern matches, when known. It never chooses
@@ -8945,7 +8962,8 @@ impl Elaborator {
         span: Span,
         ty: Option<&Value>,
     ) -> Result<(DataId, usize)> {
-        if let Some(d) = self.ctor_data_named(ctor) {
+        let named = (self.ctor_data_named(ctor)).or_else(|| self.type_for_pattern(ctor));
+        if let Some(d) = named {
             self.check_abstract(d, span, abstract_types::Use::Match)?;
         }
         self.ctor_named(ctor, span).map_err(|error| {
