@@ -248,6 +248,9 @@ pub struct Detail {
     /// instance can be declared, which a caller with better advice leaves
     /// out.
     pub declare_note: Option<String>,
+    /// Set where a type is wanted and the term written isn't one, in a type's
+    /// declaration, which then looks for a name taken by a definition.
+    pub type_wanted: bool,
     /// For `E-NONEXHAUSTIVE` on a constructor case: every case no arm
     /// matches, as patterns, for the index.
     pub missing: Option<MissingCases>,

@@ -3600,7 +3600,7 @@ impl Elaborator {
                     headers.push((params, sort));
                     member_indices.push(indices);
                 }
-                Err(d) => out.push((item, d)),
+                Err(d) => out.push((item, self.explain_taken_name(decl, d))),
             }
         }
         if !out.is_empty() {
@@ -3678,7 +3678,7 @@ impl Elaborator {
                 e.stated_further(|e| e.data_ctors(decl, *d, &group_interfaces))
             }) {
                 Ok(ctors) => defined.push((*d, ctors)),
-                Err(d) => out.push((item, d)),
+                Err(d) => out.push((item, self.explain_taken_name(decl, d))),
             }
         }
         if !out.is_empty() {
