@@ -858,6 +858,8 @@ def day: Shift := { start = 480, finish = 1080, ok = byComputing }
    │ Note 1: this statement has no variables, so if its kind can be checked by running it (a comparison, a membership, `∧`, `∨`, `¬`), it is proved by `byDecision` (`import Std (byDecision)`)
    │
    │ Note 2: or leave `ok` out: a proof field left out of a record is found the same way
+   │
+   │ Note 3: each part is proved by computing: `Both byComputing byComputing`
 ───╯
 1 error: in `day`
 ```
