@@ -1370,12 +1370,12 @@ theorem Map.Spec.sameKeyDecide ∀ [auto ord: Ord k] (a b: k): Map.Spec.sameKey 
   match e: Ord.compare a b with
     | Less =>
       Eq.flipped
-        (Decidable.toBoolOfNot (DecEq.decide b a) (q =>
+        (Decidable.holdsFalse (DecEq.decide b a) (q =>
           Map.Spec.notEqualOfCompare a b (z => Ordering.lessNotEqual (Eq.trans e.flipped z)) q.flipped))
     | Equal => Eq.flipped ((DecEq.decide b a).complete (ord.equal a b e).flipped)
     | Greater =>
       Eq.flipped
-        (Decidable.toBoolOfNot (DecEq.decide b a) (q =>
+        (Decidable.holdsFalse (DecEq.decide b a) (q =>
           Map.Spec.notEqualOfCompare a b (z => Ordering.greaterNotEqual (Eq.trans e.flipped z)) q.flipped))
 
 -- Bulk operations, through sorted lists (docs/proposals/maps.md §4.6)

@@ -385,7 +385,7 @@ fn prove_bool(
                 let proof = refute_hypothesis(cx, lib, &p, extra, span)?;
                 let not_p = cx.eval(&Term::app(Term::Def(lib.not), cx.quote_folded(&p)?))?;
                 let args = [both(cx, &p)?, both(cx, &d)?, (proof, not_p)];
-                return Ok(lemma(cx, lib.to_bool_of_not, &args)?.0);
+                return Ok(lemma(cx, lib.holds_false, &args)?.0);
             }
             (Some(true), Some(BoolForm::And(p, q))) => {
                 let true_v = cx.eval(&Term::ctor(lib.tru.0, lib.tru.1, Vec::new()))?;

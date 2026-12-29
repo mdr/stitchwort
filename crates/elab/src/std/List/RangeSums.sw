@@ -285,7 +285,7 @@ theorem List.sumRangeFromEq ∀ (y c s: Nat)
 theorem List.sumRangeFromEqNone ∀ (y c s: Nat)
     (h: ∀ (x: Nat) => s ≤ x → x < s + c → y ≠ x):
     List.sumBy (List.rangeFrom c s) (x => Nat.keepIf x (y == x)) = 0 :=
-  List.sumRangeFromNone (x => y == x) (x => x) c s (b h1 h2 => Decidable.toBoolOfNot (Nat.decEq y b) (h b h1 h2))
+  List.sumRangeFromNone (x => y == x) (x => x) c s (b h1 h2 => Decidable.holdsFalse (Nat.decEq y b) (h b h1 h2))
 
 --| A sum over 0, 1, …, n - 1 that picks out `v`: `g v`, which must be 0
 --| when `v` is past the end.

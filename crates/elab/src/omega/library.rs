@@ -108,7 +108,7 @@ pub(super) struct Lib {
     /// `Decidable.ifOrFalseTest` and `ifOrFalseBranch`, for
     /// [`BoolForm::IfOr`](super::prove::BoolForm::IfOr).
     pub(super) if_or_false: [DefId; 2],
-    pub(super) to_bool_of_not: DefId,
+    pub(super) holds_false: DefId,
     pub(super) and_fst: DefId,
     pub(super) and_snd: DefId,
     pub(super) mk_env: (DataId, usize),
@@ -771,12 +771,12 @@ impl Lib {
                 def("Std.Decidable.ifOrFalseTest")?,
                 def("Std.Decidable.ifOrFalseBranch")?,
             ],
-            to_bool_of_not: cx
+            holds_false: cx
                 .g()
                 .env
                 .registry()
-                .def(Builtin::ToBoolOfNot)
-                .ok_or_else(|| missing("Std.Decidable.toBoolOfNot"))?,
+                .def(Builtin::HoldsFalse)
+                .ok_or_else(|| missing("Std.Decidable.holdsFalse"))?,
             and_fst: def("Std.And.left")?,
             and_snd: def("Std.And.right")?,
             mk_env: ctor("Std.Omega.Env.MkEnv")?,

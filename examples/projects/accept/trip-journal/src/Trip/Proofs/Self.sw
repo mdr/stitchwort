@@ -145,7 +145,7 @@ theorem holderOf: ∀ (albums: List Album) => List.Distinct (photoIds albums)
         m
         (List.memMap album.photos photo p Photo.id)
     let notHere: holds first photo.id = False :=
-      Decidable.toBoolOfNot (List.decMem photo.id (first.photos.map Photo.id)) (h =>
+      Decidable.holdsFalse (List.decMem photo.id (first.photos.map Photo.id)) (h =>
         List.distinctAppendApart (first.photos.map Photo.id) (photoIds rest) d photo.id h inRest)
     rewrite notHere then
       holderOf rest (List.distinctAppendRight (first.photos.map Photo.id) (photoIds rest) d) album m photo p

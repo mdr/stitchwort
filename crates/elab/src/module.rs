@@ -6165,7 +6165,7 @@ pub(crate) static WALK_MARKER: std::sync::LazyLock<ast::Name> =
 /// (`equations.rs`, `BranchLib`); so does a conjunction of them (decided by
 /// `Decidable.and`).
 pub(crate) struct GuardLemmas {
-    pub(crate) to_bool_of_not: ast::Name,
+    pub(crate) holds_false: ast::Name,
     pub(crate) refute: ast::Name,
     pub(crate) dec_true: ast::Name,
     pub(crate) not_not_of: ast::Name,
@@ -6175,7 +6175,7 @@ pub(crate) struct GuardLemmas {
 impl GuardLemmas {
     pub(crate) fn names(&self) -> [&ast::Name; 5] {
         [
-            &self.to_bool_of_not,
+            &self.holds_false,
             &self.refute,
             &self.dec_true,
             &self.not_not_of,
@@ -6186,7 +6186,7 @@ impl GuardLemmas {
 
 pub(crate) static GUARD_LEMMAS: std::sync::LazyLock<GuardLemmas> =
     std::sync::LazyLock::new(|| GuardLemmas {
-        to_bool_of_not: guard_lemma("Std.Decidable.toBoolOfNot"),
+        holds_false: guard_lemma("Std.Decidable.holdsFalse"),
         refute: guard_lemma("Std.Decidable.refute"),
         dec_true: guard_lemma("Std.Bool.decTrue"),
         not_not_of: guard_lemma("Std.Decidable.notNotOf"),
