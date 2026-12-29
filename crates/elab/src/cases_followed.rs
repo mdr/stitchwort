@@ -23,6 +23,14 @@
 //! took to fail, or [`LEAST`] if that is more. One that ran out took tens of
 //! millions, and most of what the second check does again is what led to that.
 //!
+//! **Without costly facts.** If that check fails too, and a fact in scope at a
+//! `cases` that ran out takes a great many steps to compute, the body is
+//! checked once more in the same way, those `cases` leaving such facts out
+//! ([`crate::spared_facts`], SW-7939): reading `h: slow 22 = x` can take all
+//! the steps there are before anything is split. Then, and not where the
+//! `cases` fails, for the reason above, and so that a proof that needs the
+//! fact has been tried with it.
+//!
 //! **Where.** The bodies of definitions and theorems. Not one with a `?`:
 //! its goals are those of the first check.
 //!
@@ -99,8 +107,12 @@ const LEAST: u64 = 5_000_000;
 pub(crate) struct Followed {
     /// Each `cases` that ran out in the first check.
     ran_out: RefCell<Vec<Span>>,
+    /// Whether a fact was in scope at one of them that costs a lot to read.
+    costly: Cell<bool>,
     /// Whether this is the second.
     again: Cell<bool>,
+    /// Whether it is the one after, which leaves such facts out.
+    spares: Cell<bool>,
     /// Whether an early look inside calls proved a `cases` in this check.
     looked: Cell<bool>,
     /// Whether a `match` kept what it found by taking fields.
@@ -131,6 +143,7 @@ impl Ways {
 impl Followed {
     pub(crate) fn is_empty(&self) -> bool {
         self.ran_out.borrow().is_empty()
+            && !self.costly.get()
             && !self.again.get()
             && !self.looked.get()
             && !self.took_fields.get()
@@ -140,6 +153,7 @@ impl Followed {
     /// A body's first check begins.
     fn begin(&self, ways: Ways) {
         self.ran_out.borrow_mut().clear();
+        self.costly.set(false);
         self.looked.set(false);
         self.took_fields.set(false);
         self.ways.set(ways);
@@ -201,12 +215,19 @@ impl Followed {
         self.looked.set(true);
     }
 
-    /// Notes that the `cases` at `at` failed, having run out.
-    pub(crate) fn note(&self, at: Span) {
+    /// Notes that the `cases` at `at` failed, having run out, and whether a
+    /// `costly` fact was in scope there.
+    pub(crate) fn note(&self, at: Span, costly: impl FnOnce() -> bool) {
         let mut ran_out = self.ran_out.borrow_mut();
         if !self.again.get() && !ran_out.contains(&at) {
             ran_out.push(at);
+            self.costly.set(self.costly.get() || costly());
         }
+    }
+
+    /// Whether a `cases` that follows the program leaves out costly facts.
+    pub(crate) fn spares(&self) -> bool {
+        self.spares.get()
     }
 
     /// Whether the `cases` at `at` is to follow the program.
@@ -247,7 +268,7 @@ impl Elaborator {
         first: Diagnostic,
         at_start: &BodyBefore,
         start: KernelMark,
-        attempt: impl FnOnce(&mut Self) -> Result<T>,
+        attempt: impl Fn(&mut Self) -> Result<T>,
     ) -> Result<T> {
         let ran_out = |e: &Diagnostic| e.kind == Kind::CasesBudget;
         if undo::fatal(&first)
@@ -264,7 +285,16 @@ impl Elaborator {
         limits.work = limits.work.min((took / 4).max(LEAST));
         self.decl.cases_followed.again.set(true);
         let site = retries::Site::CasesFollowed;
-        let second = self.check_again(first, at_start, start, limits, site, attempt);
+        let mut second = self.check_again(first, at_start, start.clone(), limits, site, &attempt);
+        if let Err(first) = second {
+            let spares = self.decl.cases_followed.costly.get() && !undo::fatal(&first);
+            self.decl.cases_followed.spares.set(spares);
+            second = match spares {
+                true => self.check_again(first, at_start, start, limits, site, &attempt),
+                false => Err(first),
+            };
+            self.decl.cases_followed.spares.set(false);
+        }
         self.decl.cases_followed.again.set(false);
         second
     }

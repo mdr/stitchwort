@@ -208,6 +208,7 @@ pub mod shown;
 mod signature_types;
 mod silent;
 mod size_measure;
+mod spared_facts;
 mod state;
 mod statement_again;
 mod subset;

@@ -73,7 +73,8 @@
 //! 2. without fields, if 1 took one (`NoFieldsTaken`);
 //! 3. without looks either, if the last one made one (`NoEarlyLooks`);
 //! 4. following the program, if all its errors are that a `cases` ran out
-//!    (`CasesFollowed`): a quarter of the steps the last took; or with
+//!    (`CasesFollowed`): a quarter of the steps the last took, and as many
+//!    again without the facts that cost a lot to read, if there are any; or with
 //!    what the checks before only noted (`LastCheck`): all its steps,
 //!    but as many as the last took if it is made for lambdas, and only if there
 //!    was any. Never both;
