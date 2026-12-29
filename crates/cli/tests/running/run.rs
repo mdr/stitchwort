@@ -1567,9 +1567,12 @@ fn time_to_end(file: &str, source: &str, flags: &[&str], at: &[u64]) -> Option<D
     ));
     // Kept open and unread to the end.
     let mut errors = run.0.stderr.take().unwrap();
-    let mut said = [0; 8];
-    errors.read_exact(&mut said).expect("the beginning");
-    assert_eq!(&said, b"started\n");
+    // What is said of an empty library cache comes first.
+    let (mut said, mut byte) = (Vec::new(), [0]);
+    while !said.ends_with(b"started\n") {
+        errors.read_exact(&mut byte).expect("the beginning");
+        said.push(byte[0]);
+    }
     let since = std::time::Instant::now();
     for at in at {
         std::thread::sleep(Duration::from_millis(*at).saturating_sub(since.elapsed()));
