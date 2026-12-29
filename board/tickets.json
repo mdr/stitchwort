@@ -1,5 +1,5 @@
 {
-  "next": 9054,
+  "next": 9056,
   "tickets": [
     {
       "id": 47,
@@ -96466,7 +96466,7 @@
     {
       "id": 9022,
       "title": "stitchwort audit says how much of its verdict came from the check cache",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96477,7 +96477,9 @@
       "body": "Idea 2 of docs/research/SW-9020-rattle.md, for later: one line and two fields in --json. Doesn't reopen SW-2673 (D3757).",
       "created": "2026-12-28",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "3fd17be5f0"
+      ]
     },
     {
       "id": 9023,
@@ -96685,7 +96687,7 @@
     {
       "id": 9035,
       "title": "Whether a computed call runs still depends on the order in [id H, n] and in [if d then [H] else [n]]",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96693,10 +96695,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Left by SW-8815, 28 Dec: the value passes through a function that takes any type, or the call is in a list literal at the end of a branch. Also: [n, H].length in a function without the ability is a type mismatch with no advice; SW-8815's note, or E-ABILITY, would help.",
+      "body": "Left by SW-8815, 28 Dec: the value passes through a function that takes any type, or the call is in a list literal at the end of a branch. Also: [n, H].length in a function without the ability is a type mismatch with no advice; SW-8815's note, or E-ABILITY, would help.\n\nOn batch-117, diff read. Programs that skipped a call silently and can't be run are now refused with advice: [[H].reverse, [n]], and if d then [] else if e then [H] else [n]. Model result (SW-9042, 9045, 9022, 9035; 9041 counted): Opus, worked, 68 min (est. 60).",
       "created": "2026-12-28",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "78763d4b9f"
+      ]
     },
     {
       "id": 9036,
@@ -96792,7 +96796,7 @@
     {
       "id": 9041,
       "title": "W-CTOR-HIDES doesn't fire when an imported type hides a constructor, only for the file's own type",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96800,7 +96804,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-5436, 28 Dec. A new warning: count its firings over the projects first.",
+      "body": "Found by SW-5436, 28 Dec. A new warning: count its firings over the projects first.\n\nCounted 29 Dec by a text scan of sources and imports: 10 files of tools/fmt (Tok's At beside Hang.At, qualified on purpose), 2 examples about this very thing, 1 probe; none in std, aoc, rogue, apps. Closed as noise.",
       "created": "2026-12-28",
       "updated": "2026-12-29",
       "commits": []
@@ -96808,7 +96812,7 @@
     {
       "id": 9042,
       "title": "Eq a written as an ability or law gets no suggestion: say that the interface is DecEq",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96819,7 +96823,9 @@
       "body": "Left by SW-7787, 28 Dec: the table's wording ('isn't a Stitchwort name') would be false, since Std.Eq is a namespace.",
       "created": "2026-12-28",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "be8c00c0e8"
+      ]
     },
     {
       "id": 9043,
@@ -96858,7 +96864,7 @@
     {
       "id": 9045,
       "title": "With foldLeft's arguments swapped, the error also says 'a numeral is a number type's': noise beside the note that they fit in the other order",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96869,7 +96875,9 @@
       "body": "Found by SW-3793's lane, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "3e87674e1c"
+      ]
     },
     {
       "id": 9046,
@@ -96995,6 +97003,38 @@
       ],
       "epic": "test-infra",
       "body": "Found by Overmind, 29 Dec 2026, checking batch 115.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9054,
+      "title": "if d then [] else if e then [H] else [n], H a computed call, is refused with advice though it could run, as it does with [n] first",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Left by SW-9035, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9055,
+      "title": "[Eq a] without auto is a parse error that never mentions auto or DecEq",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-9042's lane, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
