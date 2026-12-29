@@ -51,8 +51,7 @@ theorem Store.stepKeepWhereUnchanged ∀ [auto ordV: Ord v] [auto ordD: Ord d] (
       match shape with
         | Inl none => Void.impossible (Option.someNotNone _ (rewrite old at none then none))
         | Inr (kept, before2, k, _, old2, sizes) =>
-          let sameBefore: before2 = before := match Eq.trans old2.flipped old with
-            | e => cases
+          let sameBefore: before2 = before := match Eq.trans old2.flipped old with | e => cases
           let filtered: before.filter keep = kept := Option.someInjective (rewrite old at k then k)
           Set.filterSizeKeeps before keep value (rewrite filtered, <- sameBefore then sizes) held
     | Inr (Inl (emptied, _)) => Void.impossible (unchangedNotEmptied (Eq.trans unchanged.flipped emptied))

@@ -204,12 +204,8 @@ theorem unionRestrictGet ∀ (grid: Grid Tile) (known shapes: Map Position Shape
         (if position ∈ (Board.ofGrid grid).openTiles known then shapes.get position else None) :=
   rewrite Map.getUnion known position _, Map.getFilter shapes position _ then
     match c: ((Board.ofGrid grid).openTiles known).contains position with
-      | True =>
-        (match shapes.get position with
-          | Some _ | None => byComputing)
-      | False =>
-        (match shapes.get position with
-          | Some _ | None => byComputing)
+      | True => (match shapes.get position with | Some _ | None => byComputing)
+      | False => (match shapes.get position with | Some _ | None => byComputing)
 
 --| Every constraint `linksWithin` makes is a link to a neighbour.
 theorem linkShape ∀ (inPlay: Position → Bool) (position: Position) (c: Constraint Position Shape)
@@ -615,8 +611,7 @@ theorem restrictOutside ∀ (shapes: Map Position Shape) (tiles: Set Position) (
     | True => Void.impossible (outside c)
     | False =>
       rewrite Map.getFilter shapes position (position _ => position ∈ tiles), c then
-        (match shapes.get position with
-          | Some _ | None => byComputing)
+        (match shapes.get position with | Some _ | None => byComputing)
 
 --| a loop through it is the repair's own, which passes every trace.
 theorem loopNotEarly ∀ (grid: Grid Tile) (known shapes: Map Position Shape) (pocket: Set Position)
@@ -1075,13 +1070,11 @@ theorem restRestrict ∀ (grid: Grid Tile) (known rest: Map Position Shape)
       match c: open.contains position with
         | True =>
           rewrite Map.getUnion known position rest, knownMissing grid known position c then
-            (match rest.get position with
-              | Some _ | None => byComputing)
+            (match rest.get position with | Some _ | None => byComputing)
         | False =>
           let missing: position ∉ open := inside => Bool.falseNotTrue (Eq.trans c.flipped inside)
           rewrite outside position missing then
-            (match (known.union rest).get position with
-              | Some _ | None => byComputing))
+            (match (known.union rest).get position with | Some _ | None => byComputing))
 
 --| A completion of every open tile around traces of a single-loop repair is itself a single loop:
 theorem inDirections ∀ (direction: Direction): direction ∈ directions := match direction with
@@ -1566,9 +1559,7 @@ theorem solvePart2Deduced ∀ (grid: Grid Tile) (known: Map Position Shape)
         if isSingleLoop shapes then Ok (totalPrintTime shapes) else Err "the repaired board isn't a single loop") :=
   rewrite deduced then
     match reify (() => (Board.ofGrid grid).settlePockets (traceTiles grid) known) with
-      | return shapes =>
-        (match isSingleLoop shapes with
-          | True | False => byComputing)
+      | return shapes => (match isSingleLoop shapes with | True | False => byComputing)
       | Fail.stop message, _ => byComputing
 
 --| A repair that covers every tile holding a trace, keeps every undamaged one and passes the loop

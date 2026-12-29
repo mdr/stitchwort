@@ -58,8 +58,7 @@ theorem memTrailEnds ∀ (map: TopographicMap) (steps: Nat) (from end: Position)
             | Inl same => rewrite <- same, DecEq.refl (Some from)
             | Inr none => none.impossible,
           backward = has =>
-            match equal: Some from == Some end with
-              | True => Inl (Option.someInjective (DecEq.sound equal))
+            match equal: Some from == Some end with | True => Inl (Option.someInjective (DecEq.sound equal))
         }
         | False => { forward = .impossible, backward = has => cases }
     | Succ steps => {
