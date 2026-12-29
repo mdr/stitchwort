@@ -1623,7 +1623,9 @@ pub(super) fn check_special(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Resu
         && matches!(force(&g, (**dom).clone())?, Value::Sort(_))
         && let Some((term, found)) = crate::data_auto::type_former(cx, expr)?
     {
-        return compare(cx, term, &found, &expected).map(Special::Done);
+        return compare(cx, term, &found, &expected)
+            .map(Special::Done)
+            .map_err(|e| crate::data_auto::former_mismatch(cx, expr, &expected, e));
     }
     if let Some(error) = crate::data_auto::former_as_function(cx, expr, &expected)? {
         return Err(error);
@@ -3388,17 +3390,63 @@ pub(super) fn rfl_against_other(cx: &mut Ctx, name: &AstName, expected: &Value) 
             cx.show(expected)
         ),
     );
-    let Some(note) = by_decision_note(cx, expected)? else {
-        return Err(error);
-    };
-    let error = error.with_note(note);
-    // A proof field left out is found as `byDecision` finds it.
-    Err(match cx.by_computing_field.take() {
-        Some(field) => error.with_note(format!(
-            "or leave `{field}` out: a proof field left out of a record is found the same way"
-        )),
+    let error = match by_decision_note(cx, expected)? {
+        Some(note) => {
+            let error = error.with_note(note);
+            // A proof field left out is found as `byDecision` finds it.
+            match cx.by_computing_field.take() {
+                Some(field) => error.with_note(format!(
+                    "or leave `{field}` out: a proof field left out of a record is found the \
+                     same way"
+                )),
+                None => error,
+            }
+        }
         None => error,
+    };
+    if name.text == BY_COMPUTING || cx.e.only_tested() {
+        return Err(error);
+    }
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let limits = cx.g().machine.budget.limits();
+    let saved = cx.g().machine.budget.start_attempt(limits);
+    let parts = computed_parts(cx, expected, &mut 4);
+    cx.g().machine.budget.restore_attempt(saved);
+    snapshot.restore(cx);
+    Err(match parts {
+        Ok(Some(proof)) if proof != "byComputing" => {
+            error.with_note(format!("each part is proved by computing: `{proof}`"))
+        }
+        _ => error,
     })
+}
+
+/// The proof of `goal`, an `∧` of at most `left` statements, by computing each
+/// of them, as it is written: `Both byComputing byComputing`. `None` where one
+/// isn't proved so. What the comparisons solve is the caller's to undo.
+///
+/// Depth: one frame for each `∧` on the way to a part, at most `left`.
+fn computed_parts(cx: &mut Ctx, goal: &Value, left: &mut usize) -> Result<Option<String>> {
+    let g = cx.g();
+    match force(&g, goal.clone())? {
+        Value::Data(d, parts) if g.env.registry().is_data(Builtin::And, d) => {
+            let mut proof = cx.e.ctor_written(d, 0);
+            for part in parts.iter() {
+                match computed_parts(cx, part, left)? {
+                    Some(part) if part.contains(' ') => proof.push_str(&format!(" ({part})")),
+                    Some(part) => proof.push_str(&format!(" {part}")),
+                    None => return Ok(None),
+                }
+            }
+            Ok(Some(proof))
+        }
+        Value::Eq(_, a, b) if *left > 0 => {
+            *left -= 1;
+            let same = crate::undo::unify(cx, &a, &b)?;
+            Ok(same.then(|| "byComputing".to_string()))
+        }
+        _ => Ok(None),
+    }
 }
 
 /// The built-in `byComputing` as the compiler writes it in the code it

@@ -1,0 +1,40 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/by-computing-parts.sw:4:52 ]
+   │
+ 4 │ theorem parts ∀ (n: Nat): n + 0 = n ∧ 0 + n = n := byComputing
+   │                                                    ─────┬─────  
+   │                                                         ╰─────── `byComputing` proves an equation or `Unit`, but the expected type is `n = n ∧ n = n`
+   │ 
+   │ Note: each part is proved by computing: `Both byComputing byComputing`
+───╯
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/by-computing-parts.sw:6:60 ]
+   │
+ 6 │ theorem three ∀ (n: Nat): n + 0 = n ∧ 0 + n = n ∧ n = n := byComputing
+   │                                                            ─────┬─────  
+   │                                                                 ╰─────── `byComputing` proves an equation or `Unit`, but the expected type is `n = n ∧ n = n ∧ n = n`
+   │ 
+   │ Note: each part is proved by computing: `Both byComputing (Both byComputing byComputing)`
+───╯
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/by-computing-parts.sw:8:42 ]
+   │
+ 8 │ theorem closed: 1 + 1 = 2 ∧ 2 + 1 = 3 := byComputing
+   │                                          ─────┬─────  
+   │                                               ╰─────── `byComputing` proves an equation or `Unit`, but the expected type is `2 = 2 ∧ 3 = 3`
+   │ 
+   │ Note 1: this statement has no variables, so if its kind can be checked by running it (a comparison, a membership, `∧`, `∨`, `¬`), it is proved by `byDecision` (`import Std (byDecision)`)
+   │ 
+   │ Note 2: each part is proved by computing: `Both byComputing byComputing`
+───╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/by-computing-parts.sw:10:59 ]
+    │
+ 10 │ theorem notAll ∀ (n m: Nat): n + 0 = n ∧ n + m = m + n := byComputing
+    │                                                           ─────┬─────  
+    │                                                                ╰─────── `byComputing` proves an equation or `Unit`, but the expected type is `n = n ∧ n + m = m + n`
+────╯

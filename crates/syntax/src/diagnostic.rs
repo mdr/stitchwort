@@ -612,6 +612,8 @@ pub struct RefusedAbility {
     pub name: String,
     /// How many notes, from the first, are advice for any function.
     pub advice: usize,
+    /// Whether that says to handle it: not where nothing says what is thrown.
+    pub to_handle: bool,
 }
 
 /// [`Detail::performed_at`].

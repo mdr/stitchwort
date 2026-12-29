@@ -539,6 +539,9 @@ pub(crate) fn construct(
                     |cx| check(cx, expr, &ty),
                     |cx| LeftOutFrame {
                         notes: left_out_notes(cx, d, c, i, np, &env, &defaulted),
+                        proof: (crate::records::is_proof_field(&g, d, c, i)
+                            && cx.e.field_default(d, c, i).is_some())
+                        .then(|| (expr.span(), field.to_string())),
                     },
                 )?,
                 None => match cx.e.field_default(d, c, i) {
@@ -665,10 +668,22 @@ fn left_out_notes(
 /// check inside the field that waits and fails later.
 struct LeftOutFrame {
     notes: Vec<String>,
+    /// Where the value is and the field's name, for a proof that has a
+    /// default: an error of the whole value says that it needn't be given.
+    proof: Option<(Span, String)>,
 }
 
 impl crate::queue::ErrorFrame for LeftOutFrame {
     fn map(&self, _cx: &mut Ctx, e: Diagnostic) -> Diagnostic {
+        let e = match &self.proof {
+            Some((at, field)) if e.primary_span() == Some(*at) => {
+                match defaulted_note(&[field.as_str()]) {
+                    Some(note) => e.with_note(note),
+                    None => e,
+                }
+            }
+            _ => e,
+        };
         if e.code != "E-TYPE-MISMATCH" {
             return e;
         }

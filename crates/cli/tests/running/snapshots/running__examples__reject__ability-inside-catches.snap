@@ -9,7 +9,9 @@ expression: output
     │       ──────┬─────  
     │             ╰─────── `IO` isn't in the abilities of the enclosing function or handler
     │ 
-    │ Note: add `IO` to the function's type (`-> {IO …} …`), or handle it
+    │ Note 1: add `IO` to the function's type (`-> {IO …} …`), or handle it
+    │ 
+    │ Note 2: to handle `IO`, give what performs it to a handler: `IO.simulate input (() => …)`
 ────╯
 [E-ABILITY] Error: this may perform `IO`, which isn't allowed here
     ╭─[ reject/ability-inside-catches.sw:28:13 ]
@@ -18,7 +20,9 @@ expression: output
     │             ──────┬─────  
     │                   ╰─────── `IO` isn't in the abilities of the enclosing function or handler
     │ 
-    │ Note: add `IO` to the function's type (`-> {IO …} …`), or handle it
+    │ Note 1: add `IO` to the function's type (`-> {IO …} …`), or handle it
+    │ 
+    │ Note 2: to handle `IO`, give what performs it to a handler: `IO.simulate input (() => …)`
 ────╯
 [E-ABILITY] Error: this may perform `IO`, which isn't allowed here
     ╭─[ reject/ability-inside-catches.sw:36:7 ]
@@ -27,7 +31,9 @@ expression: output
     │       ──────┬─────  
     │             ╰─────── `IO` isn't in the abilities of the enclosing function or handler
     │ 
-    │ Note: add `IO` to the function's type (`-> {IO …} …`), or handle it
+    │ Note 1: add `IO` to the function's type (`-> {IO …} …`), or handle it
+    │ 
+    │ Note 2: to handle `IO`, give what performs it to a handler: `IO.simulate input (() => …)`
 ────╯
 [E-ABILITY] Error: this may perform `State`, which isn't allowed here
     ╭─[ reject/ability-inside-catches.sw:49:7 ]
@@ -36,7 +42,9 @@ expression: output
     │       ────────────┬───────────  
     │                   ╰───────────── `State` isn't in the abilities of the enclosing function or handler
     │ 
-    │ Note: add `State` to the function's type (`-> {State Nat} …`), or handle it
+    │ Note 1: add `State` to the function's type (`-> {State Nat} …`), or handle it
+    │ 
+    │ Note 2: to handle `State`, give what performs it to a handler: `State.run init (() => …)`
 ────╯
 [E-ABILITY] Error: this may perform `Ask`, which isn't allowed here
     ╭─[ reject/ability-inside-catches.sw:55:34 ]

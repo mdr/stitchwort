@@ -11,5 +11,7 @@ expression: output
     │ 
     │ Note 1: add `Fail` to the function's type (`-> {Fail …} …`), or handle it
     │ 
-    │ Note 2: a `let` runs the call it is given: for a handler to handle `Fail`, write the call inside the handler
+    │ Note 2: to handle `Fail`, give what performs it to a handler: `Fail.toResult (() => …)`
+    │ 
+    │ Note 3: a `let` runs the call it is given: for a handler to handle `Fail`, write the call inside the handler
 ────╯

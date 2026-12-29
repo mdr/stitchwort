@@ -9,5 +9,7 @@ expression: output
    │                                            ─────┬─────  
    │                                                 ╰─────── `byComputing` proves an equation or `Unit`, but the expected type is `480 < 1080 ∧ 1080 ≤ 1440`
    │ 
-   │ Note: this statement has no variables, so if its kind can be checked by running it (a comparison, a membership, `∧`, `∨`, `¬`), it is proved by `byDecision`
+   │ Note 1: this statement has no variables, so if its kind can be checked by running it (a comparison, a membership, `∧`, `∨`, `¬`), it is proved by `byDecision`
+   │ 
+   │ Note 2: each part is proved by computing: `Both byComputing byComputing`
 ───╯
