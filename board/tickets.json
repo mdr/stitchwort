@@ -1,5 +1,5 @@
 {
-  "next": 9103,
+  "next": 9104,
   "tickets": [
     {
       "id": 47,
@@ -95726,7 +95726,7 @@
     {
       "id": 8978,
       "title": "The formatter twin's batch mode stops at examples/accept/text-patterns-prefix-recursion.sw and at the golden text-blocks.before.sw; the first answers normally when run alone",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95737,7 +95737,9 @@
       "body": "Found by SW-8971, 28 Dec. Cause not looked into.\n\nCause found by SW-9098's lane, 29 Dec 2026: block in tools/fmt/src/Fmt/Twin.sw writes the whole message into its one-line header; a refused text block brings its line breaks along, and dev/fmt-twin then names the next file. Mend: only the first line of answer.message, and dev/fmt-twin names the file before it too. Given to Overmind's formatter lane.",
       "created": "2026-12-28",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "8b260b94ef"
+      ]
     },
     {
       "id": 8979,
@@ -97695,7 +97697,7 @@
     {
       "id": 9088,
       "title": "Formatter: a one-arm match in brackets inside an arm still breaks its line, xs.filterMap (match some | Err e => e)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97703,15 +97705,18 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Left by SW-9067, 29 Dec 2026. The brackets close it, so no arm after it can read as its own. Both formatters.",
+      "body": "Left by SW-9067, 29 Dec 2026. The brackets close it, so no arm after it can read as its own. Both formatters.\n\nOn batch-119 with SW-9089: Rust side, tests and lemma statements read. No acceptance theorem or must-accept file changed. A sixth aoc file would be laid out anew: Year2026/Day09/Proofs/Part2. Model result (SW-9088, 9089, 9090, 8978, 9097, 9087): Opus on Overmind, worked, 98 min (est. 90).",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "00458c153f",
+        "ba45213361"
+      ]
     },
     {
       "id": 9089,
       "title": "Formatter: a lambda of several lines in brackets at the head of a call has its body at 8, not at 4",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97722,12 +97727,15 @@
       "body": "Left by SW-9063, 29 Dec 2026. Both formatters.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "fc016d459d",
+        "fa71817556"
+      ]
     },
     {
       "id": 9090,
       "title": "Tests that make temporary folders by hand: std_index_cache.rs, fuzz_elab.rs, soundness_fuzz.rs, proofs/cost_audit.rs",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97738,7 +97746,9 @@
       "body": "Left by SW-9077, 29 Dec 2026: use TempFolder, which goes when a test fails too.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "cfcd9523d5"
+      ]
     },
     {
       "id": 9091,
@@ -97940,6 +97950,22 @@
       ],
       "epic": "test-infra",
       "body": "Found by SW-8863's lane, 29 Dec 2026; mended for fuzz_copies only.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9103,
+      "title": "Formatter leftovers: a block in brackets at the head of a call, (let x := 1 …) y, and a doubly bracketed lambda stay at 8; a one-arm match in list, tuple or record brackets inside an arm still breaks",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "Left by SW-9088 and SW-9089, 29 Dec 2026. Both formatters.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
