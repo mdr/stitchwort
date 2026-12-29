@@ -207,11 +207,7 @@ type Postgres.Scram.Proved = { expected: Bytes } -- the server's signature, whic
 instance Postgres.Scram.Proved.instShow: Show Postgres.Scram.Proved := Show.fromText (_ => "***")
 
 --| Whether every character of the password is ASCII.
---
--- `Std.Secret` is written in full in this file: a bare `Secret` here is
--- refused as ambiguous with the type's own constructor when the file is
--- loaded for some projects (the library's doc examples are one).
-def Postgres.Scram.isAscii (password: Std.Secret): Bool := password.reveal.utf8.length == password.reveal.length
+def Postgres.Scram.isAscii (password: Secret): Bool := password.reveal.utf8.length == password.reveal.length
 
 --| The client's last message, `c=biws,r=<nonce>,p=<proof>`, and what the
 --| server must answer to it (RFC 5802 §3):
@@ -230,7 +226,7 @@ def Postgres.Scram.isAscii (password: Std.Secret): Bool := password.reveal.utf8.
 --| base64 of `n,,`. The password and the keys made from it go only to
 --| `Crypto`'s functions, whole, and none is kept in what this returns.
 --| Refuses a password that isn't ASCII.
-def Postgres.Scram.prove (challenge: Postgres.Scram.Challenge) (password: Std.Secret):
+def Postgres.Scram.prove (challenge: Postgres.Scram.Challenge) (password: Secret):
     Result (Bytes, Postgres.Scram.Proved) Postgres.Scram.Refusal :=
   if ¬Postgres.Scram.isAscii password then Err PasswordNotAscii
   else

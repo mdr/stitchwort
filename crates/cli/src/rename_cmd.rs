@@ -252,8 +252,7 @@ fn run(args: &Args) -> u8 {
             code == CLEAN,
             status,
             write,
-            &problems,
-            &messages,
+            &problem_json(&problems, &messages, &problems.changed_told(&doing, names)),
             &overridden,
         ));
     } else {
@@ -302,13 +301,46 @@ fn edit_path(edit: &Edit) -> &str {
     }
 }
 
+/// The problems as JSON. `messages` are what the text output says, those of
+/// the diagnostics first.
+fn problem_json(
+    problems: &stitchwort_driver::live::Problems,
+    messages: &[String],
+    changed: &[stitchwort_driver::live::ToldChange],
+) -> Vec<Value> {
+    let mut list = Vec::new();
+    for (d, message) in problems.diagnostics.iter().zip(messages) {
+        list.push(json!({
+            "kind": match d.severity { Severity::Error => "error", _ => "warning" },
+            "file": d.path,
+            "line": d.range[0] + 1,
+            "column": d.range[1] + 1,
+            "declaration": d.declaration,
+            "code": d.code,
+            "message": message,
+        }));
+    }
+    for told in changed {
+        let c = told.change;
+        list.push(json!({
+            "kind": "changed-meaning",
+            "file": c.path,
+            "line": c.range.map(|r| r[0] + 1),
+            "column": c.range.map(|r| r[1] + 1),
+            "declaration": told.name,
+            "uses": told.uses,
+            "message": told.message,
+        }));
+    }
+    list
+}
+
 fn result_json(
     plan: &RenamePlan,
     ok: bool,
     status: &str,
     written: bool,
-    problems: &stitchwort_driver::live::Problems,
-    messages: &[String],
+    problems: &[Value],
     overridden: &[String],
 ) -> Value {
     let edits: Vec<Value> = plan
@@ -325,33 +357,6 @@ fn result_json(
             })
         })
         .collect();
-    let mut list = Vec::new();
-    for (d, message) in problems.diagnostics.iter().zip(messages) {
-        list.push(json!({
-            "kind": match d.severity { Severity::Error => "error", _ => "warning" },
-            "file": d.path,
-            "line": d.range[0] + 1,
-            "column": d.range[1] + 1,
-            "declaration": d.declaration,
-            "code": d.code,
-            "message": message,
-        }));
-    }
-    for (c, message) in problems
-        .changed
-        .iter()
-        .zip(&messages[problems.diagnostics.len()..])
-    {
-        list.push(json!({
-            "kind": "changed-meaning",
-            "file": c.path,
-            "line": c.range.map(|r| r[0] + 1),
-            "column": c.range.map(|r| r[1] + 1),
-            "declaration": c.name,
-            "uses": c.uses,
-            "message": message,
-        }));
-    }
     json!({
         "ok": ok,
         "version": 1,
@@ -362,7 +367,7 @@ fn result_json(
         "old": plan.old,
         "new": plan.new,
         "edits": edits,
-        "problems": list,
+        "problems": problems,
         "overridden": overridden,
         "notes": plan.notes,
         "moves": plan.moves.iter().map(|(from, to)| json!({ "from": from, "to": to })).collect::<Vec<_>>(),

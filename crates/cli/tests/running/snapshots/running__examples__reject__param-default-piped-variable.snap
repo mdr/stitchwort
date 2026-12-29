@@ -1,0 +1,70 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-DEFAULT-POSITIONAL] Error: this argument comes after all of `Box.scaled`'s parameters, but `plus` was left out and has a default
+    ╭─[ reject/param-default-piped-variable.sw:14:48 ]
+    │
+ 14 │ def literal (box: Box): Nat := 4 |> box.scaled 3
+    │                                                ┬  
+    │                                                ╰── after the last parameter
+    │ 
+    │ Note 1: a parameter with a default is given by name only: to give `plus`, write `(plus := …)`
+    │ 
+    │ Note 2: `|>` makes the value before it the first argument of the call, in brackets or not: to apply the call's result to that value, write it after the brackets: `(Box.scaled …) …`
+────╯
+[E-DEFAULT-POSITIONAL] Error: this argument comes after all of `Box.scaled`'s parameters, but `plus` was left out and has a default
+    ╭─[ reject/param-default-piped-variable.sw:15:58 ]
+    │
+ 15 │ def variable (box: Box) (n: Nat): Nat := n |> box.scaled 3
+    │                                                          ┬  
+    │                                                          ╰── after the last parameter
+    │ 
+    │ Note 1: a parameter with a default is given by name only: to give `plus`, write `(plus := …)`
+    │ 
+    │ Note 2: `|>` makes the value before it the first argument of the call, in brackets or not: to apply the call's result to that value, write it after the brackets: `(Box.scaled …) …`
+────╯
+[E-DEFAULT-POSITIONAL] Error: this argument comes after all of `Box.scaled`'s parameters, but `plus` was left out and has a default
+    ╭─[ reject/param-default-piped-variable.sw:16:60 ]
+    │
+ 16 │ def bracketed (box: Box) (n: Nat): Nat := n |> (box.scaled 3)
+    │                                                            ┬  
+    │                                                            ╰── after the last parameter
+    │ 
+    │ Note 1: a parameter with a default is given by name only: to give `plus`, write `(plus := …)`
+    │ 
+    │ Note 2: `|>` makes the value before it the first argument of the call, in brackets or not: to apply the call's result to that value, write it after the brackets: `(Box.scaled …) …`
+────╯
+[E-DEFAULT-POSITIONAL] Error: this argument comes after all of `Box.scaled`'s parameters, but `plus` was left out and has a default
+    ╭─[ reject/param-default-piped-variable.sw:17:54 ]
+    │
+ 17 │ def ofADefinition (n: Nat): Nat := n |> first.scaled 3
+    │                                                      ┬  
+    │                                                      ╰── after the last parameter
+    │ 
+    │ Note 1: a parameter with a default is given by name only: to give `plus`, write `(plus := …)`
+    │ 
+    │ Note 2: `|>` makes the value before it the first argument of the call, in brackets or not: to apply the call's result to that value, write it after the brackets: `(Box.scaled …) …`
+────╯
+[E-DEFAULT-POSITIONAL] Error: this argument comes after all of `Box.scaled`'s parameters, but `plus` was left out and has a default
+    ╭─[ reject/param-default-piped-variable.sw:18:89 ]
+    │
+ 18 │ def inALambda (boxes: List Box) (n: Nat): List Nat := boxes.map (box => n |> box.scaled 3)
+    │                                                                                         ┬  
+    │                                                                                         ╰── after the last parameter
+    │ 
+    │ Note 1: a parameter with a default is given by name only: to give `plus`, write `(plus := …)`
+    │ 
+    │ Note 2: `|>` makes the value before it the first argument of the call, in brackets or not: to apply the call's result to that value, write it after the brackets: `(Box.scaled …) …`
+────╯
+[E-DEFAULT-POSITIONAL] Error: this argument comes after all of `Box.checked`'s parameters, but `plus` was left out and has a default
+    ╭─[ reject/param-default-piped-variable.sw:19:67 ]
+    │
+ 19 │ def performs (box: Box) (n: Nat): {Fail} Nat := n |> (box.checked 3)
+    │                                                                   ┬  
+    │                                                                   ╰── after the last parameter
+    │ 
+    │ Note 1: a parameter with a default is given by name only: to give `plus`, write `(plus := …)`
+    │ 
+    │ Note 2: `|>` makes the value before it the first argument of the call, in brackets or not: to apply the call's result to that value, write it after the brackets: `(Box.checked …) …`
+────╯

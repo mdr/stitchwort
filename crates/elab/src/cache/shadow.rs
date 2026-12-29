@@ -91,6 +91,23 @@
 //! itself when the session has none (`opaque::none_opaque`), and asks
 //! whether the module sees one.
 //!
+//! **What an `unfolding` list brings** (SW-9114). The kernel checks a
+//! declaration under the closure of its list, and a definition's hash
+//! leaves out what the definition itself can't reach of the closure of its
+//! own (SW-6177). So the answer about an opaque definition, the only kind a
+//! list may name, says what it brings to one that does
+//! ([`Elaborator::brought_answer`]): with `opaque def width: Nat unfolding
+//! secret := 0`, a theorem that unfolds `width` is checked with `secret`
+//! unfolded too, and is checked again when `width`'s list changes.
+//!
+//! SW-9047 narrowed the scan that every declaration in an abstract type's
+//! home made: [`Ask::Sealed`], the home's sealed definitions before it, which
+//! it unfolds (`Elaborator::sealed_before`), in order, with what those bring,
+//! each by path and content. So a declaration there is checked again when one
+//! of those is edited, added, removed or moved, unfolds something else, or is
+//! sealed no longer, whether or not it uses that one; not when a theorem is
+//! edited, or a definition after it.
+//!
 //! SW-6372 narrowed the rest of day 7's scans the same way:
 //!
 //! - [`Ask::FieldNames`], the field-name rule's record types with a
@@ -176,7 +193,7 @@ use stitchwort_syntax::ast::Decl;
 
 /// Part of every list's key: a change to what a list holds, or to what
 /// the recorder records, bumps it.
-const SHADOW_FORMAT: u32 = 15;
+const SHADOW_FORMAT: u32 = 18;
 
 /// The prefix of a list's unit.
 pub const UNIT_PREFIX: &str = "sh.";
@@ -298,6 +315,7 @@ fn put_ask(out: &mut Vec<u8>, ask: &Ask, files: &[&str]) {
         Ask::Declares(name) => (32, name, 0),
         Ask::Referenced(key) => (33, key, 0),
         Ask::ArithmeticForAuto => (34, "", 0),
+        Ask::Sealed(path) => (35, path, 0),
     };
     out.push(tag);
     out.extend_from_slice(&(n as u32).to_le_bytes());
@@ -383,6 +401,7 @@ impl Cursor<'_> {
             32 => Ask::Declares(s),
             33 => Ask::Referenced(s),
             34 => Ask::ArithmeticForAuto,
+            35 => Ask::Sealed(s),
             _ => return None,
         })
     }
@@ -726,6 +745,12 @@ impl Elaborator {
                 Ask::Deciders(item) => *answer = self.deciders_answer(item, base),
                 Ask::Test(name) => *answer = self.test_answer(name, pending.tests_at),
                 Ask::Opaque => *answer = self.opaque_answer(base),
+                Ask::Sealed(path) => match self.sealed_answer(path, base) {
+                    Some(found) => *answer = found,
+                    None => {
+                        return Err(format!("a definition `{path}` unfolds has no hash"));
+                    }
+                },
                 Ask::FieldNames(key) => {
                     *answer = crate::records::field_names_answer(self, key, base_datas);
                 }
@@ -925,6 +950,8 @@ impl Elaborator {
             Ask::Test(name) => self.test_answer(name, self.tables.tests.count()),
             Ask::AliasMembers(x) => self.alias_members_answer(x, None),
             Ask::Opaque => self.opaque_answer(g.env.def_count()),
+            // No list has the answer of one that can't be worked out.
+            Ask::Sealed(path) => (self.sealed_answer(path, g.env.def_count())).unwrap_or_default(),
             Ask::FieldNames(key) => {
                 crate::records::field_names_answer(self, key, g.env.data_count())
             }
@@ -980,8 +1007,9 @@ impl Elaborator {
 
     /// The answer to a read of declaration `key` (rows D and R): its
     /// interface hash (which covers everything its content reaches), its
-    /// state, whether it stands for a failure or an open goal, and its rows
-    /// in the tables keyed by a declaration.
+    /// state, whether it stands for a failure or an open goal, its rows
+    /// in the tables keyed by a declaration, and for an opaque definition
+    /// what it brings to one that unfolds it ([`Self::brought_answer`]).
     fn decl_answer(&self, key: HashKey) -> Key {
         let g = &self.ev();
         let (state, stand_in, hash) = match key {
@@ -1008,6 +1036,13 @@ impl Elaborator {
             }
             found
         });
+        let brought = match key {
+            HashKey::Def(id) if g.def(id).opaque() && !g.def(id).theorem() => {
+                self.brought_answer(id)
+            }
+            // No list may name it.
+            _ => Vec::new(),
+        };
         reads::answer_of([
             &[
                 state,
@@ -1017,7 +1052,31 @@ impl Elaborator {
             hash.as_ref().map_or(&[][..], |h| &h.0[..]),
             rows.as_bytes(),
             &unhashed[..],
+            &brought,
         ])
+    }
+
+    /// What opaque definition `id` brings to a declaration that unfolds it
+    /// ([`Self::brought_by`]), each by path and interface hash: `id`'s own
+    /// hash has only what `id` can reach of it, and a change to the rest can
+    /// change what the kernel accepts of its reader (SW-9114). Not the
+    /// sealed definitions of `id`'s own home, every one before it, which are
+    /// a question of their own ([`Self::sealed_together`]): an edit to one
+    /// would check again whatever reads any after it.
+    fn brought_answer(&self, id: DefId) -> Vec<u8> {
+        let g = &self.ev();
+        let mut w = Writer::default();
+        for other in self.brought_by(&[id]) {
+            if self.sealed_together(id, other) {
+                continue;
+            }
+            w.str(g.def(other).path());
+            match interface_hash(g, other) {
+                Ok(Some(hash)) => w.raw(&hash.0),
+                _ => w.str("no hash"),
+            }
+        }
+        w.bytes
     }
 
     /// The answer to a search for an instance (row I): the instance found,

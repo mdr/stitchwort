@@ -5642,6 +5642,47 @@ fn runs_in_brackets<'e>(cx: &Ctx, head: &'e Expr) -> Result<Option<&'e Expr>> {
     Ok(performs?.then_some(inner))
 }
 
+/// Whether the method call `recv.field args` performs before it is given the
+/// last of its arguments, giving the function that takes the rest: `box.staged
+/// 3 4`, where `Box.staged` is `Box → Nat → {Fail} (Nat → Nat)`. A bare row
+/// (`{e} b`) doesn't count, as its callbacks may turn out pure.
+fn stage_inside(cx: &Ctx, recv: &Expr, field: &AstName, args: &[Expr]) -> Result<bool> {
+    let explicit = (args.iter())
+        .filter(|a| !matches!(a, Expr::NamedArg(.., Bracket::Square)))
+        .count();
+    if explicit == 0 || crate::dot::helper(cx, recv, field).is_some() {
+        return Ok(false);
+    }
+    let Some(f) = crate::dot::target(cx, recv, field)? else {
+        return Ok(false);
+    };
+    // The receiver is the first explicit argument, and a default left out is
+    // one more.
+    let defaults = crate::defaults::of_head(cx, &Term::Def(f));
+    let named =
+        |name: &str| (args.iter()).any(|a| matches!(a, Expr::NamedArg(n, ..) if n.text == name));
+    let left_out = match defaults {
+        Some(defaults) => {
+            let ty = crate::kernel::def_ty(&cx.g(), f)?;
+            let sig = crate::named::signature(cx, &ty)?.with_defaults(defaults);
+            (sig.params.iter())
+                .filter(|p| p.default && !named(&p.name))
+                .count()
+        }
+        None => 0,
+    };
+    let before = cx.e.decl.bare_rows_pure.replace(true);
+    let mut inside = Ok(false);
+    for given in 1..=explicit + left_out {
+        inside = def_after(cx, f, given).map(|after| after == After::Computation);
+        if !matches!(inside, Ok(false)) {
+            break;
+        }
+    }
+    cx.e.decl.bare_rows_pure.set(before);
+    inside
+}
+
 /// The call inside `head`'s brackets, `f a` in `(f a)`, when the arguments
 /// after the brackets carry on its spine: it isn't a function with
 /// parameter defaults, which the brackets finish before the arguments
@@ -5717,7 +5758,7 @@ fn lambda_performs(
             .filter(|a| !matches!(a, Expr::NamedArg(.., Bracket::Square)))
             .count();
     let Some((params, body)) = lambda_reached(head, explicit) else {
-        return Ok(None);
+        return section_performs(cx, head, args, extra, live);
     };
     let in_order = extra == 0 && !args.iter().any(|a| matches!(a, Expr::NamedArg(..)));
     let mut bindings = Vec::with_capacity(params.len());
@@ -5736,6 +5777,40 @@ fn lambda_performs(
     Ok(Some(
         body_performs(cx, body, live)? || (params.len() < explicit && unjudged(cx)),
     ))
+}
+
+/// Whether `head`, a method section called in place, performs given `args` and
+/// `extra` more: `(.opened) box`, as `box.opened` does. `None` if it isn't a
+/// section, or its first argument isn't one written after it. A call in a bare
+/// row doesn't count, as its callbacks may turn out pure.
+fn section_performs(
+    cx: &Ctx,
+    head: &Expr,
+    args: &[&Expr],
+    extra: usize,
+    live: bool,
+) -> Result<Option<bool>> {
+    let mut section = head;
+    while let Expr::Bracketed(inner, _) = section {
+        section = inner;
+    }
+    let Expr::Lam(names, body, _) = section else {
+        return Ok(None);
+    };
+    let first = match args.first() {
+        Some(first) if extra == 0 && !matches!(first, Expr::NamedArg(..)) => first,
+        _ => return Ok(None),
+    };
+    if section.section_name().is_none() {
+        return Ok(None);
+    }
+    let ty = bound_names::read_type(cx, first)?;
+    let _names = bound_names::Mark::new();
+    bound_names::push(cx, &names[0].text, Known::Unknown, ty)?;
+    let before = cx.e.decl.bare_rows_pure.replace(true);
+    let performs = body_performs(cx, body, live);
+    cx.e.decl.bare_rows_pure.set(before);
+    Ok(Some(performs? || (args.len() > 1 && unjudged(cx))))
 }
 
 /// Whether the body of `lambda` performs, by what is known of its
@@ -8813,6 +8888,26 @@ fn comp_app_at(
     // it and continue with its result.
     let (term, ty) = match &head {
         Expr::Var(_) => infer_head(cx, &head)?,
+        // One that performs before its last argument is applied as its prefix
+        // form is, a stage at a time.
+        Expr::Field(recv, field, id) if stage_inside(cx, recv, field, &owned)? => {
+            let prefix = {
+                let args = crate::check::args_of(&owned);
+                crate::dot::prefix_form(cx, recv, field, id, &args)?
+            };
+            match prefix {
+                Some((prefix, _)) => {
+                    owned.insert(0, (**recv).clone());
+                    prefix
+                }
+                None => {
+                    let args = crate::check::args_of(&owned);
+                    let call = crate::dot::infer_dot(cx, recv, field, &args)?;
+                    owned.clear();
+                    call
+                }
+            }
+        }
         // A call by dot notation is elaborated whole, receiver first.
         Expr::Field(recv, field, id) => {
             let call = {

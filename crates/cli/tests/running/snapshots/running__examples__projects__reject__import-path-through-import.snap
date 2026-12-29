@@ -13,10 +13,3 @@ expression: output
    │ 
    │ Note 2: `Cat` is imported in this file, but an import's namespace is never found through another import: write it in full, e.g. `import Lib.Cat (f)`
 ───╯
-[E-UNKNOWN-NAME] Error: unknown name `f`
-   ╭─[ import-path-through-import/src/day.sw:6:15 ]
-   │
- 6 │ def g: Nat := f
-   │               ┬  
-   │               ╰── not in scope
-───╯

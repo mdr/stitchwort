@@ -18,6 +18,7 @@ use stitchwort_core::registry::Builtin;
 use stitchwort_core::{DefId, Ev, Limits, Term};
 use stitchwort_elab::counterexample::{Budget, FAST_STEPS, SearchLog};
 use stitchwort_rt::value::Value;
+use stitchwort_syntax::Span;
 
 use crate::driver::Session;
 
@@ -213,6 +214,41 @@ impl Session {
         budget: Budget,
         keep: &dyn Fn(&str) -> bool,
     ) -> Vec<TheoremSearch> {
+        self.search_kept(budget, &|path, _| !path.starts_with("Std.") && keep(path))
+    }
+
+    /// [`Session::search_theorems`] of the theorems that the library files
+    /// `named` declare: paths under `std/` (`Nat/Arith.sw`, or
+    /// `core/Division.sw` for one of the core's), of files checked here.
+    pub fn search_library_theorems(
+        &mut self,
+        budget: Budget,
+        named: &[String],
+    ) -> Vec<TheoremSearch> {
+        let sources: Vec<String> = (self.sources.iter())
+            .map(|(_, source)| source.name.clone())
+            .collect();
+        self.search_kept(budget, &|path, span| {
+            let Some(source) = sources.get(span.file.index()) else {
+                return false;
+            };
+            let file = match source.strip_prefix("std/") {
+                Some(file) => file,
+                // The core's files are read as one.
+                None if source == "<prelude>" => {
+                    stitchwort_elab::core_file_at(span.start as usize).0
+                }
+                None => return false,
+            };
+            path.starts_with("Std.") && named.iter().any(|n| n == file)
+        })
+    }
+
+    fn search_kept(
+        &mut self,
+        budget: Budget,
+        keep: &dyn Fn(&str, Span) -> bool,
+    ) -> Vec<TheoremSearch> {
         let g = &self.elab.ev();
         let generated = crate::audit::Generated::new(g);
         let theorems: Vec<(DefId, String, bool)> = (0..g.env.defs().len())
@@ -224,10 +260,9 @@ impl Session {
                 (def.theorem()
                     && def.assumption().is_none()
                     && !path.contains('%')
-                    && !path.starts_with("Std.")
                     && !generated.contains(g, id)
                     && matches!(state, State::Final | State::Failed)
-                    && keep(&path))
+                    && keep(&path, def.span()))
                 // Checked assuming an open goal holds isn't checked: a
                 // counterexample may only show the goal is false.
                 .then(|| {

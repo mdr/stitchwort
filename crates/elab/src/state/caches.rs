@@ -18,6 +18,7 @@
 //! `EvalCaches`.
 
 use std::cell::RefCell;
+use std::rc::Rc;
 
 use stitchwort_core::DataId;
 use stitchwort_core::DefId;
@@ -92,6 +93,10 @@ pub(crate) struct Caches {
     /// every declaration on every read list each time one is checked.
     /// Fixed once the declaration is final, like `result_heads`.
     pub(crate) unhashed: RefCell<HashMap<HashKey, [u8; 32]>>,
+    /// What each final opaque definition brings to one that lists it in an
+    /// `unfolding` clause (`Elaborator::brought_by`), once worked out. Fixed
+    /// once the definition is, like `result_heads`.
+    pub(crate) brought: RefCell<HashMap<DefId, Rc<[DefId]>>>,
 }
 
 /// Why a time function couldn't be made ([`Caches::time_skips`]).
@@ -124,7 +129,9 @@ impl Caches {
             consume,
             default_dictionaries,
             unhashed,
+            brought,
         } = self;
+        brought.get_mut().clear();
         *default_dictionaries.get_mut() = Default::default();
         cost_wanted.get_mut().clear();
         *consume.get_mut() = Default::default();
@@ -192,7 +199,10 @@ impl Caches {
             consume,
             default_dictionaries,
             unhashed,
+            brought,
         } = self;
+        // One that remains brings only what was final before it.
+        brought.get_mut().retain(|id, _| id.0 < defs);
         *default_dictionaries.get_mut() = Default::default();
         cost_wanted.get_mut().retain(|id| id.0 < defs);
         *consume.get_mut() = Default::default();

@@ -251,6 +251,49 @@ fn a_type_or_a_bad_name_is_refused() {
     assert!(String::from_utf8_lossy(&output.stderr).contains("keyword"));
 }
 
+/// What `@[json]` generated for a type is the type's, in the JSON as in the
+/// text, and each problem has its own message (SW-8094).
+#[test]
+fn json_names_a_marked_type_and_not_what_its_mark_generated() {
+    let dir = project("json-mark");
+    std::fs::write(
+        dir.join("src/parcel.sw"),
+        "\
+namespace Shop.Parcels
+
+import Std (Json)
+
+@[json]
+type Parcel = { postcode: Text, weight: Text }
+
+def sample: Text := Json.encodeText ({ postcode = \"EH1\", weight = \"2\" }: Parcel)
+
+def twice: Text := sample ++ sample
+",
+    )
+    .unwrap();
+    let output = rename(&dir, &["Shop.Parcels.Parcel.postcode", "code", "--json"]);
+    assert_eq!(output.status.code(), Some(1), "{}", out(&output));
+    let json: serde_json::Value = serde_json::from_str(out(&output)).unwrap();
+    assert!(!out(&output).contains('%'), "{}", out(&output));
+    let problems: Vec<(&str, Option<&str>)> = (json["problems"].as_array().unwrap().iter())
+        .map(|p| (p["declaration"].as_str().unwrap(), p["uses"].as_str()))
+        .collect();
+    assert_eq!(
+        problems,
+        [
+            ("Parcel", None),
+            ("sample", Some("Parcel")),
+            ("twice", Some("sample"))
+        ]
+    );
+    for problem in json["problems"].as_array().unwrap() {
+        let message = problem["message"].as_str().unwrap();
+        let name = problem["declaration"].as_str().unwrap();
+        assert!(message.contains(&format!("`{name}`")), "{problem}");
+    }
+}
+
 #[test]
 fn json_lists_the_edits_and_the_problems() {
     let dir = project("json");

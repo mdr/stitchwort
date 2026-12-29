@@ -87,6 +87,44 @@ fn a_std_from_another_version_says_where_it_was_read_and_what_to_do() {
     }
 }
 
+/// `check --std --counterexamples` searches the theorems of the files named,
+/// and of those alone: not of a library file they import. A path to a file in
+/// a library folder says `--std` by itself (SW-9113).
+#[test]
+fn counterexamples_are_searched_for_in_the_library_files_named() {
+    let scratch = scratch_dir("std-counterexamples");
+    let std = scratch.join("std");
+    copy_tree(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std"),
+        &std,
+    );
+    std::fs::create_dir_all(std.join("Probe")).unwrap();
+    std::fs::write(
+        std.join("Probe/Probe.sw"),
+        "theorem Probe.holds ∀ (n: Nat): n ≤ n + 1 := arithmetic\n",
+    )
+    .unwrap();
+    let cache = scratch.join("cache").display().to_string();
+    let std = std.display().to_string();
+    let path = format!("{std}/Probe/Probe.sw");
+    let commands: [&[&str]; 2] = [
+        &["--std", "--counterexamples", "Probe/Probe.sw"],
+        &["--counterexamples", &path],
+    ];
+    let outputs = commands.map(|command| {
+        let mut args = vec!["check", "--cache-dir", &cache];
+        args.extend(command);
+        stitchwort_with_std_dir(&std, &args)
+    });
+    let _ = std::fs::remove_dir_all(&scratch);
+    for output in outputs {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(0), "stderr:\n{stderr}");
+        let searched = "searched 1 theorem for counterexamples: 0 false";
+        assert!(stderr.contains(searched), "stderr:\n{stderr}");
+    }
+}
+
 /// An edited definition that has a native runs as written, and whoever
 /// edited it is told by the check of the file and by a run (SW-8785). The
 /// library as it is says nothing.

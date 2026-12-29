@@ -254,6 +254,24 @@ fn arithmetic_in_a_field_s_type_reads_one_in_the_second_check() {
     assert_eq!(further, ["fired", "rescued"]);
 }
 
+/// `x / p * p ≤ x` is known only where nothing else was left for the second
+/// check: a definition that takes it anyway is checked as it was without
+/// (SW-8015).
+#[test]
+fn arithmetic_bounds_a_quotient_only_where_nothing_else_was_left() {
+    let (errors, further) =
+        load("theorem alone ∀ (m p: Nat): m = m / p * p + m % p := arithmetic\n");
+    assert_eq!(errors, [""; 0]);
+    assert_eq!(further, ["fired", "rescued"]);
+    let (errors, further) = load(&format!(
+        "{METRES}theorem both ∀ {SIZES} (m p: Nat): n ≤ 6 :=\n  \
+         let quotient: m / p * p ≤ m := arithmetic\n  \
+         arithmetic\n"
+    ));
+    assert_eq!(errors, ["E-ARITHMETIC"]);
+    assert!(!further.iter().any(|l| l == "rescued"), "{further:?}");
+}
+
 /// At the place that needs no further search, `g` is given a sum that is a
 /// successor, and has a million frames to compute; at the other it is stuck.
 /// The frames are the first check's alone.

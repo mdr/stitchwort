@@ -13,3 +13,11 @@ theorem allTwo ∀ (b c: Bool): List.all [b, c] (x => x) = b := ?
 theorem anyTwo ∀ (b c: Bool): List.any [b, c] (x => x) = b := ?
 
 theorem besideBool ∀ (k: Nat) (b: Bool): (k < 3) = (k < 3 && b) := ?
+
+-- As the first operand it takes the operator too, and one in another's test
+-- is `&&` (SW-7819).
+theorem firstOfAnd ∀ (b c: Bool): ((b && True) && c) = b := ?
+
+theorem firstOfOr ∀ (b c: Bool): ((b || False) || c) = b := ?
+
+theorem nested ∀ (b: Bool): b = ((b && True) && True) := ?

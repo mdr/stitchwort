@@ -459,6 +459,30 @@ fn only_the_librarys_time_functions_may_stand_elsewhere() {
     ));
 }
 
+/// A project's namespaces are checked in every run, only the library coming
+/// from the tests' cache: replayed from an entry of an earlier run, its lines
+/// would be what that run made (SW-9111).
+#[test]
+fn a_project_is_checked_again_in_a_second_run() {
+    let project = Example::at(&examples_root().join("projects/accept/cost-pilot"));
+    let snapshot = project.snapshot.clone().expect("a snapshot's name");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let held = (Snapshot::named(&root, &snapshot).lines())
+        .expect("readable")
+        .expect("recorded");
+    let worker = || Worker::new(Library::TestCache, false);
+    let runs = par_map_with_at_most(STACK, 1, &["first", "second"], worker, |worker, run| {
+        let lines = worker.lines(&project).expect("it loads");
+        (*run, lines, worker.checked_and_replayed())
+    });
+    // Its two namespaces, counted over both runs.
+    for ((run, lines, checked_and_replayed), checked) in runs.into_iter().zip([2, 4]) {
+        assert_eq!(checked_and_replayed, (checked, 0), "the {run} run");
+        // The library's time functions too are where a check makes them.
+        assert_eq!(lines.trim_end(), held.trim_end(), "the {run} run");
+    }
+}
+
 /// The core and every library file, with every declaration's hash, sorted by
 /// name (the library's files load after the core, so declaration order is no
 /// longer the prelude's source order). Moving a declaration between files

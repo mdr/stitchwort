@@ -276,6 +276,22 @@ pub(crate) fn infer_pipe(cx: &mut Ctx, value: &Expr, f: &Expr) -> Result<(Term, 
         }
         return apply_args(cx, known, &args);
     }
+    // `x |> r.g a (p := b)`, with `p` a parameter that has a default, and one
+    // that goes past the header's: the call `r.g x a (p := b)`.
+    let method = match head {
+        Expr::Var(name) => crate::dot::method_name(cx, name),
+        _ => None,
+    };
+    let dotted = match head {
+        Expr::Field(recv, field, _) => Some((&**recv, field)),
+        _ => method.as_ref().map(|(recv, field)| (recv, field)),
+    };
+    if let Some((recv, field)) = dotted
+        && crate::dot::says_of_a_default(cx, recv, field, &piped, &args)?
+    {
+        args.insert(0, Arg::Piped(&piped));
+        return infer_app(cx, head, &args);
+    }
     let call = match head {
         // `x |> r.g a`: `r.g` as dot notation makes it, then `x`, then `a`.
         Expr::Field(recv, field, _) => crate::dot::infer_dot(cx, recv, field, &[])?,

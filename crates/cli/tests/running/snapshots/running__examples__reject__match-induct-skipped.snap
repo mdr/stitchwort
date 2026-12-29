@@ -9,7 +9,7 @@ expression: output
     │                                                                               ───┬───  
     │                                                                                  ╰───── this call
     │ 
-    │ Note 1: why: two patterns differ inside a field whose type is a type parameter's, at a type with variables, which stage 2a's proof doesn't establish
+    │ Note 1: why: two patterns differ inside a field whose type is a type parameter's, at a type with variables, so it isn't proved
     │ 
     │ Note 2: `f.induct` is generated for a recursive definition where it can be stated and proved (docs/proposals/function-equations.md §5); recurse in the proof instead, as the definition does, with its equations for the steps
 ────╯

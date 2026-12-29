@@ -1289,7 +1289,7 @@ pub(super) fn in_place_lambda(
     head: &Expr,
     args: &[Arg],
 ) -> Result<Option<(Term, Value)>> {
-    match untyped_lambda(head) {
+    match untyped_lambda(head).filter(|lambda| lambda.section_name().is_none()) {
         Some(lambda) => lambda_given_arguments(cx, lambda, args, false),
         None => Ok(None),
     }
@@ -1297,7 +1297,7 @@ pub(super) fn in_place_lambda(
 
 /// `head args`, where `head` is a lambda without parameter types called in
 /// place whose body performs, its arguments run already: `(b => b.opened)
-/// box`, with `Box.opened: Box → {Fail} Nat`. Only in the last check
+/// box`, or `(.opened) box`, with `Box.opened: Box → {Fail} Nat`. Only in the last check
 /// ([`crate::last_check`]) are the arguments taken first: what is accepted
 /// without keeps its term. `None` before, and for any other head.
 #[inline(never)]
@@ -1316,14 +1316,14 @@ pub(crate) fn performing_lambda(
     lambda_given_arguments(cx, lambda, args, true)
 }
 
-/// The lambda without parameter types that `head` is, bracketed or not; not a
-/// method section.
+/// The lambda without parameter types that `head` is, bracketed or not: a
+/// method section too.
 fn untyped_lambda(head: &Expr) -> Option<&Expr> {
     let mut lambda = head;
     while let Expr::Bracketed(inner, _) = lambda {
         lambda = inner;
     }
-    (matches!(lambda, Expr::Lam(..)) && lambda.section_name().is_none()).then_some(lambda)
+    matches!(lambda, Expr::Lam(..)).then_some(lambda)
 }
 
 /// [`in_place_lambda`] of `lambda`. If it fails that is the error, and not
@@ -1389,7 +1389,15 @@ fn lambda_given_arguments(
         // Alone it was refused in the check before.
         return given(cx).map(Some);
     }
-    crate::undo::attempt(cx, given)
+    let mut failed = None;
+    let done = crate::undo::attempt(cx, |cx| {
+        given(cx).inspect_err(|error| failed = Some(error.clone()))
+    });
+    if let Some(error) = failed {
+        let last = values.last().expect("one at least");
+        (cx.e.decl.last_check).note_given(lambda.span().to(last.span()), &error);
+    }
+    done
 }
 
 /// [`infer_app_with`] of a name that isn't a variable, before it's looked

@@ -878,6 +878,42 @@ test \"doubleIt\" := doubleIt 2 == 4
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Definitions that call each other have no `induct`, and the list of what
+/// wasn't generated says why, as the error does (SW-9126).
+#[test]
+fn a_group_says_why_it_has_no_induct() {
+    let dir = folder("group");
+    std::fs::write(
+        dir.join("a.sw"),
+        "\
+import Std (Bool, Nat)
+
+def isEven: Nat → Bool
+  | 0 => True
+  | Succ n => isOdd n
+def isOdd: Nat → Bool
+  | 0 => False
+  | Succ n => isEven n
+
+def half: Nat → Nat
+  | Succ (Succ n) => half n + 1
+  | _ => 0
+",
+    )
+    .unwrap();
+    let (code, out, err) = doc_in(&dir, &shared_cache(), &["isEven", "a.sw"]);
+    assert_eq!(code, 0, "{out}\n{err}");
+    assert!(out.contains("isEven.induct"), "{out}");
+    assert!(
+        out.contains("`isEven` and `isOdd` call each other"),
+        "{out}"
+    );
+    let (code, out, err) = doc_in(&dir, &shared_cache(), &["half", "a.sw"]);
+    assert_eq!(code, 0, "{out}\n{err}");
+    assert!(!out.contains("call each other"), "{out}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 // ---- `doc --coverage` (SW-1025, §6.2, D2138, D2148) -------------------------
 
 /// A project of two namespaces with every case the report tells apart.

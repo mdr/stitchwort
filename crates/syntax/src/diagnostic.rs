@@ -359,6 +359,8 @@ pub struct Detail {
     /// Set on a type mismatch that prints an unknown nothing has worked out,
     /// so that one which knew what it is can be reported instead.
     pub unknown_shown: bool,
+    /// Set on the type mismatch of something whose whole type nothing says.
+    pub type_unknown: bool,
     /// Set once a note says which of two functions a `.name` called
     /// (`dot::other_method_note`), so it isn't added twice.
     pub method_note: bool,
@@ -1114,6 +1116,19 @@ impl Diagnostic {
     /// ([`Detail::unknown_shown`]).
     pub fn with_unknown_shown(mut self) -> Self {
         self.detail_mut().unknown_shown = true;
+        self
+    }
+
+    /// Whether nothing says the type of what this mismatch is about
+    /// ([`Detail::type_unknown`]).
+    pub fn has_type_unknown(&self) -> bool {
+        self.detail.as_ref().is_some_and(|d| d.type_unknown)
+    }
+
+    /// Records that nothing says the type of what this mismatch is about
+    /// ([`Detail::type_unknown`]).
+    pub fn with_type_unknown(mut self) -> Self {
+        self.detail_mut().type_unknown = true;
         self
     }
 

@@ -13,7 +13,7 @@ expression: output
    │ 
    │ Note 2: atoms: `n / k`, `n`, `k`
    │ 
-   │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): n / k = 1, n = 0, k = 0
+   │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): n / k = 1, n = 0, k = 1
    │ 
    │ Note 4: a division by anything but a number is an unknown number to `arithmetic`; hint its facts: `arithmetic [Nat.divLe n k]` (`n / k ≤ n`), `Nat.divLt n k` (`n / k < n`, for `0 < n` and `1 < k`) or `Nat.divMulLe n k`
 ───╯

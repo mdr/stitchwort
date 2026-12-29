@@ -60,3 +60,43 @@ expression: output
     │         left:  True
     │         right: False
 ────╯
+[GOAL] Goal: in `firstOfAnd`
+    ╭─[ goals/bool-constant-branches.sw:19:61 ]
+    │
+ 19 │ theorem firstOfAnd ∀ (b c: Bool): ((b && True) && c) = b := ?
+    │                                                             ┬  
+    │                                                             ╰── b: Bool
+    │                                                                 c: Bool
+    │                                                                 ⊢ ((b && True) && c) = b
+    │ 
+    │ Note: this statement is false; a counterexample:
+    │         b = True
+    │         c = False
+    │       `((b && True) && c) = b` is false at those values:
+    │         left:  False
+    │         right: True
+────╯
+[GOAL] Goal: in `firstOfOr`
+    ╭─[ goals/bool-constant-branches.sw:21:61 ]
+    │
+ 21 │ theorem firstOfOr ∀ (b c: Bool): ((b || False) || c) = b := ?
+    │                                                             ┬  
+    │                                                             ╰── b: Bool
+    │                                                                 c: Bool
+    │                                                                 ⊢ ((b || False) || c) = b
+    │ 
+    │ Note: this statement is false; a counterexample:
+    │         b = False
+    │         c = True
+    │       `((b || False) || c) = b` is false at those values:
+    │         left:  True
+    │         right: False
+────╯
+[GOAL] Goal: in `nested`
+    ╭─[ goals/bool-constant-branches.sw:23:58 ]
+    │
+ 23 │ theorem nested ∀ (b: Bool): b = ((b && True) && True) := ?
+    │                                                          ┬  
+    │                                                          ╰── b: Bool
+    │                                                              ⊢ b = ((b && True) && True)
+────╯

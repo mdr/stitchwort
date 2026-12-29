@@ -15,7 +15,7 @@ expression: output
     │                                                                                               ──────┬──────  
     │                                                                                                     ╰──────── this call
     │     
-    │     Note 1: why: it calls itself inside this `match`, a lifted `match` or local definition that isn't in tail position, which splits an indexed family, and the call uses something that it binds: its induction hypothesis can't be stated (§5.1)
+    │     Note 1: why: it calls itself inside this `match`, a lifted `match` or local definition that isn't in tail position, which splits an indexed family, and the call uses something that it binds: its induction hypothesis can't be stated
     │     
     │     Note 2: `f.induct` is generated for a recursive definition where it can be stated and proved (docs/proposals/function-equations.md §5); recurse in the proof instead, as the definition does, with its equations for the steps
 ────╯

@@ -1,0 +1,37 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-DEFAULT-POSITIONAL] Error: this argument comes after all of `Box.scaled`'s parameters, but `plus` was left out and has a default
+    ╭─[ reject/param-default-piped-lambda.sw:11:45 ]
+    │
+ 11 │ def literal: Nat := (box => 4 |> box.scaled 3) (make 2)
+    │                                             ┬  
+    │                                             ╰── after the last parameter
+    │ 
+    │ Note 1: a parameter with a default is given by name only: to give `plus`, write `(plus := …)`
+    │ 
+    │ Note 2: `|>` makes the value before it the first argument of the call, in brackets or not: to apply the call's result to that value, write it after the brackets: `(Box.scaled …) …`
+────╯
+[E-DEFAULT-POSITIONAL] Error: this argument comes after all of `Box.scaled`'s parameters, but `plus` was left out and has a default
+    ╭─[ reject/param-default-piped-lambda.sw:12:55 ]
+    │
+ 12 │ def variable (n: Nat): Nat := (box => n |> box.scaled 3) (make 2)
+    │                                                       ┬  
+    │                                                       ╰── after the last parameter
+    │ 
+    │ Note 1: a parameter with a default is given by name only: to give `plus`, write `(plus := …)`
+    │ 
+    │ Note 2: `|>` makes the value before it the first argument of the call, in brackets or not: to apply the call's result to that value, write it after the brackets: `(Box.scaled …) …`
+────╯
+[E-DEFAULT-POSITIONAL] Error: this argument comes after all of `Box.scaled`'s parameters, but `plus` was left out and has a default
+    ╭─[ reject/param-default-piped-lambda.sw:13:57 ]
+    │
+ 13 │ def bracketed (n: Nat): Nat := (box => n |> (box.scaled 3)) (make 2)
+    │                                                         ┬  
+    │                                                         ╰── after the last parameter
+    │ 
+    │ Note 1: a parameter with a default is given by name only: to give `plus`, write `(plus := …)`
+    │ 
+    │ Note 2: `|>` makes the value before it the first argument of the call, in brackets or not: to apply the call's result to that value, write it after the brackets: `(Box.scaled …) …`
+────╯

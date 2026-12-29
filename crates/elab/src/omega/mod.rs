@@ -136,6 +136,7 @@ mod one_field;
 mod prove;
 mod quote;
 mod read;
+mod remainder;
 mod split;
 mod unnamed;
 
@@ -148,6 +149,7 @@ use self::one_field::*;
 pub(crate) use self::prove::*;
 pub(crate) use self::quote::*;
 use self::read::*;
+use self::remainder::*;
 use self::split::*;
 use self::unnamed::*;
 pub(crate) use self::unnamed::{proves_with_equations, wants_equations};
@@ -279,11 +281,17 @@ fn omega_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     }
     let lib = Lib::new(cx, *span)?;
     let proof = crate::queue::counted_search(cx, expected, crate::queue::Search::Omega, |cx| {
-        taking_apart(cx, &lib, *span, |cx| {
-            reading_further(cx, &lib, *span, |cx| {
-                prove_with_chains(cx, &lib, expected, &extra, *span)
-            })
-        })
+        let prove = |cx: &mut Ctx| prove_with_chains(cx, &lib, expected, &extra, *span);
+        bounding_quotients(
+            cx,
+            &lib,
+            *span,
+            |cx| {
+                let further = |cx: &mut Ctx| reading_further(cx, &lib, *span, prove);
+                taking_apart(cx, &lib, *span, further)
+            },
+            prove,
+        )
     })
     .or_else(|e| {
         if crate::undo::fatal(&e) {
