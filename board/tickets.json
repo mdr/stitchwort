@@ -96433,7 +96433,7 @@
     {
       "id": 9022,
       "title": "stitchwort audit says how much of its verdict came from the check cache",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96443,7 +96443,7 @@
       "epic": "audit-fuzzing",
       "body": "Idea 2 of docs/research/SW-9020-rattle.md, for later: one line and two fields in --json. Doesn't reopen SW-2673 (D3757).",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -96649,7 +96649,7 @@
     {
       "id": 9035,
       "title": "Whether a computed call runs still depends on the order in [id H, n] and in [if d then [H] else [n]]",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96659,7 +96659,7 @@
       "epic": "elaborator-kernel",
       "body": "Left by SW-8815, 28 Dec: the value passes through a function that takes any type, or the call is in a list literal at the end of a branch. Also: [n, H].length in a function without the ability is a type mismatch with no advice; SW-8815's note, or E-ABILITY, would help.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -96752,7 +96752,7 @@
     {
       "id": 9041,
       "title": "W-CTOR-HIDES doesn't fire when an imported type hides a constructor, only for the file's own type",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96762,13 +96762,13 @@
       "epic": "diagnostics",
       "body": "Found by SW-5436, 28 Dec. A new warning: count its firings over the projects first.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
       "id": 9042,
       "title": "Eq a written as an ability or law gets no suggestion: say that the interface is DecEq",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96778,7 +96778,7 @@
       "epic": "diagnostics",
       "body": "Left by SW-7787, 28 Dec: the table's wording ('isn't a Stitchwort name') would be false, since Std.Eq is a namespace.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -96816,7 +96816,7 @@
     {
       "id": 9045,
       "title": "With foldLeft's arguments swapped, the error also says 'a numeral is a number type's': noise beside the note that they fit in the other order",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
