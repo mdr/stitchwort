@@ -1040,6 +1040,16 @@ lanes' friction notes (about 180 entries, over 280 stated minutes).
     [syntax.md](syntax.md): `unfolding` goes after the statement's type, and
     `data` and `record` don't exist (`type T = | A | B`, `type T = { x: Nat }`).
 
+### Commands for a lane that builds
+
+Each task's summary (`task --summary NAME`) has the details.
+
+- `task test:warm`, once after a build that changed the compiler or the
+  library, before a test that loads the whole library: it fills the library
+  caches that the tests share, with no time limit. The first such test would
+  otherwise fill them within its own limit (SW-9165). From empty it takes
+  minutes: run it in the background.
+
 ### Lane count and load
 
 At most three build lanes run at once (D3542; D3548 raised two to three,

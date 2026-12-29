@@ -291,7 +291,10 @@ def library(packages):
     if not USES_LIBRARY.intersection(packages):
         return None
     full = [path.stat().st_mtime for path in (ROOT / "target/test-std-cache").rglob("*.done")]
-    first = "the first test that needs the library checks what it uses of it, for minutes if all"
+    first = (
+        "the first test that needs the library checks what it uses of it, for minutes if all"
+        " (task test:warm does it first, with no time limit)"
+    )
     if not full:
         return f"the tests' cache of the library is empty: {first}"
     sources = [p for name in COMPILER for p in (ROOT / "crates" / name / "src").rglob("*.rs")]

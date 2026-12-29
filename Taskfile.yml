@@ -807,20 +807,20 @@ tasks:
       - python3 dev/with-postgres_test.py
 
   test:warm:
-    desc: Fill the caches of the standard library that the tests share, before a run of many (task test:warm; JOBS=3)
+    desc: Fill the caches of the standard library that the tests share, with no time limit; once after a build, before the tests (task test:warm; WORKERS=4 JOBS=2)
     summary: |
       After a change to the compiler or the library, whichever test first needs
-      the library checks it, for minutes, and those beside it wait or check it
-      too. This fills the five caches first (docs/testing.md, "The test std
-      cache"), JOBS of them at a time: the language server's on one thread, in
-      up to 1.5 GB, and the others by up to four, one after the other. A full
-      one is found so in under a second. It needs the test binaries'
-      compiler, target/release/stitchwort, and builds nothing. For one test by
-      name, don't: it checks only the library files that it uses.
-    vars:
-      JOBS: '{{.JOBS | default "2"}}'
+      the library checks it, for minutes, within its own time limit, and those
+      beside it wait. dev/warm-tests fills the five caches first
+      (docs/testing.md, "The test std cache"), JOBS of them at a time (1), each
+      with WORKERS (2; the language server's takes one thread and up to
+      1.5 GB). Run it in the background: from empty it takes minutes. Full
+      caches are found so in a second, and one that is stopped goes on where
+      it was. It builds nothing, and refuses a target/release/stitchwort older
+      than its sources, whose entries the tests couldn't use. For one test of
+      a small program, don't: it checks only the library files that it uses.
     cmds:
-      - target/release/stitchwort dev warm-tests --jobs {{.JOBS}} target/tmp
+      - '{{.ROOT_DIR}}/dev/warm-tests --jobs {{.JOBS | default "1"}} --workers {{.WORKERS | default "2"}}'
 
   test:dev-tools:
     desc: 'The tests of the Python tools in dev (dev/*_test.py), side by side (about 25 s, no build; NAME=cost,run-test for some)'
