@@ -43,7 +43,7 @@ expression: shown
   ✗ throws, handled        ran  (`==` is False)
       left:  Err "late"
       right: Ok 4
-      first difference at the top: Err "late" vs Ok 4 (different constructors: Err and Ok)
+      first difference: Err "late" vs Ok 4 (different constructors: Err and Ok)
       in: Throw.toResult (() => if digit "3" == 3 then Throw.throw "late" else 4) == Ok 4  (t.sw:30:27)
   ✗ partial, under a let   ran  (`<` is False)
       left:  3

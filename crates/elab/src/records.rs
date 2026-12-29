@@ -1317,10 +1317,42 @@ fn with_field_names_and_proofs(cx: &Ctx, fields: &[(ast::Name, Expr)]) -> Vec<St
 /// picks the one record type in scope with exactly its fields, with its
 /// parameters to be inferred.
 pub(crate) fn infer_literal(cx: &mut Ctx, fields: &[(ast::Name, Expr)]) -> Result<(Term, Value)> {
+    let candidates = with_field_names(cx, fields);
+    if let Some(d) = open_row_by_names(cx, &candidates) {
+        let params = crate::check::fresh_params(cx, d)?;
+        let ty = Value::Data(d, params.clone().into());
+        let steps = crate::known_arms::steps(cx.e);
+        let at = cx.span;
+        let term = literal(cx, d, &params, fields);
+        let took = crate::known_arms::steps(cx.e) - steps;
+        cx.e.decl.further.tried(at, term.is_ok(), took);
+        return Ok((crate::check::annotate(cx, term?, &ty)?, ty));
+    }
     let meta = cx.fresh_meta();
     let ty = cx.eval(&meta)?;
-    let term = queue_literal(cx, fields, &ty)?;
+    let term = queue_literal(cx, fields, &ty, &candidates)?;
     Ok((term, ty))
+}
+
+/// The one of `candidates`, the record types with a literal's fields, if it has a row
+/// among its parameters and the literal is to be read at it at once, as if
+/// `T _` were written: `let h := { get = small }` for `Host (r: Effects)`.
+///
+/// One that waits has its row settled by how it is used, and `use h`, run while
+/// nothing says what `h` performs, is taken to perform nothing (SW-8227). A
+/// later use may say another type, so only where the definition doesn't check
+/// otherwise ([`crate::further`]).
+fn open_row_by_names(cx: &Ctx, candidates: &[(DataId, String)]) -> Option<DataId> {
+    let [(d, _)] = *candidates else {
+        return None;
+    };
+    let g = cx.g();
+    let row = (g.data(d).params().iter()).any(|(_, ty)| {
+        matches!(ty.strip_loc(), Term::Data(row, _) if g.env.registry().is_data(Builtin::Row, *row))
+    });
+    let steps = crate::known_arms::steps(cx.e);
+    let further = &cx.e.decl.further;
+    (row && further.allowed_alone(cx.span, steps, u64::MAX).is_some()).then_some(d)
 }
 
 /// K1: a record literal whose type `expected` has an unknown at its head.
@@ -1430,8 +1462,12 @@ const ANNOTATE: &str = "add a type annotation, as in `({ x = 0, y = 0 }: Point)`
 /// placeholder standing for it. If it is still waiting at the end, with no
 /// record type its field names pick, it is reported with the error the
 /// field-name rule gives.
-fn queue_literal(cx: &mut Ctx, fields: &[(ast::Name, Expr)], expected: &Value) -> Result<Term> {
-    let candidates = with_field_names(cx, fields);
+fn queue_literal(
+    cx: &mut Ctx,
+    fields: &[(ast::Name, Expr)],
+    expected: &Value,
+    candidates: &[(DataId, String)],
+) -> Result<Term> {
     let mut unknown = false;
     let mut error = cx
         .error(
@@ -1515,7 +1551,8 @@ pub(crate) fn check_record(
             if let Value::Neutral(stitchwort_core::value::Head::Meta(_), _) =
                 force(&cx.g(), expected.clone())?
             {
-                return queue_literal(cx, fields, expected);
+                let candidates = with_field_names(cx, fields);
+                return queue_literal(cx, fields, expected, &candidates);
             }
             let (d, params) = record_type(cx, expected, "this record literal")?;
             literal(cx, d, &params, fields)

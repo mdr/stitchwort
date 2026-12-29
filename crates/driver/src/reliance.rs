@@ -316,9 +316,15 @@ impl Session {
             }
         };
         let mut errors = Errors::default();
+        let library_files = self.elab.std_file_count();
+        // An author can mend only the program. A check of the library's own
+        // files has no others.
+        let program = self.sources.len() > library_files;
         for f in self.elab.failed_decls() {
             if f.hidden {
                 errors.hidden += 1;
+            } else if f.library && program && !f.own {
+                // The error it waits for is told, and what of the program does.
             } else if f.own {
                 errors.has.push(place(f.full_name(), f.error_at));
             } else {
@@ -365,7 +371,15 @@ impl Session {
             if errors.waiting.iter().any(|w| w.name == d.name) {
                 continue;
             }
-            let theorem = (g.env.defs().iter()).any(|def| **def.path() == *d.name && def.theorem());
+            let mut named = (g.env.defs().iter()).filter(|def| **def.path() == *d.name);
+            if program
+                && named
+                    .clone()
+                    .any(|def| def.span().file.index() < library_files)
+            {
+                continue;
+            }
+            let theorem = named.any(|def| def.theorem());
             errors.waiting.push(WaitingForError {
                 test: short_name(&d.name).starts_with("test \""),
                 theorem,

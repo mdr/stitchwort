@@ -93,7 +93,11 @@
 //! (`effects::run_or_pass`, SW-9157), and a `match` on a computation through
 //! sealed definitions, which is then admitted alone ([`crate::local`],
 //! SW-8962), and a call whose type is an unknown property of a variable reads it
-//! off the type expected (`check/apply.rs`, `property_read_off`, SW-9153).
+//! off the type expected (`check/apply.rs`, `property_read_off`, SW-9153). So do
+//! a `match` whose arms are functions, whose type then doesn't depend on what it
+//! matches (`matching.rs`, `function_apart`, SW-8227), and a record of functions
+//! with no type written, which is read as the one record type with its fields
+//! (`records.rs`, `open_row_by_names`, SW-8227).
 //!
 //! **A call that can't be judged** before it is elaborated, as performing or
 //! not, is left to the second check too ([`Checks::unjudged`]): the first

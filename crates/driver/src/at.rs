@@ -849,6 +849,9 @@ pub struct Context {
     /// The facts there without a name, as [`Goal::facts`].
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub facts: Vec<String>,
+    /// The notes on what is listed, as a `?` there would have them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
     /// The declaration it is in, as written.
     pub declaration: Option<String>,
     /// The step of the proof the cursor is on, if any.
@@ -1078,6 +1081,9 @@ impl Context {
                 }
             }
         }
+        for note in &self.notes {
+            out.push_str(&format!("Note: {note}\n"));
+        }
         out
     }
 }
@@ -1148,6 +1154,7 @@ impl Session {
             found: found.found,
             locals: found.locals.into_iter().map(Local::of).collect(),
             facts: found.facts,
+            notes: found.notes,
             declaration: found.declaration,
             step: found.step.map(|s| Step::of(s, text)),
             steps: (found.steps.into_iter())

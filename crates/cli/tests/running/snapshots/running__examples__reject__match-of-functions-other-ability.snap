@@ -1,0 +1,26 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ABILITY] Error: this may perform `Fail`, which isn't allowed here
+    ╭─[ reject/match-of-functions-other-ability.sw:11:65 ]
+    │
+ 11 │ def quiet (b: Bool): Nat := apply (match b with | True => (k => small k) | False => (k => k)) 3
+    │                                                                 ───┬───  
+    │                                                                    ╰───── `Fail` isn't in the abilities of the enclosing function or handler
+    │ 
+    │ Note 1: add `Fail` to the function's type (`-> {Fail …} …`), or handle it
+    │ 
+    │ Note 2: to handle `Fail`, give what performs it to a handler: `Fail.toResult (() => …)`
+────╯
+[E-ABILITY] Error: this may perform `Emit`, which isn't allowed here
+    ╭─[ reject/match-of-functions-other-ability.sw:12:98 ]
+    │
+ 12 │ def other (b: Bool): {Fail} Nat := apply (match b with | True => (k => small k) | False => (k => told k)) 3
+    │                                                                                                  ───┬──  
+    │                                                                                                     ╰──── `Emit` isn't in the abilities of the enclosing function or handler
+    │ 
+    │ Note 1: add `Emit` to the function's type (`-> {Emit Text} …`), or handle it
+    │ 
+    │ Note 2: to handle `Emit`, give what performs it to a handler: `Emit.toListIn (() => …)`
+────╯

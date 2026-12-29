@@ -393,6 +393,9 @@ theorem six ∀ (n: Nat): n < n := arithmetic
     for follows in ["program.sw:5:", "program.sw:6:"] {
         assert!(!told.contains(follows), "{follows}\n{told}");
     }
+    // What in the library waits for it is not the program's to mend (SW-9168).
+    assert!(!told.contains("lengthSliceMin needs"), "{told}");
+    assert!(!told.contains("can't be checked until"), "{told}");
 }
 
 /// A library file with errors is told of by every check of something that

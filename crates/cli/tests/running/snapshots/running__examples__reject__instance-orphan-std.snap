@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-INSTANCE-ORPHAN] Error: `Show Nat` must be declared in `Std` (which owns `Show` and `Nat`)
+   ╭─[ reject/instance-orphan-std.sw:5:10 ]
+   │
+ 5 │ instance mine: Show Nat := { show = n => "n" }
+   │          ──┬─  
+   │            ╰─── `Show Nat` must be declared in `Std` (which owns `Show` and `Nat`)
+   │ 
+   │ Note: this is `Main`; a named alternative (a `def` of type `Show Nat`) can be declared here and passed by name
+───╯

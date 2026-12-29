@@ -49,8 +49,6 @@
 //!   arguments after its parameters, `(b => b.checked) box 4` (SW-9143);
 //! - a method section applied where it is written takes its receiver first, as
 //!   the lambda it stands for does (SW-9143);
-//! - an argument isn't counted as going to a parameter with a default, which is
-//!   filled only by name, where that says whether it is run (SW-8483);
 //! - a tuple pattern on a proof whose proposition isn't known fails, also where
 //!   that unknown is one that pruning made ([`LastCheck::takes_pruned`]), and
 //!   its lambda waits. In an earlier check it is taken for a pair, which no

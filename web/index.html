@@ -3697,6 +3697,8 @@ export def area: Shape -> Nat
   ];
   // The facts without a name (`_: p n`), each a line the server wrote.
   const factRows = (facts) => (facts ?? []).map((fact) => el("div", { className: "row" }, fact));
+  // What the server says of the names it leaves out, under the goal.
+  const noteRows = (notes) => (notes ?? []).map((note) => el("div", { className: "computed" }, note));
   // The `computes to` line under a goal or hypothesis shown as written
   // (D3522); none over 240 characters, too long to help (D3954).
   const computesRow = (computed) => {
@@ -3725,10 +3727,12 @@ export def area: Shape -> Nat
         if (step.rule) rows.push(line("before", "rule ", step.rule));
         rows.push(line("target", `after ${sign}`, step.after), ...computesRow(step.afterComputed));
       }
+      rows.push(...noteRows(answer.notes));
       return rows;
     }
     rows.push(line("target", !answer.checked ? "has type " : answer.kind === "proof" ? "⊢ " : "expected ", answer.type), ...computesRow(answer.typeComputed));
     if (answer.checked && answer.hasType) rows.push(el("div", { className: "before" }, `has type ${answer.hasType}`));
+    rows.push(...noteRows(answer.notes));
     return rows;
   }
   function showGoal(result, hide) {

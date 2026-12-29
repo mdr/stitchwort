@@ -35,7 +35,7 @@ expression: output
     │         `a = b` is false at those values:
     │           left:  Dot
     │           right: Circle 0
-    │           first difference at the top: Dot vs Circle 0 (different constructors: Dot and Circle)
+    │           first difference: Dot vs Circle 0 (different constructors: Dot and Circle)
     │ 
     │ Note 2: `Shape` has no generated `ext` (two values are equal when their fields are): it is made only for a type with one constructor, and this one has 2. Split both values with `cases` or a `match`
 ────╯

@@ -1760,6 +1760,7 @@ impl Elaborator {
                 error_at: failed.error_at,
                 held_back: None,
                 own: true,
+                library: self.unit.loading_prelude,
                 hidden: false,
                 instance_of: None,
                 shown: None,
@@ -1789,6 +1790,7 @@ impl Elaborator {
                     error_at: source.1,
                     held_back: None,
                     own: true,
+                    library: self.unit.loading_prelude,
                     hidden: false,
                     instance_of: None,
                     shown: None,
@@ -2323,6 +2325,7 @@ impl Elaborator {
                 // A member of a group with no error of its own isn't one:
                 // it waits for the member that has.
                 own: own && (component.len() == 1 || own_here.is_some() || own_first.is_none()),
+                library: self.unit.loading_prelude,
                 hidden: false,
                 instance_of: match items[i].decl {
                     Decl::Signature {
@@ -2605,6 +2608,7 @@ impl Elaborator {
                                 error_at,
                                 held_back: None,
                                 own: true,
+                                library: self.unit.loading_prelude,
                                 hidden: false,
                                 instance_of: None,
                                 shown: None,

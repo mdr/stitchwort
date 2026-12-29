@@ -641,6 +641,43 @@ theorem split (p: Nat → Bool) (q: Nat → Prop) (n: Nat): q n :=
     assert_eq!(answer["context"]["facts"], serde_json::json!(["_: p n"]));
 }
 
+/// `goal --at` says how many hypotheses a later one of the same name hides, as
+/// `check` says it of a `?` there; on a step of a proof too, and in the JSON
+/// (SW-8406).
+#[test]
+fn goal_at_says_which_hypotheses_are_hidden() {
+    let dir = folder("hidden");
+    let file = "\
+import Std (Nat, Option)
+
+theorem taken (o: Option Nat) (h: o = Some 3): Nat.add 0 0 = 1 := match o with
+  | None => ?
+  | Some h => ?
+
+theorem bound (n: Nat) (h: n > 0): n > 2 :=
+  let h: n > 1 := ?
+  ?
+";
+    std::fs::write(dir.join("h.sw"), file).unwrap();
+    let hidden = "1 earlier hypothesis hidden by a later one of the same name";
+    for (at, hides) in [
+        ("4:13", false),
+        ("5:15", true),
+        ("8:19", false),
+        ("9:3", true),
+    ] {
+        let (code, out, err) = goal(&dir, &["--at", &format!("h.sw:{at}")]);
+        assert_eq!(code, 0, "{at}: {out}{err}");
+        assert_eq!(out.contains(hidden), hides, "{at}: {out}");
+        let (_, out, _) = goal(&dir, &["--at", &format!("h.sw:{at}"), "--json"]);
+        let answer: Value = serde_json::from_str(&out).unwrap();
+        let notes = answer["context"]["notes"].as_array().unwrap();
+        assert_eq!(notes.len(), usize::from(hides), "{at}: {out}");
+    }
+    let (_, out, _) = goal(&dir, &["--at", "h.sw:5:5"]);
+    assert!(out.contains("arm 2 of 2") && out.contains(hidden), "{out}");
+}
+
 /// A point inside a library file's `test` has an answer too, with the
 /// test's own `let`s in scope: the file's tests are checked with it, as
 /// `check --std` checks them (SW-8011).

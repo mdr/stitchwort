@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/annotation-takes-the-lambda.sw:8:42 ]
+   │
+ 8 │ def ps (xs: List Nat): List P := xs.map (n => { x = n, y = n }: P)
+   │                                          ──────────┬──────────  
+   │                                                    ╰──────────── this is a function, but the expected type is `P`
+   │ 
+   │ Note: `: P` is the type of the whole function; for the type of what it gives, put that in brackets of its own: `n => (…: P)`
+───╯
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/annotation-takes-the-lambda.sw:9:52 ]
+   │
+ 9 │ def pairs (xs: List (Nat, Nat)): List P := xs.map ((a, b) => { x = a, y = b }: P)
+   │                                                    ─────────────┬────────────  
+   │                                                                 ╰────────────── this is a function, but the expected type is `P`
+   │ 
+   │ Note: `: P` is the type of the whole function; for the type of what it gives, put that in brackets of its own: `… => (…: P)`
+───╯

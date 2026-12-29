@@ -7419,6 +7419,7 @@ fn goal_json(
             "range": range(context.range),
             "locals": context.locals,
             "facts": context.facts,
+            "notes": context.notes,
             "step": step,
         },
     })
