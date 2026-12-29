@@ -1,0 +1,47 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/wrong-branches-after-one-that-ran-out.sw:18:22 ]
+    │
+ 18 │   else if n < 4 then "four"
+    │                      ───┬──  
+    │                         ╰──── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note 1: this is what the check of one branch in `chain` found. The check of another ran out of resources: it recursed more deeply than allowed, so not everything has been checked
+    │ 
+    │ Note 2: it ran out while unfolding `flip`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/wrong-branches-after-one-that-ran-out.sw:20:22 ]
+    │
+ 20 │   else if n < 6 then "six"
+    │                      ──┬──  
+    │                        ╰──── expected `Nat`, but this has type `Text`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/wrong-branches-after-one-that-ran-out.sw:21:8 ]
+    │
+ 21 │   else "rest"
+    │        ───┬──  
+    │           ╰──── expected `Nat`, but this has type `Text`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/wrong-branches-after-one-that-ran-out.sw:27:19 ]
+    │
+ 27 │   | m if m < 5 => "guard"
+    │                   ───┬───  
+    │                      ╰───── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note 1: this is what the check of one branch in `guarded` found. The check of another ran out of resources: it recursed more deeply than allowed, so not everything has been checked
+    │ 
+    │ Note 2: it ran out while unfolding `flip`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/wrong-branches-after-one-that-ran-out.sw:29:10 ]
+    │
+ 29 │   | _ => "last"
+    │          ───┬──  
+    │             ╰──── expected `Nat`, but this has type `Text`
+────╯

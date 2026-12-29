@@ -16,8 +16,9 @@
 //!
 //! The `else` of an `if` is such an arm, and so are the arms after a guard, which
 //! are its `else` ([`crate::both_branches`], `matching::refined_guard`). An `if`
-//! stops at its first wrong branch, so of several of them that are wrong the first
-//! is told.
+//! in such an arm goes on to its other branch when one is wrong, as in the last
+//! look of a declaration that failed otherwise, so of a chain of them every wrong
+//! branch is told.
 //!
 //! Not looked at: any arm inside a `cases`: those that it splits into
 //! are its own and not the program's, what it runs out of there is its own limit,
@@ -30,7 +31,7 @@ use stitchwort_core::Limits;
 use stitchwort_syntax::{Diagnostic, Kind, Limit};
 
 use crate::check::{Ctx, Result};
-use crate::{known_arms, retries, undo};
+use crate::{both_branches, known_arms, retries, undo};
 
 /// The most evaluation steps that the look at one arm may take: about half a
 /// second.
@@ -70,8 +71,12 @@ pub(crate) fn looked_at<'e>(
         let snapshot = undo::Snapshot::take(cx);
         let notes = undo::LeftForRetries::note(cx);
         let before = budget.total_work();
-        let looked = known_arms::uncounted(cx, |cx| {
-            known_arms::with_whole_steps_afresh(cx, |cx| budget.aside(limits, || check(cx, arm)))
+        let looked = both_branches::each_told(cx, |cx| {
+            known_arms::uncounted(cx, |cx| {
+                known_arms::with_whole_steps_afresh(cx, |cx| {
+                    budget.aside(limits, || check(cx, arm))
+                })
+            })
         });
         left = left.saturating_sub(budget.total_work().saturating_sub(before));
         let others = snapshot.others(cx);

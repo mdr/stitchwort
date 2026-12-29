@@ -733,7 +733,8 @@ pub(crate) fn check_case(
         .pop()
         .expect("one value in, one out");
     let mut out = Vec::new();
-    let mut missing: Vec<Diagnostic> = Vec::new();
+    let mut failed: Vec<Diagnostic> = Vec::new();
+    let told_before = cx.e.attempt.branch_errors.borrow().len();
     let scrutinee = cx.show(&Value::Data(d, args.to_vec().into()));
     let split_start = crate::arm_display::root_of(cx, &goal);
     let branch = |cx: &mut Ctx, c: usize| {
@@ -761,24 +762,33 @@ pub(crate) fn check_case(
     for c in 0..branches.len() {
         match branch(cx, c) {
             Ok(checked) => out.push(checked),
-            // Every constructor no arm matches is listed together.
-            Err(e) if crate::missing::listed(&e) => missing.push(e),
-            // The branches after it are looked at only for their mistakes.
-            Err(stop) if missing.is_empty() && crate::undo::stops_arms(&stop) => {
-                let after = c + 1..branches.len();
-                return Err(crate::arms_after_stop::looked_at(
-                    cx,
-                    stop,
-                    after,
-                    &mut |cx, c| branch(cx, c).map(|_| ()),
-                ));
+            Err(e) => {
+                if let Err(stop) = crate::branch_failed(cx, e, &mut failed) {
+                    // The branches after it are looked at only for their
+                    // mistakes.
+                    let after = c + 1..branches.len();
+                    return Err(crate::arms_after_stop::looked_at(
+                        cx,
+                        stop,
+                        after,
+                        &mut |cx, c| branch(cx, c).map(|_| ()),
+                    ));
+                }
+                // What is wrong with the `match` itself, other than a case to
+                // list with the rest, would be so again for each constructor.
+                let of_match =
+                    |e: &Diagnostic| e.primary_span() == Some(span) && !crate::missing::listed(e);
+                let others = cx.e.attempt.branch_errors.borrow();
+                if failed.last().is_some_and(of_match)
+                    || others.iter().skip(told_before).any(of_match)
+                {
+                    break;
+                }
             }
-            Err(e) => return Err(missing.into_iter().next().unwrap_or(e)),
         }
     }
-    if !missing.is_empty() {
-        return Err(crate::missing::fold(missing).swap_remove(0));
-    }
+    // Every constructor no arm matches is listed together.
+    crate::report_failed_branches(cx, crate::missing::fold(failed))?;
     Ok(Term::Case(cx.level() - 1 - x, d, out.into()))
 }
 
