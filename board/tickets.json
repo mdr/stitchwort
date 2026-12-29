@@ -1,5 +1,5 @@
 {
-  "next": 9155,
+  "next": 9156,
   "tickets": [
     {
       "id": 47,
@@ -74937,14 +74937,14 @@
     {
       "id": 7811,
       "title": "A few Std.Float.Theory lemmas run out of steps against every ≤ goal on Nat in search --at: leave them out or restate them",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
-      "body": "SW-7782's finding.",
+      "body": "SW-7782's finding.\n\nNot the cause of SW-9146: absBelowUnitsOf, infinityAbove, largestBelow and roundsToInfinity run out of depth while statements are matched, about 11 M steps a goal (29 Dec 2026).",
       "created": "2026-12-23",
       "updated": "2026-12-29",
       "commits": []
@@ -98829,7 +98829,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "search_at_aoc::search_at_on_real_2021_goals_days_17_to_18, found by Overmind on batch 121, 29 Dec 2026; not run from batch 118 on, floors are of 18 Dec (SW-3601). Day17/Proofs/Motion.sw, dyAfter's step, | Succ n => ?, whose proof is arithmetic [dyAfter n (step probe)]. The first suggestion is a half-filled Std.Float.Theory.remStepArith. Out of steps at the usual 140 million, and at 200 million too. See SW-7811 (Float.Theory lemmas that run out against every Nat ≤ goal). First look at where the steps go; bisect only if that doesn't explain it.",
+      "body": "search_at_aoc::search_at_on_real_2021_goals_days_17_to_18, found by Overmind on batch 121, 29 Dec 2026; not run from batch 118 on, floors are of 18 Dec (SW-3601). Day17/Proofs/Motion.sw, dyAfter's step, | Succ n => ?, whose proof is arithmetic [dyAfter n (step probe)]. The first suggestion is a half-filled Std.Float.Theory.remStepArith. Out of steps at the usual 140 million, and at 200 million too. See SW-7811 (Float.Theory lemmas that run out against every Nat ≤ goal). First look at where the steps go; bisect only if that doesn't explain it.\n\nCause: Float.Theory.remStepArith fits the goal and leaves goals about unknowns; every closer was tried on those, and cases alone took 135.7 M of the 140 M steps, so the induction hypothesis was never tried. Mend 9ff8b467f6 (lane/SW-9146): a goal that mentions an unknown gets no closers. Waits for its tests.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
@@ -98958,6 +98958,22 @@
       ],
       "epic": "diagnostics",
       "body": "Found by SW-7816's lane, 29 Dec 2026.\n\nIn lane/SW-9152 (proof gaps, calls that perform as arguments, goals as written), started 29 Dec 2026, est. 100 min for the set.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9155,
+      "title": "search --at: one check may overrun its cap: cases took 135.7 M steps where 70 M was allowed, 40 s in the editor",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "Found by SW-9146's lane, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
