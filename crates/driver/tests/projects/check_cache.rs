@@ -827,6 +827,8 @@ def pushInto (state: Option (Array Nat)) (i: Nat): Option (Array Nat) := match s
 | Some a => Some (a.push i)\n  | None => None\n\n\
 def sizeOf (state: Option (Array Nat)): Nat := match state with\n  | Some a => a.size\n  | None => 0\n";
 
+const COPY_HELPER: &str = "Bee.pushInto.%copy0_1c0";
+
 /// A namespace whose time theorem charges `Bee.pushInto`'s copy.
 fn copy_caller(namespace: &str) -> String {
     format!(
@@ -853,12 +855,14 @@ fn copy_project(names: &[&str]) -> (Source, TempFolder) {
 }
 
 /// A copy helper is made on demand with its definition's time function,
-/// by whichever namespace needs it first, so an entry may hold it. Checked
-/// in every order through one cache (`Aye` alone, `Cee` alone, then both),
-/// the project means what it means fresh, and once rewritten replays with
-/// no miss (SW-7071 review, B2). The first run with both elaborates `Cee`
-/// again: its entry holds `Bee`'s time functions, which `Aye`'s made
-/// already, as for any time function (SW-5727).
+/// by whichever namespace needs it first, whose entry depends on it and
+/// doesn't hold it, as on any time function (SW-9015). Checked in
+/// every order through one cache (`Aye` alone, `Cee` alone, then both), the
+/// project means what it means fresh, and every entry replays (SW-7071
+/// review, B2). A replay makes the helper and the time functions an entry
+/// depends on before the entry's own definitions, where a check from source
+/// makes them as `Aye.keep.time` asks, after `Aye.keep`: so only their place
+/// may differ.
 #[test]
 fn a_copy_helper_made_by_another_namespace_replays() {
     let cache = temp_dir("copy-helper-cache");
@@ -882,20 +886,22 @@ fn a_copy_helper_made_by_another_namespace_replays() {
         let _ = std::fs::remove_dir_all(dir);
     }
     let _ = std::fs::remove_dir_all(&cache);
+    assert!(fresh.made.iter().any(|path| path == COPY_HELPER));
     for (what, r) in [("first", &first), ("warm", &warm)] {
-        assert!(
-            r.dump == fresh.dump,
-            "{what}: {}",
-            first_difference(&fresh.dump, &r.dump)
+        assert_same_but_for_times(what, &fresh, r);
+        assert_eq!(
+            (r.stats.namespace_hits, r.stats.namespace_misses),
+            (3, 0),
+            "{what}: {:?}",
+            r.stats
         );
-        assert_eq!(r.stats.refused, 0, "{what}");
+        assert_eq!(
+            (r.stats.misses, r.stats.late_misses, r.stats.refused),
+            (0, 0, 0),
+            "{what}: {:?}",
+            r.stats
+        );
     }
-    assert_eq!(
-        (warm.stats.namespace_misses, warm.stats.misses),
-        (0, 0),
-        "{:?}",
-        warm.stats
-    );
 }
 
 /// A bundle of the library files `source` loads, as the build would make
@@ -1966,9 +1972,9 @@ fn made(session: &Session) -> Vec<String> {
 }
 
 /// Whether two runs gave the same but for where time functions stand among
-/// the definitions: those that a library file's entry depends on are made
-/// before the file is replayed, and as they are asked for when it is
-/// elaborated (`Elaborator::times_asked`).
+/// the definitions, copy helpers (`f.%copy0`) included: those that an entry
+/// depends on are made before it is replayed, and as they are asked for when
+/// its file or namespace is elaborated (`Elaborator::times_asked`).
 fn assert_same_but_for_times(what: &str, fresh: &Run, other: &Run) {
     if fresh.dump == other.dump {
         return;
@@ -1992,15 +1998,24 @@ fn made_but_for_times(made: &[String]) -> Vec<String> {
     (made.iter().filter(|p| !time(p)).cloned()).collect()
 }
 
-/// [`assert_same_but_for_times`] lets a time function stand elsewhere, and
-/// nothing else: not another definition, nor a time function with another
-/// body or another hash.
+/// [`assert_same_but_for_times`] lets a time function or a copy helper
+/// stand elsewhere, and nothing else: not another definition, nor one of
+/// these that is missing or has another body or another hash.
 #[test]
 fn only_time_functions_may_stand_elsewhere() {
-    const TIME: &str = "Std.Map.Tree.size.time";
-    const OTHER: &str = "Std.Map.raw";
-    let fresh = run(&small_program(), false, None);
-    let mut other = run(&small_program(), false, None);
+    let (copies, _dir) = copy_project(&["Aye"]);
+    for (source, time, other) in [
+        (small_program(), "Std.Map.Tree.size.time", "Std.Map.raw"),
+        (copies, COPY_HELPER, "Aye.keep"),
+    ] {
+        only_may_stand_elsewhere(&source, time, other);
+    }
+}
+
+/// `time` may stand elsewhere in `source`'s dump, and `other` may not.
+fn only_may_stand_elsewhere(source: &Source, time: &str, not_time: &str) {
+    let fresh = run_baseline(source, false);
+    let mut other = run_baseline(source, false);
     assert!(other.dump == fresh.dump);
     // The numbers differ whenever the order does.
     other.dump.push_str("other numbers\n");
@@ -2027,13 +2042,19 @@ fn only_time_functions_may_stand_elsewhere() {
         run.by_name = lines.join("\n") + "\n";
     };
     assert!(!differs(&|_| ()));
-    assert!(!differs(&|run| to_the_front(run, TIME)));
-    assert!(differs(&|run| to_the_front(run, OTHER)));
-    assert!(differs(&|run| run.made.retain(|p| p != OTHER)));
-    assert!(differs(&|run| edit(run, &format!("hash def {TIME} "), 0)));
+    assert!(!differs(&|run| to_the_front(run, time)));
+    assert!(differs(&|run| to_the_front(run, not_time)));
+    assert!(differs(&|run| run.made.retain(|p| p != not_time)));
+    let hash = format!("hash def {time} ");
+    assert!(differs(&|run| edit(run, &hash, 0)));
+    assert!(differs(&|run| {
+        run.made.retain(|p| p != time);
+        let rest = run.by_name.lines().filter(|l| !l.starts_with(&hash));
+        run.by_name = rest.flat_map(|l| [l, "\n"]).collect();
+    }));
     assert!(differs(&|run| {
         let row = (run.by_name.lines())
-            .find(|l| l.starts_with("def ") && l.contains(&format!(" {TIME} ")))
+            .find(|l| l.starts_with("def ") && l.contains(&format!(" {time} ")))
             .expect("the time function's row")
             .to_string();
         edit(run, &row, 1);
