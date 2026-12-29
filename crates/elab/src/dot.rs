@@ -684,6 +684,10 @@ fn dot_on_reading(
             ..field.span
         };
         crate::build::note_read(cx, written);
+        let head = match args {
+            [] => head,
+            _ => crate::reading::as_function(cx, head)?,
+        };
         return Ok(Ok(crate::check::apply_args(cx, head, args)?));
     }
     let (rterm, rty) = match generator_method(&field.text) {

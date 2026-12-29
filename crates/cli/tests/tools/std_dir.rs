@@ -142,6 +142,23 @@ fn an_edited_definition_that_loses_its_native_is_named() {
         }
         assert!(!stderr.contains("Crypto.sha256"), "{command:?}:\n{stderr}");
     }
+    std::fs::write(&file, &source).unwrap();
+
+    // By an edit of another file that it uses, checked alone (SW-8803): what
+    // `Crypto.xor` computes with is in `Nat/Bits.sw`.
+    let check = ["check", "--std", "Nat/Bits.sw"];
+    let stderr = run(&check);
+    assert!(!stderr.contains(off), "{stderr}");
+    let file = std.join("Nat/Bits.sw");
+    let source = std::fs::read_to_string(&file).unwrap();
+    let body = "then 0 else (m + n) % 2 + Nat.xor (m / 2) (n / 2) * 2\n";
+    assert_eq!(source.matches(body).count(), 1, "`Nat.xor` has changed");
+    let same = body.replace('\n', " + 0\n");
+    std::fs::write(&file, source.replace(body, &same)).unwrap();
+    let stderr = run(&check);
+    assert_eq!(stderr.matches(off).count(), 1, "{stderr}");
+    assert!(stderr.contains("  Crypto.xor, now "), "{stderr}");
+    std::fs::write(&file, &source).unwrap();
 
     // Nobody who uses an installed `stitchwort` is told, whatever its state.
     let installed = scratch.join("bin/stitchwort");

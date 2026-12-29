@@ -477,14 +477,44 @@ def rule_selectors(rule):
     return list(rule.select)
 
 
-def tests_of(rule, inv):
-    limit = 30.0 if rule.cheap_only is True else rule.cheap_only
-    out = set()
+def module_of(t):
+    return (t["binary"], t["name"].rpartition("::")[0])
+
+
+def expected_times(inv):
+    """{test id: seconds} to judge by whether a test is quick: its recorded
+    time or, for a test with none, a time that nine in ten of the timed tests
+    of its module (its file) don't exceed, or of its binary when its module
+    has none. A test in a binary never timed has no entry. High on purpose: a
+    long test taken for a quick one runs at every change until it is timed
+    (SW-9102)."""
+    beside = {}
     for t in inv:
-        for s in rule_selectors(rule):
-            if selector_matches(s, t) and not (rule.cheap_only and (t["time"] or 0) > limit):
-                out.add(t["id"])
+        if t["time_known"]:
+            for group in (module_of(t), t["binary"]):
+                beside.setdefault(group, []).append(t["time"])
+    high = {group: sorted(times)[int(0.9 * len(times))] for group, times in beside.items()}
+    out = {}
+    for t in inv:
+        time = t["time"] if t["time_known"] else high.get(module_of(t), high.get(t["binary"]))
+        if time is not None:
+            out[t["id"]] = time
     return out
+
+
+def tests_of(rule, inv, expected):
+    """The tests `rule` selects, and those with no recorded time that a rule
+    for quick tests leaves out as perhaps long."""
+    limit = 30.0 if rule.cheap_only is True else rule.cheap_only
+    out, untimed = set(), set()
+    for t in inv:
+        if not any(selector_matches(s, t) for s in rule_selectors(rule)):
+            continue
+        if not rule.cheap_only or expected.get(t["id"], limit + 1) <= limit:
+            out.add(t["id"])
+        elif not t["time_known"]:
+            untimed.add(t["id"])
+    return out, untimed
 
 
 def pick_examples(rules, names, notes):
@@ -526,10 +556,14 @@ def select(files, cfg, inv_mod, inv, budget, notes, use_crate_graph=True, names=
     names = example_names() if names is None else names
     ordered = sorted(rules.values(), key=lambda r: (r.rank, r.id))
     sets = {}
+    untimed = {}
     empty = []
+    expected = expected_times(inv)
     for r in ordered:
-        sets[r.id + id(r).__str__()] = tests_of(r, inv)
-        if not sets[r.id + id(r).__str__()] and r.rank > 0 and (r.select or r.examples):
+        sets[r.id + id(r).__str__()], untimed[r.id] = tests_of(r, inv, expected)
+        # A rule whose tests are all perhaps long is told of below: a new
+        # inventory would have no times for them either.
+        if not untimed[r.id] and not sets[r.id + id(r).__str__()] and r.rank > 0 and (r.select or r.examples):
             empty.append(r.id)
             notes.append("rule %s selects no test in the inventory (stale inventory or a rule to fix)" % r.id)
     kept = list(ordered)
@@ -617,6 +651,12 @@ def select(files, cfg, inv_mod, inv, budget, notes, use_crate_graph=True, names=
     cut = [(r, own_seconds(r)) for r in cut]
     examples, wanted = pick_examples(kept, names, notes)
     ids, _, est = current()
+    left_out = set().union(*[untimed[r.id] for r in kept]) - ids
+    if left_out:
+        shown = sorted(by_id[i]["name"] for i in left_out)
+        notes.append("%d tests with no recorded time are left out as perhaps long, going by the times of the tests "
+                     "beside them: %s%s. Run by hand any that matter here; docs/testing.md says how times are recorded"
+                     % (len(shown), ", ".join(shown[:4]), ", ..." if len(shown) > 4 else ""))
     left_bare = [f for f in files if not is_ignored(cfg, f)
                  and any(is_protected(r) and f in r.files for r in trimmed)
                  and not any(is_protected(r) and f in r.files for r in kept)]

@@ -1059,6 +1059,36 @@ tasks:
       - 'INSTA_UPDATE=always {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- cargo nextest run --release -p stitchwort-cli --test running --no-fail-fast examples::'
       - git status --short -- '*.snap'
 
+  test:natives:
+    deps: [quiet:gate]
+    desc: 'Compare the native code with the library definitions it stands for, after an edit of either (docs/natives.md, step 5): the pins, then the agreement tests; LIST=1 only lists the tests'
+    summary: |
+      Runs `pinned_hashes::` first: while a native is off, the other tests
+      would compare its definition with itself, so nothing more runs if it
+      fails. Then the agreement tests: cryptography, `Bytes`, `Text`, `Int`,
+      and the library's own tests on the machine and the reference
+      evaluator. They take minutes. LIST=1 prints the tests that would run
+      (it builds them) and runs none. `machine::examples_agree`, over two
+      minutes by itself, is left to the broad tier.
+    vars:
+      PINS: 'package(stitchwort-driver) & binary(library) & test(/^pinned_hashes::/)'
+      AGREE: >-
+        (package(stitchwort-cli) & binary(running) & test(/^(crypto|bytes)::/))
+        | (package(stitchwort-cli) & binary(extraction) & test(/::(text_natives_agree_with_the_list_definitions|int_natives_agree_with_the_definitions)$/))
+        | (package(stitchwort-rt) & binary(it) & test(/^machine::(library_tests_agree|numbers_near_the_word_limits|dividing_by_zero|calls_plus_a_number_agree|text_.*_agrees?|random_text_slices_agree)$/))
+      # The binaries by name: a filter alone would build every test target.
+      # The same for both runs, so that the second builds nothing.
+      IN: -p stitchwort-driver -p stitchwort-cli -p stitchwort-rt --test library --test running --test extraction --test it
+    cmds:
+      - cmd: cargo nextest list --release {{.IN}} --ignore-default-filter -E '{{.PINS}}'
+        if: '[ -n "{{.LIST}}" ]'
+      - cmd: cargo nextest list --release {{.IN}} --ignore-default-filter -E '{{.AGREE}}'
+        if: '[ -n "{{.LIST}}" ]'
+      - cmd: "{{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release {{.IN}} --ignore-default-filter --no-fail-fast -E '{{.PINS}}'"
+        if: '[ -z "{{.LIST}}" ]'
+      - cmd: "{{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release {{.IN}} --ignore-default-filter --no-fail-fast -E '{{.AGREE}}'"
+        if: '[ -z "{{.LIST}}" ]'
+
   pins:show:
     desc: 'Print the pin table (crates/core/src/pins.rs) with each declaration''s hash now, then the runtime native bindings (crates/rt/src/natives.rs) and whether each still matches; never writes either'
     cmds:

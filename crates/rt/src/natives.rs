@@ -1320,6 +1320,33 @@ pub struct Unbound {
     pub hash: String,
 }
 
+/// The types with a native representation, each with its pinned hash.
+const NATIVE_TYPES: &[(Builtin, &str)] = &[
+    (Builtin::Nat, NAT_DATA_HASH),
+    (Builtin::Int, INT_DATA_HASH),
+    (Builtin::Text, TEXT_DATA_HASH),
+    (Builtin::SafeNat, SAFE_NAT_HASH),
+    (Builtin::SafeInt, SAFE_INT_HASH),
+    (Builtin::Bytes, BYTES_DATA_HASH),
+    (Builtin::Array, ARRAY_DATA_HASH),
+];
+
+/// Every declaration [`unbound`] looks at, loaded or not, by its library
+/// name.
+pub fn names() -> Vec<&'static str> {
+    fn of<N>(table: &[(Builtin, N, &str)]) -> impl Iterator<Item = &'static str> {
+        table.iter().map(|(builtin, ..)| builtin.name())
+    }
+    (NATIVE_TYPES.iter().map(|(builtin, _)| builtin.name()))
+        .chain(of(TEXT_NATIVES))
+        .chain(of(INT_NATIVES))
+        .chain(of(FLOAT_NATIVES))
+        .chain(of(FIN_NATIVES))
+        .chain(of(ARRAY_NATIVES))
+        .chain(of(BYTES_NATIVES))
+        .collect()
+}
+
 /// Every loaded library declaration whose native or representation is off
 /// because its content hash isn't the pinned one. Empty for the library this
 /// was built with (`pinned_hashes` checks it), so a run says nothing.
@@ -1338,15 +1365,7 @@ pub fn unbound(g: &Ev) -> Result<Vec<Unbound>, ResourceError> {
             .machine
             .budget
             .operation(Limits::stack_only(Limits::default().stack));
-        for (builtin, pinned) in [
-            (Builtin::Nat, NAT_DATA_HASH),
-            (Builtin::Int, INT_DATA_HASH),
-            (Builtin::Text, TEXT_DATA_HASH),
-            (Builtin::SafeNat, SAFE_NAT_HASH),
-            (Builtin::SafeInt, SAFE_INT_HASH),
-            (Builtin::Bytes, BYTES_DATA_HASH),
-            (Builtin::Array, ARRAY_DATA_HASH),
-        ] {
+        for &(builtin, pinned) in NATIVE_TYPES {
             let Some(data) = g.env.registry().loaded_data(builtin) else {
                 continue;
             };
