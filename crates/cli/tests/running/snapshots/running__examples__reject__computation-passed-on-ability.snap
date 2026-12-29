@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/computation-passed-on-ability.sw:12:35 ]
+    │
+ 12 │ def unperforming (n: Nat): Nat := passOn early
+    │                                   ──────┬─────  
+    │                                         ╰─────── expected `Nat`, but this has type `{IO} Nat`
+    │ 
+    │ Note: it would run here, and give a value of the type expected, if the enclosing function could perform `IO`: add that to the function's type (`-> {IO …} …`), or handle it
+────╯

@@ -23,11 +23,15 @@ pub(super) fn read_context<'l>(cx: &mut Ctx, lib: &'l Lib, extra: &[Extra]) -> R
         let name = cx
             .name_of_level(level)
             .map_or_else(|| cx.names[level].to_string(), str::to_string);
-        // The fact of an `if` whose test was given no name has none to show.
-        let name = if name == crate::check::TEST_FACT {
-            "the `if`'s test".to_string()
-        } else {
-            name
+        // The fact of an `if` whose test was given no name, or of a guard
+        // (`| n if n < 5`), has none to show.
+        // Nor has what the left of an `&&` says on its right.
+        let test = (cx.guard_written.iter()).any(|(guarded, _)| *guarded == level);
+        let name = match name.as_str() {
+            crate::check::TEST_FACT => "the `if`'s test".to_string(),
+            "_" if test => "the `if`'s test".to_string(),
+            "_" if cx.guard_facts.contains(&level) => "known here".to_string(),
+            _ => name,
         };
         let proof = Term::Var(cx.level() - 1 - level);
         let ty = cx.types[level].clone();
@@ -160,10 +164,11 @@ pub(super) fn assuming(
     ))
 }
 
-/// For each atom in `sizes`, by the law that says what it is and its
-/// argument, that law as a fact given by term, leaving out those already in
+/// For each atom in `sizes`, by the law that says what it is and the law's
+/// arguments, that law as a fact given by term, leaving out those already in
 /// `extra`: `Int.natAbsDichotomy t` for the atom `Int.natAbs t`, and
-/// `Int.toNatCases t` for `Int.toNat t`. The first's type is
+/// `Int.toNatCases t` for `Int.toNat t`, `Nat.modCases x y` for a remainder
+/// `x % y`. The first's type is
 /// `(0 ≤ t ∧ (Int.natAbs t).toInt = t) ∨ (t < 0 ∧ (Int.natAbs t).toInt = 0 - t)`,
 /// proved in std by cases on `t` (`OfNat n`: both sides are `byComputing`; `NegSucc
 /// n`: likewise), so the kernel checks the fact like any lemma application.
@@ -171,33 +176,36 @@ pub(super) fn size_cases(
     cx: &mut Ctx,
     lib: &Lib,
     extra: &[Extra],
-    sizes: &[(DefId, Value)],
+    sizes: &[(DefId, Vec<Value>)],
 ) -> Result<Vec<Extra>> {
     let mut known = Vec::new();
     for e in extra {
         known.push(cx.quote_or_written(&e.ty)?);
     }
     let mut made = Vec::new();
-    for (law, t) in sizes {
-        let (term, ty) = lemma(cx, *law, &[both(cx, t)?])?;
+    for (law, of) in sizes {
+        let args = (of.iter())
+            .map(|t| both(cx, t))
+            .collect::<Result<Vec<_>>>()?;
+        let (term, ty) = lemma(cx, *law, &args)?;
         let quoted = cx.quote_or_written(&ty)?;
         if known.iter().any(|k| crate::matching::same(k, &quoted)) {
             continue;
         }
         known.push(quoted);
-        let shown = cx.show(t);
-        let argument = if shown.contains(' ') {
-            format!("({shown})")
-        } else {
-            shown
+        let arguments = (of.iter())
+            .map(|t| remainder::in_brackets(cx.show(t)))
+            .collect::<Vec<_>>()
+            .join(" ");
+        let law = match *law {
+            law if law == lib.to_nat_cases => "Int.toNatCases",
+            law if law == lib.mod_cases => "Nat.modCases",
+            _ => "Int.natAbsDichotomy",
         };
         made.push(Extra {
             term,
             ty,
-            name: match *law == lib.to_nat_cases {
-                true => format!("`Int.toNatCases {argument}`"),
-                false => format!("`Int.natAbsDichotomy {argument}`"),
-            },
+            name: format!("`{law} {arguments}`"),
             written: None,
         });
     }
@@ -205,9 +213,9 @@ pub(super) fn size_cases(
 }
 
 /// Proves a linear goal (or `Void`) from the facts `reader` read. `sizes`
-/// gets the law and the argument `t` of each atom `Int.natAbs t`, and in a
-/// further try ([`knowing_products`]) of each `Int.toNat t`, for [`size_cases`]
-/// should this fail.
+/// gets the law and the argument `t` of each atom `Int.natAbs t`, and in the
+/// further tries ([`knowing_products`]) of each `Int.toNat t` and `x % y`, for
+/// [`size_cases`] should this fail.
 pub(super) fn linear_once(
     cx: &mut Ctx,
     lib: &Lib,
@@ -215,7 +223,7 @@ pub(super) fn linear_once(
     expected: &Value,
     span: Span,
     reader: Reader,
-    sizes: &mut Vec<(DefId, Value)>,
+    sizes: &mut Vec<(DefId, Vec<Value>)>,
 ) -> Result<Term> {
     let mut quoter = Quoter::default();
     let unknown = |what: &str| {
@@ -285,7 +293,9 @@ pub(super) fn linear_once(
             let (_, x, y, int) = quoter.products[next_product].clone();
             next_product += 1;
             let mut facts = match lib.products.get() {
-                Products::Multiples => scaled_facts(cx, lib, &quoter, &x, &y, int)?,
+                Products::Multiples | Products::Remainders => {
+                    scaled_facts(cx, lib, &quoter, &x, &y, int)?
+                }
                 _ => Vec::new(),
             };
             if !int {
@@ -307,12 +317,16 @@ pub(super) fn linear_once(
     }
     for atom in &quoter.atoms {
         if let Some([t]) = call_args(&atom.value, lib.nat_abs).as_deref() {
-            sizes.push((lib.nat_abs_dichotomy, t.clone()));
+            sizes.push((lib.nat_abs_dichotomy, vec![t.clone()]));
         } else if lib.products.get() != Products::Atoms
             && let Some([t]) = call_args(&atom.value, lib.to_nat).as_deref()
         {
-            sizes.push((lib.to_nat_cases, t.clone()));
+            sizes.push((lib.to_nat_cases, vec![t.clone()]));
         }
+    }
+    if lib.products.get() == Products::Remainders {
+        let remainders = remainder::remainders(cx, lib, &quoter)?;
+        sizes.extend(remainders.into_iter().map(|of| (lib.mod_cases, of)));
     }
     // What each operation atom is, proved by `byComputing`: the environment holds
     // the atom's own term.

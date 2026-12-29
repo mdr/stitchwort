@@ -834,7 +834,9 @@ impl<'e> Ctx<'e> {
         } else {
             d
         };
-        let d = match crate::reading::read_note(self, expected, found) {
+        let read = crate::reading::read_note(self, expected, found);
+        let reads_as_expected = matches!(read, Ok(Some(_)));
+        let d = match read {
             Ok(Some(note)) => d.with_note(note),
             _ => d,
         };
@@ -883,7 +885,12 @@ impl<'e> Ctx<'e> {
         } else {
             d
         };
-        self.unrefined_hint(d, expected, found)
+        // `.read` is all it takes: that a `match` left its test in the fact
+        // (`h: n == 5`) isn't what is wrong.
+        match reads_as_expected {
+            true => d,
+            false => self.unrefined_hint(d, expected, found),
+        }
     }
 
     /// The two sides with functions written in one form

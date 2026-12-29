@@ -9,7 +9,7 @@ expression: output
     │                            ─────┬────  
     │                                 ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
     │ 
-    │ Note 1: facts: `n < limit` (_), `skip ≠ 3` (_)
+    │ Note 1: facts: `n < limit` (the `if`'s test), `skip ≠ 3` (the `if`'s test)
     │ 
     │ Note 2: atoms: `n`, `limit`, `skip`
     │ 

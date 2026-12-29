@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITY] Error: `Box` needs 1 argument(s)
+    ╭─[ reject/type-with-parameters-as-function.sw:10:62 ]
+    │
+ 10 │ def boxes (numbers: List Nat): List (Box Nat) := numbers.map Box
+    │                                                              ─┬─  
+    │                                                               ╰─── a function is expected here
+    │ 
+    │ Note: `Box` is a type, not a function: the function that makes one is `get => { get }`
+────╯
+[E-ARITY] Error: `Perhaps` needs 1 argument(s)
+    ╭─[ reject/type-with-parameters-as-function.sw:12:68 ]
+    │
+ 12 │ def perhaps (numbers: List Nat): List (Perhaps Nat) := numbers.map Perhaps
+    │                                                                    ───┬───  
+    │                                                                       ╰───── a function is expected here
+    │ 
+    │ Note: `Perhaps` is a type, not a function: its values are made with its constructors, `Nothing` and `Just`
+────╯

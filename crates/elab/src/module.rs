@@ -2005,6 +2005,9 @@ impl Elaborator {
             let mut said: HashSet<String> = (reported.iter())
                 .filter_map(|d| Some(d.unknown_name_data()?.to_string()))
                 .collect();
+            // One error may be about several names, each of which it points to.
+            let pointed_to =
+                |span| (reported.iter()).any(|d| d.labels.iter().any(|l| l.span == span));
             // After `by` come another language's tactics.
             if reported.is_empty() || said.contains("by") {
                 continue;
@@ -2014,15 +2017,19 @@ impl Elaborator {
                     .chain(crate::RESERVED.iter().copied())
                     .map(String::from),
             );
+            let refs = decl_refs(items[i].decl, items[i].equations);
+            said.extend((refs.iter()).filter_map(|(r, _)| match r {
+                Ref::Name(name) if pointed_to(name.span) => Some(name.text.clone()),
+                _ => None,
+            }));
             self.unit.module.file = Some(self.unit.module.items[i].file);
-            for (r, in_header) in decl_refs(items[i].decl, items[i].equations) {
+            for (r, in_header) in refs {
                 // Not the names the compiler adds for syntax (`∈`,
                 // literals), or makes from what is written.
                 let Ref::Name(name) = r else { continue };
                 if name.span.start == name.span.end
                     || name.text.starts_with('%')
                     || said.contains(&name.text)
-                    || reported.iter().any(|d| d.primary_span() == Some(name.span))
                 {
                     continue;
                 }

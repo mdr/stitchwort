@@ -15,6 +15,10 @@
 //! **What `x.toNat` is** for an `Int` (SW-8172): `x`, or 0 where `x` is negative,
 //! by `Int.toNatCases x` ([`size_cases`]).
 //!
+//! **That `x % y` is less than `y`** (SW-9152), unless `y` is 0, by
+//! `Nat.modCases x y` ([`size_cases`]). It is a disjunction, which may be split
+//! in every case, so it comes in a last try of its own.
+//!
 //! **What more than 64 arms above rule out** (SW-7885,
 //! [`search::Limits::long_settling`]).
 //!
@@ -35,6 +39,8 @@ pub(super) enum Products {
     Quotients,
     /// That, and which number of times another product it is.
     Multiples,
+    /// All that, and that `x % y` is less than `y` or `y` is 0.
+    Remainders,
 }
 
 /// Which products and other things a failed search had, and so which tries are
@@ -231,6 +237,37 @@ pub(super) fn scaled_facts(
     Ok(reader.facts)
 }
 
+/// `n`, the fuel and `y` if the product `x * y` is the quotient `n / y` times `y`.
+fn quotient_times(
+    cx: &Ctx,
+    lib: &Lib,
+    quoter: &Quoter,
+    x: &Value,
+    y: &Value,
+) -> Result<Option<(Value, Value, Value)>> {
+    let Some((quotient, by)) = with_divisor(cx, x, y) else {
+        return Ok(None);
+    };
+    let quotient = force(&cx.g(), quotient.clone())?;
+    let Some((numerator, fuel, divisor, _)) = quoter.quotient(cx, lib, &quotient)? else {
+        return Ok(None);
+    };
+    let same = crate::matching::same(&cx.quote_or_written(&divisor)?, &cx.quote_or_written(by)?);
+    Ok(same.then_some((numerator, fuel, divisor)))
+}
+
+/// `n` and `y`, for `Nat.modCases n y`, of each product of `quoter` that is
+/// `n / y * y`.
+pub(super) fn remainders(cx: &Ctx, lib: &Lib, quoter: &Quoter) -> Result<Vec<Vec<Value>>> {
+    let mut found = Vec::new();
+    for (_, x, y, int) in &quoter.products {
+        if !int && let Some((n, _, by)) = quotient_times(cx, lib, quoter, x, y)? {
+            found.push(vec![n, by]);
+        }
+    }
+    Ok(found)
+}
+
 /// For the product `x * y` with `x` a quotient `n / y`, or the other way
 /// round: `n / y * y ≤ n`.
 pub(super) fn quotient_facts(
@@ -247,16 +284,9 @@ pub(super) fn quotient_facts(
         skipped: Vec::new(),
         waiting: Vec::new(),
     };
-    let Some((quotient, by)) = with_divisor(cx, x, y) else {
+    let Some((numerator, fuel, divisor)) = quotient_times(cx, lib, quoter, x, y)? else {
         return Ok(reader.facts);
     };
-    let quotient = force(&cx.g(), quotient.clone())?;
-    let Some((numerator, fuel, divisor, _)) = quoter.quotient(cx, lib, &quotient)? else {
-        return Ok(reader.facts);
-    };
-    if !crate::matching::same(&cx.quote_or_written(&divisor)?, &cx.quote_or_written(by)?) {
-        return Ok(reader.facts);
-    }
     let origin = format!(
         "what `{} / {}` is",
         in_brackets(cx.show(&numerator)),
@@ -302,29 +332,56 @@ pub(super) fn knowing_products(
         return Err(first);
     };
     let before = cx.g().machine.budget.total_work();
+    // What the last try says that may be reported.
+    let mut failed = None;
     let tried = within_try(cx, Limits { work, ..HINT_TRY }, |cx| {
         snapshot.restore(cx);
-        let knowing = |cx: &mut Ctx, products| {
+        for products in [
+            Products::Quotients,
+            Products::Multiples,
+            Products::Remainders,
+        ] {
+            let worth = match products {
+                Products::Quotients | Products::Remainders => met.quotient,
+                _ => !met.quotient || lib.met.get().number,
+            };
+            if !worth {
+                continue;
+            }
+            let snapshot = crate::undo::Snapshot::take(cx);
             lib.products.set(products);
             lib.goal_splits.set(lib.limits.splits);
-            again(cx)
-        };
-        if met.quotient {
-            let snapshot = crate::undo::Snapshot::take(cx);
-            match knowing(cx, Products::Quotients) {
-                Err(e) if !crate::undo::fatal(&e) && lib.met.get().number => snapshot.restore(cx),
-                settled => return settled,
+            match again(cx) {
+                Err(e) if !crate::undo::fatal(&e) => {
+                    // The error of the one with the remainders is about a
+                    // case of a disjunction that nobody wrote.
+                    if products != Products::Remainders {
+                        failed = Some(e);
+                    }
+                    snapshot.restore(cx);
+                }
+                settled => return settled.map(Some),
             }
         }
-        knowing(cx, Products::Multiples)
+        Ok(None)
     });
     let took = cx.g().machine.budget.total_work() - before;
-    let found = matches!(tried, Some(Ok(_)));
+    let found = matches!(tried, Some(Ok(Some(_))));
     (cx.e.decl.further).tried(at, found, took);
     match tried {
-        Some(Err(_)) => (cx.e.decl.further).says_more(at),
+        Some(Ok(Some(proof))) => return Ok(proof),
+        Some(Err(e)) => {
+            (cx.e.decl.further).says_more(at);
+            return Err(e);
+        }
+        Some(Ok(None)) => {}
         None => cx.e.decl.further.ran_out(),
-        Some(Ok(_)) => {}
     }
-    tried.unwrap_or(Err(first))
+    match failed {
+        Some(e) => {
+            (cx.e.decl.further).says_more(at);
+            Err(e)
+        }
+        None => Err(first),
+    }
 }
