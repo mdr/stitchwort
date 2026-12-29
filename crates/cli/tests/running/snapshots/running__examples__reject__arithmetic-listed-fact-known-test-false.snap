@@ -1,0 +1,41 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[W-MATCH-NOT-FOUND] Warning: this `match` didn't find its expression in the goal, so every arm has the goal unchanged
+   ╭─[ reject/arithmetic-listed-fact-known-test-false.sw:7:15 ]
+   │
+ 7 │   match same: show == each with
+   │               ──────┬─────  
+   │                     ╰─────── looked for `show == each`
+   │ 
+   │ Note 1: in the goal `total = seats`
+   │ 
+   │ Note 2: only the expression's own term is found in what the goal computes to, not another equal to it: write the expression as the goal shows it (or `rewrite` the goal to the form you want, or bind it with a `let` before the `match`)
+───╯
+[E-ARITHMETIC] Error: `arithmetic` can't prove `total = seats`
+   ╭─[ reject/arithmetic-listed-fact-known-test-false.sw:8:15 ]
+   │
+ 8 │     | True => arithmetic [law each]
+   │               ──────────┬──────────  
+   │                         ╰──────────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+   │ 
+   │ Note 1: facts: `show = each` (same), `total = if show == each then seats else 0` (listed fact 1)
+   │ 
+   │ Note 2: atoms: `total`, `seats`, `show`, `each`, `if show == each then seats else 0`
+   │ 
+   │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): total = 1, seats = 0, show = 0, each = 0, if show == each then seats else 0 = 1
+───╯
+[E-ARITHMETIC] Error: `arithmetic` can't prove `total = seats`
+   ╭─[ reject/arithmetic-listed-fact-known-test-false.sw:9:16 ]
+   │
+ 9 │     | False => arithmetic [law each]
+   │                ──────────┬──────────  
+   │                          ╰──────────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+   │ 
+   │ Note 1: facts: `show ≠ each` (same), `total = if show == each then seats else 0` (listed fact 1)
+   │ 
+   │ Note 2: atoms: `total`, `seats`, `show`, `each`, `if show == each then seats else 0`
+   │ 
+   │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): total = 1, seats = 0, show = 0, each = 1, if show == each then seats else 0 = 1
+───╯

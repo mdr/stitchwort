@@ -130,6 +130,7 @@ use crate::term_util::apps;
 mod either;
 mod emit;
 mod explain;
+mod known_tests;
 mod library;
 mod linear;
 mod one_field;
@@ -143,6 +144,7 @@ mod unnamed;
 use self::either::*;
 use self::emit::*;
 use self::explain::*;
+use self::known_tests::*;
 use self::library::*;
 use self::linear::*;
 use self::one_field::*;
@@ -286,16 +288,21 @@ fn omega_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     let lib = Lib::new(cx, *span)?;
     let proof = crate::queue::counted_search(cx, expected, crate::queue::Search::Omega, |cx| {
         let prove = |cx: &mut Ctx| prove_with_chains(cx, &lib, expected, &extra, *span);
-        knowing_products(
-            cx,
-            &lib,
-            *span,
-            |cx| {
-                let further = |cx: &mut Ctx| reading_further(cx, &lib, *span, prove);
-                taking_apart(cx, &lib, *span, further)
-            },
-            prove,
-        )
+        let known = |cx: &mut Ctx| {
+            knowing_products(
+                cx,
+                &lib,
+                *span,
+                |cx| {
+                    let further = |cx: &mut Ctx| reading_further(cx, &lib, *span, prove);
+                    taking_apart(cx, &lib, *span, further)
+                },
+                prove,
+            )
+        };
+        knowing_tests(cx, *span, facts, &extra, known, |cx, extra| {
+            prove_with_chains(cx, &lib, expected, extra, *span)
+        })
     })
     .or_else(|e| {
         if crate::undo::fatal(&e) {
