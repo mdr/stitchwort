@@ -3775,7 +3775,7 @@ people |> .map .age |> .sum         -- (people.map (p => p.age)).sum
 ls.map (.split ',')                 -- ls.map (l => l.split ',')
 ```
 
-- **Chains and arguments.** `.name.length` is `x => x.name.length`. Arguments after the head section belong to it: `.drop 1` is `x => x.drop 1`. As an argument a section takes none, so bracket it: `List.map people .name`, `people.map (.greet "Hi")`. Like `e.name`, the receiver is the function's first explicit argument (`.split ','` is `t => Text.split t ','`).
+- **Chains and arguments.** `.name.length` is `x => x.name.length`. Arguments after the head section belong to it: `.drop 1` is `x => x.drop 1`. As an argument a section takes none, so bracket it: `List.map people .name`, `people.map (.greet "Hi")`. Like `e.name`, the receiver is the function's first explicit argument (`.split ','` is `t => Text.split t ','`). Called in place, a section whose method performs runs it: `(.opened) box`, in a function that may `Fail` (`examples/accept/section-performs.sw`).
 - **The space rule.** A section follows a space (or a bracket, or starts the expression): `f p .name` is `f p (.name)`, while `p.name` is still a field access. `p. name` is still an error, and so are `.Name` and `.1`.
 - **Keyword names.** A keyword right after the `.` is the member's name, as in a dot call: `isos.map (.then back)` (SW-6271).
 - **The lint.** `method-section` (a hint) finds a lambda that only calls a dot chain on its parameter, `p => p.name.length`, `l => l.startsWith "a"`, `p => p.id == id`, and its fix writes the section.
