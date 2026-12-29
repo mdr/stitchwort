@@ -1,5 +1,5 @@
 {
-  "next": 9045,
+  "next": 9046,
   "tickets": [
     {
       "id": 47,
@@ -18936,7 +18936,7 @@
     {
       "id": 3793,
       "title": "[Sonnet] Messages from SW-3790: foldLeft with arguments swapped says 'this is a function, but the expected type is _'; a let before arithmetic gave E-RESOURCE on the whole theorem header with no step; byComputing on a conjunction should suggest the tuple",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -18944,10 +18944,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): Three message fixes from SW-3790. Size M. Evidence: no commit; three items\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
+      "body": "Triage (D3799, 2026-11-29): Three message fixes from SW-3790. Size M. Evidence: no commit; three items\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md\n\nOn batch-116, diff read; notes only. Its E-RESOURCE part didn't reproduce. Model result (SW-3793, 5314, 7813, 9018): Opus, worked, 40 min (est. 45).",
       "created": "2026-11-17",
-      "updated": "2026-12-28",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "ed08226f5f"
+      ]
     },
     {
       "id": 3794,
@@ -32789,7 +32791,7 @@
     {
       "id": 5314,
       "title": "E-ARITY when a type's name is passed without its arguments (Monad Option): suggest the lambda a => Option a (lawful-monad P10)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -32799,8 +32801,10 @@
       "epic": "diagnostics",
       "body": "From SW-5309.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-11-30",
-      "updated": "2026-12-28",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "a4dae51c96"
+      ]
     },
     {
       "id": 5315,
@@ -74895,7 +74899,7 @@
     {
       "id": 7813,
       "title": "An unknown name declared in a sibling namespace of the project gets no import suggestion; the suggestion is printed twice (note and try:); a proof field with a default gets no hint to leave it out",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -74904,8 +74908,10 @@
       ],
       "body": "SW-7781's findings.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-24",
-      "updated": "2026-12-28",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "6c48a2e972"
+      ]
     },
     {
       "id": 7814,
@@ -96355,8 +96361,8 @@
     },
     {
       "id": 9018,
-      "title": "E-ABILITY for IO says 'or handle it' without saying how: name IO.simulate; and NoSuchTool.nothing has another code (E-UNKNOWN-NAME) than r.nothing (E-UNKNOWN-FIELD)",
-      "status": "doing",
+      "title": "NoSuchTool.nothing has another code (E-UNKNOWN-NAME) than r.nothing (E-UNKNOWN-FIELD)",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -96364,10 +96370,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-9014, 28 Dec. The second needs whatever decides from E-UNKNOWN-NAME changed first.\n\nSW-8815's lane, 28 Dec: IO can be handled (IO.simulate, or a handler with a clause for each operation), so the message isn't wrong, only unhelpful.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
+      "body": "Found by SW-9014, 28 Dec. The second needs whatever decides from E-UNKNOWN-NAME changed first.\n\nSW-8815's lane, 28 Dec: IO can be handled (IO.simulate, or a handler with a clause for each operation), so the message isn't wrong, only unhelpful.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md\n\nFirst part done on batch-116 (e987efffca): the message names the library's handler, found by its type. Not for abilities that also have a real-machine handler (Clock, Net). Left: one code for NoSuchTool.nothing and r.nothing.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "e987efffca"
+      ]
     },
     {
       "id": 9019,
@@ -96803,6 +96811,22 @@
       "body": "Night of 28 Dec 2026 (Matt: mix in work on hints). Overmind lists them for Std, games/rogue, tools/fmt and apps; aoc/ is the AoC session's to fix.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9045,
+      "title": "With foldLeft's arguments swapped, the error also says 'a numeral is a number type's': noise beside the note that they fit in the other order",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-3793's lane, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
       "commits": []
     }
   ]
