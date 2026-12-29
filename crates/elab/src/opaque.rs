@@ -27,6 +27,7 @@
 //!   statement may need the clause to be well-typed; naming it is
 //!   `E-NO-UNFOLD-EQUATION` ([`no_unfold_equation`]).
 
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use stitchwort_core::globals::State;
@@ -180,6 +181,55 @@ impl Elaborator {
         }
         kernel::set_unfolding(&mut self.kernel, id, &found);
         Ok(())
+    }
+
+    /// What a declaration whose `unfolding` list is `listed` may unfold for
+    /// having listed them: what each of them unfolds, and what that does in
+    /// turn, each with its opaque group-mates. With `listed`, the set the
+    /// kernel works out for it (`check::transparency`). Sorted by path.
+    ///
+    /// A listed definition's hash leaves out what its own type and body
+    /// can't reach of this (`hash::reachable_unfolding`), which the
+    /// declaration listing it may reach. So the check cache covers it
+    /// wherever it covers a list, or a definition that one may name
+    /// (SW-9114).
+    pub(crate) fn brought_by(&self, listed: &[DefId]) -> Vec<DefId> {
+        let g = &self.ev();
+        // What a list brings is no read of the declaration being checked.
+        let paused = g.env.pause_reads();
+        let mut known = self.caches.brought.borrow_mut();
+        let mut found: BTreeSet<DefId> = BTreeSet::new();
+        for &id in listed {
+            if let Some(brought) = known.get(&id) {
+                found.extend(brought.iter());
+                continue;
+            }
+            let mut brought = BTreeSet::from([id]);
+            let mut pending = vec![id];
+            while let Some(next) = pending.pop() {
+                let def = g.def(next);
+                let mates = (def.group().iter().flat_map(|group| group.iter()))
+                    .filter(|&&mate| g.def(mate).opaque() && !g.def(mate).theorem());
+                for &other in def.unfolding().iter().chain(mates) {
+                    if !brought.insert(other) {
+                        continue;
+                    }
+                    match known.get(&other) {
+                        Some(all) => brought.extend(all.iter()),
+                        None => pending.push(other),
+                    }
+                }
+            }
+            brought.remove(&id);
+            found.extend(&brought);
+            if g.def(id).state() == State::Final {
+                known.insert(id, brought.into_iter().collect());
+            }
+        }
+        let mut found: Vec<DefId> = found.into_iter().collect();
+        found.sort_by(|&a, &b| g.def(a).path().cmp(g.def(b).path()));
+        g.env.resume_reads(paused);
+        found
     }
 
     /// Runs `body`, the elaboration of pending definition `id`'s body (`id`

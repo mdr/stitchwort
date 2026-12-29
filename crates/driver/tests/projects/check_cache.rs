@@ -37,12 +37,14 @@ use stitchwort_syntax::Diagnostic;
 
 use crate::temp_folder::TempFolder;
 
+mod abstract_homes;
 mod core_entry;
 mod def_records;
 mod digest;
 mod proof_records;
 mod shadow;
 mod store;
+mod unfolding;
 
 /// The stack every session here runs on, and is told it has
 /// ([`Session::for_stack`]): a thread of this size ([`with_stack`] or

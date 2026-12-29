@@ -708,7 +708,8 @@ DESIGN.md §2 principle 5: a definition is identified by its *whole elaborated d
   closure, but the members of the closure the declaration's type and body can reach
   (`hash::reachable_unfolding`, docs/core.md "Opaque definitions"): an abstract type's home
   lists every earlier sealed definition, which tied hashes to source order. The argument
-  below assumed the list was hashed whole.*
+  below assumed the list was hashed whole. So a hash doesn't say what a definition brings to
+  one that lists it, and the check cache covers that beside the hash (SW-9114).*
 - **What is hashed is the list as written, not its closure.** Each name is hashed as the
   referenced declaration's hash, as any reference is (hash.rs: "A reference to another
   declaration is hashed as that declaration's hash"); the list is put in a canonical order (by

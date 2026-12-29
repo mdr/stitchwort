@@ -82,6 +82,22 @@
 //! checked (no error, no open goal, not relying on one), whatever the rest
 //! of the namespace does (D4022).
 //!
+//! **In an abstract type's home** (SW-9047) a theorem unfolds the home's
+//! sealed definitions that come before it (`Elaborator::sealed_before`),
+//! and the helpers lifted from its proof are opaque and unfold them too. The
+//! kernel accepted the proof under exactly that list, so the record is tied
+//! to it: the hash of the statement, part of the key and checked at a hit
+//! (V1), covers the list just worked out, in order, and what else the kernel
+//! unfolds for it (`Elaborator::brought_by`), each definition by path and
+//! interface hash. The list alone isn't enough: a sealed definition's
+//! interface hash covers its body, that it is opaque, and what of its own
+//! list checking it can meet, but not the rest of that list, which the proof
+//! may meet (SW-9114). The record holds each definition's list and whether
+//! it is opaque, and is refused unless a statement's list is the one it has
+//! now followed by helpers of the record. The lists are given to the kernel
+//! before the trusted admission, which works the transparency sets out from
+//! them again.
+//!
 //! **At a hit** (D4021), before anything changes: the seal and the build
 //! (V3, V4); every declaration the record names is there, final, not a
 //! stand-in and not unfinished, with the interface hash it had (V2); the
@@ -132,7 +148,7 @@ use stitchwort_syntax::ast::Decl;
 
 /// Part of every record's key: a change to what a record holds or how it
 /// is written bumps it.
-const RECORD_FORMAT: u32 = 8;
+const RECORD_FORMAT: u32 = 10;
 
 /// The prefix of a proof record's unit, before its first theorem's path.
 pub const UNIT_PREFIX: &str = "pr.";
@@ -245,10 +261,15 @@ struct RecordDef {
     name: Name,
     path: Name,
     theorem: bool,
+    opaque: bool,
     span: Span,
     ty: Term,
     body: Term,
     group: Vec<usize>,
+    /// The opaque definitions its body may unfold, as the kernel was given
+    /// them (`check::set_unfolding`): a statement's are the ones worked out
+    /// for it before its proof, then helpers of the proof.
+    unfolding: Vec<DefId>,
     hash: Option<ContentHash>,
 }
 
@@ -608,12 +629,26 @@ impl Elaborator {
                 Some(body) => terms.term(&mut refs, body).ok()?,
                 None => u32::MAX,
             };
+            // What the proof may unfold: the list in order, and what else
+            // that brings, which the hashes of the listed don't say. The
+            // same term checks or not by it.
+            let mut unfolding = Writer::default();
+            for ids in [&def.unfolding()[..], &self.brought_by(def.unfolding())] {
+                unfolding.usize(ids.len());
+                for &unfolded in ids {
+                    codec::Refs::def(&mut refs, &mut unfolding, unfolded);
+                }
+            }
             if refs.failed {
                 return None;
             }
             let mut h = blake3::Hasher::new();
             h.update(def.path().as_bytes());
-            h.update(&[u8::from(def.theorem()), def.state() as u8]);
+            h.update(&[
+                u8::from(def.theorem()),
+                def.state() as u8,
+                u8::from(def.opaque()),
+            ]);
             for s in &terms.strings {
                 h.update(s.as_bytes());
                 h.update(&[0]);
@@ -621,6 +656,7 @@ impl Elaborator {
             h.update(&terms.nodes.bytes);
             h.update(&ty.to_le_bytes());
             h.update(&body.to_le_bytes());
+            h.update(&unfolding.bytes);
             statement_hashes.push(*h.finalize().as_bytes());
         }
         let mut k = KeyParts::new(cache_debug());
@@ -703,11 +739,9 @@ impl Elaborator {
             }
             if def.instance()
                 || def.fold()
-                || def.opaque()
                 || def.tailrec()
                 || def.export()
                 || !def.validators().is_empty()
-                || !def.unfolding().is_empty()
                 || def.own_run_body().is_some()
                 || def.stated()
                 || def.assumption().is_some()
@@ -774,6 +808,7 @@ impl Elaborator {
             e.str(def.name());
             e.str(def.path());
             e.w.bool(def.theorem());
+            e.w.bool(def.opaque());
             e.span(def.span());
             e.term(def.ty());
             e.term(def.body().expect("checked above"));
@@ -781,6 +816,10 @@ impl Elaborator {
             e.w.usize(group.len());
             for m in group.iter() {
                 e.w.usize(m.0 - base);
+            }
+            e.w.usize(def.unfolding().len());
+            for &unfolded in def.unfolding().iter() {
+                e.def(unfolded);
             }
             e.hash(def_hash(g, id));
         }
@@ -1125,6 +1164,7 @@ impl Elaborator {
                 name: body.str()?,
                 path: body.str()?,
                 theorem: body.r.bool()?,
+                opaque: body.r.bool()?,
                 span: body.span()?,
                 ty: body.term()?,
                 body: body.term()?,
@@ -1140,6 +1180,18 @@ impl Elaborator {
                     }
                     group
                 },
+                unfolding: {
+                    let m = body.count()?;
+                    let mut unfolding = Vec::with_capacity(m);
+                    for _ in 0..m {
+                        let id = body.def()?;
+                        if id.0 >= base + n {
+                            return bad("an unfolded definition out of range");
+                        }
+                        unfolding.push(id);
+                    }
+                    unfolding
+                },
                 hash: body.hash()?,
             };
             if !def.group.contains(&k) {
@@ -1147,8 +1199,16 @@ impl Elaborator {
             }
             if k < pending.statements {
                 let fresh = g.def(DefId(base + k));
-                if **fresh.path() != *def.path || fresh.theorem() != def.theorem {
+                if **fresh.path() != *def.path
+                    || fresh.theorem() != def.theorem
+                    || fresh.opaque() != def.opaque
+                {
                     return bad("a statement isn't the one checked now");
+                }
+                let helper = |id: &DefId| id.0 >= base + pending.statements;
+                let rest = def.unfolding.strip_prefix(&fresh.unfolding()[..]);
+                if !rest.is_some_and(|rest| rest.iter().all(helper)) {
+                    return bad("a statement unfolds other definitions now");
                 }
             }
             defs.push(def);
@@ -1291,13 +1351,37 @@ impl Elaborator {
                     if id.0 != base + k {
                         return bad("a helper declared out of order");
                     }
+                    if def.opaque {
+                        kernel::mark_opaque(&mut self.kernel, id);
+                    }
+                    if !def.unfolding.is_empty() {
+                        kernel::set_unfolding(&mut self.kernel, id, &def.unfolding);
+                    }
                 }
                 Step::Admit(k) => {
                     let members: Vec<(DefId, Term)> = (defs[k].group.iter())
                         .map(|&m| (DefId(base + m), defs[m].body.clone()))
                         .collect();
-                    self.kernel_op(|g| kernel::admit_trusted_group(g, &members))
-                        .map_err(refused)?;
+                    // A statement unfolds the helpers of its proof too, which
+                    // are all admitted by now. A refusal puts its own list
+                    // back, for the proof to be elaborated under.
+                    let before: Vec<(DefId, Rc<[DefId]>)> = (defs[k].group.iter())
+                        .filter(|&&m| m < pending.statements)
+                        .map(|&m| {
+                            let id = DefId(base + m);
+                            (id, self.kernel.def(id).unfolding().clone())
+                        })
+                        .collect();
+                    for (id, _) in &before {
+                        kernel::set_unfolding(&mut self.kernel, *id, &defs[id.0 - base].unfolding);
+                    }
+                    let admitted = self.kernel_op(|g| kernel::admit_trusted_group(g, &members));
+                    if let Err(d) = admitted {
+                        for (id, unfolding) in &before {
+                            kernel::set_unfolding(&mut self.kernel, *id, unfolding);
+                        }
+                        return Err(refused(d));
+                    }
                 }
             }
         }
@@ -1320,7 +1404,8 @@ enum Step {
 /// calls. One helper's type may name another (`%match1` in `%match2`'s
 /// type, say), and a trusted declaration only accepts a type that names
 /// finished definitions, so helpers are declared and admitted in
-/// dependency order rather than all the types first; but always in id
+/// dependency order rather than all the types first (a group also after
+/// what its members unfold, which must be final then); but always in id
 /// order, since the kernel gives each the next id. Every helper's group
 /// comes before the statements' groups, and there is at most one of
 /// those: a record that can't be ordered so is refused.
@@ -1358,7 +1443,13 @@ fn admission_order(
         {
             return bad("members disagree about their group");
         }
+        let unfolded = |&m: &usize| {
+            (defs[m].unfolding.iter())
+                .filter(|id| id.0 >= base)
+                .all(|id| done.get(id.0 - base).copied().unwrap_or(false))
+        };
         Ok(def.group.iter().all(|&m| declared[m])
+            && def.group.iter().all(unfolded)
             && (def.group.iter()).all(|&m| names_done(&defs[m].body, done, &def.group)))
     };
     // The helpers, declared in id order, each group admitted once it can be.
@@ -1428,10 +1519,12 @@ mod tests {
             name: "d".into(),
             path: "P.d".into(),
             theorem: true,
+            opaque: false,
             span: Span::NOWHERE,
             ty: naming(ty),
             body: naming(body),
             group: group.to_vec(),
+            unfolding: Vec::new(),
             hash: None,
         }
     }
@@ -1461,6 +1554,29 @@ mod tests {
                 Step::Admit(0),
             ]
         );
+    }
+
+    /// A helper that unfolds a later one waits for it, though its terms
+    /// don't name it: the kernel admits a group only when what it unfolds is
+    /// final (SW-9047).
+    #[test]
+    fn a_group_is_admitted_after_what_it_unfolds() {
+        let mut defs = [
+            def(&[], &[1, 2], &[0]),
+            def(&[], &[], &[1]),
+            def(&[], &[], &[2]),
+        ];
+        defs[1].unfolding = vec![DefId(3), DefId(12)];
+        let order = admission_order(10, 1, &defs, vec![false; 3]).expect("ordered");
+        let admitted: Vec<Step> = (order.into_iter())
+            .filter(|step| matches!(step, Step::Admit(_)))
+            .collect();
+        assert_eq!(admitted, [Step::Admit(2), Step::Admit(1), Step::Admit(0)]);
+        // One that unfolds itself, or a statement, never can be.
+        for own in [11, 10] {
+            defs[1].unfolding = vec![DefId(own)];
+            assert!(admission_order(10, 1, &defs, vec![false; 3]).is_err());
+        }
     }
 
     /// A helper whose proof needs the statement's can't come before it,

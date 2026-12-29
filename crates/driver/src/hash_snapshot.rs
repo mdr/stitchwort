@@ -57,10 +57,11 @@ pub fn library_lines(session: &Session) -> String {
 
 /// Whether `a` and `b` are the same lines but for where the library's time
 /// functions and copy helpers stand among them, and blank space at the end.
-/// A program that is checked makes each as the first declaration that names
-/// it comes up; one of a project that is replayed from the check cache makes
-/// all it asked for first (SW-9107). That each is there as often, with its
-/// hash, still counts, and so does the order of every other line.
+/// A program that is checked, as one is for its lines ([`Worker`]), makes
+/// each as the first declaration that names it comes up; a project replayed
+/// from a check cache makes all it asked for first, and a snapshot may have
+/// been recorded from such a replay (SW-9107). That each is there as often,
+/// with its hash, still counts, and so does the order of every other line.
 pub fn same_but_for_library_times(a: &str, b: &str) -> bool {
     let parts = |lines: &str| {
         let (mut times, others): (Vec<String>, Vec<String>) = (lines.trim_end().lines())
@@ -160,7 +161,8 @@ pub enum Library {
 
 /// The lines of many examples, one after another on one thread: its sessions
 /// are made when first needed, and rewound for each example, which gives
-/// exactly what a new session does (the rewind tests).
+/// exactly what a new session does (the rewind tests). Only the library is
+/// ever read from a cache: a program is checked each time.
 pub struct Worker {
     library: Library,
     used_files_only: bool,
@@ -200,10 +202,29 @@ impl Worker {
         added_lines(session, example)
     }
 
+    /// Of all the programs whose lines were made so far (a rewind leaves the
+    /// counts): how many of their namespaces were checked, and how many
+    /// replayed from a check cache, which should be none.
+    #[doc(hidden)]
+    pub fn checked_and_replayed(&self) -> (usize, usize) {
+        let sessions = [&self.named, &self.eager];
+        let stats = (sessions.into_iter().flatten())
+            .map(|(session, _)| session.elab.check_cache_stats())
+            .map(|stats| (stats.namespace_misses, stats.namespace_hits));
+        stats.fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1))
+    }
+
     fn eager_session(&self) -> Result<Session, Vec<Diagnostic>> {
         match &self.library {
             Library::Source => Ok(Session::eager_from_source_for_stack(STACK)),
-            Library::TestCache => Ok(Session::eager_for_stack(STACK)),
+            Library::TestCache => {
+                let mut session = Session::eager_for_stack(STACK);
+                // Its cache answers for a project's namespaces too, from an
+                // entry that an earlier run wrote (SW-9111).
+                let folder = test_std_cache_dir(session.elab.options.limits.stack);
+                session.use_library_check_cache(&folder);
+                Ok(session)
+            }
             Library::Cache(_) => {
                 let mut session = self.lazy_session()?;
                 session.elab.load_all_libraries()?;
