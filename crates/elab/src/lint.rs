@@ -820,13 +820,14 @@ pub const LINTS: &[Lint] = &[
         level: Level::Hint,
         class: FixClass::SameStatement,
         looks: "definitions' and theorems' bodies, and tests",
-        fix: Some("Drop the redundant items"),
+        fix: Some("Drop what it doesn't need"),
         doc: "an item of `arithmetic [h, ...]` that is a plain name in scope (a parameter, a \
               `let`, an `if` condition, a match equation) whose fact `arithmetic` reads from \
               scope anyway: it still proves the goal without the item. Or a lemma's call that the \
               proof found doesn't use. The check retries the tactic without the items. Not an \
-              item the tactic needs. The fix drops the items, and the brackets of a list \
-              left empty, leaving `arithmetic`",
+              item the tactic needs. Or an empty list, `arithmetic []`, which is `arithmetic`. \
+              The fix drops the items, and the brackets of a list left empty, leaving \
+              `arithmetic`",
     },
     Lint {
         name: "bool-false-prop",
@@ -2925,8 +2926,20 @@ impl Elaborator {
     }
 
     /// `L-ARITHMETIC-REDUNDANT` on the `arithmetic [...]` at `span`, if the
-    /// checker found items of `facts` it can do without.
+    /// checker found items of `facts` it can do without, or if the list is
+    /// written with none.
     fn arithmetic_redundant(&self, facts: &[Expr], span: Span) -> Option<Diagnostic> {
+        if facts.is_empty() {
+            // `arithmetic` and `arithmetic []` are the same tree but for the span.
+            return (span.range().len() > "arithmetic".len()).then(|| {
+                Diagnostic::hint(
+                    ARITHMETIC_REDUNDANT,
+                    "`arithmetic []` is `arithmetic`".to_string(),
+                )
+                .with_label(span, "this list gives no facts")
+                .with_note("`arithmetic` reads every hypothesis in scope, with or without a list")
+            });
+        }
         let noted = self.goals.borrow();
         let flagged = |noted: &stitchwort_core::collections::HashMap<Span, bool>| {
             (facts.iter().enumerate())

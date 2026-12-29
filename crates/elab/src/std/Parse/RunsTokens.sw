@@ -65,7 +65,7 @@ theorem Parse.locatedStepsFrom ∀ (offset: Nat) (steps: List (List Char, a)):
   match steps with
     | [] => ()
     | [(read, value), ..later] => (
-      (arithmetic []),
+      (arithmetic),
       (List.allImplies
         (located => offset + read.length ≤ located.offset)
         (located => offset ≤ located.offset)

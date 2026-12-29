@@ -495,7 +495,7 @@ theorem Parse.runsOperators ∀ (what: Text) (levels: List (Parse.Level t a)) (o
         rest
         formed
         runsEach
-        (arithmetic [])
+        (arithmetic)
         ends
         (arithmetic)
         state)

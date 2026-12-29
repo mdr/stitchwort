@@ -7,7 +7,7 @@
 
 def under (a b: Nat): Nat := a - b
 
-theorem underAtMost ∀ (a b: Nat): under a b ≤ a := arithmetic []
+theorem underAtMost ∀ (a b: Nat): under a b ≤ a := arithmetic
 
 theorem atKey ∀ (key: Nat) (cost: Nat → Nat → Nat) (bound: Nat)
     (cheap: ∀ (other: Nat) => cost other key ≤ bound):

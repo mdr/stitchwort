@@ -1410,7 +1410,7 @@ theorem binaryAtMost ∀ (tok: Tok) (isOp: binaryTok tok = True): tokLevel tok <
 
 theorem infixAtMost ∀ (kind: InfixKind) (tok: Tok) (isOp: infixTok kind tok = True): tokLevel tok <= 16 :=
   match kind, isOp with
-    | InfixArrow, isOp => rewrite DecEq.sound isOp then arithmetic []
+    | InfixArrow, isOp => rewrite DecEq.sound isOp then arithmetic
     | InfixBinary, isOp => binaryAtMost tok isOp
     | _, never => (Bool.falseNotTrue never).impossible
 
@@ -1431,7 +1431,7 @@ theorem unaryLevel ∀ (expr: Expr) (read: List Item)
     (unary: expr.unary = True):
     18 <= expr.level :=
   match expr, spelt, unary with
-    | Atom _ _ | Paren _ _ _ | Tuple _ _ _ _ | ListOf _ _ _ _ | App _ _ | Prefix _ _, _, _ => arithmetic []
+    | Atom _ _ | Paren _ _ _ | Tuple _ _ _ _ | ListOf _ _ _ _ | App _ _ | Prefix _ _, _, _ => arithmetic
     | Infix _ _ _ _, _, never => (Bool.falseNotTrue never).impossible
     | _, never, _ => Void.impossible never
 
@@ -1687,7 +1687,7 @@ theorem conjLeaf ∀ (depth: Nat) (expr: Expr) (read: List Item) (tail: List (It
     byComputing,
     { spelt, fits = high, free, deep },
     tailSpelt,
-    arithmetic [],
+    arithmetic,
     conjunctionStop expr (Parse.stepValues (linkSteps tail)) stop
   )
 

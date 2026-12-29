@@ -1824,8 +1824,8 @@ theorem Parse.recursiveWithFuelMore ∀ (body: (b → {Parse t} a) → b → {Pa
       argument
       state
       honest
-      (arithmetic [])
-      (arithmetic []))
+      (arithmetic)
+      (arithmetic))
     (Eq.flipped (Parse.runFromMark state (at => Parse.recursiveWithFuel (at.left + 1) body argument)))
 
 --| The trivial case of [`Parse.ReadsBeforeCalls`]: a body that never calls
@@ -1985,8 +1985,8 @@ theorem Parse.loopFuelMore ∀ [spec: List t → Option a → Prop] (step: () �
       []
       state
       honest
-      (arithmetic [])
-      (arithmetic []))
+      (arithmetic)
+      (arithmetic))
     (Eq.flipped (Parse.runFromMark state (at => Parse.loopFrom (at.left + 1) step [] at)))
 
 --| `Parse.runsRecursiveWithFuel`, where `step` also has a fact about the

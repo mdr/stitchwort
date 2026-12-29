@@ -3,9 +3,9 @@ source: crates/cli/tests/running/examples.rs
 expression: warnings
 ---
 [L-ARITHMETIC-REDUNDANT] Hint: `arithmetic` already reads `ordered` from scope
-    ╭─[ accept/lint-arithmetic-redundant.sw:14:63 ]
+    ╭─[ accept/lint-arithmetic-redundant.sw:15:63 ]
     │
- 14 │ theorem fromParameter ∀ (a b: Nat) (ordered: a < b): a ≤ b := arithmetic [ordered]
+ 15 │ theorem fromParameter ∀ (a b: Nat) (ordered: a < b): a ≤ b := arithmetic [ordered]
     │                                                               ──────────┬────┬────  
     │                                                                         ╰─────────── these facts are in scope without being listed
     │                                                                              │      
@@ -13,11 +13,11 @@ expression: warnings
     │ 
     │ Note: `arithmetic` reads every hypothesis in scope; the goal is proved without these items too. The quick fix drops them (an emptied list becomes plain `arithmetic`); it changes the proof, not the statement
 ────╯
-try: drop the redundant items
+try: drop what it doesn't need
 [L-ARITHMETIC-REDUNDANT] Hint: `arithmetic` already reads `step`, `ordered` from scope
-    ╭─[ accept/lint-arithmetic-redundant.sw:18:3 ]
+    ╭─[ accept/lint-arithmetic-redundant.sw:19:3 ]
     │
- 18 │   arithmetic [step, ordered]
+ 19 │   arithmetic [step, ordered]
     │   ─────────────┬┬──────┬────  
     │                ╰────────────── these facts are in scope without being listed
     │                 │      │      
@@ -27,11 +27,11 @@ try: drop the redundant items
     │ 
     │ Note: `arithmetic` reads every hypothesis in scope; the goal is proved without these items too. The quick fix drops them (an emptied list becomes plain `arithmetic`); it changes the proof, not the statement
 ────╯
-try: drop the redundant items
+try: drop what it doesn't need
 [L-ARITHMETIC-REDUNDANT] Hint: `arithmetic` already reads `ab`, `bc` from scope
-    ╭─[ accept/lint-arithmetic-redundant.sw:20:81 ]
+    ╭─[ accept/lint-arithmetic-redundant.sw:21:81 ]
     │
- 20 │ theorem keepsTheOthers ∀ (a b c: Nat) (ab: a ≤ b) (bc: b ≤ c * a): a ≤ a * c := arithmetic [ab, bc, Nat.mulComm a c]
+ 21 │ theorem keepsTheOthers ∀ (a b c: Nat) (ab: a ≤ b) (bc: b ≤ c * a): a ≤ a * c := arithmetic [ab, bc, Nat.mulComm a c]
     │                                                                                 ─────────────┬───┬┬─────────────────  
     │                                                                                              ╰──────────────────────── `ab` (item 1)
     │                                                                                                  ││                   
@@ -41,11 +41,11 @@ try: drop the redundant items
     │ 
     │ Note: `arithmetic` reads every hypothesis in scope; the goal is proved without these items too. The quick fix drops them (an emptied list becomes plain `arithmetic`); it changes the proof, not the statement
 ────╯
-try: drop the redundant items
+try: drop what it doesn't need
 [L-ARITHMETIC-REDUNDANT] Hint: `arithmetic` already reads `h` from scope
-    ╭─[ accept/lint-arithmetic-redundant.sw:27:29 ]
+    ╭─[ accept/lint-arithmetic-redundant.sw:28:29 ]
     │
- 27 │     let below: a < b + 1 := arithmetic [h]
+ 28 │     let below: a < b + 1 := arithmetic [h]
     │                             ───────┬────┬─  
     │                                    ╰──────── these facts are in scope without being listed
     │                                         │   
@@ -53,11 +53,11 @@ try: drop the redundant items
     │ 
     │ Note: `arithmetic` reads every hypothesis in scope; the goal is proved without these items too. The quick fix drops them (an emptied list becomes plain `arithmetic`); it changes the proof, not the statement
 ────╯
-try: drop the redundant items
+try: drop what it doesn't need
 [L-ARITHMETIC-REDUNDANT] Hint: `arithmetic` already reads `h` from scope
-    ╭─[ accept/lint-arithmetic-redundant.sw:37:29 ]
+    ╭─[ accept/lint-arithmetic-redundant.sw:38:29 ]
     │
- 37 │     let below: n - 1 < n := arithmetic [h]
+ 38 │     let below: n - 1 < n := arithmetic [h]
     │                             ───────┬────┬─  
     │                                    ╰──────── these facts are in scope without being listed
     │                                         │   
@@ -65,23 +65,23 @@ try: drop the redundant items
     │ 
     │ Note: `arithmetic` reads every hypothesis in scope; the goal is proved without these items too. The quick fix drops them (an emptied list becomes plain `arithmetic`); it changes the proof, not the statement
 ────╯
-try: drop the redundant items
+try: drop what it doesn't need
 [L-IF-NAME-UNUSED] Hint: drop the name `h`: `arithmetic` reads the condition
-    ╭─[ accept/lint-arithmetic-redundant.sw:42:6 ]
+    ╭─[ accept/lint-arithmetic-redundant.sw:43:6 ]
     │
- 42 │   if h: a < b then
+ 43 │   if h: a < b then
     │      ─┬  
     │       ╰── `h` is only listed in `arithmetic [...]`
- 43 │     let below: a < b + 1 := arithmetic [h]
+ 44 │     let below: a < b + 1 := arithmetic [h]
     │                             ───────┬──────  
     │                                    ╰──────── `h` is listed here (item 1)
     │ 
     │ Note: the branches have the condition in scope without a name, and `arithmetic` reads every fact in scope, so listing it adds nothing. The quick fix drops `h:` and the listed `h`; it changes the proof terms, so `stitchwort lint --fix=if-name-unused` applies it, and only where the check afterwards is clean
 ────╯
 [L-ARITHMETIC-REDUNDANT] Hint: `arithmetic` already reads `weight.ok` from scope
-    ╭─[ accept/lint-arithmetic-redundant.sw:51:63 ]
+    ╭─[ accept/lint-arithmetic-redundant.sw:52:63 ]
     │
- 51 │ theorem fromField ∀ (weight: Weight): weight.grams ≤ 30000 := arithmetic [weight.ok]
+ 52 │ theorem fromField ∀ (weight: Weight): weight.grams ≤ 30000 := arithmetic [weight.ok]
     │                                                               ───────────┬────┬─────  
     │                                                                          ╰──────────── these facts are in scope without being listed
     │                                                                               │       
@@ -89,11 +89,11 @@ try: drop the redundant items
     │ 
     │ Note: `arithmetic` reads every hypothesis in scope; the goal is proved without these items too. The quick fix drops them (an emptied list becomes plain `arithmetic`); it changes the proof, not the statement
 ────╯
-try: drop the redundant items
+try: drop what it doesn't need
 [L-ARITHMETIC-REDUNDANT] Hint: `arithmetic` proves this without a fact it is given
-    ╭─[ accept/lint-arithmetic-redundant.sw:53:61 ]
+    ╭─[ accept/lint-arithmetic-redundant.sw:54:61 ]
     │
- 53 │ theorem unusedLemma ∀ (a b: Nat) (ordered: a < b): a ≤ b := arithmetic [Nat.zeroLe a]
+ 54 │ theorem unusedLemma ∀ (a b: Nat) (ordered: a < b): a ≤ b := arithmetic [Nat.zeroLe a]
     │                                                             ────────────┬─────┬──────  
     │                                                                         ╰────────────── the proof found here doesn't use every fact listed
     │                                                                               │        
@@ -101,11 +101,11 @@ try: drop the redundant items
     │ 
     │ Note: the quick fix drops what isn't used (an emptied list becomes plain `arithmetic`); it changes the proof, not the statement
 ────╯
-try: drop the redundant items
+try: drop what it doesn't need
 [L-ARITHMETIC-REDUNDANT] Hint: `arithmetic` proves this without a fact it is given
-    ╭─[ accept/lint-arithmetic-redundant.sw:55:49 ]
+    ╭─[ accept/lint-arithmetic-redundant.sw:56:49 ]
     │
- 55 │ theorem oneOfTwo ∀ (a b: Nat): a * b ≤ b * a := arithmetic [Nat.zeroLe a, Nat.mulComm a b]
+ 56 │ theorem oneOfTwo ∀ (a b: Nat): a * b ≤ b * a := arithmetic [Nat.zeroLe a, Nat.mulComm a b]
     │                                                 ──────────────────┬──┬────────────────────  
     │                                                                   ╰───────────────────────── not used (item 1)
     │                                                                      │                      
@@ -113,11 +113,11 @@ try: drop the redundant items
     │ 
     │ Note: the quick fix drops what isn't used (an emptied list becomes plain `arithmetic`); it changes the proof, not the statement
 ────╯
-try: drop the redundant items
+try: drop what it doesn't need
 [L-ARITHMETIC-REDUNDANT] Hint: `arithmetic` proves this without 2 facts it is given
-    ╭─[ accept/lint-arithmetic-redundant.sw:58:69 ]
+    ╭─[ accept/lint-arithmetic-redundant.sw:59:69 ]
     │
- 58 │ theorem partsOfProof ∀ (a b c: Nat) (both: a ≤ b ∧ b ≤ c): a ≤ c := arithmetic [both.left, both.right]
+ 59 │ theorem partsOfProof ∀ (a b c: Nat) (both: a ≤ b ∧ b ≤ c): a ≤ c := arithmetic [both.left, both.right]
     │                                                                     ────────────────┬┬──────────┬─────  
     │                                                                                     ╰─────────────────── not used (item 1)
     │                                                                                      │          │       
@@ -127,4 +127,14 @@ try: drop the redundant items
     │ 
     │ Note: the quick fix drops what isn't used (an emptied list becomes plain `arithmetic`); it changes the proof, not the statement
 ────╯
-try: drop the redundant items
+try: drop what it doesn't need
+[L-ARITHMETIC-REDUNDANT] Hint: `arithmetic []` is `arithmetic`
+    ╭─[ accept/lint-arithmetic-redundant.sw:61:59 ]
+    │
+ 61 │ theorem emptyList ∀ (a b: Nat) (ordered: a < b): a ≤ b := arithmetic []
+    │                                                           ──────┬──────  
+    │                                                                 ╰──────── this list gives no facts
+    │ 
+    │ Note: `arithmetic` reads every hypothesis in scope, with or without a list
+────╯
+try: drop what it doesn't need

@@ -79,7 +79,7 @@ theorem atomHung ∀ (modes: Modes)
           let lastOpen := deepStops modes last quiet deepLast (rewrite isClose)
           let bodyTree: TreeN (Succ below) { modes = innerModes, level = LevelFull } inside [last, ..rest] body :=
             inner below
-              (arithmetic [])
+              (arithmetic)
               innerModes
               body
               inside
@@ -199,7 +199,7 @@ theorem atomHung ∀ (modes: Modes)
           let goal: Goal := { modes = innerModes, level = LevelFull }
           let oneTree: TreeN (Succ below) goal read1 (elements ++ rest) one :=
             inner below
-              (arithmetic [])
+              (arithmetic)
               innerModes
               one
               read1
@@ -218,7 +218,7 @@ theorem atomHung ∀ (modes: Modes)
               (rewrite isComma)
           let twoTree: TreeN (Succ below) goal read2 ((commaReads steps ++ [last]) ++ rest) two :=
             inner below
-              (arithmetic [])
+              (arithmetic)
               innerModes
               two
               read2
@@ -386,7 +386,7 @@ theorem atomHung ∀ (modes: Modes)
             (leadHung innerModes s1 second (more ++ (elements ++ rest)) innerQuiet starts s1Bound hungSecond).left
           let oneTree: TreeN (Succ below) goal read1 (elements ++ rest) one :=
             inner below
-              (arithmetic [])
+              (arithmetic)
               innerModes
               one
               read1
@@ -529,7 +529,7 @@ theorem tupleStepsHung ∀ (modes: Modes)
             (read ++ tail)
             (rewrite isRead, peekFirst modes first (inside ++ tail) openFirst then notClose),
           inner depth
-            (arithmetic [])
+            (arithmetic)
             modes
             expr
             read
@@ -623,7 +623,7 @@ theorem listStepsHung ∀ (modes: Modes)
           (
             (rewrite firstPeek then notSpread),
             inner depth
-              (arithmetic [])
+              (arithmetic)
               modes
               expr
               read

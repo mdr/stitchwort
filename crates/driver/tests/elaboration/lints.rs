@@ -888,7 +888,7 @@ fn if_name_unused_stays_quiet_where_the_name_is_needed() {
 /// the `if h:` whose name `if-name-unused` flags to that lint, but not one in
 /// a `decreasing` definition whose recursive call needs `h`, where that lint
 /// is quiet; a record's proof field listed (`weight.ok`) is dropped as a
-/// name is, and so is a lemma's call the proof doesn't use; what it writes checks with nothing left to report.
+/// name is, and so are a lemma's call the proof doesn't use and an empty list; what it writes checks with nothing left to report.
 #[test]
 fn arithmetic_redundant_fixes_drop_the_items_and_check_again() {
     let name = "lint-arithmetic-redundant.sw";
@@ -901,7 +901,7 @@ fn arithmetic_redundant_fixes_drop_the_items_and_check_again() {
             .filter(|d| d.code == "L-ARITHMETIC-REDUNDANT")
             .count()
     };
-    assert_eq!(redundant(&found), 9, "{found:#?}");
+    assert_eq!(redundant(&found), 10, "{found:#?}");
     let fixed = with_fixes(name, &text, &before);
     for written in [
         "(ordered: a < b): a ≤ b := arithmetic\n",
@@ -914,6 +914,7 @@ fn arithmetic_redundant_fixes_drop_the_items_and_check_again() {
         "  if h: 0 < n then\n    let below: n - 1 < n := arithmetic\n",
         "  if a < b then\n    let below: a < b + 1 := arithmetic\n",
         "(weight: Weight): weight.grams ≤ 30000 := arithmetic\n",
+        "theorem emptyList ∀ (a b: Nat) (ordered: a < b): a ≤ b := arithmetic\n",
     ] {
         assert!(fixed.contains(written), "{written}\n{fixed}");
     }

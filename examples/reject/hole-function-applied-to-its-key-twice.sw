@@ -6,7 +6,7 @@
 
 def less (a b: Nat): Nat := a - b
 
-theorem lessAtMost ∀ (a b: Nat): less a b ≤ a := arithmetic []
+theorem lessAtMost ∀ (a b: Nat): less a b ≤ a := arithmetic
 
 theorem onDiagonal ∀ (key: Nat) (cost: Nat → Nat → Nat) (bound: Nat)
     (cheap: cost key key ≤ bound):
