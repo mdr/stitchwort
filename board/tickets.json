@@ -98859,7 +98859,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-9141's lane, 29 Dec 2026. Ask it for the program.",
+      "body": "Found by SW-9141's lane, 29 Dec 2026. Ask it for the program.\n\nProgram: def g: Nat → Nat | 0 => 1 | Succ n => if g n == 0 then 1 else 0; theorem t: g 18 = g 18 + 0 := byComputing. g 14 in 0.7 s, g 16 in 2.2 s, g 18 in 7.3 s (Overmind, under load): about twice for each step of n. The false g 18 = 0 is refused in 3.6 s.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
@@ -98875,7 +98875,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "Found by SW-9141's lane, 29 Dec 2026.",
+      "body": "Found by SW-9141's lane, 29 Dec 2026.\n\nProgram: type Tree = | Leaf | Node (left: Tree) (right: Tree); def full: Nat -> Tree | 0 => Leaf | Succ n => (let t := full n; Node t t); def pick (x: Tree) (n: Nat): Nat := match x with | Leaf => 0 | Node a b => n; theorem a4 (x: Tree) (n: Nat) (f: x ≠ full 22): pick x n ≤ n := cases. Accepted with full 5, E-CASES at the second case with full 22. It is not E-CASES-BUDGET, so SW-7939's further check doesn't step in. (b && True) = b beside the same fact is accepted.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
