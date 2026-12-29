@@ -1,0 +1,34 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-NOT-A-TYPE] Error: expected a type
+    ╭─[ reject/type-parameter-name-taken.sw:6:22 ]
+    │
+  6 │ type Bare = { value: args }
+    │                      ──┬─  
+    │                        ╰─── this has type `() → {IO} List Text`, so it isn't a type
+    │
+    ├─[ std/core/IO.sw:55:3 ]
+    │
+ 55 │   args: () → {IO} List Text -- the arguments after the program's name; none in `IO.simulate`
+    │   ──┬─  
+    │     ╰─── `args` is defined here
+    │ 
+    │ Note: `args` here is the declaration of that name. To let it stand for any type, make it a parameter: `type Bare (args: Type) = …`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/type-parameter-name-taken.sw:8:33 ]
+    │
+  8 │ type Many = | One (values: List args) | None
+    │                                 ──┬─  
+    │                                   ╰─── expected `Type`, but this has type `() → {IO} List Text`
+    │
+    ├─[ std/core/IO.sw:55:3 ]
+    │
+ 55 │   args: () → {IO} List Text -- the arguments after the program's name; none in `IO.simulate`
+    │   ──┬─  
+    │     ╰─── `args` is defined here
+    │ 
+    │ Note: `args` here is the declaration of that name. To let it stand for any type, make it a parameter: `type Many (args: Type) = …`
+────╯

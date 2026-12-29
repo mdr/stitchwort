@@ -173,6 +173,7 @@ pub(super) struct Lib {
     pub(super) int_mod_lt_abs: DefId,
     pub(super) int_ne_zero: DefId,
     pub(super) nat_abs_dichotomy: DefId,
+    pub(super) to_nat_cases: DefId,
     pub(super) succ_not_zero: DefId,
     pub(super) le_refl: DefId,
     pub(super) le_add_left: DefId,
@@ -205,6 +206,7 @@ pub(super) struct Lib {
     pub(super) int_div: DefId,
     pub(super) int_mod: DefId,
     pub(super) nat_abs: DefId,
+    pub(super) to_nat: DefId,
     pub(super) int_leq: DefId,
     pub(super) int_less: DefId,
     pub(super) sub_nat_nat: DefId,
@@ -679,7 +681,10 @@ impl Ranges {
 
 impl Lib {
     pub(super) fn new(cx: &Ctx, span: Span) -> Result<Lib> {
-        let missing = |key: &str| internal(span, crate::library_needs::unavailable(cx, key));
+        let missing = |key: &str| {
+            crate::library_needs::before_the_library(cx, "arithmetic", span)
+                .unwrap_or_else(|| internal(span, crate::library_needs::unavailable(cx, key)))
+        };
         let def = |key: &str| match cx.e.named(key) {
             Some((Global::Def(id), _)) => Ok(*id),
             _ => Err(missing(key)),
@@ -845,6 +850,7 @@ impl Lib {
             int_mod_lt_abs: def("Std.Int.modLtAbs")?,
             int_ne_zero: def("Std.Int.neZeroOfNatAbs")?,
             nat_abs_dichotomy: def("Std.Int.natAbsDichotomy")?,
+            to_nat_cases: def("Std.Int.toNatCases")?,
             succ_not_zero: def("Std.Nat.succNotZero")?,
             le_refl: def("Std.Nat.leRefl")?,
             le_add_left: def("Std.Nat.leAddLeft")?,
@@ -875,6 +881,7 @@ impl Lib {
             int_div: builtin_def(cx, Builtin::IntDiv)?,
             int_mod: builtin_def(cx, Builtin::IntMod)?,
             nat_abs: builtin_def(cx, Builtin::IntNatAbs)?,
+            to_nat: def("Std.Int.toNat")?,
             int_leq: builtin_def(cx, Builtin::IntLeq)?,
             int_less: builtin_def(cx, Builtin::IntLess)?,
             sub_nat_nat: def("Std.Int.subNatNat")?,

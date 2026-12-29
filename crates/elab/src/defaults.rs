@@ -742,7 +742,7 @@ pub(crate) fn ctor_with_defaults(
                 crate::records::is_proof_field(&g, d, c, i),
                 "only a proof is looked for"
             );
-            crate::records::find_left_out_proof(cx, &ctor.name, &ctor.fields[i].0, ty)
+            crate::records::find_left_out_proof(cx, (d, c), &ctor.fields[i].0, ty)
         }
     };
     let (term, env) = construct(cx, d, c, &params, written, &mut missing)?;

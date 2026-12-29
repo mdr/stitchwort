@@ -1,0 +1,50 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: no function `ext` in `Twice`
+   ╭─[ reject/record-ext-refused.sw:7:67 ]
+   │
+ 7 │ theorem sameTwice ∀ (a b: Twice) (e: a.count = b.count): a = b := Twice.ext a b e
+   │                                                                   ────┬────  
+   │                                                                       ╰────── `Twice` has no `ext`
+   │ 
+   │ Note: `Twice` has no generated `ext` (two values are equal when their fields are): what its field `both` proves is about `small`, a proof field before it, for which it isn't made
+───╯
+[E-UNKNOWN-FIELD] Error: `Twice` has no field or function `ext`
+   ╭─[ reject/record-ext-refused.sw:9:72 ]
+   │
+ 9 │ theorem sameTwiceDot ∀ (a b: Twice) (e: a.count = b.count): a = b := a.ext b e
+   │                                                                        ─┬─  
+   │                                                                         ╰─── looked in `Twice`
+   │ 
+   │ Note 1: its fields are `count`, `small`, `both`
+   │ 
+   │ Note 2: `Twice` has no generated `ext` (two values are equal when their fields are): what its field `both` proves is about `small`, a proof field before it, for which it isn't made
+───╯
+[E-UNKNOWN-NAME] Error: no function `ext` in `Shape`
+    ╭─[ reject/record-ext-refused.sw:13:44 ]
+    │
+ 13 │ theorem sameShape ∀ (a b: Shape): a = b := Shape.ext a b
+    │                                            ────┬────  
+    │                                                ╰────── `Shape` has no `ext`
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           a = Dot
+    │           b = Circle 0
+    │         `a = b` is false at those values:
+    │           left:  Dot
+    │           right: Circle 0
+    │           first difference at the top: Dot vs Circle 0 (different constructors: Dot and Circle)
+    │ 
+    │ Note 2: `Shape` has no generated `ext` (two values are equal when their fields are): it is made only for a type with one constructor, and this one has 2. Split both values with `cases` or a `match`
+────╯
+[E-UNKNOWN-NAME] Error: no function `ext` in `Made`
+    ╭─[ reject/record-ext-refused.sw:17:44 ]
+    │
+ 17 │ theorem sameMade ∀ (a b: Made 0): a = b := Made.ext a b
+    │                                            ────┬───  
+    │                                                ╰───── `Made` has no `ext`
+    │ 
+    │ Note: `Made` has no generated `ext` (two values are equal when their fields are): it is a proposition, and two proofs of one are always equal: `byComputing` proves it
+────╯

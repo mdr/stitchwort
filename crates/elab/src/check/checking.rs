@@ -5029,10 +5029,23 @@ pub(super) fn check_if_in(
                     // (`Decl::plain_bool_ifs`).
                     // A `?` for a proof wants the fact too: its goal lists
                     // what is known there.
-                    let retry = then.as_expr().is_some()
-                        && otherwise.as_expr().is_some()
-                        && cx.e.decl.plain_bool_ifs.get() == 0;
-                    if !retry {
+                    let outermost = cx.e.decl.plain_bool_ifs.get() == 0;
+                    if outermost && then.as_expr().is_none() {
+                        let mut arms = |cx: &mut Ctx, with_fact: bool| {
+                            if !with_fact {
+                                return plain(cx, then, otherwise);
+                            }
+                            let prop = crate::logic::true_prop(cx, cond.clone())?;
+                            let dec_true = Term::Def(builtin_def(cx, Builtin::DecTrue)?);
+                            let decision = Term::app(dec_true, cond.clone());
+                            let result_ty = result_ty.clone();
+                            decided_if(
+                                cx, "_", prop, decision, result_ty, &branch, then, otherwise, named,
+                            )
+                        };
+                        return guard_with_fact(cx, condition_span, &mut arms);
+                    }
+                    if !outermost || otherwise.as_expr().is_none() {
                         return plain(cx, then, otherwise);
                     }
                     let queued = cx.e.obligations_queued();
@@ -5082,10 +5095,7 @@ pub(super) fn check_if_in(
                     // test's, not "none in scope".
                     return match (again, with_fact) {
                         (Err(plain), Some(with_fact))
-                            if plain.code == "E-ARITHMETIC"
-                                && with_fact.code == plain.code
-                                && with_fact.labels.first().map(|l| l.span)
-                                    == plain.labels.first().map(|l| l.span) =>
+                            if arithmetic_fails_too(&plain, &with_fact) =>
                         {
                             Err(with_fact)
                         }
@@ -5126,6 +5136,14 @@ pub(crate) fn wants_test_fact(e: &Diagnostic) -> bool {
             | "E-AUTO"
             | "E-ARITHMETIC"
     )
+}
+
+/// Whether the `arithmetic` that fails as `plain`, without the fact of a
+/// condition, fails as `with_fact` with it.
+fn arithmetic_fails_too(plain: &Diagnostic, with_fact: &Diagnostic) -> bool {
+    plain.code == "E-ARITHMETIC"
+        && with_fact.code == plain.code
+        && with_fact.labels.first().map(|l| l.span) == plain.labels.first().map(|l| l.span)
 }
 
 /// The name [`bool_if_as_match`] binds the test's equation as: no name of the
@@ -5192,6 +5210,92 @@ pub(super) fn bool_if_as_match(
         Ok(unfound.is_none().then_some(term))
     })?;
     Ok(kept.ok_or(unfound))
+}
+
+/// A guarded arm with a `Bool` condition at `span` and the arms below it, which
+/// `arms` checks as an `if`, with or without the condition's fact in each
+/// branch: without, and where that leaves an `auto` or an `arithmetic` in them
+/// unproved, with it, if the definition doesn't check otherwise
+/// ([`crate::further`]). The guard's `if` can't be read again as a `match`
+/// ([`bool_if_as_match`]), as its branches aren't expressions, so with the fact
+/// it is an `if` on `condition = True`, which is a guard `if h: condition`'s.
+#[inline(never)]
+fn guard_with_fact(
+    cx: &mut Ctx,
+    span: Span,
+    arms: &mut dyn FnMut(&mut Ctx, bool) -> Result<Term>,
+) -> Result<Term> {
+    let without = |cx: &mut Ctx, arms: &mut dyn FnMut(&mut Ctx, bool) -> Result<Term>| {
+        counted(cx, |d| &d.plain_bool_guards, |cx| arms(cx, false))
+    };
+    if cx.e.decl.plain_bool_guards.get() > 0 {
+        return arms(cx, false);
+    }
+    let queued = cx.e.obligations_queued();
+    let goals = cx.e.pending_goals();
+    let noted = cx.e.attempt.branch_errors.borrow().len();
+    let before = crate::undo::Snapshot::take(cx);
+    let first = without(cx, arms);
+    let may_want = match &first {
+        Ok(_) => cx.e.obligations_queued() > queued || cx.e.proof_goal_since(goals),
+        Err(e) => {
+            !crate::undo::fatal(e)
+                && (wants_test_fact(e) || crate::both_branches::wants_fact_too(cx, noted, e))
+        }
+    };
+    if !may_want {
+        return first;
+    }
+    let total = crate::known_arms::steps(cx.e);
+    let Some(mut allowed) = (cx.e.decl.further).allowed_alone(span, total, u64::MAX) else {
+        return first;
+    };
+    if first.is_ok()
+        && !cx.e.proof_goal_since(goals)
+        && cx.e.unprovable_since(queued, true)?.is_none()
+    {
+        return first;
+    }
+    before.restore(cx);
+    let g = cx.g();
+    let budget = &g.machine.budget;
+    let start = budget.total_work();
+    let mut failed = None;
+    let kept = budget.limited(&mut allowed, || {
+        crate::undo::transaction(cx, |cx| match arms(cx, true) {
+            Ok(term) => Ok(cx
+                .e
+                .unprovable_since(queued, true)?
+                .is_none()
+                .then_some(term)),
+            Err(e) if crate::undo::fatal(&e) => Err(e),
+            Err(e) => {
+                failed = Some(e);
+                Ok(None)
+            }
+        })
+    });
+    let took = budget.total_work() - start;
+    if let Ok(None) = kept {
+        crate::undo::recovered(cx);
+        cx.e.decl.further.ran_out();
+    }
+    let kept = kept?.flatten();
+    (cx.e.decl.further).tried(span, kept.is_some(), took);
+    if let Some(term) = kept {
+        return Ok(term);
+    }
+    let again = without(cx, arms);
+    // As for a plain `if`: an `arithmetic` that fails with the fact too lists it.
+    match (again, failed) {
+        (Err(plain), Some(with_fact)) if arithmetic_fails_too(&plain, &with_fact) => {
+            if let Some(at) = with_fact.primary_span() {
+                cx.e.decl.further.says_more(at);
+            }
+            Err(with_fact)
+        }
+        (again, _) => again,
+    }
 }
 
 /// Records for the report that an `if` checked again as a `match` failed at

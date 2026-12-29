@@ -342,6 +342,90 @@ impl<'e> Ctx<'e> {
         })
     }
 
+    /// For a type written where a function is wanted, as another language's
+    /// constructor is (`numbers.map ToolId`), or applied (`ToolId 3`, with no
+    /// `expected`): how a value of it is written. `term` is what was written and
+    /// `found` its type.
+    pub(crate) fn type_as_function_note(
+        &self,
+        term: &Term,
+        expected: Option<&Value>,
+        found: &Value,
+    ) -> Option<String> {
+        let g = self.g();
+        let Term::Data(d, _) = term.strip_loc() else {
+            return None;
+        };
+        let passed = match expected.map(|e| force(&g, e.clone())) {
+            // A type with parameters may have been given one too many.
+            None if g.data(*d).params().is_empty() => false,
+            // A function on types is wanted where one of its parameters is
+            // left out (`Monad Nat`).
+            Some(Ok(Value::Pi(_, _, from, _, _)))
+                if !matches!(force(&g, (*from).clone()), Ok(Value::Sort(_))) =>
+            {
+                true
+            }
+            _ => return None,
+        };
+        if self.e.is_interface(*d) {
+            return None;
+        }
+        if !matches!(force(&g, found.clone()), Ok(Value::Sort(_))) {
+            return None;
+        }
+        let data = g.data(*d);
+        let name = self
+            .e
+            .declared_told(stitchwort_core::pretty::Declaration::Data(*d));
+        let not = format!("`{name}` is a type, not a function");
+        // How the library builds its own types is no use to a program.
+        if self.e.data_key(*d).starts_with("Std.")
+            || self.e.abstract_outside(*d).is_some()
+            || data.ctors().is_empty()
+        {
+            return Some(not);
+        }
+        if !data.record() {
+            const LISTED: usize = 4;
+            let mut ctors: Vec<String> = (0..data.ctors().len().min(LISTED))
+                .map(|c| format!("`{}`", self.e.ctor_told(*d, c)))
+                .collect();
+            if data.ctors().len() > LISTED {
+                ctors.push("others".to_string());
+            }
+            let list = match ctors.split_last() {
+                Some((last, rest)) if !rest.is_empty() => {
+                    format!("constructors, {} and {last}", rest.join(", "))
+                }
+                _ => format!("constructor, {}", ctors.join("")),
+            };
+            return Some(format!("{not}: its values are made with its {list}"));
+        }
+        // The fields that a literal has to give.
+        let ctor = &data.ctors()[0];
+        let fields: Vec<&str> = (0..ctor.fields.len())
+            .filter(|k| crate::records::described_field(ctor, *k))
+            .filter(|k| self.e.field_default(*d, 0, *k).is_none())
+            .map(|k| &*ctor.fields[k].0)
+            .collect();
+        let given = |fields: &[&str]| {
+            let fields: Vec<String> = fields.iter().map(|f| format!("{f} = …")).collect();
+            fields.join(", ")
+        };
+        Some(match fields.split_first() {
+            None => format!("{not}: a value of it is a record in braces"),
+            Some((first, [])) if passed => {
+                format!("{not}: the function that makes one is `{first} => {{ {first} }}`")
+            }
+            Some((first, rest)) if passed => format!(
+                "{not}: a function that makes one is `{first} => {{ {first}, {} }}`",
+                given(rest)
+            ),
+            Some(_) => format!("{not}: a value of it is written `{{ {} }}`", given(&fields)),
+        })
+    }
+
     pub(crate) fn mismatch(&self, expected: &Value, found: &Value) -> Diagnostic {
         self.mismatch_of(None, expected, found)
     }
@@ -625,6 +709,10 @@ impl<'e> Ctx<'e> {
             None => d,
         };
         let d = match self.former_note(expected, found) {
+            Some(note) => d.with_note(note),
+            None => d,
+        };
+        let d = match term.and_then(|t| self.type_as_function_note(t, Some(expected), found)) {
             Some(note) => d.with_note(note),
             None => d,
         };
@@ -971,7 +1059,7 @@ impl<'e> Ctx<'e> {
         shown: &str,
         full_bool: bool,
     ) -> Diagnostic {
-        if !matches!(force(&self.g(), side.clone()), Ok(Value::Eq(..))) {
+        if !matches!(force(&self.g(), side.clone()), Ok(Value::Eq(..))) || self.all_computed(side) {
             return d;
         }
         let written = if full_bool {
@@ -987,6 +1075,15 @@ impl<'e> Ctx<'e> {
             return d;
         }
         d.with_note(note)
+    }
+
+    /// Whether `side`, an equation, is one between constructors without
+    /// arguments, calls kept: `True = True` for `3 ≤ 4`, whose test was computed
+    /// before it got here, so nobody wrote it.
+    fn all_computed(&self, side: &Value) -> bool {
+        let bare = |t: &Term| matches!(t.strip_loc(), Term::Ctor(_, _, args) if args.is_empty());
+        let written = stitchwort_core::value::quote_as_written_shown(&self.g(), self.level(), side);
+        matches!(written.as_ref().map(Term::strip_loc), Ok(Term::Eq(_, a, b)) if bare(a) && bare(b))
     }
 
     /// Where `expected` and `found` first differ as written, calls kept

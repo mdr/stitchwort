@@ -158,6 +158,7 @@ mod failed_part;
 pub mod false_part;
 mod further;
 mod given_instances;
+mod met;
 mod numbers;
 mod omega;
 mod omega_search;
@@ -3600,7 +3601,7 @@ impl Elaborator {
                     headers.push((params, sort));
                     member_indices.push(indices);
                 }
-                Err(d) => out.push((item, d)),
+                Err(d) => out.push((item, self.explain_taken_name(decl, d))),
             }
         }
         if !out.is_empty() {
@@ -3678,7 +3679,7 @@ impl Elaborator {
                 e.stated_further(|e| e.data_ctors(decl, *d, &group_interfaces))
             }) {
                 Ok(ctors) => defined.push((*d, ctors)),
-                Err(d) => out.push((item, d)),
+                Err(d) => out.push((item, self.explain_taken_name(decl, d))),
             }
         }
         if !out.is_empty() {
@@ -6917,7 +6918,7 @@ impl Elaborator {
                     Some(h) => ("arm", h),
                     None => ("arm", 0),
                 };
-                return Err(error(
+                let e = error(
                     "E-ARITY",
                     span,
                     format!(
@@ -6925,7 +6926,15 @@ impl Elaborator {
                         patterns.len() - h,
                         arity - h
                     ),
-                ));
+                );
+                let rows =
+                    stitchwort_syntax::or_rows_note(&patterns[h..], arity - h).or_else(|| {
+                        stitchwort_syntax::or_rows_note(&first_patterns[h..], patterns.len() - h)
+                    });
+                return Err(match rows {
+                    Some(note) => e.with_note(note),
+                    None => e,
+                });
             }
         }
         let span = first_span.to(equations.last().expect("non-empty").2);

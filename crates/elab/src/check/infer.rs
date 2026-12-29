@@ -2674,6 +2674,7 @@ fn other_type(cx: &mut Ctx, expr: &Expr, default: Sort) -> Result<(Term, Sort)> 
             }
             None => {
                 let error = cx.with_hidden_type_note(&term, not_a_type(cx, span, &other));
+                let error = crate::autobind::type_wanted(cx, error);
                 Err(hidden_note(cx, written, error))
             }
         },

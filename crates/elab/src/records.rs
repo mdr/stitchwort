@@ -335,7 +335,7 @@ impl Elaborator {
             }
         };
         let ctor = &g.data(d).ctors()[0];
-        check_field_names(g, d, fields.iter().map(|(n, _)| n))?;
+        check_field_names(self, d, fields.iter().map(|(n, _)| n))?;
         fields.iter().for_each(|(n, _)| self.note_field(d, n));
         let mut args = Vec::new();
         for (field, _) in &ctor.fields {
@@ -536,15 +536,16 @@ impl Elaborator {
             .iter()
             .map(|&i| format!("`{}`", ctor.fields[i].0))
             .collect();
+        let told = self.ctor_told(d, c);
         let mut e = error(
             "E-UNKNOWN-FIELD",
             name.span,
-            format!("`{}` has no field `{}`", ctor.name, name.text),
+            format!("`{told}` has no field `{}`", name.text),
         )
         .with_note(if listed.is_empty() {
-            format!("`{}` has no fields", ctor.name)
+            format!("`{told}` has no fields")
         } else {
-            format!("`{}`'s fields are {}", ctor.name, listed.join(", "))
+            format!("`{told}`'s fields are {}", listed.join(", "))
         });
         if let Some(r) = argument
             && names.iter().all(|n| record_has(g, r, &n.text))
@@ -1001,7 +1002,11 @@ pub(crate) fn ctor_fields(
         let defaulted = cx.e.defaulted_fields(d, c);
         let mut error = Diagnostic::error(
             "E-RECORD-FIELD",
-            format!("this `{}` is missing {}", ctor.name, missing.join(", ")),
+            format!(
+                "this `{}` is missing {}",
+                cx.e.ctor_told(d, c),
+                missing.join(", ")
+            ),
         )
         .with_label(
             span,
@@ -1078,11 +1083,11 @@ fn record_has(g: &Ev, r: DataId, name: &str) -> bool {
 
 /// Refuses a field name that `d` doesn't have, or one given twice.
 fn check_field_names<'n>(
-    g: &Ev,
+    e: &Elaborator,
     d: DataId,
     names: impl Iterator<Item = &'n ast::Name>,
 ) -> Result<()> {
-    let data = g.data(d);
+    let data = e.kernel.data(d);
     let mut seen: Vec<&ast::Name> = Vec::new();
     for name in names {
         if !data.ctors()[0]
@@ -1090,7 +1095,7 @@ fn check_field_names<'n>(
             .iter()
             .any(|(f, _)| **f == *name.text)
         {
-            return Err(unknown_field(g, d, name));
+            return Err(unknown_field(e, d, name));
         }
         if let Some(first) = seen.iter().find(|s| s.text == name.text) {
             return Err(error(
@@ -1105,8 +1110,8 @@ fn check_field_names<'n>(
     Ok(())
 }
 
-fn unknown_field(g: &Ev, d: DataId, name: &ast::Name) -> Diagnostic {
-    let data = g.data(d);
+fn unknown_field(e: &Elaborator, d: DataId, name: &ast::Name) -> Diagnostic {
+    let data = e.kernel.data(d);
     let fields: Vec<String> = data.ctors()[0]
         .fields
         .iter()
@@ -1120,7 +1125,11 @@ fn unknown_field(g: &Ev, d: DataId, name: &ast::Name) -> Diagnostic {
     error(
         "E-UNKNOWN-FIELD",
         name.span,
-        format!("`{}` has no field `{}`", data.name(), name.text),
+        format!(
+            "`{}` has no field `{}`",
+            e.declared_told(stitchwort_core::pretty::Declaration::Data(d)),
+            name.text
+        ),
     )
     .with_note(listed)
 }
@@ -1612,7 +1621,7 @@ pub(crate) fn infer_update(
     let Ok((d, params)) = record_type(cx, &ty, "this update") else {
         return Ok((update(cx, base, &ty, None, fields)?, ty));
     };
-    check_field_names(&cx.g(), d, fields.iter().map(|(n, _)| n))?;
+    check_field_names(cx.e, d, fields.iter().map(|(n, _)| n))?;
     let uses = param_uses(&cx.g(), d, fields);
     if !uses.iter().any(|u| matches!(u, ParamUse::Free)) {
         return Ok((update(cx, base, &ty, None, fields)?, ty));
@@ -1721,7 +1730,14 @@ fn changing_update(
         Err(_) => None,
     };
     let same = match &learnt {
-        Some((ty, _)) => cx.unify(ty, expected).unwrap_or(false),
+        Some((ty, _)) => match cx.unify(ty, expected) {
+            Ok(same) => same,
+            // Out of steps, stack or time, nothing after this can finish.
+            Err(e) if cx.g().machine.budget.exhausted().is_some() => return Err(e),
+            // A type too large to write into an unknown ends only this
+            // comparison: parameter by parameter the update may still check.
+            Err(_) => false,
+        },
         None => true,
     };
     snapshot.restore(cx);
@@ -1779,7 +1795,7 @@ fn literal(
 ) -> Result<Term> {
     let g = cx.g();
     cx.e.check_abstract(d, fields_span(cx, fields), Use::Build)?;
-    check_field_names(&g, d, fields.iter().map(|(n, _)| n))?;
+    check_field_names(cx.e, d, fields.iter().map(|(n, _)| n))?;
     fields.iter().for_each(|(n, _)| cx.e.note_field(d, n));
     let ctor = &g.data(d).ctors()[0];
     // An interface's superclass fields may be left out: they're filled in
@@ -1808,7 +1824,7 @@ fn literal(
             "E-RECORD-FIELD",
             format!(
                 "this `{}` is missing {}",
-                g.data(d).name(),
+                cx.e.declared_told(stitchwort_core::pretty::Declaration::Data(d)),
                 missing.join(", ")
             ),
             if defaulted.is_empty() {
@@ -1826,10 +1842,9 @@ fn literal(
         // Fields left out are their defaults (docs/proposals/named-arguments.md
         // §5.1); a record with defaults isn't an interface, so none is a
         // superclass, and the others left out are proofs.
-        let record = g.data(d).name().to_string();
         let mut proof = |cx: &mut Ctx, i: usize, ty: &Value| -> Result<Term> {
             debug_assert!(is_proof_field(&g, d, 0, i), "only a proof is looked for");
-            find_left_out_proof(cx, &record, &ctor.fields[i].0, ty)
+            find_left_out_proof(cx, (d, 0), &ctor.fields[i].0, ty)
         };
         return Ok(crate::defaults::construct(cx, d, 0, params, fields, &mut proof)?.0);
     }
@@ -1847,9 +1862,7 @@ fn literal(
                     cx.by_computing_field = None;
                     checked?
                 }
-                None if !supers.contains(&i) => {
-                    find_left_out_proof(cx, g.data(d).name().as_ref(), field, &ty)?
-                }
+                None if !supers.contains(&i) => find_left_out_proof(cx, (d, 0), field, &ty)?,
                 None => {
                     // An omitted superclass: a typed unknown, with an obligation
                     // to find it, before the later fields are checked; solved now
@@ -1880,7 +1893,7 @@ pub(crate) fn is_proof_field(g: &Ev, d: DataId, c: usize, i: usize) -> bool {
     g.data(d).ctors()[c].field_sorts.get(i) == Some(&Sort::Prop)
 }
 
-/// A proof field `field` of a `record` left out of a literal, `{ … }` or
+/// A proof field `field` of constructor `c` of `d` left out of a literal, `{ … }` or
 /// `C { … }`: found now as an `[auto]` argument's proof is (a fact in
 /// scope, a decision procedure, a short step from the facts;
 /// docs/proposals/effectful-let-facts.md §4(c1)). Not found is
@@ -1890,7 +1903,7 @@ pub(crate) fn is_proof_field(g: &Ev, d: DataId, c: usize, i: usize) -> bool {
 /// unification may yet settle it.
 pub(crate) fn find_left_out_proof(
     cx: &mut Ctx,
-    record: &str,
+    (d, c): (DataId, usize),
     field: &str,
     ty: &Value,
 ) -> Result<Term> {
@@ -1937,6 +1950,10 @@ pub(crate) fn find_left_out_proof(
         }
     }
     let shown = cx.show(ty);
+    let record = match cx.g().data(d).record() {
+        true => (cx.e).declared_told(stitchwort_core::pretty::Declaration::Data(d)),
+        false => cx.e.ctor_told(d, c),
+    };
     let mut error = cx
         .error(
             "E-RECORD-FIELD",
@@ -1976,7 +1993,7 @@ fn update(
         None => ty.clone(),
     };
     let new_params = result.unwrap_or_else(|| params.clone());
-    check_field_names(&g, d, fields.iter().map(|(n, _)| n))?;
+    check_field_names(cx.e, d, fields.iter().map(|(n, _)| n))?;
     fields.iter().for_each(|(n, _)| cx.e.note_field(d, n));
     let data = g.data(d);
     let ctor = &data.ctors()[0];

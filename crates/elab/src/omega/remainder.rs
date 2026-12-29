@@ -1,5 +1,5 @@
-//! What further tries of `arithmetic` as written know of products of two
-//! unknowns.
+//! What further tries of `arithmetic` as written know: of products of two
+//! unknowns, of `Int.toNat`, and of the arms of a long `match`.
 //!
 //! **What `x % y` is for a `y` that isn't a number** (SW-8015).
 //!
@@ -11,6 +11,12 @@
 //! **Multiples of one product** (SW-9129). `q * (256 * p)` and `q * p` are two
 //! atoms. The laws of multiplication say that the first is `256 * (q * p)`
 //! ([`scaled_facts`]), a number of times what may be an atom already.
+//!
+//! **What `x.toNat` is** for an `Int` (SW-8172): `x`, or 0 where `x` is negative,
+//! by `Int.toNatCases x` ([`size_cases`]).
+//!
+//! **What more than 64 arms above rule out** (SW-7885,
+//! [`search::Limits::long_settling`]).
 //!
 //! Only a further try has those facts, and only where the definition fails
 //! without and has nothing else to try
@@ -31,13 +37,18 @@ pub(super) enum Products {
     Multiples,
 }
 
-/// Which products a failed search had, and so which tries are worth making.
-#[derive(Clone, Copy, Default)]
+/// Which products and other things a failed search had, and so which tries are
+/// worth making.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct Met {
     /// `x / y * y`.
-    quotient: bool,
+    pub(super) quotient: bool,
     /// One with a number in a factor, `x * (k * y)`.
-    number: bool,
+    pub(super) number: bool,
+    /// An `Int.toNat x`.
+    pub(super) to_nat: bool,
+    /// A catch-all arm below more arms than the search had steps for.
+    pub(super) long_match: bool,
 }
 
 /// `x` and `y` if `value` is `x / y` as written or computed, by the function
@@ -79,7 +90,8 @@ fn with_divisor<'v>(cx: &Ctx, x: &'v Value, y: &'v Value) -> Option<(&'v Value, 
     }
 }
 
-/// Notes in `lib` what the products of `quoter`, whose search failed, are.
+/// Notes in `lib` what the products of `quoter`, whose search failed, are, and
+/// whether it had an `Int.toNat x`.
 /// Computes nothing, since every failed search asks.
 pub(super) fn note_products(cx: &Ctx, lib: &Lib, quoter: &Quoter) {
     let mut met = lib.met.get();
@@ -87,6 +99,7 @@ pub(super) fn note_products(cx: &Ctx, lib: &Lib, quoter: &Quoter) {
         met.quotient |= !int && with_divisor(cx, x, y).is_some();
         met.number |= has_number(lib, x, *int) || has_number(lib, y, *int);
     }
+    met.to_nat |= (quoter.atoms.iter()).any(|atom| call_args(&atom.value, lib.to_nat).is_some());
     lib.met.set(met);
 }
 
@@ -264,9 +277,10 @@ pub(super) fn in_brackets(shown: String) -> String {
 }
 
 /// `prove`, and if it fails after a search that met a quotient times its
-/// divisor or a product with a number in a factor, `again` with what is known
-/// of those, where the definition has no other way left. The last failure is
-/// the one reported, so its model is of remainders that add up.
+/// divisor, a product with a number in a factor or another thing that [`Met`]
+/// lists, `again` with what is known of those, where the definition has no
+/// other way left. The last failure is the one reported, so its model is of
+/// remainders that add up.
 pub(super) fn knowing_products(
     cx: &mut Ctx,
     lib: &Lib,
@@ -280,7 +294,7 @@ pub(super) fn knowing_products(
         settled => return settled,
     };
     let met = lib.met.get();
-    if !met.quotient && !met.number {
+    if met == Met::default() {
         return Err(first);
     }
     let total = crate::known_arms::steps(cx.e);

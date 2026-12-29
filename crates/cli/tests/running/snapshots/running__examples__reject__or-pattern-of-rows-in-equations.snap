@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITY] Error: this arm has 2 patterns, but the first one has 3
+   ╭─[ reject/or-pattern-of-rows-in-equations.sw:8:3 ]
+   │
+ 8 │   | [x, .._], [y, .._] => x + y
+   │   ──────────────┬──────────────  
+   │                 ╰──────────────── this arm has 2 patterns, but the first one has 3
+   │ 
+   │ Note: a `|` inside an arm is between patterns for one value, so this isn't read as 2 cases: write an arm for each with the same body, `| [], _ => …`, `| _, [] => …`
+───╯
+[E-ARITY] Error: this arm has 3 patterns, but the first one has 2
+    ╭─[ reject/or-pattern-of-rows-in-equations.sw:12:3 ]
+    │
+ 12 │   | [], _ | _, [] => 0
+    │   ──────────┬─────────  
+    │             ╰─────────── this arm has 3 patterns, but the first one has 2
+    │ 
+    │ Note: a `|` inside an arm is between patterns for one value, so this isn't read as 2 cases: write an arm for each with the same body, `| [], _ => …`, `| _, [] => …`
+────╯

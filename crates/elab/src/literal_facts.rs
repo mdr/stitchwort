@@ -27,6 +27,7 @@ use stitchwort_core::value::{apart_of, force};
 use stitchwort_core::{DataId, Icit, Sort, Term, Value};
 
 use crate::check::{Ctx, Result, builtin_ctor, builtin_data};
+use crate::met::Met;
 
 /// A goal `x ≠ lit` (or `lit ≠ x`) that `x`'s marks prove.
 struct Marked {
@@ -178,17 +179,23 @@ pub(crate) fn prove(cx: &mut Ctx, goal: &Value) -> Result<Option<Term>> {
 }
 
 /// A value built only from numbers, characters, texts and constructors
-/// applied to such (and erased proofs).
-///
-/// Depth: one frame for each constructor inside another, so for each item of
-/// a list, which a short goal can compute (`x ≠ ones 5000`). It is small: the
-/// guarded passes that read the goal before stop first, in larger frames.
+/// applied to such (and erased proofs). The fields still to look at are on
+/// the heap, as a literal can be as deep as a list is long.
 fn closed_literal(value: &Value) -> bool {
-    match value {
-        Value::Nat(_) | Value::Chars(_) | Value::Refl => true,
-        Value::Ctor(_, _, fields) => fields.iter().all(closed_literal),
-        _ => false,
+    let mut met = Met::new();
+    let mut pending = vec![value];
+    while let Some(value) = pending.pop() {
+        match value {
+            Value::Nat(_) | Value::Chars(_) | Value::Refl => {}
+            Value::Ctor(_, _, fields) => {
+                if met.first(fields, value) {
+                    pending.extend(fields.iter().rev());
+                }
+            }
+            _ => return false,
+        }
     }
+    true
 }
 
 /// The case tree that is `Void` where every `(variable, literal)` in
@@ -196,6 +203,7 @@ fn closed_literal(value: &Value) -> bool {
 /// where one doesn't, or `None` for a literal it can't match on.
 fn tree(cx: &Ctx, mut todo: Vec<(usize, Value)>) -> Result<Option<Term>> {
     let g = cx.g();
+    g.machine.budget.nesting("elaborator")?;
     let unit = Term::data(builtin_data(cx, Builtin::Unit)?, Vec::new());
     let Some((ix, lit)) = todo.pop() else {
         return Ok(Some(Term::data(
@@ -264,6 +272,7 @@ fn tree(cx: &Ctx, mut todo: Vec<(usize, Value)>) -> Result<Option<Term>> {
 /// since a case outside a definition's tree can't be run to find out.
 fn differs(cx: &Ctx, x: &Value, lit: &Value) -> Result<Option<bool>> {
     let g = cx.g();
+    g.machine.budget.nesting("elaborator")?;
     let (x, lit) = (force(&g, x.clone())?, force(&g, lit.clone())?);
     if let Value::Nat(n) = &lit {
         return Ok(match stitchwort_core::native::view(&g, &x)? {
@@ -326,4 +335,31 @@ pub(crate) fn uses_marks(g: &stitchwort_core::Ev<'_>, proof: &Term) -> bool {
             if matches!(motive.strip_loc(), Term::Lam(..))
                 && matches!(base.strip_loc(), Term::Ctor(bd, bc, f) if (*bd, *bc) == (d, c) && f.is_empty()))
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use stitchwort_core::{DataId, Value};
+
+    use super::closed_literal;
+
+    /// Fields a literal shares are looked at once, not once for each place in
+    /// the tree they stand for (SW-2418).
+    #[test]
+    fn a_shared_literal_is_recognised() {
+        assert!(closed_literal(&crate::met::doubled(60, Value::Refl)));
+        let open = Value::var_unmarked(0);
+        assert!(!closed_literal(&crate::met::doubled(60, open)));
+    }
+
+    /// A literal a million constructors deep takes no stack to recognise
+    /// (SW-3143).
+    #[test]
+    fn a_deep_literal_is_recognised() {
+        let mut deep = Value::Refl;
+        for _ in 0..1_000_000 {
+            deep = Value::Ctor(DataId(0), 1, vec![Value::Refl, deep].into());
+        }
+        assert!(closed_literal(&deep));
+    }
 }

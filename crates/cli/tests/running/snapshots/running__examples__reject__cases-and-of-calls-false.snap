@@ -1,0 +1,27 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CASES] Error: `cases` couldn't close the case it reached by the splits (n <= 9) = True, isOdd n = True
+    ╭─[ reject/cases-and-of-calls-false.sw:13:99 ]
+    │
+ 13 │ theorem Small.ofNatNext ∀ (n: Nat) (s: Small) (found: Small.ofNat n = Some s): s.value = n + 1 := cases
+    │                                                                                                   ──┬──  
+    │                                                                                                     ╰──── this `cases`
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           n = 1
+    │           s = { value = 1, ok = byComputing }
+    │         `Small.ofNat n = Some s` holds
+    │         `s.value = n + 1` is false at those values:
+    │           left:  1
+    │           right: 2
+    │ 
+    │ Note 2: `s` is replaced by `{ value = n, ok = ….left }`: an equation `cases` took apart says they are equal
+    │ 
+    │ Note 3: goal: n = Succ n
+    │ 
+    │ Note 4: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+    │ 
+    │ Note 5: 2 other cases were closed (2 by contradiction)
+────╯

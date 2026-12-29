@@ -36,6 +36,12 @@ theorem Int.natAbsDichotomy ∀ (x: Int):
     | OfNat n => Inl (Both byComputing byComputing)
     | NegSucc n => Inr (Both byComputing byComputing)
 
+--| `z.toNat` is `z` when `z` isn't negative, and 0 when it is.
+--| `arithmetic` splits on this for an `Int.toNat z` that it can't do without.
+theorem Int.toNatCases ∀ (z: Int): (Nat.toInt (Int.toNat z) = z) ∨ ((z < 0) ∧ (Int.toNat z = 0)) := match z with
+  | OfNat k => Inl byComputing
+  | NegSucc k => Inr (Both byComputing byComputing)
+
 -- Lemmas (checkpoint 2): division. Division is total (`x / 0 = 0`, `x % 0 =
 -- x`); the lemmas that need a divisor that isn't 0 take it as an `auto`
 -- argument, found as `auto` finds any fact.

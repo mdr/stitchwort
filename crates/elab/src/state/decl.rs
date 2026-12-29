@@ -626,6 +626,11 @@ pub(crate) struct Decl {
     /// `else if`s costs a few checks per level, not two to the power of
     /// its depth.
     pub(crate) plain_bool_ifs: Cell<usize>,
+    /// How many guarded arms with a `Bool` condition are being checked, in the
+    /// second check, without the condition's fact (`check::guard_with_fact`):
+    /// the guards inside aren't checked again with theirs, as for
+    /// [`Decl::plain_bool_ifs`].
+    pub(crate) plain_bool_guards: Cell<usize>,
     /// The clauses of a `match reify` being checked. Each one is required
     /// whatever its case, so `W-UNREACHABLE` doesn't offer to delete them
     /// (`reify.rs`, `families.rs`).
@@ -899,6 +904,7 @@ impl Decl {
             unrefined_guards,
             guard_no_retry,
             plain_bool_ifs,
+            plain_bool_guards,
             keep_arms,
             kept_by_a_check,
             builds,
@@ -1028,6 +1034,7 @@ impl Decl {
             ("unrefined_guards", unrefined_guards.get() == 0),
             ("guard_no_retry", guard_no_retry.get() == 0),
             ("plain_bool_ifs", plain_bool_ifs.get() == 0),
+            ("plain_bool_guards", plain_bool_guards.get() == 0),
             ("keep_arms", keep_arms.borrow().is_empty()),
             ("kept_by_a_check", kept_by_a_check.borrow().is_empty()),
             ("builds", builds.borrow().is_empty()),

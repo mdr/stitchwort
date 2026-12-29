@@ -121,6 +121,7 @@ use crate::check::{Ctx, builtin_ctor, builtin_data, builtin_def};
 use crate::false_part::Step;
 use crate::further::Check;
 use crate::interfaces::{self, Attempt};
+use crate::met::Met;
 use crate::module::Phase;
 use crate::reads::Ask;
 use crate::state::AutoArithmetic;
@@ -1137,6 +1138,9 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
                 }
                 Parts::NotTried => {}
             }
+            if let Some(proof) = either_further(cx, &goal, &parts)? {
+                return Ok(proof);
+            }
             // Stuck, and what it asks about is a declaration that has an
             // error, known only by its type: this one waits for that error
             // to be fixed, and the report says so, not what didn't compute.
@@ -1269,6 +1273,81 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
             Err(error)
         }
     }
+}
+
+/// A proof of a goal `p ∨ q`, whose sides may be disjunctions too, where the
+/// rest of the search failed: from the first side that is a fact in scope or a
+/// part of one (`parts`), or by `arithmetic`, which also takes a disjunction in
+/// scope apart. Only for a goal that is all known, since a side would settle an
+/// unknown one way of several, and only where the definition fails without
+/// ([`crate::further::Checks::allowed_alone`]).
+#[inline(never)]
+fn either_further(cx: &mut Ctx, goal: &Value, parts: &[(Term, Value)]) -> Result<Option<Term>> {
+    let or = builtin_data(cx, Builtin::Or)?;
+    if !matches!(goal, Value::Data(d, _) if *d == or) || interfaces::has_unsolved(cx, goal)? {
+        return Ok(None);
+    }
+    let (at, total) = (cx.span, crate::known_arms::steps(cx.e));
+    let Some(steps) = (cx.e.decl.further).allowed_alone(at, total, RANGE_STEPS) else {
+        return Ok(None);
+    };
+    let before = cx.g().machine.budget.total_work();
+    let mut found = by_a_side(cx, or, goal, parts)?;
+    if found.is_none() && cx.e.arithmetic_for_auto() != AutoArithmetic::No {
+        found = crate::omega::prove_either_for_auto(cx, goal, at, steps)?;
+    }
+    let took = cx.g().machine.budget.total_work() - before;
+    (cx.e.decl.further).tried(at, found.is_some(), took);
+    Ok(found)
+}
+
+/// How many disjunctions and sides of them [`by_a_side`] looks at.
+const MAX_SIDES: usize = 32;
+
+/// A proof of `goal`, a disjunction (`or`), from the first of its sides that is
+/// a fact in scope or one of `parts`.
+fn by_a_side(
+    cx: &mut Ctx,
+    or: DataId,
+    goal: &Value,
+    parts: &[(Term, Value)],
+) -> Result<Option<Term>> {
+    let mut left = vec![(Vec::new(), goal.clone())];
+    for _ in 0..MAX_SIDES {
+        let Some((path, side)) = left.pop() else {
+            break;
+        };
+        // The goal itself was looked for already.
+        if !path.is_empty()
+            && let Some(proof) = a_fact(cx, &side, parts)?
+        {
+            let side_of = |proof, &c: &usize| Term::ctor(or, c, vec![proof]);
+            return Ok(Some(path.iter().rev().fold(proof, side_of)));
+        }
+        if let Value::Data(d, sides) = force(&cx.g(), side)?
+            && d == or
+        {
+            for (c, side) in sides.iter().enumerate().rev() {
+                left.push(([&path[..], &[c]].concat(), side.clone()));
+            }
+        }
+    }
+    Ok(None)
+}
+
+/// The latest fact in scope that is `goal`, or one of `parts` that is.
+fn a_fact(cx: &mut Ctx, goal: &Value, parts: &[(Term, Value)]) -> Result<Option<Term>> {
+    for level in (0..cx.level()).rev() {
+        let ty = cx.types[level].clone();
+        if !matches!(
+            force(&cx.g(), ty.clone())?,
+            Value::Neutral(Head::Meta(_), _)
+        ) && attempt(cx, |cx| Ok(cx.unify(&ty, goal)?.then_some(())))?.is_some()
+        {
+            return Ok(Some(Term::Var(cx.level() - 1 - level)));
+        }
+    }
+    from_hypothesis_parts(cx, goal, parts)
 }
 
 /// What [`by_parts`] found.
@@ -4014,7 +4093,7 @@ fn mentions_match(cx: &Ctx, prop: &Value) -> bool {
         .any(|(t, _)| matches!(t, Term::Def(id) if crate::carry::is_user_match_helper(&g, *id)))
 }
 
-fn decidable(cx: &Ctx) -> Result<DataId> {
+pub(crate) fn decidable(cx: &Ctx) -> Result<DataId> {
     builtin_data(cx, Builtin::Decidable)
 }
 
@@ -4581,19 +4660,45 @@ fn premise_cost(g: &crate::unify::Unifier<'_>, part: &Value, prop: &Value) -> Re
 }
 
 /// The number of data types, constructors and equations in a proposition: a
-/// measure of whether one is part of another.
+/// measure of whether one is part of another. What it shares is walked once
+/// and counted wherever it stands.
 fn size(g: &Ev, value: &Value) -> Result<usize> {
-    let mut total = 0;
+    enum Step {
+        Count(Value),
+        /// The parts of this value are counted: the total was this before.
+        Counted(Value, usize),
+    }
+    fn parts(value: &Value) -> &[Value] {
+        match value {
+            Value::Data(_, args) => args,
+            Value::Ctor(_, _, fields) => fields,
+            _ => &[],
+        }
+    }
+    let mut total = 0usize;
+    let mut met = Met::new();
     // A list on the heap: a proposition can hold a value as deep as a list
     // is long.
-    let mut pending = vec![value.clone()];
-    while let Some(value) = pending.pop() {
-        total += 1;
-        match force(g, value)? {
-            Value::Data(_, parts) => pending.extend(parts.iter().rev().cloned()),
-            Value::Ctor(_, _, fields) => pending.extend(fields.iter().rev().cloned()),
-            Value::Eq(ty, x, y) => pending.extend([&y, &x, &ty].map(|part| (**part).clone())),
-            _ => {}
+    let mut pending = vec![Step::Count(value.clone())];
+    while let Some(step) = pending.pop() {
+        let value = match step {
+            Step::Count(value) => force(g, value)?,
+            Step::Counted(value, before) => {
+                met.keep(parts(&value), &value, total - before);
+                continue;
+            }
+        };
+        total = total.saturating_add(1);
+        if let Value::Eq(ty, x, y) = &value {
+            pending.extend([y, x, ty].map(|part| Step::Count((**part).clone())));
+            continue;
+        }
+        let parts = parts(&value);
+        if let Some(&counted) = met.kept(parts) {
+            total = total.saturating_add(counted);
+        } else if !parts.is_empty() {
+            pending.push(Step::Counted(value.clone(), total));
+            pending.extend(parts.iter().rev().cloned().map(Step::Count));
         }
     }
     Ok(total)
@@ -4616,5 +4721,22 @@ mod tests {
         // The data type, each constructor with its first field, the innermost
         // variable and the second argument.
         assert_eq!(super::size(&e.ev(), &prop).unwrap(), 2_000_003);
+    }
+
+    /// A value that shares its parts is counted as the tree it stands for,
+    /// in the time of what it holds (SW-2418).
+    #[test]
+    fn a_shared_value_is_measured_without_walking_its_tree() {
+        let e = crate::Elaborator::test_elaborator();
+        let measured = |depth| {
+            let shared = crate::met::doubled(depth, Value::var_unmarked(0));
+            let prop = Value::Data(DataId(0), vec![shared.clone(), shared].into());
+            super::size(&e.ev(), &prop).unwrap()
+        };
+        // The data type, and twice a tree of 2^(depth + 1) - 1 nodes.
+        assert_eq!(measured(3), 1 + 2 * 15);
+        assert_eq!(measured(40), 1 + 2 * ((1 << 41) - 1));
+        // Past what a count holds.
+        assert_eq!(measured(100), usize::MAX);
     }
 }

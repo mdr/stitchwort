@@ -2963,6 +2963,13 @@ impl Elaborator {
                  fields): {why}. Declare `def {shown}.iso` to give it one"
             ));
         }
+        // Why the generated `T.ext` isn't there.
+        if member == "ext"
+            && let Some((Global::Data(data), _)) = self.scope.get(key)
+            && let Some(note) = self.ext_refusal(data, &shown)
+        {
+            d = d.with_note(note);
+        }
         // A function another namespace adds to the type, not imported here.
         if let Some((note, ns, item)) = self.hidden_extender_note(&format!("{key}.{member}")) {
             d = d.with_note(note).with_import(ns, item);

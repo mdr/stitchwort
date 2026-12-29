@@ -194,6 +194,8 @@ impl<'t> Parser<'t> {
                 } else if alts > 0 && self.arm_around == Some((n, self.depth_before[arm as usize]))
                 {
                     e = e.with_note(super::NESTED_MATCH_NOTE);
+                } else if let Some(note) = self.or_rows((patterns, self.mark()), m) {
+                    e = e.with_note(note);
                 }
                 return Err(e.into());
             }
@@ -212,6 +214,37 @@ impl<'t> Parser<'t> {
         }
         self.node(start, NodeKind::Match);
         Ok(())
+    }
+
+    /// The note for an arm whose patterns, the tokens `from..to`, are read as an
+    /// or-pattern in the middle of a row, and were meant as whole rows of
+    /// `columns` patterns with a `|` between them (`[], _ | _, []`).
+    #[cold]
+    #[inline(never)]
+    fn or_rows(&self, (from, to): (u32, u32), columns: usize) -> Option<String> {
+        let outside = self.depth_before[from as usize];
+        let mut rows = Vec::new();
+        let (mut start, mut count) = (from, 1);
+        for at in from..=to {
+            let token = self.tokens.get(at as usize).filter(|_| at < to);
+            if token.is_some() && self.depth_before[at as usize] != outside {
+                continue;
+            }
+            match token.map(|t| &t.tok) {
+                Some(Tok::Comma) => count += 1,
+                None | Some(Tok::Pipe) => {
+                    if count != columns {
+                        return None;
+                    }
+                    let span = self.tokens_span((start, at));
+                    let text = (self.source).get(span.start as usize..span.end as usize)?;
+                    rows.push(text.split_whitespace().collect::<Vec<_>>().join(" "));
+                    (start, count) = (at + 1, 1);
+                }
+                Some(_) => {}
+            }
+        }
+        (rows.len() > 1).then(|| super::rows_note(&rows))
     }
 
     /// Whether one of the patterns read since token `from` is an
@@ -257,8 +290,9 @@ impl<'t> Parser<'t> {
     /// `True`.
     #[inline(never)]
     pub(super) fn clause_lambda(&mut self, start: u32, kind: MatchKind) -> Result<()> {
-        // The first alternative's pattern count and first pattern.
-        let mut first: Option<(usize, (u32, u32))> = None;
+        // The first alternative's pattern count, and the tokens where its
+        // patterns start, its first pattern ends and they all end.
+        let mut first: Option<(usize, u32, u32, u32)> = None;
         let mut column = None;
         while self.peek() == Some(&Tok::Pipe) {
             let token = &self.tokens[self.pos];
@@ -274,14 +308,16 @@ impl<'t> Parser<'t> {
             let patterns = self.mark();
             let mut n = 1;
             self.alt_pattern()?;
-            let first_pattern = (patterns, self.mark());
+            let first_end = self.mark();
             while self.eat(&Tok::Comma) {
                 self.alt_pattern()?;
                 n += 1;
             }
             match first {
-                Some((m, pattern)) if m != n => {
-                    return Err(error(
+                Some((m, start, one, all)) if m != n => {
+                    let rows = (self.or_rows((patterns, self.mark()), m))
+                        .or_else(|| self.or_rows((start, all), n));
+                    let e = error(
                         bar.to(self.prev_span()),
                         format!(
                             "this alternative has {n} pattern{}, but the first has {m}",
@@ -289,16 +325,20 @@ impl<'t> Parser<'t> {
                         ),
                     )
                     .with_label(
-                        self.lowered_pattern_span(pattern),
+                        self.lowered_pattern_span((start, one)),
                         format!("the first alternative has {m}"),
                     )
                     .with_note(
                         "every alternative of a clause lambda has one pattern for each parameter",
-                    )
+                    );
+                    return Err(match rows {
+                        Some(note) => e.with_note(note),
+                        None => e,
+                    }
                     .into());
                 }
                 Some(_) => {}
-                None => first = Some((n, first_pattern)),
+                None => first = Some((n, patterns, first_end, self.mark())),
             }
             let absurd = self.absurd_since(patterns);
             self.guard()?;

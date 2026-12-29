@@ -12,11 +12,9 @@ expression: output
     │                  ──────┬─────  
     │                        ╰─────── this arm gives the `match` its type, `0 ≤ n`
     │ 
-    │ Note 1: `True = True` as written
+    │ Note 1: no type is expected of this `match`, so the first arm checked gives it one: the arm marked, since arms are checked in the order of the cases, not as written. If this arm is the one that is right, change that one, or state the type
     │ 
-    │ Note 2: no type is expected of this `match`, so the first arm checked gives it one: the arm marked, since arms are checked in the order of the cases, not as written. If this arm is the one that is right, change that one, or state the type
-    │ 
-    │ Note 3: a piped `match` doesn't refine the goal by the value matched: write `match b with | …`, which does
+    │ Note 2: a piped `match` doesn't refine the goal by the value matched: write `match b with | …`, which does
 ────╯
 [E-TYPE-MISMATCH] Error: type mismatch
     ╭─[ reject/law-not-for-a-made-up-type.sw:20:21 ]
@@ -24,8 +22,6 @@ expression: output
  20 │           | True => Nat.leRefl n
     │                     ──────┬─────  
     │                           ╰─────── expected `0 ≤ n`, but this has type `n ≤ n`
-    │ 
-    │ Note: `True = True` as written
 ────╯
 [E-TYPE-MISMATCH] Error: type mismatch
     ╭─[ reject/law-not-for-a-made-up-type.sw:21:22 ]
@@ -37,11 +33,9 @@ expression: output
     │                  ──────┬─────  
     │                        ╰─────── this arm gives the `match` its type, `0 ≤ n`
     │ 
-    │ Note 1: `True = True` as written
+    │ Note 1: no type is expected of this `match`, so the first arm checked gives it one: the arm marked, since arms are checked in the order of the cases, not as written. If this arm is the one that is right, change that one, or state the type
     │ 
-    │ Note 2: no type is expected of this `match`, so the first arm checked gives it one: the arm marked, since arms are checked in the order of the cases, not as written. If this arm is the one that is right, change that one, or state the type
-    │ 
-    │ Note 3: a piped `match` doesn't refine the goal by the value matched: write `match b with | …`, which does
+    │ Note 2: a piped `match` doesn't refine the goal by the value matched: write `match b with | …`, which does
 ────╯
 [E-TYPE-MISMATCH] Error: type mismatch
     ╭─[ reject/law-not-for-a-made-up-type.sw:24:81 ]
@@ -57,7 +51,5 @@ expression: output
     │             ──────┬─────  
     │                   ╰─────── expected `0 ≤ n`, but this has type `n ≤ n`
     │ 
-    │ Note 1: `Nat.zeroLe` is the law that fits here: write it in place of `Nat.leRefl`, with the same arguments
-    │ 
-    │ Note 2: `True = True` as written
+    │ Note: `Nat.zeroLe` is the law that fits here: write it in place of `Nat.leRefl`, with the same arguments
 ────╯

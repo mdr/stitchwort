@@ -1,0 +1,40 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: `A` is read as a constructor: a name bound by `let` starts with a small letter
+   ╭─[ reject/let-capital-name-inside.sw:8:44 ]
+   │
+ 8 │ def second (pair: (Nat, Nat)): Nat := let (A, b) := pair; b
+   │                                            ┬  
+   │                                            ╰── no such constructor
+   │ 
+   │ Note: rename it, here and where it's used: `a`
+───╯
+[E-UNKNOWN-NAME] Error: `Match` is read as a constructor: a name bound by `let` starts with a small letter
+    ╭─[ reject/let-capital-name-inside.sw:10:54 ]
+    │
+ 10 │ def inner (pair: (Nat, (Nat, Nat))): Nat := let (a, (Match, _)) := pair; a
+    │                                                      ──┬──  
+    │                                                        ╰──── no such constructor
+    │ 
+    │ Note: rename it, here and where it's used: `match'`
+────╯
+[E-UNKNOWN-NAME] Error: `X` is read as a constructor: a name bound by `let` starts with a small letter
+    ╭─[ reject/let-capital-name-inside.sw:12:45 ]
+    │
+ 12 │ def across (point: Point): Nat := let { x = X, y } := point; y
+    │                                             ┬  
+    │                                             ╰── no such constructor
+    │ 
+    │ Note: rename it, here and where it's used: `x`
+────╯
+[E-UNKNOWN-NAME] Error: `A` is read as a constructor: a name bound by a lambda starts with a small letter
+    ╭─[ reject/let-capital-name-inside.sw:14:42 ]
+    │
+ 14 │ def applied (pair: (Nat, Nat)): Nat := ((A, b) => b) pair
+    │                                          ┬  
+    │                                          ╰── no such constructor
+    │ 
+    │ Note: rename it, here and where it's used: `a`
+────╯

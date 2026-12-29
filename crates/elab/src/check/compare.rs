@@ -1378,7 +1378,7 @@ pub(super) fn compare_failed(
     let d =
         crate::numbers::explain_default(cx, cx.mismatch_of(Some(&term), expected, found), &[found]);
     let d = match force(&cx.g(), expected.clone()) {
-        Ok(Value::Sort(_)) => cx.with_hidden_type_note(&term, d),
+        Ok(Value::Sort(_)) => crate::autobind::type_wanted(cx, cx.with_hidden_type_note(&term, d)),
         _ => d,
     };
     Err(match site {

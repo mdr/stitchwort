@@ -365,7 +365,8 @@ impl Elaborator {
         }
         let message = format!(
             "`{}` has no shared field `{f}`",
-            crate::scope::display(&self.data_key(d))
+            (self.renamed_here(stitchwort_core::pretty::Declaration::Data(d)))
+                .unwrap_or_else(|| crate::scope::display(&self.data_key(d)).to_string())
         );
         let lacking: Vec<&Name> = data
             .ctors()

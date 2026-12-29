@@ -74,8 +74,14 @@
 //! is around it go on from that. So one asks [`Checks::allowed_alone`], which
 //! says yes only where the first check left nothing else for the second:
 //! without that way there would be no second check, and the definition would
-//! have failed. `arithmetic` bounds `x / y * y` by `x` so
-//! (`omega/remainder.rs`, SW-8015).
+//! have failed. These do: `arithmetic` bounds `x / y * y` by `x`
+//! (`omega/remainder.rs`, SW-8015), says what `x.toNat` is (SW-8172) and uses
+//! up to twice as many arms above a last one (SW-7885); an `[auto]` argument
+//! proves `p ∨ q` from one side (`auto.rs`, `either_further`, SW-7890); a
+//! guarded arm and those below it know a `Bool` condition (`check/checking.rs`,
+//! `guard_with_fact`, SW-7816); and a split of `cases` carries the whole record
+//! of a decision that joins others (`matching.rs`, `with_proposition_kept`,
+//! SW-7792).
 //!
 //! **A call that can't be judged** before it is elaborated, as performing or
 //! not, is left to the second check too ([`Checks::unjudged`]): the first
