@@ -1,5 +1,5 @@
 {
-  "next": 9064,
+  "next": 9069,
   "tickets": [
     {
       "id": 47,
@@ -96862,7 +96862,7 @@
     {
       "id": 9044,
       "title": "Which hints fire on our own code today: count them per project, fix the ones that are right, mend or drop those that are noise",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96870,12 +96870,20 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Night of 28 Dec 2026 (Matt: mix in work on hints). Overmind lists them for Std, games/rogue, tools/fmt and apps; aoc/ is the AoC session's to fix.\n\napps/whereabouts: 145 hints to 13 by lint --fix=arithmetic-redundant (132 fixes, none refused; the app checks). Left there: 10 L-CONJUNCTION-RECORD, 2 L-UNUSED-IMPORT, 1 L-RANGE. The app had been broken since 24 Dec by SW-8285's renamed lemma (f294d24c68); Overmind's rolling check now covers it.\n\nLibrary, 29 Dec (batch 115's build; branch lint-lists, std.txt): 118 hints and 1 warning in 359 files. L-SHADOW 39, L-METHOD-SECTION 22, L-COMPOSE 11, L-NAMED-ARGUMENTS 9, L-LET-ELSE 7, L-FOLD 5, L-COMPREHENSION 4, others 3 or fewer. L-SHADOW needs mending first; the rest read as right.\n\nAll projects, 29 Dec (batch 115's build; branch lint-lists): std 119, whereabouts 143, aoc 12, tools/fmt 1, rogue 0. whereabouts is down to 10 (all L-CONJUNCTION-RECORD, one nine-part statement: left), tools/fmt to 0. The library is SW-9056's lane. aoc's 12 are the AoC session's: aoc.txt on lint-lists.",
+      "body": "Night of 28 Dec 2026 (Matt: mix in work on hints). Overmind lists them for Std, games/rogue, tools/fmt and apps; aoc/ is the AoC session's to fix.\n\napps/whereabouts: 145 hints to 13 by lint --fix=arithmetic-redundant (132 fixes, none refused; the app checks). Left there: 10 L-CONJUNCTION-RECORD, 2 L-UNUSED-IMPORT, 1 L-RANGE. The app had been broken since 24 Dec by SW-8285's renamed lemma (f294d24c68); Overmind's rolling check now covers it.\n\nLibrary, 29 Dec (batch 115's build; branch lint-lists, std.txt): 118 hints and 1 warning in 359 files. L-SHADOW 39, L-METHOD-SECTION 22, L-COMPOSE 11, L-NAMED-ARGUMENTS 9, L-LET-ELSE 7, L-FOLD 5, L-COMPREHENSION 4, others 3 or fewer. L-SHADOW needs mending first; the rest read as right.\n\nAll projects, 29 Dec (batch 115's build; branch lint-lists): std 119, whereabouts 143, aoc 12, tools/fmt 1, rogue 0. whereabouts is down to 10 (all L-CONJUNCTION-RECORD, one nine-part statement: left), tools/fmt to 0. The library is SW-9056's lane. aoc's 12 are the AoC session's: aoc.txt on lint-lists.\n\n29 Dec: the library's listed files go from 118 hints and a warning to 9 hints, on batch-117; hint rule and library diff read. 11 definitions keep what a hint would change, each with its reason. Left: five L-COMPOSE in the JSON code (the composition costs a call for each value), two in Sql/Join.sw, two L-BOOL-FALSE-PROP. Model result (with SW-9056): Opus, worked, 46 min (est. 75).",
       "created": "2026-12-28",
       "updated": "2026-12-29",
       "commits": [
         "7014dc60fc",
-        "ed98d40be5"
+        "ed98d40be5",
+        "ee1cf4c03d",
+        "7423689de1",
+        "9112fe0b30",
+        "426d6791f4",
+        "002420facb",
+        "423fe2f47c",
+        "99438a9926",
+        "778fbbeba6"
       ]
     },
     {
@@ -97071,7 +97079,7 @@
     {
       "id": 9056,
       "title": "L-SHADOW is quiet where a bind or a callback gives a name back to what is made of the old value: let host <- checked host, (Json.valueOf weight).flatMap (weight => …)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97082,7 +97090,9 @@
       "body": "From SW-9044's list of the library, 29 Dec 2026: 39 firings, more than half of this shape (Sql/Migrate.sw 1170-1189, Json/Tests/Codec.sw 19-119). SW-7660 did the same for a match's patterns: the new name is what is left of the old. A plain let, let n := n + 1, keeps the hint (D3803). Then follow what still fires in std.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "b821041c33"
+      ]
     },
     {
       "id": 9057,
@@ -97192,6 +97202,86 @@
       ],
       "epic": "syntax-language",
       "body": "Shown by SW-5178's lane, 29 Dec 2026. Both formatters must agree.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9064,
+      "title": "Inline Function.compose when code is generated: f ∘ g costs one more call for each value than the lambda",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "Shown by SW-9044's lane, 29 Dec 2026: 50,000 more calls for 50,000 values in Json.Codec.via. Five L-COMPOSE hints in Json/Codec.sw and Described.sw wait for it. Performance work is closed until Matt asks.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9065,
+      "title": "L-COMPOSE: quiet where the inner function is itself partly applied to a variable, as day.map (dated.onDay at)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "SW-9044, 29 Dec 2026: day.map ∘ dated.onDay reads worse than the lambda (Sql/Join.sw, twice).",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9066,
+      "title": "L-ARBITRARY-FUEL: quiet where the zero case performs an action, as the last turn of Net.echo closes the socket",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "SW-9044, 29 Dec 2026: all three firings in the library were wrong; two have this shape. The third (SHA-256's 48 further words) is allowed with its reason.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9067,
+      "title": "Formatter: let answer := x |> match some | Err e => e is broken over four lines though it fits on one",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "Found by SW-9044, 29 Dec 2026 (Net/Net.sw, sendAfter). Both formatters must agree.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9068,
+      "title": "Json.bareNotNull and Json.notNatAndBool end in False where the library's rule is Void (L-BOOL-FALSE-PROP)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "Left by SW-9044, 29 Dec 2026: the fix changes two public statements in Json/RoundTrip.sw.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
