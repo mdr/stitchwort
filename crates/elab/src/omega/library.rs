@@ -28,6 +28,11 @@ pub(super) struct Lib {
     pub(super) chains: std::cell::Cell<bool>,
     /// Set when a search runs out of depth for its case splits.
     pub(super) too_deep: std::cell::Cell<bool>,
+    /// Set when a number over [`MUL_LEFT_LIMIT`] times something was read.
+    pub(super) large_met: std::cell::Cell<bool>,
+    /// The levels of the hypotheses not read, as facts given by term say the
+    /// same ([`turning_multiples`]).
+    pub(super) turned: std::cell::RefCell<Vec<usize>>,
     /// Set when a search gives up at one of its limits, so a larger one might
     /// find a proof.
     pub(super) cut_short: std::cell::Cell<bool>,
@@ -699,6 +704,8 @@ impl Lib {
             chains: std::cell::Cell::new(false),
             too_deep: std::cell::Cell::new(false),
             cut_short: std::cell::Cell::new(false),
+            large_met: std::cell::Cell::new(false),
+            turned: std::cell::RefCell::default(),
             auto_goal: None,
             arms: true,
             further: std::cell::Cell::new(Further::Unmet),

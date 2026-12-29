@@ -1,0 +1,16 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-FACTS] Error: `byFacts` left a part of the goal open
+   ╭─[ reject/facts-witness-shape-call.sw:4:70 ]
+   │
+ 4 │ theorem inCall ∀ (f: Nat → Nat) (k: Nat): ∃ (x: Nat) => f k = f x := byFacts
+   │                                                                      ───┬───  
+   │                                                                         ╰───── not proved from the facts in scope
+   │ 
+   │ Note 1: left open: `∃ (x: Nat) => f k = f x`
+   │         no fact or listed term concludes something of its form
+   │ 
+   │ Note 2: `byFacts then ?` shows each part left open as a goal; `byFacts [lemma]` adds a lemma to apply
+───╯

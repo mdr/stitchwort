@@ -79,9 +79,14 @@
 //! up to twice as many arms above a last one (SW-7885); an `[auto]` argument
 //! proves `p ∨ q` from one side (`auto.rs`, `either_further`, SW-7890); a
 //! guarded arm and those below it know a `Bool` condition (`check/checking.rs`,
-//! `guard_with_fact`, SW-7816); and a split of `cases` carries the whole record
+//! `guard_with_fact`, SW-7816); a split of `cases` carries the whole record
 //! of a decision that joins others (`matching.rs`, `with_proposition_kept`,
-//! SW-7792).
+//! SW-7792); `arithmetic` takes the tests known in scope out of a listed fact
+//! (`omega/known_tests.rs`, SW-8349) and turns `k * t` round for a large `k`
+//! (`omega/multiples.rs`, SW-9135); and `rewrite` puts a rule off until after
+//! a later one (`shown_only_retried`, SW-8955), proves a premise from the arms
+//! above a last one (`premise_from_arms`, SW-8253) and looks under other
+//! binders for a rule headed by a parameter (`rewrite_once`, SW-8354).
 //!
 //! **A call that can't be judged** before it is elaborated, as performing or
 //! not, is left to the second check too ([`Checks::unjudged`]): the first
@@ -363,6 +368,12 @@ impl Checks {
         }
     }
 
+    /// Whether [`Checks::allowed_alone`] says yes: for a tactic that would
+    /// run out of what ends the definition before it failed.
+    pub(crate) fn alone(&self) -> bool {
+        self.check.get() == Check::Second && self.alone.get()
+    }
+
     /// Notes how the further try of the tactic at `at` ended, after `took`
     /// steps.
     pub(crate) fn tried(&self, at: Span, found: bool, took: u64) {
@@ -394,10 +405,13 @@ impl Checks {
         self.check.get() == Check::First && self.blamed([e])
     }
 
-    /// Whether `again`, the second check's error, is `first` said better.
+    /// Whether `again`, the second check's error, is `first` said better. One
+    /// that ran out has no place, and what the further try says is an answer.
     fn clearer(&self, first: &Diagnostic, again: &Diagnostic) -> bool {
         let at = again.primary_span();
-        at == first.primary_span() && at.is_some_and(|at| self.clearer.borrow().contains(&at))
+        let same = at == first.primary_span()
+            || first.primary_span().is_none() && matches!(first.kind, Kind::Resource(_));
+        same && at.is_some_and(|at| self.clearer.borrow().contains(&at))
     }
 
     /// Whether one of `errors` is at a tactic that is noted, or at a `cases`
