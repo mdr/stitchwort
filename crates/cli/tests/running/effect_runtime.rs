@@ -135,7 +135,7 @@ console.log("done");
 
 /// A closed signature map is built once, at its first use, and kept in a
 /// module variable (stage 4f, stitchwort_rt::hoist): `searchedIn`'s
-/// `Each.each` is wrapped in a `translate` from `{Each}` to `{Each, Fail}`
+/// `Each.each` is wrapped in a `translate` from `{Each}` to `{Fail, Each}`
 /// for every element, and its map is `sigmap$…`, not a call of `sigCase`
 /// on every element.
 #[test]
