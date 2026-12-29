@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
 use crate::common;
+use crate::temp_source::TempSource;
 
 use stitchwort_cli::driver::par_map;
 
@@ -22,12 +23,8 @@ const CACHE: &str = concat!(env!("CARGO_TARGET_TMPDIR"), "/run-js-tests-cache");
 const STACK: usize = 8 * 1024 * 1024;
 
 /// Writes `source` to a temporary file called `name`.
-fn source_file(name: &str, source: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("stitchwort-run-js-test-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
-    let path = dir.join(name);
-    std::fs::write(&path, source).expect("write source");
-    path
+fn source_file(name: &str, source: &str) -> TempSource {
+    TempSource::new("stitchwort-run-js-test", name, source)
 }
 
 fn examples() -> PathBuf {
@@ -775,7 +772,7 @@ fn an_unhandled_failure_is_reported_alike() {
             "",
             0,
         ),
-        (pure, "", "error: nothing to do\n", 1),
+        (pure.clone(), "", "error: nothing to do\n", 1),
     ];
     for (path, stdout, stderr, code) in cases {
         let js = same_both_ways(&path, b"", true);

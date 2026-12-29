@@ -14,6 +14,7 @@ use std::process::{Command, Stdio};
 use serde_json::Value;
 
 use crate::library::RunCache;
+use crate::temp_folder::TempFolder;
 
 /// The deadline the `search --at` tests pass with `--time`: much longer than
 /// the 10 s default, so a busy machine's slowness can't empty or truncate a
@@ -50,15 +51,12 @@ fn json(cwd: &Path, args: &[&str]) -> (i32, Value) {
 }
 
 /// A fresh folder for one test.
-fn folder(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("stitchwort-search-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+fn folder(name: &str) -> TempFolder {
+    TempFolder::new(&format!("stitchwort-search-{name}"))
 }
 
 /// A project with one namespace, `Shapes`.
-fn project(name: &str) -> PathBuf {
+fn project(name: &str) -> TempFolder {
     let dir = folder(name);
     std::fs::write(dir.join("stitchwort.yaml"), "# for the search tests\n").unwrap();
     std::fs::create_dir_all(dir.join("src")).unwrap();
@@ -149,7 +147,6 @@ fn a_project_search_finds_its_own_lemmas_and_the_librarys() {
             "Shapes.Shape.scale.eq2"
         ]
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -190,7 +187,6 @@ fn theorems_definitions_and_constructors_are_searched_and_marked() {
         "{out}"
     );
     assert!(!out.contains("theorem"), "{out}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// What the compiler makes with a type (`T.iso`) follows everything written
@@ -215,7 +211,6 @@ fn what_a_type_brings_ranks_after_what_is_written_of_it() {
     let (code, report) = json(&dir, &["Iso Point _", "a.sw"]);
     assert_eq!(code, 0, "{report}");
     assert_eq!(names(&report)[0], "Main.Point.iso", "{report}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -226,7 +221,6 @@ fn hidden_helpers_are_searched_only_with_all() {
     let (code, report) = json(&dir, &[r#""%""#, "--all", "--limit", "1"]);
     assert_eq!(code, 0, "{report}");
     assert!(report["total"].as_u64().unwrap() > 100, "{report}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -258,7 +252,6 @@ fn an_open_theorem_is_listed_marked_and_ranked_after_finished_ones() {
             && out.contains("  open theorem  Shapes.Shape  src/shapes.sw:"),
         "{out}"
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A theorem concluding a record of proofs is found by one field, as by one
@@ -292,7 +285,6 @@ fn a_record_field_and_a_deep_conjunct_are_found_by_their_own_statement() {
         .find(|r| r["name"] == "Shapes.chain" && r["conjunct"] == "right.right.right.right.right")
         .unwrap_or_else(|| panic!("no sixth fact: {report}"));
     assert!(late.get("field").is_none(), "{late}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -308,7 +300,6 @@ fn a_theorem_with_an_error_is_not_offered() {
     let found = names(&report);
     assert!(found.contains(&"Shapes.Shape.scaleOne"), "{found:?}");
     assert!(!found.contains(&"Shapes.Shape.scaleAbc"), "{found:?}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// SW-8748: a theorem whose proof would take hours doesn't hold up a search:
@@ -343,7 +334,6 @@ fn a_search_leaves_out_a_theorem_that_takes_too_long() {
     assert!(!err.contains("doesn't check"), "{err}");
     let (code, out, _) = search(&dir, &["\"Shapes.slow\""]);
     assert_eq!(code, 1, "{out}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -360,7 +350,6 @@ fn rewrite_mode_takes_iff_sides_and_conditional_equations() {
     let min = result(&report, "Std.Nat.minLeft");
     assert_eq!(min["equation"], "eq");
     assert_eq!(min["premises"], 1);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// The text layout (SW-4936, D3763), piped: the count and the query, each
@@ -389,7 +378,6 @@ fn piped_output_is_one_entry_per_result_without_colour() {
          generated theorem  Shapes.Shape.scale  src/shapes.sw:7\n\n\
          showing 2 (--limit N for more)\n"
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Colour comes only when asked for (`--color always`; otherwise stdout must
@@ -447,7 +435,6 @@ fn search_colours_its_text_only_when_forced_on() {
         out
     };
     assert_eq!(stripped, plain);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 const FILE: &str = "\
@@ -479,7 +466,6 @@ fn a_file_is_searched_with_its_own_names_even_if_it_doesnt_check() {
          twiceLength : ∀ (xs: List Nat) => (twice xs).length = xs.length + xs.length  \
          theorem  Main  a.sw:5\n"
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -576,7 +562,6 @@ fn exit_codes_say_found_none_or_refused() {
         (report["error"]["message"].as_str().unwrap()).contains("computes to a hole on its own"),
         "{report}"
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// The query log (S1d): with `--log FILE` each search appends one line of
@@ -613,7 +598,6 @@ fn the_query_log_gets_a_line_per_search() {
     assert_eq!(results[0]["rank"], 1);
     assert!(results[0]["name"].is_string() && first["ms"].is_u64());
     assert_eq!(lines[1]["error"]["code"], "E-UNKNOWN-NAME");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// The JSON contract, version 1 (draft 3 §4.1): a search of a file's own
@@ -639,7 +623,6 @@ fn the_json_contract() {
         result(&report, "Std.Nat.compareSelf")["via"],
         serde_json::json!(["resolved"])
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A pattern whose instance the elaborator unfolded (`Nat.decEq` for
@@ -654,7 +637,6 @@ fn a_concrete_instance_matches_an_instance_argument() {
     let refl = result(&report, "Std.DecEq.refl");
     assert_eq!(refl["relation"], "instance");
     assert_eq!(refl["via"], serde_json::json!(["generic"]));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A result's summary (docs/proposals/documentation.md §5.2): the first
@@ -713,7 +695,6 @@ def noDocHere (n: Nat): Nat := n
         result(&report, "Std.List.filterMap")["summary"],
         "Keeps the `Some` results, in order."
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// SW-8748: a query of `"text"` alone finds what has it in its doc too, after
@@ -765,7 +746,6 @@ def qwxzNamed (n: Nat): Nat := n + 3
         names(&report).contains(&"Std.Http.Client.linkedPages"),
         "{report}"
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// D2154: with only `"text"` parts, the results whose name is the text rank
@@ -790,7 +770,6 @@ fn a_text_only_query_ranks_the_exact_name_first() {
     // A name part or a pattern beside it: the ranking is unchanged.
     let (_, report) = json(&dir, &["\"filterMap\", List.map"]);
     assert_ne!(names(&report)[0], "Std.List.filterMap", "{report}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 const GOALS: &str = "\
@@ -857,7 +836,6 @@ fn what_closes_a_goal() {
     assert_eq!(report["error"]["code"], "E-SEARCH-AT");
     let (code, _, _) = search(&dir, &["_ = _", "--at", "goals.sw:3"]);
     assert_eq!(code, 2);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A project of three namespaces for `search --at` in a project's file:
@@ -865,10 +843,11 @@ fn what_closes_a_goal() {
 /// imports `double` as `twice`), and `Shop.Main`, which uses `Shop.Proofs`.
 /// `swappedAgain` (after the goal, and using it) and `Shop.Main`'s
 /// `swappedHere` prove the goal's statement too; neither may be suggested.
-fn shop(name: &str) -> PathBuf {
-    let dir = folder(name).join("shop");
+/// The project is the folder `shop` of the one returned.
+fn shop(name: &str) -> TempFolder {
+    let outside = folder(name);
     let write = |path: &str, text: &str| {
-        let file = dir.join(path);
+        let file = outside.join("shop").join(path);
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
         std::fs::write(file, text).unwrap();
     };
@@ -897,7 +876,7 @@ fn shop(name: &str) -> PathBuf {
          import Shop.Spec (..)\n\n\
          theorem swappedHere (a: Nat) (b: Nat): double (a + b) = double (b + a) := doubleSwap a b\n",
     );
-    dir
+    outside
 }
 
 /// `search --at` in a file of a project (D2100): the goal read with the
@@ -908,7 +887,8 @@ fn shop(name: &str) -> PathBuf {
 /// file. Run from the project folder and from elsewhere; JSON snapshot.
 #[test]
 fn what_closes_a_goal_in_a_project() {
-    let dir = shop("at-project");
+    let elsewhere = shop("at-project");
+    let dir = elsewhere.join("shop");
     let (code, out, err) = search(
         &dir,
         &[
@@ -934,9 +914,8 @@ fn what_closes_a_goal_in_a_project() {
         "{out}"
     );
     // From another folder: the project is found from the file's.
-    let elsewhere = dir.parent().unwrap();
     let (code, report) = json(
-        elsewhere,
+        &elsewhere,
         &[
             "--at",
             "shop/src/Shop/Proofs/Proofs.sw",
@@ -967,18 +946,16 @@ fn what_closes_a_goal_in_a_project() {
     // `--project` naming another project than the file's is refused.
     let other = shop("at-project-other");
     let (code, report) = json(
-        elsewhere,
+        &elsewhere,
         &[
             "--at",
             "shop/src/Shop/Proofs/Proofs.sw:7",
             "--project",
-            other.to_str().unwrap(),
+            other.join("shop").to_str().unwrap(),
         ],
     );
     assert_eq!(code, 2, "{report}");
     assert_eq!(report["error"]["code"], "E-SEARCH-AT");
-    let _ = std::fs::remove_dir_all(elsewhere);
-    let _ = std::fs::remove_dir_all(other.parent().unwrap());
 }
 
 /// With `--simplest-first` (as the editor's "Search for a proof" runs it),
@@ -1021,7 +998,6 @@ fn simplest_first_names_a_project_lemmas_arguments() {
     assert_eq!(code, 0, "{report}");
     let exact = result(&report, "Shop.Spec.totalAppend");
     assert_eq!(exact["proof"], "Shop.Spec.totalAppend xs ys", "{report}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// `search --at` on a goal a tactic closes (SW-952): the tactic leads, and
@@ -1068,7 +1044,6 @@ fn a_closing_tactic_leads_and_unrelated_lemmas_follow() {
     let far_at = out.find("Other.Far.farLe a b h").expect(&out);
     assert!(std_at < far_at, "std's lemma comes first: {out}");
     assert!(out.contains("applies, leaving goals"), "{out}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Lemmas stated about the goal's own types (`Nat`) come before ones in the
@@ -1105,7 +1080,6 @@ fn lemmas_about_the_goals_types_come_before_other_types() {
     let float_applies = at("Std.Float.Theory.magUnitsLeReflect a b ?");
     assert!(at("Nat.leOfEq a b ?") < float_applies, "{out}");
     assert!(at("Nat.leqTotal b a ?") < float_applies, "{out}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// `search --at --lemmas` leaves out closing proofs that only detour through
@@ -1143,7 +1117,6 @@ fn closing_lemmas_that_only_detour_through_a_closer_are_left_out() {
             && !out.contains("cases  [afterObligations]"),
         "{out}"
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A query that can't be read is refused before the library is checked: with
@@ -1170,7 +1143,6 @@ fn a_query_that_cant_be_read_is_refused_before_the_library_is_checked() {
         assert!(!err.contains("checking the standard library"), "{err}");
         assert!(!dir.join("cache/check").exists(), "{query}");
     }
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// `search` in a project reads the files through the scan cache, as `check`
@@ -1214,7 +1186,7 @@ fn a_project_search_writes_the_scan_entry() {
 
 /// A project with a type, a `length` of its own, and a declaration that
 /// doesn't check (so loading the project says so on stderr).
-fn broken_project(name: &str) -> PathBuf {
+fn broken_project(name: &str) -> TempFolder {
     let dir = folder(name);
     std::fs::write(dir.join("stitchwort.yaml"), "# for the search tests\n").unwrap();
     std::fs::create_dir_all(dir.join("src")).unwrap();
@@ -1301,5 +1273,4 @@ fn duplicates_lists_the_theorems_a_library_lemma_already_states() {
     assert!(out.contains("restates Std.Nat.addComm"), "{out}");
     assert!(!out.contains("mySum"), "{out}");
     assert!(out.contains("1 of 2 theorems in Probe restates"), "{out}");
-    let _ = std::fs::remove_dir_all(&dir);
 }

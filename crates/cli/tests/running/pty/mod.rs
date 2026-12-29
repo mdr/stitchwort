@@ -22,6 +22,8 @@ use std::time::{Duration, Instant};
 use nix::pty::{Winsize, openpty};
 use nix::sys::termios::{InputFlags, LocalFlags, OutputFlags, Termios, tcgetattr};
 
+use crate::temp_source::TempSource;
+
 /// How long any one wait may take before the test gives up.
 pub const PATIENCE: Duration = Duration::from_secs(20);
 
@@ -74,6 +76,9 @@ pub struct Session {
     pub leader: Child,
     /// The settings before the program started.
     pub before: Termios,
+    /// The file the command reads, if it is a temporary one: kept until the
+    /// command has been stopped.
+    pub source: Option<TempSource>,
 }
 
 impl Drop for Session {
@@ -142,6 +147,7 @@ impl Session {
             errors,
             leader,
             before,
+            source: None,
         })
     }
 

@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Output, Stdio};
 
 use crate::library::{FRESH, Fresh as _, RunCache};
+use crate::temp_source::TempSource;
 
 use stitchwort_cli::driver::{daily_tier_sample_by, par_map};
 
@@ -17,12 +18,8 @@ use stitchwort_cli::driver::{daily_tier_sample_by, par_map};
 const STACK: usize = 8 * 1024 * 1024;
 
 /// Writes `source` to a temporary file called `name`.
-fn source_file(name: &str, source: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("stitchwort-run-ref-test-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
-    let path = dir.join(name);
-    std::fs::write(&path, source).expect("write source");
-    path
+fn source_file(name: &str, source: &str) -> TempSource {
+    TempSource::new("stitchwort-run-ref-test", name, source)
 }
 
 fn examples() -> PathBuf {
@@ -490,7 +487,7 @@ fn an_unhandled_failure_is_reported_alike() {
             "",
             0,
         ),
-        (pure, "", "error: nothing to do\n", 1),
+        (pure.clone(), "", "error: nothing to do\n", 1),
     ];
     for (path, stdout, stderr, code) in cases {
         let fast = same_both_ways(&path, b"", true);

@@ -8,6 +8,8 @@ use std::process::{Command, Output, Stdio};
 
 use serde_json::Value;
 
+use crate::temp_folder::TempFolder;
+
 /// `examples/goals/`.
 fn goals_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/goals")
@@ -82,14 +84,8 @@ fn stitchwort(cwd: &Path, args: &[&str]) -> Output {
 }
 
 /// A scratch folder of its own for `test`.
-fn scratch(test: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "stitchwort-goal-index-{}-{test}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+fn scratch(test: &str) -> TempFolder {
+    TempFolder::new(&format!("stitchwort-goal-index-{test}"))
 }
 
 /// The index `check --index -` writes for the file `name` in `dir`.

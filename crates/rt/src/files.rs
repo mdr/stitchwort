@@ -394,17 +394,11 @@ pub fn info_operation(argument: Wire) -> Wire {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::temp_folder::TempFolder;
 
     /// A fresh, empty folder under the system's temporary folder.
-    fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "stitchwort-files-{name}-{}-{}",
-            std::process::id(),
-            TEMPORARY.fetch_add(1, Ordering::Relaxed)
-        ));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
-        dir
+    fn scratch(name: &str) -> TempFolder {
+        TempFolder::new(&format!("stitchwort-files-{name}"))
     }
 
     #[test]
@@ -417,7 +411,6 @@ mod tests {
         f.set_len(u64::from(u32::MAX) + 1).unwrap();
         drop(f);
         assert!(matches!(read(&file), Err(Failure::Other(_))));
-        fs::remove_dir_all(&dir).unwrap();
     }
 
     /// What a file yields decides, not the size it says it has; and only a
@@ -473,7 +466,6 @@ mod tests {
         assert_eq!(within(dir.join("to-a")).as_deref(), Ok("ordinary"));
         assert_eq!(within(dir.clone()), Err(Failure::NotAFile));
         assert_eq!(info(&pipe), Ok((Kind::Other, 0)));
-        fs::remove_dir_all(&dir).unwrap();
     }
 
     /// What a signal in the middle of a write leaves: the old file, and no
@@ -507,7 +499,6 @@ mod tests {
         );
         assert!(in_hand().iter().all(|path| !path.starts_with(&dir)));
         assert_eq!(list(&dir).unwrap(), [("out.txt".to_string(), Kind::File)]);
-        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
@@ -533,7 +524,6 @@ mod tests {
         assert_eq!(write(&file.join("b"), "x"), Err(Failure::NotAFolder));
         fs::write(dir.join("bad.txt"), [0x66, 0xff, 0x6f]).unwrap();
         assert_eq!(read(&dir.join("bad.txt")), Err(Failure::NotText));
-        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
@@ -557,7 +547,6 @@ mod tests {
             ]
         );
         assert_eq!(read(&dir.join("b")).as_deref(), Ok("again"));
-        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[cfg(unix)]
@@ -589,7 +578,6 @@ mod tests {
             fs::set_permissions(&locked, fs::Permissions::from_mode(0o700)).unwrap();
         }
         fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).unwrap();
-        fs::remove_dir_all(&dir).unwrap();
     }
 
     /// A pipe is written in place, not replaced; a link to a missing file
@@ -623,7 +611,6 @@ mod tests {
                 .is_symlink()
         );
         assert_eq!(read(&dir.join("target.txt")).as_deref(), Ok("made"));
-        fs::remove_dir_all(&dir).unwrap();
     }
 
     /// A private file stays private across a write, and a name too long to
@@ -644,7 +631,6 @@ mod tests {
         let long = dir.join("n".repeat(250));
         write(&long, "long").unwrap();
         assert_eq!(read(&long).as_deref(), Ok("long"));
-        fs::remove_dir_all(&dir).unwrap();
     }
 
     /// A write that fails partway leaves the target as it was: here the
@@ -662,7 +648,6 @@ mod tests {
         }
         assert!(write(&file, "new").is_err());
         assert_eq!(read(&file).as_deref(), Ok("old"));
-        fs::remove_dir_all(&dir).unwrap();
     }
 
     /// The host operations answer in the shapes `Files.onDisk` reads, and
@@ -726,7 +711,6 @@ mod tests {
             }
         }
         assert!(!dir.join("b.txt").exists());
-        fs::remove_dir_all(&dir).unwrap();
     }
 
     /// A path arrives as one text, read as `host_path` reads a path's parts.
