@@ -718,7 +718,7 @@ impl Checker<'_> {
         if self.session.elab.kernel.machine.budget.take_timed_out() {
             self.gave_up.push(proof.to_string());
         }
-        debug_time(&format!("checked `{body}`"), began);
+        debug_work(&format!("checked `{body}`"), began, self.session);
         match checked {
             Ok(Checked::Closed) => Outcome::Closed,
             Ok(Checked::Goals(goals)) => Outcome::Goals(
@@ -1155,27 +1155,27 @@ impl Session {
             });
         }
         let keep = |_: &Candidate| true;
-        debug_time("opened", started);
+        debug_work("opened", started, self);
         let closing = self
             .elab
             .closing_plans(&goal, &candidates, &keep, options.max_candidates);
         let iff = (0..g.env.datas().len())
             .map(DataId)
             .find(|d| &**g.data(*d).path() == "Std.Iff");
-        debug_time("closing searched", started);
+        debug_work("closing searched", started, self);
         let rewrite_plans = if prop {
             self.elab
                 .rewrite_plans(&goal, &candidates, &keep, iff, 3, 30)
         } else {
             Vec::new()
         };
-        debug_time("rewrites planned", started);
+        debug_work("rewrites planned", started, self);
         // Calls of the declaration being proved (SW-993), for a goal in one.
         let recursive_plans = match snapshot.as_ref().and_then(|s| s.owner()) {
             Some(owner) if prop => self.elab.recursive_plans(&goal, owner, iff, 8),
             _ => Vec::new(),
         };
-        debug_time("recursive planned", started);
+        debug_work("recursive planned", started, self);
         // Its type and place, for what uses it (it isn't a declaration
         // the search found, and a file's own may not be found by name).
         let owner_place = (snapshot.as_ref().and_then(|s| s.owner())).map(|id| {
@@ -1260,7 +1260,7 @@ impl Session {
         };
         // The closers on their own first: a goal `arithmetic` closes needs no
         // lemma.
-        debug_time("checker ready", started);
+        debug_work("checker ready", started, checker.session);
         let mut tactics = Vec::new();
         for text in absurd.iter().chain(closers.iter().map(|(_, text)| text)) {
             if failed.contains(text) {
@@ -1338,7 +1338,7 @@ impl Session {
                 results.push((s, order + 1));
             }
         }
-        debug_time("closing checked", started);
+        debug_work("closing checked", started, checker.session);
         let mut rewrites = Vec::new();
         for rp in &rewrite_plans {
             if checker.out_of_time() {
@@ -1501,7 +1501,7 @@ impl Session {
                 results.push((suggestion, usize::MAX));
             }
         }
-        debug_time("checks done", started);
+        debug_work("checks done", started, checker.session);
         budget.checks = checker.checks + ladder_checks;
         budget.gave_up = checker.gave_up.len();
         let gave_up = std::mem::take(&mut checker.gave_up);
@@ -2116,13 +2116,21 @@ fn try_plan_once(
             let n = goals.len();
             let mut fills: Vec<String> = vec!["?".to_string(); n];
             let mut obligations = Vec::new();
-            let mut obligation_unknown = false;
             for (j, left) in goals.iter().enumerate() {
                 // With a witness to give, every goal is the writer's: the
                 // goals needn't line up with the `?`s (a witness's goal may
                 // not be listed), and a closer could take a witness's place.
                 if !witness.is_empty() {
                     break;
+                }
+                // Closing a goal with an unknown in it (`?ux = Int.signed
+                // ?s ?m`) makes no suggestion: nothing says what the unknown
+                // is. And a closer that fails there can be the dearest check
+                // of all (`cases`, with a hundred million steps of splits),
+                // which leaves later lemmas and the induction hypothesis none
+                // (SW-9146). What the other goals settle is seen below.
+                if left.has_unknown {
+                    continue;
                 }
                 for (name, closer) in closers {
                     if checker.out_of_time() {
@@ -2137,7 +2145,6 @@ fn try_plan_once(
                     };
                     if ok {
                         fills[j] = closer.clone();
-                        obligation_unknown |= left.has_unknown;
                         obligations.push(Obligation {
                             target: left.target.clone(),
                             closer: name,
@@ -2149,7 +2156,11 @@ fn try_plan_once(
             let proof = render(plan, &fills, infer);
             // An obligation that is the goal itself: the closer alone
             // does it (reported once, as `tactics`).
-            if obligations.iter().any(|o| o.target == checker.target_now) || obligation_unknown {
+            if obligations.iter().any(|o| o.target == checker.target_now) {
+                return None;
+            }
+            // Nothing was closed, so the unknowns are as they were.
+            if witness.is_empty() && obligations.is_empty() && goals.iter().any(|g| g.has_unknown) {
                 return None;
             }
             if obligations.len() == n {
@@ -2696,6 +2707,18 @@ fn first_error(diagnostics: &[Diagnostic], why: &str) -> Diagnostic {
             d
         }
         None => Diagnostic::error("E-SEARCH-AT", why.to_string()),
+    }
+}
+
+/// [`debug_time`], and the work done by then ([`AtOptions::work`]'s unit),
+/// which is what a search under a work budget stops at.
+fn debug_work(phase: &str, started: Instant, session: &Session) {
+    if stitchwort_core::env_flag::env_flag("STITCHWORT_SEARCH_DEBUG") {
+        eprintln!(
+            "search --at: {phase} at {:.2} s, {:.2} M of work",
+            started.elapsed().as_secs_f64(),
+            session.elab.kernel.machine.budget.clock() as f64 / 1e6
+        );
     }
 }
 

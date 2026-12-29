@@ -555,7 +555,7 @@ How to read the value column: a *switch* is off when unset, empty, `0` or `false
 | `STITCHWORT_REWRITE_METRICS` | Prints the outcome of each `rewrite` attempt. | set | `check` | |
 | `STITCHWORT_RUNTIME` | The runtime library the CLI tests link with (default the newest `libstitchwort_standalone*.a`). | path | tests | |
 | `STITCHWORT_RUN_JS_DIR` | `run --js` writes the generated program here and keeps it. | path | `run --js` | |
-| `STITCHWORT_SEARCH_DEBUG` | Prints the check cache's statistics when `search --at` has loaded a project. | switch | `search` | |
+| `STITCHWORT_SEARCH_DEBUG` | Prints when `search --at` reached each stage and made each check, with the work done by then, the candidates that ran out, and the check cache's statistics once a project is loaded. | switch | `search` | |
 | `STITCHWORT_SEARCH_EXPLAIN` | Prints `search explain: …` lines for each candidate whose full name contains the value. | name | `check` | [Debugging](#debugging-environment-variables) |
 | `STITCHWORT_SEARCH_LOG` | A file `search` writes its log to, when `--log` isn't given. | path | `search` | |
 | `STITCHWORT_SHADOW_MEMO` | `1` turns the shadow memo on in the benchmark (it adds visits elsewhere, SW-7147). | `1` | `bench` | [Benchmarks](#benchmarks) |
