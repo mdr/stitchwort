@@ -1,5 +1,5 @@
 {
-  "next": 9046,
+  "next": 9048,
   "tickets": [
     {
       "id": 47,
@@ -96083,7 +96083,7 @@
     {
       "id": 9002,
       "title": "dev/example-run_test.py expects '1 s' where a stopped example says '2 s' on a busy machine",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96093,8 +96093,10 @@
       "epic": "test-infra",
       "body": "Found by SW-8975, 28 Dec: test_past_a_limit_the_example_is_stopped_and_the_limit_named.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "d32865c60e"
+      ]
     },
     {
       "id": 9003,
@@ -96155,7 +96157,7 @@
     {
       "id": 9006,
       "title": "A lambda in a tuple doesn't wait for the expected type: tag (x => x + 1, 2) 3 against Tag (Nat → {Fail} Nat, Nat) 3 is refused, in a constructor it's accepted; the same for the left side of ++",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -96163,9 +96165,9 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-8998, 28 Dec: findings 2 and 4 of its report ([Some (x => x + 1)] ++ [None] against a list of functions that may fail).",
+      "body": "Found by SW-8998, 28 Dec: findings 2 and 4 of its report ([Some (x => x + 1)] ++ [None] against a list of functions that may fail).\n\nNot small (SW-9015's lane, 29 Dec). both (x => x + 1, 2) (p => p.fst p.snd) is accepted today and the same call with a constructor is refused, so making tuples wait as constructors do would refuse it. Tuples need a further try after today's fail, only if a lambda in a tuple was inferred; ++ needs its left side checked again against the expected type after a mismatch, bounded so that chains don't double the work.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -96315,7 +96317,7 @@
     {
       "id": 9015,
       "title": "A project namespace's cache entry still holds the .time functions it was the first to name, so it depends on the order of checking",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96323,15 +96325,17 @@
         "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "Left by SW-9003, 28 Dec, which mended it for the library's files. Then set_time_functions_apart may go, and with_time_functions_apart already finds nothing to rewrite in library bundles.",
+      "body": "Left by SW-9003, 28 Dec, which mended it for the library's files. Then set_time_functions_apart may go, and with_time_functions_apart already finds nothing to rewrite in library bundles.\n\nOn batch-116, diff read. FORMAT 67. 149 of 150 cache tests, the last re-recorded. Model result (SW-9015, 9016, 9019, 9002; 9006 left out): Opus, worked, 38 min (est. 75). Its digest pins are recorded for format 67 before the cause of the older move is known: Overmind is tracing that from builds before SW-9003.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "79979a1d6a"
+      ]
     },
     {
       "id": 9016,
       "title": "A project's abstract type whose home spans several namespaces probably lists the sealed definitions of whatever was checked before, so an entry depends on the order",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96341,8 +96345,10 @@
       "epic": "dev-loop-speed",
       "body": "Read by SW-9003's lane, not tested, 28 Dec. Elaborator::sealed_before in crates/elab/src/abstract_types.rs.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "4855805e80"
+      ]
     },
     {
       "id": 9017,
@@ -96381,7 +96387,7 @@
     {
       "id": 9019,
       "title": "The source scan names a file's last hits when it goes over its count, not the new ones: say expected 16, found 18",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96391,8 +96397,10 @@
       "epic": "test-infra",
       "body": "Found by SW-9011's lane, 28 Dec; cost it 6 minutes.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "8871122dad"
+      ]
     },
     {
       "id": 9020,
@@ -96826,6 +96834,38 @@
       ],
       "epic": "diagnostics",
       "body": "Found by SW-3793's lane, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9046,
+      "title": "Whether a definition is sealed by an abstract type's home that its namespace doesn't use depends on what was loaded first: seal only by homes it is in or uses",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-9016's lane, 29 Dec 2026: Par.Base, which doesn't import Par, gave another cache entry with three workers. An explicit unfolding of such a definition, accepted today in some orders, would be E-NOT-OPAQUE. A plain bug (D4261).",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9047,
+      "title": "In an abstract type's home, adding one definition checks every theorem there again and gives them no proof records",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Found by SW-9016's lane, 29 Dec 2026: sealed_before counts as a scan of the whole session (abstract_types.rs:229), and the theorems got no proof records ('has a mark a record can't hold').",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
