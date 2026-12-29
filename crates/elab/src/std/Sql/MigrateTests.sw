@@ -250,9 +250,7 @@ def Sql.Migrate.Tests.commanded (arguments: List Text): Option Text :=
     Files.simulate Disk.empty (() =>
       Clock.fixed (Instant.ofSeconds 0) (() =>
         Net.expecting [] (() => Entropy.predictable 0 (() => Sql.Migrate.command arguments)))))
-  match outcome with
-    | Ok _ => None
-    | Err why => Some why
+  outcome |> match some | Err why => why
 
 test "Sql.Migrate.command: an argument that can't be right is refused by name, before anything is read or reached" :=
   let said := Sql.Migrate.Tests.commanded

@@ -811,7 +811,7 @@ def Http.Client.signedInBy (to: Http.Origin) (signIn: () → {Http.Client, Clock
         if call.to != to then resume (Http.Client.send call) held
         else
           let now := Clock.elapsed ()
-          let inUse := held.filter (token => token.until.all (until => now < until))
+          let inUse := held.filter (.until.all (until => now < until))
           let answer := inUse.map (token => Http.Client.sendSigned call token.secret (header := header))
           let refused := match answer with
             | Some (Ok response) => response.status == Http.Status.unauthorized

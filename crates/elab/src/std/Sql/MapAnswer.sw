@@ -54,8 +54,8 @@ theorem Sql.keepsMapAnswer ∀ [rule: db → Prop] [start: db] [way: Sql.Way] [s
     Sql.keepsMap (.map (.map f)) kept
   let same :=
     Sql.Stepping.outcomeMaps f service (Effect.Always.tree (x => Unit) (service ()) (Effect.alwaysUnit (service ())))
-  let kept: Sql.keeps rule start way (() => Sql.outcome (() => f (service ())) ()) := rewrite same then mapped
-  kept
+  let answered: Sql.keeps rule start way (() => Sql.outcome (() => f (service ())) ()) := rewrite same then mapped
+  answered
 
 --| For the proof of [`Sql.keepsMapAnswerAt`]: [`Sql.Stepping.outcomeMaps`] on a
 --| clock that has paused for `paused` microseconds.
@@ -104,6 +104,6 @@ theorem Sql.keepsMapAnswerAt ∀ [rule: db → Prop] [start: db] [way: Sql.Way] 
   let same :=
     Sql.Stepping.outcomeAtMaps now 0 f service
       (Effect.Always.tree (x => Unit) (service ()) (Effect.alwaysUnit (service ())))
-  let kept: Sql.keeps rule start way (() => Sql.Stepping.outcomeFrom now 0 (() => f (service ())) ()) :=
+  let answered: Sql.keeps rule start way (() => Sql.Stepping.outcomeFrom now 0 (() => f (service ())) ()) :=
     rewrite same then mapped
-  kept
+  answered

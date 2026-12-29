@@ -645,6 +645,7 @@ theorem Sql.WorkerSteps.noCalls ∀ [rule: db → Prop] [prog: () → {Clock, Sq
   answers made => rewrite Sql.Stepping.workedNone answers made prog then steps
 
 --| [`Sql.Stepping.worked`] in the row that [`Sql.StepsWithClock`] is about.
+@[allow "unused-ability"] -- the row that `Sql.StepsWithClock` is about
 def Sql.Stepping.workedInRow (answers: Http.Client.Answers) (made: Nat)
     (work: () → {Http.Client, Clock, Sql db, Fail} a) ():
     {Clock, Sql db, Fail, Throw Empty} a :=
@@ -694,6 +695,7 @@ theorem Sql.WorkerSteps.callNoClock ∀ [rule: db → Prop]
     after
 
 --| [`Sql.Stepping.workedInRow`] for a worker that reads no clock.
+@[allow "unused-ability"] -- the row that `Sql.StepsWithClock` is about
 def Sql.Stepping.workedUnclocked (answers: Http.Client.Answers) (made: Nat)
     (work: () → {Http.Client, Sql db, Fail} a) ():
     {Clock, Sql db, Fail, Throw Empty} a :=

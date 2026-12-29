@@ -184,13 +184,12 @@ theorem Sql.Members.addLength ∀ [auto eq: DecEq k] (get: row → k) (new: row)
     | [first, ..rest] =>
       match same: get new == first.key with
         | True =>
-          rewrite List.sumByCons rest { key = first.key, members = [new, ..first.members] } (group =>
-                group.members.length),
-              List.sumByCons rest first (group => group.members.length) then
+          rewrite List.sumByCons rest { key = first.key, members = [new, ..first.members] } (.members.length),
+              List.sumByCons rest first (.members.length) then
             arithmetic
         | False =>
-          rewrite List.sumByCons (Sql.Members.add get new rest) first (group => group.members.length),
-              List.sumByCons rest first (group => group.members.length),
+          rewrite List.sumByCons (Sql.Members.add get new rest) first (.members.length),
+              List.sumByCons rest first (.members.length),
               Sql.Members.addLength get new rest then
             arithmetic
 
@@ -206,12 +205,12 @@ theorem Sql.Members.keepAll ∀ [auto eq: DecEq k] (get: row → k) (rows: List 
 theorem Sql.From.countsAddUp ∀ [auto eq: DecEq k] [auto stored: Sql.Stored k] (from: Sql.From db row)
     (key: Sql.Expr row k) (state: db):
     List.sum (((from.groupBy key Sql.count).rows state).map (group => group.total)) = (from.rows state).length :=
-  Eq.trans
-    (List.sumMap ((from.groupBy key Sql.count).rows state) (group => group.total))
-    (Eq.trans
-      (List.sumByMap (Sql.Members.of key.column.get (from.rows state)) (group => group.total) (group =>
-        { key = group.key, total = group.members.length }))
-      (Sql.Members.keepAll key.column.get (from.rows state)))
+  let groups := Sql.Members.of key.column.get (from.rows state)
+  calc List.sum (((from.groupBy key Sql.count).rows state).map (.total))
+    _ = ((from.groupBy key Sql.count).rows state).sumBy (.total) := List.sumMap _ (.total)
+    _ = groups.sumBy (.members.length) :=
+      List.sumByMap groups (.total) (group => { key = group.key, total = group.members.length })
+    _ = (from.rows state).length := Sql.Members.keepAll key.column.get (from.rows state)
 
 --| A group's total is the total of its rows: some group of the rows put
 --| together by key has this key and these rows.
@@ -233,12 +232,12 @@ theorem Sql.From.allCountsAddUp ∀ [auto eq: DecEq (a, k)] [auto stored: Sql.St
     (from: Sql.From db row) (keys: (Sql.Expr row a, g)) (state: db):
     List.sum (((from.groupByAll keys Sql.count).rows state).map (group => group.total)) = (from.rows state).length :=
   let of := ((rest.keys keys.snd).after keys.fst).shape.again
-  Eq.trans
-    (List.sumMap ((from.groupByAll keys Sql.count).rows state) (group => group.total))
-    (Eq.trans
-      (List.sumByMap (Sql.Members.of of (from.rows state)) (group => group.total) (group =>
-        { key = group.key, total = group.members.length }))
-      (Sql.Members.keepAll of (from.rows state)))
+  let groups := Sql.Members.of of (from.rows state)
+  calc List.sum (((from.groupByAll keys Sql.count).rows state).map (.total))
+    _ = ((from.groupByAll keys Sql.count).rows state).sumBy (.total) := List.sumMap _ (.total)
+    _ = groups.sumBy (.members.length) :=
+      List.sumByMap groups (.total) (group => { key = group.key, total = group.members.length })
+    _ = (from.rows state).length := Sql.Members.keepAll of (from.rows state)
 
 --| With several keys a group's total is the total of its rows: some group
 --| of the rows put together by all the keys has this key and these rows.

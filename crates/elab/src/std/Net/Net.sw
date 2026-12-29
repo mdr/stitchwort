@@ -524,7 +524,7 @@ def Net.Faults.allowed (faults: Net.Faults) (askedAt: Option Duration) (now limi
   match faults.stopWithin with
     | None => limit
     | Some within =>
-      let ends := [faults.stopAt, askedAt].filterMap (asked => asked.map (at => at.toMicros + within.toMicros))
+      let ends := [faults.stopAt, askedAt].filterMap (.map (.toMicros + within.toMicros))
       Duration.ofMicros (ends.foldLeft limit.toMicros (left end => Nat.min left (end - now.toMicros)))
 
 --| Where [`Net.scripted`] is in its script: the port of each listener, in
@@ -1003,18 +1003,18 @@ def Net.expecting (script: List (List Net.Exchange)) (prog: () → {Net | e} a):
 --| Sends back whatever arrives from `socket`, for at most `turns` receives,
 --| until the caller hangs up, is quiet for five seconds or is gone; then
 --| closes the socket.
+@[allow "arbitrary-fuel"] -- how many receives a test lets it answer; it closes the socket after the last
 def Net.echo (socket: Socket): (turns: Nat) → {Net} ()
   | 0 => Net.close socket
   | Succ turns =>
-    match Net.receive (socket, Duration.ofSeconds 5) with
-      | Ok (Net.Received.Arrived bytes) =>
-        match Net.send (socket, [bytes], Duration.ofSeconds 5) with
-          | Ok _ => Net.echo socket turns
-          | Err _ => Net.close socket
-      | _ => Net.close socket
+    let Ok (Net.Received.Arrived bytes) := Net.receive (socket, Duration.ofSeconds 5) else Net.close socket
+    match Net.send (socket, [bytes], Duration.ofSeconds 5) with
+      | Ok _ => Net.echo socket turns
+      | Err _ => Net.close socket
 
 --| Echoes to one caller at a time, for at most `callers` of them, until
 --| `accept` says to stop; then stops listening.
+@[allow "arbitrary-fuel"] -- how many callers a test lets it serve; it stops listening after the last
 def Net.serveEcho (listener: Listener): (callers: Nat) → {Net} ()
   | 0 => Net.stopListening listener
   | Succ callers =>
@@ -1360,9 +1360,10 @@ def Net.Tests.sendAfter (quiet: Nat) (faults: Net.Faults): (Option Net.Error, Na
         | Err error => (Some error, 0)
         | Ok socket =>
           let _ := Net.receive (socket, Duration.ofMillis quiet)
-          let answer := match Net.send (socket, ["twenty bytes of it!!".utf8], Duration.ofSeconds 30) with
-            | Ok _ => None
-            | Err error => Some error
+          let answer :=
+            Net.send (socket, ["twenty bytes of it!!".utf8], Duration.ofSeconds 30)
+              |> match some
+                | Err error => error
           (answer, (Clock.elapsed ()).toMillis)))).fst
 
 test "Net.scriptedTimed: once asked to stop, a send waits no longer than stopWithin after the asking" :=

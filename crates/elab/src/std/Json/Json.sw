@@ -180,6 +180,7 @@ def Json.escapeOnto (char: Char) (rest: List Char): List Char := match char.toNa
     else [char, ..rest]
 
 --| The characters of a string, escaped, and its closing quote, in front of `rest`.
+@[allow "fold"] -- the proofs go down the list with it
 def Json.quoteOnto (rest: List Char): (chars: List Char) → List Char
   | [] => ['"', ..rest]
   | [char, ..chars] => Json.escapeOnto char (Json.quoteOnto rest chars)

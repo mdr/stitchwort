@@ -6,7 +6,7 @@
 import Std (List, Nat, Option, Map)
 
 def grouped (xs: List Nat): Map Nat (List Nat) :=
-  List.foldRight xs Map.empty (x m => List.foldRight [x] m (key m => Map.insert m key [x]))
+  List.foldRight xs Map.empty (x m => List.foldRight [x] Map.empty (key m => Map.insert m key [x]))
 
 def parameter (n: Nat): List Nat := [1, 2].map (n => n + 1)
 
@@ -37,3 +37,17 @@ def matched (xs: List Nat): Nat := match xs with
 def otherName (x: Nat) (rest: List Nat): Nat := match rest.head with
   | Some x => x
   | None => x
+
+-- The call is given `rows`, not `n`.
+def otherCallback (n: Nat) (rows: List Nat): List Nat := rows.map (n => n + 1)
+
+-- Only an argument after the function uses `n`.
+def laterArgument (n: Nat): Nat := [1, 2].foldRight (f := x n => x + n) (initial := n)
+
+-- A bind of something else.
+def otherBind (x: Nat) (o: Option Nat): Option Nat :=
+  let x <- o
+  Some (x + 1)
+
+-- A comprehension's variable, whatever its list is made of.
+def comprehended (x: Nat) (rows: List Nat): List Nat := [for x in rows.take x => x + 1]

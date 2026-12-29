@@ -367,22 +367,22 @@ def Sql.Example.lostAfter (good: Nat) (start: db) (prog: () → {Sql db} a): a :
   let go: (Nat, Sql.World db) → a :=
     handle prog() with
       | return answer => _ => answer
-      | Sql.ask _, resume => (good, world) =>
-        if good == 0 then resume (Broken "lost") (0, world) else resume (Known world.now world.way) (good - 1, world)
-      | Sql.write write, resume => (good, world) =>
-        if good == 0 then resume (Err "lost") (0, world)
+      | Sql.ask _, resume => (left, world) =>
+        if left == 0 then resume (Broken "lost") (0, world) else resume (Known world.now world.way) (left - 1, world)
+      | Sql.write write, resume => (left, world) =>
+        if left == 0 then resume (Err "lost") (0, world)
         else
           match write.apply world.now with
-            | Ok now => resume (Ok (Ok ())) (good - 1, { world | now })
-            | Err clash => resume (Ok (Err clash)) (good - 1, world)
-      | Sql.add add, resume => (good, world) =>
-        if good == 0 then resume (Err "lost") (0, world)
+            | Ok now => resume (Ok (Ok ())) (left - 1, { world | now })
+            | Err clash => resume (Ok (Err clash)) (left - 1, world)
+      | Sql.add add, resume => (left, world) =>
+        if left == 0 then resume (Err "lost") (0, world)
         else
           match add.onModel world.way world.now with
-            | Ok (id, now) => resume (Ok (Ok id)) (good - 1, { world | now })
-            | Err clash => resume (Ok (Err clash)) (good - 1, world)
-      | Sql.mark mark, resume => (good, world) =>
-        if good == 0 then resume (Err { why = "lost" }) (0, world) else resume (Ok ()) (good - 1, world.marked mark)
+            | Ok (id, now) => resume (Ok (Ok id)) (left - 1, { world | now })
+            | Err clash => resume (Ok (Err clash)) (left - 1, world)
+      | Sql.mark mark, resume => (left, world) =>
+        if left == 0 then resume (Err { why = "lost" }) (0, world) else resume (Ok ()) (left - 1, world.marked mark)
   go (good, { now = start, kept = [], way = Kept })
 
 --| For this library's tests: whether a transaction round `body` ends in a

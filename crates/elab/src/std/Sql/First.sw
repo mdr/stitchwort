@@ -29,7 +29,7 @@ def Sql.Field.settling (field: Sql.Field row): Sql.Order row := {
 }
 
 --| A row's place in several orders, the first of them first.
-def Sql.Order.places (orders: List (Sql.Order row)) (r: row): List (Int, List Int) := orders.map (order => order.rank r)
+def Sql.Order.places (orders: List (Sql.Order row)) (r: row): List (Int, List Int) := orders.map (.rank r)
 
 --| Whether `first` may come before `second` in the orders: at its place or
 --| before it.
@@ -46,7 +46,7 @@ type Sql.Order.Before (row: Type) (orders: List (Sql.Order row)) (first second: 
 --| Of the rows with each value of a key, the one with the least place.
 def Sql.Members.firsts [auto eq: DecEq k] (get: row → k) (place: row → List (Int, List Int)) (rows: List row):
     List row :=
-  (Sql.Members.of get rows).filterMap (group => group.members.minBy place)
+  (Sql.Members.of get rows).filterMap (.members.minBy place)
 
 --| The orders and then every column of the query, which settles the rows
 --| they leave level.
@@ -131,12 +131,12 @@ theorem Sql.Members.splitsFirsts ∀ [auto eq: DecEq k] (get: row → k) (place:
               rewrite none at below then (rewrite these, least, <- is, own, is, below)
             | False =>
               let other: (get r == key) = False := rewrite DecEq.sound own then same
-              let same: left.filter (r => get r == key) = rows.filter (r => get r == key) :=
+              let untouched: left.filter (r => get r == key) = rows.filter (r => get r == key) :=
                 List.filterFilterWithin _ _ rows (r isIt =>
                   match also: get r == first.key with
                     | False => byComputing
                     | True => (Bool.trueNotFalse (rewrite <- DecEq.sound also, isIt at same then same)).impossible)
-              rewrite same at below then (rewrite other, below)
+              rewrite untouched at below then (rewrite other, below)
 
 --| There is one first row for each key a row has, and none for any other: the
 --| firsts with a key are the least of the rows with it, in the orders and

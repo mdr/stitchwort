@@ -137,6 +137,7 @@ def Crypto.Sha256.Chain.add (s t: Crypto.Sha256.Chain): Crypto.Sha256.Chain := {
 
 --| `count` more words of the message schedule, newest first (§6.2.2, step
 --| 1): W_t = σ1(W_{t-2}) + W_{t-7} + σ0(W_{t-15}) + W_{t-16}.
+@[allow "arbitrary-fuel"] -- not fuel: FIPS 180-4 asks for 48 more words
 def Crypto.Sha256.extend: (count: Nat) → (newestFirst: List Nat) → List Nat
   | Zero, recent => recent
   | Succ count, recent =>

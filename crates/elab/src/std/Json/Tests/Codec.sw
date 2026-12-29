@@ -426,10 +426,10 @@ test "Json.outline: a name for a type inside itself is written where that type b
       "Step = {far?: (Far = {back: Step, again: Far}), inner: (Step = {then: [Step?]})}"]
 
 test "Json: a number in quotes is read whatever its length" :=
-  let long := "9".repeat (1001)
-  Json.toNat Described.Written.Quoted (JText long) == Ok (Described.Data.DNat (Nat.pow 10 (1001) - 1))
+  let long := "9".repeat 1001
+  Json.toNat Described.Written.Quoted (JText long) == Ok (Described.Data.DNat (Nat.pow 10 1001 - 1))
     ∧ Json.toInt Described.Written.Quoted (JText ("-" ++ long))
-      == Ok (Described.Data.DInt (Nat.pow 10 (1001) - 1).toInt.neg)
+      == Ok (Described.Data.DInt (Nat.pow 10 1001 - 1).toInt.neg)
 
 test "Json.Error.message: a direction mark in the text that was read is written out" :=
   [(Json.parse "{\"a\u{202e}b\":1,\"a\u{202e}b\":2}").mapError (.message), (Json.parse "\u{202e}").mapError (.message)]

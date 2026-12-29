@@ -118,12 +118,12 @@ type Sql.Schema.Tests.Slip = {
 
 type Sql.Schema.Tests.Load = { grams: Nat }
 
---| A slip's columns, with `bike` in the given one.
-def Sql.Schema.Tests.slipShape (bike: Sql.Column Sql.Schema.Tests.Slip Text):
+--| A slip's columns, with `bike` in `column`.
+def Sql.Schema.Tests.slipShape (column: Sql.Column Sql.Schema.Tests.Slip Text):
     Sql.Shape Sql.Schema.Tests.Slip Sql.Schema.Tests.Slip :=
   Sql.Shape.of ((id: Nat) (bike: Text) (grams: Nat) => ({ id, bike, load = { grams } }: Sql.Schema.Tests.Slip))
     |> .with (.id)
-    |> .withColumn bike
+    |> .withColumn column
     |> .with (.load.grams)
 
 --| A table of slips with these columns.

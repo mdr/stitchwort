@@ -348,8 +348,10 @@ theorem Date.sameFirstOfMonth ∀ (date other: Date):
     date.firstOfMonth = other.firstOfMonth ↔ date.year = other.year ∧ date.month = other.month :=
   {
     forward = same =>
-      let civil: (date.year, date.month, 1) = (other.year, other.month, 1) :=
-        Eq.trans date.civilFirstOfMonth.flipped (Eq.trans (Eq.cong (.civil) same) other.civilFirstOfMonth)
+      let civil := calc (date.year, date.month, 1)
+        _ = date.firstOfMonth.civil := date.civilFirstOfMonth.flipped
+        _ = other.firstOfMonth.civil := Eq.cong (.civil) same
+        _ = (other.year, other.month, 1) := other.civilFirstOfMonth
       Both (Eq.cong (.fst) civil) (Eq.cong (.snd.fst) civil),
     backward = (year, month) =>
       Eq.cong2 (year month => ({ days = (Date.March.ofCivil year month 1).toDays }: Date)) year month

@@ -139,7 +139,7 @@ def Json.Reader.wholePart (chars: List Char): Result (Nat, List Char) Json.Reade
         if char.isAsciiDigit then Err { left = chars, problem = "a number with a leading zero" } else Ok (0, rest)
       | [] => Ok (0, rest)
   | _ =>
-    let (value, count, rest) := Json.Reader.digits 0 0 chars
+    let (value, count, rest) := Json.Reader.digits (value := 0) (count := 0) chars
     if count == 0 then Json.Reader.expected "a digit" chars
     else if count > Json.Reader.shortRun then
       let (run, after) := Json.Reader.digitRun chars
@@ -149,20 +149,18 @@ def Json.Reader.wholePart (chars: List Char): Result (Nat, List Char) Json.Reade
 --| A number's fraction, if it has one: the digits after the point joined
 --| onto `whole`, how many there were, and what follows.
 def Json.Reader.fraction (whole: Nat) (wholeChars chars: List Char): Result (Nat, Nat, List Char) Json.Reader.Stop :=
-  match chars with
-    | ['.', ..rest] =>
-      let (value, count, after) := Json.Reader.digits whole 0 rest
-      if count == 0 then Json.Reader.expected "a digit after the point" rest
-      else if count > Json.Reader.shortRun then
-        let (wholeRun, _) := Json.Reader.digitRun wholeChars
-        let (run, afterRun) := Json.Reader.digitRun rest
-        Ok (Json.Reader.runValue (wholeRun ++ run), run.length, afterRun)
-      else Ok (value, count, after)
-    | _ => Ok (whole, 0, chars)
+  let ['.', ..rest] := chars else Ok (whole, 0, chars)
+  let (value, count, after) := Json.Reader.digits whole 0 rest
+  if count == 0 then Json.Reader.expected "a digit after the point" rest
+  else if count > Json.Reader.shortRun then
+    let (wholeRun, _) := Json.Reader.digitRun wholeChars
+    let (run, afterRun) := Json.Reader.digitRun rest
+    Ok (Json.Reader.runValue (wholeRun ++ run), run.length, afterRun)
+  else Ok (value, count, after)
 
 --| The digits of an exponent, at least one.
 def Json.Reader.exponentDigits (chars: List Char): Result (Nat, List Char) Json.Reader.Stop :=
-  let (value, count, rest) := Json.Reader.digits 0 0 chars
+  let (value, count, rest) := Json.Reader.digits (value := 0) (count := 0) chars
   if count == 0 then Json.Reader.expected "a digit in the exponent" chars
   else if count > Json.Reader.shortRun then
     let (run, after) := Json.Reader.digitRun chars
@@ -245,36 +243,35 @@ def Json.Reader.items (fuel depth: Nat) (read: List Json) (chars: List Char):
 --| holds the entries so far, last first, and `seen` their keys: a key used
 --| twice is refused (RFC 8259 §4: names should be unique, and what a reader
 --| does with two is unpredictable).
+@[allow "insert-new"] -- the proofs go by `contains` and `insert`
 def Json.Reader.members (fuel depth: Nat) (seen: Set Text) (read: List (Text, Json)) (chars: List Char):
     Result (Json, List Char) Json.Reader.Stop :=
   match fuel with
     | 0 => Err { left = chars, problem = "the reader ran out of steps" }
     | Succ fuel =>
-      match chars with
-        | ['"', ..afterQuote] =>
-          match Json.Reader.string [] afterQuote with
-            | Err stop => Err stop
-            | Ok (key, afterKey) =>
-              if seen.contains key then
-                let quoted :=
-                  Described.Reason.quoting (Json.quote key) (instead := "\"***\"") (shown => "${shown} a second time")
-                Err { left = chars, problem = "the key ", quoted = Some quoted }
-              else
-                match Json.Reader.space afterKey with
-                  | [':', ..afterColon] =>
-                    match Json.Reader.value fuel depth (Json.Reader.space afterColon) with
-                      | Err stop => Err stop
-                      | Ok (value, rest) =>
-                        match Json.Reader.space rest with
-                          | [',', ..after] =>
-                            Json.Reader.members fuel depth
-                              (seen.insert key)
-                              [(key, value), ..read]
-                              (Json.Reader.space after)
-                          | ['}', ..after] => Ok (JObject [(key, value), ..read].reverse, after)
-                          | other => Json.Reader.expected "',' or '}'" other
-                  | other => Json.Reader.expected "':'" other
-        | _ => Json.Reader.expected "a key in quotes" chars
+      let ['"', ..afterQuote] := chars else Json.Reader.expected "a key in quotes" chars
+      match Json.Reader.string [] afterQuote with
+        | Err stop => Err stop
+        | Ok (key, afterKey) =>
+          if seen.contains key then
+            let quoted :=
+              Described.Reason.quoting (Json.quote key) (instead := "\"***\"") (shown => "${shown} a second time")
+            Err { left = chars, problem = "the key ", quoted = Some quoted }
+          else
+            match Json.Reader.space afterKey with
+              | [':', ..afterColon] =>
+                match Json.Reader.value fuel depth (Json.Reader.space afterColon) with
+                  | Err stop => Err stop
+                  | Ok (value, rest) =>
+                    match Json.Reader.space rest with
+                      | [',', ..after] =>
+                        Json.Reader.members fuel depth
+                          (seen.insert key)
+                          [(key, value), ..read]
+                          (Json.Reader.space after)
+                      | ['}', ..after] => Ok (JObject [(key, value), ..read].reverse, after)
+                      | other => Json.Reader.expected "',' or '}'" other
+              | other => Json.Reader.expected "':'" other
 
 --| The line and column, both from 1, of the character `offset` characters
 --| into the text. A line ends at a line feed.
@@ -285,7 +282,7 @@ def Json.Reader.position (line column: Nat): (offset: Nat) → (chars: List Char
 
 --| The error for a stop in the reading of `chars`.
 def Json.Reader.Stop.error (stop: Json.Reader.Stop) (chars: List Char): Json.Error :=
-  let (line, column) := Json.Reader.position 1 1 (chars.length - stop.left.length) chars
+  let (line, column) := Json.Reader.position (line := 1) (column := 1) (chars.length - stop.left.length) chars
   Malformed line column
     (match stop.quoted with
       | None => Described.Reason.own stop.problem
