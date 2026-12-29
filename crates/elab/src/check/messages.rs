@@ -798,9 +798,14 @@ impl<'e> Ctx<'e> {
                 d
             };
             said |= d.notes.len() > notes;
-            let unprinted = (alike && !said)
-                .then(|| self.unprinted_difference(as_declared, found, form.as_ref(), "types"))
-                .flatten();
+            let unprinted = (unclear && !said)
+                .then(|| self.captured_difference(as_declared, found))
+                .flatten()
+                .or_else(|| {
+                    (alike && !said).then(|| {
+                        self.unprinted_difference(as_declared, found, form.as_ref(), "types")
+                    })?
+                });
             match unprinted {
                 Some(note) => d.with_note(note),
                 None => d,
@@ -979,6 +984,18 @@ impl<'e> Ctx<'e> {
             "a thunk that only runs `{run}` isn't equal to it by computing, but \
              `{theorem} {given}` proves that it is: `rewrite {back}{theorem} {given} then …`"
         ))
+    }
+
+    /// What two `match`es shown alike in `a` and `b`, as written or else as
+    /// computed, are given that differs ([`crate::shown_apart::captured`]).
+    /// Error path only.
+    fn captured_difference(&self, a: &Value, b: &Value) -> Option<String> {
+        if self.e.only_tested() || self.e.decl.known_arms.failure_undone() {
+            return None;
+        }
+        let written = || Some((self.quote_shown_for_note(a)?, self.quote_shown_for_note(b)?));
+        let differ = |(a, b): (Term, Term)| crate::shown_apart::captured(self, &a, &b);
+        (written().and_then(differ)).or_else(|| self.read_for_difference(a, b).and_then(differ))
     }
 
     /// Where two sides that print the same first differ, shown with what
@@ -2217,7 +2234,7 @@ fn sides_not_equal(cx: &Ctx, a: &Value, b: &Value) -> Diagnostic {
             Some(moves) => Some(moves_note(cx, &moves, ["on the left", "on the right"])),
             None => cx.first_difference_note(a, b),
         };
-        let note = note.or_else(|| {
+        let note = note.or_else(|| cx.captured_difference(a, b)).or_else(|| {
             let same = side_a == side_b;
             same.then(|| cx.unprinted_difference(a, b, form.as_ref(), "sides"))
                 .flatten()
