@@ -105,6 +105,9 @@ def Site.header: Site := { arm = False, inHeader = True, place = Deeper }
 --| The same inside an alternative.
 def Site.inArm (site: Site): Site := { site | arm = True }
 
+--| The same outside any alternative.
+def Site.outsideArms (site: Site): Site := { site | arm = False }
+
 --| A declaration's body: the lines of a block.
 def Site.body: Site := { arm = False, inHeader = False, place = AtBlock }
 
@@ -1308,16 +1311,20 @@ def Expr.endAfter (expr: Expr) (semi: Bool) (around: Around): Doc := match expr 
   | _ => Doc.concat [Doc.text " ", expr.endEl semi around]
 
 --| A block's lines, each at the block's column (`block`, S17); an author's
---| blank line above a line after the first is kept.
+--| blank line above a line after the first is kept. Only the last line can have an enclosing `match`'s next arm after
+--| it, so a `match` in the others may keep its one arm on its line, inside an arm too (S20).
 def blockDoc (first: Statement) (rest: List Statement) (result: Expr) (semi: Bool) (outer: Around): Doc :=
   let around := outer.placed AtBlock
-  Doc.concat [first.el around, ..laterLines around.site result semi first.trails (around.at + first.size) rest]
+  Doc.concat [
+    first.el { around | site = around.site.outsideArms },
+    ..laterLines around.site result semi first.trails (around.at + first.size) rest
+  ]
 
 def laterLines (site: Site) (result: Expr) (semi before: Bool) (at: Nat): List Statement → List Doc
   | [] => [HardLine, result.endEl semi { before, hoisted = False, item = True, at, site }]
   | [statement, ..rest] => [
     HardLine,
-    statement.el { before, hoisted = False, item = True, at, site },
+    statement.el { before, hoisted = False, item = True, at, site = site.outsideArms },
     ..laterLines site result semi statement.trails (at + statement.size) rest
   ]
 

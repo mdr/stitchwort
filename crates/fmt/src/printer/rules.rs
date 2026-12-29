@@ -1857,12 +1857,21 @@ impl<'a> Rules<'a> {
     /// A block's lines, each at the block's column (S17).
     fn block(&mut self, node: Node<'_>) -> Doc {
         let mut parts = Vec::new();
-        for (k, line) in node.children().enumerate() {
+        let mut lines = node.children().enumerate().peekable();
+        while let Some((k, line)) = lines.next() {
             if k > 0 {
                 self.mark_item(line);
                 parts.push(Doc::HardLine);
             }
+            // Only the last line can have an enclosing construct's next
+            // alternative after it, which a one-line `match` there would
+            // take as its own (S20).
+            let depth = self.arm_depth;
+            if lines.peek().is_some() {
+                self.arm_depth = 0;
+            }
             parts.push(self.el(line));
+            self.arm_depth = depth;
         }
         Doc::concat(parts)
     }

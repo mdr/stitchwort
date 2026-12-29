@@ -59,6 +59,13 @@ test "an `if` in a block keeps its `else` at or right of the line it starts on (
   formats "def f: Nat :=\n  let -- c\n    y := if a then 1 else if b then 2 else 3;\n  y + 1\n"
       "def f: Nat :=\n  let -- c\n    y := if a then 1\n    else if b then 2\n    else 3;\n  y + 1\n"
 
+test "a `match` with one arm keeps its line in a line of an arm's block, but not in the last or as the arm's body (SW-9067)" :=
+  let written :=
+    "def f (o: Option Nat): Nat := match o with\n  | Some x =>\n    let w := match y with | Err e => e\n    match z with | Err e => e\n    match w with\n      | Err e => e\n  | None =>\n    match y with\n      | Err e => e\n"
+  let two :=
+    "def f (o: Option Nat): Nat := match o with\n  | Some x =>\n    let w := match y with\n      | Ok v => v\n      | Err e => e\n    w\n  | None => 0\n"
+  formats written written && formats two two
+
 test "the arms of a `match` in brackets that heads a call are at 2 from its line, the arguments after it at 4 (SW-9063)" :=
   let one := "def f: Nat :=\n  (match n with\n    | 0 => a\n    | _ => b) x\n"
   let filled := "def f: Nat :=\n  (match n with\n    | 0 => a\n    | _ => b) x y\n    (g x)\n"

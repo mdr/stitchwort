@@ -1399,6 +1399,39 @@ fn an_operator_after_a_match_block_stays_outside_its_arms() {
     }
 }
 
+/// Inside an arm, a one-line `match` or clause lambda keeps its line in a
+/// line of a block that another line follows, since no arm can come next
+/// (SW-9067); in the block's last line, or as the arm's body, the enclosing
+/// arms after it would read as its own (S20).
+#[test]
+fn a_blocks_line_in_an_arm_keeps_its_one_alternative_unless_it_is_the_last() {
+    let text = "\
+def f (o: Option Nat): Nat := match o with
+  | Some x =>
+    let z := y |> match some | Err e => e
+    let w := match y with | Err e => e
+    match z with | Err e => e
+    y
+      |> match some
+        | Err e => e
+  | None =>
+    match y with
+      | Err e => e
+";
+    check(text, text);
+    // Two alternatives always go one a line, in a block's line too.
+    let two = "\
+def f (o: Option Nat): Nat := match o with
+  | Some x =>
+    let w := match y with
+      | Ok v => v
+      | Err e => e
+    w
+  | None => 0
+";
+    check(two, two);
+}
+
 /// The arms of a `match` or clause lambda in brackets at the head of a call
 /// are at 2 from the bracket's line, whatever arguments follow (SW-9063).
 #[test]
