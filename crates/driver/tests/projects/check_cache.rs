@@ -37,6 +37,7 @@ use stitchwort_syntax::Diagnostic;
 
 use crate::temp_folder::TempFolder;
 
+mod abstract_homes;
 mod core_entry;
 mod def_records;
 mod digest;
