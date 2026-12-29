@@ -92547,7 +92547,7 @@
     {
       "id": 8803,
       "title": "Natives switched off: show the warning in the editor on the edited definition; one task that runs the set of agreement tests docs/natives.md names; check --std FILE says nothing of a native in another file that the edit turned off",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -92557,7 +92557,7 @@
       "epic": "effects-native",
       "body": "From SW-8785, 27 Dec.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -95014,7 +95014,7 @@
     {
       "id": 8936,
       "title": "check --expand-facts can print (k.read h).impossible, which doesn't check; fmt takes over 40 s on one body with 20,000 let lines",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -95024,7 +95024,7 @@
       "epic": "diagnostics",
       "body": "Found by SW-8931, 28 Dec. The first is noted under SW-5495 too.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -97931,7 +97931,7 @@
     {
       "id": 9102,
       "title": "test:affected takes a test with no recorded time for a quick one, so each new slow test runs for every front-end change until it is timed",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
