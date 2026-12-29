@@ -2512,7 +2512,12 @@ fn run(mut cli: Cli) -> ExitCode {
         }
         Command::Explain { code, list, json } => explain_cmd::explain(code.as_deref(), list, json),
         Command::AgentGuide => agent_cmd::agent_guide(),
-        Command::New { name, agent } => agent_cmd::new_project(&name, agent),
+        Command::New { name, agent } => {
+            let session = new_session(false);
+            agent_cmd::new_project(&name, agent, &|first| {
+                session.elab.is_reserved_namespace(first)
+            })
+        }
         Command::Version { json } => version(json, std_dir_given),
         Command::StdSource { path } => match stitchwort_cli::nav::std_source(&path, STACK) {
             Some(text) => {

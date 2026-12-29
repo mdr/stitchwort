@@ -2386,8 +2386,7 @@ pub(super) fn infer_tuple(cx: &mut Ctx, a: &Expr, b: &Expr) -> Result<(Term, Val
     // another than the one expected (`last_check.rs`).
     for part in [a, b] {
         if super::checking::holds_lambda(part) {
-            let at = part.span();
-            cx.e.decl.last_check.note_inferred(at, at);
+            cx.e.decl.last_check.note_part(part.span());
         }
     }
     let (ta, tya) = infer(cx, a)?;

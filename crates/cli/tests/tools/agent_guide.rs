@@ -136,6 +136,11 @@ fn new_agent_writes_agents_md() {
     );
     let (status, out, err) = stitchwort(&["test", FRESH, "MyShop"], &project);
     assert_eq!(status, Some(0), "its test fails:\n{out}{err}");
+    // `List` is the library's, so no program can have it (SW-8786).
+    let (status, _, _) = stitchwort(&["new", "list"], &dir);
+    assert_eq!(status, Some(0));
+    let (status, out, err) = stitchwort(&["check", FRESH, "--color", "never"], &dir.join("list"));
+    assert_eq!(status, Some(0), "`list` doesn't check:\n{out}{err}");
     // Without --agent there is no AGENTS.md, and a non-empty folder is refused.
     let (status, _, _) = stitchwort(&["new", "plain"], &dir);
     assert_eq!(status, Some(0));

@@ -683,6 +683,59 @@ struct Sought {
     /// Its words, in lower case: a doc has them one after another, each the
     /// beginning of a word there.
     words: Vec<String>,
+    /// For a plain word, what it may be a form of ([`base_forms`]).
+    bases: Vec<String>,
+}
+
+/// The words that `word`, in lower case, may be a plural, an `-ed` or an `-ing`
+/// form of by the rules of English spelling, and itself: `carry` for `carries`,
+/// `map` for `mapping`, `merge` for `merged`. Some are no words (`cas` for
+/// `cases`), which no other word is a form of either.
+fn base_forms(word: &str) -> Vec<String> {
+    let mut bases = vec![word.to_string()];
+    if !word.is_ascii() || word.len() < 3 {
+        return bases;
+    }
+    let vowel = |c: char| "aeiou".contains(c);
+    if let Some(stem) = word.strip_suffix("ies").or(word.strip_suffix("ied"))
+        && stem.len() > 1
+    {
+        bases.push(format!("{stem}y"));
+    }
+    if let Some(stem) = word.strip_suffix('s')
+        && !stem.ends_with(['s', 'u', 'i'])
+    {
+        bases.push(stem.to_string());
+        if let Some(stem) = stem.strip_suffix('e')
+            && ["s", "x", "z", "ch", "sh"]
+                .iter()
+                .any(|end| stem.ends_with(end))
+        {
+            bases.push(stem.to_string());
+        }
+    }
+    if let Some(stem) = word.strip_suffix("ing").or(word.strip_suffix("ed"))
+        && stem.len() > 1
+        && !(word.ends_with("eed"))
+        && stem.contains(|c| vowel(c) || c == 'y')
+    {
+        bases.push(format!("{stem}e"));
+        // `noted` is of `note`: of `not` it would be `notted`.
+        let letters: Vec<char> = stem.chars().collect();
+        let one_syllable = letters.iter().filter(|c| vowel(**c)).count() == 1;
+        let doubles = matches!(letters[..], [.., v, last] if vowel(v) && !vowel(last))
+            && one_syllable
+            && !stem.ends_with(['w', 'x', 'y']);
+        if !doubles {
+            bases.push(stem.to_string());
+        }
+        if let [.., a, b] = letters[..]
+            && a == b
+        {
+            bases.push(stem[..stem.len() - 1].to_string());
+        }
+    }
+    bases
 }
 
 /// The words of `text` in lower case: its runs of letters and digits.
@@ -699,6 +752,10 @@ impl Sought {
             text: text.to_string(),
             any_case,
             words: lower_words(text),
+            bases: match any_case {
+                true => base_forms(&text.to_lowercase()),
+                false => Vec::new(),
+            },
         }
     }
 
@@ -715,6 +772,35 @@ impl Sought {
                     .all(|(w, begins)| w.starts_with(begins))
             })
     }
+
+    /// Whether one of `words`, in lower case, is another form of it: `carries`,
+    /// where it is `carry` or `carried`.
+    fn in_another_form(&self, words: &[String]) -> bool {
+        // All forms of a word begin alike, which spares the rest most of them.
+        let begins = self.text.get(..2);
+        !self.bases.is_empty()
+            && (words.iter()).any(|word| {
+                word.get(..2) == begins
+                    && base_forms(word)
+                        .iter()
+                        .any(|base| self.bases.contains(base))
+            })
+    }
+}
+
+/// The words of a declaration's name in lower case: `insert`, `or` and
+/// `change` of `Sql.insertOrChange`, after `sql`.
+fn name_words(path: &str) -> Vec<String> {
+    let mut spaced = String::with_capacity(path.len() + 8);
+    let mut before = ' ';
+    for c in path.chars() {
+        if c.is_uppercase() && !before.is_uppercase() {
+            spaced.push(' ');
+        }
+        spaced.push(c);
+        before = c;
+    }
+    lower_words(&spaced)
 }
 
 /// Where a declaration has everything sought, the better place first.
@@ -727,24 +813,60 @@ enum FoundIn {
     Doc,
 }
 
+/// How a declaration has everything sought, the better first.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct HowFound {
+    /// Whether it has a word only in another form (`carries` for `carry`):
+    /// those come after all that have each as written.
+    another_form: bool,
+    place: FoundIn,
+}
+
 fn found_in<'d>(
     sought: &[Sought],
     path: &str,
     doc: impl FnOnce() -> Option<&'d stitchwort_syntax::docs::Doc>,
-) -> Option<FoundIn> {
+) -> Option<HowFound> {
+    let found = |another_form, place| {
+        Some(HowFound {
+            another_form,
+            place,
+        })
+    };
     let left: Vec<&Sought> = sought.iter().filter(|s| !s.in_name(path)).collect();
     if left.is_empty() {
-        return Some(FoundIn::Name);
+        return found(false, FoundIn::Name);
     }
-    let doc = doc()?;
-    let all_in = |prose: &str| {
-        let prose = lower_words(prose);
-        left.iter().all(|s| s.in_prose(&prose))
-    };
-    if all_in(&doc.summary) {
-        Some(FoundIn::Summary)
+    let doc = doc();
+    let prose = doc.map(|doc| (lower_words(&doc.summary), lower_words(&doc.text)));
+    if let Some((summary, text)) = &prose {
+        let all_in = |prose: &[String]| left.iter().all(|s| s.in_prose(prose));
+        if all_in(summary) {
+            return found(false, FoundIn::Summary);
+        }
+        if all_in(text) {
+            return found(false, FoundIn::Doc);
+        }
+    }
+    if left.iter().any(|s| s.bases.is_empty()) {
+        return None;
+    }
+    let name = name_words(path);
+    let left: Vec<&Sought> = (left.into_iter())
+        .filter(|s| !s.in_another_form(&name))
+        .collect();
+    if left.is_empty() {
+        return found(true, FoundIn::Name);
+    }
+    let (summary, text) = prose?;
+    let all_in =
+        |prose: &[String]| (left.iter()).all(|s| s.in_prose(prose) || s.in_another_form(prose));
+    if all_in(&summary) {
+        found(true, FoundIn::Summary)
+    } else if all_in(&text) {
+        found(true, FoundIn::Doc)
     } else {
-        all_in(&doc.text).then_some(FoundIn::Doc)
+        None
     }
 }
 
@@ -755,7 +877,9 @@ fn matching_sentence(sought: &[Sought], path: &str, text: &str) -> Option<String
     let mut best: Option<(usize, String)> = None;
     for sentence in stitchwort_syntax::docs::sentences(text) {
         let words = lower_words(&sentence);
-        let has = left.iter().filter(|s| s.in_prose(&words)).count();
+        let has = (left.iter())
+            .filter(|s| s.in_prose(&words) || s.in_another_form(&words))
+            .count();
         if has > best.as_ref().map_or(0, |(most, _)| *most) {
             best = Some((has, sentence));
         }
@@ -1239,17 +1363,20 @@ impl Session {
                 // it first: `insertOrChange`, then the theorems about it.
                 let name = path.rsplit('.').next().unwrap_or(&path);
                 let length = match place {
-                    FoundIn::Name if words.is_some() => name.len(),
+                    HowFound {
+                        place: FoundIn::Name,
+                        ..
+                    } if words.is_some() => name.len(),
                     _ => 0,
                 };
                 Some((place, length))
             };
             let mut ranks: Vec<_> = hits.iter().map(|hit| ranked(&sought, hit)).collect();
-            // `to` and `a` say little: where nothing has every word, they are
-            // left out.
+            // `to` and `a` say little: where nothing has every word as written,
+            // they are left out.
             let little = |s: &Sought| LITTLE_WORDS.contains(&s.text.as_str());
             if words.is_some()
-                && ranks.iter().all(Option::is_none)
+                && !(ranks.iter().flatten()).any(|(found, _)| !found.another_form)
                 && sought.iter().any(little)
                 && !sought.iter().all(little)
             {
@@ -1266,7 +1393,7 @@ impl Session {
                     }
                 ));
             }
-            let mut fitting: Vec<((FoundIn, usize), Hit)> = (ranks.into_iter().zip(hits))
+            let mut fitting: Vec<((HowFound, usize), Hit)> = (ranks.into_iter().zip(hits))
                 .filter_map(|(rank, hit)| Some((rank?, hit)))
                 .collect();
             fitting.sort_by_key(|(rank, _)| *rank);
@@ -1349,7 +1476,8 @@ impl Session {
                 let g = &self.elab.ev();
                 let path = hit.item.path(g);
                 if let Some(doc) = docs.item_doc(&self.sources, g, hit.item, stack)
-                    && found_in(&sought, &path, || Some(doc)) == Some(FoundIn::Doc)
+                    && found_in(&sought, &path, || Some(doc))
+                        .is_some_and(|found| found.place == FoundIn::Doc)
                 {
                     result.doc_sentence = matching_sentence(&sought, &path, &doc.text);
                 }
@@ -1956,6 +2084,54 @@ mod tests {
         assert_eq!(parse("xs").unwrap().pattern.as_deref(), Some("xs"));
         assert!(parse("List _, Nat → Nat").is_err());
         assert!(parse("").is_err());
+    }
+
+    #[test]
+    fn a_word_is_found_in_its_other_forms_and_not_in_others() {
+        let same = |a: &str, b: &str| {
+            let is = |a: &str, b: &str| Sought::new(a, true).in_another_form(&[b.to_string()]);
+            assert_eq!(is(a, b), is(b, a), "{a}, {b}");
+            is(a, b)
+        };
+        for (a, b) in [
+            ("carry", "carries"),
+            ("carried", "carries"),
+            ("carrying", "carries"),
+            ("sorted", "sorting"),
+            ("sorts", "sorting"),
+            ("merge", "merging"),
+            ("merged", "merges"),
+            ("map", "mapping"),
+            ("mapped", "maps"),
+            ("matches", "matching"),
+            ("cases", "case"),
+            ("passes", "passing"),
+            ("adding", "add"),
+            ("using", "used"),
+            ("opened", "opens"),
+            ("reads", "reading"),
+        ] {
+            assert!(same(a, b), "{a}, {b}");
+        }
+        for (a, b) in [
+            ("note", "not"),
+            ("noted", "not"),
+            ("string", "strong"),
+            ("need", "ne"),
+            ("less", "les"),
+            ("status", "statu"),
+            ("on", "one"),
+            ("list", "listen"),
+            ("car", "carries"),
+        ] {
+            assert!(!same(a, b), "{a}, {b}");
+        }
+        assert_eq!(
+            name_words("Std.Nat.addCarriesOver"),
+            ["std", "nat", "add", "carries", "over"]
+        );
+        // Quoted text is looked for as written.
+        assert!(!Sought::new("carry", false).in_another_form(&["carries".to_string()]));
     }
 
     #[test]

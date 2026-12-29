@@ -161,7 +161,8 @@ fn a_derivation_that_runs_out_does_not_fail_its_type() {
         errors[0]
             .notes
             .iter()
-            .any(|n| n.contains("while deriving `==`")),
+            .any(|n| n.contains("while deriving `==`")
+                && n.ends_with("`Big` itself is checked, and is without `==`")),
         "{errors:?}"
     );
     assert_eq!(errors[0].labels.len(), 1, "{errors:?}");

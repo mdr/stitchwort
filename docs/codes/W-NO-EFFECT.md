@@ -4,6 +4,8 @@ Every line of a block but the last, and the first part of a sequence `a; b`, is 
 
 A call whose function is worked out by an expression, such as `(if quiet then Box.hello else Box.note) box`, runs as a call of a named function does when what it returns is a computation. Where that computation can't run, because it performs an ability the enclosing function doesn't have (the line above in a function without `IO`), the line only makes the computation and drops it, and the note says "its value is a computation that is never run". Add the ability to the function's type, or remove the line.
 
+Such a call isn't run either where a value of any type will do: as an item of a list or a tuple, in `Some (…)`, or given to a function such as `def ignore (value: a): () := ()`. There the computation itself is the value. So the line `ignore [(if quiet then Box.hello else Box.note) box]` does nothing: a second label says which computation is never run. Write it on a line of its own.
+
 ```sw broken
 import Std (Nat, Parse)
 import Std.Parse (char, natDigits)

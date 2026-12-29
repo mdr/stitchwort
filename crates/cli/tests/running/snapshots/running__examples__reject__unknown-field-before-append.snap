@@ -1,0 +1,40 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-FIELD] Error: `Point` has no field or function `y`
+   ╭─[ reject/unknown-field-before-append.sw:7:57 ]
+   │
+ 7 │ def both (n: Nat): List (Point → {Fail} Nat) := [p => p.y] ++ [q => q.x + n]
+   │                                                         ┬  
+   │                                                         ╰── looked in `Point`
+   │ 
+   │ Note: its fields are `x`
+───╯
+[E-UNKNOWN-FIELD] Error: `Point` has no field or function `y`
+   ╭─[ reject/unknown-field-before-append.sw:9:92 ]
+   │
+ 9 │ def second (fs: List (Point → {Fail} Nat)): List (Point → {Fail} Nat) := [p => p.x, q => q.y] ++ fs
+   │                                                                                            ┬  
+   │                                                                                            ╰── looked in `Point`
+   │ 
+   │ Note: its fields are `x`
+───╯
+[E-UNKNOWN-FIELD] Error: `Point` has no field or function `y`
+    ╭─[ reject/unknown-field-before-append.sw:11:82 ]
+    │
+ 11 │ def summed (fs: List (Point → {Fail} Nat)): List (Point → {Fail} Nat) := [p => p.y + 1] ++ fs
+    │                                                                                  ┬  
+    │                                                                                  ╰── looked in `Point`
+    │ 
+    │ Note: its fields are `x`
+────╯
+[E-UNKNOWN-FIELD] Error: `Point` has no field or function `y`
+    ╭─[ reject/unknown-field-before-append.sw:13:97 ]
+    │
+ 13 │ def chained (fs: List (Point → {Fail} Nat)): List (Point → {Fail} Nat) := [p => p.x] ++ [q => q.y] ++ fs
+    │                                                                                                 ┬  
+    │                                                                                                 ╰── looked in `Point`
+    │ 
+    │ Note: its fields are `x`
+────╯

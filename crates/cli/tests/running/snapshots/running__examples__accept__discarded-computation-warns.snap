@@ -1,0 +1,37 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-NO-EFFECT] Warning: this line does nothing: it performs no effects, and its value is dropped
+    ╭─[ accept/discarded-computation-warns.sw:16:3 ]
+    │
+ 16 │   ignore [(if quiet then note else hello) ()]
+    │   ─────────────────────┬───┬─────────────────  
+    │                        ╰─────────────────────── performs nothing
+    │                            │                   
+    │                            ╰─────────────────── this computation is never run
+    │ 
+    │ Note: a place that takes a value of any type, such as an item of a list, takes the computation itself, and nothing runs it here. To run it, write it on a line of its own
+────╯
+[W-NO-EFFECT] Warning: this line does nothing: it performs no effects, and its value is dropped
+    ╭─[ accept/discarded-computation-warns.sw:17:3 ]
+    │
+ 17 │   ignore (Some ((if quiet then note else hello) ()))
+    │   ────────────────────────┬──────┬────────────────  
+    │                           ╰───────────────────────── performs nothing
+    │                                  │                  
+    │                                  ╰────────────────── this computation is never run
+    │ 
+    │ Note: a place that takes a value of any type, such as an item of a list, takes the computation itself, and nothing runs it here. To run it, write it on a line of its own
+────╯
+[W-NO-EFFECT] Warning: this line does nothing: it performs no effects, and its value is dropped
+    ╭─[ accept/discarded-computation-warns.sw:18:3 ]
+    │
+ 18 │   ignore (1, (if quiet then note else hello) ())
+    │   ───────────────────────┬────┬─────────────────  
+    │                          ╰──────────────────────── performs nothing
+    │                               │                   
+    │                               ╰─────────────────── this computation is never run
+    │ 
+    │ Note: a place that takes a value of any type, such as an item of a list, takes the computation itself, and nothing runs it here. To run it, write it on a line of its own
+────╯
