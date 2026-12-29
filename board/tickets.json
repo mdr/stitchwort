@@ -91534,7 +91534,7 @@
     {
       "id": 8750,
       "title": "Errors that still double with each level: in a lambda under lambdas (xs.flatMap (q => …), propagate_failed in check/compare.rs); a numeral, a list or Some 1 as the wrong argument under computed calls; a lambda with an error passed to a call with something expected, under ifs",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91544,7 +91544,7 @@
       "epic": "elaborator-kernel",
       "body": "From Overmind's SW-8725, 27 Dec.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
