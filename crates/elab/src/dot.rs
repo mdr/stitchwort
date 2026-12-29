@@ -3549,13 +3549,16 @@ pub(crate) fn finishes(cx: &Ctx, call: &Expr, after: &[Arg]) -> Result<bool> {
     Ok(crate::named::goes_past_the_end(cx, &sig, &args))
 }
 
-/// Whether the method call `recv.field args`, with a value piped into it,
-/// names a parameter with a default, so that it can't be `recv.field`, its
-/// defaults filled, given the rest.
+/// Whether the method call `recv.field piped args` says something of a
+/// parameter with a default, so that it can't be `recv.field`, its defaults
+/// filled, given the rest: it names one, or leaves one out and goes past the
+/// header's parameters, which is refused
+/// (docs/proposals/signature-defaults.md §6.3).
 pub(crate) fn says_of_a_default(
     cx: &Ctx,
     recv: &Expr,
     field: &AstName,
+    piped: &crate::check::Piped,
     args: &[Arg],
 ) -> Result<bool> {
     if helper(cx, recv, field).is_some() {
@@ -3569,13 +3572,20 @@ pub(crate) fn says_of_a_default(
     };
     let sig = crate::named::signature(cx, cx.g().def(f).ty_value())?.with_defaults(defaults);
     // A name that the function's result has too is that one's.
-    Ok(args.iter().any(|arg| match arg {
+    let names_default = args.iter().any(|arg| match arg {
         Arg::NamedExplicit(name, _) => {
             let mut called = sig.params.iter().filter(|p| *p.name == *name.text);
             called.next().is_some_and(|p| p.default) && called.next().is_none()
         }
         _ => false,
-    }))
+    });
+    if names_default {
+        return Ok(true);
+    }
+    let all: Vec<Arg> = std::iter::once(Arg::Piped(piped))
+        .chain(args.iter().copied())
+        .collect();
+    Ok(crate::named::goes_past_the_end(cx, &sig, &all))
 }
 
 /// The function `recv.field` calls, as [`target`] finds it, and the
