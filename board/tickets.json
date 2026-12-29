@@ -97971,7 +97971,7 @@
     {
       "id": 9103,
       "title": "Formatter leftovers: a block in brackets at the head of a call, (let x := 1 …) y, and a doubly bracketed lambda stay at 8; a one-arm match in list, tuple or record brackets inside an arm still breaks",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97979,10 +97979,12 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Left by SW-9088 and SW-9089, 29 Dec 2026. Both formatters.",
+      "body": "Left by SW-9088 and SW-9089, 29 Dec 2026. Both formatters.\n\nOn batch-120, diff read; no acceptance theorem changed.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "68ffe3ca43"
+      ]
     },
     {
       "id": 9104,
