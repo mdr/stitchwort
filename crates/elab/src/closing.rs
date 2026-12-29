@@ -30,6 +30,7 @@ use stitchwort_syntax::{Diagnostic, Span};
 use crate::Elaborator;
 use crate::GoalSnapshot;
 use crate::check::{Ctx, infer, quote_folded};
+use crate::met::Met;
 use crate::search::{
     Candidate, Found, HeadKey, Hit, Item, Mode, Opts, Pattern, Place, Relation, Restore, Step, Ty,
     constants, data_types, explain_candidate, explain_needle, head_key, size, type_of_target,
@@ -1202,22 +1203,25 @@ pub struct RecursivePlan {
 }
 
 /// The goal's variables (`vars`, by position) inside `v` under at least one
-/// constructor: structurally smaller than `v`. The fields still to look at
-/// are on the heap, as a value can be as deep as a list is long.
+/// constructor: structurally smaller than `v`. Fields that `v` shares are
+/// looked at once, and those still to look at are on the heap, as a value can
+/// be as deep as a list is long.
 fn smaller_vars(g: &Ev, v: &Value, vars: &[(Name, usize)]) -> Res<Vec<usize>> {
     let mut found = Vec::new();
+    let mut met = Met::new();
     // Each with whether it is under a constructor.
     let mut pending = vec![(v.clone(), false)];
     while let Some((v, under)) = pending.pop() {
-        match force(g, v)? {
-            Value::Ctor(_, _, fields) => {
+        let v = force(g, v)?;
+        match &v {
+            Value::Ctor(_, _, fields) if met.first(fields, &v) => {
                 pending.extend(fields.iter().rev().map(|f| (f.clone(), true)));
             }
-            Value::NatAdd(_, x) => pending.push(((*x).clone(), true)),
+            Value::NatAdd(_, x) => pending.push(((**x).clone(), true)),
             Value::Neutral(stitchwort_core::value::Head::Meta(m), spine)
                 if under && spine.is_empty() =>
             {
-                found.extend(vars.iter().position(|(_, gm)| *gm == m));
+                found.extend(vars.iter().position(|(_, gm)| gm == m));
             }
             _ => {}
         }
@@ -1357,6 +1361,17 @@ mod tests {
         let deep = Value::Ctor(DataId(0), 1, vec![both, deep].into());
         let vars = [("n".into(), 5), ("m".into(), 3)];
         assert_eq!(smaller_vars(&e.ev(), &deep, &vars), Ok(vec![1, 0]));
+    }
+
+    /// Fields a value shares are looked at once, not once for each place in
+    /// the tree they stand for (SW-2418).
+    #[test]
+    fn variables_inside_a_shared_value_are_found() {
+        let e = crate::Elaborator::test_elaborator();
+        let shared = crate::met::doubled(60, Value::Neutral(Head::Meta(5), Spine::new()));
+        let found = smaller_vars(&e.ev(), &shared, &[("n".into(), 5)]);
+        // The two fields of the innermost constructor.
+        assert_eq!(found, Ok(vec![0, 0]));
     }
 
     /// A conclusion `f (f (… x)) = y`, `depth` deep, as a lemma's checked

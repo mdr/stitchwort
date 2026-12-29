@@ -230,6 +230,7 @@ use crate::cases_failed::{self, Asked, Found};
 use crate::cases_says::{ByVariable, Failures, Proof, settled};
 use crate::check::{Ctx, Result, builtin_ctor, builtin_data, builtin_def};
 use crate::matching::ToSplit;
+use crate::met::Met;
 use crate::seals::{Bound, Law, Said};
 use crate::trace::case_phase;
 
@@ -3718,15 +3719,20 @@ fn case_value(cx: &Ctx, value: &Value, depth: usize) -> Result<Value> {
 }
 
 /// The variables a constructor form holds, its own fields' fields too, in the
-/// order written. The fields still to look at are on the heap, as a value can
-/// be as deep as a list is long.
+/// order first written: one may come again, but not from fields the form
+/// shares. The fields still to look at are on the heap, as a value can be as
+/// deep as a list is long.
 fn ctor_vars(g: &Ev, value: &Value) -> Result<Vec<usize>> {
     let mut found = Vec::new();
+    let mut met = Met::new();
     let mut pending = vec![value.clone()];
     while let Some(value) = pending.pop() {
-        match force(g, value)? {
-            Value::Neutral(Head::Var(level, _, _), spine) if spine.is_empty() => found.push(level),
-            Value::Ctor(_, _, args) => pending.extend(args.iter().rev().cloned()),
+        let value = force(g, value)?;
+        match &value {
+            Value::Neutral(Head::Var(level, _, _), spine) if spine.is_empty() => found.push(*level),
+            Value::Ctor(_, _, args) if met.first(args, &value) => {
+                pending.extend(args.iter().rev().cloned());
+            }
             _ => {}
         }
     }
@@ -9041,5 +9047,16 @@ mod tests {
         assert_eq!(found.len(), 1_000_001);
         assert_eq!(found[..10], [0, 1, 2, 3, 4, 5, 6, 7, 0, 1]);
         assert_eq!(found.last(), Some(&9));
+    }
+
+    /// Fields a value shares are looked at once, not once for each place in
+    /// the tree they stand for (SW-2418).
+    #[test]
+    fn the_variables_of_a_shared_value_are_found() {
+        let e = crate::Elaborator::test_elaborator();
+        let shared = crate::met::doubled(60, Value::var_unmarked(3));
+        let both = Value::Ctor(DataId(0), 1, vec![shared, Value::var_unmarked(4)].into());
+        // The two fields of the innermost constructor, then the last.
+        assert_eq!(super::ctor_vars(&e.ev(), &both).unwrap(), [3, 3, 4]);
     }
 }

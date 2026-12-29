@@ -1730,7 +1730,14 @@ fn changing_update(
         Err(_) => None,
     };
     let same = match &learnt {
-        Some((ty, _)) => cx.unify(ty, expected).unwrap_or(false),
+        Some((ty, _)) => match cx.unify(ty, expected) {
+            Ok(same) => same,
+            // Out of steps, stack or time, nothing after this can finish.
+            Err(e) if cx.g().machine.budget.exhausted().is_some() => return Err(e),
+            // A type too large to write into an unknown ends only this
+            // comparison: parameter by parameter the update may still check.
+            Err(_) => false,
+        },
         None => true,
     };
     snapshot.restore(cx);
