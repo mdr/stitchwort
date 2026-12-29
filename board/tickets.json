@@ -1,5 +1,5 @@
 {
-  "next": 9124,
+  "next": 9126,
   "tickets": [
     {
       "id": 47,
@@ -96985,7 +96985,7 @@
     {
       "id": 9047,
       "title": "In an abstract type's home, adding one definition checks every theorem there again and gives them no proof records",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96997,7 +96997,9 @@
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": [
-        "efb40371a6"
+        "efb40371a6",
+        "a6c21d06ee",
+        "e17a3c1767"
       ]
     },
     {
@@ -98129,7 +98131,7 @@
     {
       "id": 9111,
       "title": "hash_stability::projects doesn't always check the projects: a second run replays them from the full check cache, though hash_snapshot.rs says it checks",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98140,7 +98142,9 @@
       "body": "Found by SW-9107's lane, 29 Dec 2026. Suggested, not tried: use_library_check_cache there.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "63501026f2"
+      ]
     },
     {
       "id": 9112,
@@ -98177,7 +98181,7 @@
     {
       "id": 9114,
       "title": "The check cache can report a proof as checked that no longer checks: the key covers a statement's unfolding list, and the kernel uses its closure",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98185,10 +98189,13 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by the Fable review of SW-9047 (docs/reviews/SW-9047-home-records.md, finding 1), confirmed on main 29 Dec 2026 without any abstract type. Q: opaque def secret: Nat := 5; opaque def width: Nat unfolding secret := 0. P: theorem secretIsFive: secret = 5 unfolding width := byComputing. Change width's list to another definition: check accepts from the cache, check --no-cache refuses (E-REFL). The statement stays true, since opacity only removes conversions: no false theorem comes of it. Mend: each list member's own transparency set goes into the statement hash, into sealed_answer, and into unhashed for an opaque definition. SW-9047 waits for it.",
+      "body": "Found by the Fable review of SW-9047 (docs/reviews/SW-9047-home-records.md, finding 1), confirmed on main 29 Dec 2026 without any abstract type. Q: opaque def secret: Nat := 5; opaque def width: Nat unfolding secret := 0. P: theorem secretIsFive: secret = 5 unfolding width := byComputing. Change width's list to another definition: check accepts from the cache, check --no-cache refuses (E-REFL). The statement stays true, since opacity only removes conversions: no false theorem comes of it. Mend: each list member's own transparency set goes into the statement hash, into sealed_answer, and into unhashed for an opaque definition. SW-9047 waits for it.\n\nKeys read by the orchestrator, 29 Dec: brought_by gives the closure check::transparency gives; what sealed_together leaves out is covered by Ask::Sealed inside the home, and nothing outside it can list a sealed definition. The old cache accepts the ticket's program, the new one refuses it. Model result (SW-9111, 9114, 9047): Opus on Overmind, worked.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "3736a556d4",
+        "e17a3c1767"
+      ]
     },
     {
       "id": 9115,
@@ -98201,7 +98208,7 @@
         "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "Finding 2 of docs/reviews/SW-9047-home-records.md, 29 Dec 2026: by reading. Misses only, no wrong answer.",
+      "body": "Finding 2 of docs/reviews/SW-9047-home-records.md, 29 Dec 2026: by reading. Misses only, no wrong answer.\n\nNot small: a helper lifted from a statement can be reached by later theorems (SW-9047's lane, 29 Dec).",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
@@ -98336,6 +98343,38 @@
       ],
       "epic": "diagnostics",
       "body": "Found by SW-9118's lane, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9124,
+      "title": "An abstract type's own declaration never replays after an edit in its namespace: its list of homes has itself in it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "From reading, SW-9047's lane, 29 Dec 2026. A miss only.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9125,
+      "title": "Our tests leave stitchwort-run-N and stitchwort-keys-N folders behind: about 3,300 of them on Overmind",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "Overmind, 29 Dec 2026. Like SW-9090.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
