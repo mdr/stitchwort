@@ -121,7 +121,7 @@ theorem Bytes.littleEndianValueDigitsMod ∀ (width n: Nat):
           (Nat.divModEq rest power)
           (Nat.powSucc 256 fewer)
       let small: rest % power * 256 + n % 256 < Nat.pow 256 (Succ fewer) :=
-        arithmetic [under, Nat.modLt n 256, Nat.powSucc 256 fewer]
+        arithmetic [Nat.modLt n 256, Nat.powSucc 256 fewer]
       calc Bytes.littleEndianValue (Bytes.littleEndianDigits fewer rest) * 256 + n % 256
         _ = rest % power * 256 + n % 256 := rewrite Bytes.littleEndianValueDigitsMod fewer rest
         _ = n % Nat.pow 256 (Succ fewer) :=

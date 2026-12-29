@@ -1,4 +1,4 @@
-import Postgres.SignInWith (Password, PasswordSentInTheClear)
+import Postgres.SignInWith (Password)
 import Postgres.Frontend (SaslInitial)
 import Postgres.Scram.Refusal (
   Garbled,

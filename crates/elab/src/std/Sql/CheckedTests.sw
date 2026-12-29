@@ -1,4 +1,4 @@
-import Sql.Clash (Taken, CantHold, CheckFails, NoSuchRow)
+import Sql.Clash (CheckFails, NoSuchRow)
 import Sql.Value (Whole)
 
 @[sql]

@@ -1357,9 +1357,10 @@ def Net.Tests.sendAfter (quiet: Nat) (faults: Net.Faults): (Option Net.Error, Na
         | Err error => (Some error, 0)
         | Ok socket =>
           let _ := Net.receive (socket, Duration.ofMillis quiet)
-          let answer := match Net.send (socket, ["twenty bytes of it!!".utf8], Duration.ofSeconds 30) with
-            | Ok _ => None
-            | Err error => Some error
+          let answer :=
+            Net.send (socket, ["twenty bytes of it!!".utf8], Duration.ofSeconds 30)
+              |> match some
+                | Err error => error
           (answer, (Clock.elapsed ()).toMillis)))).fst
 
 test "Net.scriptedTimed: once asked to stop, a send waits no longer than stopWithin after the asking" :=

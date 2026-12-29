@@ -438,7 +438,7 @@ test "Sql.overPostgres: such an error on every try is told as it is after the la
     == ("failed: the database failed inside a transaction, and nothing of it was saved: error 23P01", [])
 
 --| Reads, then fails: the transaction's body fails with `Fail`.
-def Sql.Tests.failing (): {Sql (), Fail, Throw Text} Nat :=
+def Sql.Tests.failing (): {Sql (), Fail} Nat :=
   let taken := Sql.Tests.count "select who from seats"
   Fail.fail "${taken} taken, and something else went wrong"
 
