@@ -1070,7 +1070,9 @@ tasks:
       file names (e.g. float-times), not snapshot names (e.g.
       extract-float-times). This checkout's compiler makes them, if it is up
       to date (`stitchwort dev hashes`, by dev/hash-run): seconds, and no test
-      binary. COMPILER=PATH names another, with STD_DIR for its library. Only
+      binary. COMPILER=PATH names another, with STD_DIR for its library.
+      CACHE_DIR=DIR keeps what the compiler checks of the library in that
+      folder; without it, that is in the user's cache folder. Only
       if it is out of date are `hash_stability`'s `examples` and `projects`
       tests run, on those names alone, and built if need be. SOURCE=1 runs
       them with the whole library checked from source first (minutes, the same
@@ -1098,7 +1100,7 @@ tasks:
           if [ -z '{{.TEST_BINARY}}' ]; then
             # By the compiler if it is up to date (exit 3: it isn't).
             code=0
-            {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- python3 dev/hash-run --update --prelude --compiler '{{.COMPILER}}' --std-dir '{{.STD_DIR}}' --base '{{.BASE}}' --base-std '{{.BASE_STD}}' || code=$?
+            {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- python3 dev/hash-run --update --prelude --compiler '{{.COMPILER}}' --std-dir '{{.STD_DIR}}' --cache-dir '{{.CACHE_DIR}}' --base '{{.BASE}}' --base-std '{{.BASE_STD}}' || code=$?
             if [ "$code" != 3 ]; then git diff --stat -- "$prelude"; exit $code; fi
           fi
           {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- cargo nextest run --release -p stitchwort-driver --test library -E 'test(/hash_stability::prelude/)'
@@ -1111,7 +1113,7 @@ tasks:
               if [ -z '{{.TEST_BINARY}}' ]; then
                 # By the compiler if it is up to date (exit 3: it isn't).
                 code=0
-                {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- python3 dev/hash-run --update '{{.NAME}}' --compiler '{{.COMPILER}}' --std-dir '{{.STD_DIR}}' --base '{{.BASE}}' --base-std '{{.BASE_STD}}' || code=$?
+                {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- python3 dev/hash-run --update '{{.NAME}}' --compiler '{{.COMPILER}}' --std-dir '{{.STD_DIR}}' --cache-dir '{{.CACHE_DIR}}' --base '{{.BASE}}' --base-std '{{.BASE_STD}}' || code=$?
                 if [ "$code" != 3 ]; then git status --short -- '*.snap'; exit $code; fi
               fi
               export STITCHWORT_TIER=broad
@@ -1135,7 +1137,8 @@ tasks:
       of the examples and project folders whose names contain NAME (part of a
       file name, or a comma-separated list: task test:hashes
       NAME=reads-named-parser) with their snapshots, and names what moved. It
-      asks this checkout's compiler, or COMPILER=PATH (with STD_DIR), as
+      asks this checkout's compiler, or COMPILER=PATH (with STD_DIR and
+      CACHE_DIR), as
       `snap:hashes` does, and runs the tests only if that is out of date.
 
       BASE=PATH names a compiler from before your change, such as
@@ -1176,7 +1179,7 @@ tasks:
             if [ -z '{{.TEST_BINARY}}' ]; then
               # By the compiler if it is up to date (exit 3: it isn't).
               code=0
-              {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- python3 dev/hash-run '{{.NAME}}' --compiler '{{.COMPILER}}' --std-dir '{{.STD_DIR}}' --base '{{.BASE}}' --base-std '{{.BASE_STD}}' || code=$?
+              {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- python3 dev/hash-run '{{.NAME}}' --compiler '{{.COMPILER}}' --std-dir '{{.STD_DIR}}' --cache-dir '{{.CACHE_DIR}}' --base '{{.BASE}}' --base-std '{{.BASE_STD}}' || code=$?
               if [ "$code" != 3 ]; then exit $code; fi
             fi
             export STITCHWORT_TIER=broad

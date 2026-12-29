@@ -2,7 +2,7 @@
 """Check or record the hash snapshots of named examples with a compiler that
 is already built, with no test binary (`task test:hashes`, `snap:hashes`).
 
-  dev/hash-run [--update] [--compiler PATH] [--std-dir DIR]
+  dev/hash-run [--update] [--compiler PATH] [--std-dir DIR] [--cache-dir DIR]
                [--base PATH [--base-std DIR]] (NAMES | --prelude)
 
 NAMES is what the tests' EXAMPLES takes: parts of the names of files in
@@ -13,6 +13,10 @@ snapshot, whose check from source takes minutes. The lines come from
 
 The compiler is this checkout's target/release/stitchwort, unless --compiler
 names one; the library is this checkout's unless --std-dir names another.
+
+What is checked of the library is kept in the user's cache folder, for every
+checkout, unless --cache-dir names a folder for it: a compiler or a library
+that is only being tried out then leaves nothing in the user's.
 
 --base names a compiler from before your change (scratchpad/ver-batchN/stitchwort),
 whose library is --base-std, or the folder `std` beside it. It is asked for the
@@ -65,18 +69,20 @@ def matching(names):
     return [str(p.relative_to(ROOT)) for p in chosen], unknown
 
 
-def ask(compiler, std_dir, how, targets):
+def ask(compiler, std_dir, how, targets, cache_dir):
     """What `dev hashes` says of each target, by target, and its exit code.
-    What it checks of the library is kept with the user's other folders', by
-    compiler and library, so a base compiler's is there for every checkout."""
+    Without `cache_dir`, what it checks of the library is kept with the user's
+    other folders', by compiler and library, so a base compiler's is there for
+    every checkout."""
     kept = {k: v for k, v in os.environ.items()
             if not k.startswith("STITCHWORT_") or k == "STITCHWORT_LIBRARY_CACHE"}
     env = kept | {
         "STITCHWORT_JOBS": os.environ.get("STITCHWORT_JOBS", "2"),
         "STITCHWORT_STD_DIR": str(std_dir),
     }
+    cache = ["--cache-dir", str(cache_dir)] if cache_dir else []
     ran = subprocess.run(
-        [str(compiler), "dev", "hashes", how, *targets],
+        [str(compiler), "dev", "hashes", how, *cache, *targets],
         cwd=ROOT, env=env, text=True, encoding="utf-8",
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
     )
@@ -112,7 +118,7 @@ def main():
     parser = argparse.ArgumentParser(usage=__doc__)
     parser.add_argument("--update", action="store_true")
     path_or_none = lambda text: Path(text) if text else None  # noqa: E731
-    for option in ("--compiler", "--std-dir", "--base", "--base-std"):
+    for option in ("--compiler", "--std-dir", "--cache-dir", "--base", "--base-std"):
         parser.add_argument(option, type=path_or_none)
     parser.add_argument("--prelude", action="store_true")
     parser.add_argument("names", nargs="?", default="")
@@ -141,12 +147,15 @@ def main():
             refuse(f"{path} is older than its sources ({built.named(newer)})", stale)
 
     os.nice(19)
+    cache = args.cache_dir and args.cache_dir.resolve()
     before = {}
     if args.base:
-        # First, since recording would change what it is compared with.
-        before, _ = ask(args.base.resolve(), base_std.resolve(), "--compare", targets)
+        # First, since recording would change what it is compared with. In a
+        # folder of its own: in one, each would take the other's entries away.
+        before, _ = ask(args.base.resolve(), base_std.resolve(), "--compare", targets,
+                        cache and cache / "base")
     now, code = ask(path, (args.std_dir or ROOT / "crates/elab/src/std").resolve(),
-                    "--write" if args.update else "--compare", targets)
+                    "--write" if args.update else "--compare", targets, cache)
     for target in targets:
         print(now[target])
         if before and not args.update and (why := verdict(target, now[target], before[target])):
