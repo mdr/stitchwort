@@ -884,3 +884,104 @@ theorem climbSpec ∀ (n: Nat): Effect.Always (x => x < 3) (climb 0 n) := ?
         "{why}"
     );
 }
+
+/// SW-9043: a statement about every result of a computation that takes a
+/// function, a property or a computation is tried with a few made for it.
+/// Each case is described in the source.
+#[test]
+fn a_function_a_property_or_a_computation_is_made_for_a_bad_result() {
+    let text = r#"import Std (Bool, Effect, Fail, List, Nat)
+import Std.Effect (Comp)
+
+def pick (keep: Nat → Bool) (xs: List Nat): {Fail} Nat := match xs with
+  | [] => Fail.fail "none"
+  | [x, ..rest] => if keep x then x else pick keep rest
+
+-- A function to data. False, then true.
+theorem pickDropped ∀ (keep: Nat → Bool) (xs: List Nat): Effect.Always (x => keep x = False) (pick keep xs) := ?
+
+theorem pickKept ∀ (keep: Nat → Bool) (xs: List Nat): Effect.Always (x => keep x = True) (pick keep xs) := ?
+
+def twice (step: Nat → {Fail} Nat) (n: Nat): {Fail} Nat := step (step n)
+
+-- A function that performs something. False, then true.
+theorem twiceStays ∀ (step: Nat → {Fail} Nat) (n: Nat): Effect.Always (x => x = n) (twice step n) := ?
+
+theorem twiceAny ∀ (step: Nat → {Fail} Nat) (n: Nat): Effect.Always (x => x + n = n + x) (twice step n) := ?
+
+-- A property. False, then false of a list with a good number, then true of
+-- one good number.
+theorem pickGood ∀ (good: Nat → Prop) (xs: List Nat): Effect.Always good (pick (_ => True) xs) := ?
+
+theorem pickAnyGood ∀ (good: Nat → Prop) (xs: List Nat) (some: List.Any good xs): Effect.Always good (pick (_ => True) xs) := ?
+
+theorem pickZero ∀ (good: Nat → Prop) (zero: good 0): Effect.Always good (pick (_ => True) [0]) := ?
+
+-- A computation of any operations. False, then true.
+theorem gives ∀ [op: Type] [res: op → Type] (comp: Comp op res Nat): Effect.Always (x => x = 0) comp := ?
+
+theorem givesAny ∀ [op: Type] [res: op → Type] (comp: Comp op res Nat): Effect.Always (x => Unit) comp := ?
+
+-- Nothing decides what a hypothesis says of every number.
+theorem allGood ∀ (good: Nat → Prop) (all: ∀ (x: Nat) => good x) (xs: List Nat): Effect.Always good (pick (_ => True) xs) := ?
+
+-- False, but no function made is one that the hypotheses hold for: nothing
+-- is said of the hypotheses either.
+theorem particular ∀ (keep: Nat → Bool) (zero: keep 0 = True) (one: keep 1 = False) (two: keep 2 = True)
+    (xs: List Nat):
+    Effect.Always (x => x = 0) (pick keep xs) :=
+  ?
+"#;
+    let (notes, log) = search_source("made", text.to_string(), true);
+    let all: Vec<(&str, Option<Vec<&str>>)> = (log.iter())
+        .map(|l| {
+            let found = (l.found.as_ref()).map(|f| f.iter().map(String::as_str).collect());
+            (l.theorem.as_str(), found)
+        })
+        .collect();
+    assert_eq!(
+        all,
+        [
+            (
+                "pickDropped",
+                Some(vec![
+                    "keep = x => if x = 0 then False else True",
+                    "xs = [1]"
+                ])
+            ),
+            ("pickKept", None),
+            (
+                "twiceStays",
+                Some(vec!["step = x => if x = 0 then 0 else 1", "n = 2"])
+            ),
+            ("twiceAny", None),
+            ("pickGood", Some(vec!["good = x => x = 0", "xs = [1]"])),
+            (
+                "pickAnyGood",
+                Some(vec!["good = x => x = 0", "xs = [1, 0]"])
+            ),
+            ("pickZero", None),
+            ("gives", Some(vec!["res = _ => Nat", "comp = Done 1"])),
+            ("givesAny", None),
+            ("allGood", None),
+            ("particular", None),
+        ],
+        "{log:#?}"
+    );
+    assert_eq!(notes.len(), 5, "{notes:#?}");
+    let of = |name: &str| log.iter().find(|l| l.theorem == name).expect("searched");
+    for name in ["pickKept", "twiceAny", "pickZero", "givesAny"] {
+        let log = of(name);
+        assert!(log.out_of_scope.is_none() && log.results > 0, "{log:?}");
+    }
+    let why = |name: &str| of(name).out_of_scope.as_deref().expect("out of scope");
+    assert!(
+        why("allGood").starts_with("nothing decides"),
+        "{}",
+        why("allGood")
+    );
+    assert_eq!(
+        why("particular"),
+        "no function or property tried made its hypotheses true"
+    );
+}
