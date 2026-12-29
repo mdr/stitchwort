@@ -29,7 +29,8 @@
 //!   Fields of calls follow: `(f x).i` projects the computed value.
 //! - A number is built from `Zero` and `Succ` only: [`Term::Nat`], a
 //!   constructor term ([`native::ctor`] is not used), a compact list's
-//!   character codes and the result of `+`'s rules R3 and R4 ([`nat`]).
+//!   character codes and the result of `+`'s rules R3 and R4 ([`nat`]), up to
+//!   a largest one ([`set_plain_number_limit`]).
 //! - The number natives are not run (`Nat.add` and the others compute by
 //!   their definitions), nor are the float natives, which only run
 //!   programs. `Float.toText`, the one float primitive, computes in neither
@@ -88,6 +89,23 @@ thread_local! {
 /// ordinary reference evaluator counts nothing.
 pub fn set_plain_budget(steps: u64) {
     PLAIN_STEPS.with(|s| s.set(steps));
+}
+
+/// The largest number the plain evaluator writes out, unless
+/// [`set_plain_number_limit`] sets another: a few hundred megabytes of
+/// `Succ`s, and more than any character's code.
+const PLAIN_NUMBER: u64 = 1 << 22;
+
+thread_local! {
+    static PLAIN_NUMBER_LIMIT: std::cell::Cell<u64> = const { std::cell::Cell::new(PLAIN_NUMBER) };
+}
+
+/// Lets the plain evaluator write out a number of up to `limit` `Succ`s, or
+/// the usual number with `None`. A larger one fails with
+/// [`crate::budget::ResourceError::Size`]: `2^1074`, which the library's
+/// model of `Float` has, would fill the memory before a step is counted.
+pub fn set_plain_number_limit(limit: Option<u64>) {
+    PLAIN_NUMBER_LIMIT.with(|l| l.set(limit.unwrap_or(PLAIN_NUMBER)));
 }
 
 thread_local! {
@@ -552,34 +570,34 @@ fn plain_step() -> Result<()> {
 }
 
 /// The number `n` as the evaluator builds it: compact, or in plain mode
-/// `Succ` applied to `Zero` that many times.
-fn nat(g: &Ev, n: &num_bigint::BigUint) -> Value {
+/// `Succ` applied to `Zero` that many times
+/// ([`set_plain_number_limit`] at most).
+fn nat(g: &Ev, n: &num_bigint::BigUint) -> Result<Value> {
     if !plain() {
-        return Value::Nat(Rc::new(n.clone()));
+        return Ok(Value::Nat(Rc::new(n.clone())));
     }
-    let data = g.env.builtins().nat.expect("a number needs `Nat`");
-    let mut value = Value::Ctor(data, 0, Vec::new().into());
-    let mut left = n.clone();
-    while !num_traits::Zero::is_zero(&left) {
-        value = Value::Ctor(data, 1, vec![value].into());
-        left -= 1u32;
-    }
-    value
+    succs(g, n, None)
 }
 
 /// `k + base` as `Succ` applied `k` times, or compact outside plain mode.
-fn nat_from_view(g: &Ev, k: num_bigint::BigUint, base: Option<Value>) -> Value {
+fn nat_from_view(g: &Ev, k: num_bigint::BigUint, base: Option<Value>) -> Result<Value> {
     if !plain() {
-        return native::from_view(k, base);
+        return Ok(native::from_view(k, base));
     }
+    succs(g, &k, base)
+}
+
+/// `Succ` applied `k` times to `base`, or to `Zero`.
+fn succs(g: &Ev, k: &num_bigint::BigUint, base: Option<Value>) -> Result<Value> {
+    let limit = PLAIN_NUMBER_LIMIT.with(|l| l.get());
+    let k = (u64::try_from(k).ok().filter(|&k| k <= limit))
+        .ok_or(crate::budget::ResourceError::Size(limit))?;
     let data = g.env.builtins().nat.expect("a number needs `Nat`");
     let mut value = base.unwrap_or_else(|| Value::Ctor(data, 0, Vec::new().into()));
-    let mut left = k;
-    while !num_traits::Zero::is_zero(&left) {
+    for _ in 0..k {
         value = Value::Ctor(data, 1, vec![value].into());
-        left -= 1u32;
     }
-    value
+    Ok(value)
 }
 
 /// [`native::folds_mul`], never in plain mode.
@@ -717,10 +735,10 @@ pub fn eval(g: &Ev, env: &[Value], term: &Term) -> Result<Value> {
                 native::ctor(g, *d, *c, fields)
             }
         }
-        Term::Nat(n) => nat(g, n),
+        Term::Nat(n) => nat(g, n)?,
         // A compact list is its expansion, built here in full: this evaluator
         // doesn't share the machine's rules for ranges.
-        Term::Chars(chars) => expand(g, chars.as_slice()),
+        Term::Chars(chars) => expand(g, chars.as_slice())?,
         Term::Sort(s) => Value::Sort(*s),
         Term::Pi(x, i, a, b, mark) => Value::Pi(
             x.clone(),
@@ -911,7 +929,7 @@ fn apply_spine(g: &Ev, mut value: Value, spine: &[Elim]) -> Result<Value> {
 /// `Cons (MkChar c byComputing) … Nil`, for the characters `chars`: what a compact
 /// list means (docs/proposals/compact-text.md, "Expansion"), written out
 /// from the prelude's constructors, independently of [`crate::chars`].
-fn expand(g: &Ev, chars: &[char]) -> Value {
+fn expand(g: &Ev, chars: &[char]) -> Result<Value> {
     let list = g
         .env
         .registry()
@@ -924,11 +942,11 @@ fn expand(g: &Ev, chars: &[char]) -> Value {
         .expect("a compact list needs `Char`");
     let mut value = Value::Ctor(list, 0, Vec::new().into());
     for c in chars.iter().rev() {
-        let code = nat(g, &u32::from(*c).into());
+        let code = nat(g, &u32::from(*c).into())?;
         let head = Value::Ctor(char, 0, vec![code, Value::Refl].into());
         value = Value::Ctor(list, 1, vec![head, value].into());
     }
-    value
+    Ok(value)
 }
 
 /// `term` with every compact list replaced by its expansion, as constructor
@@ -1005,7 +1023,7 @@ pub fn expand_term(g: &Ev, term: &Term) -> Term {
 /// unfolding is never read, so nothing the machine computed is trusted.
 pub fn force(g: &Ev, value: Value) -> Result<Value> {
     if let Value::Chars(chars) = &value {
-        return Ok(expand(g, chars.as_slice()));
+        return expand(g, chars.as_slice());
     }
     if let Value::Call(id, spine, _) = &value {
         let call = apply_spine(g, eval(g, &[], &Term::Def(*id))?, spine)?;
@@ -1135,7 +1153,7 @@ fn unfold_uncounted(g: &Ev, id: DefId, spine: Vec<Elim>) -> Result<Value> {
         if let [Elim::App(m, _), Elim::App(n, _)] = &spine[..]
             && let Some((k, rest)) = crate::nat_add::stuck(g, id, m, n, force)?
         {
-            return Ok(nat_from_view(g, k, Some(rest)));
+            return nat_from_view(g, k, Some(rest));
         }
     }
     Ok(Value::Neutral(Head::Def(id), spine.into()))

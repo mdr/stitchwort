@@ -615,7 +615,11 @@ fn argument_hint(
     if fields.is_empty() || !fields.iter().all(|(n, _)| explicit.contains(&&*n.text)) {
         return None;
     }
-    let name = &ctor.name;
+    // A `new` type renamed by an import is written by that name.
+    let name = match cx.e.new_type_alone(&written.text) {
+        Some(_) => &*written.text,
+        None => &*ctor.name,
+    };
     let given: Vec<String> = fields
         .iter()
         .map(|(n, _)| format!("({} := …)", n.text))

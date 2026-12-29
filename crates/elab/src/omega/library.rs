@@ -58,9 +58,10 @@ pub(super) struct Lib {
     /// Whether what is being proved is one side of the goal alone, for a
     /// failure's message.
     pub(super) alone: std::cell::Cell<Alone>,
-    /// Whether a quotient times its divisor comes with its bound, which is
-    /// what makes `x % y` more than a subtraction ([`bounding_quotients`]).
-    pub(super) quotients: std::cell::Cell<Quotients>,
+    /// What is known of a product of two unknowns ([`knowing_products`]).
+    pub(super) products: std::cell::Cell<Products>,
+    /// Which such products the searches that failed had.
+    pub(super) met: std::cell::Cell<Met>,
     pub(super) ordering: DataId,
     pub(super) ordering_dec_eq: DefId,
     pub(super) less: (DataId, usize),
@@ -161,10 +162,12 @@ pub(super) struct Lib {
     pub(super) max: DefId,
     pub(super) min: DefId,
     pub(super) mul_comm: DefId,
+    pub(super) mul_assoc: DefId,
     pub(super) div_fuel_le: DefId,
     pub(super) div_fuel_bound: DefId,
     pub(super) div_fuel_zero: DefId,
     pub(super) int_mul_comm: DefId,
+    pub(super) int_mul_assoc: DefId,
     pub(super) int_div_add_mod: DefId,
     pub(super) int_mod_nonneg: DefId,
     pub(super) int_mod_lt_abs: DefId,
@@ -698,7 +701,8 @@ impl Lib {
             either: std::cell::Cell::new(Either::Unmet),
             goal_splits: std::cell::Cell::new(0),
             alone: std::cell::Cell::new(Alone::No),
-            quotients: std::cell::Cell::new(Quotients::Unmet),
+            products: std::cell::Cell::new(Products::Atoms),
+            met: std::cell::Cell::default(),
             ordering: builtin_data(cx, Builtin::Ordering)?,
             ordering_dec_eq: def("Std.Ordering.decEq")?,
             less: builtin_ctor(cx, Builtin::OrderingLess)?,
@@ -830,10 +834,12 @@ impl Lib {
             max: def("Std.Nat.max")?,
             min: def("Std.Nat.min")?,
             mul_comm: def("Std.Nat.mulComm")?,
+            mul_assoc: def("Std.Nat.mulAssoc")?,
             div_fuel_le: def("Std.Nat.divFuelLe")?,
             div_fuel_bound: def("Std.Nat.divFuelBound")?,
             div_fuel_zero: def("Std.Nat.divFuelZero")?,
             int_mul_comm: def("Std.Int.mulComm")?,
+            int_mul_assoc: def("Std.Int.mulAssoc")?,
             int_div_add_mod: def("Std.Int.divAddMod")?,
             int_mod_nonneg: def("Std.Int.modNonneg")?,
             int_mod_lt_abs: def("Std.Int.modLtAbs")?,

@@ -12,6 +12,7 @@ use stitchwort_core::collections::{HashMap, HashSet};
 
 use num_bigint::BigUint;
 use stitchwort_core::DataId;
+use stitchwort_core::pretty::{Declaration, NameScope};
 use stitchwort_core::registry::{Builtin, Registry};
 use stitchwort_syntax::{Diagnostic, MissingCases, Span};
 
@@ -453,7 +454,7 @@ impl Elaborator {
     fn ctor_qualified_lookup(&self, d: DataId, c: usize) -> Option<String> {
         let short = self.ev().data(d).ctors()[c].name.to_string();
         match self.resolve_any(&short) {
-            crate::scope::Resolved::Missing => None,
+            crate::scope::Resolved::Missing => self.new_type_renamed(d),
             crate::scope::Resolved::Found {
                 global: crate::Global::Ctor(d2, c2),
                 rest,
@@ -474,16 +475,54 @@ impl Elaborator {
         self.scope.while_printing(|| self.ctor_written_lookup(d, c))
     }
 
+    /// The name this file imports the `new` type `d` under, if that isn't its
+    /// own (`import Counts (Voter as Elector)`): its constructor's too.
+    fn new_type_renamed(&self, d: DataId) -> Option<String> {
+        if !self.ev().data(d).new_type() {
+            return None;
+        }
+        self.aliases(&self.data_key(d)).into_iter().find(|alias| {
+            matches!(self.resolve_any(alias), crate::scope::Resolved::Found {
+                global: crate::Global::Data(found), rest, ..
+            } if found == d && rest.is_empty())
+        })
+    }
+
+    /// Constructor `c` of `d` in a message about it: the name this file has for
+    /// a `new` type (its own still finds the constructor), else its short name,
+    /// with its type where that means something else here.
+    pub(crate) fn ctor_told(&self, d: DataId, c: usize) -> String {
+        (self.scope.while_printing(|| self.new_type_renamed(d)))
+            .or_else(|| self.ctor_qualified(d, c))
+            .unwrap_or_else(|| self.ev().data(d).ctors()[c].name.to_string())
+    }
+
+    /// The type `d` or the definition `id` in a message about it: by the name
+    /// this file imports it under, if that is another one (`import Counts
+    /// (double as twice)`), else its declared name.
+    pub(crate) fn declared_told(&self, declaration: Declaration) -> String {
+        let declared = match declaration {
+            Declaration::Data(d) => self.ev().data(d).name().to_string(),
+            Declaration::Def(id) => self.ev().def(id).name().to_string(),
+        };
+        let full = NameScope::full_name(self, declaration);
+        self.scope.while_printing(|| {
+            (self.aliases(&full).into_iter())
+                .find(|alias| NameScope::names(self, alias, declaration))
+                .unwrap_or(declared)
+        })
+    }
+
     fn ctor_written_lookup(&self, d: DataId, c: usize) -> String {
+        if let Some(renamed) = self.new_type_renamed(d) {
+            return renamed;
+        }
         let g = &self.ev();
         let short = g.data(d).ctors()[c].name.to_string();
         let data_short = g.data(d).name().to_string();
         let full = format!(
             "{}.{short}",
-            stitchwort_core::pretty::NameScope::full_name(
-                self,
-                stitchwort_core::pretty::Declaration::Data(d)
-            )
+            NameScope::full_name(self, Declaration::Data(d))
         );
         for candidate in [short.clone(), format!("{data_short}.{short}"), full] {
             if let crate::scope::Resolved::Found {

@@ -25,7 +25,8 @@
 //!
 //! **Without costly facts.** If that check fails too, and a fact in scope at a
 //! `cases` that ran out takes a great many steps to compute, the body is
-//! checked once more in the same way, those `cases` leaving such facts out
+//! checked once more in the same way, those `cases` leaving such facts out, and
+//! so the `byFacts` and `arithmetic` in them (SW-9130)
 //! ([`crate::spared_facts`], SW-7939): reading `h: slow 22 = x` can take all
 //! the steps there are before anything is split. Then, and not where the
 //! `cases` fails, for the reason above, and so that a proof that needs the

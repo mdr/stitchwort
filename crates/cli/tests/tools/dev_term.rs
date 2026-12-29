@@ -499,7 +499,29 @@ fn an_unknown_name_fails() {
     let out = run(&project(), &["Demo.nothing"]);
     assert_eq!(out.status.code(), Some(1));
     assert!(text(&out.stderr).contains("there's no declaration `Demo.nothing`"));
+    assert!(!text(&out.stderr).contains("did you mean"));
     let out = run(&std::env::temp_dir(), &["--std", "List.nothing"]);
     assert_eq!(out.status.code(), Some(1));
     assert!(text(&out.stderr).contains("there's no declaration `List.nothing`"));
+}
+
+/// A file's declaration asked for by its short name is told by its full one:
+/// a file with no `namespace` line is `Main`.
+#[test]
+fn a_short_name_in_a_file_is_told_its_full_one() {
+    let dir = project();
+    let file = dir.join("loose.sw");
+    std::fs::write(
+        &file,
+        "import Std (Nat)\n\ndef twice (n: Nat): Nat := n + n\n",
+    )
+    .unwrap();
+    let file = file.to_str().expect("a UTF-8 path");
+    let out = run(&dir, &[file, "twice"]);
+    assert_eq!(out.status.code(), Some(1));
+    assert_eq!(
+        text(&out.stderr),
+        "error: there's no declaration `twice`\n  note: did you mean `Main.twice`?\n"
+    );
+    assert!(run(&dir, &[file, "Main.twice"]).status.success());
 }

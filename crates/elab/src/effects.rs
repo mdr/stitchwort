@@ -5021,13 +5021,13 @@ fn passed_parts(cx: &Ctx, expr: &Expr, expected: Option<&Value>) -> Result<Optio
         None => None,
     };
     Ok(match expr {
-        Expr::CtorFields { ctor, fields, .. } => match cx.e.named(&ctor.text) {
-            Some((Global::Ctor(d, c), _)) => {
+        Expr::CtorFields { ctor, fields, .. } => match cx.e.ctor_in_value(&ctor.text) {
+            Some((d, c)) => {
                 let params = match &expected {
-                    Some(Value::Data(e, params)) if e == d => Some(&params[..]),
+                    Some(Value::Data(e, params)) if *e == d => Some(&params[..]),
                     _ => None,
                 };
-                Some(by_name(&ctor_slots(cx, *d, *c, params)?, fields)?)
+                Some(by_name(&ctor_slots(cx, d, c, params)?, fields)?)
             }
             _ => None,
         },
@@ -5609,7 +5609,10 @@ fn call_performs(cx: &Ctx, expr: &Expr, extra: usize, live: bool) -> Result<bool
                 // one argument (SW-5448).
                 // Depth: each call goes one pair of written brackets in, so
                 // the parser's nesting limit bounds it.
-                Some(call) => call_performs(cx, call, explicit, live)?,
+                Some(call) => match lambda_stages(cx, call, live)? {
+                    Some(performs) => performs || unjudged(cx),
+                    None => call_performs(cx, call, explicit, live)?,
+                },
                 // The function is worked out by an `if`, a `match` or the
                 // like: only elaborating it says what it does.
                 None => {
@@ -5625,7 +5628,7 @@ fn call_performs(cx: &Ctx, expr: &Expr, extra: usize, live: bool) -> Result<bool
 /// The call in the brackets of `head`, a call's head, if it performs before
 /// it gives the function that is applied: `staged x` in `(staged x) 4`, where
 /// `staged` is `Nat → {Fail} (Nat → Nat)` (SW-9116). A call in a bare row
-/// (`{e} b`) doesn't count, as its callbacks may turn out pure.
+/// counts only in the last check ([`bare_rows_last`]).
 fn runs_in_brackets<'e>(cx: &Ctx, head: &'e Expr) -> Result<Option<&'e Expr>> {
     let mut inner = head;
     while let Expr::Bracketed(e, _) = inner {
@@ -5634,18 +5637,70 @@ fn runs_in_brackets<'e>(cx: &Ctx, head: &'e Expr) -> Result<Option<&'e Expr>> {
     if std::ptr::eq(inner, head) || !matches!(inner, Expr::App(..) | Expr::Field(..)) {
         return Ok(None);
     }
-    let before = cx.e.decl.bare_rows_pure.replace(true);
     // Depth: each call goes one pair of written brackets in, so the parser's
     // nesting limit bounds it.
-    let performs = may_perform(cx, inner);
-    cx.e.decl.bare_rows_pure.set(before);
-    Ok(performs?.then_some(inner))
+    let performs = bare_rows_last(cx, inner.span(), || may_perform(cx, inner))?;
+    Ok(performs.then_some(inner))
+}
+
+/// Whether `call`, in the brackets of a call's head, is of a lambda or a method
+/// section in place that performs before it gives the function applied:
+/// `(b => b.checked) box` in `((b => b.checked) box) 3`, where `Box.checked` is
+/// `Box → {Fail} (Nat → Nat)` (SW-9136). Only in the declaration's last check, so
+/// what is accepted without keeps its term. `None` before, for any other call,
+/// and if its arguments don't reach the body: [`call_performs`] judges it with
+/// the arguments of both brackets, and then the types of the inner ones aren't
+/// looked at. Never both ways in one check: [`crate::performs_memo`] has one
+/// answer for the body, whatever is known of the parameters.
+fn lambda_stages(cx: &Ctx, call: &Expr, live: bool) -> Result<Option<bool>> {
+    let mut args = Vec::new();
+    let mut head = call;
+    while let Expr::App(f, a) = head {
+        args.push(a.as_ref());
+        head = f;
+    }
+    let mut lambda = head;
+    while let Expr::Bracketed(inner, _) = lambda {
+        lambda = inner;
+    }
+    if args.is_empty() || !matches!(lambda, Expr::Lam(..)) {
+        return Ok(None);
+    }
+    let last_check = &cx.e.decl.last_check;
+    if !last_check.arguments_first() {
+        last_check.note_lambda(call.span());
+        return Ok(None);
+    }
+    args.reverse();
+    lambda_performs(cx, head, &args, 0, live)
+}
+
+/// What `judge` says of the call at `at`, whose callbacks may turn out pure: a
+/// call in a bare row (`{e} b`) counts as performing only in the
+/// declaration's last check ([`crate::last_check`]), and what differs is
+/// noted before (SW-9128). So what is accepted without keeps its term.
+fn bare_rows_last(cx: &Ctx, at: Span, judge: impl Fn() -> Result<bool>) -> Result<bool> {
+    let around = cx.e.decl.bare_rows_pure.replace(true);
+    let performs = judge();
+    cx.e.decl.bare_rows_pure.set(around);
+    let performs = performs?;
+    if around || performs {
+        return Ok(performs);
+    }
+    if !judge()? {
+        return Ok(false);
+    }
+    let last_check = &cx.e.decl.last_check;
+    if !last_check.arguments_first() {
+        last_check.note_lambda(at);
+    }
+    Ok(last_check.arguments_first())
 }
 
 /// Whether the method call `recv.field args` performs before it is given the
 /// last of its arguments, giving the function that takes the rest: `box.staged
 /// 3 4`, where `Box.staged` is `Box → Nat → {Fail} (Nat → Nat)`. A bare row
-/// (`{e} b`) doesn't count, as its callbacks may turn out pure.
+/// counts only in the last check ([`bare_rows_last`]).
 fn stage_inside(cx: &Ctx, recv: &Expr, field: &AstName, args: &[Expr]) -> Result<bool> {
     let explicit = (args.iter())
         .filter(|a| !matches!(a, Expr::NamedArg(.., Bracket::Square)))
@@ -5671,16 +5726,14 @@ fn stage_inside(cx: &Ctx, recv: &Expr, field: &AstName, args: &[Expr]) -> Result
         }
         None => 0,
     };
-    let before = cx.e.decl.bare_rows_pure.replace(true);
-    let mut inside = Ok(false);
-    for given in 1..=explicit + left_out {
-        inside = def_after(cx, f, given).map(|after| after == After::Computation);
-        if !matches!(inside, Ok(false)) {
-            break;
+    bare_rows_last(cx, recv.span().to(field.span), || {
+        for given in 1..=explicit + left_out {
+            if def_after(cx, f, given)? == After::Computation {
+                return Ok(true);
+            }
         }
-    }
-    cx.e.decl.bare_rows_pure.set(before);
-    inside
+        Ok(false)
+    })
 }
 
 /// The call inside `head`'s brackets, `f a` in `(f a)`, when the arguments
@@ -5782,7 +5835,7 @@ fn lambda_performs(
 /// Whether `head`, a method section called in place, performs given `args` and
 /// `extra` more: `(.opened) box`, as `box.opened` does. `None` if it isn't a
 /// section, or its first argument isn't one written after it. A call in a bare
-/// row doesn't count, as its callbacks may turn out pure.
+/// row counts only in the last check ([`bare_rows_last`]).
 fn section_performs(
     cx: &Ctx,
     head: &Expr,
@@ -5807,10 +5860,8 @@ fn section_performs(
     let ty = bound_names::read_type(cx, first)?;
     let _names = bound_names::Mark::new();
     bound_names::push(cx, &names[0].text, Known::Unknown, ty)?;
-    let before = cx.e.decl.bare_rows_pure.replace(true);
-    let performs = body_performs(cx, body, live);
-    cx.e.decl.bare_rows_pure.set(before);
-    Ok(Some(performs? || (args.len() > 1 && unjudged(cx))))
+    let performs = bare_rows_last(cx, section.span(), || body_performs(cx, body, live))?;
+    Ok(Some(performs || (args.len() > 1 && unjudged(cx))))
 }
 
 /// Whether the body of `lambda` performs, by what is known of its
@@ -5984,6 +6035,10 @@ pub(crate) fn head_type(cx: &Ctx, name: &AstName) -> HeadType {
         Some((Global::Op(..), _)) => HeadType::Op,
         Some((Global::Def(id), _)) => HeadType::Def(*id),
         Some((Global::Ctor(d, c), _)) => HeadType::Ctor(*d, *c),
+        Some((Global::Data(_), _)) => match cx.e.new_type_alone(&text) {
+            Some(d) => HeadType::Ctor(d, 0),
+            None => HeadType::Other,
+        },
         Some(_) => HeadType::Other,
         None if matches!(cx.e.resolve(&text), crate::scope::Resolved::Ambiguous(..)) => {
             crate::performs_memo::global(cx, &text);
@@ -8945,8 +9000,8 @@ fn comp_app_at(
         other => {
             let args = crate::check::args_of(&owned);
             match crate::check::performing_lambda(cx, other, &args)? {
-                Some(call) => {
-                    owned.clear();
+                Some((call, taken)) => {
+                    owned.drain(..taken);
                     call
                 }
                 None => infer(cx, other)?,

@@ -141,6 +141,29 @@ class ExampleRun(unittest.TestCase):
         self.assertEqual(verdict(1, 2, ["gone"])[0], 1)
         self.assertEqual(verdict(0, 0, ["gone"])[0], 2)
 
+    def test_a_header_with_several_codes_is_told_to_have_one(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "two.sw"
+            for codes in ["E-ONE, E-TWO", "E-ONE E-TWO"]:
+                path.write_text(f"-- expect-error: {codes}\ndef x: Nat := 1\n")
+                with self.assertRaisesRegex(RUN.Wrong, "names several codes, and only one is allowed"):
+                    RUN.rejected(None, RUN.Example("reject", path))
+            path.write_text("-- expect-error: E-ONE\n")
+            self.assertEqual(RUN.Example("reject", path).expected("expect-error"), "E-ONE")
+
+    def test_a_compiler_that_lacks_only_the_manual_s_changes_is_used(self):
+        # As rustc lists a file read with `include_str!`.
+        with tempfile.TemporaryDirectory() as folder:
+            info = Path(folder) / "x.d"
+            info.write_text("crates/syntax/src/parser/../../../../docs/syntax.md:\n")
+            self.assertEqual(RUN.built.listed(info), {RUN.built.ROOT / "docs/syntax.md"})
+        code, said = RUN.built.code_only(["docs/syntax.md", "docs/testing.md"])
+        self.assertEqual(code, [])
+        self.assertIn("only the manual changed since it was built (docs/syntax.md, docs/testing.md)", said)
+        both = ["crates/elab/src/lib.rs", "docs/syntax.md"]
+        self.assertEqual(RUN.built.code_only(both), (both[:1], None))
+        self.assertEqual(RUN.built.code_only([]), ([], None))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -10,6 +10,8 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use crate::common;
+use crate::temp_folder::TempFolder;
+use crate::temp_source::TempSource;
 
 use stitchwort_cli::driver::Session;
 
@@ -33,12 +35,8 @@ fn spawn(command: &mut Command) -> Child {
 }
 
 /// Writes `source` to a temporary file called `name`.
-fn source_file(name: &str, source: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("stitchwort-run-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
-    let path = dir.join(name);
-    std::fs::write(&path, source).expect("write source");
-    path
+fn source_file(name: &str, source: &str) -> TempSource {
+    TempSource::new("stitchwort-run", name, source)
 }
 
 fn example(name: &str) -> PathBuf {
@@ -465,8 +463,7 @@ fn a_main_that_may_fail_runs() {
 
 #[test]
 fn a_project_function_that_may_fail_runs() {
-    let dir = std::env::temp_dir().join(format!("stitchwort-run-{}-project", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = TempFolder::new("stitchwort-run-project");
     std::fs::create_dir_all(dir.join("src/Day")).expect("create project");
     std::fs::write(dir.join("stitchwort.yaml"), "").expect("write project file");
     std::fs::write(
@@ -856,8 +853,8 @@ fn copy_tree(from: &Path, to: &Path) {
 /// (SW-1145).
 #[test]
 fn std_dir_reads_the_library_from_disk() {
-    let std = std::env::temp_dir().join(format!("stitchwort-std-dir-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&std);
+    let folder = TempFolder::new("stitchwort-std-dir");
+    let std = folder.join("std");
     copy_tree(
         &Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std"),
         &std,
@@ -872,7 +869,7 @@ fn std_dir_reads_the_library_from_disk() {
         "std-dir.sw",
         "import Std (IO, Nat)\n\ndef main(): {IO} () :=\n  IO.print (Nat.toText (Nat.stdDirProbe 41))\n",
     );
-    let cache = std.with_extension("cache");
+    let cache = folder.join("cache");
     let run_with_std = || {
         let _guard = SPAWN.lock().unwrap_or_else(|e| e.into_inner());
         common::cli("run")
@@ -900,8 +897,6 @@ fn std_dir_reads_the_library_from_disk() {
         "the error names {shown}:\n{}",
         stderr(&output)
     );
-    let _ = std::fs::remove_dir_all(&std);
-    let _ = std::fs::remove_dir_all(&cache);
 }
 
 /// SW-1146: `core/Builtins.sw` documents `Quot.mk` with a signature the
@@ -909,8 +904,7 @@ fn std_dir_reads_the_library_from_disk() {
 /// loading, naming the declaration.
 #[test]
 fn a_documented_built_in_signature_that_drifts_is_refused() {
-    let std = std::env::temp_dir().join(format!("stitchwort-builtins-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&std);
+    let std = TempFolder::new("stitchwort-builtins");
     copy_tree(
         &Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std"),
         &std,
@@ -947,7 +941,6 @@ fn a_documented_built_in_signature_that_drifts_is_refused() {
         shown.contains("E-BUILTIN") && shown.contains("`Quot.mk`"),
         "{shown}"
     );
-    let _ = std::fs::remove_dir_all(&std);
 }
 
 /// `IO.randomSeed` gives a fresh 64-bit number each run.
@@ -2090,8 +2083,7 @@ fn profile_hints_a_function_called_on_few_distinct_first_arguments() {
         let rules := { entries = [(1, 10), (2, 20), (3, 30)] }\n  \
         IO.print \"${walk rules 1200 0}\"\n";
     let path = source_file("profile-hint.sw", source);
-    let empty = std::env::temp_dir().join(format!("stitchwort-no-samply-{}", std::process::id()));
-    std::fs::create_dir_all(&empty).expect("create temp dir");
+    let empty = TempFolder::new("stitchwort-no-samply");
     let output = common::cli_plain("run")
         .args(["--cache-dir", CACHE, "--profile"])
         .arg(&path)
@@ -2238,8 +2230,7 @@ fn tailrec_local_def_with_a_let_loops_through_a_match() {
 #[test]
 fn profile_without_samply_falls_back_to_the_machine() {
     let path = source_file("profile-fallback.sw", &SPIN.replace("30000000", "10"));
-    let empty = std::env::temp_dir().join(format!("stitchwort-no-samply-{}", std::process::id()));
-    std::fs::create_dir_all(&empty).expect("create temp dir");
+    let empty = TempFolder::new("stitchwort-no-samply");
     let output = common::cli_plain("run")
         .args(["--cache-dir", CACHE, "--profile"])
         .arg(&path)
@@ -2261,11 +2252,12 @@ fn profile_without_samply_falls_back_to_the_machine() {
 /// What `stitchwort run` of `source` says on standard error, with `flags` and
 /// a native stack of `frames` frames at most.
 fn said(name: &str, source: &str, flags: &[&str], frames: Option<&str>) -> String {
+    let path = source_file(name, source);
     let mut command = common::cli("run");
     command
         .args(["--cache-dir", CACHE])
         .args(flags)
-        .arg(source_file(name, source))
+        .arg(&path)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());

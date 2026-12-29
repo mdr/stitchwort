@@ -1,0 +1,36 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `3 * (q * p) = r`
+   ╭─[ reject/arithmetic-scaled-products-false.sw:6:78 ]
+   │
+ 6 │ theorem threeForTwo ∀ (p q r: Nat) (is: q * (2 * p) = r): 3 * (q * p) = r := arithmetic
+   │                                                                              ─────┬────  
+   │                                                                                   ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+   │ 
+   │ Note 1: this statement is false; a counterexample:
+   │           p = 1
+   │           q = 1
+   │           r = 2
+   │         `q * (2 * p) = r` holds
+   │         `3 * (q * p) = r` is false at those values:
+   │           left:  3
+   │           right: 2
+   │ 
+   │ Note 2: facts: `q * (2 * p) = r` (is), `q * (2 * p) = 2 * p * q` (what `q * (2 * p)` is), `2 * p * q = 2 * (p * q)` (what `(2 * p) * q` is), `q * p = p * q` (`Nat.mulComm q p`), `q * (2 * p) = 2 * p * q` (`Nat.mulComm q 2 * p`)
+   │ 
+   │ Note 3: atoms: `q * p`, `r`, `q * (2 * p)`, `2 * p * q`, `p * q`
+   │ 
+   │ Note 4: `q * p` and `q * (2 * p)` differ only in `p` and `2 * p`, and no fact connects them
+   │ 
+   │ Note 5: an integer model of the arithmetic abstraction (it may not be a real counterexample): q * p = 1, r = 2, q * (2 * p) = 2, 2 * p * q = 2, p * q = 1
+   │ 
+   │ Note 6: unsupported structure: `q * p` is an atom (a product of two unknowns isn't linear)
+   │ 
+   │ Note 7: unsupported structure: `q * (2 * p)` is an atom (a product of two unknowns isn't linear)
+   │ 
+   │ Note 8: unsupported structure: `2 * p * q` is an atom (a product of two unknowns isn't linear)
+   │ 
+   │ Note 9: unsupported structure: `p * q` is an atom (a product of two unknowns isn't linear)
+───╯

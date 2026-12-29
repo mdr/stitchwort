@@ -8,8 +8,10 @@ nothing, and never fails the task.
 
 The selection is what dev/test-scope prints. How many tests there are is asked
 of the binaries that are there, so it is as they were last built, and only for a
-filter that is `package(…) & binary(…) & test(…)` or a part of that: for any
-other, `task test:count` asks nextest. A cache is judged by the times of files:
+filter of `package`, `binary`, `test` and `kind` (dev/cost.py, `reader`): for
+any other, `task test:count` asks nextest. The long ones among them are named:
+those that took long when last timed, and those that .config/nextest.toml gives
+half an hour or more (SW-9138). A cache is judged by the times of files:
 one that a branch change made older may be full all the same.
 """
 
@@ -44,14 +46,15 @@ def main():
                 missing = True
                 continue
             suite = package if name == package.replace("-", "_") else f"{package}::{name}"
-            found += [f"{suite} {test}" for test in tests if picks(test)]
+            found += [f"{suite} {test}" for test in tests if picks(package, name, test)]
     builds = [build for build in builds if build]
     cost.say(*(builds or ["nothing has to be built"]))
     if missing:
         cost.say("how many tests isn't known before the build (or: task test:count)")
     else:
         cost.say(cost.how_many(found, times, stale=bool(builds)))
-    cost.say(cost.library(packages))
+    library = cost.library(packages)
+    cost.say(cost.long_ones(found, times, cold=library is not None), library)
 
 
 try:

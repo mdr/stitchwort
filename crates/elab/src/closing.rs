@@ -1018,7 +1018,7 @@ impl Elaborator {
                 let solution = g.meta_solution(*m).filter(|_| data);
                 let mut inside = Vec::new();
                 if let Some(v) = &solution {
-                    smaller_vars(g, v, goal, false, &mut inside)?;
+                    inside = smaller_vars(g, v, &goal.vars)?;
                     let Some((want, _)) = g.store.meta_type(*m) else {
                         return Ok(Vec::new());
                     };
@@ -1201,26 +1201,28 @@ pub struct RecursivePlan {
     pub rewrite: Option<bool>,
 }
 
-/// The goal's variables inside `v` under at least one constructor (with
-/// `under`, `v` is already under one): structurally smaller than `v`.
-fn smaller_vars(g: &Ev, v: &Value, goal: &Goal, under: bool, out: &mut Vec<usize>) -> Res<()> {
-    match force(g, v.clone())? {
-        Value::Ctor(_, _, fields) => {
-            for f in fields.iter() {
-                smaller_vars(g, f, goal, true, out)?;
+/// The goal's variables (`vars`, by position) inside `v` under at least one
+/// constructor: structurally smaller than `v`. The fields still to look at
+/// are on the heap, as a value can be as deep as a list is long.
+fn smaller_vars(g: &Ev, v: &Value, vars: &[(Name, usize)]) -> Res<Vec<usize>> {
+    let mut found = Vec::new();
+    // Each with whether it is under a constructor.
+    let mut pending = vec![(v.clone(), false)];
+    while let Some((v, under)) = pending.pop() {
+        match force(g, v)? {
+            Value::Ctor(_, _, fields) => {
+                pending.extend(fields.iter().rev().map(|f| (f.clone(), true)));
             }
-        }
-        Value::NatAdd(_, x) => smaller_vars(g, &x, goal, true, out)?,
-        Value::Neutral(stitchwort_core::value::Head::Meta(m), spine)
-            if under && spine.is_empty() =>
-        {
-            if let Some(vi) = goal.vars.iter().position(|(_, gm)| *gm == m) {
-                out.push(vi);
+            Value::NatAdd(_, x) => pending.push(((*x).clone(), true)),
+            Value::Neutral(stitchwort_core::value::Head::Meta(m), spine)
+                if under && spine.is_empty() =>
+            {
+                found.extend(vars.iter().position(|(_, gm)| *gm == m));
             }
+            _ => {}
         }
-        _ => {}
     }
-    Ok(())
+    Ok(found)
 }
 
 /// How many definitions a conclusion names inside its relation: in the
@@ -1335,9 +1337,27 @@ struct Fill<'a> {
 mod tests {
     use std::rc::Rc;
 
-    use stitchwort_core::{DefId, Icit, Term};
+    use stitchwort_core::value::{Head, Spine};
+    use stitchwort_core::{DataId, DefId, Icit, Term, Value};
 
-    use super::{defs_named, inner_defs, named};
+    use super::{defs_named, inner_defs, named, smaller_vars};
+
+    /// The goal's variables inside a value a million constructors deep are
+    /// found, in the order written, without overflowing the stack (SW-5161);
+    /// one under no constructor isn't smaller.
+    #[test]
+    fn variables_inside_a_deep_value_are_found() {
+        let e = crate::Elaborator::test_elaborator();
+        let mut deep = Value::Neutral(Head::Meta(5), Spine::new());
+        assert_eq!(smaller_vars(&e.ev(), &deep, &[("n".into(), 5)]), Ok(vec![]));
+        for _ in 0..1_000_000 {
+            deep = Value::Ctor(DataId(0), 1, vec![Value::var_unmarked(0), deep].into());
+        }
+        let both = Value::Neutral(Head::Meta(3), Spine::new());
+        let deep = Value::Ctor(DataId(0), 1, vec![both, deep].into());
+        let vars = [("n".into(), 5), ("m".into(), 3)];
+        assert_eq!(smaller_vars(&e.ev(), &deep, &vars), Ok(vec![1, 0]));
+    }
 
     /// A conclusion `f (f (… x)) = y`, `depth` deep, as a lemma's checked
     /// type can be now that the kernel takes any depth of application

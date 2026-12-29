@@ -78,11 +78,18 @@ impl Machine {
     }
 
     /// Back to between operations, as a rewind needs: the budget is reset
-    /// (its cancellation flag stays) and the transparency set emptied. The
-    /// erasure switches and `apart_sets` stay.
+    /// (its cancellation flag stays), the transparency set emptied, and
+    /// gluing, the kernel's mode and erasing are off. Whoever set one of
+    /// these puts it back itself, but not when a panic goes past it, and the
+    /// session can live on after that (a panicking test, a search in the
+    /// editor). What was set for the session stays: whether erasure is
+    /// disabled, the casts a run stops at, and `apart_sets`.
     pub fn reset(&self) {
         self.budget.reset();
         *self.transparent.0.borrow_mut() = Rc::default();
+        self.glue.set(false);
+        self.kernel.set(false);
+        self.erasure.stop();
     }
 }
 
@@ -211,5 +218,26 @@ impl Drop for TransparencyGuard {
         if let Some(was) = self.was.take() {
             *self.cell.0.borrow_mut() = was;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A panic past code that puts a mode back by hand leaves it set, and
+    /// the next use of the session must not run in it (SW-1901).
+    #[test]
+    fn a_reset_clears_modes_left_on() {
+        let machine = Machine::default();
+        machine.glue.set(true);
+        machine.kernel.set(true);
+        std::mem::forget(machine.erasure.running());
+        std::mem::forget(machine.transparent.set([DefId(3)].into()));
+        assert!(machine.erasure.active() && machine.erasure.program_running());
+        machine.reset();
+        assert!(!machine.glue.get() && !machine.kernel.get());
+        assert!(!machine.erasure.active() && !machine.erasure.program_running());
+        assert!(machine.transparent.is_empty());
     }
 }

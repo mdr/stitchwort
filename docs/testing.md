@@ -40,6 +40,7 @@ What is slow on a full cache too, and why: leave these out of a lane's filter un
 
 | Test | Takes | Why |
 |---|---|---|
+| `stitchwort-cli` `tools`: `trial_edits::trial_edits_compares_an_edited_library_with_the_original` | 10 min | checks an edited copy of the library beside the original, twice |
 | `stitchwort-driver` `library`: `std_library::the_library_warnings_names_and_builtins_are_as_stated` | 180 s | checks the library from source: a cached entry has no warnings |
 | `hash_stability::prelude`, `builtins::the_library_hashes_as_in_the_release_build` | about 200 s each | the hashes of the library checked from source |
 | `library`: `search_at_bench::stage_two_closes_std_goals_with_their_lemma`, `search_bench::every_conclusion_finds_its_theorem` | 1 to 2 min | searches for hundreds of the library's theorems |
@@ -72,7 +73,7 @@ cost: 20 tests (as last built), never timed (task test:inventory times them)
 cost: the tests' cache of the library is older than crates/driver/src/declhash.rs, crates/driver/src/fixes.rs, crates/driver/src/uses.rs and 51 more: the first test that needs the library checks what it uses of it, for minutes if all
 ```
 
-These are the packages that changed, not every crate cargo compiles. The tests are counted in the binary as last built, so a new test isn't among them, and the times are from the last inventory. The cache is judged by the files' times, so a file only touched counts as changed. A line is left out where nothing is known, and these lines never stop a run.
+These are the packages that changed, not every crate cargo compiles. The tests are counted in the binary as last built, so a new test isn't among them, and the times are from the last inventory (this checkout's, or the main one's). The long ones among them are named, with a filter that leaves the first out (`cost: MINUTES: 1 of them is long, …`, SW-9138): those that took 30 s or more when last timed, and those that `.config/nextest.toml` marks, never timed or with the library's cache cold. The mark is what gives a test its time: an override with a limit of half an hour or more, or a place in the heavy set. `dev/cost_test.py` fails for a test that compares whole libraries and has none, and the driver's `library_fill::` for a module that loads the whole library. The cache is judged by the files' times, so a file only touched counts as changed. A line is left out where nothing is known, and these lines never stop a run.
 
 ### The all tier's two halves
 
@@ -579,6 +580,7 @@ How to read the value column: a *switch* is off when unset, empty, `0` or `false
 | `STITCHWORT_TIER` | The test tier a profile claims (`quick`, `broad`, `all`, `all-heavy`); an unknown name panics. | name | tests | [Tiers](#tiers) |
 | `STITCHWORT_TIER_LOG` | A file `dev/tier-step` appends each step's name, kind, start and duration to. | path | tiers | [Tier reports](#tier-reports) |
 | `STITCHWORT_TIMINGS` | Prints the timing tables, as `check --timings` does. | switch | `check` | |
+| `STITCHWORT_TRACE_CALLERS` | How many functions of the compiler `STITCHWORT_TRACE_ERRORS` names for each message made, innermost first (6 unless set). | number | `check` | [Why a message says what it says](#why-a-message-says-what-it-says) |
 | `STITCHWORT_TRACE_CASES` | Prints each case of a `cases`: how it was reached, its steps by phase, and how it closed; what each attempt failed with, and which failure the `cases` gives. | switch or name | `check` | [Debugging inference](#debugging-inference) |
 | `STITCHWORT_TRACE_DERIVE` | `1` prints each derivation as it is generated and elaborated. | `1` | `check` | [Tracing a derivation failure](#tracing-a-derivation-failure) |
 | `STITCHWORT_TRACE_ERRORS` | Prints where in the compiler each error, note and hint is made, and where one is dropped, left out or given in place of another. | switch or name | `check` | [Why a message says what it says](#why-a-message-says-what-it-says) |
@@ -692,7 +694,7 @@ Use `--no-cache` (a cached namespace isn't elaborated, so nothing prints). Print
 
 Four switches answer what lanes used to build the compiler again for, only to add prints (SW-8857, SW-8942, SW-8764). Each is off unless set, and takes a declaration's name to trace only that one ("Debugging inference", **The filter**). They print only and change nothing that a check gives, so they aren't in the check cache's keys: what is replayed from the cache prints nothing. A file with an error has no entry, so its own errors always print; add `--no-cache` for one that passes, with a filter, as the library is then checked too. With several workers their lines mix: `STITCHWORT_JOBS=1`.
 
-**Where does this message come from, and why isn't that one there?** `STITCHWORT_TRACE_ERRORS=NAME`. Each error, warning and hint as it is made, with the place in the compiler's source and the functions that asked for it, innermost first; then each label (`is at`) and note, with the place that added it. `dropped` is an error that a search or an attempt met and went on from; `left out`, one taken off a list, as when another says the same; `given on … instead of …`, a choice between the errors of two ways; `not told`, an error beside another that isn't reported. Look for the message's text, then upwards for the `made` line with its code. The errors of attempts that were undone are there too, so the last one made is not always the one reported.
+**Where does this message come from, and why isn't that one there?** `STITCHWORT_TRACE_ERRORS=NAME`. Each error, warning and hint as it is made, with the place in the compiler's source and the functions that asked for it, innermost first (six, or `STITCHWORT_TRACE_CALLERS=20`); then each label (`is at`) and note, with the place that added it. `dropped` is an error that a search or an attempt met and went on from; `left out`, one taken off a list, as when another says the same; `given on … instead of …`, a choice between the errors of two ways; `not told`, an error beside another that isn't reported. Look for the message's text, then upwards for the `made` line with its code. The errors of attempts that were undone are there too, so the last one made is not always the one reported.
 
 ```
 $ STITCHWORT_TRACE_ERRORS=pickIsZero stitchwort check examples/reject/match-near-call.sw

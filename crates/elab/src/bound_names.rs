@@ -59,7 +59,6 @@ use stitchwort_core::value::{Head, force};
 use stitchwort_core::{DataId, Term, Value};
 use stitchwort_syntax::ast::{Bracket, Decl, Expr, LocalDef, Name, NodeKey, Pattern, Scrutinee};
 
-use crate::Global;
 use crate::check::{Ctx, Result};
 use crate::effects::{self, HeadType, ParamSlot};
 
@@ -596,9 +595,9 @@ fn push_pattern(cx: &Ctx, pattern: &Pattern, read: ReadType) -> Result<()> {
             push_pattern(cx, rest, read.part(ty.clone()))?;
         }
         Pattern::Ctor(name, args, _) => {
-            let slots = match cx.e.named(&name.text) {
-                Some((Global::Ctor(d, c), _)) => fields(*d, *c)?,
-                _ => Vec::new(),
+            let slots = match cx.e.ctor_in_value(&name.text) {
+                Some((d, c)) => fields(d, c)?,
+                None => Vec::new(),
             };
             let mut explicit = slots.into_iter().filter(|s| s.explicit);
             for arg in args {
@@ -617,9 +616,9 @@ fn push_pattern(cx: &Ctx, pattern: &Pattern, read: ReadType) -> Result<()> {
             fields: given,
             ..
         } => {
-            let slots = match cx.e.named(&ctor.text) {
-                Some((Global::Ctor(d, c), _)) => fields(*d, *c)?,
-                _ => Vec::new(),
+            let slots = match cx.e.ctor_in_value(&ctor.text) {
+                Some((d, c)) => fields(d, c)?,
+                None => Vec::new(),
             };
             push_fields(cx, given, &slots, &read)?;
         }

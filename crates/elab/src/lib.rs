@@ -9042,6 +9042,13 @@ impl Elaborator {
             (Global::Unchecked(item), ..) => Err(self.unchecked(&used, item)),
             (Global::Failed, ..) => Err(self.failed_global(&used)),
             (Global::Pending(file, _), ..) => Err(self.unloaded(&used, file)),
+            (Global::Data(d), target, key) if self.new_type_alone(ctor) == Some(d) => {
+                self.note_found(span, &key, Global::Data(d), target);
+                match self.abstract_outside(d) {
+                    Some(_) => Err(self.abstract_error(d, span, abstract_types::Use::Build)),
+                    None => Ok((d, 0)),
+                }
+            }
             _ => {
                 let error = error(
                     "E-NOT-A-CONSTRUCTOR",
@@ -11415,9 +11422,13 @@ fn check_number(
     goal: &Value,
     (split_goal, split_start): NumberSplit,
 ) -> Result<Term> {
+    // Before the path is longer, so that running out here leaves it as it was.
+    let refined = match value {
+        Some(value) => Some((value, cx.refined(x, value, split_goal)?)),
+        None => None,
+    };
     cx.e.decl.leaf_log.borrow_mut().path.push(index as u32);
-    let result = if let Some(value) = value {
-        let refined = cx.refined(x, value, split_goal)?;
+    let result = if let Some((value, refined)) = refined {
         let arm_goal = refined.goal.clone();
         let saved_values = cx.narrow_refined(refined);
         let saved_split = arm_display::enter_split(cx, split_start, x, value, cx.level());

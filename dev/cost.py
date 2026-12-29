@@ -8,6 +8,7 @@ import re
 import runpy
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -22,28 +23,37 @@ LIBRARY = ROOT / "crates/elab/src/std"
 USES_LIBRARY = {f"stitchwort-{name}" for name in ["cli", "driver", "lsp", "native", "rt"]}
 
 
+class Timed(float):
+    """Seconds, and the day `on` which they were measured (2026-12-29)."""
+
+    def __new__(cls, seconds, on=""):
+        self = super().__new__(cls, seconds)
+        self.on = on
+        return self
+
+
 def known_times():
-    """{test id: seconds} from the first timings store found, this checkout's
-    or the main one's, or {}."""
+    """{test id: Timed} from the main checkout's timings store and this one's,
+    whose times go before the main one's, or {}. A test has a time for each tier,
+    and the one measured last is taken."""
     common = subprocess.run(
         ["git", "rev-parse", "--git-common-dir"], cwd=ROOT, capture_output=True, text=True
     ).stdout.strip()
     roots = [ROOT]
     if common:
         roots.append(Path(os.path.abspath(ROOT / common)).parent)
-    for root in roots:
+    times = {}
+    for root in reversed(roots):
         try:
             store = json.loads((root / "target/test-timings.json").read_text())
         except (OSError, ValueError):
             continue
-        return {
-            test: min(run["time"] for run in runs.values())
-            for test, runs in store.get("tests", store).items()
-            if isinstance(runs, dict)
-            and runs
-            and all(isinstance(run, dict) and "time" in run for run in runs.values())
-        }
-    return {}
+        for test, runs in store.get("tests", store).items():
+            if isinstance(runs, dict) and runs:
+                if all(isinstance(run, dict) and "time" in run for run in runs.values()):
+                    last = max(runs.values(), key=lambda run: run.get("at", ""))
+                    times[test] = Timed(last["time"], last.get("at", "")[:10])
+    return times
 
 
 def binaries_of(package):
@@ -68,9 +78,14 @@ def tests_of(binary):
     return [line.removesuffix(": test") for line in lines if line.endswith(": test")]
 
 
-def matcher(argument):
-    """Whether a name is one that nextest's `test(argument)` takes, or None for
-    a form not read here."""
+class Unread(Exception):
+    """A filter with a part that isn't read here."""
+
+
+def matcher(argument, whole):
+    """Whether a name is one that a predicate of nextest given `argument` takes;
+    a plain one is the `whole` name (`binary(tools)`) or a part of it
+    (`test(trial)`)."""
     argument = argument.strip()
     if argument.startswith("="):
         return lambda name: name == argument[1:].strip()
@@ -78,33 +93,162 @@ def matcher(argument):
         try:
             pattern = re.compile(argument[1:-1].replace("\\/", "/"))
         except re.error:
-            return None
+            raise Unread(argument) from None
         return lambda name: pattern.search(name) is not None
-    if argument.startswith("#"):
+    if argument.startswith("~"):
+        return lambda name: argument[1:].strip() in name
+    if argument.startswith("#") or (whole and re.search(r"[*?\[{]", argument)):
+        raise Unread(argument)
+    if whole:
+        return lambda name: name == argument
+    return lambda name: argument in name
+
+
+PREDICATE = re.compile(r"\s*(package|binary|test|kind|all|none)\(")
+
+
+def reader(text):
+    """The nextest filter `text` as a function of a package, a test binary's
+    name and a test's, or [`Unread`]."""
+    one_bin = runpy.run_path(str(Path(__file__).with_name("test-one-bin")))
+    at = 0
+
+    def take(*words):
+        nonlocal at
+        while at < len(text) and text[at].isspace():
+            at += 1
+        for word in words:
+            if text.startswith(word, at) and not (word.isalpha() and text[at + len(word) :][:1].isalnum()):
+                at += len(word)
+                return word
         return None
-    return lambda name: argument.removeprefix("~") in name
+
+    def one():
+        nonlocal at
+        if take("!", "not"):
+            inner = one()
+            return lambda *test: not inner(*test)
+        if take("("):
+            inner = either()
+            if not take(")"):
+                raise Unread(text[at:])
+            return inner
+        found = PREDICATE.match(text, at)
+        if not found:
+            raise Unread(text[at:])
+        # The argument ends where dev/test-one-bin says.
+        name, argument = one_bin["tokenize"](text[at:])[0]
+        at = found.end() + len(argument) + 1
+        if name in ("all", "none"):
+            return lambda *test: name == "all"
+        takes = matcher(argument, whole=name != "test")
+        if name == "package":
+            return lambda package, binary, test: takes(package)
+        if name == "binary":
+            return lambda package, binary, test: takes(binary)
+        if name == "test":
+            return lambda package, binary, test: takes(test)
+        return lambda package, binary, test: takes(
+            "lib" if binary == package.replace("-", "_") else "test"
+        )
+
+    def both():
+        left = one()
+        while word := take("&", "and", "-"):
+            left = (lambda a, b, less: lambda *test: a(*test) and b(*test) != less)(
+                left, one(), word == "-"
+            )
+        return left
+
+    def either():
+        left = both()
+        while take("|", "+", "or"):
+            left = (lambda a, b: lambda *test: a(*test) or b(*test))(left, both())
+        return left
+
+    whole = either()
+    if text[at:].strip():
+        raise Unread(text[at:])
+    return whole
 
 
 def picked_by(args):
-    """Which test names the nextest arguments `args` pick in the binaries they
-    are for: a function, or None where the filter isn't one `… & …` of
-    packages, binaries and tests."""
+    """Which tests the nextest arguments `args` pick: a function of a package, a
+    test binary's name and a test's, or None where there isn't one filter that
+    can be read here."""
     one_bin = runpy.run_path(str(Path(__file__).with_name("test-one-bin")))
     filters = one_bin["filtersets"](args)
     if len(filters) != 1:
         return None
-    predicates = one_bin["tokenize"](filters[0])
-    rest = filters[0]
-    for name, argument in predicates:
-        if name not in ("package", "binary", "test"):
-            return None
-        rest = rest.replace(f"{name}({argument})", "", 1)
-    if rest.strip(" \n\t()&"):
+    try:
+        return reader(filters[0])
+    except Unread:
         return None
-    tests = [matcher(argument) for name, argument in predicates if name == "test"]
-    if None in tests:
+
+
+# A test whose time limit in .config/nextest.toml is this or more is one that
+# checks the whole library or waits for another to, or goes over a corpus.
+LONG_LIMIT = 30 * 60
+# And one that took this long when last timed is named too.
+LONG = 30
+
+
+def long_filters():
+    """The filters of .config/nextest.toml that say which tests take minutes:
+    those of the overrides with a limit of [`LONG_LIMIT`], and the heavy set."""
+    profiles = tomllib.loads((ROOT / ".config/nextest.toml").read_text())["profile"]
+    filters = [profiles["all-heavy"]["default-filter"]]
+    for override in profiles["default"]["overrides"]:
+        limit = override.get("slow-timeout")
+        if limit and int(limit["period"].removesuffix("s")) * limit["terminate-after"] >= LONG_LIMIT:
+            filters.append(override["filter"])
+    return filters
+
+
+def marked_long(package, binary, test):
+    """Whether .config/nextest.toml has the test as one that takes minutes."""
+    global MARKS
+    if MARKS is None:
+        MARKS = [reader(text) for text in long_filters()]
+    return any(mark(package, binary, test) for mark in MARKS)
+
+
+MARKS = None
+
+
+def long_ones(tests, times, cold):
+    """Of the ids `tests`, those to be told of by name, the longest first: timed
+    at [`LONG`] or more, or marked as long and either never timed or, with the
+    library's cache `cold`, in need of it. A line, or None."""
+
+    def marked(test):
+        suite, name = test.split(" ", 1)
+        package, _, binary = suite.partition("::")
+        return marked_long(package, binary or package.replace("-", "_"), name)
+
+    found = [
+        test
+        for test in tests
+        if times.get(test, 0) >= LONG or ((test not in times or cold) and marked(test))
+    ]
+    if not found:
         return None
-    return lambda name: all(test(name) for test in tests)
+    found.sort(key=lambda test: -times.get(test, float("inf")))
+
+    def said(test):
+        name = test.split(" ", 1)[1]
+        if test in times:
+            on = getattr(times[test], "on", "")
+            return f"{name} ({round(times[test])} s{f' on {on}' if on else ''})"
+        return f"{name} (never timed)"
+
+    more = f" and {len(found) - 4} more" if len(found) > 4 else ""
+    first = found[0].split(" ", 1)[1]
+    return (
+        f"MINUTES: {len(found)} of them {'is' if len(found) == 1 else 'are'} long, "
+        f"{', '.join(map(said, found[:4]))}{more}; leave out what you didn't mean to run: "
+        f"`- test(={first})`"
+    )
 
 
 def crates(files):

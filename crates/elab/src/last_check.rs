@@ -39,7 +39,13 @@
 //! - a call of a function that performs abilities, given a lambda, takes their
 //!   arguments from its place's row first ([`LastCheck::rows_first`]);
 //! - a lambda without parameter types that is applied where it is written takes
-//!   them from all its arguments ([`LastCheck::arguments_first`]);
+//!   them from all its arguments ([`LastCheck::arguments_first`]). If its body
+//!   performs something to give a function, it takes those of its own
+//!   parameters, and what it gives is run and given the rest (SW-9128);
+//! - a call whose row isn't known yet but for its lambda, `box.with (n => small
+//!   n)`, is one that performs, so it is run before it is given what follows it
+//!   (SW-9128). In an earlier check such a call is taken for one that performs
+//!   nothing, which most are;
 //! - a tuple pattern on a proof whose proposition isn't known fails, also where
 //!   that unknown is one that pruning made ([`LastCheck::takes_pruned`]), and
 //!   its lambda waits. In an earlier check it is taken for a pair, which no

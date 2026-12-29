@@ -526,6 +526,7 @@ impl<'a> Search<'a> {
                     cx.name_of_level(l)
                         .is_some_and(|n| !n.starts_with('%') && cx.lookup(n) == Some(l))
                 })
+                .filter(|&l| !crate::spared_facts::left_out(cx, l))
                 .collect();
             let cases = if self.further {
                 unwritten_facts(cx)

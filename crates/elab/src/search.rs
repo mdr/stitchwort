@@ -2752,6 +2752,15 @@ impl Elaborator {
                         }
                         continue;
                     }
+                    // A panic costs one candidate, not the search: comparing
+                    // any pattern with the whole library has reached terms the
+                    // evaluator can't apply several times (SW-924, SW-2590,
+                    // SW-4575, SW-5473), and each time the other answers were
+                    // right. It is never silent: the report counts it
+                    // (`internalErrors`) and warns, and the benchmarks fail on
+                    // one. The session goes on, so whatever a comparison sets
+                    // must be put back as it unwinds: `Restore` and the budget's
+                    // `Operation` in `search_one`, and guards further in.
                     let attempt = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                         self.search_one(
                             pattern,

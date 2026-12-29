@@ -1429,7 +1429,11 @@ mod tests {
         let Err(Failure::Integer(model)) = refute(&p, LIMITS) else {
             panic!("a model");
         };
-        assert!(p.rows.iter().all(|(_, r)| holds_all(&[r.clone()], &model)));
+        assert!(
+            p.rows
+                .iter()
+                .all(|(_, r)| holds_all(std::slice::from_ref(r), &model))
+        );
         for c in &p.cases {
             let holds = holds_all(&c.left, &model) || holds_all(&c.right, &model);
             assert!(holds, "{c:?} in {model:?}");

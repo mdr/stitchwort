@@ -3717,18 +3717,20 @@ fn case_value(cx: &Ctx, value: &Value, depth: usize) -> Result<Value> {
     }
 }
 
-/// The variables a constructor form holds, its own fields' fields too.
-fn ctor_vars(g: &Ev, value: &Value, out: &mut Vec<usize>) -> Result<()> {
-    match force(g, value.clone())? {
-        Value::Neutral(Head::Var(level, _, _), spine) if spine.is_empty() => out.push(level),
-        Value::Ctor(_, _, args) => {
-            for arg in args.iter() {
-                ctor_vars(g, arg, out)?;
-            }
+/// The variables a constructor form holds, its own fields' fields too, in the
+/// order written. The fields still to look at are on the heap, as a value can
+/// be as deep as a list is long.
+fn ctor_vars(g: &Ev, value: &Value) -> Result<Vec<usize>> {
+    let mut found = Vec::new();
+    let mut pending = vec![value.clone()];
+    while let Some(value) = pending.pop() {
+        match force(g, value)? {
+            Value::Neutral(Head::Var(level, _, _), spine) if spine.is_empty() => found.push(level),
+            Value::Ctor(_, _, args) => pending.extend(args.iter().rev().cloned()),
+            _ => {}
         }
-        _ => {}
     }
-    Ok(())
+    Ok(found)
 }
 
 /// The fields of the named splits so far, transitively (a field of a
@@ -3763,9 +3765,7 @@ fn named_fields(cx: &Ctx, run: &Run) -> Result<Vec<(usize, usize)>> {
             };
             done[i] = true;
             grew = true;
-            let mut vars = Vec::new();
-            ctor_vars(&g, &r, &mut vars)?;
-            for var in vars {
+            for var in ctor_vars(&g, &r)? {
                 if !found.iter().any(|(f, _)| *f == var) {
                     found.push((var, root));
                 }
@@ -4906,7 +4906,14 @@ fn visible(cx: &Ctx) -> Vec<usize> {
 }
 
 fn left_out(cx: &Ctx, level: usize) -> bool {
-    (cx.cases.as_ref()).is_some_and(|run| run.manner.spares && run.spared.leaves_out(cx, level))
+    spared(cx).is_some_and(|spared| spared.leaves_out(cx, level))
+}
+
+/// What the `cases` around knows of the facts it leaves out, if it does.
+pub(crate) fn spared<'a>(cx: &'a Ctx) -> Option<&'a crate::spared_facts::SparedFacts> {
+    (cx.cases.as_ref())
+        .filter(|run| run.manner.spares)
+        .map(|run| &run.spared)
 }
 
 pub(crate) fn by_hypothesis(cx: &Ctx, goal: &Value) -> Result<Option<Term>> {
@@ -9013,5 +9020,26 @@ fn unfinished_type(cx: &Ctx, term: &Term, d: DataId) -> Result<Option<Value>> {
     match crate::rewrite::type_off_head(cx, term)? {
         Some(ty) => of_data(ty),
         None => Ok(None),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use stitchwort_core::{DataId, Value};
+
+    /// The variables of a value a million constructors deep are found, in the
+    /// order written, without overflowing the stack (SW-5161).
+    #[test]
+    fn the_variables_of_a_deep_value_are_found_in_order() {
+        let e = crate::Elaborator::test_elaborator();
+        let mut deep = Value::var_unmarked(9);
+        for level in (0..1_000_000).rev() {
+            let field = Value::var_unmarked(level % 8);
+            deep = Value::Ctor(DataId(0), 1, vec![field, deep].into());
+        }
+        let found = super::ctor_vars(&e.ev(), &deep).unwrap();
+        assert_eq!(found.len(), 1_000_001);
+        assert_eq!(found[..10], [0, 1, 2, 3, 4, 5, 6, 7, 0, 1]);
+        assert_eq!(found.last(), Some(&9));
     }
 }

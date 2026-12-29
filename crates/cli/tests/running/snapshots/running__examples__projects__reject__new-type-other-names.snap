@@ -1,0 +1,88 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ABSTRACT] Error: `Hidden` is abstract: it can't be built by hand outside `Counts`
+   ╭─[ new-type-other-names/src/uses.sw:5:23 ]
+   │
+ 5 │ def hidden: Secret := Secret 3
+   │                       ───┬──  
+   │                          ╰──── builds a `Hidden` from its representation
+   │ 
+   │ Note 1: outside `Counts`, a `Hidden` is made, read and changed with its functions: `Hidden.of`
+   │ 
+   │ Note 2: if none of them does what you need, a function is missing from `Hidden`'s library: add it in `Counts`, stated with `Hidden`'s functions only
+───╯
+[E-ABSTRACT] Error: `Hidden` is abstract: it can't be built by hand outside `Counts`
+   ╭─[ new-type-other-names/src/uses.sw:7:29 ]
+   │
+ 7 │ def hiddenInFull: Secret := Counts.Hidden 3
+   │                             ──────┬──────  
+   │                                   ╰──────── builds a `Hidden` from its representation
+   │ 
+   │ Note 1: outside `Counts`, a `Hidden` is made, read and changed with its functions: `Hidden.of`
+   │ 
+   │ Note 2: if none of them does what you need, a function is missing from `Hidden`'s library: add it in `Counts`, stated with `Hidden`'s functions only
+───╯
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ new-type-other-names/src/uses.sw:9:30 ]
+   │
+ 9 │ def text: Elector := Elector "x"
+   │                              ─┬─  
+   │                               ╰─── expected `Nat`, but this has type `Text`
+───╯
+[E-NOT-A-FUNCTION] Error: `Elector` takes 1 argument, but is given 2
+    ╭─[ new-type-other-names/src/uses.sw:11:33 ]
+    │
+ 11 │ def twice: Elector := Elector 3 4
+    │                                 ┬  
+    │                                 ╰── this argument is extra
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ new-type-other-names/src/uses.sw:13:21 ]
+    │
+ 13 │ def itsBase: Nat := Elector 3
+    │                     ────┬────  
+    │                         ╰────── expected `Nat`, but this has type `Elector`
+────╯
+[E-NONEXHAUSTIVE] Error: missing case: no arm of this `match` matches numbers other than 0, such as 1, in the case `Elector _`
+    ╭─[ new-type-other-names/src/uses.sw:16:3 ]
+    │
+ 16 │ ╭─▶   match elector with
+ 17 │ ├─▶     | Elector 0 => 1
+    │ │                          
+    │ ╰────────────────────────── an arm is missing here
+    │     
+    │     Note: add an arm with a variable or `_` in that position
+────╯
+try: add `| Elector value => ?`
+[E-UNKNOWN-NAME] Error: `Elector` has no such field or type parameter
+    ╭─[ new-type-other-names/src/uses.sw:19:38 ]
+    │
+ 19 │ def noSuchField: Elector := Elector (weight := 3)
+    │                                      ───┬──  
+    │                                         ╰──── not a field of `Elector` or a parameter of `Elector`
+    │ 
+    │ Note: its parameters are `(value)` (round brackets: explicit, square: implicit)
+────╯
+[E-CANNOT-INFER] Error: `Elector` is missing 1 argument(s)
+    ╭─[ new-type-other-names/src/uses.sw:21:26 ]
+    │
+ 21 │ def notGiven: Elector := Elector
+    │                          ───┬───  
+    │                             ╰───── add the missing arguments, or a type annotation
+────╯
+[E-ARITY] Error: `Elector` has 1 fields, but this pattern has 2
+    ╭─[ new-type-other-names/src/uses.sw:24:5 ]
+    │
+ 24 │   | Elector n m => n
+    │     ─────┬─────  
+    │          ╰─────── `Elector` has 1 fields, but this pattern has 2
+────╯
+[E-NOT-A-FUNCTION] Error: `twofold` takes 1 argument, but is given 2
+    ╭─[ new-type-other-names/src/uses.sw:26:33 ]
+    │
+ 26 │ def aFunction: Nat := twofold 3 4
+    │                                 ┬  
+    │                                 ╰── this argument is extra
+────╯

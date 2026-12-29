@@ -98,10 +98,15 @@ impl<'a, T> Scoped<'a, T> {
 
 impl<T> Drop for Scoped<'_, T> {
     fn drop(&mut self) {
-        if let Some(old) = self.old.take()
-            && let Ok(mut cell) = self.cell.try_borrow_mut()
-        {
-            *cell = old;
+        let Some(old) = self.old.take() else { return };
+        match self.cell.try_borrow_mut() {
+            Ok(mut cell) => *cell = old,
+            // Only a borrow kept past the end of this scope, a bug, and the
+            // value put in stays. A second panic would end the process.
+            Err(_) => invariant!(
+                std::thread::panicking(),
+                "a scoped value is put back while its cell is borrowed"
+            ),
         }
     }
 }

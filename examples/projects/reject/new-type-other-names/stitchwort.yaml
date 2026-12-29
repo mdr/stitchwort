@@ -1,0 +1,3 @@
+# expect-error: E-ABSTRACT
+# A `new` type under another name that is used wrongly as its constructor: the
+# messages are those of its own name (SW-9131).

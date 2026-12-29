@@ -5,25 +5,17 @@
 //! stops the program, D1248). The pseudo-terminal is `pty/mod.rs`'s.
 
 use crate::pty;
+use crate::temp_source::TempSource;
 
 use std::ffi::OsStr;
-use std::path::PathBuf;
 
 use pty::{ENTER_SCREEN, LEAVE_SCREEN, Session, assert_keys_mode_settings};
-
-fn source_file(name: &str, source: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("stitchwort-keys-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
-    let path = dir.join(name);
-    std::fs::write(&path, source).expect("write source");
-    path
-}
 
 /// `stitchwort run --no-cache` on `source`, in a pseudo-terminal of 100 by
 /// 30. With `js`, the program runs under Node (`run --js`); with
 /// `piped_output`, standard output is a pipe instead of the terminal.
 fn start(name: &str, source: &str, piped_output: bool, js: bool) -> Option<Session> {
-    let path = source_file(&format!("{}{name}", if js { "js-" } else { "" }), source);
+    let path = TempSource::new("stitchwort-keys", name, source);
     let mut command: Vec<&OsStr> = vec![
         OsStr::new(env!("CARGO_BIN_EXE_stitchwort")),
         OsStr::new("run"),
@@ -33,7 +25,9 @@ fn start(name: &str, source: &str, piped_output: bool, js: bool) -> Option<Sessi
         command.push(OsStr::new("--js"));
     }
     command.push(path.as_os_str());
-    Session::start(&command, piped_output)
+    let mut session = Session::start(&command, piped_output)?;
+    session.source = Some(path);
+    Some(session)
 }
 
 fn keys_mode_then_print_then_normal_exit(js: bool) {

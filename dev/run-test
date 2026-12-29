@@ -120,7 +120,9 @@ def main():
         picked = tests
     suite = package if args.bin == package.replace("-", "_") else f"{package}::{args.bin}"
     ids = [f"{suite} {name}" for name in picked]
-    cost.say(cost.how_many(ids, cost.known_times(), stale=False), cost.library([package]))
+    times, library = cost.known_times(), cost.library([package])
+    cost.say(cost.how_many(ids, times, stale=False),
+             cost.long_ones(ids, times, cold=library is not None), library)
     os.nice(19)
     print(f"run-test: {binary}", file=sys.stderr, flush=True)
     code = run(*tests, *exact, "--test-threads", env["STITCHWORT_TEST_THREADS"]).returncode

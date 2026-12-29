@@ -195,11 +195,13 @@ pub(crate) const LIBRARY: &[&str] = &[
     "Std.Nat.max",
     "Std.Nat.min",
     "Std.Nat.mulComm",
+    "Std.Nat.mulAssoc",
     "Std.Nat.divFuelLe",
     "Std.Nat.divFuelBound",
     "Std.Nat.divFuelZero",
     "Std.Nat.leAddLeft",
     "Std.Int.mulComm",
+    "Std.Int.mulAssoc",
     "Std.Int.divAddMod",
     "Std.Int.modNonneg",
     "Std.Int.modLtAbs",
@@ -282,7 +284,7 @@ fn omega_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     let lib = Lib::new(cx, *span)?;
     let proof = crate::queue::counted_search(cx, expected, crate::queue::Search::Omega, |cx| {
         let prove = |cx: &mut Ctx| prove_with_chains(cx, &lib, expected, &extra, *span);
-        bounding_quotients(
+        knowing_products(
             cx,
             &lib,
             *span,
