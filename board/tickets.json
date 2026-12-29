@@ -1,5 +1,5 @@
 {
-  "next": 9097,
+  "next": 9098,
   "tickets": [
     {
       "id": 47,
@@ -97824,6 +97824,22 @@
       ],
       "epic": "diagnostics",
       "body": "Found by SW-9082's lane, 29 Dec 2026: the file system ignores case.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9097,
+      "title": "The guide's quotations are out of date in five blocks: audit's line about the check cache changes from run to run, Text.concat's native is gone, and an error has a new note",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "docs-tutorials",
+      "body": "Found by Overmind, 29 Dec 2026, on main at 0552a29905. 10-proofs.md:1774, 12-write-a-service.md:652 and 1495, 14-a-service-with-a-database.md:924, 15-a-rule-about-every-request.md:1345. From SW-9022, SW-9039 and SW-3793. The test and dev/guide-refill leave out audit's 'taken from the check cache' line, and only that one.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
