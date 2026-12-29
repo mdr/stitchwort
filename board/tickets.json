@@ -15703,7 +15703,7 @@
     {
       "id": 3271,
       "title": "[Opus] Implicit record not inferred through Reads: Prs.readsNext Char.isAsciiLetter against Prs.Reads Input.text … is E-TYPE-MISMATCH until [input := Input.text] is written; add to generic-parse stage 0's tests (SW-3269 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -15715,7 +15715,7 @@
       "epic": "elaborator-kernel",
       "body": "\n\n\nSW-3281 lane (14 Nov 23:45): same family, not fixed. `check_special` forces the expected type before the comparison, which loses the `Reads Input.text …` call, and the inferred call's final comparison doesn't compare by arguments. Two tries, both breaking std (`std/Parse/Reads.sw:2727`, `readsFindAllStarting`: `Parse.readsFindAllWith _ p spec …` no longer checks): (1) compare the inferred call's type with the unforced expected type by arguments, after a plain comparison; (2) the same only after `compare` has failed. (2) still breaks std, because an in-place attempt that is meant to fail and be retried later (a held argument) now succeeds with a guess. Probe gb3.sw passes with either (20.7k / 94k steps). Patch and accept example in the SW-3281 lane scratch: sw3281/sw3271-attempt.patch, sw3281/implicit-record-from-expected-call.sw. A fix needs the guess to be made only where no later retry exists, or the comparison by arguments limited to unknowns the unfolding can't reach.\n\nTriage (D3799, 2026-11-29): Inline repro and tries on the ticket Size L. Evidence: SW-3281 lane tried two fixes that broke std (Reads.sw:2727)",
       "created": "2026-11-14",
-      "updated": "2026-11-29",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -98449,7 +98449,7 @@
     {
       "id": 9128,
       "title": "Calls that perform a stage at a time, still refused: box.with (k => …may fail…) 3 where Box.with returns {e} (Nat -> Nat); (.each (n => Fail.fail …)) box; (.checked) box 3",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -98465,7 +98465,7 @@
     {
       "id": 9129,
       "title": "arithmetic doesn't see q * (256 * p) and q * p as multiples of one product, so Bytes.twoDivisions still needs algebra",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -98481,7 +98481,7 @@
     {
       "id": 9130,
       "title": "A fact that is costly to compute, slow 22 = x: cases then byFacts beside it still fails, and byFacts and arithmetic take 10 to 56 s",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -98497,7 +98497,7 @@
     {
       "id": 9131,
       "title": "A new type renamed by an import, or named with its namespace, can't be used as a constructor pattern: | Elector n and | Counts2.Voter n are \"isn't a constructor\", with a note about other constructors named Voter",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
