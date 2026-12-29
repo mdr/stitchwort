@@ -15,6 +15,8 @@
 //! reported as a mismatch. Nothing unchecked reaches the kernel, which
 //! re-checks the final term anyway.
 
+use std::collections::BTreeSet;
+
 use crate::check::quote_or_written;
 use stitchwort_core::budget::ResourceError;
 use stitchwort_core::registry::Builtin;
@@ -175,6 +177,32 @@ pub(crate) fn end_of(cx: &Ctx, tail: &Value) -> Result<End> {
         }
     }
     Ok(End::Other)
+}
+
+/// Notes that a computation is run in a row that ends in the unknown `tail`,
+/// and performs only what that row names. If `tail` is a row parameter's, the
+/// function given says it, as `() => fails 3` does for `{Fail | ?e}`: it is
+/// no more unsaid than one given an ability.
+pub(crate) fn note_given(cx: &Ctx, tail: &Value) -> Result<()> {
+    if let tail @ Value::Neutral(Head::Meta(_), _) = force(&cx.g(), tail.clone())? {
+        cx.e.attempt.rows_given.borrow_mut().push(tail);
+    }
+    Ok(())
+}
+
+/// Whether the unknown `tail` was given a function to run
+/// ([`note_given`]).
+pub(crate) fn was_given(cx: &Ctx, tail: &Value) -> Result<bool> {
+    let g = cx.g();
+    let Value::Neutral(Head::Meta(unknown), _) = force(&g, tail.clone())? else {
+        return Ok(false);
+    };
+    for given in cx.e.attempt.rows_given.borrow().iter() {
+        if matches!(force(&g, given.clone())?, Value::Neutral(Head::Meta(m), _) if m == unknown) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// Whether the row unknown `unknown` is an implicit row parameter's and no more:
@@ -768,7 +796,77 @@ impl Elaborator {
         }
         self.attempt.row_metas.borrow_mut().clear();
         self.attempt.row_rests.borrow_mut().clear();
+        self.attempt.rows_given.borrow_mut().clear();
         Ok(())
+    }
+
+    /// Sets what a row parameter given abilities ends in to the empty row,
+    /// as [`Self::default_rests`] does, where a local definition's body has
+    /// it: whether any was. A local definition is lifted before the rest of
+    /// the body is finished, and can't be with a row nothing says.
+    ///
+    /// With `early` the body around it failed, so only one that no code
+    /// after the definition can say: it isn't in the definition's type, in
+    /// what is in scope there, or in anything lifted beside it.
+    pub(crate) fn default_local_rests(&self, early: bool) -> Result<bool> {
+        if self.attempt.row_rests.borrow().is_empty() {
+            return Ok(false);
+        }
+        let (mut inside, mut around) = (BTreeSet::new(), BTreeSet::new());
+        let note = |t: &Term, level: usize, found: &mut BTreeSet<usize>| -> Result<()> {
+            match self.zonk_keeping(t, level, &|_| true) {
+                Ok(t) => {
+                    crate::lift::metas(&t, found);
+                    Ok(())
+                }
+                Err(d) if crate::undo::fatal(&d) => Err(d),
+                Err(_) => Ok(()),
+            }
+        };
+        {
+            let drafts = self.attempt.drafts.borrow();
+            let locals: Vec<Span> = (drafts.iter())
+                .filter_map(|d| Some(d.local.as_ref()?.whole))
+                .collect();
+            if locals.is_empty() {
+                return Ok(false);
+            }
+            for d in drafts.iter() {
+                let n = d.env.len();
+                let local = locals
+                    .iter()
+                    .any(|&whole| crate::lift::within(whole, d.span));
+                note(&d.body, n, if local { &mut inside } else { &mut around })?;
+                if early && d.local.is_some() {
+                    note(&d.goal, n, &mut around)?;
+                    for (l, ty) in d.types.iter().enumerate().take(n) {
+                        let ty = crate::check::quote_folded(&self.ev(), l, ty)?;
+                        note(&ty, l, &mut around)?;
+                    }
+                    for (l, def) in d.lets.iter().enumerate().take(n) {
+                        if let Some(def) = def {
+                            note(&def.value, l, &mut around)?;
+                        }
+                    }
+                }
+            }
+        }
+        let rests = self.attempt.row_rests.borrow().clone();
+        let mut unsaid = Vec::new();
+        for rest in rests.iter().filter(|rest| rest.unsaid) {
+            unsaid.extend(still_unknown(&self.ev(), &rest.row)?);
+        }
+        let mut any = false;
+        for rest in rests.into_iter().filter(|rest| !rest.unsaid) {
+            if let Some(m) = still_unknown(&self.ev(), &rest.row)?
+                && inside.contains(&m)
+                && !unsaid.contains(&m)
+                && !(early && around.contains(&m))
+            {
+                any |= self.default_row_of(rest.row)?;
+            }
+        }
+        Ok(any)
     }
 
     /// Finds the instances that are left waiting, with `stuck` for an error,

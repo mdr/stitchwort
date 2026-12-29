@@ -1397,7 +1397,7 @@ pub(crate) fn file_names(
             ..
         } = decl
         {
-            for suffix in crate::equations::source_suffixes(equations) {
+            for suffix in crate::equations::source_suffixes(decl, equations, None) {
                 out.push(IndexedName {
                     key: Elaborator::member_key(&key, &suffix),
                     kind: PendingKind::Def,
@@ -2551,6 +2551,31 @@ impl Elaborator {
             .into_iter()
             .map(|f| lib.index.files[f].path.clone())
             .collect())
+    }
+
+    /// The library files not loaded here that declare one of `names` (each
+    /// in full or without its `Std.`) and need one of the files `used` (paths under `std/`), or all that
+    /// declare one if `used` is `None`: what an edit of those files, or of
+    /// the core, may have changed.
+    pub fn library_files_declaring(&self, names: &[&str], used: Option<&[String]>) -> Vec<String> {
+        let Some(lib) = &self.session.library else {
+            return Vec::new();
+        };
+        let index = &lib.index;
+        let declaring: BTreeSet<usize> = (names.iter())
+            .filter_map(|name| (index.owner(name)).or_else(|| index.owner(&format!("Std.{name}"))))
+            .filter(|&f| f != 0 && lib.state[f] != LoadState::Loaded)
+            .collect();
+        let needs_used = |f: usize| {
+            used.is_none_or(|used| {
+                (index.closure(&BTreeSet::from([f]), &|_| false).iter())
+                    .any(|&needed| used.contains(&index.files[needed].path))
+            })
+        };
+        (declaring.into_iter())
+            .filter(|&f| needs_used(f))
+            .map(|f| index.files[f].path.clone())
+            .collect()
     }
 
     /// [`Self::check_library_targets`], with the `test`s of the files named

@@ -1654,6 +1654,14 @@ impl<'a> Rules<'a> {
     /// below the `for` at 2, the `]` after it. The lines are placed from the
     /// `[`, so they stay right of it wherever it is.
     fn comprehension(&mut self, node: Node<'_>) -> Doc {
+        // As in `paren`.
+        let depth = std::mem::take(&mut self.arm_depth);
+        let doc = self.comprehension_parts(node);
+        self.arm_depth = depth;
+        doc
+    }
+
+    fn comprehension_parts(&mut self, node: Node<'_>) -> Doc {
         let mut children: Vec<Element> = node.children().collect();
         // A trailing comma, `[for x in xs => x,]`, is kept after the result.
         let comma = (children.len() > 2 && self.is_tok(children[children.len() - 2], &Tok::Comma))
@@ -1728,7 +1736,6 @@ impl<'a> Rules<'a> {
             return self.join(&children);
         }
         let brace = self.is_tok(children[open], &Tok::LBrace);
-        let edge = || if brace { Doc::Line } else { Doc::SoftLine };
         let mut prefix = self.join(&children[..=open]);
         let mut inside = &children[open + 1..close];
         if inside.is_empty() {
@@ -1765,6 +1772,25 @@ impl<'a> Rules<'a> {
             };
             inside = &inside[bar + 1..];
         }
+        // As in `paren`, now that a record update's own `|` is behind.
+        let depth = std::mem::take(&mut self.arm_depth);
+        let edge = if brace { Doc::Line } else { Doc::SoftLine };
+        let doc = self.comma_items(node, &children, prefix, inside, edge);
+        self.arm_depth = depth;
+        doc
+    }
+
+    /// A comma bracket's `prefix`, the items `inside` it and its closer, with
+    /// `edge` after the prefix and before the closer.
+    fn comma_items(
+        &mut self,
+        node: Node<'_>,
+        children: &[Element<'_>],
+        prefix: Doc,
+        inside: &[Element<'_>],
+        edge: Doc,
+    ) -> Doc {
+        let close = children.len() - 1;
         // Items between commas. The last has no comma after it (tidy pass
         // P2); a bracket that ends in one has nothing to print.
         let mut items: Vec<(Vec<Element>, Option<Element>)> = Vec::new();
@@ -1849,14 +1875,14 @@ impl<'a> Rules<'a> {
             if k > 0 || !all_plain {
                 self.mark_item(item[0]);
             }
-            body.push(if k == 0 { edge() } else { Doc::Line });
+            body.push(if k == 0 { edge.clone() } else { Doc::Line });
             body.push(self.join(item));
             if let Some(comma) = comma {
                 body.push(self.token_text(Self::first(*comma)));
             }
         }
         let closer_doc = self.el(children[close]);
-        let mut parts = vec![prefix, Doc::nest(2, Doc::concat(body)), edge(), closer_doc];
+        let mut parts = vec![prefix, Doc::nest(2, Doc::concat(body)), edge, closer_doc];
         if self.holds_trailing_comment(node) {
             parts.push(Doc::BreakParent);
         }
@@ -2355,9 +2381,9 @@ impl<'a> Rules<'a> {
         Some(Doc::concat([function, fill]))
     }
 
-    /// Whether a call's function is alternatives or a lambda in brackets,
-    /// `(match x with …)` or `(x => …)`, or a field or method of them,
-    /// `(match x with …).f`.
+    /// Whether a call's function is alternatives, a lambda or a block in
+    /// brackets, however many, `(match x with …)` or `((x => …))`, or a field
+    /// or method of them, `(match x with …).f`.
     fn bracketed_clauses(el: Element<'_>) -> bool {
         let Element::Node(node) = el else {
             return false;
@@ -2373,8 +2399,9 @@ impl<'a> Rules<'a> {
                             | NodeKind::Handle
                             | NodeKind::ClauseLambda
                             | NodeKind::Lambda
+                            | NodeKind::Block
                     )
-                )
+                ) || (Self::kind(child) == Some(NodeKind::Paren) && Self::bracketed_clauses(child))
             }),
             NodeKind::FieldAccess => node.children().next().is_some_and(Self::bracketed_clauses),
             _ => false,
@@ -2382,8 +2409,8 @@ impl<'a> Rules<'a> {
     }
 
     /// A call's elements that fill lines at 4: its function if that is
-    /// alternatives or a lambda in brackets, whose arms or body would be
-    /// indented as the lines are if it were in the fill, and then the fill.
+    /// alternatives, a lambda or a block in brackets, whose lines would be
+    /// indented as the fill's are if it were in it, and then the fill.
     fn call_fill(&self, children: &[Element<'_>], docs: &[Doc]) -> (Doc, Doc) {
         let fill = |docs: &[Doc]| Doc::nest(4, Doc::Fill(self.fill_items(children, docs)));
         if Self::bracketed_clauses(children[0]) {

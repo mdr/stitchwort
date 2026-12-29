@@ -1,0 +1,87 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `nosuch`
+    ╭─[ reject/match-near-unknown-names.sw:15:13 ]
+    │
+ 14 │ theorem bothUnknown ∀ (n m: Nat): Says (busy n (m + 5)) n := match busy n m with
+    │                                                                    ────┬───  
+    │                                                                        ╰───── not in the goal, which has `busy n (5 + m)`
+ 15 │   | True => nosuch
+    │             ───┬──  
+    │                ╰──── not in scope
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `other`
+    ╭─[ reject/match-near-unknown-names.sw:16:14 ]
+    │
+ 14 │ theorem bothUnknown ∀ (n m: Nat): Says (busy n (m + 5)) n := match busy n m with
+    │                                                                    ────┬───  
+    │                                                                        ╰───── not in the goal, which has `busy n (5 + m)`
+    │ 
+ 16 │   | False => other n
+    │              ──┬──  
+    │                ╰──── not in scope
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `nosuch`
+    ╭─[ reject/match-near-unknown-names.sw:20:13 ]
+    │
+ 19 │ theorem oneUnknown ∀ (n m: Nat): Says (busy n (m + 5)) n := match busy n m with
+    │                                                                   ────┬───  
+    │                                                                       ╰───── not in the goal, which has `busy n (5 + m)`
+ 20 │   | True => nosuch
+    │             ───┬──  
+    │                ╰──── not in scope
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/match-near-unknown-names.sw:21:14 ]
+    │
+ 19 │ theorem oneUnknown ∀ (n m: Nat): Says (busy n (m + 5)) n := match busy n m with
+    │                                                                   ────┬───  
+    │                                                                       ╰───── not in the goal, which has `busy n (5 + m)`
+    │ 
+ 21 │   | False => n
+    │              ┬  
+    │              ╰── expected `Says (busy n (m + 5)) n`, but this has type `Nat`
+    │ 
+    │ Note 1: `Says (busy n (m + 5)) n` is `if busy n (m + 5) then n = n else Fine n`
+    │ 
+    │ Note 2: `Fine` is opaque, so its body isn't used here
+    │ 
+    │ Note 3: add `unfolding Fine` after this declaration's signature, or rewrite with `Fine.unfold`
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `nosuch`
+    ╭─[ reject/match-near-unknown-names.sw:25:13 ]
+    │
+ 24 │ theorem elsewhere ∀ (n m: Nat): Says (busy n (m + 5)) n := match n < m with
+    │                                                                  ──┬──  
+    │                                                                    ╰──── not in the goal, so this `match` decides nothing there: the goal's next decision is on `busy n (5 + m)`
+ 25 │   | True => nosuch
+    │             ───┬──  
+    │                ╰──── not in scope
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `other`
+    ╭─[ reject/match-near-unknown-names.sw:26:14 ]
+    │
+ 24 │ theorem elsewhere ∀ (n m: Nat): Says (busy n (m + 5)) n := match n < m with
+    │                                                                  ──┬──  
+    │                                                                    ╰──── not in the goal, so this `match` decides nothing there: the goal's next decision is on `busy n (5 + m)`
+    │ 
+ 26 │   | False => other
+    │              ──┬──  
+    │                ╰──── not in scope
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `nosuch`
+    ╭─[ reject/match-near-unknown-names.sw:30:13 ]
+    │
+ 30 │   | True => nosuch
+    │             ───┬──  
+    │                ╰──── not in scope
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `other`
+    ╭─[ reject/match-near-unknown-names.sw:31:14 ]
+    │
+ 31 │   | False => other
+    │              ──┬──  
+    │                ╰──── not in scope
+────╯

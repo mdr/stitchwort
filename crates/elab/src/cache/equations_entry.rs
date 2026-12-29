@@ -199,7 +199,8 @@ impl Elaborator {
         let Some(span) = (file.names.iter()).find(|n| n.key == key).map(|n| n.span) else {
             return false;
         };
-        let Some((_, equations)) = crate::project::grouped(&file.module().decls)
+        let params = self.lookup_def(key).map(|id| self.parameter_names(id));
+        let Some((signature, equations)) = crate::project::grouped(&file.module().decls)
             .into_iter()
             .find(|(d, _)| {
                 matches!(d, stitchwort_syntax::ast::Decl::Signature { name, .. } if name.span == span)
@@ -207,7 +208,7 @@ impl Elaborator {
         else {
             return false;
         };
-        crate::equations::source_suffixes(equations)
+        crate::equations::source_suffixes(signature, equations, params.as_deref())
             .first()
             .is_some_and(|s| self.scope.get(&format!("{key}.{s}")).is_none())
     }

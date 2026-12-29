@@ -36,6 +36,11 @@
 //! A value that a bound variable is applied to (`p x`, for `p: a → Prop`)
 //! isn't bound: it must be named, and the error says how.
 //!
+//! In an index a function binds too (`Vec a (f n)`), where the signature says
+//! what it takes and gives. Where it doesn't, the signature is refused, and the
+//! error is that the name is unknown ([`AutoBound::explain`]): most often it is
+//! misspelt.
+//!
 //! Anywhere else (e.g. `length xs` with `xs` unbound, or `Dial (highest + 1)`)
 //! it stays an unknown name, so a misspelt value doesn't silently become a
 //! new parameter.
@@ -48,13 +53,13 @@
 
 use stitchwort_core::value::{Head, force};
 use stitchwort_core::{Icit, Term, Value};
-use stitchwort_syntax::Diagnostic;
 use stitchwort_syntax::ast::{Bracket, Expr, Name};
+use stitchwort_syntax::{Diagnostic, Span};
 
 use stitchwort_core::ResourceError;
 
 use crate::check::Ctx;
-use crate::scope::{Level, Resolved};
+use crate::scope::{CallSite, Level, Resolved};
 use crate::{Elaborator, Global, RESERVED};
 
 type Result<T> = std::result::Result<T, ResourceError>;
@@ -76,6 +81,16 @@ pub struct AutoBound {
     /// The unknown names given to a bound variable whose kind takes a value
     /// there, each with that value's type, where it is a name.
     applied: Vec<(Name, String)>,
+    /// The bound names whose first use is as a function in an index.
+    functions: Vec<IndexFunction>,
+}
+
+/// A name applied in an index of a type, `f` in `Vec a (f n)`.
+#[derive(Clone)]
+struct IndexFunction {
+    name: Name,
+    /// The application, and those to fewer of its arguments.
+    calls: Vec<Span>,
 }
 
 /// `d`, a failure elaborating the signature, with a note if it's a type
@@ -96,17 +111,61 @@ fn explain_values(values: &[Name], d: Diagnostic) -> Diagnostic {
     }
 }
 
+/// `d`, a failure elaborating a signature with these `functions`, as that one of
+/// them is unknown where it is that nothing says what type it has.
+///
+/// The type of such a function comes from its first use, so an error at that
+/// is that it couldn't be worked out.
+fn explain_function(functions: &[IndexFunction], e: &Elaborator, mut d: Diagnostic) -> Diagnostic {
+    if d.is_resource() || d.unknown_name_data().is_some() {
+        return d;
+    }
+    let Some(at) = d.primary_span() else {
+        return d;
+    };
+    let Some(function) = (functions.iter()).find(|f| f.calls.contains(&at)) else {
+        return d;
+    };
+    let name = &function.name;
+    let arguments = function.calls.len();
+    let arrows = "→ … ".repeat(arguments);
+    let call = CallSite {
+        argc: Some(arguments),
+        ..CallSite::default()
+    };
+    let mut unknown = e.not_found_with(name, &[], call);
+    // Another way of checking the signature is still tried as it was: only what
+    // is said has changed.
+    unknown.detail_mut().certain = false;
+    unknown
+        .with_note(format!(
+            "if `{0}` stands for any function, write its type, `[{0}: … {1}]`, before the \
+             parameters that use it: nothing here says what it is",
+            name.text,
+            arrows.trim_end()
+        ))
+        .with_beside(d.take_beside())
+}
+
 /// A signature with automatically bound names, as an error frame (D2091):
-/// the note of [`explain_values`], also for a check inside the signature that waits and fails
-/// after it is elaborated, when the declaration finishes.
+/// what [`explain_values`] and [`explain_function`] say, also for a check
+/// inside the signature that waits and fails after it is elaborated, when the
+/// declaration finishes.
 pub(crate) struct AutoFrame {
     values: Vec<Name>,
+    functions: Vec<IndexFunction>,
 }
 
 impl AutoBound {
-    /// `d`, a failure elaborating the signature, with a note if it's a name
-    /// unknown where a bound variable takes a value.
-    pub(crate) fn explain_applied(&self, d: Diagnostic) -> Diagnostic {
+    /// `d`, a failure elaborating the signature. Where it is that nothing says
+    /// what type a function bound in an index has, the function is unknown.
+    /// And with a note if it's a name unknown where a bound variable takes a
+    /// value.
+    pub(crate) fn explain(&self, e: &Elaborator, d: Diagnostic) -> Diagnostic {
+        self.explain_applied(explain_function(&self.functions, e, d))
+    }
+
+    fn explain_applied(&self, d: Diagnostic) -> Diagnostic {
         if d.unknown_name_data().is_none() {
             return d;
         }
@@ -124,13 +183,14 @@ impl AutoBound {
     pub(crate) fn frame(&self) -> AutoFrame {
         AutoFrame {
             values: self.values.clone(),
+            functions: self.functions.clone(),
         }
     }
 }
 
 impl crate::queue::ErrorFrame for AutoFrame {
-    fn map(&self, _cx: &mut crate::check::Ctx, d: Diagnostic) -> Diagnostic {
-        explain_values(&self.values, d)
+    fn map(&self, cx: &mut crate::check::Ctx, d: Diagnostic) -> Diagnostic {
+        explain_values(&self.values, explain_function(&self.functions, cx.e, d))
     }
 }
 
@@ -203,7 +263,12 @@ fn auto_bound_from(
 ) -> Result<AutoBound> {
     found.outside = bound.len();
     walk(e, ty, &mut bound, true, &mut found)?;
-    let Found { uses, applied, .. } = found;
+    let Found {
+        uses,
+        applied,
+        mut functions,
+        ..
+    } = found;
     let mut names: Vec<Name> = Vec::new();
     let mut shadowing: Vec<Name> = Vec::new();
     for use_ in &uses {
@@ -236,6 +301,11 @@ fn auto_bound_from(
             found.push(name.clone());
         }
     }
+    functions.retain(|f| {
+        let first = uses.iter().find(|u| u.name.text == f.name.text);
+        first.is_some_and(|u| u.name.span == f.name.span)
+            && names.iter().any(|n| n.text == f.name.text)
+    });
     let indexed_rows = names
         .iter()
         .filter(|n| {
@@ -256,6 +326,7 @@ fn auto_bound_from(
         values,
         indexed_rows,
         applied,
+        functions,
     })
 }
 
@@ -270,6 +341,8 @@ struct Found<'a, 'c> {
     outside: usize,
     /// [`AutoBound::applied`].
     applied: Vec<(Name, String)>,
+    /// Every name applied in an index.
+    functions: Vec<IndexFunction>,
     /// Where a local definition's signature is written.
     outer: Option<&'a Ctx<'c>>,
 }
@@ -526,6 +599,22 @@ fn auto_param(e: &Elaborator, head: &Expr, x: &str, bound: &[String]) -> bool {
         .any(|((p, _), auto)| *auto && **p == *x)
 }
 
+/// The name `expr` applies, if it is an application of one.
+fn index_function(expr: &Expr) -> Option<IndexFunction> {
+    let (mut head, mut calls) = (expr, Vec::new());
+    while let Expr::App(f, _) = head {
+        calls.push(head.span());
+        head = f;
+    }
+    match head {
+        Expr::Var(name) if !calls.is_empty() => Some(IndexFunction {
+            name: name.clone(),
+            calls,
+        }),
+        _ => None,
+    }
+}
+
 /// Walks an index of an indexed family: every candidate name in it is a
 /// qualifying use, its type worked out by unification.
 fn walk_index(
@@ -538,6 +627,9 @@ fn walk_index(
     match expr {
         Expr::Var(_) => walk_at(e, expr, bound, Position::Index, found),
         Expr::App(a, b) | Expr::Binary(_, a, b, _) => {
+            if let Some(function) = index_function(expr) {
+                found.functions.push(function);
+            }
             walk_index(e, a, bound, found)?;
             walk_index(e, b, bound, found)
         }

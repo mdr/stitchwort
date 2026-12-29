@@ -161,6 +161,20 @@ impl BothBranches {
     }
 }
 
+/// Runs `look`, a look at code only for its mistakes, in which an `if` goes on
+/// to its other branch as in the last check. What it notes for that check is
+/// dropped.
+pub(crate) fn each_told<'e, T>(cx: &mut Ctx<'e>, look: impl FnOnce(&mut Ctx<'e>) -> T) -> T {
+    let both = &cx.e.decl.both_branches;
+    let was_looking = both.looking.replace(true);
+    let not_run = both.not_run.borrow().len();
+    let looked = look(cx);
+    let both = &cx.e.decl.both_branches;
+    both.looking.set(was_looking);
+    both.not_run.borrow_mut().truncate(not_run);
+    looked
+}
+
 /// The two branches of an `if` whose type is `goal`, each checked by `branch`,
 /// which is told whether it is the first.
 pub(crate) fn check(

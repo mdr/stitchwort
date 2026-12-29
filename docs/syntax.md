@@ -578,7 +578,7 @@ docs/proposals/indexed-families.md §7; `examples/accept/indexed-families.sw`.
 - **Each constructor states its result type** after `:`, the type applied to its parameters exactly as declared, then indices: `| VCons (x: a) (xs: Vec a n): Vec a (Succ n)`. `Vec Nat 0` in `Vec (a: Type)` is `E-TYPE-MISMATCH`. Without indices the result type is optional.
 - **Implicit fields.** `[n: Nat]` among a constructor's fields is an implicit field. In a constructor of a type with indices, an undeclared lowercase name (`n` above) becomes an automatic implicit field, as in a signature; a use in an index counts (`FZero: Fin (Succ n)` binds `n: Nat`). Automatic fields go first, ordered by their dependencies; one whose type would mention a written field must be written out, after it (`E-IMPLICIT-FIELD`). Implicit fields are filled in by unification when building a value, or named: `VCons [n := k] x xs`.
 - **`n + 1` and `Succ n` are the same index**: `+` computes on either side that is a number or a `Succ` (docs/core.md, "Numbers"), so `Vec a (n + 1)` is `Vec a (Succ n)`. A sum of two unknowns, `Vec a (n + m)`, doesn't compute: matching on it is stuck until `n` or `m` is matched (`E-INDEX-STUCK`).
-- **In a signature**, a name used in an index is bound automatically even where it's also used as a value: `def head: Vec a (Succ n) -> a`, `theorem leToLeq: Le m n -> m <= n`.
+- **In a signature**, a name used in an index is bound automatically even where it's also used as a value: `def head: Vec a (Succ n) -> a`, `theorem leToLeq: Le m n -> m <= n`. So is a function there, where the signature says what it takes and gives: `[f: Nat → Nat]` for `def same (n: Nat) (xs: Vec a (f n)): Vec a (f n)`. Where nothing says that, as in `Vec a (dubble n)` with no other use, the name is unknown (`E-UNKNOWN-NAME`), with the names spelt like it.
 - **Matching** needs no new syntax. Implicit fields are skipped in patterns, or matched by name, `VCons [n := k] _ _` (positional `[k]` isn't allowed). An arm may be left out only when its constructor can't be there (`head` has no `VNil` arm), or when another argument then has no possible constructor (`get: Vec a n -> Fin n -> a` has no `VNil` arm: there, `i: Fin 0`). A left-out arm that can be there is `E-NONEXHAUSTIVE`. It lists every such constructor, as arms to paste (see "Missing cases" under `match`). When the compiler can't tell (an index like `n + m` with `n` unknown, or a type to take apart), it's `E-INDEX-STUCK`: match on `n` first, or use a variable index. `()` works for a family with no possible constructor (`Even 1`). An arm that can never match is the warning `W-UNREACHABLE`, and isn't checked.
 - **Running and exporting.** A family's values run like any data type's; its forced fields are stored, and its proof fields are erased. An `export` can't have a family anywhere in its inputs or result, directly, through a synonym, in a container or in a record field (`E-EXPORT`); a function may use one inside (`examples/extract/vec-inside.sw`).
 
@@ -1166,7 +1166,7 @@ Effectful code is written in direct style. Arguments are evaluated left to right
 
 `Effects` (`import Std.Effect (Effects)`) is the type of an effect-row parameter, so a data type can be parameterised by effects as it is by types, and the row goes inside the type's functions: `type Handlers (e: Effects): Type = | MkHandlers (onStep: Nat -> {Partial | e} Nat) (onDone: Nat -> {Partial | e} Nat)`, and `def drive: [e: Effects] -> Handlers e -> Nat -> {Partial | e} Nat`, where `{e}` and `{A | e}` stand for that row (`examples/accept/partial.sw`). Rows are abstract indices: a program can declare an `Effects` parameter and pass it on, but cannot build, compare or inspect one ([proposals/effect-polymorphism.md](proposals/effect-polymorphism.md) §7, D1142, D1143).
 
-The compiler finds a row parameter from the function it is given: for `def Open [e: Effects] (prog: () → {Fail | e} a): Prop`, and a `prog` in `{Fail, Clock, Emit Text}`, both `Open prog` and `Open (() => prog ())` have `{Clock, Emit Text}` for `e`: the abilities the function performs besides those named, in a row's order, and none if there are no others (SW-8727, `examples/accept/row-parameter-from-program.sw`). It isn't found (`E-UNSOLVED`) where the function runs something whose own row nothing says, such as `anyRow 3` for a `def anyRow [f: Effects] (n: Nat): {Fail | f} Nat`, beside other abilities (`examples/reject/row-parameter-callee-unsaid.sw`). A row can't be written as an argument, `[e := …]`: write the function's type instead, `Open ((() => …): () → {Fail, Emit Text} Nat)`.
+The compiler finds a row parameter from the function it is given: for `def Open [e: Effects] (prog: () → {Fail | e} a): Prop`, and a `prog` in `{Fail, Clock, Emit Text}`, both `Open prog` and `Open (() => prog ())` have `{Clock, Emit Text}` for `e`: the abilities the function performs besides those named, in a row's order, and none if there are no others (SW-8727, `examples/accept/row-parameter-from-program.sw`); in a local definition too, and where a handler such as `Fail.context` runs a part that performs only what the handler names (`examples/accept/row-parameter-in-local-def.sw`). A proof of one isn't a proof of the other, since `prog` and `() => prog ()` don't compute to the same value: `rewrite Function.thunkEta prog then its` takes `its: Open prog` to `Open (() => prog ())`. It isn't found (`E-UNSOLVED`) where the function runs something whose own row nothing says, such as `anyRow 3` for a `def anyRow [f: Effects] (n: Nat): {Fail | f} Nat`, beside other abilities (`examples/reject/row-parameter-callee-unsaid.sw`). A row can't be written as an argument, `[e := …]`: write the function's type instead, `Open ((() => …): () → {Fail, Emit Text} Nat)`.
 
 ### `IO`
 
@@ -1958,7 +1958,10 @@ program's own monad) it doesn't split, those equations aren't made, and
 `stitchwort doc` says why (an arm that starts with one keeps its `f.eq2` and
 its case of `f.induct`; `examples/accept/function-induct-bind.sw`). A
 `:=` body that isn't a `match` on its parameters has no arm equation, only
-its branches, under `f.eq`: `gcd.eq.ifTrue`. Each branch takes the
+its branches, under `f.eq`: `gcd.eq.ifTrue`. (An implicit parameter counts,
+written, `[left: Nat]`, or bound by the signature itself, the `n` of `(xs: Vec a n)`;
+`examples/accept/function-induct-implicit.sw`,
+`examples/accept/function-equations-self-bound.sw`.) Each branch takes the
 hypothesis it was taken under:
 
 ```
@@ -2124,10 +2127,15 @@ ignores the motive's last argument.
   (`examples/reject/match-induct-nontail-cycle.sw`).
 - **Not generated** (`E-NO-EQUATION` with the reason, and in `doc`'s list): a
   definition with a case whose equation isn't generated (above), or with an
-  overlap hypothesis that a number or character `match` refines; one that
+  overlap hypothesis that a character `match` refines (one that a number
+  `match` refines is proved, `0, [_]` before `n, [x, ..rest]`:
+  `examples/accept/function-induct-number-overlap.sw`); one that
   calls itself with an argument that depends on a binder (a function given to
-  `List.map`), or inside a `match` that isn't in tail position on an indexed
-  family (`examples/reject/match-induct-nontail-indexed.sw`); one with a lifted
+  `List.map`), or, inside a `match` on an indexed family that isn't in tail
+  position, on a part that the `match` binds
+  (`examples/reject/match-induct-nontail-indexed.sw`; a call there on anything
+  else has its `ih` with no premise, and an arm's own patterns may split an
+  indexed family: `examples/accept/function-induct-vec.sw`); one with a lifted
   `match` with a number literal above 64, or a
   nested pattern on an indexed type, or a catch-all whose earlier alternative
   differs from it only inside a field of a type parameter's type, at a type

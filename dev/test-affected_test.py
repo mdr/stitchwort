@@ -397,7 +397,60 @@ class ArrayCopies(unittest.TestCase):
         self.assertIn("no_copy_goes_uncharged", ids_of(res))
         res, _ = pick(["crates/driver/src/search.rs"], inv=self.INV, budget=1000)
         self.assertNotIn("no_copy_goes_uncharged", ids_of(res))
-        self.assertIn("a_panic_is_one_programs_outcome", ids_of(res))
+
+
+class UntimedTests(unittest.TestCase):
+    """A test with no recorded time isn't taken for a quick one (SW-9102): the
+    timed tests of its module say, or else those of its binary."""
+
+    @staticmethod
+    def untimed(binary, name):
+        return dict(test(binary, name), time=None, time_known=False)
+
+    def select(self, tests):
+        res, notes = pick(["crates/driver/src/search.rs"], inv=INV + tests, budget=1000)
+        told = [n for n in notes if "no recorded time" in n]
+        return ids_of(res), told
+
+    def test_the_tests_of_its_module_say_whether_it_is_quick(self):
+        got, told = self.select([test("driver::projects", "quick::timed", 0.2), self.untimed("driver::projects", "quick::new"),
+                                 test("driver::projects", "long::timed", 70), self.untimed("driver::projects", "long::new")])
+        self.assertIn("quick::new", got)
+        self.assertNotIn("long::new", got)
+        self.assertEqual(len(told), 1, told)
+        self.assertRegex(told[0], r"^1 tests .*: long::new\.")
+
+    def test_the_tests_of_its_binary_say_when_its_module_has_no_times(self):
+        quick = [test("driver::patterns", "a::timed", 0.2), self.untimed("driver::patterns", "b::new")]
+        got, told = self.select(quick)
+        self.assertIn("b::new", got)
+        self.assertEqual(told, [])
+        got, _ = self.select(quick + [test("driver::patterns", "c::timed", 70)])
+        self.assertNotIn("b::new", got)
+
+    def test_a_new_binary_is_left_out_and_said_to_be(self):
+        got, told = self.select([self.untimed("driver::newborn", "first"), self.untimed("driver::newborn", "second")])
+        self.assertFalse(got & {"first", "second"})
+        self.assertRegex(told[0], r"^2 tests .*: first, second\.")
+
+    def test_the_filter_leaves_it_out_too(self):
+        inv = INV + [test("driver::projects", "long::timed", 70), self.untimed("driver::projects", "long::new")] + [
+            test("driver::projects", "quick::q%d" % n, 0.2) for n in range(20)]
+        res, _ = pick(["crates/driver/src/search.rs"], inv=inv, budget=1000)
+        flt = ta.build_filter(res["rules"], PROFILES, inv, res["sets"])
+        self.assertIn("test(=long::new)", flt.partition("!(")[2])
+
+    def test_a_changed_test_runs_whatever_its_time(self):
+        old = ta.changed_test_names, dict(ta.TEST_NAMES)
+        ta.changed_test_names = lambda path, range_: ["new"]
+        ta.TEST_NAMES.update(enabled=True, range=None)
+        try:
+            res, _ = pick(["crates/driver/tests/projects/check_cache.rs"], budget=1000,
+                          inv=INV + [test("driver::projects", "check_cache::timed", 70), self.untimed("driver::projects", "check_cache::new")])
+        finally:
+            ta.changed_test_names = old[0]
+            ta.TEST_NAMES.update(old[1])
+        self.assertIn("check_cache::new", ids_of(res))
 
 
 class Quoting(unittest.TestCase):
@@ -481,6 +534,7 @@ class RealInventory(unittest.TestCase):
     def test_every_rule_with_a_table_entry_selects_something(self):
         path = real_inventory_path()
         built = json.load(open(path))
+        expected = ta.expected_times(built["tests"])
         for rule in CFG["rule"]:
             if not rule.get("select"):
                 continue
@@ -490,7 +544,7 @@ class RealInventory(unittest.TestCase):
             why = ": %s is older than the profile %s; rebuild it (task test:inventory)" % (
                 path, ", ".join(sorted(unknown))) if unknown else ""
             with self.subTest(rule=rule["id"]):
-                self.assertTrue(ta.tests_of(r, built["tests"]), "%s selects no test%s" % (rule["id"], why))
+                self.assertTrue(any(ta.tests_of(r, built["tests"], expected)), "%s selects no test%s" % (rule["id"], why))
 
 
 # Test binaries that no rule and no lane area reaches, with why. Everything
@@ -520,7 +574,7 @@ class EveryBinaryIsReached(unittest.TestCase):
             # A change to the build inputs runs the quick tier, which is not a place for any one binary.
             if not rule.get("select") or rule["id"] == "build-config":
                 continue
-            for i in ta.tests_of(ta.Rule(rule, []), inv):
+            for i in set().union(*ta.tests_of(ta.Rule(rule, []), inv, ta.expected_times(inv))):
                 by_binary[i.split(" ", 1)[0]] = True
         return by_binary
 

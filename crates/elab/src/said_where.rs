@@ -100,7 +100,8 @@ impl SaidWhere {
     /// `others`, found beside the errors `told`, without those that follow
     /// from what one before them does: in a `match` on something that the goal
     /// hasn't got, every alternative may fail for that alone, so one of its
-    /// errors is enough.
+    /// errors is enough. Not of a certain one, such as an unknown name: that is
+    /// wrong whatever the goal is, and says nothing of the goal either.
     pub(crate) fn without_follow_ups(
         &self,
         told: &[&Diagnostic],
@@ -108,7 +109,8 @@ impl SaidWhere {
     ) -> Vec<Diagnostic> {
         let elsewhere = self.elsewhere.borrow();
         let within = |arms: &[Span], e: &Diagnostic| {
-            (e.primary_span()).is_some_and(|at| arms.iter().any(|arm| holds(arm, at)))
+            !e.is_certain()
+                && (e.primary_span()).is_some_and(|at| arms.iter().any(|arm| holds(arm, at)))
         };
         let mut told_in: Vec<bool> = (elsewhere.iter())
             .map(|arms| told.iter().any(|e| within(arms, e)))

@@ -1,0 +1,31 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/match-near-own-match-too-large.sw:37:15 ]
+    │
+ 36 │   match busy n m with
+    │         ────┬───  
+    │             ╰───── the goal's next test is `busy n (5 + m)`, not this one
+ 37 │     | True => n
+    │               ┬  
+    │               ╰── this has the `found` type below
+    │ 
+    │ Note: expected: Says (busy n (m + 5)) (Both (Both (Both (Both … …) (Both … …)) (Both (Both … …) (Both … …))) (Both (Both (Both … …) (Both … …)) (Both (Both … …) (Both … …)))) n
+    │          found: Nat
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/match-near-own-match-too-large.sw:38:16 ]
+    │
+ 36 │   match busy n m with
+    │         ────┬───  
+    │             ╰───── the goal's next test is `busy n (5 + m)`, not this one
+    │ 
+ 38 │     | False => n
+    │                ┬  
+    │                ╰── this has the `found` type below
+    │ 
+    │ Note: expected: Says (busy n (m + 5)) (Both (Both (Both (Both … …) (Both … …)) (Both (Both … …) (Both … …))) (Both (Both (Both … …) (Both … …)) (Both (Both … …) (Both … …)))) n
+    │          found: Nat
+────╯

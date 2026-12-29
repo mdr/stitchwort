@@ -4219,6 +4219,23 @@ pub(crate) fn warn_natives_off(session: &Session) {
     }
 }
 
+/// [`warn_natives_off`] for the library files `checked` and for those that
+/// use them and have natives, `elsewhere`. In a session of its own: the one
+/// that checked `checked` with its tests can't read from the check cache
+/// what uses it, which would take seconds after every check.
+#[inline(never)]
+fn warn_natives_off_in(checked: &[String], elsewhere: &[String], cache: &CacheArgs) {
+    let mut session = new_session(false);
+    use_cache(&mut session, cache, Path::new("."));
+    let files: Vec<String> = checked.iter().chain(elsewhere).cloned().collect();
+    let broken = session.load_for_natives(&files);
+    warn_natives_off(&session);
+    if let Some(broken) = broken {
+        eprintln!("{broken}");
+    }
+    discard(session);
+}
+
 /// `check --std`: the library files and folders `targets` name, with what
 /// they need, checked in full: the named files with their tests, which are
 /// checked and not run.
@@ -4265,8 +4282,14 @@ fn check_std(targets: &[String], warnings: bool, cache: &CacheArgs) -> ExitCode 
                     core.len()
                 );
             }
-            warn_natives_off(&session);
-            discard(session);
+            let elsewhere = session.natives_elsewhere(&files, !core.is_empty());
+            if elsewhere.is_empty() {
+                warn_natives_off(&session);
+                discard(session);
+            } else {
+                discard(session);
+                warn_natives_off_in(&files, &elsewhere, cache);
+            }
             ExitCode::SUCCESS
         }
         Err(diagnostics) => {
