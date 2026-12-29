@@ -1,0 +1,68 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `dubble`
+   ╭─[ reject/index-function-unknown.sw:8:23 ]
+   │
+ 8 │ def first (xs: Vec a (dubble n)): Nat := 0
+   │                       ───┬──  
+   │                          ╰──── not in scope
+   │ 
+   │ Note 1: did you mean `double`?
+   │ 
+   │ Note 2: if `dubble` stands for any function, write its type, `[dubble: … → …]`, before the parameters that use it: nothing here says what it is
+───╯
+[E-UNKNOWN-NAME] Error: unknown name `dubble`
+    ╭─[ reject/index-function-unknown.sw:10:25 ]
+    │
+ 10 │ def three (xs: Vec Nat (dubble 3)): Nat := 0
+    │                         ───┬──  
+    │                            ╰──── not in scope
+    │ 
+    │ Note 1: did you mean `double`?
+    │ 
+    │ Note 2: if `dubble` stands for any function, write its type, `[dubble: … → …]`, before the parameters that use it: nothing here says what it is
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `dubble`
+    ╭─[ reject/index-function-unknown.sw:12:27 ]
+    │
+ 12 │ def arrows (x: a): Vec a (dubble n) → Nat
+    │                           ───┬──  
+    │                              ╰──── not in scope
+    │ 
+    │ Note 1: did you mean `double`?
+    │ 
+    │ Note 2: if `dubble` stands for any function, write its type, `[dubble: … → …]`, before the parameters that use it: nothing here says what it is
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `transform`
+    ╭─[ reject/index-function-unknown.sw:16:28 ]
+    │
+ 16 │ def anything (xs: Vec Nat (transform 3 4)): Vec Nat (transform 3 4) := xs
+    │                            ────┬────  
+    │                                ╰────── not in scope
+    │ 
+    │ Note: if `transform` stands for any function, write its type, `[transform: … → … → …]`, before the parameters that use it: nothing here says what it is
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `dubble`
+    ╭─[ reject/index-function-unknown.sw:19:26 ]
+    │
+ 19 │   def size (xs: Vec Nat (dubble 3)): Nat := 0
+    │                          ───┬──  
+    │                             ╰──── not in scope
+    │ 
+    │ Note 1: did you mean `double`?
+    │ 
+    │ Note 2: if `dubble` stands for any function, write its type, `[dubble: … → …]`, before the parameters that use it: nothing here says what it is
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `dubble`
+    ╭─[ reject/index-function-unknown.sw:23:60 ]
+    │
+ 23 │ type Tree: Nat → Type = | Leaf: Tree 0 | Fork (left: Tree (dubble 1)): Tree 1
+    │                                                            ───┬──  
+    │                                                               ╰──── not in scope
+    │ 
+    │ Note 1: did you mean `double`?
+    │ 
+    │ Note 2: if `dubble` stands for any function, write its type, `[dubble: … → …]`, before the parameters that use it: nothing here says what it is
+────╯

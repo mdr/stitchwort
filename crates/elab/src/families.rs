@@ -47,11 +47,11 @@ impl Elaborator {
                 .with_label(earlier.span, "first declared here"));
             }
         }
-        let autos = if self.kernel.data(d).indices().is_empty() {
-            Vec::new()
-        } else {
-            self.ctor_autos(d, ctor)?
+        let auto = match self.kernel.data(d).indices().is_empty() {
+            true => None,
+            false => Some(self.ctor_autos(d, ctor)?),
         };
+        let autos = auto.as_ref().map_or(&[][..], |auto| &auto.names);
         let mut first_error = None;
         for order in orders(autos.len()) {
             let ordered: Vec<&ast::Name> = order.iter().map(|&i| &autos[i]).collect();
@@ -65,17 +65,20 @@ impl Elaborator {
         }
         let first_error = first_error.expect("at least one order");
         if !autos.is_empty()
-            && let Some(e) = self.implicit_field_error(d, ctor, span, &autos)?
+            && let Some(e) = self.implicit_field_error(d, ctor, span, autos)?
         {
             return Err(e);
         }
-        Err(first_error)
+        Err(match auto {
+            Some(auto) => auto.explain(self, first_error),
+            None => first_error,
+        })
     }
 
     /// The names a constructor of an indexed family binds automatically:
     /// as for a signature, but over its fields and result type, with the
     /// type's parameters in scope.
-    fn ctor_autos(&self, d: DataId, ctor: &ast::CtorDecl) -> Result<Vec<ast::Name>> {
+    fn ctor_autos(&self, d: DataId, ctor: &ast::CtorDecl) -> Result<autobind::AutoBound> {
         let params: Vec<String> = (self.kernel.data(d).params().iter())
             .map(|(x, _)| x.to_string())
             .collect();
@@ -91,7 +94,7 @@ impl Elaborator {
                 span,
             };
         }
-        Ok(autobind::auto_bound_in(self, &ty, params)?.names)
+        Ok(autobind::auto_bound_in(self, &ty, params)?)
     }
 
     /// One attempt at constructor `ctor`, with the automatic fields `autos`
