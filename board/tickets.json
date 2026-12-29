@@ -10318,7 +10318,7 @@
     {
       "id": 2418,
       "title": "Audit the unifier and elaborator for other walks that write a shared value as a tree without the size limit (SW-2409 fixed rename only); and consider a lower per-check size limit or sharing-preserving solutions (10M nodes still costs 1.3-2.2 GB per check)",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -15089,7 +15089,7 @@
     {
       "id": 3143,
       "title": "[Opus] Stack guard coverage on recursion through force: the old SW-3132 path crashed a 2 MiB test thread with a real stack overflow instead of E-RESOURCE; audit other recursion routes through value::force (and natives) for guard checks (SW-3132 finding 2)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -70422,7 +70422,7 @@
     {
       "id": 7535,
       "title": "let (A, b) := p with a capitalised name still says unknown name: give it the message let A := … now has",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -70510,7 +70510,7 @@
     {
       "id": 7541,
       "title": "The note '`True = True` as written' on a mismatch such as n ≤ n doesn't help: drop it when it only repeats a computed trivial proposition",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -71809,7 +71809,7 @@
     {
       "id": 7621,
       "title": "theorem move.quoteKeepsCounter is E-PARSE at the dot, without saying why move can't start a theorem's name",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -74628,7 +74628,7 @@
     {
       "id": 7792,
       "title": "cases refuses a condition of two calls: if h: isSmall n && isOdd n",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -75001,7 +75001,7 @@
     {
       "id": 7815,
       "title": "cases can't split through if h: a && b where both are calls: a decision's record has to be carried along two equations",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -75018,7 +75018,7 @@
     {
       "id": 7816,
       "title": "arithmetic in the else of an unnamed || sees none of the condition's facts, where auto does",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -75570,7 +75570,7 @@
     {
       "id": 7850,
       "title": "'.map ToolId' on a record type: say to write value => { value }",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -75665,7 +75665,7 @@
     {
       "id": 7856,
       "title": "arithmetic used in core/ or Nat/Arith.sw, where it isn't available, reports a bug in the compiler: say it can't be used there",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -75924,7 +75924,7 @@
     {
       "id": 7872,
       "title": "An unnamed match on b >= n || x == 3 isn't retried with its equation, though the same if is: xs.getLt b refused in the False arm",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -76142,7 +76142,7 @@
     {
       "id": 7885,
       "title": "arithmetic in the last arm of a match on number patterns isn't told what the earlier patterns excluded",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -76195,7 +76195,7 @@
     {
       "id": 7888,
       "title": "Or-patterns over two scrutinees: | [], _ | _, [] => is refused with '3 patterns, but the match has 2 scrutinees'",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -76229,7 +76229,7 @@
     {
       "id": 7890,
       "title": "[auto ok: e = 9 ∨ e = 7] isn't found under a guard that gives e = 7",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -76487,7 +76487,7 @@
     {
       "id": 7906,
       "title": "An ext theorem that isn't generated is just an unknown name: say why (Twice.ext: a field depends on another)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -77336,7 +77336,7 @@
     {
       "id": 7956,
       "title": "A refused mark's conversion names Holder.%instJson in a note, and says to mark a type that is marked",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -77795,7 +77795,7 @@
     {
       "id": 7982,
       "title": "In a tuple argument, f … args loses the expected type of its second component where (f … args) hypothesis doesn't",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -78078,7 +78078,7 @@
     {
       "id": 7998,
       "title": "args as a type parameter or field name fails with 'expected Type, but this has type () → {IO} List Text', which doesn't say the name is taken",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -80238,7 +80238,7 @@
     {
       "id": 8122,
       "title": "A mark and an instance that wait for each other: E-MARK-FIELD should say the instance is checked later, as E-INSTANCE-NONE does",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -81122,7 +81122,7 @@
     {
       "id": 8172,
       "title": "arithmetic doesn't connect x / 60000000 with x / 1000000 / 60, doesn't know Int.toNat, and needs the quotient given for (hour * 60 + minute) % 60 = minute",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98749,7 +98749,7 @@
     {
       "id": 9141,
       "title": "records.rs reads a resource error from unify as 'no', so a check that ran out goes on as if the types differed",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98799,7 +98799,7 @@
     {
       "id": 9144,
       "title": "Record messages use the declared name of a type that the file imports under another: Counts.Pair has no field third, in a file that calls it Couple",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
