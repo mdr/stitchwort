@@ -407,7 +407,7 @@ $ wait 4711; echo $?
 0
 ```
 
-`kill` sends SIGTERM, as a container's runtime does when it stops a service, and Ctrl-C sends SIGINT. The hang-up and quit signals (SIGHUP and SIGQUIT) stop it cleanly as well. On the first of any of these the server takes no more connections, finishes the request in hand, prints `stopped` and returns, so `main` ends and the program exits with status 0. A second signal, or 8 seconds, ends it at once.
+`kill` sends SIGTERM, as a container's runtime does when it stops a service, and Ctrl-C sends SIGINT. The hang-up and quit signals (SIGHUP and SIGQUIT) stop it cleanly as well. On the first of any of these the server takes no more connections, finishes the request in hand, prints `stopped` and returns, so `main` ends and the program exits with status 0. A second signal, or 8 seconds, ends it at once (one that comes within a fifth of a second of the first is taken for the same request).
 
 The answers `curl` showed are held by tests too, byte for byte: the example file ends with one for each, through `Http.Test.overBytes`, which runs a request's bytes through the same reader and writer the server uses (chapter 8). The reader is strict: a request whose end two programs could read differently is refused with a 400, so the service can sit behind a proxy.
 

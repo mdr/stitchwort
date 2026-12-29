@@ -241,6 +241,12 @@ const LAST_OUTPUT_LIMIT: Duration = Duration::from_millis(500);
 /// `run --js` (`SAME_REQUEST_MS` in `crates/js/src/run.rs`).
 const SAME_REQUEST: Duration = Duration::from_millis(200);
 
+/// Whether a signal at `again` is the request that one at `first` made
+/// already ([`SAME_REQUEST`]).
+fn same_request(first: Instant, again: Instant) -> bool {
+    again.saturating_duration_since(first) <= SAME_REQUEST
+}
+
 /// What the thread that ends the process waits for ([`last_writes`]).
 enum Note {
     /// One of the streams has all that it was given.
@@ -271,7 +277,7 @@ impl Ending {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         if let Some(begun) = &*ending {
-            if asked.saturating_duration_since(begun.asked) > SAME_REQUEST {
+            if !same_request(begun.asked, asked) {
                 let _ = begun.notes.send(Note::Hurry);
             }
             return None;
@@ -436,6 +442,18 @@ fn end_by(caught: signal::Signal, asked: Instant, message: Option<String>) -> ! 
     std::process::exit(128 + caught as i32);
 }
 
+/// The next signal of `set` that isn't the request of `asked` once more
+/// ([`SAME_REQUEST`]), and when it came. `None` if none can be waited for.
+fn next_request(set: &SigSet, asked: Instant) -> Option<(signal::Signal, Instant)> {
+    loop {
+        let caught = set.wait().ok()?;
+        let now = Instant::now();
+        if !same_request(asked, now) {
+            return Some((caught, now));
+        }
+    }
+}
+
 /// [`catch_signals`]'s thread for `set`; `false` if it couldn't be started.
 fn wait_for(set: SigSet) -> bool {
     if set.thread_block().is_err() {
@@ -450,7 +468,9 @@ fn wait_for(set: SigSet) -> bool {
             // (`stitchwort_rt::host::stop`) has now been told, and has its
             // time limit to return from `main`, which ends the process with
             // its own status. The limit passing, or a second signal, ends
-            // it as a signal always has.
+            // it as a signal always has. The first signal once more, which a
+            // supervisor sends that signals the group and the process, takes
+            // none of that time away.
             if let Some(limit) = stitchwort_rt::host::stop::ask() {
                 let timer =
                     std::thread::Builder::new()
@@ -467,9 +487,9 @@ fn wait_for(set: SigSet) -> bool {
                             end_by(caught, asked, message);
                         });
                 if timer.is_ok()
-                    && let Ok(second) = set.wait()
+                    && let Some((second, asked)) = next_request(&set, asked)
                 {
-                    end_by(second, Instant::now(), None);
+                    end_by(second, asked, None);
                 }
             }
             end_by(caught, asked, None);

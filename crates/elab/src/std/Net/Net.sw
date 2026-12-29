@@ -391,7 +391,8 @@ def Net.listenOnly (prog: () → {Net, IO | e} a): {IO | e} a :=
 --| The program has `within` to do that, at most a day, and a second more
 --| for `main` to return in. If it is still
 --| running then, or a second signal comes, it is ended as a signal always
---| ended it (a shell sees 143 for SIGTERM). "Still running" is the whole
+--| ended it (a shell sees 143 for SIGTERM). A signal within a fifth of a
+--| second of the first is the first again. "Still running" is the whole
 --| program: one that goes on to other work after its serving loop returns
 --| is ended at the limit too. And once asked, no `Clock.pause` waits, so
 --| a loop of the program's own that pauses and tries again, without an

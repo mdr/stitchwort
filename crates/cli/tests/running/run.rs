@@ -1548,6 +1548,80 @@ fn a_second_signal_past_the_stop_limit_ends_the_run_at_once() {
     assert!(took.last().is_some_and(|took| *took < lost), "{took:?}");
 }
 
+/// Runs `source` on the machine with `flags` until it says `started`, sends
+/// it SIGTERM at each of `at` milliseconds after that while it still runs, and
+/// says how long after the first it ended. `None`: not within a minute.
+/// What it writes after `started` nobody reads.
+#[cfg(unix)]
+fn time_to_end(file: &str, source: &str, flags: &[&str], at: &[u64]) -> Option<Duration> {
+    use std::io::Read;
+    let path = source_file(file, source);
+    let mut run = Group(spawn(
+        common::cli_with("run", &["--machine"])
+            .args(flags)
+            .args(["--cache-dir", CACHE])
+            .arg(&path)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped()),
+    ));
+    // Kept open and unread to the end.
+    let mut errors = run.0.stderr.take().unwrap();
+    let mut said = [0; 8];
+    errors.read_exact(&mut said).expect("the beginning");
+    assert_eq!(&said, b"started\n");
+    let since = std::time::Instant::now();
+    for at in at {
+        std::thread::sleep(Duration::from_millis(*at).saturating_sub(since.elapsed()));
+        // Refused if the run has ended, which the time then says.
+        let _ = nix::sys::signal::kill(run.id(), nix::sys::signal::Signal::SIGTERM);
+    }
+    while since.elapsed() < Duration::from_secs(60) {
+        if run.0.try_wait().expect("ask after the run").is_some() {
+            return Some(since.elapsed());
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    None
+}
+
+/// A supervisor that signals both the process group and the process sends a
+/// program two signals for one stop. The second takes nothing from the time
+/// that the program asked for (SW-9049: it ended at once): 1 ms here, and the
+/// second that any program has beyond its limit. A slow machine may send the
+/// two too far apart, so one of four tries is enough. A signal later than
+/// that ends the run at once, though the first came twice.
+#[cfg(unix)]
+#[test]
+fn the_first_signal_again_leaves_a_clean_stop_its_time() {
+    let stopping = |limit: &str| {
+        format!(
+            "import Std (Duration, IO, Nat, Net)\n\n\
+             def spin: Nat -> Nat -> Nat\n  \
+               | 0, acc => acc\n  \
+               | Succ n, acc => spin n (acc + 1)\n\n\
+             def main(): {{IO}} () :=\n  \
+               Net.stopCleanly ({limit})\n  \
+               IO.printError \"started\"\n  \
+               IO.print (Nat.toText (spin 100000000000 0))\n"
+        )
+    };
+    let whole = Duration::from_secs(1);
+    let mut took = Vec::new();
+    while took.len() < 4 && !took.last().is_some_and(|took| *took >= Some(whole)) {
+        let short = stopping("Duration.ofMillis 1");
+        took.push(time_to_end("stop-twice.sw", &short, &[], &[0, 5]));
+    }
+    assert!(
+        took.last().is_some_and(|took| *took >= Some(whole)),
+        "{took:?}"
+    );
+
+    let long = stopping("Duration.ofSeconds 600");
+    let took = time_to_end("stop-thrice.sw", &long, &[], &[0, 5, 400]);
+    assert!(took.is_some(), "the later signal was lost");
+}
+
 #[cfg(unix)]
 #[test]
 fn sigterm_keeps_the_output_so_far_native() {
