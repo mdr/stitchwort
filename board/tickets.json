@@ -81976,7 +81976,7 @@
     {
       "id": 8221,
       "title": "dev/test-affected: the build-config rule (profile = quick) selects no test, so its own test fails on main",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -81986,7 +81986,7 @@
       "epic": "test-infra",
       "body": "nix shell nixpkgs#python3 -c python3 dev/test-affected_test.py: test_every_rule_with_a_table_entry_selects_something, on 1bf7f240e1. Nothing runs this test: it could join the verifier once it passes.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -82663,7 +82663,7 @@
     {
       "id": 8260,
       "title": "dev/test-affected: a changed hash_stability__extract-*.snap also picks extract::generated_code_is_stable",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -82673,7 +82673,7 @@
       "epic": "test-infra",
       "body": "From SW-8243: would have caught two of its three causes. Also: the doc of closed_signature_maps_are_built_once still says {Each} to {Each, Fail}.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -95472,7 +95472,7 @@
     {
       "id": 8954,
       "title": "The pre-commit hook's 90 s limit is too short for big merges",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -95482,7 +95482,7 @@
       "epic": "dev-loop-speed",
       "body": "Found on Overmind by SW-8929's lane, 28 Dec; the merge check takes 68 s on Speedwell under load.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -96024,7 +96024,7 @@
     {
       "id": 8986,
       "title": "A dev task that compares many examples' output between two compilers, as steps:compare does for steps",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96034,7 +96034,7 @@
       "epic": "dev-loop-speed",
       "body": "From SW-5245's lane, 28 Dec: it wrote a loop, and the notes on the library's progress made false differences.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -98875,7 +98875,7 @@
     {
       "id": 9145,
       "title": "Recorded test times are from November, since lanes' runs by task test:one record none",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -99150,7 +99150,7 @@
     {
       "id": 9161,
       "title": "dev: one step that builds the lane's compiler and copies it to a name only when the build has ended well",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -99174,7 +99174,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-9155's lane on Overmind, 29 Dec 2026; it made the search on dyAfter dear. theorem v4 (a b: Nat): a = b := Eq.flipped (Eq.flipped (Eq.flipped (Eq.flipped cases)))",
+      "body": "Found by SW-9155's lane on Overmind, 29 Dec 2026; it made the search on dyAfter dear. theorem v4 (a b: Nat): a = b := Eq.flipped (Eq.flipped (Eq.flipped (Eq.flipped cases)))\n\nTaken by lane/SW-9166 on Speedwell, not Overmind's.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
@@ -99198,7 +99198,7 @@
     {
       "id": 9164,
       "title": "Unit tests inside src/ still call temp_dir() directly",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -99214,7 +99214,7 @@
     {
       "id": 9165,
       "title": "dev: a command that fills the tests' library cache with no time limit, since each elab edit empties it and the refill runs into nextest's 600 s",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -99222,7 +99222,7 @@
         "impact:medium"
       ],
       "epic": "dev-loop-speed",
-      "body": "Cost Overmind's lane about an hour on 29 Dec 2026.",
+      "body": "Cost Overmind's lane about an hour on 29 Dec 2026.\n\nLane lane/SW-9165 (W/batch-73, Opus) with SW-9161, 9169, 8221, 8260, 8954, 9164, 8986, 9145; started 22:27 on 29 Dec 2026, expected 80 min.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
@@ -99278,7 +99278,7 @@
     {
       "id": 9169,
       "title": "dev: stage chosen hunks of one file for a commit, for lanes that batch tickets in one build",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
