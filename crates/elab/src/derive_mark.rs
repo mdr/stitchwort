@@ -481,7 +481,7 @@ impl Elaborator {
 
     /// The types of the module whose own mark has an error, each with its name
     /// there.
-    fn refused_types(&self) -> Vec<(DataId, ast::Name)> {
+    pub(crate) fn refused_types(&self) -> Vec<(DataId, ast::Name)> {
         (self.unit.module.refused_marks.iter())
             .filter_map(|name| Some((self.declared_type(&name.text)?, name.clone())))
             .collect()

@@ -2003,17 +2003,32 @@ pub(crate) fn no_ord_note(e: &Elaborator, ty: &Value) -> Option<String> {
 /// For each instance of `interface` whose signature failed, so it was never
 /// registered: a note that the search may have failed because of it
 /// (tests-with-errors.md §4.2). Its signature is gone, so only the
-/// interface it names is known, not the type.
-pub(crate) fn failed_signature_notes(e: &Elaborator, interface: DataId) -> Vec<String> {
+/// interface it names is known, not the type; but an instance that a mark
+/// asks for is of the marked type, so it is left out where `head`, the type an
+/// instance is wanted for, is another.
+pub(crate) fn failed_signature_notes(
+    e: &Elaborator,
+    interface: DataId,
+    head: Option<DataId>,
+) -> Vec<String> {
     let name = e.ev().data(interface).name().to_string();
     let short = name.rsplit('.').next().unwrap_or(&name);
     (e.session.failed_decls.iter())
         .filter(|f| f.own && f.instance_of.as_deref() == Some(short))
-        .map(|f| {
-            format!(
-                "`{}`, used here, has errors; this may be a result of them",
-                f.name
-            )
+        .filter_map(|f| {
+            let Some((mark, ty)) = crate::marks::Mark::generated_for(&f.name) else {
+                return Some(format!(
+                    "`{}`, used here, has errors; this may be a result of them",
+                    f.name
+                ));
+            };
+            head.is_none_or(|h| **e.ev().data(h).name() == *ty)
+                .then(|| {
+                    format!(
+                        "`{ty}`'s mark, `@[{}]`, has an error; this may be a result of it",
+                        mark.name
+                    )
+                })
         })
         .collect()
 }
@@ -2294,12 +2309,21 @@ fn none(
                     crate::marks::Made::Described => "only marked types convert: ",
                     crate::marks::Made::Folded => "",
                 };
-                d = d.with_note(format!(
-                    "{why}mark `{}` with `@[{}]` where it is declared, \
-                     or declare an instance of `{iface_name}` for it by hand {where_}",
-                    g.data(h).name(),
-                    mark.name
-                ));
+                let name = g.data(h).name();
+                let refused = (e.refused_types().iter()).any(|(d, _)| *d == h);
+                d = d.with_note(if refused {
+                    format!(
+                        "the mark on `{name}` can't be used, as the error there says, so it \
+                         gives no instance: declare an instance of `{iface_name}` for `{name}` by \
+                         hand {where_}"
+                    )
+                } else {
+                    format!(
+                        "{why}mark `{name}` with `@[{}]` where it is declared, \
+                         or declare an instance of `{iface_name}` for it by hand {where_}",
+                        mark.name
+                    )
+                });
             } else if !(user && io == "Std" && ho == "Std") {
                 let note = format!(
                     "an instance of `{iface_name}` for `{}` can be declared {where_}",
@@ -2330,7 +2354,7 @@ fn none(
             }
         }
     }
-    for note in failed_signature_notes(e, interface) {
+    for note in failed_signature_notes(e, interface, head) {
         d = d.with_note(note);
     }
     // Instances of this module that aren't checked where this is.
