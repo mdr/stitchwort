@@ -108,8 +108,7 @@ theorem Json.Tests.patchReadBack ∀ (patch: Json.Tests.PatchWithDefaults): Json
   match patch with
     | { name, email } =>
       let fits: Json.fits Described.Scope.empty (Json.shapeOf Json.Tests.PatchWithDefaults) (Json.dataOf patch) :=
-        match name, email with
-          | Json.Replace.LeftOut | Json.Replace.Value _, LeftOut | Null | Value _ => byComputing
+        match name, email with | Json.Replace.LeftOut | Json.Replace.Value _, LeftOut | Null | Value _ => byComputing
       let back: Json.valueOf (Json.dataOf patch) = Ok patch := match name, email with
         | Json.Replace.LeftOut | Json.Replace.Value _, LeftOut | Null | Value _ => byComputing
       Json.decodeEncode patch fits back

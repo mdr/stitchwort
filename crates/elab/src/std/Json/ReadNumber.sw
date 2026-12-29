@@ -209,9 +209,7 @@ theorem Json.Reader.signedExponentInt ∀ (exponent: Int) (rest: List Char) (sto
         Nat.toTextAs
           (Succ n)
           (chars value => Json.Reader.exponentDigits (chars ++ rest) = Ok (value, rest))
-          (ds all canonical some =>
-            match ds with
-              | [d, ..more] => Json.Reader.exponentDigitsList d more all rest stops)
+          (ds all canonical some => match ds with | [d, ..more] => Json.Reader.exponentDigitsList d more all rest stops)
       rewrite size
 
 --| What the printer writes after a number's digits: nothing for an

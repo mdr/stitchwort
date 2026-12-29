@@ -917,8 +917,8 @@ def letMatchFoldReturned (a: Array Nat): Nat :=
   [1, 2, 3, 4, 5].foldLeft 0 (acc x =>
     acc
       + ((match o with
-            | Some _ => b
-            | None => Array.replicate 1 0).push x).size)
+        | Some _ => b
+        | None => Array.replicate 1 0).push x).size)
 
 test "letMatchFoldReturned charged 5" := letMatchFoldReturned.time (mk size) / size == 5
 

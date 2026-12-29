@@ -2656,8 +2656,7 @@ theorem Parse.runsAttempt ∀ (p: () → {Parse t} a) (read rest: List t) (v: a)
       | Witness m (Both ran (Both mrest (Both mleft moff))) =>
         let tree := Effect.Always.tree (x => Unit) (p ()) (Effect.alwaysUnit (p ()))
         let progressed: ((m.offset > state.at.offset): Bool) = ((0 < read.length): Bool) :=
-          match c: ((0 < read.length): Bool) with
-            | True | False => arithmetic [List.lengthAppend read rest]
+          match c: ((0 < read.length): Bool) with | True | False => arithmetic [List.lengthAppend read rest]
         Witness m
           (Both
             (rewrite <- progressed then

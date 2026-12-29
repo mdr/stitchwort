@@ -752,8 +752,7 @@ theorem negativeHead ∀ (operator: Word) (kind: Tok) (word: Word) (read: List I
   match read, slots with
     | [sign, number], ((_, signKindIs), ((_, numberKindIs), _)) =>
       let spaced: spacingAdmits [Free, Glued] [sign, number] = True := rewrite glued at spacing then spacing
-      let numberGlued: number.glued = True := match g: number.glued with
-        | True => byComputing
+      let numberGlued: number.glued = True := match g: number.glued with | True => byComputing
       let after: sign.afterOperand = False := DecEq.sound lead
       rewrite signKindIs, minus, numberKindIs, lexKindOfLexes word.text kind lexical, isNumber, numberGlued, after
     | [], never => Void.impossible never

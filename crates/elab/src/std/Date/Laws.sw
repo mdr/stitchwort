@@ -281,8 +281,7 @@ theorem Date.March.civilOfCivil ∀ (year: Int) (month day: Nat) (real: Date.isD
         rewrite Date.March.civilAt (year - 1) (306 + day - 1) 10 isMonth, sameYear, sameDay
       (civil, Inl arithmetic)
     | 2 =>
-      let within: day ≤ 29 := match leap: Date.isLeapYear year with
-        | True | False => arithmetic
+      let within: day ≤ 29 := match leap: Date.isLeapYear year with | True | False => arithmetic
       let isMonth: ((337 + day - 1) * 5 + 2) / 153 = 11 := arithmetic
       let sameYear: year - 1 + 1 = year := arithmetic
       let sameDay: 337 + day - 1 - 337 + 1 = day := arithmetic
