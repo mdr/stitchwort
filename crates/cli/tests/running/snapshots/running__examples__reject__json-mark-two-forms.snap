@@ -1,0 +1,48 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MARK-FIELD] Error: `json.digits` can't be used on `n`: `json.text` says how its numbers are written already
+   ╭─[ reject/json-mark-two-forms.sw:8:16 ]
+   │
+ 8 │   @[json.text, json.digits] n: Nat,
+   │     ────┬────  ─────┬─────  
+   │         ╰─────────────────── says it first
+   │                     │       
+   │                     ╰─────── here
+   │ 
+   │ Note: a number is written in one form: choose one of the two, `json.text` or `json.digits`, and remove the other
+───╯
+[E-MARK-FIELD] Error: `json.text` can't be used on `many`: `json.digits` says how its numbers are written already
+   ╭─[ reject/json-mark-two-forms.sw:9:18 ]
+   │
+ 9 │   @[json.digits, json.text] many: List Nat,
+   │     ─────┬─────  ────┬────  
+   │          ╰────────────────── says it first
+   │                      │      
+   │                      ╰────── here
+   │ 
+   │ Note: a number is written in one form: choose one of the two, `json.digits` or `json.text`, and remove the other
+───╯
+[E-MARK-FIELD] Error: `json.digits` can't be used on `either`: `json.text` says how its numbers are written already
+    ╭─[ reject/json-mark-two-forms.sw:10:29 ]
+    │
+ 10 │   @[json.either, json.text, json.digits] either: Nat,
+    │                  ────┬────  ─────┬─────  
+    │                      ╰─────────────────── says it first
+    │                                  │       
+    │                                  ╰─────── here
+    │ 
+    │ Note: a number is written in one form: choose one of the two, `json.text` or `json.digits`, and remove the other
+────╯
+[E-MARK-FIELD] Error: `json.digits` can't be used on `Ticket`: `json.text` says how its numbers are written already
+    ╭─[ reject/json-mark-two-forms.sw:14:20 ]
+    │
+ 14 │ @[json, json.text, json.digits]
+    │         ────┬────  ─────┬─────  
+    │             ╰─────────────────── says it first
+    │                         │       
+    │                         ╰─────── here
+    │ 
+    │ Note: a number is written in one form: choose one of the two, `json.text` or `json.digits`, and remove the other
+────╯
