@@ -5186,6 +5186,9 @@ impl Elaborator {
         let warned = self.attempt.lambda_warnings.borrow().len();
         // The error that made the loop go round again, for the retry counts.
         let mut previous: Option<Diagnostic> = None;
+        // The `match` for which the last attempt had lifted proofs stand for
+        // themselves.
+        let stood: std::cell::Cell<Option<Span>> = Default::default();
         loop {
             self.forget_not_found_since(warned);
             self.start_body_attempt(key, others);
@@ -5238,6 +5241,7 @@ impl Elaborator {
                 preadmitted.len() + proofs
             };
             let before = admitted(self);
+            let unfinished = d.kind.is_unfinished();
             // A helper the kernel refused while a variable it captures was
             // marked by a catch-all arm is lifted again with the marks kept
             // (`lift::MarkRetries`), once nothing else can be admitted.
@@ -5256,15 +5260,38 @@ impl Elaborator {
                 );
                 true
             };
+            // Nothing more could be admitted, for a definition or a `match`
+            // that was needed finished, and there is a `match` whose own check
+            // met a lifted proof: the next attempts have such proofs stand
+            // for themselves there (SW-8961). As a tactic's further try
+            // (`further.rs`), so no body that checks without has it.
+            let standing = |e: &Self| {
+                let found = e.decl.preadmitted.borrow().unstood.first().copied();
+                let Some(at) = found.filter(|_| unfinished) else {
+                    return false;
+                };
+                let steps = known_arms::steps(e);
+                if e.decl.further.allowed(at, steps, u64::MAX).is_none() {
+                    return false;
+                }
+                e.decl.preadmitted.borrow_mut().stand = true;
+                stood.set(Some(at));
+                true
+            };
             let preadmitted = self.preadmit(key);
             if matches!(&preadmitted, Ok(p) if p.admitted) {
                 self.keep_declared();
             }
+            let progress = matches!(&preadmitted, Ok(p) if p.admitted) && admitted(self) > before;
+            if let Some(at) = stood.take() {
+                self.decl.further.tried(at, progress, 0);
+            }
             match preadmitted {
-                Ok(p) if p.admitted && admitted(self) > before => {}
+                Ok(_) if progress => {}
                 Err(e) if undo::fatal(&e) => return Err(e),
                 Ok(_) | Err(_) if declining(self) => {}
                 Ok(_) | Err(_) if marks(self) => {}
+                Ok(_) | Err(_) if standing(self) => {}
                 Ok(p) => {
                     let mut waiting = p.waiting;
                     waiting.append(&mut self.decl.locals_waiting);
