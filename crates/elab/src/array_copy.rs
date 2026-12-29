@@ -13,7 +13,7 @@
 use stitchwort_core::collections::HashSet;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::{DataId, DefId, ResourceError, Term};
-use stitchwort_syntax::Diagnostic;
+use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::Elaborator;
 use crate::consume::{Reason, Verdict};
@@ -52,7 +52,15 @@ impl Elaborator {
             if !self.mentions_arrays(owner) {
                 continue;
             }
-            for v in self.consume_verdicts_of(owner)? {
+            // A call that is the whole body is keyed by the definition's place
+            // (`Elaborator::analyse_body`): the warning is at the call.
+            let place = self.kernel.def(owner).span();
+            let whole = self.body_span(owner);
+            let at_call = |mut v: Verdict| {
+                v.site = whole.filter(|_| v.site == place).unwrap_or(v.site);
+                v
+            };
+            for v in self.consume_verdicts_of(owner)?.into_iter().map(at_call) {
                 // A record's function field: unknowable here, and a warning at it
                 // would be the same whether its callers share or not.
                 let unknowable = v.reason == Reason::FieldFunction;
@@ -62,13 +70,34 @@ impl Elaborator {
                 }
                 out.push(self.array_copy_warning(&v, false));
             }
-            for v in self.copies_told(owner)? {
+            for v in self.copies_told(owner)?.into_iter().map(at_call) {
                 if seen.insert((v.site, v.callee)) {
                     out.push(self.array_copy_warning(&v, true));
                 }
             }
         }
         Ok(out)
+    }
+
+    /// Where `id`'s body is written, under its parameters.
+    fn body_span(&self, id: DefId) -> Option<Span> {
+        let def = self.kernel.def(id);
+        let (mut t, mut left, mut at) = (&**def.computing_body()?, def.arity(), None);
+        loop {
+            t = match t {
+                Term::Loc(span, x) => {
+                    at = Some(*span);
+                    x
+                }
+                Term::Ann(x, _) => x,
+                Term::Lam(_, _, body, _) if left > 0 => {
+                    left -= 1;
+                    at = None;
+                    body
+                }
+                _ => return at,
+            };
+        }
     }
 
     /// Analyses every definition `id` reaches, in the order they were
@@ -117,9 +146,11 @@ impl Elaborator {
         all
     }
 
-    /// Whether `id`'s body names a definition taking an array, or a value
-    /// that holds one (a record with an array field, `List (Array a)`): the
-    /// only way it can change one. The analysis is skipped for every other.
+    /// Whether `id` takes an array, or its body names a definition taking one,
+    /// or a value that holds one (a record with an array field, `List (Array
+    /// a)`): the only way it can change one, or have one changed by a
+    /// computation it runs (`State.exec cells mark`). The analysis is skipped
+    /// for every other.
     /// A record passed to a function that changes its array field copies at
     /// the call when the caller still holds the record (`Table.mark` in
     /// `array-copy-record-call.sw`), so such a call must be looked at.
@@ -136,10 +167,15 @@ impl Elaborator {
             return false;
         }
         let mut asked = HashSet::default();
-        body.subterms().any(|(t, _)| match t {
-            Term::Def(d) => asked.insert(*d) && self.takes_array(*d),
-            _ => false,
-        })
+        let constant = |d: DefId| {
+            let def = self.kernel.def(d);
+            def.arity() == 0 && !def.proof() && self.holds_array(def.ty())
+        };
+        self.takes_array(id)
+            || body.subterms().any(|(t, _)| match t {
+                Term::Def(d) => asked.insert(*d) && (self.takes_array(*d) || constant(*d)),
+                _ => false,
+            })
     }
 
     /// Whether a parameter of `id` that is kept at run time has a type that

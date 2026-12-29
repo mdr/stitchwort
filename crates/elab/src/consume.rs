@@ -77,6 +77,9 @@
 //! (`State.modify f`) is called by the handler, on a value it holds, which
 //! isn't seen here: a copy, charged and quiet, unless this definition read a
 //! value from the same ability and still holds it ([`An::operation_kept`]).
+//! A call that runs such a computation, `State.exec cells (() => …)`, is told
+//! of the copy if `cells` is used again ([`An::tell_of_start`]), charged
+//! nothing more.
 //!
 //! **Items.** An array is judged apart from its items ([`Step::Items`]): a
 //! new array is unshared whatever was put in it, so changing it is in place,
@@ -552,6 +555,13 @@ pub(crate) struct Summary {
     /// parameters being unshared as wholes, or not (`None`). As `parts`, it
     /// decides only warnings.
     gives: Gives,
+    /// The abilities it is given (by their operations' types) of which it calls
+    /// an operation with a function that changes an array in what it is given:
+    /// `State.modify (cells => cells.set i 1)`, here or in a function it names.
+    /// The handler of such a computation changes the state it started from, so
+    /// a caller that uses that again is told ([`An::tell_of_start`]). As
+    /// `parts`, it decides only warnings.
+    changes_by: Vec<DataId>,
 }
 
 /// [`Summary::hands`], keyed by (function parameter, its argument).
@@ -579,6 +589,7 @@ impl Summary {
             hands: Vec::new(),
             parts: Vec::new(),
             gives: Vec::new(),
+            changes_by: Vec::new(),
         }
     }
 
@@ -1216,6 +1227,7 @@ impl Elaborator {
             hands,
             parts: Vec::new(),
             gives,
+            changes_by: Vec::new(),
         }
     }
 
@@ -1389,6 +1401,7 @@ impl Elaborator {
             parts: Vec::new(),
             gives: start.gives,
             operation_values: Vec::new(),
+            changes_by: Vec::new(),
             verdicts: Vec::new(),
             told: Vec::new(),
         };
@@ -1412,6 +1425,17 @@ impl Elaborator {
         let mut parts = a.parts;
         parts.sort_unstable();
         parts.dedup();
+        // One handled here is no caller's: only those its type names.
+        let named: HashSet<DataId> = (def.ty().subterms())
+            .filter_map(|(t, _)| match t {
+                Term::Data(d, _) => Some(*d),
+                _ => None,
+            })
+            .collect();
+        let mut changes_by = a.changes_by;
+        changes_by.retain(|d| named.contains(d));
+        changes_by.sort_unstable_by_key(|d| d.0);
+        changes_by.dedup();
         (
             Summary {
                 consumes,
@@ -1420,6 +1444,7 @@ impl Elaborator {
                 hands: a.hands,
                 parts,
                 gives: a.gives,
+                changes_by,
             },
             a.verdicts,
             a.told,
@@ -1718,6 +1743,8 @@ struct An<'a> {
     gives: Gives,
     /// The variables bound to what an operation answered, met so far.
     operation_values: Vec<OperationValue>,
+    /// [`Summary::changes_by`], in the order met, handled here or not.
+    changes_by: Vec<DataId>,
     verdicts: Vec<Verdict>,
     told: Vec<Verdict>,
 }
@@ -2755,7 +2782,7 @@ impl An<'_> {
                     if erased.get(k).copied().unwrap_or(false) {
                         continue;
                     }
-                    if self.ability(*d) && matches!(peel(a), Term::Lam(..)) {
+                    if self.ability(*d) && self.is_function(a) {
                         self.visit_operand(a, *d, env, lam, span, lf);
                     } else if fields && matches!(peel(a), Term::Lam(..)) {
                         self.visit_lambda(a, Reason::FieldFunction, env, lam, span, lf);
@@ -3000,11 +3027,22 @@ impl An<'_> {
         self.e.tables.abilities.iter().any(|a| a.op_data == d)
     }
 
-    /// The ability whose operation the lambda `v`, bound to a variable in `b`,
+    /// Whether `t` is a lambda, or a definition named without all its
+    /// arguments.
+    fn is_function(&self, t: &Term) -> bool {
+        let t = peel(t);
+        let (head, args) = crate::time::spine(t);
+        match head {
+            Term::Def(id) => args.len() < self.e.call_arity(*id),
+            _ => matches!(t, Term::Lam(..)),
+        }
+    }
+
+    /// The ability whose operation the function `v`, bound to a variable in `b`,
     /// is given to, if that is all it is used for: `State.modify f` is
     /// `(arg => … State.modify arg …) f`.
     fn operand_of(&self, v: &Term, b: &Term) -> Option<DataId> {
-        if !matches!(peel(v), Term::Lam(..)) {
+        if !self.is_function(v) {
             return None;
         }
         let (mut uses, mut given, mut ability) = (0, 0, None);
@@ -3026,7 +3064,7 @@ impl An<'_> {
         ability.filter(|_| uses == given)
     }
 
-    /// The lambda `t` given to an operation of `ability`: the handler calls it
+    /// The function `t` given to an operation of `ability`: the handler calls it
     /// on a value of its own, so what it changes is charged a copy, and
     /// warned of only where this definition holds a value the ability gave it.
     fn visit_operand(
@@ -3038,7 +3076,12 @@ impl An<'_> {
         span: Option<Span>,
         lf: &Leaf,
     ) {
-        let Some((n, body)) = lambdas(t) else { return };
+        let before = self.verdicts.len();
+        let Some((n, body)) = lambdas(t) else {
+            self.visit(t, env, lam, span, false, lf);
+            self.note_changes(ability, before);
+            return;
+        };
         let start = (lf.starts.get(&ptr(lambda_node(t))).copied()).unwrap_or(0);
         let kept = self.operation_kept(ability, start, self.end(t, lf), lf);
         let owns = (0..n)
@@ -3050,6 +3093,82 @@ impl An<'_> {
         bind(env, lam + 1, (ptr(lambda_node(t)), 0), owns);
         self.visit(body, env, lam + 1, innermost_span(t, span), false, lf);
         env.truncate(env.len() - n);
+        self.note_changes(ability, before);
+    }
+
+    /// Notes `ability` ([`Summary::changes_by`]) if a function given to its
+    /// operation changes an array that isn't its own: a verdict from the one at
+    /// `before` on says so.
+    fn note_changes(&mut self, ability: DataId, before: usize) {
+        if self.verdicts[before..].iter().any(|v| !v.reason.in_place()) {
+            self.changes_by.push(ability);
+        }
+    }
+
+    /// Where a call of `callee` runs a computation that changes arrays by an
+    /// ability's operations ([`Summary::changes_by`]), and gives the handler a
+    /// value to start from (`State.exec cells (() => …)`): the first change
+    /// copies if that is used again, which a caller of this definition is told
+    /// of, or this call is. Only where something is seen to hold it.
+    ///
+    /// Read off `callee`'s type: a parameter whose type is a type parameter
+    /// `s` is the start of a computation parameter that performs `State s`.
+    /// `ran` has the abilities that each argument's computation changes by.
+    fn tell_of_start(
+        &mut self,
+        site: Span,
+        callee: DefId,
+        args: &[(&Rc<Term>, stitchwort_core::Icit)],
+        ran: &[Vec<DataId>],
+        cut: usize,
+        env: &[Slot],
+        lf: &Leaf,
+    ) {
+        let g = &self.e.kernel;
+        let mut starts: Vec<(usize, usize)> = Vec::new();
+        let mut state: Vec<usize> = Vec::new();
+        let mut ty = g.def(callee).ty().strip_loc();
+        for k in 0..args.len() {
+            let Term::Pi(_, _, dom, cod, _) = ty else {
+                break;
+            };
+            if let Term::Var(ix) = dom.strip_loc()
+                && let Some(s) = k.checked_sub(ix + 1)
+            {
+                starts.push((k, s));
+            }
+            if !ran[k].is_empty() {
+                for (t, binders) in dom.subterms() {
+                    let Term::Data(d, of) = t else { continue };
+                    if ran[k].contains(d) {
+                        state.extend(of.iter().filter_map(|a| match a.strip_loc() {
+                            Term::Var(ix) => (k + binders).checked_sub(ix + 1),
+                            _ => None,
+                        }));
+                    }
+                }
+            }
+            ty = cod.strip_loc();
+        }
+        for (k, _) in starts.iter().filter(|(_, s)| state.contains(s)) {
+            let a = args[*k].0;
+            let judged = self.judge(a, &[], cut, env, lf);
+            let seen = matches!(
+                judged,
+                Ok(_)
+                    | Err((
+                        Reason::UsedLater
+                            | Reason::Captured
+                            | Reason::LiveRecord
+                            | Reason::Constant,
+                        _
+                    ))
+            );
+            if seen {
+                let of = self.given_variable(a, env);
+                self.tell(site, callee, *k, judged, of);
+            }
+        }
     }
 
     /// The parts of the bind `t` (`Effect.bind comp (x => rest)`, or one of
@@ -3194,7 +3313,14 @@ impl An<'_> {
                 } else {
                     Vec::new()
                 };
+                // What each argument's computation changes by.
+                let mut ran: Vec<Vec<DataId>> = vec![Vec::new(); args.len()];
+                let mut met = self.changes_by.len();
                 for (k, (a, _)) in args.iter().enumerate() {
+                    if k > 0 {
+                        ran[k - 1] = self.changes_by[met..].to_vec();
+                        met = self.changes_by.len();
+                    }
                     if erased[k] {
                         continue;
                     }
@@ -3258,11 +3384,20 @@ impl An<'_> {
                     }
                     self.visit(a, env, lam, span, false, lf);
                 }
+                if let Some(last) = ran.last_mut() {
+                    *last = self.changes_by[met..].to_vec();
+                }
                 if !full {
                     self.function_value(id, span);
                     return;
                 }
+                if let Some(s) = &summary {
+                    self.changes_by.extend(&s.changes_by);
+                }
                 let Some(site) = span else { return };
+                if ran.iter().any(|by| !by.is_empty()) {
+                    self.tell_of_start(site, id, &args, &ran, cut, env, lf);
+                }
                 if let Some(k) = self.e.consuming_native(id) {
                     if let Some((a, _)) = args.get(k) {
                         let judged = self.judge(a, &[], cut, env, lf);
@@ -3350,6 +3485,7 @@ impl An<'_> {
         if self.e.call_arity(id) == 0 {
             return;
         }
+        (self.changes_by).extend(&self.e.summary_so_far(id).changes_by);
         for (k, path) in self.e.summary_so_far(id).consumes.clone() {
             self.unknown_caller(site, id, k, path);
         }
