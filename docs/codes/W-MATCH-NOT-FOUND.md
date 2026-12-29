@@ -1,6 +1,6 @@
 # W-MATCH-NOT-FOUND: A named `match` that didn't find its expression in the goal
 
-A `match h: e` generalises the goal and hypotheses that hold `e`, but its search compares what terms compute to, and it found no occurrence of `e` there. Every arm then has the goal unchanged. Write the expression as the goal shows it, `rewrite` the goal into that form first, or bind the expression with a `let` before the `match`.
+A `match h: e` generalises the goal and hypotheses that hold `e`, but it found no occurrence of `e` there. It looks in the goal as written first, where a call of `e`'s own function is an occurrence if it is equal to `e` up to computation, and then in what the goal computes to, where only the same term is one: `match c: xs.find isBig` doesn't find the `xs.find isLarge` inside a definition that the goal mentions, even if the two functions have the same arms. (`rewrite` does: it compares up to computation there too, so `rewrite` with a fact about `xs.find isBig` replaces it.) Every arm then has the goal unchanged. Write the expression as the goal shows it, `rewrite` the goal into that form first, or bind the expression with a `let` before the `match`.
 
 A `match` in an arm of one that isn't in the goal has the goal as it was too, so it may be right and still not be found. Where the error says at the outer `match` that it decides nothing, only that one is named: mend it first.
 

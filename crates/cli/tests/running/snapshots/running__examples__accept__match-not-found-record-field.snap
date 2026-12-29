@@ -11,7 +11,7 @@ expression: warnings
     │ 
     │ Note 1: in the goal `double x = x + x`
     │ 
-    │ Note 2: the search compares what terms compute to: write the expression as the goal shows it (or `rewrite` the goal to the form you want, or bind it with a `let` before the `match`)
+    │ Note 2: only the expression's own term is found in what the goal computes to, not another equal to it: write the expression as the goal shows it (or `rewrite` the goal to the form you want, or bind it with a `let` before the `match`)
     │ 
     │ Note 3: `half x` is in the field `none` of `held`, whose type shows only the record's parameters: bind the field before the `match`, `let none := held.none`, and the `match` finds it there
 ────╯
@@ -24,7 +24,7 @@ expression: warnings
     │ 
     │ Note 1: in the goal `Holds x → double x = x + x`
     │ 
-    │ Note 2: (see the note above: "the search compares what…")
+    │ Note 2: (see the note above: "only the expression's own…")
     │ 
     │ Note 3: `half x` is in the field `none` of a hypothesis still to be introduced, whose type shows only the record's parameters: introduce it and bind the field before the `match`, `h => let none := h.none`, and the `match` finds it there
 ────╯

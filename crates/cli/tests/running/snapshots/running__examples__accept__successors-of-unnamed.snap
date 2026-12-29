@@ -1,0 +1,58 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-UNREACHABLE] Warning: this case can't happen
+   ╭─[ accept/successors-of-unnamed.sw:6:3 ]
+   │
+ 6 │   | Zero => 0
+   │   ─────┬─────  
+   │        ╰─────── here `h` is `0 = 2`, which can't hold
+   │ 
+   │ Note: the arm can be deleted
+───╯
+[W-UNREACHABLE] Warning: this case can't happen
+   ╭─[ accept/successors-of-unnamed.sw:7:3 ]
+   │
+ 7 │   | Succ Zero => 1
+   │   ────────┬───────  
+   │           ╰───────── here `h` is `1 = 2`, which can't hold
+   │ 
+   │ Note: the arm can be deleted
+───╯
+[W-UNREACHABLE] Warning: this case can't happen
+   ╭─[ accept/successors-of-unnamed.sw:9:3 ]
+   │
+ 9 │   | Succ (Succ (Succ _)) => 3
+   │   ─────────────┬─────────────  
+   │                ╰─────────────── here `h` is `n✝ + 3 = 2`, which can't hold
+   │ 
+   │ Note: the arm can be deleted
+───╯
+[W-UNREACHABLE] Warning: this case can't happen
+    ╭─[ accept/successors-of-unnamed.sw:12:3 ]
+    │
+ 12 │   | Zero => 0
+    │   ─────┬─────  
+    │        ╰─────── here `h` is `0 = 2`, which can't hold
+    │ 
+    │ Note: the arm can be deleted
+────╯
+[W-UNREACHABLE] Warning: this case can't happen
+    ╭─[ accept/successors-of-unnamed.sw:13:3 ]
+    │
+ 13 │   | Succ Zero => 1
+    │   ────────┬───────  
+    │           ╰───────── here `h` is `1 = 2`, which can't hold
+    │ 
+    │ Note: the arm can be deleted
+────╯
+[W-UNREACHABLE] Warning: this case can't happen
+    ╭─[ accept/successors-of-unnamed.sw:15:3 ]
+    │
+ 15 │   | Succ (Succ (Succ more)) => more
+    │   ────────────────┬────────────────  
+    │                   ╰────────────────── here `h` is `Succ (Succ (Succ more)) = 2`, which can't hold
+    │ 
+    │ Note: the arm can be deleted
+────╯

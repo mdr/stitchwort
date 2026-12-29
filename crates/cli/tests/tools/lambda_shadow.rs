@@ -1,6 +1,7 @@
 //! `W-LAMBDA-SHADOW` (docs/proposals/lambda-syntax.md §7.2, D97): a lambda
-//! with two or more parameters whose first hides a function in scope, and the
-//! note on errors inside such a lambda.
+//! with two or more parameters whose first hides a function in scope, unless
+//! it can only be the parameter (SW-3536), and the note on errors inside such
+//! a lambda.
 
 use stitchwort_cli::driver::Session;
 use stitchwort_syntax::{Diagnostic, Severity};
@@ -41,7 +42,7 @@ fn a_first_parameter_that_hides_an_imported_function_warns() {
 fn an_ability_operation_in_scope_is_named_in_full() {
     let (session, result) = load(
         "import Std (List, Parse)\n\n\
-         def f (xs: List Nat): Nat := xs.foldRight 0 (span total => span + total)\n",
+         def f (xs: List Nat): Nat := xs.foldRight 0 (span total => total)\n",
     );
     result.unwrap();
     let [w] = &shadow_warnings(&session)[..] else {
@@ -75,7 +76,7 @@ fn a_name_brought_in_by_an_imported_type_is_not_a_shadow() {
 fn a_function_of_the_same_file_is_named_as_written() {
     let (session, _) = load(
         "def r (i: Nat): Nat := i\n\n\
-         def f : Nat -> Nat -> Nat := r acc => r + acc\n",
+         def f : Nat -> Nat -> Nat := r acc => acc\n",
     );
     let [w] = &shadow_warnings(&session)[..] else {
         panic!("{:#?}", session.warnings);
@@ -84,7 +85,7 @@ fn a_function_of_the_same_file_is_named_as_written() {
 }
 
 #[test]
-fn the_usage_of_the_parameter_does_not_matter() {
+fn a_function_parameter_warns_though_the_body_uses_it() {
     // `map x => map x`: the author meant the outer `map`.
     let (session, _) =
         load("import List (map)\n\ndef f : (Nat -> Nat) -> Nat -> Nat := map x => map x\n");
@@ -100,7 +101,7 @@ fn the_usage_of_the_parameter_does_not_matter() {
 fn a_top_level_function_of_the_same_file_counts() {
     let (session, result) = load(
         "def r (i: Nat): Nat := i\n\n\
-         def f : Nat -> Nat -> Nat := r acc => r + acc\n",
+         def f : Nat -> Nat -> Nat := r acc => acc\n",
     );
     result.unwrap();
     assert_eq!(
@@ -139,6 +140,14 @@ fn no_warning_otherwise() {
         "def entry (): Nat := 1\n\ndef f : Nat -> Nat -> Nat := entry x => x\n",
         // A local variable that isn't a function.
         "def g (n: Nat) : Nat -> Nat -> Nat := n y => n + y\n",
+        // The body uses the parameter, which isn't a function: `next (acc =>
+        // …)` can't be meant, though `Parse.next` takes a function.
+        "import Std (List, Parse)\n\n\
+         def f (xs: List Nat): Nat := xs.foldLeft 0 (next acc => next + acc)\n",
+        "def r (i: Nat): Nat := i\n\ndef f : Nat -> Nat -> Nat := r acc => r + acc\n",
+        // The type gives the parameter that name.
+        "import Std (Parse)\n\n\
+         theorem t (p: Nat): ∀ (next: Nat) (acc: Nat) => p = p := next acc => byComputing\n",
         // A bracketed argument lambda, as the note advises.
         "import List (map)\n\ndef f : List Nat -> List Nat := xs => map xs (x => x + 1)\n",
     ] {

@@ -1923,7 +1923,7 @@ pub(super) fn lambda_not_function(
     {
         return Ok(term);
     }
-    let shadowed = lambda_shadow(cx, names, span)?;
+    let shadowed = shadowing_lambda(cx, names, span)?;
     let unknown =
         expr.section_name().is_none() && matches!(expected, Value::Neutral(Head::Meta(_), _));
     let error = if unknown {
@@ -3131,7 +3131,7 @@ pub(super) fn explicit_lambda(
             return Ok(term);
         }
     }
-    let shadowed = lambda_shadow(cx, names, span)?;
+    let shadowed = shadowing_lambda(cx, names, span)?;
     let Some((first, rest)) = names.split_first() else {
         debug_assert!(false, "a lambda has parameters");
         return Err(
@@ -3199,9 +3199,16 @@ pub(super) fn explicit_lambda(
     };
     let result = match &shadowed {
         None => check_body(cx),
-        Some(shadowed) => crate::queue::framed(cx, check_body, |_| ShadowFrame {
-            shadowed: shadowed.clone(),
-        }),
+        Some(shadowed) => {
+            let result = crate::queue::framed(cx, check_body, |_| ShadowFrame {
+                shadowed: shadowed.clone(),
+            });
+            // An error in the body has the advice itself.
+            if result.is_ok() && !shadow_is_meant(cx, first, body, dom, expected)? {
+                warn_lambda_shadow(cx, shadowed);
+            }
+            result
+        }
     };
     Ok(Term::Lam(
         first.text.as_str().into(),

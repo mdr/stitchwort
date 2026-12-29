@@ -151,7 +151,10 @@ Each was run on the example named; the output is quoted, shortened.
     unchanged. It is given when the arms don't use `h`, and also when they
     fail to check, so that the arms' errors (an unsolved `?42`, an unfolded
     parser run) are read beside the cause. The note shows the goal as the
-    search saw it; write `e` as that shows it. (A function argument written
+    search saw it; write `e` as that shows it. Inside a definition the
+    goal mentions, only the same term is found, while `rewrite` finds one
+    that is equal up to computation (another function with the same arms).
+    (A function argument written
     `f x` where the goal has `y => f x y` is found as written, unless the
     occurrence is only inside a call.) Day 12's `% 90` against the program's
     `% 45` is this (`examples/reject/match-not-found-arm-fails.sw`).
