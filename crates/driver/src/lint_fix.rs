@@ -1065,11 +1065,15 @@ fn blame_by_uses<H: FixHost>(
         })
         .map(|(i, _)| i)
         .collect();
-    host.progress(&format!(
-        "  {} of {} fixes are in or reachable from the failing declarations",
-        suspects.len(),
-        tried.len()
-    ));
+    // None leads back where the problem isn't a declaration's failing: a file
+    // would load another, whose declarations are then new, say.
+    if !suspects.is_empty() {
+        host.progress(&format!(
+            "  {} of {} fixes are in or reachable from the failing declarations",
+            suspects.len(),
+            tried.len()
+        ));
+    }
     match suspects[..] {
         [only] => vec![(only, problems.describe(doing).join("; "))],
         _ => Vec::new(),

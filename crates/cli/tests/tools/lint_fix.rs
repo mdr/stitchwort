@@ -731,7 +731,8 @@ fn lint_std_fix_blames_the_fix_a_failing_declaration_mentions() {
 
 /// SW-5483: a fix that makes its library file load another is refused, though
 /// nothing it means changed and both files are loaded here; the fixes of the
-/// other file, which stay within it, are made.
+/// other file, which stay within it, are made. No declaration fails, so
+/// the report doesn't count the fixes behind one (SW-9075).
 #[test]
 fn lint_std_fix_refuses_a_fix_that_loads_another_library_file() {
     let copy = std_copy("loads", &[PLANTED_NEW_LOAD, PLANTED_OPTION_MAPS]);
@@ -758,9 +759,10 @@ fn lint_std_fix_refuses_a_fix_that_loads_another_library_file() {
         "{text}\n{progress}"
     );
     assert!(
-        text.contains("3 fixes, 1 refused, 0 skipped"),
+        text.contains("3 fixes, 2 refused, 0 skipped"),
         "{text}\n{progress}"
     );
+    assert!(!progress.contains("failing declarations"), "{progress}");
 }
 
 /// SW-5356: a clause lambda whose last arm ends in a bracketed argument keeps
@@ -1078,6 +1080,12 @@ const PLANTED_NEW_LOAD: Edit = (
 def Nat.plantedMap (option: Option Nat): Option Nat :=
   let mapped := match option with
     | Some x => Some (Succ x)
+    | None => None
+  mapped
+
+def Nat.plantedMapTwice (option: Option Nat): Option Nat :=
+  let mapped := match option with
+    | Some x => Some (Succ (Succ x))
     | None => None
   mapped
 
