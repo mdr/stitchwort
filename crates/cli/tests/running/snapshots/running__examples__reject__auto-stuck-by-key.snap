@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-STUCK] Error: can't decide `y.items == y.items` here
+   ╭─[ reject/auto-stuck-by-key.sw:9:46 ]
+   │
+ 9 │ theorem same ∀ (y: Tags): (y == y) = True := byDecision
+   │                                              ─────┬────  
+   │                                                   ╰────── it involves values that aren't known here, and computing it doesn't settle it
+   │ 
+   │ Note: establish it first, with `if h: … then … else …` or `match h: … with`
+───╯
