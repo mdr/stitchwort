@@ -2245,8 +2245,7 @@ theorem Parse.readsFindAllFuel ∀ [inv: Parse.Invariant t] (skipNoise: () → {
     Parse.ReadsIn inv (() => Parse.findAllFuel fuel skipNoise p found) (Parse.FindFound spec found) :=
   match fuel with
     | Zero => Parse.readsWeaken (Parse.readsPure (List.reverse found)) (read values both =>
-      match both with
-        | Both none same => Witness [] (Both (rewrite same, List.appendNil (List.reverse found)) Trivial))
+      match both with | Both none same => Witness [] (Both (rewrite same, List.appendNil (List.reverse found)) Trivial))
     | Succ more =>
       Parse.readsWeaken
         (Parse.readsBind skipNoise _

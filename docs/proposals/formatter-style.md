@@ -540,7 +540,8 @@ alternative may share the line (`|> matches | ['#', ..digits] => …`,
 enclosing construct follow it (an arm's, or the definition's own after a
 `match` in its header), which would read as its own (SW-3582). A line of a
 block that another line follows has none after it, so one alternative shares
-its line there, in an arm too (SW-9067). `match x
+its line there, in an arm too (SW-9067), and so it does in round brackets,
+which close before any other can come (SW-9088). `match x
 with` and `handle e with` end their line. Samples in §4.
 
 **S21. An arm** is `| patterns => body`: the body after `=>` if it fits,
@@ -588,7 +589,8 @@ parenthesised call is not huggable: hugging it gives Lisp-style staircases.
 A function that is alternatives in brackets, or a field of them, is laid out
 on its own, not with the arguments: `(match x with`, its arms at 2 from that
 line, then `…) n` or `….f n`, with the arguments that don't fit there at 4
-(SW-9063). Samples in §4.
+(SW-9063). So is a lambda in brackets, `(x =>` with its body at 2 (SW-9089).
+Samples in §4.
 
 **S24. Named arguments** `(name := value)` are bracketed arguments: in a
 broken call each gets its own line. Settled: they are what the call reads

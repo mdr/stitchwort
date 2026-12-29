@@ -13,7 +13,7 @@ import Std.Doc.Proofs (..)
 import Syntax (Comments, Decl, DefBody, DefKind, Expr, InfixKind, Note, SourceFile, Tok, Word)
 import Fmt (..)
 import Fmt.AppHolds (AppHolds, appFromHolds)
-import Fmt.CalmProofs (bracketFrom, bracketIs, lambdaHugNone, matchedNone, notBracketedMatch, plainDef, plainDefIs)
+import Fmt.CalmProofs (bracketFrom, bracketIs, lambdaHugNone, matchedNone, notBracketedClauses, plainDef, plainDefIs)
 import Syntax.SharedFacts (headerResultWithin)
 
 --| A closer the rules write: a closing bracket or a comma.
@@ -1121,7 +1121,7 @@ theorem pickSpells ∀ (option: Option (Doc, Option Doc)) (texts: List Text)
     | Some pair, spells => spells
 
 theorem appDocsIsOneFirst ∀ (head: Expr) (arguments: List Expr) (around: Around)
-    (plain: head.isBracketedMatch = False):
+    (plain: head.isBracketedClauses = False):
     appDocs head arguments around
       = appFrom
         (around.at + 1)
@@ -1146,7 +1146,7 @@ theorem appDocsSpells ∀ (head: Expr) (arguments: List Expr) (around: Around)
   let (frontTexts, lastTexts, (frontSpells, lastSpells), texts) :=
     argumentDocsSpells around.site head (around.at + head.size) arguments within sound
   let picked := pickSpells (argumentDocs around.site head (around.at + head.size) arguments).snd lastTexts lastSpells
-  rewrite <- texts, appDocsIsOneFirst head arguments around (notBracketedMatch head headWithin) then
+  rewrite <- texts, appDocsIsOneFirst head arguments around (notBracketedClauses head headWithin) then
     appFromSpells
       (around.at + 1)
       (1 + keptFront head arguments)
@@ -1177,11 +1177,11 @@ theorem elSpells ∀ (expr: Expr) (around: Around)
       framedExprSpells
         (Paren open inner close)
         around
-        (parenDoc open inner close { around | hoisted = True })
+        (parenDoc open inner close { around | hoisted = True }.inBrackets)
         within
         sound
         (parenSpells open inner close
-          { around | hoisted = True }
+          { around | hoisted = True }.inBrackets
           within
           (Bool.andLeft sound)
           (Bool.andRight (Bool.andRight sound))

@@ -1432,6 +1432,35 @@ def f (o: Option Nat): Nat := match o with
     check(two, two);
 }
 
+/// Inside an arm, a one-line `match` or clause lambda keeps its line in round
+/// brackets, whatever holds them: no arm can come before they close
+/// (SW-9088).
+#[test]
+fn brackets_in_an_arm_keep_their_one_alternative_on_its_line() {
+    let text = "\
+def f (o: Option Nat): Nat := match o with
+  | Some x => xs.filterMap (match some | Err e => e)
+  | None => g (match x with | Err e => e) (y => match y with | Err e => e)
+  | Other => (y |> matches | Err e => e) || (match o with | Err e => e)
+  | Lines => g x (y =>
+    let z := y
+    match z with | Err e => e)
+";
+    check(text, text);
+    // The one alternative's own body is inside an arm again.
+    let nested = "\
+def f (o: Option Nat): Nat := match o with
+  | Some x =>
+    g
+      (match x with
+        | Err e =>
+          match e with
+            | Err d => d)
+  | None => 0
+";
+    check(nested, nested);
+}
+
 /// The arms of a `match` or clause lambda in brackets at the head of a call
 /// are at 2 from the bracket's line, whatever arguments follow (SW-9063).
 #[test]
@@ -1467,6 +1496,21 @@ fn alternatives_at_the_head_of_a_call_are_not_indented_with_its_arguments() {
     check(argument, argument);
     // One alternative that fits stays on the call's line.
     let one = "def f: Nat := (match n with | m => a) x\n";
+    check(one, one);
+}
+
+/// The body of a lambda in brackets at the head of a call is at 2 from the
+/// bracket's line, as the arms of a `match` there are (SW-9089).
+#[test]
+fn a_lambda_at_the_head_of_a_call_is_not_indented_with_its_arguments() {
+    for call in [" y", " y z", ".f y", " y z\n    (g x)"] {
+        let text = format!("def f: Nat :=\n  (n =>\n    let x := 1\n    x + n){call}\n");
+        check(&text, &text);
+    }
+    // As an argument, it stands at the arguments' indentation.
+    let argument = "def f: Nat :=\n  g x\n    (n =>\n      let x := 1\n      x + n)\n    y\n";
+    check(argument, argument);
+    let one = "def f: Nat := (n => n + 1) y\n";
     check(one, one);
 }
 

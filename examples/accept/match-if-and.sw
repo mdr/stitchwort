@@ -33,11 +33,11 @@ def marks (target count: Nat) (ys: List Nat): Nat := match ys with
   | [] => 0
   | [y, ..more] =>
     (z =>
-          if z == target && 2 <= count then 1
-          else
-            match z with
-              | Zero => 0
-              | Succ k => 0) y
+      if z == target && 2 <= count then 1
+      else
+        match z with
+          | Zero => 0
+          | Succ k => 0) y
       + marks target count more
 
 theorem marksLong ∀ (target count y: Nat) (same: y = target) (long: 2 ≤ count): marks target count [y] = 1 :=
@@ -67,11 +67,11 @@ def viaLambda (target count: Nat) (ys: List Nat): Nat := match ys with
   | [] => 0
   | [y, ..more] =>
     (z =>
-          if z == target && 2 <= count then 1
-          else
-            (match more with
-              | [] => 0
-              | [m, ..rest] => viaLambda target count rest)) y
+      if z == target && 2 <= count then 1
+      else
+        (match more with
+          | [] => 0
+          | [m, ..rest] => viaLambda target count rest)) y
       + viaLambda target count more
 
 theorem viaLambdaLong ∀ (target count y: Nat) (same: y = target) (long: 2 ≤ count): viaLambda target count [y] = 1 :=

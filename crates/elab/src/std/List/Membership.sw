@@ -393,9 +393,7 @@ theorem List.distinctRangeFrom ∀ (c s: Nat): List.Distinct (List.rangeFrom c s
   | Zero => Trivial
   | Succ c =>
     Both
-      (m =>
-        match List.memRangeFrom s c (Succ s) m with
-          | Both above _ => Nat.lessIrrefl s above)
+      (m => match List.memRangeFrom s c (Succ s) m with | Both above _ => Nat.lessIrrefl s above)
       (List.distinctRangeFrom c (Succ s))
 
 --| A range has no repeats.

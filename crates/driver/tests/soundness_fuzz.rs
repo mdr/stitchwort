@@ -75,6 +75,8 @@ use stitchwort_syntax::SourceMap;
 
 #[path = "support/heap_cap.rs"]
 mod heap_cap;
+#[path = "support/temp_folder.rs"]
+mod temp_folder;
 
 #[global_allocator]
 static ALLOCATOR: heap_cap::Counting = heap_cap::Counting;
@@ -975,14 +977,6 @@ fn on_thread<T: Send>(f: impl FnOnce() -> T + Send) -> Result<T, String> {
     })
 }
 
-fn scratch(tag: &str) -> PathBuf {
-    let dir =
-        std::env::temp_dir().join(format!("stitchwort-soundness-{}-{tag}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
-}
-
 fn save_finding(tag: &str, text: &str) -> PathBuf {
     let dir = root().join("target/soundness-fuzz");
     let _ = std::fs::create_dir_all(&dir);
@@ -1034,7 +1028,7 @@ fn run_parallel<T: Sync, R: Send>(items: &[T], work: impl Fn(&T, &Path) -> R + S
     let next = Mutex::new(0usize);
     let results: Mutex<Vec<(usize, R)>> = Mutex::new(Vec::new());
     // One check cache for all: its writes are atomic renames.
-    let cache = scratch("cache");
+    let cache = temp_folder::TempFolder::new("stitchwort-soundness-cache");
     std::thread::scope(|scope| {
         for _ in 0..test_threads().min(4) {
             let (next, results, work, cache) = (&next, &results, &work, &cache);
@@ -1055,7 +1049,6 @@ fn run_parallel<T: Sync, R: Send>(items: &[T], work: impl Fn(&T, &Path) -> R + S
                 .expect("spawn a worker");
         }
     });
-    let _ = std::fs::remove_dir_all(&cache);
     let mut results = results.into_inner().unwrap();
     results.sort_by_key(|(i, _)| *i);
     results.into_iter().map(|(_, r)| r).collect()

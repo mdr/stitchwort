@@ -12,7 +12,7 @@ import Syntax (Comments, Expr, InfixKind, Tok, Word)
 import Fmt (..)
 import Fmt.SpellProofs (appDocsIsOneFirst)
 import Fmt.JoinProofs (AllJoinable, CloserJoins, Joinable, Token, WordJoins, closerCloses, closesToken, keptShort)
-import Fmt.CalmProofs (bracketFrom, bracketIs, lambdaHugNone, matchedNone, notBracketedMatch, plainDef)
+import Fmt.CalmProofs (bracketFrom, bracketIs, lambdaHugNone, matchedNone, notBracketedClauses, plainDef)
 
 -- Words.
 
@@ -275,7 +275,7 @@ theorem appFinishes ∀ (kinds: Text → Tok) (head: Expr) (arguments: List Expr
     argumentsFinish kinds around.site head (around.at + head.size) arguments filled within joinable
   let short: 1 + keptFront head arguments ≤ ([head.el around, ..front] ++ [lastDoc]).length :=
     rewrite List.lengthAppend front [lastDoc] then arithmetic [keptShort head arguments]
-  rewrite appDocsIsOneFirst head arguments around (notBracketedMatch head headWithin) then
+  rewrite appDocsIsOneFirst head arguments around (notBracketedClauses head headWithin) then
     appFromFinishes
       (around.at + 1)
       (1 + keptFront head arguments)
@@ -377,8 +377,8 @@ theorem elFinishes ∀ (kinds: Text → Tok) (expr: Expr)
       framedFinishes
         (Paren open inner close).firstWord
         around
-        (parenDoc open inner close inside)
-        (parenFinishes open inner close inside closer)
+        (parenDoc open inner close inside.inBrackets)
+        (parenFinishes open inner close inside.inBrackets closer)
     | Tuple open items comma close, (opener, closer, each) =>
       framedFinishes
         (Tuple open items comma close).firstWord

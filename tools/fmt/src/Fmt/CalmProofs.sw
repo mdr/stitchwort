@@ -1143,13 +1143,17 @@ theorem elCalm ∀ (expr: Expr) (around: Around)
       framedCalm
         (Paren open inner close)
         around
-        (parenDoc open inner close { around | hoisted = True })
-        (parenDoc (open.kept around.item False) (inner.calm False) (close.kept False True) { around | hoisted = True })
+        (parenDoc open inner close { around | hoisted = True }.inBrackets)
+        (parenDoc
+          (open.kept around.item False)
+          (inner.calm False)
+          (close.kept False True)
+          { around | hoisted = True }.inBrackets)
         around.item
         byComputing
         (goodWithin (Paren open inner close) good)
         (parenKept open inner close
-          { around | hoisted = True }
+          { around | hoisted = True }.inBrackets
           around.item
           byComputing
           (parenGood open inner close good)
@@ -1346,18 +1350,19 @@ theorem takeWithin ∀ (items: List Expr) (count: Nat)
     | [first, ..rest], Zero => byComputing
     | [first, ..rest], Succ less => Bool.andIntro (Bool.andLeft within) (takeWithin rest less (Bool.andRight within))
 
---| A call's function is no `match` in brackets, which slice 1 doesn't have.
-theorem notBracketedMatch ∀ (head: Expr) (within: head.within1 = True): head.isBracketedMatch = False := match head with
-  | Paren _ (Match _ _ _ _) _ | FieldAccess _ _ _ => cases
-  | _ => byComputing
+--| A call's function is no `match` or lambda in brackets, which slice 1 doesn't have.
+theorem notBracketedClauses ∀ (head: Expr) (within: head.within1 = True): head.isBracketedClauses = False :=
+  match head with
+    | Paren _ (Match _ _ _ _) _ | Paren _ (Binding _ _ _ _ _) _ | FieldAccess _ _ _ => cases
+    | _ => byComputing
 
-theorem bracketedMatchCalm ∀ (head: Expr) (item: Bool)
+theorem bracketedClausesCalm ∀ (head: Expr) (item: Bool)
     (within: head.within1 = True):
-    (head.calm item).isBracketedMatch = False :=
+    (head.calm item).isBracketedClauses = False :=
   match head with
     | Paren _ inner _ =>
       match inner with
-        | Match _ _ _ _ => cases
+        | Match _ _ _ _ | Binding _ _ _ _ _ => cases
         | _ => byComputing
     | FieldAccess _ _ _ => cases
     | _ => byComputing
@@ -1372,8 +1377,8 @@ theorem appKept ∀ (head: Expr) (arguments: List Expr) (around: Around)
   let within := allGoodWithin arguments argumentsGood
   let sameTrails := trailsCalm around.item (goodWithin head headGood)
   rewrite elCalm head around headGood,
-      notBracketedMatch head (goodWithin head headGood),
-      bracketedMatchCalm head around.item (goodWithin head headGood),
+      notBracketedClauses head (goodWithin head headGood),
+      bracketedClausesCalm head around.item (goodWithin head headGood),
       sizeCalm around.item (goodWithin head headGood),
       argumentDocsKept around.site head
         (head.calm around.item)

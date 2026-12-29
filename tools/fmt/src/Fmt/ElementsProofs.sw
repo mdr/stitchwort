@@ -18,7 +18,7 @@ import Std.Doc.Proofs (..)
 import Syntax (Decl, DefBody, Expr, InfixKind, Note, Tok, Word)
 import Fmt (..)
 import Fmt.HangProofs (..)
-import Fmt.CalmProofs (notBracketedMatch)
+import Fmt.CalmProofs (notBracketedClauses)
 import Fmt.ChainHangProofs (HangsAt, Links, arrowChainHangs, binaryChainHangs)
 import Fmt.ElementsChain (LedEl, arrowPair, binaryPair, operandLinks, unledLeading)
 import Fmt.ExprHangProofs (opensNoArms, prefixToken, wordFacts)
@@ -209,7 +209,7 @@ theorem parenAny ∀ (open: Word) (inner: Expr) (close: Word)
   let hangs: ∀ (around: Around) => (Paren open inner close).plainAt around = True
     → HangsAt lexKind around.before (Paren open inner close).trails ((Paren open inner close).el around) :=
     around bare indent column =>
-      let innerAround := around.next open.trails 1
+      let innerAround := around.inBrackets.next open.trails 1
       let keys := anyKeys inner innerAround (around.at + 1) innerWithin (Nat.leRefl _)
       rewrite parenTrails open inner close (rewrite isClose) (Inr (codedLex inner innerWithin innerLexical)) then
         match above: inner.lead.comments.above with
@@ -575,7 +575,7 @@ theorem appAny ∀ (head: Expr) (arguments: List Expr)
         around plain indent column =>
           rewrite appTrails head argument rest code then
             appElHangs lexKind head argument rest around indent column
-              (notBracketedMatch head (Bool.andLeft within))
+              (notBracketedClauses head (Bool.andLeft within))
               (rewrite firstWordLead (App head [argument, ..rest]) within then
                 unledLeading (App head [argument, ..rest]).lead around around.at plain)
               (inset seat =>
@@ -945,7 +945,7 @@ theorem ledHangs ∀ [expr: Expr] (around: Around) (indent: Nat)
             edgeNotedNodeHangs
               (Paren open inner close)
               open
-              (at => parenDoc open inner close { at | hoisted = True })
+              (at => parenDoc open inner close { at | hoisted = True }.inBrackets)
               around
               indent
               (Paren open inner close).trails
@@ -1142,7 +1142,7 @@ theorem anyHug ∀ (value: Expr) (around: Around)
               head.trails
               wordStart
               (anyHangsOf headFacts inside byComputing 0 0)
-          let plain := notBracketedMatch head (Bool.andLeft within)
+          let plain := notBracketedClauses head (Bool.andLeft within)
           (
             (lastArg argument rest).trails,
             appDocsHug lexKind head argument rest inside 0 0 plain headHangs facts open same

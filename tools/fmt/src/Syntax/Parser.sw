@@ -1669,9 +1669,7 @@ def factsAfter (self: Goal → {Parse Item} Expr) (modes: Modes) (token: Tok) (k
 def factsEnd (kind: FactsKind) (keyword: Word) (list: Expr): {Parse Item} Expr :=
   if hasSpread list then fatal "a list of facts can't have a `..` spread" else Facts kind keyword list
 
-def hasSpread: Expr → Bool := matches
-  | ListOf _ items _ _ => items.any (matches
-    | Spread _ _)
+def hasSpread: Expr → Bool := matches | ListOf _ items _ _ => items.any (matches | Spread _ _)
 
 --| `.name` with no receiver, starting a method section.
 def sectionStart (modes: Modes): {Parse Item} Expr :=

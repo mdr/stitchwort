@@ -89,11 +89,11 @@ a comment after it on its line. **Defined:** `Trivia` (Syntax/Token.sw:292).
 **Word.** The tree's token: its text and its `Comments`. The tree keeps nothing of columns, line starts or
 blank-line counts beyond a flag. **Defined:** `Word` (Syntax/Expr.sw:33), `Comments = { above, after,
 blankBefore }` (Syntax/Expr.sw:30). A fixed token such as `:=` is held as its comments only and made a word on
-demand by `fixedWord` (Fmt/Rules.sw:151). Example: in `f x -- note`, the word `x` has `after = Some "-- note"`.
+demand by `fixedWord` (Fmt/Rules.sw:155). Example: in `f x -- note`, the word `x` has `after = Some "-- note"`.
 
 **Words of a tree.** `Expr.words` / `Decl.words` list a tree's tokens in order, with no commas (the tree
 doesn't keep them). Comparing leaves to words is how the proofs say "the printed text has the tree's comments
-where they belong". **Defined:** `Expr.words` (Fmt/Rules.sw:220), `Decl.words` (Fmt/Predicates.sw:38); `Expr.kinds`
+where they belong". **Defined:** `Expr.words` (Fmt/Rules.sw:224), `Decl.words` (Fmt/Predicates.sw:38); `Expr.kinds`
 (Fmt/Kinds.sw:40) lists kinds with commas in.
 
 **Item.** A leaf as the parser reads it: with whether it is glued to the previous token, its bracket depth and
@@ -157,7 +157,7 @@ comment. **Defined:** `homedBack` (Fmt/Predicates.sw:50), `Expr.homed` (Fmt/Elem
 
 **Trails, noted.** A word *trails* if a comment follows it on its line; it is *noted* if own-line comments are
 above it. `Expr.trails` asks whether a comment ends the expression's line, reading from the back past closers
-(`trailsBack`). **Defined:** `Word.trails` (Fmt/Rules.sw:153), `Word.noted` (Fmt/Rules.sw:155), `trailsBack` (Fmt/Rules.sw:373).
+(`trailsBack`). **Defined:** `Word.trails` (Fmt/Rules.sw:157), `Word.noted` (Fmt/Rules.sw:159), `trailsBack` (Fmt/Rules.sw:377).
 
 **Quiet.** Four words about quiet. (a) A *word* is quiet when it has no comment and no blank line
 above it: `Word.quiet` (Fmt/ExprHangProofs.sw:31); an *expression* is quiet when all its words are
@@ -239,7 +239,7 @@ line with a comment, whether its first token's own-line comments are printed by 
 and so on. **Defined:** `Around` (Fmt/Rules.sw:62).
 
 **Hug.** A call's last argument opening downwards from the call's line (`f (` … `)`): the call document carries
-a second form, the hug. **Defined:** `Applied = { doc, hug }` (Fmt/Rules.sw:760).
+a second form, the hug. **Defined:** `Applied = { doc, hug }` (Fmt/Rules.sw:764).
 
 ## Properties of a tree
 
