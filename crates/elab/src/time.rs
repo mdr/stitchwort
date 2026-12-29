@@ -196,6 +196,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use num_bigint::BigUint;
+use stitchwort_core::collections::HashSet;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::term::{Branch, NumArm, QuotForm};
 use stitchwort_core::{DataId, DefId, Icit, Name, ProofMark, Term};
@@ -332,7 +333,7 @@ impl Elaborator {
                     continue;
                 };
                 if made {
-                    self.asked_by_a_file(id, failing);
+                    self.asked_by_a_unit(id, failing);
                 } else if !owners.contains(&(id, failing)) {
                     owners.push((id, failing));
                 }
@@ -455,8 +456,8 @@ impl Elaborator {
             if let Err(why) = self.time_of(id, false, &mut Vec::new()) {
                 self.note_time_skip(id, false, why);
             }
-            // Wanted only where nothing had made it: not what a library
-            // file's entry may say. A term that uses it mentions it.
+            // Wanted only where nothing had made it: not what a unit's entry
+            // may say. A term that uses it mentions it.
             if let Some(lib) = &mut self.session.library
                 && lib.elaborating_from.is_some_and(|from| id.0 < from)
             {
@@ -838,13 +839,13 @@ impl Elaborator {
         Ok(Term::Case(level - 1 - var, data, branches.into()))
     }
 
-    /// Whether a library file is being elaborated that `owner` was there
-    /// before, asking for its time function itself (not for another time
-    /// function made apart). Kept for the file's entry, which depends on what
-    /// it asked for even where none of its terms mentions it: a session that
-    /// loads the entry then has the definitions that elaborating the file
-    /// gives.
-    fn asked_by_a_file(&mut self, owner: DefId, failing: bool) -> bool {
+    /// Whether a library file or a project namespace is being elaborated that
+    /// `owner` was there before, asking for its time function itself (not for
+    /// another time function made apart). Kept for the unit's entry, which
+    /// depends on what it asked for even where none of its terms mentions it:
+    /// a session that loads the entry then has the definitions that
+    /// elaborating the unit gives.
+    fn asked_by_a_unit(&mut self, owner: DefId, failing: bool) -> bool {
         let owners = &self.session.owners;
         let Some(lib) = &mut self.session.library else {
             return false;
@@ -854,17 +855,57 @@ impl Elaborator {
         {
             return false;
         }
-        if !lib.times_asked.contains(&(owner, failing)) {
-            lib.times_asked.push((owner, failing));
-        }
+        lib.times_asked.push((owner, failing));
         true
     }
 
-    /// The time functions made that the library file being elaborated asked
-    /// for, of definitions from before it, by path: which were made already
-    /// decides the order they were asked for in.
-    pub(crate) fn times_asked(&self) -> Vec<DefId> {
-        let asked = (self.session.library.as_ref()).map_or(&[][..], |lib| &lib.times_asked);
+    /// From here on a project namespace is elaborated, its library files
+    /// loaded: the definitions there are now are from before it.
+    pub(crate) fn times_asked_begin(&mut self) {
+        let defs = self.kernel.env.def_count();
+        if let Some(lib) = &mut self.session.library {
+            lib.elaborating_from = Some(defs);
+            lib.times_asked.clear();
+        }
+    }
+
+    /// The project namespace [`Self::times_asked_begin`] was for has ended.
+    pub(crate) fn times_asked_end(&mut self) {
+        if let Some(lib) = &mut self.session.library {
+            lib.elaborating_from = None;
+            lib.times_asked.clear();
+        }
+    }
+
+    /// How long the list of what was asked for is: a component's own part of
+    /// it ([`Self::times_asked`]) starts there.
+    pub(crate) fn times_asked_len(&self) -> usize {
+        (self.session.library.as_ref()).map_or(0, |lib| lib.times_asked.len())
+    }
+
+    /// Notes that a component replayed from its record asked for `times`, as
+    /// elaborating it would have.
+    pub(crate) fn note_times_asked(&mut self, times: &[DefId]) {
+        self.session.paths.borrow_mut().sync(&self.kernel.env);
+        let paths = self.session.paths.borrow();
+        let owners = times.iter().filter_map(|&t| {
+            let (owner, failing) = owner_path(self.kernel.def(t).path())?;
+            Some((DefId(paths.unique_def(owner)?), failing))
+        });
+        if let Some(lib) = &mut self.session.library {
+            lib.times_asked.extend(owners);
+        }
+    }
+
+    /// The time functions made that the library file or project namespace
+    /// being elaborated asked for, of definitions from before it, by path:
+    /// which were made already decides the order they were asked for in.
+    /// Those of the `from`th asking on ([`Self::times_asked_len`]).
+    pub(crate) fn times_asked(&self, from: usize) -> Vec<DefId> {
+        let asked = (self.session.library.as_ref())
+            .and_then(|lib| lib.times_asked.get(from..))
+            .unwrap_or_default();
+        let asked: HashSet<(DefId, bool)> = asked.iter().copied().collect();
         let mut times: Vec<DefId> = (asked.iter())
             .filter_map(|&(owner, failing)| {
                 match self.scope.stored(&self.time_key(owner, failing))?.0 {
@@ -884,19 +925,19 @@ impl Elaborator {
         failing: bool,
         making: &mut Vec<(DefId, bool)>,
     ) -> std::result::Result<DefId, Why> {
-        let apart = self.asked_by_a_file(owner, failing);
+        let apart = self.asked_by_a_unit(owner, failing);
         if let Some(Global::Def(t)) =
             (self.scope.get(&self.time_key(owner, failing))).map(|(g, _)| g)
         {
             return Ok(t);
         }
-        // Which library file asks first depends on what the session loaded,
-        // so the time function of a definition from before the file is no
-        // file's (`Owners::enter_apart`), and the entry of each file that
-        // asks depends on it. What it calls was there before it too, so one
-        // such unit is enough for all.
+        // Which library file or project namespace asks first depends on what
+        // the session loaded, so the time function of a definition from
+        // before the unit is no unit's (`Owners::enter_apart`), and the entry
+        // of each unit that asks depends on it. What it calls was there before
+        // it too, so one such unit apart is enough for all.
         // Depth: one frame more, since nothing in a unit apart is asked by a
-        // file (`asked_by_a_file`).
+        // file or a namespace (`asked_by_a_unit`).
         if apart {
             let outer = self.session.owners.enter_apart(self.ids());
             self.unit_changed();

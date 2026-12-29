@@ -90,10 +90,6 @@ pub struct Options {
     /// Whether the check cache loads exact entries without their proofs
     /// (`set_load_without_proofs`; `check --jobs`'s workers).
     pub(crate) without_proofs: bool,
-    /// Whether an entry that holds a time function of a definition outside
-    /// its unit is a miss (`set_time_functions_apart`): for the session
-    /// that makes entries their readers can't rewrite.
-    pub(crate) times_apart: bool,
     /// Whether a library file or namespace with no entry that fits is held
     /// instead of elaborated (`set_replay_only`).
     pub(crate) replay_only: bool,
@@ -220,9 +216,6 @@ impl Options {
             stop: _,
             recheck: _,
             without_proofs: _,
-            // Which entries are read; one written instead is an ordinary
-            // entry.
-            times_apart: _,
             // Whether anything is elaborated, not what elaborating gives.
             replay_only: _,
             // An interface pass writes no entry and reads none.

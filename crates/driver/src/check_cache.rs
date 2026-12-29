@@ -1096,8 +1096,7 @@ fn random_salt() -> [u8; 16] {
 ///   ([`LibraryBundle::decode`]), so its `left_out` isn't used either.
 /// - **Any order:** its files replay with a hit each in any order that
 ///   loads a file's needs first (a program's files, then the rest), since
-///   no entry holds a time function of another file's definition, which
-///   its makers confirm ([`with_time_functions_apart`]).
+///   no entry holds a time function of another file's definition.
 /// - **In parts:** so a host can fetch a program's files' entries before
 ///   the rest: the playground's `pkg/std.cache/` is the bundle's
 ///   [`index`](LibraryBundle::index) and a file per entry
@@ -1546,20 +1545,14 @@ fn library_bundle_with(
     let made = session.elab.check_cache_stats();
     drop(session);
     let bundle = std::sync::Arc::new(recorder.finish(Default::default()));
-    let (bundle, rewritten) =
-        with_time_functions_apart(bundle, make(), made.uncacheable, |session| {
-            session.elab.load_all_libraries().is_ok()
-        })?;
     let mut again = make();
-    again.elab.set_time_functions_apart(true);
     again
         .elab
         .set_check_cache(std::rc::Rc::new(BundleStore(bundle.clone())));
     let loaded = again.elab.load_all_libraries();
     let replayed = again.elab.check_cache_stats();
     let summary = format!(
-        "{} library files' entries, {rewritten} rewritten to depend on time functions; \
-         {} not cacheable",
+        "{} library files' entries; {} not cacheable",
         bundle.len(),
         made.uncacheable
     );
@@ -1570,53 +1563,6 @@ fn library_bundle_with(
         ));
     }
     Ok((bundle, summary))
-}
-
-/// `bundle`, made by a session like `session` that loaded the library in
-/// canonical order, with each entry that holds another file's time function
-/// (`f.time`) rewritten to depend on it instead, so that the bundle's
-/// files replay in any order that loads a file's needs first: a program's
-/// files before the rest of the library, say. No library file's entry is
-/// written holding one (SW-9003), so none should be rewritten: this
-/// confirms it. A reader that made `f.time` itself would miss such an entry
-/// every time, since a bundle is read only
-/// (`Elaborator::set_time_functions_apart`).
-///
-/// `load` loads the library in `session` as the bundle's maker did and
-/// says whether it loaded; `uncacheable` is how many files the maker
-/// couldn't cache. The files rewritten are checked again here; how many
-/// is returned with the bundle. To confirm that no entry of the result
-/// holds another file's time function, load it in a session with
-/// `set_time_functions_apart`: every entry must hit.
-pub fn with_time_functions_apart(
-    bundle: std::sync::Arc<LibraryBundle>,
-    mut session: crate::driver::Session,
-    uncacheable: usize,
-    load: impl FnOnce(&mut crate::driver::Session) -> bool,
-) -> Result<(std::sync::Arc<LibraryBundle>, usize), String> {
-    let recorder = std::rc::Rc::new(BundleRecorder::over(bundle.clone()));
-    session.elab.set_time_functions_apart(true);
-    session.elab.set_check_cache(recorder.clone());
-    let loaded = load(&mut session);
-    let stats = session.elab.check_cache_stats();
-    let rewritten = stats.written;
-    if !loaded
-        || stats.hits + rewritten != bundle.len()
-        || stats.misses != rewritten + uncacheable
-        || stats.uncacheable != uncacheable
-    {
-        return Err(format!(
-            "the library's bundle can't be rewritten to hold no other file's time function: \
-             {} hits, {} misses, {} written, {} not cacheable, of {} entries",
-            stats.hits,
-            stats.misses,
-            rewritten,
-            stats.uncacheable,
-            bundle.len()
-        ));
-    }
-    let apart = recorder.finish(bundle.left_out.clone());
-    Ok((std::sync::Arc::new(apart), rewritten))
 }
 
 /// A [`LibraryBundle`] as a session's check cache: read only, since what

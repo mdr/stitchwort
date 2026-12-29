@@ -3,14 +3,11 @@
 //!
 //! `web/bundle-aoc-cache.mjs` makes the entries with one check of the whole
 //! project, the first day's file open; a reader opens whichever day they
-//! like, and the server checks that day's namespaces first. A step-count
-//! function (`f.time`) is in the entry of whichever namespace named it first
-//! in the writing session, so a reader whose order puts another user of
-//! `f.time` first makes it there, and the holder's entry would then be a
-//! miss: the namespace checked in the tab on every visit, as the shipped
-//! entries aren't rewritten. So the maker checks the project again from
-//! its entries with `Options::time_functions_apart`, which writes such
-//! entries again to depend on `f.time`, until nothing is written.
+//! like, and the server checks that day's namespaces first. The shipped
+//! entries aren't rewritten, so one that depended on the order it was written
+//! in would be a miss, and its namespace checked in the tab on every visit.
+//! None does: a step-count function (`f.time`) of another unit's definition,
+//! which the first namespace to name it makes, is in no entry (SW-9015).
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -75,13 +72,8 @@ impl Checked {
 /// Checks the project as the playground's worker does: a new server with
 /// the library's bundle and the entries `restored`, the documents `open`
 /// opened one after another, each checked to the end (the whole project
-/// after the first). With `apart`, as the maker's later passes check it.
-fn check(
-    files: &BTreeMap<String, String>,
-    restored: &Entries,
-    open: &[&str],
-    apart: bool,
-) -> Checked {
+/// after the first).
+fn check(files: &BTreeMap<String, String>, restored: &Entries, open: &[&str]) -> Checked {
     let memory = Arc::new(Memory::default());
     memory.add(MemoryProject {
         root: ROOT.into(),
@@ -89,7 +81,6 @@ fn check(
         files: Arc::new(files.clone()),
     });
     let mut options = Options::new(STACK);
-    (options.time_functions_apart).store(apart, std::sync::atomic::Ordering::Relaxed);
     let log: StoreLog = Default::default();
     options.namespace_log = Some(log.clone());
     let wrote: Arc<Mutex<Entries>> = Default::default();
@@ -137,23 +128,14 @@ pub(crate) fn day(n: u8) -> String {
     format!("src/Aoc/Year2026/Day{n:02}/Day{n:02}.sw")
 }
 
-/// The entries to ship, made as `web/bundle-aoc-cache.mjs` makes them:
-/// one check with `open` open, then checks from the entries so far with
-/// time functions apart, keeping each unit's last entry, until one writes
-/// nothing. Also the units the later passes wrote again.
-pub(crate) fn make(files: &BTreeMap<String, String>, open: &str) -> (Entries, Vec<String>) {
-    let mut entries = last_per_unit(check(files, &Vec::new(), &[open], false).wrote);
-    let mut rewritten = Vec::new();
-    for _ in 0..4 {
-        let again = check(files, &entries, &[open], true);
-        if again.wrote.is_empty() {
-            return (entries, rewritten);
-        }
-        rewritten.extend(again.units(StoreEvent::Wrote).iter().map(|u| u.to_string()));
-        entries.extend(again.wrote);
-        entries = last_per_unit(entries);
-    }
-    panic!("the entries never settle: {rewritten:?}");
+/// The entries to ship, made as `web/bundle-aoc-cache.mjs` makes them: one
+/// check with `open` open, keeping each unit's last entry. A check from them
+/// writes none again.
+pub(crate) fn make(files: &BTreeMap<String, String>, open: &str) -> Entries {
+    let entries = last_per_unit(check(files, &Vec::new(), &[open]).wrote);
+    let again = check(files, &entries, &[open]);
+    assert_eq!(again.units(StoreEvent::Wrote), Vec::<&str>::new());
+    entries
 }
 
 fn last_per_unit(entries: Entries) -> Entries {
@@ -208,11 +190,11 @@ fn replays(written: u8, first: u8, then: u8) {
         .stack_size(STACK)
         .spawn(move || {
             let files = small_aoc();
-            let (entries, rewritten) = make(&files, &day(written));
+            let entries = make(&files, &day(written));
             let namespaces = entries.len();
             assert!(namespaces >= 15, "only {namespaces} entries written");
 
-            let read = check(&files, &entries, &[&day(first), &day(then)], false);
+            let read = check(&files, &entries, &[&day(first), &day(then)]);
             assert_eq!(
                 (
                     read.units(StoreEvent::Wrote),
@@ -224,10 +206,7 @@ fn replays(written: u8, first: u8, then: u8) {
             assert!(read.count(StoreEvent::Found) >= namespaces);
             assert!(read.wrote.is_empty());
             lists_replay(&files, &entries);
-            eprintln!(
-                "{namespaces} entries, written at day {written} ({rewritten:?} again, \
-                 apart), read at day {first}"
-            );
+            eprintln!("{namespaces} entries, written at day {written}, read at day {first}");
         })
         .unwrap()
         .join()

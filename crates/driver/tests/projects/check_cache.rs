@@ -21,7 +21,7 @@ use stitchwort_core::hash::{data_hash, def_hash};
 use stitchwort_core::{DataId, DefId};
 use stitchwort_driver::check_cache::{
     BundleRecorder, BundleStore, CheckCache, EntrySink, LayeredStore, LibraryBundle, MemoryStore,
-    StoreLog, with_time_functions_apart,
+    StoreLog,
 };
 use stitchwort_driver::driver::{
     FINGERPRINT, Session, TestCacheTurn, all_tier, fill_test_std_cache, par_map,
@@ -922,17 +922,15 @@ fn bundle_of(source: &Source) -> std::sync::Arc<LibraryBundle> {
 /// A bundle can't be rewritten as a cache directory is, so a reader that
 /// makes `List.foldLeft.time` before the entry holding it arrives (it
 /// loads `List/Time.sw`, which the bundle's maker didn't) misses that
-/// entry every time (SW-5807). No entry is made holding one (SW-9003):
-/// `with_time_functions_apart` finds none to rewrite, and every entry loads
-/// in that reader too.
+/// entry every time (SW-5807). No entry is made holding one (SW-9003), and
+/// every entry loads in that reader too.
 #[test]
 fn a_bundle_holds_no_other_files_time_function() {
     let one = Source::File("one.sw".to_string(), BAG_TIME.to_string());
     let both = Source::File("both.sw".to_string(), BAG_AND_LIST_TIME.to_string());
-    let reads = |bundle: &Arc<LibraryBundle>, source: &Source, apart: bool| {
+    let reads = |bundle: &Arc<LibraryBundle>, source: &Source| {
         with_stack(STACK, || {
             let mut session = Session::for_stack(STACK);
-            session.elab.set_time_functions_apart(apart);
             (session.elab).set_check_cache(Rc::new(BundleStore(bundle.clone())));
             finish_run(session, source)
         })
@@ -941,27 +939,16 @@ fn a_bundle_holds_no_other_files_time_function() {
     let made = bundle_of(&one);
     // Every entry loads for `both`; its misses are the files that `one`
     // doesn't load.
-    let read = reads(&made, &both, false);
+    let read = reads(&made, &both);
     assert!(accepted(&read));
     assert_eq!(
         (read.stats.hits, read.stats.misses),
         (made.len(), read.loaded - made.len())
     );
-    let (confirmed, entries) = with_stack(STACK, || {
-        let session = Session::for_stack(STACK);
-        with_time_functions_apart(made.clone(), session, 0, |session| {
-            session.load("one.sw", BAG_TIME).is_ok()
-        })
-        .unwrap()
-    });
-    assert_eq!((confirmed.len(), entries), (made.len(), 0));
-    // And the bundle's maker reads all of it, none a miss for holding
-    // another file's time function.
-    for apart in [false, true] {
-        let again = reads(&made, &one, apart);
-        assert!(accepted(&again));
-        assert_eq!((again.stats.hits, again.stats.misses), (made.len(), 0));
-    }
+    // And the bundle's maker reads all of it.
+    let again = reads(&made, &one);
+    assert!(accepted(&again));
+    assert_eq!((again.stats.hits, again.stats.misses), (made.len(), 0));
 }
 
 #[test]
@@ -2152,11 +2139,10 @@ const SHARED_TIME: &[(&str, &str)] = &[
 ];
 
 /// As [`a_time_function_in_an_entry_is_not_made_twice`], for namespaces:
-/// `B` checked alone writes an entry that holds `count.time`; in a check of
-/// everything `A` is elaborated first and makes it, so `B`'s entry is
-/// elaborated instead of replayed beside it, and written to depend on it.
-/// That entry then loads where `A` made the time function, and where
-/// nothing has (`B` alone again): it is made for the replay (SW-5727).
+/// `B` checked alone makes `count.time`, which its entry depends on and
+/// doesn't hold (SW-9015). So the entry loads in a check of everything,
+/// where `A` is elaborated first and makes it, and where nothing has (`B`
+/// alone again): it is made for the replay (SW-5727).
 #[test]
 fn a_time_function_in_a_namespaces_entry_is_not_made_twice() {
     let dir = temp_project("shared-time", SHARED_TIME);
@@ -2171,7 +2157,7 @@ fn a_time_function_in_a_namespaces_entry_is_not_made_twice() {
         "after `B` alone:\n{}",
         all.dump.rsplit("accepted ").next().unwrap_or_default()
     );
-    assert_eq!((all.stats.namespace_hits, all.stats.late_misses), (1, 1));
+    assert_eq!((all.stats.namespace_hits, all.stats.late_misses), (2, 0));
     for (names, namespaces) in [(&[][..], 4), (&["B"], 2), (&[], 4)] {
         let (warm, _) = run_target(&dir, &target(names), Some(&cache), false);
         assert!(accepted(&warm), "{names:?}");
@@ -2181,36 +2167,6 @@ fn a_time_function_in_a_namespaces_entry_is_not_made_twice() {
             "{names:?}"
         );
     }
-    let _ = std::fs::remove_dir_all(&dir);
-    let _ = std::fs::remove_dir_all(&cache);
-}
-
-/// A check of everything writes `A`'s entry holding `count.time`, which a
-/// session that loads `B` first would make before `A`'s entry arrives. With
-/// `set_time_functions_apart`, the maker of entries their readers can't
-/// rewrite finds it: the entry is a miss once, written again to depend on
-/// `count.time`, and then every entry is one a session in any order uses.
-#[test]
-fn a_namespaces_entry_rewritten_apart_holds_no_other_namespaces_time_function() {
-    let dir = temp_project("apart-time", SHARED_TIME);
-    let cache = temp_dir("apart-time-cache");
-    let (all, _) = run_target(&dir, &target(&[]), Some(&cache), false);
-    assert_eq!(all.stats.namespace_written, 4);
-    let apart = || {
-        with_stack(STACK, || {
-            let mut session = Session::navigable_for_stack(STACK);
-            session.elab.set_time_functions_apart(true);
-            session.use_check_cache(&cache);
-            let files = DiskFiles { root: dir.clone() };
-            (session.load_project(&files, "p", &target(&[]))).expect("the project checks");
-            let stats = session.elab.check_cache_stats();
-            (stats.late_misses, stats.namespace_written)
-        })
-    };
-    let (late, written) = apart();
-    assert_eq!(late, 1, "the entry that holds `count.time`");
-    assert!(written >= 1);
-    assert_eq!(apart(), (0, 0), "nothing left to rewrite");
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&cache);
 }
@@ -4269,18 +4225,9 @@ fn an_entry_whose_run_body_calls_a_later_run_twin_replays() {
     let cache = temp_dir("run-twin-cache");
     let (first, _) = run_target(&dir, &target(&[]), Some(&cache), false);
     assert_eq!(first.stats.namespace_written, 1);
-    for apart in [false, true] {
-        let (late, written) = with_stack(STACK, || {
-            let mut session = Session::navigable_for_stack(STACK);
-            session.elab.set_time_functions_apart(apart);
-            session.use_check_cache(&cache);
-            let files = DiskFiles { root: dir.clone() };
-            (session.load_project(&files, "p", &target(&[]))).expect("the project checks");
-            let stats = session.elab.check_cache_stats();
-            (stats.late_misses, stats.namespace_written)
-        });
-        assert_eq!((late, written), (0, 0), "apart: {apart}");
-    }
+    let (again, _) = run_target(&dir, &target(&[]), Some(&cache), false);
+    let stats = &again.stats;
+    assert_eq!((stats.late_misses, stats.namespace_written), (0, 0));
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&cache);
 }
