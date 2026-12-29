@@ -76279,7 +76279,7 @@
     {
       "id": 7893,
       "title": "match h: n = 5 with | True => f h: h is n == 5, not n = 5, so the note's advice (match h: … with) doesn't hold for equalities",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -76606,7 +76606,7 @@
     {
       "id": 7913,
       "title": "both f say n, with f a local helper that performs or is partial and has no written type, is refused where both say f n is accepted: the row is taken from the first argument",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -80220,7 +80220,7 @@
     {
       "id": 8121,
       "title": "In an {IO} function passOn c, c a named computation, is a type mismatch, and syntax.md says a computed call passes unrun where a computation is expected",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -81000,7 +81000,7 @@
     {
       "id": 8165,
       "title": "[x => x, f] where f performs Fail is refused, though [f, x => x] checks",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -82313,7 +82313,7 @@
     {
       "id": 8241,
       "title": "The note on an arithmetic goal in a catch-all arm could name arithmetic, which now proves it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -85192,7 +85192,7 @@
     {
       "id": 8405,
       "title": "A failed test's 'right ends, left has 3 (left has 3 elements…)' can be read as an element or a count",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -85451,7 +85451,7 @@
     {
       "id": 8420,
       "title": "The search for a nearly matching call opens at most 64 calls and doesn't say when it stopped there",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -85746,7 +85746,7 @@
     {
       "id": 8436,
       "title": "The label of 'isn't an ability' underlines the whole row, not the ability's name",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86921,7 +86921,7 @@
     {
       "id": 8500,
       "title": "A counterexample's left: and right: lines are cut before they differ: leave them out where the first difference is said",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95321,7 +95321,7 @@
     {
       "id": 8947,
       "title": "if h: n == 3 && (xs.map (x => pr n arithmetic)).length == 2, where arithmetic fails, is told only as 'if h: P needs a proposition, which can't perform operations'",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95339,7 +95339,7 @@
     {
       "id": 8948,
       "title": "E-AUTO-STUCK shows a decision's insides for a type compared by a list key: (y == y) = True := byDecision on Vec says it can't decide (Std.List.decEq …).holds, not y.toList == y.toList",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95357,7 +95357,7 @@
     {
       "id": 8949,
       "title": "Lines below let (a, b) := WRONG aren't looked at: a pattern let whose value is wrong hides the mistakes after it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95375,7 +95375,7 @@
     {
       "id": 8950,
       "title": "The arms of a match on a value whose type isn't known (its let was wrong) aren't looked at: their mistakes go untold",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95428,7 +95428,7 @@
     {
       "id": 8953,
       "title": "type T (n: Nat) = new Nat, theorem x (s: T n): n = n: told E-NOT-A-TYPE, 'T is a constructor, so it isn't a type', where the reason is that n needs [n: Nat]",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98800,7 +98800,9 @@
       "body": "Left by SW-9125, 29 Dec 2026.\n\nNot started by SW-9141's lane; 53 files, a lane of its own.\n\nIn lane/SW-9142 on Overmind, started 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "7a35baa332"
+      ]
     },
     {
       "id": 9143,
@@ -98855,7 +98857,7 @@
     {
       "id": 9146,
       "title": "search --at no longer offers the induction hypothesis in AoC 2021 day 17's dyAfter step: 8 of 9 where the test's floor is 9",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98873,7 +98875,7 @@
     {
       "id": 9147,
       "title": "Small message findings of 29 Dec: let (A, B) := p still says unknown name B; 'looked in IO.%res' shows an internal name; W-MODULE-NAME says 'in this module' of an operation of IO; numbers.map Box with a parameterised type says only 'needs 1 argument(s)'; Counts.Pair's parameters by position uses the declared name (data_auto.rs); E-NAMESPACE-CYCLE for arithmetic in Nat/Arith.sw doesn't mention arithmetic; List.map ToolId numbers gets no note",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98923,7 +98925,7 @@
     {
       "id": 9150,
       "title": "A large hypothesis that nobody needs (f: x ≠ full 22) makes cases fail with E-CASES",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98957,7 +98959,7 @@
     {
       "id": 9152,
       "title": "arithmetic doesn't prove a % b < b from b ≠ 0 where b is a variable",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98993,7 +98995,7 @@
     {
       "id": 9154,
       "title": "Hidden facts show as (_) in E-ARITHMETIC's notes under a guard: say 'the guard's test'",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -99022,7 +99024,9 @@
       "body": "Found by SW-9146's lane, 29 Dec 2026.\n\nIn lane/SW-9142 on Overmind, started 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "eaddc0db18"
+      ]
     },
     {
       "id": 9156,
