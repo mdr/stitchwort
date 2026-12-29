@@ -1,0 +1,40 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: expected a parameter's name, but found `Eq`
+   ╭─[ reject/interface-without-auto.sw:5:12 ]
+   │
+ 5 │ def equal [Eq a] (x y: a): Bool := True
+   │            ─┬  
+   │             ╰── here
+   │ 
+   │ Note: the interface of the types whose values `==` compares is `DecEq`, and a function asks for it with a parameter that has a name and is `auto`: `[auto decEq: DecEq a]`
+───╯
+[E-PARSE] Error: expected a parameter's name, but found `Ord`
+   ╭─[ reject/interface-without-auto.sw:7:14 ]
+   │
+ 7 │ def ordered [Ord a] (x y: a): Bool := True
+   │              ─┬─  
+   │               ╰─── here
+   │ 
+   │ Note: a function asks for an interface with a parameter that has a name and is `auto`: `[auto ord: Ord a]`
+───╯
+[E-PARSE] Error: expected a parameter's name, but found `Ord`
+   ╭─[ reject/interface-without-auto.sw:9:32 ]
+   │
+ 9 │ def orderedLists (xs: List a) [Ord (List a)]: Nat := 1
+   │                                ─┬─  
+   │                                 ╰─── here
+   │ 
+   │ Note: a function asks for an interface with a parameter that has a name and is `auto`: `[auto ord: Ord (List a)]`
+───╯
+[E-PARSE] Error: expected a parameter's name, but found `A`
+    ╭─[ reject/interface-without-auto.sw:12:12 ]
+    │
+ 12 │ def alone [A] (x: Nat): Nat := x
+    │            ┬  
+    │            ╰── here
+    │ 
+    │ Note: parameter names start with a lowercase letter; an uppercase name such as `A` is a constructor
+────╯

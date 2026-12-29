@@ -458,6 +458,14 @@ as far as anyone can tell (`given_back`): `[id E, n]` is as `[E, n]` (SW-9035).
 Inside what a call gives back, `[E].reverse`, nothing can run `E`: beside `[n]`
 that is refused, in either order, and the error says to run `E` first.
 
+A block that is part of something else, and performs nothing but by `E`, is
+plain code in the first check, and there a `let` can hold the computation:
+`g (let t := E; run (() => t))`. One whose name is used nowhere can only have
+been meant to run: `let r := if c then (let y := E; 5) else 3`. So where `E`
+could run, that `let` is refused as plain code (`never_run`), and the second
+check runs it, as it is run in a block of the function's own (SW-8151).
+`let _ := E` keeps it as written everywhere.
+
 So with a place that only a field is wanted of: `into (E) (v => v.take 1)`
 takes a computation as far as types say, and `v.take 1` would run it inside the
 lambda. Where `into` takes a function that may perform, that is accepted, and

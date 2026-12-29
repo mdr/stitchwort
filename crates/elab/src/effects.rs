@@ -3899,7 +3899,7 @@ fn ability_label(cx: &mut Ctx, expr: &Expr) -> Result<Label> {
             return Err(d.with_note(format!(
                 "`{0}` is an interface: a function asks for it with a parameter, `[auto {1}: {0}{2}]`",
                 name.text,
-                crate::interfaces::dictionary_name(&name.text),
+                stitchwort_syntax::dictionary_name(&name.text),
                 given.as_deref().unwrap_or(" …"),
             )));
         }
@@ -4001,7 +4001,10 @@ pub(crate) fn marked_unrun(cx: &Ctx, ty: &Value, e: Diagnostic) -> Diagnostic {
 /// Notes `expected`, the type `expr` is about to be checked against, if it
 /// is unknown and `expr` gives what a call that can't be judged
 /// ([`unjudged`]) does, or a literal with that in it: left as written, the
-/// call may settle the type as a computation's ([`value_beside_unrun`]).
+/// call may settle the type as a computation's ([`value_beside_unrun`]). An
+/// `if` or a `match` that is inferred notes its own, as one checked against
+/// an unknown does: its first branch may be `[]`, which settles it, and only
+/// the next `[f x]`.
 pub(crate) fn note_unjudged_type(cx: &Ctx, expr: &Expr, expected: &Value) -> Result<()> {
     if let Value::Neutral(Head::Meta(m), _) = expected
         && cx.e.decl.further.may_have_met_unjudged()
@@ -10528,7 +10531,7 @@ pub fn pure_let(
     // The rest of the block stands on this frame, so what comes before and
     // after it is out of line (SW-8575).
     let before = crate::both_branches::before_line(cx, expected);
-    let bound = match let_binds(cx, name, ann, value, expected) {
+    let bound = match let_binds(cx, name, ann, (value, body), expected) {
         Ok(bound) => bound,
         Err(e) => {
             return Err(let_failed(
@@ -10556,13 +10559,54 @@ struct LetBound {
     value: Term,
 }
 
+/// Refuses the plain `let` of `name` where its `value`, of type `ty`, is a
+/// call that can't be judged, or ends in one, left as written though it could
+/// run here, and the `body` has no use of `name`: `let y := f x; 5`, in a
+/// branch of the value of another `let`. The call would never run, without a
+/// word, where a `let`'s value runs (docs/proposals/bound-names-perform.md,
+/// §8): refused, the block isn't plain code, and is made as a computation.
+/// Not for `let _ := …`, which keeps its value as written.
+#[inline(never)]
+fn never_run(
+    cx: &mut Ctx,
+    name: &AstName,
+    (value, ty): (&Expr, &Value),
+    body: &Expr,
+) -> Result<()> {
+    let Some((row, _)) = comp_parts(cx, ty)? else {
+        return Ok(());
+    };
+    if name.text == "_"
+        || row.labels.iter().all(|l| l.ability == REC)
+        || !(computed_head(cx, value)?.is_some() || branches_end_in_computed_call(cx, value)?)
+        || crate::lint::mentions_variable(body, &name.text)
+        || !may_run_here(cx, ty)?
+    {
+        return Ok(());
+    }
+    let saved = std::mem::replace(&mut cx.span, value.span());
+    let refused = cx.error(
+        "E-ABILITY",
+        "this computation is never run",
+        format!(
+            "`{}` isn't used, and nothing here runs its value",
+            name.text
+        ),
+    );
+    cx.span = saved;
+    let refused = refused.with_kind(Kind::Ability).with_unrun();
+    Err(refused.with_note(
+        "to run it, write it on a line of its own, before the expression that this `let` is in",
+    ))
+}
+
 /// [`pure_let`]'s start: its value elaborated, and `name` in scope with it.
 #[inline(never)]
 fn let_binds(
     cx: &mut Ctx,
     name: &AstName,
     ann: Option<&Expr>,
-    value: &Expr,
+    (value, body): (&Expr, &Expr),
     expected: Option<&Value>,
 ) -> Result<Box<LetBound>> {
     let queued = cx.e.attempt.queue.len();
@@ -10593,6 +10637,7 @@ fn let_binds(
             (term, ty, ty_term, written)
         }
     };
+    never_run(cx, name, (value, &ty), body)?;
     note_let_rows(cx, name, rows)?;
     cx.e.note_let_binder(cx, name, &ty);
     // What the value left waiting (`e.snd` in `let big := e => e.snd > 1`,

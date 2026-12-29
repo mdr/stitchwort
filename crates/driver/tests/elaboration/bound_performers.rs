@@ -415,6 +415,43 @@ const ASKS: &[(&str, usize)] = &[
         "let ys := if r.size == 1 then [CALL] else [r.size]\n  konst (ask()) ys",
         2,
     ),
+    // The branch before the literal is empty, so says only that it is a list
+    // (SW-9054).
+    (
+        "konst (ask()) (if r.size == 0 then [] else if r.size == 1 then [CALL] else [r.size])",
+        2,
+    ),
+    (
+        "konst (ask()) (match r.size with | 0 => [] | 1 => [CALL] | n => [n])",
+        2,
+    ),
+    (
+        "konst (ask()) (if r.size == 0 then None else if r.size == 1 then Some (CALL) else Some 5)",
+        2,
+    ),
+    (
+        "konst (ask()) (if r.size == 0 then [] else if r.size == 1 then [CALL] else if r.size == 2 then [] else if r.size == 3 then [CALL] else [r.size])",
+        2,
+    ),
+    // The value of a `let` in a block that is part of something else, with
+    // the name unused (SW-8151), and where it keeps its value as written.
+    (
+        "let x := if r.size == 1 then (let y := CALL; 5) else 3\n  ask()",
+        2,
+    ),
+    (
+        "let x: Nat := if r.size == 1 then (let y := CALL; 5) else 3\n  ask()",
+        2,
+    ),
+    ("ask() + (let y := CALL; 5)", 2),
+    ("konst (ask()) (let y := CALL; 5)", 2),
+    ("konst (ask()) (let _ := CALL; 5)", 1),
+    // A list or a `Some` that is used for what is in it (SW-8123).
+    ("ask() + [CALL].sum", 2),
+    (
+        "ask() + (match Some (CALL) with | Some n => n | None => 0)",
+        2,
+    ),
     ("konst (ask()) [konst (CALL) 1, 1]", 2),
     ("konst (ask()) [1, konst (CALL) 1]", 2),
     ("konst (ask()) [konst (CALL) 1]", 1),
