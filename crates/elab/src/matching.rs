@@ -4930,9 +4930,10 @@ fn bind_unconfirmed(
 /// [`generalised_split`] in a case whose goal and hypotheses are too large to
 /// read back unfolded: of what they compute to but for the calls that can't
 /// hold the scrutinee ([`as_written::computed`]), as a written `match` there
-/// is made ([`unconfirmed_now`]), if that has at most `most` nodes. `None`,
-/// before any alternative is checked, where that can't be done. A copy of the
-/// scrutinee can't be missed, so there is nothing to warn of (SW-8535).
+/// is made ([`unconfirmed_now`]), if that has at most `most` nodes. A copy of the
+/// scrutinee can't be missed, so there is nothing to warn of (SW-8535). Else, in
+/// a further try, as they are written ([`as_written::opened`]). `None`,
+/// before any alternative is checked, where neither can be done.
 ///
 /// Nested splits stand on this frame too, as on [`generalised_split`]'s.
 #[inline(never)]
@@ -4988,8 +4989,13 @@ fn large_split_ready(
     let mark = cx.mark();
     let ready = (|| {
         let exprs = one_scrutinee(cx, term, ty, span, name, true)?;
-        let Some(written) = as_written::computed(cx, &exprs, goal, base, Some(skip), most)? else {
-            return Ok(None);
+        let computed = as_written::computed(cx, &exprs, goal, base, Some(skip), most)?;
+        let written = match computed {
+            Some(written) => written,
+            None => match as_written::opened(cx, &exprs, goal, base, Some(skip), span)? {
+                Some(written) => written,
+                None => return Ok(None),
+            },
         };
         let bound = bind_unconfirmed(cx, &exprs, &written, base, span)?;
         crate::undo::recovered(cx);
