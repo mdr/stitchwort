@@ -1,5 +1,5 @@
 {
-  "next": 9158,
+  "next": 9160,
   "tickets": [
     {
       "id": 47,
@@ -82313,7 +82313,7 @@
     {
       "id": 8241,
       "title": "The note on an arithmetic goal in a catch-all arm could name arithmetic, which now proves it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -82324,7 +82324,9 @@
       "body": "goals.rs. From SW-8161, after it is merged.\n\nIn lane/SW-8949 (mistakes hidden by an earlier one, and unclear messages), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-24",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "15ccc99f0d"
+      ]
     },
     {
       "id": 8242,
@@ -85190,7 +85192,7 @@
     {
       "id": 8405,
       "title": "A failed test's 'right ends, left has 3 (left has 3 elements…)' can be read as an element or a count",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -85201,7 +85203,9 @@
       "body": "From SW-8335.\n\nIn lane/SW-8949 (mistakes hidden by an earlier one, and unclear messages), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-25",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "dd3a52525e"
+      ]
     },
     {
       "id": 8406,
@@ -85447,7 +85451,7 @@
     {
       "id": 8420,
       "title": "The search for a nearly matching call opens at most 64 calls and doesn't say when it stopped there",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -85458,7 +85462,9 @@
       "body": "From SW-8363 (matching/near.rs).\n\nIn lane/SW-8949 (mistakes hidden by an earlier one, and unclear messages), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-25",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "3496aa999b"
+      ]
     },
     {
       "id": 8421,
@@ -85703,7 +85709,7 @@
     {
       "id": 8434,
       "title": "The error for a declared name under a lower-case one (Foo.good.again) could say that this is the rule",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -85711,10 +85717,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8422: today 'expected a parameter ... but found .'.\n\nIn lane/SW-8949 (mistakes hidden by an earlier one, and unclear messages), started 29 Dec 2026, est. 90 min for the set.",
+      "body": "From SW-8422: today 'expected a parameter ... but found .'.\n\nIn lane/SW-8949 (mistakes hidden by an earlier one, and unclear messages), started 29 Dec 2026, est. 90 min for the set.\n\nMended by SW-7621, pinned by examples/reject/declared-name-small-before-dot.sw.",
       "created": "2026-12-25",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "0038c08908"
+      ]
     },
     {
       "id": 8435,
@@ -85738,7 +85746,7 @@
     {
       "id": 8436,
       "title": "The label of 'isn't an ability' underlines the whole row, not the ability's name",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -85749,7 +85757,9 @@
       "body": "From SW-8427.\n\nIn lane/SW-8949 (mistakes hidden by an earlier one, and unclear messages), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-25",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "ea10a6f7c4"
+      ]
     },
     {
       "id": 8437,
@@ -86911,7 +86921,7 @@
     {
       "id": 8500,
       "title": "A counterexample's left: and right: lines are cut before they differ: leave them out where the first difference is said",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -86922,7 +86932,9 @@
       "body": "From SW-8457.\n\nIn lane/SW-8949 (mistakes hidden by an earlier one, and unclear messages), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-25",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "51830cd08c"
+      ]
     },
     {
       "id": 8501,
@@ -95309,7 +95321,7 @@
     {
       "id": 8947,
       "title": "if h: n == 3 && (xs.map (x => pr n arithmetic)).length == 2, where arithmetic fails, is told only as 'if h: P needs a proposition, which can't perform operations'",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95320,12 +95332,14 @@
       "body": "From SW-8943, 28 Dec; the same with batch 97's and 98's compilers.\n\nIn lane/SW-8949 (mistakes hidden by an earlier one, and unclear messages), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-28",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "0b57052eab"
+      ]
     },
     {
       "id": 8948,
       "title": "E-AUTO-STUCK shows a decision's insides for a type compared by a list key: (y == y) = True := byDecision on Vec says it can't decide (Std.List.decEq …).holds, not y.toList == y.toList",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95336,12 +95350,14 @@
       "body": "From SW-7822, 28 Dec; a user's own type with a list as key has it with the old library too. Either keep the goal's term from before it is evaluated, or use the printing rule of E-REFL's notes (equation_decided_by in crates/core/src/pretty.rs). The same notes print y.equal y where goals print y == y. Program: docs/reviews/SW-7822-probes/auto-stuck-by-key.sw once the lane's folder is closed.\n\nIn lane/SW-8949 (mistakes hidden by an earlier one, and unclear messages), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-28",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "a0b197d6f6"
+      ]
     },
     {
       "id": 8949,
       "title": "Lines below let (a, b) := WRONG aren't looked at: a pattern let whose value is wrong hides the mistakes after it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95349,15 +95365,17 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Left by SW-8932, 28 Dec: docs/proposals/error-retry-cost.md, section 29.\n\nIn lane/SW-8949 (mistakes hidden by an earlier one, and unclear messages), started 29 Dec 2026, est. 90 min for the set.",
+      "body": "Left by SW-8932, 28 Dec: docs/proposals/error-retry-cost.md, section 29.\n\nIn lane/SW-8949 (mistakes hidden by an earlier one, and unclear messages), started 29 Dec 2026, est. 90 min for the set.\n\nMade-up definitions: mistakes not told fell from 1,361 to 512 of 3,408, right lines blamed from 3 to 2 (both the generator's miscounting). A wrong plain let above 40 lines: 10 s to fail before, 0.6 s after; with a pattern 10 ms before, 0.7 to 0.8 s after. Model result (the lane's twelve tickets): Opus, worked, 72 min (est. 90).",
       "created": "2026-12-28",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "16914a8391"
+      ]
     },
     {
       "id": 8950,
       "title": "The arms of a match on a value whose type isn't known (its let was wrong) aren't looked at: their mistakes go untold",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95368,7 +95386,9 @@
       "body": "Left by SW-8932, 28 Dec: docs/proposals/error-retry-cost.md, section 29.\n\nIn lane/SW-8949 (mistakes hidden by an earlier one, and unclear messages), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-28",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "16914a8391"
+      ]
     },
     {
       "id": 8951,
@@ -95408,7 +95428,7 @@
     {
       "id": 8953,
       "title": "type T (n: Nat) = new Nat, theorem x (s: T n): n = n: told E-NOT-A-TYPE, 'T is a constructor, so it isn't a type', where the reason is that n needs [n: Nat]",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95419,7 +95439,9 @@
       "body": "Found by SW-8935's lane, 28 Dec.\n\nIn lane/SW-8949 (mistakes hidden by an earlier one, and unclear messages), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-28",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "ab11b38ea0"
+      ]
     },
     {
       "id": 8954,
@@ -96551,7 +96573,7 @@
     {
       "id": 9018,
       "title": "NoSuchTool.nothing has another code (E-UNKNOWN-NAME) than r.nothing (E-UNKNOWN-FIELD)",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -96559,7 +96581,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-9014, 28 Dec. The second needs whatever decides from E-UNKNOWN-NAME changed first.\n\nSW-8815's lane, 28 Dec: IO can be handled (IO.simulate, or a handler with a clause for each operation), so the message isn't wrong, only unhelpful.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md\n\nFirst part done on batch-116 (e987efffca): the message names the library's handler, found by its type. Not for abilities that also have a real-machine handler (Clock, Net). Left: one code for NoSuchTool.nothing and r.nothing.\n\nIn lane/SW-8949 (mistakes hidden by an earlier one, and unclear messages), started 29 Dec 2026, est. 90 min for the set.",
+      "body": "Found by SW-9014, 28 Dec. The second needs whatever decides from E-UNKNOWN-NAME changed first.\n\nSW-8815's lane, 28 Dec: IO can be handled (IO.simulate, or a handler with a clause for each operation), so the message isn't wrong, only unhelpful.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md\n\nFirst part done on batch-116 (e987efffca): the message names the library's handler, found by its type. Not for abilities that also have a real-machine handler (Clock, Net). Left: one code for NoSuchTool.nothing and r.nothing.\n\nIn lane/SW-8949 (mistakes hidden by an earlier one, and unclear messages), started 29 Dec 2026, est. 90 min for the set.\n\nLeft by SW-8949's lane (over 25 min). These decide by E-UNKNOWN-NAME: scope.rs 3332, if_line.rs 165, cost.rs 319 and 543, defaults.rs 408, rewrite.rs 307, check/infer.rs 1277, check/apply.rs 79; by E-UNKNOWN-FIELD: dot.rs 723 to 744. NoSuchTool.nothing n and Nat.nothing n give the first, n.nothing the second.",
       "created": "2026-12-28",
       "updated": "2026-12-29",
       "commits": [
@@ -99030,6 +99052,38 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Found by SW-9152's lane, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9158,
+      "title": "E-AUTO-STUCK on Vec still shows a decision's insides, (if h: y.toList = y.toList then …).holds: the decision isn't a call, so the rewording needs the kernel crate's printer",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Left by SW-8948, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9159,
+      "title": "undo::for_a_hint has 10 M steps for each call that no outer limit counts: other hints inside a failing check could multiply",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-8949's lane, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
