@@ -1,5 +1,5 @@
 {
-  "next": 9126,
+  "next": 9129,
   "tickets": [
     {
       "id": 47,
@@ -98270,7 +98270,7 @@
     {
       "id": 9119,
       "title": "A variable piped past a function's header slips through where a literal is refused: n |> box.scaled 3 is accepted, 4 |> box.scaled 3 is E-DEFAULT-POSITIONAL (D1351)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98278,15 +98278,17 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-9117's lane, 29 Dec 2026. D1351 (docs/proposals/signature-defaults.md, 6.3) and docs/syntax.md: a positional argument after the parameters ran out, with a default left out, is an error, with both fixes named. A plain bug (D4261).",
+      "body": "Found by SW-9117's lane, 29 Dec 2026. D1351 (docs/proposals/signature-defaults.md, 6.3) and docs/syntax.md: a positional argument after the parameters ran out, with a default left out, is an error, with both fixes named. A plain bug (D4261).\n\nD1351's rule covers it; a text search found no use in examples, std, tools/fmt, games/rogue, aoc or docs. Model result (SW-9119, 9120, 9121, 9122, 9123): Opus, worked, 40 min (est. 70).",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "731b270cee"
+      ]
     },
     {
       "id": 9120,
       "title": "Calls through a dot or a pipe with defaults: box.plain 3 4 is E-NOT-A-FUNCTION though Box.plain box 3 4 checks; n |> (box.scaled 3 (plus := 2)) says there is no parameter plus; n |> (box.checked 3) is E-TYPE-MISMATCH in a function that may fail",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98297,12 +98299,14 @@
       "body": "Found by SW-9117's lane, 29 Dec 2026. With 4 in place of n the second checks.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "71a2e9183a"
+      ]
     },
     {
       "id": 9121,
       "title": "(.opened) box, a method section called in place, is E-ABILITY in a function that may fail",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98313,12 +98317,15 @@
       "body": "Left by SW-9116, 29 Dec 2026: whether the call performs is judged before the section's argument is known.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "1892e5202f",
+        "72f4cd893a"
+      ]
     },
     {
       "id": 9122,
       "title": "What a check lists more than once: each use of a name that a named import doesn't have, beside the import's own error; and in a stopped check an ambiguous name, once per use",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98329,12 +98336,14 @@
       "body": "Found by SW-8435's lane, 29 Dec 2026. A finished check lists an ambiguous name once per file.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "5463aff851"
+      ]
     },
     {
       "id": 9123,
       "title": "The E-NO-EQUATION note for f.induct doesn't give the reason that the manual promises",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98345,7 +98354,9 @@
       "body": "Found by SW-9118's lane, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "059717a624"
+      ]
     },
     {
       "id": 9124,
@@ -98375,6 +98386,54 @@
       ],
       "epic": "test-infra",
       "body": "Overmind, 29 Dec 2026. Like SW-9090.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9126,
+      "title": "Reasons for a missing f.induct say 'stage 2a' to the user, and stitchwort doc doesn't show the reason for definitions that call each other",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-9123's lane, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9127,
+      "title": "(box => n |> box.scaled 3) (make 2) is refused as E-TYPE-MISMATCH ('nothing says what type this has'), where the literal form gives E-DEFAULT-POSITIONAL",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Left by SW-9119, 29 Dec 2026: the receiver's type is found late.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9128,
+      "title": "Calls that perform a stage at a time, still refused: box.with (k => …may fail…) 3 where Box.with returns {e} (Nat -> Nat); (.each (n => Fail.fail …)) box; (.checked) box 3",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Left by SW-9120 and SW-9121, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
