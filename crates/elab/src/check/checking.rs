@@ -1623,7 +1623,9 @@ pub(super) fn check_special(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Resu
         && matches!(force(&g, (**dom).clone())?, Value::Sort(_))
         && let Some((term, found)) = crate::data_auto::type_former(cx, expr)?
     {
-        return compare(cx, term, &found, &expected).map(Special::Done);
+        return compare(cx, term, &found, &expected)
+            .map(Special::Done)
+            .map_err(|e| crate::data_auto::former_mismatch(cx, expr, &expected, e));
     }
     if let Some(error) = crate::data_auto::former_as_function(cx, expr, &expected)? {
         return Err(error);

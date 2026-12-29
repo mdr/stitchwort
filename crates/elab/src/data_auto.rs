@@ -276,6 +276,46 @@ pub(crate) fn type_former(cx: &mut Ctx, expr: &Expr) -> Result<Option<(Term, Val
     Ok(Some((term, ty)))
 }
 
+/// `e`, that the type constructor `expr`, a data type's name on its own
+/// ([`type_former`]), isn't one of the type `expected`: where the type takes
+/// more arguments than are left open there, `Pair` for `Type → Type`, with a
+/// note that gives the lambda.
+#[cold]
+pub(crate) fn former_mismatch(
+    cx: &mut Ctx,
+    expr: &Expr,
+    expected: &Value,
+    e: Diagnostic,
+) -> Diagnostic {
+    let Expr::Var(name) = expr else {
+        return e;
+    };
+    let Some((Global::Data(d), _)) = cx.e.named(&name.text) else {
+        return e;
+    };
+    let d = *d;
+    let g = cx.g();
+    let data = g.data(d);
+    let vars: Vec<String> = (data.params().iter().chain(data.indices()))
+        .map(|(x, _)| x.to_string())
+        .collect();
+    let mark = cx.mark();
+    let open = (1..vars.len())
+        .find(|count| matches!(ends_in_sort(cx, expected.clone(), *count), Ok(true)));
+    cx.reset(mark);
+    let Some(open) = open else {
+        return e;
+    };
+    e.with_note(format!(
+        "`{0}` takes {1} arguments; say which {2} left open with a lambda, as in `{3} => {0} {4}`",
+        name.text,
+        vars.len(),
+        if open == 1 { "one is" } else { "ones are" },
+        vars[..open].join(" "),
+        vars.join(" ")
+    ))
+}
+
 /// `E-ARITY` for a data type's name on its own where a function to a type or
 /// a proposition is wanted, such as a rule `Shop → Prop` given the record
 /// `Fair`: the arguments aren't there to be written, so the note gives the
