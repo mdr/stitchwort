@@ -79047,7 +79047,7 @@
     {
       "id": 8058,
       "title": "box |> (b => b.note) is E-ABILITY where boxes.map (b => b.note) checks; (box.staged) () is E-DEFAULT-POSITIONAL though its note says to bracket the call",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -79057,7 +79057,7 @@
       "epic": "elaborator-kernel",
       "body": "Found by SW-7969's warnings lane.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -95448,7 +95448,7 @@
     {
       "id": 8961,
       "title": "A match on a proof-carrying value in a let is refused (E-LOCAL-DEFINITION) when a later match needs a local definition that uses the let; match h: m on such a let too",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -95458,7 +95458,7 @@
       "epic": "proof-automation",
       "body": "Left by SW-7329, 28 Dec: docs/reviews/SW-7329-probes/match-on-a-proof-let.sw.txt. The match's type check in preadmit doesn't let unlifted proofs stand for themselves, as the end of the body does. Mending just that accepts these, but in some programs accepted today a let's value was then written out in full in calls, so it would be computed again at run time; why it isn't folded back isn't known.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
