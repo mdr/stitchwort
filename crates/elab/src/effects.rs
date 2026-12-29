@@ -6972,6 +6972,56 @@ fn let_runs_note(value: &Expr, e: Diagnostic) -> Diagnostic {
     ))
 }
 
+/// `value`, a call that performs, bound by a `let` of type `ty`: run, or, where
+/// `ty` is a computation's and what the call gives isn't one, passed as it is,
+/// unrun, as to a parameter of that type (SW-9157). The second only where the
+/// definition doesn't check otherwise ([`crate::further`]). Whether it runs.
+#[inline(never)]
+fn run_or_pass(cx: &mut Ctx, value: &Expr, row: &Row, ty: &Value) -> Result<(Term, bool)> {
+    if !is_comp_type(cx, ty)? {
+        return Ok((comp_check(cx, value, row, ty)?, true));
+    }
+    let before = crate::undo::Snapshot::take(cx);
+    let refused = match comp_check(cx, value, row, ty) {
+        Err(e) if !crate::undo::fatal(&e) => e,
+        done => return Ok((done?, true)),
+    };
+    let start = crate::known_arms::steps(cx.e);
+    let Some(mut allowed) = (cx.e.decl.further).allowed_alone(value.span(), start, u64::MAX) else {
+        return Err(refused);
+    };
+    before.restore(cx);
+    let g = cx.g();
+    let mut unfit = None;
+    let passed = g.machine.budget.limited(&mut allowed, || {
+        crate::undo::attempt(cx, |cx| {
+            check(cx, value, ty).inspect_err(|e| unfit = Some(e.clone()))
+        })
+    });
+    if let Ok(None) = passed {
+        crate::undo::recovered(cx);
+        cx.e.decl.further.ran_out();
+    }
+    let passed = passed?.flatten();
+    let took = crate::known_arms::steps(cx.e) - start;
+    (cx.e.decl.further).tried(value.span(), passed.is_some(), took);
+    match (passed, unfit) {
+        (Some(term), _) => Ok((term, false)),
+        (None, unfit) => Err(match unfit.as_ref().and_then(|e| e.refused_ability()) {
+            Some(performed) => {
+                (cx.e.decl.further).says_more(value.span());
+                refused.with_note(format!(
+                    "`{}` is a computation's type, so the `let` would keep the call unrun, but the \
+                     call may perform `{}`, which that type doesn't have",
+                    cx.show(ty),
+                    performed.name
+                ))
+            }
+            None => refused,
+        }),
+    }
+}
+
 /// The value of `let name: ann := value`, with `body` below it, in a
 /// computation in `row`. Out of line, as the rest of the block stands on its
 /// caller's frame.
@@ -7006,7 +7056,10 @@ fn let_value(
                     let (term, ran) = check_typed_let(cx, value, row, &ty)?;
                     (term, ty, ran)
                 }
-                Plain::Fails => (comp_check(cx, value, row, &ty)?, ty, true),
+                Plain::Fails => {
+                    let (term, ran) = run_or_pass(cx, value, row, &ty)?;
+                    (term, ty, ran)
+                }
             }
         }
         // A value that performs nothing once its callbacks are
