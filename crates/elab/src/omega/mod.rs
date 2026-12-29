@@ -767,6 +767,41 @@ fn is_arithmetic(cx: &Ctx, lib: &Lib, goal: &Value) -> Result<bool> {
     })
 }
 
+/// `goal`, a disjunction of what [`prove_for_auto`] tries, as that would prove
+/// it, within `steps`: `None` too where it isn't one or ran out.
+pub(crate) fn prove_either_for_auto(
+    cx: &mut Ctx,
+    goal: &Value,
+    span: Span,
+    steps: u64,
+) -> Result<Option<Term>> {
+    let Ok(mut lib) = Lib::new(cx, span) else {
+        return Ok(None);
+    };
+    let mut sides = vec![goal.clone()];
+    while let Some(side) = sides.pop() {
+        match force(&cx.g(), side.clone())? {
+            Value::Data(d, params) if d == lib.or => sides.extend(params.iter().cloned()),
+            _ if is_arithmetic(cx, &lib, &side)? => {}
+            _ => return Ok(None),
+        }
+    }
+    lib.limits = AUTO_LIMITS;
+    lib.auto_goal = Some(goal.clone());
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let tried = within_try(cx, try_limits(steps), |cx| {
+        prove_goal(cx, &lib, goal, &[], span)
+    });
+    match tried {
+        Some(Ok(proof)) => return Ok(Some(proof)),
+        Some(Err(e)) if crate::undo::fatal(&e) => return Err(e),
+        Some(Err(_)) => {}
+        None => cx.e.decl.further.ran_out(),
+    }
+    snapshot.restore(cx);
+    Ok(None)
+}
+
 /// Whether [`prove_for_auto`], reading ranges, has anything to try for `goal`:
 /// not where `arithmetic`'s library isn't loaded.
 pub(crate) fn tries_for_auto(cx: &Ctx, goal: &Value, span: Span) -> Result<bool> {
