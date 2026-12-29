@@ -58,7 +58,8 @@
 //! reading them back with calls folded, also when `x` is a sum, so `x` is
 //! quoted once. Past [`MUL_LEFT_LIMIT`] a computed `k * x` is the copies
 //! past the limit as sums around `MulLeft limit x`, and a folded one is
-//! refused. `a - b`, `Nat.max a b` and
+//! refused, to be read turned round where nothing else is left
+//! (`multiples.rs`). `a - b`, `Nat.max a b` and
 //! `Nat.min a b` (stage 2) are atoms with an operation fact saying what
 //! they are (`FSub`/`FMax`/`FMin`, proved by `byComputing` since the environment
 //! holds the atom's own term), whose rows always hold and whose two cases
@@ -130,8 +131,10 @@ use crate::term_util::apps;
 mod either;
 mod emit;
 mod explain;
+mod known_tests;
 mod library;
 mod linear;
+mod multiples;
 mod one_field;
 mod prove;
 mod quote;
@@ -143,8 +146,10 @@ mod unnamed;
 use self::either::*;
 use self::emit::*;
 use self::explain::*;
+use self::known_tests::*;
 use self::library::*;
 use self::linear::*;
+use self::multiples::*;
 use self::one_field::*;
 pub(crate) use self::prove::*;
 pub(crate) use self::quote::*;
@@ -286,16 +291,24 @@ fn omega_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     let lib = Lib::new(cx, *span)?;
     let proof = crate::queue::counted_search(cx, expected, crate::queue::Search::Omega, |cx| {
         let prove = |cx: &mut Ctx| prove_with_chains(cx, &lib, expected, &extra, *span);
-        knowing_products(
-            cx,
-            &lib,
-            *span,
-            |cx| {
-                let further = |cx: &mut Ctx| reading_further(cx, &lib, *span, prove);
-                taking_apart(cx, &lib, *span, further)
-            },
-            prove,
-        )
+        let known = |cx: &mut Ctx| {
+            knowing_products(
+                cx,
+                &lib,
+                *span,
+                |cx| {
+                    let further = |cx: &mut Ctx| reading_further(cx, &lib, *span, prove);
+                    taking_apart(cx, &lib, *span, further)
+                },
+                prove,
+            )
+        };
+        let usual = |cx: &mut Ctx| {
+            knowing_tests(cx, *span, facts, &extra, known, |cx, extra| {
+                prove_with_chains(cx, &lib, expected, extra, *span)
+            })
+        };
+        turning_multiples(cx, &lib, *span, expected, &extra, usual)
     })
     .or_else(|e| {
         if crate::undo::fatal(&e) {
@@ -631,9 +644,15 @@ fn reading_ranges(lib: &mut Lib, ranges: bool) {
 /// (`rewrite.rs`, `discharge`), without what the arms above a catch-all say.
 /// `rewrite repeatedly` skips a rule whose premise isn't proved, so proving
 /// more premises makes it rewrite more, and a goal that a hypothesis closed as
-/// it was left would no longer close.
-pub(crate) fn prove_rule_premise(cx: &mut Ctx, goal: &Value, span: Span) -> Result<Option<Term>> {
-    let set = |lib: &mut Lib| lib.arms = false;
+/// it was left would no longer close. With `arms`, with them: a later try of a
+/// `rewrite` that fails for such a premise.
+pub(crate) fn prove_rule_premise(
+    cx: &mut Ctx,
+    goal: &Value,
+    span: Span,
+    arms: bool,
+) -> Result<Option<Term>> {
+    let set = |lib: &mut Lib| lib.arms = arms;
     let mut left = Left::default();
     prove_premise_within(cx, goal, span, search::LIMITS, set, &[], &mut left)
 }

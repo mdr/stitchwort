@@ -5,9 +5,11 @@
 mod repo_files;
 
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Output, Stdio};
 use stitchwort_fmt::DELIBERATELY_UNFORMATTED;
+
+use crate::temp_folder::TempFolder;
 
 fn stitchwort(cwd: &Path, args: &[&str], input: Option<&str>) -> Output {
     let mut command = Command::new(env!("CARGO_BIN_EXE_stitchwort"));
@@ -35,11 +37,8 @@ fn stitchwort(cwd: &Path, args: &[&str], input: Option<&str>) -> Output {
 }
 
 /// A fresh temporary folder for `name`.
-fn temp(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("stitchwort-fmt-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+fn temp(name: &str) -> TempFolder {
+    TempFolder::new(&format!("stitchwort-fmt-{name}"))
 }
 
 fn text(output: &Output) -> String {
@@ -66,8 +65,6 @@ fn formats_a_file_in_place() {
     let second = stitchwort(&dir, &["fmt", &path], None);
     assert_eq!(second.status.code(), Some(0), "{second:?}");
     assert_eq!(text(&second), "");
-
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// `--check` lists what would change and exits 1, writing nothing; it says
@@ -88,8 +85,6 @@ fn check_lists_files_and_exits_one() {
     let fmt = stitchwort(&dir, &["fmt", "--check", &path], None);
     assert_eq!(fmt.status.code(), Some(0), "{fmt:?}");
     assert_eq!(text(&fmt), "");
-
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A file with a syntax error is refused: exit 2, and it is left unchanged.
@@ -106,8 +101,6 @@ fn refuses_a_file_with_a_syntax_error() {
     assert_eq!(text(&output), "");
     assert!(!String::from_utf8_lossy(&output.stderr).is_empty());
     assert_eq!(std::fs::read_to_string(&file).unwrap(), broken);
-
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A mark that is misused is the checker's business: the file still
@@ -134,8 +127,6 @@ fn formats_a_file_with_a_misused_mark() {
         String::from_utf8_lossy(&checked.stderr).contains("E-MARK"),
         "{checked:?}"
     );
-
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// `-` reads standard input and writes the formatted text.
@@ -149,7 +140,6 @@ fn formats_standard_input() {
     let output = stitchwort(&dir, &["fmt", "-"], Some(FORMATTED));
     assert_eq!(output.status.code(), Some(0), "{output:?}");
     assert_eq!(text(&output), FORMATTED);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A folder is searched recursively; only the unformatted file is printed
@@ -168,8 +158,6 @@ fn formats_a_folder() {
     assert_eq!(text(&output), format!("{}\n", unformatted.display()));
     assert_eq!(std::fs::read_to_string(&formatted).unwrap(), FORMATTED);
     assert_eq!(std::fs::read_to_string(&unformatted).unwrap(), FORMATTED);
-
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A folder walk leaves hidden folders alone, but a hidden folder named
@@ -195,8 +183,6 @@ fn a_folder_walk_skips_hidden_folders() {
     assert_eq!(output.status.code(), Some(0), "{output:?}");
     assert_eq!(text(&output), format!("{}\n", hidden.display()));
     assert_eq!(std::fs::read_to_string(&hidden).unwrap(), FORMATTED);
-
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A link back to a parent folder doesn't send the walk round for ever.
@@ -219,8 +205,6 @@ fn a_folder_walk_does_not_follow_a_symlink_to_a_parent() {
     assert_eq!(output.status.code(), Some(0), "{output:?}");
     assert_eq!(text(&output), format!("{}\n", file.display()));
     assert_eq!(std::fs::read_to_string(&file).unwrap(), FORMATTED);
-
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A formatted file keeps its permissions, and is replaced rather than
@@ -248,8 +232,6 @@ fn a_formatted_file_keeps_its_permissions() {
         before,
         "the file should be replaced, not rewritten"
     );
-
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A folder walk skips the paths the repository keeps as written (D1019),
@@ -286,8 +268,6 @@ fn a_folder_walk_skips_deliberately_unformatted_files() {
     assert_eq!(output.status.code(), Some(0), "{output:?}");
     assert_eq!(text(&output), format!("{path}\n"));
     assert_eq!(std::fs::read_to_string(&excluded).unwrap(), FORMATTED);
-
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// `--check` on a file named explicitly skips the paths the repository keeps
@@ -327,8 +307,6 @@ fn check_skips_a_named_deliberately_unformatted_file() {
     assert_eq!(output.status.code(), Some(1), "{output:?}");
     assert_eq!(text(&output), format!("{formatted_path}\n"));
     assert_eq!(std::fs::read_to_string(&excluded).unwrap(), UNFORMATTED);
-
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// The repository's own `.sw` sources are formatted: every tracked one
@@ -422,6 +400,4 @@ def main (): {IO} () :=
         }
         assert_eq!(text(&formatted), written);
     }
-
-    let _ = std::fs::remove_dir_all(&dir);
 }

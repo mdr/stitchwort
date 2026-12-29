@@ -17,6 +17,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use stitchwort_core::ProofMark;
 
+use crate::temp_folder::TempFolder;
+
 use stitchwort_cli::driver::{Session, par_map, par_map_with, tier_sample_by};
 use stitchwort_cli::render::render;
 use stitchwort_core::backend::View;
@@ -404,9 +406,7 @@ fn the_declarations_type_check() {
         let output = stitchwort_js::generate(&session.elab.backend(), session.elab.options.limits)
             .expect("extraction succeeds");
         let stem = name.trim_end_matches(".sw");
-        let dir =
-            std::env::temp_dir().join(format!("stitchwort-dts-{}-{stem}", std::process::id()));
-        std::fs::create_dir_all(&dir).expect("create temp dir");
+        let dir = TempFolder::new(&format!("stitchwort-dts-{stem}"));
         std::fs::write(dir.join("module.d.ts"), &output.dts).expect("write declarations");
         let result = Command::new("tsc")
             .args([
@@ -425,7 +425,6 @@ fn the_declarations_type_check() {
             String::from_utf8_lossy(&result.stderr),
             output.dts
         );
-        let _ = std::fs::remove_dir_all(&dir);
     });
 }
 
@@ -567,15 +566,10 @@ fn check_in_node_with(name: &str, g: &View<'_>, cases: &[Case], options: Options
     }
     script.push_str("console.log(JSON.stringify(results));\n");
 
-    let dir = std::env::temp_dir().join(format!(
-        "stitchwort-extract-{}-{}-{}-{}-{}",
-        std::process::id(),
-        name.trim_end_matches(".sw"),
-        cases.len(),
-        options.native_text,
-        options.native_int
+    let dir = TempFolder::new(&format!(
+        "stitchwort-extract-{}",
+        name.trim_end_matches(".sw")
     ));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
     std::fs::write(dir.join("module.mjs"), &output.js).expect("write module");
     std::fs::write(dir.join("test.mjs"), &script).expect("write script");
     let result = Command::new("node")
@@ -599,7 +593,6 @@ fn check_in_node_with(name: &str, g: &View<'_>, cases: &[Case], options: Options
             case.description
         );
     }
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// For `f a b`: the JS call `f(<a>, <b>)`, and the reference result as a JS
@@ -1750,11 +1743,7 @@ export const n1: bigint = countItems(frozen);
 export const n2: bigint = countItems([{ sku: "a", quantity: 1n }]);
 "#;
     let run = |name: &str, app: &str, dts: &str| {
-        let dir = std::env::temp_dir().join(format!(
-            "stitchwort-app-types-{}-{name}",
-            std::process::id()
-        ));
-        std::fs::create_dir_all(&dir).expect("create temp dir");
+        let dir = TempFolder::new(&format!("stitchwort-app-types-{name}"));
         std::fs::write(dir.join("module.d.ts"), dts).expect("write declarations");
         std::fs::write(dir.join("app.ts"), app).expect("write app");
         let result = Command::new("tsc")
@@ -1768,7 +1757,6 @@ export const n2: bigint = countItems([{ sku: "a", quantity: 1n }]);
             .current_dir(&dir)
             .output()
             .expect("run `tsc` (is it on the PATH? `nix develop` provides it)");
-        let _ = std::fs::remove_dir_all(&dir);
         (
             result.status.success(),
             format!(
@@ -1992,8 +1980,7 @@ export const r7: boolean = toggle(appLabel) === AppLabel.IMPORTANT;
 /// Runs `tsc --strict --exactOptionalPropertyTypes` on `app.ts` and a
 /// `module.d.ts`, giving whether it passed and its report.
 fn tsc_check(name: &str, app: &str, dts: &str) -> (bool, String) {
-    let dir = std::env::temp_dir().join(format!("stitchwort-tsc-{}-{name}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let dir = TempFolder::new(&format!("stitchwort-tsc-{name}"));
     std::fs::write(dir.join("module.d.ts"), dts).expect("write declarations");
     std::fs::write(dir.join("app.ts"), app).expect("write app");
     let result = Command::new("tsc")
@@ -2007,7 +1994,6 @@ fn tsc_check(name: &str, app: &str, dts: &str) -> (bool, String) {
         .current_dir(&dir)
         .output()
         .expect("run `tsc` (is it on the PATH? `nix develop` provides it)");
-    let _ = std::fs::remove_dir_all(&dir);
     (
         result.status.success(),
         format!(
@@ -2507,8 +2493,7 @@ fn run_script(name: &str, modules: &[(&str, &Session)], script: &str) {
 
 /// [`run_script`], with the modules' code given.
 fn run_script_on(name: &str, modules: &[(&str, String)], script: &str) {
-    let dir = std::env::temp_dir().join(format!("stitchwort-{name}-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let dir = TempFolder::new(&format!("stitchwort-{name}"));
     for (file, js) in modules {
         std::fs::write(dir.join(file), js).expect("write module");
     }
@@ -2523,7 +2508,6 @@ fn run_script_on(name: &str, modules: &[(&str, String)], script: &str) {
         "{}",
         String::from_utf8_lossy(&result.stderr)
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 fn example<'a>(examples: &'a Examples, name: &str) -> &'a Session {
@@ -3515,9 +3499,7 @@ fn awkward_names_never_collide() {
         }
         script.push_str("console.log(\"ok\");\n");
 
-        let dir =
-            std::env::temp_dir().join(format!("stitchwort-awkward-{}-{round}", std::process::id()));
-        std::fs::create_dir_all(&dir).expect("create temp dir");
+        let dir = TempFolder::new(&format!("stitchwort-awkward-{round}"));
         std::fs::write(dir.join("module.mjs"), &output.js).expect("write module");
         std::fs::write(dir.join("module.d.ts"), &output.dts).expect("write declarations");
         std::fs::write(dir.join("test.mjs"), &script).expect("write script");
@@ -3544,7 +3526,6 @@ fn awkward_names_never_collide() {
             String::from_utf8_lossy(&result.stderr),
             output.dts
         );
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }
 
@@ -4664,8 +4645,7 @@ declare const appRoster: AppRoster;
 export const r1: AppRoster = roster;
 export const r2: m.Roster = appRoster;
 "#;
-    let dir = std::env::temp_dir().join(format!("stitchwort-dictionary-ts-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let dir = TempFolder::new("stitchwort-dictionary-ts");
     std::fs::write(dir.join("module.d.ts"), &dts).expect("write declarations");
     std::fs::write(dir.join("consumer.ts"), consumer).expect("write TypeScript");
     let result = Command::new("tsc")
@@ -4684,7 +4664,6 @@ export const r2: m.Roster = appRoster;
         String::from_utf8_lossy(&result.stdout),
         String::from_utf8_lossy(&result.stderr)
     );
-    let _ = std::fs::remove_dir_all(&dir);
 
     let script = r#"
 import * as m from "./dictionary.mjs";
@@ -5263,8 +5242,7 @@ fn source_maps_point_generated_definitions_at_their_source() {
     assert!(segments.iter().all(|s| s.0 >= first), "{first}");
 
     // And Node reads a stack trace through it.
-    let dir = std::env::temp_dir().join(format!("stitchwort-source-map-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let dir = TempFolder::new("stitchwort-source-map");
     std::fs::write(
         dir.join("trees.mjs"),
         format!("{}//# sourceMappingURL=trees.mjs.map\n", output.js),
@@ -5288,7 +5266,6 @@ try {
         .output()
         .expect("run `node`");
     let stdout = String::from_utf8_lossy(&result.stdout).to_string();
-    let _ = std::fs::remove_dir_all(&dir);
     assert!(
         result.status.success() && stdout.contains("at leaves ("),
         "{stdout}{}",

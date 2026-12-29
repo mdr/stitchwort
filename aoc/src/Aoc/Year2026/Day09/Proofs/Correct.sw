@@ -53,9 +53,7 @@ theorem repairSide ∀ (grid: Grid Tile) (shapes: Map Position Shape)
   let towards := joined position shape direction found
   match stepped: position.step direction with
     | None => Inr (
-      connects =>
-        match towards.forward connects with
-          | Witness neighbour (Witness other (Both step rest)) => cases,
+      connects => match towards.forward connects with | Witness neighbour (Witness other (Both step rest)) => cases,
       neighbour step holds => cases
     )
     | Some neighbour =>

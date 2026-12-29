@@ -3,18 +3,16 @@
 //! `stitchwort_driver::hash_snapshot`; what is tested here is where the
 //! command finds a snapshot, and what it says and writes.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Output};
+
+use crate::temp_folder::TempFolder;
 
 const SNAPSHOTS: &str = "crates/driver/tests/library/snapshots";
 
 /// A folder laid out as a checkout, with one example of each kind.
-fn checkout(name: &str) -> PathBuf {
-    let root = std::env::temp_dir().join(format!(
-        "stitchwort-dev-hashes-{}-{name}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&root);
+fn checkout(name: &str) -> TempFolder {
+    let root = TempFolder::new(&format!("stitchwort-dev-hashes-{name}"));
     let project = root.join("examples/projects/accept/two");
     for folder in ["examples/accept", "examples/extract", SNAPSHOTS] {
         std::fs::create_dir_all(root.join(folder)).unwrap();
@@ -107,7 +105,6 @@ fn prints_what_a_snapshot_holds_and_records_and_compares_it() {
     assert!(with("--write").status.success());
     let new = std::fs::read_to_string(snapshot("unit")).unwrap();
     assert!(new.contains("expression: other") && new != headed, "{new}");
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]
@@ -124,5 +121,4 @@ fn a_program_that_does_not_check_has_no_lines() {
     );
     // The others are still recorded.
     assert!(text.contains("extract/unit.sw: recorded "), "{text}");
-    let _ = std::fs::remove_dir_all(&root);
 }

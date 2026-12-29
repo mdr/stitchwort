@@ -8,6 +8,8 @@ use std::path::Path;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
+use crate::temp_folder::TempFolder;
+
 /// Checking a file in `dir` with a theorem over `count` lists, stating that
 /// each contains `x`, with the last but one `contains` missing its argument;
 /// the time it took. The library comes from a check cache in `dir`, so only
@@ -54,13 +56,11 @@ fn check_chain(dir: &Path, count: usize) -> Duration {
 /// the fix, 8 lists took about 50 times as long as 3.
 #[test]
 fn a_statement_refused_under_many_binders_costs_little_more_than_under_few() {
-    let dir = std::env::temp_dir().join(format!("stitchwort-binder-chain-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let dir = TempFolder::new("stitchwort-binder-chain");
     let (mut short, mut long) = (Duration::MAX, Duration::MAX);
     for _ in 0..3 {
         short = short.min(check_chain(&dir, 3));
         long = long.min(check_chain(&dir, 8));
     }
-    let _ = std::fs::remove_dir_all(&dir);
     assert!(long < short * 3, "3 lists took {short:?}, 8 took {long:?}");
 }

@@ -23,8 +23,7 @@ theorem productOfFirstThreeAtMost ∀ (ranked: List (ContainerId, Nat)):
           (arg => (arg.snd.decEq count).holds)
           (arg => Pair.snd.time arg + (Nat.decEq.time arg.snd count + Decidable.holds.time (arg.snd.decEq count)))
           3
-          (match
-            | (id, n) => byComputing)
+          (match | (id, n) => byComputing)
       match tie: rest.any (.snd == count) with
         | True | False => arithmetic
 

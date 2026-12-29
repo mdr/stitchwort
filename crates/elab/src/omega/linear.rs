@@ -17,7 +17,7 @@ pub(super) fn read_context<'l>(cx: &mut Ctx, lib: &'l Lib, extra: &[Extra]) -> R
         if cx.cases.is_some() && crate::cases::stale(cx, level) {
             continue;
         }
-        if crate::spared_facts::left_out(cx, level) {
+        if crate::spared_facts::left_out(cx, level) || lib.turned.borrow().contains(&level) {
             continue;
         }
         let name = cx

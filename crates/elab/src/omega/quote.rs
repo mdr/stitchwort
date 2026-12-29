@@ -63,11 +63,17 @@ impl Quoter {
         }
         if let Some((k, t)) = self.mul_left(cx, lib, &base)? {
             let limit = BigUint::from(MUL_LEFT_LIMIT);
+            lib.large_met.set(lib.large_met.get() || k > limit);
             // Past the limit, a computed `t + (t + …)` has its copies past
             // the limit taken off as sums, as a sum written out would be,
             // and the rest read as `limit * t` (SW-5680). A folded `k * x`
             // isn't computed, so stays refused.
+            // Each of those copies takes the proof's checker three frames, so
+            // it would run out of them.
+            let frames = BigUint::from(cx.e.options.limits.frames);
+            let checked = k <= limit || (&k - &limit) * 3u32 <= frames;
             if k > limit
+                && checked
                 && !stitchwort_core::value::is_folded(&g, &base)
                 && let Some((extra, rest)) = self.after_copies(cx, lib, &base, &k - &limit)?
             {

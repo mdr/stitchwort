@@ -3,6 +3,8 @@
 use std::io::Write;
 use std::process::{Command, Stdio};
 
+use crate::temp_folder::TempFolder;
+
 /// Runs `stitchwort repl` with `input` at the prompt, and returns what it
 /// printed.
 fn repl(input: &str) -> std::process::Output {
@@ -42,8 +44,7 @@ fn type_only_prints_the_expression_and_its_type() {
 /// the file's own names are in scope.
 #[test]
 fn a_project_file_is_loaded_with_its_project() {
-    let dir = std::env::temp_dir().join(format!("sw-repl-project-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = TempFolder::new("sw-repl-project");
     std::fs::create_dir_all(dir.join("src")).expect("make the project folder");
     std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").expect("write the config");
     std::fs::write(
@@ -65,7 +66,6 @@ fn a_project_file_is_loaded_with_its_project() {
             .expect("run stitchwort")
     };
     let evaluated = run(&["eval", "src/Top.sw", "two"]);
-    let _ = std::fs::remove_dir_all(&dir);
     assert!(
         evaluated.status.success(),
         "{}",
@@ -79,8 +79,7 @@ fn a_project_file_is_loaded_with_its_project() {
 /// the file imports, not only the namespace's own names (SW-3735).
 #[test]
 fn a_project_files_imports_are_in_scope() {
-    let dir = std::env::temp_dir().join(format!("sw-repl-imports-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = TempFolder::new("sw-repl-imports");
     std::fs::create_dir_all(dir.join("src")).expect("make the project folder");
     std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").expect("write the config");
     std::fs::write(
@@ -99,7 +98,6 @@ fn a_project_files_imports_are_in_scope() {
         .stdin(Stdio::null())
         .output()
         .expect("run stitchwort");
-    let _ = std::fs::remove_dir_all(&dir);
     let stderr = String::from_utf8_lossy(&evaluated.stderr);
     assert!(evaluated.status.success(), "{stderr}");
     assert_eq!(String::from_utf8_lossy(&evaluated.stdout).trim(), "1: Nat");
@@ -109,8 +107,7 @@ fn a_project_files_imports_are_in_scope() {
 /// loads, not a box for each; errors in the project still print in full.
 #[test]
 fn open_goals_allowed_by_the_project_print_one_line() {
-    let dir = std::env::temp_dir().join(format!("sw-repl-goals-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = TempFolder::new("sw-repl-goals");
     std::fs::create_dir_all(dir.join("src")).expect("make the project folder");
     std::fs::write(
         dir.join("stitchwort.yaml"),
@@ -128,7 +125,6 @@ fn open_goals_allowed_by_the_project_print_one_line() {
         .stdin(Stdio::null())
         .output()
         .expect("run stitchwort");
-    let _ = std::fs::remove_dir_all(&dir);
     let stderr = String::from_utf8_lossy(&evaluated.stderr);
     assert!(evaluated.status.success(), "{stderr}");
     assert_eq!(String::from_utf8_lossy(&evaluated.stdout).trim(), "1: Nat");
@@ -143,8 +139,7 @@ fn open_goals_allowed_by_the_project_print_one_line() {
 /// header is checked); evaluating it stops at the `?` (D3777).
 #[test]
 fn type_only_works_on_a_declaration_with_an_open_goal() {
-    let dir = std::env::temp_dir().join(format!("sw-repl-type-open-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = TempFolder::new("sw-repl-type-open");
     std::fs::create_dir_all(dir.join("src")).expect("make the project folder");
     std::fs::write(
         dir.join("stitchwort.yaml"),
@@ -171,7 +166,6 @@ fn type_only_works_on_a_declaration_with_an_open_goal() {
         .write_all(b":t a\na 1\n")
         .expect("write to the REPL");
     let output = child.wait_with_output().expect("run stitchwort repl");
-    let _ = std::fs::remove_dir_all(&dir);
     let printed = String::from_utf8_lossy(&output.stdout);
     let errors = String::from_utf8_lossy(&output.stderr);
     assert!(

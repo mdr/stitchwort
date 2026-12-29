@@ -1,0 +1,16 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-FACTS] Error: `byFacts` left a part of the goal open
+   ╭─[ reject/facts-witness-shape-false.sw:6:3 ]
+   │
+ 6 │   byFacts
+   │   ───┬───  
+   │      ╰───── not proved from the facts in scope
+   │ 
+   │ Note 1: left open: `∃ (x: Nat) => Some k = Some x ∧ p x`
+   │         no fact or listed term concludes something of its form
+   │ 
+   │ Note 2: `byFacts then ?` shows each part left open as a goal; `byFacts [lemma]` adds a lemma to apply
+───╯

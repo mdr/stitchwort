@@ -4,11 +4,13 @@
 //! type at a program point, no answer,
 //! the JSON object, and a file of a project.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Stdio};
 
 use serde_json::Value;
 use stitchwort_driver::driver::{LibraryReader, fill_library_cache};
+
+use crate::temp_folder::TempFolder;
 
 const FILE: &str = "\
 import Std (Nat)
@@ -23,11 +25,8 @@ theorem swap (a: Nat) (b: Nat): a + b = b + a :=
 ";
 
 /// A fresh folder for one test.
-fn folder(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("stitchwort-goal-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+fn folder(name: &str) -> TempFolder {
+    TempFolder::new(&format!("stitchwort-goal-{name}"))
 }
 
 /// Runs `stitchwort goal ARGS` in `cwd`: (exit code, stdout, stderr).
@@ -108,7 +107,6 @@ fn goal_at() {
     let answer: Value = serde_json::from_str(&out).unwrap();
     assert_eq!(answer["context"]["kind"], "program");
     assert_eq!(answer["context"]["locals"][1]["value"], "n + 1");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A goal in a match arm whose call is too costly to compute for printing
@@ -145,7 +143,6 @@ def use2 (b: Bool): Big (sumTo 120000 % 10) := match b with
         .expect("run stitchwort");
     let report = String::from_utf8_lossy(&check.stderr);
     assert!(report.contains("⊢ Big (sumTo 120000 % 10)"), "{report}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A goal is printed as written, and under it what it computes to when that
@@ -181,7 +178,6 @@ theorem dbl (n: Nat): double (Succ n) = Succ (Succ (double n)) := ?
         context["targetComputed"],
         "Succ (Succ (double n)) = Succ (Succ (double n))"
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Bad arguments exit 2, a file that doesn't parse 1.
@@ -201,7 +197,6 @@ fn goal_at_errors() {
     assert_eq!(error["error"]["code"], "E-GOAL-AT");
     let (code, _, err) = goal(&dir, &["--at", "bad.sw:1"]);
     assert_eq!(code, 1, "{err}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A goal at a `match` that takes a proof written in its goal out as a
@@ -235,13 +230,13 @@ theorem withTerm ∀ (f: Nat → Option Nat) (h: ∀ (k: Nat) => f k ≠ None) (
         answer["context"]["target"],
         "Some (Option.get None (h n)) = None"
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A file of a small project is read in the project, from any folder.
 #[test]
 fn goal_at_in_a_project() {
-    let dir = folder("project").join("tiny");
+    let folder = folder("project");
+    let dir = folder.join("tiny");
     std::fs::create_dir_all(dir.join("src")).unwrap();
     std::fs::write(dir.join("stitchwort.yaml"), "# for the goal --at tests\n").unwrap();
     std::fs::write(
@@ -250,7 +245,7 @@ fn goal_at_in_a_project() {
          theorem swap (a: Nat) (b: Nat): a + b = b + a :=\n  rewrite Nat.addComm a b then byComputing\n",
     )
     .unwrap();
-    let (code, out, err) = goal(dir.parent().unwrap(), &["--at", "tiny/src/tiny.sw:6"]);
+    let (code, out, err) = goal(&folder, &["--at", "tiny/src/tiny.sw:6"]);
     assert_eq!(code, 0, "{out}{err}");
     assert!(
         out.ends_with(
@@ -260,7 +255,6 @@ fn goal_at_in_a_project() {
     );
     let (code, out, _) = goal(&dir, &["--at", "src/tiny.sw:1"]);
     assert_eq!(code, 2, "{out}");
-    let _ = std::fs::remove_dir_all(dir.parent().unwrap());
 }
 
 const STEPS: &str = "\
@@ -369,7 +363,6 @@ fn goal_at_steps() {
         step_at(&dir, "6:10"),
         "in `addZeroLeft`, the statement\n  n: Nat\n  ⊢ n = n\n"
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A rewrite's step keeps a sum's written form: `a + 1` before prints
@@ -400,7 +393,6 @@ theorem succStep ∀ (a b: Nat) (same: a = b): Succ a = Succ b :=
          same: a = b\n  before ⊢ Succ a = Succ b\n  rule   a = b\n  \
          after  ⊢ Succ b = Succ b\n"
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A `calc` line with a `:=` shows its own statement, not the chain's end:
@@ -422,7 +414,6 @@ fn goal_at_calc_middle_line() {
         "in `middle`, line 3 of 3 of `calc`, `_ = 2`\n  a: Nat\n  b: Nat\n  \
          h1: a = b\n  h2: b = 2\n  so far a = 2\n  line   ⊢ 2 = 2\n"
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A failing expression has the goal it was checked against; a program
@@ -464,7 +455,6 @@ fn goal_at_failing_and_has_type() {
     assert_eq!(step["rule"], "q * 0 = 0");
     assert_eq!(step["after"], "0 = 0");
     assert_eq!(step["range"]["column"], 26);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A body whose first attempt is undone (a local definition makes
@@ -494,7 +484,6 @@ theorem w2: Ph Char 0 :=
     let (code, out, err) = goal(&dir, &["--at", "w.sw:13:62"]);
     assert_eq!(code, 0, "{out}{err}");
     assert_eq!(out, "w.sw:13:62\nin `w2`\n  expected () → {Src Nat} Nat\n");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Two types of a file share a constructor name, so the goal at a point
@@ -551,7 +540,6 @@ fn goal_at_brackets_only_where_needed() {
         assert_eq!(code, 0, "{shape}: {out}{err}");
         assert!(out.contains(&format!("⊢ {shape}\n")), "{shape}: {out}");
     }
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// The cursor on the signature of a def written with bar arms is on no
@@ -576,7 +564,6 @@ def half: Nat → Nat
     let (code, out, err) = goal(&dir, &["--at", "h.sw:6:5"]);
     assert_eq!(code, 0, "{out}{err}");
     assert!(out.contains("in `half`, arm, `| Succ (Succ k)`"), "{out}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// The line of `file` (a library file's path under `std/`) that has `text`
@@ -614,7 +601,6 @@ fn goal_at_in_the_standard_library() {
         Some(line as u64),
         "{out}"
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// `goal --at` lists the facts without a name that `check` lists for a `?`
@@ -653,7 +639,6 @@ theorem split (p: Nat → Bool) (q: Nat → Prop) (n: Nat): q n :=
     let (_, out, _) = goal(&dir, &["--at", "f.sw:4:15", "--json"]);
     let answer: Value = serde_json::from_str(&out).unwrap();
     assert_eq!(answer["context"]["facts"], serde_json::json!(["_: p n"]));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A point inside a library file's `test` has an answer too, with the
@@ -672,5 +657,4 @@ fn goal_at_inside_a_library_files_test() {
     assert!(declaration.starts_with("test "), "{out}");
     let locals = answer["context"]["locals"].as_array().unwrap();
     assert!(locals.iter().any(|l| l["name"] == "callers"), "{out}");
-    let _ = std::fs::remove_dir_all(&dir);
 }

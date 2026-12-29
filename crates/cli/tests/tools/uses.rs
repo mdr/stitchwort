@@ -1,10 +1,11 @@
 //! `stitchwort uses` (SW-4158): who refers to a declaration, read off the
 //! checked terms, so a short name defined in two namespaces is told apart.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Output};
 
 use crate::library::{FRESH, Fresh as _};
+use crate::temp_folder::TempFolder;
 
 fn stitchwort(cwd: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_stitchwort"))
@@ -28,9 +29,8 @@ fn stitchwort_cached(cwd: &Path, args: &[&str]) -> Output {
 /// `pick`), and `lonelyExample` is a closed example. `deadPing` and
 /// `deadPong` refer only to each other, so `--unused` counts both as used
 /// while `--dead` reports both unless one is a root.
-fn project(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("stitchwort-uses-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+fn project(name: &str) -> TempFolder {
+    let dir = TempFolder::new(&format!("stitchwort-uses-{name}"));
     std::fs::create_dir_all(dir.join("src")).unwrap();
     std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
     std::fs::write(
@@ -66,9 +66,8 @@ fn project(name: &str) -> PathBuf {
 /// A namespace whose only file is not named after it: `Deep.Nest` lives in
 /// `src/impl.sw`, so resolving it by a file path guessed from its name would
 /// miss it.
-fn project_in_a_differently_named_file(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("stitchwort-uses-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+fn project_in_a_differently_named_file(name: &str) -> TempFolder {
+    let dir = TempFolder::new(&format!("stitchwort-uses-{name}"));
     std::fs::create_dir_all(dir.join("src")).unwrap();
     std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
     std::fs::write(
@@ -90,7 +89,6 @@ fn uses_lists_only_the_users_of_the_named_declaration() {
     let dir = project("full");
     let out = stitchwort(&dir, &["uses", "A.x"]);
     let json = stitchwort(&dir, &["uses", "B.x", "--json"]);
-    let _ = std::fs::remove_dir_all(&dir);
     let stdout = text(&out.stdout);
     assert_eq!(out.status.code(), Some(0), "{stdout}{}", text(&out.stderr));
     assert!(stdout.contains("`A.x` is used by 2:"), "{stdout}");
@@ -109,7 +107,6 @@ fn a_namespace_in_a_file_not_named_after_it_is_found_with_the_cache_warm() {
     // entries instead of loading them.
     let check = stitchwort_cached(&dir, &["check"]);
     let out = stitchwort_cached(&dir, &["uses", "Deep.Nest.x"]);
-    let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(check.status.code(), Some(0), "{}", text(&check.stderr));
     let stdout = text(&out.stdout);
     assert_eq!(out.status.code(), Some(0), "{stdout}{}", text(&out.stderr));
@@ -123,7 +120,6 @@ fn a_short_name_in_two_namespaces_is_ambiguous_and_a_unique_one_works() {
     let ambiguous = stitchwort(&dir, &["uses", "x"]);
     let unique = stitchwort(&dir, &["uses", "lonely"]);
     let unused = stitchwort(&dir, &["uses", "--unused", "B"]);
-    let _ = std::fs::remove_dir_all(&dir);
     let stderr = text(&ambiguous.stderr);
     assert_eq!(ambiguous.status.code(), Some(2), "{stderr}");
     assert!(
@@ -151,7 +147,6 @@ fn dead_lists_a_pair_of_theorems_that_only_refer_to_each_other() {
         &dir,
         &["uses", "--unused", "--dead", "B", "--root", "B.deadPing"],
     );
-    let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(unused.status.code(), Some(0), "{}", text(&unused.stderr));
     assert_eq!(dead.status.code(), Some(0), "{}", text(&dead.stderr));
     assert_eq!(rooted.status.code(), Some(0), "{}", text(&rooted.stderr));
@@ -178,8 +173,7 @@ fn dead_lists_a_pair_of_theorems_that_only_refer_to_each_other() {
 /// the one the scope names. `uses` doesn't list the abandoned one.
 #[test]
 fn an_abandoned_local_definition_is_not_listed_as_unused_or_dead() {
-    let dir = std::env::temp_dir().join(format!("stitchwort-uses-{}-retry", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = TempFolder::new("stitchwort-uses-retry");
     std::fs::create_dir_all(dir.join("src")).unwrap();
     std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
     std::fs::write(
@@ -197,7 +191,6 @@ fn an_abandoned_local_definition_is_not_listed_as_unused_or_dead() {
     .unwrap();
     let unused = stitchwort(&dir, &["uses", "--unused", "E"]);
     let dead = stitchwort(&dir, &["uses", "--unused", "--dead", "E"]);
-    let _ = std::fs::remove_dir_all(&dir);
     let unused = text(&unused.stdout);
     let dead = text(&dead.stdout);
     assert!(!unused.contains("E.localDef.go"), "{unused}");
@@ -209,9 +202,8 @@ fn an_abandoned_local_definition_is_not_listed_as_unused_or_dead() {
 /// uses. The time functions are in `B`'s range of definitions when it is
 /// checked from source, and in none when it is replayed. `Lap.time` and
 /// `race.time` have a time function's name, but are `B`'s own definitions.
-fn timed_project(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("stitchwort-uses-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+fn timed_project(name: &str) -> TempFolder {
+    let dir = TempFolder::new(&format!("stitchwort-uses-{name}"));
     std::fs::create_dir_all(dir.join("src")).unwrap();
     std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
     std::fs::write(
@@ -277,7 +269,6 @@ fn time_functions_dont_change_who_uses_what_with_the_cache() {
         ("a first check", answers(&[])),
         ("replayed", answers(&[])),
     ];
-    let _ = std::fs::remove_dir_all(&dir);
     let expected = [
         "A.Item.instOrd A.Item.keyInjective",
         "B.pickTime",
@@ -298,8 +289,7 @@ fn time_functions_dont_change_who_uses_what_with_the_cache() {
 /// `--dead` lists all the same.
 #[test]
 fn a_definition_only_its_own_recursion_uses_is_unused() {
-    let dir = std::env::temp_dir().join(format!("stitchwort-uses-{}-own", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = TempFolder::new("stitchwort-uses-own");
     std::fs::create_dir_all(dir.join("src")).unwrap();
     std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
     std::fs::write(
@@ -335,7 +325,6 @@ fn a_definition_only_its_own_recursion_uses_is_unused() {
     let dead = stitchwort(&dir, &["uses", "--unused", "--dead", "R", "--json"]);
     let names = ["R.climb", "R.nested", "R.halve", "R.named", "R.ping"];
     let used = stitchwort(&dir, &[&["uses", "--json"], &names[..]].concat());
-    let _ = std::fs::remove_dir_all(&dir);
     let answer = |out: &Output| -> serde_json::Value {
         serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{out:?}"))
     };

@@ -2,10 +2,12 @@
 //! each build helper replaced by its proof, in turn, and what the check
 //! makes of it.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Output, Stdio};
 
 use serde_json::Value;
+
+use crate::temp_folder::TempFolder;
 
 fn stitchwort(dir: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_stitchwort"))
@@ -26,9 +28,8 @@ fn json(output: &Output) -> Value {
     })
 }
 
-fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("stitchwort-oracle-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+fn scratch(name: &str) -> TempFolder {
+    let dir = TempFolder::new(&format!("stitchwort-oracle-{name}"));
     std::fs::create_dir_all(dir.join("src")).unwrap();
     std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
     dir
@@ -93,7 +94,6 @@ fn oracle_readings_tells_a_needed_read_from_a_redundant_one() {
         std::fs::read_to_string(dir.join("src/laws.sw")).unwrap(),
         FIXTURE
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -122,7 +122,6 @@ fn oracle_builds_lists_the_removable_helper_and_counts_the_needed_one() {
         (helper["needed"].as_u64(), helper["removable"].as_u64()),
         (Some(1), Some(1))
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// `--files` checks one file on its own and gives the same verdicts; a
@@ -151,7 +150,6 @@ fn oracle_files_mode_and_limit() {
         ],
     );
     assert_eq!(verdicts(&json(&output)).len(), 1);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A project that doesn't check already is refused: a declaration that
@@ -164,7 +162,6 @@ fn oracle_refuses_a_project_that_does_not_check() {
     let output = stitchwort(&dir, &["oracle", "readings", "src", "--json"]);
     assert_eq!(output.status.code(), Some(2));
     assert_eq!(json(&output)["status"], "refused");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// With `--files`, a file that can't be checked on its own (it imports a
@@ -190,5 +187,4 @@ fn oracle_files_mode_skips_a_file_that_does_not_check_alone() {
             .unwrap()
             .starts_with("laws.sw:")
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }

@@ -2,10 +2,11 @@
 //! its theorems, with what `check --only` promises in a project
 //! (`project.rs`).
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Output};
 
 use crate::library::{FRESH, Fresh as _};
+use crate::temp_folder::TempFolder;
 
 const PROOFS: &str = "\
 def double (n: Nat): Nat := n + n
@@ -20,12 +21,8 @@ theorem broken : double 3 = 7 := byComputing
 ";
 
 /// A fresh temporary folder for `test` with `files` in it.
-fn folder(test: &str, files: &[(&str, &str)]) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "stitchwort-only-files-{}-{test}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&dir);
+fn folder(test: &str, files: &[(&str, &str)]) -> TempFolder {
+    let dir = TempFolder::new(&format!("stitchwort-only-files-{test}"));
     for (path, text) in files {
         let full = dir.join(path);
         std::fs::create_dir_all(full.parent().unwrap()).unwrap();

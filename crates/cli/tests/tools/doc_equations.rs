@@ -3,10 +3,12 @@
 //! section with its stuck marks and skipped reasons, the Theorems groups
 //! without them, and `search`'s `generated` flag.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Stdio};
 
 use serde_json::Value;
+
+use crate::temp_folder::TempFolder;
 
 /// Runs `stitchwort COMMAND ARGS` in `cwd`: (exit code, stdout, stderr).
 fn run(command: &str, cwd: &Path, args: &[&str]) -> (i32, String, String) {
@@ -26,11 +28,8 @@ fn run(command: &str, cwd: &Path, args: &[&str]) -> (i32, String, String) {
     )
 }
 
-fn folder(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("stitchwort-eqdoc-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+fn folder(name: &str) -> TempFolder {
+    TempFolder::new(&format!("stitchwort-eqdoc-{name}"))
 }
 
 const FILE: &str = "\
@@ -97,7 +96,6 @@ fn doc_lists_generated_equations_in_their_own_section() {
     assert_eq!(stuck, [false, false, true]);
     assert_eq!(shown[2]["line"], 6);
     assert_eq!(theorem_names(&report), ["Main.kindOfThree"]);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A `Bool` test of equality in an equation's condition is listed as it is
@@ -123,7 +121,6 @@ def guarded (x: Nat) (xs: List Nat): Nat :=
         out.contains("(xs == [] && x != 4) = False → guarded x xs = 1"),
         "{out}"
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A guard on a decided comparison (`l.length > 0`) is listed as the
@@ -144,7 +141,6 @@ def f (xs: List Nat): Nat := match xs with
     assert_eq!(code, 0, "{out}\n{err}");
     assert!(out.contains("0 < l.length → f [a, ..l] = 1"), "{out}");
     assert!(!out.contains("x =>"), "{out}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A guard's comparison with a literal is listed as written, `n < 5`, not
@@ -165,7 +161,6 @@ def f (x: Nat): Nat := match x with
     assert!(out.contains("n < 5 → f n = 1"), "{out}");
     assert!(out.contains("(x < 5) = False → f x = 2"), "{out}");
     assert!(!out.contains("<= 4") && !out.contains("≤ 4"), "{out}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A guard whose condition isn't an equation (`if a = b && b = 0`, `if
@@ -199,7 +194,6 @@ def named (a b n: Nat): Nat :=
         assert!(!out.contains("of a condition"), "{out}");
         assert!(!out.contains("the proof `h`"), "{out}");
     }
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// An arm that couldn't be stated is listed with its reason, and so is an
@@ -232,7 +226,6 @@ fn doc_says_which_equations_were_not_generated_and_why() {
         out.contains("Not generated:\n  Main.explode.eq3  "),
         "{out}"
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A type that is a call too big to compute, read back as written, may
@@ -295,7 +288,6 @@ def h (k: Nat): T (tower 2 3 % 7) := match k with
             );
         }
     }
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A library definition's equations are made on demand and listed: the
@@ -324,7 +316,6 @@ fn a_library_definition_lists_its_equations() {
         out.contains("Equations: 2 generated equations and f.induct\n  List.filter.induct  "),
         "{out}"
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// `search` flags a generated equation, in JSON and in the text, and ranks
@@ -356,7 +347,6 @@ fn search_flags_generated_equations() {
         !text.contains("kindOfThree : kind 3 = 1  generated"),
         "{text}"
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 const CHECK: &str = "\
@@ -383,7 +373,6 @@ fn doc_shows_a_branch_equations_premise_and_finds_it_by_name() {
         out.contains("Main.check.eq.ifTrue  theorem\n  ∀ (h: i < n) =>"),
         "{out}"
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A local definition is not a search result, as it is not a completion
@@ -413,7 +402,6 @@ def visibleHelper (n: Nat): Nat := n + 1
         &["Nat → Nat", "a.sw", "--definitions", "--all"],
     );
     assert!(all.contains("Main.sumTo"), "{all}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A pattern's explicit binders match the lemma's implicit ones (SW-2571).
@@ -432,7 +420,6 @@ fn search_matches_explicit_binders_against_implicit_ones() {
         .map(|r| r["name"].as_str().unwrap())
         .collect();
     assert!(names.contains(&"Std.DecEq.falseOfNe"), "{names:?}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// An equation's line names its parameters in call order, which its
@@ -455,5 +442,4 @@ def f: List Nat → Nat
         out.contains("f [x, ..xs] = x   (a.sw:5)   takes (x: Nat) (xs: List Nat)\n"),
         "{out}"
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }

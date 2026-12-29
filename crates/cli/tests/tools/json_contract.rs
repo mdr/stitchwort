@@ -7,15 +7,12 @@ use std::path::PathBuf;
 use std::process::Command;
 
 use crate::library::{FRESH, Fresh as _};
+use crate::temp_folder::TempFolder;
 
 use serde_json::Value;
 
-fn project(name: &str, source: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "stitchwort-json-contract-{}-{name}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&dir);
+fn project(name: &str, source: &str) -> TempFolder {
+    let dir = TempFolder::new(&format!("stitchwort-json-contract-{name}"));
     std::fs::create_dir_all(dir.join("src")).unwrap();
     std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
     std::fs::write(dir.join("src/a.sw"), source).unwrap();

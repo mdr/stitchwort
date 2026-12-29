@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNSOLVED] Error: can't work out what `_` stands for
+   ╭─[ reject/facts-listed-hole.sw:5:17 ]
+   │
+ 5 │   byFacts [rule _]
+   │                 ┬  
+   │                 ╰── the compiler couldn't work out what goes here
+   │ 
+   │ Note: this call's `_` for `x`, not worked out
+───╯

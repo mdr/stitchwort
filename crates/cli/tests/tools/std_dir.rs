@@ -4,6 +4,8 @@
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 
+use crate::temp_folder::TempFolder;
+
 /// Runs `stitchwort` with `STITCHWORT_STD_DIR` naming `dir`.
 fn stitchwort_with_std_dir(dir: &str, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_stitchwort"))
@@ -67,7 +69,6 @@ fn a_std_from_another_version_says_where_it_was_read_and_what_to_do() {
         .stdin(Stdio::null())
         .output()
         .expect("run stitchwort");
-    let _ = std::fs::remove_dir_all(&scratch);
     for (output, remedy) in [
         (by_variable, "unset STITCHWORT_STD_DIR"),
         (by_flag, "leave out `--std-dir`"),
@@ -116,7 +117,6 @@ fn counterexamples_are_searched_for_in_the_library_files_named() {
         args.extend(command);
         stitchwort_with_std_dir(&std, &args)
     });
-    let _ = std::fs::remove_dir_all(&scratch);
     for output in outputs {
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert_eq!(output.status.code(), Some(0), "stderr:\n{stderr}");
@@ -209,7 +209,6 @@ fn an_edited_definition_that_loses_its_native_is_named() {
         .output()
         .expect("run stitchwort");
     let stderr = String::from_utf8_lossy(&output.stderr);
-    let _ = std::fs::remove_dir_all(&scratch);
     assert!(output.status.success(), "{stderr}");
     assert!(!stderr.contains(off), "{stderr}");
 }
@@ -271,7 +270,6 @@ fn a_std_without_a_lemma_of_arithmetic_is_refused_at_the_start() {
 
     std::fs::write(&file, source.replace(lemma, "theorem ) Nat.divFuelZero ")).unwrap();
     let unparsed = check();
-    let _ = std::fs::remove_dir_all(&scratch);
     assert!(unparsed.contains("doesn't parse"), "stderr:\n{unparsed}");
     assert!(unparsed.contains("std/Nat/Arith.sw"), "stderr:\n{unparsed}");
 }
@@ -344,7 +342,6 @@ fn a_library_file_that_does_not_parse_is_named_to_the_program_that_uses_it() {
         assert_eq!(status, Some(1), "{broken}:\n{mistaken}");
         assert!(!mistaken.contains("Slice.sw"), "{broken}:\n{mistaken}");
     }
-    let _ = std::fs::remove_dir_all(&scratch);
 }
 
 /// A library file with errors is told of by every check of something that
@@ -437,7 +434,6 @@ fn a_library_file_with_errors_is_told_of_by_every_check_that_builds_on_it() {
         let (status, stderr) = check(folder, target);
         assert_eq!(status, Some(0), "{target:?}:\n{stderr}");
     }
-    let _ = std::fs::remove_dir_all(&scratch);
 }
 
 /// `test --std Nat/Iterate.sw` runs the tests declared in that file and no
@@ -525,7 +521,6 @@ fn test_std_runs_on_the_machine_and_as_native_code() {
     );
     std::fs::write(&file, source).unwrap();
     let failing = runners.map(outcomes);
-    let _ = std::fs::remove_dir_all(&scratch);
     let (code, ok, tests) = &failing[0];
     assert_eq!((*code, *ok), (Some(1), Some(false)), "{tests:?}");
     assert_eq!(tests.len(), passing[0].2.len() + 1);
@@ -600,7 +595,7 @@ fn check_of_a_library_file_path_uses_std() {
         ),
     ];
     #[cfg(unix)]
-    let symlink_scratch = {
+    let _symlink_scratch = {
         let link_scratch = scratch_dir("std-path-symlink");
         let link = link_scratch.join("Probe.sw");
         std::os::unix::fs::symlink(&probe, &link).unwrap();
@@ -630,9 +625,6 @@ fn check_of_a_library_file_path_uses_std() {
     let (ok, text) = run(&scratch, &std, &user.display().to_string());
     assert!(ok, "{text}");
     assert!(!text.contains("in the standard library"), "{text}");
-    let _ = std::fs::remove_dir_all(&scratch);
-    #[cfg(unix)]
-    let _ = std::fs::remove_dir_all(&symlink_scratch);
 }
 
 /// `range`'s hint on a library file suggests `a ..< b` only where the file
@@ -676,7 +668,6 @@ fn the_range_hint_stays_quiet_in_a_library_file_that_does_not_load_ranges() {
     assert!(!quiet.contains("L-RANGE"), "{quiet}");
     let loud = lint("Probe/Loud.sw");
     assert!(loud.contains("L-RANGE"), "{loud}");
-    let _ = std::fs::remove_dir_all(&scratch);
 }
 
 /// `Std` is the whole library, also in a folder that has one of that name, or
@@ -692,7 +683,6 @@ fn std_is_the_library_where_the_folder_has_one_of_that_name() {
         .stdin(Stdio::null())
         .output()
         .expect("run stitchwort");
-    let _ = std::fs::remove_dir_all(&scratch);
     let said = String::from_utf8_lossy(&output.stderr);
     assert!(said.contains("no-such-lint"), "{said}");
     assert!(!said.contains("standard library folder"), "{said}");
@@ -729,7 +719,6 @@ fn a_new_type_in_a_library_file_has_an_order() {
         + &String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "{text}");
     assert!(text.contains("1 passed, 0 failed"), "{text}");
-    let _ = std::fs::remove_dir_all(&scratch);
 }
 
 /// In the library, where an abstract type's home is its own namespace, a
@@ -803,7 +792,6 @@ fn a_type_in_an_abstract_type_s_home_reads_its_representation() {
             "{declaration}: {text}"
         );
     }
-    let _ = std::fs::remove_dir_all(&scratch);
 }
 
 /// Copies the directory `from` to `to`, recursively.
@@ -825,13 +813,7 @@ pub(crate) fn copy_tree(from: &Path, to: &Path) {
 /// edit is undone, which finds the first index again.
 #[test]
 fn editing_a_std_dir_file_misses_the_cached_name_index() {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_nanos());
-    let scratch = std::env::temp_dir().join(format!(
-        "stitchwort-index-std-dir-{}-{nanos}",
-        std::process::id()
-    ));
+    let scratch = TempFolder::new("stitchwort-index-std-dir");
     let std = scratch.join("std");
     copy_tree(
         &Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std"),
@@ -879,18 +861,11 @@ fn editing_a_std_dir_file_misses_the_cached_name_index() {
     let (ok, text) = check();
     assert!(!ok, "the name is gone again:\n{text}");
     assert_eq!(indexes(), 2, "the first index is found again");
-    let _ = std::fs::remove_dir_all(&scratch);
 }
 
-/// A scratch folder for one test, removed by the test at its end.
-fn scratch_dir(name: &str) -> std::path::PathBuf {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_nanos());
-    let dir =
-        std::env::temp_dir().join(format!("stitchwort-{name}-{}-{nanos}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+/// A scratch folder for one test.
+fn scratch_dir(name: &str) -> TempFolder {
+    TempFolder::new(&format!("stitchwort-{name}"))
 }
 
 /// Runs `stitchwort` in `cwd` with `args`; whether it succeeded and what it
@@ -943,7 +918,6 @@ fn run_and_test_of_a_file_use_the_name_index_cache() {
             "{command} --no-cache leaves no cache ({off_arg})"
         );
     }
-    let _ = std::fs::remove_dir_all(&scratch);
 }
 
 /// `run` and `test` of a project use the project's `.stitchwort/cache`.
@@ -965,7 +939,6 @@ fn run_and_test_of_a_project_use_the_name_index_cache() {
     let (ok, text) = stitchwort_in(&scratch, &["test", "Probe.Main"]);
     assert!(ok, "test:\n{text}");
     assert_eq!(indexes_in(&cache), 1, "test writes the index");
-    let _ = std::fs::remove_dir_all(&scratch);
 }
 
 /// `search` in a project starts its session from the project's cache, as
@@ -990,7 +963,6 @@ fn search_in_a_project_uses_the_name_index_cache() {
         1,
         "search writes the index"
     );
-    let _ = std::fs::remove_dir_all(&scratch);
 }
 
 /// An edited `--std-dir` copy gets an index of its own under `run`, as under
@@ -1048,7 +1020,6 @@ fn run_with_an_edited_std_dir_gets_its_own_index() {
         2,
         "the edited library has its own index"
     );
-    let _ = std::fs::remove_dir_all(&scratch);
 }
 
 /// Sends `message` to a language server's input, framed.
@@ -1129,7 +1100,6 @@ fn the_language_server_uses_the_name_index_cache_of_its_workspace() {
     drop(input);
     let _ = child.wait();
     assert_eq!(indexes_in(&cache), 1, "the server wrote the index");
-    let _ = std::fs::remove_dir_all(&scratch);
 }
 
 /// `stitchwort version` names the library `--std-dir` gave, and fingerprints
@@ -1216,9 +1186,6 @@ fn version_reports_the_std_dir_and_fingerprint() {
     assert!(output.status.success(), "{stdout}");
     assert_eq!(stdout.lines().count(), 1, "{stdout}");
     assert!(stdout.starts_with("stitchwort "), "{stdout}");
-
-    let _ = std::fs::remove_dir_all(&first);
-    let _ = std::fs::remove_dir_all(&second);
 }
 
 /// A fault case: its name, the `(file, text)` appended to the library, the
@@ -1343,13 +1310,12 @@ fn a_fault_in_the_std_source_is_an_ordinary_error() {
                 "{name}: found {unwanted}:\n{stderr}"
             );
         }
-        let _ = std::fs::remove_dir_all(&scratch);
     }
 }
 
 /// A copy of the library under a fresh scratch folder, with `text` appended
 /// to its file `file`, and a program `ok.sw`: the folder and the copy.
-fn broken_std_copy(name: &str, file: &str, text: &str) -> (std::path::PathBuf, std::path::PathBuf) {
+fn broken_std_copy(name: &str, file: &str, text: &str) -> (TempFolder, std::path::PathBuf) {
     use std::io::Write;
     let scratch = scratch_dir(name);
     let std = scratch.join("std");
@@ -1428,7 +1394,6 @@ fn a_broken_std_is_structured_diagnostics_under_json() {
         for unwanted in ["panicked", "E-INTERNAL"] {
             assert!(!stderr.contains(unwanted), "{name}: {stderr}");
         }
-        let _ = std::fs::remove_dir_all(&scratch);
     }
 }
 
@@ -1521,7 +1486,6 @@ fn the_language_server_reports_a_broken_std_instead_of_crashing() {
     lsp_send(&mut input, &json!({"jsonrpc": "2.0", "method": "exit"}));
     drop(input);
     let _ = child.wait();
-    let _ = std::fs::remove_dir_all(&scratch);
 }
 
 /// A broken doc link in a library file or the core is a warning for the
@@ -1573,7 +1537,6 @@ fn a_broken_doc_link_in_the_std_source_is_only_a_warning() {
         assert!(ok, "{name}: {text}");
         assert!(text.contains("[W-DOC-LINK]"), "{name}: {text}");
         assert!(text.contains("List.noSuchLinkTarget"), "{name}: {text}");
-        let _ = std::fs::remove_dir_all(&scratch);
     }
 }
 
@@ -1613,7 +1576,6 @@ fn a_lint_in_the_std_source_is_only_a_warning() {
     let checked = run(&["check", "--std", "Probe/Meter.sw"]);
     assert!(checked.contains("[L-RECEIVER-FIRST] Warning:"), "{checked}");
     run(&["check", "uses.sw"]);
-    let _ = std::fs::remove_dir_all(&scratch);
 }
 
 /// SW-3851: a passing `check --std` prints the named files' warnings and
@@ -1657,7 +1619,6 @@ fn check_std_prints_warnings_and_lint_hints_on_success() {
             "Parse/Tokens.sw",
         ],
     );
-    let _ = std::fs::remove_dir_all(&scratch);
     assert!(ok, "{text}");
     assert!(text.contains("[L-BOOL-COMPARE] Warning:"), "{text}");
     assert!(
@@ -1713,7 +1674,6 @@ fn check_std_checks_the_tests_of_the_files_it_names() {
     let (code, stderr) = check("Option/Lemmas.sw");
     assert_eq!(code, Some(0), "{stderr}");
     let (ok, text) = stitchwort_in(&scratch, &["--std-dir", &dir, "check", "ok.sw"]);
-    let _ = std::fs::remove_dir_all(&scratch);
     assert!(ok, "{text}");
 }
 
@@ -1748,7 +1708,6 @@ fn check_std_of_a_core_file_prints_its_warning() {
             "core/Equality.sw",
         ],
     );
-    let _ = std::fs::remove_dir_all(&scratch);
     assert!(ok, "{text}");
     assert!(text.contains("[L-BOOL-COMPARE] Warning:"), "{text}");
     assert!(!text.contains("checked 0 standard library"), "{text}");
@@ -1810,7 +1769,6 @@ fn a_recursive_delay_definition_before_pfix_is_an_error_at_the_definition() {
     ] {
         assert!(stderr.contains(want), "want {want}:\n{stderr}");
     }
-    let _ = std::fs::remove_dir_all(&scratch);
 }
 
 /// `--std` names a library file by its name under the library folder, and

@@ -6,10 +6,11 @@
 //! checked assuming it holds, and stays unfinished (SW-2805). `run` runs a
 //! program until it reaches a `?` (D3777).
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Output};
 
 use crate::library::{FRESH, Fresh as _};
+use crate::temp_folder::TempFolder;
 
 fn stitchwort(cwd: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_stitchwort"))
@@ -21,9 +22,8 @@ fn stitchwort(cwd: &Path, args: &[&str]) -> Output {
 
 /// A project whose `yaml` is `stitchwort.yaml`, with one finished theorem, one
 /// with an open goal, and a test that uses the open one.
-fn project(name: &str, yaml: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("stitchwort-goals-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+fn project(name: &str, yaml: &str) -> TempFolder {
+    let dir = TempFolder::new(&format!("stitchwort-goals-{name}"));
     std::fs::create_dir_all(dir.join("src")).unwrap();
     std::fs::write(dir.join("stitchwort.yaml"), yaml).unwrap();
     std::fs::write(
@@ -45,7 +45,6 @@ fn text(bytes: &[u8]) -> String {
 fn warn_reports_open_goals_as_warnings_and_passes() {
     let dir = project("warn", "check:\n  open-goals: warn\n");
     let out = stitchwort(&dir, &["check"]);
-    let _ = std::fs::remove_dir_all(&dir);
     let stderr = text(&out.stderr);
     assert_eq!(out.status.code(), Some(0), "{stderr}");
     assert!(stderr.contains("[GOAL] Warning: in `exercise`"), "{stderr}");
@@ -80,7 +79,6 @@ fn a_goal_at_an_arm_shows_a_taken_out_proof_as_written() {
     )
     .unwrap();
     let out = stitchwort(&dir, &["check"]);
-    let _ = std::fs::remove_dir_all(&dir);
     let stderr = text(&out.stderr);
     assert_eq!(out.status.code(), Some(0), "{stderr}");
     assert!(
@@ -96,7 +94,6 @@ fn by_default_open_goals_are_warnings_and_the_check_passes() {
     let dir = project("default", "sources: [src]\n");
     let out = stitchwort(&dir, &["check"]);
     let single = stitchwort(&dir, &["check", "src/a.sw"]);
-    let _ = std::fs::remove_dir_all(&dir);
     for out in [out, single] {
         let stderr = text(&out.stderr);
         assert_eq!(out.status.code(), Some(0), "{stderr}");
@@ -134,7 +131,6 @@ fn error_and_fail_in_the_project_and_strict_on_the_command_fail_the_check() {
         let out = stitchwort(&dir, &check);
         let tested = stitchwort(&dir, &test);
         let file = stitchwort(&dir, &single);
-        let _ = std::fs::remove_dir_all(&dir);
         let stderr = text(&out.stderr);
         assert_eq!(out.status.code(), Some(1), "{name}: {stderr}");
         assert!(stderr.contains("[GOAL] Goal: in `exercise`"), "{stderr}");
@@ -166,7 +162,6 @@ fn strict_leaves_other_warnings_alone() {
     )
     .unwrap();
     let out = stitchwort(&dir, &["check", "--strict"]);
-    let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
 }
 
@@ -175,7 +170,6 @@ fn strict_leaves_other_warnings_alone() {
 fn audit_fails_a_theorem_with_an_open_goal_under_the_default() {
     let dir = project("audit-default", "sources: [src]\n");
     let out = stitchwort(&dir, &["audit", "--no-search"]);
-    let _ = std::fs::remove_dir_all(&dir);
     let stdout = text(&out.stdout);
     assert_eq!(out.status.code(), Some(1), "{stdout}{}", text(&out.stderr));
     assert!(stdout.contains("✗ Book.exercise"), "{stdout}");
@@ -185,7 +179,6 @@ fn audit_fails_a_theorem_with_an_open_goal_under_the_default() {
 fn audit_still_fails_unfinished_theorems_under_warn() {
     let dir = project("audit", "check:\n  open-goals: warn\n");
     let out = stitchwort(&dir, &["audit", "--no-search"]);
-    let _ = std::fs::remove_dir_all(&dir);
     let stdout = text(&out.stdout);
     assert_eq!(out.status.code(), Some(1), "{stdout}{}", text(&out.stderr));
     assert!(stdout.contains("✗ Book.exercise"), "{stdout}");
@@ -203,7 +196,6 @@ fn a_test_that_reaches_an_open_goal_fails_under_warn() {
     .unwrap();
     let out = stitchwort(&dir, &["test"]);
     let json = stitchwort(&dir, &["test", "--json"]);
-    let _ = std::fs::remove_dir_all(&dir);
     let stderr = text(&out.stderr);
     let stdout = text(&out.stdout);
     assert_eq!(out.status.code(), Some(1), "{stdout}{stderr}");
@@ -241,7 +233,6 @@ fn a_test_that_reaches_a_hole_inside_a_body_names_it() {
     .unwrap();
     let out = stitchwort(&dir, &["test"]);
     let json = stitchwort(&dir, &["test", "--json"]);
-    let _ = std::fs::remove_dir_all(&dir);
     let stdout = text(&out.stdout);
     let stderr = text(&out.stderr);
     assert_eq!(out.status.code(), Some(1), "{stdout}{stderr}");
@@ -278,7 +269,6 @@ fn a_test_runs_until_it_reaches_a_question_mark() {
     let dir = project("test-reach", "check:\n  open-goals: warn\n");
     std::fs::write(dir.join("src/p.sw"), PASSES).unwrap();
     let out = stitchwort(&dir, &["test", "Book"]);
-    let _ = std::fs::remove_dir_all(&dir);
     let stdout = text(&out.stdout);
     let stderr = text(&out.stderr);
     assert_eq!(out.status.code(), Some(1), "{stdout}{stderr}");
@@ -316,7 +306,6 @@ fn a_stopped_test_is_never_cached_and_a_passing_one_reruns_when_a_goal_is_filled
     )
     .unwrap();
     let filled = cached(&dir);
-    let _ = std::fs::remove_dir_all(&dir);
     assert!(first.contains("✓ no net change  ran\n"), "{first}");
     assert!(second.contains("✓ no net change  cached\n"), "{second}");
     assert!(
@@ -388,16 +377,13 @@ fn run_stops_at_a_question_mark_it_reaches() {
         assert_eq!(out.status.code(), Some(0), "{runner:?}: {stdout}{stderr}");
         assert_eq!(stdout, "half 0 = 0\n", "{runner:?}: {stderr}");
     }
-    let _ = std::fs::remove_dir_all(&dir);
     assert!(seen.len() >= 2, "{seen:?}");
 }
 
 /// `eval` the same: a value that needs a `?` stops there.
 #[test]
 fn eval_stops_at_a_question_mark_it_reaches() {
-    let dir = std::env::temp_dir().join(format!("stitchwort-goals-{}-eval", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempFolder::new("stitchwort-goals-eval");
     std::fs::write(
         dir.join("half.sw"),
         "def half (n: Nat): Nat := match n with\n  | 0 => 0\n  | _ => ?\n",
@@ -405,7 +391,6 @@ fn eval_stops_at_a_question_mark_it_reaches() {
     .unwrap();
     let written = stitchwort(&dir, &["eval", "half.sw", "half 0"]);
     let reached = stitchwort(&dir, &["eval", "half.sw", "half 1 + 1"]);
-    let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(
         text(&written.stdout).trim(),
         "0: Nat",
@@ -490,7 +475,6 @@ fn run_and_build_go_ahead_with_holes_and_stop_where_one_is_reached() {
     }
     let strict_run = stitchwort(&dir, &["run", "--strict", "Prog.fine"]);
     let strict_build = stitchwort(&dir, &["build", "--strict", "Prog.fine"]);
-    let _ = std::fs::remove_dir_all(&dir);
     for (what, out) in [("run", strict_run), ("build", strict_build)] {
         let stderr = text(&out.stderr);
         assert_eq!(out.status.code(), Some(1), "{what}: {stderr}");
@@ -583,7 +567,6 @@ fn a_cast_along_a_hole_stops_the_run_where_it_is_reached() {
             }
         }
     }
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Two casts along a `?`'s proof that stop the run too (SW-5715): one whose
@@ -696,7 +679,6 @@ fn a_cast_through_a_definition_or_by_a_match_stops_the_run() {
             }
         }
     }
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A `?` the program never uses stops none of its casts (SW-5715): with an
@@ -775,7 +757,6 @@ fn a_hole_the_program_never_uses_stops_no_cast() {
             assert_eq!(stdout, *expected, "{entry}");
         }
     }
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A test that only mentions a theorem with an open goal, which is erased
@@ -791,7 +772,6 @@ fn a_test_that_mentions_an_unfinished_theorem_still_runs() {
     )
     .unwrap();
     let out = stitchwort(&dir, &["test"]);
-    let _ = std::fs::remove_dir_all(&dir);
     let stdout = text(&out.stdout);
     assert_eq!(out.status.code(), Some(0), "{stdout}{}", text(&out.stderr));
     assert!(
@@ -819,7 +799,6 @@ fn a_passing_test_lists_every_open_goal_it_assumes() {
     .unwrap();
     let out = stitchwort(&dir, &["test"]);
     let json = stitchwort(&dir, &["test", "--json"]);
-    let _ = std::fs::remove_dir_all(&dir);
     let stdout = text(&out.stdout);
     assert_eq!(out.status.code(), Some(0), "{stdout}{}", text(&out.stderr));
     assert!(
@@ -865,7 +844,6 @@ fn without_the_setting_a_test_that_reaches_an_open_goal_still_fails() {
     )
     .unwrap();
     let out = stitchwort(&dir, &["test"]);
-    let _ = std::fs::remove_dir_all(&dir);
     let stderr = text(&out.stderr);
     assert_eq!(out.status.code(), Some(1), "{stderr}");
     assert!(
@@ -883,7 +861,6 @@ fn without_the_setting_a_test_that_reaches_an_open_goal_still_fails() {
 fn a_bad_value_is_a_project_file_error() {
     let dir = project("bad", "check:\n  open-goals: maybe\n");
     let out = stitchwort(&dir, &["check"]);
-    let _ = std::fs::remove_dir_all(&dir);
     let stderr = text(&out.stderr);
     assert_eq!(out.status.code(), Some(1), "{stderr}");
     assert!(
@@ -900,7 +877,6 @@ fn a_bad_value_is_a_project_file_error() {
 fn an_unknown_key_under_check_names_the_known_one() {
     let dir = project("key", "check:\n  open-goal: warn\n");
     let out = stitchwort(&dir, &["check"]);
-    let _ = std::fs::remove_dir_all(&dir);
     let stderr = text(&out.stderr);
     assert_eq!(out.status.code(), Some(1), "{stderr}");
     assert!(
@@ -962,7 +938,6 @@ fn users_of_an_open_goal_are_checked_and_stay_unfinished() {
     )
     .unwrap();
     let out = stitchwort(&dir, &["check"]);
-    let _ = std::fs::remove_dir_all(&dir);
     let stderr = text(&out.stderr);
     assert_eq!(out.status.code(), Some(1), "{stderr}");
     assert!(
@@ -983,7 +958,6 @@ fn a_counterexample_to_an_assumed_goal_is_not_a_checked_theorem() {
     )
     .unwrap();
     let out = stitchwort(&dir, &["check", "--counterexamples"]);
-    let _ = std::fs::remove_dir_all(&dir);
     let stdout = text(&out.stdout);
     assert!(stdout.contains("✗ Book.wrong"), "{stdout}");
     assert!(!stdout.contains("this theorem checked"), "{stdout}");
@@ -1022,7 +996,6 @@ fn only_a_use_stuck_on_a_goal_waits_for_it() {
         double,
         "theorem doubleWrong: Book.double 2 = 5 := byComputing",
     );
-    let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(code, Some(1), "{stderr}");
     assert!(
         stderr.contains("`Book.double 2` and `5` aren't equal"),
@@ -1066,7 +1039,6 @@ fn goal_lists_every_open_goal_with_what_relies_on_it() {
     assert_eq!(exercise["reliedOnBy"], serde_json::json!(["Book.uses"]));
     assert_eq!(exercise["blocking"], serde_json::json!([]));
     let axioms = stitchwort(&dir, &["axioms", "Book.uses"]);
-    let _ = std::fs::remove_dir_all(&dir);
     let stdout = text(&axioms.stdout);
     assert_eq!(axioms.status.code(), Some(0), "{stdout}");
     assert!(
@@ -1092,7 +1064,6 @@ fn goal_with_a_namespace_lists_only_its_open_goals() {
     assert!(stdout.contains("`Other.later`  "), "{stdout}");
     assert!(!stdout.contains("Book."), "{stdout}");
     let json = stitchwort(&dir, &["goal", "Book", "--json"]);
-    let _ = std::fs::remove_dir_all(&dir);
     let json: serde_json::Value = serde_json::from_slice(&json.stdout).expect("one JSON object");
     assert_eq!(json["open"], 2);
     assert!(
@@ -1124,7 +1095,6 @@ fn goal_summary_counts_each_namespace_and_lists_the_done_ones() {
         "Book: 2 open\nOther: done\n2 goals open in 1 of 2 namespaces\n"
     );
     let json = stitchwort(&dir, &["goal", "--summary", "--json"]);
-    let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(json.status.code(), Some(0), "{}", text(&json.stderr));
     let json: serde_json::Value = serde_json::from_slice(&json.stdout).expect("one JSON object");
     assert_eq!(json["open"], 2);
@@ -1154,7 +1124,6 @@ fn goals_show_earlier_holes_as_question_marks_and_owners_as_written() {
     .unwrap();
     let out = stitchwort(&dir, &["goal", "--json"]);
     let shown = stitchwort(&dir, &["check"]);
-    let _ = std::fs::remove_dir_all(&dir);
     let stderr = text(&shown.stderr);
     assert!(stderr.contains("x: Nat := ?\n"), "{stderr}");
     assert!(stderr.contains("y: Nat := ? + n"), "{stderr}");
@@ -1227,7 +1196,6 @@ fn a_use_of_what_waits_for_a_goal_waits_for_it_too() {
     )
     .unwrap();
     let out = stitchwort(&dir, &["check"]);
-    let _ = std::fs::remove_dir_all(&dir);
     let stderr = text(&out.stderr);
     assert_eq!(out.status.code(), Some(1), "{stderr}");
     assert!(stderr.contains("`1` and `2` aren't equal"), "{stderr}");
@@ -1249,7 +1217,6 @@ fn a_use_stuck_on_goals_in_several_messages_waits_for_all_of_them() {
     )
     .unwrap();
     let out = stitchwort(&dir, &["check"]);
-    let _ = std::fs::remove_dir_all(&dir);
     let stderr = text(&out.stderr);
     assert_eq!(out.status.code(), Some(0), "{stderr}");
     let line = stderr
@@ -1279,7 +1246,6 @@ fn what_the_compiler_made_is_not_counted_as_written() {
     )
     .unwrap();
     let goal = text(&stitchwort(&dir, &["goal"]).stdout);
-    let _ = std::fs::remove_dir_all(&dir);
     let line = goal
         .lines()
         .find(|l| l.contains("relied on by:"))
@@ -1308,7 +1274,6 @@ fn a_goal_that_would_compute_deeply_is_assumed_as_written() {
     )
     .unwrap();
     let out = stitchwort(&dir, &["check"]);
-    let _ = std::fs::remove_dir_all(&dir);
     let stderr = text(&out.stderr);
     assert_eq!(out.status.code(), Some(0), "{stderr}");
     assert!(!stderr.contains("E-RESOURCE"), "{stderr}");

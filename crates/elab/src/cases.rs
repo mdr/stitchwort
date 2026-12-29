@@ -2761,6 +2761,7 @@ fn node_leave(
 /// the cases past such a call stand on what that takes.
 #[inline(never)]
 fn node_next(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Closers> {
+    crate::search_cap::look(cx)?;
     loop {
         let sealed = match node_closers(cx, run, goal)? {
             Closers::Sealed(sealed) => sealed,

@@ -94,7 +94,10 @@ pub(super) fn equation_between(cx: &Ctx, x: &Term, y: &Term) -> Option<String> {
         let Ok(Value::Eq(_, lhs, rhs)) = force(&g, cx.types[l].clone()) else {
             continue;
         };
-        let (Some(lhs), Some(rhs)) = (cx.quote_for_note(&lhs), cx.quote_for_note(&rhs)) else {
+        // On the side: a try that this words the failure of goes on after it,
+        // and a side that is `1000000 * n` runs out of frames.
+        let read = |side: &Value| crate::cases_failed::aside(cx, || Ok(cx.quote_for_note(side)));
+        let (Some(lhs), Some(rhs)) = (read(&lhs), read(&rhs)) else {
             continue;
         };
         let apart = |a: &Term, b: &Term| {

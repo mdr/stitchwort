@@ -17,6 +17,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::library::{FRESH, Fresh as _, RunCache};
+use crate::temp_folder::TempFolder;
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -283,9 +284,7 @@ fn lint(
 #[test]
 fn entry_examples_check() {
     let listed = registry();
-    let dir = std::env::temp_dir().join(format!("stitchwort-codes-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempFolder::new("stitchwort-codes");
     // One for all of them: a file's own check is kept nowhere.
     let cache = RunCache::new();
     let mut entries = 0;
@@ -354,7 +353,6 @@ fn entry_examples_check() {
             );
         }
     }
-    let _ = std::fs::remove_dir_all(&dir);
     assert!(entries > 0 && examples > 0);
 }
 

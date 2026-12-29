@@ -2,10 +2,12 @@
 //! (docs/proposals/multi-file.md §7, §12). Each test writes its own project
 //! to a temporary folder.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Output};
 
 use crate::library::{FRESH, Fresh as _};
+use crate::temp_folder::TempFolder;
+use crate::temp_path::TempPath;
 
 /// The repository's own folder isn't a project, so running `stitchwort`
 /// anywhere in it, an example included, never finds an accidental one
@@ -17,17 +19,15 @@ fn the_repository_root_is_not_a_project() {
 }
 
 /// A project folder named `proj` in a fresh temporary folder for `test`.
-fn project(test: &str, files: &[(&str, &str)]) -> PathBuf {
-    let base =
-        std::env::temp_dir().join(format!("stitchwort-project-{}-{test}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&base);
+fn project(test: &str, files: &[(&str, &str)]) -> TempPath {
+    let base = TempFolder::new(&format!("stitchwort-project-{test}"));
     let dir = base.join("proj");
     for (path, text) in files {
         let full = dir.join(path);
         std::fs::create_dir_all(full.parent().unwrap()).unwrap();
         std::fs::write(full, text).unwrap();
     }
-    dir
+    TempPath::new(base, dir)
 }
 
 /// `args`, with [`FRESH`] for a command that checks: tests don't use the
@@ -123,7 +123,7 @@ fn files<'a>(day: &'a str, other: &'a str) -> Vec<(&'a str, &'a str)> {
     ]
 }
 
-fn standard(test: &str) -> PathBuf {
+fn standard(test: &str) -> TempPath {
     project(test, &files(DAY, OTHER))
 }
 
@@ -345,7 +345,7 @@ fn check_exact_leaves_out_the_namespaces_under_a_target() {
 
 /// `A`, `A.B`, `A.B.C` and `AB`, each with one theorem and one lint warning
 /// (`bool-compare`), none using another.
-fn nested_namespaces(test: &str) -> PathBuf {
+fn nested_namespaces(test: &str) -> TempPath {
     let namespace = |name: &str| {
         format!(
             "namespace {name}\n\ndef f (b: Bool): Bool := b == True\n\n\
@@ -508,8 +508,7 @@ fn check_a_folder_target() {
 
 #[test]
 fn no_project_found() {
-    let empty = std::env::temp_dir().join(format!("stitchwort-noproject-{}", std::process::id()));
-    std::fs::create_dir_all(&empty).unwrap();
+    let empty = TempFolder::new("stitchwort-noproject");
     let output = stitchwort(&empty, &["check"]);
     assert_eq!(output.status.code(), Some(1));
     let message = err(&output);
@@ -635,7 +634,7 @@ def main(): {IO} () :=
   greet()
 ";
 
-fn exports_project(test: &str) -> PathBuf {
+fn exports_project(test: &str) -> TempPath {
     project(
         test,
         &[
@@ -1229,7 +1228,7 @@ fn copy_tree(from: &Path, to: &Path) {
 
 /// A project whose `Lib` has a lint hint (`L-MEMBERSHIP-LIST`) and whose
 /// `Day` uses `Lib` and has none (SW-5151).
-fn lint_project(test: &str) -> PathBuf {
+fn lint_project(test: &str) -> TempPath {
     let lib = format!("{LIB}\ndef has (xs: List Nat): Bool := xs.contains 1\n");
     let mut all = files(DAY, OTHER);
     all.retain(|(path, _)| *path != "src/lib.sw");

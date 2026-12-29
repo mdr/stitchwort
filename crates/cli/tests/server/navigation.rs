@@ -1,14 +1,15 @@
 //! `stitchwort check --index` and `std-source`, end to end with the built
 //! command (docs/proposals/code-navigation.md).
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Output};
 
 use crate::library::{FRESH, Fresh as _};
+use crate::temp_folder::TempFolder;
+use crate::temp_path::TempPath;
 
-fn project(test: &str, files: &[(&str, &str)]) -> PathBuf {
-    let base = std::env::temp_dir().join(format!("stitchwort-nav-{}-{test}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&base);
+fn project(test: &str, files: &[(&str, &str)]) -> TempPath {
+    let base = TempFolder::new(&format!("stitchwort-nav-{test}"));
     let dir = base.join("proj");
     std::fs::create_dir_all(&dir).unwrap();
     for (path, text) in files {
@@ -16,7 +17,7 @@ fn project(test: &str, files: &[(&str, &str)]) -> PathBuf {
         std::fs::create_dir_all(full.parent().unwrap()).unwrap();
         std::fs::write(full, text).unwrap();
     }
-    dir
+    TempPath::new(base, dir)
 }
 
 /// `args`, with [`FRESH`] for a command that checks: tests don't use the

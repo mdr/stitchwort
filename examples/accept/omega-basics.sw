@@ -112,8 +112,8 @@ def transport (x n: Nat): Nat := J (y p => Nat) n (arithmetic: x * 3 = x + x + x
 
 theorem transportComputes: transport 7 42 = 42 := byComputing
 
--- Cost: `k * x` unfolds `k` times when its type is checked, so `arithmetic` takes
--- `k` up to 1000 (omega-mul-left-limit.sw); `x * k` stays as written, at any size.
+-- Cost: `k * x` unfolds `k` times when its type is checked, up to 1000; past that
+-- it is read as `x * k` (arithmetic-very-large-multiplier.sw), kept at any size.
 theorem big0 ∀ (x: Nat) (h: 10 * x ≤ 20): x ≤ 2 := arithmetic
 
 theorem big1 ∀ (x: Nat) (h: 1000 * x ≤ 2000): x ≤ 2 := arithmetic

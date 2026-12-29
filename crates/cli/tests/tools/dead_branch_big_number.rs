@@ -17,6 +17,8 @@
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
+use crate::temp_folder::TempFolder;
+
 const SOURCE: &str = "namespace Probe
 
 def tower: Nat -> Nat -> Nat
@@ -198,8 +200,7 @@ def pick (e: E): Big (count 30000) := match e with
 /// `sumTo 30000` here is 0.5 M steps, beside the 1.5 M the equations take.
 #[test]
 fn a_call_in_a_type_is_not_computed_to_ask_whether_it_performs_abilities() {
-    let dir = std::env::temp_dir().join(format!("stitchwort-asks-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let dir = TempFolder::new("stitchwort-asks");
     let path = dir.join("probe.sw");
     std::fs::write(
         &path,
@@ -223,7 +224,6 @@ def f (h: Big (sumTo 30000 % 1000003)) (n: Nat): Nat := match n with
         .arg(&path)
         .output()
         .expect("run stitchwort");
-    let _ = std::fs::remove_dir_all(&dir);
     assert!(output.status.success(), "check failed: {output:?}");
     let report = format!(
         "{}{}",
@@ -661,8 +661,7 @@ fn run_within_30_s(source: &str, name: &str) -> (std::process::ExitStatus, Strin
 
 /// [`run_within_30_s`] with the environment variables `vars` set.
 fn run_with(source: &str, name: &str, vars: &[(&str, &str)]) -> (std::process::ExitStatus, String) {
-    let dir = std::env::temp_dir().join(format!("stitchwort-{name}-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let dir = TempFolder::new(&format!("stitchwort-{name}"));
     let path = dir.join("probe.sw");
     std::fs::write(&path, source).expect("write source");
     let mut child = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
@@ -688,7 +687,6 @@ fn run_with(source: &str, name: &str, vars: &[(&str, &str)]) -> (std::process::E
         std::thread::sleep(Duration::from_millis(50));
     };
     let stderr = std::fs::read_to_string(dir.join("stderr")).unwrap_or_default();
-    let _ = std::fs::remove_dir_all(&dir);
     let status = status.expect("check took over 30 s: it computed the huge number");
     (status, stderr)
 }

@@ -19,6 +19,8 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+use crate::temp_folder::TempFolder;
+
 use stitchwort_cli::doc_examples::{Block, blocks, module, namespace_of, write_module};
 
 fn library() -> PathBuf {
@@ -115,10 +117,8 @@ fn the_examples_in_the_librarys_doc_comments_check_and_pass_their_tests() {
     let library = library();
     let mut files = Vec::new();
     sw_files(&library, &mut files);
-    let project = std::env::temp_dir()
-        .join(format!("stitchwort-doc-examples-{}", std::process::id()))
-        .join("examples-in");
-    let _ = std::fs::remove_dir_all(&project);
+    let folder = TempFolder::new("stitchwort-doc-examples");
+    let project = folder.join("examples-in");
     std::fs::create_dir_all(&project).unwrap();
     std::fs::write(project.join("stitchwort.yaml"), "sources: [std]\n").unwrap();
 
@@ -159,7 +159,6 @@ fn the_examples_in_the_librarys_doc_comments_check_and_pass_their_tests() {
         .stdin(Stdio::null())
         .output()
         .expect("run stitchwort");
-    let _ = std::fs::remove_dir_all(project.parent().unwrap());
     if !output.status.success() {
         problems.push(format!(
             "examples in the library's doc comments don't check, or their tests fail \

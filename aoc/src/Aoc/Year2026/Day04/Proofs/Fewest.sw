@@ -93,11 +93,7 @@ theorem printsEveryColor ∀ (instructions: List Color) (barcode: Barcode)
       let isPainted: color = painted := match rewrite seen at paints then paints with
         | Inl both => Eq.cong colorOf both
         | Inr clash =>
-          let wrong: True = False :=
-            Eq.cong
-              (matches
-                | Seen _)
-              clash
+          let wrong: True = False := Eq.cong (matches | Seen _) clash
           cases
       rewrite isPainted then List.memOfGet instructions _ painted atColumn)
 
