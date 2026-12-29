@@ -1,0 +1,29 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-IMPORT-UNKNOWN] Error: there's no namespace `Absent`
+   ╭─[ reject/import-unknown-used.sw:4:8 ]
+   │
+ 4 │ import Absent (gone)
+   │        ───┬──  
+   │           ╰──── there's no namespace `Absent`
+   │ 
+   │ Note: `import` takes a namespace, such as `List` or `Text`
+───╯
+[E-IMPORT-UNKNOWN] Error: `Std` has no `Sqll`
+   ╭─[ reject/import-unknown-used.sw:5:18 ]
+   │
+ 5 │ import Std (Nat, Sqll, notThere)
+   │                  ──┬─  
+   │                    ╰─── `Std` has no `Sqll`
+   │ 
+   │ Note: did you mean `Sql`?
+───╯
+[E-IMPORT-UNKNOWN] Error: `Std` has no `notThere`
+   ╭─[ reject/import-unknown-used.sw:5:24 ]
+   │
+ 5 │ import Std (Nat, Sqll, notThere)
+   │                        ────┬───  
+   │                            ╰───── `Std` has no `notThere`
+───╯

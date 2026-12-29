@@ -170,9 +170,11 @@ pub struct Scope {
     /// that is written, so the uses of names in them aren't
     /// reported again as unknown.
     pub(crate) wildcard_failed: BTreeMap<usize, (String, Span)>,
-    /// The names of imports that failed with an error of their own, so the
-    /// uses of them aren't reported again as unknown.
-    pub(crate) import_failed: HashSet<String>,
+    /// The names that imports which failed with an error of their own would
+    /// have brought, each with its file (of the current module) and where the
+    /// import names it, so the uses of them there aren't reported again as
+    /// unknown.
+    pub(crate) import_failed: BTreeMap<(usize, String), Span>,
     /// The import items (by the span of the name each has in its file) that
     /// a name lookup has reached since the module's imports were added: the
     /// rest are `L-UNUSED-IMPORT`'s. Every lookup counts, whatever came of
@@ -268,7 +270,7 @@ pub(crate) struct SavedImports {
     wildcards: Vec<BTreeMap<String, Vec<(String, Span)>>>,
     extenders: Vec<Extenders>,
     wildcard_failed: BTreeMap<usize, (String, Span)>,
-    import_failed: HashSet<String>,
+    import_failed: BTreeMap<(usize, String), Span>,
     used: HashSet<Span>,
     component: HashSet<Span>,
 }
@@ -4675,9 +4677,7 @@ impl Elaborator {
                         && let Some(d) = context.diagnostic(&import.path.text, import.path.span)
                     {
                         diagnostics.push(d);
-                        self.scope
-                            .import_failed
-                            .extend(import.items.iter().map(|i| i.local().text.clone()));
+                        self.items_failed(import);
                         self.wildcard_failed(import);
                         continue;
                     }
@@ -4687,9 +4687,7 @@ impl Elaborator {
                     // there is no such namespace (§4.2).
                     if let Some(found) = self.import_unparsed_path(import) {
                         diagnostics.extend(found);
-                        self.scope
-                            .import_failed
-                            .extend(import.items.iter().map(|i| i.local().text.clone()));
+                        self.items_failed(import);
                         self.wildcard_failed(import);
                         continue;
                     }
@@ -4730,6 +4728,7 @@ impl Elaborator {
                         ));
                     }
                     diagnostics.push(d);
+                    self.items_failed(import);
                     self.wildcard_failed(import);
                     continue;
                 }
@@ -4779,14 +4778,13 @@ impl Elaborator {
                     // constructors: `import N (S)` imports just `S` (D3503).
                     match self.constructors_named(&namespace, &name.text).as_slice() {
                         [] => {
+                            // What uses the name waits for this error, so it
+                            // isn't reported again as unknown (§4.2).
+                            self.item_failed(item);
                             match self.import_unparsed_at(&namespace, name) {
                                 Some(d) => {
                                     diagnostics.push(d);
-                                    // What uses the name waits for the
-                                    // syntax error, so it isn't reported
-                                    // again as unknown (§4.2).
-                                    self.scope.import_failed.insert(item.text.clone());
-                                    self.scope.import_failed.insert(name.text.clone());
+                                    self.item_failed(name);
                                 }
                                 None => {
                                     let mut d = self.import_unknown(&namespace, name);
@@ -4812,6 +4810,7 @@ impl Elaborator {
                         }
                         many => {
                             diagnostics.push(self.ambiguous_import_ctor(name, many));
+                            self.item_failed(item);
                             continue;
                         }
                     }
@@ -5003,6 +5002,21 @@ impl Elaborator {
             let file = self.current_file();
             (self.scope.wildcard_failed.entry(file))
                 .or_insert_with(|| (import.path.text.clone(), import.path.span));
+        }
+    }
+
+    /// Notes that the current file's import of `local`, the name it has there,
+    /// failed.
+    fn item_failed(&mut self, local: &ast::Name) {
+        let file = self.current_file();
+        let name = (file, local.text.clone());
+        self.scope.import_failed.insert(name, local.span);
+    }
+
+    /// [`Self::item_failed`] for each name that `import` lists.
+    fn items_failed(&mut self, import: &Import) {
+        for item in &import.items {
+            self.item_failed(item.local());
         }
     }
 

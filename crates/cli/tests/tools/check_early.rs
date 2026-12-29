@@ -549,6 +549,38 @@ fn a_check_that_is_stopped_prints_a_broken_import_and_not_what_follows() {
     assert_eq!(report.matches("\n[E-").count(), 3, "{seen}");
 }
 
+/// It says a name that two imports bring once for the file, and a name that an
+/// import lists and couldn't bring only at the import, as a check that ends
+/// does (SW-9122). Each was an error at every use.
+#[cfg(unix)]
+#[test]
+fn a_check_that_is_stopped_prints_an_ambiguous_name_and_a_missing_one_once() {
+    let first = "namespace First\n\nimport Std (Nat)\n\ndef one: Nat := 1\n";
+    let other = first.replace("First", "Other");
+    let second = format!(
+        "namespace Second\n\nimport First (..)\nimport First (gone)\nimport Other (..)\n\
+         import Std (Nat, Text)\n\n\
+         def usesOne: Nat := one\n\ndef again: Nat := one + one\n\n\
+         def usesGone: Nat := gone\n\ndef goneAgain: Nat := gone + 1\n\n\
+         def real: Nat := \"text\"\n\n{FOREVER}"
+    );
+    let dir = project(
+        "ambiguous",
+        &[
+            ("stitchwort.yaml", "sources: [src]\n"),
+            ("src/First.sw", first),
+            ("src/Other.sw", &other),
+            ("src/Second.sw", &second),
+        ],
+    );
+    let seen = stopped_in_second(&dir, &["check", "--jobs", "2"]);
+    let report = &seen[seen.find("\n[E-").expect("a report")..];
+    for told in ["[E-IMPORT-UNKNOWN]", "[E-AMBIGUOUS]", "[E-TYPE-MISMATCH]"] {
+        assert_eq!(report.matches(told).count(), 1, "`{told}` in:\n{seen}");
+    }
+    assert_eq!(report.matches("\n[E-").count(), 3, "{seen}");
+}
+
 /// It also prints what the namespaces it finished have to say besides
 /// errors, under the project's settings, and names them; not what it has
 /// found of that kind in the one it was checking (SW-8059).
