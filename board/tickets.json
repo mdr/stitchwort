@@ -1,5 +1,5 @@
 {
-  "next": 9102,
+  "next": 9103,
   "tickets": [
     {
       "id": 47,
@@ -93664,7 +93664,7 @@
     {
       "id": 8863,
       "title": "task test:affected reads an inventory of any age: compare its profiles or date first, and place stitchwort-driver::fuzz_copies",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93675,7 +93675,9 @@
       "body": "From SW-8861, 27 Dec: main's was six weeks old and lacked every test added since; --run rebuilds it only when a rule selects nothing. fuzz_copies (SW-8590) may need a rule or a NOT_REACHED entry after the rebuild; not checked.",
       "created": "2026-12-27",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "939e2d58d7"
+      ]
     },
     {
       "id": 8864,
@@ -95732,7 +95734,7 @@
         "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "Found by SW-8971, 28 Dec. Cause not looked into.",
+      "body": "Found by SW-8971, 28 Dec. Cause not looked into.\n\nCause found by SW-9098's lane, 29 Dec 2026: block in tools/fmt/src/Fmt/Twin.sw writes the whole message into its one-line header; a refused text block brings its line breaks along, and dev/fmt-twin then names the next file. Mend: only the first line of answer.message, and dev/fmt-twin names the file before it too. Given to Overmind's formatter lane.",
       "created": "2026-12-28",
       "updated": "2026-12-29",
       "commits": []
@@ -97861,7 +97863,7 @@
     {
       "id": 9098,
       "title": "admitted_matches::an_attempt_that_called_an_admitted_match_… expects 2 local retries and gets 4 on main: two are inside both_branches (SW-8932)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97869,15 +97871,17 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "Found by SW-8942's lane, 29 Dec 2026; the base gives 4 too. Count only those outside both_branches, or expect 4, whichever says what the test is for.",
+      "body": "Found by SW-8942's lane, 29 Dec 2026; the base gives 4 too. Count only those outside both_branches, or expect 4, whichever says what the test is for.\n\nOn batch-119. Model result (SW-9098, 8863, 9099, and 8978's cause): Opus, worked, 10 min (est. 35).",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "7db4b70d27"
+      ]
     },
     {
       "id": 9099,
       "title": "No task runs the Python tests in dev/ (run-test_test.py, test-one-bin_test.py, cost_test.py, guide-refill_test.py and others)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97888,7 +97892,9 @@
       "body": "Found by SW-8942's lane, 29 Dec 2026. Check first which of them some task or Rust test already runs.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "3c8fc06271"
+      ]
     },
     {
       "id": 9100,
@@ -97918,6 +97924,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Found by SW-9095's lane, 29 Dec 2026: def climb [left: Nat] … := match left with …",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9102,
+      "title": "test:affected takes a test with no recorded time for a quick one, so each new slow test runs for every front-end change until it is timed",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Found by SW-8863's lane, 29 Dec 2026; mended for fuzz_copies only.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
