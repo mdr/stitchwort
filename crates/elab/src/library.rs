@@ -2446,6 +2446,42 @@ impl Elaborator {
         self.load_libraries(&all)
     }
 
+    /// Loads those files of the module's reach that need none that has errors,
+    /// after one that has stopped [`Elaborator::load_reach`]. Whether the module
+    /// can then be checked in part: not where files that `arithmetic`'s proofs
+    /// apply are lost, which `auto` may use anywhere.
+    pub(crate) fn load_unbroken_reach(&mut self) -> bool {
+        let (Some(lib), Some(reach)) = (&self.session.library, &self.unit.module.library_reach)
+        else {
+            return false;
+        };
+        let index = lib.index.clone();
+        let reach = reach.clone();
+        let Ok(order) = index.load_order(&reach, &|_| false) else {
+            return false;
+        };
+        for f in order {
+            if self.broken_library_file([f]).is_none() {
+                // The errors of another that has some are told once the first
+                // file is mended.
+                let _ = self.load_libraries(&BTreeSet::from([f]));
+            }
+        }
+        !(crate::omega::LIBRARY.iter())
+            .filter_map(|name| index.owner(name))
+            .any(|f| reach.contains(&f) && self.broken_library_file([f]).is_some())
+    }
+
+    /// Whether `needs`, given what is loaded, has a library file with errors, or
+    /// one that needs such a file.
+    pub(crate) fn needs_broken_file(&self, needs: &Needs) -> bool {
+        let Some(lib) = &self.session.library else {
+            return false;
+        };
+        let files = lib.index.resolve_needs(needs, &|_| false);
+        self.broken_library_file(files).is_some()
+    }
+
     /// The path of a library file that loaded with errors, among `files` and
     /// those they need.
     pub(crate) fn broken_library_file(
@@ -2836,6 +2872,8 @@ impl Elaborator {
         };
         let mut diagnostics = self.elaborate_namespace(None, &[unit], None);
         if !file.parse_errors.is_empty() {
+            // One is among them where the rest of the file uses a name it lost.
+            diagnostics.retain(|d| !file.parse_errors.contains(d));
             diagnostics = crate::with_syntax_errors(file.parse_errors.clone(), diagnostics);
         }
         crate::keep_written_arrows(&mut diagnostics, |id| {

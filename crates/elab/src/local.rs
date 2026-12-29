@@ -868,10 +868,15 @@ impl Elaborator {
         }
         // A computation through sealed definitions is admitted early only
         // beside something else: alone it gives the next attempt nothing
-        // the failed one lacked.
-        if (0..drafts.len()).all(|i| !candidate[i] || sealed[i]) {
+        // the failed one lacked, unless a `match` is on what it is in.
+        let mut sealed_left = None;
+        if (0..drafts.len()).all(|i| !candidate[i] || sealed[i])
+            && !self.decl.preadmitted.borrow().sealed_alone
+        {
+            sealed_left = (candidate.iter().position(|&c| c)).map(|i| drafts[i].span);
             candidate.fill(false);
         }
+        self.decl.preadmitted.borrow_mut().sealed_left = sealed_left;
         let waiting: Vec<(String, String)> = drafts
             .iter()
             .zip(&pending)

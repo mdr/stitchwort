@@ -9,5 +9,7 @@ expression: output
     │                   ─────────────┬─────────────  
     │                                ╰─────────────── the type of `short` mentions `items`
     │ 
-    │ Note: give a new `short` for the new `items`: `{ … | items = …, short = … }`
+    │ Note 1: give a new `short` for the new `items`: `{ … | items = …, short = … }`
+    │ 
+    │ Note 2: a proof field is looked for among the facts here, and `IsShort [1, 2, 3]` isn't one of them
 ────╯

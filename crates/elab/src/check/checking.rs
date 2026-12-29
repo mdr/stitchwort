@@ -5050,6 +5050,7 @@ pub(super) fn check_if_in(
                     }
                     let queued = cx.e.obligations_queued();
                     let goals = cx.e.pending_goals();
+                    let waiting = crate::queue::queued(cx);
                     let before = crate::undo::Snapshot::take(cx);
                     let noted = cx.e.attempt.branch_errors.borrow().len();
                     let first = counted(cx, |d| &d.plain_bool_ifs, |cx| plain(cx, then, otherwise));
@@ -5063,7 +5064,7 @@ pub(super) fn check_if_in(
                                 true
                             } else {
                                 unfound = cx.e.unprovable_since(queued, true)?;
-                                unfound.is_some()
+                                unfound.is_some() || waiting_wants_fact(cx, waiting, condition_span)
                             }
                         }
                         Err(e) => {
@@ -5135,7 +5136,25 @@ pub(crate) fn wants_test_fact(e: &Diagnostic) -> bool {
             | "E-AUTO-FALSE"
             | "E-AUTO"
             | "E-ARITHMETIC"
-    )
+    ) || e.kind == Kind::StuckGoal
+}
+
+/// Whether a branch of the plain `if` whose test is at `test` left a check
+/// waiting, since the queue had `before` items, that may want the test's fact
+/// once resumed: a record update whose type isn't known yet (SW-7984). Only
+/// where the definition doesn't check without ([`crate::further`]).
+#[inline(never)]
+fn waiting_wants_fact(cx: &Ctx, before: usize, test: Span) -> bool {
+    if !crate::queue::may_want_facts_since(cx, before) {
+        return false;
+    }
+    let further = &cx.e.decl.further;
+    let steps = crate::known_arms::steps(cx.e);
+    let allowed = further.allowed_alone(test, steps, u64::MAX).is_some();
+    if allowed {
+        further.tried(test, true, 0);
+    }
+    allowed
 }
 
 /// Whether the `arithmetic` that fails as `plain`, without the fact of a

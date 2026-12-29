@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `m ≤ 4`
+   ╭─[ reject/step-reads-implication-false.sw:8:65 ]
+   │
+ 8 │ theorem implication ∀ (n: Nat): n ≤ 5 → n ≤ 4 := same n (m h => arithmetic)
+   │                                                                 ─────┬────  
+   │                                                                      ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+   │ 
+   │ Note 1: this statement is false; a counterexample:
+   │           n = 5
+   │         `n ≤ 5` holds
+   │         `n ≤ 4` is false
+   │ 
+   │ Note 2: facts: `m ≤ 5` (h)
+   │ 
+   │ Note 3: atoms: `m`
+   │ 
+   │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): m = 5
+───╯

@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-STD-NAMESPACE] Error: an ability can't be named `Std`: `Std` is the standard library's namespace, which a program can't add to
+   ╭─[ reject/ability-named-std.sw:6:9 ]
+   │
+ 6 │ ability Std where
+   │         ─┬─  
+   │          ╰─── `Std` always means the standard library
+   │ 
+   │ Note: choose another name for the ability
+───╯

@@ -1309,14 +1309,16 @@ fn row_as_record(span: Span) -> Diagnostic {
 /// perform nothing. `None` where there are none, or that fails: the
 /// lambda is then elaborated alone, as any other head. If the declaration
 /// fails, it is checked once more with the arguments of any other form taken
-/// first too ([`crate::last_check`]).
+/// first too ([`crate::last_check`]), and a method section's: alone,
+/// `.with (n => small n)` can't say what its callback may perform (SW-9143).
 #[inline(never)]
 pub(super) fn in_place_lambda(
     cx: &mut Ctx,
     head: &Expr,
     args: &[Arg],
 ) -> Result<Option<(Term, Value)>> {
-    match untyped_lambda(head).filter(|lambda| lambda.section_name().is_none()) {
+    let last = cx.e.decl.last_check.arguments_first();
+    match untyped_lambda(head).filter(|lambda| last || lambda.section_name().is_none()) {
         Some(lambda) => {
             Ok(lambda_given_arguments(cx, lambda, args, false)?.map(|(found, _)| found))
         }

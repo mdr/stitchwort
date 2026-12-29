@@ -1,0 +1,16 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-DUPLICATE] Error: `upBy` is already a local definition in `e`
+    ╭─[ reject/local-def-twice-beside-hole.sw:12:7 ]
+    │
+ 11 │   def upBy (i: Nat): Nat := Succ n
+    │       ──┬─  
+    │         ╰─── first defined here
+ 12 │   def upBy (i: Nat): Nat := Succ (Succ n)
+    │       ──┬─  
+    │         ╰─── defined again here
+    │ 
+    │ Note: a `def`'s local definitions are named `e.upBy` from outside, and a theorem's are private to its proof; either way, their names must be different within the whole definition
+────╯

@@ -3111,6 +3111,9 @@ impl Elaborator {
         else {
             unreachable!()
         };
+        if ability.text == scope::STD && !self.unit.loading_prelude {
+            return Err(derive::named_std("an ability", ability.span));
+        }
         let ability_key = self.check_new_name(ability)?;
         let n = |text: String| ast::Name { text, span: *span };
         let var = |text: &str| Expr::Var(n(text.to_string()));
@@ -5241,7 +5244,11 @@ impl Elaborator {
                     true => preadmitted.proofs.len(),
                     false => 0,
                 };
-                preadmitted.len() + proofs
+                let sealed = match preadmitted.sealed_alone {
+                    true => preadmitted.sealed.len(),
+                    false => 0,
+                };
+                preadmitted.len() + proofs + sealed
             };
             let before = admitted(self);
             let unfinished = d.kind.is_unfinished();
@@ -5281,6 +5288,22 @@ impl Elaborator {
                 stood.set(Some(at));
                 true
             };
+            // Nor was anything but a computation through sealed definitions
+            // that a `match` is on: it is admitted alone (SW-8962), where
+            // nothing else is left to try.
+            let sealed_alone = |e: &Self| {
+                let left = e.decl.preadmitted.borrow().sealed_left;
+                let Some(at) = left.filter(|_| unfinished) else {
+                    return false;
+                };
+                let steps = known_arms::steps(e);
+                if (e.decl.further.allowed_alone(at, steps, u64::MAX)).is_none() {
+                    return false;
+                }
+                e.decl.preadmitted.borrow_mut().sealed_alone = true;
+                stood.set(Some(at));
+                true
+            };
             let preadmitted = self.preadmit(key);
             if matches!(&preadmitted, Ok(p) if p.admitted) {
                 self.keep_declared();
@@ -5295,6 +5318,7 @@ impl Elaborator {
                 Ok(_) | Err(_) if declining(self) => {}
                 Ok(_) | Err(_) if marks(self) => {}
                 Ok(_) | Err(_) if standing(self) => {}
+                Ok(_) | Err(_) if sealed_alone(self) => {}
                 Ok(p) => {
                     let mut waiting = p.waiting;
                     waiting.append(&mut self.decl.locals_waiting);

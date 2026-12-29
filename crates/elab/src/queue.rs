@@ -214,6 +214,12 @@ pub(crate) trait Check {
         None
     }
 
+    /// Whether it may look for a proof when it is resumed, among the facts of
+    /// where it was queued: a record update, whose fields are checked then.
+    fn may_want_facts(&self) -> bool {
+        false
+    }
+
     /// Whether it waits to look a field or function up on a value of the
     /// type it needs: a dot call.
     fn looks_up(&self) -> bool {
@@ -962,6 +968,13 @@ pub(crate) fn with_default(cx: &Ctx) -> Result<Vec<usize>> {
 pub(crate) fn waiting_since(cx: &Ctx, before: usize) -> bool {
     let q = &cx.e.attempt.queue;
     (before..q.len()).any(|i| !matches!(q.state(i), State::Done))
+}
+
+/// Whether an item queued since the queue had `before` items still waits, that
+/// may look for a proof once resumed ([`Check::may_want_facts`]).
+pub(crate) fn may_want_facts_since(cx: &Ctx, before: usize) -> bool {
+    let q = &cx.e.attempt.queue;
+    (before..q.len()).any(|i| q.waiting(i).is_some() && q.check(i).may_want_facts())
 }
 
 /// The unknowns the number literals queued since the queue had `before`

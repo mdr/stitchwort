@@ -1581,6 +1581,10 @@ impl crate::queue::Check for Update {
         };
         Ok(crate::queue::Resumed::Done(term))
     }
+
+    fn may_want_facts(&self) -> bool {
+        true
+    }
 }
 
 /// Queues the update of `base`, whose type `ty` has an unknown at its head:
@@ -1975,7 +1979,8 @@ pub(crate) fn find_left_out_proof(
 /// `{ base | f = e, … }`, where `base : ty`: a new record with the given
 /// fields replaced and the others projected from `base`, which is evaluated
 /// once. A later field whose type mentions a replaced one must be replaced
-/// too (DESIGN.md §9). The new record has `ty`'s parameters, or `result`
+/// too (DESIGN.md §9), but for a proof field, which is looked for as one left
+/// out of a literal is. The new record has `ty`'s parameters, or `result`
 /// (those only replaced fields mention may differ from the base's).
 fn update(
     cx: &mut Ctx,
@@ -1997,27 +2002,25 @@ fn update(
     fields.iter().for_each(|(n, _)| cx.e.note_field(d, n));
     let data = g.data(d);
     let ctor = &data.ctors()[0];
-    let replaced = |f: &str| fields.iter().any(|(n, _)| n.text == f);
+    // The fields the new record doesn't have from `base`.
+    let mut new: Vec<bool> = (ctor.fields.iter())
+        .map(|(f, _)| fields.iter().any(|(n, _)| *n.text == **f))
+        .collect();
+    // For each proof field to be looked for, the new one its type mentions.
+    let mut looked: Vec<Option<String>> = vec![None; new.len()];
     for (j, (field, field_ty)) in ctor.fields.iter().enumerate() {
-        if replaced(field) {
+        if new[j] {
             continue;
         }
-        if let Some((dep, _)) = ctor.fields[..j]
-            .iter()
-            .enumerate()
-            .find(|(i, (f, _))| replaced(f) && field_ty.mentions(j - 1 - i))
-            .map(|(_, f)| f)
-        {
-            return Err(cx
-                .error(
-                    "E-RECORD-UPDATE",
-                    format!("updating `{dep}` needs `{field}` updated too"),
-                    format!("the type of `{field}` mentions `{dep}`"),
-                )
-                .with_note(format!(
-                    "give a new `{field}` for the new `{dep}`: `{{ … | {dep} = …, {field} = … }}`"
-                )));
+        let Some(i) = (0..j).find(|i| new[*i] && field_ty.mentions(j - 1 - i)) else {
+            continue;
+        };
+        let dep = &ctor.fields[i].0;
+        if !is_proof_field(&g, d, 0, j) {
+            return Err(needs_updating(cx, dep, field));
         }
+        new[j] = true;
+        looked[j] = Some(dep.to_string());
     }
     // A base that isn't a variable is bound to one first, so it's evaluated
     // once, rather than once per field taken from it. The binding is a
@@ -2045,7 +2048,16 @@ fn update(
         Some(_) => Term::Var(0),
         None => base.clone(),
     };
-    let result = update_fields(cx, d, &params, &new_params, &uses, &base_term, fields);
+    let result = update_fields(
+        cx,
+        d,
+        &params,
+        &new_params,
+        &uses,
+        &base_term,
+        fields,
+        &looked,
+    );
     cx.reset(mark);
     let body = result?;
     match bound {
@@ -2056,6 +2068,35 @@ fn update(
         )),
         None => Ok(body),
     }
+}
+
+/// The error for a record update that replaces the field `dep` and not `field`,
+/// whose type mentions it.
+fn needs_updating(cx: &Ctx, dep: &str, field: &str) -> Diagnostic {
+    cx.error(
+        "E-RECORD-UPDATE",
+        format!("updating `{dep}` needs `{field}` updated too"),
+        format!("the type of `{field}` mentions `{dep}`"),
+    )
+    .with_note(format!(
+        "give a new `{field}` for the new `{dep}`: `{{ … | {dep} = …, {field} = … }}`"
+    ))
+}
+
+/// The proof of the field `field` of a record update, of type `ty`, which
+/// mentions the replaced `dep`: found as one left out of a literal is.
+fn updated_proof(cx: &mut Ctx, d: DataId, dep: &str, field: &str, ty: &Value) -> Result<Term> {
+    find_left_out_proof(cx, (d, 0), field, ty).map_err(|e| {
+        if crate::undo::fatal(&e) || !crate::check::wants_test_fact(&e) {
+            return e;
+        }
+        let shown = cx.show(ty);
+        needs_updating(cx, dep, field)
+            .with_note(format!(
+                "a proof field is looked for among the facts here, and `{shown}` isn't one of them"
+            ))
+            .with_kind(Kind::StuckGoal)
+    })
 }
 
 /// A replaced field of a record update, as an error frame (D2091): if the
@@ -2078,7 +2119,9 @@ impl crate::queue::ErrorFrame for PinnedFrame {
     }
 }
 
-/// The fields of an update, in the context where `base` is a variable.
+/// The fields of an update, in the context where `base` is a variable. Those
+/// `looked` for are proofs that mention the replaced field given there.
+#[allow(clippy::too_many_arguments)]
 fn update_fields(
     cx: &mut Ctx,
     d: DataId,
@@ -2087,6 +2130,7 @@ fn update_fields(
     uses: &[ParamUse],
     base: &Term,
     fields: &[(ast::Name, Expr)],
+    looked: &[Option<String>],
 ) -> Result<Term> {
     let g = cx.g();
     let data = g.data(d);
@@ -2115,6 +2159,7 @@ fn update_fields(
                     PinnedFrame { pinned }
                 },
             )?,
+            None if let Some(dep) = &looked[i] => updated_proof(cx, d, dep, field, &ty)?,
             None => {
                 let Some(proj) = cx.e.tables.records.get(&d).and_then(|r| r.projections[i]) else {
                     return Err(cx.error(

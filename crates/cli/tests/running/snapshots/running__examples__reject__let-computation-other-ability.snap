@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/let-computation-other-ability.sw:13:22 ]
+    │
+ 13 │   let kept: Thunk := positive n
+    │                      ─────┬────  
+    │                           ╰────── expected `Thunk`, but this has type `Nat`
+    │ 
+    │ Note: `Thunk` is a computation's type, so the `let` would keep the call unrun, but the call may perform `Fail`, which that type doesn't have
+────╯
