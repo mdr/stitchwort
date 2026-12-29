@@ -578,7 +578,7 @@ docs/proposals/indexed-families.md §7; `examples/accept/indexed-families.sw`.
 - **Each constructor states its result type** after `:`, the type applied to its parameters exactly as declared, then indices: `| VCons (x: a) (xs: Vec a n): Vec a (Succ n)`. `Vec Nat 0` in `Vec (a: Type)` is `E-TYPE-MISMATCH`. Without indices the result type is optional.
 - **Implicit fields.** `[n: Nat]` among a constructor's fields is an implicit field. In a constructor of a type with indices, an undeclared lowercase name (`n` above) becomes an automatic implicit field, as in a signature; a use in an index counts (`FZero: Fin (Succ n)` binds `n: Nat`). Automatic fields go first, ordered by their dependencies; one whose type would mention a written field must be written out, after it (`E-IMPLICIT-FIELD`). Implicit fields are filled in by unification when building a value, or named: `VCons [n := k] x xs`.
 - **`n + 1` and `Succ n` are the same index**: `+` computes on either side that is a number or a `Succ` (docs/core.md, "Numbers"), so `Vec a (n + 1)` is `Vec a (Succ n)`. A sum of two unknowns, `Vec a (n + m)`, doesn't compute: matching on it is stuck until `n` or `m` is matched (`E-INDEX-STUCK`).
-- **In a signature**, a name used in an index is bound automatically even where it's also used as a value: `def head: Vec a (Succ n) -> a`, `theorem leToLeq: Le m n -> m <= n`.
+- **In a signature**, a name used in an index is bound automatically even where it's also used as a value: `def head: Vec a (Succ n) -> a`, `theorem leToLeq: Le m n -> m <= n`. So is a function there, where the signature says what it takes and gives: `[f: Nat → Nat]` for `def same (n: Nat) (xs: Vec a (f n)): Vec a (f n)`. Where nothing says that, as in `Vec a (dubble n)` with no other use, the name is unknown (`E-UNKNOWN-NAME`), with the names spelt like it.
 - **Matching** needs no new syntax. Implicit fields are skipped in patterns, or matched by name, `VCons [n := k] _ _` (positional `[k]` isn't allowed). An arm may be left out only when its constructor can't be there (`head` has no `VNil` arm), or when another argument then has no possible constructor (`get: Vec a n -> Fin n -> a` has no `VNil` arm: there, `i: Fin 0`). A left-out arm that can be there is `E-NONEXHAUSTIVE`. It lists every such constructor, as arms to paste (see "Missing cases" under `match`). When the compiler can't tell (an index like `n + m` with `n` unknown, or a type to take apart), it's `E-INDEX-STUCK`: match on `n` first, or use a variable index. `()` works for a family with no possible constructor (`Even 1`). An arm that can never match is the warning `W-UNREACHABLE`, and isn't checked.
 - **Running and exporting.** A family's values run like any data type's; its forced fields are stored, and its proof fields are erased. An `export` can't have a family anywhere in its inputs or result, directly, through a synonym, in a container or in a record field (`E-EXPORT`); a function may use one inside (`examples/extract/vec-inside.sw`).
 
@@ -1958,7 +1958,8 @@ program's own monad) it doesn't split, those equations aren't made, and
 `stitchwort doc` says why (an arm that starts with one keeps its `f.eq2` and
 its case of `f.induct`; `examples/accept/function-induct-bind.sw`). A
 `:=` body that isn't a `match` on its parameters has no arm equation, only
-its branches, under `f.eq`: `gcd.eq.ifTrue`. Each branch takes the
+its branches, under `f.eq`: `gcd.eq.ifTrue`. (An implicit parameter counts
+where it is written, `[left: Nat]`; `examples/accept/function-induct-implicit.sw`.) Each branch takes the
 hypothesis it was taken under:
 
 ```

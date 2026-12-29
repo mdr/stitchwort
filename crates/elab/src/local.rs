@@ -494,7 +494,7 @@ fn local_type(
     cx.reset(mark);
     cx.span = saved;
     result.map_err(|d| {
-        cx.e.explain_shadowing(&auto.shadowing, auto.explain_applied(d))
+        cx.e.explain_shadowing(&auto.shadowing, auto.explain(cx.e, d))
     })
 }
 

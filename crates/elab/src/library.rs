@@ -1397,7 +1397,7 @@ pub(crate) fn file_names(
             ..
         } = decl
         {
-            for suffix in crate::equations::source_suffixes(equations) {
+            for suffix in crate::equations::source_suffixes(decl, equations) {
                 out.push(IndexedName {
                     key: Elaborator::member_key(&key, &suffix),
                     kind: PendingKind::Def,

@@ -47,11 +47,11 @@ impl Elaborator {
                 .with_label(earlier.span, "first declared here"));
             }
         }
-        let autos = if self.kernel.data(d).indices().is_empty() {
-            Vec::new()
-        } else {
-            self.ctor_autos(d, ctor)?
+        let auto = match self.kernel.data(d).indices().is_empty() {
+            true => None,
+            false => Some(self.ctor_autos(d, ctor)?),
         };
+        let autos = auto.as_ref().map_or(&[][..], |auto| &auto.names);
         let mut first_error = None;
         for order in orders(autos.len()) {
             let ordered: Vec<&ast::Name> = order.iter().map(|&i| &autos[i]).collect();
@@ -65,17 +65,20 @@ impl Elaborator {
         }
         let first_error = first_error.expect("at least one order");
         if !autos.is_empty()
-            && let Some(e) = self.implicit_field_error(d, ctor, span, &autos)?
+            && let Some(e) = self.implicit_field_error(d, ctor, span, autos)?
         {
             return Err(e);
         }
-        Err(first_error)
+        Err(match auto {
+            Some(auto) => auto.explain(self, first_error),
+            None => first_error,
+        })
     }
 
     /// The names a constructor of an indexed family binds automatically:
     /// as for a signature, but over its fields and result type, with the
     /// type's parameters in scope.
-    fn ctor_autos(&self, d: DataId, ctor: &ast::CtorDecl) -> Result<Vec<ast::Name>> {
+    fn ctor_autos(&self, d: DataId, ctor: &ast::CtorDecl) -> Result<autobind::AutoBound> {
         let params: Vec<String> = (self.kernel.data(d).params().iter())
             .map(|(x, _)| x.to_string())
             .collect();
@@ -91,7 +94,7 @@ impl Elaborator {
                 span,
             };
         }
-        Ok(autobind::auto_bound_in(self, &ty, params)?.names)
+        Ok(autobind::auto_bound_in(self, &ty, params)?)
     }
 
     /// One attempt at constructor `ctor`, with the automatic fields `autos`
@@ -730,7 +733,8 @@ pub(crate) fn check_case(
         .pop()
         .expect("one value in, one out");
     let mut out = Vec::new();
-    let mut missing: Vec<Diagnostic> = Vec::new();
+    let mut failed: Vec<Diagnostic> = Vec::new();
+    let told_before = cx.e.attempt.branch_errors.borrow().len();
     let scrutinee = cx.show(&Value::Data(d, args.to_vec().into()));
     let split_start = crate::arm_display::root_of(cx, &goal);
     let branch = |cx: &mut Ctx, c: usize| {
@@ -758,24 +762,33 @@ pub(crate) fn check_case(
     for c in 0..branches.len() {
         match branch(cx, c) {
             Ok(checked) => out.push(checked),
-            // Every constructor no arm matches is listed together.
-            Err(e) if crate::missing::listed(&e) => missing.push(e),
-            // The branches after it are looked at only for their mistakes.
-            Err(stop) if missing.is_empty() && crate::undo::stops_arms(&stop) => {
-                let after = c + 1..branches.len();
-                return Err(crate::arms_after_stop::looked_at(
-                    cx,
-                    stop,
-                    after,
-                    &mut |cx, c| branch(cx, c).map(|_| ()),
-                ));
+            Err(e) => {
+                if let Err(stop) = crate::branch_failed(cx, e, &mut failed) {
+                    // The branches after it are looked at only for their
+                    // mistakes.
+                    let after = c + 1..branches.len();
+                    return Err(crate::arms_after_stop::looked_at(
+                        cx,
+                        stop,
+                        after,
+                        &mut |cx, c| branch(cx, c).map(|_| ()),
+                    ));
+                }
+                // What is wrong with the `match` itself, other than a case to
+                // list with the rest, would be so again for each constructor.
+                let of_match =
+                    |e: &Diagnostic| e.primary_span() == Some(span) && !crate::missing::listed(e);
+                let others = cx.e.attempt.branch_errors.borrow();
+                if failed.last().is_some_and(of_match)
+                    || others.iter().skip(told_before).any(of_match)
+                {
+                    break;
+                }
             }
-            Err(e) => return Err(missing.into_iter().next().unwrap_or(e)),
         }
     }
-    if !missing.is_empty() {
-        return Err(crate::missing::fold(missing).swap_remove(0));
-    }
+    // Every constructor no arm matches is listed together.
+    crate::report_failed_branches(cx, crate::missing::fold(failed))?;
     Ok(Term::Case(cx.level() - 1 - x, d, out.into()))
 }
 

@@ -264,8 +264,8 @@ pub(crate) fn probe(cx: &mut Ctx, expected: &Value, span: Span) -> Term {
 enum Form {
     /// Arms, each with the header's parameters first.
     Arms,
-    /// A `:=` body that is, as a whole, a `match` on header parameters
-    /// (D2187): its alternatives are the arms, matching those parameters.
+    /// A `:=` body that is, as a whole, a `match` on parameters, the header's
+    /// or implicit ones that are written (D2187): its alternatives are the arms, matching those parameters.
     WholeMatch,
     /// Any other `:=` body with a split in tail position: no arms, so no
     /// `f.eqK`, only the branches below the body, `f.eq.ifTrue` (§3.3).
@@ -779,7 +779,36 @@ struct SourceArm {
 /// without patterns).
 type SourceArms = (Form, Vec<String>, Vec<SourceArm>);
 
-fn source_arms(equations: &[Decl]) -> Option<SourceArms> {
+/// The implicit parameters that `signature` writes, `[left: Nat]`, which its
+/// body has in scope as it has the header's. One bound automatically isn't
+/// among them: which names those are isn't known from the source alone.
+fn written_implicits(signature: &Decl) -> Vec<&str> {
+    let mut names = Vec::new();
+    let Decl::Signature { ty, .. } = signature else {
+        return names;
+    };
+    let mut ty = ty;
+    loop {
+        match ty {
+            Expr::Pi {
+                name,
+                implicit,
+                auto,
+                cod,
+                ..
+            } => {
+                if *implicit && !auto {
+                    names.push(name.text.as_str());
+                }
+                ty = cod;
+            }
+            Expr::Arrow(_, cod) => ty = cod,
+            _ => return names,
+        }
+    }
+}
+
+fn source_arms(signature: &Decl, equations: &[Decl]) -> Option<SourceArms> {
     let first = equations.first()?;
     let Decl::Equation {
         patterns,
@@ -848,10 +877,17 @@ fn source_arms(equations: &[Decl]) -> Option<SourceArms> {
             _ => None,
         })
         .collect();
-    let mut columns = Vec::new();
+    let implicit = written_implicits(signature);
+    let mut columns: Vec<String> = Vec::new();
     for s in scrutinees {
         match (&s.name, &s.expr) {
             (None, Expr::Var(x)) if header.contains(&x.text.as_str()) => {
+                columns.push(x.text.to_string())
+            }
+            // One matched twice isn't split in the case tree.
+            (None, Expr::Var(x))
+                if implicit.contains(&x.text.as_str()) && !columns.contains(&x.text) =>
+            {
                 columns.push(x.text.to_string())
             }
             _ => return as_body(),
@@ -895,8 +931,8 @@ fn no_arms_reason(equations: &[Decl]) -> String {
 /// branches (`eq2.ifTrue`, `eq3.some.none`; `eq.ifFalse` below a `:=`
 /// body), under the definition's key. The library index lists them before
 /// the file is elaborated.
-pub(crate) fn source_suffixes(equations: &[Decl]) -> Vec<String> {
-    let Some((form, _, arms)) = source_arms(equations) else {
+pub(crate) fn source_suffixes(signature: &Decl, equations: &[Decl]) -> Vec<String> {
+    let Some((form, _, arms)) = source_arms(signature, equations) else {
         return Vec::new();
     };
     let mut out = Vec::new();
@@ -2628,7 +2664,7 @@ impl Elaborator {
         else {
             return Ok(());
         };
-        let Some((form, scrutinees, arms)) = source_arms(equations) else {
+        let Some((form, scrutinees, arms)) = source_arms(signature, equations) else {
             // No rows: for a recursive definition, say why its `f.induct`
             // isn't made, rather than leaving it to look non-recursive.
             let why = no_arms_reason(equations);
@@ -2639,7 +2675,7 @@ impl Elaborator {
             Some(k) => k.to_string(),
             None => self.declaration_key(def_name)?,
         };
-        let suffixes = source_suffixes(equations);
+        let suffixes = source_suffixes(signature, equations);
         let why_none = if *theorem {
             Some("a theorem's arms have no equations: nothing unfolds a proof")
         } else if *instance {
@@ -6946,7 +6982,7 @@ impl Elaborator {
                 continue;
             };
             if decreasing {
-                for s in source_suffixes(&def.equations) {
+                for s in source_suffixes(&def.signature, &def.equations) {
                     self.tables.equation_skips.push((
                         *id,
                         s,
@@ -7031,7 +7067,7 @@ impl Elaborator {
         self.tables.equations_done.push(key.to_string());
         // Made with the definition already (a library file replayed from
         // the check cache, whose own proofs named them).
-        if source_suffixes(equations)
+        if source_suffixes(signature, equations)
             .first()
             .is_some_and(|s| self.scope.get(&format!("{key}.{s}")).is_some())
         {
@@ -7100,7 +7136,7 @@ impl Elaborator {
                             instance: false,
                             ..
                         }
-                    ) && source_arms(e).is_some()
+                    ) && source_arms(d, e).is_some()
                 })
                 .filter_map(|(d, _)| {
                     let Decl::Signature { name, .. } = d else {

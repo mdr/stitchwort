@@ -1,0 +1,65 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/wrong-arms-indexed.sw:12:12 ]
+    │
+ 12 │   | Dot => "dot"
+    │            ──┬──  
+    │              ╰──── expected `Nat`, but this has type `Text`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/wrong-arms-indexed.sw:14:25 ]
+    │
+ 14 │   | Box width height => "box"
+    │                         ──┬──  
+    │                           ╰──── expected `Nat`, but this has type `Text`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/wrong-arms-indexed.sw:17:12 ]
+    │
+ 17 │   | Dot => "dot"
+    │            ──┬──  
+    │              ╰──── expected `Nat`, but this has type `Text`
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `nosuch`
+    ╭─[ reject/wrong-arms-indexed.sw:18:20 ]
+    │
+ 18 │   | Line length => nosuch
+    │                    ───┬──  
+    │                       ╰──── not in scope
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/wrong-arms-indexed.sw:19:25 ]
+    │
+ 19 │   | Box width height => "box"
+    │                         ──┬──  
+    │                           ╰──── expected `Nat`, but this has type `Text`
+────╯
+[E-NONEXHAUSTIVE] Error: missing case: no arm matches `Box _ _`
+    ╭─[ reject/wrong-arms-indexed.sw:21:47 ]
+    │
+ 21 │ ╭─▶ def missing (n: Nat) (shape: Shape n): Nat := match shape with
+    ┆ ┆   
+ 23 │ ├─▶   | Line length => "line"
+    │ │                               
+    │ ╰─────────────────────────────── an arm is missing here
+    │     
+    │     Note: here `shape` has type `Shape n`, and `Box` can be one
+────╯
+try: add `| Box width height => ?`
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/wrong-arms-indexed.sw:22:12 ]
+    │
+ 22 │   | Dot => "dot"
+    │            ──┬──  
+    │              ╰──── expected `Nat`, but this has type `Text`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/wrong-arms-indexed.sw:23:20 ]
+    │
+ 23 │   | Line length => "line"
+    │                    ───┬──  
+    │                       ╰──── expected `Nat`, but this has type `Text`
+────╯
