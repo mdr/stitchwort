@@ -13,18 +13,11 @@ use std::process::{Command, Output, Stdio};
 use stitchwort_cli::driver::{all_tier, par_map, tier_sample_by};
 
 use crate::library::RunCache;
+use crate::temp_folder::TempFolder;
 
 /// A new, empty directory.
-fn temp_dir(name: &str) -> PathBuf {
-    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!(
-        "stitchwort-cli-check-cache-{name}-{}-{n}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+fn temp_dir(name: &str) -> TempFolder {
+    TempFolder::new(&format!("stitchwort-cli-check-cache-{name}"))
 }
 
 /// Runs the built command with `env` added. The debug switch is the test's
@@ -251,9 +244,7 @@ fn an_import_of_the_namespaces_own_name_is_in_the_index_with_and_without_the_cac
                 first_difference(&fresh, &shown(run))
             );
         }
-        let _ = std::fs::remove_dir_all(&cache);
     }
-    let _ = std::fs::remove_dir_all(&files);
 }
 
 /// `aoc`, as the editor checks it: the whole project on opening, then one
@@ -272,7 +263,6 @@ fn the_index_is_the_same_from_the_cache_for_aoc() {
     // nothing more is written.
     assert_index_unchanged(&aoc, &cache, &["Aoc.Year2025.Day05"]);
     assert_eq!(namespace_entries(&cache), whole);
-    let _ = std::fs::remove_dir_all(&cache);
 }
 
 /// One command writes the cache and another reads it (SW-255): `check`
@@ -355,9 +345,7 @@ fn commands_share_one_cache() {
                 first_difference(&expected, &cached)
             );
         }
-        let _ = std::fs::remove_dir_all(&cache);
     }
-    let _ = std::fs::remove_dir_all(&project);
 }
 
 /// `stitchwort test` from a warm cache loads the namespaces from the check
@@ -404,8 +392,6 @@ fn a_warm_test_run_elaborates_and_runs_nothing() {
     for ns in ["Lib", "App"] {
         assert!(err.contains(&format!("{ns} (cached)")), "{err}");
     }
-    let _ = std::fs::remove_dir_all(&project);
-    let _ = std::fs::remove_dir_all(&cache);
 }
 
 // ---- A plain `check` leaves out what it doesn't need (SW-1193) ------------
@@ -467,8 +453,6 @@ fn cache_debug_reads_its_value() {
     assert!(!off.contains("check cache:"), "{off}");
     let on = run("1");
     assert!(on.contains("check cache:"), "{on}");
-    let _ = std::fs::remove_dir_all(&project);
-    let _ = std::fs::remove_dir_all(&cache);
 }
 
 /// `check --recheck` says what it did: after a cold run, the core (SW-4814)
@@ -521,8 +505,6 @@ fn check_recheck_says_what_it_checked_again() {
         "{err}"
     );
     assert!(skipped(&again).is_empty(), "{err}");
-    let _ = std::fs::remove_dir_all(&project);
-    let _ = std::fs::remove_dir_all(&cache);
 }
 
 /// `check --jobs 4` (docs/proposals/parallel-checking.md §9) prints what
@@ -564,9 +546,6 @@ fn check_jobs_prints_what_one_job_does_and_one_job_for_recheck() {
         err.contains("with 4 jobs") && err.contains("filled"),
         "{err}"
     );
-    for dir in [one, four, cold, timed] {
-        let _ = std::fs::remove_dir_all(dir);
-    }
 }
 
 /// `check --jobs 4` of what the last check read (the project's files, the
@@ -618,8 +597,6 @@ fn check_jobs_starts_no_worker_when_nothing_changed_since_the_last_check() {
     );
     let again = run();
     assert!(again.contains(unchanged), "{again}");
-    let _ = std::fs::remove_dir_all(&project);
-    let _ = std::fs::remove_dir_all(&cache);
 }
 
 /// With no `--jobs` and no `STITCHWORT_JOBS`, `check` runs `auto` workers
@@ -644,7 +621,6 @@ fn check_runs_auto_jobs_by_default_and_one_with_the_variable() {
             command.env("STITCHWORT_JOBS", jobs);
         }
         let output = command.output().expect("run stitchwort");
-        let _ = std::fs::remove_dir_all(cache);
         assert!(output.status.success(), "{}", shown(&output));
         String::from_utf8_lossy(&output.stderr).into_owned()
     };
@@ -695,7 +671,6 @@ fn no_cache_jobs_of_one_namespace_encodes_nothing() {
     assert_eq!(shown(&sequential), shown(&parallel));
     let err = String::from_utf8_lossy(&parallel.stderr).into_owned();
     assert!(!err.contains("check cache:"), "{err}");
-    let _ = std::fs::remove_dir_all(&project);
 }
 
 /// Under `STITCHWORT_CACHE_DEBUG`, a namespace replayed from its entry has
@@ -740,8 +715,6 @@ fn cache_debug_says_which_namespaces_were_replayed_and_which_left_out() {
     }
     let left_out = plain_check(&project, &cache, true, true);
     assert!(!skipped(&left_out).is_empty(), "{:?}", lines(&left_out));
-    let _ = std::fs::remove_dir_all(&project);
-    let _ = std::fs::remove_dir_all(&cache);
 }
 
 /// Under `STITCHWORT_CACHE_DEBUG`, the core says whether its entry was used:
@@ -778,8 +751,6 @@ fn cache_debug_says_when_the_core_came_from_its_entry() {
         "{:?}",
         lines(&warm)
     );
-    let _ = std::fs::remove_dir_all(&project);
-    let _ = std::fs::remove_dir_all(&cache);
 }
 
 /// Under `STITCHWORT_CACHE_DEBUG`, an elaborated namespace's line is
@@ -845,8 +816,6 @@ fn cache_debug_says_what_an_elaborated_namespaces_key_was_built_from() {
         b.contains(&format!("  A: digest {digest}, imported names 1")),
         "B's inputs after editing A: {b:?}"
     );
-    let _ = std::fs::remove_dir_all(&project);
-    let _ = std::fs::remove_dir_all(&cache);
 }
 
 /// The "written" line of a debug run says how much of the entry is proofs
@@ -898,8 +867,6 @@ fn cache_debug_reports_the_proofs_share_of_an_entry() {
     );
     assert!(proofs_proofs * 5 > proofs_entry, "proofs under 20%: {err}");
     assert!(defs_proofs * 5 < defs_entry, "proofs over 20%: {err}");
-    let _ = std::fs::remove_dir_all(&project);
-    let _ = std::fs::remove_dir_all(&cache);
 }
 
 /// The namespaces a debug run of [`plain_check`] says it didn't load.
@@ -961,8 +928,6 @@ fn plain_check_skipping_unneeded_namespaces_is_the_same_for_the_example_projects
         for what in ["cold", "warm"] {
             assert_skipping_unchanged(project, &skipping, &loading, what);
         }
-        let _ = std::fs::remove_dir_all(&skipping);
-        let _ = std::fs::remove_dir_all(&loading);
     });
 }
 
@@ -1051,9 +1016,6 @@ fn plain_check_skipping_unneeded_namespaces_is_the_same_after_edits() {
         check("warm again"),
         names(&["Base", "Leaf", "Mid", "Other"])
     );
-    let _ = std::fs::remove_dir_all(&project);
-    let _ = std::fs::remove_dir_all(&skipping);
-    let _ = std::fs::remove_dir_all(&loading);
 }
 
 /// Doc links are worked out without loading the namespace when each one
@@ -1113,9 +1075,6 @@ fn plain_check_works_out_doc_links_without_loading() {
     // `Far`'s text is back to one the cache still holds (SW-6404).
     assert_eq!(check("a linked name removed"), names(&["Far", "Good"]));
     assert_eq!(check("warm once more"), names(&["Far", "Good"]));
-    let _ = std::fs::remove_dir_all(&project);
-    let _ = std::fs::remove_dir_all(&skipping);
-    let _ = std::fs::remove_dir_all(&loading);
 }
 
 /// What a doc link names, and the name a broken one suggests, don't depend
@@ -1176,9 +1135,6 @@ fn doc_links_dont_depend_on_what_a_check_loads() {
         "{cold}"
     );
     assert_eq!(check("warm"), names(&["Aa", "Alpha", "Ctors", "Zed"]));
-    let _ = std::fs::remove_dir_all(&project);
-    let _ = std::fs::remove_dir_all(&skipping);
-    let _ = std::fs::remove_dir_all(&loading);
 }
 
 /// Links into a namespace that isn't used, to what its declarations make
@@ -1235,9 +1191,6 @@ fn doc_links_reach_what_declarations_make() {
     assert_eq!(check("warm"), names(&["Aa"]));
     let warm = shown(&plain_check(&project, &loading, false, false));
     assert!(!warm.contains("W-DOC-LINK"), "{warm}");
-    let _ = std::fs::remove_dir_all(&project);
-    let _ = std::fs::remove_dir_all(&skipping);
-    let _ = std::fs::remove_dir_all(&loading);
 }
 
 /// A doc link means what the file's imports make it mean, cold or warm,
@@ -1279,9 +1232,6 @@ fn doc_links_through_imports_are_the_same_cold_and_warm() {
     check("warm");
     ambiguous(&skipping, true);
     ambiguous(&loading, false);
-    let _ = std::fs::remove_dir_all(&project);
-    let _ = std::fs::remove_dir_all(&skipping);
-    let _ = std::fs::remove_dir_all(&loading);
 }
 
 /// A namespace entry that can't be read is a miss when the plain `check`
@@ -1309,9 +1259,6 @@ fn plain_check_reports_no_arrow_forall_for_a_header_parameter_from_an_entry() {
             assert_eq!(left_out, ["Lib"], "the warm run reports Lib from its entry");
         }
     }
-    let _ = std::fs::remove_dir_all(&project);
-    let _ = std::fs::remove_dir_all(&skipping);
-    let _ = std::fs::remove_dir_all(&loading);
 }
 
 #[test]
@@ -1366,9 +1313,6 @@ fn plain_check_checks_a_namespace_whose_entry_is_corrupt() {
     std::fs::remove_file(entry("App")).unwrap();
     assert_eq!(check("App's entry gone"), names(&["Solo"]));
     assert_eq!(check("warm again"), names(&["App", "Lib", "Solo"]));
-    let _ = std::fs::remove_dir_all(&project);
-    let _ = std::fs::remove_dir_all(&skipping);
-    let _ = std::fs::remove_dir_all(&loading);
 }
 
 // ---- Edits to the standard library (SW-1330) ----------------------------
@@ -1449,7 +1393,7 @@ fn check_with_std(
 }
 
 /// A project with `files`, a copy of the library to edit, and an empty cache.
-fn std_edit_fixture(name: &str, files: &[(&str, &str)]) -> (PathBuf, PathBuf, PathBuf) {
+fn std_edit_fixture(name: &str, files: &[(&str, &str)]) -> (TempFolder, TempFolder, TempFolder) {
     let project = temp_dir(name);
     std::fs::write(project.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
     std::fs::create_dir_all(project.join("src")).unwrap();
@@ -1532,7 +1476,7 @@ fn an_entry_is_a_miss_when_a_library_file_loaded_beside_it_changed() {
             ),
         ],
     );
-    let dirs = (&*project, &*std_dir, &*cache);
+    let dirs = (project.as_path(), std_dir.as_path(), cache.as_path());
     check_step(dirs, "cold", &[]);
     check_step(dirs, "warm", &[]);
     edit_std(
@@ -1543,9 +1487,6 @@ fn an_entry_is_a_miss_when_a_library_file_loaded_beside_it_changed() {
     );
     let after = check_step(dirs, "a lemma found by lookup changed", &["A", "B"]);
     assert!(after.contains("E-REWRITE-CONG"), "{after}");
-    let _ = std::fs::remove_dir_all(&project);
-    let _ = std::fs::remove_dir_all(&std_dir);
-    let _ = std::fs::remove_dir_all(&cache);
 }
 
 /// A test that may give up is checked through `Std.Fail.testOutcome`, whose
@@ -1598,9 +1539,6 @@ fn a_test_checked_through_test_outcome_is_replayed_until_it_changes() {
         elaborated.iter().any(|ns| ns == "A"),
         "A not checked again after `testOutcome` changed: {elaborated:?}"
     );
-    let _ = std::fs::remove_dir_all(&project);
-    let _ = std::fs::remove_dir_all(&std_dir);
-    let _ = std::fs::remove_dir_all(&cache);
 }
 
 /// An edit to the library's text reaches exactly the namespaces whose
@@ -1637,7 +1575,7 @@ fn a_library_edit_re_checks_what_it_can_change_and_nothing_else() {
         ),
     ];
     let (project, std_dir, cache) = std_edit_fixture("std-edit", files);
-    let dirs = (&*project, &*std_dir, &*cache);
+    let dirs = (project.as_path(), std_dir.as_path(), cache.as_path());
     let check = |what: &str, expect: &[&str]| check_step(dirs, what, expect);
     let append = |file: &str, text: &str| {
         let path = std_dir.join(file);
@@ -1676,10 +1614,6 @@ fn a_library_edit_re_checks_what_it_can_change_and_nothing_else() {
     let after = check("a name added", &["Dep", "Fancy", "Plain", "Sum", "Wild"]);
     assert!(after.contains("E-AMBIGUOUS"), "{after}");
     assert!(after.contains("E-REFL"), "{after}");
-
-    let _ = std::fs::remove_dir_all(&project);
-    let _ = std::fs::remove_dir_all(&std_dir);
-    let _ = std::fs::remove_dir_all(&cache);
 }
 
 /// A namespace's result doesn't depend on which library files the other
@@ -1727,8 +1661,6 @@ fn a_namespace_checks_the_same_whatever_else_the_run_loads() {
                 shown(output)
             );
         }
-        let _ = std::fs::remove_dir_all(&project);
-        let _ = std::fs::remove_dir_all(&cache);
     }
 }
 
@@ -1791,9 +1723,6 @@ fn check_std_checks_the_named_library_file_in_full() {
     let (status, stderr) = check_std("Nope");
     assert_eq!(status, Some(1), "{stderr}");
     assert!(stderr.contains("E-STD-TARGET"), "{stderr}");
-    let _ = std::fs::remove_dir_all(&project);
-    let _ = std::fs::remove_dir_all(&std_dir);
-    let _ = std::fs::remove_dir_all(&cache);
 }
 
 /// A panic while checking a namespace, in a worker or in the check after
@@ -1839,9 +1768,7 @@ fn a_panic_while_checking_is_reported_as_an_internal_error_naming_the_namespace(
             "jobs {jobs}: {}",
             shown(&output)
         );
-        let _ = std::fs::remove_dir_all(&cache);
     }
-    let _ = std::fs::remove_dir_all(&project);
 }
 
 /// A trial of a hint's rewritten form that runs out of steps means no hint,
@@ -1884,7 +1811,6 @@ fn a_hint_trial_that_runs_out_gives_no_hint_and_no_error() {
         "{}",
         shown(&cut)
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Finding out whether code earns a hint has steps of its own: where they run
@@ -1926,7 +1852,6 @@ fn a_hint_that_runs_out_of_its_steps_is_left_out() {
         hints(&[("STITCHWORT_TEST_HINT_STEPS", "1")]),
         [false, false]
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A panic while checking a declaration names it as well as its namespace
@@ -1972,9 +1897,7 @@ fn a_panic_while_checking_a_declaration_names_the_declaration() {
             "jobs {jobs}: {}",
             shown(&output)
         );
-        let _ = std::fs::remove_dir_all(&cache);
     }
-    let _ = std::fs::remove_dir_all(&project);
 }
 
 /// `test`, `run` and `build` check the project too, and a panic in that
@@ -2017,7 +1940,5 @@ fn a_panic_while_testing_running_or_building_is_reported_as_an_internal_error() 
             "{args:?}: {}",
             shown(&output)
         );
-        let _ = std::fs::remove_dir_all(&cache);
     }
-    let _ = std::fs::remove_dir_all(&project);
 }

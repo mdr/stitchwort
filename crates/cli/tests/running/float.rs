@@ -3,15 +3,13 @@
 //! record's constructor and `.bits` printing the same under the Rust runtime
 //! and Node. Requires `node` on the PATH (the Nix dev shell provides it).
 
-use std::path::PathBuf;
 use std::process::Command;
 
 use crate::library::{FRESH, Fresh as _};
+use crate::temp_folder::TempFolder;
 
-fn temp_dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("stitchwort-float-{}-{name}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
-    dir
+fn temp_dir(name: &str) -> TempFolder {
+    TempFolder::new(&format!("stitchwort-float-{name}"))
 }
 
 /// Runs `script` (an ES module) under Node: its standard output.
@@ -23,7 +21,6 @@ fn node(name: &str, script: &str) -> String {
         .current_dir(&dir)
         .output()
         .expect("run `node` (is it on the PATH? `nix develop` provides it)");
-    let _ = std::fs::remove_dir_all(&dir);
     assert!(
         out.status.success(),
         "node failed:\n{}",
@@ -128,7 +125,6 @@ fn floats_print_the_same_both_ways() {
         String::from_utf8_lossy(&out.stdout).into_owned()
     };
     let (rust, js) = (run(false), run(true));
-    let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(rust, js);
     assert_eq!(
         rust.trim(),
@@ -204,7 +200,6 @@ fn operators_sorts_and_printing_agree_both_ways() {
         String::from_utf8_lossy(&out.stdout).into_owned()
     };
     let (rust, js) = (run(false), run(true));
-    let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(rust, js);
     assert_eq!(
         rust.trim(),
@@ -279,7 +274,6 @@ console.log(JSON.stringify(out));
         .current_dir(&dir)
         .output()
         .expect("run node");
-    let _ = std::fs::remove_dir_all(&dir);
     let stdout = String::from_utf8_lossy(&result.stdout);
     assert!(
         result.status.success() && !stdout.contains("false"),
@@ -389,7 +383,6 @@ console.log(JSON.stringify({ checks, differ: differ.slice(0, 20) }));
         .current_dir(&dir)
         .output()
         .expect("run node");
-    let _ = std::fs::remove_dir_all(&dir);
     let stdout = String::from_utf8_lossy(&result.stdout);
     assert!(
         result.status.success(),

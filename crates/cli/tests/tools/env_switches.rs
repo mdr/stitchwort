@@ -6,6 +6,8 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use crate::temp_folder::TempFolder;
+
 const PREFIX: &str = "STITCHWORT_";
 
 fn root() -> PathBuf {
@@ -148,8 +150,7 @@ fn every_switch_of_the_checker_is_classified() {
 /// the same.
 #[test]
 fn a_switch_that_changes_results_has_entries_of_its_own() {
-    let folder = std::env::temp_dir().join(format!("stitchwort-switches-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&folder);
+    let folder = TempFolder::new("stitchwort-switches");
     std::fs::create_dir_all(folder.join("src")).unwrap();
     std::fs::write(folder.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
     std::fs::write(
@@ -211,7 +212,6 @@ fn a_switch_that_changes_results_has_entries_of_its_own() {
     let switch = ("STITCHWORT_READ_WORDS", "1000000000");
     assert_eq!(library_entries("switched", Some(switch)), 0);
     assert!(library_entries("switched", None) > 0);
-    let _ = std::fs::remove_dir_all(&folder);
 }
 
 #[test]

@@ -3,18 +3,16 @@
 //! cache folders compare by unit and key without the build prefix or the
 //! build-specific entries.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Output, Stdio};
 
-struct Scratch(PathBuf);
+use crate::temp_folder::TempFolder;
+
+struct Scratch(TempFolder);
 
 impl Scratch {
     fn new(name: &str) -> Scratch {
-        let dir = std::env::temp_dir().join(format!(
-            "stitchwort-dev-cache-{}-{name}",
-            std::process::id()
-        ));
-        std::fs::remove_dir_all(&dir).ok();
+        let dir = TempFolder::new(&format!("stitchwort-dev-cache-{name}"));
         std::fs::create_dir_all(dir.join("proj/src")).expect("make a project");
         std::fs::write(dir.join("proj/stitchwort.yaml"), "sources: [src]\n").unwrap();
         write(&dir, "A", "def one: Nat := 1\n");
@@ -24,12 +22,6 @@ impl Scratch {
         )
         .unwrap();
         Scratch(dir)
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        std::fs::remove_dir_all(&self.0).ok();
     }
 }
 

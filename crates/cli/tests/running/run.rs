@@ -1039,7 +1039,8 @@ fn list_builders_run_on_two_million_elements() {
 ///
 /// `deep k` is a frame per number, so running it for the `k` given is
 /// `E-RESOURCE`, not a test that hangs; so was `=` on lists this long when
-/// the tails were compared before the heads were looked at.
+/// the tails were compared before the heads were looked at. The last line
+/// compares them in `main` itself, beside what it performs (SW-7625).
 #[test]
 fn the_right_side_of_a_named_condition_is_skipped() {
     let path = source_file(
@@ -1072,6 +1073,7 @@ def main(): {IO} () :=
   let one := n + 1
   IO.print \"${both one 2 3} ${both one 2 4} ${either one 2 3} ${either one 2 4}\"
   IO.print \"${same [1, ..xs] [2, ..xs]} ${same xs (List.replicate (n + 2100000) 7)}\"
+  if h: xs = List.replicate (n + 2100000) 7 then IO.print \"equal\" else IO.print \"not equal\"
 ",
     );
     let mut routes = vec!["--machine"];
@@ -1088,7 +1090,7 @@ def main(): {IO} () :=
         assert!(output.status.success(), "{route}: {}", stderr(&output));
         assert_eq!(
             String::from_utf8(output.stdout).unwrap(),
-            "0 1 1 0\n1 0 1 0\n0 1\n",
+            "0 1 1 0\n1 0 1 0\n0 1\nequal\n",
             "{route}"
         );
     }

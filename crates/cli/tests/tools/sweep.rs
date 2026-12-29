@@ -2,8 +2,10 @@
 //! moved before the colon, written only where the trial check keeps every
 //! statement.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Output, Stdio};
+
+use crate::temp_folder::TempFolder;
 
 use serde_json::Value;
 use stitchwort_cli::driver::Session;
@@ -27,11 +29,8 @@ fn json(output: &Output) -> Value {
     })
 }
 
-fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("stitchwort-sweep-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+fn scratch(name: &str) -> TempFolder {
+    TempFolder::new(&format!("stitchwort-sweep-{name}"))
 }
 
 fn names(file: &Value, key: &str) -> Vec<String> {
@@ -113,7 +112,6 @@ fn sweep_theorem_binders_writes_only_what_keeps_its_statement() {
     assert_eq!(output.status.code(), Some(0));
     let text = std::fs::read_to_string(dir.join("src/laws.sw")).unwrap();
     assert!(text.starts_with(AFTER), "{text}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// The premises `h1` and `h2` move into the header, where they rule out the
@@ -169,7 +167,6 @@ theorem leAntisym: ∀ (a b: Nat) => a ≤ b → b ≤ a → a = b
         .unwrap_or_else(|e| panic!("{e:#?}\n{text}"));
     let codes: Vec<&str> = session.warnings.iter().map(|w| w.code).collect();
     assert!(!codes.contains(&"W-UNREACHABLE"), "{codes:?}\n{text}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// The unreachable arm's body is on the lines after its `|`, so dropping
@@ -221,7 +218,6 @@ theorem leAntisym: ∀ (a b: Nat) => a ≤ b → b ≤ a → a = b
         .unwrap_or_else(|e| panic!("{e:#?}\n{text}"));
     let codes: Vec<&str> = session.warnings.iter().map(|w| w.code).collect();
     assert!(!codes.contains(&"W-UNREACHABLE"), "{codes:?}\n{text}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// `--files`: a single file outside any project is checked on its own.
@@ -286,5 +282,4 @@ theorem memOf: ∀ (n: Nat) => 0 < n → ∀ (k: Nat) => k ≤ k + n := n h k =>
     let text = std::fs::read_to_string(dir.join("laws.sw")).unwrap();
     assert!(text.contains(SINGLE_AFTER), "{text}");
     assert!(text.contains(BOTH_AFTER), "{text}");
-    let _ = std::fs::remove_dir_all(&dir);
 }

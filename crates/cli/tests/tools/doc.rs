@@ -14,6 +14,8 @@ use std::process::{Command, Stdio};
 
 use serde_json::Value;
 
+use crate::temp_folder::TempFolder;
+
 /// Runs `stitchwort doc ARGS` in `cwd`: (exit code, stdout, stderr).
 fn doc_in(cwd: &Path, cache: &Path, args: &[&str]) -> (i32, String, String) {
     let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
@@ -38,10 +40,7 @@ fn shared_cache() -> PathBuf {
 
 /// [`doc_in`] from a folder with no project, with the shared cache.
 fn doc(args: &[&str]) -> (i32, String, String) {
-    let cwd = folder("neutral");
-    let out = doc_in(&cwd, &shared_cache(), args);
-    let _ = std::fs::remove_dir_all(&cwd);
-    out
+    doc_in(&folder("neutral"), &shared_cache(), args)
 }
 
 /// [`doc`] with `--json`: (exit code, the report).
@@ -54,11 +53,8 @@ fn json(args: &[&str]) -> (i32, Value) {
 }
 
 /// A fresh folder for one test.
-fn folder(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("stitchwort-doc-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+fn folder(name: &str) -> TempFolder {
+    TempFolder::new(&format!("stitchwort-doc-{name}"))
 }
 
 /// How many cached results there are under `dir`, which may not exist (its
@@ -131,7 +127,6 @@ theorem fibOne: fib 1 = 1 := byComputing
     let (code, out, err) = doc_in(&dir, &shared_cache(), &["slow"]);
     assert_eq!(code, 0, "{out}\n{err}");
     assert!(out.contains("fib 60 = 0"), "{out}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -262,7 +257,6 @@ fn a_built_in_name_is_documented_by_builtins_sw() {
             "a built-in needs no import: {out}"
         );
     }
-    let _ = std::fs::remove_dir_all(&cwd);
 }
 
 /// D2152: with `--theorems 0` nothing is checked, so there is no type, and no
@@ -291,7 +285,6 @@ fn without_theorems_nothing_is_checked() {
         out.contains("Examples:\n  theorem Text.padLeftExample: "),
         "{out}"
     );
-    let _ = std::fs::remove_dir_all(&cwd);
 }
 
 /// §5.5, SW-8276: those named after it come first, and of those the ones that
@@ -368,7 +361,6 @@ fn a_new_theorem_does_not_push_down_the_common_ones() {
     assert_eq!(shown(&before), shown(&after));
     let total = |report: &Value| report["theorems"]["total"].as_u64().unwrap();
     assert_eq!(total(&before) + 10, total(&after));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// §5.5: the groups. `rewrite` is named after it, an equation headed by it;
@@ -387,7 +379,7 @@ fn theorems_are_grouped_by_what_they_say() {
 
 /// A project of three namespaces: `Shapes`, `Shapes.Tests` (which uses it)
 /// and `Elsewhere` (which doesn't, and doesn't even check).
-fn shop(name: &str) -> PathBuf {
+fn shop(name: &str) -> TempFolder {
     let dir = folder(name);
     std::fs::write(dir.join("stitchwort.yaml"), "# for the doc tests\n").unwrap();
     std::fs::create_dir_all(dir.join("src")).unwrap();
@@ -537,7 +529,6 @@ fn a_project_name_looks_in_its_namespace_and_those_that_use_it() {
     );
     assert_eq!(code, 0, "{out}");
     assert!(out.starts_with("Shapes.Shape.scale  definition\n"), "{out}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// In a namespace with an error, `doc` says whether the declaration asked
@@ -584,7 +575,6 @@ def rated (pence: Nat): Nat := pence * rate
         "{out}"
     );
     assert!(out.contains("prices.sw:7)"), "{out}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -634,7 +624,6 @@ fn a_project_namespace_and_its_members() {
         ),
         "{out}"
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -672,7 +661,6 @@ fn several_names_and_none() {
     assert_eq!(code, 1);
     assert_eq!(report["matches"].as_array().unwrap().len(), 0);
     assert_eq!(report["closest"][0]["name"], "Std.List.filterMap");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -849,7 +837,6 @@ fn a_records_generated_ext_is_listed_with_its_members_and_found() {
     );
     assert_eq!(code, 0, "{out}");
     assert!(out.contains("Point.ext  theorem  (generated)"), "{out}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -875,7 +862,6 @@ test \"doubleIt\" := doubleIt 2 == 4
     assert_eq!(report["summary"], "Twice `n`.");
     assert_eq!(report["examples"][0]["name"], "doubleIt");
     assert_eq!(shown(&report), [("Main.doubleItZero", "rewrite")]);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Definitions that call each other have no `induct`, and the list of what
@@ -911,13 +897,12 @@ def half: Nat → Nat
     let (code, out, err) = doc_in(&dir, &shared_cache(), &["half", "a.sw"]);
     assert_eq!(code, 0, "{out}\n{err}");
     assert!(!out.contains("call each other"), "{out}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 // ---- `doc --coverage` (SW-1025, §6.2, D2138, D2148) -------------------------
 
 /// A project of two namespaces with every case the report tells apart.
-fn coverage_project(name: &str) -> PathBuf {
+fn coverage_project(name: &str) -> TempFolder {
     let dir = folder(name);
     std::fs::write(dir.join("stitchwort.yaml"), "# for the coverage tests\n").unwrap();
     std::fs::create_dir_all(dir.join("src")).unwrap();
@@ -1005,7 +990,6 @@ fn coverage_counts_a_project_namespace() {
     assert!(out.contains("(repeats the name)"), "{out}");
     assert!(!out.contains("Lib.good  "), "{out}");
     assert!(!out.contains('%'), "{out}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -1050,7 +1034,6 @@ fn coverage_json_and_the_default_scope() {
     // The total counts each declaration once.
     assert_eq!(report["total"]["declarations"]["total"], 7);
     assert_eq!(report["total"]["declarations"]["documented"], 3);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -1068,7 +1051,6 @@ fn coverage_reports_and_never_fails_but_a_bad_name_is_an_error() {
     // Without `--coverage` a name is still required.
     let (code, ..) = doc_in(&dir, &shared_cache(), &[]);
     assert_eq!(code, 2);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// The library, by shape: std will change, so no figure is pinned.
@@ -1117,7 +1099,7 @@ fn coverage_of_a_library_namespace_has_the_shape() {
 // ---- Checked links (SW-1042, §7, D2149, D2153) ------------------------------
 
 /// A project of two namespaces whose docs link: some well, some not.
-fn links_project(name: &str) -> PathBuf {
+fn links_project(name: &str) -> TempFolder {
     let dir = folder(name);
     std::fs::write(dir.join("stitchwort.yaml"), "# for the link tests\n").unwrap();
     std::fs::create_dir_all(dir.join("src")).unwrap();
@@ -1190,7 +1172,6 @@ fn check_warns_of_a_link_that_names_nothing_and_suggests_the_nearest() {
         // The plain note, the bare `[x]` and the prose are not links.
         assert!(!text.contains("`x`"), "{text}");
     }
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -1235,7 +1216,6 @@ fn doc_json_has_links_and_the_text_marks_the_unresolved() {
     assert!(text.contains("`Lib.lateer` (unresolved link)"), "{text}");
     assert!(text.contains("`nothere` (unresolved link)"), "{text}");
     assert!(!text.contains("`Lib.later` (unresolved"), "{text}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -1266,7 +1246,6 @@ fn the_index_has_links_per_doc() {
         later.get("doc").is_none() && later.get("links").is_none(),
         "{later}"
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 // ---- Links through the file's imports (SW-1045) -----------------------------
@@ -1325,7 +1304,6 @@ def use (n: Nat): Nat := double (better n)
         .map(|l| (l["text"].as_str().unwrap(), l["target"].as_str()))
         .collect();
     assert_eq!(links, want);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -1348,7 +1326,6 @@ fn a_cached_link_warning_follows_the_namespace_it_points_into() {
     // And back: the warning comes back.
     std::fs::write(dir.join("src/third.sw"), third("other")).unwrap();
     assert!(warned("after Third lost helper"), "a missing warning");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A time bound whose proof uses a theorem left as `?` doesn't read as
@@ -1369,5 +1346,4 @@ fn a_time_bound_relying_on_a_hole_is_not_shown_as_proved() {
     let (code, out, err) = doc_in(&dir, &shared_cache(), &["Prog.slow", "a.sw"]);
     assert_eq!(code, 0, "{err}");
     assert!(out.contains("time O(1), not yet proved (a `?`)"), "{out}");
-    let _ = std::fs::remove_dir_all(&dir);
 }

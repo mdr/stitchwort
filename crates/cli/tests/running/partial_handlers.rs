@@ -12,6 +12,8 @@ use std::path::Path;
 use std::process::Command;
 use std::time::Instant;
 
+use crate::temp_folder::TempFolder;
+
 use stitchwort_cli::driver::Session;
 use stitchwort_cli::render::render;
 use stitchwort_js::Options;
@@ -73,11 +75,7 @@ fn run_js(name: &str, text: &str) -> Run {
         options,
     )
     .expect("generation succeeds");
-    let dir = std::env::temp_dir().join(format!(
-        "stitchwort-partial-handlers-{}-{name}",
-        std::process::id()
-    ));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let dir = TempFolder::new(&format!("stitchwort-partial-handlers-{name}"));
     std::fs::write(dir.join("program.mjs"), &program.module).expect("write program");
     std::fs::write(dir.join("run.mjs"), &program.launcher).expect("write launcher");
     let start = Instant::now();
@@ -90,7 +88,6 @@ fn run_js(name: &str, text: &str) -> Run {
     let stdout = String::from_utf8_lossy(&result.stdout).into_owned();
     let stderr = String::from_utf8_lossy(&result.stderr).into_owned();
     assert!(result.status.success(), "node failed:\n{stderr}");
-    let _ = std::fs::remove_dir_all(&dir);
     let counts = stderr
         .lines()
         .find_map(|l| l.strip_prefix("stitchwort-route-counts "))
@@ -113,11 +110,7 @@ fn run_js(name: &str, text: &str) -> Run {
 /// `handled_traces_agree_with_the_model` (`crates/driver/tests/proofs/partial.rs`)
 /// checks that the reference runner's traces are the model's.
 fn run_reference(name: &str, text: &str) -> String {
-    let dir = std::env::temp_dir().join(format!(
-        "stitchwort-partial-handlers-ref-{}-{name}",
-        std::process::id()
-    ));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let dir = TempFolder::new(&format!("stitchwort-partial-handlers-ref-{name}"));
     let path = dir.join("handlers.sw");
     std::fs::write(&path, text).expect("write source");
     let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
@@ -125,7 +118,6 @@ fn run_reference(name: &str, text: &str) -> String {
         .arg(&path)
         .output()
         .expect("run stitchwort");
-    let _ = std::fs::remove_dir_all(&dir);
     assert!(
         output.status.success(),
         "{}",

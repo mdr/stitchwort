@@ -11,6 +11,8 @@
 use std::path::Path;
 use std::process::Command;
 
+use crate::temp_folder::TempFolder;
+
 use stitchwort_cli::driver::Session;
 use stitchwort_cli::render::render;
 use stitchwort_core::Limits;
@@ -42,11 +44,7 @@ fn module() -> String {
 /// Runs `script` with the module beside it as `module.mjs`, on Node's
 /// default stack, and returns what it printed.
 fn run_script(name: &str, script: &str) -> String {
-    let dir = std::env::temp_dir().join(format!(
-        "stitchwort-effect-runtime-{}-{name}",
-        std::process::id()
-    ));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let dir = TempFolder::new(&format!("stitchwort-effect-runtime-{name}"));
     std::fs::write(dir.join("module.mjs"), module()).expect("write module");
     std::fs::write(dir.join("test.mjs"), format!("{PRELUDE}{script}")).expect("write script");
     let result = Command::new("node")
@@ -60,7 +58,6 @@ fn run_script(name: &str, script: &str) -> String {
         "node failed:\n{}\n{stdout}",
         String::from_utf8_lossy(&result.stderr),
     );
-    let _ = std::fs::remove_dir_all(&dir);
     stdout
 }
 
@@ -343,11 +340,7 @@ struct RouteCounts {
 /// Runs `program` at `depth` under Node, as `run --js` does (in a worker
 /// with a large stack), checks what it printed, and returns its counts.
 fn run_partial_forwarding(program: &stitchwort_js::run::Program, depth: u64) -> RouteCounts {
-    let dir = std::env::temp_dir().join(format!(
-        "stitchwort-partial-forwarding-{}-{depth}",
-        std::process::id()
-    ));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let dir = TempFolder::new(&format!("stitchwort-partial-forwarding-{depth}"));
     std::fs::write(dir.join("program.mjs"), &program.module).expect("write program");
     std::fs::write(dir.join("run.mjs"), &program.launcher).expect("write launcher");
     std::fs::write(dir.join("input.txt"), format!("{depth}\n")).expect("write input");
@@ -360,7 +353,6 @@ fn run_partial_forwarding(program: &stitchwort_js::run::Program, depth: u64) -> 
     let stdout = String::from_utf8_lossy(&result.stdout).into_owned();
     let stderr = String::from_utf8_lossy(&result.stderr).into_owned();
     assert!(result.status.success(), "node failed at {depth}:\n{stderr}");
-    let _ = std::fs::remove_dir_all(&dir);
     let mut lines = stdout.lines();
     for n in (1..=depth).rev() {
         assert_eq!(lines.next(), Some(n.to_string().as_str()), "at {depth}");

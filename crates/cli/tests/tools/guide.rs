@@ -45,6 +45,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use stitchwort_cli::doc_examples;
 
 use crate::library::{FRESH, Fresh as _, RunCache};
+use crate::temp_folder::TempFolder;
+use crate::temp_path::TempPath;
 
 fn guide() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/guide")
@@ -244,15 +246,10 @@ fn snippet(target: &str) -> String {
 
 /// The path of a folder for one build's output, not there yet: chapters run
 /// beside each other.
-fn new_folder(kind: &str) -> PathBuf {
-    static NEXT: AtomicUsize = AtomicUsize::new(0);
-    let out = std::env::temp_dir().join(format!(
-        "stitchwort-guide-{kind}-{}-{}",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    ));
-    let _ = std::fs::remove_dir_all(&out);
-    out
+fn new_folder(kind: &str) -> TempPath {
+    let folder = TempFolder::new(&format!("stitchwort-guide-{kind}"));
+    let out = folder.join("out");
+    TempPath::new(folder, out)
 }
 
 /// Whether `line` is `audit`'s note of what it took from the check cache.
@@ -308,10 +305,8 @@ fn output(kind: &str, spec: &str) -> String {
             args.extend(["-o", &out_text]);
             let (ok, printed) = stitchwort(&args, None);
             assert!(ok, "generated: {spec}:\n{printed}");
-            let text = std::fs::read_to_string(out.join(file.trim()))
-                .unwrap_or_else(|e| panic!("generated: {spec}: {e}"));
-            let _ = std::fs::remove_dir_all(&out);
-            text
+            std::fs::read_to_string(out.join(file.trim()))
+                .unwrap_or_else(|e| panic!("generated: {spec}: {e}"))
         }
         _ => unreachable!(),
     }
@@ -332,7 +327,6 @@ fn node_output(spec: &str) -> Option<String> {
         .current_dir(&out)
         .stdin(Stdio::null())
         .output();
-    let _ = std::fs::remove_dir_all(&out).ok();
     let Ok(ran) = ran else {
         eprintln!("node isn't available: `node: {spec}` not checked");
         return None;

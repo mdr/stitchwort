@@ -33,5 +33,7 @@ mod small_numbers;
 mod specialised;
 mod spike;
 mod tail_shapes;
+#[path = "../../../driver/tests/support/temp_folder.rs"]
+mod temp_folder;
 
 use stitchwort_test_alloc as _;

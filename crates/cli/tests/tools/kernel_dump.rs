@@ -6,11 +6,11 @@ use std::path::Path;
 use std::process::Command;
 
 use crate::library::{FRESH, Fresh as _};
+use crate::temp_folder::TempFolder;
 
 #[test]
 fn dumps_the_named_declarations_type_and_value_once() {
-    let dir = std::env::temp_dir().join(format!("stitchwort-kernel-dump-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let dir = TempFolder::new("stitchwort-kernel-dump");
     let path = dir.join("dump.sw");
     std::fs::write(&path, "def double (n: Nat): Nat := n\n").expect("write source");
 
@@ -39,8 +39,7 @@ fn dumps_the_named_declarations_type_and_value_once() {
 
 #[test]
 fn dumps_case_tree_arms_only_in_full_mode() {
-    let dir = std::env::temp_dir().join(format!("stitchwort-kernel-full-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let dir = TempFolder::new("stitchwort-kernel-full");
     let path = dir.join("full.sw");
     std::fs::write(
         &path,
@@ -80,8 +79,7 @@ fn dumps_case_tree_arms_only_in_full_mode() {
 
 #[test]
 fn reports_readbacks_over_the_given_node_count() {
-    let dir = std::env::temp_dir().join(format!("stitchwort-big-readback-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let dir = TempFolder::new("stitchwort-big-readback");
     let path = dir.join("readback.sw");
     // Unfolding `big` reads its body back: four nodes a `replicate`, plus
     // the argument.
@@ -160,8 +158,7 @@ fn phase_rows(stderr: &str) -> Vec<(String, Vec<u64>)> {
 
 #[test]
 fn step_phases_add_up_to_each_declarations_steps() {
-    let dir = std::env::temp_dir().join(format!("stitchwort-step-phases-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let dir = TempFolder::new("stitchwort-step-phases");
     let path = dir.join("phases.sw");
     std::fs::write(
         &path,
@@ -206,9 +203,7 @@ fn step_phases_add_up_to_each_declarations_steps() {
 
 #[test]
 fn no_project_cache_checks_the_project_afresh_without_touching_its_entry() {
-    let base =
-        std::env::temp_dir().join(format!("stitchwort-project-cache-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&base);
+    let base = TempFolder::new("stitchwort-project-cache");
     let src = base.join("src");
     std::fs::create_dir_all(&src).expect("create project");
     std::fs::write(base.join("stitchwort.yaml"), "").expect("write config");
@@ -244,8 +239,7 @@ fn no_project_cache_checks_the_project_afresh_without_touching_its_entry() {
 /// kernel's own.
 #[test]
 fn prints_each_kernel_refusal_under_kernel_debug() {
-    let dir = std::env::temp_dir().join(format!("stitchwort-kernel-debug-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let dir = TempFolder::new("stitchwort-kernel-debug");
     let bad = dir.join("bad.sw");
     std::fs::write(&bad, "def forever: Nat := forever\n").expect("write source");
     let good = dir.join("good.sw");
@@ -280,8 +274,7 @@ fn prints_each_kernel_refusal_under_kernel_debug() {
 /// prints the effect-row decisions the same way.
 #[test]
 fn traces_unification_and_rows_only_when_asked() {
-    let dir = std::env::temp_dir().join(format!("stitchwort-trace-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let dir = TempFolder::new("stitchwort-trace");
     let path = dir.join("trace.sw");
     std::fs::write(
         &path,
@@ -326,8 +319,7 @@ fn traces_unification_and_rows_only_when_asked() {
 /// (SW-7019).
 #[test]
 fn traces_a_proof_match_only_when_asked() {
-    let dir = std::env::temp_dir().join(format!("stitchwort-trace-match-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let dir = TempFolder::new("stitchwort-trace-match");
     let path = dir.join("trace.sw");
     std::fs::write(
         &path,
@@ -583,7 +575,7 @@ fn the_steps_of_the_late_search_are_printed() {
 /// mentions the call, so the goal can't be rewritten without it.
 #[test]
 fn traces_why_a_rewrite_past_a_sealed_call_failed() {
-    let dir = std::env::temp_dir().join(format!("stitchwort-past-seal-{}", std::process::id()));
+    let dir = TempFolder::new("stitchwort-past-seal");
     std::fs::create_dir_all(dir.join("src")).expect("create temp dir");
     let write = |name: &str, text: &str| std::fs::write(dir.join(name), text).expect("write");
     write("stitchwort.yaml", "sources: [src]\n");
@@ -627,8 +619,7 @@ fn traces_why_a_rewrite_past_a_sealed_call_failed() {
 /// decide which tries come after and which error is told (SW-8957).
 #[test]
 fn a_cases_past_its_limit_looks_at_no_further_case() {
-    let dir = std::env::temp_dir().join(format!("stitchwort-dear-case-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("a folder");
+    let dir = TempFolder::new("stitchwort-dear-case");
     let file = dir.join("dear.sw");
     let program = "import Std (List, Nat)\n\n\
         def slow (n: Nat): Nat := match n with\n  | 0 => 0\n  | Succ k => slow k\n\n\
@@ -641,7 +632,6 @@ fn a_cases_past_its_limit_looks_at_no_further_case() {
         .env("STITCHWORT_TRACE_CASES", "dear")
         .env("STITCHWORT_CASES_STEPS", "1")
         .fresh_output();
-    let _ = std::fs::remove_dir_all(&dir);
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(stderr.contains("[E-CASES-BUDGET]"), "{stderr}");
     assert!(stderr.contains("[cases] case 2 (xs = []): "), "{stderr}");
@@ -655,8 +645,7 @@ fn a_cases_past_its_limit_looks_at_no_further_case() {
 /// searches of three). Counted in searches, not seconds.
 #[test]
 fn a_failing_chain_of_rewrites_over_nested_ifs_searches_once_a_level() {
-    let dir = std::env::temp_dir().join(format!("stitchwort-if-chain-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let dir = TempFolder::new("stitchwort-if-chain");
     let searches = |levels: usize, last: &str| {
         let each = |f: &dyn Fn(usize) -> String, between: &str| {
             (0..levels).map(f).collect::<Vec<_>>().join(between)
@@ -707,7 +696,6 @@ fn a_failing_chain_of_rewrites_over_nested_ifs_searches_once_a_level() {
             "{nine} searches for nine levels against {three} for three (last rule `{last}…`)"
         );
     }
-    std::fs::remove_dir_all(&dir).ok();
 }
 
 /// A failing chain `rewrite … then rewrite … then …` whose every level took
@@ -717,8 +705,7 @@ fn a_failing_chain_of_rewrites_over_nested_ifs_searches_once_a_level() {
 /// chain shares a fixed number of them. Counted in searches, not seconds.
 #[test]
 fn a_failing_chain_of_rewrites_with_other_places_searches_once_a_level() {
-    let dir = std::env::temp_dir().join(format!("stitchwort-place-chain-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let dir = TempFolder::new("stitchwort-place-chain");
     let searches = |levels: usize| {
         let chain = "rewrite List.sumCons then ".repeat(levels - 1);
         let source = format!(
@@ -749,7 +736,6 @@ fn a_failing_chain_of_rewrites_with_other_places_searches_once_a_level() {
         nine <= 4 * three,
         "{nine} searches for nine levels against {three} for three"
     );
-    std::fs::remove_dir_all(&dir).ok();
 }
 
 /// `STITCHWORT_DUMP_KERNEL_RAW=1` prints the dumped terms without sugar: a
@@ -757,8 +743,7 @@ fn a_failing_chain_of_rewrites_with_other_places_searches_once_a_level() {
 /// (SW-7023).
 #[test]
 fn dumps_a_decided_if_as_its_helper_call_in_raw_mode() {
-    let dir = std::env::temp_dir().join(format!("stitchwort-kernel-raw-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let dir = TempFolder::new("stitchwort-kernel-raw");
     let path = dir.join("raw.sw");
     std::fs::write(&path, "def pick (n: Nat): Nat := if n != 1 then 2 else 3\n")
         .expect("write source");
@@ -796,8 +781,7 @@ fn dumps_a_decided_if_as_its_helper_call_in_raw_mode() {
 /// an effect row (SW-5814).
 #[test]
 fn trace_unification_does_not_panic_out_of_context() {
-    let dir = std::env::temp_dir().join(format!("stitchwort-trace-deep-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let dir = TempFolder::new("stitchwort-trace-deep");
     let path = dir.join("deep.sw");
     std::fs::write(
         &path,
@@ -946,8 +930,7 @@ fn traces_which_failure_a_cases_gives() {
 /// notation, and the error that it came to (SW-8764).
 #[test]
 fn traces_the_second_try_of_a_method_call() {
-    let dir = std::env::temp_dir().join(format!("stitchwort-dot-retry-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let dir = TempFolder::new("stitchwort-dot-retry");
     let file = dir.join("dot.sw");
     let program = "import Std (List, Nat)\n\ndef bad (xs: List Nat): List Nat := xs.append 3\n";
     std::fs::write(&file, program).expect("the program written");
@@ -956,7 +939,6 @@ fn traces_the_second_try_of_a_method_call() {
         .arg(&file)
         .env("STITCHWORT_RETRY_METRICS", "trace")
         .fresh_output();
-    let _ = std::fs::remove_dir_all(&dir);
     let stderr = String::from_utf8_lossy(&out.stderr);
     for line in [
         "retry dot_notation: fired at ",

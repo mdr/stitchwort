@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use crate::library::{FRESH, Fresh as _};
+use crate::temp_folder::TempFolder;
+use crate::temp_path::TempPath;
 
 const SHOP: &str = "\
 namespace Shop
@@ -127,10 +129,8 @@ const LIBRARY: [(&str, &str); 3] = [
     ),
 ];
 
-fn project(test: &str) -> PathBuf {
-    let base =
-        std::env::temp_dir().join(format!("stitchwort-rename-{}-{test}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&base);
+fn project(test: &str) -> TempPath {
+    let base = TempFolder::new(&format!("stitchwort-rename-{test}"));
     let dir = base.join("proj");
     std::fs::create_dir_all(dir.join("src")).unwrap();
     std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
@@ -170,7 +170,7 @@ fn project(test: &str) -> PathBuf {
     if test.starts_with("extra") {
         std::fs::write(dir.join("src/extra.sw"), EXTRA).unwrap();
     }
-    dir
+    TempPath::new(base, dir)
 }
 
 fn rename(dir: &Path, args: &[&str]) -> Output {
@@ -595,11 +595,7 @@ fn files_of(dir: &Path) -> std::collections::BTreeMap<PathBuf, String> {
 fn an_example_project_renamed_and_back_is_unchanged() {
     let example = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../examples/projects/accept/instance-owners");
-    let base = std::env::temp_dir().join(format!(
-        "stitchwort-rename-{}-round-trip",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&base);
+    let base = TempFolder::new("stitchwort-rename-round-trip");
     let dir = base.join("proj");
     copy_dir(&example, &dir);
     let before = files_of(&dir);

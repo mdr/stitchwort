@@ -1,5 +1,7 @@
 //! Content hashes and the test cache (DESIGN.md §11).
 
+use crate::temp_folder::TempFolder;
+
 use stitchwort_cli::driver::{Cache, Outcome, Session, TestResult};
 use stitchwort_core::hash::{ContentHash, data_hash, def_hash};
 use stitchwort_core::{DataId, DefId};
@@ -117,7 +119,7 @@ fn outcomes(results: &[TestResult]) -> Vec<(&str, Outcome, bool)> {
 
 #[test]
 fn test_results_are_reused_until_a_dependency_changes() {
-    let dir = std::env::temp_dir().join(format!("stitchwort-cache-test-{}", std::process::id()));
+    let dir = TempFolder::new("stitchwort-cache-test");
     let cache = Cache::at(&dir);
     let program = |double: &str, triple_name: &str| {
         format!(
@@ -165,7 +167,6 @@ fn test_results_are_reused_until_a_dependency_changes() {
 
     let uncached = load(&program("2 * n", "thrice")).run_tests(&Cache::disabled());
     assert!(uncached.iter().all(|r| !r.cached));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A result is only reused by the same build of the compiler, evaluating the
@@ -175,7 +176,7 @@ fn test_results_are_reused_until_a_dependency_changes() {
 #[test]
 fn test_results_are_only_reused_by_the_same_build_and_modes() {
     use stitchwort_cli::driver::{EVAL_FINGERPRINT, modes};
-    let dir = std::env::temp_dir().join(format!("stitchwort-modes-test-{}", std::process::id()));
+    let dir = TempFolder::new("stitchwort-modes-test");
     let cache = Cache::at(&dir);
     let program = "import Std (Nat, Text)\ntest \"big\" := Nat.leq 1000 (1000 * 1000)\ntest \"text\" := Text.length \"abc\" == 3\n";
     let run = |natives: bool, compact: bool| {
@@ -215,7 +216,6 @@ fn test_results_are_only_reused_by_the_same_build_and_modes() {
     let (cached, name) = run(true, false);
     assert_eq!(cached, [false, false]);
     assert!(name.contains("-n1c0-"), "{name}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Eviction (docs/proposals/check-cache.md §6, D283): writing a result
@@ -223,8 +223,7 @@ fn test_results_are_only_reused_by_the_same_build_and_modes() {
 /// deletes other builds' results more than a day old.
 #[test]
 fn old_test_results_are_deleted() {
-    let dir = std::env::temp_dir().join(format!("stitchwort-evict-test-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = TempFolder::new("stitchwort-evict-test");
     let program = |n: u32| {
         format!("import Std (Nat)\ntest \"t\" := Nat.leq {n} 6\ntest \"u\" := Nat.leq 1 2\n")
     };
@@ -268,7 +267,6 @@ fn old_test_results_are_deleted() {
     assert!(!old.exists(), "another build's old result is deleted");
     assert!(recent.exists(), "another build's recent result is kept");
     assert_eq!(files().len(), 3);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]

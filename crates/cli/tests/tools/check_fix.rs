@@ -2,12 +2,13 @@
 //! errors and checks again, never a `Check` one, and `--dry-run` writes
 //! nothing.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Output};
 
 use serde_json::Value;
 
 use crate::library::{FRESH, Fresh as _};
+use crate::temp_folder::TempFolder;
 
 fn stitchwort(dir: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_stitchwort"))
@@ -18,12 +19,8 @@ fn stitchwort(dir: &Path, args: &[&str]) -> Output {
         .fresh_output()
 }
 
-fn project(name: &str, source: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "stitchwort-check-fix-test-{}-{name}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&dir);
+fn project(name: &str, source: &str) -> TempFolder {
+    let dir = TempFolder::new(&format!("stitchwort-check-fix-test-{name}"));
     std::fs::create_dir_all(dir.join("src")).unwrap();
     std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
     std::fs::write(dir.join("src/a.sw"), source).unwrap();
@@ -223,7 +220,7 @@ type Op = | Add | Mul | Sub
 
 /// A project where `P.Spec` adds `Grid.probe` and `Grid.other` to `P`'s
 /// `Grid`, and `Q` (whose source is `q`) calls `probe` on one.
-fn extension_project(name: &str, q: &str) -> PathBuf {
+fn extension_project(name: &str, q: &str) -> TempFolder {
     let dir = project(name, "namespace P\n\ntype Grid = { width: Nat }\n");
     std::fs::write(
         dir.join("src/spec.sw"),

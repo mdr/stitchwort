@@ -6,20 +6,20 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
+use crate::temp_folder::TempFolder;
+
 /// A program that uses six of the library's files.
 const SORTED: &str =
     "def sorted: List Nat := [3, 1, 2].sort\n\ntest \"sorted\" := sorted = [1, 2, 3]\n";
 
 /// A new folder, removed when dropped, with a shared cache of its own in it.
-struct Scratch(PathBuf);
+struct Scratch(TempFolder);
 
 impl Scratch {
     fn new(name: &str) -> Scratch {
-        let name = format!("stitchwort-shared-library-{name}-{}", std::process::id());
-        let folder = std::env::temp_dir().join(name);
-        let _ = std::fs::remove_dir_all(&folder);
-        std::fs::create_dir_all(&folder).unwrap();
-        Scratch(folder)
+        Scratch(TempFolder::new(&format!(
+            "stitchwort-shared-library-{name}"
+        )))
     }
 
     fn library(&self) -> PathBuf {
@@ -56,12 +56,6 @@ impl Scratch {
             .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
             .filter(|name| name.starts_with("std."))
             .collect()
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
     }
 }
 
