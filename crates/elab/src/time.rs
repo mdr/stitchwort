@@ -3367,6 +3367,7 @@ impl Walk<'_> {
                         path: path.clone(),
                         reason: crate::consume::Reason::NotOwned,
                         at: None,
+                        quiet: false,
                     });
                 }
             }

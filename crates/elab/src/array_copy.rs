@@ -2,8 +2,12 @@
 //! docs/proposals/consume-once.md §4 B, D3950).
 //!
 //! The verdicts are the last-use analysis's (`consume.rs`), the same ones
-//! `f.time` charges by, so a warning appears exactly where a time function
-//! gains a copy, `size + 1`. Nothing is refused: a copy never changes what
+//! `f.time` charges by, so a warning appears where a time function gains a
+//! copy, `size + 1`, with two exceptions: a change nobody can judge from here
+//! (a record's function, one given to an operation) is charged and not warned
+//! of, and a change of an array inside a list is charged where it is made and
+//! warned of at the call that shares the list
+//! ([`Elaborator::copies_told`]). Nothing is refused: a copy never changes what
 //! a program means, only what it costs.
 
 use stitchwort_core::collections::HashSet;
@@ -52,10 +56,16 @@ impl Elaborator {
                 // A record's function field: unknowable here, and a warning at it
                 // would be the same whether its callers share or not.
                 let unknowable = v.reason == Reason::FieldFunction;
-                if v.reason.in_place() || unknowable || !seen.insert((v.site, v.callee)) {
+                if v.reason.in_place() || unknowable || v.quiet || !seen.insert((v.site, v.callee))
+                {
                     continue;
                 }
-                out.push(self.array_copy_warning(&v));
+                out.push(self.array_copy_warning(&v, false));
+            }
+            for v in self.copies_told(owner)? {
+                if seen.insert((v.site, v.callee)) {
+                    out.push(self.array_copy_warning(&v, true));
+                }
             }
         }
         Ok(out)
@@ -194,8 +204,19 @@ impl Elaborator {
         })
     }
 
-    fn array_copy_warning(&self, v: &Verdict) -> Diagnostic {
+    /// The warning of `v`. `within`: the arrays changed are somewhere in the
+    /// call's argument ([`Elaborator::copies_told`]).
+    fn array_copy_warning(&self, v: &Verdict, within: bool) -> Diagnostic {
         let change = match self.consuming_native(v.callee) {
+            _ if within => {
+                let name = self.kernel.def(v.callee).name();
+                let call = if name.contains(".%match") {
+                    "this `match`".to_string()
+                } else {
+                    format!("this call of `{name}`")
+                };
+                format!("{call} copies each array it changes in its argument")
+            }
             Some(_) => {
                 let name = self.kernel.def(v.callee).name();
                 let short = name.rsplit('.').next().unwrap_or(name).to_string();
@@ -241,8 +262,14 @@ impl Elaborator {
                 "",
             ),
         };
-        let mut d = Diagnostic::warning(CODE, format!("{change}: {why}"))
-            .with_label(v.site, "copies the whole array, O(size)");
+        let mut d = Diagnostic::warning(CODE, format!("{change}: {why}")).with_label(
+            v.site,
+            if within {
+                "copies whole arrays, O(size) each"
+            } else {
+                "copies the whole array, O(size)"
+            },
+        );
         // A `match` on the array has the whole `match` as its place, which may
         // be the change's own.
         if let Some(at) = v.at.filter(|at| *at != v.site)

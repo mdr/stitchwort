@@ -574,10 +574,19 @@ fn measured(
 /// The definitions of `p`, renamed for its place in the file, that the check
 /// warns copy an array, one entry a warning. Those in the methods of an
 /// instance are left out: a method has no time function of its own to look
-/// in.
+/// in. So are calls told of a copy that their callee is charged.
 fn copies_warned(session: &Session, source: &str, start: usize, end: usize) -> Vec<String> {
+    let told: Vec<_> = (session.elab.kernel.env.def_ids())
+        .filter(|id| {
+            let name = session.elab.kernel.def(*id).name();
+            name.starts_with("Copies.") && !name.contains(".time")
+        })
+        .flat_map(|id| session.elab.copies_told(id).unwrap_or_default())
+        .map(|v| v.site)
+        .collect();
     (session.warnings.iter())
         .filter(|w| w.code == "W-ARRAY-COPY")
+        .filter(|w| !w.labels.first().is_some_and(|l| told.contains(&l.span)))
         .filter_map(|w| {
             let at = w.labels.first()?.span.start as usize;
             if !(start..end).contains(&at) {
