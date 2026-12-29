@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `1 ≤ 0`
+    ╭─[ reject/tuple-of-law-calls-false.sw:11:38 ]
+    │
+ 11 │   steps (n => n ≤ 5 → 1 ≤ n) n (h => arithmetic, k before h => arithmetic)
+    │                                      ─────┬────  
+    │                                           ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+    │ 
+    │ Note 1: facts: `0 ≤ 0` (h)
+    │ 
+    │ Note 2: an integer model of the arithmetic abstraction: the facts and the goal's negation hold with no atoms at all
+────╯
