@@ -6157,7 +6157,7 @@ pub(crate) fn gives_value(cx: &Ctx, ty: Value, explicit: usize) -> Result<bool> 
     let before = cx.e.decl.bare_rows_pure.replace(false);
     let after = after(cx, ty, explicit);
     cx.e.decl.bare_rows_pure.set(before);
-    Ok(after? == After::Value)
+    Ok(matches!(after?, After::Value | After::Given))
 }
 
 /// [`performs_after`] for a call the pre-pass judges, where the type may not
@@ -6174,6 +6174,10 @@ pub(crate) enum After {
     /// The type doesn't say: it is unknown, or a type variable, which may
     /// stand for another function, meets an argument.
     Open,
+    /// A computation in a row that is a parameter of the function's own, which
+    /// the arguments decide: `Effect.Comp e r a` of `passOn (c: Effect.Comp e
+    /// r a)` (SW-8121).
+    Given,
 }
 
 impl After {
@@ -6181,7 +6185,7 @@ impl After {
         match self {
             After::Computation => true,
             After::Value => false,
-            After::Open => unjudged(cx),
+            After::Open | After::Given => unjudged(cx),
         }
     }
 }
@@ -6212,7 +6216,17 @@ fn after_at(cx: &Ctx, mut level: usize, mut ty: Value, mut explicit: usize) -> R
                 ty = cod.open(&g, level, binder)?;
                 level += 1;
             }
-            Value::Data(..) | Value::Sort(_) | Value::Eq(..) => return Ok(After::Value),
+            Value::Data(d, args) => {
+                let of_row = |args: &[Value]| -> Result<bool> {
+                    Ok(matches!(force(&g, args[0].clone())?,
+                        Value::Neutral(Head::Var(l, ..), _) if l >= cx.level()))
+                };
+                return Ok(match data(cx, Builtin::Comp) {
+                    Ok(comp) if comp == d && of_row(&args)? => After::Given,
+                    _ => After::Value,
+                });
+            }
+            Value::Sort(_) | Value::Eq(..) => return Ok(After::Value),
             _ if explicit > 0 => return Ok(After::Open),
             _ => return Ok(After::Value),
         }
