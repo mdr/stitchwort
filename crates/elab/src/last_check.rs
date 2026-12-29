@@ -43,7 +43,13 @@
 //! - a tuple pattern on a proof whose proposition isn't known fails, also where
 //!   that unknown is one that pruning made ([`LastCheck::takes_pruned`]), and
 //!   its lambda waits. In an earlier check it is taken for a pair, which no
-//!   proof is.
+//!   proof is;
+//! - a tuple with a lambda in it, given to a call, waits as a lambda does, and
+//!   so does what stands to the left of `++`, for the type expected of the
+//!   whole (SW-9006). In an earlier check such a lambda is inferred, and says
+//!   what its type is: a function that performs nothing, say, where one that
+//!   may fail is expected. Only where the error is about the tuple or
+//!   that `++`, not where it is in the lambda.
 //!
 //! In an earlier check each would change the order in which unknowns are solved,
 //! and with it terms, or refuse what goes by such a lambda's failure
@@ -104,6 +110,11 @@ pub(crate) struct LastCheck {
     /// lambdas and patterns that met an unknown that only pruning made in the
     /// place of a proposition.
     lambdas: RefCell<HashSet<Span>>,
+    /// Those that said themselves what their type is, in a tuple or to the left
+    /// of `++`, each after the tuple's part or the whole `++`. They count as
+    /// `lambdas` only if the error is about that, and isn't a mistake in the
+    /// lambda ([`LastCheck::is_about`]): others are no reason for a whole check.
+    inferred: RefCell<HashSet<(Span, Span)>>,
     /// Whether a `match` still waited, when nothing was left to say what for.
     waited: Cell<bool>,
     /// Whether this is the last check, made only for such `match`es.
@@ -120,6 +131,7 @@ impl LastCheck {
             && !self.refused.get()
             && !self.fields.get()
             && self.lambdas.borrow().is_empty()
+            && self.inferred.borrow().is_empty()
             && !self.waited.get()
             && !self.for_waiting.get()
             && !self.asking.get()
@@ -134,6 +146,7 @@ impl LastCheck {
         self.unchecked.borrow_mut().clear();
         self.refused.set(false);
         self.lambdas.borrow_mut().clear();
+        self.inferred.borrow_mut().clear();
         self.waited.set(false);
         self.end();
         if fields {
@@ -141,8 +154,23 @@ impl LastCheck {
         }
     }
 
-    /// The last check begins, for what was noted.
-    fn start(&self) {
+    /// Whether `error` is about `whole`, or something around it or in it, but
+    /// not about `lambda` alone or something in that: a mistake in its body is
+    /// one whatever its type is.
+    fn is_about(error: &Diagnostic, (whole, lambda): (Span, Span)) -> bool {
+        let within = crate::lift::within;
+        (error.labels.iter()).any(|label| {
+            (within(label.span, whole) || within(whole, label.span)) && !within(lambda, label.span)
+        })
+    }
+
+    /// The last check begins, for what was noted, after `first`.
+    fn start(&self, first: &Diagnostic) {
+        let inferred = self.inferred.borrow();
+        let about = inferred
+            .iter()
+            .filter(|noted| Self::is_about(first, **noted));
+        (self.lambdas.borrow_mut()).extend(about.map(|(_, lambda)| *lambda));
         self.on.set(true);
         let others = self.refused.get() || self.fields.get() || !self.lambdas.borrow().is_empty();
         self.for_waiting.set(!others);
@@ -193,6 +221,12 @@ impl LastCheck {
     /// Notes a lambda that is to have more of its type known in the last check.
     pub(crate) fn note_lambda(&self, at: Span) {
         self.lambdas.borrow_mut().insert(at);
+    }
+
+    /// Notes `lambda`, or something with one in it, whose type was taken from
+    /// itself, and that of `whole` from it.
+    pub(crate) fn note_inferred(&self, whole: Span, lambda: Span) {
+        self.inferred.borrow_mut().insert((whole, lambda));
     }
 
     /// Whether this is the last check, made only for lambdas.
@@ -272,6 +306,7 @@ impl Elaborator {
         (noted.refused.get()
             || noted.fields.get()
             || !noted.lambdas.borrow().is_empty()
+            || (noted.inferred.borrow().iter()).any(|at| LastCheck::is_about(first, *at))
             || noted.waited.get())
             && !undo::fatal(first)
             && !first.is_certain()
@@ -289,7 +324,7 @@ impl Elaborator {
         start: KernelMark,
         attempt: impl FnOnce(&mut Self) -> Result<T>,
     ) -> Result<T> {
-        self.decl.last_check.start();
+        self.decl.last_check.start(&first);
         let budget = &self.kernel.machine.budget;
         let mut limits = budget.limits();
         if self.decl.last_check.for_lambdas() || self.decl.last_check.for_waiting.get() {

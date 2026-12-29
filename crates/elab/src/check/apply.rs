@@ -395,6 +395,9 @@ pub(super) fn apply_args_postponing<'a>(
                 let later = &args[i + 1..];
                 lambda_arg(cx, applied, value, later, supply, &mut held, first_error)?
             }
+            Arg::Explicit(value @ Expr::Tuple(..)) if cx.e.decl.last_check.waits(value.span()) => {
+                lambdas_in_tuple(cx, applied, value, &args[i + 1..], supply, &mut held)?
+            }
             Arg::NamedExplicit(..) => {
                 unreachable!("`apply_args_with` puts named arguments in their places")
             }
@@ -742,6 +745,28 @@ pub(super) fn lambda_arg<'a>(
         }
         Err(e) => lambda_failed(cx, at, (value, later), held, snapshot, e),
     }
+}
+
+/// A tuple argument `value` with a lambda in it, of the application `head`, in
+/// the last check of a body ([`crate::last_check`]): it waits for the arguments
+/// after it or the application's expected type, as a lambda does, if those may
+/// say more of its type. In an earlier check it is inferred, and says itself
+/// what its type is: `both (x => x + 1, 2) (p => p.fst p.snd)`.
+#[inline(never)]
+fn lambdas_in_tuple<'a>(
+    cx: &mut Ctx,
+    head: (Term, Value),
+    value: &'a Expr,
+    later: &[Arg],
+    supply: &mut Supply,
+    held: &mut Held<'a>,
+) -> Result<(Term, Value)> {
+    let (at, late_able) = lambda_parameter(cx, head, supply, held.expecting.is_some())?;
+    if late_able || lambda_may_wait(cx, (&at.dom, &at.cod), later)? {
+        return lambda_held(cx, at, value, held, None);
+    }
+    let value = check_arg(cx, &at.term, value, &at.dom)?;
+    at.applied(cx, value)
 }
 
 /// Whether a lambda whose parameter's type is `dom`, before `cod`, with the
