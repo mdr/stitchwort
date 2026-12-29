@@ -91744,7 +91744,7 @@
     {
       "id": 8760,
       "title": "An open row nothing says, three leftovers of SW-8727: a local def of a Prop with Open (...) in a body; Fail.context around a part that only fails, beside one that emits; Open prog and Open (() => prog ()) not interchangeable in a proof",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92552,7 +92552,7 @@
     {
       "id": 8803,
       "title": "Natives switched off: show the warning in the editor on the edited definition; one task that runs the set of agreement tests docs/natives.md names; check --std FILE says nothing of a native in another file that the edit turned off",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95021,7 +95021,7 @@
     {
       "id": 8936,
       "title": "check --expand-facts can print (k.read h).impossible, which doesn't check; fmt takes over 40 s on one body with 20,000 let lines",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95705,7 +95705,7 @@
     {
       "id": 8976,
       "title": "f.induct is still missing where a number pattern takes part in the overlap (| 0, [_] then | m, [x, ..r]), and for a part of an indexed type such as Vec",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97786,7 +97786,7 @@
     {
       "id": 9092,
       "title": "Several wrong arms: a match on a type with indices tells only the first, as do an if chain and guards after a branch that ran out",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97804,7 +97804,7 @@
     {
       "id": 9093,
       "title": "A stale match: no note about the changed test where a definition's own top-level match waits on it and the goal is too large; and arms with unknown names get the long warning, not the note naming the goal's call",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97930,7 +97930,7 @@
     {
       "id": 9100,
       "title": "A misspelt function in a type's index, Vec a (dubble n), says 'can't work out an implicit argument' and never names dubble: it should be E-UNKNOWN-NAME",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97948,7 +97948,7 @@
     {
       "id": 9101,
       "title": "A function that recurses on an implicit parameter by match gets no f.induct ('its arm is never reached'); the decreasing form does",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97966,7 +97966,7 @@
     {
       "id": 9102,
       "title": "test:affected takes a test with no recorded time for a quick one, so each new slow test runs for every front-end change until it is timed",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97984,7 +97984,7 @@
     {
       "id": 9103,
       "title": "Formatter leftovers: a block in brackets at the head of a call, (let x := 1 …) y, and a doubly bracketed lambda stay at 8; a one-arm match in list, tuple or record brackets inside an arm still breaks",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98034,7 +98034,7 @@
     {
       "id": 9106,
       "title": "No equations or f.induct where the body matches on a parameter the signature binds by itself: def size (xs: Vec a n) := match n with",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
