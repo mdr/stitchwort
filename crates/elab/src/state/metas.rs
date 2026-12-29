@@ -156,9 +156,10 @@ pub struct MetaStore {
     /// now mean anything ([`MetaStore::solved_state`]).
     trail_stamps: RefCell<Vec<u64>>,
     stamps_given: Cell<u64>,
-    /// How many of `meta_epoch`'s counts were only an undo to an earlier
-    /// length of the trail ([`MetaStore::undone_to_trail`]).
-    trail_undos: Cell<u64>,
+    /// The stamp of the last solution made
+    /// ([`stitchwort_core::Metas::solved`]): `stamps_given`, but after
+    /// [`MetaStore::leaving_no_solution`], which puts it back.
+    solved_count: Cell<u64>,
     /// The `meta_epoch` in which the last solution was made
     /// ([`MetaStore::epoch_adds_nothing`]).
     solved_in: Cell<u64>,
@@ -218,7 +219,7 @@ pub struct MetaStore {
     /// the count it was computed at, and is computed again if the count has
     /// moved since: it may have used a solution that's gone, or a body it
     /// can't now, or missed one it can.
-    pub meta_epoch: Rc<Cell<u64>>,
+    pub meta_epoch: Rc<Epoch>,
     /// Whether unknowns print with subscripts that tell apart those with
     /// the same parameter name (`_n`, `_n₂`). Set only while a type
     /// mismatch is worded, where several are compared and its notes name
@@ -238,7 +239,7 @@ impl Default for MetaStore {
             meta_trail: Default::default(),
             trail_stamps: Default::default(),
             stamps_given: Cell::new(0),
-            trail_undos: Cell::new(0),
+            solved_count: Cell::new(0),
             solved_in: Cell::new(0),
             fallbacks_given: Cell::new(0),
             frozen_metas: Default::default(),
@@ -248,7 +249,7 @@ impl Default for MetaStore {
             closed_solutions: Default::default(),
             mirrors: Default::default(),
             print_labels: Default::default(),
-            meta_epoch: Rc::new(Cell::new(1)),
+            meta_epoch: Default::default(),
             label_subscripts: Cell::new(false),
             watched: Default::default(),
             watching: Cell::new(false),
@@ -266,7 +267,47 @@ impl stitchwort_core::Metas for MetaStore {
     }
 
     fn solved(&self) -> u64 {
-        self.stamps_given.get()
+        self.solved_count.get()
+    }
+}
+
+/// [`MetaStore::meta_epoch`]: a number that no other epoch of the store ever
+/// has, also once [`MetaStore::leaving_no_solution`] has gone back to an
+/// earlier one.
+pub struct Epoch {
+    now: Cell<u64>,
+    /// The highest number given.
+    given: Cell<u64>,
+    /// The last epoch that began with more than an undo to an earlier length
+    /// of the trail ([`MetaStore::undone_to_trail`]).
+    other: Cell<u64>,
+}
+
+impl Default for Epoch {
+    fn default() -> Self {
+        Epoch {
+            now: Cell::new(1),
+            given: Cell::new(1),
+            other: Cell::new(1),
+        }
+    }
+}
+
+impl Epoch {
+    pub fn get(&self) -> u64 {
+        self.now.get()
+    }
+
+    fn next(&self) {
+        self.given.set(self.given.get() + 1);
+        self.now.set(self.given.get());
+    }
+
+    /// Begins an epoch in which other solutions may be gone than the newest,
+    /// or other bodies be in use.
+    fn next_other(&self) {
+        self.next();
+        self.other.set(self.now.get());
     }
 }
 
@@ -603,6 +644,7 @@ impl MetaStore {
         self.stamps_given.set(self.stamps_given.get() + 1);
         stamps.truncate(trail.len());
         stamps.push(self.stamps_given.get());
+        self.solved_count.set(self.stamps_given.get());
         trail.push((m, old));
         self.solved_in.set(self.meta_epoch.get());
     }
@@ -618,18 +660,47 @@ impl MetaStore {
     /// Records that the solutions made since some length of the trail have
     /// been taken back, and nothing else ([`MetaStore::metas_taken_back`]).
     pub(crate) fn undone_to_trail(&self) {
-        self.metas_taken_back();
-        self.trail_undos.set(self.trail_undos.get() + 1);
+        self.meta_epoch.next();
     }
 
     /// What is solved now: two equal answers, whatever was solved and taken
     /// back between them, mean the same solutions, and the same bodies in
     /// use.
     pub(crate) fn solved_state(&self) -> (u64, u64) {
+        (self.meta_epoch.other.get(), self.last_stamp())
+    }
+
+    /// The stamp of the newest solution on the trail, 0 with none.
+    fn last_stamp(&self) -> u64 {
         let len = self.meta_trail.borrow().len();
         let last = len.checked_sub(1).map(|i| self.trail_stamps.borrow()[i]);
-        let other = self.meta_epoch.get() - self.trail_undos.get();
-        (other, last.unwrap_or(0))
+        last.unwrap_or(0)
+    }
+
+    /// Runs `f`, which makes a text for a trace. If it takes back all it
+    /// solves and makes, as the instance searches of a text do, the epoch
+    /// goes back to what it was, so that what was worked out before stays in
+    /// use as without the trace. What `f` works out is of an epoch of its
+    /// own: it may have used the solutions that are gone.
+    pub(crate) fn leaving_no_solution<T>(&self, f: impl FnOnce() -> T) -> T {
+        let epoch = &self.meta_epoch;
+        let state = || (self.metas.borrow().len(), self.last_stamp());
+        let before = state();
+        let (now, other) = (epoch.now.get(), epoch.other.get());
+        let (solved, solved_in) = (self.solved_count.get(), self.solved_in.get());
+        let closed = self.closed_solutions.take();
+        epoch.next_other();
+        let result = f();
+        if state() == before {
+            epoch.now.set(now);
+            epoch.other.set(other);
+            self.solved_count.set(solved);
+            self.solved_in.set(solved_in);
+            self.closed_solutions.replace(closed);
+        } else {
+            epoch.next_other();
+        }
+        result
     }
 
     /// `m`'s solution as zonking read it back, if it was found to mention
@@ -674,7 +745,7 @@ impl MetaStore {
             mirrors,
             print_labels,
             stamps_given: _,
-            trail_undos: _,
+            solved_count: _,
             solved_in: _,
             fallbacks_given: _,
             meta_epoch: _,
@@ -700,7 +771,7 @@ impl MetaStore {
     /// Records that metavariable solutions have been taken back (see
     /// [`MetaStore::meta_epoch`]).
     pub fn metas_taken_back(&self) {
-        self.meta_epoch.set(self.meta_epoch.get() + 1);
+        self.meta_epoch.next_other();
     }
 
     /// Opens the opaque definitions `set` (sorted), and seals every other,
@@ -763,7 +834,7 @@ impl MetaStore {
             // Told by the trail's length.
             trail_stamps: _,
             stamps_given: _,
-            trail_undos: _,
+            solved_count: _,
             solved_in: _,
             // Only grows.
             fallbacks_given: _,
@@ -844,7 +915,7 @@ impl MetaStore {
             meta_epoch: _,
             trail_stamps: _,
             stamps_given: _,
-            trail_undos: _,
+            solved_count: _,
             solved_in: _,
             fallbacks_given: _,
             label_subscripts: _,
@@ -869,13 +940,13 @@ impl MetaStore {
 /// While it lives, the definitions [`MetaStore::open_only`] opened are open.
 pub(crate) struct Opened {
     guard: Option<TransparencyGuard>,
-    epoch: Rc<Cell<u64>>,
+    epoch: Rc<Epoch>,
 }
 
 impl Drop for Opened {
     fn drop(&mut self) {
         self.guard = None;
-        self.epoch.set(self.epoch.get() + 1);
+        self.epoch.next_other();
     }
 }
 

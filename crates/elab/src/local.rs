@@ -664,6 +664,12 @@ impl Elaborator {
         {
             return Err(d);
         }
+        let stand = self.decl.preadmitted.borrow().stand;
+        let hold = match stand {
+            true => Some(self.motives_with_proofs()?),
+            false => None,
+        };
+        let mut unstood = Vec::new();
         let drafts = std::mem::take(&mut *self.attempt.drafts.borrow_mut());
         let index: stitchwort_core::collections::HashMap<usize, usize> = drafts
             .iter()
@@ -719,7 +725,18 @@ impl Elaborator {
             // As the helper will have them: a `let` it uses is re-created in
             // it, so it needs what that `let`'s value calls (a lifted proof,
             // as in `xs.getLt 0`) as much as what it calls itself.
-            match self.as_lifted(d, &frozen) {
+            let lifted = self.as_lifted(d, &frozen).and_then(|terms| {
+                let mut terms = Vec::from(terms);
+                // Its call passes what it matches on, which may hold a lifted
+                // proof too.
+                if stand {
+                    for t in &d.extra {
+                        terms.push(self.zonk_keeping(t, d.base, &frozen)?);
+                    }
+                }
+                Ok(terms)
+            });
+            match lifted {
                 Ok(terms) => {
                     for t in &terms {
                         for (sub, _) in t.subterms() {
@@ -762,10 +779,16 @@ impl Elaborator {
             }
             // A `match` whose motive is checked when lifted: only if it holds.
             if ok && d.motive_later {
-                match crate::matching::check_motive_when_lifted(self, d) {
-                    Ok(()) => {}
-                    Err(e) if crate::undo::fatal(&e) => return Err(e),
-                    Err(_) => ok = false,
+                match &hold {
+                    Some(hold) => ok = hold.contains(&d.meta),
+                    None => match crate::matching::check_motive_when_lifted(self, d) {
+                        Ok(()) => {}
+                        Err(e) if crate::undo::fatal(&e) => return Err(e),
+                        Err(_) => {
+                            unstood.push(d.span);
+                            ok = false;
+                        }
+                    },
                 }
             }
             candidate.push(ok);
@@ -774,6 +797,10 @@ impl Elaborator {
             in_lets.push(seen);
         }
         self.decl.arounds.borrow_mut().clear();
+        if !unstood.is_empty() && self.mentioned_proofs(&drafts)?.is_empty() {
+            unstood.clear();
+        }
+        self.decl.preadmitted.borrow_mut().unstood = unstood;
         // Only with everything they call, and the definitions they're in.
         loop {
             let mut changed = false;

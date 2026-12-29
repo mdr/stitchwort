@@ -100,9 +100,9 @@
 //!
 //! **Not made** (recorded with the reason, `E-NO-EQUATION` when named): a
 //! definition one of whose cases has no equation, or takes an overlap
-//! hypothesis the proof can't establish (an earlier pattern on a character
-//! literal, or on an indexed family, where the values don't differ in a
-//! constructor or a number); a
+//! hypothesis the proof can't establish (an earlier pattern on an indexed
+//! family, where the values don't differ in a constructor or a number, as two
+//! characters do in their codes); a
 //! recursive call whose arguments depend on a binder it is under (a lambda
 //! passed to `List.map`, §5.1), or, inside a lifted `match` on an indexed
 //! family that isn't in tail position, on what that `match` binds (the
@@ -782,7 +782,12 @@ impl HelperWalk<'_> {
                     };
                     match self.without_unstated(ih)? {
                         Some(ih) => self.out.push(ih),
-                        None => return why("which splits an indexed family"),
+                        None => {
+                            return why(
+                                "which splits an indexed family, and the call uses something \
+                                 that it binds",
+                            );
+                        }
                     }
                 }
                 Ok(())
@@ -1220,12 +1225,12 @@ impl Elaborator {
                     }
                     Hyp::NotGuard { row: j, .. } => hyps.push(HypProof::Fact(*j)),
                     Hyp::Guard => hyps.push(HypProof::Fact(k)),
-                    Hyp::Listed { .. } => {
-                        return skip(format!(
-                            "`{}.{}` takes a hypothesis `notListed` for earlier character arms, \
-                             which stage 2a's proof doesn't establish",
-                            d.display, row.suffix
-                        ));
+                    Hyp::Listed { level, rows } => {
+                        let var = shape.tele.iter().position(|l| l == level).ok_or_else(|| {
+                            Stop::Skip("an equation's variable isn't the arm's".into())
+                        })?;
+                        let chars = rows.iter().map(|(_, c)| *c).collect();
+                        hyps.push(HypProof::Unlisted { var, chars });
                     }
                 }
             }
@@ -2254,6 +2259,153 @@ impl Elaborator {
         )?;
         kernel::define_group(&mut self.kernel, &self.tables, &[(id, lams(&names, tree))])?;
         discs.insert(key, id);
+        Ok(id)
+    }
+
+    /// The hidden definition `(y: Char) → (other: P y) → List.Mem y chars →
+    /// Void`, where `P y` is `Void` for a character of `chars` and computes to
+    /// `Unit` for one known to be none of them, as at a leaf below the arms of
+    /// all of them. With `P` where it was made now.
+    fn induct_unlisted(
+        &mut self,
+        d: &Def,
+        discs: &mut HashMap<String, DefId>,
+        chars: &Rc<[char]>,
+    ) -> R<(DefId, Option<DefId>)> {
+        let key = format!("unlisted {chars:?}");
+        if let Some(id) = discs.get(&key) {
+            return Ok((*id, None));
+        }
+        let g = self.ev();
+        let lib =
+            Lib::new(&g).ok_or_else(|| Stop::Skip("the core's logic isn't loaded yet".into()))?;
+        let unit =
+            (g.env.registry().data(Builtin::Unit)).ok_or_else(|| Stop::Skip("no `Unit`".into()))?;
+        let sort = g.data(unit).sort();
+        if g.data(lib.void).sort() != sort {
+            return skip("`Unit` and `Void` aren't in one universe");
+        }
+        let fields = |data: DataId, c: usize| -> Vec<Name> {
+            let fields = &g.data(data).ctors()[c].fields;
+            fields.iter().map(|(x, _)| x.clone()).collect()
+        };
+        let sides = [fields(lib.or, 0), fields(lib.or, 1)];
+        let branch = |names: &Vec<Name>, body: Term| Branch {
+            names: names.clone(),
+            body: Some(Rc::new(body)),
+        };
+        let binder = |name: &str, ty: Term| Binder {
+            name: name.into(),
+            icit: Icit::Explicit,
+            ty,
+        };
+        let lam = |x: &str, body: Term| {
+            Term::Lam(x.into(), Icit::Explicit, Rc::new(body), ProofMark::Unknown)
+        };
+        let void = Term::Data(lib.void, Vec::new());
+        let char_ty = Term::Data(lib.char, Vec::new());
+        // `P`, by the character's code, the first of its two fields.
+        let mut codes: Vec<BigUint> = chars.iter().map(|c| u32::from(*c).into()).collect();
+        codes.sort();
+        codes.dedup();
+        let arms: Vec<NumArm> = (codes.into_iter())
+            .map(|code| NumArm {
+                value: Rc::new(code),
+                body: Rc::new(void.clone()),
+            })
+            .collect();
+        let by_code = Term::NumCase(1, arms.into(), Rc::new(Term::Data(unit, Vec::new())));
+        let other = Term::Case(
+            0,
+            lib.char,
+            vec![branch(&fields(lib.char, 0), by_code)].into(),
+        );
+        // `List.Mem y chars` computes to `c1 = y ∨ (c2 = y ∨ … ∨ Void)`: each
+        // step splits what is left of it, the last variable. `y` and `other`
+        // are the first two.
+        let refute = |p: DefId| {
+            let mut tree = Term::Case(0, lib.void, Vec::new().into());
+            for i in (0..chars.len()).rev() {
+                // Where the equation is the last variable: `P` along it takes
+                // `other` to `Void`.
+                let depth = i + 4;
+                let motive = lam(
+                    "z",
+                    lam(
+                        "e",
+                        Term::Pi(
+                            "_".into(),
+                            Icit::Explicit,
+                            Rc::new(Term::app(Term::Def(p), Term::Var(1))),
+                            Rc::new(void.clone()),
+                            ProofMark::Unknown,
+                        ),
+                    ),
+                );
+                let along = Term::J(
+                    Rc::new(motive),
+                    Rc::new(lam("v", Term::Var(0))),
+                    Rc::new(Term::Var(0)),
+                    ProofMark::Unknown,
+                );
+                let left = Term::app(along, Term::Var(depth - 2));
+                let branches = vec![branch(&sides[0], left), branch(&sides[1], tree)];
+                tree = Term::Case(0, lib.or, branches.into());
+            }
+            tree
+        };
+        let mem = apps(
+            Term::Def(lib.mem),
+            [
+                (char_ty.clone(), Icit::Implicit),
+                (Term::Var(1), Icit::Explicit),
+                (lib.char_list(&g, chars)?, Icit::Explicit),
+            ],
+        );
+        let y = binder("y", char_ty);
+        let n = discs.len() + 1;
+        let p = self.hidden_def(
+            d,
+            &format!("%apart{n}"),
+            std::slice::from_ref(&y),
+            Term::Sort(sort),
+            other,
+        )?;
+        let given = binder("other", Term::app(Term::Def(p), Term::Var(0)));
+        let id = self.hidden_def(
+            d,
+            &format!("%unlisted{n}"),
+            &[y, given, binder("listed", mem)],
+            void.clone(),
+            refute(p),
+        )?;
+        discs.insert(key, id);
+        Ok((id, Some(p)))
+    }
+
+    /// Declares `d`'s hidden definition `name` of `binders`, with the case
+    /// tree `tree` of type `ret`.
+    fn hidden_def(
+        &mut self,
+        d: &Def,
+        name: &str,
+        binders: &[Binder],
+        ret: Term,
+        tree: Term,
+    ) -> R<DefId> {
+        let name: Name = format!("{}.induct.{name}", d.display).into();
+        let names: Vec<(Name, Icit)> = binders.iter().map(|b| (b.name.clone(), b.icit)).collect();
+        let id = kernel::declare_def(
+            &mut self.kernel,
+            &self.tables,
+            &self.unit,
+            &name,
+            &pis(binders, ret),
+            false,
+            false,
+            d.rows[0].span,
+        )?;
+        kernel::define_group(&mut self.kernel, &self.tables, &[(id, lams(&names, tree))])?;
         Ok(id)
     }
 
@@ -3735,6 +3887,9 @@ enum HypProof {
     },
     /// What the split on row `j`'s guard gave.
     Fact(usize),
+    /// `notListed`: the row variable `var` is none of these characters
+    /// ([`Elaborator::induct_unlisted`]).
+    Unlisted { var: usize, chars: Rc<[char]> },
 }
 
 /// Where a pattern's variable is: the equation, and the constructors and
@@ -4911,6 +5066,21 @@ impl Tree<'_> {
                             })?;
                     fact.shift(&self.g(), to - at, 0)?
                 }
+                HypProof::Unlisted { var, chars } => {
+                    let (id, new) = self.e.induct_unlisted(self.d, &mut self.discs, chars)?;
+                    if let Some(p) = new {
+                        self.made.extend([p, id]);
+                    }
+                    let (_, trivial) = (self.g().env.registry().ctor(Builtin::Trivial))
+                        .ok_or_else(|| Stop::Skip("no `Trivial`".into()))?;
+                    let unit = (self.g().env.registry().data(Builtin::Unit))
+                        .ok_or_else(|| Stop::Skip("no `Unit`".into()))?;
+                    let given = [terms[*var].clone(), Term::Ctor(unit, trivial, Vec::new())];
+                    apps(
+                        Term::Def(id),
+                        given.into_iter().map(|t| (t, Icit::Explicit)),
+                    )
+                }
             };
             terms.push(proof);
         }
@@ -5020,6 +5190,9 @@ fn bind(g: &Ev, pat: &Term, shape: &Shape, v: &PV, out: &mut Vec<Option<PV>>) ->
                 _ => Err(mismatch()),
             }
         }
+        // A proof field (a character literal's `MkChar 97 byComputing`): it
+        // binds nothing, and any two proofs are equal.
+        Term::Refl => Ok(()),
         _ => skip("an arm's pattern isn't constructors and variables, which stage 2a reads"),
     }
 }

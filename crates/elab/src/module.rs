@@ -622,6 +622,9 @@ impl Elaborator {
             return errors;
         }
         let first_test = self.module_order(namespace, &mut planned);
+        // An `import`'s error, say, which is found before any declaration is
+        // checked.
+        self.note_new_errors(namespace, &diagnostics, 0);
         for component in &planned.order {
             self.next_component(namespace, &planned, component, &mut diagnostics);
         }
@@ -983,10 +986,7 @@ impl Elaborator {
             (before, defs_before, datas_before),
             (shadow, gathered, def_record),
         );
-        if !namespace.is_some_and(|ns| self.interface_pass_of(ns)) {
-            let new = diagnostics.iter().skip(before);
-            crate::progress::note_errors(new.map(|(_, d)| d), |d| self.is_reported(d));
-        }
+        self.note_new_errors(namespace, diagnostics, before);
         let failed = (diagnostics.iter().skip(before)).any(|(_, d)| d.severity == Severity::Error)
             || (component.iter()).any(|&i| self.unit.module.items[i].status.failed());
         if !failed {
@@ -996,6 +996,28 @@ impl Elaborator {
         // pass over its own bodies, already zonked out of what it
         // admitted: no later component's terms mention them.
         self.clear_metas();
+    }
+
+    /// Notes the errors of `diagnostics` from `before` on, for a check that is
+    /// stopped or goes on for long ([`crate::progress`]): not those that
+    /// [`Self::module_ends`] leaves out for what else there is, such as a use
+    /// of a name that a failed import, reported itself, would have brought
+    /// (SW-8435).
+    fn note_new_errors(
+        &self,
+        namespace: Option<&str>,
+        diagnostics: &[(usize, Diagnostic)],
+        before: usize,
+    ) {
+        if namespace.is_some_and(|ns| self.interface_pass_of(ns)) {
+            return;
+        }
+        // The cause may be such a use, for which the import's error stands.
+        let has_cause = || tells_a_cause(diagnostics.iter().map(|(_, d)| d));
+        let new = (diagnostics.iter().skip(before).map(|(_, d)| d))
+            .filter(|d| !self.lost_to_a_failed_import(d))
+            .filter(|d| !(only_follows(d) && has_cause()));
+        crate::progress::note_errors(new, |d| self.is_reported(d));
     }
 
     /// [`Self::elaborate_namespace_untimed`]'s end, once every component is
@@ -1090,11 +1112,8 @@ impl Elaborator {
         }
         // Failing because something used failed goes without saying when
         // that failure is reported too.
-        if diagnostics
-            .iter()
-            .any(|d| d.severity == Severity::Error && d.code != FAILED_DEPENDENCY)
-        {
-            crate::trace::retain(&mut diagnostics, |d| d.code != FAILED_DEPENDENCY);
+        if tells_a_cause(&diagnostics) {
+            crate::trace::retain(&mut diagnostics, |d| !only_follows(d));
         }
         // An ambiguous name is one error per file, not one for each use
         // (SW-3685). Every use was still an error while checking, so the file
@@ -5430,6 +5449,17 @@ pub fn with_syntax_errors(
         })
     });
     all
+}
+
+/// Whether `d` only says that something its declaration uses failed.
+fn only_follows(d: &Diagnostic) -> bool {
+    d.code == FAILED_DEPENDENCY
+}
+
+/// Whether an error among `diagnostics` says more than that
+/// ([`only_follows`]).
+fn tells_a_cause<'d>(diagnostics: impl IntoIterator<Item = &'d Diagnostic>) -> bool {
+    (diagnostics.into_iter()).any(|d| d.severity == Severity::Error && !only_follows(d))
 }
 
 /// Whether [`with_syntax_errors`] leaves out `d` for the parser's error.

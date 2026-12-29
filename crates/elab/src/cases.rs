@@ -2694,7 +2694,7 @@ type Entered = (usize, Doing, bool);
 /// [`node`]'s start.
 #[inline(never)]
 fn node_enter(cx: &Ctx, run: &Run, goal: &Value) -> Entered {
-    crate::trace::case_begins(&cx.g(), || {
+    crate::trace::case_begins(cx, || {
         crate::case_path::shown(cx, &path_levels(cx), &[goal])
     });
     let was = run.turn_to(cx, Doing::Reading);
@@ -2860,7 +2860,7 @@ fn through_seal(
         },
         span: run.span,
     };
-    crate::trace::case_goes_past(&cx.g(), || cx.show(call));
+    crate::trace::case_goes_past(cx, || cx.show(call));
     run.past_seals.set(run.past_seals.get() + 1);
     run.reached.set(false);
     let result = crate::rewrite::rewrite_goal_once_only(cx, &rewrite, goal);
@@ -2870,7 +2870,7 @@ fn through_seal(
     match result {
         // The rewrite leaves a goal too large to read to a later try.
         Err(e) if crate::undo::recoverable(cx, &e) => {
-            crate::trace::case_stays_before(&cx.g(), || cx.show(call), &e);
+            crate::trace::case_stays_before(cx, || cx.show(call), &e);
             Err(too_large_here(cx, run))
         }
         Ok(term) => Ok(Some(
@@ -2882,7 +2882,7 @@ fn through_seal(
         Err(e) if crate::undo::fatal(&e) || run.reached.get() => Err(e),
         Err(e) => {
             snapshot.restore(cx);
-            crate::trace::case_stays_before(&cx.g(), || cx.show(call), &e);
+            crate::trace::case_stays_before(cx, || cx.show(call), &e);
             Ok(None)
         }
     }

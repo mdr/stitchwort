@@ -101,16 +101,14 @@ impl<'c, 'e> Search<'c, 'e> {
     fn new(cx: &'c mut Ctx<'e>, goal: &Value, first: usize) -> Result<Search<'c, 'e>> {
         let goal = match cx.quote_folded(goal) {
             Ok(goal) => {
-                trace::near(&cx.g(), || {
+                trace::near(cx, || {
                     let nodes = goal.subterms().count();
                     format!("  goal of {nodes} nodes: {}", cut(&shown(cx, &goal)))
                 });
                 Some(goal)
             }
             Err(e) if crate::undo::recoverable(cx, &e) => {
-                trace::near(&cx.g(), || {
-                    format!("  goal too large to read: {}", e.message)
-                });
+                trace::near(cx, || format!("  goal too large to read: {}", e.message));
                 crate::undo::recovered(cx);
                 None
             }
@@ -131,7 +129,7 @@ impl<'c, 'e> Search<'c, 'e> {
     fn calls(&mut self, scrutinee: &Term) -> Result<Vec<Term>> {
         let written = self.cx.quote_folded(&self.cx.eval(scrutinee)?)?;
         let Some(key @ (Key::Def(_, 1..) | Key::Var(_, 1..))) = key(&written, 0) else {
-            trace::near(&self.cx.g(), || {
+            trace::near(self.cx, || {
                 format!("  {} is no call to look for", shown(self.cx, &written))
             });
             return Ok(Vec::new());
@@ -158,7 +156,7 @@ impl<'c, 'e> Search<'c, 'e> {
         if let Some(opened) = opened {
             collect(self.cx, &opened, &key, &mut calls)?;
         }
-        trace::near(&self.cx.g(), || {
+        trace::near(self.cx, || {
             format!(
                 "  calls of {}: {as_written} in the goal, {} more once the calls that hide them \
                  are opened",
@@ -215,7 +213,7 @@ impl<'c, 'e> Search<'c, 'e> {
         if !(keep && matches!(fits, Ok(Some(_)))) {
             before.restore(cx);
         }
-        trace::near(&cx.g(), || {
+        trace::near(cx, || {
             let came_to = match &fits {
                 Err(e) => failure(e),
                 Ok(_) => came_to.to_string(),
@@ -267,7 +265,7 @@ impl<'c, 'e> Search<'c, 'e> {
             };
             let written = self.cx.quote_folded(&self.cx.eval(&solved)?)?;
             if !self.same_arguments(&written, &call)? {
-                trace::near(&self.cx.g(), || {
+                trace::near(self.cx, || {
                     "      but its arguments differ: equal only once computed".into()
                 });
                 continue;
@@ -969,7 +967,7 @@ fn failure(e: &Diagnostic) -> String {
 
 /// Says in the trace why a search has nothing to say, which it gives.
 fn nothing<T>(cx: &Ctx, why: &str) -> Result<Option<T>> {
-    trace::near(&cx.g(), || format!("  nothing to say: {why}"));
+    trace::near(cx, || format!("  nothing to say: {why}"));
     Ok(None)
 }
 
@@ -1011,7 +1009,7 @@ fn aside<T>(cx: &mut Ctx, search: impl FnOnce(&mut Ctx) -> Result<Option<T>>) ->
     };
     let before = budget.steps_so_far();
     let found = budget.aside(limits, || budget.limited_work(STEPS, || search(cx)));
-    trace::near(&g, || {
+    trace::near(cx, || {
         let steps = budget.steps_so_far().saturating_sub(before);
         let steps = stitchwort_core::budget::with_commas(steps);
         match &found {
@@ -1112,7 +1110,7 @@ fn noted(
         None
     };
     if let Some(why) = not_looked {
-        trace::near(&cx.g(), || {
+        trace::near(cx, || {
             let at = on.first().map(|on| on.at);
             let at = crate::retries::place(at);
             format!("`match` at {at}, after {}: not looked for: {why}", e.code)
@@ -1126,7 +1124,7 @@ fn noted(
     let found = unnoticed(cx, |cx| {
         let mut found = Vec::new();
         for on in on {
-            trace::near(&cx.g(), || {
+            trace::near(cx, || {
                 let at = crate::retries::place(Some(on.at));
                 format!("scrutinee at {at}, after {}: {}", e.code, e.message)
             });
@@ -1252,7 +1250,7 @@ fn look(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<()> {
             }
             continue;
         }
-        trace::near(&cx.g(), || {
+        trace::near(cx, || {
             let at = crate::retries::place(Some(at));
             format!("scrutinee at {at}, looked at for what the goal asks instead")
         });
@@ -1577,7 +1575,7 @@ fn near_miss(
         for l in 0..level {
             let ty = search.cx.quote_folded(&search.cx.types[l])?;
             if super::occurs(&written, &ty) {
-                trace::near(&search.cx.g(), || {
+                trace::near(search.cx, || {
                     let name = &super::trace_names(search.cx, level)[l];
                     format!("  not in the goal, but in the type of {name}")
                 });
@@ -1595,7 +1593,7 @@ fn near_miss(
     }
     if others.is_empty() && (test || read && idle) {
         search.next = search.waits_for(goal)?;
-        trace::near(&search.cx.g(), || match &search.next {
+        trace::near(search.cx, || match &search.next {
             Some(next) => format!("  the goal waits for {}", cut(&shown(search.cx, next))),
             None => "  the goal waits for no decision".into(),
         });
@@ -1622,7 +1620,7 @@ fn near_miss(
         && let Some((term, ty)) = readings.last()
     {
         search.next = search.own_test(goal)?;
-        trace::near(&search.cx.g(), || match &search.next {
+        trace::near(search.cx, || match &search.next {
             Some(next) => format!(
                 "  the goal's definition is by the cases of {}",
                 cut(&shown(search.cx, next))

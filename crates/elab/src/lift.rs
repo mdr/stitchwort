@@ -328,6 +328,14 @@ pub(crate) struct Preadmitted {
     /// attempt that called one failed and nothing more could be admitted,
     /// so that calling one never refuses what drafting afresh accepts.
     pub declining: bool,
+    /// The `match`es of the last attempt that weren't admitted because the
+    /// check left for their lifting ([`Draft::motive_later`]) met a lifted
+    /// proof, which isn't declared yet.
+    pub unstood: Vec<Span>,
+    /// Whether such proofs stand for themselves in those checks, as they do
+    /// at the end of the body ([`Elaborator::motives_with_proofs`]). Only
+    /// once the body is refused without (SW-8961).
+    pub stand: bool,
     /// What the declaration's attempts learnt about helpers that need a
     /// catch-all arm's marks ([`MarkRetries`]).
     pub marks: MarkRetries,
@@ -425,6 +433,8 @@ impl Preadmitted {
             && self.local_spans.is_empty()
             && !self.deferred.get()
             && !self.declining
+            && self.unstood.is_empty()
+            && !self.stand
             && self.marks.is_clear()
             && self.kept.is_none()
     }
@@ -438,6 +448,8 @@ impl Preadmitted {
         self.local_spans.clear();
         self.deferred.set(false);
         self.declining = false;
+        self.unstood.clear();
+        self.stand = false;
         self.marks = MarkRetries::default();
         self.kept = None;
     }
@@ -2003,6 +2015,33 @@ impl Elaborator {
         checked
     }
 
+    /// The drafts whose motive check left for lifting ([`Draft::motive_later`])
+    /// passes with the lifted proofs it mentions standing for themselves, as
+    /// at the end of the body ([`Self::check_motives_and_assume_goals`]), by
+    /// frozen metavariable.
+    pub(crate) fn motives_with_proofs(&mut self) -> Result<HashSet<usize>> {
+        let mut stood = Vec::new();
+        self.decl.arounds.borrow_mut().clear();
+        let checked = self.stand_proofs(&mut stood).and_then(|()| {
+            let mut hold = HashSet::default();
+            let drafts = self.attempt.drafts.borrow();
+            for d in drafts.iter().filter(|d| d.motive_later) {
+                match crate::matching::check_motive_when_lifted(self, d) {
+                    Ok(()) => {
+                        hold.insert(d.meta);
+                    }
+                    Err(e) if crate::undo::fatal(&e) => return Err(e),
+                    Err(_) => {}
+                }
+            }
+            Ok(hold)
+        });
+        self.metas().take_back(&stood);
+        // Folds worked out with the stand-ins in place (`around`).
+        self.decl.arounds.borrow_mut().clear();
+        checked
+    }
+
     /// One round of [`Self::check_motives_and_assume_goals`]: has each
     /// lifted proof mentioned that can, and doesn't yet, stand for itself,
     /// adding its metavariable to `stood`.
@@ -2031,7 +2070,7 @@ impl Elaborator {
     /// their scrutinees, goals or the types in scope), or that the open
     /// goals do (in their hypotheses or targets), and the lifted proofs
     /// those mention in turn, by frozen metavariable.
-    fn mentioned_proofs(&self, drafts: &[Draft]) -> Result<BTreeSet<usize>> {
+    pub(crate) fn mentioned_proofs(&self, drafts: &[Draft]) -> Result<BTreeSet<usize>> {
         let proofs: HashSet<usize> = drafts.iter().filter(|d| d.proof).map(|d| d.meta).collect();
         let mut found = BTreeSet::new();
         let goals = self.goals.borrow().pending.clone();

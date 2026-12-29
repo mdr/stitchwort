@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/local-prop-needs-owner.sw:10:25 ]
+    │
+ 10 │     let done: Goal 3 := byComputing
+    │                         ─────┬─────  
+    │                              ╰─────── `byComputing` proves an equation or `Unit`, but the expected type is `Goal 3`
+    │ 
+    │ Note: `Goal` calls `same`, so it's defined together with `same` and doesn't compute while `same` is checked; a fact about it needs `same` finished: state it as a top-level theorem about `same.Goal`
+────╯

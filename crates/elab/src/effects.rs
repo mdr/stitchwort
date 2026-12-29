@@ -5603,7 +5603,7 @@ fn call_performs(cx: &Ctx, expr: &Expr, extra: usize, live: bool) -> Result<bool
         other => match lambda_performs(cx, other, &args, extra, live)? {
             // A lambda called in place, `(x => parse x) t`, runs its body.
             Some(performs) => performs,
-            None => match bracketed_call(cx, other) {
+            None => match bracketed_call(cx, other, &args, extra)? {
                 // `(f a) b` is the call `f a b`, so it performs what `f`
                 // does given both; `(f a)` alone is judged as a call of
                 // one argument (SW-5448).
@@ -5612,19 +5612,49 @@ fn call_performs(cx: &Ctx, expr: &Expr, extra: usize, live: bool) -> Result<bool
                 Some(call) => call_performs(cx, call, explicit, live)?,
                 // The function is worked out by an `if`, a `match` or the
                 // like: only elaborating it says what it does.
-                None => may_perform(cx, other)? || (explicit > 0 && unjudged(cx)),
+                None => {
+                    may_perform(cx, other)?
+                        || runs_in_brackets(cx, other)?.is_some()
+                        || (explicit > 0 && unjudged(cx))
+                }
             },
         },
     })
 }
 
+/// The call in the brackets of `head`, a call's head, if it performs before
+/// it gives the function that is applied: `staged x` in `(staged x) 4`, where
+/// `staged` is `Nat → {Fail} (Nat → Nat)` (SW-9116). A call in a bare row
+/// (`{e} b`) doesn't count, as its callbacks may turn out pure.
+fn runs_in_brackets<'e>(cx: &Ctx, head: &'e Expr) -> Result<Option<&'e Expr>> {
+    let mut inner = head;
+    while let Expr::Bracketed(e, _) = inner {
+        inner = e;
+    }
+    if std::ptr::eq(inner, head) || !matches!(inner, Expr::App(..) | Expr::Field(..)) {
+        return Ok(None);
+    }
+    let before = cx.e.decl.bare_rows_pure.replace(true);
+    // Depth: each call goes one pair of written brackets in, so the parser's
+    // nesting limit bounds it.
+    let performs = may_perform(cx, inner);
+    cx.e.decl.bare_rows_pure.set(before);
+    Ok(performs?.then_some(inner))
+}
+
 /// The call inside `head`'s brackets, `f a` in `(f a)`, when the arguments
 /// after the brackets carry on its spine: it isn't a function with
 /// parameter defaults, which the brackets finish before the arguments
-/// after them are given (docs/proposals/signature-defaults.md §6.3).
-fn bracketed_call<'e>(cx: &Ctx, head: &'e Expr) -> Option<&'e Expr> {
+/// after them, `args` and `extra` more, are given
+/// (docs/proposals/signature-defaults.md §6.3).
+fn bracketed_call<'e>(
+    cx: &Ctx,
+    head: &'e Expr,
+    args: &[&Expr],
+    extra: usize,
+) -> Result<Option<&'e Expr>> {
     let Expr::Bracketed(..) = head else {
-        return None;
+        return Ok(None);
     };
     let mut inner = head;
     while let Expr::Bracketed(e, _) = inner {
@@ -5634,11 +5664,19 @@ fn bracketed_call<'e>(cx: &Ctx, head: &'e Expr) -> Option<&'e Expr> {
     while let Expr::App(f, _) | Expr::Bracketed(f, _) = callee {
         callee = f;
     }
-    match callee {
+    Ok(match callee {
         Expr::Var(name) if crate::defaults::of_name(cx, &name.text).is_some() => None,
-        Expr::Var(_) | Expr::Field(..) | Expr::Lam(..) | Expr::TypedLam(..) => Some(inner),
+        Expr::Field(..) => {
+            // Any expression stands for the value piped in.
+            let mut after: Vec<_> = (0..extra)
+                .map(|_| crate::check::Arg::Explicit(head))
+                .collect();
+            after.extend(args.iter().map(|a| crate::check::arg_of(a)));
+            (!crate::dot::finishes(cx, inner, &after)?).then_some(inner)
+        }
+        Expr::Var(_) | Expr::Lam(..) | Expr::TypedLam(..) => Some(inner),
         _ => None,
-    }
+    })
 }
 
 /// Whether `body`, the body of a lambda called in place, performs
@@ -8712,7 +8750,18 @@ fn comp_app_at(
             field.clone(),
             NodeId::fresh(),
         ),
-        other => run_first(cx, other, row, &mut bound)?,
+        other => match runs_in_brackets(cx, other)? {
+            Some(call) if !performs_nothing(cx, call)? => {
+                let name = format!("%{}", cx.level());
+                let (c, ty) = comp_infer(cx, call, row)?;
+                bound.push(hold(cx, row, &name, c, ty)?);
+                Expr::Var(AstName {
+                    text: name,
+                    span: call.span(),
+                })
+            }
+            _ => run_first(cx, other, row, &mut bound)?,
+        },
     };
     let mut owned: Vec<Expr> = Vec::new();
     // `!p` for a proposition `p` that performs operations (`x !in xs.map
@@ -8798,7 +8847,16 @@ fn comp_app_at(
             owned.clear();
             call
         }
-        other => infer(cx, other)?,
+        other => {
+            let args = crate::check::args_of(&owned);
+            match crate::check::performing_lambda(cx, other, &args)? {
+                Some(call) => {
+                    owned.clear();
+                    call
+                }
+                None => infer(cx, other)?,
+            }
+        }
     };
     // Named arguments go to their parameters' places, now that what they
     // compute is in variables: they ran in written order, and the stages

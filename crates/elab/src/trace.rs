@@ -33,6 +33,8 @@ use stitchwort_core::{Ev, Name, Value, pretty};
 use stitchwort_syntax::Diagnostic;
 use stitchwort_syntax::origin::Event;
 
+use crate::check::Ctx;
+
 /// The steps one line of a trace may take to write; more, and what it shows
 /// is `…`. Two or three seconds, for the goals of a large proof.
 const LINE_STEPS: u64 = 100_000_000;
@@ -50,6 +52,13 @@ pub(crate) fn aside<T>(g: &Ev, f: impl FnOnce() -> T) -> T {
         ..stitchwort_core::Limits::default()
     };
     (g.machine).leaving_no_unfolding(|| g.machine.budget.unseen(limits, f))
+}
+
+/// [`aside`], for what may search for instances as a message does: the
+/// solutions a search makes and takes back leave nothing to be worked out
+/// again ([`crate::state::MetaStore::leaving_no_solution`]).
+pub(crate) fn text_aside<T>(cx: &Ctx, f: impl FnOnce() -> T) -> T {
+    (cx.metas()).leaving_no_solution(|| aside(&cx.g(), f))
 }
 
 /// One switch: whether it is on, and the declaration filter, if it has one.
@@ -290,11 +299,11 @@ pub(crate) fn near_on() -> bool {
 }
 
 /// A line of that trace, worked out outside the steps of the check
-/// ([`aside`]).
+/// ([`text_aside`]).
 #[inline]
-pub(crate) fn near(g: &Ev, line: impl FnOnce() -> String) {
+pub(crate) fn near(cx: &Ctx, line: impl FnOnce() -> String) {
     if near_on() {
-        eprintln!("[near] {}", aside(g, line));
+        eprintln!("[near] {}", text_aside(cx, line));
     }
 }
 
@@ -302,7 +311,7 @@ pub(crate) fn near(g: &Ev, line: impl FnOnce() -> String) {
 /// `stitchwort dev term --core --full` would: folded, and computed where that
 /// is another text.
 #[inline]
-pub(crate) fn mismatch(cx: &crate::check::Ctx, expected: &Value, found: &Value) {
+pub(crate) fn mismatch(cx: &Ctx, expected: &Value, found: &Value) {
     let s = mismatch_switch();
     if s.on && s.active() {
         mismatch_lines(cx, expected, found);
@@ -315,7 +324,7 @@ pub(crate) fn mismatch(cx: &crate::check::Ctx, expected: &Value, found: &Value) 
     clippy::disallowed_methods,
     reason = "a type past the read-back limit is printed as `…`"
 )]
-fn mismatch_lines(cx: &crate::check::Ctx, expected: &Value, found: &Value) {
+fn mismatch_lines(cx: &Ctx, expected: &Value, found: &Value) {
     use stitchwort_core::value::{quote, quote_folded};
     let g = cx.g();
     let names = cx.shown_names(false);
@@ -324,8 +333,8 @@ fn mismatch_lines(cx: &crate::check::Ctx, expected: &Value, found: &Value) {
             Ok(term) => pretty::term_core(&g, &names, &term, true),
             Err(_) => "…".to_string(),
         };
-        let folded = aside(&g, || printed(quote_folded(&g, cx.level(), value)));
-        let computed = aside(&g, || printed(quote(&g, cx.level(), value)));
+        let folded = text_aside(cx, || printed(quote_folded(&g, cx.level(), value)));
+        let computed = text_aside(cx, || printed(quote(&g, cx.level(), value)));
         eprintln!("[mismatch] {side}: {folded}");
         if computed != folded {
             eprintln!("[mismatch]   computed: {computed}");
@@ -520,25 +529,25 @@ fn cases_attempt_edge(g: &Ev, name: Option<&str>) {
 }
 
 /// A case begins, reached by the splits `path` (computed only with the trace
-/// on, [`aside`]). The one before it ends here:
+/// on, [`text_aside`]). The one before it ends here:
 /// an arm's goal is worked out as part of the case that was split.
 #[inline]
-pub(crate) fn case_begins(g: &Ev, path: impl FnOnce() -> Vec<String>) {
+pub(crate) fn case_begins(cx: &Ctx, path: impl FnOnce() -> Vec<String>) {
     if cases_on() {
-        begin_case(g, path);
+        begin_case(cx, path);
     }
 }
 
 #[cold]
-fn begin_case(g: &Ev, path: impl FnOnce() -> Vec<String>) {
-    let now = steps(g);
+fn begin_case(cx: &Ctx, path: impl FnOnce() -> Vec<String>) {
+    let now = steps(&cx.g());
     CASE.with_borrow_mut(|case| {
         case.print(now);
         case.number += 1;
         case.began = now;
         case.phase = NO_PHASE;
     });
-    let path = aside(g, path);
+    let path = text_aside(cx, path);
     CASE.with_borrow_mut(|case| {
         case.path = match path.is_empty() {
             true => "before any split".to_string(),
@@ -561,18 +570,18 @@ pub(crate) fn case_splits(what: &str, inside: bool) {
 }
 
 /// The current case goes on past `call`, which is sealed there.
-pub(crate) fn case_goes_past(g: &Ev, call: impl FnOnce() -> String) {
+pub(crate) fn case_goes_past(cx: &Ctx, call: impl FnOnce() -> String) {
     if cases_on() {
-        let outcome = format!("went past the sealed {}", aside(g, call));
+        let outcome = format!("went past the sealed {}", text_aside(cx, call));
         CASE.with_borrow_mut(|case| case.outcome = Some(outcome));
     }
 }
 
 /// The rewrite past the sealed `call` failed with `error`, which `cases`
 /// drops: it goes on without the rewrite (SW-8567).
-pub(crate) fn case_stays_before(g: &Ev, call: impl FnOnce() -> String, error: &Diagnostic) {
+pub(crate) fn case_stays_before(cx: &Ctx, call: impl FnOnce() -> String, error: &Diagnostic) {
     if cases_on() {
-        let call = aside(g, call);
+        let call = text_aside(cx, call);
         eprintln!(
             "[cases]   the rewrite past the sealed {call} failed: {}: {}",
             error.code, error.message

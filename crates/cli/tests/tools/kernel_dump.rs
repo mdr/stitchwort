@@ -523,7 +523,9 @@ fn steps_of(dir: &Path, args: &[&str], env: &[(&str, &str)], declaration: &str) 
 /// What a trace prints is read back outside the steps of the check: a search
 /// has few of them, and a proof accepted without the trace failed with it
 /// (SW-8581). Nor does a value keep what the trace unfolded it to, which saved
-/// the check steps: `ieeeLtLe` took 1,274 fewer and `getOk` 3,214 (SW-8889).
+/// the check steps: `ieeeLtLe` took 1,274 fewer and `getOk` 3,214. Nor does an
+/// instance that a text searches for, and takes back, have what the check had
+/// worked out made again, which cost `copyKeeps` 4,655 more (SW-8889).
 #[test]
 fn a_trace_is_not_counted_in_the_steps() {
     let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/accept");
@@ -532,6 +534,11 @@ fn a_trace_is_not_counted_in_the_steps() {
         ("STITCHWORT_TRACE_MATCH", decided, "mkOk"),
         ("STITCHWORT_TRACE_CASES", "cases-bool.sw", "orComm"),
         ("STITCHWORT_TRACE_CASES", "cases-bool.sw", "ieeeLtLe"),
+        (
+            "STITCHWORT_TRACE_CASES",
+            "cases-reads-whole.sw",
+            "copyKeeps",
+        ),
         ("STITCHWORT_TRACE_UNIFY", decided, "getOk"),
     ];
     for (switch, file, declaration) in cases {

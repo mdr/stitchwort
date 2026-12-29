@@ -17,6 +17,9 @@
 //!   Type parameters are `Nat` (D1157); instance parameters are found at
 //!   `Nat`. A statement nothing decides, or with a parameter there are no
 //!   inputs for, is out of scope: nothing is said.
+//! - Of a statement `Effect.Always P comp`, a parameter that is a function, a
+//!   property or a computation is one of a few made for it, in one instance of
+//!   the statement after another ([`functions`]).
 //! - Inputs come from the parameters' types ([`inputs`], §5): first every
 //!   input up to a size, smallest total size first, so a counterexample
 //!   found then is a smallest one; then random inputs of a growing size,
@@ -33,6 +36,7 @@
 //! - It's advisory: nothing here makes a declaration check, and finding no
 //!   counterexample is never shown on a failing proof (§8).
 
+mod functions;
 mod inputs;
 
 use std::cell::Cell;
@@ -46,6 +50,7 @@ use stitchwort_core::{BigUint, DefId, Icit, Limits, Name, ResourceError, Sort, T
 
 use crate::check::{Ctx, builtin_data, builtin_def};
 use crate::{Elaborator, shown};
+use functions::Instance;
 use inputs::{Inputs, Rng, Size};
 
 /// How much one search may do (§6.3): inputs tried (half enumerated, half
@@ -434,6 +439,10 @@ struct Checker {
     sides: Option<(Term, Term)>,
     /// What each of the statement's binders stands for, in order.
     slots: Vec<Slot>,
+    /// The parameters that aren't data, each with how many of `params` come
+    /// before it, its name and what this instance of the statement has in its
+    /// place, as shown ([`functions`]).
+    made: Vec<(usize, Name, String)>,
     /// If the search runs the computation that the statement is about: that
     /// computation. The term above then says only whether the hypotheses
     /// hold.
@@ -450,6 +459,7 @@ struct Checker {
 
 /// The computation that a statement `Effect.Always P comp` is about. Its
 /// terms are in the scope of the statement's binders.
+#[derive(Clone)]
 struct Computation {
     comp: Term,
     /// `res: op → Type`, the type of the response to each operation.
@@ -694,11 +704,11 @@ impl Elaborator {
         def: DefId,
         budget: Budget,
     ) -> (SearchLog, Option<String>) {
-        let (log, note) = self.search_about(def, budget, None);
+        let (log, note) = self.search_about(def, budget, None, &mut Instance::default());
         if log.out_of_scope.is_some()
             && let Some((_, computation)) = self.always_about(def)
         {
-            return self.search_about(def, budget, Some((computation, Sought::BadResult)));
+            return self.search_instances(def, budget, computation);
         }
         (log, note)
     }
@@ -721,7 +731,8 @@ impl Elaborator {
         {
             return None;
         }
-        let (log, _) = self.search_about(def, budget, Some((computation, Sought::Result)));
+        let about = Some((computation, Sought::Result));
+        let (log, _) = self.search_about(def, budget, about, &mut Instance::default());
         Some((shown, log))
     }
 
@@ -757,12 +768,14 @@ impl Elaborator {
 
     /// The search of [`Elaborator::search_counterexample`] for an input that
     /// the statement of `def` is false at, or with `about` for one that the
-    /// computation gives the result sought for.
+    /// computation gives the result sought for; of the `instance` of the
+    /// statement, if it has parameters that aren't data.
     fn search_about(
         &mut self,
         def: DefId,
         budget: Budget,
         about: Option<(Computation, Sought)>,
+        instance: &mut Instance,
     ) -> (SearchLog, Option<String>) {
         let started = clock::now();
         let theorem = self.kernel.def(def).name().to_string();
@@ -772,7 +785,7 @@ impl Elaborator {
         };
         let saved = self.kernel.machine.budget.start(limits);
         let datas = (self.kernel.env.def_count(), self.kernel.env.data_count());
-        let built = self.build_checker(def, about);
+        let built = self.build_checker(def, about, instance);
         let ran_out = self.kernel.machine.budget.exhausted();
         self.clear_metas();
         self.kernel.machine.budget.restore(saved);
@@ -792,6 +805,12 @@ impl Elaborator {
                 log.out_of_scope = Some(why);
                 return (log, None);
             }
+        };
+        let budget = if instance.chooses() {
+            checker.spent.set(RESULT_STEPS - functions::INSTANCE_STEPS);
+            budget.of_an_instance()
+        } else {
+            budget
         };
         // Building a checker declares nothing (§12); were it ever to, the
         // search stops there.
@@ -918,7 +937,8 @@ impl Elaborator {
     /// metavariables cleared.
     pub fn counterexample_scope(&mut self, def: DefId) -> Result<(), String> {
         let saved = self.kernel.machine.budget.start(self.options.limits);
-        let built = self.build_checker(def, None).and_then(|checker| {
+        let built = self.build_checker(def, None, &mut Instance::default());
+        let built = built.and_then(|checker| {
             let g = &self.ev();
             let _op = g.machine.budget.operation(self.options.limits);
             let mut inputs = Inputs::new(g, 4 * MAX_INPUTS);
@@ -935,11 +955,13 @@ impl Elaborator {
     }
 
     /// The checker of theorem `def`'s statement, or why there's none; with
-    /// `about`, of its hypotheses alone ([`Checker::result_of`]).
+    /// `about`, of its hypotheses alone ([`Checker::result_of`]). Its
+    /// parameters that aren't data are those of `instance`.
     fn build_checker(
         &self,
         def: DefId,
         about: Option<(Computation, Sought)>,
+        instance: &mut Instance,
     ) -> Result<Checker, String> {
         let g = &self.ev();
         let span = g.def(def).span();
@@ -956,6 +978,10 @@ impl Elaborator {
         let mut steps = Vec::new();
         let mut params = Vec::new();
         let mut slots = Vec::new();
+        let mut made = Vec::new();
+        let computation_data = g.env.registry().ctor(Builtin::Done).map(|(d, _)| d);
+        let is_computation =
+            |ty: &Value| matches!(ty, Value::Data(d, _) if Some(*d) == computation_data);
         // The value of each of the statement's binders in the context.
         let mut values: Vec<Value> = Vec::new();
         // What the context binds, and each hypothesis so far.
@@ -996,14 +1022,21 @@ impl Elaborator {
                 && stitchwort_core::check::is_type_former(g, cx.level(), &dom)
                     .map_err(|e| e.to_string())?
             {
-                // A type parameter: at `Nat` (D1157).
-                if !matches!(dom, Value::Sort(Sort::Type(0))) {
+                if matches!(dom, Value::Sort(Sort::Type(0))) {
+                    // A type parameter: at `Nat` (D1157).
+                    type_params.push(x.clone());
+                    slots.push(Slot::Fixed(Term::Data(nat, Vec::new())));
+                    values.push(nat_ty.clone());
+                    cod.apply(g, nat_ty.clone())
+                } else if let Some(property) = self.made_for(&cx, &dom, instance)? {
+                    let value = eval(g, &[], &property.term).map_err(|e| e.to_string())?;
+                    made.push((params.len(), x.clone(), property.shown));
+                    slots.push(Slot::Fixed(property.term));
+                    values.push(value.clone());
+                    cod.apply(g, value)
+                } else {
                     return Err(format!("`{x}` isn't a type of data"));
                 }
-                type_params.push(x.clone());
-                slots.push(Slot::Fixed(Term::Data(nat, Vec::new())));
-                values.push(nat_ty.clone());
-                cod.apply(g, nat_ty.clone())
             } else if is_erased {
                 // A hypothesis: decided, and assumed from here on.
                 let prop = statement_part(&cx, &dom)?;
@@ -1068,12 +1101,19 @@ impl Elaborator {
                 slots.push(Slot::Fixed(found));
                 values.push(value.clone());
                 cod.apply(g, value)
+            } else if (matches!(dom, Value::Pi(..)) || is_computation(&dom))
+                && let Some(function) = self.made_for(&cx, &dom, instance)?
+            {
+                let value = eval(g, &[], &function.term).map_err(|e| e.to_string())?;
+                made.push((params.len(), x.clone(), function.shown));
+                slots.push(Slot::Fixed(function.term));
+                values.push(value.clone());
+                cod.apply(g, value)
+            } else if matches!(dom, Value::Pi(..)) {
+                return Err(format!("`{x}` is a function"));
             } else {
                 // A data parameter: an input. Its type mustn't depend on the
                 // ones before (stage 1).
-                if matches!(dom, Value::Pi(..)) {
-                    return Err(format!("`{x}` is a function"));
-                }
                 let ty_term = statement_part(&cx, &dom)?;
                 if (0..cx.level()).any(|ix| ty_term.mentions(ix)) {
                     return Err(format!("the type of `{x}` depends on another parameter"));
@@ -1171,6 +1211,7 @@ impl Elaborator {
             shown_conclusion,
             sides,
             slots,
+            made,
             result_of: about.map(|(computation, _)| computation),
             claim,
             spent: Cell::new(0),
@@ -1912,7 +1953,8 @@ impl Elaborator {
 
     /// Each input as `name = value`. A map is shown as the `Map.fromList`
     /// it was made by, and a `Fin` as its number, rather than as their
-    /// values.
+    /// values. With them, in the statement's order, the functions and
+    /// properties of its instance.
     fn show_inputs(
         &self,
         checker: &Checker,
@@ -1921,7 +1963,7 @@ impl Elaborator {
         input: &[Term],
     ) -> Vec<String> {
         let g = &self.ev();
-        checker
+        let mut shown: Vec<String> = checker
             .params
             .iter()
             .zip(input)
@@ -1941,7 +1983,12 @@ impl Elaborator {
                 };
                 format!("{name} = {shown}")
             })
-            .collect()
+            .collect();
+        // From the last, so that the places of those before stay right.
+        for (before, name, function) in checker.made.iter().rev() {
+            shown.insert(*before, format!("{name} = {}", shown::cut(function)));
+        }
+        shown
     }
 
     /// A closed term's value, printed and cut.
