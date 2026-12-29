@@ -679,12 +679,11 @@ def Json.notWord (words: List Text) (text: Text): Described.Refusal :=
 --| The value whose word the data is, where `words` has each word with its
 --| value. `@[json]` on a type whose constructors have no fields reads by it.
 @[noReceiver]
-def Json.readWord (words: List (Text, a)) (data: Described.Data): Result a Described.Refusal := match data with
-  | DText text =>
-    match words.lookup text with
-      | Some value => Ok value
-      | None => Err (Json.notWord (words.map Pair.fst) text)
-  | _ => Described.notA "one of ${Spelling.listed (words.map Pair.fst)}"
+def Json.readWord (words: List (Text, a)) (data: Described.Data): Result a Described.Refusal :=
+  let DText text := data else Described.notA "one of ${Spelling.listed (words.map Pair.fst)}"
+  match words.lookup text with
+    | Some value => Ok value
+    | None => Err (Json.notWord (words.map Pair.fst) text)
 
 --| [`Json.readWord`] for a list of words that may grow: a text that is
 --| none of them is the value `other` makes of it.

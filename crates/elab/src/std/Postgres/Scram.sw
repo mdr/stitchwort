@@ -187,19 +187,16 @@ def Postgres.Scram.readServerFirst (started: Postgres.Scram.Started) (atLeast at
   match message.toText with
     | None => garbled
     | Some serverFirst =>
-      match (serverFirst.splitOn ",").toList with
-        | [r, s, i, .._] =>
-          match (
-            Postgres.Scram.attribute "r" r,
-            (Postgres.Scram.attribute "s" s).flatMap Base64.decode,
-            Postgres.Scram.attribute "i" i
-          ) with
-            | (Some nonce, Some salt, Some digits) =>
-              if ¬nonce.startsWith started.nonce then Err NonceNotOurs
-              else
-                (Postgres.Scram.rounds atLeast atMost digits).map (rounds =>
-                  { started, serverFirst, nonce, salt, rounds })
-            | _ => garbled
+      let [r, s, i, .._] := (serverFirst.splitOn ",").toList else garbled
+      match (
+        Postgres.Scram.attribute "r" r,
+        (Postgres.Scram.attribute "s" s).flatMap Base64.decode,
+        Postgres.Scram.attribute "i" i
+      ) with
+        | (Some nonce, Some salt, Some digits) =>
+          if ¬nonce.startsWith started.nonce then Err NonceNotOurs
+          else
+            (Postgres.Scram.rounds atLeast atMost digits).map (rounds => { started, serverFirst, nonce, salt, rounds })
         | _ => garbled
 
 --| A sign-in whose proof has been made: what the server must answer. It
@@ -253,12 +250,10 @@ def Postgres.Scram.prove (challenge: Postgres.Scram.Challenge) (password: Std.Se
 def Postgres.Scram.checkServerFinal (proved: Postgres.Scram.Proved) (message: Bytes):
     Result () Postgres.Scram.Refusal :=
   let garbled: Result () Postgres.Scram.Refusal := Err (Garbled "the server's last message")
-  match message.toText.map (text => (text.splitOn ",").toList) with
-    | Some [first, .._] =>
-      match Postgres.Scram.attribute "e" first with
-        | Some error => Err (ServerSaid (error.take 1000))
-        | None =>
-          match (Postgres.Scram.attribute "v" first).flatMap Base64.decode with
-            | Some signature => if Crypto.sameBytes signature proved.expected then Ok () else Err ServerUnproven
-            | None => garbled
-    | _ => garbled
+  let Some [first, .._] := message.toText.map (text => (text.splitOn ",").toList) else garbled
+  match Postgres.Scram.attribute "e" first with
+    | Some error => Err (ServerSaid (error.take 1000))
+    | None =>
+      match (Postgres.Scram.attribute "v" first).flatMap Base64.decode with
+        | Some signature => if Crypto.sameBytes signature proved.expected then Ok () else Err ServerUnproven
+        | None => garbled

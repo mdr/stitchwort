@@ -1005,12 +1005,10 @@ def Net.expecting (script: List (List Net.Exchange)) (prog: () → {Net | e} a):
 def Net.echo (socket: Socket): (turns: Nat) → {Net} ()
   | 0 => Net.close socket
   | Succ turns =>
-    match Net.receive (socket, Duration.ofSeconds 5) with
-      | Ok (Net.Received.Arrived bytes) =>
-        match Net.send (socket, [bytes], Duration.ofSeconds 5) with
-          | Ok _ => Net.echo socket turns
-          | Err _ => Net.close socket
-      | _ => Net.close socket
+    let Ok (Net.Received.Arrived bytes) := Net.receive (socket, Duration.ofSeconds 5) else Net.close socket
+    match Net.send (socket, [bytes], Duration.ofSeconds 5) with
+      | Ok _ => Net.echo socket turns
+      | Err _ => Net.close socket
 
 --| Echoes to one caller at a time, for at most `callers` of them, until
 --| `accept` says to stop; then stops listening.

@@ -51,12 +51,10 @@ def Json.Unread.inObject (scope: Described.Scope) (hand: Bool) (inside: Text)
   match shape with
     | SRecord _ fields => Json.Unread.inFields (scope.inside shape) hand inside None fields entries
     | SUnion _ tag alts =>
-      match entries.lookup tag with
-        | Some (JText case) =>
-          match Json.altFor tag case alts with
-            | Some (_, alt) => Json.Unread.inFields (scope.inside shape) hand inside (Some tag) alt.fields entries
-            | None => []
-        | _ => []
+      let Some (JText case) := entries.lookup tag else []
+      match Json.altFor tag case alts with
+        | Some (_, alt) => Json.Unread.inFields (scope.inside shape) hand inside (Some tag) alt.fields entries
+        | None => []
     | _ => []
 
 @[noReceiver]
