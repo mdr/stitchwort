@@ -545,6 +545,26 @@ impl<'c, 'e> Search<'c, 'e> {
         }
     }
 
+    /// What the goal's own definition has its first `match` on, where that is
+    /// what the goal waits for: `busy n m` for `Says (busy n m) tree`, with `Says`
+    /// defined by the cases of its first argument. [`Search::waits_for`] looks
+    /// past it, as most definitions with cases aren't tests; but a call of the
+    /// function that a `match` is on is one.
+    fn own_test(&self, goal: &Value) -> Result<Option<Term>> {
+        let g = self.cx.g();
+        let mut at = force(&g, goal.clone())?;
+        if stitchwort_core::value::is_folded(&g, &at)
+            && let Some(unfolded) = stitchwort_core::value::unfold_folded(&g, &at)?
+        {
+            at = unfolded;
+        }
+        let Some(next) = crate::cases::waits_for(self.cx, &at)? else {
+            return Ok(None);
+        };
+        let on = self.cx.quote_folded(&next)?;
+        Ok((!has_unknown(&on)).then_some(on))
+    }
+
     /// [`Search::waits_for`], also where the goal says something of what waits
     /// that isn't known, `rule (run program shop)` for any `rule`.
     fn asks(&self, goal: &Value) -> Result<Option<Term>> {
@@ -1078,11 +1098,13 @@ fn noted(
     mark: Mark,
     e: Diagnostic,
 ) -> Diagnostic {
-    let not_looked = if crate::undo::fatal(&e) {
+    // A certain error, a name that means nothing, ends the tries but not this:
+    // the `match` may be the reader's next mistake.
+    let not_looked = if crate::undo::stops_arms(&e) {
         Some("this error stops the check")
     } else if cx.e.only_tested() {
         Some("the check is only a test, whose error nobody reads")
-    } else if cx.e.decl.known_arms.failure_undone() {
+    } else if cx.e.decl.known_arms.failure_undone() && !e.is_certain() {
         Some("the `match` is undone and tried another way")
     } else if !matches!(kind, MatchKind::Match) {
         Some("it isn't written as a `match`")
@@ -1590,6 +1612,28 @@ fn near_miss(
             if read && !idle && others.is_empty() {
                 others.extend(search.changed_test(term, later)?);
             }
+        }
+    }
+    // The calls of a goal too large to read aren't looked through, so its own
+    // definition's `match` is looked at too.
+    if others.is_empty()
+        && !read
+        && test
+        && let Some((term, ty)) = readings.last()
+    {
+        search.next = search.own_test(goal)?;
+        trace::near(&search.cx.g(), || match &search.next {
+            Some(next) => format!(
+                "  the goal's definition is by the cases of {}",
+                cut(&shown(search.cx, next))
+            ),
+            None => "  the goal's definition is by no cases it waits for".into(),
+        });
+        if search.next.is_some() {
+            if search.has(term, ty)? {
+                return nothing(search.cx, HAS_IT);
+            }
+            others = search.others(term, ty)?;
         }
     }
     if !read {
