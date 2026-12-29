@@ -586,6 +586,11 @@ Draft 2 also required the first parameter to be unused in the body. The review p
 that `map x => map x`, where the author meant the outer `map`, would then slip past, so that
 condition is dropped: hiding a function's name is enough.
 
+Since SW-3536 the type decides, which that draft didn't look at: a lambda that checks gets no
+warning when its body uses the first parameter and that parameter isn't a function (`next acc =>
+next + acc`, with `Parse.next` in scope), or when the expected type gives the parameter that name.
+In `map x => map x` the parameter is a function, so it still warns.
+
 **How often it fires.** Over today's `.sw` code (223 lambdas with two or more parameters;
 scope approximated as the same file's top-level definitions and its `import`s, not local
 function-typed variables) **[checked]**:
