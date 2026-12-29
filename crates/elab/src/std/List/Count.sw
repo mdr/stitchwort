@@ -186,7 +186,7 @@ theorem List.existsOfCountPositive ∀ (xs: List a) (p: a → Bool)
       match passes: p y with
         | True => (y, Inl byComputing, passes)
         | False =>
-          let (x, member, ok) := List.existsOfCountPositive rest p (arithmetic [List.countCons rest y p])
+          let (x, member, ok) := List.existsOfCountPositive rest p (arithmetic)
           (x, Inr member, ok)
 
 --| A positive count of `== c` puts `c` among the elements: the `== c` case
@@ -196,7 +196,7 @@ theorem List.memOfCountPositive ∀ [auto eq: DecEq a] (c: a) (xs: List a) (posi
     | [x, ..rest] =>
       match t: x == c with
         | True => Inl t.read
-        | False => Inr (List.memOfCountPositive c rest (arithmetic [List.countCons rest x (== c)]))
+        | False => Inr (List.memOfCountPositive c rest (arithmetic))
 
 --| Filtering twice is filtering once by both tests.
 theorem List.filterFilter ∀ (p q: a → Bool) (xs: List a):

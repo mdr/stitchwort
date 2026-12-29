@@ -430,8 +430,7 @@ theorem Postgres.Wire.cutFramed ∀ (limits: Postgres.Limits) (tag: Nat) (body m
   let length := Postgres.Wire.int32 (body.length + 4)
   let head := first.append length
   let whole := (head.append body).append more
-  let long: whole.length = 5 + body.length + more.length :=
-    arithmetic [Bytes.lengthAppend (head.append body) more, Bytes.lengthAppend head body]
+  let long: whole.length = 5 + body.length + more.length := arithmetic [Bytes.lengthAppend (head.append body) more]
   let typed: whole.take 1 = first :=
     rewrite Bytes.appendAssoc head body more, Bytes.appendAssoc first length (body.append more) then
       Bytes.takeAppendLength first (length.append (body.append more))

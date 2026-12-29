@@ -49,7 +49,7 @@ theorem Mod.invIsSome ∀ [n: Nat] (i: Mod n): (Mod.inv i).isSome = (Nat.gcd i.v
       | False => byComputing
 
 --| A prime modulus has as many numbers as it says.
-theorem Mod.sizePrime ∀ [p: Nat] (prime: Nat.Prime p): Mod.size p = p := arithmetic [prime.left]
+theorem Mod.sizePrime ∀ [p: Nat] (prime: Nat.Prime p): Mod.size p = p := arithmetic
 
 --| A number other than 0 has a value other than 0.
 theorem Mod.valueNeZero ∀ [n: Nat] (i: Mod n) (nonzero: i ≠ Mod.zero): i.value ≠ 0 := zero =>
@@ -185,7 +185,7 @@ theorem Mod.productMapMul ∀ [n: Nat]
 --| isn't reduced to 0.
 theorem Mod.valueOnePrime ∀ [p: Nat] (prime: Nat.Prime p): (Mod.one: Mod p).value = 1 := calc (Mod.one: Mod p).value
   _ = 1 % Mod.size p := Mod.valueOfNat 1
-  _ = 1 := Nat.modSmall 1 (Mod.size p) (arithmetic [prime.left])
+  _ = 1 := Nat.modSmall 1 (Mod.size p) (arithmetic)
 
 --| 1 isn't 0 in a prime modulus.
 theorem Mod.oneNeZero ∀ [p: Nat] (prime: Nat.Prime p): (Mod.one: Mod p) ≠ Mod.zero := zero =>

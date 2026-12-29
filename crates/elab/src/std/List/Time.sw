@@ -132,7 +132,7 @@ theorem List.sumByTimeAtMost ∀ (xs: List a) (f fTime: a → Nat) (addTime: Nat
     arithmetic [most x, mostAdd acc (f x)]
   let fold :=
     List.foldLeftTimeAtMost xs 0 (acc x => acc + f x) (acc x => fTime x + addTime acc (f x) + 1) (k + j + 1) step
-  arithmetic [List.sumByTimeIs xs f fTime addTime]
+  arithmetic
 
 --| Folding a computation with a cost that stops at an operation (`Fail`'s
 --| `stop`, which no handler resumes) costs at most what the finished case
@@ -237,7 +237,7 @@ theorem List.mapFailTimeAtMost ∀ [op: Type] [res: op → Type] (xs: List a)
     List.map.failTime [e := Effect.Effects.Ops op res] xs f fTime ≤ (k + 1) * xs.length + 1 :=
   let sum := List.sumByTimesAtMost xs fTime k most
   let spread: (k + 1) * xs.length = xs.length * k + xs.length := algebra
-  arithmetic [List.mapFailTimeLe xs f fTime, Nat.mulComm k xs.length]
+  arithmetic [List.mapFailTimeLe xs f fTime]
 
 --| `List.map` in a use that can only fail gives, if it finishes, a list as
 --| long as `xs`: the fold of its result's length (plus `k`), which is 0 when

@@ -61,7 +61,7 @@ theorem Http.Wire.tidySame ∀ (pieces: List Bytes) (tidy: Http.Wire.Tidy pieces
     | [piece] => byComputing
     | [piece, last, ..older] =>
       let long: (last.length < 2 * piece.length) = False :=
-        Nat.leqFalseOfLess (2 * piece.length) (Succ last.length) (arithmetic [tidy.left])
+        Nat.leqFalseOfLess (2 * piece.length) (Succ last.length) (arithmetic)
       rewrite Http.Wire.tidySame [last, ..older] tidy.right, long
 
 --| Keeping a piece keeps its bytes, after those before it: how the pieces
@@ -136,7 +136,7 @@ theorem Http.Wire.chunksOntoResumed ∀ (left: Nat) (pieces: List Bytes) (bytes 
     | eqSomeSomeIfFalseIfFalseIfFalseIfTrue room earlier input mark found size isSome h1 h2 h3 h4 ih => waits =>
       let after := input.drop (mark + 2)
       let fits := Bytes.findFits (input.take 10) 0 Http.Wire.crlf mark found
-      let inside: mark + 2 ≤ input.length := arithmetic [fits.right, Bytes.lengthTakeLe input 10, Http.Wire.crlfLength]
+      let inside: mark + 2 ≤ input.length := arithmetic [Bytes.lengthTakeLe input 10]
       let afterMore: (input.append more).drop (mark + 2) = after.append more :=
         Bytes.dropAppendWithin input more (mark + 2) inside
       let whole: size + 2 ≤ after.length := arithmetic
@@ -217,11 +217,7 @@ theorem Http.Wire.chunksOntoWaits ∀ (left: Nat) (pieces: List Bytes) (bytes mo
         let same := Http.Wire.waitInjective room leftNow earlier read input rest (input.length + 1) need waits
         let empty: more = Bytes.empty :=
           Bytes.emptyOfLength more
-            (arithmetic [
-              Bytes.lengthAppend rest more,
-              same.sameNeed,
-              Eq.cong (held => Bytes.length held) same.sameBytes
-            ])
+            (arithmetic [Bytes.lengthAppend rest more, Eq.cong (held => Bytes.length held) same.sameBytes])
         rewrite empty,
             Bytes.appendEmpty rest,
             <- same.sameLeft,
@@ -236,11 +232,7 @@ theorem Http.Wire.chunksOntoWaits ∀ (left: Nat) (pieces: List Bytes) (bytes mo
         let same := Http.Wire.waitInjective room leftNow earlier read input rest (input.length + 1) need waits
         let empty: more = Bytes.empty :=
           Bytes.emptyOfLength more
-            (arithmetic [
-              Bytes.lengthAppend rest more,
-              same.sameNeed,
-              Eq.cong (held => Bytes.length held) same.sameBytes
-            ])
+            (arithmetic [Bytes.lengthAppend rest more, Eq.cong (held => Bytes.length held) same.sameBytes])
         rewrite empty,
             Bytes.appendEmpty rest,
             <- same.sameLeft,
@@ -257,8 +249,7 @@ theorem Http.Wire.chunksOntoWaits ∀ (left: Nat) (pieces: List Bytes) (bytes mo
       short =>
         let same := Http.Wire.waitInjective room leftNow earlier read input rest (mark + size + 4) need waits
         let fits := Bytes.findFits (input.take 10) 0 Http.Wire.crlf mark found
-        let inside: mark + 2 ≤ input.length :=
-          arithmetic [fits.right, Bytes.lengthTakeLe input 10, Http.Wire.crlfLength]
+        let inside: mark + 2 ≤ input.length := arithmetic [Bytes.lengthTakeLe input 10]
         let foundMore: ((input.append more).take 10).find 0 Http.Wire.crlf = Some mark :=
           rewrite Bytes.takeAppend input more 10 then
             Bytes.findAppendFound (input.take 10) (more.take (10 - (input.take 10).length)) 0 Http.Wire.crlf mark found
@@ -269,7 +260,6 @@ theorem Http.Wire.chunksOntoWaits ∀ (left: Nat) (pieces: List Bytes) (bytes mo
             Bytes.lengthDrop (input.append more) (mark + 2),
             Bytes.lengthAppend input more,
             Bytes.lengthAppend rest more,
-            same.sameNeed,
             Eq.cong (held => Bytes.length held) same.sameBytes
           ]
         rewrite <- same.sameLeft,
@@ -556,7 +546,6 @@ theorem Http.Reader.waitingSought ∀ (limits: Http.Limits) (bytes: Bytes) (stag
                         blankFound,
                       settled = arithmetic [
                         Bytes.lengthTake input lineEnd,
-                        lineFits.right,
                         Bytes.lengthTakeLe input (limits.requestLine + 1),
                         Http.Reader.unledLength bytes
                       ]
@@ -574,11 +563,11 @@ theorem Http.Reader.unledAppend ∀ (bytes more: Bytes)
   match led: bytes.startsWith Http.Wire.crlf with
     | True =>
       let stays: (bytes.append more).startsWith Http.Wire.crlf = True :=
-        Eq.trans (Bytes.startsWithAppendLong bytes Http.Wire.crlf more (arithmetic [Http.Wire.crlfLength])) led
+        Eq.trans (Bytes.startsWithAppendLong bytes Http.Wire.crlf more (arithmetic)) led
       rewrite stays then Bytes.dropAppendWithin bytes more 2 settled
     | False =>
       let stays: (bytes.append more).startsWith Http.Wire.crlf = False :=
-        Eq.trans (Bytes.startsWithAppendLong bytes Http.Wire.crlf more (arithmetic [Http.Wire.crlfLength])) led
+        Eq.trans (Bytes.startsWithAppendLong bytes Http.Wire.crlf more (arithmetic)) led
       rewrite stays
 
 --| What a reader looking for a line's end remembers stays true when more
@@ -595,8 +584,7 @@ theorem Http.Reader.lineSoughtAppend ∀ (limits: Http.Limits) (searched: Nat) (
       {
         within = arithmetic [
           Eq.cong (held => Bytes.length held) grown,
-          Bytes.lengthAppend (Http.Reader.unled bytes) more,
-          sought.within
+          Bytes.lengthAppend (Http.Reader.unled bytes) more
         ],
         inLimit = sought.inLimit,
         missing = rewrite grown, Bytes.takeAppendWithin (Http.Reader.unled bytes) more (Succ fewer) sought.within then
@@ -620,10 +608,10 @@ theorem Http.Reader.blankSoughtAppend ∀ (limits: Http.Limits) (lineEnd searche
         "\n".utf8
         lineEnd
         sought.line,
-    within = arithmetic [Eq.cong (held => Bytes.length held) grown, Bytes.lengthAppend input more, sought.within],
+    within = arithmetic [Eq.cong (held => Bytes.length held) grown, Bytes.lengthAppend input more],
     inLimit = sought.inLimit,
     missing = rewrite grown, Bytes.takeAppendWithin input more searched sought.within then sought.missing,
-    settled = arithmetic [Bytes.lengthAppend bytes more, sought.settled]
+    settled = arithmetic [Bytes.lengthAppend bytes more]
   }
 
 --| What a reader looking for a head remembers stays true when more bytes
@@ -648,7 +636,7 @@ theorem Http.Reader.lookHeadSought ∀ (limits: Http.Limits) (line: Option Nat) 
       let window := input.take (limits.requestLine + 1)
       let resumed :=
         Bytes.findTakeResumed window searched 0 "\n".utf8
-          (arithmetic [Bytes.lengthTake input (limits.requestLine + 1), sought.within, sought.inLimit])
+          (arithmetic [Bytes.lengthTake input (limits.requestLine + 1)])
           (rewrite Bytes.takeTake input (limits.requestLine + 1) searched sought.inLimit then sought.missing)
       let place: Nat.max 0 (searched + 1 - "\n".utf8.length) = searched := arithmetic
       let same: window.find 0 "\n".utf8 = window.find searched "\n".utf8 :=
@@ -658,7 +646,7 @@ theorem Http.Reader.lookHeadSought ∀ (limits: Http.Limits) (line: Option Nat) 
         | Some lineEnd =>
           let fits := Bytes.findFits window searched "\n".utf8 lineEnd lineFound
           let later: (lineEnd - 1 < searched - 3) = False :=
-            Nat.leqFalseOfLess (searched - 3) (Succ (lineEnd - 1)) (arithmetic [fits.left])
+            Nat.leqFalseOfLess (searched - 3) (Succ (lineEnd - 1)) (arithmetic)
           rewrite same, later then
             match blankFound: (input.take (lineEnd + 1 + limits.headers)).find (lineEnd - 1) "\r\n\r\n".utf8 with
               | None => byComputing
@@ -673,7 +661,7 @@ theorem Http.Reader.lookHeadSought ∀ (limits: Http.Limits) (line: Option Nat) 
         Bytes.findTakeResumed window searched
           (lineEnd - 1)
           "\r\n\r\n".utf8
-          (arithmetic [Bytes.lengthTake input (lineEnd + 1 + limits.headers), sought.within, sought.inLimit])
+          (arithmetic [Bytes.lengthTake input (lineEnd + 1 + limits.headers)])
           (rewrite Bytes.takeTake input (lineEnd + 1 + limits.headers) searched sought.inLimit then sought.missing)
       match lower: lineEnd - 1 < searched - 3 with
         | False =>
@@ -735,10 +723,8 @@ theorem Http.Reader.foundAppend ∀ (limits: Http.Limits) (bytes more: Bytes) (l
   let lineFits := Bytes.findFits (input.take (limits.requestLine + 1)) 0 "\n".utf8 lineEnd lineFound
   let blankFits :=
     Bytes.findFits (input.take (lineEnd + 1 + limits.headers)) (lineEnd - 1) "\r\n\r\n".utf8 blank blankFound
-  let lineInside: lineEnd + 1 ≤ input.length :=
-    arithmetic [lineFits.right, Bytes.lengthTakeLe input (limits.requestLine + 1)]
-  let blankInside: blank + 4 ≤ input.length :=
-    arithmetic [blankFits.right, Bytes.lengthTakeLe input (lineEnd + 1 + limits.headers)]
+  let lineInside: lineEnd + 1 ≤ input.length := arithmetic [Bytes.lengthTakeLe input (limits.requestLine + 1)]
+  let blankInside: blank + 4 ≤ input.length := arithmetic [Bytes.lengthTakeLe input (lineEnd + 1 + limits.headers)]
   let two: 2 ≤ bytes.length := arithmetic [Bytes.lengthTake input lineEnd, Http.Reader.unledLength bytes]
   let grown: longer = input.append more := Http.Reader.unledAppend bytes more two
   let lineMore: (longer.take (limits.requestLine + 1)).find 0 "\n".utf8 = Some lineEnd :=
@@ -1025,7 +1011,7 @@ theorem Http.Reader.trackedAppend ∀ (limits: Http.Limits) (stage: Http.Reader.
     (tracked: Http.Reader.Tracked limits stage need size joined held):
     Http.Reader.Tracked limits stage need (size + piece.length) (joined.append piece) (held.append piece) :=
   {
-    sized = arithmetic [Bytes.lengthAppend joined piece, tracked.sized],
+    sized = arithmetic [Bytes.lengthAppend joined piece],
     patient = more =>
       few =>
         rewrite Bytes.appendAssoc held piece more then
@@ -1056,7 +1042,7 @@ theorem Http.Reader.askedAnswers ∀ (reader: Http.Reader) (held: Bytes)
       let join := Http.Reader.manyPieces ≤ reader.count
       let alike := Http.Reader.tidiedAlike join reader
       let few: (reader.joined.append Bytes.empty).length < reader.need :=
-        rewrite Bytes.appendEmpty reader.joined then arithmetic [tracks.sized]
+        rewrite Bytes.appendEmpty reader.joined then arithmetic
       let quiet := tracks.patient Bytes.empty few
       let now: Http.read held (limits := reader.limits) = (More, held) :=
         rewrite Bytes.appendEmpty held at quiet then quiet

@@ -420,14 +420,14 @@ theorem Float.Theory.divNearArith ∀ (ux uq: Int) (n q den p: Nat)
     Nat.absDiffDef (q * den) (n * p)
   match sign with
     | Inl b =>
-      let uqe: uq = OfNat q := arithmetic [b.right]
-      let uxe: ux = OfNat n := arithmetic [b.left]
+      let uqe: uq = OfNat q := arithmetic
+      let uxe: ux = OfNat n := arithmetic
       rewrite uqe, uxe then Both (arithmetic) (arithmetic)
     | Inr r =>
       match r with
         | Inl b =>
-          let uqe: uq = Int.neg (OfNat q) := arithmetic [b.right]
-          let uxe: ux = Int.neg (OfNat n) := arithmetic [b.left]
+          let uqe: uq = Int.neg (OfNat q) := arithmetic
+          let uxe: ux = Int.neg (OfNat n) := arithmetic
           let mq := Int.negMul q den
           let mn := Int.negMul n p
           rewrite uqe, uxe then Both (arithmetic) (arithmetic)
@@ -511,13 +511,13 @@ theorem Float.Theory.halfStep ∀ (c u: Int) (h k p: Nat)
       arithmetic [Nat.cancelLe (2 * k + 1) (2 * j) h hp a]
     | NegSucc j =>
       let big: 1 * (h * 2) ≤ (j + 1) * (h * 2) := Nat.leMulRight 1 (j + 1) (h * 2) (arithmetic)
-      Void.impossible (arithmetic [Int.mul.eq3 j (h * 2)])
+      Void.impossible (arithmetic)
 
 --| `k ≤ c` scaled by `p`, for a natural `k`.
 theorem Float.Theory.mulLeOf ∀ (c: Int) (k p: Nat)
     (h: Int.leq (OfNat k) c = True):
     Int.leq (OfNat (k * p)) (Int.mul c (OfNat p)) = True :=
-  match c with | OfNat j => arithmetic [Nat.leMulRight k j p (arithmetic), Int.mul.eq1 j p]
+  match c with | OfNat j => arithmetic [Nat.leMulRight k j p (arithmetic)]
 
 --| The integer arithmetic for a remainder step: signed values add up and a non-negative dividend has a non-negative remainder.
 theorem Float.Theory.remStepArith ∀ (s: Bool) (m q d r: Nat) (ux ur qd: Int)
@@ -529,7 +529,7 @@ theorem Float.Theory.remStepArith ∀ (s: Bool) (m q d r: Nat) (ux ur qd: Int)
     (rr: r = m - q * d)
     (high: m < Succ q * d):
     (Int.add ur qd = ux) ∧ ((Int.natAbs ur < d) ∧ (Int.leq (OfNat 0) ux = True → Int.leq (OfNat 0) ur = True)) :=
-  let lt: m < q * d + d := arithmetic [Nat.mul.eq2 q d]
+  let lt: m < q * d + d := arithmetic
   match s with
     | False => Both (arithmetic) (Both (arithmetic) (n => arithmetic))
     | True => Both (arithmetic) (Both (arithmetic) (n => arithmetic))
@@ -583,7 +583,7 @@ theorem Float.Theory.bitLengthSlowSpec ∀ (fuel n: Nat)
             let ne: Nat.divFuel n n 2 ≠ 0 := Nat.equalFalse (Nat.divFuel n n 2) 0 z
             let ih: Float.Theory.IsBitLength (Nat.divFuel n n 2) (Nat.bitLengthFuel fuel (Nat.divFuel n n 2)) :=
               Float.Theory.bitLengthSlowSpec fuel (Nat.divFuel n n 2) arithmetic arithmetic
-            Both (arithmetic [ih.left]) (arithmetic [ih.right])
+            Both (arithmetic) (arithmetic)
 
 --| `powers` are 2^width, 2^(width / 2), …, as `bitLengthBy` needs them.
 @[tailrec]
@@ -766,8 +766,7 @@ theorem Float.Theory.magUnitsStep ∀ (m: Nat): Float.Theory.magUnits m < Float.
         (Nat.divFuel m m 4503599627370496)
         (Nat.divFuelLe m m 4503599627370496)
         (arithmetic [
-          Nat.divFuelBound m m 4503599627370496 (Nat.nonzeroOfPos 4503599627370496 byComputing) (Nat.leRefl m),
-          Nat.equalFalse (Succ m) (Nat.divFuel m m 4503599627370496 * 4503599627370496 + 4503599627370496) c
+          Nat.divFuelBound m m 4503599627370496 (Nat.nonzeroOfPos 4503599627370496 byComputing) (Nat.leRefl m)
         ])
 
 theorem Float.Theory.magUnitsAbove ∀ (k m: Nat): Float.Theory.magUnits m < Float.Theory.magUnits (Succ k + m) :=
@@ -1047,8 +1046,7 @@ theorem Float.Theory.roundsToFinite ∀ (t b p r: Nat)
               | True =>
                 match z: Nat.equal m p with
                   | True => Void.impossible (ne (arithmetic))
-                  | False =>
-                    Void.impossible (arithmetic [Float.Theory.scaledLess m p b (arithmetic [Nat.equalFalse m p z]) pos])
+                  | False => Void.impossible (arithmetic [Float.Theory.scaledLess m p b (arithmetic) pos])
               | False => h2 (arithmetic [highSide m (arithmetic)])
         | Inr (Both er (Both h1 h2)) =>
           let e2: Nat.absDiff (Float.Theory.magUnits (Succ p) * b) t = Nat.absDiff (Float.Theory.magUnits m * b) t :=
@@ -1065,9 +1063,7 @@ theorem Float.Theory.roundsToFinite ∀ (t b p r: Nat)
               | False =>
                 match z: Nat.equal m (Succ p) with
                   | True => Void.impossible (ne (arithmetic))
-                  | False =>
-                    Void.impossible
-                      (arithmetic [Float.Theory.scaledLess (Succ p) m b (arithmetic [Nat.equalFalse m (Succ p) z]) pos])
+                  | False => Void.impossible (arithmetic [Float.Theory.scaledLess (Succ p) m b (arithmetic) pos])
   }
 --| Rounding to one of two neighbouring patterns, clamped at infinity.
 theorem Float.Theory.roundsToNeighbour ∀ (t b p r: Nat)
@@ -1502,7 +1498,7 @@ theorem Float.Theory.roundMagnitudeSpec ∀ (n den: Nat) (s: Int)
           (den * Float.Theory.downPow c)
           (n * Float.Theory.upPow c1)
           (den * Float.Theory.downPow c1)
-          (arithmetic [Nat.leMulPos den (Float.Theory.downPow c) (Float.Theory.downPowPos c)])
+          (arithmetic)
           rel
           (arithmetic))
         (Float.Theory.halveHigh
@@ -1537,8 +1533,8 @@ theorem Float.Theory.roundsToMono ∀ (t1 t2 d r1 r2: Nat)
               (d * Float.Theory.overflowUnits)
               t1
               t2
-              (h1.overflow (arithmetic [h1.bounded]))
-              (h2.inRange (arithmetic [h1.bounded]))
+              (h1.overflow (arithmetic))
+              (h2.inRange (arithmetic))
               le
           | False =>
             let lt1: r1 < 9218868437227405312 := arithmetic
@@ -1563,10 +1559,7 @@ theorem Float.Theory.roundsToMono ∀ (t1 t2 d r1 r2: Nat)
                   Float.Theory.scaledLess r2 m d (arithmetic) pd
                 let mb: Float.Theory.magUnits m * d < Float.Theory.magUnits r1 * d :=
                   Float.Theory.scaledLess m r1 d (arithmetic [Nat.equalFalse (Succ r2) r1 g]) pd
-                arithmetic [
-                  h1.nearest m (arithmetic [Nat.equalFalse (Succ r2) r1 g]) lt1,
-                  Nat.absDiffDef (Float.Theory.magUnits m * d) t1
-                ])
+                arithmetic [h1.nearest m (arithmetic) lt1])
 
 -- `roundRatio`
 
@@ -1757,16 +1750,10 @@ theorem Float.Theory.roundsToExact ∀ (m r: Nat)
         (Float.Theory.capAbsurd Float.Theory.overflowUnits
           (Float.Theory.magUnits m)
           (Float.Theory.magUnits 9218868437227405311)
-          (spec.overflow (arithmetic [spec.bounded]))
+          (spec.overflow (arithmetic))
           (Float.Theory.magUnitsLe m 9218868437227405311 (arithmetic))
           Float.Theory.largestUnder)
-    | False =>
-      Float.Theory.magUnitsInjective r m
-        (arithmetic [
-          spec.nearest m hm (arithmetic),
-          Nat.absDiffDef (Float.Theory.magUnits r * 1) (Float.Theory.magUnits m * 1),
-          Nat.absDiffDef (Float.Theory.magUnits m * 1) (Float.Theory.magUnits m * 1)
-        ])
+    | False => Float.Theory.magUnitsInjective r m (arithmetic [spec.nearest m hm (arithmetic)])
 
 theorem Float.Theory.magnitudeExact ∀ (m: Nat)
     (pm: 0 < m)
@@ -2924,7 +2911,7 @@ theorem Float.Theory.wholeSignificand ∀ (n: Nat)
       Both (arithmetic) (arithmetic)
     | False =>
       let big: Nat.pow 2 54 ≤ Nat.pow 2 b := Nat.powMono 1 54 b (arithmetic)
-      let top: n = 9007199254740992 := arithmetic [bs.right]
+      let top: n = 9007199254740992 := arithmetic
       let j0: j = 0 := arithmetic
       rewrite j0, top then Both byComputing byComputing
 
@@ -3625,19 +3612,16 @@ theorem Float.Theory.floorDivNeg ∀ (k h p m: Nat)
   match z: Nat.equal h 0 with
     | True =>
       let h0: h = 0 := Nat.equalSound h 0 z
-      let q: m / p = Succ k := Nat.divUnique m p (Succ k) 0 (arithmetic) (arithmetic [Nat.mul.eq2 k p])
+      let q: m / p = Succ k := Nat.divUnique m p (Succ k) 0 (arithmetic) (arithmetic)
       let ex: Nat.equal (Succ k * p) m = True :=
-        J
-          (y w => Nat.equal (Succ k * p) y = True)
-          (Nat.equalRefl (Succ k * p))
-          (arithmetic [Nat.mul.eq2 k p]: Succ k * p = m)
+        J (y w => Nat.equal (Succ k * p) y = True) (Nat.equalRefl (Succ k * p)) (arithmetic: Succ k * p = m)
       rewrite q, ex
     | False =>
       let hz: h ≠ 0 := Nat.equalFalse h 0 z
-      let q: m / p = k := Nat.divUnique m p k (p - h) (arithmetic) (arithmetic [Nat.mul.eq2 k p])
+      let q: m / p = k := Nat.divUnique m p k (p - h) (arithmetic) (arithmetic)
       rewrite q then
         match c: Nat.equal (k * p) m with
-          | True => Void.impossible (arithmetic [Nat.mul.eq2 k p, Nat.equalSound (k * p) m c])
+          | True => Void.impossible (arithmetic [Nat.equalSound (k * p) m c])
           | False => byComputing
 
 --| `floorDiv` finds `n` again in `n × p + h`, for `h < p`.
@@ -3652,8 +3636,8 @@ theorem Float.Theory.floorDivWhole ∀ (n: Int) (h p: Nat)
     | OfNat k => Float.Theory.floorDivPos k h p hp
     | NegSucc k =>
       match c: Int.add (Int.mul (NegSucc k) (OfNat p)) (OfNat h) with
-        | OfNat j => Void.impossible (arithmetic [Int.mul.eq3 k p, Nat.mul.eq2 k p])
-        | NegSucc j => Float.Theory.floorDivNeg k h p (Succ j) hp (arithmetic [Int.mul.eq3 k p, Nat.mul.eq2 k p])
+        | OfNat j => Void.impossible (arithmetic)
+        | NegSucc j => Float.Theory.floorDivNeg k h p (Succ j) hp (arithmetic)
 
 --| `floorDiv` is at most the quotient: `floorDiv s m p × p ≤ ±m`.
 theorem Float.Theory.floorDivLe ∀ (s: Bool) (m p: Nat)
@@ -3666,7 +3650,7 @@ theorem Float.Theory.floorDivLe ∀ (s: Bool) (m p: Nat)
     | False => arithmetic
     | True =>
       match e: Nat.equal (q * p) m with
-        | True => arithmetic [Nat.equalSound (q * p) m e, Int.negMul q p]
+        | True => arithmetic [Int.negMul q p]
         | False => arithmetic [(byComputing: Int.mul (NegSucc q) (OfNat p) = Int.neg (OfNat (Succ q * p)))]
 
 --| `-floorDiv (¬s) m p`, the ceiling, is at least the quotient.
@@ -4371,7 +4355,7 @@ theorem Float.Theory.floorDivRange ∀ (s: Bool) (m p: Nat)
     | False =>
       let f: Float.Model.floorDiv False m p = OfNat q := byComputing
       let qb: q < 9007199254740992 := Nat.cancelLessComm q 9007199254740992 p (arithmetic)
-      rewrite f then Both (Both (arithmetic) (arithmetic)) (arithmetic [Nat.mul.eq2 q p])
+      rewrite f then Both (Both (arithmetic) (arithmetic)) (arithmetic)
     | True =>
       Or.elim
         (Bool.trueOrFalse (Nat.equal (q * p) m))
@@ -4668,7 +4652,7 @@ theorem Float.Theory.combinationExact ∀ (ma mb r j k: Nat) (s z: Bool)
         s
         z
         g.left
-        (arithmetic [g.right, sa.right])
+        (arithmetic)
         (Nat.leLessTrans r (Float.Theory.magUnits ma) (Nat.pow 2 2098) la (Float.Theory.finiteUnitsBelow ma fa)))
     (c =>
       let p: Nat := Nat.pow 2 eb
@@ -4691,7 +4675,7 @@ theorem Float.Theory.combinationExact ∀ (ma mb r j k: Nat) (s z: Bool)
         s
         z
         g.left
-        (arithmetic [g.right, sb.right])
+        (arithmetic)
         (Nat.leLessTrans r (Float.Theory.magUnits ma) (Nat.pow 2 2098) la (Float.Theory.finiteUnitsBelow ma fa)))
 
 -- The remainder
@@ -4773,7 +4757,7 @@ theorem Float.Theory.remExact ∀ (a b: Nat)
   let dpos: 0 < d := J (y w => 0 < y) (Float.Theory.magUnitsLess 0 (Float.Model.magnitude b) magPos) dd.flipped
   let low: q * d ≤ m := Nat.divFuelLe m m d
   let high: m < Succ q * d := Nat.divFuelBound m m d (Nat.nonzeroOfPos d dpos) (Nat.leRefl m)
-  let lt: r < d := arithmetic [Nat.mul.eq2 q d]
+  let lt: r < d := arithmetic
   let qd: q * d = q * Float.Theory.magUnits (Float.Model.magnitude b) := Eq.cong (t => q * t) dd
   let ex: (Float.Theory.FiniteBits (Float.Model.roundRatio (Int.signed s r) 1 (-1074) s))
     ∧ (Float.Model.units (Float.Model.roundRatio (Int.signed s r) 1 (-1074) s) = Int.signed s r) :=
@@ -5511,10 +5495,7 @@ theorem Float.Theory.unitsAtMostMax ∀ (x: Float)
     Int.natAbs (Float.Theory.units x) ≤ Float.Theory.magUnits 9218868437227405311 :=
   J
     (u w => u ≤ Float.Theory.magUnits 9218868437227405311)
-    (Float.Theory.magUnitsLe
-      (Float.Model.magnitude x.bits)
-      9218868437227405311
-      (arithmetic [Float.Theory.finiteBits x fx]))
+    (Float.Theory.magUnitsLe (Float.Model.magnitude x.bits) 9218868437227405311 (arithmetic))
     (Float.Theory.natAbsUnits x.bits).flipped
 
 --| `x % y` for finite `x` and finite nonzero `y`: finite, and of fewer
@@ -6037,11 +6018,11 @@ theorem Float.finiteBetween ∀ (lo x hi: Float)
       | True =>
         let m: Float.Model.magnitude x.bits = x.bits - 9223372036854775808 := rewrite c
         let k: Float.Theory.key x.bits = NegSucc (x.bits - 9223372036854775808) := Float.Theory.keySet x.bits c
-        (arithmetic [rl.left]: Float.Model.magnitude x.bits < 9218868437227405312)
+        (arithmetic: Float.Model.magnitude x.bits < 9218868437227405312)
       | False =>
         let m: Float.Model.magnitude x.bits = x.bits := rewrite c
         let k: Float.Theory.key x.bits = OfNat x.bits := Float.Theory.keyClear x.bits c.read
-        (arithmetic [rh.right]: Float.Model.magnitude x.bits < 9218868437227405312))
+        (arithmetic: Float.Model.magnitude x.bits < 9218868437227405312))
 
 test "Float.finiteBetween" := Float.isFinite (0.5 * 0.7) ∧ ¬Float.isFinite Float.infinity
 
@@ -6142,8 +6123,8 @@ theorem Float.Theory.relErrorNormal ∀ (t d r n rem b: Nat)
   let eb: b = e + 53 := arithmetic
   let x: Nat := Nat.pow 2 e
   let pb: Nat.pow 2 b = x * 9007199254740992 := rewrite eb then Nat.powAdd 2 e 53
-  let nHigh: n + 1 ≤ x * 9007199254740992 := arithmetic [bs.left]
-  let nLow: x * 4503599627370496 ≤ n := arithmetic [bs.right]
+  let nHigh: n + 1 ≤ x * 9007199254740992 := arithmetic
+  let nLow: x * 4503599627370496 ≤ n := arithmetic
   let pp: Nat := d * x
   let lowN: x * 4503599627370496 * d ≤ n * d := Nat.leMulRight (x * 4503599627370496) n d nLow
   let lowE: x * 4503599627370496 * d = pp * 4503599627370496 := algebra
@@ -6153,7 +6134,7 @@ theorem Float.Theory.relErrorNormal ∀ (t d r n rem b: Nat)
   let highE2: x * 9007199254740992 * d = pp * 9007199254740992 := algebra
   let top: t < pp * 9007199254740992 := arithmetic
   let xPos: 0 < x := Nat.powSuccPos 1 e
-  let ppPos: 0 < pp := arithmetic [Nat.leMulLeft 1 x d (arithmetic)]
+  let ppPos: 0 < pp := arithmetic
   let q: Nat := t / pp
   let h: Nat := t % pp
   let split: t = q * pp + h := Nat.divModEq t pp
@@ -6619,7 +6600,7 @@ theorem Float.Theory.absBelowOf ∀ (x b c: Float)
       let ks := Float.Theory.keySet x.bits c2
       let low: Nat.leq 9223372036854775808 (x.bits - 9223372036854775808) = False :=
         arithmetic [Float.Theory.bitsBelow x]
-      arithmetic [Float.Theory.keyClear (x.bits - 9223372036854775808) low.read, Float.Theory.absKey x]
+      arithmetic [Float.Theory.keyClear (x.bits - 9223372036854775808) low.read]
     | False =>
       let kh: Int.leq (Float.Theory.key x.bits) (Float.Theory.key b.bits) = True := hi
       let m: Float.Model.magnitude x.bits = x.bits := rewrite c2
@@ -6678,7 +6659,7 @@ theorem Float.Theory.remUnitsExact ∀ (x y: Float)
   let dpos: 0 < d := J (y w => 0 < y) (Float.Theory.magUnitsLess 0 (Float.Model.magnitude b) magPos) dd.flipped
   let low: q * d ≤ m := Nat.divFuelLe m m d
   let high: m < Succ q * d := Nat.divFuelBound m m d (Nat.nonzeroOfPos d dpos) (Nat.leRefl m)
-  let lt: r < d := arithmetic [Nat.mul.eq2 q d]
+  let lt: r < d := arithmetic
   let qd: q * d = q * Float.Theory.magUnits (Float.Model.magnitude b) := Eq.cong (t => q * t) dd
   let ex: (Float.Theory.FiniteBits (Float.Model.roundRatio (Int.signed s r) 1 (-1074) s))
     ∧ (Float.Model.units (Float.Model.roundRatio (Int.signed s r) 1 (-1074) s) = Int.signed s r) :=

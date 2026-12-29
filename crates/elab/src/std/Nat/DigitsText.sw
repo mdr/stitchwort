@@ -280,7 +280,7 @@ theorem Nat.lowDigitsOfSmall ∀ (count n: Nat)
             _ = List.replicate (Succ k - Nat.digitCount n) 0 ++ Nat.digitsAcc n [] := rewrite one, digits
         | False =>
           let big: 9 < n := arithmetic
-          let tenthSmall: n / 10 < Nat.pow 10 k := arithmetic [Nat.divModEq n 10]
+          let tenthSmall: n / 10 < Nat.pow 10 k := arithmetic
           let more: 0 < k := match k with
             | Zero => arithmetic
             | Succ _ => byComputing

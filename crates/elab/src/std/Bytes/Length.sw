@@ -37,8 +37,7 @@ theorem Bytes.lengthSplitAt ∀ (bytes: Bytes) (count: Nat):
     Bytes.lengthDrop bytes count,
     Bytes.lengthTake bytes count,
     Nat.minLeRight count bytes.length,
-    Nat.minLeLeft count bytes.length,
-    Nat.leMin (Nat.min count bytes.length) count bytes.length
+    Nat.minLeLeft count bytes.length
   ]
 
 --| What `uncons` leaves is one shorter: the fact for `decreasing

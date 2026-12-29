@@ -13,7 +13,7 @@ theorem List.anyTimeLe ∀ (xs: List a) (p: a → Bool) (pTime: a → Nat):
     | [x, ..rest] =>
       let ih := List.anyTimeLe rest p pTime
       match found: p x with
-        | True => arithmetic [List.sumByCons rest x pTime, Nat.leAddRight (pTime x) (rest.sumBy pTime)]
+        | True => arithmetic [List.sumByCons rest x pTime]
         | False => arithmetic [List.sumByCons rest x pTime]
 
 --| `List.any` with a test that costs at most `k` a call: `k + 1` calls per

@@ -5,13 +5,12 @@
 --| `Nat.eq_one_of_mul_eq_one_right`).
 theorem Nat.mulEqOneLeft ∀ (m k: Nat) (h: m * k = 1): m = 1 := match m, k with
   | 1, _ => byComputing
-  | Succ (Succ more), Zero => Void.impossible (arithmetic [Nat.mulZero (Succ (Succ more))])
+  | Succ (Succ more), Zero => Void.impossible (arithmetic)
 
 --| The gcd with a positive number is positive.
 theorem Nat.gcdPos ∀ (a b: Nat) (positive: 0 < b): 0 < Nat.gcd a b := match Nat.gcdDivides a b with
   | Both _ (Witness y hy) =>
-    if zero: Nat.gcd a b = 0 then Void.impossible (arithmetic [(rewrite zero at hy then hy: b = y * 0), Nat.mulZero y])
-    else arithmetic
+    if zero: Nat.gcd a b = 0 then Void.impossible (arithmetic [(rewrite zero at hy then hy: b = y * 0)]) else arithmetic
 
 --| Two numbers with `s * a + t * b = 1` have gcd 1: the gcd divides the left
 --| side, so it divides 1 (Mathlib's `Nat.Coprime` from `IsCoprime`).

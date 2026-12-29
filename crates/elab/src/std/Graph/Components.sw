@@ -215,7 +215,7 @@ theorem Graph.componentsFromAtMost ∀ [auto ord: Ord v] (graph: Graph v) (symme
                               ((Graph.reachableIff graph [start] vertex).forward isIn)))))
                 )
               | False => (
-                arithmetic [later.left],
+                arithmetic,
                 has => arithmetic [And.right later ((Set.containsUnionIff seen vertex component).backward (Inl has))]
               )
 
@@ -263,4 +263,4 @@ theorem Graph.componentsOnce ∀ [auto ord: Ord v] (graph: Graph v) (symmetric: 
     Graph.componentsFromAtMost graph symmetric vertex graph.vertices Set.empty (from other has onward => cases)
   match Graph.componentsFromCovers graph vertex graph.vertices Set.empty listed with
     | Inl has => cases
-    | Inr found => arithmetic [once.left]
+    | Inr found => arithmetic

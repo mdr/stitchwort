@@ -32,7 +32,6 @@ theorem NonEmptyList.flatMapToListTimeAtMost ∀ (xss: List (NonEmptyList a)):
       arithmetic [
         NonEmptyList.flatMapToListTimeAtMost rest,
         List.appendTimeIs xs.toList (rest.flatMap NonEmptyList.toList),
-        NonEmptyList.toListTimeIs xs,
         List.sumByCons rest xs NonEmptyList.length
       ]
 
@@ -94,10 +93,7 @@ theorem NonEmptyList.sumByTimeAtMost ∀ (xs: NonEmptyList a) (f fTime: a → Na
     (most: ∀ (x: a) => fTime x ≤ k)
     (mostAdd: ∀ (acc y: Nat) => addTime acc y ≤ j):
     NonEmptyList.sumBy.time xs f fTime addTime ≤ (k + j + 2) * xs.length + 4 :=
-  arithmetic [
-    NonEmptyList.sumByTimeIs xs f fTime addTime,
-    List.sumByTimeAtMost xs.toList f fTime addTime k j most mostAdd
-  ]
+  arithmetic [List.sumByTimeAtMost xs.toList f fTime addTime k j most mostAdd]
 
 --| `NonEmptyList.any` makes at most `k + 1` calls per element when each test takes at most `k`, as
 --| `List.any` does.
@@ -143,8 +139,4 @@ theorem NonEmptyList.sortByTimeIs ∀ (xs: NonEmptyList a) (cmp: a → a → Ord
 theorem NonEmptyList.sortByTimeAtMost ∀ (xs: NonEmptyList a) (cmp: a → a → Ordering) (cmpTime: a → a → Nat) (k: Nat)
     (most: ∀ (x y: a) => cmpTime x y ≤ k):
     NonEmptyList.sortBy.time xs cmp cmpTime ≤ 8 * (k + 2) * xs.length * (xs.length.log2 + 1) + 9 :=
-  arithmetic [
-    NonEmptyList.sortByTimeIs xs cmp cmpTime,
-    List.sortByTimeAtMost xs.toList cmp cmpTime k most,
-    NonEmptyList.lengthToList xs
-  ]
+  arithmetic [NonEmptyList.sortByTimeIs xs cmp cmpTime, List.sortByTimeAtMost xs.toList cmp cmpTime k most]

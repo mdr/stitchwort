@@ -64,7 +64,7 @@ theorem Nat.sqrtSearch ∀ (n: Nat):
   let positive: 1 ≤ found := match isOne: Nat.leq 1 found with
     | True => isOne.read
     | False =>
-      let zero: found = 0 := arithmetic [Nat.leqFalse 1 found isOne]
+      let zero: found = 0 := arithmetic
       match after with
         | Inl top => Void.impossible (arithmetic)
         | Inr fails =>

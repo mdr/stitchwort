@@ -116,7 +116,7 @@ theorem Char.Folding.evenPlace ∀ (first last step number: Nat)
     (number - first) % 2 = 0 :=
   match byTwo with
     | Inl two => rewrite two.read at onStep then onStep
-    | Inr one => arithmetic [one.read]
+    | Inr one => arithmetic
 
 --| What a run takes a number to is another number, and one that is left alone.
 theorem Char.Folding.numberSettles ∀ (number folded: Nat)
