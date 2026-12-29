@@ -453,7 +453,7 @@ impl Elaborator {
     fn ctor_qualified_lookup(&self, d: DataId, c: usize) -> Option<String> {
         let short = self.ev().data(d).ctors()[c].name.to_string();
         match self.resolve_any(&short) {
-            crate::scope::Resolved::Missing => None,
+            crate::scope::Resolved::Missing => self.new_type_renamed(d),
             crate::scope::Resolved::Found {
                 global: crate::Global::Ctor(d2, c2),
                 rest,
@@ -474,7 +474,23 @@ impl Elaborator {
         self.scope.while_printing(|| self.ctor_written_lookup(d, c))
     }
 
+    /// The name this file imports the `new` type `d` under, if that isn't its
+    /// own (`import Counts (Voter as Elector)`): its constructor's too.
+    fn new_type_renamed(&self, d: DataId) -> Option<String> {
+        if !self.ev().data(d).new_type() {
+            return None;
+        }
+        self.aliases(&self.data_key(d)).into_iter().find(|alias| {
+            matches!(self.resolve_any(alias), crate::scope::Resolved::Found {
+                global: crate::Global::Data(found), rest, ..
+            } if found == d && rest.is_empty())
+        })
+    }
+
     fn ctor_written_lookup(&self, d: DataId, c: usize) -> String {
+        if let Some(renamed) = self.new_type_renamed(d) {
+            return renamed;
+        }
         let g = &self.ev();
         let short = g.data(d).ctors()[c].name.to_string();
         let data_short = g.data(d).name().to_string();

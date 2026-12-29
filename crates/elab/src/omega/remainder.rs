@@ -1,26 +1,43 @@
-//! What `x % y` is for a `y` that isn't a number (SW-8015).
+//! What further tries of `arithmetic` as written know of products of two
+//! unknowns.
+//!
+//! **What `x % y` is for a `y` that isn't a number** (SW-8015).
 //!
 //! `x % y` computes to `x - x / y * y`, so it is read as a subtraction, whose
 //! product `x / y * y` is an atom as any product of two unknowns is. Nothing
 //! says that this product is at most `x`, so the subtraction may stop at 0,
 //! and not even `x = x / y * y + x % y` follows. `Nat.divFuelLe` says it.
 //!
-//! Only a second try of `arithmetic` as written has that fact, and only where
-//! the definition fails without and has nothing else to try
-//! ([`crate::further::Checks::allowed_alone`]), so whatever is proved without
-//! it keeps its proof.
+//! **Multiples of one product** (SW-9129). `q * (256 * p)` and `q * p` are two
+//! atoms. The laws of multiplication say that the first is `256 * (q * p)`
+//! ([`scaled_facts`]), a number of times what may be an atom already.
+//!
+//! Only a further try has those facts, and only where the definition fails
+//! without and has nothing else to try
+//! ([`crate::further::Checks::allowed_alone`]). The multiples come in a try of
+//! their own, after the one with the quotients alone. So whatever is proved
+//! without them keeps its proof.
 
 use super::*;
 
-/// How `arithmetic` as written treats a product `x / y * y` of two unknowns.
+/// What `arithmetic` as written knows of a product of two unknowns.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum Quotients {
-    /// No failed search had one.
-    Unmet,
-    /// A failed search had one: worth another try.
-    Met,
-    /// Each comes with the fact that it is at most `x`.
-    Bounded,
+pub(super) enum Products {
+    /// That it is `y * x` too.
+    Atoms,
+    /// That `x / y * y` is at most `x`.
+    Quotients,
+    /// That, and which number of times another product it is.
+    Multiples,
+}
+
+/// Which products a failed search had, and so which tries are worth making.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Met {
+    /// `x / y * y`.
+    quotient: bool,
+    /// One with a number in a factor, `x * (k * y)`.
+    number: bool,
 }
 
 /// `x` and `y` if `value` is `x / y` as written or computed, by the function
@@ -62,10 +79,143 @@ fn with_divisor<'v>(cx: &Ctx, x: &'v Value, y: &'v Value) -> Option<(&'v Value, 
     }
 }
 
-/// Whether one of the products of `quoter` may be a quotient by its divisor.
+/// Notes in `lib` what the products of `quoter`, whose search failed, are.
 /// Computes nothing, since every failed search asks.
-pub(super) fn met(cx: &Ctx, quoter: &Quoter) -> bool {
-    (quoter.products.iter()).any(|(_, x, y, int)| !int && with_divisor(cx, x, y).is_some())
+pub(super) fn note_products(cx: &Ctx, lib: &Lib, quoter: &Quoter) {
+    let mut met = lib.met.get();
+    for (_, x, y, int) in &quoter.products {
+        met.quotient |= !int && with_divisor(cx, x, y).is_some();
+        met.number |= has_number(lib, x, *int) || has_number(lib, y, *int);
+    }
+    lib.met.set(met);
+}
+
+/// Whether `factor` is a product with a number, or what `k * t` computes to
+/// for a `t` that is a sum or a product: `t + (t + …)`, copies of one value.
+fn has_number(lib: &Lib, factor: &Value, int: bool) -> bool {
+    let (Value::Call(def, spine, _) | Value::Neutral(Head::Def(def), spine)) = factor else {
+        return false;
+    };
+    if *def == if int { lib.int_mul } else { lib.mul } {
+        return spine.iter().any(|e| match e {
+            Elim::App(Value::Nat(_), _) => true,
+            Elim::App(Value::Ctor(d, ..), _) => int && *d == lib.of_nat.0,
+            _ => false,
+        });
+    }
+    let Some((t, rest)) = operands(lib, factor) else {
+        return false;
+    };
+    let next = operands(lib, rest).map_or(rest, |(next, _)| next);
+    !int && (stitchwort_core::value::alike_values(t, rest)
+        || stitchwort_core::value::alike_values(t, next))
+}
+
+/// `a` and `b` of a value `a + b` of `Nat`s that didn't compute further.
+fn operands<'v>(lib: &Lib, value: &'v Value) -> Option<(&'v Value, &'v Value)> {
+    let (Value::Call(def, spine, _) | Value::Neutral(Head::Def(def), spine)) = value else {
+        return None;
+    };
+    let mut args = spine.iter().filter_map(|e| match e {
+        Elim::App(arg, _) => Some(arg),
+        _ => None,
+    });
+    let (a, b) = (args.next()?, args.next()?);
+    (*def == lib.add && args.next().is_none()).then_some((a, b))
+}
+
+/// A factor with a number in it.
+enum Scaled {
+    /// `k * z`, `k` first.
+    Left(Value, Value),
+    /// `z * k`, `z` first.
+    Right(Value, Value),
+}
+
+fn scaled(
+    cx: &Ctx,
+    lib: &Lib,
+    quoter: &Quoter,
+    factor: &Value,
+    int: bool,
+) -> Result<Option<Scaled>> {
+    let factor = force(&cx.g(), factor.clone())?;
+    if int {
+        let args = call_args(&factor, lib.int_mul);
+        let Some([a, b]) = args.as_deref() else {
+            return Ok(None);
+        };
+        return Ok(if int_literal(cx, lib, a)?.is_some() {
+            Some(Scaled::Left(a.clone(), b.clone()))
+        } else if int_literal(cx, lib, b)?.is_some() {
+            Some(Scaled::Right(a.clone(), b.clone()))
+        } else {
+            None
+        });
+    }
+    if let Some((k, z)) = quoter.mul_left(cx, lib, &factor)? {
+        // More is refused as a fact, and not only here.
+        let taken = k <= BigUint::from(MUL_LEFT_LIMIT);
+        return Ok(taken.then(|| Scaled::Left(Value::Nat(Rc::new(k)), z)));
+    }
+    let args = call_args(&factor, lib.mul);
+    let Some([z, k]) = args.as_deref() else {
+        return Ok(None);
+    };
+    let (_, rest) = stitchwort_core::native::view(&cx.g(), k)?;
+    Ok((rest.is_none()).then(|| Scaled::Right(z.clone(), k.clone())))
+}
+
+/// For the product `x * y`: `(k * z) * y = k * (z * y)` and `(x * z) * k = x *
+/// (z * k)`, by whether `x` or `y` has a number in it. Where the number is on
+/// the side that these don't take out, `x * y = y * x`, whose other product is
+/// then met itself.
+pub(super) fn scaled_facts(
+    cx: &Ctx,
+    lib: &Lib,
+    quoter: &Quoter,
+    x: &Value,
+    y: &Value,
+    int: bool,
+) -> Result<Vec<Fact>> {
+    let (assoc, comm) = match int {
+        true => (lib.int_mul_assoc, lib.int_mul_comm),
+        false => (lib.mul_assoc, lib.mul_comm),
+    };
+    let (in_x, in_y) = (
+        scaled(cx, lib, quoter, x, int)?,
+        scaled(cx, lib, quoter, y, int)?,
+    );
+    let mut laws = Vec::new();
+    if let Some(Scaled::Left(k, z)) = &in_x {
+        laws.push((assoc, vec![k, z, y]));
+    }
+    if let Some(Scaled::Right(z, k)) = &in_y {
+        laws.push((assoc, vec![x, z, k]));
+    }
+    if matches!(in_x, Some(Scaled::Right(..))) || matches!(in_y, Some(Scaled::Left(..))) {
+        laws.push((comm, vec![x, y]));
+    }
+    let mut reader = Reader {
+        lib,
+        facts: Vec::new(),
+        disjunctions: Vec::new(),
+        skipped: Vec::new(),
+        waiting: Vec::new(),
+    };
+    for (law, args) in laws {
+        let origin = format!(
+            "what `{} * {}` is",
+            in_brackets(cx.show(x)),
+            in_brackets(cx.show(y))
+        );
+        let args = (args.into_iter())
+            .map(|arg| both(cx, arg))
+            .collect::<Result<Vec<_>>>()?;
+        let (proof, prop) = lemma(cx, law, &args)?;
+        reader.read(cx, proof, &prop, &origin, 0)?;
+    }
+    Ok(reader.facts)
 }
 
 /// For the product `x * y` with `x` a quotient `n / y`, or the other way
@@ -114,31 +264,45 @@ pub(super) fn in_brackets(shown: String) -> String {
 }
 
 /// `prove`, and if it fails after a search that met a quotient times its
-/// divisor, `again` with what is known of those, where the definition has no
-/// other way left. The second failure is the one reported, so its model is of
-/// remainders that add up.
-pub(super) fn bounding_quotients(
+/// divisor or a product with a number in a factor, `again` with what is known
+/// of those, where the definition has no other way left. The last failure is
+/// the one reported, so its model is of remainders that add up.
+pub(super) fn knowing_products(
     cx: &mut Ctx,
     lib: &Lib,
     at: Span,
     prove: impl FnOnce(&mut Ctx) -> Result<Term>,
-    again: impl FnOnce(&mut Ctx) -> Result<Term>,
+    again: impl Fn(&mut Ctx) -> Result<Term>,
 ) -> Result<Term> {
     let snapshot = crate::undo::Snapshot::take(cx);
     let first = match prove(cx) {
-        Err(e) if !crate::undo::fatal(&e) && lib.quotients.get() == Quotients::Met => e,
+        Err(e) if !crate::undo::fatal(&e) => e,
         settled => return settled,
     };
+    let met = lib.met.get();
+    if !met.quotient && !met.number {
+        return Err(first);
+    }
     let total = crate::known_arms::steps(cx.e);
     let Some(work) = (cx.e.decl.further).allowed_alone(at, total, HINT_TRY.work) else {
         return Err(first);
     };
     let before = cx.g().machine.budget.total_work();
-    lib.quotients.set(Quotients::Bounded);
-    lib.goal_splits.set(lib.limits.splits);
     let tried = within_try(cx, Limits { work, ..HINT_TRY }, |cx| {
         snapshot.restore(cx);
-        again(cx)
+        let knowing = |cx: &mut Ctx, products| {
+            lib.products.set(products);
+            lib.goal_splits.set(lib.limits.splits);
+            again(cx)
+        };
+        if met.quotient {
+            let snapshot = crate::undo::Snapshot::take(cx);
+            match knowing(cx, Products::Quotients) {
+                Err(e) if !crate::undo::fatal(&e) && lib.met.get().number => snapshot.restore(cx),
+                settled => return settled,
+            }
+        }
+        knowing(cx, Products::Multiples)
     });
     let took = cx.g().machine.budget.total_work() - before;
     let found = matches!(tried, Some(Ok(_)));

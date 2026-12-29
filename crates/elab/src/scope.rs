@@ -1587,6 +1587,35 @@ impl Elaborator {
         };
         match global {
             Global::Ctor(d, _) => Some(d),
+            _ => self.new_type_alone(written),
+        }
+    }
+
+    /// The `new` type that `written` finds without its constructor of the same
+    /// name: one renamed by an import, or named with its namespace. The name
+    /// is that constructor's too, anywhere but where a type is written.
+    pub(crate) fn new_type_alone(&self, written: &str) -> Option<DataId> {
+        match self.resolve_any(written) {
+            Resolved::Found {
+                global: Global::Data(d),
+                rest,
+                ..
+            } if rest.is_empty() && self.kernel.data(d).new_type() => {
+                let as_type = self.decl.type_names.borrow().iter().any(|n| n == written);
+                (!as_type).then_some(d)
+            }
+            _ => None,
+        }
+    }
+
+    /// The constructor that `written` names where a value is, a
+    /// [`Self::new_type_alone`]'s included unless it can't be used here.
+    pub(crate) fn ctor_in_value(&self, written: &str) -> Option<(DataId, usize)> {
+        match self.named(written) {
+            Some((Global::Ctor(d, c), _)) => Some((*d, *c)),
+            Some((Global::Data(_), _)) => (self.new_type_alone(written))
+                .filter(|d| self.abstract_outside(*d).is_none())
+                .map(|d| (d, 0)),
             _ => None,
         }
     }

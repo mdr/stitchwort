@@ -1191,8 +1191,35 @@ pub(super) fn infer_app_with(
         }
         // The parameters, then the indices: one telescope; `auto` parameters
         // are found (docs/proposals/interfaces.md §7.5).
+        Some((Global::Data(d), _)) if cx.g().data(*d).new_type() => {
+            new_type_app(cx, name, *d, args)
+        }
         Some((Global::Data(d), _)) => crate::data_auto::data_app(cx, *d, args),
         Some((global, _)) => infer_other_global_app(cx, name, global, args),
+    }
+}
+
+/// `name args`, where `name` finds the `new` type `d` and not its constructor
+/// of the same name ([`Elaborator::new_type_alone`]): the type, or if that is
+/// refused, what the constructor builds. The error is the type's.
+#[inline(never)]
+fn new_type_app(cx: &mut Ctx, name: &AstName, d: DataId, args: &[Arg]) -> Result<(Term, Value)> {
+    let before = crate::undo::Snapshot::take(cx);
+    match crate::data_auto::data_app(cx, d, args) {
+        Err(e) if !crate::undo::fatal(&e) && cx.e.new_type_alone(&name.text) == Some(d) => {
+            if cx.e.abstract_outside(d).is_some() {
+                let builds = crate::abstract_types::Use::Build;
+                let sure = !args.is_empty() && cx.g().data(d).params().is_empty();
+                return Err(match sure {
+                    true => cx.e.abstract_error(d, name.span, builds),
+                    false => e,
+                });
+            }
+            before.restore(cx);
+            let ctor = Global::Ctor(d, 0);
+            crate::undo::attempt(cx, |cx| infer_other_global_app(cx, name, &ctor, args))?.ok_or(e)
+        }
+        as_type => as_type,
     }
 }
 
@@ -1290,7 +1317,9 @@ pub(super) fn in_place_lambda(
     args: &[Arg],
 ) -> Result<Option<(Term, Value)>> {
     match untyped_lambda(head).filter(|lambda| lambda.section_name().is_none()) {
-        Some(lambda) => lambda_given_arguments(cx, lambda, args, false),
+        Some(lambda) => {
+            Ok(lambda_given_arguments(cx, lambda, args, false)?.map(|(found, _)| found))
+        }
         None => Ok(None),
     }
 }
@@ -1299,13 +1328,16 @@ pub(super) fn in_place_lambda(
 /// place whose body performs, its arguments run already: `(b => b.opened)
 /// box`, or `(.opened) box`, with `Box.opened: Box → {Fail} Nat`. Only in the last check
 /// ([`crate::last_check`]) are the arguments taken first: what is accepted
-/// without keeps its term. `None` before, and for any other head.
+/// without keeps its term. `None` before, and for any other head. With how many
+/// of `args` were taken: not those after the body where it performs before it
+/// gives the function they go to, as in `(.checked) box 3` with `Box.checked:
+/// Box → {Fail} (Nat → Nat)`.
 #[inline(never)]
 pub(crate) fn performing_lambda(
     cx: &mut Ctx,
     head: &Expr,
     args: &[Arg],
-) -> Result<Option<(Term, Value)>> {
+) -> Result<Option<((Term, Value), usize)>> {
     let Some(lambda) = untyped_lambda(head).filter(|_| !args.is_empty()) else {
         return Ok(None);
     };
@@ -1333,7 +1365,7 @@ fn lambda_given_arguments(
     lambda: &Expr,
     args: &[Arg],
     once: bool,
-) -> Result<Option<(Term, Value)>> {
+) -> Result<Option<((Term, Value), usize)>> {
     let (names, _) = curried_lambda(lambda);
     let mut values = Vec::new();
     // Whether an argument is among them that is only taken in the last check.
@@ -1381,8 +1413,9 @@ fn lambda_given_arguments(
             term = Term::App(Rc::new(term), Rc::new(arg), Icit::Explicit);
         }
         match &args[values.len()..] {
-            [] => Ok((term, ty)),
-            rest => apply_args(cx, (term, ty), rest),
+            [] => Ok(((term, ty), args.len())),
+            _ if once && effects::is_comp_type(cx, &ty)? => Ok(((term, ty), values.len())),
+            rest => Ok((apply_args(cx, (term, ty), rest)?, args.len())),
         }
     };
     if others {
@@ -2072,10 +2105,27 @@ pub(super) fn as_fields(cx: &Ctx, name: &AstName) -> Option<Expr> {
 
 /// If `expr` is a constructor applied to explicit arguments: the constructor
 /// and the arguments.
-pub(super) fn ctor_head<'a>(
+pub(super) fn ctor_head<'a>(cx: &Ctx, expr: &'a Expr) -> Result<Option<CtorHead<'a>>> {
+    ctor_head_by(cx, expr, |name| match cx.e.named(name) {
+        Some((Global::Ctor(d, c), _)) => Some((*d, *c)),
+        _ => None,
+    })
+}
+
+/// [`ctor_head`] where a value is expected, so that a `new` type's name found
+/// alone is its constructor's.
+pub(super) fn ctor_head_in_value<'a>(cx: &Ctx, expr: &'a Expr) -> Result<Option<CtorHead<'a>>> {
+    ctor_head_by(cx, expr, |name| cx.e.ctor_in_value(name))
+}
+
+/// A constructor of a type, by its place, and the arguments it is applied to.
+type CtorHead<'a> = (DataId, usize, Vec<CtorArg<'a>>);
+
+fn ctor_head_by<'a>(
     cx: &Ctx,
     expr: &'a Expr,
-) -> Result<Option<(DataId, usize, Vec<CtorArg<'a>>)>> {
+    named: impl FnOnce(&str) -> Option<(DataId, usize)>,
+) -> Result<Option<CtorHead<'a>>> {
     let mut args = Vec::new();
     let mut head = expr;
     while let Expr::App(f, a) = head {
@@ -2090,8 +2140,8 @@ pub(super) fn ctor_head<'a>(
         return Ok(None);
     }
     cx.e.note_name(name);
-    match cx.e.named(&name.text) {
-        Some((Global::Ctor(d, c), _)) => {
+    match named(&name.text) {
+        Some((d, c)) => {
             let args = (args.into_iter())
                 .map(|a| match a {
                     Expr::NamedArg(n, e, _, Bracket::Square) => CtorArg::Named(n, e),
@@ -2099,7 +2149,7 @@ pub(super) fn ctor_head<'a>(
                     e => CtorArg::Pos(e),
                 })
                 .collect();
-            Ok(Some((*d, *c, args)))
+            Ok(Some((d, c, args)))
         }
         _ => Ok(None),
     }

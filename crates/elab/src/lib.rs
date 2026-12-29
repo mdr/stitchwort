@@ -9042,6 +9042,13 @@ impl Elaborator {
             (Global::Unchecked(item), ..) => Err(self.unchecked(&used, item)),
             (Global::Failed, ..) => Err(self.failed_global(&used)),
             (Global::Pending(file, _), ..) => Err(self.unloaded(&used, file)),
+            (Global::Data(d), target, key) if self.new_type_alone(ctor) == Some(d) => {
+                self.note_found(span, &key, Global::Data(d), target);
+                match self.abstract_outside(d) {
+                    Some(_) => Err(self.abstract_error(d, span, abstract_types::Use::Build)),
+                    None => Ok((d, 0)),
+                }
+            }
             _ => {
                 let error = error(
                     "E-NOT-A-CONSTRUCTOR",

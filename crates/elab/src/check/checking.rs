@@ -2253,7 +2253,7 @@ pub(super) fn check_value_against(
             Ok(term)
         }
         (Expr::Var(_) | Expr::App(..), Value::Data(..) | Value::Pi(_, Icit::Explicit, _, _, _)) => {
-            match ctor_head_of(cx, expr)? {
+            match ctor_head_of(cx, expr, &expected)? {
                 // A constructor where an effectful function is expected
                 // (`List.map Succ xs`) is a pure function, made to fit the
                 // row by `compare` (SW-393).
@@ -2261,7 +2261,10 @@ pub(super) fn check_value_against(
                     if Some(d) != cx.g().env.registry().data(Builtin::Comp)
                         && returns_computation(cx, &expected)? =>
                 {
-                    fallback_named(cx, expr, &expected, named)
+                    match new_type_function(cx, expr) {
+                        Some(ctor) => fallback_named(cx, &ctor, &expected, named),
+                        None => fallback_named(cx, expr, &expected, named),
+                    }
                 }
                 Some(_) => ctor_head_against(cx, expr, &expected),
                 None => fallback_named(cx, expr, &expected, named),
@@ -2482,16 +2485,41 @@ pub(super) fn record_reading(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Res
     found.backward(cx, term).map(Some)
 }
 
-/// The data type of the constructor at the head of `expr`, if it is one.
+/// The data type of the constructor at the head of `expr`, if it is one where
+/// `expected`, which isn't a type of types, is expected. The name of a type
+/// with parameters may be meant as the function from them.
 #[inline(never)]
-pub(super) fn ctor_head_of(cx: &Ctx, expr: &Expr) -> Result<Option<DataId>> {
-    Ok(ctor_head(cx, expr)?.map(|(d, _, _)| d))
+pub(super) fn ctor_head_of(cx: &Ctx, expr: &Expr, expected: &Value) -> Result<Option<DataId>> {
+    let Some((d, _, _)) = ctor_head_in_value(cx, expr)? else {
+        return Ok(None);
+    };
+    let function = matches!(expected, Value::Pi(..));
+    if function && !cx.g().data(d).params().is_empty() && ctor_head(cx, expr)?.is_none() {
+        return Ok(None);
+    }
+    Ok(Some(d))
+}
+
+/// The constructor, written with its type (`Elector.Voter`), of the `new` type
+/// that `expr` names and whose constructor it doesn't find
+/// (`Elaborator::new_type_alone`).
+#[inline(never)]
+fn new_type_function(cx: &Ctx, expr: &Expr) -> Option<Expr> {
+    let Expr::Var(name) = expr else {
+        return None;
+    };
+    let d = cx.e.new_type_alone(&name.text)?;
+    let text = format!("{}.{}", name.text, cx.g().data(d).ctors()[0].name);
+    Some(Expr::Var(AstName {
+        text,
+        span: name.span,
+    }))
 }
 
 /// `expr`, a constructor applied to arguments, checked against `expected`.
 #[inline(never)]
 pub(super) fn ctor_head_against(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
-    let (d, c, args) = ctor_head(cx, expr)?.expect("a constructor at the head");
+    let (d, c, args) = ctor_head_in_value(cx, expr)?.expect("a constructor at the head");
     ctor_against(cx, d, c, &args, expected)
 }
 

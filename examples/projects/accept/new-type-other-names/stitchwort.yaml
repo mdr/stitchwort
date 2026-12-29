@@ -1,0 +1,2 @@
+# A `new` type renamed by an import, or named with its namespace: the name is its constructor's too,
+# in patterns and in values, as its own name is (SW-9131).
