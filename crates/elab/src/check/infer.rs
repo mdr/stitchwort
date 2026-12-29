@@ -2382,6 +2382,14 @@ pub(super) fn type_tuple(cx: &mut Ctx, a: &Expr, b: &Expr) -> Result<(Term, Valu
 /// `(a, b)` with no expected type: a type tuple if the first component's
 /// type is a universe, otherwise a value tuple.
 pub(super) fn infer_tuple(cx: &mut Ctx, a: &Expr, b: &Expr) -> Result<(Term, Value)> {
+    // A lambda in it says itself what its type is, which may turn out to be
+    // another than the one expected (`last_check.rs`).
+    for part in [a, b] {
+        if super::checking::holds_lambda(part) {
+            let at = part.span();
+            cx.e.decl.last_check.note_inferred(at, at);
+        }
+    }
     let (ta, tya) = infer(cx, a)?;
     if let Value::Sort(_) = force(&cx.g(), tya.clone())? {
         return type_tuple(cx, a, b);
