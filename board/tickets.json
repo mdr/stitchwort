@@ -43395,7 +43395,7 @@
     {
       "id": 5962,
       "title": "W-ARRAY-COPY labels for uses inside a lifted helper point at the callee's first use of the parameter, not necessarily the use that holds the array; carry spans through lifted calls",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
@@ -44135,7 +44135,7 @@
     {
       "id": 6014,
       "title": "W-ARRAY-COPY false positives: array in a pair accumulator; List.map callbacks; array matched out of an owned list; functions stored in a record of functions",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
@@ -44283,7 +44283,7 @@
     {
       "id": 6024,
       "title": "W-ARRAY-COPY's new array-holding-parameter filter looks only at data types, not at a def type alias: a parameter typed through an alias could be skipped",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
@@ -70779,7 +70779,7 @@
     {
       "id": 7558,
       "title": "W-ARRAY-COPY still warns on State.modify (a => a.set …) under State.run alone, where compiled code now changes the array in place",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -80665,7 +80665,7 @@
     {
       "id": 8151,
       "title": "A computed call bound by a let inside a branch of another let's value never runs, with no warning; or a false E-ABILITY",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96492,7 +96492,7 @@
     {
       "id": 9022,
       "title": "stitchwort audit says how much of its verdict came from the check cache",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96526,7 +96526,7 @@
     {
       "id": 9024,
       "title": "The server tests' setup step fills its library cache on one thread (11.5 min on Overmind): use SW-9013's several workers",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96719,7 +96719,7 @@
     {
       "id": 9035,
       "title": "Whether a computed call runs still depends on the order in [id H, n] and in [if d then [H] else [n]]",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96844,7 +96844,7 @@
     {
       "id": 9042,
       "title": "Eq a written as an ability or law gets no suggestion: say that the interface is DecEq",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96878,7 +96878,7 @@
     {
       "id": 9044,
       "title": "Which hints fire on our own code today: count them per project, fix the ones that are right, mend or drop those that are noise",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96905,7 +96905,7 @@
     {
       "id": 9045,
       "title": "With foldLeft's arguments swapped, the error also says 'a numeral is a number type's': noise beside the note that they fit in the other order",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96923,7 +96923,7 @@
     {
       "id": 9046,
       "title": "Whether a definition is sealed by an abstract type's home that its namespace doesn't use depends on what was loaded first: seal only by homes it is in or uses",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96957,7 +96957,7 @@
     {
       "id": 9048,
       "title": "run --profile writes its report at a signal through the standard error lock, so an unread printError could stop the signal from ending the run",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96976,7 +96976,7 @@
     {
       "id": 9049,
       "title": "During a clean stop, a duplicate of the first signal ends the program at once: the 200 ms 'same request' rule isn't applied there",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96995,7 +96995,7 @@
     {
       "id": 9050,
       "title": "List.allAppendAnd and List.allAppendBool state the same thing: keep one",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97013,7 +97013,7 @@
     {
       "id": 9051,
       "title": "dev/hash-run takes a cache folder, so that a lane doesn't read and write the user's own cache; and bool-and-prop.md's header still says D3479 to D3482 are open",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97031,7 +97031,7 @@
     {
       "id": 9052,
       "title": "Succs on a call, Succ (Succ (Succ (List.length tail✝))), print as a chain, where those on an unnamed variable print as a sum",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97067,7 +97067,7 @@
     {
       "id": 9054,
       "title": "if d then [] else if e then [H] else [n], H a computed call, is refused with advice though it could run, as it does with [n] first",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97085,7 +97085,7 @@
     {
       "id": 9055,
       "title": "[Eq a] without auto is a parse error that never mentions auto or DecEq",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97103,7 +97103,7 @@
     {
       "id": 9056,
       "title": "L-SHADOW is quiet where a bind or a callback gives a name back to what is made of the old value: let host <- checked host, (Json.valueOf weight).flatMap (weight => …)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
