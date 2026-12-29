@@ -1,5 +1,5 @@
 {
-  "next": 9147,
+  "next": 9148,
   "tickets": [
     {
       "id": 47,
@@ -70415,7 +70415,7 @@
     {
       "id": 7535,
       "title": "let (A, b) := p with a capitalised name still says unknown name: give it the message let A := … now has",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -70424,7 +70424,9 @@
       "body": "From SW-5111's lane; tuple lets take another path (patlet.rs).\n\nIn lane/SW-7850 (messages that don't say what is wrong), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-23",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "4803e52bf3"
+      ]
     },
     {
       "id": 7536,
@@ -70501,7 +70503,7 @@
     {
       "id": 7541,
       "title": "The note '`True = True` as written' on a mismatch such as n ≤ n doesn't help: drop it when it only repeats a computed trivial proposition",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -70510,7 +70512,9 @@
       "body": "From SW-5756's lane.\n\nIn lane/SW-7850 (messages that don't say what is wrong), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-23",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "c849320ca7"
+      ]
     },
     {
       "id": 7542,
@@ -71798,7 +71802,7 @@
     {
       "id": 7621,
       "title": "theorem move.quoteKeepsCounter is E-PARSE at the dot, without saying why move can't start a theorem's name",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -71807,7 +71811,9 @@
       "body": "From SW-7617 (docs/proposals/concurrency.md 8).\n\nIn lane/SW-7850 (messages that don't say what is wrong), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-23",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "0038c08908"
+      ]
     },
     {
       "id": 7622,
@@ -75551,17 +75557,19 @@
     {
       "id": 7850,
       "title": "'.map ToolId' on a record type: say to write value => { value }",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
-      "body": "From SW-7843: 'expected Nat → _, but this has type Type'.\n\nIn lane/SW-7850 (messages that don't say what is wrong), started 29 Dec 2026, est. 90 min for the set.",
+      "body": "From SW-7843: 'expected Nat → _, but this has type Type'.\n\nIn lane/SW-7850 (messages that don't say what is wrong), started 29 Dec 2026, est. 90 min for the set.\n\nModel result (the lane's eleven tickets): Opus, worked, 54 min (est. 90).",
       "created": "2026-12-24",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "d97b3c9ddd"
+      ]
     },
     {
       "id": 7851,
@@ -75644,7 +75652,7 @@
     {
       "id": 7856,
       "title": "arithmetic used in core/ or Nat/Arith.sw, where it isn't available, reports a bug in the compiler: say it can't be used there",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -75654,7 +75662,9 @@
       "body": "From SW-6716.\n\nIn lane/SW-7850 (messages that don't say what is wrong), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-24",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "91cb5d2019"
+      ]
     },
     {
       "id": 7857,
@@ -76168,7 +76178,7 @@
     {
       "id": 7888,
       "title": "Or-patterns over two scrutinees: | [], _ | _, [] => is refused with '3 patterns, but the match has 2 scrutinees'",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -76178,7 +76188,9 @@
       "body": "From SW-7884's lane. At least the message should say how to write it, and docs/syntax.md have a line.\n\nIn lane/SW-7850 (messages that don't say what is wrong), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-24",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "41155e80da"
+      ]
     },
     {
       "id": 7889,
@@ -76454,7 +76466,7 @@
     {
       "id": 7906,
       "title": "An ext theorem that isn't generated is just an unknown name: say why (Twice.ext: a field depends on another)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -76464,7 +76476,9 @@
       "body": "From the review of SW-7726, docs/reviews/SW-7726-derived-equality.md.\n\nIn lane/SW-7850 (messages that don't say what is wrong), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-24",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "3fc1ad156a"
+      ]
     },
     {
       "id": 7907,
@@ -77297,7 +77311,7 @@
     {
       "id": 7956,
       "title": "A refused mark's conversion names Holder.%instJson in a note, and says to mark a type that is marked",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -77307,7 +77321,9 @@
       "body": "Found in SW-7759 part B; on main before it. A type with a refused @[json] is converted: E-INSTANCE-NONE's note names a generated instance and advises marking Keyed, which is marked.\n\nIn lane/SW-7850 (messages that don't say what is wrong), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-24",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "d39206293c"
+      ]
     },
     {
       "id": 7957,
@@ -78035,7 +78051,7 @@
     {
       "id": 7998,
       "title": "args as a type parameter or field name fails with 'expected Type, but this has type () → {IO} List Text', which doesn't say the name is taken",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -78046,7 +78062,9 @@
       "body": "Found by SW-7987.\n\nIn lane/SW-7850 (messages that don't say what is wrong), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-24",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "c2640fd4d5"
+      ]
     },
     {
       "id": 7999,
@@ -80189,7 +80207,7 @@
     {
       "id": 8122,
       "title": "A mark and an instance that wait for each other: E-MARK-FIELD should say the instance is checked later, as E-INSTANCE-NONE does",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -80200,7 +80218,9 @@
       "body": "Found by SW-7880 (a DecEq deciding the mark's proof field that also converts the marked type).\n\nIn lane/SW-7850 (messages that don't say what is wrong), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-24",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "f427edaccc"
+      ]
     },
     {
       "id": 8123,
@@ -98740,7 +98760,7 @@
     {
       "id": 9144,
       "title": "Record messages use the declared name of a type that the file imports under another: Counts.Pair has no field third, in a file that calls it Couple",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98751,7 +98771,9 @@
       "body": "Left by SW-9137, 29 Dec 2026.\n\nIn lane/SW-7850 (messages that don't say what is wrong), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "af54eb76fa"
+      ]
     },
     {
       "id": 9145,
@@ -98781,6 +98803,22 @@
       ],
       "epic": "proof-automation",
       "body": "search_at_aoc::search_at_on_real_2021_goals_days_17_to_18, found by Overmind on batch 121, 29 Dec 2026; not run from batch 118 on, floors are of 18 Dec (SW-3601). Day17/Proofs/Motion.sw, dyAfter's step, | Succ n => ?, whose proof is arithmetic [dyAfter n (step probe)]. The first suggestion is a half-filled Std.Float.Theory.remStepArith. Out of steps at the usual 140 million, and at 200 million too. See SW-7811 (Float.Theory lemmas that run out against every Nat ≤ goal). First look at where the steps go; bisect only if that doesn't explain it.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9147,
+      "title": "Small message findings of 29 Dec: let (A, B) := p still says unknown name B; 'looked in IO.%res' shows an internal name; W-MODULE-NAME says 'in this module' of an operation of IO; numbers.map Box with a parameterised type says only 'needs 1 argument(s)'; Counts.Pair's parameters by position uses the declared name (data_auto.rs); E-NAMESPACE-CYCLE for arithmetic in Nat/Arith.sw doesn't mention arithmetic; List.map ToolId numbers gets no note",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Findings of lane/SW-7850.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
