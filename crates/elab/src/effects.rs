@@ -4804,10 +4804,7 @@ fn passed_args(cx: &Ctx, head: &Expr, args: &[&Expr], extra: usize) -> Result<Ve
 /// to, if known. `None` when the head's type can't be found without
 /// elaborating it.
 ///
-/// A parameter with a default is counted as taking an argument, though a call
-/// gives it one only by name; where that makes a computation go to a parameter
-/// of another type, or the reverse, it isn't in the declaration's last check
-/// (SW-8483). So what is accepted without keeps its term.
+/// A parameter with a default takes only the argument that names it.
 fn call_param_types(
     cx: &Ctx,
     head: &Expr,
@@ -4817,50 +4814,24 @@ fn call_param_types(
     let Some(mut call) = call_slots(cx, head)? else {
         return Ok(None);
     };
-    let types = |call: &CallSlots| -> Vec<Option<Value>> {
-        (param_types(&call.slots, args, extra, call.taken).into_iter())
-            .map(|slot| slot.map(|s| s.ty.clone()))
-            .collect()
-    };
-    let counted = types(&call);
-    if !mark_defaulted(cx, head, &mut call.slots)? {
-        return Ok(Some(counted));
-    }
-    let taken = types(&call);
-    let computation = |ty: &Option<Value>| match ty {
-        Some(ty) => is_comp_type(cx, ty),
-        None => Ok(false),
-    };
-    let mut differ = false;
-    for (counted, taken) in counted.iter().zip(&taken) {
-        differ |= computation(counted)? != computation(taken)?;
-    }
-    if !differ {
-        return Ok(Some(counted));
-    }
-    let last_check = &cx.e.decl.last_check;
-    if last_check.arguments_first() {
-        return Ok(Some(taken));
-    }
-    last_check.note_lambda(head.span());
-    Ok(Some(counted))
+    mark_defaulted(cx, head, &mut call.slots)?;
+    let types = param_types(&call.slots, args, extra, call.taken).into_iter();
+    Ok(Some(types.map(|slot| slot.map(|s| s.ty.clone())).collect()))
 }
 
 /// Marks those of `slots`, the parameters of `head`, that have a default: a call
-/// fills one only by its name. Whether there is one.
-fn mark_defaulted(cx: &Ctx, head: &Expr, slots: &mut [ParamSlot]) -> Result<bool> {
+/// fills one only by its name.
+fn mark_defaulted(cx: &Ctx, head: &Expr, slots: &mut [ParamSlot]) -> Result<()> {
     let defaults = match head {
         Expr::Var(name) => crate::defaults::of_name(cx, &name.text),
         Expr::Field(recv, field, _) => crate::dot::target_place(cx, recv, field)?
             .and_then(|(f, _)| crate::defaults::of_head(cx, &Term::Def(f))),
         _ => None,
     };
-    let mut any = false;
     for (slot, defaulted) in (slots.iter_mut()).zip(defaults.iter().flat_map(|d| &d.defaulted)) {
         slot.by_name = *defaulted;
-        any |= *defaulted;
     }
-    Ok(any)
+    Ok(())
 }
 
 /// The parameters of a call's head.
@@ -4927,8 +4898,7 @@ struct ParamType {
     binders: Vec<Name>,
 }
 
-/// [`call_param_types`], each type with its scope, and a parameter with a
-/// default taken only by an argument that names it, as a call takes it.
+/// [`call_param_types`], each type with its scope.
 fn call_param_types_at(
     cx: &Ctx,
     head: &Expr,
