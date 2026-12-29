@@ -579,6 +579,9 @@ pub struct Faults {
     pub checker_panic: Mutex<Option<(PathBuf, usize)>>,
     /// Loading the project in this folder panics, every time.
     pub load_panic: Mutex<Option<PathBuf>>,
+    /// Indexing the library for the project in this folder panics, this many
+    /// times.
+    pub library_panic: Mutex<Option<(PathBuf, usize)>>,
     /// Reading the configuration of the project in this folder (to place a
     /// file) panics, this many times.
     pub sources_panic: Mutex<Option<(PathBuf, usize)>>,
@@ -621,6 +624,10 @@ impl Faults {
             *left -= 1;
         }
         true
+    }
+
+    fn library_panics_now(&self, dir: &Path) -> bool {
+        Self::counted(&self.library_panic, dir)
     }
 
     fn sources_panics_now(&self, dir: &Path) -> bool {
@@ -5201,6 +5208,11 @@ impl Checker {
 
     /// Applies an edit, catching a panic.
     fn apply_caught(&mut self, edit: Edit) -> Result<(), Panic> {
+        // `_done` answers the request that waits when it is dropped, after a
+        // panic too.
+        if let Edit::Library(_done) = edit {
+            return self.library_caught();
+        }
         let path = edit.path().map(Path::to_path_buf);
         if let Edit::Disk { path } = &edit
             && let Some(dir) = config_dir(path)
@@ -5272,7 +5284,7 @@ impl Checker {
         loop {
             // Straight after a project's first answers are published and
             // announced: this thread has nothing the client waits for.
-            self.caught(None, Checker::library)?;
+            self.library_caught()?;
             self.caught(None, Checker::complete_libraries)?;
             let idle = !self.work.values().any(Work::pending);
             let mut edited = std::mem::take(&mut carried);
@@ -5349,7 +5361,7 @@ impl Checker {
             }
             self.caught(None, Checker::publish_deferred)?;
             // Before a step, which a request waiting for them can't stop.
-            self.caught(None, Checker::library)?;
+            self.library_caught()?;
             if let Some(key) = self.caught(None, |c| c.next_key())? {
                 if self.caught(Some(&key), |c| c.awaits_fill(&key))? {
                     match edits.recv_timeout(FILL_POLL) {
@@ -5720,33 +5732,56 @@ impl Checker {
     /// answers so that its diagnostics didn't wait for it. Nothing is
     /// published: a library file has no diagnostics.
     fn library(&mut self) {
-        let due: Vec<PathBuf> = {
-            let nav = self.nav.read().unwrap_or_else(|e| e.into_inner());
-            (nav.workspaces.iter())
-                .filter(|(_, ws)| ws.library_due)
-                .map(|(key, _)| key.clone())
-                .collect()
-        };
-        for key in due {
-            // With the project gone, nothing is left to index, and its
-            // next answers ask again.
-            let answers = match self.work.get_mut(&key) {
-                // Indexed once the rest of the library has loaded: it is
-                // still due then.
-                Some(Work::Project(p)) if p.live.library_partial() => continue,
-                Some(Work::Project(p)) => Some(p.live.library_answers()),
-                _ => None,
-            };
-            let mut nav = self.nav.write().unwrap_or_else(|e| e.into_inner());
-            if let Some(ws) = nav.workspaces.get_mut(&key) {
-                ws.library_due = false;
-                ws.library_stored = answers.is_some();
-                for (place, file) in answers.into_iter().flatten() {
-                    ws.store(place, file);
-                }
-            }
-            trace(|| format!("library answers stored for {}", key.display()));
+        for key in self.libraries_due() {
+            self.library_of(&key);
         }
+    }
+
+    /// [`Checker::library`], catching a panic and blaming it on the
+    /// workspace whose library was being indexed. Its answers stay due, so
+    /// the successor indexes them again: a panic blamed on nobody would
+    /// repeat until checking stopped for every project.
+    fn library_caught(&mut self) -> Result<(), Panic> {
+        for key in self.caught(None, |c| c.libraries_due())? {
+            self.caught(Some(&key), |c| c.library_of(&key))?;
+        }
+        Ok(())
+    }
+
+    /// The workspaces whose library files' answers are still to be stored.
+    fn libraries_due(&self) -> Vec<PathBuf> {
+        let nav = self.nav.read().unwrap_or_else(|e| e.into_inner());
+        (nav.workspaces.iter())
+            .filter(|(_, ws)| ws.library_due)
+            .map(|(key, _)| key.clone())
+            .collect()
+    }
+
+    /// Stores the library files' answers of the workspace `key`.
+    fn library_of(&mut self, key: &Path) {
+        // With the project gone, nothing is left to index, and its
+        // next answers ask again.
+        let answers = match self.work.get_mut(key) {
+            // Indexed once the rest of the library has loaded: it is
+            // still due then.
+            Some(Work::Project(p)) if p.live.library_partial() => return,
+            Some(Work::Project(p)) => {
+                if self.options.faults.library_panics_now(key) {
+                    panic!("injected fault indexing the library");
+                }
+                Some(p.live.library_answers())
+            }
+            _ => None,
+        };
+        let mut nav = self.nav.write().unwrap_or_else(|e| e.into_inner());
+        if let Some(ws) = nav.workspaces.get_mut(key) {
+            ws.library_due = false;
+            ws.library_stored = answers.is_some();
+            for (place, file) in answers.into_iter().flatten() {
+                ws.store(place, file);
+            }
+        }
+        trace(|| format!("library answers stored for {}", key.display()));
     }
 
     /// Publishes the answers deferred ([`Checker::deferred`]) once the

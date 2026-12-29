@@ -504,6 +504,38 @@ fn a_panic_blamed_on_no_project_is_not_repeated_by_the_successor() {
     s.stop();
 }
 
+/// SW-5785: a project's library files are indexed after its first answers are
+/// published. A panic there every time is that project's: it is quarantined,
+/// and another project goes on, rather than every restart of the session
+/// being spent on it.
+#[test]
+fn a_project_whose_library_index_panics_is_quarantined_and_another_goes_on() {
+    let options = Options::new(STACK);
+    let faults = options.faults.clone();
+    *faults.library_panic.lock().unwrap() = Some(("/memory/proj".into(), usize::MAX));
+    let mut s = Server::bare(options);
+    s.open(URI, TEXT);
+    let shown = s.diagnostics(URI, internal_error);
+    let message = shown["params"]["diagnostics"][0]["message"]
+        .as_str()
+        .unwrap();
+    assert!(
+        message.contains("internal error while checking proj"),
+        "{message}"
+    );
+    s.open(OTHER, OTHER_TEXT);
+    s.diagnostics(OTHER, |p| !internal_error(p));
+    s.wait_for(|m| m["method"] == "stitchwort/checked" && m["params"]["versions"][OTHER] == 1);
+    assert!(!checking_stopped(&s), "{:?}", s.pop_ups());
+    // An edit tries the project again.
+    *faults.library_panic.lock().unwrap() = None;
+    s.change(URI, 2, &format!("{TEXT}-- edited\n"));
+    let fresh = s.diagnostics(URI, |p| p["version"] == 2);
+    assert!(!internal_error(&fresh["params"]), "{fresh}");
+    assert!(s.hover().get("error").is_none());
+    s.stop();
+}
+
 /// SW-2117 (SW-2116 R11): past the session's restart budget (15; the panic that retires the project is free), checking
 /// stops for every project, with a pop-up, and each open file shows why.
 /// The other tests' `checking_stopped` relies on that pop-up.
