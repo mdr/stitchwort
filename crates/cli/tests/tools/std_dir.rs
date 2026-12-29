@@ -1237,7 +1237,7 @@ type FaultCase = (
 /// (`--std FILE`, or the program `ok.sw`) against the copy.
 #[test]
 fn a_fault_in_the_std_source_is_an_ordinary_error() {
-    let cases: [FaultCase; 4] = [
+    let cases: [FaultCase; 5] = [
         (
             // The same theorem twice.
             "duplicate",
@@ -1257,6 +1257,19 @@ fn a_fault_in_the_std_source_is_an_ordinary_error() {
             )],
             &["ok.sw"],
             &["E-STD-BROKEN", "std/core/Division.sw:", "E-REFL"],
+        ),
+        (
+            // `arithmetic` in the core, before its lemmas are checked.
+            "core-arithmetic",
+            &[(
+                "core/Division.sw",
+                "\ntheorem Nat.tooEarly (n m: Nat) (h: n < m): n <= m := arithmetic\n",
+            )],
+            &["ok.sw"],
+            &[
+                "std/core/Division.sw:",
+                "[E-ARITHMETIC] Error: `arithmetic` can't be used in the library's core",
+            ],
         ),
         (
             // A header naming something that doesn't exist.
@@ -1324,7 +1337,7 @@ fn a_fault_in_the_std_source_is_an_ordinary_error() {
         for want in expected {
             assert!(stderr.contains(want), "{name}: want {want}:\n{stderr}");
         }
-        for unwanted in ["panicked", "E-INTERNAL", "internal error"] {
+        for unwanted in ["panicked", "INTERNAL", "internal error"] {
             assert!(
                 !stderr.contains(unwanted),
                 "{name}: found {unwanted}:\n{stderr}"

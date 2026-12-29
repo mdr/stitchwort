@@ -679,7 +679,10 @@ impl Ranges {
 
 impl Lib {
     pub(super) fn new(cx: &Ctx, span: Span) -> Result<Lib> {
-        let missing = |key: &str| internal(span, crate::library_needs::unavailable(cx, key));
+        let missing = |key: &str| {
+            crate::library_needs::before_the_library(cx, "arithmetic", span)
+                .unwrap_or_else(|| internal(span, crate::library_needs::unavailable(cx, key)))
+        };
         let def = |key: &str| match cx.e.named(key) {
             Some((Global::Def(id), _)) => Ok(*id),
             _ => Err(missing(key)),
