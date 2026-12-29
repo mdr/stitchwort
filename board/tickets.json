@@ -1,5 +1,5 @@
 {
-  "next": 9048,
+  "next": 9052,
   "tickets": [
     {
       "id": 47,
@@ -11988,7 +11988,7 @@
     {
       "id": 2705,
       "title": "Proving guide: the std author's rule for where a fact lives (D3479; bool-and-prop.md §6.1), with the four cases and examples",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -11998,8 +11998,10 @@
       "epic": "docs-tutorials",
       "body": "D3479 (Matt, 10 Nov 2026). After the D3480 note so examples match. Sonnet. Est. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: docs/proving-guide.md has no \"where a fact lives\" rule (D3479).\n\nTriage (D3799, 2026-11-29): D3479 rule with four cases. Size S. Evidence: docs/proving-guide.md has no 'where a fact lives' rule (grep)\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-11-10",
-      "updated": "2026-12-28",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "ad0242f838"
+      ]
     },
     {
       "id": 2706,
@@ -13293,7 +13295,7 @@
     {
       "id": 2865,
       "title": "Rename Decidable.toBoolOfNot (the last toBool-named decision lemma; it turns not-p into d.holds = False) to fit the record, e.g. Decidable.holdsFalse, the converse of refute: user-visible lemma name, Matt's call (SW-2831 review)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -13302,10 +13304,12 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "\n\nAudit note (22 Nov): User-visible lemma name, Matt's call (as the ticket says); Decidable.toBoolOfNot still exists. | 22 Nov: still true. Decidable.toBoolOfNot still exists (core/Decidable.sw). A rename: user-visible, Matt's call (SW-2831 review).\n\nTriage (D3799, 2026-11-29): user-visible lemma name: the ticket says it is Matt's call Size S. Evidence: core/Decidable.sw:38 toBoolOfNot still exists\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md\n\n28 Dec 2026: the orchestrator's call, not Matt's answer: Decidable.holdsFalse, provisional, under his instruction of 14 November that small naming needn't come to him. Told to him in the morning report.",
+      "body": "\n\nAudit note (22 Nov): User-visible lemma name, Matt's call (as the ticket says); Decidable.toBoolOfNot still exists. | 22 Nov: still true. Decidable.toBoolOfNot still exists (core/Decidable.sw). A rename: user-visible, Matt's call (SW-2831 review).\n\nTriage (D3799, 2026-11-29): user-visible lemma name: the ticket says it is Matt's call Size S. Evidence: core/Decidable.sw:38 toBoolOfNot still exists\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md\n\n28 Dec 2026: the orchestrator's call, not Matt's answer: Decidable.holdsFalse, provisional, under his instruction of 14 November that small naming needn't come to him. Told to him in the morning report.\n\nDecidable.toBoolOfNot is Decidable.holdsFalse: the orchestrator's provisional call, not yet approved by Matt. Reverting e0fced750e applies cleanly.",
       "created": "2026-11-11",
-      "updated": "2026-12-28",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "e0fced750e"
+      ]
     },
     {
       "id": 2869,
@@ -16922,7 +16926,7 @@
     {
       "id": 3491,
       "title": "Std facts from the deleted toy proof (after-the-toy-proof.md §3.2) still missing: Text.repeat length, takeWhile of an all-passing list, last of a non-empty list",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -16932,8 +16936,10 @@
       "epic": "std-library",
       "body": "\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nBacklog grooming 27 Nov 2026: \"toyfmt uses them\" is moot: the toy is deleted (SW-4607, D3715). The 17 std facts and List.Sorted listed in docs/proposals/after-the-toy-proof.md section 3.2 are still wanted only if tools/fmt or something else uses them; no Sorted lemma family in std. Reword to \"move them if tools/fmt proofs use them\", or close-obsolete if not. Unsure.\n\nTriage (D3799, 2026-11-29): Part done: left is check which of the 17 facts are still unmoved Size M. Evidence: List.Sorted exists (List/Toolkit.sw:135); toyfmt deleted\n\nGrooming pass 2 (SW-5095, 2026-11-29): retitled to what is left (was: [DeepSeek] std: List.Sorted (or Rising/Descending generalised) and the 17 plain std facts from the toy proof listed with file:line in docs/proposals/after-the-toy-proof.md §3.2, moved into std with API docs; toyfmt uses them). List.Sorted done; 'toyfmt uses them' moot Evidence: List.Sorted at List/Toolkit.sw:135; no Text.fromList-toList, repeat-length, takeWhile-all lemma found by grep; toyfmt deleted (SW-4607)\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-11-16",
-      "updated": "2026-12-28",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "8e5b50ffdc"
+      ]
     },
     {
       "id": 3498,
@@ -45400,15 +45406,17 @@
     {
       "id": 6104,
       "title": "List: Bool-valued all lemmas named inconsistently with the Prop List.All ones (allMap/allAppend are about List.All; allMapBool, allAppendBool about all); tidy the names (from SW-6067)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "std-library",
       "body": "From SW-6067, 5 Dec. Sonnet.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-05",
-      "updated": "2026-12-28",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "8fd5f76b4f"
+      ]
     },
     {
       "id": 6105,
@@ -96209,7 +96217,7 @@
     {
       "id": 9009,
       "title": "Net.scripted models neither the limit that a stop puts on connect nor send's",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96217,10 +96225,14 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "Found by SW-8175, 28 Dec.\n\nOrchestrator's call, 28 Dec: yes to Net.Faults.stopWithin: Option Duration := None (the name is provisional); under Net.scriptedTimed, send and connect get the shorter of their own limit and what is left of it. Existing scripts keep their meaning.",
+      "body": "Found by SW-8175, 28 Dec.\n\nOrchestrator's call, 28 Dec: yes to Net.Faults.stopWithin: Option Duration := None (the name is provisional); under Net.scriptedTimed, send and connect get the shorter of their own limit and what is left of it. Existing scripts keep their meaning.\n\nOn batch-116, diff read. Net.Faults.stopWithin (name provisional). Model result (eight tickets, Overmind): Opus, worked, 108 min (est. 75).",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "e971764b91",
+        "1af7135e64",
+        "55fe90751f"
+      ]
     },
     {
       "id": 9010,
@@ -96642,7 +96654,7 @@
     {
       "id": 9034,
       "title": "Http.Call.postOnce's doc says what it doesn't cover: an answer in the 4xx, and no answer at all",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96652,8 +96664,10 @@
       "epic": "microservice",
       "body": "crates/elab/src/std/Http/RateLimit.sw:142. docs/reviews/SW-9021-misleading-statements.md, 28 Dec.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "aeb0df2f9c"
+      ]
     },
     {
       "id": 9035,
@@ -96729,7 +96743,7 @@
     {
       "id": 9039,
       "title": "Text.concat needs no native of its own: its definition is Text.joinWith texts \"\"",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96739,13 +96753,15 @@
       "epic": "effects-native",
       "body": "One pin fewer to trust, for one more call. Found by SW-9000, 28 Dec.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "9ed7007fb1"
+      ]
     },
     {
       "id": 9040,
       "title": "A large IO.printError is probably still cut off by a signal; and after Net.stopCleanly's time limit two threads wait for a further signal, so one can be lost",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96755,8 +96771,10 @@
       "epic": "effects-native",
       "body": "Both from reading, SW-9008, 28 Dec: show the first before mending it. The second costs at most 0.5 s.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "138ba45c8a"
+      ]
     },
     {
       "id": 9041,
@@ -96866,6 +96884,70 @@
       ],
       "epic": "dev-loop-speed",
       "body": "Found by SW-9016's lane, 29 Dec 2026: sealed_before counts as a scan of the whole session (abstract_types.rs:229), and the theorems got no proof records ('has a mark a record can't hold').",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9048,
+      "title": "run --profile writes its report at a signal through the standard error lock, so an unread printError could stop the signal from ending the run",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "effects-native",
+      "body": "Found by reading by SW-9040's lane, 29 Dec 2026; not shown.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9049,
+      "title": "During a clean stop, a duplicate of the first signal ends the program at once: the 200 ms 'same request' rule isn't applied there",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "Found by reading by SW-9040's lane, 29 Dec 2026; not shown. A supervisor that signals the group and the process gives two.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9050,
+      "title": "List.allAppendAnd and List.allAppendBool state the same thing: keep one",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "Found by SW-6104's lane, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9051,
+      "title": "dev/hash-run takes a cache folder, so that a lane doesn't read and write the user's own cache; and bool-and-prop.md's header still says D3479 to D3482 are open",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Found by SW-9009's lane, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
