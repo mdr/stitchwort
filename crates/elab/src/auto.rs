@@ -121,6 +121,7 @@ use crate::check::{Ctx, builtin_ctor, builtin_data, builtin_def};
 use crate::false_part::Step;
 use crate::further::Check;
 use crate::interfaces::{self, Attempt};
+use crate::met::Met;
 use crate::module::Phase;
 use crate::reads::Ask;
 use crate::state::AutoArithmetic;
@@ -4581,19 +4582,45 @@ fn premise_cost(g: &crate::unify::Unifier<'_>, part: &Value, prop: &Value) -> Re
 }
 
 /// The number of data types, constructors and equations in a proposition: a
-/// measure of whether one is part of another.
+/// measure of whether one is part of another. What it shares is walked once
+/// and counted wherever it stands.
 fn size(g: &Ev, value: &Value) -> Result<usize> {
-    let mut total = 0;
+    enum Step {
+        Count(Value),
+        /// The parts of this value are counted: the total was this before.
+        Counted(Value, usize),
+    }
+    fn parts(value: &Value) -> &[Value] {
+        match value {
+            Value::Data(_, args) => args,
+            Value::Ctor(_, _, fields) => fields,
+            _ => &[],
+        }
+    }
+    let mut total = 0usize;
+    let mut met = Met::new();
     // A list on the heap: a proposition can hold a value as deep as a list
     // is long.
-    let mut pending = vec![value.clone()];
-    while let Some(value) = pending.pop() {
-        total += 1;
-        match force(g, value)? {
-            Value::Data(_, parts) => pending.extend(parts.iter().rev().cloned()),
-            Value::Ctor(_, _, fields) => pending.extend(fields.iter().rev().cloned()),
-            Value::Eq(ty, x, y) => pending.extend([&y, &x, &ty].map(|part| (**part).clone())),
-            _ => {}
+    let mut pending = vec![Step::Count(value.clone())];
+    while let Some(step) = pending.pop() {
+        let value = match step {
+            Step::Count(value) => force(g, value)?,
+            Step::Counted(value, before) => {
+                met.keep(parts(&value), &value, total - before);
+                continue;
+            }
+        };
+        total = total.saturating_add(1);
+        if let Value::Eq(ty, x, y) = &value {
+            pending.extend([y, x, ty].map(|part| Step::Count((**part).clone())));
+            continue;
+        }
+        let parts = parts(&value);
+        if let Some(&counted) = met.kept(parts) {
+            total = total.saturating_add(counted);
+        } else if !parts.is_empty() {
+            pending.push(Step::Counted(value.clone(), total));
+            pending.extend(parts.iter().rev().cloned().map(Step::Count));
         }
     }
     Ok(total)
@@ -4616,5 +4643,22 @@ mod tests {
         // The data type, each constructor with its first field, the innermost
         // variable and the second argument.
         assert_eq!(super::size(&e.ev(), &prop).unwrap(), 2_000_003);
+    }
+
+    /// A value that shares its parts is counted as the tree it stands for,
+    /// in the time of what it holds (SW-2418).
+    #[test]
+    fn a_shared_value_is_measured_without_walking_its_tree() {
+        let e = crate::Elaborator::test_elaborator();
+        let measured = |depth| {
+            let shared = crate::met::doubled(depth, Value::var_unmarked(0));
+            let prop = Value::Data(DataId(0), vec![shared.clone(), shared].into());
+            super::size(&e.ev(), &prop).unwrap()
+        };
+        // The data type, and twice a tree of 2^(depth + 1) - 1 nodes.
+        assert_eq!(measured(3), 1 + 2 * 15);
+        assert_eq!(measured(40), 1 + 2 * ((1 << 41) - 1));
+        // Past what a count holds.
+        assert_eq!(measured(100), usize::MAX);
     }
 }
