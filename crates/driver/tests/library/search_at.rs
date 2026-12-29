@@ -592,6 +592,45 @@ fn the_induction_hypothesis_closes_a_step() {
     }
 }
 
+const FALLING: &str = "\
+import Std (Int, Nat)
+
+type Probe = { height: Int, speed: Int }
+
+def step (probe: Probe): Probe :=
+  { height = probe.height + probe.speed, speed = probe.speed - 1 }
+
+theorem speedAfter ∀ (n: Nat) (probe: Probe): (Nat.iterate n step probe).speed = probe.speed - n.toInt :=
+  match n with
+    | 0 => arithmetic
+    | Succ n => ?
+";
+
+/// A lemma that fits but leaves goals about unknowns
+/// (`Float.Theory.remStepArith`, whose `ux = Int.signed s m` nothing here
+/// says the `s` and `m` of) is given up before any closer is tried on them:
+/// `cases` on the first took 136 million steps, nearly all of the work, and
+/// the induction hypothesis was never tried (SW-9146; AoC 2021 day 17's
+/// `dyAfter`).
+#[test]
+fn a_lemma_that_leaves_unknowns_doesnt_take_the_steps_of_the_induction_hypothesis() {
+    let line = FALLING.matches('\n').count();
+    let report = at_with(
+        FALLING,
+        line,
+        &AtOptions {
+            work: Some(60_000_000),
+            ..options()
+        },
+    );
+    assert!(report.budget.exhausted, "{report:#?}");
+    assert!(
+        (report.results.iter())
+            .any(|s| s.recursive && s.proof.starts_with("arithmetic [speedAfter n ")),
+        "{report:#?}"
+    );
+}
+
 /// A rewrite by a hypothesis, then a lemma that closes what it leaves
 /// (SW-993; AoC 2021 day 16's `takeAppendLength`).
 #[test]
