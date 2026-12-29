@@ -12,8 +12,9 @@
 # MERGE_HEAD exists, so an ordinary commit isn't checked. "Changed by the
 # merge" is the index against HEAD (our side).
 #
-# More than 90 s (HOOK_BUDGET), or no cargo on PATH, lets the merge through
-# with a warning. `git commit --no-verify` (or `git merge --no-verify`) skips it.
+# It has 90 s and 30 more for each crate (HOOK_BUDGET changes that): a merge of
+# many crates takes over 90 s on a busy machine, and went unchecked (SW-8954).
+# Past that, or with no cargo on PATH, the merge is let through with a warning. `git commit --no-verify` (or `git merge --no-verify`) skips it.
 set -u
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -39,7 +40,8 @@ if ! command -v cargo >/dev/null 2>&1; then
   exit 0
 fi
 
-budget=${HOOK_BUDGET:-90}
+budget=${HOOK_BUDGET:-$((90 + 15 * ${#crates[@]}))} # two words of `crates` for each
+echo "cargo-check-merge: checking $((${#crates[@]} / 2)) crates, for up to $budget s"
 out=$(mktemp)
 trap 'rm -f "$out"' EXIT
 cd "$root" || exit 0

@@ -160,7 +160,8 @@ patch folder here, not from upstream docs. Costs and the limits' reasons:
 - `dev/hooks/cargo-check-merge`: `cargo check --all-targets -p CRATE...` (so
   the tests compile too, 6 s more for the elaborator, SW-8928) for the crates under
   `crates/` whose `.rs` files a merge changes (the index against `HEAD`), with
-  the flake's toolchain, capped at 90 s (let through with a warning). Two hooks
+  the flake's toolchain, for at most 90 s and 30 more for each crate (then let
+  through with a warning; SW-8954). Two hooks
   run it, because git runs `pre-merge-commit` only for a merge without
   conflicts and `pre-commit` for one that had them (the second does nothing
   unless `MERGE_HEAD` exists, so ordinary commits aren't checked). The
