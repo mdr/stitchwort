@@ -1321,12 +1321,8 @@ pub(crate) fn infer_literal(cx: &mut Ctx, fields: &[(ast::Name, Expr)]) -> Resul
     if let Some(d) = open_row_by_names(cx, &candidates) {
         let params = crate::check::fresh_params(cx, d)?;
         let ty = Value::Data(d, params.clone().into());
-        let steps = crate::known_arms::steps(cx.e);
-        let at = cx.span;
-        let term = literal(cx, d, &params, fields);
-        let took = crate::known_arms::steps(cx.e) - steps;
-        cx.e.decl.further.tried(at, term.is_ok(), took);
-        return Ok((crate::check::annotate(cx, term?, &ty)?, ty));
+        let term = open_row_literal(cx, d, &params, fields)?;
+        return Ok((crate::check::annotate(cx, term, &ty)?, ty));
     }
     let meta = cx.fresh_meta();
     let ty = cx.eval(&meta)?;
@@ -1334,9 +1330,25 @@ pub(crate) fn infer_literal(cx: &mut Ctx, fields: &[(ast::Name, Expr)]) -> Resul
     Ok((term, ty))
 }
 
+/// A record literal read at the type that [`open_row_by_names`] gave.
+fn open_row_literal(
+    cx: &mut Ctx,
+    d: DataId,
+    params: &[Value],
+    fields: &[(ast::Name, Expr)],
+) -> Result<Term> {
+    let steps = crate::known_arms::steps(cx.e);
+    let at = cx.span;
+    let term = literal(cx, d, params, fields);
+    let took = crate::known_arms::steps(cx.e) - steps;
+    cx.e.decl.further.tried(at, term.is_ok(), took);
+    term
+}
+
 /// The one of `candidates`, the record types with a literal's fields, if it has a row
 /// among its parameters and the literal is to be read at it at once, as if
-/// `T _` were written: `let h := { get = small }` for `Host (r: Effects)`.
+/// `T _` were written: `let h := { get = small }` for `Host (r: Effects)`, or
+/// the same as an item of a list.
 ///
 /// One that waits has its row settled by how it is used, and `use h`, run while
 /// nothing says what `h` performs, is taken to perform nothing (SW-8227). A
@@ -1552,6 +1564,13 @@ pub(crate) fn check_record(
                 force(&cx.g(), expected.clone())?
             {
                 let candidates = with_field_names(cx, fields);
+                if let Some(d) = open_row_by_names(cx, &candidates) {
+                    let params = crate::check::fresh_params(cx, d)?;
+                    let ty = Value::Data(d, params.clone().into());
+                    if crate::undo::unify(cx, expected, &ty)? {
+                        return open_row_literal(cx, d, &params, fields);
+                    }
+                }
                 return queue_literal(cx, fields, expected, &candidates);
             }
             let (d, params) = record_type(cx, expected, "this record literal")?;
