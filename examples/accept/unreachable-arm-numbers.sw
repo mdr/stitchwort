@@ -25,7 +25,7 @@ theorem emptyOfLengthZeroAbsurd ∀ (xs: List Nat) (h: xs.length = 0): xs = [] :
 -- Equal constructors on both sides are taken apart (`Succ a = Succ b` is
 -- `a = b`) until two differ: `[_]` has length `1`, so `h` is `1 = 3`, which
 -- is `0 = 2` once a `Succ` is peeled from each, and so on; the last arm's
--- `h` is `Succ (Succ (Succ (Succ (List.length rest)))) = 3`. All three arms
+-- `h` is `rest.length + 4 = 3`. All three arms
 -- can be deleted, as `[]`'s was.
 theorem lengthThreeArm ∀ (xs: List Nat) (h: xs.length = 3): List.length xs = 3 := match xs with
   | [a, b, c] => h

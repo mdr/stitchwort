@@ -61,7 +61,7 @@ expression: warnings
     │
  32 │   | [] | [_] | [_, _] | [_, _, _, _, .._] => Void.impossible arithmetic
     │                         ────────┬────────  
-    │                                 ╰────────── here `h` is `Succ (Succ (Succ (Succ (List.length tail✝)))) = 3`, which can't hold
+    │                                 ╰────────── here `h` is `List.length tail✝ + 4 = 3`, which can't hold
     │ 
     │ Note: this alternative of the pattern can be deleted
 ────╯
