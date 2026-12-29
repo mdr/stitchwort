@@ -5021,13 +5021,13 @@ fn passed_parts(cx: &Ctx, expr: &Expr, expected: Option<&Value>) -> Result<Optio
         None => None,
     };
     Ok(match expr {
-        Expr::CtorFields { ctor, fields, .. } => match cx.e.named(&ctor.text) {
-            Some((Global::Ctor(d, c), _)) => {
+        Expr::CtorFields { ctor, fields, .. } => match cx.e.ctor_in_value(&ctor.text) {
+            Some((d, c)) => {
                 let params = match &expected {
-                    Some(Value::Data(e, params)) if e == d => Some(&params[..]),
+                    Some(Value::Data(e, params)) if *e == d => Some(&params[..]),
                     _ => None,
                 };
-                Some(by_name(&ctor_slots(cx, *d, *c, params)?, fields)?)
+                Some(by_name(&ctor_slots(cx, d, c, params)?, fields)?)
             }
             _ => None,
         },
@@ -5984,6 +5984,10 @@ pub(crate) fn head_type(cx: &Ctx, name: &AstName) -> HeadType {
         Some((Global::Op(..), _)) => HeadType::Op,
         Some((Global::Def(id), _)) => HeadType::Def(*id),
         Some((Global::Ctor(d, c), _)) => HeadType::Ctor(*d, *c),
+        Some((Global::Data(_), _)) => match cx.e.new_type_alone(&text) {
+            Some(d) => HeadType::Ctor(d, 0),
+            None => HeadType::Other,
+        },
         Some(_) => HeadType::Other,
         None if matches!(cx.e.resolve(&text), crate::scope::Resolved::Ambiguous(..)) => {
             crate::performs_memo::global(cx, &text);
