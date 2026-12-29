@@ -31,7 +31,7 @@ expression: output
    │                              ─┬─  
    │                               ╰─── expected `Nat`, but this has type `Text`
 ───╯
-[E-NOT-A-FUNCTION] Error: `Voter` takes 1 argument, but is given 2
+[E-NOT-A-FUNCTION] Error: `Elector` takes 1 argument, but is given 2
     ╭─[ new-type-other-names/src/uses.sw:11:33 ]
     │
  11 │ def twice: Elector := Elector 3 4
@@ -56,3 +56,33 @@ expression: output
     │     Note: add an arm with a variable or `_` in that position
 ────╯
 try: add `| Elector value => ?`
+[E-UNKNOWN-NAME] Error: `Elector` has no such field or type parameter
+    ╭─[ new-type-other-names/src/uses.sw:19:38 ]
+    │
+ 19 │ def noSuchField: Elector := Elector (weight := 3)
+    │                                      ───┬──  
+    │                                         ╰──── not a field of `Elector` or a parameter of `Elector`
+    │ 
+    │ Note: its parameters are `(value)` (round brackets: explicit, square: implicit)
+────╯
+[E-CANNOT-INFER] Error: `Elector` is missing 1 argument(s)
+    ╭─[ new-type-other-names/src/uses.sw:21:26 ]
+    │
+ 21 │ def notGiven: Elector := Elector
+    │                          ───┬───  
+    │                             ╰───── add the missing arguments, or a type annotation
+────╯
+[E-ARITY] Error: `Elector` has 1 fields, but this pattern has 2
+    ╭─[ new-type-other-names/src/uses.sw:24:5 ]
+    │
+ 24 │   | Elector n m => n
+    │     ─────┬─────  
+    │          ╰─────── `Elector` has 1 fields, but this pattern has 2
+────╯
+[E-NOT-A-FUNCTION] Error: `twofold` takes 1 argument, but is given 2
+    ╭─[ new-type-other-names/src/uses.sw:26:33 ]
+    │
+ 26 │ def aFunction: Nat := twofold 3 4
+    │                                 ┬  
+    │                                 ╰── this argument is extra
+────╯

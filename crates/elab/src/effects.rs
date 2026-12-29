@@ -5609,7 +5609,10 @@ fn call_performs(cx: &Ctx, expr: &Expr, extra: usize, live: bool) -> Result<bool
                 // one argument (SW-5448).
                 // Depth: each call goes one pair of written brackets in, so
                 // the parser's nesting limit bounds it.
-                Some(call) => call_performs(cx, call, explicit, live)?,
+                Some(call) => match lambda_stages(cx, call, live)? {
+                    Some(performs) => performs || unjudged(cx),
+                    None => call_performs(cx, call, explicit, live)?,
+                },
                 // The function is worked out by an `if`, a `match` or the
                 // like: only elaborating it says what it does.
                 None => {
@@ -5638,6 +5641,38 @@ fn runs_in_brackets<'e>(cx: &Ctx, head: &'e Expr) -> Result<Option<&'e Expr>> {
     // nesting limit bounds it.
     let performs = bare_rows_last(cx, inner.span(), || may_perform(cx, inner))?;
     Ok(performs.then_some(inner))
+}
+
+/// Whether `call`, in the brackets of a call's head, is of a lambda or a method
+/// section in place that performs before it gives the function applied:
+/// `(b => b.checked) box` in `((b => b.checked) box) 3`, where `Box.checked` is
+/// `Box → {Fail} (Nat → Nat)` (SW-9136). Only in the declaration's last check, so
+/// what is accepted without keeps its term. `None` before, for any other call,
+/// and if its arguments don't reach the body: [`call_performs`] judges it with
+/// the arguments of both brackets, and then the types of the inner ones aren't
+/// looked at. Never both ways in one check: [`crate::performs_memo`] has one
+/// answer for the body, whatever is known of the parameters.
+fn lambda_stages(cx: &Ctx, call: &Expr, live: bool) -> Result<Option<bool>> {
+    let mut args = Vec::new();
+    let mut head = call;
+    while let Expr::App(f, a) = head {
+        args.push(a.as_ref());
+        head = f;
+    }
+    let mut lambda = head;
+    while let Expr::Bracketed(inner, _) = lambda {
+        lambda = inner;
+    }
+    if args.is_empty() || !matches!(lambda, Expr::Lam(..)) {
+        return Ok(None);
+    }
+    let last_check = &cx.e.decl.last_check;
+    if !last_check.arguments_first() {
+        last_check.note_lambda(call.span());
+        return Ok(None);
+    }
+    args.reverse();
+    lambda_performs(cx, head, &args, 0, live)
 }
 
 /// What `judge` says of the call at `at`, whose callbacks may turn out pure: a

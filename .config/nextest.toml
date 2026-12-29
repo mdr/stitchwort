@@ -470,6 +470,14 @@ filter = "package(stitchwort-cli) & binary(tools) & test(/^lint_fix::/) & !test(
 priority = -10
 slow-timeout = { period = "60s", terminate-after = 30 }
 
+# It checks an edited copy of the library against the original, twice, and no
+# cache has either: 93 s on 10 Nov 2026, 10 minutes on 29 Dec. A test that
+# compares libraries so and isn't named here fails `dev/cost_test.py`, since
+# this limit is also what `task test:one` warns by (SW-9138).
+[[profile.default.overrides]]
+filter = "package(stitchwort-cli) & binary(tools) & test(=trial_edits::trial_edits_compares_an_edited_library_with_the_original)"
+slow-timeout = { period = "60s", terminate-after = 30 }
+
 # The same for the test std cache (`Session::eager_for_stack`,
 # `use_test_std_cache`; `TestCacheTurn`): after a compiler change one process
 # fills it while every other test that loads the library waits on a lock,

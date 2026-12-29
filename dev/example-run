@@ -15,7 +15,7 @@ snapshot that differs or is missing, as insta writes it. The rules are written
 twice, here and there: a change to one belongs in the other.
 
 The compiler is this checkout's target/release/stitchwort, which is refused
-when a source of it is newer, unless --compiler names one (a copy, or another
+when a source of it is newer (not for docs/ alone, which it only quotes), unless --compiler names one (a copy, or another
 checkout's: whether that one is new enough is for you to know). The library is
 this checkout's unless --std-dir names another.
 
@@ -112,6 +112,14 @@ class Example:
             if line.startswith(f"{mark} {what}:"):
                 return line.split(":", 1)[1].strip()
         return None
+
+    def expected(self, what):
+        """The one code it declares after `what`, or None."""
+        code = self.declared(what)
+        if code and len(code.replace(",", " ").split()) > 1:
+            raise Wrong(f"`{what}: {code}` names several codes, and only one is allowed: the "
+                        "snapshot has the others")
+        return code
 
     def only_the_test_can(self):
         """Whether it is a file outside a project that says `include`."""
@@ -308,7 +316,7 @@ def accepted(compiler, example):
     if not loaded:
         raise Wrong(f"it should check but doesn't:\n{output}")
     wrong, warnings = [], None
-    code = example.declared("expect-warning")
+    code = example.expected("expect-warning")
     if code:
         warnings = mask_std_lines(output) if example.is_project else output
         if not has_code(output, code):
@@ -329,7 +337,7 @@ def rejected(compiler, example):
         if not loaded:
             raise Wrong(f"it is marked `-- known-gap` but is now rejected:\n{output}")
         return None, "output", []
-    code = example.declared("expect-error")
+    code = example.expected("expect-error")
     if not code:
         raise Wrong("it must declare the error it expects (`-- expect-error: E-CODE`)")
     loaded, output = compiler.check(example)
@@ -344,7 +352,7 @@ def rejected(compiler, example):
 
 def with_goals(compiler, example):
     loaded, output = compiler.check(example)
-    code = None if example.is_project else example.declared("expect-error")
+    code = None if example.is_project else example.expected("expect-error")
     failing = None if example.is_project else example.declared("expect-test-failure")
     if not has_code(output, "GOAL"):
         raise Wrong(f"it should report an open goal:\n{output}")
@@ -476,7 +484,9 @@ def main():
         print(f"example-run: no compiler at {path}: `task build`, or COMPILER=PATH", file=sys.stderr)
         return 2
     if args.compiler is None:
-        newer = built.newer_sources(path, "stitchwort-cli", dev=False)
+        newer, only_docs = built.code_only(built.newer_sources(path, "stitchwort-cli", dev=False))
+        if only_docs:
+            print(f"example-run: {path}: {only_docs}", file=sys.stderr)
         if newer:
             print(f"example-run: {path} is older than its sources ({built.named(newer)}): "
                   "`task build`, or name another with COMPILER=PATH", file=sys.stderr)

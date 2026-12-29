@@ -258,6 +258,11 @@ pub(crate) fn described(e: &Diagnostic) -> String {
 /// The innermost functions of the compiler that are running, but for those that
 /// make diagnostics and traces. One the build put into its caller is missing.
 fn callers() -> Vec<String> {
+    static MOST: OnceLock<usize> = OnceLock::new();
+    let most = *MOST.get_or_init(|| {
+        let asked = std::env::var("STITCHWORT_TRACE_CALLERS").ok();
+        (asked.and_then(|n| n.trim().parse().ok())).unwrap_or(CALLERS)
+    });
     let trace = std::backtrace::Backtrace::force_capture();
     let mut out: Vec<String> = Vec::new();
     for function in stitchwort_syntax::stack::functions(&trace) {
@@ -271,16 +276,17 @@ fn callers() -> Vec<String> {
         let name = name.split("::{").next().unwrap_or_default();
         let name = name.split("::<").next().unwrap_or_default().to_string();
         if out.last() != Some(&name) {
+            if out.len() == most {
+                break;
+            }
             out.push(name);
-        }
-        if out.len() == CALLERS {
-            break;
         }
     }
     out
 }
 
-/// How many functions [`callers`] names.
+/// How many functions [`callers`] names, unless `STITCHWORT_TRACE_CALLERS` is
+/// another number.
 const CALLERS: usize = 6;
 
 static NEAR: OnceLock<Switch> = OnceLock::new();

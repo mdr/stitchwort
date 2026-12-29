@@ -42,7 +42,8 @@ def listed(dep_info):
     files = set()
     for line in dep_info.read_text().splitlines():
         if line.endswith(":") and not line.startswith("#"):
-            files.add(ROOT / line[:-1].replace("\\ ", " "))
+            # `include_str!("../../docs/syntax.md")` is listed with its `..`.
+            files.add(Path(os.path.normpath(ROOT / line[:-1].replace("\\ ", " "))))
     return files
 
 
@@ -74,6 +75,16 @@ def newer_sources(binary, package, dev):
         if file.is_file() and file.stat().st_mtime > built
     ]
     return sorted(str(file.relative_to(ROOT)) for file in newer if file.is_relative_to(ROOT))
+
+
+def code_only(newer):
+    """`newer`, the sources a binary lacks, without the documents: the compiler
+    has some of docs/ in it (the list of variables, the entries of the codes),
+    and none decides what a check says. A line about these if they are all."""
+    code = [file for file in newer if not file.startswith("docs/")]
+    if newer and not code:
+        return [], f"only the manual changed since it was built ({named(newer)}): used as it is"
+    return code, None
 
 
 def named(files):
