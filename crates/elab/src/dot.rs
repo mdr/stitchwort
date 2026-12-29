@@ -3526,6 +3526,29 @@ pub(crate) fn target(cx: &Ctx, recv: &Expr, field: &AstName) -> Result<Option<De
     target_within(cx, recv, field, 8)
 }
 
+/// Whether `call`, a bracketed call of a method with parameter defaults
+/// (`(x.f a) b`), is finished before it is given `after`, the arguments
+/// after the brackets (docs/proposals/signature-defaults.md §6.3): where the
+/// method takes no more of them, and a default is left out. Otherwise the
+/// brackets say nothing, and `(x.f a) b` is `x.f a b`.
+pub(crate) fn finishes(cx: &Ctx, call: &Expr, after: &[Arg]) -> Result<bool> {
+    let (Expr::Field(recv, field, _), mut args) = crate::check::spine(call) else {
+        return Ok(false);
+    };
+    if after.is_empty() {
+        return Ok(false);
+    }
+    let Some(f) = target(cx, recv, field)? else {
+        return Ok(false);
+    };
+    let Some(defaults) = crate::defaults::of_head(cx, &Term::Def(f)) else {
+        return Ok(false);
+    };
+    args.extend(after.iter().copied());
+    let sig = crate::named::signature(cx, cx.g().def(f).ty_value())?.with_defaults(defaults);
+    Ok(crate::named::goes_past_the_end(cx, &sig, &args))
+}
+
 /// The function `recv.field` calls, as [`target`] finds it, and the
 /// receiver's place among its explicit parameters (`None` for a local
 /// definition named from outside, whose receiver isn't an argument): for

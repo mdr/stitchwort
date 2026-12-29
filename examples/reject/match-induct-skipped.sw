@@ -1,14 +1,15 @@
 -- expect-error: E-NO-INDUCT
 -- A recursive definition whose `f.induct` can't be made gets none; the error says why.
-import Std (Char, List, Nat)
+import Std (List, Nat, Option)
 
-def pick (d: Nat): List Char → Nat
-  | Nil => d
-  | Cons x rest =>
+def pick: List (Option (Option a)) → Nat
+  | [] => 0
+  | [x, ..rest] =>
     match x with
-      | 'a' => d
-      | _ => pick d rest
+      | Some None => 0
+      | _ => 1 + pick rest
 
-theorem pickLe (d: Nat) (xs: List Char): pick d xs ≥ 0 :=
-  match induct (pick d xs) with
-    | eq1 d => arithmetic
+theorem pickLe ∀ (xs: List (Option (Option a))): pick xs ≥ 0 := match induct (pick xs) with
+  | eq1 => arithmetic
+  | eq2Alt1 rest => arithmetic
+  | eq2Alt2 x rest notAlt1 ih => arithmetic

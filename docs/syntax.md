@@ -707,7 +707,7 @@ test "a short booking" := makeBooking "a" (duration := 30.0) |> .duration == 30.
 test "every booking" := ["a", "b"].map makeBooking |> .length == 2
 ```
 
-- **Given by name only.** Positional arguments skip a defaulted parameter, so adding a default never moves a positional argument: `makeBooking "a" (duration := 30.0)`. A positional argument written after the header's parameters ran out, in a call that left a default out, is `E-DEFAULT-POSITIONAL` (`scaler 5 3` with `def scaler (base: Nat) (factor: Nat := 1): Nat -> Nat`), with both fixes: `scaler 5 (factor := 3)`, or `(scaler 5) 3`, whose brackets finish the call before `3` is applied.
+- **Given by name only.** Positional arguments skip a defaulted parameter, so adding a default never moves a positional argument: `makeBooking "a" (duration := 30.0)`. A positional argument written after the header's parameters ran out, in a call that left a default out, is `E-DEFAULT-POSITIONAL` (`scaler 5 3` with `def scaler (base: Nat) (factor: Nat := 1): Nat -> Nat`), with both fixes: `scaler 5 (factor := 3)`, or `(scaler 5) 3`, whose brackets finish the call before `3` is applied. A dot call's brackets do too, `(box.scaled 5) 3` (`examples/accept/param-default-bracketed-dot.sw`); with no argument inside them, `(box.scaled) 3` is `box.scaled 3`, so that one is written by name, `(Box.scaled box) 3`.
 - **Every written call fills the defaults it doesn't name**, at the end of the call: a bare name (`makeBooking` is `id => makeBooking id 0.0 60.0 None`, so `.map makeBooking` works), dot notation (`clip.trimmed`), a method section (`.trimmed`) and a pipe (`clip |> Clip.trimmed`). A required parameter left out before the last given or defaulted one makes the call a function of it, with its name (`range 0` is `stop => range 0 stop 1`); one after it stays to currying. A function's type is still the full arrow, defaults included; to pass the function with a default open, write the lambda (`start stop step => range start stop (step := step)`).
 - **What a default may use**, and when it is checked, are as for fields: the parameters before it (a later one is `E-UNKNOWN-NAME`, with a note), checked once at the declaration for any values of those (`(ok: size = 8 := byComputing)` after `(size: Nat := 8)` is `E-REFL`), and pure (`E-ABILITY`, `E-PARTIAL`). It can't use the definition, or one defined together with it (`E-MUTUAL-SIGNATURE`).
 - **Leaving a parameter out commits to its default** before the arguments are checked: with `def sized (n: Nat := 3) (xs: Vec Nat n)`, `sized two` (`two: Vec Nat 2`) is `E-TYPE-MISMATCH`, with a note that `n` is left out and is `3`; `sized (n := 2) two` checks. A written argument a default uses is computed once: bound by a `let` first unless it's a variable, a name or a number.
@@ -2126,10 +2126,7 @@ ignores the motive's last argument.
   that call each other aren't followed
   (`examples/reject/match-induct-nontail-cycle.sw`).
 - **Not generated** (`E-NO-EQUATION` with the reason, and in `doc`'s list): a
-  definition with a case whose equation isn't generated (above), or with an
-  overlap hypothesis that a character `match` refines (one that a number
-  `match` refines is proved, `0, [_]` before `n, [x, ..rest]`:
-  `examples/accept/function-induct-number-overlap.sw`); one that
+  definition with a case whose equation isn't generated (above); one that
   calls itself with an argument that depends on a binder (a function given to
   `List.map`), or, inside a `match` on an indexed family that isn't in tail
   position, on a part that the `match` binds
@@ -2147,7 +2144,11 @@ ignores the motive's last argument.
   `1`, then `_` with `x % 3 ≠ 0 → x % 3 ≠ 1`), nested patterns on types with
   several constructors (`Next after None` and `Next after (Some value)`), and
   an alternative after one it overlaps (`Some n` after `Some 0`, with `n ≠ 0`)
-  (`examples/accept/function-induct-split.sw`). A definition that doesn't call itself has none
+  (`examples/accept/function-induct-split.sw`), and numbers and characters in
+  an overlap: `0, [_]` before `n, [x, ..rest]`
+  (`examples/accept/function-induct-number-overlap.sw`), `[' ', ..r]` before
+  `[c, ..r]`, whose case takes `notListed: c ∉ [' ']`
+  (`examples/accept/function-induct-character-overlap.sw`). A definition that doesn't call itself has none
   (`E-UNKNOWN-NAME`, with a note). `theorem f.induct` beside `def f` is
   `E-DUPLICATE`.
 - **Where.** Made with the equations (a program's eagerly, std's on demand);
