@@ -96,6 +96,7 @@ fn describing() -> bool {
             crate::env_flag::env_flag("STITCHWORT_BIG_READBACK")
                 || crate::env_flag::env_flag("STITCHWORT_RETRY_METRICS")
                 || crate::env_flag::env_flag("STITCHWORT_COUNT_COMPUTED_CALLS")
+                || crate::env_flag::env_flag("STITCHWORT_TRACE_NEAR")
         })
 }
 

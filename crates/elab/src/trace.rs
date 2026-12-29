@@ -1,6 +1,7 @@
 //! `STITCHWORT_TRACE_UNIFY`, `STITCHWORT_TRACE_ROWS`,
 //! `STITCHWORT_TRACE_MATCH`, `STITCHWORT_TRACE_REWRITE`,
-//! `STITCHWORT_TRACE_CASES` and `STITCHWORT_TRACE_MISMATCH`: a stderr trace of what the unifier compares,
+//! `STITCHWORT_TRACE_CASES`, `STITCHWORT_TRACE_MISMATCH` and
+//! `STITCHWORT_TRACE_NEAR`: a stderr trace of what the unifier compares,
 //! what the effect rows decide, what a proof `match` generalises (the
 //! scrutinees, the proofs taken out, the motive and whether it is
 //! well-formed) and what each case of a `cases` costs, for finding out why
@@ -121,6 +122,30 @@ fn mismatch_switch() -> &'static Switch {
     MISMATCH.get_or_init(|| Switch::read("STITCHWORT_TRACE_MISMATCH"))
 }
 
+static NEAR: OnceLock<Switch> = OnceLock::new();
+
+fn near_switch() -> &'static Switch {
+    NEAR.get_or_init(|| Switch::read("STITCHWORT_TRACE_NEAR"))
+}
+
+/// Whether the trace of the search for what a goal has in place of a
+/// `match`'s scrutinee (`matching/near.rs`) is on, for the declaration being
+/// checked.
+#[inline]
+pub(crate) fn near_on() -> bool {
+    let s = near_switch();
+    s.on && s.active()
+}
+
+/// A line of that trace, worked out outside the steps of the check
+/// ([`aside`]).
+#[inline]
+pub(crate) fn near(g: &Ev, line: impl FnOnce() -> String) {
+    if near_on() {
+        eprintln!("[near] {}", aside(g, line));
+    }
+}
+
 /// Prints both types of a mismatch as the kernel has them, as
 /// `stitchwort dev term --core --full` would: folded, and computed where that
 /// is another text.
@@ -165,6 +190,7 @@ pub fn wanted() -> bool {
         || rewrite_switch().on
         || cases_switch().on
         || mismatch_switch().on
+        || near_switch().on
         || crate::rest_count::counting()
 }
 
