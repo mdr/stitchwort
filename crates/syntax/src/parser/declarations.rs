@@ -320,7 +320,10 @@ impl Parser<'_> {
         // Taken here, before any local definition in the header can.
         let keep = std::mem::take(&mut self.keep_header) && !instance;
         self.bump();
-        self.def_name()?;
+        let name = self.def_name()?;
+        if self.peek() == Some(&Tok::Dot) {
+            self.no_dot_after(name)?;
+        }
         // A theorem's header may say `∀` before its parameters
         // (`theorem leTrans ∀ (a b c: Nat) (h: a ≤ b): …`, D3472). It is
         // cosmetic: the formatter writes it, and the term and hash are those
