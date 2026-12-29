@@ -5,7 +5,10 @@
 //! nothing: it keeps `h`'s name for the rewritten fact by design, and the
 //! syntax tree has no new binder there. A `match` alternative whose pattern
 //! binds a name that what it matches uses (`match k with | Succ k`, `match
-//! parse rest with | (x, rest)`) does not count: see `uses`. In a theorem's proof a lambda parameter
+//! parse rest with | (x, rest)`) does not count: see `uses`. Nor does a
+//! parameter of a function given to a call whose receiver or earlier argument
+//! uses the name (`(checked host).flatMap (host => …)`, which `let host <-
+//! checked host` is): see `Given`. In a theorem's proof a lambda parameter
 //! does not count either: it restates a program's function or a statement's
 //! variables, named as those are (D3815). A `let` and a pattern binder in a
 //! proof still do, and so does a lambda in a program, `Spec` definition or
@@ -14,7 +17,9 @@
 //! `call_variables`.
 
 use stitchwort_core::collections::HashMap;
-use stitchwort_syntax::ast::{Clause, Decl, Expr, MatchKind, Name, Pattern};
+use stitchwort_syntax::ast::{
+    Clause, Decl, Expr, FOR_FILTER_MAP, FOR_FLAT_MAP, FOR_MAP, MatchKind, Name, Pattern,
+};
 use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::lint::SHADOW;
@@ -130,9 +135,54 @@ impl Scopes {
 enum Work<'a> {
     /// An expression, its scope, and whether it is in a theorem's proof.
     Expr(&'a Expr, Scope, bool),
+    /// An argument of a call, as `Expr`, with what the call has before it.
+    Argument(&'a Expr, Given<'a>, Scope, bool),
     /// A local definition's equation, with its parameters to bind and
     /// whether it is in a theorem's proof.
     Equation(&'a Decl, Scope, bool),
+}
+
+/// What a call is given before one of its arguments: `call` is the call as
+/// far as that argument, `piped` what a `|>` feeds it. A function there that
+/// calls its parameter by a name used in these (`note.map (note => …)`,
+/// `(checked host).flatMap (host => …)`, `rows.foldLeft total (total row =>
+/// …)`) is handed what the call made of that value, on purpose.
+#[derive(Clone, Copy)]
+struct Given<'a> {
+    call: &'a Expr,
+    piped: Option<&'a Expr>,
+}
+
+impl Given<'_> {
+    fn mentions(&self, name: &str) -> bool {
+        if self.piped.is_some_and(|x| uses(x, name)) {
+            return true;
+        }
+        let mut call = self.call;
+        loop {
+            call = match call {
+                Expr::App(_, arg) if uses(arg, name) => return true,
+                Expr::App(f, _) => f,
+                Expr::Bracketed(e, _) => e,
+                // A comprehension's variable is bound by the `for`, not by a
+                // function the author gave to a call.
+                Expr::Field(_, method, _)
+                    if [FOR_MAP, FOR_FLAT_MAP, FOR_FILTER_MAP].contains(&method.text.as_str()) =>
+                {
+                    return false;
+                }
+                Expr::Field(receiver, ..) => return uses(receiver, name),
+                // `note.map`; a name with no dot is the function called.
+                Expr::Var(n) => {
+                    return n
+                        .text
+                        .split_once('.')
+                        .is_some_and(|(first, _)| first == name);
+                }
+                _ => return false,
+            };
+        }
+    }
 }
 
 impl Elaborator {
@@ -288,6 +338,19 @@ impl Elaborator {
                 Work::Expr(expr, scope, proof) => {
                     self.shadow_expr_children(
                         expr,
+                        None,
+                        scope,
+                        proof,
+                        scopes,
+                        found,
+                        &mut children,
+                        &mut subs,
+                    );
+                }
+                Work::Argument(expr, given, scope, proof) => {
+                    self.shadow_expr_children(
+                        expr,
+                        Some(given),
                         scope,
                         proof,
                         scopes,
@@ -305,6 +368,7 @@ impl Elaborator {
     fn shadow_expr_children<'a>(
         &self,
         expr: &'a Expr,
+        given: Option<Given<'a>>,
         scope: Scope,
         proof: bool,
         scopes: &mut Scopes,
@@ -312,6 +376,15 @@ impl Elaborator {
         out: &mut Vec<Work<'a>>,
         subs: &mut Vec<&'a Expr>,
     ) {
+        // The body of a function that is an argument: its further parameters
+        // and its patterns are the argument's too.
+        let within = |body: &'a Expr, scope: Scope| match given {
+            Some(given) => Work::Argument(body, given, scope, proof),
+            None => Work::Expr(body, scope, proof),
+        };
+        let made_of = |scopes: &Scopes, scope: Scope, name: &str| {
+            given.is_some_and(|g| scopes.find(scope, name).is_some() && g.mentions(name))
+        };
         match expr {
             Expr::Lam(names, body, _) => {
                 // A lambda `L-METHOD-SECTION` rewrites loses its binder, so
@@ -320,14 +393,32 @@ impl Elaborator {
                 // statement's variables, named as those are (D3815).
                 let section = crate::lint::method_section_of(expr).is_some();
                 let exempt = section || proof;
-                let names: Vec<(&Name, bool)> = names.iter().map(|n| (n, exempt)).collect();
+                let names: Vec<(&Name, bool)> = (names.iter())
+                    .map(|n| (n, exempt || made_of(scopes, scope, &n.text)))
+                    .collect();
                 let inner = self.bind_exempt(scopes, scope, &names, "lambda", found);
-                out.push(Work::Expr(body, inner, proof));
+                out.push(within(body, inner));
             }
             Expr::TypedLam(name, _, ty, body, _) => {
                 out.push(Work::Expr(ty, scope, proof));
-                let inner = self.bind_exempt(scopes, scope, &[(name, proof)], "lambda", found);
-                out.push(Work::Expr(body, inner, proof));
+                let exempt = proof || made_of(scopes, scope, &name.text);
+                let inner = self.bind_exempt(scopes, scope, &[(name, exempt)], "lambda", found);
+                out.push(within(body, inner));
+            }
+            Expr::App(call, arg) => {
+                out.push(Work::Expr(call, scope, proof));
+                out.push(argument(call, arg, None, scope, proof));
+            }
+            Expr::Pipe(piped, right) => {
+                out.push(Work::Expr(piped, scope, proof));
+                let mut args = Vec::new();
+                let mut call = &**right;
+                while let Expr::App(f, arg) = call {
+                    args.push(argument(f, arg, Some(piped), scope, proof));
+                    call = f;
+                }
+                out.push(Work::Expr(call, scope, proof));
+                out.extend(args.into_iter().rev());
             }
             Expr::Let {
                 name,
@@ -359,6 +450,14 @@ impl Elaborator {
                 // A lambda written with a pattern binds its parameters as an
                 // arm of this `match`, so it is a lambda parameter too.
                 let lambda = matches!(kind, MatchKind::Lambda);
+                // The patterns of a function's own parameters.
+                let parameters = matches!(
+                    kind,
+                    MatchKind::Lambda
+                        | MatchKind::Clause
+                        | MatchKind::ClauseSome
+                        | MatchKind::ClauseMatches
+                );
                 for alt in alts {
                     let mut names: Vec<(&Name, bool)> = Vec::new();
                     for (i, p) in alt.patterns.iter().enumerate() {
@@ -366,8 +465,9 @@ impl Elaborator {
                         self.pattern_binders(p, &mut own);
                         for n in own {
                             if !names.iter().any(|(o, _)| o.text == n.text) {
-                                let same = scopes.find(scope, &n.text).is_some()
-                                    && scrutinees.get(i).is_some_and(|s| uses(&s.expr, &n.text));
+                                let same = (scopes.find(scope, &n.text).is_some()
+                                    && scrutinees.get(i).is_some_and(|s| uses(&s.expr, &n.text)))
+                                    || (parameters && made_of(scopes, scope, &n.text));
                                 names.push((n, same || (proof && lambda)));
                             }
                         }
@@ -455,6 +555,21 @@ impl Elaborator {
             }
         }
     }
+}
+
+/// `arg`, an argument of the call `call` that `piped` is fed to.
+fn argument<'a>(
+    call: &'a Expr,
+    arg: &'a Expr,
+    piped: Option<&'a Expr>,
+    scope: Scope,
+    proof: bool,
+) -> Work<'a> {
+    let arg = match arg {
+        Expr::NamedArg(_, e, ..) => e,
+        _ => arg,
+    };
+    Work::Argument(arg, Given { call, piped }, scope, proof)
 }
 
 /// Whether a scrutinee uses the variable `name`: is it (`k`), or a call that
