@@ -4718,12 +4718,7 @@ fn printed_by_each_backend(session: &mut Session, name: &str) -> Vec<(&'static s
     let program = session
         .extract_program(&main)
         .unwrap_or_else(|d| panic!("{name} as JavaScript: {}", d.message));
-    let dir = std::env::temp_dir().join(format!(
-        "stitchwort-bind-always-{}-{}",
-        std::process::id(),
-        name
-    ));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::temp_folder::TempFolder::new(&format!("stitchwort-bind-always-{name}"));
     std::fs::write(dir.join("program.mjs"), &program.module).unwrap();
     std::fs::write(dir.join("run.mjs"), &program.launcher).unwrap();
     let ran = std::process::Command::new("node")
@@ -4733,7 +4728,6 @@ fn printed_by_each_backend(session: &mut Session, name: &str) -> Vec<(&'static s
         .output()
         .expect("run node (in the nix dev shell)");
     let error = std::fs::read_to_string(dir.join("error.txt")).unwrap_or_default();
-    let _ = std::fs::remove_dir_all(&dir);
     assert!(
         ran.status.success(),
         "{name} under Node: {:?} {error} {}",

@@ -2,6 +2,8 @@
 
 #[path = "../support/diagnostics.rs"]
 mod diagnostics;
+#[path = "../support/temp_folder.rs"]
+mod temp_folder;
 
 mod builtins;
 mod deformat;

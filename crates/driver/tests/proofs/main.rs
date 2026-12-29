@@ -6,6 +6,8 @@
 
 #[path = "../support/diagnostics.rs"]
 mod diagnostics;
+#[path = "../support/temp_folder.rs"]
+mod temp_folder;
 
 mod call_fields;
 mod common;
