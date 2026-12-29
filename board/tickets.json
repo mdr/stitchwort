@@ -1,5 +1,5 @@
 {
-  "next": 9094,
+  "next": 9097,
   "tickets": [
     {
       "id": 47,
@@ -97577,7 +97577,7 @@
     {
       "id": 9082,
       "title": "L-REDUNDANT-BRACKETS also for (arithmetic) as an argument, and sweep it: about 770 lines in the library and tools/fmt",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97585,15 +97585,21 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Orchestrator's call, 29 Dec 2026, from SW-9079: f arithmetic checks and is the same term. Its list of single pieces has names and literals but not the keyword. The brackets must stay before a [, or the next argument becomes the list of facts. aoc has about 490 more, for its own session.",
+      "body": "Orchestrator's call, 29 Dec 2026, from SW-9079: f arithmetic checks and is the same term. Its list of single pieces has names and literals but not the keyword. The brackets must stay before a [, or the next argument becomes the list of facts. aoc has about 490 more, for its own session.\n\nOn batch-119, diff read. Also (algebra) and (cases). Swept: 713 places in the library, 184 in tools/fmt, 66 in whereabouts; no hash moved. aoc left to its session; about 35 stay in the accept examples. Model result (SW-9082 to 9086): Opus, worked, 54 min (est. 80).",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "e64f1a2699",
+        "5a001a8c54",
+        "7b59fdb171",
+        "b95855ec15",
+        "293cef7172"
+      ]
     },
     {
       "id": 9083,
       "title": "W-MODULE-NAME warns on good code: Quot.lift toNat toNatRespects q in a statement",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97604,12 +97610,14 @@
       "body": "SW-8758, 29 Dec 2026: quot-lift, lift-call-over-applied, large-type-stuck-parameter; still pinned for it.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "9ce08c4529"
+      ]
     },
     {
       "id": 9084,
       "title": "L-MATCHES gives no fix when a pattern is '(' or ')'",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97620,12 +97628,14 @@
       "body": "SW-8758, 29 Dec 2026: two arms with those patterns reproduce it. Bracket counting is a guess at the cause.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "6a27a14b2a"
+      ]
     },
     {
       "id": 9085,
       "title": "Following W-UNREACHABLE's advice can lose f.induct: with the impossible arm deleted, match induct says E-NO-INDUCT",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97633,15 +97643,17 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "SW-8758, 29 Dec 2026: 'a leaf of the definition's case tree belongs to no arm', on get in one of the examples.",
+      "body": "SW-8758, 29 Dec 2026: 'a leaf of the definition's case tree belongs to no arm', on get in one of the examples.\n\nWhere a hypothesis rules a case out, the same contradiction proves the theorem's goal; the kernel checks it. From reading only: an impossible case in the else of a guard, with an empty type for the hypothesis, probably still loses induct.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "9ed1b94d9a"
+      ]
     },
     {
       "id": 9086,
       "title": "An example that is a project can't declare a warning it expects: five pins can't be cleared",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97652,7 +97664,9 @@
       "body": "SW-8758, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "ca36b3996f"
+      ]
     },
     {
       "id": 9087,
@@ -97762,6 +97776,54 @@
       ],
       "epic": "diagnostics",
       "body": "Left by SW-8856, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9094,
+      "title": "A misspelt function given to Quot.lift [b := …] in a statement becomes a parameter in silence",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-9083's lane, 29 Dec 2026; confirmed: theorem lifted ∀ (q: Quot Nat same): Quot.lift [b := Nat] nxt respects q = … checks with neither name declared. Without [b := Nat] it is E-UNKNOWN-NAME, as crates/elab/src/autobind.rs says of every misspelling. Orchestrator's call under D4261: a plain bug, mend it to the rule.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9095,
+      "title": "match induct (get xs i [ok := ok]) is refused with 'this isn't a variable of the context', although ok is one",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-9085's lane, 29 Dec 2026: so match induct can't be used on a function with an auto proof argument.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9096,
+      "title": "lint --std --fix fails on macOS where the current folder has one called std: it is taken for the default target Std",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-9082's lane, 29 Dec 2026: the file system ignores case.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
