@@ -11,12 +11,3 @@ expression: output
    │ 
    │ Note: did you mean `Partial`? It is part of the language and needs no import
 ───╯
-[E-ABILITY] Error: `Partail` isn't an ability
-   ╭─[ reject/import-partial-misspelt.sw:5:13 ]
-   │
- 5 │ def main(): {IO, Partail} () := IO.print "hello"
-   │             ────────┬───────  
-   │                     ╰───────── rows list abilities, declared with `ability`
-   │ 
-   │ Note: did you mean `Partial`?
-───╯

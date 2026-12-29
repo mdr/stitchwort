@@ -1002,7 +1002,7 @@ impl Elaborator {
     /// stopped or goes on for long ([`crate::progress`]): not those that
     /// [`Self::module_ends`] leaves out for what else there is, such as a use
     /// of a name that a failed import, reported itself, would have brought
-    /// (SW-8435).
+    /// (SW-8435), and of an ambiguous name one use.
     fn note_new_errors(
         &self,
         namespace: Option<&str>,
@@ -1014,7 +1014,16 @@ impl Elaborator {
         }
         // The cause may be such a use, for which the import's error stands.
         let has_cause = || tells_a_cause(diagnostics.iter().map(|(_, d)| d));
-        let new = (diagnostics.iter().skip(before).map(|(_, d)| d))
+        // Of a kind of which one is kept for a file, the first found, as which
+        // is the first written isn't known yet.
+        let told = |i: usize, d: &Diagnostic| {
+            one_for_the_file(d).is_some_and(|key| {
+                (diagnostics[..i].iter()).any(|(_, d)| one_for_the_file(d).as_ref() == Some(&key))
+            })
+        };
+        let new = (diagnostics.iter().enumerate().skip(before))
+            .filter(|(i, (_, d))| !told(*i, d))
+            .map(|(_, (_, d))| d)
             .filter(|d| !self.lost_to_a_failed_import(d))
             .filter(|d| !(only_follows(d) && has_cause()));
         crate::progress::note_errors(new, |d| self.is_reported(d));
@@ -1195,11 +1204,38 @@ impl Elaborator {
     /// reports it is the import, so the declaration that uses it has no
     /// error of its own; it waits.
     fn lost_to_a_failed_import(&self, d: &Diagnostic) -> bool {
-        let failed = &self.scope.import_failed;
-        d.unknown_name_data()
-            .is_some_and(|name| failed.iter().any(|n| n.as_str() == name))
+        self.lost_to_a_failed_item(d).is_some()
             || self.lost_to_a_failed_wildcard(d).is_some()
             || self.lost_to_an_unparsed_import(d).is_some()
+    }
+
+    /// The name that `d` says is unknown, or what it is a name of (`Sqll` in
+    /// `Sqll.table`), if its file's imports list it and couldn't bring it,
+    /// with where they do.
+    fn lost_to_a_failed_item(&self, d: &Diagnostic) -> Option<(&str, Span)> {
+        let name = d.unknown_name_data()?;
+        let at = d.primary_span().map(|span| span.file);
+        let here = |file: usize| match (at, self.unit.module.files.get(file)) {
+            (Some(at), Some(f)) => f.id.is_none_or(|id| id == at),
+            _ => true,
+        };
+        let first = name.split('.').next().unwrap_or(name);
+        (self.scope.import_failed.iter())
+            .find(|((file, failed), _)| {
+                here(*file)
+                    && (failed == name
+                        || failed == first && at.is_none_or(|at| !self.file_has(at, first)))
+            })
+            .map(|((_, failed), span)| (failed.as_str(), *span))
+    }
+
+    /// Whether `first` is declared in the module, or a namespace or a type
+    /// that file `at` imports.
+    fn file_has(&self, at: FileId, first: &str) -> bool {
+        let module = &self.unit.module;
+        module.items.iter().any(|item| item.name == first)
+            || (module.files.iter().enumerate())
+                .any(|(i, f)| f.is(at) && self.scope.imports_qualifier(i, first))
     }
 
     /// The `import` that didn't parse which may be what brings the name
@@ -1211,11 +1247,7 @@ impl Elaborator {
         let at = d.primary_span()?.file;
         let first = name.split('.').next()?;
         let import = (self.unparsed_imports_at(at)).find(|import| import.may_bring(first))?;
-        let module = &self.unit.module;
-        let has = first != name
-            && (module.items.iter().any(|item| item.name == first)
-                || (module.files.iter().enumerate())
-                    .any(|(i, f)| f.is(at) && self.scope.imports_qualifier(i, first)));
+        let has = first != name && self.file_has(at, first);
         (!has).then_some(import)
     }
 
@@ -2189,13 +2221,13 @@ impl Elaborator {
         // to name.
         let used = used.or_else(|| {
             let d = lost.filter(|_| only_dependencies)?;
+            // Where the error is printed: the import that lists the name.
+            if let Some((name, at)) = self.lost_to_a_failed_item(d) {
+                return Some((name.to_string(), (name.to_string(), Some(at)), None));
+            }
             // A name a failed `(..)` import may have brought is waiting for
             // that import, which is where the error is printed.
-            if !d
-                .unknown_name_data()
-                .is_some_and(|name| self.scope.import_failed.iter().any(|n| n.as_str() == name))
-                && let Some((namespace, at)) = self.lost_to_a_failed_wildcard(d)
-            {
+            if let Some((namespace, at)) = self.lost_to_a_failed_wildcard(d) {
                 let import = format!("import {namespace} (..)");
                 return Some((import.clone(), (import, Some(at)), None));
             }

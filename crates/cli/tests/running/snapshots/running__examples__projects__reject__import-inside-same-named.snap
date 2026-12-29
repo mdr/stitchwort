@@ -11,10 +11,3 @@ expression: output
    │ 
    │ Note: `Shop` here is `Shop.Run.Shop`, not the project's namespace `Shop`: an import's path starts from this namespace's own names, so give that another name to import from the namespace
 ───╯
-[E-UNKNOWN-NAME] Error: unknown name `job`
-   ╭─[ import-inside-same-named/src/run.sw:8:17 ]
-   │
- 8 │ def two: Nat := job
-   │                 ─┬─  
-   │                  ╰─── not in scope
-───╯

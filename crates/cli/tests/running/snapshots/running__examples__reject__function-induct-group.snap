@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-NO-EQUATION] Error: `isEven.induct` isn't generated
+    ╭─[ reject/function-induct-group.sw:13:54 ]
+    │
+ 13 │ theorem evenOrNot ∀ (n: Nat): isEven n = isEven n := isEven.induct
+    │                                                      ──────┬──────  
+    │                                                            ╰──────── `isEven` and `isOdd` call each other, and `induct` is only made for a definition that calls itself alone
+    │ 
+    │ Note: `f.induct` is generated for a recursive definition where it can be stated and proved (docs/proposals/function-equations.md §5); recurse in the proof instead, as the definition does, with its equations for the steps
+────╯
