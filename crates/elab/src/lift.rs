@@ -1708,7 +1708,7 @@ fn erased_type(e: &Elaborator, draft: &Draft, ty: &Value) -> Result<bool> {
 }
 
 /// The metavariables `term` mentions.
-fn metas(term: &Term, out: &mut BTreeSet<usize>) {
+pub(crate) fn metas(term: &Term, out: &mut BTreeSet<usize>) {
     for (t, _) in term.subterms() {
         if let Term::Meta(m) = t {
             out.insert(*m);
@@ -1944,6 +1944,9 @@ impl Elaborator {
             return Ok(Vec::new());
         }
         self.solve_obligations()?;
+        if self.default_local_rests(false)? {
+            self.solve_obligations()?;
+        }
         // Before the helpers are made: a goal in one is then its call of
         // the assumption, which lifts like any other term.
         self.check_motives_and_assume_goals()?;

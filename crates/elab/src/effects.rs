@@ -2748,6 +2748,11 @@ fn align(cx: &mut Ctx, from: &Row, to: &Row) -> Result<(Row, Row)> {
             None => Ok(End::Other),
         };
         let (given, wanted) = (end(&from)?, end(&to)?);
+        let said = match (given, &from.tail) {
+            (End::Rest, _) => true,
+            (End::Parameter, Some(tail)) => crate::rows::was_given(cx, tail)?,
+            _ => false,
+        };
         let unknown = crate::rows::fresh_row(cx);
         let fresh = cx.eval(&unknown)?;
         let (for_from, for_to) = (missing_in(&from, &to), missing_in(&to, &from));
@@ -2757,7 +2762,7 @@ fn align(cx: &mut Ctx, from: &Row, to: &Row) -> Result<(Row, Row)> {
         // what it was given (a handler's), has that one's rest. Given a row
         // nothing says, it has no answer of its own.
         if wanted != End::Other {
-            let unsaid = given != End::Rest || wanted == End::Unsaid;
+            let unsaid = !said || wanted == End::Unsaid;
             crate::rows::note_rest(cx, &unknown, unsaid);
         }
         from = refresh(cx, &from)?;
@@ -2776,6 +2781,9 @@ fn align(cx: &mut Ctx, from: &Row, to: &Row) -> Result<(Row, Row)> {
     } else {
         // Abilities the context doesn't list yet go into its unknown tail.
         let missing = missing_in(&to, &from);
+        if let (true, None, Some(tail)) = (to_open && missing.is_empty(), &from.tail, &to.tail) {
+            crate::rows::note_given(cx, tail)?;
+        }
         if let Some(first) = missing.first() {
             if same_tail {
                 return Err(not_allowed(cx, first, &to));

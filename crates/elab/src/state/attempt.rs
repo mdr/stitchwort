@@ -55,6 +55,9 @@ pub(crate) struct Attempt {
     /// What each of those that was given abilities ends in, defaulted after
     /// everything else.
     pub(crate) row_rests: RefCell<Vec<rows::RowRest>>,
+    /// The row unknowns that a computation performing nothing besides what
+    /// their row names was run in (`rows::note_given`).
+    pub(crate) rows_given: RefCell<Vec<stitchwort_core::value::Value>>,
     /// Row comparisons put aside until more is known (`unify_postponing`),
     /// retried with the obligations.
     pub(crate) row_constraints: RefCell<Vec<rows::Postponed>>,
@@ -272,6 +275,7 @@ pub(crate) struct Mark {
     store: MetasMark,
     obligations: usize,
     row_metas: usize,
+    rows_given: usize,
     row_constraints: usize,
     queue: queue::Mark,
     awaiting_helpers: usize,
@@ -331,6 +335,7 @@ impl Attempt {
             store,
             obligations,
             row_metas,
+            rows_given,
             row_constraints,
             queue,
             awaiting_helpers,
@@ -384,6 +389,7 @@ impl Attempt {
             store: store.mark(),
             obligations: obligations.borrow().len(),
             row_metas: row_metas.borrow().len(),
+            rows_given: rows_given.borrow().len(),
             row_constraints: row_constraints.borrow().len(),
             queue: queue.mark(),
             awaiting_helpers: awaiting_helpers.borrow().len(),
@@ -408,6 +414,7 @@ impl Attempt {
             obligations,
             row_metas,
             row_rests,
+            rows_given,
             row_constraints,
             queue,
             awaiting_helpers,
@@ -456,6 +463,7 @@ impl Attempt {
         row_births.borrow_mut().retain(|b| b.unknown < metas);
         (row_moves.borrow_mut()).retain(|m| m.before(metas, trail));
         row_rests.borrow_mut().retain(|r| r.unknown < metas);
+        rows_given.borrow_mut().truncate(mark.rows_given);
         local_metas.borrow_mut().retain(|m, _| *m < metas);
         operator_dictionaries.borrow_mut().retain(|m, _| *m < metas);
         local_dictionaries.borrow_mut().retain(|_, at| *at < trail);
@@ -517,6 +525,7 @@ impl Attempt {
             obligations,
             row_metas,
             row_rests,
+            rows_given,
             row_constraints,
             queue,
             awaiting_helpers,
@@ -566,6 +575,7 @@ impl Attempt {
         obligations.swap(&other.obligations);
         row_metas.swap(&other.row_metas);
         row_rests.swap(&other.row_rests);
+        rows_given.swap(&other.rows_given);
         row_constraints.swap(&other.row_constraints);
         queue.exchange(&other.queue);
         awaiting_helpers.swap(&other.awaiting_helpers);
@@ -596,6 +606,7 @@ impl Attempt {
             obligations,
             row_metas,
             row_rests,
+            rows_given,
             row_constraints,
             queue,
             awaiting_helpers,
@@ -655,6 +666,7 @@ impl Attempt {
         obligations.borrow_mut().clear();
         row_metas.borrow_mut().clear();
         row_rests.borrow_mut().clear();
+        rows_given.borrow_mut().clear();
         row_constraints.borrow_mut().clear();
         queue.clear();
         awaiting_helpers.borrow_mut().clear();
@@ -676,6 +688,7 @@ impl Attempt {
             obligations,
             row_metas,
             row_rests,
+            rows_given,
             row_constraints,
             queue,
             awaiting_helpers,
@@ -724,6 +737,7 @@ impl Attempt {
         obligations.get_mut().clear();
         row_metas.get_mut().clear();
         row_rests.get_mut().clear();
+        rows_given.get_mut().clear();
         row_constraints.get_mut().clear();
         row_births.get_mut().clear();
         row_moves.get_mut().clear();
