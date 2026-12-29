@@ -24,6 +24,7 @@ use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::Elaborator;
 use crate::check::{Ctx, Result};
+use crate::reads::{self, Ask};
 use crate::scope::display;
 
 /// Key `key`, in `home`, as written from outside it: `Tally.vote` for
@@ -253,15 +254,48 @@ impl Elaborator {
     /// that the source gives: what else the session has loaded, which the
     /// unit can't mention, would otherwise be in its check cache entry
     /// (SW-9003, SW-9016).
+    ///
+    /// One question of a component's read list ([`Ask::Sealed`]): which they
+    /// are, in order, each with its content.
     pub(crate) fn sealed_before(&self, id: DefId, ids: &[DefId]) -> Vec<DefId> {
         let g = self.ev();
-        let Some(home) = self.sealing_home(g.def(id).path()) else {
+        let path = g.def(id).path();
+        if self.sealing_home(path).is_none() {
+            return Vec::new();
+        }
+        reads::note(|| Ask::Sealed(path.to_string()), || [0; 32]);
+        reads::unrecorded_unless(false, g.env, || {
+            self.sealed_for(path, |other| other != id && !ids.contains(&other))
+        })
+    }
+
+    /// The answer to [`Ask::Sealed`] of the declaration keyed `path`: the
+    /// sealed definitions among the first `below` definitions that it
+    /// unfolds, in order, each by its path and its interface hash, which
+    /// covers its body and what that may unfold. `None` if one has no hash
+    /// (the budget ran out): no list is written then, and none holds.
+    pub(crate) fn sealed_answer(&self, path: &str, below: usize) -> Option<[u8; 32]> {
+        let g = &self.ev();
+        let sealed = self.sealed_for(path, |id| id.0 < below);
+        let mut hashes = Vec::with_capacity(sealed.len());
+        for &id in &sealed {
+            hashes.push(stitchwort_core::hash::interface_hash(g, id).ok()??.0);
+        }
+        let parts = (sealed.iter().zip(&hashes))
+            .flat_map(|(&id, hash)| [g.def(id).path().as_bytes(), &hash[..]]);
+        Some(reads::answer_of(parts))
+    }
+
+    /// The sealed definitions that the declaration keyed `path` unfolds, of
+    /// those `before` it ([`Self::sealed_before`]).
+    fn sealed_for(&self, path: &str, before: impl Fn(DefId) -> bool) -> Vec<DefId> {
+        let g = self.ev();
+        let Some(home) = self.sealing_home(path) else {
             return Vec::new();
         };
         let mut sealed: Vec<DefId> = (g.env.def_ids())
             .filter(|&other| {
-                other != id
-                    && !ids.contains(&other)
+                before(other)
                     && g.def(other).state() == stitchwort_core::globals::State::Final
                     && self.is_sealed(other)
                     && under(g.def(other).path(), home)

@@ -91,6 +91,14 @@
 //! itself when the session has none (`opaque::none_opaque`), and asks
 //! whether the module sees one.
 //!
+//! SW-9047 narrowed the scan that every declaration in an abstract type's
+//! home made: [`Ask::Sealed`], the home's sealed definitions before it, which
+//! it unfolds (`Elaborator::sealed_before`), in order, each by path and
+//! content. So a declaration there is checked again when one of those is
+//! edited, added, removed or moved, or is sealed no longer, whether or not
+//! it uses that one; not when a theorem is edited, or a definition after
+//! it.
+//!
 //! SW-6372 narrowed the rest of day 7's scans the same way:
 //!
 //! - [`Ask::FieldNames`], the field-name rule's record types with a
@@ -176,7 +184,7 @@ use stitchwort_syntax::ast::Decl;
 
 /// Part of every list's key: a change to what a list holds, or to what
 /// the recorder records, bumps it.
-const SHADOW_FORMAT: u32 = 15;
+const SHADOW_FORMAT: u32 = 16;
 
 /// The prefix of a list's unit.
 pub const UNIT_PREFIX: &str = "sh.";
@@ -298,6 +306,7 @@ fn put_ask(out: &mut Vec<u8>, ask: &Ask, files: &[&str]) {
         Ask::Declares(name) => (32, name, 0),
         Ask::Referenced(key) => (33, key, 0),
         Ask::ArithmeticForAuto => (34, "", 0),
+        Ask::Sealed(path) => (35, path, 0),
     };
     out.push(tag);
     out.extend_from_slice(&(n as u32).to_le_bytes());
@@ -383,6 +392,7 @@ impl Cursor<'_> {
             32 => Ask::Declares(s),
             33 => Ask::Referenced(s),
             34 => Ask::ArithmeticForAuto,
+            35 => Ask::Sealed(s),
             _ => return None,
         })
     }
@@ -726,6 +736,12 @@ impl Elaborator {
                 Ask::Deciders(item) => *answer = self.deciders_answer(item, base),
                 Ask::Test(name) => *answer = self.test_answer(name, pending.tests_at),
                 Ask::Opaque => *answer = self.opaque_answer(base),
+                Ask::Sealed(path) => match self.sealed_answer(path, base) {
+                    Some(found) => *answer = found,
+                    None => {
+                        return Err(format!("a definition `{path}` unfolds has no hash"));
+                    }
+                },
                 Ask::FieldNames(key) => {
                     *answer = crate::records::field_names_answer(self, key, base_datas);
                 }
@@ -925,6 +941,8 @@ impl Elaborator {
             Ask::Test(name) => self.test_answer(name, self.tables.tests.count()),
             Ask::AliasMembers(x) => self.alias_members_answer(x, None),
             Ask::Opaque => self.opaque_answer(g.env.def_count()),
+            // No list has the answer of one that can't be worked out.
+            Ask::Sealed(path) => (self.sealed_answer(path, g.env.def_count())).unwrap_or_default(),
             Ask::FieldNames(key) => {
                 crate::records::field_names_answer(self, key, g.env.data_count())
             }

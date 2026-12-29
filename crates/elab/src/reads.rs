@@ -94,6 +94,13 @@ pub(crate) enum Ask {
     /// R: every abstract type's home (`Tables::abstract_homes_all`), which
     /// sealing asks of every declaration.
     AbstractHomes,
+    /// D: the sealed definitions that the declaration keyed `path`, in an
+    /// abstract type's home, unfolds: those of the home that were admitted
+    /// before the component, in order, each by its path and content
+    /// (`Elaborator::sealed_before`). All of them, whatever the declaration
+    /// goes on to use: any may decide a conversion, and one added, removed
+    /// or moved changes what the kernel is given.
+    Sealed(String),
     /// F: the text of included file `path`.
     File(String),
     /// M: whether library definition `key`'s equations, made on demand by
