@@ -369,7 +369,7 @@ impl Elaborator {
                 span,
                 format!(
                     "`{}` has {explicit} fields, but this pattern has {}",
-                    ctor.name,
+                    self.ctor_told(d, c),
                     positional.len()
                 ),
             );

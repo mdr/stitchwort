@@ -1,4 +1,5 @@
 use super::*;
+use stitchwort_core::pretty::Declaration;
 use stitchwort_core::value::{Elim, apply_icit, body_seen};
 
 pub(super) fn ctor_args<'a>(args: &[Arg<'a>]) -> Vec<CtorArg<'a>> {
@@ -77,11 +78,11 @@ pub(super) fn ctor_fill<'a>(
         // The constructor's own wording for a field it doesn't have.
         if e.code == "E-UNKNOWN-NAME" {
             let mut e = e;
-            e.message = format!("`{}` has no such field or type parameter", ctor.name);
+            let told = cx.e.ctor_told(d, c);
+            e.message = format!("`{told}` has no such field or type parameter");
             if let Some(label) = e.labels.first_mut() {
-                let data = cx.g().data(d).name().clone();
-                label.message =
-                    format!("not a field of `{}` or a parameter of `{data}`", ctor.name);
+                let data = cx.e.declared_told(Declaration::Data(d));
+                label.message = format!("not a field of `{told}` or a parameter of `{data}`");
             }
             e
         } else {
@@ -97,21 +98,19 @@ pub(super) fn ctor_fill<'a>(
         let given = (args.iter())
             .filter(|a| !matches!(a, CtorArg::Named(..)))
             .count();
+        let told = cx.e.ctor_told(d, c);
         let mut error = match overflow.iter().find_map(argument_span) {
             Some(span) => {
                 let plural = if wanted == 1 { "argument" } else { "arguments" };
                 Diagnostic::error(
                     "E-NOT-A-FUNCTION",
-                    format!(
-                        "`{}` takes {wanted} {plural}, but is given {given}",
-                        ctor.name
-                    ),
+                    format!("`{told}` takes {wanted} {plural}, but is given {given}"),
                 )
                 .with_label(span, "this argument is extra")
             }
             None => cx.error(
                 "E-NOT-A-FUNCTION",
-                format!("`{}` takes {wanted} argument(s)", ctor.name),
+                format!("`{told}` takes {wanted} argument(s)"),
                 format!("it's given {given}"),
             ),
         };
@@ -140,9 +139,8 @@ pub(super) fn ctor_fill<'a>(
                 .find(|(p, _)| p.icit != Icit::Explicit && !p.name.starts_with('%'))
         {
             error = error.with_note(format!(
-                "`{}`'s parameters are given by name, if at all: `{} [{} := …]`",
-                data.name(),
-                ctor.name,
+                "`{}`'s parameters are given by name, if at all: `{told} [{} := …]`",
+                cx.e.declared_told(Declaration::Data(d)),
                 param.name
             ));
         }
@@ -2703,7 +2701,7 @@ pub(super) fn head_function_arity(cx: &Ctx, head: &Term) -> Result<Option<(Strin
     let (head, _) = head.spine();
     let (name, ty) = match head {
         Term::Def(id) => (
-            cx.g().def(*id).name().to_string(),
+            cx.e.declared_told(Declaration::Def(*id)),
             kernel::def_ty(&cx.g(), *id)?,
         ),
         Term::Var(ix) => {
@@ -2800,7 +2798,7 @@ pub(crate) fn negative_argument_note(arg: &Expr) -> Option<String> {
 /// The name of the definition or local variable an application calls.
 pub(super) fn called_name(cx: &Ctx, head: &Term) -> Option<String> {
     match head.spine().0.strip_loc() {
-        Term::Def(id) => Some(cx.g().def(*id).name().to_string()),
+        Term::Def(id) => Some(cx.e.declared_told(Declaration::Def(*id))),
         Term::Var(ix) => Some(cx.names[cx.level() - 1 - ix].to_string()),
         _ => None,
     }

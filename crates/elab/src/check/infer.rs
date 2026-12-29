@@ -2278,7 +2278,11 @@ pub(super) fn ctor_app(
                 return Err(cx
                     .error(
                         "E-CANNOT-INFER",
-                        format!("`{}` is missing {} argument(s)", ctor.name, missing.len()),
+                        format!(
+                            "`{}` is missing {} argument(s)",
+                            cx.e.ctor_told(d, c),
+                            missing.len()
+                        ),
                         "add the missing arguments, or a type annotation",
                     )
                     .with_kind(Kind::CannotInfer));
