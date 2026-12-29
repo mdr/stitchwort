@@ -970,6 +970,15 @@ pub fn fill_library_cache(
         fill_test_std_cache(stack, false)?;
         share_test_std_cache(stack, cache)?;
     }
+    if let LibraryReader::Editor = reader {
+        // The session below then only replays them.
+        let store = cache.to_path_buf();
+        check_library_ahead(
+            stack,
+            Arc::new(move || Session::editor_for_stack(stack)),
+            Arc::new(move || std::rc::Rc::new(crate::check_cache::CheckCache::at(&store))),
+        );
+    }
     let broken = || "the standard library doesn't check".to_string();
     with_stack(stack, || {
         let mut session = match reader {
@@ -1034,17 +1043,8 @@ pub fn fill_test_std_cache(stack: usize, navigation: bool) -> std::result::Resul
 const TEST_FILL_STACK: usize = 64 << 20;
 
 /// Checks the whole library into the test std cache's folder for
-/// [`TEST_FILL_STACK`], with as many workers as `check` takes but at most
-/// four (`library_fill`), each of which comes to hold about 1.3 GB; and no
-/// more than [`test_threads`], so that a run told to be light on the machine
-/// is. `STITCHWORT_JOBS` isn't asked: `.cargo/config.toml` sets it for every
-/// test, where it is for the many commands that tests run side by side, and
-/// here the other tests wait.
+/// [`TEST_FILL_STACK`] ([`check_library_ahead`]).
 fn check_library_for_tests(navigation: bool) {
-    // A session has started, so it can be read.
-    let Ok(index) = LibraryIndex::standard(TEST_FILL_STACK) else {
-        return;
-    };
     let cache = test_std_cache_dir(Limits::for_stack(TEST_FILL_STACK).stack);
     // One at a time: with navigation and without are filled by turns of their
     // own, and together they would hold twice the memory.
@@ -1054,20 +1054,43 @@ fn check_library_for_tests(navigation: bool) {
         .truncate(false)
         .open(cache.with_file_name("filling.lock"));
     let _alone = alone.ok().filter(|file| file.lock().is_ok());
-    let help = crate::library_fill::Help {
-        workers: crate::parallel::auto_jobs().min(test_threads()),
-        stack: TEST_FILL_STACK,
-        make_session: Arc::new(move || {
+    check_library_ahead(
+        TEST_FILL_STACK,
+        Arc::new(move || {
             if navigation {
                 Session::navigable_for_stack(TEST_FILL_STACK)
             } else {
                 Session::for_stack(TEST_FILL_STACK)
             }
         }),
-        make_store: Arc::new(move || {
+        Arc::new(move || {
             let store = crate::check_cache::CheckCache::with_grace(&cache, TEST_STD_CACHE_GRACE);
             std::rc::Rc::new(store)
         }),
+    );
+}
+
+/// Checks the whole library into a cache that tests share, for a session that
+/// then loads it: with as many workers as `check` takes but at most
+/// four (`library_fill`), each of which comes to hold about 1.3 GB; and no
+/// more than [`test_threads`], so that a run told to be light on the machine
+/// is. `STITCHWORT_JOBS` isn't asked: `.cargo/config.toml` sets it for every
+/// test, where it is for the many commands that tests run side by side, and
+/// here the other tests wait.
+fn check_library_ahead(
+    stack: usize,
+    make_session: Arc<dyn Fn() -> Session + Send + Sync>,
+    make_store: Arc<dyn Fn() -> std::rc::Rc<dyn stitchwort_elab::cache::Store> + Send + Sync>,
+) {
+    // An unreadable library is the caller's to report.
+    let Ok(index) = LibraryIndex::standard(stack) else {
+        return;
+    };
+    let help = crate::library_fill::Help {
+        workers: crate::parallel::auto_jobs().min(test_threads()),
+        stack,
+        make_session,
+        make_store,
     };
     let files = (1..index.files.len()).collect();
     crate::library_fill::fill_and_wait(&index, &files, &help);
