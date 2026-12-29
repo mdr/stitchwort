@@ -63,6 +63,21 @@
 //! may hold anything the callee handed it, and a shared part anything, so
 //! with either every argument counts as held (SW-7142 review, B1).
 //!
+//! **Parts nothing names.** A change of an array matched out of a list
+//! (`[array, ..rest] => array.set i 9 :: …`) is in place when the list is
+//! unshared, but no path names the array to a caller that shares the list, so
+//! `f.time` charges it a copy here, always. The warning is told apart from
+//! the charge: the verdict is [`Verdict::quiet`], the summary lists the
+//! parameter ([`Summary::parts`]), and a caller passing a list it uses again
+//! is told of the copy there ([`Elaborator::copies_told`]), charged nothing
+//! more. So it is with a callback handed such an array (`List.map`,
+//! [`Summary::gives`]).
+//!
+//! **Operations.** A function given to an ability's operation
+//! (`State.modify f`) is called by the handler, on a value it holds, which
+//! isn't seen here: a copy, charged and quiet, unless this definition read a
+//! value from the same ability and still holds it ([`An::operation_kept`]).
+//!
 //! **Items.** An array is judged apart from its items ([`Step::Items`]): a
 //! new array is unshared whatever was put in it, so changing it is in place,
 //! but an array read out of it is shared with any other use of what was put
@@ -132,7 +147,8 @@ pub enum Reason {
     /// known to hand it over at its last use.
     UnknownCallback,
     /// A copy: a parameter of a function stored in a record (a record of
-    /// functions, such as `Graph.Costs`), or of a named definition used as a
+    /// functions, such as `Graph.Costs`), of one given to an ability's
+    /// operation (`State.modify f`), or of a named definition used as a
     /// value where nothing says how it is called. Whether it is shared depends on
     /// how the record's users call the field, which the analysis doesn't
     /// see, so `f.time` charges a copy but nothing warns (consume-once.md
@@ -193,6 +209,9 @@ pub struct Verdict {
     pub reason: Reason,
     /// The use, capture or record that made it a copy, where known.
     pub at: Option<Span>,
+    /// A copy only where a caller shares what it passes ([`Summary::parts`]):
+    /// charged here, and warned of there.
+    pub quiet: bool,
 }
 
 /// Where an owned value comes from, for the summary of a definition that
@@ -524,10 +543,22 @@ pub(crate) struct Summary {
     /// For function parameter `k` and its argument `j`: handed over at its
     /// last use, relying on these sources, or not (`None`).
     hands: Hands,
+    /// The parameters that a change relies on being unshared in a part no path
+    /// names to a caller ([`Root::Part`]). The change is charged a copy where
+    /// it is, so these decide no charge, only who is warned of it.
+    parts: Vec<usize>,
+    /// For function parameter `k` and its argument `j`, where `hands` has no
+    /// source to name: handed over at its last use, relying on these
+    /// parameters being unshared as wholes, or not (`None`). As `parts`, it
+    /// decides only warnings.
+    gives: Gives,
 }
 
 /// [`Summary::hands`], keyed by (function parameter, its argument).
 type Hands = Vec<((usize, usize), Option<Sources>)>;
+
+/// [`Summary::gives`], keyed as [`Hands`].
+type Gives = Vec<((usize, usize), Option<Vec<usize>>)>;
 
 /// What a handed-over value relies on: each source with where in the value
 /// it sits, so that `f (Some a)` hands `a` at `[Ctor(1, 0)]` and `f { inner
@@ -546,7 +577,23 @@ impl Summary {
             drops: Vec::new(),
             result: Res::Unknown,
             hands: Vec::new(),
+            parts: Vec::new(),
+            gives: Vec::new(),
         }
+    }
+
+    /// Whether `other` says the same of everything a charge rests on.
+    fn charges_as(&self, other: &Summary) -> bool {
+        self.consumes == other.consumes
+            && self.drops == other.drops
+            && self.result == other.result
+            && self.hands == other.hands
+    }
+
+    fn gives(&self, k: usize, j: usize) -> Option<&Vec<usize>> {
+        (self.gives.iter())
+            .find(|(at, _)| *at == (k, j))
+            .and_then(|(_, params)| params.as_ref())
     }
 
     /// How many arguments function parameter `k` takes: every one has an
@@ -586,6 +633,8 @@ pub(crate) struct Table {
     /// definition whose body it is: a lifted helper's calls have their
     /// owner's places, and one's verdict says nothing about the other's.
     sites: HashMap<DefId, HashMap<(Span, DefId), Vec<Verdict>>>,
+    /// [`Elaborator::copies_told`], by definition.
+    told: HashMap<DefId, Vec<Verdict>>,
 }
 
 /// A group being analysed. Dropped before it is `finished` (the budget ran
@@ -658,6 +707,15 @@ impl Elaborator {
             .collect();
         out.sort_by_key(|v| (v.site.start, v.callee.0, v.param));
         Ok(out)
+    }
+
+    /// The calls in `id`'s body that pass something shared for a parameter
+    /// whose unnamed parts the callee changes ([`Summary::parts`]): each makes
+    /// the callee copy, which is charged there and not here.
+    pub fn copies_told(&self, id: DefId) -> Result<Vec<Verdict>, ResourceError> {
+        self.consume_group(id)?;
+        let table = self.caches.consume.borrow();
+        Ok(table.told.get(&id).cloned().unwrap_or_default())
     }
 
     /// What the reference counter charges at each call, for every
@@ -1038,6 +1096,8 @@ impl Elaborator {
         // and a group they alone kept from settling would be opaque, a
         // loss of precision only.
         let mut settled = false;
+        // Whether the last round left `parts` and `gives` as they were too.
+        let mut quiet_settled = false;
         let mut ctors = true;
         loop {
             {
@@ -1047,15 +1107,8 @@ impl Elaborator {
                 }
             }
             for _ in 0..8 {
-                let mut changed = false;
-                for &m in &ids {
-                    let (s, _) = self.analyse(m, true, ctors);
-                    let mut table = self.caches.consume.borrow_mut();
-                    if **table.summaries.get(&m).unwrap() != s {
-                        changed = true;
-                        table.summaries.insert(m, Rc::new(s));
-                    }
-                }
+                let (moved, changed) = self.consume_round(&ids, ctors);
+                quiet_settled = !moved;
                 if !changed {
                     settled = true;
                     break;
@@ -1066,7 +1119,27 @@ impl Elaborator {
             }
             ctors = false;
         }
+        // What only warnings rest on has rounds of its own, so that it can't
+        // keep what is charged from settling. Unsettled, each change is told
+        // of where it is made.
+        for _ in 0..8 {
+            if !settled || quiet_settled {
+                break;
+            }
+            quiet_settled = !self.consume_round(&ids, ctors).0;
+        }
+        let tell = settled && quiet_settled;
+        if settled && !tell {
+            let mut table = self.caches.consume.borrow_mut();
+            for m in &ids {
+                let mut s = (**table.summaries.get(m).expect("inserted above")).clone();
+                s.parts.clear();
+                s.gives.clear();
+                table.summaries.insert(*m, Rc::new(s));
+            }
+        }
         let mut verdicts = Vec::new();
+        let mut told = Vec::new();
         for &m in &ids {
             if !settled {
                 self.caches
@@ -1077,8 +1150,9 @@ impl Elaborator {
             }
         }
         for &m in &ids {
-            let (_, v) = self.analyse(m, settled, ctors);
+            let (_, v, t) = self.analyse(m, settled, ctors, tell);
             verdicts.extend(v);
+            told.push((m, t));
             verdicts.extend(self.unrun_verdicts(m, ctors));
         }
         // Every walk above stops short once the budget has run out, and it
@@ -1095,11 +1169,32 @@ impl Elaborator {
                 entry.push(v);
             }
         }
+        table.told.extend(told);
         for &m in &ids {
             table.busy.remove(&m);
             table.done.insert(m);
         }
         Ok(())
+    }
+
+    /// One round of the fixed point over the group `ids`: whether a summary
+    /// moved, and whether in something a charge rests on.
+    fn consume_round(&self, ids: &[DefId], ctors: bool) -> (bool, bool) {
+        let (mut moved, mut changed) = (false, false);
+        for &m in ids {
+            let (s, ..) = self.analyse(m, true, ctors, true);
+            let mut table = self.caches.consume.borrow_mut();
+            let old = table
+                .summaries
+                .get(&m)
+                .expect("a group starts with its summaries");
+            if **old != s {
+                moved = true;
+                changed |= !old.charges_as(&s);
+                table.summaries.insert(m, Rc::new(s));
+            }
+        }
+        (moved, changed)
     }
 
     /// A summary that hands every callback's arguments over, relies on
@@ -1111,11 +1206,16 @@ impl Elaborator {
                 hands.push(((k, j), Some(Vec::new())));
             }
         }
+        let gives = (hands.iter())
+            .map(|(at, _)| (*at, Some(Vec::new())))
+            .collect();
         Summary {
             consumes: Vec::new(),
             drops: Vec::new(),
             result: Res::Fresh,
             hands,
+            parts: Vec::new(),
+            gives,
         }
     }
 
@@ -1215,20 +1315,29 @@ impl Elaborator {
             })
             .collect();
         places.insert(def.span());
-        let (_, mut verdicts) = self.analyse_body(id, kernel, true, ctors);
+        let (_, mut verdicts, _) = self.analyse_body(id, kernel, true, ctors, false);
         verdicts.retain(|v| !places.contains(&v.site));
         for v in &mut verdicts {
             v.reason = Reason::Fresh;
             v.at = None;
+            v.quiet = false;
         }
         verdicts
     }
 
     /// One pass over `id`'s body with the summaries as they stand: its
-    /// summary, and its verdicts. With `owning` false nothing is owned.
-    fn analyse(&self, id: DefId, owning: bool, ctors: bool) -> (Summary, Vec<Verdict>) {
+    /// summary, its verdicts and what it is told of ([`Self::copies_told`]).
+    /// With `owning` false nothing is owned; with `tell` false no caller is
+    /// told of a change made here, so none is quiet.
+    fn analyse(
+        &self,
+        id: DefId,
+        owning: bool,
+        ctors: bool,
+        tell: bool,
+    ) -> (Summary, Vec<Verdict>, Vec<Verdict>) {
         let body = self.analysed_body(id).expect("analysable");
-        self.analyse_body(id, body, owning, ctors)
+        self.analyse_body(id, body, owning, ctors, tell)
     }
 
     /// [`Self::analyse`], of `body` as `id`'s.
@@ -1238,7 +1347,8 @@ impl Elaborator {
         body: &Term,
         owning: bool,
         ctors: bool,
-    ) -> (Summary, Vec<Verdict>) {
+        tell: bool,
+    ) -> (Summary, Vec<Verdict>, Vec<Verdict>) {
         let def = self.kernel.def(id);
         let n = def.arity();
         let functions = self.function_params(id);
@@ -1262,19 +1372,25 @@ impl Elaborator {
                 key: (0, k),
             });
         }
+        let start = self.optimistic(id);
         let mut a = An {
             e: self,
             id,
             owning,
             ctors,
+            tell,
             consumes: Vec::new(),
             drops: Vec::new(),
             judging: std::cell::Cell::new(None),
             results: std::cell::RefCell::new(Vec::new()),
             let_values: HashMap::default(),
             result: Res::Fresh,
-            hands: self.optimistic(id).hands,
+            hands: start.hands,
+            parts: Vec::new(),
+            gives: start.gives,
+            operation_values: Vec::new(),
             verdicts: Vec::new(),
+            told: Vec::new(),
         };
         let mut tree = body.peel_lams(n);
         // A body that is a lambda past the arity (a function value) is a
@@ -1293,14 +1409,20 @@ impl Elaborator {
         consumes.dedup();
         let mut drops = a.drops;
         drops.sort();
+        let mut parts = a.parts;
+        parts.sort_unstable();
+        parts.dedup();
         (
             Summary {
                 consumes,
                 drops,
                 result: a.result,
                 hands: a.hands,
+                parts,
+                gives: a.gives,
             },
             a.verdicts,
+            a.told,
         )
     }
 }
@@ -1337,6 +1459,11 @@ enum Own {
     /// A parameter of a type that holds no array (`Nat`): whatever else
     /// holds it, it shares nothing a change could copy.
     Nothing,
+    /// A callback's parameter handed over at its last use, but from a part of
+    /// something that no path names: unshared when each of these parameters
+    /// of the definition is, as a whole ([`Summary::gives`]). Judged as
+    /// [`Reason::UnknownCallback`]; only who is warned of a change differs.
+    Given(Vec<usize>),
     No(Reason),
     /// Not unshared, for the reason and at the use a judgement gave.
     Fails(Reason, Option<Span>),
@@ -1479,6 +1606,13 @@ struct Occ {
     /// variable, which holds what the use does only as far as it is used
     /// (`alias_holds`).
     alias: Option<Key>,
+    /// When the use is a variable passed with no place of its own, as a
+    /// lifted `match` is given what it captures: the callee and the
+    /// parameter, where the use it stands for is ([`An::place_of`]).
+    stands_for: Option<(DefId, usize)>,
+    /// How many closures it is inside: lambdas, but not the rest of a
+    /// computation after a bind ([`An::bind_parts`]), which runs once.
+    closures: usize,
 }
 
 /// The most terms one [`An::surely_read`] looks at.
@@ -1521,6 +1655,14 @@ struct Leaf {
     in_literal: bool,
     /// Set with `in_literal`: [`Occ::step`].
     lit_step: Option<Step>,
+    /// Set for one argument of a call: [`Occ::stands_for`].
+    stands_for: Option<(DefId, usize)>,
+    /// The closures around the term being ordered: [`Occ::closures`].
+    closures: usize,
+    /// The same inside each lambda, by its node, and each bind's rest.
+    closures_in: HashMap<usize, usize>,
+    /// The lambda (its node) that is the rest of the bind being ordered.
+    rest: Option<usize>,
     /// Variables passed bare to a call (its node) as a parameter the
     /// callee never reads. A record passed so isn't passed at run time,
     /// but the caller holds it, and the arrays in it, through the call.
@@ -1536,6 +1678,9 @@ struct An<'a> {
     /// Whether a field of a constructor that isn't a record's gets a
     /// path ([`Step::Ctor`]), or is a [`Root::Part`].
     ctors: bool,
+    /// Whether callers are told of changes of parts no path names
+    /// ([`Summary::parts`]).
+    tell: bool,
     consumes: Vec<(usize, Vec<Step>)>,
     /// [`Summary::drops`]: the intersection over the changes seen so far.
     drops: Vec<(usize, Vec<usize>)>,
@@ -1561,7 +1706,23 @@ struct An<'a> {
     let_values: HashMap<Key, Rc<Term>>,
     result: Res,
     hands: Hands,
+    parts: Vec<usize>,
+    gives: Gives,
+    /// The variables bound to what an operation answered, met so far.
+    operation_values: Vec<OperationValue>,
     verdicts: Vec<Verdict>,
+    told: Vec<Verdict>,
+}
+
+/// A variable bound to an operation's answer, `let cells := State.get ()`,
+/// where that may hold an array.
+struct OperationValue {
+    key: Key,
+    /// How many closures it is bound inside ([`Occ::closures`]).
+    closures: usize,
+    /// The ability's data type of operations.
+    ability: DataId,
+    ty: Rc<Term>,
 }
 
 fn ptr(t: &Term) -> usize {
@@ -1666,25 +1827,133 @@ impl An<'_> {
         .then(|| branch.names.len() - 1 - field)
     }
 
-    /// Where `id`'s body first uses its parameter `k`: the variable's own
-    /// location in it.
-    fn callee_use_span(&self, id: DefId, k: usize) -> Option<Span> {
-        let def = self.kernel().def(id);
-        let n = def.arity();
-        if k >= n || !self.e.analysable(id) {
-            return None;
-        }
-        let tree = def.computing_body()?.peel_lams(n);
-        let mut before: Option<&Term> = None;
-        for (t, binders) in tree.subterms() {
-            if let (Term::Var(ix), Some(Term::Loc(at, _))) = (t, before)
-                && *ix == binders + n - 1 - k
-            {
-                return Some(*at);
+    /// Where to point for the use `o`, which may hold the part at `path` of
+    /// the variable: at the variable, or, for one passed with no place of its
+    /// own ([`Occ::stands_for`]), at the use inside the callee.
+    fn place_of(&self, o: &Occ, path: &[Step]) -> Option<Span> {
+        (o.stands_for)
+            .and_then(|(callee, k)| self.use_inside(callee, k, path))
+            .or(o.span)
+    }
+
+    /// The place in the body `id` runs of a use of its parameter `k`: the
+    /// first in the source that may hold the part at `path`, or else (every
+    /// use reads another field) the first. A `match` on the parameter has the
+    /// whole `match` as its place. A variable handed on with no place of its
+    /// own is followed into the callee.
+    fn use_inside(&self, id: DefId, k: usize, path: &[Step]) -> Option<Span> {
+        let g = self.kernel();
+        let mut best: Option<(bool, u32, Span)> = None;
+        let mut offer = |fields: &[usize], at: Option<Span>| {
+            let Some(at) = at else { return };
+            let apart = disjoint(fields, path);
+            if best.is_none_or(|(a, start, _)| (apart, at.start) < (a, start)) {
+                best = Some((apart, at.start, at));
             }
-            before = Some(t);
+        };
+        let mut work = vec![(id, k)];
+        let mut seen: HashSet<(DefId, usize)> = work.iter().copied().collect();
+        while let Some((id, k)) = work.pop() {
+            let n = g.def(id).arity();
+            if k >= n || !self.e.analysable(id) {
+                continue;
+            }
+            let Some(body) = (self.e.analysed_body(id)).filter(|b| b.count_lams() >= n) else {
+                continue;
+            };
+            // Each term with the binders it is under, the location right
+            // around it and the record fields read from it, outermost first.
+            let mut pending = vec![(body.peel_lams(n), n - 1 - k, None::<Span>, Vec::new())];
+            while let Some((t, var, at, fields)) = pending.pop() {
+                match t {
+                    Term::Loc(s, x) => pending.push((x, var, Some(*s), fields)),
+                    Term::Ann(x, _) => pending.push((x, var, at, fields)),
+                    Term::Var(ix) => {
+                        if *ix == var {
+                            offer(&fields, at);
+                        }
+                    }
+                    Term::Proj(d, j, x) => {
+                        let mut below = fields;
+                        let array = g.env.registry().is_data(Builtin::Array, *d);
+                        below.insert(0, if record(g, *d) && !array { *j } else { UNNAMED });
+                        pending.push((x, var, at, below));
+                    }
+                    Term::Case(ix, _, branches) => {
+                        if *ix == var {
+                            offer(&[], at);
+                        }
+                        pending.extend(branches.iter().filter_map(|branch| {
+                            let body = branch.body.as_ref()?;
+                            Some((&**body, var + branch.names.len(), None, Vec::new()))
+                        }));
+                    }
+                    Term::NumCase(ix, arms, default) => {
+                        if *ix == var {
+                            offer(&[], at);
+                        }
+                        pending.extend(arms.iter().map(|arm| (&*arm.body, var, None, Vec::new())));
+                        pending.push((default, var, None, Vec::new()));
+                    }
+                    Term::App(..) => {
+                        let (head, args) = crate::time::spine(t);
+                        let Term::Def(callee) = head else {
+                            pending.push((head, var, None, Vec::new()));
+                            pending
+                                .extend(args.iter().map(|(a, _)| (&***a, var, None, Vec::new())));
+                            continue;
+                        };
+                        let def = g.def(*callee);
+                        if def.proof() || def.ty().is_type_former_type() {
+                            continue;
+                        }
+                        let field =
+                            (self.projection_field(*callee)).filter(|_| args.len() == def.arity());
+                        let erased = self.e.erased_params(*callee, args.len());
+                        for (p, (a, _)) in args.iter().enumerate().filter(|(p, _)| !erased[*p]) {
+                            if let Some(j) = field {
+                                let mut below = fields.clone();
+                                below.insert(0, j);
+                                pending.push((a, var, at, below));
+                            } else if matches!(&***a, Term::Var(ix) if *ix == var) {
+                                if seen.insert((*callee, p)) {
+                                    work.push((*callee, p));
+                                }
+                            } else {
+                                pending.push((a, var, None, Vec::new()));
+                            }
+                        }
+                    }
+                    Term::Let(_, _, v, b, _, mark) => {
+                        if !mark.is_proof() {
+                            pending.push((v, var, None, Vec::new()));
+                        }
+                        pending.push((b, var + 1, None, Vec::new()));
+                    }
+                    Term::Ctor(d, c, args) => {
+                        let erased = &g.env.data(*d).ctors()[*c].field_erased;
+                        pending.extend((args.iter().enumerate()).filter_map(|(p, a)| {
+                            (!erased.get(p).copied().unwrap_or(false)).then_some((
+                                &**a,
+                                var,
+                                None,
+                                Vec::new(),
+                            ))
+                        }));
+                    }
+                    Term::J(_, base, _, mark) => {
+                        if !mark.is_proof() {
+                            pending.push((base, var, None, Vec::new()));
+                        }
+                    }
+                    Term::Data(..) | Term::Pi(..) | Term::Sort(_) | Term::Eq(..) => {}
+                    _ => t.for_each_child(|child, under| {
+                        pending.push((child, var + under, None, Vec::new()));
+                    }),
+                }
+            }
         }
-        None
+        best.map(|(.., at)| at)
     }
 
     /// Whether the body `id` runs surely never reads its parameter `k`: a
@@ -2079,12 +2348,15 @@ impl An<'_> {
                         step: lf.lit_step.take(),
                         fields: lf.proj.iter().rev().copied().collect(),
                         alias: lf.let_alias.take(),
+                        stands_for: lf.stands_for.take(),
+                        closures: lf.closures,
                     });
                 }
                 lf.field_holder = None;
                 lf.arg_call = None;
                 lf.in_literal = false;
                 lf.lit_step = None;
+                lf.stands_for = None;
                 lf.last += 1;
             }
             Term::App(..) if self.if_parts(t).is_some() => {
@@ -2107,6 +2379,7 @@ impl An<'_> {
                 };
                 match (glue, head) {
                     (Some(Glue::Let(comp, x, body)), _) => {
+                        lf.closures_in.insert(ptr(x), lf.closures);
                         self.order(comp, lam, Kind::Plain, span, keys, lf);
                         keys.push(((ptr(x), 0), lam));
                         self.order(body, lam, Kind::Plain, span, keys, lf);
@@ -2126,6 +2399,7 @@ impl An<'_> {
                             let full = args.len() >= def.arity();
                             let borrow = self.e.reading_native(*id).filter(|_| full);
                             let change = self.e.consuming_native(*id).filter(|_| full);
+                            let rest = self.bind_parts(t).map(|(_, next, _)| ptr(next));
                             for (k, (a, _)) in args.iter().enumerate() {
                                 // A variable, or a field of one, for a
                                 // parameter the callee's run body never
@@ -2160,14 +2434,10 @@ impl An<'_> {
                                 } else {
                                     Kind::Plain
                                 };
-                                // A variable passed bare (a lifted `match`'s
-                                // captures have no location of their own)
-                                // is used where the callee uses it.
-                                let span = if matches!(&***a, Term::Var(_)) {
-                                    self.callee_use_span(*id, k).or(span)
-                                } else {
-                                    span
-                                };
+                                if matches!(&***a, Term::Var(_)) {
+                                    lf.stands_for = Some((*id, k));
+                                }
+                                lf.rest = rest.filter(|_| k + 1 == args.len());
                                 if args.len() == def.arity() {
                                     match peel(a) {
                                         Term::Var(_) => lf.arg_call = Some((ptr(t), *id, k)),
@@ -2195,6 +2465,7 @@ impl An<'_> {
                                 }
                                 lf.arg_call = None;
                                 lf.literal_call = None;
+                                lf.stands_for = None;
                             }
                         }
                     }
@@ -2220,7 +2491,13 @@ impl An<'_> {
                 for j in 0..n {
                     keys.push(((ptr(t), j), lam + 1));
                 }
+                let around = lf.closures;
+                if lf.rest.take() != Some(ptr(t)) {
+                    lf.closures += 1;
+                }
+                lf.closures_in.insert(ptr(t), lf.closures);
                 self.order(body, lam + 1, Kind::Plain, span, keys, lf);
+                lf.closures = around;
                 keys.truncate(keys.len() - n);
             }
             Term::Let(_, _, v, b, _, mark) => {
@@ -2291,6 +2568,8 @@ impl An<'_> {
                         step: None,
                         fields: Vec::new(),
                         alias: None,
+                        stands_for: None,
+                        closures: lf.closures,
                     });
                 }
                 lf.last += 1;
@@ -2322,6 +2601,8 @@ impl An<'_> {
                         step: None,
                         fields: Vec::new(),
                         alias: None,
+                        stands_for: None,
+                        closures: lf.closures,
                     });
                 }
                 lf.last += 1;
@@ -2415,6 +2696,7 @@ impl An<'_> {
             Term::Def(id) => self.function_value(*id, span),
             Term::App(..) => match self.glue(t) {
                 Some(Glue::Let(comp, x, body)) => {
+                    self.note_operation(t, lf);
                     self.visit(comp, env, lam, span, false, lf);
                     let own = match self.judge(comp, &[], self.end(comp, lf), env, lf) {
                         Ok(roots) => Own::Roots(roots),
@@ -2440,7 +2722,10 @@ impl An<'_> {
                             env.pop();
                         }
                     }
-                    None => self.visit_app(t, env, lam, span, lf),
+                    None => {
+                        self.note_operation(t, lf);
+                        self.visit_app(t, env, lam, span, lf);
+                    }
                 },
             },
             // A lambda that isn't a known callee's callback.
@@ -2452,7 +2737,9 @@ impl An<'_> {
                     if erased.get(k).copied().unwrap_or(false) {
                         continue;
                     }
-                    if fields && matches!(peel(a), Term::Lam(..)) {
+                    if self.ability(*d) && matches!(peel(a), Term::Lam(..)) {
+                        self.visit_operand(a, *d, env, lam, span, lf);
+                    } else if fields && matches!(peel(a), Term::Lam(..)) {
                         self.visit_lambda(a, Reason::FieldFunction, env, lam, span, lf);
                     } else {
                         self.visit(a, env, lam, span, false, lf);
@@ -2651,7 +2938,10 @@ impl An<'_> {
         let own = if mark.is_proof() {
             Own::No(Reason::NotOwned)
         } else {
-            self.visit(v, env, lam, spans.0, false, lf);
+            match self.operand_of(v, b) {
+                Some(ability) => self.visit_operand(v, ability, env, lam, spans.0, lf),
+                None => self.visit(v, env, lam, spans.0, false, lf),
+            }
             match self.projection_of_var(v, env) {
                 Some(own) => own,
                 None => match self.judge(v, &[], self.end(v, lf), env, lf) {
@@ -2684,6 +2974,172 @@ impl An<'_> {
         bind(env, lam + 1, (ptr(lambda_node(t)), 0), owns);
         self.visit(body, env, lam + 1, innermost_span(t, span), false, lf);
         env.truncate(env.len() - n);
+    }
+
+    /// Whether `d` is an ability's operations (`State.modify f` is a
+    /// constructor of one).
+    fn ability(&self, d: DataId) -> bool {
+        self.e.tables.abilities.iter().any(|a| a.op_data == d)
+    }
+
+    /// The ability whose operation the lambda `v`, bound to a variable in `b`,
+    /// is given to, if that is all it is used for: `State.modify f` is
+    /// `(arg => … State.modify arg …) f`.
+    fn operand_of(&self, v: &Term, b: &Term) -> Option<DataId> {
+        if !matches!(peel(v), Term::Lam(..)) {
+            return None;
+        }
+        let (mut uses, mut given, mut ability) = (0, 0, None);
+        for (t, binders) in b.subterms() {
+            match t {
+                Term::Var(ix) if *ix == binders => uses += 1,
+                Term::Ctor(d, _, args) if self.ability(*d) => {
+                    let here = (args.iter())
+                        .filter(|a| matches!(peel(a), Term::Var(ix) if *ix == binders))
+                        .count();
+                    if here > 0 {
+                        given += here;
+                        ability = Some(*d);
+                    }
+                }
+                _ => {}
+            }
+        }
+        ability.filter(|_| uses == given)
+    }
+
+    /// The lambda `t` given to an operation of `ability`: the handler calls it
+    /// on a value of its own, so what it changes is charged a copy, and
+    /// warned of only where this definition holds a value the ability gave it.
+    fn visit_operand(
+        &mut self,
+        t: &Term,
+        ability: DataId,
+        env: &mut Vec<Slot>,
+        lam: usize,
+        span: Option<Span>,
+        lf: &Leaf,
+    ) {
+        let Some((n, body)) = lambdas(t) else { return };
+        let kept = self.operation_kept(ability, self.end(t, lf), lf);
+        let owns = (0..n)
+            .map(|_| match kept {
+                Some((reason, at)) => Own::Fails(reason, at),
+                None => Own::No(Reason::FieldFunction),
+            })
+            .collect();
+        bind(env, lam + 1, (ptr(lambda_node(t)), 0), owns);
+        self.visit(body, env, lam + 1, innermost_span(t, span), false, lf);
+        env.truncate(env.len() - n);
+    }
+
+    /// The parts of the bind `t` (`Effect.bind comp (x => rest)`, or one of
+    /// its kinds): the computation, the lambda of the rest, and the type of
+    /// what the computation answers.
+    fn bind_parts<'t>(&self, t: &'t Term) -> Option<(&'t Term, &'t Term, &'t Rc<Term>)> {
+        use stitchwort_core::env::RowGlue;
+        let (head, args) = crate::time::spine(t);
+        let Term::Def(id) = head else { return None };
+        let env = &self.e.kernel.env;
+        if !(env.is_effect_plumbing(*id) || matches!(env.row_glue(*id), Some(RowGlue::Bind))) {
+            return None;
+        }
+        let [.., (comp, _), (next, _)] = &args[..] else {
+            return None;
+        };
+        let next = peel(next);
+        if !matches!(next, Term::Lam(..)) {
+            return None;
+        }
+        // `next: a → …`: which argument `a` is.
+        let last = args.len() - 1;
+        let mut ty = env.def(*id).ty().strip_loc();
+        for _ in 0..last {
+            let Term::Pi(_, _, _, cod, _) = ty else {
+                return None;
+            };
+            ty = cod.strip_loc();
+        }
+        let Term::Pi(_, _, dom, _, _) = ty else {
+            return None;
+        };
+        let Term::Pi(_, _, answer, _, _) = dom.strip_loc() else {
+            return None;
+        };
+        let Term::Var(ix) = answer.strip_loc() else {
+            return None;
+        };
+        Some((comp, next, args.get(last.checked_sub(ix + 1)?)?.0))
+    }
+
+    /// Notes the variable that `t` binds to what an operation answered, if
+    /// `t` is a bind of one and the answer may hold an array.
+    fn note_operation(&mut self, t: &Term, lf: &Leaf) {
+        let Some((comp, next, ty)) = self.bind_parts(t) else {
+            return;
+        };
+        let ability = comp.subterms().find_map(|(t, _)| match t {
+            Term::Ctor(d, ..) if self.ability(*d) => Some(*d),
+            _ => None,
+        });
+        if let (Some(ability), Some(&closures)) = (ability, lf.closures_in.get(&ptr(next)))
+            && !self.e.holds_nothing(ty, &[])
+        {
+            self.operation_values.push(OperationValue {
+                key: (ptr(next), 0),
+                closures,
+                ability,
+                ty: ty.clone(),
+            });
+        }
+    }
+
+    /// Whether a value that an operation of `ability` answered is still held
+    /// after `cut`, so that the handler's next change of it copies: the use
+    /// that holds it.
+    fn operation_kept(
+        &self,
+        ability: DataId,
+        cut: usize,
+        lf: &Leaf,
+    ) -> Option<(Reason, Option<Span>)> {
+        for value in self
+            .operation_values
+            .iter()
+            .filter(|v| v.ability == ability)
+        {
+            for o in lf.occs.iter().filter(|o| o.key == value.key) {
+                if o.fields
+                    .first()
+                    .is_some_and(|j| self.field_holds_nothing(&value.ty, *j))
+                {
+                    continue;
+                }
+                if o.closures > value.closures {
+                    return Some((Reason::Captured, self.place_of(o, &[])));
+                }
+                let used = match o.kind {
+                    Kind::Read(call) => lf.end.get(&call).copied().unwrap_or(usize::MAX),
+                    _ => o.idx,
+                };
+                if used >= cut || matches!(o.kind, Kind::Plain | Kind::Field(_)) {
+                    return Some((Reason::UsedLater, self.place_of(o, &[])));
+                }
+            }
+        }
+        None
+    }
+
+    /// Whether field `j` of a record of type `ty` is of a type that holds no
+    /// array. One naming a parameter of the type may hold one.
+    fn field_holds_nothing(&self, ty: &Term, j: usize) -> bool {
+        let g = self.kernel();
+        let Term::Data(d, _) = ty.strip_loc() else {
+            return false;
+        };
+        record(g, *d)
+            && (g.env.data(*d).ctors()[0].fields.get(j))
+                .is_some_and(|(_, field)| self.e.holds_nothing(field, &[]))
     }
 
     fn visit_app(
@@ -2753,9 +3209,17 @@ impl An<'_> {
                             for (j, path) in callback.consumes.clone() {
                                 if let Some(j2) = j.checked_sub(given.len()) {
                                     let judged = self.handed(s, k, j2, &path, &args, cut, env, lf);
-                                    self.record(site, *g, j, path, a, judged, Vec::new());
+                                    let of = self.given(s, k, j2, &args, cut, env, lf);
+                                    self.record(site, *g, j, path, a, judged, Vec::new(), of);
                                 } else {
                                     self.unknown_caller(site, *g, j, path);
+                                }
+                            }
+                            for &j in &callback.parts {
+                                if let Some(j2) = j.checked_sub(given.len()) {
+                                    let judged = self.passed_to(s, k, j2, &args, cut, env, lf, &[]);
+                                    let of = self.given(s, k, j2, &args, cut, env, lf);
+                                    self.tell(site, *g, j, judged, of);
                                 }
                             }
                             let erased = self.e.erased_params(*g, given.len());
@@ -2776,7 +3240,8 @@ impl An<'_> {
                     if let Some((a, _)) = args.get(k) {
                         let judged = self.judge(a, &[], cut, env, lf);
                         let dropped = self.dropped(a, env, lf);
-                        self.record(site, id, k, Vec::new(), a, judged, dropped);
+                        let of = self.given_variable(a, env);
+                        self.record(site, id, k, Vec::new(), a, judged, dropped, of);
                     }
                 } else if let Some(s) = &summary {
                     for (k, path) in s.consumes.clone() {
@@ -2787,9 +3252,17 @@ impl An<'_> {
                             let judged = self.judge(a, &path, cut, env, lf);
                             self.judging.set(None);
                             let dropped = self.dropped(a, env, lf);
-                            self.record(site, id, k, path, a, judged, dropped);
+                            let of = self.given_variable(a, env);
+                            self.record(site, id, k, path, a, judged, dropped, of);
                         } else {
                             self.unknown_caller(site, id, k, path);
+                        }
+                    }
+                    for &k in &s.parts {
+                        if let Some((a, _)) = args.get(k) {
+                            let judged = self.judge(a, &[], cut, env, lf);
+                            let of = self.given_variable(a, env);
+                            self.tell(site, id, k, judged, of);
                         }
                     }
                 }
@@ -2810,6 +3283,8 @@ impl An<'_> {
                     }
                     for (j, (a, _)) in args.iter().enumerate() {
                         let judged = self.judge(a, &[], cut, env, lf);
+                        let of = self.relied_on(&judged, self.given_variable(a, env));
+                        self.and_gives(p, j, of);
                         let sources = sources_of(judged);
                         self.and_hands(p, j, sources);
                     }
@@ -2871,6 +3346,10 @@ impl An<'_> {
                 self.consumes.push((n + v.param - given, v.path.clone()));
             }
         }
+        if self.tell {
+            let parts = &self.e.summary_so_far(callee).parts;
+            (self.parts).extend(parts.iter().filter(|k| **k >= given).map(|k| n + k - given));
+        }
     }
 
     /// A copy, at a call of `callee` whose caller isn't known.
@@ -2883,12 +3362,133 @@ impl An<'_> {
             path,
             reason: Reason::FieldFunction,
             at: None,
+            quiet: false,
+        });
+    }
+
+    /// The parameters of this definition that a value relies on being
+    /// unshared, each as a whole, from its judgement; `of` is what
+    /// [`Self::given_variable`] says of it. `None` where it may be shared
+    /// whatever a caller does.
+    fn relied_on(&self, judged: &Judged, of: Option<Vec<usize>>) -> Option<Vec<usize>> {
+        match judged {
+            Ok(placed) => (placed.iter())
+                .map(|p| match p.root {
+                    Root::Param(i, _) | Root::Part(i) => Some(i),
+                    Root::Result(_) | Root::Shared => None,
+                })
+                .collect(),
+            Err((Reason::UnknownCallback, _)) => of,
+            Err(_) => None,
+        }
+    }
+
+    /// The parameters that `a`, a callback's parameter handed over from a
+    /// part of them ([`Own::Given`]) or a field of one, relies on.
+    fn given_variable(&self, a: &Term, env: &[Slot]) -> Option<Vec<usize>> {
+        let mut a = peel(a);
+        let mut slot = loop {
+            a = match a {
+                Term::Proj(_, _, x) => peel(x),
+                Term::Var(ix) => break &env[env.len().checked_sub(ix + 1)?],
+                Term::App(..) => {
+                    let (head, args) = crate::time::spine(a);
+                    let Term::Def(id) = head else { return None };
+                    self.projection_field(*id)?;
+                    if args.len() != self.kernel().def(*id).arity() {
+                        return None;
+                    }
+                    peel(args.last()?.0)
+                }
+                _ => return None,
+            }
+        };
+        // `(array, total) => …` binds each part as a field of the pair, which
+        // is bound further out.
+        loop {
+            slot = match &slot.own {
+                Own::Given(of) => return Some(of.clone()),
+                Own::Proj { src, .. } => env.iter().find(|s| s.key == *src)?,
+                _ => return None,
+            };
+        }
+    }
+
+    /// What argument `j` that the callee (summary `s`, arguments `args`) hands
+    /// its function parameter `k` relies on, by [`Summary::gives`].
+    #[allow(clippy::too_many_arguments)]
+    fn given(
+        &self,
+        s: &Summary,
+        k: usize,
+        j: usize,
+        args: &[(&Rc<Term>, stitchwort_core::Icit)],
+        cut: usize,
+        env: &[Slot],
+        lf: &Leaf,
+    ) -> Option<Vec<usize>> {
+        if !self.tell || !self.owning {
+            return None;
+        }
+        let mut out = Vec::new();
+        for i in s.gives(k, j)? {
+            let (a, _) = args.get(*i)?;
+            let judged = self.judge(a, &[], cut, env, lf);
+            out.extend(self.relied_on(&judged, self.given_variable(a, env))?);
+        }
+        Some(out)
+    }
+
+    /// [`Self::and_hands`], for [`Summary::gives`].
+    fn and_gives(&mut self, k: usize, j: usize, of: Option<Vec<usize>>) {
+        let Some(entry) = self.gives.iter_mut().find(|(at, _)| *at == (k, j)) else {
+            return;
+        };
+        entry.1 = match (entry.1.take(), of) {
+            (Some(mut a), Some(b)) => {
+                a.extend(b);
+                a.sort_unstable();
+                a.dedup();
+                Some(a)
+            }
+            _ => None,
+        };
+    }
+
+    /// A call at `site` of `callee`, which changes unnamed parts of its
+    /// parameter `param` ([`Summary::parts`]), given something judged so: a
+    /// caller of this definition is told in turn, or this call is.
+    fn tell(
+        &mut self,
+        site: Span,
+        callee: DefId,
+        param: usize,
+        judged: Judged,
+        of: Option<Vec<usize>>,
+    ) {
+        if self.tell
+            && let Some(params) = self.relied_on(&judged, of)
+        {
+            self.parts.extend(params);
+            return;
+        }
+        let (reason, at) = judged.err().unwrap_or((Reason::NotOwned, None));
+        self.told.push(Verdict {
+            owner: self.id,
+            site,
+            callee,
+            param,
+            path: Vec::new(),
+            reason,
+            at,
+            quiet: false,
         });
     }
 
     /// Records a verdict, and what an in-place one relies on. `dropped`:
     /// the parameters the runtime has dropped before the change
-    /// ([`Self::dropped`]).
+    /// ([`Self::dropped`]). `of`: what the changed value relies on if it is a
+    /// callback's parameter handed over from a part ([`Self::given`]).
     #[allow(clippy::too_many_arguments)]
     fn record(
         &mut self,
@@ -2899,6 +3499,7 @@ impl An<'_> {
         arg: &Term,
         judged: Judged,
         dropped: Vec<usize>,
+        of: Option<Vec<usize>>,
     ) {
         // A change of an array doesn't rely on its items. It holds no other
         // part placed below it; one that seems to (a value the analysis
@@ -2912,6 +3513,28 @@ impl An<'_> {
             Ok(placed) if placed.iter().any(|p| !p.at.is_empty()) => Err((Reason::NotOwned, None)),
             j => j.map(roots),
         };
+        // A copy that only a caller sharing what it passes pays for: charged
+        // here all the same, since no path names the part to charge it there.
+        let callers = match &judged {
+            Ok(roots)
+                if roots.iter().any(|r| matches!(r, Root::Part(_)))
+                    && !(roots.iter()).any(|r| matches!(r, Root::Result(_) | Root::Shared)) =>
+            {
+                Some(
+                    (roots.iter())
+                        .filter_map(|r| match r {
+                            Root::Param(i, _) | Root::Part(i) => Some(*i),
+                            Root::Result(_) | Root::Shared => None,
+                        })
+                        .collect(),
+                )
+            }
+            Err((Reason::UnknownCallback, _)) => of,
+            _ => None,
+        };
+        let callers: Option<Vec<usize>> = callers.filter(|_| self.tell);
+        let quiet = callers.is_some();
+        self.parts.extend(callers.into_iter().flatten());
         let (reason, at) = match judged {
             Ok(roots) if roots.iter().any(|r| matches!(r, Root::Result(_))) => {
                 (Reason::UnknownCallback, None)
@@ -2970,6 +3593,7 @@ impl An<'_> {
             path,
             reason,
             at,
+            quiet,
         });
     }
 
@@ -2996,6 +3620,9 @@ impl An<'_> {
         for entry in self.hands.iter_mut().filter(|((f, _), _)| *f == k) {
             entry.1 = None;
         }
+        for entry in self.gives.iter_mut().filter(|((f, _), _)| *f == k) {
+            entry.1 = None;
+        }
     }
 
     /// Function parameter `p` is passed as the callee's function parameter
@@ -3017,6 +3644,8 @@ impl An<'_> {
             .map(|((_, j), _)| *j)
             .collect();
         for j in js {
+            let of = self.given(s, k, j, args, cut, env, lf);
+            self.and_gives(p, j, of);
             let mapped = match s.hands(k, j) {
                 None => None,
                 Some(sources) => {
@@ -3079,7 +3708,10 @@ impl An<'_> {
         }
         match self.passed_to(s, k, j, args, cut, env, lf, &[]) {
             Ok(roots) => Own::Roots(roots),
-            Err(_) => Own::No(Reason::UnknownCallback),
+            Err(_) => match self.given(s, k, j, args, cut, env, lf) {
+                Some(of) => Own::Given(of),
+                None => Own::No(Reason::UnknownCallback),
+            },
         }
     }
 
@@ -3426,9 +4058,9 @@ impl An<'_> {
                 let roots = match owned {
                     // A later use is the more direct reason: even a callback
                     // that never keeps the array would copy here.
-                    Err((Reason::UnknownCallback, None)) => {
+                    Err((reason @ (Reason::UnknownCallback | Reason::FieldFunction), None)) => {
                         self.last_use(env[level].key, env[level].lam, ptr(t), path, cut, lf)?;
-                        return Err((Reason::UnknownCallback, None));
+                        return Err((reason, None));
                     }
                     roots => roots?,
                 };
@@ -3834,6 +4466,7 @@ impl An<'_> {
                 (self.rejudged(level, None, env, lf)).unwrap_or(Err((*reason, None)))
             }
             Own::Fails(reason, at) => Err((*reason, *at)),
+            Own::Given(_) => Err((Reason::UnknownCallback, None)),
             Own::Function(_) => Err((Reason::NotOwned, None)),
             Own::Split(parts) => split_roots(parts, None)
                 .or_else(|e| self.rejudged(level, None, env, lf).unwrap_or(Err(e))),
@@ -3848,8 +4481,13 @@ impl An<'_> {
                     .position(|s| s.key == *src)
                     .ok_or((Reason::NotOwned, None))?;
                 let step = Step::Field(*j);
-                let roots = self.owned_at(at_level, Some(&step), cut, env, lf)?;
-                self.last_use(*src, *src_lam, *at, &[step], cut, lf)?;
+                let roots = self.owned_at(at_level, Some(&step), cut, env, lf);
+                // As for a variable in `judge`, a later use is the reason
+                // before what a callback's caller may do.
+                if matches!(roots, Ok(_) | Err((Reason::UnknownCallback, None))) {
+                    self.last_use(*src, *src_lam, *at, &[step], cut, lf)?;
+                }
+                let roots = roots?;
                 let mut out = follow(roots, &[step], true)?;
                 out.extend(self.items_held(*src, *at, &[step], lf)?);
                 Ok(out)
@@ -3871,7 +4509,12 @@ impl An<'_> {
                             && matches!(o.kind, Kind::Field(k) if k != *j)
                             && o.lam <= env[at].lam)
                 }) {
-                    return Err((Reason::LiveRecord, o.span));
+                    let step = if is_record {
+                        Step::Field(*j)
+                    } else {
+                        Step::Ctor(*c, *j)
+                    };
+                    return Err((Reason::LiveRecord, self.place_of(o, &[step])));
                 }
                 let is_array = self.e.kernel.env.registry().is_data(Builtin::Array, *d);
                 let step = if is_array {
@@ -3933,7 +4576,7 @@ impl An<'_> {
         let here = change.map(|o| &o.arms);
         for o in lf.occs.iter().filter(|o| o.key == key) {
             if o.lam > bound_lam {
-                return Err((Reason::Captured, o.span));
+                return Err((Reason::Captured, self.place_of(o, path)));
             }
             if o.ptr == at || self.gone_with_call(o) {
                 continue;
@@ -3967,7 +4610,7 @@ impl An<'_> {
                 _ => o.idx,
             };
             if used >= cut {
-                return Err((later, o.span));
+                return Err((later, self.place_of(o, path)));
             }
             match o.kind {
                 Kind::Borrow(_) | Kind::Change(_) | Kind::Read(_) => {}
@@ -3980,7 +4623,7 @@ impl An<'_> {
                 _ if o
                     .holder
                     .is_some_and(|h| self.holder_gone(h, o.lam, change, lf)) => {}
-                _ => return Err((Reason::UsedLater, o.span)),
+                _ => return Err((Reason::UsedLater, self.place_of(o, path))),
             }
         }
         Ok(())
@@ -4003,7 +4646,7 @@ impl An<'_> {
                 && !here.is_some_and(|here| other_arm(here, &o.arms))
         }) {
             if path.contains(&Step::Items) {
-                return Err((Reason::UsedLater, o.span));
+                return Err((Reason::UsedLater, self.place_of(o, path)));
             }
             // An unnamed step is somewhere in the value: its items, for any use
             // but a change of the value itself.
@@ -4132,7 +4775,7 @@ impl An<'_> {
                 j.as_ref()
                     .is_ok_and(|placed| placed.iter().any(|p| relies_on(&p.root, key)))
             }),
-            Own::Function(_) | Own::Nothing | Own::No(_) | Own::Fails(..) => false,
+            Own::Function(_) | Own::Nothing | Own::Given(_) | Own::No(_) | Own::Fails(..) => false,
         };
         (0..n)
             .filter(|&j| {

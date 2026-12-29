@@ -1,0 +1,6 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.markAndBefore 50041c51e2ab1994538db641245d88231f3f744a1e837461452e70487dc0a942
+Main.markIfLong 21773ef04410ca380eb6762846247f5e0a2f41369bf61d1a00a3ecc324ece93c

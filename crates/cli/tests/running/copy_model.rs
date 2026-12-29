@@ -74,6 +74,13 @@ const KNOWN_GAPS: &[(&str, usize, &str)] = &[
         "a method's two changes are each charged the copy that only the first makes",
     ),
     ("composedKept", 1, "as `twiceKept`, for `>>`"),
+    (
+        "eachOnly",
+        0,
+        "an array in a list is charged a copy where it is changed, since no path names it to a \
+         caller that shares the list",
+    ),
+    ("allOnly", 0, "as `eachOnly`, matched out of the list"),
 ];
 
 fn work_dir(name: &str) -> PathBuf {

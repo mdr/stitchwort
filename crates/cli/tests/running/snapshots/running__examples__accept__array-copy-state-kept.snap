@@ -1,0 +1,38 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-METHOD-SECTION] Hint: write this lambda as a method section: `.set …`
+   ╭─[ accept/array-copy-state-kept.sw:9:17 ]
+   │
+ 9 │   State.modify (cells => cells.set i 1)
+   │                 ───────────┬──────────  
+   │                            ╰──────────── write `.set`, then the rest of the body as written
+   │ 
+   │ Note: a method section `.f.g args` is the lambda `x => x.f.g args`, with the receiver left out, except that `.f` alone is the function `T.f` itself, a convertible but different term, so the declaration's hash may change; as an argument it takes no arguments, so a section with some is bracketed (docs/syntax.md, "Method sections"); the quick fix "Write a method section" does it
+───╯
+try: write a method section
+[W-ARRAY-COPY] Warning: this `set` copies its array: it is used again afterwards
+    ╭─[ accept/array-copy-state-kept.sw:9:26 ]
+    │
+  9 │   State.modify (cells => cells.set i 1)
+    │                          ──────┬──────  
+    │                                ╰──────── copies the whole array, O(size)
+ 10 │   before
+    │   ───┬──  
+    │      ╰──── used again here
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯
+[W-ARRAY-COPY] Warning: this `set` copies its array: it is used again afterwards
+    ╭─[ accept/array-copy-state-kept.sw:14:17 ]
+    │
+ 14 │   let marked := cells.set i 1
+    │                 ──────┬──────  
+    │                       ╰──────── copies the whole array, O(size)
+ 15 │   if cells.size > 10 then marked else marked.push 0)
+    │      ──┬──  
+    │        ╰──── used again here
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯

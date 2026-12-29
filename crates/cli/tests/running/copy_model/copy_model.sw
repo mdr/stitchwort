@@ -1114,3 +1114,42 @@ def unreadLetMatchOnly (a: Array Nat): Nat :=
 test "unreadLetMatchOnly charged 0" := unreadLetMatchOnly.time (mk size) / size == 0
 
 def runUnreadLetMatchOnly (n: Nat): Bool := unreadLetMatchOnly (mk n) == n
+
+-- An array inside a list, changed by a callback or matched out of it: no
+-- path names it to a caller that shares the list, so the change is charged
+-- where it is made, also where the list isn't used again (SW-6014).
+def setEach (rows: List (Array Nat)): List (Array Nat) := rows.map (row => row.set 1 9)
+
+def setAll (rows: List (Array Nat)) (i: Nat): List (Array Nat) := match rows with
+  | [] => []
+  | [row, ..rest] => [row.set i 9, ..setAll rest i]
+
+def rowSizes (rows: List (Array Nat)): Nat := rows.foldLeft 0 (acc row => acc + row.size)
+
+def eachOnly (a: Array Nat): Nat := rowSizes (setEach [a])
+
+test "eachOnly charged 1" := eachOnly.time (mk size) / size == 1
+
+def runEachOnly (n: Nat): Bool := eachOnly (mk n) == n
+
+def eachKept (a: Array Nat): Nat :=
+  let rows := [a]
+  rowSizes (setEach rows) + rowSizes rows
+
+test "eachKept charged 1" := eachKept.time (mk size) / size == 1
+
+def runEachKept (n: Nat): Bool := eachKept (mk n) == 2 * n
+
+def allOnly (a: Array Nat): Nat := rowSizes (setAll [a] 1)
+
+test "allOnly charged 1" := allOnly.time (mk size) / size == 1
+
+def runAllOnly (n: Nat): Bool := allOnly (mk n) == n
+
+def allKept (a: Array Nat): Nat :=
+  let rows := [a]
+  rowSizes (setAll rows 1) + rowSizes rows
+
+test "allKept charged 1" := allKept.time (mk size) / size == 1
+
+def runAllKept (n: Nat): Bool := allKept (mk n) == 2 * n
