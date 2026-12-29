@@ -1,5 +1,5 @@
 {
-  "next": 9098,
+  "next": 9100,
   "tickets": [
     {
       "id": 47,
@@ -91821,9 +91821,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8754, 27 Dec: the root of its first cause; it might accept more. STITCHWORT_RETRY_METRICS=trace doesn't show the second try (10 min lost).",
+      "body": "From SW-8754, 27 Dec: the root of its first cause; it might accept more. STITCHWORT_RETRY_METRICS=trace doesn't show the second try (10 min lost).\n\nThe trace part is done by SW-8942 (retry site dot_notation); left: one comparison for both forms.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -93551,7 +93551,7 @@
     {
       "id": 8857,
       "title": "A switch that shows why a message search gave up: STITCHWORT_TRACE_NEAR",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93561,8 +93561,10 @@
       "epic": "diagnostics",
       "body": "From SW-8824, 27 Dec: the goal's size, the calls compared, and the error that aside drops. Three of that lane's seven compiler builds only added such prints.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "bef5c4f98f"
+      ]
     },
     {
       "id": 8858,
@@ -93662,7 +93664,7 @@
     {
       "id": 8863,
       "title": "task test:affected reads an inventory of any age: compare its profiles or date first, and place stitchwort-driver::fuzz_copies",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93672,7 +93674,7 @@
       "epic": "test-infra",
       "body": "From SW-8861, 27 Dec: main's was six weeks old and lacked every test added since; --run rebuilds it only when a rule selects nothing. fuzz_copies (SW-8590) may need a rule or a NOT_REACHED entry after the rebuild; not checked.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -95114,7 +95116,7 @@
     {
       "id": 8942,
       "title": "Debug switches for what lanes keep building for: where a message is made or left out, a retry that replaces an error, which failure a cases hands on, steps of each comparison; and task test:one and test:ready say what a run will cost",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95122,10 +95124,12 @@
         "impact:medium"
       ],
       "epic": "dev-loop-speed",
-      "body": "Proposals 6 and 7.",
+      "body": "Proposals 6 and 7.\n\nOn batch-119, diff read. docs/testing.md, 'Why a message says what it says'. Model result (SW-8942, 8857): Opus, worked, 36 min (est. 70).",
       "created": "2026-12-28",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "f9b4e75b03"
+      ]
     },
     {
       "id": 8943,
@@ -95720,7 +95724,7 @@
     {
       "id": 8978,
       "title": "The formatter twin's batch mode stops at examples/accept/text-patterns-prefix-recursion.sw and at the golden text-blocks.before.sw; the first answers normally when run alone",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -95730,7 +95734,7 @@
       "epic": "dev-loop-speed",
       "body": "Found by SW-8971, 28 Dec. Cause not looked into.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -97847,6 +97851,38 @@
       "commits": [
         "dd6f3fe85e"
       ]
+    },
+    {
+      "id": 9098,
+      "title": "admitted_matches::an_attempt_that_called_an_admitted_match_… expects 2 local retries and gets 4 on main: two are inside both_branches (SW-8932)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Found by SW-8942's lane, 29 Dec 2026; the base gives 4 too. Count only those outside both_branches, or expect 4, whichever says what the test is for.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9099,
+      "title": "No task runs the Python tests in dev/ (run-test_test.py, test-one-bin_test.py, cost_test.py, guide-refill_test.py and others)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Found by SW-8942's lane, 29 Dec 2026. Check first which of them some task or Rust test already runs.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
     }
   ]
 }
