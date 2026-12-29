@@ -91,6 +91,15 @@
 //! itself when the session has none (`opaque::none_opaque`), and asks
 //! whether the module sees one.
 //!
+//! **What an `unfolding` list brings** (SW-9114). The kernel checks a
+//! declaration under the closure of its list, and a definition's hash
+//! leaves out what the definition itself can't reach of the closure of its
+//! own (SW-6177). So the answer about an opaque definition, the only kind a
+//! list may name, says what it brings to one that does
+//! ([`Elaborator::brought_answer`]): with `opaque def width: Nat unfolding
+//! secret := 0`, a theorem that unfolds `width` is checked with `secret`
+//! unfolded too, and is checked again when `width`'s list changes.
+//!
 //! SW-6372 narrowed the rest of day 7's scans the same way:
 //!
 //! - [`Ask::FieldNames`], the field-name rule's record types with a
@@ -176,7 +185,7 @@ use stitchwort_syntax::ast::Decl;
 
 /// Part of every list's key: a change to what a list holds, or to what
 /// the recorder records, bumps it.
-const SHADOW_FORMAT: u32 = 15;
+const SHADOW_FORMAT: u32 = 16;
 
 /// The prefix of a list's unit.
 pub const UNIT_PREFIX: &str = "sh.";
@@ -980,8 +989,9 @@ impl Elaborator {
 
     /// The answer to a read of declaration `key` (rows D and R): its
     /// interface hash (which covers everything its content reaches), its
-    /// state, whether it stands for a failure or an open goal, and its rows
-    /// in the tables keyed by a declaration.
+    /// state, whether it stands for a failure or an open goal, its rows
+    /// in the tables keyed by a declaration, and for an opaque definition
+    /// what it brings to one that unfolds it ([`Self::brought_answer`]).
     fn decl_answer(&self, key: HashKey) -> Key {
         let g = &self.ev();
         let (state, stand_in, hash) = match key {
@@ -1008,6 +1018,13 @@ impl Elaborator {
             }
             found
         });
+        let brought = match key {
+            HashKey::Def(id) if g.def(id).opaque() && !g.def(id).theorem() => {
+                self.brought_answer(id)
+            }
+            // No list may name it.
+            _ => Vec::new(),
+        };
         reads::answer_of([
             &[
                 state,
@@ -1017,7 +1034,25 @@ impl Elaborator {
             hash.as_ref().map_or(&[][..], |h| &h.0[..]),
             rows.as_bytes(),
             &unhashed[..],
+            &brought,
         ])
+    }
+
+    /// What opaque definition `id` brings to a declaration that unfolds it
+    /// ([`Self::brought_by`]), each by path and interface hash: `id`'s own
+    /// hash has only what `id` can reach of it, and a change to the rest can
+    /// change what the kernel accepts of its reader (SW-9114).
+    fn brought_answer(&self, id: DefId) -> Vec<u8> {
+        let g = &self.ev();
+        let mut w = Writer::default();
+        for other in self.brought_by(&[id]) {
+            w.str(g.def(other).path());
+            match interface_hash(g, other) {
+                Ok(Some(hash)) => w.raw(&hash.0),
+                _ => w.str("no hash"),
+            }
+        }
+        w.bytes
     }
 
     /// The answer to a search for an instance (row I): the instance found,
