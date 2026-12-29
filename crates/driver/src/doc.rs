@@ -1603,6 +1603,12 @@ impl Session {
             });
         }
         skipped.reverse();
+        if let Some(reason) = self.elab.no_induct_in_a_group(f) {
+            skipped.push(SkippedEquation {
+                name: shown_name(&format!("{path}.induct")),
+                reason,
+            });
+        }
         if equations.is_empty() && induct.is_none() && skipped.is_empty() {
             return Ok(None);
         }

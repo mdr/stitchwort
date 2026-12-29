@@ -326,7 +326,7 @@ fn calls(
             Stop::Skip(
                 "a recursive call's arguments depend on a binder it is under (a function passed \
                  to another, as to `List.map`): it would need an induction hypothesis for every \
-                 value of it, which stage 2a doesn't state (§5.1)"
+                 value of it, which isn't made"
                     .into(),
             )
         })
@@ -423,7 +423,7 @@ fn calls(
         }
         Term::Proj(_, _, t) => calls(g, d, t, (depth, under), walking, out),
         Term::Case(..) | Term::NumCase(..) => {
-            skip("a branch's right side is a case tree, which stage 2a doesn't follow")
+            skip("a branch's right side is a case tree, which isn't followed")
         }
         _ => Ok(()),
     }
@@ -483,7 +483,7 @@ fn helper_calls_under(
     let why = |what: &str| -> R<()> {
         skip(format!(
             "it calls itself inside `{name}`, a lifted `match` or local definition that isn't in \
-             tail position, {what}: its induction hypothesis can't be stated (§5.1)"
+             tail position, {what}: its induction hypothesis can't be stated"
         ))
     };
     if let Some(i) = walking.iter().position(|w| *w == h) {
@@ -1760,7 +1760,7 @@ impl Elaborator {
                     None => {
                         let given = [p, gl, decision, lam("h", y), lam("r", n)];
                         if sp.elim_proof_icits.len() != given.len() {
-                            return skip("`Decidable.elimProof` isn't as stage 2a expects");
+                            return skip("`Decidable.elimProof` isn't as expected");
                         }
                         Ok(apps(
                             Term::Def(sp.elim_proof),
@@ -1802,9 +1802,7 @@ impl Elaborator {
                         return skip("a lifted `match`'s scrutinee isn't of a data type");
                     };
                     if !g.data(*data).indices().is_empty() {
-                        return skip(
-                            "a lifted `match` on an indexed family isn't split by stage 2a",
-                        );
+                        return skip("a lifted `match` on an indexed family isn't split");
                     }
                     let data_args: Vec<Term> = data_args.iter().map(|a| (**a).clone()).collect();
                     first_split = Some((*data, data_args));
@@ -1851,7 +1849,7 @@ impl Elaborator {
                     if h < depth || h >= after {
                         return skip(
                             "a lifted `match`'s alternative doesn't have its equation `e = \
-                             pattern` after its variables, which stage 2a splits on",
+                             pattern` after its variables, which is what is split on",
                         );
                     }
                     let (_, _, eq_ty) = &case.binders[h];
@@ -1885,13 +1883,13 @@ impl Elaborator {
                         if whole.is_some_and(big_literal) {
                             return skip(format!(
                                 "a lifted `match`'s alternative has a number literal above \
-                                 {LITERAL_LIMIT}, which stage 2a would split one `Succ` at a time"
+                                 {LITERAL_LIMIT}, which would be split one `Succ` at a time"
                             ));
                         }
                         return skip(
                             "a lifted `match`'s alternative isn't a constructor applied to \
-                             variables, nested constructors or number literals, which stage 2a \
-                             splits on",
+                             variables, nested constructors or number literals, the patterns \
+                             that are split on",
                         );
                     };
                     if let (
@@ -2616,7 +2614,7 @@ impl Elaborator {
             if let Some(j) = (k + 1..fields.len()).find(|&j| fields[j].1.mentions(j - 1 - k)) {
                 return skip(format!(
                     "a later field `{}` of the constructor has a type that depends on the \
-                     nested field `{}`, which stage 2a doesn't split",
+                     nested field `{}`, so it isn't split",
                     fields[j].0, fields[k].0
                 ));
             }
@@ -2650,9 +2648,9 @@ impl Elaborator {
         }
         if !g.data(fd).indices().is_empty() {
             return skip(if ni == 0 {
-                "a lifted `match` on an indexed family isn't split by stage 2a"
+                "a lifted `match` on an indexed family isn't split"
             } else {
-                "a nested pattern on an indexed family isn't split by stage 2a"
+                "a nested pattern on an indexed family isn't split"
             });
         }
         let fargs: Vec<Term> = fargs.iter().map(|a| (**a).clone()).collect();
@@ -2771,7 +2769,7 @@ impl Elaborator {
             let Some((c, true)) = blib.bool_test(&cond) else {
                 return skip(
                     "a lifted `match`'s guarded alternative's condition is a proposition, which \
-                     stage 2a's proof doesn't split",
+                     isn't split",
                 );
             };
             let goal = x.goal.shift(g, cur - depth, 0)?;
@@ -2942,7 +2940,7 @@ impl Elaborator {
                     let Some(c) = vs[i].1 else {
                         why.get_or_insert(
                             "an alternative's hypothesis is about a variable that no split takes \
-                             apart, which stage 2a's proof doesn't establish",
+                             apart, so it isn't proved",
                         );
                         continue;
                     };
@@ -2952,8 +2950,8 @@ impl Elaborator {
                     let Some(c) = nodes[0].kids[k] else {
                         why.get_or_insert(
                             "a lifted `match`'s alternative follows one that a value it takes \
-                             doesn't differ from in a constructor, which stage 2a's proof \
-                             doesn't establish",
+                             doesn't differ from in a constructor, so its hypothesis isn't \
+                             proved",
                         );
                         continue;
                     };
@@ -2962,7 +2960,7 @@ impl Elaborator {
                 _ => {
                     why.get_or_insert(
                         "an alternative's hypothesis isn't about its scrutinee or its \
-                         variables, which stage 2a's proof doesn't establish",
+                         variables, so it isn't proved",
                     );
                     continue;
                 }
@@ -2972,7 +2970,7 @@ impl Elaborator {
                 matched.get_or_insert((i, mine.clone(), (data, args.clone()), transport));
                 why.get_or_insert(
                     "a lifted `match`'s alternative follows one that a value it takes doesn't \
-                     differ from in a constructor, which stage 2a's proof doesn't establish",
+                     differ from in a constructor, so its hypothesis isn't proved",
                 );
                 continue;
             };
@@ -3102,7 +3100,7 @@ impl Elaborator {
         if neq != 1 || i != 0 {
             return skip(
                 "a hypothesis about an earlier guarded alternative of a `match` on several \
-                 expressions isn't established by stage 2a",
+                 expressions isn't proved",
             );
         }
         // Under the `j` hypotheses before it, its variables and equation.
@@ -4124,7 +4122,7 @@ impl Tree<'_> {
         let premise = usize::from(guarded.is_some() && !bool_tail);
         let eqs = binders.len().saturating_sub(vars + premise);
         if eqs != types.len() {
-            return skip("an overlap hypothesis isn't as stage 2a reads it");
+            return skip("an overlap hypothesis isn't of a form that is read");
         }
         let mut found = None;
         for e in 0..eqs {
@@ -4155,8 +4153,7 @@ impl Tree<'_> {
             }
             return skip(
                 "at one of its cases, an overlap hypothesis's equations don't differ in a \
-                 constructor (a number or a character `match` refines it), which stage 2a's \
-                 proof needs to establish it",
+                 constructor (a number or a character `match` refines it), as its proof needs",
             );
         };
         // The type of the equation's sides: the row variable's.
@@ -4166,9 +4163,7 @@ impl Tree<'_> {
         };
         let root = *root;
         if !g.data(root).indices().is_empty() {
-            return skip(
-                "an overlap hypothesis on an indexed family isn't established by stage 2a",
-            );
+            return skip("an overlap hypothesis on an indexed family isn't proved");
         }
         let args: Vec<Term> = args.iter().map(|a| (**a).clone()).collect();
         let inst = apart_instance(&g, &path, &at, &args, depth)?;
@@ -4259,7 +4254,7 @@ impl Tree<'_> {
             for (e, ty) in types.iter().enumerate() {
                 let at_e = depth + vars + e;
                 let Term::Eq(_, x, p) = binders[vars + e].strip_loc() else {
-                    return skip("an overlap hypothesis isn't as stage 2a reads it");
+                    return skip("an overlap hypothesis isn't of a form that is read");
                 };
                 find_places(p, at_e, depth, e, &mut Vec::new(), &mut places);
                 let x = remap(&g, x, at_e, under, &|l| {
@@ -4274,9 +4269,7 @@ impl Tree<'_> {
                     return skip("an overlap hypothesis's equation isn't about a data type");
                 };
                 if !g.data(*root).indices().is_empty() {
-                    return skip(
-                        "an overlap hypothesis on an indexed family isn't established by stage 2a",
-                    );
+                    return skip("an overlap hypothesis on an indexed family isn't proved");
                 }
                 let args = (args.iter())
                     .map(|a| Ok(a.shift(&g, under - depth, 0)?))
@@ -4989,7 +4982,7 @@ impl Tree<'_> {
                 )?;
                 let given = [p, goal, decision, lam("h", yes), lam("r", no)];
                 if sp.elim_proof_icits.len() != given.len() {
-                    return skip("`Decidable.elimProof` isn't as stage 2a expects");
+                    return skip("`Decidable.elimProof` isn't as expected");
                 }
                 Ok(apps(
                     Term::Def(sp.elim_proof),
@@ -5193,7 +5186,7 @@ fn bind(g: &Ev, pat: &Term, shape: &Shape, v: &PV, out: &mut Vec<Option<PV>>) ->
         // A proof field (a character literal's `MkChar 97 byComputing`): it
         // binds nothing, and any two proofs are equal.
         Term::Refl => Ok(()),
-        _ => skip("an arm's pattern isn't constructors and variables, which stage 2a reads"),
+        _ => skip("an arm's pattern isn't constructors and variables, the patterns that are read"),
     }
 }
 
@@ -5229,7 +5222,7 @@ fn apart_instance(
         Some(closed) => Ok(Some(closed)),
         None => skip(
             "two patterns differ inside a field whose type is a type parameter's, at a type \
-             with variables, which stage 2a's proof doesn't establish",
+             with variables, so it isn't proved",
         ),
     }
 }

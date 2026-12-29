@@ -545,8 +545,8 @@ fn alternative_rows(parent: &Row, at: usize) -> std::result::Result<Vec<Row>, &'
     if matches!(kind, MatchKind::Let) {
         return Err(
             "a destructuring `let` compiled into the case tree (a data constructor, `_` or `()`) \
-             isn't stated in stage 1b: only a tuple or record pattern `let` binds projections, \
-             which a tail `match` or `if` can be stated below",
+             isn't stated: only a tuple or record pattern `let` binds projections, which a tail \
+             `match` or `if` can be stated below",
         );
     }
     if !matches!(kind, MatchKind::Match | MatchKind::LetElse) {
@@ -554,14 +554,12 @@ fn alternative_rows(parent: &Row, at: usize) -> std::result::Result<Vec<Row>, &'
     }
     if parent.or.is_some() {
         return Err(
-            "a `match` compiled into the case tree below an arm with an or-pattern isn't stated \
-             in stage 1b",
+            "a `match` compiled into the case tree below an arm with an or-pattern isn't stated",
         );
     }
     if alts.iter().any(|a| a.patterns.iter().any(has_or)) {
         return Err(
-            "an alternative with an or-pattern, in a `match` compiled into the case tree, isn't \
-             stated in stage 1b",
+            "an alternative with an or-pattern, in a `match` compiled into the case tree, isn't stated",
         );
     }
     let mut out = Vec::new();
@@ -1785,7 +1783,7 @@ impl BranchLib {
             en,
         ];
         if self.elim_eq_icits.len() != given.len() {
-            return skip("`Decidable.elimEq` isn't as stage 1b expects");
+            return skip("`Decidable.elimEq` isn't as expected");
         }
         Ok(apps(
             Term::Def(self.elim_eq),
@@ -2177,7 +2175,7 @@ impl BranchLib {
         };
         let (params, _) = split_pis(g.def(*h).ty(), Some(chosen + 1));
         if params.len() <= chosen {
-            return skip("an `if`'s definition doesn't take its branches as stage 1b expects");
+            return skip("an `if`'s definition doesn't take its branches as expected");
         }
         let mut ty = params[chosen].ty.clone();
         for k in (0..chosen).rev() {
@@ -2832,7 +2830,7 @@ impl Elaborator {
                 skip_all(
                     self,
                     "it performs abilities (or is polymorphic in them): its arms are \
-                     computations, not stated by equations in stage 1a",
+                     computations, which equations don't state",
                 );
                 return Ok(());
             }
@@ -2911,8 +2909,7 @@ impl Elaborator {
             if d.special.iter().any(Option::is_some) {
                 skip_all(
                     self,
-                    "an effect-polymorphic definition's `:=` body isn't stated at the empty row \
-                     in stage 1b",
+                    "an effect-polymorphic definition's `:=` body isn't stated at the empty row",
                 );
                 return Ok(());
             }
@@ -4479,7 +4476,7 @@ impl Elaborator {
                     } else {
                         return skip(
                             "its `if` isn't elaborated as `Bool.ifThenElse` or `Decidable.elim`, \
-                             the two stage 1b follows",
+                             the two that are followed",
                         );
                     }
                 }
@@ -4613,8 +4610,7 @@ impl Elaborator {
                     let alt = &alts[taken.choice];
                     if alt.patterns.iter().any(has_or) {
                         return skip(
-                            "an alternative with an or-pattern, in a lifted `match`, isn't stated \
-                             in stage 1b",
+                            "an alternative with an or-pattern, in a lifted `match`, isn't stated",
                         );
                     }
                     let Term::Def(h) = head else {
@@ -5039,7 +5035,7 @@ impl Elaborator {
                 if Some(j) != eq && b.ty.mentions(j - 1 - col) {
                     return skip(if cols.len() == 1 {
                         "its `match`'s helper takes copies of variables whose types mention what \
-                         it matches, which stage 1b doesn't transport (§4, item 4)"
+                         it matches, which aren't carried across"
                     } else {
                         "its `match`'s helper takes variables whose types mention what it \
                          matches, which a tuple of the expressions can't state"
@@ -5056,7 +5052,7 @@ impl Elaborator {
             return skip(
                 "its `match`'s result type mentions what it matches (the `match` generalises it \
                  in the goal), so an alternative's right side has another type than the call's, \
-                 which stage 1b doesn't transport (§4, item 4)",
+                 which isn't carried across",
             );
         }
         Ok(Call { cols, eq })
@@ -7859,8 +7855,8 @@ impl<'a> Walk<'a> {
                             && branches.iter().any(|b| b.body.is_some())
                         {
                             return skip(
-                                "proving it needs a split on an indexed family, which stage 1a \
-                                 doesn't make",
+                                "proving it needs a split on an indexed family, which isn't \
+                                 made",
                             );
                         }
                         let depth = self.depth();
@@ -8903,6 +8899,16 @@ impl Elaborator {
     /// with the reason.
     pub fn equation_skips(&self) -> &[(DefId, String, String)] {
         &self.tables.equation_skips
+    }
+
+    /// Why the definition `f` has no `f.induct` though it recurses, where that
+    /// is none of [`Self::equation_skips`]: it and another call each other.
+    pub fn no_induct_in_a_group(&self, f: DefId) -> Option<String> {
+        let def = self.kernel.def(f);
+        match def.theorem() || def.instance() {
+            true => None,
+            false => in_a_group(self, f),
+        }
     }
 
     /// The equations of `f` recorded as skipped, oldest first: one
