@@ -461,6 +461,10 @@ and a handful of sequences in the repo [measured], none long enough to
 matter; the `;` can't become a line break (that changes tokens), so this
 is the only shape available.
 
+In a `let` of a block, which has no `;`, a value that is a sequence, or ends
+in one no bracket closes (`x => f v; y`), starts below the `:=`: on the
+`let`'s line the `;` would be the `let`'s (SW-5370, SW-8972).
+
 What ends a `let`'s value before its `;` starts no line of its own
 (SW-8952): the last arm's body, an `else` branch, or what follows a `then`,
 an arrow or a step's `:=` stays on that line, even a nested `match`. Below

@@ -1593,6 +1593,38 @@ fn a_rewrite_quantifier_or_calc_at_the_head_of_a_call_is_not_indented_with_its_a
     check(one, one);
 }
 
+/// A `let`'s value that ends in a sequence goes below the `:=`, whatever the
+/// sequence is in: on the `let`'s line its `;` would be the `let`'s (SW-8972).
+#[test]
+fn a_let_value_that_ends_in_a_sequence_goes_below() {
+    for opening in [
+        "x =>",
+        "∀ x =>",
+        "rewrite h then",
+        "cases then",
+        "byFacts [h] then",
+        "if a then b else",
+        "x => y =>",
+    ] {
+        let below = format!("def f: P :=\n  let y :=\n    {opening} f v; k\n  y\n");
+        for sequence in ["f v; k", "f v;\n          k"] {
+            let text = format!("def f: P :=\n  let y := {opening}\n        {sequence}\n  y\n");
+            check(&text, &below);
+        }
+        check(&below, &below);
+    }
+    // An argument left of the `;`'s part goes on with it.
+    check(
+        "def f: P :=\n  let y := x =>\n        f v; if a then b else c\n         d\n  y\n",
+        "def f: P :=\n  let y :=\n    x => f v; if a then b else c d\n  y\n",
+    );
+    let matched =
+        "def f: P :=\n  let y :=\n    match a with\n      | 0 => b\n      | _ => f v; k\n  y\n";
+    check(matched, matched);
+    let closed = "def f: P :=\n  let y := g (x => f v; k)\n  y\n";
+    check(closed, closed);
+}
+
 /// A unary minus before a numeral that heads an application keeps its
 /// space: `- 2 n` is `Neg (App 2 n)`, where `-2 n` would apply the negative
 /// numeral (`App (Neg 2) n`) (SW-3716).

@@ -1324,11 +1324,25 @@ impl<'a> Rules<'a> {
         self.body_after_in(value, false, false)
     }
 
+    /// Whether the element is a sequence, or ends in one that nothing closes:
+    /// `x => f v; y`. One in a block of its own is that block's.
+    fn ends_in_sequence(el: Element<'_>) -> bool {
+        let mut last = Some(el);
+        while let Some(Element::Node(node)) = last {
+            match node.kind() {
+                NodeKind::Seq => return true,
+                NodeKind::Block => return false,
+                _ => last = node.children().last(),
+            }
+        }
+        false
+    }
+
     /// `body_after`, where `let_value` says the value is a `let`'s: a
-    /// sequence there goes below, since its `;` on the `:=` line would
-    /// read as the `let`'s own (SW-5370). A definition's or an arm's
-    /// sequence body has no such `;` and joins the line. `decl_body` says it
-    /// is a declaration's own `:=` body.
+    /// sequence there, or a value that ends in one, goes below, since its `;`
+    /// on the `:=` line would read as the `let`'s own (SW-5370, SW-8972). A
+    /// definition's or an arm's sequence body has no such `;` and joins the
+    /// line. `decl_body` says it is a declaration's own `:=` body.
     fn body_after_in(
         &mut self,
         value: &[Element<'_>],
@@ -1348,7 +1362,7 @@ impl<'a> Rules<'a> {
             || value.first().is_some_and(|&el| {
                 self.has_leading(el)
                     || Self::kind(el) == Some(NodeKind::Block)
-                    || (let_value && Self::kind(el) == Some(NodeKind::Seq))
+                    || (let_value && Self::ends_in_sequence(el))
             })
         {
             return (below.clone(), below);
