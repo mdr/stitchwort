@@ -1,5 +1,5 @@
 {
-  "next": 9081,
+  "next": 9104,
   "tickets": [
     {
       "id": 47,
@@ -15063,7 +15063,7 @@
     {
       "id": 3141,
       "title": "[Sonnet] SW-2658 follow-ups: trial check before offering 'Move ∀ variables before the colon', W-THEOREM-FORALL for std, the arrow fix merging a chain into one ∀ group",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -17644,7 +17644,7 @@
     {
       "id": 3597,
       "title": "[Sonnet] Warning for facts listed in arithmetic [..] that it doesn't use (e.g. Toy chainTree's [leftLevel, range.left] closes without them); SW-3586",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -36025,7 +36025,7 @@
     {
       "id": 5483,
       "title": "Lint fixes can add library loads unseen (SW-5476: a dot-call fix in Float.toSafeInt pulled in Result and four List files, +2.8M steps; the range sweep made every List import load Int/Range.sw): make the lint --fix trial compare loaded library files before and after each std fix and refuse or flag one that adds a load; and print loaded files in IMPORT_COST_PRINT output",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91534,7 +91534,7 @@
     {
       "id": 8750,
       "title": "Errors that still double with each level: in a lambda under lambdas (xs.flatMap (q => …), propagate_failed in check/compare.rs); a numeral, a list or Some 1 as the wrong argument under computed calls; a lambda with an error passed to a call with something expected, under ifs",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91542,10 +91542,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From Overmind's SW-8725, 27 Dec.",
+      "body": "From Overmind's SW-8725, 27 Dec.\n\nOn batch-119, diff read. f (if c then xs else ... M) at 5 levels: 38.6 M steps before, 108,000 after. The error of code that may perform operations is kept and given again where the same is asked, and so is one that shows an unknown, for the same unknowns. Lambdas under lambdas no longer doubled but for a bare numeral. Model result (SW-8750, 8944, 8856, 8855): Opus, worked, 72 min (est. 80).",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "40c002acf1"
+      ]
     },
     {
       "id": 8751,
@@ -91702,7 +91704,7 @@
     {
       "id": 8758,
       "title": "Small: the 89 examples with undeclared warnings (warning_pins.tsv) could be cleaned, most L-MATCHES and W-UNREACHABLE; 16 std declarations take slightly different steps in a cargo build and a test build (features?); sql-only-reads-writes takes 34 s to be refused",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91710,10 +91712,12 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From SW-8748's lane, 27 Dec.",
+      "body": "From SW-8748's lane, 27 Dec.\n\nOn batch-119. 178 undeclared warnings in 89 examples: 54 mended in 38 examples, 106 declared in 42, 18 still pinned in 9 (five projects, which can't declare one; three doubtful W-MODULE-NAME; one shared text). Steps between builds: the invariants feature, on in dev and test builds, has an assertion that calls ready (queue.rs:550), a likely cause, not measured. sql-only-reads-writes: 28.5 of 29 s are renameReads, 370 M steps. Model result (SW-8758, 9078, 9079): Opus, worked, 36 min (est. 75).",
       "created": "2026-12-27",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "5a1dc1fae8"
+      ]
     },
     {
       "id": 8759,
@@ -91817,9 +91821,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8754, 27 Dec: the root of its first cause; it might accept more. STITCHWORT_RETRY_METRICS=trace doesn't show the second try (10 min lost).",
+      "body": "From SW-8754, 27 Dec: the root of its first cause; it might accept more. STITCHWORT_RETRY_METRICS=trace doesn't show the second try (10 min lost).\n\nThe trace part is done by SW-8942 (retry site dot_notation); left: one comparison for both forms.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -92227,7 +92231,7 @@
     {
       "id": 8786,
       "title": "Small: Crypto.pbkdf2HmacSha256 of an unknown password with a literal round count probably unrolls every round in a proof; stitchwort new list looks as if it writes the reserved namespace List.Main; E-RESOURCE while deriving prints 'has no its decision procedure'",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92362,7 +92366,7 @@
     {
       "id": 8793,
       "title": "Building one driver test also builds the js, native and bench crates; run-test --binary needs --package but its usage says it is optional; scan_tests should print every match when a count is exceeded",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92543,7 +92547,7 @@
     {
       "id": 8803,
       "title": "Natives switched off: show the warning in the editor on the edited definition; one task that runs the set of agreement tests docs/natives.md names; check --std FILE says nothing of a native in another file that the edit turned off",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -92553,7 +92557,7 @@
       "epic": "effects-native",
       "body": "From SW-8785, 27 Dec.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -93040,7 +93044,7 @@
     {
       "id": 8830,
       "title": "Word search matches only the beginnings of words: carry doesn't find carries",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93511,7 +93515,7 @@
     {
       "id": 8855,
       "title": "Small finds of SW-8829's lane: the search for a law runs twice for one error (law-by-its-conclusion.sw); steps.withClock says it doesn't take a Sql.Steps first; writesAfter is told to use one transaction round the server",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93519,15 +93523,17 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "27 Dec. Sql.Steps.withClock steps is how that law is used. writesAfter is in examples/accept/lint-split-serves.sw (check, serve, then write). Also: task example:run counts 'still checking' progress lines as a difference.",
+      "body": "27 Dec. Sql.Steps.withClock steps is how that law is used. writesAfter is in examples/accept/lint-split-serves.sw (check, serve, then write). Also: task example:run counts 'still checking' progress lines as a difference.\n\nsteps.withClock is not made to work: the message gives the call that does (orchestrator's call; unfolding the receiver's type would change how every dot call finds its function).",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "4d3cd6dfb0"
+      ]
     },
     {
       "id": 8856,
       "title": "A stale match: name the changed test also inside a match on a write, and where more than one argument changed and the arm uses the equation",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93537,13 +93543,15 @@
       "epic": "diagnostics",
       "body": "From SW-8824, 27 Dec. The inner match shows the read in computed form; it could borrow the enclosing match's wording. The too-large-goal sentence (the goal's next test is ...) has no test, seen only in trial 16's project.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "92b28312c9"
+      ]
     },
     {
       "id": 8857,
       "title": "A switch that shows why a message search gave up: STITCHWORT_TRACE_NEAR",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93553,8 +93561,10 @@
       "epic": "diagnostics",
       "body": "From SW-8824, 27 Dec: the goal's size, the calls compared, and the error that aside drops. Three of that lane's seven compiler builds only added such prints.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "bef5c4f98f"
+      ]
     },
     {
       "id": 8858,
@@ -93654,7 +93664,7 @@
     {
       "id": 8863,
       "title": "task test:affected reads an inventory of any age: compare its profiles or date first, and place stitchwort-driver::fuzz_copies",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93664,8 +93674,10 @@
       "epic": "test-infra",
       "body": "From SW-8861, 27 Dec: main's was six weeks old and lacked every test added since; --run rebuilds it only when a rule selects nothing. fuzz_copies (SW-8590) may need a rule or a NOT_REACHED entry after the rebuild; not checked.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "939e2d58d7"
+      ]
     },
     {
       "id": 8864,
@@ -95002,7 +95014,7 @@
     {
       "id": 8936,
       "title": "check --expand-facts can print (k.read h).impossible, which doesn't check; fmt takes over 40 s on one body with 20,000 let lines",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -95012,7 +95024,7 @@
       "epic": "diagnostics",
       "body": "Found by SW-8931, 28 Dec. The first is noted under SW-5495 too.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -95106,7 +95118,7 @@
     {
       "id": 8942,
       "title": "Debug switches for what lanes keep building for: where a message is made or left out, a retry that replaces an error, which failure a cases hands on, steps of each comparison; and task test:one and test:ready say what a run will cost",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95114,10 +95126,12 @@
         "impact:medium"
       ],
       "epic": "dev-loop-speed",
-      "body": "Proposals 6 and 7.",
+      "body": "Proposals 6 and 7.\n\nOn batch-119, diff read. docs/testing.md, 'Why a message says what it says'. Model result (SW-8942, 8857): Opus, worked, 36 min (est. 70).",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "f9b4e75b03"
+      ]
     },
     {
       "id": 8943,
@@ -95141,7 +95155,7 @@
     {
       "id": 8944,
       "title": "The arms that SW-8901 doesn't look at after one that ran out: those of a type with indices, those after a guard, and an if's else",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95151,8 +95165,10 @@
       "epic": "diagnostics",
       "body": "crates/elab/src/arms_after_stop.rs names them. Example: examples/reject/wrong-arm-after-one-that-ran-out.sw.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "2bc95e88fd"
+      ]
     },
     {
       "id": 8945,
@@ -95710,7 +95726,7 @@
     {
       "id": 8978,
       "title": "The formatter twin's batch mode stops at examples/accept/text-patterns-prefix-recursion.sw and at the golden text-blocks.before.sw; the first answers normally when run alone",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95718,15 +95734,17 @@
         "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "Found by SW-8971, 28 Dec. Cause not looked into.",
+      "body": "Found by SW-8971, 28 Dec. Cause not looked into.\n\nCause found by SW-9098's lane, 29 Dec 2026: block in tools/fmt/src/Fmt/Twin.sw writes the whole message into its one-line header; a refused text block brings its line breaks along, and dev/fmt-twin then names the next file. Mend: only the first line of answer.message, and dev/fmt-twin names the file before it too. Given to Overmind's formatter lane.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "8b260b94ef"
+      ]
     },
     {
       "id": 8979,
       "title": "tools/fmt/dev/check-glossary.sh: a --fix option that updates the file:line references that moved",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96205,7 +96223,7 @@
     {
       "id": 9006,
       "title": "A lambda in a tuple doesn't wait for the expected type: tag (x => x + 1, 2) 3 against Tag (Nat → {Fail} Nat, Nat) 3 is refused, in a constructor it's accepted; the same for the left side of ++",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96550,7 +96568,7 @@
     {
       "id": 9025,
       "title": "Search and the language server may check a slow library file twice: their workers stop waiting for another's file after 60 s",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96568,7 +96586,7 @@
     {
       "id": 9026,
       "title": "Tests that load only the library files they use check those from source even when the 64 MiB test cache is full",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97055,7 +97073,7 @@
     {
       "id": 9053,
       "title": "The lint_fix:: tests set STITCHWORT_LIBRARY_CACHE=0, so each checks the library from nothing, 10 to 13 minutes on Overmind: let them share the filled one",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97191,7 +97209,7 @@
     {
       "id": 9061,
       "title": "tools/fmt: SpellProofs.sw has its own allAppendBool, which repeats List.allAppendBool",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97209,7 +97227,7 @@
     {
       "id": 9062,
       "title": "docs/proposals/decidable-record.md's header still calls D3483 to D3485 open, though SW-2746 built them",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97227,7 +97245,7 @@
     {
       "id": 9063,
       "title": "Formatter: the arms of a match at the head of a call, (match ...) n, are indented by 8",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97235,10 +97253,13 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Shown by SW-5178's lane, 29 Dec 2026. Both formatters must agree.\n\n29 Dec: both formatters put the call's head inside the filled arguments (fill_call in printer/rules.rs, appFrom in Rules.sw); appDocs is used in 13 proof files of tools/fmt.",
+      "body": "Shown by SW-5178's lane, 29 Dec 2026. Both formatters must agree.\n\n29 Dec: both formatters put the call's head inside the filled arguments (fill_call in printer/rules.rs, appFrom in Rules.sw); appDocs is used in 13 proof files of tools/fmt.\n\nOn batch-119 with SW-9067, both formatters. No acceptance theorem or must-accept test changed, and the same sources are refused; six internal lemmas gained a condition that notBracketedMatch proves for all of slice 1. Five aoc files would be laid out anew, left for the AoC session: Common/Proofs/Consistency, Year2024/Day06/Proofs/Loops, Year2025/Day08/Proofs/Part2, Year2026/Day01/Proofs/Cost, Year2026/Day04/Proofs/Fewest. Model result (SW-9076, 9077, 9081, 9063, 9067): Opus on Overmind, worked, 127 min (est. 100).",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "d832c8ae14",
+        "2c2e09c2b6"
+      ]
     },
     {
       "id": 9064,
@@ -97259,7 +97280,7 @@
     {
       "id": 9065,
       "title": "L-COMPOSE: quiet where the inner function is itself partly applied to a variable, as day.map (dated.onDay at)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97277,7 +97298,7 @@
     {
       "id": 9066,
       "title": "L-ARBITRARY-FUEL: quiet where the zero case performs an action, as the last turn of Net.echo closes the socket",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97295,7 +97316,7 @@
     {
       "id": 9067,
       "title": "Formatter: let answer := x |> match some | Err e => e is broken over four lines though it fits on one",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97306,12 +97327,15 @@
       "body": "Found by SW-9044, 29 Dec 2026 (Net/Net.sw, sendAfter). Both formatters must agree.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "fdf644a94d",
+        "2c2e09c2b6"
+      ]
     },
     {
       "id": 9068,
       "title": "Json.bareNotNull and Json.notNatAndBool end in False where the library's rule is Void (L-BOOL-FALSE-PROP)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97329,7 +97353,7 @@
     {
       "id": 9069,
       "title": "Driver tests leave their temporary caches behind: statements_first_a_false_promise_never_reaches... left about 100 folders of 115 MB, 12 GB a run",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97363,7 +97387,7 @@
     {
       "id": 9071,
       "title": "Each leading [] in an else-if chain before [f x] doubles the steps: 10 of them add about 1.5 s, and 16 alternating branches run out",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97381,7 +97405,7 @@
     {
       "id": 9072,
       "title": "[x => x.nope] ++ fs against an expected type reports a type mismatch and hides the unknown field",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97399,7 +97423,7 @@
     {
       "id": 9073,
       "title": "ignore [CALL] and ignore (Some CALL), where CALL is a computed call, never run it: should that warn?",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97418,7 +97442,7 @@
     {
       "id": 9074,
       "title": "Sweep the facts that arithmetic is given and doesn't use: 152 in the library, at least 16 in tools/fmt, two examples",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97437,7 +97461,7 @@
     {
       "id": 9075,
       "title": "lint --fix: when every problem is an added load, it also prints '0 of 4 fixes are in or reachable from the failing declarations'",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97455,7 +97479,7 @@
     {
       "id": 9076,
       "title": "check_cache::a_copy_helper_made_by_another_namespace_replays fails since about SW-9003: definition 4508 is Bee.pushInto.%copy0_1c0 where Aye.keep is expected",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97473,7 +97497,7 @@
     {
       "id": 9077,
       "title": "Driver tests in include.rs, test_cache_key.rs, trial.rs and project.rs make temporary folders by hand, and a failing one leaves them: use TempFolder",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97491,7 +97515,7 @@
     {
       "id": 9078,
       "title": "lint --std --fix refuses a fix that drops the last use of a definition's generated equations ('added or removed'): ignore generated names",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97502,12 +97526,14 @@
       "body": "SW-9074, 29 Dec 2026: it then halved its way through 18 rounds, 12 minutes (Nat.mul.eq1, eq2, induct).",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "96cd23d0dc"
+      ]
     },
     {
       "id": 9079,
       "title": "arithmetic [] with an empty list stands 59 times in our code (17 std, 42 tools/fmt) and no hint says so: does it mean anything else than arithmetic?",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97518,7 +97544,9 @@
       "body": "SW-9074, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "70c7434394"
+      ]
     },
     {
       "id": 9080,
@@ -97532,6 +97560,412 @@
       ],
       "epic": "std-library",
       "body": "Measured by SW-8786's lane, 29 Dec 2026. Matching on the password's list first proves it in 0.17 M steps, but that changes the definition behind a trusted native, whose hash moves, and the proof that both are equal ran out. About an hour on Opus, with a review.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9081,
+      "title": "stitchwort uses NAME lists a definition too many on a first check, and one fewer once the project comes from the cache: time functions made for another namespace fall outside its range",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Found by Overmind, 29 Dec 2026, through check_cache::a_position_in_another_namespaces_file_misses_only_when_that_file_changes; in main since SW-9015 (batch 116). Example: uses Item.key gives 3 users at first and 2 from the cache; the 2 are right, as pick only meets Item.key through its Ord instance. uses --unused and --dead read the same ranges. Mend: users_of (crates/driver/src/uses.rs) leaves out time functions and their helpers' wherever they were made.\n\n29 Dec: on batch-119, diff read. Time functions and copy helpers are no users, by what the elaborator made and not by the name's ending; naming f.time counts as a use of f, which it didn't before. Six questions give the same answers without the cache, on a first check and on a replay.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": [
+        "740358e409"
+      ]
+    },
+    {
+      "id": 9082,
+      "title": "L-REDUNDANT-BRACKETS also for (arithmetic) as an argument, and sweep it: about 770 lines in the library and tools/fmt",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Orchestrator's call, 29 Dec 2026, from SW-9079: f arithmetic checks and is the same term. Its list of single pieces has names and literals but not the keyword. The brackets must stay before a [, or the next argument becomes the list of facts. aoc has about 490 more, for its own session.\n\nOn batch-119, diff read. Also (algebra) and (cases). Swept: 713 places in the library, 184 in tools/fmt, 66 in whereabouts; no hash moved. aoc left to its session; about 35 stay in the accept examples. Model result (SW-9082 to 9086): Opus, worked, 54 min (est. 80).",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": [
+        "e64f1a2699",
+        "5a001a8c54",
+        "7b59fdb171",
+        "b95855ec15",
+        "293cef7172"
+      ]
+    },
+    {
+      "id": 9083,
+      "title": "W-MODULE-NAME warns on good code: Quot.lift toNat toNatRespects q in a statement",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "SW-8758, 29 Dec 2026: quot-lift, lift-call-over-applied, large-type-stuck-parameter; still pinned for it.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": [
+        "9ce08c4529"
+      ]
+    },
+    {
+      "id": 9084,
+      "title": "L-MATCHES gives no fix when a pattern is '(' or ')'",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "SW-8758, 29 Dec 2026: two arms with those patterns reproduce it. Bracket counting is a guess at the cause.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": [
+        "6a27a14b2a"
+      ]
+    },
+    {
+      "id": 9085,
+      "title": "Following W-UNREACHABLE's advice can lose f.induct: with the impossible arm deleted, match induct says E-NO-INDUCT",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "SW-8758, 29 Dec 2026: 'a leaf of the definition's case tree belongs to no arm', on get in one of the examples.\n\nWhere a hypothesis rules a case out, the same contradiction proves the theorem's goal; the kernel checks it. From reading only: an impossible case in the else of a guard, with an empty type for the hypothesis, probably still loses induct.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": [
+        "9ed1b94d9a"
+      ]
+    },
+    {
+      "id": 9086,
+      "title": "An example that is a project can't declare a warning it expects: five pins can't be cleared",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "SW-8758, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": [
+        "ca36b3996f"
+      ]
+    },
+    {
+      "id": 9087,
+      "title": "stitchwort uses --unused never lists a recursive function that nothing uses: what is made from f counts as using f",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Found by SW-9081's lane, 29 Dec 2026, in the one case tried.\n\nOn batch-119, diff read: what the compiler made from f is no user of f; naming f.eq1 is a use of f. Two functions that only call each other still count as used for --unused; --dead lists them.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": [
+        "04e599a03c"
+      ]
+    },
+    {
+      "id": 9088,
+      "title": "Formatter: a one-arm match in brackets inside an arm still breaks its line, xs.filterMap (match some | Err e => e)",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "Left by SW-9067, 29 Dec 2026. The brackets close it, so no arm after it can read as its own. Both formatters.\n\nOn batch-119 with SW-9089: Rust side, tests and lemma statements read. No acceptance theorem or must-accept file changed. A sixth aoc file would be laid out anew: Year2026/Day09/Proofs/Part2. Model result (SW-9088, 9089, 9090, 8978, 9097, 9087): Opus on Overmind, worked, 98 min (est. 90).",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": [
+        "00458c153f",
+        "ba45213361"
+      ]
+    },
+    {
+      "id": 9089,
+      "title": "Formatter: a lambda of several lines in brackets at the head of a call has its body at 8, not at 4",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "Left by SW-9063, 29 Dec 2026. Both formatters.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": [
+        "fc016d459d",
+        "fa71817556"
+      ]
+    },
+    {
+      "id": 9090,
+      "title": "Tests that make temporary folders by hand: std_index_cache.rs, fuzz_elab.rs, soundness_fuzz.rs, proofs/cost_audit.rs",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Left by SW-9077, 29 Dec 2026: use TempFolder, which goes when a test fails too.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": [
+        "cfcd9523d5"
+      ]
+    },
+    {
+      "id": 9091,
+      "title": "check_cache: find a program whose entry still holds a position in another namespace's file, or show there is none",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "SW-9015 took such positions out of the test's entry, so a_position_in_another_namespaces_file_misses_only_when_that_file_changes no longer tests what its name says. Two programs tried, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9092,
+      "title": "Several wrong arms: a match on a type with indices tells only the first, as do an if chain and guards after a branch that ran out",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Left by SW-8944, 29 Dec 2026: families::check_case stops at the first error; a plain match tells them all.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9093,
+      "title": "A stale match: no note about the changed test where a definition's own top-level match waits on it and the goal is too large; and arms with unknown names get the long warning, not the note naming the goal's call",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Left by SW-8856, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9094,
+      "title": "A misspelt function given to Quot.lift [b := …] in a statement becomes a parameter in silence",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-9083's lane, 29 Dec 2026; confirmed: theorem lifted ∀ (q: Quot Nat same): Quot.lift [b := Nat] nxt respects q = … checks with neither name declared. Without [b := Nat] it is E-UNKNOWN-NAME, as crates/elab/src/autobind.rs says of every misspelling. Orchestrator's call under D4261: a plain bug, mend it to the rule.\n\nOn batch-119, diff read. Wider than reported: an unknown name given to Quot.lift, Quot.ind, Quot.mk or J became a parameter, with or without [b := …]. The library's 330 files rely on none; tools/fmt, rogue, apps and aoc searched by line only, Overmind's project checks settle it. Model result (SW-9094, 9095, 9096): Opus, worked, 41 min (est. 65).",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": [
+        "dc9ecad43d"
+      ]
+    },
+    {
+      "id": 9095,
+      "title": "match induct (get xs i [ok := ok]) is refused with 'this isn't a variable of the context', although ok is one",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-9085's lane, 29 Dec 2026: so match induct can't be used on a function with an auto proof argument.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": [
+        "9b5267232a"
+      ]
+    },
+    {
+      "id": 9096,
+      "title": "lint --std --fix fails on macOS where the current folder has one called std: it is taken for the default target Std",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-9082's lane, 29 Dec 2026: the file system ignores case.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": [
+        "d373b74db0"
+      ]
+    },
+    {
+      "id": 9097,
+      "title": "The guide's quotations are out of date in five blocks: audit's line about the check cache changes from run to run, Text.concat's native is gone, and an error has a new note",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "docs-tutorials",
+      "body": "Found by Overmind, 29 Dec 2026, on main at 0552a29905. 10-proofs.md:1774, 12-write-a-service.md:652 and 1495, 14-a-service-with-a-database.md:924, 15-a-rule-about-every-request.md:1345. From SW-9022, SW-9039 and SW-3793. The test and dev/guide-refill leave out audit's 'taken from the check cache' line, and only that one.\n\nOn batch-119, diff read. The whole guide test passes there. Only audit's note about the check cache, matched as a whole line, goes unquoted.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": [
+        "dd6f3fe85e"
+      ]
+    },
+    {
+      "id": 9098,
+      "title": "admitted_matches::an_attempt_that_called_an_admitted_match_… expects 2 local retries and gets 4 on main: two are inside both_branches (SW-8932)",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Found by SW-8942's lane, 29 Dec 2026; the base gives 4 too. Count only those outside both_branches, or expect 4, whichever says what the test is for.\n\nOn batch-119. Model result (SW-9098, 8863, 9099, and 8978's cause): Opus, worked, 10 min (est. 35).",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": [
+        "7db4b70d27"
+      ]
+    },
+    {
+      "id": 9099,
+      "title": "No task runs the Python tests in dev/ (run-test_test.py, test-one-bin_test.py, cost_test.py, guide-refill_test.py and others)",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Found by SW-8942's lane, 29 Dec 2026. Check first which of them some task or Rust test already runs.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": [
+        "3c8fc06271"
+      ]
+    },
+    {
+      "id": 9100,
+      "title": "A misspelt function in a type's index, Vec a (dubble n), says 'can't work out an implicit argument' and never names dubble: it should be E-UNKNOWN-NAME",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-9094's lane, 29 Dec 2026. Names in an index bind by design, so the misspelling is to be told where the bound name turns out to be applied or never settled.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9101,
+      "title": "A function that recurses on an implicit parameter by match gets no f.induct ('its arm is never reached'); the decreasing form does",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-9095's lane, 29 Dec 2026: def climb [left: Nat] … := match left with …",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9102,
+      "title": "test:affected takes a test with no recorded time for a quick one, so each new slow test runs for every front-end change until it is timed",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Found by SW-8863's lane, 29 Dec 2026; mended for fuzz_copies only.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9103,
+      "title": "Formatter leftovers: a block in brackets at the head of a call, (let x := 1 …) y, and a doubly bracketed lambda stay at 8; a one-arm match in list, tuple or record brackets inside an arm still breaks",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "Left by SW-9088 and SW-9089, 29 Dec 2026. Both formatters.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
