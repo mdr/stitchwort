@@ -138,6 +138,27 @@ fn a_duplicate_is_reported_once_and_the_first_definition_taken_as_failed() {
     );
 }
 
+/// A function given where a quotient's words take a value could be no type
+/// variable, so it gets no warning; `Quot`'s first argument is a type, and a
+/// name for it does (SW-9083).
+#[test]
+fn a_module_function_given_to_a_quotient_is_not_a_type_variable() {
+    let text = "def same (x y: Nat): Prop := x = y\n\n\
+                def next (n: Nat): Nat := Succ n\n\n\
+                def nextRespects (x y: Nat) (h: same x y): next x = next y := rewrite h\n\n\
+                theorem lifted ∀ (q: Quot Nat same): Quot.lift next nextRespects q = \
+                Quot.lift next nextRespects q := byComputing\n";
+    let (session, result) = load(text);
+    result.unwrap();
+    assert!(session.warnings.is_empty(), "{:#?}", session.warnings);
+    let (session, _) = load(
+        "def key: Type := Nat\n\n\
+                             def f (q: Quot key (x y => x = y)): Nat := 0\n",
+    );
+    let codes: Vec<&str> = session.warnings.iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["W-MODULE-NAME"]);
+}
+
 #[test]
 fn a_module_name_takes_priority_over_a_type_variable_with_a_warning() {
     let size = "def size : List a -> Nat\n  | Nil => 0\n  | Cons _ xs => Succ (size xs)\n\n";
