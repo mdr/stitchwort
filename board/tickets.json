@@ -71871,7 +71871,7 @@
     {
       "id": 7625,
       "title": "if h: a = b in main on two million-element List.replicate lists fails to check with E-RESOURCE, but passes in a function",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
@@ -82535,7 +82535,7 @@
     {
       "id": 8253,
       "title": "A plain rewrite could use what the arms above a catch-all say, where it now stops with E-REWRITE-PREMISE",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -83401,7 +83401,7 @@
     {
       "id": 8302,
       "title": "byFacts [rule _] can succeed with its _ unsettled and fail later as E-UNSOLVED; and big-number work isn't limited in byFacts' second search (3.3 s became 5.5 s)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -84235,7 +84235,7 @@
     {
       "id": 8349,
       "title": "arithmetic doesn't unfold Sql.Table.added in a listed fact; naming the fact with let before the match works",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -84321,7 +84321,7 @@
     {
       "id": 8354,
       "title": "rewrite with a rule headed by a parameter (run …) misses most of its places inside a function under another binder, where the same rule about a definition is used",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86218,7 +86218,7 @@
     {
       "id": 8460,
       "title": "A _ in a let's lambda used as a rewrite rule is refused (E-UNSOLVED), while the same lemma written in the rule works: it could become a premise about the argument",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87825,7 +87825,7 @@
     {
       "id": 8548,
       "title": "byFacts on a goal ∃ x => … takes its witness only from a fact, not from a shape that fixes it (Some k = Some x)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95488,7 +95488,7 @@
     {
       "id": 8955,
       "title": "rewrite p, q still depends on the order where p's left side is only inside calls: rewrite p, q fails, q, p checks (onlyInCalls)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98697,7 +98697,7 @@
     {
       "id": 9135,
       "title": "arithmetic on q * (1000000 * xs.length) ends in E-RESOURCE",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98821,7 +98821,7 @@
     {
       "id": 9142,
       "title": "About 50 test files still call temp_dir() directly instead of TempFolder",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -99049,7 +99049,7 @@
     {
       "id": 9155,
       "title": "search --at: one check may overrun its cap: cases took 135.7 M steps where 70 M was allowed, 40 s in the editor",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
