@@ -1,0 +1,88 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/wrong-branch-after-one-that-ran-out.sw:24:20 ]
+    │
+ 24 │   | Line length => "line"
+    │                    ───┬──  
+    │                       ╰──── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note 1: this is what the check of one branch in `area` found. The check of another ran out of resources: it recursed more deeply than allowed, so not everything has been checked
+    │ 
+    │ Note 2: it ran out while unfolding `flip`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/wrong-branch-after-one-that-ran-out.sw:25:25 ]
+    │
+ 25 │   | Box width height => "box"
+    │                         ──┬──  
+    │                           ╰──── expected `Nat`, but this has type `Text`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/wrong-branch-after-one-that-ran-out.sw:32:8 ]
+    │
+ 32 │   else "other"
+    │        ───┬───  
+    │           ╰───── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note 1: this is what the check of one branch in `branch` found. The check of another ran out of resources: it recursed more deeply than allowed, so not everything has been checked
+    │ 
+    │ Note 2: it ran out while unfolding `flip`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/wrong-branch-after-one-that-ran-out.sw:40:10 ]
+    │
+ 40 │     else "inner"
+    │          ───┬───  
+    │             ╰───── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note 1: this is what the check of one branch in `nested` found. The check of another ran out of resources: it recursed more deeply than allowed, so not everything has been checked
+    │ 
+    │ Note 2: it ran out while unfolding `flip`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/wrong-branch-after-one-that-ran-out.sw:41:8 ]
+    │
+ 41 │   else "outer"
+    │        ───┬───  
+    │           ╰───── expected `Nat`, but this has type `Text`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/wrong-branch-after-one-that-ran-out.sw:48:19 ]
+    │
+ 48 │   | m if m < 5 => "guard"
+    │                   ───┬───  
+    │                      ╰───── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note 1: this is what the check of one branch in `guarded` found. The check of another ran out of resources: it recursed more deeply than allowed, so not everything has been checked
+    │ 
+    │ Note 2: it ran out while unfolding `flip`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/wrong-branch-after-one-that-ran-out.sw:56:10 ]
+    │
+ 56 │   | _ => "rest"
+    │          ───┬──  
+    │             ╰──── expected `n = n`, but this has type `Text`
+    │ 
+    │ Note 1: this is what the check of one branch in `proved` found. The check of another ran out of resources: it recursed more deeply than allowed, so not everything has been checked
+    │ 
+    │ Note 2: it ran out while unfolding `flip`
+    │ 
+    │ Note 3: `isEven` is unfolded a step at a time, counting down from 3000000, written at reject/wrong-branch-after-one-that-ran-out.sw:54:21; if the proof doesn't need that number, prove it for any number, as a parameter, or name the number with `opaque def`, which stays folded
+────╯
+[E-RESOURCE] Error: ran out of resources: it recursed more deeply than allowed
+    ╭─[ reject/wrong-branch-after-one-that-ran-out.sw:59:1 ]
+    │
+ 59 │ def right (b: Bool): Nat :=
+    │ ────────────┬───────────  
+    │             ╰───────────── while checking this
+    │ 
+    │ Note 1: this isn't a type error or a failed test: there's no answer within the limits
+    │ 
+    │ Note 2: it happened while checking `right`
+    │ 
+    │ Note 3: it ran out while unfolding `flip`
+────╯

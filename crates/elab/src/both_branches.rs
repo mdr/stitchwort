@@ -185,6 +185,9 @@ pub(crate) fn check(
         },
         Err(e) => {
             let mut other = |cx: &mut Ctx| branch(cx, false, otherwise);
+            if undo::stops_arms(&e) {
+                return Err(after_stop(cx, e, goal, &mut other));
+            }
             if !cx.e.decl.both_branches.looking() {
                 note(cx, &e, then.spans(), otherwise.spans());
                 return Err(e);
@@ -206,12 +209,8 @@ pub(crate) fn before(cx: &Ctx, goal: &Value) -> Option<Before> {
 #[cold]
 #[inline(never)]
 fn before_first(cx: &Ctx, goal: &Value) -> Before {
-    let known = |ty: &Value| {
-        crate::check::unknowns_in(cx, ty)
-            .is_some_and(|unknowns| unknowns.iter().all(|(_, solution)| solution.is_some()))
-    };
-    let known = known(goal) && cx.types.iter().all(known);
-    (Box::new(Snapshot::take(cx)), !known)
+    let open = open_around(cx, goal);
+    (Box::new(Snapshot::take(cx)), open)
 }
 
 #[cold]
@@ -297,6 +296,37 @@ fn with_other(
     let (first, others) = undo::first_failed(vec![e, second]).expect("two errors");
     cx.e.attempt.branch_errors.borrow_mut().extend(others);
     first
+}
+
+/// `stop`, the error that ended the check at the first branch of an `if` whose
+/// type is `goal`, with the mistake of the `other` beside it, looked for as in
+/// the arms of a `match` ([`crate::arms_after_stop`]). Not told are one that
+/// something isn't known, where the first branch might have said it, and one
+/// that a plain `Bool` test's fact might mend, which only another way of
+/// checking the `if` gives.
+#[cold]
+#[inline(never)]
+fn after_stop(
+    cx: &mut Ctx,
+    stop: Diagnostic,
+    goal: &Value,
+    other: &mut dyn FnMut(&mut Ctx) -> Result<Term>,
+) -> Diagnostic {
+    let open = open_around(cx, goal);
+    crate::arms_after_stop::looked_at(cx, stop, 0..1, &mut |cx, _| match other(cx) {
+        Err(e) if (open && not_known(&e)) || crate::check::wants_test_fact(&e) => Ok(()),
+        checked => checked.map(|_| ()),
+    })
+}
+
+/// Whether a type around an `if` whose type is `goal` isn't worked out: its
+/// own, or a variable's.
+fn open_around(cx: &Ctx, goal: &Value) -> bool {
+    let known = |ty: &Value| {
+        crate::check::unknowns_in(cx, ty)
+            .is_some_and(|unknowns| unknowns.iter().all(|(_, solution)| solution.is_some()))
+    };
+    !(known(goal) && cx.types.iter().all(known))
 }
 
 /// Whether `e` is that something isn't known, or shows that.
