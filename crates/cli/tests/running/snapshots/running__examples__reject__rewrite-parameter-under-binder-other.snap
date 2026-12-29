@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REWRITE-NOTHING] Error: `rewrite` found no `run _y` in the goal
+    ╭─[ reject/rewrite-parameter-under-binder-other.sw:10:11 ]
+    │
+ 10 │   rewrite h then k
+    │           ┬  
+    │           ╰── looking for `run _y`
+    │ 
+    │ Note 1: goal: `q (y => xs.map (x => other x))`
+    │ 
+    │ Note 2: occurrences are looked for by their outer function and compared by computing; one that uses a variable bound inside a function argument is rewritten through the congruence lemma of the call the function is passed to
+    │ 
+    │ Note 3: to replace the right side by the left, write `rewrite <- …`
+────╯

@@ -2514,6 +2514,7 @@ fn rewrite_once(
     let open = equation.open(&lhs_term);
     let written_only = repeated.is_some_and(|r| r.written_only);
     let mut again = None;
+    let passed_key = key.clone();
     let sites = if open && !written_only {
         let keys = under::Keys {
             computed: key,
@@ -2530,26 +2531,16 @@ fn rewrite_once(
     let mut steps = Vec::new();
     let mut current = goal_value.clone();
     let mut current_term = goal_term;
-    for site in sites {
-        let equation = site.equation(cx, rule, place)?;
-        let replaced = replace_occurrences(
-            cx,
-            rule,
-            place,
-            &equation,
-            &current,
-            Shape::Whole(&current_term),
-            0,
-            false,
-            remaining,
-        )?;
-        stats.add(&replaced.stats);
-        if let Some(step) = replaced.step {
-            current = step.goal.clone();
-            current_term = cx.quote_unfolded(&current)?;
-            steps.push(step);
-        }
-    }
+    at_sites(
+        cx,
+        rule,
+        place,
+        sites,
+        (&mut current, &mut current_term),
+        &mut steps,
+        remaining,
+        stats,
+    )?;
     if open && !written_only {
         again = Some(Snapshot::take(cx));
         equation = elaborate_rule(cx, rule, place)?;
@@ -2684,7 +2675,7 @@ fn rewrite_once(
         // here goes.
         None if !steps.is_empty() => {
             note_opened(cx, rule);
-            if let Some(again) = again {
+            if let Some(again) = again.take() {
                 again.restore(cx);
             }
         }
@@ -2692,6 +2683,47 @@ fn rewrite_once(
     }
     if !steps.is_empty() {
         return Ok(steps);
+    }
+    // The calls it passed over ([`under::Skipped::passed`]), only where the
+    // definition fails without (SW-8354).
+    if skipped.passed
+        && repeated.is_none()
+        && !cx.failure_skips_rule
+        && !crate::cases::left_to_last_try(cx)
+    {
+        let total = crate::known_arms::steps(cx.e);
+        let further = &cx.e.decl.further;
+        if let Some(most) = further.allowed_alone(rule.span, total, *remaining) {
+            let snapshot = Snapshot::take(cx);
+            if let Some(again) = again {
+                again.restore(cx);
+            }
+            let mut left = most;
+            let tried = (|| {
+                let keys = under::Keys {
+                    computed: passed_key,
+                    written: under::written_key(cx, &equation.lhs),
+                };
+                let mut wide = under::Skipped {
+                    wide: true,
+                    ..Default::default()
+                };
+                let sites =
+                    under::sites(cx, rule, &keys, &current_term, level, &mut left, &mut wide)?;
+                let state = (&mut current, &mut current_term);
+                at_sites(cx, rule, place, sites, state, &mut steps, &mut left, stats)
+            })();
+            let took = crate::known_arms::steps(cx.e).saturating_sub(total);
+            (cx.e.decl.further).tried(rule.span, tried.is_ok() && !steps.is_empty(), took);
+            match tried {
+                Ok(()) if !steps.is_empty() => return Ok(steps),
+                Err(e) if fatal(&e) => return Err(e),
+                _ => {
+                    steps.clear();
+                    snapshot.restore(cx);
+                }
+            }
+        }
     }
     if let Some(e) = skipped.premise {
         return Err(e);
@@ -2751,6 +2783,42 @@ fn rewrite_once(
         }
     }
     Err(replaced_by_match(cx, &equation.lhs, place, error))
+}
+
+/// Rewrites the goal `current`, whose term is beside it, at each of `sites`, a
+/// step each.
+#[allow(clippy::too_many_arguments)]
+fn at_sites(
+    cx: &mut Ctx,
+    rule: &RewriteRule,
+    place: Place,
+    sites: Vec<under::Site>,
+    (current, current_term): (&mut Value, &mut Term),
+    steps: &mut Vec<Step>,
+    remaining: &mut u64,
+    stats: &mut Stats,
+) -> Result<()> {
+    for site in sites {
+        let equation = site.equation(cx, rule, place)?;
+        let replaced = replace_occurrences(
+            cx,
+            rule,
+            place,
+            &equation,
+            current,
+            Shape::Whole(current_term),
+            0,
+            false,
+            remaining,
+        )?;
+        stats.add(&replaced.stats);
+        if let Some(step) = replaced.step {
+            *current = step.goal.clone();
+            *current_term = cx.quote_unfolded(current)?;
+            steps.push(step);
+        }
+    }
+    Ok(())
 }
 
 /// The rewrite as written ([`as_written::unconfirmed`]), for when the

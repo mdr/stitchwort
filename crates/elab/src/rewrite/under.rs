@@ -102,6 +102,12 @@ pub(super) struct Skipped {
     /// aren't found isn't used there, as `simp`'s conditional rules will
     /// (§6.3), so another rule can do it.
     pub(super) premise: Option<Diagnostic>,
+    /// Whether [`worth_a_look`] left out a call that [`Skipped::wide`] looks
+    /// at.
+    pub(super) passed: bool,
+    /// Whether every call under a binder that may have an occurrence is
+    /// looked at: a later try, where nothing was found without.
+    pub(super) wide: bool,
 }
 
 /// A call with an occurrence inside a function passed to it, whose
@@ -141,11 +147,19 @@ pub(super) fn sites(
         if error.borrow().is_some() {
             return Some(t.clone());
         }
-        if matches!(t, Term::Loc(..)) || !worth_a_look(t, under, keys) || mentions_bound(t, under) {
+        if matches!(t, Term::Loc(..)) || !has_wanted_argument(t, under, keys) {
             return None;
         }
         let mut state = state.borrow_mut();
         let (cx, remaining, missing) = &mut *state;
+        let worth = missing.wide || worth_a_look(t, under, keys);
+        if mentions_bound(t, under) {
+            return None;
+        }
+        if !worth {
+            missing.passed = true;
+            return None;
+        }
         // The call in the context of `term`, where it mentions no variable
         // bound inside `term`.
         let call = if under == 0 {
@@ -224,16 +238,18 @@ fn has_wanted_argument(t: &Term, under: usize, keys: &Keys) -> bool {
     matches!(head, Term::Def(_)) && args.iter().any(|(a, _)| keys.wanted(a, under))
 }
 
-/// Whether [`sites`] tries `t`, under `under` binders of the goal: only then
-/// is it copied into the goal's context, and the copies of a chain of n
-/// nested calls are quadratic in n.
+/// Whether [`sites`] tries `t`, under `under` binders of the goal, where it
+/// [has a wanted argument](has_wanted_argument) there: only then is it copied
+/// into the goal's context, and the copies of a chain of n nested calls are
+/// quadratic in n.
 ///
 /// The test at 0 leaves out most calls under a binder that a rule headed by
 /// a variable (a parameter, `run`) could rewrite: it takes another variable
 /// for the rule's. Without it `rewrite` would replace more places than it
-/// does, so the goal left for the proof after it would change.
+/// does, so the goal left for the proof after it would change. They are looked
+/// at only where it finds nothing otherwise ([`Skipped::wide`]).
 fn worth_a_look(t: &Term, under: usize, keys: &Keys) -> bool {
-    has_wanted_argument(t, under, keys) && (under == 0 || has_wanted_argument(t, 0, keys))
+    under == 0 || has_wanted_argument(t, 0, keys)
 }
 
 fn is_lambda(t: &Term) -> bool {
@@ -884,8 +900,15 @@ theorem fixed (mulSucc: (a: Nat) -> (b: Nat) -> a * Succ b = a + a * b) (k: Nat)
         };
         assert!(has_wanted_argument(&call(4), 0, &keys));
         assert!(!has_wanted_argument(&call(4), 1, &keys));
-        assert!(!worth_a_look(&call(4), 1, &keys));
+        // Looked at only where both say so, as `sites` asks them.
+        let looked_at = |t: &Term, under: usize| {
+            has_wanted_argument(t, under, &keys) && worth_a_look(t, under, &keys)
+        };
+        assert!(looked_at(&call(4), 0));
+        assert!(!looked_at(&call(4), 1));
+        // `run`'s own is passed over, for a later try to look at.
         assert!(has_wanted_argument(&call(5), 1, &keys));
+        assert!(!looked_at(&call(5), 1));
     }
 
     #[test]
