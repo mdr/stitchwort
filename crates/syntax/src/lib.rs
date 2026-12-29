@@ -7,6 +7,7 @@ use stitchwort_test_alloc as _;
 mod article;
 pub mod ast;
 mod diagnostic;
+mod dictionary;
 pub mod docs;
 pub mod env_flag;
 pub mod equivalence;
@@ -25,6 +26,7 @@ pub use diagnostic::{
     MissingWords, NestedArm, PerformedAt, RefusedAbility, Severity, SuggestedImport, Unavoidable,
     computes_to_shown,
 };
+pub use dictionary::dictionary_name;
 /// The token stream, for tools that edit source text at token spans.
 pub use lexer::{
     Comment, Lexed, Tok, Token, Trivia, UNICODE_ALIASES, keywords, lex, lex_recovering,

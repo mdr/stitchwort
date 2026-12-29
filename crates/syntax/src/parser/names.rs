@@ -14,6 +14,9 @@ impl<'t> Parser<'t> {
     /// A parameter's name: like `lower`, but says why an uppercase name isn't one.
     pub(super) fn param_name(&mut self) -> Result<&'t Token> {
         if let Some(Tok::Upper(text)) = self.peek() {
+            if let Some(note) = self.interface_note(text) {
+                return Err(self.unexpected("a parameter's name").with_note(note).into());
+            }
             return Err(self
                 .unexpected("a parameter's name")
                 .with_note(format!(
@@ -44,6 +47,49 @@ impl<'t> Parser<'t> {
                 .into());
         }
         self.lower("a parameter's name")
+    }
+
+    /// For `[Ord a]`, at its `Ord`, as other languages ask for an interface:
+    /// how it is asked for here. Only for a name with something after it: a
+    /// type alone, `[A]`, is more likely a type parameter.
+    #[cold]
+    fn interface_note(&self, name: &str) -> Option<String> {
+        let open = self.pos.checked_sub(1)?;
+        let close = *self.matching.get(open)?;
+        if self.tokens[open].tok != Tok::LBracket || close == NO_PARTNER {
+            return None;
+        }
+        let (first, after) = (self.pos, self.pos + 1);
+        let close = close as usize;
+        if after >= close
+            || self.tokens[after..close]
+                .iter()
+                .any(|t| t.tok == Tok::Colon)
+        {
+            return None;
+        }
+        // Another language's name for the interface of `==`; here `Std.Eq` is
+        // a namespace.
+        let interface = if name == "Eq" { "DecEq" } else { name };
+        let start = self.tokens[first].span.end as usize;
+        let rest = self
+            .source
+            .get(start..self.tokens[close].span.start as usize)?;
+        let parameter = format!(
+            "`[auto {}: {interface}{}]`",
+            crate::dictionary_name(interface),
+            rest.trim_end()
+        );
+        Some(match name {
+            "Eq" => format!(
+                "the interface of the types whose values `==` compares is `DecEq`, and a function \
+                 asks for it with a parameter that has a name and is `auto`: {parameter}"
+            ),
+            _ => format!(
+                "a function asks for an interface with a parameter that has a name and is `auto`: \
+                 {parameter}"
+            ),
+        })
     }
 
     /// A lowercase name, possibly qualified: `length` or `List.length`.

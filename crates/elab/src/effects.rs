@@ -3899,7 +3899,7 @@ fn ability_label(cx: &mut Ctx, expr: &Expr) -> Result<Label> {
             return Err(d.with_note(format!(
                 "`{0}` is an interface: a function asks for it with a parameter, `[auto {1}: {0}{2}]`",
                 name.text,
-                crate::interfaces::dictionary_name(&name.text),
+                stitchwort_syntax::dictionary_name(&name.text),
                 given.as_deref().unwrap_or(" …"),
             )));
         }

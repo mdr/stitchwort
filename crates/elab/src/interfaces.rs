@@ -251,16 +251,6 @@ pub(crate) fn former_obligations(
     Ok(found)
 }
 
-/// `Pretty` → `pretty`, `DecEq` → `decEq`, `Shapes.Area` → `area`.
-pub(crate) fn dictionary_name(interface: &str) -> String {
-    let last = interface.rsplit('.').next().unwrap_or(interface);
-    let mut chars = last.chars();
-    match chars.next() {
-        Some(c) => c.to_lowercase().chain(chars).collect(),
-        None => String::new(),
-    }
-}
-
 impl Elaborator {
     /// If `projection` is an interface's own projection of a field
     /// (`Ord.%compare`), the field's method (`Ord.compare`) and the name its
@@ -522,7 +512,7 @@ impl Elaborator {
     pub(crate) fn after_interface(&mut self, d: DataId, projections: Vec<DefId>) -> Result<()> {
         let g = &self.ev();
         let data = g.data(d);
-        let dict = dictionary_name(data.name());
+        let dict = stitchwort_syntax::dictionary_name(data.name());
         let fields: Vec<(Name, Term)> = data.ctors()[0].fields.clone();
         // Superclasses: fields whose type is an interface (on the parameter,
         // as `check_interface_field` made sure).
