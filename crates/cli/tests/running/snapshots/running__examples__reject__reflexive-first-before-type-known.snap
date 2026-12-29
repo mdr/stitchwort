@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/reflexive-first-before-type-known.sw:11:34 ]
+    │
+ 11 │   let same := (byComputing: size size = size b)
+    │                                  ──┬─  
+    │                                    ╰─── expected `Box`, but this has type `Box → Nat`
+────╯

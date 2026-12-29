@@ -2277,6 +2277,30 @@ impl Elaborator {
         Ok((term, ty))
     }
 
+    /// The error of a check that waited, can go on now and fails, for the
+    /// message of a proof that failed before the queue came to it: in
+    /// `(byComputing: size size = size b)` only `size b` says that `size`
+    /// takes a `Box`, so `size size` is found wrong after `byComputing` has
+    /// failed on it (SW-5207). Undone, and with steps of its own.
+    #[cold]
+    pub(crate) fn error_of_waiting(cx: &mut Ctx) -> Option<Diagnostic> {
+        let queue = &cx.e.attempt.queue;
+        let running = |i| matches!(queue.state(i), State::Running);
+        if !queue.any_waiting() || (0..queue.len()).any(running) {
+            return None;
+        }
+        let failed = crate::undo::for_a_hint(cx, |cx| {
+            let snapshot = crate::undo::Snapshot::take(cx);
+            let resumed = cx.e.resume_from(0);
+            snapshot.restore(cx);
+            match resumed {
+                Err(e) if !crate::undo::fatal(&e) => Ok(Some(e)),
+                _ => Ok(None),
+            }
+        });
+        failed.ok().flatten().flatten()
+    }
+
     /// The error of the first check of a settled search pattern that still
     /// waits, as it would be reported stuck at W4: a reading of the pattern
     /// with such a check (`_ ++ _ = _`, whose `++` waits to be told texts
