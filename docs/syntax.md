@@ -2930,7 +2930,7 @@ Loosest-binding first:
 | `"""` … `"""` | `Text` literal over several lines. See "Text blocks" below |
 | `include "inputs/day04.txt"` | The `Text` in a file, read when the program is checked. See [`include`](#include) |
 | `Type`, `Type 1`, `Prop` | Universes, `Type n` for `n` up to 65534. `Type 65535`, the largest universe, is the type of `Type 65534`; it parses, but has no type itself, so writing it is `E-UNIVERSE`, and a larger level is `E-PARSE` (docs/core.md, "Universes") |
-| `(e: T)` | Type annotation |
+| `(e: T)` | Type annotation. It is said of all of `e`, and a lambda takes everything to its right: `(n => { x = n }: P)` says that the function is a `P`, which is `E-TYPE-MISMATCH`; for the type of what it gives, write `n => ({ x = n }: P)` (`examples/reject/annotation-takes-the-lambda.sw`) |
 | `[a, b, c]` | `List` literal. In an expression, `[x := e]` supplies an implicit argument and every other `[…]` is a list |
 | `{ name = e, age }`, `{ p \| age = e }` | Record literal (with an expected type) and update ([Records](#records)). After a `:` or an arrow, `{` followed (after its `}`) by a type starts an ability row instead |
 | `e.name` | A field, or dot notation: `T.name e …` for `e: T`, with `e` as the first argument. No spaces around the `.`; binds tighter than application; `f().x` is `(f()).x` (`name()` with no space is a call) |

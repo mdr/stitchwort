@@ -1059,12 +1059,47 @@ pub(super) fn infer_if(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
 
 /// [`infer_value`] of `(e : T)`.
 #[inline(never)]
-pub(super) fn infer_annotated(cx: &mut Ctx, e: &Expr, ty: &Expr) -> Result<(Term, Value)> {
-    let ty = crate::Elaborator::settled_annotation(cx, ty)?;
+pub(super) fn infer_annotated(cx: &mut Ctx, e: &Expr, written: &Expr) -> Result<(Term, Value)> {
+    let ty = crate::Elaborator::settled_annotation(cx, written)?;
     let ty_value = cx.eval(&ty)?;
     let expected = crate::reading::here_as_written(cx, &ty, &ty_value)?;
-    let e = check(cx, e, &expected)?;
+    let e = check(cx, e, &expected)
+        .map_err(|error| annotated_body(cx, e, written, &expected, error))?;
     Ok((Term::Ann(Rc::new(e), Rc::new(ty)), ty_value))
+}
+
+/// `error`, with a note if it is that `e`, a lambda annotated with `ty`, isn't
+/// of that type: a lambda takes everything to its right but the annotation, so
+/// `(n => { x = n }: P)` says the type of the function, not of what it gives.
+#[cold]
+#[inline(never)]
+fn annotated_body(
+    cx: &Ctx,
+    e: &Expr,
+    ty: &Expr,
+    expected: &Value,
+    error: Diagnostic,
+) -> Diagnostic {
+    let Expr::Lam(names, ..) = e else {
+        return error;
+    };
+    let other = matches!(
+        force(&cx.g(), expected.clone()),
+        Ok(Value::Data(..) | Value::Sort(_))
+    );
+    if !other || e.section_name().is_some() || error.primary_span() != Some(e.span()) {
+        return error;
+    }
+    let ty = crate::queue::syntax(ty);
+    let written: Vec<&str> = names.iter().map(|n| n.text.as_str()).collect();
+    let params = match written.iter().any(|n| n.starts_with('%')) {
+        true => "…".to_string(),
+        false => written.join(" "),
+    };
+    error.with_note(format!(
+        "`: {ty}` is the type of the whole function; for the type of what it gives, put that in \
+         brackets of its own: `{params} => (…: {ty})`"
+    ))
 }
 
 /// [`infer_value`] of `C { … }`.
