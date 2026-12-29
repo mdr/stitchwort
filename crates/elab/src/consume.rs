@@ -1613,6 +1613,10 @@ struct Occ {
     /// How many closures it is inside: lambdas, but not the rest of a
     /// computation after a bind ([`An::bind_parts`]), which runs once.
     closures: usize,
+    /// When the use is a field path that is itself only read, or an argument
+    /// let go of when its call returns (`old.cells.getOr i 0`): that kind,
+    /// where `kind` is the field's.
+    read_as: Option<Kind>,
 }
 
 /// The most terms one [`An::surely_read`] looks at.
@@ -1663,6 +1667,10 @@ struct Leaf {
     closures_in: HashMap<usize, usize>,
     /// The lambda (its node) that is the rest of the bind being ordered.
     rest: Option<usize>,
+    /// Where each lambda begins in the order, by its node.
+    starts: HashMap<usize, usize>,
+    /// Set for a field path: [`Occ::read_as`].
+    read_as: Option<Kind>,
     /// Variables passed bare to a call (its node) as a parameter the
     /// callee never reads. A record passed so isn't passed at run time,
     /// but the caller holds it, and the arrays in it, through the call.
@@ -2327,6 +2335,7 @@ impl An<'_> {
             ) {
             None
         } else {
+            lf.read_as = None;
             Some(std::mem::take(&mut lf.proj))
         };
         match t {
@@ -2350,6 +2359,7 @@ impl An<'_> {
                         alias: lf.let_alias.take(),
                         stands_for: lf.stands_for.take(),
                         closures: lf.closures,
+                        read_as: lf.read_as.take(),
                     });
                 }
                 lf.field_holder = None;
@@ -2400,6 +2410,7 @@ impl An<'_> {
                             let borrow = self.e.reading_native(*id).filter(|_| full);
                             let change = self.e.consuming_native(*id).filter(|_| full);
                             let rest = self.bind_parts(t).map(|(_, next, _)| ptr(next));
+                            let around = kind;
                             for (k, (a, _)) in args.iter().enumerate() {
                                 // A variable, or a field of one, for a
                                 // parameter the callee's run body never
@@ -2454,6 +2465,9 @@ impl An<'_> {
                                 let accessor = args.len() == def.arity()
                                     && self.projection_field(*id).is_some();
                                 if accessor {
+                                    if matches!(around, Kind::Borrow(_) | Kind::Read(_)) {
+                                        lf.read_as = Some(around);
+                                    }
                                     lf.proj.push(match kind {
                                         Kind::Field(j) => j,
                                         _ => UNNAMED,
@@ -2462,6 +2476,7 @@ impl An<'_> {
                                 self.order(a, lam, kind, span, keys, lf);
                                 if accessor {
                                     lf.proj.pop();
+                                    lf.read_as = None;
                                 }
                                 lf.arg_call = None;
                                 lf.literal_call = None;
@@ -2496,6 +2511,7 @@ impl An<'_> {
                     lf.closures += 1;
                 }
                 lf.closures_in.insert(ptr(t), lf.closures);
+                lf.starts.insert(ptr(t), lf.last);
                 self.order(body, lam + 1, Kind::Plain, span, keys, lf);
                 lf.closures = around;
                 keys.truncate(keys.len() - n);
@@ -2570,6 +2586,7 @@ impl An<'_> {
                         alias: None,
                         stands_for: None,
                         closures: lf.closures,
+                        read_as: None,
                     });
                 }
                 lf.last += 1;
@@ -2603,6 +2620,7 @@ impl An<'_> {
                         alias: None,
                         stands_for: None,
                         closures: lf.closures,
+                        read_as: None,
                     });
                 }
                 lf.last += 1;
@@ -3021,7 +3039,8 @@ impl An<'_> {
         lf: &Leaf,
     ) {
         let Some((n, body)) = lambdas(t) else { return };
-        let kept = self.operation_kept(ability, self.end(t, lf), lf);
+        let start = (lf.starts.get(&ptr(lambda_node(t))).copied()).unwrap_or(0);
+        let kept = self.operation_kept(ability, start, self.end(t, lf), lf);
         let owns = (0..n)
             .map(|_| match kept {
                 Some((reason, at)) => Own::Fails(reason, at),
@@ -3095,11 +3114,19 @@ impl An<'_> {
     }
 
     /// Whether a value that an operation of `ability` answered is still held
-    /// after `cut`, so that the handler's next change of it copies: the use
-    /// that holds it.
+    /// when the function ordered from `start` to `cut` runs, so that a change
+    /// of it there copies: the use that holds it. A use in that function
+    /// holds it, though it comes before the change (`cells => cells.set i
+    /// (old.getOr i 0 + 1)`): the function has captured the value, and keeps
+    /// it until it returns.
+    ///
+    /// A field that can't hold an array (`old.turn`) holds nothing once it is
+    /// read; read later, or in the function, it is the whole record that is
+    /// held until then.
     fn operation_kept(
         &self,
         ability: DataId,
+        start: usize,
         cut: usize,
         lf: &Leaf,
     ) -> Option<(Reason, Option<Span>)> {
@@ -3109,20 +3136,20 @@ impl An<'_> {
             .filter(|v| v.ability == ability)
         {
             for o in lf.occs.iter().filter(|o| o.key == value.key) {
-                if o.fields
-                    .first()
-                    .is_some_and(|j| self.field_holds_nothing(&value.ty, *j))
+                if o.idx < start
+                    && (o.fields.first()).is_some_and(|j| self.field_holds_nothing(&value.ty, *j))
                 {
                     continue;
                 }
                 if o.closures > value.closures {
                     return Some((Reason::Captured, self.place_of(o, &[])));
                 }
-                let used = match o.kind {
+                let kind = o.read_as.unwrap_or(o.kind);
+                let used = match kind {
                     Kind::Read(call) => lf.end.get(&call).copied().unwrap_or(usize::MAX),
                     _ => o.idx,
                 };
-                if used >= cut || matches!(o.kind, Kind::Plain | Kind::Field(_)) {
+                if used >= cut || matches!(kind, Kind::Plain | Kind::Field(_)) {
                     return Some((Reason::UsedLater, self.place_of(o, &[])));
                 }
             }
