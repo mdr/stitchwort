@@ -11988,7 +11988,7 @@
     {
       "id": 2705,
       "title": "Proving guide: the std author's rule for where a fact lives (D3479; bool-and-prop.md §6.1), with the four cases and examples",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -13295,7 +13295,7 @@
     {
       "id": 2865,
       "title": "Rename Decidable.toBoolOfNot (the last toBool-named decision lemma; it turns not-p into d.holds = False) to fit the record, e.g. Decidable.holdsFalse, the converse of refute: user-visible lemma name, Matt's call (SW-2831 review)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -16926,7 +16926,7 @@
     {
       "id": 3491,
       "title": "Std facts from the deleted toy proof (after-the-toy-proof.md §3.2) still missing: Text.repeat length, takeWhile of an all-passing list, last of a non-empty list",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -16938,7 +16938,8 @@
       "created": "2026-11-16",
       "updated": "2026-12-29",
       "commits": [
-        "8e5b50ffdc"
+        "8e5b50ffdc",
+        "18ceb3ff1d"
       ]
     },
     {
@@ -17163,7 +17164,7 @@
     {
       "id": 3536,
       "title": "[Sonnet] W-LAMBDA-SHADOW is noisy in proofs: fires on a lambda parameter named 'next' because it hides Parse.next (from SW-3506); consider not warning when the hidden name is a function and the parameter is used as a value, or not in theorem bodies",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -18944,7 +18945,7 @@
     {
       "id": 3793,
       "title": "[Sonnet] Messages from SW-3790: foldLeft with arguments swapped says 'this is a function, but the expected type is _'; a let before arithmetic gave E-RESOURCE on the whole theorem header with no step; byComputing on a conjunction should suggest the tuple",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -20720,7 +20721,7 @@
     {
       "id": 4103,
       "title": "[Sonnet] checker: an 'unreachable, can be deleted' warning on match arms that coverage needs (headLine in Syntax.ReadBackLine, SW-4077); reproduce and fix the warning, with a failing test",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -30987,7 +30988,7 @@
     {
       "id": 5216,
       "title": "W-MATCH-NOT-FOUND's note says the search compares what terms compute to, but the match c: occurrence test is syntactic (same_in in matching.rs): it misses a convertible def with the same arms; fix the note, and document that match c: and rewrite use different occurrence tests",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -31217,7 +31218,7 @@
     {
       "id": 5228,
       "title": "lint --fix=forall-arrow at the start of a theorem statement (theorem t ∀ (m): (n: Nat) -> …) is refused because the result would trigger L-THEOREM-BINDERS; run theorem-binders after forall-arrow in one trial, or combine them",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -31227,9 +31228,10 @@
       "epic": "syntax-language",
       "body": "Found by SW-5224 (Sonnet), 30 Nov 2026.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-11-30",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": [
-        "f6d3f69c5f"
+        "f6d3f69c5f",
+        "a7b1bb1174"
       ]
     },
     {
@@ -32803,7 +32805,7 @@
     {
       "id": 5314,
       "title": "E-ARITY when a type's name is passed without its arguments (Monad Option): suggest the lambda a => Option a (lawful-monad P10)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -37461,7 +37463,7 @@
     {
       "id": 5561,
       "title": "Audit note: when 'no input made the hypotheses true (0 of N cases)', suggest generalising the hypothesis's argument (e.g. state the lemma for any list and filter at the use), as a filtered-map hypothesis on AoC 2018 day 4 did",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -37471,7 +37473,7 @@
       "epic": "audit-fuzzing",
       "body": "From the AoC session, 2 Dec 2026.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-02",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": [
         "a7b1bb1174"
       ]
@@ -41914,14 +41916,14 @@
     {
       "id": 5859,
       "title": "docs/testing.md: a new lint changes the warning snapshots of every expect-warning example it fires on; lint them; lint --fix on a single file says 'pass its path' when it was passed (needs a project)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "docs-tutorials",
       "body": "From SW-5852 (Opus). DeepSeek, 15 min.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-04",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": [
         "46d7bafbe2"
       ]
@@ -45418,7 +45420,7 @@
     {
       "id": 6104,
       "title": "List: Bool-valued all lemmas named inconsistently with the Prop List.All ones (allMap/allAppend are about List.All; allMapBool, allAppendBool about all); tidy the names (from SW-6067)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
@@ -45427,7 +45429,8 @@
       "created": "2026-12-05",
       "updated": "2026-12-29",
       "commits": [
-        "8fd5f76b4f"
+        "8fd5f76b4f",
+        "18ceb3ff1d"
       ]
     },
     {
@@ -68950,7 +68953,7 @@
     {
       "id": 7449,
       "title": "[Sonnet] Diagnostics: print a constructor chain on a variable like Succ (Succ (Succ n✝)) as n✝ + 3 (seen in W-UNREACHABLE labels after SW-7440; comes from how the arm's constructor prints) (SW-7440 review, low)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -74648,7 +74651,7 @@
     {
       "id": 7796,
       "title": "at as a variable's name in a rewrite list is E-PARSE without saying why; L-SHADOW fires on match induct's case binders, which the guide's own example does; a vacuity witness counts only when applied directly, which the guide doesn't say",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -74657,7 +74660,7 @@
       ],
       "body": "Findings 2, 3 and 5 of SW-7763's lane.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-23",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": [
         "46d7bafbe2"
       ]
@@ -74924,7 +74927,7 @@
     {
       "id": 7813,
       "title": "An unknown name declared in a sibling namespace of the project gets no import suggestion; the suggestion is printed twice (note and try:); a proof field with a default gets no hint to leave it out",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88262,7 +88265,7 @@
     {
       "id": 8579,
       "title": "The hint for an unused Throw on signUpWith (seventh trial, Service.sw:84) and once in Sql/OverPostgresTests.sw: right or not?",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88272,9 +88275,10 @@
       "epic": "diagnostics",
       "body": "From SW-8559, not looked into.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-26",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": [
-        "a642c54f0e"
+        "a642c54f0e",
+        "a7b1bb1174"
       ]
     },
     {
@@ -96111,7 +96115,7 @@
     {
       "id": 9002,
       "title": "dev/example-run_test.py expects '1 s' where a stopped example says '2 s' on a busy machine",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96237,7 +96241,7 @@
     {
       "id": 9009,
       "title": "Net.scripted models neither the limit that a stop puts on connect nor send's",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96251,7 +96255,8 @@
       "commits": [
         "e971764b91",
         "1af7135e64",
-        "55fe90751f"
+        "55fe90751f",
+        "18ceb3ff1d"
       ]
     },
     {
@@ -96349,7 +96354,7 @@
     {
       "id": 9015,
       "title": "A project namespace's cache entry still holds the .time functions it was the first to name, so it depends on the order of checking",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96361,13 +96366,14 @@
       "created": "2026-12-28",
       "updated": "2026-12-29",
       "commits": [
-        "79979a1d6a"
+        "79979a1d6a",
+        "4855805e80"
       ]
     },
     {
       "id": 9016,
       "title": "A project's abstract type whose home spans several namespaces probably lists the sealed definitions of whatever was checked before, so an entry depends on the order",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96419,7 +96425,7 @@
     {
       "id": 9019,
       "title": "The source scan names a file's last hits when it goes over its count, not the new ones: say expected 16, found 18",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96679,7 +96685,7 @@
     {
       "id": 9034,
       "title": "Http.Call.postOnce's doc says what it doesn't cover: an answer in the 4xx, and no answer at all",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96734,7 +96740,7 @@
     {
       "id": 9037,
       "title": "Audit's counterexample search tests P on the results of f x in Effect.Always P (f x)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96744,7 +96750,7 @@
       "epic": "audit-fuzzing",
       "body": "Found by SW-9028, 28 Dec: nothing decides such a conclusion today, so those theorems aren't searched, but SW-9028's code already runs the computation. 168 of 183 theorems in Std.Fail, Std.InfiniteGraph and Std.Effect aren't searched at all, many for other reasons.\n\nOn batch-116, diff read. At most 5 million steps a theorem; silent where the end depends on what an operation answers. No checked theorem got a counterexample. Model result (six tickets): Opus, worked, 38 min (est. 75).",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": [
         "a7b1bb1174"
       ]
@@ -96770,7 +96776,7 @@
     {
       "id": 9039,
       "title": "Text.concat needs no native of its own: its definition is Text.joinWith texts \"\"",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96788,7 +96794,7 @@
     {
       "id": 9040,
       "title": "A large IO.printError is probably still cut off by a signal; and after Net.stopCleanly's time limit two threads wait for a further signal, so one can be lost",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
