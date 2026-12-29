@@ -96862,11 +96862,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Night of 28 Dec 2026 (Matt: mix in work on hints). Overmind lists them for Std, games/rogue, tools/fmt and apps; aoc/ is the AoC session's to fix.\n\napps/whereabouts: 145 hints to 13 by lint --fix=arithmetic-redundant (132 fixes, none refused; the app checks). Left there: 10 L-CONJUNCTION-RECORD, 2 L-UNUSED-IMPORT, 1 L-RANGE. The app had been broken since 24 Dec by SW-8285's renamed lemma (f294d24c68); Overmind's rolling check now covers it.\n\nLibrary, 29 Dec (batch 115's build; branch lint-lists, std.txt): 118 hints and 1 warning in 359 files. L-SHADOW 39, L-METHOD-SECTION 22, L-COMPOSE 11, L-NAMED-ARGUMENTS 9, L-LET-ELSE 7, L-FOLD 5, L-COMPREHENSION 4, others 3 or fewer. L-SHADOW needs mending first; the rest read as right.",
+      "body": "Night of 28 Dec 2026 (Matt: mix in work on hints). Overmind lists them for Std, games/rogue, tools/fmt and apps; aoc/ is the AoC session's to fix.\n\napps/whereabouts: 145 hints to 13 by lint --fix=arithmetic-redundant (132 fixes, none refused; the app checks). Left there: 10 L-CONJUNCTION-RECORD, 2 L-UNUSED-IMPORT, 1 L-RANGE. The app had been broken since 24 Dec by SW-8285's renamed lemma (f294d24c68); Overmind's rolling check now covers it.\n\nLibrary, 29 Dec (batch 115's build; branch lint-lists, std.txt): 118 hints and 1 warning in 359 files. L-SHADOW 39, L-METHOD-SECTION 22, L-COMPOSE 11, L-NAMED-ARGUMENTS 9, L-LET-ELSE 7, L-FOLD 5, L-COMPREHENSION 4, others 3 or fewer. L-SHADOW needs mending first; the rest read as right.\n\nAll projects, 29 Dec (batch 115's build; branch lint-lists): std 119, whereabouts 143, aoc 12, tools/fmt 1, rogue 0. whereabouts is down to 10 (all L-CONJUNCTION-RECORD, one nine-part statement: left), tools/fmt to 0. The library is SW-9056's lane. aoc's 12 are the AoC session's: aoc.txt on lint-lists.",
       "created": "2026-12-28",
       "updated": "2026-12-29",
       "commits": [
-        "7014dc60fc"
+        "7014dc60fc",
+        "47b05b1ba1"
       ]
     },
     {
