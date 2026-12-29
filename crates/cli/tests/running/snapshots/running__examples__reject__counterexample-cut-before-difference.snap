@@ -1,0 +1,61 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+   ╭─[ reject/counterexample-cut-before-difference.sw:5:67 ]
+   │
+ 5 │ theorem alikeForLong: List.range 0 60 = List.range 0 59 ++ [7] := byComputing
+   │                                                                   ─────┬─────  
+   │                                                                        ╰─────── `0 ..< 60` and `(0 ..< 59) ++ [7]` aren't equal
+   │ 
+   │ Note 1: this statement is false:
+   │         `0 ..< 60 = (0 ..< 59) ++ [7]` is false:
+   │           first difference at [59]: 59 vs 7
+   │           left:  […, 56, 57, 58, 59]
+   │           right: […, 56, 57, 58, 7]
+   │ 
+   │ Note 2: computing both sides gives `[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, …]` and `[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, …]`
+   │ 
+   │ Note 3: they first differ at `59` against `7`
+   │ 
+   │ Note 4: `byComputing` proves `a = b` only when both sides compute to the same value
+───╯
+[E-REFL] Error: `byComputing` can't prove this
+   ╭─[ reject/counterexample-cut-before-difference.sw:7:60 ]
+   │
+ 7 │ theorem differAtOnce: List.range 0 60 = List.range 1 60 := byComputing
+   │                                                            ─────┬─────  
+   │                                                                 ╰─────── `0 ..< 60` and `1 ..< 60` aren't equal
+   │ 
+   │ Note 1: this statement is false:
+   │         `0 ..< 60 = 1 ..< 60` is false:
+   │           left:  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, …
+   │           right: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, …
+   │           first difference at [0]: 0 vs 1
+   │           left:  [0, 1, 2, 3, …]
+   │           right: [1, 2, 3, 4, …]
+   │ 
+   │ Note 2: computing both sides gives `[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, …]` and `[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, …]`
+   │ 
+   │ Note 3: they first differ at `0` against `1`
+   │ 
+   │ Note 4: (see the note above: "`byComputing` proves `a =…")
+───╯
+[E-REFL] Error: `byComputing` can't prove this
+   ╭─[ reject/counterexample-cut-before-difference.sw:9:59 ]
+   │
+ 9 │ theorem inFull: List.range 0 3 = List.range 0 2 ++ [7] := byComputing
+   │                                                           ─────┬─────  
+   │                                                                ╰─────── `0 ..< 3` and `(0 ..< 2) ++ [7]` aren't equal
+   │ 
+   │ Note 1: this statement is false:
+   │         `0 ..< 3 = (0 ..< 2) ++ [7]` is false:
+   │           left:  [0, 1, 2]
+   │           right: [0, 1, 7]
+   │           first difference at [2]: 2 vs 7
+   │ 
+   │ Note 2: computing both sides gives `[0, 1, 2]` and `[0, 1, 7]`
+   │ 
+   │ Note 3: (see the note above: "`byComputing` proves `a =…")
+───╯
