@@ -907,7 +907,11 @@ impl Elaborator {
             Ask::AbstractHomes => {
                 let mut homes: Vec<String> = (self.tables.abstract_homes.rows_unrecorded())
                     .iter()
-                    .map(|(d, home)| format!("{} {home}", g.data(*d).path()))
+                    // The same homes seal more once the namespace uses one.
+                    .map(|(d, home)| {
+                        let counts = self.home_counts(home);
+                        format!("{} {home} {counts}", g.data(*d).path())
+                    })
                     .collect();
                 homes.sort();
                 reads::answer_strs(homes.iter().map(String::as_str))
