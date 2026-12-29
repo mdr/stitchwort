@@ -1350,12 +1350,14 @@ theorem takeWithin ∀ (items: List Expr) (count: Nat)
     | [first, ..rest], Zero => byComputing
     | [first, ..rest], Succ less => Bool.andIntro (Bool.andLeft within) (takeWithin rest less (Bool.andRight within))
 
---| A call's function is no `match`, lambda or block in brackets, which slice 1 doesn't have.
+--| A call's function is nothing in brackets that is laid out on its own (`Expr.isBracketedClauses`), which slice 1
+--| doesn't have.
 theorem notBracketedClauses ∀ (head: Expr) (within: head.within1 = True): head.isBracketedClauses = False :=
   match head with
     | Paren _ inner _ =>
       match inner with
-        | Match _ _ _ _ | Binding _ _ _ _ _ | Block _ _ _ => cases
+        | Match _ _ _ _ | Binding _ _ _ _ _ | Block _ _ _ | Rewrite _ _ _ _ | Calc _ _ _ | Cases _ _ _ | Walk _ _ _ =>
+          cases
         | Paren _ _ _ => notBracketedClauses inner within
         | _ => byComputing
     | FieldAccess _ _ _ => cases
@@ -1367,7 +1369,8 @@ theorem bracketedClausesCalm ∀ (head: Expr) (item: Bool)
   match head with
     | Paren _ inner _ =>
       match inner with
-        | Match _ _ _ _ | Binding _ _ _ _ _ | Block _ _ _ => cases
+        | Match _ _ _ _ | Binding _ _ _ _ _ | Block _ _ _ | Rewrite _ _ _ _ | Calc _ _ _ | Cases _ _ _ | Walk _ _ _ =>
+          cases
         | Paren _ _ _ => bracketedClausesCalm inner False within
         | _ => byComputing
     | FieldAccess _ _ _ => cases

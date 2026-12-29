@@ -1563,6 +1563,36 @@ fn a_block_or_double_brackets_at_the_head_of_a_call_are_not_indented_with_its_ar
     check(one, one);
 }
 
+/// So are the body of a quantifier or of a proof with a `then`, and the steps
+/// of a `calc` (SW-9112).
+#[test]
+fn a_rewrite_quantifier_or_calc_at_the_head_of_a_call_is_not_indented_with_its_arguments() {
+    for call in [" y", " y z", ".f y", " y z\n    (g x)"] {
+        for opening in [
+            "rewrite h then",
+            "cases then",
+            "byWalking [h] then",
+            "byFacts [h] then",
+            "∀ n =>",
+            "∃ n =>",
+        ] {
+            let text = format!("def f: P :=\n  ({opening}\n    let x := 1\n    x){call}\n");
+            check(&text, &text);
+        }
+        let text = format!("def f: P :=\n  (calc a\n    _ = b := h\n    _ = c := k){call}\n");
+        check(&text, &text);
+    }
+    // A quantifier's body that goes on in the next line does so at 4.
+    let (names, last) = (long(60), long(40));
+    let text = format!("def f: P :=\n  (∀ (n: Nat) => g {names}\n      {last}) y\n");
+    check(&text, &text);
+    // As an argument, it stands at the arguments' indentation.
+    let argument = "def f: P :=\n  g x\n    (calc a\n      _ = b := h\n      _ = c := k)\n    y\n";
+    check(argument, argument);
+    let one = "def f: P := (rewrite h then x) y\n";
+    check(one, one);
+}
+
 /// A unary minus before a numeral that heads an application keeps its
 /// space: `- 2 n` is `Neg (App 2 n)`, where `-2 n` would apply the negative
 /// numeral (`App (Neg 2) n`) (SW-3716).

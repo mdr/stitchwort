@@ -132,6 +132,26 @@ test "after a `let`'s value that ends in a block, the `;` starts a line left of 
   formats "def f (n: Nat): Nat :=\n  let y := match a with\n    | None =>\n      let z := 1\n      z\n   ; y + 1\n"
       "def f (n: Nat): Nat :=\n  let y := match a with\n      | None =>\n        let z := 1\n        z\n    ;\n  y + 1\n"
 
+test "a `rewrite`, `cases`, `byWalking`, quantifier or `calc` in brackets that heads a call has its lines at 2 (SW-9112)" :=
+  let rewritten := "theorem a: P :=\n  (rewrite h then\n    let x := 1\n    x) y z\n    (g x)\n"
+  let split := "theorem b: P :=\n  (cases then\n    let x := 1\n    x) y\n"
+  let walked := "theorem c: P :=\n  (byWalking [h] then\n    let x := 1\n    x) y\n"
+  let quantified :=
+    "def d: P :=\n  (∀ (aaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbb: Nat) => someLongFunctionName aaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbb\n      cccccccccccccccccccc) z\n"
+  let existing :=
+    "def e: P :=\n  ((∃ (aaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbb: Nat) => someLongFunctionName aaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbb\n      cccccccccccccccccccc)) z\n"
+  let steps := "theorem f: P :=\n  (calc a\n    _ = b := h\n    _ = c := k).trans x y\n    (g x)\n"
+  let argument := "theorem g: P :=\n  f x\n    (calc a\n      _ = b := h\n      _ = c := k)\n    y\n"
+  let short := "theorem h: P := (rewrite h then x) y\n"
+  formats rewritten rewritten
+    && formats split split
+    && formats walked walked
+    && formats quantified quantified
+    && formats existing existing
+    && formats steps steps
+    && formats argument argument
+    && formats short short
+
 test "a comment above the `[` after `repeatedly` leaves the set on one line (SW-8971)" :=
   formats "theorem a ∀ (n: Nat): P :=\n  rewrite repeatedly\n      -- c\n      [h, k] then 0\n"
       "theorem a ∀ (n: Nat): P :=\n  rewrite repeatedly\n      -- c\n      [h, k] then\n    0\n"

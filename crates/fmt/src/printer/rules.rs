@@ -2381,9 +2381,10 @@ impl<'a> Rules<'a> {
         Some(Doc::concat([function, fill]))
     }
 
-    /// Whether a call's function is alternatives, a lambda or a block in
-    /// brackets, however many, `(match x with …)` or `((x => …))`, or a field
-    /// or method of them, `(match x with …).f`.
+    /// Whether a call's function is alternatives, a lambda, a quantifier, a
+    /// block, a `calc` or a proof with a `then` in brackets, however many,
+    /// `(match x with …)` or `((x => …))`, or a field or method of them,
+    /// `(match x with …).f`.
     fn bracketed_clauses(el: Element<'_>) -> bool {
         let Element::Node(node) = el else {
             return false;
@@ -2399,7 +2400,14 @@ impl<'a> Rules<'a> {
                             | NodeKind::Handle
                             | NodeKind::ClauseLambda
                             | NodeKind::Lambda
+                            | NodeKind::Forall
+                            | NodeKind::Exists
                             | NodeKind::Block
+                            | NodeKind::Calc
+                            | NodeKind::Rewrite
+                            | NodeKind::Cases
+                            | NodeKind::Walk
+                            | NodeKind::Facts
                     )
                 ) || (Self::kind(child) == Some(NodeKind::Paren) && Self::bracketed_clauses(child))
             }),
@@ -2408,8 +2416,8 @@ impl<'a> Rules<'a> {
         }
     }
 
-    /// A call's elements that fill lines at 4: its function if that is
-    /// alternatives, a lambda or a block in brackets, whose lines would be
+    /// A call's elements that fill lines at 4: its function if that is laid
+    /// out on its own ([`Self::bracketed_clauses`]), whose lines would be
     /// indented as the fill's are if it were in it, and then the fill.
     fn call_fill(&self, children: &[Element<'_>], docs: &[Doc]) -> (Doc, Doc) {
         let fill = |docs: &[Doc]| Doc::nest(4, Doc::Fill(self.fill_items(children, docs)));
