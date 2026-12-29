@@ -1,5 +1,5 @@
 {
-  "next": 9146,
+  "next": 9151,
   "tickets": [
     {
       "id": 47,
@@ -4710,7 +4710,7 @@
     {
       "id": 1821,
       "title": "Kept session: drop it at the end of search_worker (crates/lsp/src/lib.rs:1221), not in thread-local teardown (recursive frees at shutdown); Machine::reset's glue/erasure part is SW-1979",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -5741,7 +5741,7 @@
     {
       "id": 1901,
       "title": "Put back what's set: auto::decide_from forces glue on and off by hand (auto.rs:1225-1229, proof_equivalence compares less than it says); LeafPath guard; F10, F15",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -6778,7 +6778,7 @@
     {
       "id": 1979,
       "title": "[Opus] Panic hygiene: remove search.rs:1402's per-candidate catch (editor and CLI); guards for NO_ETA (unify.rs:1672, set/reset with no guard at :2030-2032: a panic between leaves eta off on that thread for good) and cancellable_at; Machine::reset",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -10318,7 +10318,7 @@
     {
       "id": 2418,
       "title": "Audit the unifier and elaborator for other walks that write a shared value as a tree without the size limit (SW-2409 fixed rename only); and consider a lower per-check size limit or sharing-preserving solutions (10M nodes still costs 1.3-2.2 GB per check)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -10329,10 +10329,12 @@
         "sev:major"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-2409. 60 min.\n\nNew data (8 Nov 17:26, main after SW-2409): fuzz:elab CASES=20000 SEED=0x2409 still killed at 16.24 GB after 1684 s; slow-check lines named case 14673 and case 15746 (seed 0x2409), the latter most likely. Repro: task fuzz:elab SEED=0x2409 ONLY=15746 DUMP=1 (and 14673) under dev/memguard --cap-gb 4. Start here.\n\nSlow (>5 s) but passing, seed 0x2437 (10k, 8 Nov 20:09): cases 6334 7161 7790 9155 9159 9387 9609 9730. Soundness 0x2436 (6000/4000) passed in 38 min.\n\nSeed 0x2468 (CASES=15000, 8 Nov 2026 23:40, Speedwell): passed but peaked at 11.45 GB physical footprint (Overmind's 0x2467 10k run peaked at 1.5 GB), so some case nearly ran away. Slow (>5 s) cases: 2714 3657 6250 9750 10017 11541 13339 14042 . Find the one with the peak (run each ONLY=n under dev/memguard --report).\n\n23:42: seed 0x2468's 11.45 GB peak is not one case: each of its 8 slow cases alone peaks at 0.15-0.73 GB (scratchpad elab-0x2468-peaks.txt). So memory accumulates across a fuzz run (or across parallel cases), as with the soundness fuzzer on Overmind; SW-2418 and SW-2449 are likely one issue: look for per-process caches or retained sessions shared between cases.\n\nCorrection (00:22): the 23:42 \"accumulation\" note was premature. Overmind job 28 (soundness, seed 0x2466, MUTANTS=3000, RSS sampled each minute) stayed flat at 0.8-1.0 GB with transient spikes (max 2.63 GB at minute 20, back to 0.79 at 21); peak 2.69 GB, same as Speedwell. So no growth across mutants: peaks come from single cases. Job 25's 11.65 GB (seed 0x2439) was likely one mutant near 5880-5920 s; seed 0x2468's 11.45 GB (elab) may be a fast case not among the 8 slow ones, or parallel cases peaking together. Next: find the case (bisect by range under memguard --report).\n\n01:45: seed 0x2468's peak found: case 12893 alone, filed as SW-2467 (Fin literal 2^128). Remaining here: job 25's soundness spike (seed 0x2439, near 5880-5920 s).\n\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it; later SW-2600/2660 (term sharing) are related.\n\nTriage (D3799, 2026-11-29): Other unbounded walks; start from those fuzz cases Size M. Evidence: fuzz:elab seed 0x2409 cases 14673 15746 killed at 16 GB (ticket data)\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `task fuzz:elab SEED=0x2409 CASES=20000 ONLY=15746 / 14673, memguard 10 GB` Saw: both pass in 2.7s and 1.7s, peak 0.23 GB Expected: 16 GB kill per ticket Note: Overmind, at 10e6df74a. Corpus changed since 8 Nov, so different mutants; the audit of other walks isn't probeable. ONLY= runs 0 cases unless CASES=20000 is given",
+      "body": "From SW-2409. 60 min.\n\nNew data (8 Nov 17:26, main after SW-2409): fuzz:elab CASES=20000 SEED=0x2409 still killed at 16.24 GB after 1684 s; slow-check lines named case 14673 and case 15746 (seed 0x2409), the latter most likely. Repro: task fuzz:elab SEED=0x2409 ONLY=15746 DUMP=1 (and 14673) under dev/memguard --cap-gb 4. Start here.\n\nSlow (>5 s) but passing, seed 0x2437 (10k, 8 Nov 20:09): cases 6334 7161 7790 9155 9159 9387 9609 9730. Soundness 0x2436 (6000/4000) passed in 38 min.\n\nSeed 0x2468 (CASES=15000, 8 Nov 2026 23:40, Speedwell): passed but peaked at 11.45 GB physical footprint (Overmind's 0x2467 10k run peaked at 1.5 GB), so some case nearly ran away. Slow (>5 s) cases: 2714 3657 6250 9750 10017 11541 13339 14042 . Find the one with the peak (run each ONLY=n under dev/memguard --report).\n\n23:42: seed 0x2468's 11.45 GB peak is not one case: each of its 8 slow cases alone peaks at 0.15-0.73 GB (scratchpad elab-0x2468-peaks.txt). So memory accumulates across a fuzz run (or across parallel cases), as with the soundness fuzzer on Overmind; SW-2418 and SW-2449 are likely one issue: look for per-process caches or retained sessions shared between cases.\n\nCorrection (00:22): the 23:42 \"accumulation\" note was premature. Overmind job 28 (soundness, seed 0x2466, MUTANTS=3000, RSS sampled each minute) stayed flat at 0.8-1.0 GB with transient spikes (max 2.63 GB at minute 20, back to 0.79 at 21); peak 2.69 GB, same as Speedwell. So no growth across mutants: peaks come from single cases. Job 25's 11.65 GB (seed 0x2439) was likely one mutant near 5880-5920 s; seed 0x2468's 11.45 GB (elab) may be a fast case not among the 8 slow ones, or parallel cases peaking together. Next: find the case (bisect by range under memguard --report).\n\n01:45: seed 0x2468's peak found: case 12893 alone, filed as SW-2467 (Fin literal 2^128). Remaining here: job 25's soundness spike (seed 0x2439, near 5880-5920 s).\n\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it; later SW-2600/2660 (term sharing) are related.\n\nTriage (D3799, 2026-11-29): Other unbounded walks; start from those fuzz cases Size M. Evidence: fuzz:elab seed 0x2409 cases 14673 15746 killed at 16 GB (ticket data)\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `task fuzz:elab SEED=0x2409 CASES=20000 ONLY=15746 / 14673, memguard 10 GB` Saw: both pass in 2.7s and 1.7s, peak 0.23 GB Expected: 16 GB kill per ticket Note: Overmind, at 10e6df74a. Corpus changed since 8 Nov, so different mutants; the audit of other walks isn't probeable. ONLY= runs 0 cases unless CASES=20000 is given\n\nFour walks mended; no source program found that reaches them. The memory of a check (10M nodes, 1.3-2.2 GB) is not looked at here.",
       "created": "2026-11-08",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "c8cca1234e"
+      ]
     },
     {
       "id": 2419,
@@ -15087,7 +15089,7 @@
     {
       "id": 3143,
       "title": "[Opus] Stack guard coverage on recursion through force: the old SW-3132 path crashed a 2 MiB test thread with a real stack overflow instead of E-RESOURCE; audit other recursion routes through value::force (and natives) for guard checks (SW-3132 finding 2)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -15097,10 +15099,12 @@
         "sev:major"
       ],
       "epic": "elaborator-kernel",
-      "body": "Triage (D3799, 2026-11-29): Real stack overflow on 2 MiB thread through force Size M. Evidence: No commit named it\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. needs a 2 MiB test thread",
+      "body": "Triage (D3799, 2026-11-29): Real stack overflow on 2 MiB thread through force Size M. Evidence: No commit named it\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. needs a 2 MiB test thread\n\nThe crash itself wasn't reproduced; from reading, a value forced with no operation started, where the guard is off (in the core).",
       "created": "2026-11-13",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "a1ef4165a7"
+      ]
     },
     {
       "id": 3144,
@@ -15709,7 +15713,7 @@
     {
       "id": 3271,
       "title": "[Opus] Implicit record not inferred through Reads: Prs.readsNext Char.isAsciiLetter against Prs.Reads Input.text … is E-TYPE-MISMATCH until [input := Input.text] is written; add to generic-parse stage 0's tests (SW-3269 finding)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -19381,7 +19385,7 @@
     {
       "id": 3834,
       "title": "[Sonnet] Reference evaluator plain mode builds number literals as Succ^n with no size guard: any definition with large literals (Float.Model's pow2 1074) exhausts memory; fail with E-RESOURCE past a size cap instead (SW-3829 finding; it took Matt's Mac out of memory)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -30003,7 +30007,7 @@
     {
       "id": 5161,
       "title": "Value-deep walks with no cap left from the SW-5127 audit: auto::size, cases::ctor_vars, closing::smaller_vars, omega Quoter::quote, ring::read_nat, pretty elide_agreeing size/go and list_pieces, check prop_mark; loop or guard each, with a probe through if h:, cases and the lemma search",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -40910,7 +40914,7 @@
     {
       "id": 5785,
       "title": "LSP: a panic in Checker::library is charged to the whole session (library_due stays set, so all 15 restarts are spent and checking stops for every project); quarantine it like a project",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
@@ -48909,7 +48913,7 @@
     {
       "id": 6321,
       "title": "[Opus] A failed attempt leaves every helper it declared in the kernel environment, failed and bodiless; any path that refuses a helper after declaring it and then succeeds on retry makes its namespace uncacheable. Design call: cache skips unreferenced failed declarations, or a failed attempt removes what it declared (SW-6316 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -48917,10 +48921,13 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "SW-6331 (8 Dec): proof records refuse any helper that isn't final with a body, and V2 refuses failed dependencies, so records are safe without this; no reproducer since SW-6316. Candidate to close unless one turns up.",
+      "body": "SW-6331 (8 Dec): proof records refuse any helper that isn't final with a body, and V2 refuses failed dependencies, so records are safe without this; no reproducer since SW-6316. Candidate to close unless one turns up.\n\nMended before, by SW-7655 and SW-7900 (found by SW-9141's lane, 29 Dec 2026).",
       "created": "2026-12-08",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "f778251c8d",
+        "d2942b1344"
+      ]
     },
     {
       "id": 6322,
@@ -70415,16 +70422,18 @@
     {
       "id": 7535,
       "title": "let (A, b) := p with a capitalised name still says unknown name: give it the message let A := … now has",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement"
       ],
-      "body": "From SW-5111's lane; tuple lets take another path (patlet.rs).",
+      "body": "From SW-5111's lane; tuple lets take another path (patlet.rs).\n\nIn lane/SW-7850 (messages that don't say what is wrong), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "4803e52bf3"
+      ]
     },
     {
       "id": 7536,
@@ -70501,16 +70510,18 @@
     {
       "id": 7541,
       "title": "The note '`True = True` as written' on a mismatch such as n ≤ n doesn't help: drop it when it only repeats a computed trivial proposition",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement"
       ],
-      "body": "From SW-5756's lane.",
+      "body": "From SW-5756's lane.\n\nIn lane/SW-7850 (messages that don't say what is wrong), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "c849320ca7"
+      ]
     },
     {
       "id": 7542,
@@ -71798,16 +71809,18 @@
     {
       "id": 7621,
       "title": "theorem move.quoteKeepsCounter is E-PARSE at the dot, without saying why move can't start a theorem's name",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement"
       ],
-      "body": "From SW-7617 (docs/proposals/concurrency.md 8).",
+      "body": "From SW-7617 (docs/proposals/concurrency.md 8).\n\nIn lane/SW-7850 (messages that don't say what is wrong), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "0038c08908"
+      ]
     },
     {
       "id": 7622,
@@ -74615,16 +74628,16 @@
     {
       "id": 7792,
       "title": "cases refuses a condition of two calls: if h: isSmall n && isOdd n",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:medium"
       ],
-      "body": "Review of SW-7762, 23 Dec 2026.",
+      "body": "Review of SW-7762, 23 Dec 2026.\n\nIn lane/SW-7816 (facts that conditions give and proofs don't get), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -74922,7 +74935,7 @@
     {
       "id": 7811,
       "title": "A few Std.Float.Theory lemmas run out of steps against every ≤ goal on Nat in search --at: leave them out or restate them",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -74931,7 +74944,7 @@
       ],
       "body": "SW-7782's finding.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -74986,31 +74999,31 @@
     {
       "id": 7815,
       "title": "cases can't split through if h: a && b where both are calls: a decision's record has to be carried along two equations",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:medium"
       ],
-      "body": "SW-7762's lane, its item 4: transported_inside only carries a record's proofs when the scrutinee is a decision's test.",
+      "body": "SW-7762's lane, its item 4: transported_inside only carries a record's proofs when the scrutinee is a decision's test.\n\nIn lane/SW-7816 (facts that conditions give and proofs don't get), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
       "id": 7816,
       "title": "arithmetic in the else of an unnamed || sees none of the condition's facts, where auto does",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:medium"
       ],
-      "body": "SW-7762's lane.",
+      "body": "SW-7762's lane.\n\nIn lane/SW-7816 (facts that conditions give and proofs don't get), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -75551,17 +75564,19 @@
     {
       "id": 7850,
       "title": "'.map ToolId' on a record type: say to write value => { value }",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
-      "body": "From SW-7843: 'expected Nat → _, but this has type Type'.",
+      "body": "From SW-7843: 'expected Nat → _, but this has type Type'.\n\nIn lane/SW-7850 (messages that don't say what is wrong), started 29 Dec 2026, est. 90 min for the set.\n\nModel result (the lane's eleven tickets): Opus, worked, 54 min (est. 90).",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "d97b3c9ddd"
+      ]
     },
     {
       "id": 7851,
@@ -75644,17 +75659,19 @@
     {
       "id": 7856,
       "title": "arithmetic used in core/ or Nat/Arith.sw, where it isn't available, reports a bug in the compiler: say it can't be used there",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
-      "body": "From SW-6716.",
+      "body": "From SW-6716.\n\nIn lane/SW-7850 (messages that don't say what is wrong), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "91cb5d2019"
+      ]
     },
     {
       "id": 7857,
@@ -75901,16 +75918,16 @@
     {
       "id": 7872,
       "title": "An unnamed match on b >= n || x == 3 isn't retried with its equation, though the same if is: xs.getLt b refused in the False arm",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:medium"
       ],
-      "body": "From SW-7814: auto_wants_equation retries only when the goal mentions the matched expression itself.",
+      "body": "From SW-7814: auto_wants_equation retries only when the goal mentions the matched expression itself.\n\nIn lane/SW-7816 (facts that conditions give and proofs don't get), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -76117,16 +76134,16 @@
     {
       "id": 7885,
       "title": "arithmetic in the last arm of a match on number patterns isn't told what the earlier patterns excluded",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:medium"
       ],
-      "body": "From SW-7807: match code with | 0 | … | 92 => … | _ => …; stringEscapedCode has a pattern of 93 nested Succs because of it.",
+      "body": "From SW-7807: match code with | 0 | … | 92 => … | _ => …; stringEscapedCode has a pattern of 93 nested Succs because of it.\n\nIn lane/SW-7816 (facts that conditions give and proofs don't get), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -76168,17 +76185,19 @@
     {
       "id": 7888,
       "title": "Or-patterns over two scrutinees: | [], _ | _, [] => is refused with '3 patterns, but the match has 2 scrutinees'",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
-      "body": "From SW-7884's lane. At least the message should say how to write it, and docs/syntax.md have a line.",
+      "body": "From SW-7884's lane. At least the message should say how to write it, and docs/syntax.md have a line.\n\nIn lane/SW-7850 (messages that don't say what is wrong), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "41155e80da"
+      ]
     },
     {
       "id": 7889,
@@ -76200,16 +76219,16 @@
     {
       "id": 7890,
       "title": "[auto ok: e = 9 ∨ e = 7] isn't found under a guard that gives e = 7",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
-      "body": "From SW-7814's second review; both compilers refuse it.",
+      "body": "From SW-7814's second review; both compilers refuse it.\n\nIn lane/SW-7816 (facts that conditions give and proofs don't get), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -76454,17 +76473,19 @@
     {
       "id": 7906,
       "title": "An ext theorem that isn't generated is just an unknown name: say why (Twice.ext: a field depends on another)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
-      "body": "From the review of SW-7726, docs/reviews/SW-7726-derived-equality.md.",
+      "body": "From the review of SW-7726, docs/reviews/SW-7726-derived-equality.md.\n\nIn lane/SW-7850 (messages that don't say what is wrong), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "3fc1ad156a"
+      ]
     },
     {
       "id": 7907,
@@ -77297,17 +77318,19 @@
     {
       "id": 7956,
       "title": "A refused mark's conversion names Holder.%instJson in a note, and says to mark a type that is marked",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
-      "body": "Found in SW-7759 part B; on main before it. A type with a refused @[json] is converted: E-INSTANCE-NONE's note names a generated instance and advises marking Keyed, which is marked.",
+      "body": "Found in SW-7759 part B; on main before it. A type with a refused @[json] is converted: E-INSTANCE-NONE's note names a generated instance and advises marking Keyed, which is marked.\n\nIn lane/SW-7850 (messages that don't say what is wrong), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "d39206293c"
+      ]
     },
     {
       "id": 7957,
@@ -77754,7 +77777,7 @@
     {
       "id": 7982,
       "title": "In a tuple argument, f … args loses the expected type of its second component where (f … args) hypothesis doesn't",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -77762,9 +77785,9 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-7968, on docs/guide/examples/notes.sw with the theorem stated as '… = 201 → … = \"POST\"': 'this is a function, but the expected type is _holds …'.",
+      "body": "From SW-7968, on docs/guide/examples/notes.sw with the theorem stated as '… = 201 → … = \"POST\"': 'this is a function, but the expected type is _holds …'.\n\nIn lane/SW-7816 (facts that conditions give and proofs don't get), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -78035,7 +78058,7 @@
     {
       "id": 7998,
       "title": "args as a type parameter or field name fails with 'expected Type, but this has type () → {IO} List Text', which doesn't say the name is taken",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -78043,10 +78066,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-7987.",
+      "body": "Found by SW-7987.\n\nIn lane/SW-7850 (messages that don't say what is wrong), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "c2640fd4d5"
+      ]
     },
     {
       "id": 7999,
@@ -80189,7 +80214,7 @@
     {
       "id": 8122,
       "title": "A mark and an instance that wait for each other: E-MARK-FIELD should say the instance is checked later, as E-INSTANCE-NONE does",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -80197,10 +80222,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-7880 (a DecEq deciding the mark's proof field that also converts the marked type).",
+      "body": "Found by SW-7880 (a DecEq deciding the mark's proof field that also converts the marked type).\n\nIn lane/SW-7850 (messages that don't say what is wrong), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "f427edaccc"
+      ]
     },
     {
       "id": 8123,
@@ -80913,7 +80940,7 @@
     {
       "id": 8163,
       "title": "A lambda as a constructor's argument, Some (x => x + 1), is refused where its type comes later",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -80921,9 +80948,9 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "One call to lambda_of_unknown_type, once it is known which callers of ctor_app rely on the failure. From SW-8115.",
+      "body": "One call to lambda_of_unknown_type, once it is known which callers of ctor_app rely on the failure. From SW-8115.\n\nIn lane/SW-7816 (facts that conditions give and proofs don't get), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -81067,7 +81094,7 @@
     {
       "id": 8172,
       "title": "arithmetic doesn't connect x / 60000000 with x / 1000000 / 60, doesn't know Int.toNat, and needs the quotient given for (hour * 60 + minute) % 60 = minute",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -81075,9 +81102,9 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "Met in Instant/Laws.sw (SW-8144). Beside SW-8150 and SW-8161.",
+      "body": "Met in Instant/Laws.sw (SW-8144). Beside SW-8150 and SW-8161.\n\nIn lane/SW-7816 (facts that conditions give and proofs don't get), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -98412,7 +98439,7 @@
     {
       "id": 9125,
       "title": "Our tests leave stitchwort-run-N and stitchwort-keys-N folders behind: about 3,300 of them on Overmind",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98466,7 +98493,7 @@
     {
       "id": 9128,
       "title": "Calls that perform a stage at a time, still refused: box.with (k => …may fail…) 3 where Box.with returns {e} (Nat -> Nat); (.each (n => Fail.fail …)) box; (.checked) box 3",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98484,7 +98511,7 @@
     {
       "id": 9129,
       "title": "arithmetic doesn't see q * (256 * p) and q * p as multiples of one product, so Bytes.twoDivisions still needs algebra",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98502,7 +98529,7 @@
     {
       "id": 9130,
       "title": "A fact that is costly to compute, slow 22 = x: cases then byFacts beside it still fails, and byFacts and arithmetic take 10 to 56 s",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98520,7 +98547,7 @@
     {
       "id": 9131,
       "title": "A new type renamed by an import, or named with its namespace, can't be used as a constructor pattern: | Elector n and | Counts2.Voter n are \"isn't a constructor\", with a note about other constructors named Voter",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98554,7 +98581,7 @@
     {
       "id": 9133,
       "title": "The warning_pins test over the guide's 74 examples checks the library again for each, about a minute apiece: use the shared library cache and --no-project-cache, as SW-8027 did for goal_index",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98604,7 +98631,7 @@
     {
       "id": 9136,
       "title": "Staged calls in a second pair of brackets are refused: ((.checked) box) 3, ((b => b.checked) box) 3",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98622,7 +98649,7 @@
     {
       "id": 9137,
       "title": "'Voter takes 1 argument, but is given 2' uses the declared name in a file that imports it as Elector",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98640,7 +98667,7 @@
     {
       "id": 9138,
       "title": "Tests that check the whole library are picked up by loose filters (test(trial)) and take ten minutes: mark them, and have the test runner say so before it starts",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98658,7 +98685,7 @@
     {
       "id": 9139,
       "title": "Small frictions of the lanes' tools, 29 Dec: task test:hashes hides a name that matches nothing; a reject example with several codes gets an unclear message; example:run calls the compiler out of date after an edit to docs/syntax.md; dev term doesn't suggest Main.NAME; the error trace names only six callers",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98692,7 +98719,7 @@
     {
       "id": 9141,
       "title": "records.rs reads a resource error from unify as 'no', so a check that ran out goes on as if the types differed",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98700,15 +98727,17 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found from reading by SW-5785's lane at records.rs:1720, 29 Dec 2026. Look for others of the kind.",
+      "body": "Found from reading by SW-5785's lane at records.rs:1720, 29 Dec 2026. Look for others of the kind.\n\n'Type too large' stays read as 'differs': passing it on would refuse a program accepted today (a record update beside a type of 2^21 leaves). About 40 other sites looked at, none needs mending. Model result (SW-9141, 6321, 2418, 3143): Opus on Overmind, worked.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "3df2d46b8c"
+      ]
     },
     {
       "id": 9142,
       "title": "About 50 test files still call temp_dir() directly instead of TempFolder",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -98716,7 +98745,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "Left by SW-9125, 29 Dec 2026.",
+      "body": "Left by SW-9125, 29 Dec 2026.\n\nNot started by SW-9141's lane; 53 files, a lane of its own.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
@@ -98740,7 +98769,7 @@
     {
       "id": 9144,
       "title": "Record messages use the declared name of a type that the file imports under another: Counts.Pair has no field third, in a file that calls it Couple",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98748,10 +98777,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Left by SW-9137, 29 Dec 2026.",
+      "body": "Left by SW-9137, 29 Dec 2026.\n\nIn lane/SW-7850 (messages that don't say what is wrong), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "af54eb76fa"
+      ]
     },
     {
       "id": 9145,
@@ -98765,6 +98796,86 @@
       ],
       "epic": "dev-loop-speed",
       "body": "Found by SW-9138, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9146,
+      "title": "search --at no longer offers the induction hypothesis in AoC 2021 day 17's dyAfter step: 8 of 9 where the test's floor is 9",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "search_at_aoc::search_at_on_real_2021_goals_days_17_to_18, found by Overmind on batch 121, 29 Dec 2026; not run from batch 118 on, floors are of 18 Dec (SW-3601). Day17/Proofs/Motion.sw, dyAfter's step, | Succ n => ?, whose proof is arithmetic [dyAfter n (step probe)]. The first suggestion is a half-filled Std.Float.Theory.remStepArith. Out of steps at the usual 140 million, and at 200 million too. See SW-7811 (Float.Theory lemmas that run out against every Nat ≤ goal). First look at where the steps go; bisect only if that doesn't explain it.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9147,
+      "title": "Small message findings of 29 Dec: let (A, B) := p still says unknown name B; 'looked in IO.%res' shows an internal name; W-MODULE-NAME says 'in this module' of an operation of IO; numbers.map Box with a parameterised type says only 'needs 1 argument(s)'; Counts.Pair's parameters by position uses the declared name (data_auto.rs); E-NAMESPACE-CYCLE for arithmetic in Nat/Arith.sw doesn't mention arithmetic; List.map ToolId numbers gets no note",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Findings of lane/SW-7850.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9148,
+      "title": "The stack guard is off while a value is forced with no operation started, the likely cause of SW-3132's old overflow in a 2 MiB test thread",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From reading, by SW-9141's lane (SW-3143), 29 Dec 2026. In crates/core: a kernel review.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9149,
+      "title": "An if on a recursive call is exponential when proved by computing: g 18 takes 8 s, g 20 over 25 s",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-9141's lane, 29 Dec 2026. Ask it for the program.\n\nProgram: def g: Nat → Nat | 0 => 1 | Succ n => if g n == 0 then 1 else 0; theorem t: g 18 = g 18 + 0 := byComputing. g 14 in 0.7 s, g 16 in 2.2 s, g 18 in 7.3 s (Overmind, under load): about twice for each step of n. The false g 18 = 0 is refused in 3.6 s.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9150,
+      "title": "A large hypothesis that nobody needs (f: x ≠ full 22) makes cases fail with E-CASES",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "Found by SW-9141's lane, 29 Dec 2026.\n\nProgram: type Tree = | Leaf | Node (left: Tree) (right: Tree); def full: Nat -> Tree | 0 => Leaf | Succ n => (let t := full n; Node t t); def pick (x: Tree) (n: Nat): Nat := match x with | Leaf => 0 | Node a b => n; theorem a4 (x: Tree) (n: Nat) (f: x ≠ full 22): pick x n ≤ n := cases. Accepted with full 5, E-CASES at the second case with full 22. It is not E-CASES-BUDGET, so SW-7939's further check doesn't step in. (b && True) = b beside the same fact is accepted.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
