@@ -149,14 +149,23 @@ impl Elaborator {
     }
 
     /// Whether the type `ty` names `Array`, directly or through the fields
-    /// of a data type it names, at any depth: a worklist over data types,
-    /// each looked at once, so recursive types end.
+    /// of a data type it names or what a type's name stands for (`def Cells:
+    /// Type := Array Nat`), at any depth: a worklist over both, each looked at
+    /// once, so recursive types end.
     fn holds_array(&self, ty: &Term) -> bool {
         let registry = self.kernel.env.registry();
         let mut seen: HashSet<DataId> = HashSet::default();
+        let mut named: HashSet<DefId> = HashSet::default();
         let mut work: Vec<&Term> = vec![ty];
         while let Some(t) = work.pop() {
             for (sub, _) in t.subterms() {
+                if let Term::Def(id) = sub {
+                    let def = self.kernel.def(*id);
+                    if def.ty().is_type_former_type() && named.insert(*id) {
+                        work.extend(def.computing_body().map(|body| &**body));
+                    }
+                    continue;
+                }
                 let Term::Data(d, _) = sub else { continue };
                 if registry.is_data(Builtin::Array, *d) {
                     return true;
