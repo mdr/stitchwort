@@ -330,8 +330,7 @@ theorem limitedAtStart ∀ (office: Office) (now time: Instant)
       | False => arithmetic
       | True =>
         let (booking, there, counted) := List.sumByPositive office.bookings (counts person now) some
-        let its: booking.person = person := match same: booking.person == person with
-          | True => DecEq.sound same
+        let its: booking.person = person := match same: booking.person == person with | True => DecEq.sound same
         let theirs := answers booking there
         rewrite its, toComeIs office person now at theirs then arithmetic
 

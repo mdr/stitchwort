@@ -58,8 +58,7 @@ theorem Nat.bitLengthSlowHigh ∀ (width n: Nat)
     | Zero => rewrite Nat.divOne n then arithmetic
     | Succ width =>
       let halved: n / 2 / Nat.pow 2 width = n / Nat.pow 2 (Succ width) := Nat.halfDivPow n width
-      let positive: 0 < n := match n with
-        | Succ _ => arithmetic
+      let positive: 0 < n := match n with | Succ _ => arithmetic
       let rest := Nat.bitLengthSlowHigh width (n / 2) (rewrite halved then high)
       rewrite Nat.bitLengthSlow.unfold n, positive.leqFalse, rest, halved then arithmetic
 

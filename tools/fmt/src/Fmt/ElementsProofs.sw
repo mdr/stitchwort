@@ -18,6 +18,7 @@ import Std.Doc.Proofs (..)
 import Syntax (Decl, DefBody, Expr, InfixKind, Note, Tok, Word)
 import Fmt (..)
 import Fmt.HangProofs (..)
+import Fmt.CalmProofs (notBracketedMatch)
 import Fmt.ChainHangProofs (HangsAt, Links, arrowChainHangs, binaryChainHangs)
 import Fmt.ElementsChain (LedEl, arrowPair, binaryPair, operandLinks, unledLeading)
 import Fmt.ExprHangProofs (opensNoArms, prefixToken, wordFacts)
@@ -574,6 +575,7 @@ theorem appAny ∀ (head: Expr) (arguments: List Expr)
         around plain indent column =>
           rewrite appTrails head argument rest code then
             appElHangs lexKind head argument rest around indent column
+              (notBracketedMatch head (Bool.andLeft within))
               (rewrite firstWordLead (App head [argument, ..rest]) within then
                 unledLeading (App head [argument, ..rest]).lead around around.at plain)
               (inset seat =>
@@ -1140,7 +1142,11 @@ theorem anyHug ∀ (value: Expr) (around: Around)
               head.trails
               wordStart
               (anyHangsOf headFacts inside byComputing 0 0)
-          ((lastArg argument rest).trails, appDocsHug lexKind head argument rest inside 0 0 headHangs facts open same)
+          let plain := notBracketedMatch head (Bool.andLeft within)
+          (
+            (lastArg argument rest).trails,
+            appDocsHug lexKind head argument rest inside 0 0 plain headHangs facts open same
+          )
     | Atom _ _ |
         Paren _ _ _ |
         Tuple _ _ _ _ |

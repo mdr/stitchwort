@@ -1346,6 +1346,22 @@ theorem takeWithin ∀ (items: List Expr) (count: Nat)
     | [first, ..rest], Zero => byComputing
     | [first, ..rest], Succ less => Bool.andIntro (Bool.andLeft within) (takeWithin rest less (Bool.andRight within))
 
+--| A call's function is no `match` in brackets, which slice 1 doesn't have.
+theorem notBracketedMatch ∀ (head: Expr) (within: head.within1 = True): head.isBracketedMatch = False := match head with
+  | Paren _ (Match _ _ _ _) _ | FieldAccess _ _ _ => cases
+  | _ => byComputing
+
+theorem bracketedMatchCalm ∀ (head: Expr) (item: Bool)
+    (within: head.within1 = True):
+    (head.calm item).isBracketedMatch = False :=
+  match head with
+    | Paren _ inner _ =>
+      match inner with
+        | Match _ _ _ _ => cases
+        | _ => byComputing
+    | FieldAccess _ _ _ => cases
+    | _ => byComputing
+
 --| A call's document is the same for the calm head and arguments.
 --|
 --| Proof idea: Each fact `appDocs` reads is the same: the head's element, the arguments' documents (`argumentDocsKept`), how many stay on the line and where comments sit (`keptFrontKept`, `commentBetweenKept`, `takeCalm`).
@@ -1356,6 +1372,8 @@ theorem appKept ∀ (head: Expr) (arguments: List Expr) (around: Around)
   let within := allGoodWithin arguments argumentsGood
   let sameTrails := trailsCalm around.item (goodWithin head headGood)
   rewrite elCalm head around headGood,
+      notBracketedMatch head (goodWithin head headGood),
+      bracketedMatchCalm head around.item (goodWithin head headGood),
       sizeCalm around.item (goodWithin head headGood),
       argumentDocsKept around.site head
         (head.calm around.item)

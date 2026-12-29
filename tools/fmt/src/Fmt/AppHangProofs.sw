@@ -700,7 +700,8 @@ theorem keptArgsHang ∀ (kinds: Text → Tok) (site: Site) (previous: Expr) (at
           (kept, (argument.trails, (argument.noted, first, unnoted), keptChain), restChain)
 
 --| `appDocs` as `appFrom` takes it, the count of elements kept on the call's line written `k + 1`.
-theorem appDocsIs ∀ (head: Expr) (arguments: List Expr) (around: Around):
+theorem appDocsIs ∀ (head: Expr) (arguments: List Expr) (around: Around)
+    (plain: head.isBracketedMatch = False):
     appDocs head arguments around
       = appFrom
         (around.at + 1)
@@ -711,7 +712,7 @@ theorem appDocsIs ∀ (head: Expr) (arguments: List Expr) (around: Around):
         (argumentDocs around.site head (around.at + head.size) arguments).fst
         ((argumentDocs around.site head (around.at + head.size) arguments).snd.getOrElse (Nothing, None)).fst
         ((argumentDocs around.site head (around.at + head.size) arguments).snd.getOrElse (Nothing, None)).snd :=
-  rewrite Nat.addComm 1 (keptFront head arguments)
+  rewrite plain, Nat.addComm 1 (keptFront head arguments)
 
 --| A call's parts (`appDocs`) as one element, the fold after them as after its function's first word.
 --|
@@ -720,6 +721,7 @@ theorem appDocsIs ∀ (head: Expr) (arguments: List Expr) (around: Around):
 --| line of its own, it starts after no waiting comment (`elUnheld`), at a line start, where its comments change
 --| nothing; filling lines, only where no comment sits between the elements, so it has none above it.
 theorem appDocsHangs ∀ (kinds: Text → Tok) (head argument: Expr) (rest: List Expr) (around: Around) (indent column: Nat)
+    (plain: head.isBracketedMatch = False)
     (headHangs: ∀ (inset: Nat) => ElHangs kinds (head.el around) inset column False head.trails wordStart)
     (facts: ArgsHang kinds around.site head (around.at + head.size) [argument, ..rest]):
     ElHangs kinds
@@ -788,7 +790,7 @@ theorem appDocsHangs ∀ (kinds: Text → Tok) (head argument: Expr) (rest: List
   let hugged: ∀ (opened: Doc) => hug = Some opened → PartHangs kinds opened indent fronted trails := opened same =>
     let (noted, hangs) := hugs opened same
     partHangsFor kinds opened indent fronted trails noted (hangs indent)
-  rewrite appDocsIs head arguments around then
+  rewrite appDocsIs head arguments around plain then
     appFromHangs kinds
       (around.at + 1)
       k
@@ -818,6 +820,7 @@ theorem appDocsHangs ∀ (kinds: Text → Tok) (head argument: Expr) (rest: List
 
 --| A call (`App`) as an element, framed, the call's own-line comments written elsewhere or none.
 theorem appElHangs ∀ (kinds: Text → Tok) (head argument: Expr) (rest: List Expr) (around: Around) (indent column: Nat)
+    (plain: head.isBracketedMatch = False)
     (bare: (App head [argument, ..rest]).firstWord.leading around around.at = [])
     (headHangs: ∀ (inset seat: Nat) => ElHangs kinds
       (head.el { around | hoisted = True })
@@ -843,4 +846,4 @@ theorem appElHangs ∀ (kinds: Text → Tok) (head argument: Expr) (rest: List E
     (lastArg argument rest).trails
     bare
     (inset seat =>
-      appDocsHangs kinds head argument rest inside inset seat (headInset => headHangs headInset seat) facts)
+      appDocsHangs kinds head argument rest inside inset seat plain (headInset => headHangs headInset seat) facts)

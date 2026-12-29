@@ -495,8 +495,7 @@ def Http.OpenApi.pathParameters (scope: Http.OpenApi.Scope):
   | [], _ => []
   | [Fixed _, ..rest], alike => Http.OpenApi.pathParameters scope rest (alike.map (.drop 1))
   | [Typed name _ _ _ _, ..rest], alike =>
-    let schemas := alike.filterMap (match some
-      | [Typed _ _ _ _ shape, .._] => Http.OpenApi.schemaIn scope shape)
+    let schemas := alike.filterMap (match some | [Typed _ _ _ _ shape, .._] => Http.OpenApi.schemaIn scope shape)
     [
       Http.OpenApi.parameter "path" True name (Http.OpenApi.anyOf schemas),
       ..Http.OpenApi.pathParameters scope rest (alike.map (.drop 1))

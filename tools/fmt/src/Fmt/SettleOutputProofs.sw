@@ -713,8 +713,7 @@ theorem standsLater ∀ (decl: Decl)
         rewrite laidNotesFalse keyword.above then notesRead keyword.above plain
       let blankRead: ((if keyword.blankBefore && !(False && keyword.above.isEmpty) then 1 else 0) > 0)
         = keyword.blankBefore :=
-        match keyword.blankBefore with
-          | True | False => byComputing
+        match keyword.blankBefore with | True | False => byComputing
       rewrite calmIs then
         standsDeclOver decl.leaves words False keyword keyword
           (rewrite stoodIs at stood then stood)
@@ -1333,9 +1332,7 @@ theorem arrowsOnto ∀ (behind acc: List Leaf) (done after: List Word)
               let joined: arrowsBare (older.reverse ++ [word, ..after]) = True :=
                 rewrite listReverseJoin word older after at words then words
               let newLead: leadMatch [leaf, ..acc] [word, ..after] = True :=
-                rewrite comma, emptySame then
-                  match word.comments.above.isEmpty with
-                    | True | False => byComputing
+                rewrite comma, emptySame then match word.comments.above.isEmpty with | True | False => byComputing
               let pair: arrowPair leaf acc = True := match isArrow: leaf.kind == Arrow with
                 | False =>
                   match acc with
@@ -1814,8 +1811,7 @@ theorem standsDeclOver ∀ (leaves: List Leaf) (words: List Word) (empty: Bool) 
       = True :=
   match leaves with
     | [leaf, ..rest] =>
-      let comma: (leaf.kind == Comma) = False := match flag: leaf.kind == Comma with
-        | False => flag
+      let comma: (leaf.kind == Comma) = False := match flag: leaf.kind == Comma with | False => flag
       let textOk: (leaf.token.text == "def") = True :=
         standsText leaf rest (fixedWord "def" { above = [], after = old.after, blankBefore = False }) words comma stood
       let blank := if old.blankBefore && !(empty && old.above.isEmpty) then 1 else 0

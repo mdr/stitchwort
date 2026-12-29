@@ -496,8 +496,7 @@ theorem Doc.Proofs.putSeams ∀ (next: Seam → List Touch → Prop) (printer: P
     SeamHolds next (printer.put text width) :=
   match sound, payIndentWritten printer with
     | (_, _, waits), (_, suffixes) =>
-      let held: printer.heldSpaces = 0 := match same: printer.suffixes, waits, clear with
-        | [], waits, _ => waits
+      let held: printer.heldSpaces = 0 := match same: printer.suffixes, waits, clear with | [], waits, _ => waits
       let parts: SeamParts
         [text, ..printer.payIndent.out]
         printer.payIndent.owed

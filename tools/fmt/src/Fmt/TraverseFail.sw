@@ -322,8 +322,8 @@ def indicesPart (on: Steps) (indices: Option Indices): {Fail} Option Indices := 
 --| A data declaration's indices as walking with `blankPure` leaves them, and then `blankDecl` blanking them.
 def blankedIndices (indices: Option Indices): Option Indices :=
   (match indices with
-        | Some { colon, steps, last } => Some { colon, steps = walkIndices blankPure steps, last = last.walk blankPure }
-        | None => None).map Indices.blank
+    | Some { colon, steps, last } => Some { colon, steps = walkIndices blankPure steps, last = last.walk blankPure }
+    | None => None).map Indices.blank
 
 --| The traversal's work on a data declaration's body, as `Decl.traverse` does it inline.
 def bodyPart (on: Steps) (body: DataBody): {Fail} DataBody := match body with

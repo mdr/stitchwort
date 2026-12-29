@@ -14,8 +14,8 @@ def inPure (box: Box) (n: Nat): Nat :=
 
 def inAnotherRow (box: Box) (n: Nat): {Fail} Nat :=
   (match n with
-        | 0 => Box.note
-        | _ => Box.hello) box
+    | 0 => Box.note
+    | _ => Box.hello) box
   2
 
 def allowed (box: Box) (n: Nat): {IO} Nat :=

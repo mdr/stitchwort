@@ -1857,12 +1857,21 @@ impl<'a> Rules<'a> {
     /// A block's lines, each at the block's column (S17).
     fn block(&mut self, node: Node<'_>) -> Doc {
         let mut parts = Vec::new();
-        for (k, line) in node.children().enumerate() {
+        let mut lines = node.children().enumerate().peekable();
+        while let Some((k, line)) = lines.next() {
             if k > 0 {
                 self.mark_item(line);
                 parts.push(Doc::HardLine);
             }
+            // Only the last line can have an enclosing construct's next
+            // alternative after it, which a one-line `match` there would
+            // take as its own (S20).
+            let depth = self.arm_depth;
+            if lines.peek().is_some() {
+                self.arm_depth = 0;
+            }
             parts.push(self.el(line));
+            self.arm_depth = depth;
         }
         Doc::concat(parts)
     }
@@ -2295,8 +2304,8 @@ impl<'a> Rules<'a> {
         let fill_front = keep > 2 && !self.comment_between(&children[..keep]);
         let front_id = self.fresh_id();
         let front = if fill_front {
-            let items = self.fill_items(&children[..keep], &docs[..keep]);
-            Doc::IdGroup(front_id, Box::new(Doc::nest(4, Doc::Fill(items))), false)
+            let (function, fill) = self.call_fill(&children[..keep], &docs[..keep]);
+            Doc::concat([function, Doc::IdGroup(front_id, Box::new(fill), false)])
         } else {
             self.join_docs(&children[..keep], &docs[..keep])
         };
@@ -2330,8 +2339,49 @@ impl<'a> Rules<'a> {
         if self.comment_between(children) {
             return None;
         }
-        let items = self.fill_items(children, docs);
-        Some(Doc::nest(4, Doc::Fill(items)))
+        let (function, fill) = self.call_fill(children, docs);
+        Some(Doc::concat([function, fill]))
+    }
+
+    /// Whether a call's function is alternatives in brackets, `(match x with
+    /// …)`, or a field or method of them, `(match x with …).f`.
+    fn bracketed_alternatives(el: Element<'_>) -> bool {
+        let Element::Node(node) = el else {
+            return false;
+        };
+        match node.kind() {
+            NodeKind::Paren => node.children().any(|child| {
+                matches!(
+                    Self::kind(child),
+                    Some(
+                        NodeKind::Match
+                            | NodeKind::Induct
+                            | NodeKind::Reify
+                            | NodeKind::Handle
+                            | NodeKind::ClauseLambda
+                    )
+                )
+            }),
+            NodeKind::FieldAccess => node
+                .children()
+                .next()
+                .is_some_and(Self::bracketed_alternatives),
+            _ => false,
+        }
+    }
+
+    /// A call's elements that fill lines at 4: its function if that is
+    /// alternatives in brackets, whose arms would be indented as the lines
+    /// are if it were in the fill, and then the fill.
+    fn call_fill(&self, children: &[Element<'_>], docs: &[Doc]) -> (Doc, Doc) {
+        let fill = |docs: &[Doc]| Doc::nest(4, Doc::Fill(self.fill_items(children, docs)));
+        if Self::bracketed_alternatives(children[0]) {
+            let mut beside = docs.to_vec();
+            let function = std::mem::replace(&mut beside[0], Doc::Nil);
+            (function, fill(&beside))
+        } else {
+            (Doc::Nil, fill(docs))
+        }
     }
 
     /// The elements as the items of a fill. Pieces written with nothing

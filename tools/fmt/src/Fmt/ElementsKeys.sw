@@ -19,6 +19,7 @@ import Fmt (..)
 import Fmt.HangProofs (..)
 import Fmt.MarkProofs (allKeysFrom, keysFrom)
 import Fmt.AppHangProofs (appDocsIs, argAround)
+import Fmt.CalmProofs (notBracketedMatch)
 import Fmt.ExprHangProofs (..)
 import Fmt.QuietKeyProofs (ArgKeys, allKeysAppend, allKeysIf, appFromKeys, chainOfKeys, keysIf, pieceKeys)
 import Fmt.EdgeKeyProofs (notesAboveKeys)
@@ -351,7 +352,7 @@ theorem anyKeys ∀ (expr: Expr) (around: Around) (low: Nat)
         around
         (appDocs head arguments inside).doc
         floor
-        (rewrite appDocsIs head arguments inside then
+        (rewrite appDocsIs head arguments inside (notBracketedMatch head (Bool.andLeft within)) then
           appFromKeys low _ _ _ _ _ _ _ _ (rewrite anyKeys head inside low (Bool.andLeft within) floor, all) hug)
     | Infix InfixBinary left operator right, within =>
       framedKeysAt low
