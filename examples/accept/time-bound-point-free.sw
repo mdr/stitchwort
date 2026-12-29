@@ -10,8 +10,7 @@ def quadruple: (count: Nat) → Nat := double ∘ double
 
 theorem quadrupleTime ∀ (count: Nat): quadruple.time count ≤ 8 := byComputing
 
-theorem quadrupleLinear: quadruple.time ∈ O (n) where n := count :=
-  Cost.ofLe _ _ 1 8 (count => arithmetic [quadrupleTime count])
+theorem quadrupleLinear: quadruple.time ∈ O (n) where n := count := Cost.ofLe _ _ 1 8 (count => arithmetic)
 
 -- The same statement with the functions written out.
 theorem quadrupleLinearLong: Cost.O (count => count) quadruple.time := quadrupleLinear

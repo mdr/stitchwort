@@ -84,7 +84,7 @@ theorem mulAccHung ∀ (modes: Modes)
                     deepItems = parts.deepRight
                   }
                   after
-                  (highUnary right rightRead rightSpelt (arithmetic [needs.right]))
+                  (highUnary right rightRead rightSpelt (arithmetic))
               let tail := [(op, rightRead, right), ..links]
               let afterTail: UnaryEnds modes (Parse.loopReads [] (linkSteps tail) ++ rest) :=
                 chainReads
@@ -115,7 +115,7 @@ theorem mulAccHung ∀ (modes: Modes)
                 }
                 afterTail
                 (parts.openOp, isMul, rightReads, linked)
-                (arithmetic [needs.left]))
+                (arithmetic))
         | Infix InfixArrow _ _ _, _, _, fits => Void.impossible (arithmetic)
         | Infix _ _ _ _, (_, _, _, _, never, _), _, _ => (Bool.falseNotTrue never).impossible
         | _, _, never, _ => (Bool.falseNotTrue never.flipped).impossible
@@ -208,7 +208,7 @@ theorem addAccHung ∀ (modes: Modes)
                     deepItems = parts.deepRight
                   }
                   after
-                  (arithmetic [needs.right])
+                  (arithmetic)
               let tail := [(op, rightRead, right), ..links]
               let afterTail: EndsAt modes 16 (Parse.loopReads [] (linkSteps tail) ++ rest) :=
                 chainReads
@@ -239,13 +239,13 @@ theorem addAccHung ∀ (modes: Modes)
                 }
                 afterTail
                 (parts.openOp, isAdd, rightReads, linked)
-                (arithmetic [needs.left]))
+                (arithmetic))
     | Infix InfixArrow _ _ _, _, fits => Void.impossible (arithmetic)
     | Infix _ _ _ _, (_, _, _, _, never, _), _ => (Bool.falseNotTrue never).impossible
     | other, spelt, _ =>
       addBaseHung modes quiet other read links rest depth all value state inner whole isValue deep spelt free facts
           after linked
-          (arithmetic [unaryLevel other read spelt byComputing])
+          (arithmetic)
 
 --| `+ -` links after a first operand above the `+` level.
 theorem addBaseHung ∀ (modes: Modes)
@@ -360,7 +360,7 @@ theorem appendHung ∀ (modes: Modes)
                     deepItems = parts.deepRight
                   }
                   ends
-                  (arithmetic [needs.right])
+                  (arithmetic)
               let leftReads: AddReads (TreeN depth) modes leftRead ([op, ..rightRead] ++ rest) left :=
                 addHung modes quiet left leftRead
                   ([op, ..rightRead] ++ rest)
@@ -385,7 +385,7 @@ theorem appendHung ∀ (modes: Modes)
                     isOp
                     (Eq.trans (speltApart right rightRead rest rightSpelt) apart)
                     (arithmetic [rungAppendOf op.kind isAppend]))
-                  (arithmetic [needs.left])
+                  (arithmetic)
               rightCons modes
                 (kind => kind == PlusPlus)
                 (AddReads (TreeN depth) modes)
@@ -406,8 +406,7 @@ theorem appendHung ∀ (modes: Modes)
     | Infix InfixArrow _ _ _, _, fits => Void.impossible (arithmetic)
     | Infix _ _ _ _, (_, _, _, _, never, _), _ => (Bool.falseNotTrue never).impossible
     | other, spelt, _ =>
-      appendBaseHung modes quiet other read rest depth state inner deep spelt free facts ends
-        (arithmetic [unaryLevel other read spelt byComputing])
+      appendBaseHung modes quiet other read rest depth state inner deep spelt free facts ends (arithmetic)
 
 --| The `++` level, its first operand above it.
 theorem appendBaseHung ∀ (modes: Modes)
@@ -522,7 +521,7 @@ theorem cmpHung ∀ (modes: Modes)
                     deepItems = step.deepLeft
                   }
                   leftEnds
-                  (aboveCmp left leftRead leftSpelt (arithmetic [needs.left]))
+                  (aboveCmp left leftRead leftSpelt (arithmetic))
               let rightReads: AppendReads (TreeN depth) modes rightRead rest right :=
                 appendHung modes quiet right rightRead rest depth after1 inner
                   (arithmetic)
@@ -537,7 +536,7 @@ theorem cmpHung ∀ (modes: Modes)
                     deepItems = parts.deepRight
                   }
                   (endsAtUp modes 6 12 rest (arithmetic []) ends)
-                  (aboveCmp right rightRead rightSpelt (arithmetic [needs.right]))
+                  (aboveCmp right rightRead rightSpelt (arithmetic))
               Inr (
                 leftRead,
                 op,
@@ -557,5 +556,4 @@ theorem cmpHung ∀ (modes: Modes)
     | Infix InfixArrow _ _ _, _, fits => Void.impossible (arithmetic)
     | Infix _ _ _ _, (_, _, _, _, never, _), _ => (Bool.falseNotTrue never).impossible
     | other, spelt, _ =>
-      cmpAloneHung modes quiet other read rest depth state inner deep spelt free facts ends
-        (arithmetic [unaryLevel other read spelt byComputing])
+      cmpAloneHung modes quiet other read rest depth state inner deep spelt free facts ends (arithmetic)
