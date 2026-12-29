@@ -196,7 +196,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use num_bigint::BigUint;
-use stitchwort_core::collections::HashSet;
+use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::term::{Branch, NumArm, QuotForm};
 use stitchwort_core::{DataId, DefId, Icit, Name, ProofMark, Term};
@@ -895,6 +895,29 @@ impl Elaborator {
         if let Some(lib) = &mut self.session.library {
             lib.times_asked.extend(owners);
         }
+    }
+
+    /// Each definition made with a time function (`f.time`, `f.failTime`, a
+    /// copy helper) to the definition it was made for. The kernel holds it
+    /// where its owner is (`declare_time`, `make_copy_helper`), which tells
+    /// it from a definition somebody wrote by such a name, at the top or
+    /// inside `f`: that one has a place of its own.
+    pub fn time_owners(&self) -> HashMap<DefId, DefId> {
+        let defs = self.kernel.env.defs();
+        let mut made = Vec::new();
+        for (i, def) in defs.iter().enumerate() {
+            if let Some((owner, _)) = owner_path(def.path()) {
+                made.push((DefId(i), owner, def.span()));
+            }
+        }
+        let wanted: HashSet<(&str, Span)> = made.iter().map(|&(_, o, at)| (o, at)).collect();
+        let owners: HashMap<(&str, Span), DefId> = (defs.iter().enumerate())
+            .map(|(i, def)| ((&**def.path(), def.span()), DefId(i)))
+            .filter(|(place, _)| wanted.contains(place))
+            .collect();
+        (made.into_iter())
+            .filter_map(|(id, owner, at)| Some((id, *owners.get(&(owner, at))?)))
+            .collect()
     }
 
     /// The time functions made that the library file or project namespace

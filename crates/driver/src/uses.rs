@@ -6,8 +6,9 @@
 use std::collections::BTreeSet;
 
 use serde::Serialize;
-use stitchwort_core::DefId;
 use stitchwort_core::assumption::Decl;
+use stitchwort_core::collections::HashMap;
+use stitchwort_core::{DefId, Ev};
 
 use crate::audit::Generated;
 use crate::driver::Session;
@@ -27,6 +28,37 @@ pub struct User {
 /// (`f.%match1`), which is credited to `f`.
 fn owner(path: &str) -> &str {
     path.split_once(".%").map_or(path, |(head, _)| head)
+}
+
+/// What a program's definitions refer to, its time functions aside. A time
+/// function is made when something first names it (`f.time`), in whichever
+/// namespace that is, or in none when that namespace comes from the check
+/// cache; and its body mentions what no source does, such as the parts of
+/// an instance `f` compares by. So it is no user of anything, and naming it
+/// is a use of `f`.
+struct Mentions {
+    time_owners: HashMap<DefId, DefId>,
+}
+
+impl Mentions {
+    fn new(session: &Session) -> Self {
+        Mentions {
+            time_owners: session.elab.time_owners(),
+        }
+    }
+
+    fn is_time(&self, id: DefId) -> bool {
+        self.time_owners.contains_key(&id)
+    }
+
+    /// Calls `each` with every definition that `id` mentions.
+    fn of(&self, g: &Ev, id: DefId, each: &mut dyn FnMut(DefId)) {
+        stitchwort_core::assumption::mentions(g, Decl::Def(id), &mut |d| {
+            if let Decl::Def(used) = d {
+                each(self.time_owners.get(&used).copied().unwrap_or(used));
+            }
+        });
+    }
 }
 
 impl Session {
@@ -56,6 +88,7 @@ impl Session {
     pub fn users_of(&self, namespaces: &[String], target: DefId) -> Vec<User> {
         let g = self.elab.ev();
         let made = Generated::new(&g);
+        let mentions = Mentions::new(self);
         let mut seen = BTreeSet::new();
         let mut users = BTreeSet::new();
         for ns in namespaces {
@@ -67,12 +100,12 @@ impl Session {
                 let def = g.def(id);
                 let path = def.path().to_string();
                 let helper = path.contains(".%");
-                if !helper && made.contains(&g, id) {
+                if mentions.is_time(id) || (!helper && made.contains(&g, id)) {
                     continue;
                 }
                 let mut hit = false;
-                stitchwort_core::assumption::mentions(&g, Decl::Def(id), &mut |d| {
-                    hit |= d == Decl::Def(target)
+                mentions.of(&g, id, &mut |used| {
+                    hit |= used == target;
                 });
                 if !hit {
                     continue;
@@ -94,20 +127,19 @@ impl Session {
     pub fn unused_in(&self, namespaces: &[String], scope: &[String]) -> Vec<User> {
         let g = self.elab.ev();
         let made = Generated::new(&g);
+        let mentions = Mentions::new(self);
         let mut seen = BTreeSet::new();
         let mut mentioned = BTreeSet::new();
         let mut candidates = Vec::new();
         let tests: BTreeSet<DefId> = self.elab.tests().iter().map(|t| t.def).collect();
         for ns in namespaces {
             for i in self.elab.namespace_def_range(ns) {
-                if !seen.insert(i) {
+                let id = DefId(i);
+                if !seen.insert(i) || mentions.is_time(id) {
                     continue;
                 }
-                let id = DefId(i);
-                stitchwort_core::assumption::mentions(&g, Decl::Def(id), &mut |d| {
-                    if let Decl::Def(used) = d
-                        && used != id
-                    {
+                mentions.of(&g, id, &mut |used| {
+                    if used != id {
                         mentioned.insert(used);
                     }
                 });
@@ -144,6 +176,7 @@ impl Session {
     pub fn dead_in(&self, namespaces: &[String], scope: &[String], roots: &[DefId]) -> Vec<User> {
         let g = self.elab.ev();
         let made = Generated::new(&g);
+        let mentions = Mentions::new(self);
         let in_scope = |path: &str| {
             scope.iter().any(|s| {
                 path.strip_prefix(s.as_str())
@@ -155,6 +188,7 @@ impl Session {
         for ns in namespaces {
             all.extend(self.elab.namespace_def_range(ns));
         }
+        all.retain(|&i| !mentions.is_time(DefId(i)));
         let mut pending: Vec<DefId> = roots.to_vec();
         for &i in &all {
             let id = DefId(i);
@@ -168,11 +202,7 @@ impl Session {
             if !reachable.insert(id) {
                 continue;
             }
-            stitchwort_core::assumption::mentions(&g, Decl::Def(id), &mut |d| {
-                if let Decl::Def(used) = d {
-                    pending.push(used);
-                }
-            });
+            mentions.of(&g, id, &mut |used| pending.push(used));
         }
         let mut dead: Vec<User> = all
             .into_iter()
