@@ -41,7 +41,7 @@ expression: output
     │     
     │     Note 1: in the goal `Keeps rule (Std.Effect.runPure (handle (match room shelf with …) with …) shelf)`
     │     
-    │     Note 2: the search compares what terms compute to: write the expression as the goal shows it (or `rewrite` the goal to the form you want, or bind it with a `let` before the `match`)
+    │     Note 2: only the expression's own term is found in what the goal computes to, not another equal to it: write the expression as the goal shows it (or `rewrite` the goal to the form you want, or bind it with a `let` before the `match`)
     │     
     │     Note 3: the goal holds a `(match … with …)` whose test isn't known, so it hasn't computed to one arm: the search looks at its test and the values it is passed, never inside its arms, and an earlier `rewrite` doesn't change the arms either; `match` on its test first, and look for the term in the arm
     │     
