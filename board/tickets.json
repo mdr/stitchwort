@@ -1,5 +1,5 @@
 {
-  "next": 9116,
+  "next": 9119,
   "tickets": [
     {
       "id": 47,
@@ -79047,7 +79047,7 @@
     {
       "id": 8058,
       "title": "box |> (b => b.note) is E-ABILITY where boxes.map (b => b.note) checks; (box.staged) () is E-DEFAULT-POSITIONAL though its note says to bracket the call",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -79055,10 +79055,13 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-7969's warnings lane.",
+      "body": "Found by SW-7969's warnings lane.\n\nLeft: (box.staged) () with nothing in the brackets is still refused, since the parser drops brackets round a bare box.staged. Keeping them is a syntax tree change with about 60 readers and both formatters. The note now says to call it by the function's name, which checks.",
       "created": "2026-12-24",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "2554122f04",
+        "9df96ebeb9"
+      ]
     },
     {
       "id": 8059,
@@ -95448,7 +95451,7 @@
     {
       "id": 8961,
       "title": "A match on a proof-carrying value in a let is refused (E-LOCAL-DEFINITION) when a later match needs a local definition that uses the let; match h: m on such a let too",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95459,7 +95462,9 @@
       "body": "Left by SW-7329, 28 Dec: docs/reviews/SW-7329-probes/match-on-a-proof-let.sw.txt. The match's type check in preadmit doesn't let unlifted proofs stand for themselves, as the end of the body does. Mending just that accepts these, but in some programs accepted today a let's value was then written out in full in calls, so it would be computed again at run time; why it isn't folded back isn't known.",
       "created": "2026-12-28",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "1b70f36cdd"
+      ]
     },
     {
       "id": 8962,
@@ -98065,7 +98070,7 @@
     {
       "id": 9108,
       "title": "f.induct is still missing where a character literal takes part in an overlap",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98076,12 +98081,14 @@
       "body": "Left by SW-8976, 29 Dec 2026: numbers are told apart as numbers now (Differs::Number, clash_number in equations/induct.rs); the same may do for characters.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "064a7c87f5"
+      ]
     },
     {
       "id": 9109,
       "title": "(byComputing: Goal 3) and let done: Goal 3 := byComputing, with Goal a local Prop, are E-TYPE-MISMATCH: nothing says which equation this proves",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98089,15 +98096,17 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-8760's lane, 29 Dec 2026, with the old compiler; not rechecked.",
+      "body": "Found by SW-8760's lane, 29 Dec 2026, with the old compiler; not rechecked.\n\nThe refusal was already mended by SW-8760; an example guards it, and the message where Goal calls the theorem it is in is mended. Model result (SW-9109, 8058, 8961, 9110, 9108): Opus, worked, 50 min (est. 90).",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "b07df8d7ac"
+      ]
     },
     {
       "id": 9110,
       "title": "Two messages: the mismatch of prog and () => prog () for an opaque def doesn't name Function.thunkEta; E-NO-INDUCT's 'which splits an indexed family' should say that the call uses what the match binds",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98108,7 +98117,9 @@
       "body": "Found by SW-8976's lane, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "4679aff334"
+      ]
     },
     {
       "id": 9111,
@@ -98186,6 +98197,54 @@
       ],
       "epic": "dev-loop-speed",
       "body": "Finding 2 of docs/reviews/SW-9047-home-records.md, 29 Dec 2026: by reading. Misses only, no wrong answer.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9116,
+      "title": "A call of a lambda or of a staged method that performs is refused in a function that may fail: (b => b.note) box is E-TYPE-MISMATCH, (Box.staged box 3) 4 is E-ABILITY",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-8058's lane, 29 Dec 2026. (1) (b => b.note) box, where note performs Fail, in a {Fail} function; ((b: Box) => b.note) box checks. (2) (Box.staged box 3) 4 where staged has a default and itself performs before returning its function; the dot form is the same, and on batch 120 too.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9117,
+      "title": "4 |> (Box.scaled box 3) is E-DEFAULT-POSITIONAL, and its note says to add the brackets it already has; (box |> .later) 3 is refused the same way",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-8058's lane, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9118,
+      "title": "docs/syntax.md says a lifted match with a number literal above 64 has no f.induct, but two probes with 100 have one",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "docs-tutorials",
+      "body": "Found by SW-9108's lane, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
