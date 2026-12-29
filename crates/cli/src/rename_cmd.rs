@@ -254,6 +254,7 @@ fn run(args: &Args) -> u8 {
             write,
             &problems,
             &messages,
+            &problems.changed_told(&doing, names),
             &overridden,
         ));
     } else {
@@ -309,6 +310,7 @@ fn result_json(
     written: bool,
     problems: &stitchwort_driver::live::Problems,
     messages: &[String],
+    changed: &[stitchwort_driver::live::ToldChange],
     overridden: &[String],
 ) -> Value {
     let edits: Vec<Value> = plan
@@ -337,19 +339,16 @@ fn result_json(
             "message": message,
         }));
     }
-    for (c, message) in problems
-        .changed
-        .iter()
-        .zip(&messages[problems.diagnostics.len()..])
-    {
+    for told in changed {
+        let c = told.change;
         list.push(json!({
             "kind": "changed-meaning",
             "file": c.path,
             "line": c.range.map(|r| r[0] + 1),
             "column": c.range.map(|r| r[1] + 1),
-            "declaration": c.name,
-            "uses": c.uses,
-            "message": message,
+            "declaration": told.name,
+            "uses": told.uses,
+            "message": told.message,
         }));
     }
     json!({

@@ -50,7 +50,8 @@ pub(crate) mod trial;
 pub use term_diff::Difference;
 pub use trial::{
     AddedLoads, ChangedMeaning, Edit, ErrorFound, LintFinding, MemberRename, NameMap,
-    NewDiagnostic, Problems, Promise, Refusal, Trial, TrialOutcome, equation_segment_renamed,
+    NewDiagnostic, Problems, Promise, Refusal, ToldChange, Trial, TrialOutcome,
+    equation_segment_renamed,
 };
 
 /// A file an answer is about.

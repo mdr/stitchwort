@@ -412,6 +412,18 @@ pub struct ChangedMeaning {
     pub undecided: bool,
 }
 
+/// A [`ChangedMeaning`] in the user's words ([`Problems::changed_told`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ToldChange<'a> {
+    pub change: &'a ChangedMeaning,
+    /// The declaration as the user knows it: for what a mark such as `@[json]`
+    /// generated, the type that has the mark.
+    pub name: String,
+    /// [`ChangedMeaning::uses`], named the same way.
+    pub uses: Option<String>,
+    pub message: String,
+}
+
 /// A file of the library that would load more of the library than it did.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AddedLoads {
@@ -452,9 +464,6 @@ impl Problems {
     /// renamed field or constructor of that type is named as the key or
     /// tag that would change, with the attribute that keeps it.
     pub fn describe_renamed(&self, doing: &str, names: Option<&NameMap>) -> Vec<String> {
-        use stitchwort_elab::marks::Mark;
-        let short = |full: &str| full.rsplit('.').next().unwrap_or(full).to_string();
-        let mut marked: Vec<(&str, &str)> = Vec::new();
         let mut out = Vec::new();
         for d in &self.diagnostics {
             let what = match d.severity {
@@ -468,7 +477,36 @@ impl Problems {
             };
             out.push(format!("{doing} would cause {what} {at}: {}", d.message));
         }
+        let changed = self.changed_told(doing, names);
+        out.extend(changed.into_iter().map(|told| told.message));
+        for l in &self.loads {
+            out.push(format!("{doing} {}", l.describe()));
+        }
+        out
+    }
+
+    /// The changed meanings as [`Self::describe_renamed`] tells them, one for
+    /// each message: all that a mark generated for a type is one, by the
+    /// type's name.
+    pub fn changed_told(&self, doing: &str, names: Option<&NameMap>) -> Vec<ToldChange<'_>> {
+        use stitchwort_elab::marks::Mark;
+        let short = |full: &str| full.rsplit('.').next().unwrap_or(full).to_string();
+        let written = |name: &str| {
+            Mark::generated_for(name)
+                .map_or(name, |(_, ty)| ty)
+                .to_string()
+        };
+        let mut marked: Vec<(&str, &str)> = Vec::new();
+        let mut out = Vec::new();
         for c in &self.changed {
+            let mut tell = |message: String| {
+                out.push(ToldChange {
+                    change: c,
+                    name: written(&c.name),
+                    uses: c.uses.as_deref().map(written),
+                    message,
+                });
+            };
             let at = match (&c.path, &c.range) {
                 (Some(path), Some(range)) => format!(" ({path}, line {})", range[0] + 1),
                 _ => format!(" (in `{}`)", c.namespace),
@@ -496,7 +534,7 @@ impl Problems {
                         .or_else(|| of(&names.ctors).map(|m| (m, "tag", "constructor")))
                 });
                 let ty = short(ty);
-                out.push(match member {
+                tell(match member {
                     Some(((old, new), what, member)) => format!(
                         "{doing} would change what `@[{mark}]` writes and reads for `{ty}`{at}: the \
                          {what} `{old}` would become `{new}`; to keep it, write \
@@ -524,7 +562,7 @@ impl Problems {
                 None => String::new(),
             };
             if c.undecided {
-                out.push(format!(
+                tell(format!(
                     "{doing}: can't tell whether `{}` still means the same{at}: it ran out of steps (a hash of it, or comparing it with the old term)",
                     c.name
                 ));
@@ -537,13 +575,10 @@ impl Problems {
                 ),
                 None => String::new(),
             };
-            out.push(format!(
+            tell(format!(
                 "{doing} would change what `{}` means{at}{because}{differs}",
                 c.name
             ));
-        }
-        for l in &self.loads {
-            out.push(format!("{doing} {}", l.describe()));
         }
         out
     }
