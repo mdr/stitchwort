@@ -496,6 +496,8 @@ pub struct FailedDecl {
     pub held_back: Option<HeldBack>,
     /// The error is in this declaration, not in what it uses.
     pub own: bool,
+    /// It is the core's or the library's.
+    pub library: bool,
     /// A `check` left out its error because its namespace uses one with a
     /// syntax error (SW-3501), so the summary doesn't count it.
     pub hidden: bool,
