@@ -67,7 +67,8 @@
 //! ([`Ctx::read_by_checks`]). The last two name every field there is.
 //!
 //! **Lambdas and receivers** ([`failing_once`], SW-8841) are kept too, for a
-//! smaller price. Their errors are given in every way, the last too, so only
+//! smaller price, and so is code that may perform operations, whole: as a value
+//! and run (SW-8750). Their errors are given in every way, the last too, so only
 //! where the failure left nothing else.
 //!
 //! **That code isn't a plain value** ([`not_plain_once`], SW-7643) is kept too:
@@ -323,6 +324,9 @@ struct FailedArm {
     /// Whether it noted [`Decl::proposition_differs`].
     differs: bool,
     gave: Gave,
+    /// Where its error may say something of an unknown, those of the question,
+    /// which are to be the same ones: a message may have an unknown's number.
+    numbers: Option<Vec<usize>>,
     /// What it had noted for the editor, if it [fails once](failing_once).
     left: Option<Rc<crate::nav::LeftForEditor>>,
     /// What it noted of lambdas' rows, if it was a plain try.
@@ -346,6 +350,7 @@ impl FailedArm {
             && self.of == other.of
             && self.unfold_path == other.unfold_path
             && self.second_tries == other.second_tries
+            && self.numbers == other.numbers
             && self.body == other.body
             && self.around.same(&other.around)
             && self.question.same(&other.question)
@@ -354,7 +359,8 @@ impl FailedArm {
 }
 
 /// Where an arm and its right-hand side are written, and whether it is
-/// inside the `if` of its guard.
+/// inside the `if` of its guard, or, of what [fails once](failing_once), whether
+/// it was inferred.
 pub(crate) type At = (Span, Span, bool);
 
 impl KnownArms {
@@ -517,7 +523,8 @@ pub(crate) fn known(cx: &Ctx, at: At, body: &Expr, goal: &Value) -> Option<Diagn
 /// `lf (xs.map (x => (…).length))` the lambda is tried where it stands and again
 /// after what is expected of the `map`; the `map` with that propagated into it
 /// and without; the whole as plain code and run. So with another such call
-/// inside it, each level did all below it six times.
+/// inside it, each level did all below it six times. An `if` in the `else` of an
+/// `if` is checked as plain code and run by both.
 ///
 /// The error is given in every way, the last too, where an arm's is only in one
 /// that is undone. So the failure must have left nothing but an error: no helper
@@ -535,7 +542,8 @@ pub(crate) fn failing_once<'e, T>(
     if cx.pipe_began.is_some() || !cx.e.decl.holes_watched.borrow().is_empty() {
         return f(cx);
     }
-    let at = (expr.span(), expr.span(), false);
+    // Inferring isn't checking against `Prop`.
+    let at = (expr.span(), expr.span(), goal.is_none());
     let none = no_goal();
     let goal = goal.unwrap_or(&none);
     if !cx.e.decl.known_arms.failed.borrow().is_empty()
@@ -571,9 +579,12 @@ fn keep_once(
     if error.kind != Kind::Other
         || error.told_if_run()
         || error.beside().iter().any(Diagnostic::told_if_run)
-        || !snapshot.left_only_warnings(cx)
-        || !snapshot.warned_nothing(cx)
     {
+        crate::retries::note_arm("not kept: it may be another's in another row", at.1);
+        return error;
+    }
+    if !snapshot.left_only_warnings(cx) || !snapshot.warned_nothing(cx) {
+        crate::retries::note_arm("not kept: it left more than its error", at.1);
         return error;
     }
     let gave = Gave::Error(error.clone());
@@ -588,6 +599,8 @@ fn keep_once(
     // A body is checked again for these, which another check might add to.
     if crate::effects::noted_of_rows(cx.e) == *rows {
         keep_ended(cx, (at, Of::Once), expr, goal, gave, (began, ended, left));
+    } else {
+        crate::retries::note_arm("not kept: it noted something of a row", at.1);
     }
     error
 }
@@ -761,6 +774,8 @@ fn known_where(cx: &Ctx, at: At, body: &Expr, goal: &Value, asked: Asked) -> Opt
             && arm.around.same(&around)
             && arm.question.same_variables(&question)
             && same_waiting(&arm.waiting, &waiting)
+            && (arm.numbers.as_ref())
+                .is_none_or(|numbers| question.unknowns().eq(numbers.iter().copied()))
             && {
                 let goal = arm.question.goal();
                 let known = goals.iter().find(|(at, _)| *at == goal);
@@ -859,6 +874,9 @@ fn ended(cx: &Ctx, (at, of): (At, Of), gave: &Gave, began: &Began) -> Option<End
     let stops = matches!(gave, Gave::Error(error)
         if crate::undo::fatal(error) || error.code == crate::goals::UNFINISHED);
     if steps < worth || stops {
+        if once {
+            crate::retries::note_arm("not kept: it took few steps, or stops the check", at.1);
+        }
         return None;
     }
     // Whatever the error says; and a check of its own may go on after it
@@ -959,13 +977,9 @@ fn keep_ended(
     let Some(mut question) = question else {
         return not_kept("not kept: its goal or hypotheses can't be compared");
     };
-    // What it says of an unknown may be a number, which is another's then.
-    if question.unknowns().next().is_some()
-        && matches!(&gave, Gave::Error(error)
-            if error.shows_unknown() || error.has_parameters_unknown())
-    {
-        return not_kept("not kept: its error is about an unknown");
-    }
+    let numbers = matches!(&gave, Gave::Error(error)
+        if error.shows_unknown() || error.has_parameters_unknown())
+    .then(|| question.unknowns().collect());
     // Those in the question are undone, and another check would solve its own.
     if !solved
         .iter()
@@ -997,6 +1011,7 @@ fn keep_ended(
         rescued,
         differs,
         gave,
+        numbers,
         left,
         rows,
     };

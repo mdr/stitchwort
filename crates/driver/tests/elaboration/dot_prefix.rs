@@ -263,6 +263,57 @@ fn an_error_deep_inside_nested_lambdas_is_cheap() {
     }
 }
 
+/// So is one at the end of `if`s in each other, and a numeral where a list is
+/// wanted, under lambdas. The whole of each is checked as a value and then run, by
+/// each way of checking what is around it, and its error is known from the first
+/// (SW-8750): also one that shows an unknown, while that is the same one. Checked
+/// each time, 8 levels took 16 to 60 times the steps of 4.
+#[test]
+fn an_error_deep_inside_ifs_and_a_numeral_under_lambdas_are_cheap() {
+    let mut session = Session::new();
+    let names = "import Std (Bool, List, Nat)\n\ndef idl (ys: List Nat): List Nat := ys\n";
+    if let Err(errors) = session.load("names.sw", names) {
+        panic!("{errors:#?}");
+    }
+    let mut programs = 0;
+    let mut steps = |n: usize, (before, after): (&str, &str), (inside, wrong): (&str, &str)| {
+        // One session checks them all, so each defines another name.
+        programs += 1;
+        let before: String = (0..n)
+            .map(|i| before.replace('N', &i.to_string()))
+            .collect();
+        let after = after.repeat(n);
+        let program = format!(
+            "import Std (Bool, List)\n\n\
+             def r{programs} (c: Bool) (xs: List Nat): List Nat := {before}{inside}{after}\n"
+        );
+        let start = session.elab.kernel.machine.budget.total_work();
+        let errors = session.load("wrong.sw", &program).expect_err(&program);
+        assert_eq!(errors.len(), 1, "{errors:#?}");
+        let at = errors[0].primary_span().expect("one of the source");
+        assert_eq!(&program[at.start as usize..at.end as usize], wrong);
+        session.elab.kernel.machine.budget.total_work() - start
+    };
+    let branch = ("if c then xs else (", ")");
+    let passed = ("idl (if c then xs else ", ")");
+    let lambda = ("xs.flatMap (qN => ", ")");
+    let argument = ("xs.map (x => x + \"a\")", "\"a\"");
+    let field = ("xs.map (x => x.nope)", "nope");
+    for (around, inside) in [
+        (branch, argument),
+        (branch, field),
+        (passed, argument),
+        (passed, field),
+        (lambda, ("5", "5")),
+    ] {
+        // The first checks what the shape uses of the library.
+        let [_, four, eight] = [1, 4, 8].map(|n| steps(n, around, inside));
+        let said = format!("{around:?} {inside:?}: 4 levels {four} steps, 8 levels {eight}");
+        println!("{said}");
+        assert!(eight <= 6 * four, "{said}");
+    }
+}
+
 /// The same with code navigation on, as in an editor, in the same steps: what the
 /// receiver had noted of its names and types is kept with its error (SW-8840).
 /// Where it wasn't, 8 levels took ten times the steps of 4.
