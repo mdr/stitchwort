@@ -1,5 +1,5 @@
 {
-  "next": 9107,
+  "next": 9108,
   "tickets": [
     {
       "id": 47,
@@ -98028,6 +98028,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Left by SW-9101, 29 Dec 2026: the library index names equations from the source alone, which doesn't say what is bound.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9107,
+      "title": "hash_stability::projects goes red by whether the tests' library cache was full: Std.List.reverse.time stands first after a replay, third from source",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "Found by Overmind on project-cost-pilot, 29 Dec 2026; every hash is the same in both, and 118's build does it too. Likely mend: compare the library's time functions apart from their place, as c6102b6528 does in check_cache::. The other way: find why a replayed library leads to another order. Since SW-9015 a replay makes the time functions an entry depends on before the entry's own definitions.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
