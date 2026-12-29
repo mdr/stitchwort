@@ -3610,7 +3610,10 @@ fn bind_usual(
 /// kept in the goal as well, for a goal that uses one beside the `if`
 /// (`Tool.read owned lent = Some { owned, lent, ok }`, split on the test
 /// `ok` is about). The arms have both: the hypothesis refined, and in the
-/// goal the one it was. Tried after the others, so nothing another way
+/// goal the one it was. Last both again with the record of a decision that
+/// joins others, `if h: isSmall n && isOdd n`, carried whole
+/// ([`Transport::carries_joined`]), where the definition fails without
+/// ([`crate::further`]). Tried after the others, so nothing another way
 /// checks changes. The binding if its motive checks now; `None`, with what
 /// it bound undone, otherwise.
 #[inline(never)]
@@ -3624,29 +3627,49 @@ fn with_proposition_kept(
     let proofs: Vec<usize> = (today.copied.iter().copied())
         .filter(|&l| cx.mark_of_type(&cx.types[l]).is_proof())
         .collect();
-    for kept in [Vec::new(), proofs.clone()] {
-        let with_proofs = !kept.is_empty();
-        let before = crate::undo::Snapshot::take(cx);
-        crate::trace::match_pass(match with_proofs {
-            false => "proposition kept",
-            true => "proposition and proofs in the goal kept",
-        });
-        let transport = Transport {
-            kept_proofs: kept,
-            ..Transport::keeping_proposition(cx)?
-        };
-        match bind_generalised(cx, exprs, today, None, base, Some(transport)) {
-            Ok(found) if motive_checks_now(cx, base, &found.extra, &found.motive, span)? => {
-                return Ok(Some(found));
-            }
-            Err(e) if crate::undo::fatal(&e) => return Err(e),
-            _ => before.restore(cx),
-        }
-        // As for [`with_proofs_taken`], the motive may only be waiting for
-        // an unknown.
-        if with_proofs || proofs.is_empty() || reads_unknown(today) {
+    // As for [`with_proofs_taken`], the motive may only be waiting for an
+    // unknown: then only the first way.
+    let ways = match (reads_unknown(today), proofs.is_empty()) {
+        (true, _) => &[(false, false)][..],
+        (false, true) => &[(false, false), (false, true)],
+        (false, false) => &[(false, false), (true, false), (false, true), (true, true)],
+    };
+    for &(with_proofs, carries_joined) in ways {
+        let total = crate::known_arms::steps(cx.e);
+        if carries_joined && (cx.e.decl.further.allowed_alone(span, total, 0)).is_none() {
             break;
         }
+        let before = crate::undo::Snapshot::take(cx);
+        crate::trace::match_pass(match (with_proofs, carries_joined) {
+            (false, false) => "proposition kept",
+            (true, false) => "proposition and proofs in the goal kept",
+            (false, true) => "proposition kept, joined decisions carried",
+            (true, true) => "proposition and proofs in the goal kept, joined decisions carried",
+        });
+        let transport = Transport {
+            kept_proofs: match with_proofs {
+                true => proofs.clone(),
+                false => Vec::new(),
+            },
+            carries_joined,
+            ..Transport::keeping_proposition(cx)?
+        };
+        let start = cx.g().machine.budget.total_work();
+        let found = match bind_generalised(cx, exprs, today, None, base, Some(transport)) {
+            Ok(found) => {
+                motive_checks_now(cx, base, &found.extra, &found.motive, span)?.then_some(found)
+            }
+            Err(e) if crate::undo::fatal(&e) => return Err(e),
+            Err(_) => None,
+        };
+        if carries_joined {
+            let took = cx.g().machine.budget.total_work() - start;
+            cx.e.decl.further.tried(span, found.is_some(), took);
+        }
+        if found.is_some() {
+            return Ok(found);
+        }
+        before.restore(cx);
     }
     Ok(None)
 }
@@ -7548,6 +7571,9 @@ pub(crate) struct Transport {
     /// Whether an `if`'s proposition stays as it is where the test in it
     /// would be generalised ([`Generalise::kept_if`]).
     keeps_proposition: bool,
+    /// Whether a decision's record in such an `if` whose test only mentions
+    /// the scrutinee has its proofs carried too ([`Generalise::kept_decision`]).
+    carries_joined: bool,
     /// The levels of the hypotheses the generalised terms keep in place of
     /// their copies ([`with_proposition_kept`]).
     kept_proofs: Vec<usize>,
@@ -7560,6 +7586,7 @@ impl Transport {
             elim_helper: crate::carry::elim_helper(&cx.g()),
             equations: Vec::new(),
             keeps_proposition: false,
+            carries_joined: false,
             kept_proofs: Vec::new(),
         })
     }
@@ -7811,9 +7838,25 @@ impl Generalise<'_> {
         if matches!(d.strip_loc(), Term::Ctor(..)) {
             return None;
         }
+        let field = |k| Term::Proj(tr.carry.decidable, k, Rc::new(d.clone()));
+        self.carried_whole(g, tr, d, [&field(0), &field(1), &field(2)], under)
+    }
+
+    /// The record of a decision whose fields are `holds`, `sound` and
+    /// `complete`, with the one scrutinee inside `within` (the decision, or its
+    /// test) replaced in its test, and its proofs, as they are, carried along
+    /// the test's equation ([`Generalise::kept_call`]).
+    fn carried_whole(
+        &self,
+        g: &Ev,
+        tr: &Transport,
+        within: &Term,
+        [holds, sound, complete]: [&Term; 3],
+        under: usize,
+    ) -> Option<Result<Term>> {
         let mut inside = self.exprs.iter().enumerate().filter_map(|(i, e)| {
             let e = (*e)?;
-            (d.subterms())
+            (within.subterms())
                 .any(|(t, u)| same_shifted(e, t, under + u, 0))
                 .then_some(i)
         });
@@ -7823,11 +7866,9 @@ impl Generalise<'_> {
         let level = (*tr.equations.get(i)?)?;
         Some((|| {
             let e = self.exprs[i].expect("found above");
-            let field = |k| Term::Proj(tr.carry.decidable, k, Rc::new(d.clone()));
-            let (holds, sound, complete) = (field(0), field(1), field(2));
             let var = |l| self.var(l);
-            let s = lift::replace_with_under(g, &holds, self.base, under, &var, &|_, _| None)?;
-            let x = self.inside(false).apply_under(g, &holds, under)?;
+            let s = lift::replace_with_under(g, holds, self.base, under, &var, &|_, _| None)?;
+            let x = self.inside(false).apply_under(g, holds, under)?;
             let inner = under + 2;
             let ty = lift::replace_with_under(
                 g,
@@ -7847,7 +7888,7 @@ impl Generalise<'_> {
                 proofs: &[],
                 ..self.inside(false)
             };
-            let met = crate::carry::Met::Record(&sound, &complete);
+            let met = crate::carry::Met::Record(sound, complete);
             tr.carry.carried(g, met, &s, &c, x, &|part| {
                 as_they_are.apply_under(g, part, under)
             })
@@ -7859,6 +7900,9 @@ impl Generalise<'_> {
     /// its test is a scrutinee; otherwise its test generalised as usual, and its proofs
     /// as the rest of the `if` is, so that the proposition a lemma in them
     /// is about (`Decidable.andThenSound [p] [q] d e`) stays the `if`'s.
+    /// Where one of the decisions joined there is a call the scrutinee is
+    /// inside (`Bool.decEq (isSmall n) True`), the lemma is about the test as
+    /// it was: with [`Transport::carries_joined`] the proofs are carried whole.
     fn kept_decision(&self, g: &Ev, t: &Term, under: usize) -> Option<Result<Term>> {
         let tr = self.transport?;
         let Term::Ctor(d, 0, fields) = t.strip_loc() else {
@@ -7877,6 +7921,12 @@ impl Generalise<'_> {
         };
         if let Some(found) = self.transported_with(g, t, under, &as_they_are) {
             return Some(found);
+        }
+        if tr.carries_joined {
+            let parts = [&*fields[0], &*fields[1], &*fields[2]];
+            if let Some(found) = self.carried_whole(g, tr, &fields[0], parts, under) {
+                return Some(found);
+            }
         }
         Some((|| {
             let holds = self.inside(false).apply_under(g, &fields[0], under)?;
