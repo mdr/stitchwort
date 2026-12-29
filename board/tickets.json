@@ -1,5 +1,5 @@
 {
-  "next": 9057,
+  "next": 9060,
   "tickets": [
     {
       "id": 47,
@@ -43387,7 +43387,7 @@
     {
       "id": 5962,
       "title": "W-ARRAY-COPY labels for uses inside a lifted helper point at the callee's first use of the parameter, not necessarily the use that holds the array; carry spans through lifted calls",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [],
@@ -43395,7 +43395,9 @@
       "body": "From SW-5949 (Sonnet). Sonnet, 30 min. Low.",
       "created": "2026-12-04",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "e9038f003b"
+      ]
     },
     {
       "id": 5963,
@@ -44099,12 +44101,12 @@
     {
       "id": 6012,
       "title": "W-ARRAY-COPY misses an Option captured by a lambda and matched inside it",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "From the SW-5909 consume-once pilot (docs/reviews/SW-5909-consume-once-pilot.md has the repro). Low. Opus, 30 min.",
+      "body": "From the SW-5909 consume-once pilot (docs/reviews/SW-5909-consume-once-pilot.md has the repro). Low. Opus, 30 min.\n\nMoot, 29 Dec: both forms warn, with 200 copies on the machine and native.",
       "created": "2026-12-04",
       "updated": "2026-12-29",
       "commits": []
@@ -44125,7 +44127,7 @@
     {
       "id": 6014,
       "title": "W-ARRAY-COPY false positives: array in a pair accumulator; List.map callbacks; array matched out of an owned list; functions stored in a record of functions",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [],
@@ -44133,17 +44135,19 @@
       "body": "From the SW-5909 consume-once pilot (docs/reviews/SW-5909-consume-once-pilot.md has the repro). Repros in the pilot doc. Opus, 60 min.",
       "created": "2026-12-04",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "431b2dc09f"
+      ]
     },
     {
       "id": 6015,
       "title": "W-ARRAY-COPY: pushPop warning should point at the None arm that keeps the array",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "From the SW-5909 consume-once pilot (docs/reviews/SW-5909-consume-once-pilot.md has the repro). Sonnet, 20 min.\n\nSW-6011: site 17 (extract/arrays.sw:30) now gives the callback reason; still doesn't name the None => state arm.",
+      "body": "From the SW-5909 consume-once pilot (docs/reviews/SW-5909-consume-once-pilot.md has the repro). Sonnet, 20 min.\n\nSW-6011: site 17 (extract/arrays.sw:30) now gives the callback reason; still doesn't name the None => state arm.\n\nMoot, 29 Dec: the label points at None => state; pinned in SW-5962's example.",
       "created": "2026-12-04",
       "updated": "2026-12-29",
       "commits": []
@@ -44271,7 +44275,7 @@
     {
       "id": 6024,
       "title": "W-ARRAY-COPY's new array-holding-parameter filter looks only at data types, not at a def type alias: a parameter typed through an alias could be skipped",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [],
@@ -44279,7 +44283,9 @@
       "body": "From SW-6011 (Opus). Not seen in the repo. Sonnet, 20 min.",
       "created": "2026-12-04",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "ba0452c186"
+      ]
     },
     {
       "id": 6025,
@@ -69186,12 +69192,12 @@
     {
       "id": 7463,
       "title": "W-ARRAY-COPY fires three times on dijkstra-plain.sw, which returns and matches an (Array, Set) pair, but the run makes no copies (SW-7456)",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "23 Dec 03:50: fixed on lane/SW-7499 (a let in an arm of an if made the result unknown): dijkstra-plain 4 warnings to 0. Closes when that merges.",
+      "body": "23 Dec 03:50: fixed on lane/SW-7499 (a let in an arm of an if made the result unknown): dijkstra-plain 4 warnings to 0. Closes when that merges.\n\n29 Dec: still 4 warnings here. The fix (2ee22fc743 on lane/SW-7499) waits for D4154, since it also raises some charges; about 330 lines of consume.rs to port by hand.",
       "created": "2026-12-22",
       "updated": "2026-12-29",
       "commits": []
@@ -70764,16 +70770,18 @@
     {
       "id": 7558,
       "title": "W-ARRAY-COPY still warns on State.modify (a => a.set …) under State.run alone, where compiled code now changes the array in place",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
-      "body": "From SW-7542. Check after SW-7499's fix to that warning, and once SW-7542 is merged; the interpreter and other runtimes may still copy.",
+      "body": "From SW-7542. Check after SW-7499's fix to that warning, and once SW-7542 is merged; the interpreter and other runtimes may still copy.\n\nOn batch-117, diff read. Warnings only: what f.time charges is unchanged, and all 138 .time names of the library keep their hashes. Model result (SW-7558, 6014, 6024, 5962; 6012, 6015 moot): Opus, worked, 52 min (est. 75).",
       "created": "2026-12-23",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "08dbfc266f"
+      ]
     },
     {
       "id": 7559,
@@ -97042,7 +97050,7 @@
     {
       "id": 9056,
       "title": "L-SHADOW is quiet where a bind or a callback gives a name back to what is made of the old value: let host <- checked host, (Json.valueOf weight).flatMap (weight => …)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -97051,6 +97059,54 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-9044's list of the library, 29 Dec 2026: 39 firings, more than half of this shape (Sql/Migrate.sw 1170-1189, Json/Tests/Codec.sw 19-119). SW-7660 did the same for a match's patterns: the new name is what is left of the old. A plain let, let n := n + 1, keeps the hint (D3803). Then follow what still fires in std.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9057,
+      "title": "W-ARRAY-COPY says 'may be shared' of a list that another function has just built, one (rows n 2): needs summaries to say that a result's parts are fresh",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Left by SW-6014, 29 Dec 2026: 0 copies counted.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9058,
+      "title": "W-ARRAY-COPY warns of a State.get value that is read only inside the modify function, cells.set i (old.getOr i 0 + 1)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Left by SW-7558, 29 Dec 2026: 0 copies counted. The read comes before the change.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9059,
+      "title": "W-ARRAY-COPY: the array State.run started from, used again afterwards, is copied once without a warning; and a def whose whole body is the copying call has its def line underlined",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-7558's lane, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
