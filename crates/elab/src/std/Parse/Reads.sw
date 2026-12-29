@@ -533,7 +533,7 @@ theorem Parse.readsSpan ∀ [inv: Parse.Invariant t] (passes: t → Bool):
     Witness value
       (rewrite <- valueSame, <- atSame, List.spanTakeDrop state.at.rest passes then
         Both whole.flipped
-          (Both (Both (arithmetic) (arithmetic)) (Both byComputing (List.allTakeWhile passes state.at.rest)))))
+          (Both (Both arithmetic arithmetic) (Both byComputing (List.allTakeWhile passes state.at.rest)))))
 
 --| `span` from the mark `start` reads the items it gives: the longest start
 --| of what is left whose items all pass. [`Parse.readsSpan`] says only that
@@ -554,7 +554,7 @@ theorem Parse.readsAtSpan ∀ (start: Parse.Mark t) (passes: t → Bool):
     rewrite <- here then
       Witness value
         (rewrite <- valueSame, <- atSame, List.spanTakeDrop state.at.rest passes then
-          Both whole.flipped (Both (Both (arithmetic) (arithmetic)) (Both byComputing byComputing)))
+          Both whole.flipped (Both (Both arithmetic arithmetic) (Both byComputing byComputing)))
 
 --| `next` with no test, where an item is left: it takes that item.
 theorem Parse.nextTakes ∀ (total: Nat) (state: Parse.State t) (value: Option t) (after: Parse.Mark t)
@@ -592,7 +592,7 @@ theorem Parse.readsNext ∀ [inv: Parse.Invariant t] (passes: t → Bool):
             Witness
               [char]
               (rewrite <- valueSame, <- atSame then
-                Both byComputing (Both (Both (arithmetic) (arithmetic)) (Both byComputing p)))
+                Both byComputing (Both (Both arithmetic arithmetic) (Both byComputing p)))
           | False =>
             let same := Result.okInjective h
             let valueSame: None = value := Pair.mkInjectiveFst same
@@ -614,7 +614,7 @@ theorem Parse.readsLiteral ∀ [inv: Parse.Invariant t] (literal: Parse.Literal 
         let lengths: state.at.rest.length = literal.items.length + rest.length :=
           rewrite starts then List.lengthAppend literal.items rest
         Witness literal.items
-          (rewrite <- valueSame, <- atSame then Both starts (Both (Both (arithmetic) (arithmetic)) byComputing))
+          (rewrite <- valueSame, <- atSame then Both starts (Both (Both arithmetic arithmetic) byComputing))
       | None =>
         let same := Result.okInjective h
         let valueSame: False = value := Pair.mkInjectiveFst same
@@ -641,8 +641,7 @@ theorem Parse.readsLiteralSame ∀ [inv: Parse.Invariant t] (literal: Parse.Lite
             let lengths: state.at.rest.length = taken.length + rest.length :=
               rewrite starts then List.lengthAppend taken rest
             let sameLength: literal.items.length = taken.length := List.all2Length r literal.items taken related
-            Witness taken
-              (rewrite <- valueSame, <- atSame then Both starts (Both (Both (arithmetic) (arithmetic)) related))
+            Witness taken (rewrite <- valueSame, <- atSame then Both starts (Both (Both arithmetic arithmetic) related))
       | None =>
         let same := Result.okInjective h
         let valueSame: False = value := Pair.mkInjectiveFst same
@@ -1193,7 +1192,7 @@ theorem Parse.readsLoopFrom ∀ [inv: Parse.Invariant t] (step: () → {Parse t}
                         | Witness read2 (Both starts2 (Both honest2 (Witness more2 (Both same each2)))) =>
                           let moved := Parse.honestMoved honest honest1 starts1
                           let nonEmpty: read1 ≠ [] := match read1 with
-                            | [] => Void.impossible (arithmetic)
+                            | [] => Void.impossible arithmetic
                             | [char, ..others] => List.consNotNil char others
                           Witness
                             (read1 ++ read2)
@@ -1450,12 +1449,12 @@ theorem Parse.wholeReadsIn ∀ [inv: Parse.Invariant t] (chars: List t) (p: () �
         v
         middle.at
         byComputing
-        (Both byComputing (arithmetic))
+        (Both byComputing arithmetic)
         ran with
         | Witness read (Both starts (Both honest holds)) =>
           match Parse.endOk middle v value rest with
             | Both atEnd same =>
-              let empty := List.lengthZero middle.at.rest (arithmetic)
+              let empty := List.lengthZero middle.at.rest arithmetic
               rewrite starts, empty, List.appendNil read, <- same then holds
 
 --| `whole chars p` succeeded, so `p` read all of `chars` as `spec` says.
@@ -1976,7 +1975,7 @@ theorem Parse.repeatCombine ∀ (spec: List t → a → Prop) (found: List a) (m
       Witness []
         (Both
           (rewrite same, List.appendNil (List.reverse found))
-          (Both (rewrite split, none, nothing) (Both (arithmetic) (arithmetic))))
+          (Both (rewrite split, none, nothing) (Both arithmetic arithmetic)))
     | Witness firstRead
         (Witness nextRead
           (Witness result
@@ -1989,7 +1988,7 @@ theorem Parse.repeatCombine ∀ (spec: List t → a → Prop) (found: List a) (m
           (rewrite same, List.reverseCons v found, List.appendAssoc (List.reverse found) [v] rest)
           (Both
             (Witness firstRead (Witness nextRead (Both split (Both (rewrite isSome at maybe then maybe) each))))
-            (Both (arithmetic) (arithmetic))))
+            (Both arithmetic arithmetic)))
 
 --| `repeatOptional count p found`: at most `count` more values.
 theorem Parse.readsRepeatOptional ∀ [inv: Parse.Invariant t] (p: () → {Parse t} a) (spec: List t → a → Prop)
@@ -2001,7 +2000,7 @@ theorem Parse.readsRepeatOptional ∀ [inv: Parse.Invariant t] (p: () → {Parse
       match both with
         | Both none same =>
           Witness []
-            (Both (rewrite same, List.appendNil (List.reverse found)) (Both none (Both (arithmetic) (arithmetic)))))
+            (Both (rewrite same, List.appendNil (List.reverse found)) (Both none (Both arithmetic arithmetic))))
     | Succ more =>
       Parse.readsWeaken
         (Parse.readsBind
@@ -2031,7 +2030,7 @@ theorem Parse.readsRepeatFrom ∀ [inv: Parse.Invariant t] (p: () → {Parse t} 
     | Zero => Parse.readsWeaken (Parse.readsRepeatOptional p spec reads extra found) (read values h =>
       match h with
         | Witness more (Both same (Both each (Both least most))) =>
-          Witness more (Both same (Both each (Both least (arithmetic)))))
+          Witness more (Both same (Both each (Both least arithmetic))))
     | Succ more =>
       Parse.readsWeaken
         (Parse.readsBind _ _ spec (v => Parse.RepeatFound spec [v, ..found] more (more + extra)) reads (v =>
@@ -2047,7 +2046,7 @@ theorem Parse.readsRepeatFrom ∀ [inv: Parse.Invariant t] (p: () → {Parse t} 
                   (rewrite same, List.reverseCons v found, List.appendAssoc (List.reverse found) [v] rest)
                   (Both
                     (Witness firstRead (Witness restRead (Both split (Both holds each))))
-                    (Both (arithmetic) (arithmetic)))))
+                    (Both arithmetic arithmetic))))
 
 --| `repeat atLeast atMost p` reads one part per value, each `spec` of it:
 --| at least `atLeast` values, and at most `atMost` unless that is fewer.
@@ -2060,7 +2059,7 @@ theorem Parse.readsRepeat ∀ [inv: Parse.Invariant t] (atLeast atMost: Nat)
     match h with
       | Witness more (Both same (Both each (Both least most))) =>
         let same2: values = more := same
-        rewrite same2 then Both each (Both least (arithmetic)))
+        rewrite same2 then Both each (Both least arithmetic))
 
 --| `exactly count p` reads one part per value, each `spec` of it: exactly
 --| `count` values.
@@ -2069,7 +2068,7 @@ theorem Parse.readsExactly ∀ [inv: Parse.Invariant t] (count: Nat) (p: () → 
     Parse.ReadsIn inv (() => Parse.exactly count p) (read values =>
       Parse.Each spec read values ∧ values.length = count) :=
   Parse.readsWeaken (Parse.readsRepeat count count p spec reads) (read values h =>
-    match h with | Both each (Both least most) => Both each (arithmetic))
+    match h with | Both each (Both least most) => Both each arithmetic)
 
 --| `attemptFrom start q` that let the rest succeed: `q` succeeded, and the
 --| rest went on from its value and whether it read anything; or `q`
@@ -2341,7 +2340,7 @@ theorem Parse.readsAtNextAny ∀ (start: Parse.Mark Char):
           let same := Result.okInjective h
           let atSame: (state.advance more 1).at = after := Pair.mkInjectiveSnd same
           let counted: state.at.left = more.length + 1 := honestS.left
-          Witness [char] (rewrite <- atSame then Both byComputing (Both (Both (arithmetic) (arithmetic)) byComputing)))
+          Witness [char] (rewrite <- atSame then Both byComputing (Both (Both arithmetic arithmetic) byComputing)))
 
 --| A parser that starts by marking where it is reads as it does when given that mark.
 theorem Parse.readsAtMarkThen ∀ [start: Parse.Mark t] [j: Parse.Mark t → {Parse t} b] [spec: List t → b → Prop]

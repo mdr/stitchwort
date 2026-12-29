@@ -34,7 +34,7 @@ theorem List.lengthSliceMin ∀ (xs: List a) (from until: Nat):
 theorem List.lengthSlice ∀ (xs: List a) (from until: Nat)
     (within: until ≤ xs.length):
     (xs.slice from until).length = until - from :=
-  rewrite List.lengthSliceMin xs from until then Nat.minLeft (until - from) (xs.length - from) (arithmetic)
+  rewrite List.lengthSliceMin xs from until then Nat.minLeft (until - from) (xs.length - from) arithmetic
 
 --| A slice starting at or past the end is empty.
 theorem List.slicePast ∀ (xs: List a) (from until: Nat) (past: xs.length ≤ from): xs.slice from until = [] :=

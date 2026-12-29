@@ -2157,12 +2157,12 @@ theorem Doc.Proofs.readingPuts ∀ (spec: Place → List Event → Prop) (printe
     | Zero | Succ _, [], reads, lays => (place, trace, (rewrite reads then agrees), lays)
     | Zero, [cmd, ..rest], _, _ =>
       let positive := costPositive cmd
-      Void.impossible (arithmetic)
+      Void.impossible arithmetic
     | Succ more, [cmd, ..rest], Witness next (Witness later (Both steps laterReads)), lays =>
       let lighter := readingLighter printer cmd rest (next, later) steps
       match stepPuts spec printer cmd rest (next, later) place trace steps agrees lays with
         | Witness after (Witness written (Both nextAgrees nextPuts)) =>
-          readingPuts spec next more later final after written laterReads nextAgrees nextPuts (arithmetic)
+          readingPuts spec next more later final after written laterReads nextAgrees nextPuts arithmetic
 
 --| Writing the comment that still waits at the end adds no word the
 --| trace doesn't have.
@@ -2225,7 +2225,7 @@ theorem Doc.Proofs.printPuts ∀ (spec: Place → List Event → Prop) (doc: Doc
     (runIsReading (Printer.start width) fuel fuel [Print 0 Break doc])
     start
     lays
-    (arithmetic) with
+    arithmetic with
     | (place, trace, agrees, holds) =>
       (place, (rewrite List.reverseReverse ran.flushSuffixes.out, <- flushAgrees ran place trace agrees then holds))
 

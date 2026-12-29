@@ -50,7 +50,7 @@ theorem List.startsWithAppendLong ∀ [auto eq: DecEq a] (xs prefix more: List a
   match xs, prefix with
     | [], [] => cases
     | [x, ..rest], [] => byComputing
-    | [x, ..rest], [p, ..ps] => rewrite List.startsWithAppendLong rest ps more (arithmetic)
+    | [x, ..rest], [p, ..ps] => rewrite List.startsWithAppendLong rest ps more arithmetic
 
 --| Taking no more than the first list has takes nothing of the second.
 theorem List.takeAppendWithin ∀ (xs ys: List a) (count: Nat)
@@ -58,7 +58,7 @@ theorem List.takeAppendWithin ∀ (xs ys: List a) (count: Nat)
     List.take (List.append xs ys) count = List.take xs count :=
   match count, xs with
     | Zero, _ => cases
-    | Succ fewer, [x, ..rest] => Eq.cong (Cons x) (List.takeAppendWithin rest ys fewer (arithmetic))
+    | Succ fewer, [x, ..rest] => Eq.cong (Cons x) (List.takeAppendWithin rest ys fewer arithmetic)
 
 --| Dropping no more than the first list has leaves all of the second.
 theorem List.dropAppendWithin ∀ (xs ys: List a) (count: Nat)
@@ -66,7 +66,7 @@ theorem List.dropAppendWithin ∀ (xs ys: List a) (count: Nat)
     List.drop (List.append xs ys) count = List.append (List.drop xs count) ys :=
   match count, xs with
     | Zero, _ => cases
-    | Succ fewer, [x, ..rest] => List.dropAppendWithin rest ys fewer (arithmetic)
+    | Succ fewer, [x, ..rest] => List.dropAppendWithin rest ys fewer arithmetic
 
 --| Taking from a prefix is taking from the list, while the prefix is long
 --| enough.
@@ -76,7 +76,7 @@ theorem List.takeTakeWithin ∀ (xs: List a) (count fewer: Nat)
   match fewer, count, xs with
     | Zero, _, _ => cases
     | Succ less, Succ before, [] => byComputing
-    | Succ less, Succ before, [x, ..rest] => Eq.cong (Cons x) (List.takeTakeWithin rest before less (arithmetic))
+    | Succ less, Succ before, [x, ..rest] => Eq.cong (Cons x) (List.takeTakeWithin rest before less arithmetic)
 
 -- Searching
 
@@ -98,7 +98,7 @@ theorem Bytes.findInAppendFound ∀ (wanted: List Byte) (at: Nat) (bytes more: L
         | True => rewrite List.startsWithAppendMore [first, ..rest] wanted more starts then found
         | False =>
           let (Both after within) := Bytes.findInFits wanted (at + 1) rest position found
-          rewrite List.startsWithAppendLong [first, ..rest] wanted more (arithmetic), starts then
+          rewrite List.startsWithAppendLong [first, ..rest] wanted more arithmetic, starts then
             Bytes.findInAppendFound wanted (at + 1) rest more position found
 
 --| A search by [`Bytes.findIn`] that found nothing needn't be started

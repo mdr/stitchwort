@@ -95,7 +95,7 @@ theorem Nat.bitLengthLeOfLt ∀ (n k: Nat) (h: n < Nat.pow 2 k): Nat.bitLength n
     | False =>
       match k with
         | Zero => arithmetic [Nat.leqFalse n 0 some]
-        | Succ k => rewrite Nat.bitLengthSome n some.read then arithmetic [Nat.bitLengthLeOfLt (n / 2) k (arithmetic)]
+        | Succ k => rewrite Nat.bitLengthSome n some.read then arithmetic [Nat.bitLengthLeOfLt (n / 2) k arithmetic]
 
 --| A positive number is at least 2 to one less than its bit length.
 theorem Nat.powBitLengthLe ∀ (n: Nat) (positive: 0 < n): Nat.pow 2 (Nat.bitLength n - 1) ≤ n
@@ -325,7 +325,7 @@ theorem Nat.log2Succ ∀ (n: Nat): Nat.log2 (n + 1) ≤ Nat.log2 n + 1 :=
 theorem Nat.mulLog2Mono ∀ (a b: Nat) (h: a ≤ b): a * (a.log2 + 1) ≤ b * (b.log2 + 1) :=
   let logs := Nat.log2Mono a b h
   let left := Nat.leMulRight a b (a.log2 + 1) h
-  let right := Nat.leMulRight (a.log2 + 1) (b.log2 + 1) b (arithmetic)
+  let right := Nat.leMulRight (a.log2 + 1) (b.log2 + 1) b arithmetic
   let swapA: (a.log2 + 1) * b = b * (a.log2 + 1) := algebra
   let swapB: (b.log2 + 1) * b = b * (b.log2 + 1) := algebra
   arithmetic
@@ -335,7 +335,7 @@ theorem Nat.mulLog2Mono ∀ (a b: Nat) (h: a ≤ b): a * (a.log2 + 1) ≤ b * (b
 theorem Nat.log2LeMulLog2 ∀ (n: Nat): n.log2 ≤ n * (n.log2 + 1) := match n with
   | 0 => arithmetic
   | Succ k =>
-    let once := Nat.leMulRight 1 (k + 1) (Nat.log2 (k + 1) + 1) (arithmetic)
+    let once := Nat.leMulRight 1 (k + 1) (Nat.log2 (k + 1) + 1) arithmetic
     arithmetic
 
 --| `n * (n.log2 + 1)` is in `O(n * n.log2)`: it is at most twice
@@ -350,7 +350,7 @@ theorem Nat.mulLog2SuccLe ∀ (n: Nat): n * (n.log2 + 1) ≤ 2 * (n * n.log2) + 
       | 1 => byComputing
       | Succ (Succ k) => arithmetic
   | False =>
-    let one: 1 ≤ Nat.log2 n := Nat.leLog2OfPowLe 1 n (arithmetic)
+    let one: 1 ≤ Nat.log2 n := Nat.leLog2OfPowLe 1 n arithmetic
     let linear := Nat.leMulRight 1 (Nat.log2 n) n one
     let spread: n * (n.log2 + 1) = n * n.log2 + n := algebra
     let swap: n.log2 * n = n * n.log2 := algebra
@@ -366,7 +366,7 @@ theorem Nat.squareLog2SuccLe ∀ (n: Nat): n * n * (n.log2 + 1) ≤ 2 * (n * n *
       | 1 => byComputing
       | Succ (Succ k) => arithmetic
   | False =>
-    let one: 1 ≤ Nat.log2 n := Nat.leLog2OfPowLe 1 n (arithmetic)
+    let one: 1 ≤ Nat.log2 n := Nat.leLog2OfPowLe 1 n arithmetic
     let linear := Nat.leMulRight 1 (Nat.log2 n) (n * n) one
     let spread: n * n * (n.log2 + 1) = n * n * n.log2 + n * n := algebra
     let swap: n.log2 * (n * n) = n * n * n.log2 := algebra
@@ -377,10 +377,10 @@ theorem Nat.squareLog2SuccLe ∀ (n: Nat): n * n * (n.log2 + 1) ≤ 2 * (n * n *
 theorem Nat.mulLog2Succ ∀ (n: Nat): (n + 1) * (Nat.log2 (n + 1) + 1) ≤ 3 * (n * (n.log2 + 1)) + 2 :=
   let general: ∀ (a b: Nat) => a ≤ b + 1 → b ≤ n * (b + 1) → (n + 1) * (a + 1) ≤ 3 * (n * (b + 1)) + 2 :=
     a b grows small =>
-      let wider := Nat.leMulRight (a + 1) (b + 2) (n + 1) (arithmetic)
+      let wider := Nat.leMulRight (a + 1) (b + 2) (n + 1) arithmetic
       let swap: (a + 1) * (n + 1) = (n + 1) * (a + 1) := algebra
       let spread: (b + 2) * (n + 1) = n * (b + 1) + n + b + 2 := algebra
-      let linear := Nat.leMulRight 1 (b + 1) n (arithmetic)
+      let linear := Nat.leMulRight 1 (b + 1) n arithmetic
       let order: (b + 1) * n = n * (b + 1) := algebra
       arithmetic
   general (Nat.log2 (n + 1)) n.log2 (Nat.log2Succ n) (Nat.log2LeMulLog2 n)
@@ -768,7 +768,7 @@ theorem Nat.toBitsLength ∀ (width n: Nat): List.length (Nat.toBits width n) = 
 
 --| The last bit of a number is whether it is odd.
 theorem Nat.parityBit ∀ (n: Nat): Bool.toNat (n % 2 == 1) = n % 2 :=
-  let below := Nat.modLess n 2 (arithmetic)
+  let below := Nat.modLess n 2 arithmetic
   match e: n % 2 with
     | 0 | 1 => byComputing
     | Succ (Succ k) => arithmetic
@@ -780,20 +780,20 @@ theorem Nat.fromBitsToBits ∀ (width n: Nat) (small: n < Nat.pow 2 width): Nat.
     | 0 => arithmetic
     | Succ width =>
       let split := Nat.divModEq n 2
-      let half := Nat.fromBitsToBits width (n / 2) (arithmetic)
+      let half := Nat.fromBitsToBits width (n / 2) arithmetic
       rewrite Nat.fromBitsSnoc (Nat.toBits width (n / 2)) (n % 2 == 1), half, Nat.parityBit n then arithmetic
 
 --| Doubling a number and adding a bit: half of the result is the number.
 theorem Nat.halfOfDoubleBit ∀ (acc: Nat) (bit: Bool): (acc * 2 + Bool.toNat bit) / 2 = acc :=
   let split := Nat.divModEq (acc * 2 + Bool.toNat bit) 2
-  let below := Nat.modLess (acc * 2 + Bool.toNat bit) 2 (arithmetic)
+  let below := Nat.modLess (acc * 2 + Bool.toNat bit) 2 arithmetic
   match bit with | True | False => arithmetic
 
 --| Doubling a number and adding a bit: the result is odd exactly when the
 --| bit is 1.
 theorem Nat.parityOfDoubleBit ∀ (acc: Nat) (bit: Bool): ((acc * 2 + Bool.toNat bit) % 2 == 1) = bit :=
   let split := Nat.divModEq (acc * 2 + Bool.toNat bit) 2
-  let below := Nat.modLess (acc * 2 + Bool.toNat bit) 2 (arithmetic)
+  let below := Nat.modLess (acc * 2 + Bool.toNat bit) 2 arithmetic
   match bit with
     | True =>
       let odd: (acc * 2 + 1) % 2 = 1 := arithmetic
@@ -921,5 +921,5 @@ theorem Nat.orBelow ∀ (k m n: Nat) (smallM: m < Nat.pow 2 k) (smallN: n < Nat.
     | 0 => rewrite (arithmetic: m = 0), (arithmetic: n = 0)
     | Succ k =>
       let power := Nat.powSucc 2 k
-      let half := Nat.orBelow k (m / 2) (n / 2) (arithmetic) (arithmetic)
+      let half := Nat.orBelow k (m / 2) (n / 2) arithmetic arithmetic
       arithmetic [Nat.divModEq (Nat.or m n) 2, Nat.orDiv m n, Nat.modLess (Nat.or m n) 2 (Nat.succNotZero 1)]

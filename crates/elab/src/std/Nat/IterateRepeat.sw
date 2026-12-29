@@ -31,7 +31,7 @@ theorem Nat.iterateRepeats ∀ (f: a → a) (x: a) (first second: Nat)
     decreasing n
 :=
   match late: Nat.leq second n with
-    | False => Witness n (Both (arithmetic) byComputing)
+    | False => Witness n (Both arithmetic byComputing)
     | True =>
       let back := first + (n - second)
       let shifted: Nat.iterate n f x = Nat.iterate back f x := calc Nat.iterate n f x
@@ -61,4 +61,4 @@ theorem Nat.iterateRepeatNeverNone ∀ (step: a → Option a) (start: Option a) 
           m
           second
           (Eq.trans both.right.flipped stopped)
-          (arithmetic)))
+          arithmetic))

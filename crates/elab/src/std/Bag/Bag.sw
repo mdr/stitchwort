@@ -214,7 +214,7 @@ theorem Bag.getToMap ∀ [auto ord: Ord k] (bag: Bag k) (x: k) (n: Nat):
       match g: bag.toMap.get x with
         | None =>
           let zero: bag.count x = 0 := Map.getOrNone bag.counts x 0 g
-          Void.impossible (arithmetic)
+          Void.impossible arithmetic
         | Some m => Eq.cong Some (Eq.trans (Bag.countSome bag x m g).flipped counted)
   }
 
@@ -227,7 +227,7 @@ theorem Bag.getToMapNone ∀ [auto ord: Ord k] (bag: Bag k) (x: k): bag.toMap.ge
       | Some m =>
         let positive := Bag.toMapPositive bag x m g
         let counted := Bag.countSome bag x m g
-        Void.impossible (arithmetic)
+        Void.impossible arithmetic
 }
 
 --| `toMap`'s entries are the bag's `entries`.
@@ -375,7 +375,7 @@ theorem Bag.memEntries ∀ [auto ord: Ord k] (bag: Bag k) (x: k) (n: Nat):
         | None =>
           let zero: bag.count x = 0 := Map.getOrNone bag.counts x 0 g
           let isZero: n = 0 := Eq.trans counted.flipped zero
-          Void.impossible (arithmetic)
+          Void.impossible arithmetic
         | Some m =>
           let same: m = n := Eq.trans (Bag.countSome bag x m g).flipped counted
           (Map.memToList bag.counts x n).backward (rewrite same at g then g)
@@ -468,7 +468,7 @@ theorem Bag.weightFoldAdd ∀ [auto ord: Ord k] (xs: List k) (bag: Bag k) (f: k 
 --| count times `f` of its item, added up, equals `xs.sumBy f`.
 theorem Bag.sumByCounts ∀ [auto ord: Ord k] (xs: List k) (f: k → Nat):
     List.sumBy xs.toBag.entries (entry => entry.snd * f entry.fst) = List.sumBy xs f :=
-  Eq.trans (Bag.weightFoldAdd xs Bag.empty f) (arithmetic)
+  Eq.trans (Bag.weightFoldAdd xs Bag.empty f) arithmetic
 
 --| A nonzero number is among the counts of `xs.toBag` exactly when some
 --| element occurs that many times.

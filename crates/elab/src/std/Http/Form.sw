@@ -118,13 +118,13 @@ def Http.Request.form (request: Http.Request): {Throw Http.ApiError} List (Text,
 --| A digit reads back.
 theorem Http.Form.hexBack ∀ (value: Nat) (small: value < 16): (Http.Form.hex value).hexDigit = Some value :=
   match digit: value < 10 with
-    | True => rewrite Byte.valueWrap (48 + value) (arithmetic) then cases then arithmetic
-    | False => rewrite Byte.valueWrap (55 + value) (arithmetic) then cases then arithmetic
+    | True => rewrite Byte.valueWrap (48 + value) arithmetic then cases then arithmetic
+    | False => rewrite Byte.valueWrap (55 + value) arithmetic then cases then arithmetic
 
 --| A byte is its two digits together.
 theorem Http.Form.digitsWhole ∀ (byte: Byte): Byte.wrap (byte.value / 16 * 16 + byte.value % 16) = byte :=
   calc Byte.wrap (byte.value / 16 * 16 + byte.value % 16)
-    _ = Byte.wrap byte.value := Eq.cong Byte.wrap (arithmetic)
+    _ = Byte.wrap byte.value := Eq.cong Byte.wrap arithmetic
     _ = byte := Byte.wrapValue byte
 
 --| Reading a byte that was written holds that byte.
@@ -145,8 +145,8 @@ theorem Http.Form.readByte ∀ (done: List (Text, Text)) (name: Option Text) (he
           let isSpace: Byte.wrap 32 = byte := rewrite <- (space.read: byte.value = 32) then Byte.wrapValue byte
           rewrite isSpace
         | False =>
-          rewrite Http.Form.hexBack (byte.value / 16) (arithmetic),
-              Http.Form.hexBack (byte.value % 16) (arithmetic),
+          rewrite Http.Form.hexBack (byte.value / 16) arithmetic,
+              Http.Form.hexBack (byte.value % 16) arithmetic,
               Http.Form.digitsWhole byte
 
 --| Reading bytes that were written holds those bytes.

@@ -131,7 +131,7 @@ theorem Sql.Mixture.quietStep ∀ [same: DecEq db] (now: db) (answered: List (Sq
       match said: (one.step now).said with
         | [] => byComputing
         | [_, ..others] =>
-          let none: (one.step now).still = [] := List.lengthZero _ (arithmetic)
+          let none: (one.step now).still = [] := List.lengthZero _ arithmetic
           (more (rewrite none, List.lengthAppend, List.lengthAppend then arithmetic)).impossible)
   )
 
@@ -348,7 +348,7 @@ theorem Sql.Mixture.endsAtInApart ∀ [same: DecEq db] (rest: Nat) (mixture: Sql
           (Sql.Mixture.memApartSucc [before := None] [rest := rest] mixture serve some).backward
             (Witness place (Both within (Both byComputing here)))
         | Inr (Witness older (Both before there)) =>
-          Sql.Mixture.endsAtInApart rest mixture serve last some fewer bound older (arithmetic) (arithmetic) there
+          Sql.Mixture.endsAtInApart rest mixture serve last some fewer bound older arithmetic arithmetic there
 
 --| Nothing is lost: each of all the orders is played, or one that comes to
 --| the same.
@@ -368,7 +368,7 @@ theorem Sql.Mixture.endsInApart ∀ [same: DecEq db] (pieces: Nat) (mixture: Sql
                 (mixture => Sql.Mixture.endsInApart rest mixture serve last)
                 (Succ place)
                 place
-                (arithmetic)
+                arithmetic
                 within
                 there
 

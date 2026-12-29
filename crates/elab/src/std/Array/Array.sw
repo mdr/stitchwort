@@ -407,7 +407,7 @@ theorem Array.getOrModify ∀ (array: Array a) (j: Nat) (f: a → a) (i: Nat) (d
         | True =>
           let e: j = i := arithmetic
           let before: array.getOr j d = x := List.getOrOfGet array.toList j d x found
-          rewrite <- e, Array.getOrSet array j (f x) d (arithmetic), before
+          rewrite <- e, Array.getOrSet array j (f x) d arithmetic, before
         | False => rewrite Array.getOrSetOther array j (f x) i d (e => arithmetic)
     | None =>
       match same: j == i with
