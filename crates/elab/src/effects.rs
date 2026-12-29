@@ -4013,10 +4013,12 @@ pub(crate) fn note_unjudged_type(cx: &Ctx, expr: &Expr, expected: &Value) -> Res
 }
 
 /// Whether the value of `expr` is that of a call that can't be judged, or a
-/// literal that has one in it.
+/// literal that has one in it, or what a function that takes any type gives
+/// back of one ([`given_back`]): `id (f x)`.
 fn gives_unjudged(cx: &Ctx, expr: &mut Expr) -> Result<bool> {
     cx.g().machine.budget.nesting(crate::check::PASS)?;
-    if computed_head(cx, expr)?.is_some() || branches_end_in_computed_call(cx, expr)? {
+    let ends = |cx: &Ctx, e: &Expr| gives_unjudged(cx, &mut e.clone());
+    if computed_head(cx, expr)?.is_some() || branches_end_in(cx, expr, &ends)? {
         return Ok(true);
     }
     for part in literal_parts(cx, expr).unwrap_or_default() {
@@ -4024,7 +4026,89 @@ fn gives_unjudged(cx: &Ctx, expr: &mut Expr) -> Result<bool> {
             return Ok(true);
         }
     }
+    for argument in given_back(cx, expr)? {
+        if gives_unjudged(cx, &mut argument.clone())? {
+            return Ok(true);
+        }
+    }
     Ok(false)
+}
+
+/// The arguments of the call `expr`, a receiver and a value piped in among
+/// them, that go to a parameter whose type has a type parameter in it that
+/// the type of the result has too: if one is a computation, so may the result
+/// be, or something in it. None for a call that performs, which is run.
+fn given_back<'a>(cx: &Ctx, expr: &'a Expr) -> Result<Vec<&'a Expr>> {
+    let mut e = expr;
+    while let Expr::Bracketed(inner, _) = e {
+        e = inner;
+    }
+    let mut values = Vec::new();
+    if let Expr::Pipe(value, f) = e {
+        values.push(&**value);
+        e = f;
+    }
+    let mut args = Vec::new();
+    loop {
+        match e {
+            Expr::App(f, arg) => {
+                args.push(&**arg);
+                e = f;
+            }
+            Expr::Bracketed(inner, _) => e = inner,
+            _ => break,
+        }
+    }
+    args.reverse();
+    let receiver = match e {
+        Expr::Field(receiver, ..) => Some(&**receiver),
+        _ => None,
+    };
+    if args.is_empty() && values.is_empty() && receiver.is_none() {
+        return Ok(Vec::new());
+    }
+    let Some(CallSlots {
+        slots,
+        taken,
+        result: Some(result),
+        ..
+    }) = call_slots(cx, e)?
+    else {
+        return Ok(Vec::new());
+    };
+    let mut types = slot_variables(cx, cx.level(), &result)?;
+    types.retain(|at| {
+        let declared = slots.get(*at).map(|slot| force(&cx.g(), slot.ty.clone()));
+        matches!(declared, Some(Ok(Value::Sort(_))))
+    });
+    if types.is_empty() {
+        return Ok(Vec::new());
+    }
+    let shares = |slot: &ParamSlot| -> Result<bool> {
+        let mentioned = slot_variables(cx, cx.level(), &slot.ty)?;
+        Ok(mentioned.iter().any(|at| types.contains(at)))
+    };
+    let mut found = Vec::new();
+    if let (Some(receiver), Some(taken)) = (receiver, taken)
+        && let Some(slot) = slots.iter().filter(|slot| slot.explicit).nth(taken)
+        && shares(slot)?
+    {
+        found.push(receiver);
+    }
+    let places = param_types(&slots, &args, values.len(), taken);
+    for (value, slot) in args
+        .iter()
+        .map(|arg| arg_value(arg))
+        .chain(values)
+        .zip(places)
+    {
+        if let Some(slot) = slot
+            && shares(slot)?
+        {
+            found.push(value);
+        }
+    }
+    Ok(found)
 }
 
 /// Checks the `match` `expr` against `goal` by `check`. Its arms are checked
@@ -4063,13 +4147,28 @@ fn settled_by_unjudged(cx: &Ctx, expr: &Expr, named: &Value) -> Result<bool> {
     if leads_to_unjudged(cx, named)? {
         return Ok(true);
     }
+    // An arm being run is checked first against the whole computation that it
+    // is part of, whose value is of the type `goal`.
     let arms = cx.e.decl.further.arms.borrow();
     for (goal, bodies) in arms.iter() {
-        if bodies.contains(&expr.span()) && leads_to_unjudged(cx, goal)? {
+        if bodies.contains(&expr.span())
+            && leads_to_unjudged(cx, goal)?
+            && is_comp_type(cx, goal)? == is_comp_type(cx, named)?
+        {
             return Ok(true);
         }
     }
-    Ok(false)
+    // The type of a branch being run, by then forced.
+    let deciding = cx.e.decl.further.deciding.borrow();
+    match deciding.last() {
+        Some((goal, ..)) if leads_to_unjudged(cx, goal)? => Ok(stitchwort_core::value::conv(
+            &cx.g(),
+            cx.level(),
+            goal,
+            named,
+        )?),
+        _ => Ok(false),
+    }
 }
 
 /// Whether `ty` is one of the unknowns noted ([`note_unjudged_type`]), or was
@@ -4129,13 +4228,23 @@ pub(crate) fn value_beside_unrun(cx: &mut Ctx, expr: &Expr, named: &Value) -> Re
                 _ => ty,
             };
             let refused = waits || value_for_computation(cx, &ty, named)?;
-            Ok(refused.then(|| {
-                (cx.mismatch(named, &ty).with_unrun()).with_note(
+            if !refused {
+                return Ok(None);
+            }
+            note_values_type(cx, &ty, named)?;
+            let advice = match may_run_here(cx, named)? {
+                true => {
+                    "a call written before this, which goes to a place of the same type, gives \
+                     a computation, and nothing there runs it. Run it first, on a line of its \
+                     own (`let value := …`), and write `value` in its place"
+                }
+                false => {
                     "a call written before this, which goes to a place of the same type, gives \
                      a computation. It would run there, and give a value too, if the \
-                     enclosing function's type had the abilities it performs",
-                )
-            }))
+                     enclosing function's type had the abilities it performs"
+                }
+            };
+            Ok(Some(cx.mismatch(named, &ty).with_unrun().with_note(advice)))
         });
     snapshot.restore(cx);
     match found {
@@ -4149,6 +4258,220 @@ pub(crate) fn value_beside_unrun(cx: &mut Ctx, expr: &Expr, named: &Value) -> Re
         // type to be checked at all.
         Ok(None) | Err(_) => Ok(()),
     }
+}
+
+/// Whether the code around allows what every computation in the type `ty`
+/// ([`holds_computation`]) performs.
+fn may_run_here(cx: &Ctx, ty: &Value) -> Result<bool> {
+    let Some(around) = &cx.row_around else {
+        return Ok(false);
+    };
+    let mut left = vec![ty.clone()];
+    while let Some(ty) = left.pop() {
+        if let Some((row, _)) = comp_parts(cx, &ty)? {
+            if !row.labels.iter().all(|l| around.allows(cx, l.ability)) {
+                return Ok(false);
+            }
+        } else if let Value::Data(d, args) = force(&cx.g(), ty)? {
+            for (at, arg) in args.iter().enumerate() {
+                if is_type_argument(cx, d, &args, at)? {
+                    left.push(arg.clone());
+                }
+            }
+        }
+    }
+    Ok(true)
+}
+
+/// Checks the `if` or the `match` `expr`, whose value is of type `t`, by
+/// `check`, which runs what its branches perform. Where `t` is unknown and a
+/// branch that comes first is a literal left as written, with a call that
+/// can't be judged in it (`[f x]`), the branches after it are looked at as
+/// what is written after a call is ([`value_beside_unrun`]). If one is refused
+/// (`[n]`), the whole is checked again with the type that it says, a list of
+/// numbers: then `f x` runs, as it does where `[n]` comes first. So too where
+/// a number written out (`[1]`), whose type waits, is left with a computation's.
+fn values_decide(
+    cx: &mut Ctx,
+    expr: &Expr,
+    t: &Value,
+    check: impl Fn(&mut Ctx) -> Result<Term>,
+) -> Result<Term> {
+    let further = &cx.e.decl.further;
+    if further.check() == crate::further::Check::First
+        || !further.may_have_met_unjudged()
+        || !is_unknown(cx, t)?
+        || !gives_unjudged(cx, &mut expr.clone())?
+    {
+        return check(cx);
+    }
+    let level = cx.level();
+    (cx.e.decl.further.deciding.borrow_mut()).push((t.clone(), level, None));
+    let checked = crate::undo::transaction(cx, |cx| {
+        let forced = force(&cx.g(), t.clone())?;
+        note_unjudged_type(cx, expr, &forced)?;
+        let queued = crate::queue::queued(cx);
+        let term = with_arms_of(cx, expr, t, &check)?;
+        if computation_refused_later(cx, queued)? {
+            let values = results_in(cx, t)?;
+            if keep_values_type(cx, level, &values)? {
+                return Ok(None);
+            }
+        }
+        Ok(Some(term))
+    });
+    let said = cx.e.decl.further.deciding.borrow_mut().pop();
+    let refused = match checked {
+        Ok(Some(term)) => return Ok(term),
+        Ok(None) => None,
+        Err(e) if e.is_unrun() => Some(e),
+        Err(e) => return Err(e),
+    };
+    let Some((_, _, Some(values))) = said else {
+        return refused.map_or_else(|| check(cx), Err);
+    };
+    let ran = crate::undo::transaction(cx, |cx| {
+        let values = cx.eval(&values)?;
+        match cx.unify(&values, t)? {
+            true => check(cx).map(Some),
+            false => Ok(None),
+        }
+    });
+    match ran {
+        Ok(Some(term)) => Ok(term),
+        Err(e) if crate::undo::fatal(&e) => Err(e),
+        Err(e) => Err(match refused {
+            Some(refused) => crate::undo::told_by_run(refused, e),
+            None => e,
+        }),
+        Ok(None) => refused.map_or_else(|| check(cx), Err),
+    }
+}
+
+/// Keeps `named`, the type of a value that is refused beside a call left
+/// unrun, with what the computations in it give in their place, for the
+/// [`values_decide`] whose branches have that type. `found` is the value's.
+fn note_values_type(cx: &Ctx, found: &Value, named: &Value) -> Result<()> {
+    let Some((goal, level)) =
+        (cx.e.decl.further.deciding.borrow().last()).map(|(goal, level, _)| (goal.clone(), *level))
+    else {
+        return Ok(());
+    };
+    if !stitchwort_core::value::conv(&cx.g(), cx.level(), &goal, named)? {
+        return Ok(());
+    }
+    let values = with_results(cx, found, named)?;
+    keep_values_type(cx, level, &values)?;
+    Ok(())
+}
+
+/// Keeps `values` for the innermost [`values_decide`], begun with `level`
+/// variables in scope, if it is a type known there. Says whether it was kept.
+fn keep_values_type(cx: &Ctx, level: usize, values: &Value) -> Result<bool> {
+    if mentions_slot_variables(cx, level, values)? || unsettled(cx, values)? {
+        return Ok(false);
+    }
+    let term = crate::check::quote_internal(&cx.g(), level, values)?;
+    let term = cx.e.zonk_keeping(&term, level, &|_| false)?;
+    let mut deciding = cx.e.decl.further.deciding.borrow_mut();
+    let Some((.., kept)) = deciding.last_mut() else {
+        return Ok(false);
+    };
+    *kept = Some(term);
+    Ok(true)
+}
+
+/// `ty`, with what each computation in it gives in place of its type
+/// ([`holds_computation`]).
+fn results_in(cx: &Ctx, ty: &Value) -> Result<Value> {
+    cx.g().machine.budget.nesting(crate::check::PASS)?;
+    if let Some((_, result)) = comp_parts(cx, ty)? {
+        return Ok(result);
+    }
+    let forced = force(&cx.g(), ty.clone())?;
+    let Value::Data(d, args) = &forced else {
+        return Ok(forced);
+    };
+    let mut results = Vec::with_capacity(args.len());
+    for (at, arg) in args.iter().enumerate() {
+        results.push(match is_type_argument(cx, *d, args, at)? {
+            true => results_in(cx, arg)?,
+            false => arg.clone(),
+        });
+    }
+    Ok(Value::Data(*d, results.into()))
+}
+
+/// `expected`, with what a computation gives in place of its type wherever
+/// `found` has a value's ([`value_for_computation`]).
+fn with_results(cx: &Ctx, found: &Value, expected: &Value) -> Result<Value> {
+    cx.g().machine.budget.nesting(crate::check::PASS)?;
+    let g = cx.g();
+    if let Some((_, result)) = comp_parts(cx, expected)? {
+        return Ok(match is_comp_type(cx, found)? {
+            true => expected.clone(),
+            false => result,
+        });
+    }
+    let forced = force(&g, expected.clone())?;
+    if let (Value::Data(d, found), Value::Data(e, args)) = (force(&g, found.clone())?, &forced)
+        && d == *e
+    {
+        let mut results = Vec::with_capacity(args.len());
+        for (at, (found, arg)) in found.iter().zip(args.iter()).enumerate() {
+            results.push(match is_type_argument(cx, d, args, at)? {
+                true => with_results(cx, found, arg)?,
+                false => arg.clone(),
+            });
+        }
+        return Ok(Value::Data(d, results.into()));
+    }
+    Ok(expected.clone())
+}
+
+/// What to do where something of type `found`, a computation that nothing has
+/// run, is refused in a place for what it gives: the enclosing function
+/// hasn't an ability that it performs, or the computation is inside `found`,
+/// a list say, where it can only be run before. Only in a declaration with a
+/// call that can't be judged before it is elaborated, as any other is refused
+/// for the ability itself.
+pub(crate) fn could_run_note(
+    cx: &Ctx,
+    term: Option<&Term>,
+    expected: &Value,
+    found: &Value,
+) -> Option<String> {
+    if !cx.e.decl.further.met_unjudged() {
+        return None;
+    }
+    let Some((row, result)) = comp_parts_aside(cx, found) else {
+        // A variable's value was made elsewhere, by a `let` that has a note of
+        // its own (`Ctx::unrun_in_let_note`).
+        if matches!(term.map(Term::strip_loc), Some(Term::Var(_))) {
+            return None;
+        }
+        let run_first = look_aside(cx, || {
+            Ok(value_for_computation(cx, expected, found)? && may_run_here(cx, found)?)
+        });
+        return (run_first == Some(true)).then(|| {
+            "a call here gives a computation, and nothing here runs it. Run it first, on a line \
+             of its own (`let value := …`), and write `value` in its place"
+                .to_string()
+        });
+    };
+    let around = cx.row_around.as_ref();
+    let missing = (row.labels.iter())
+        .find(|l| l.ability != REC && !around.is_some_and(|row| row.allows(cx, l.ability)))?;
+    look_aside(cx, || {
+        Ok(stitchwort_core::value::conv(&cx.g(), cx.level(), &result, expected)?.then_some(()))
+    })
+    .flatten()?;
+    Some(format!(
+        "it would run here, and give a value of the type expected, if the enclosing function \
+         could perform `{}`: add that to the function's type (`-> {{{}}} …`), or handle it",
+        ability_name(cx, missing),
+        label_written(cx, missing)
+    ))
 }
 
 /// Whether `found` has a value's type where `expected` has a computation's:
@@ -4241,13 +4564,19 @@ pub(crate) struct ParamSlot {
 
 /// The parameters of a function of type `ty`, up to the first stage (a
 /// partial application that's already a computation).
-fn pi_slots(cx: &Ctx, mut ty: Value) -> Result<Vec<ParamSlot>> {
+fn pi_slots(cx: &Ctx, ty: Value) -> Result<Vec<ParamSlot>> {
+    Ok(pi_slots_and_result(cx, ty)?.0)
+}
+
+/// [`pi_slots`], and the type of what the function gives, with the
+/// parameters as variables: `None` where that is a computation.
+fn pi_slots_and_result(cx: &Ctx, mut ty: Value) -> Result<(Vec<ParamSlot>, Option<Value>)> {
     let g = cx.g();
     let mut level = cx.level();
     let mut out = Vec::new();
     loop {
         if comp_parts_at(cx, level, &ty)?.is_some() {
-            return Ok(out);
+            return Ok((out, None));
         }
         match force(&g, ty)? {
             Value::Pi(name, icit, dom, cod, _) => {
@@ -4261,7 +4590,7 @@ fn pi_slots(cx: &Ctx, mut ty: Value) -> Result<Vec<ParamSlot>> {
                 ty = cod.apply(&g, cx.var_at(level, &dom))?;
                 level += 1;
             }
-            _ => return Ok(out),
+            end => return Ok((out, Some(end))),
         }
     }
 }
@@ -4407,25 +4736,27 @@ struct CallSlots {
     /// that the context doesn't have: a constructor's data type's
     /// parameters.
     outer: Vec<Name>,
+    /// The type of what the call gives ([`pi_slots_and_result`]). `None` for
+    /// a constructor's too.
+    result: Option<Value>,
 }
 
 /// The parameters of `head`, a call's head, or `None` when its type can't
 /// be found without elaborating it.
 fn call_slots(cx: &Ctx, head: &Expr) -> Result<Option<CallSlots>> {
-    let pi = |id: DefId, taken: Option<usize>| -> Result<Option<CallSlots>> {
+    let typed = |ty: Value, taken: Option<usize>| -> Result<Option<CallSlots>> {
+        let (slots, result) = pi_slots_and_result(cx, ty)?;
         Ok(Some(CallSlots {
-            slots: pi_slots(cx, crate::kernel::def_ty(&cx.g(), id)?)?,
+            slots,
             taken,
             outer: Vec::new(),
+            result,
         }))
     };
+    let pi = |id: DefId, taken: Option<usize>| typed(crate::kernel::def_ty(&cx.g(), id)?, taken);
     match head {
         Expr::Var(name) => match head_type(cx, name) {
-            HeadType::Typed(ty) => Ok(Some(CallSlots {
-                slots: pi_slots(cx, ty)?,
-                taken: None,
-                outer: Vec::new(),
-            })),
+            HeadType::Typed(ty) => typed(ty, None),
             HeadType::Def(id) => pi(id, None),
             HeadType::Ctor(d, c) => Ok(Some(CallSlots {
                 slots: ctor_slots(cx, d, c, None)?,
@@ -4433,6 +4764,7 @@ fn call_slots(cx: &Ctx, head: &Expr) -> Result<Option<CallSlots>> {
                 outer: (cx.g().data(d).params().iter())
                     .map(|(name, _)| name.clone())
                     .collect(),
+                result: None,
             })),
             HeadType::Method(recv, field) => match crate::dot::target_place(cx, &recv, &field)? {
                 Some((f, place)) => pi(f, place),
@@ -6078,16 +6410,18 @@ fn comp_check_in_unhinted(
             let (c, bool_ty) = match ran {
                 Ok(Some(ran)) => ran,
                 Ok(None) => {
-                    return branches(cx, row, t, as_written, |cx, expected| {
-                        check_if(
-                            cx,
-                            binder.as_ref(),
-                            cond,
-                            then,
-                            otherwise,
-                            expected,
-                            expected,
-                        )
+                    return values_decide(cx, expr, t, |cx| {
+                        branches(cx, row, t, as_written, |cx, expected| {
+                            check_if(
+                                cx,
+                                binder.as_ref(),
+                                cond,
+                                then,
+                                otherwise,
+                                expected,
+                                expected,
+                            )
+                        })
                     });
                 }
                 Err(e) => {
@@ -6108,8 +6442,10 @@ fn comp_check_in_unhinted(
                 span: cond.span(),
             });
             sequence(cx, row, t, "%cond", c, bool_ty, true, |cx| {
-                branches(cx, row, t, as_written, |cx, expected| {
-                    check_if(cx, None, &var, then, otherwise, expected, expected)
+                values_decide(cx, expr, t, |cx| {
+                    branches(cx, row, t, as_written, |cx, expected| {
+                        check_if(cx, None, &var, then, otherwise, expected, expected)
+                    })
                 })
             })
         }
@@ -6138,8 +6474,10 @@ fn comp_check_in_unhinted(
                 performs |= scrutinee_runs(cx, row, &s.expr, open)?;
             }
             if !performs {
-                return branches(cx, row, t, as_written, |cx, expected| {
-                    crate::matching::check_match(cx, expr, expected)
+                return values_decide(cx, expr, t, |cx| {
+                    branches(cx, row, t, as_written, |cx, expected| {
+                        crate::matching::check_match(cx, expr, expected)
+                    })
                 });
             }
             // Every scrutinee runs once, left to right, before anything else,
@@ -6158,8 +6496,10 @@ fn comp_check_in_unhinted(
                         span: *span,
                         kind: *kind,
                     };
-                    branches(cx, row, t, as_written, |cx, expected| {
-                        crate::matching::check_match(cx, &matched, expected)
+                    values_decide(cx, &matched, t, |cx| {
+                        branches(cx, row, t, as_written, |cx, expected| {
+                            crate::matching::check_match(cx, &matched, expected)
+                        })
                     })
                 },
             )
@@ -7224,14 +7564,26 @@ fn after_arguments(cx: &Ctx, mut ty: Value, mut explicit: usize) -> Result<Optio
 /// The value `expr` ends in, if that is only seen past an `if`, a `match`, a
 /// `let` or local definitions: whether one of those values is a call of a
 /// computed function ([`computed_head`]).
+///
+/// Depth: every step down goes through [`branches_end_in`], which has a guard.
 fn branches_end_in_computed_call(cx: &Ctx, expr: &Expr) -> Result<bool> {
-    let ends = |e: &Expr| -> Result<bool> {
+    branches_end_in(cx, expr, &|cx, e| {
         Ok(computed_head(cx, e)?.is_some() || branches_end_in_computed_call(cx, e)?)
-    };
+    })
+}
+
+/// Whether `ends` says so of a value that `expr` ends in, one `if`, `match`,
+/// `let` or group of local definitions in, asked with the names it binds.
+fn branches_end_in(
+    cx: &Ctx,
+    expr: &Expr,
+    ends: &dyn Fn(&Ctx, &Expr) -> Result<bool>,
+) -> Result<bool> {
     cx.g().machine.budget.nesting(crate::check::PASS)?;
+    let ends = |e: &Expr| ends(cx, e);
     let _names = bound_names::Mark::new();
     match expr {
-        Expr::Bracketed(inner, _) => branches_end_in_computed_call(cx, inner),
+        Expr::Bracketed(inner, _) => ends(inner),
         Expr::Let {
             name,
             ty,
@@ -9510,14 +9862,21 @@ fn run_operand(
 /// `level` is the context's when the type was read: the arguments run since
 /// have variables at the same levels.
 fn mentions_slot_variables(cx: &Ctx, level: usize, ty: &Value) -> Result<bool> {
+    Ok(!slot_variables(cx, level, ty)?.is_empty())
+}
+
+/// The variables that [`mentions_slot_variables`] looks for in `ty`, by how
+/// many levels past `level` each is: the place of its parameter.
+fn slot_variables(cx: &Ctx, level: usize, ty: &Value) -> Result<Vec<usize>> {
     // Slot variables sit at levels from `level` up, which quote as the
     // innermost indices when quoting this much deeper.
     const DEPTH: usize = 256;
     let term = crate::check::quote_internal(&cx.g(), level + DEPTH, ty)?;
-    Ok(term.subterms().any(|(t, binders)| match t {
-        Term::Var(i) => *i >= binders && *i - binders < DEPTH,
-        _ => false,
-    }))
+    let found = term.subterms().filter_map(|(t, binders)| match t {
+        Term::Var(i) if *i >= binders && *i - binders < DEPTH => Some(DEPTH - 1 - (*i - binders)),
+        _ => None,
+    });
+    Ok(found.collect())
 }
 
 /// Whether `ty` is a list, non-empty list, vector or pair type.

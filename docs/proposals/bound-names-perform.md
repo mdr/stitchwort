@@ -448,6 +448,16 @@ is elaborated again with the literal's parts as places of the whole
 (`Places::nested`), and `E` runs if one needs a value: `[[1], [E]]`,
 `[E] == xs`, `[E, n].sort`, `[E, n].length` (SW-8795, SW-8797, SW-8815).
 
+The branches of an `if` or a `match` being run are such places too where its
+type is unknown and one of them ends in a literal with `E` in it
+(`values_decide`): `if c then [E] else [n]`. If a branch needs a value there,
+the branches are checked again with the type that the values have, a list of
+numbers, and `E` runs, whichever branch is written first. A call whose result
+has a type parameter that an argument's type has too gives its argument back
+as far as anyone can tell (`given_back`): `[id E, n]` is as `[E, n]` (SW-9035).
+Inside what a call gives back, `[E].reverse`, nothing can run `E`: beside `[n]`
+that is refused, in either order, and the error says to run `E` first.
+
 So with a place that only a field is wanted of: `into (E) (v => v.take 1)`
 takes a computation as far as types say, and `v.take 1` would run it inside the
 lambda. Where `into` takes a function that may perform, that is accepted, and

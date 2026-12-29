@@ -361,6 +361,10 @@ impl<'e> Ctx<'e> {
         let d = (self.e).naming_locals(|| self.mismatch_worded(term, expected, found));
         store.label_subscripts.set(before);
         let d = effects::marked_awaiting(self, found, d);
+        let d = match effects::could_run_note(self, term, expected, found) {
+            Some(note) => d.with_note(note),
+            None => d,
+        };
         match self.safe_number_note(expected, found) {
             Some(note) => d.with_note(note),
             None => d,

@@ -20,3 +20,18 @@ def branchFirst (quiet asked: Bool) (n: Nat): Nat :=
 
 def branchLast (quiet asked: Bool) (n: Nat): Nat :=
   ignore (if asked then n else (if quiet then askTwice else askOnce) ())
+
+-- In a list at the end of a branch, and given back by `same`.
+def same (value: a): a := value
+
+def listBranchFirst (quiet asked: Bool) (n: Nat): Nat :=
+  ignore (if asked then [(if quiet then askTwice else askOnce) ()] else [n])
+
+def givenBackFirst (quiet: Bool) (n: Nat): Nat := [same ((if quiet then askTwice else askOnce) ()), n].length
+
+def givenBackLast (quiet: Bool) (n: Nat): Nat := [n, same ((if quiet then askTwice else askOnce) ())].length
+
+-- Inside a list that a method gives back, nothing runs the call: it has to be run first, and the error says so in both orders.
+def insideFirst (quiet: Bool) (n: Nat): {Ask} Nat := [[(if quiet then askTwice else askOnce) ()].reverse, [n]].length
+
+def insideLast (quiet: Bool) (n: Nat): {Ask} Nat := [[n], [(if quiet then askTwice else askOnce) ()].reverse].length
