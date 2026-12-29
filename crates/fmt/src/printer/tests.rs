@@ -1461,6 +1461,33 @@ def f (o: Option Nat): Nat := match o with
     check(nested, nested);
 }
 
+/// The same in a list's, tuple's or record's brackets (SW-9103).
+#[test]
+fn items_in_an_arm_keep_their_one_alternative_on_its_line() {
+    let text = "\
+def f (o: Option Nat): Nat := match o with
+  | Some x => g [match x with | Err e => e, 2] (match x with | Err e => e, 1)
+  | None => { a = match x with | Err e => e, b = 2 }
+  | Update => { r | a = match x with | Err e => e }
+  | Hug => g x [match x with | Err e => e]
+  | Other => [for x in xs => match x with | Err e => e]
+";
+    check(text, text);
+    // The one alternative's own body is inside an arm again.
+    let nested = "\
+def f (o: Option Nat): Nat := match o with
+  | Some x => (
+    match x with
+      | Err e =>
+        match e with
+          | Err d => d,
+    1
+  )
+  | None => 0
+";
+    check(nested, nested);
+}
+
 /// The arms of a `match` or clause lambda in brackets at the head of a call
 /// are at 2 from the bracket's line, whatever arguments follow (SW-9063).
 #[test]
@@ -1511,6 +1538,28 @@ fn a_lambda_at_the_head_of_a_call_is_not_indented_with_its_arguments() {
     let argument = "def f: Nat :=\n  g x\n    (n =>\n      let x := 1\n      x + n)\n    y\n";
     check(argument, argument);
     let one = "def f: Nat := (n => n + 1) y\n";
+    check(one, one);
+}
+
+/// So are the lines of a block in brackets, and what is in brackets twice
+/// (SW-9103).
+#[test]
+fn a_block_or_double_brackets_at_the_head_of_a_call_are_not_indented_with_its_arguments() {
+    for call in [" y", " y z", ".f y", " y z\n    (g x)"] {
+        for function in [
+            "(\n    let x := 1\n    x)",
+            "((n =>\n    let x := 1\n    x + n))",
+            "((match n with\n    | 0 => a\n    | _ => b))",
+            "((\n    let x := 1\n    x))",
+        ] {
+            let text = format!("def f: Nat :=\n  {function}{call}\n");
+            check(&text, &text);
+        }
+    }
+    // As an argument, a block stands at the arguments' indentation.
+    let argument = "def f: Nat :=\n  g x\n    (\n      let x := 1\n      x)\n    y\n";
+    check(argument, argument);
+    let one = "def f: Nat := ((n => n + 1)) y\n";
     check(one, one);
 }
 
