@@ -1581,6 +1581,10 @@ impl crate::queue::Check for Update {
         };
         Ok(crate::queue::Resumed::Done(term))
     }
+
+    fn may_want_facts(&self) -> bool {
+        true
+    }
 }
 
 /// Queues the update of `base`, whose type `ty` has an unknown at its head:
