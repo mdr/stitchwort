@@ -136,7 +136,7 @@ def Around.into (around: Around) (expr: Expr): Around := around.placed (around.s
 
 def Around.placed (around: Around) (place: BlockPlace): Around := { around | site = { around.site | place } }
 
---| The surroundings inside round brackets: no arm of an enclosing `match` can come before they close, so a
+--| The surroundings inside brackets: no arm of an enclosing `match` can come before they close, so a
 --| `match` there may keep its one arm on its line (`paren`, S20).
 def Around.inBrackets (around: Around): Around := { around | site = around.site.outsideArms }
 
@@ -692,8 +692,10 @@ def commaBracket (list: Bool) (open: Word) (items: List Expr) (close: Word) (aro
   Doc.group (bracketContent list open items close around)
 
 --| Where an item stands: after the opener (`before` says whether that
---| ends its line with a comment), then after a comma.
-def itemAround (site: Site) (before: Bool) (at: Nat): Around := { before, hoisted = False, item = True, at, site }
+--| ends its line with a comment), then after a comma. It is in brackets, so
+--| in no alternative (`Around.inBrackets`).
+def itemAround (site: Site) (before: Bool) (at: Nat): Around :=
+  { before, hoisted = False, item = True, at, site = site.outsideArms }
 
 --| Where a list's first item stands: `bare` (a list of only plain values)
 --| makes it no item for blank lines, as its blank line would write nothing
@@ -886,15 +888,19 @@ def appFrom (id keep: Nat) (between betweenFront: Bool) (headDoc: Doc) (front: L
     let options := [Flatten all] ++ optionList hugged ++ [Doc.concat [frontDoc, restDoc]]
     { doc = Choice options, hug = hugged }
 
---| A `match` or lambda in brackets, or a field or method of one (`(match x with …).f`).
+--| A `match`, lambda or block in brackets, however many, or a field or method of one (`(match x with …).f`).
 def Expr.isBracketedClauses: Expr → Bool
-  | Paren _ (Match _ _ _ _) _ | Paren _ (Binding BindsLambda _ _ _ _) _ => True
+  | Paren _ inner _ =>
+    match inner with
+      | Match _ _ _ _ | Binding BindsLambda _ _ _ _ | Block _ _ _ => True
+      | Paren _ _ _ => inner.isBracketedClauses
+      | _ => False
   | FieldAccess (Some target) _ _ => target.isBracketedClauses
   | _ => False
 
 --| `appFrom`, but arguments that fill lines do so beside the function rather than with it, so its own lines aren't
---| indented as theirs are: the arms of `(match x with …) n`, and the body of `(x => …) n`, stay at 2 from the
---| bracket's line.
+--| indented as theirs are: the arms of `(match x with …) n`, the body of `(x => …) n` and the lines of a block in
+--| brackets stay at 2 from the bracket's line.
 def appBeside (id keep: Nat) (between betweenFront: Bool) (headDoc: Doc) (front: List Doc)
     (lastDoc: Doc) (hug: Option Doc):
     Applied :=

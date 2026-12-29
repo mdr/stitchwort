@@ -12,6 +12,11 @@ test "record literals, updates, a constructor's fields and a field of an update"
       "def a: P := { x = 1, y }\ndef b (p: P): P := { p | x = 2 }\ndef f: Shape := Circle { radius = 1, centre = origin }\ntheorem t (p: P): { p | x = 3 }.x = 3 := rfl\n"
       "def a: P := { x = 1, y }\ndef b (p: P): P := { p | x = 2 }\ndef f: Shape := Circle { radius = 1, centre = origin }\ntheorem t ∀ (p: P): { p | x = 3 }.x = 3 := rfl\n"
 
+test "a `match` with one arm keeps its line in a record's braces inside an arm (SW-9103)" :=
+  let written :=
+    "def f (o: Option Nat): Nat := match o with\n  | Some x => { a = match x with | Err e => e, b = 2 }\n  | None => { r | a = match x with | Err e => e }\n"
+  formats written written
+
 test "spreads and membership, in a header and a body" :=
   formats
       "def c: List Nat := [1, ..xs]\ndef d (x: Nat) (s: Set Nat) (h: x ∈ s): Bool := x ∈ s && y ∉ t\ndef m: List Nat := [aaaaaaaaaaaaaaaaaaaaaaa, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, ccccccccccccccccccccccccccccccc, ..(f ddddddddddddd)]\n"

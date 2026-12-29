@@ -409,8 +409,7 @@ theorem Sql.memArrivals ∀ (ways: List Sql.Way) (requests: List request) (turns
       forward = match
         | Inl same => Witness [] (byComputing, (way none => none.impossible), same)
         | Inr none => none.impossible,
-      backward = match
-        | Witness _ (_, _, same) => Inl same
+      backward = match | Witness _ (_, _, same) => Inl same
     }
     | [asked, ..later] => {
       forward = member =>

@@ -150,8 +150,7 @@ theorem List.isSortedByIff ∀ (le: a → a → Bool) (xs: List a): List.isSorte
       forward = match
         | Both head more =>
           Both ((List.isLeHeadIff le x rest).forward head) ((List.isSortedByIff le rest).forward more),
-      backward = match
-        | Both head more => Both head ((List.isSortedByIff le rest).backward more)
+      backward = match | Both head more => Both head ((List.isSortedByIff le rest).backward more)
     }
 
 --| Decides `List.LeHead le bound xs` by `List.isLeHead`.

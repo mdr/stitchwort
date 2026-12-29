@@ -75,6 +75,13 @@ test "a `match` with one arm keeps its line in round brackets inside an arm, whe
     "def f (o: Option Nat): Nat := match o with\n  | Some x =>\n    g\n      (match x with\n        | Err e =>\n          match e with\n            | Err d => d)\n  | None => 0\n"
   formats written written && formats block block && formats nested nested
 
+test "a `match` with one arm keeps its line in a list's or tuple's brackets inside an arm (SW-9103)" :=
+  let written :=
+    "def f (o: Option Nat): Nat := match o with\n  | Some x => g [match x with | Err e => e, 2] (match x with | Err e => e, 1)\n  | None => g x [match x with | Err e => e]\n"
+  let nested :=
+    "def f (o: Option Nat): Nat := match o with\n  | Some x => (\n    match x with\n      | Err e =>\n        match e with\n          | Err d => d,\n    1\n  )\n  | None => 0\n"
+  formats written written && formats nested nested
+
 test "the arms of a `match` in brackets that heads a call are at 2 from its line, the arguments after it at 4 (SW-9063)" :=
   let one := "def f: Nat :=\n  (match n with\n    | 0 => a\n    | _ => b) x\n"
   let filled := "def f: Nat :=\n  (match n with\n    | 0 => a\n    | _ => b) x y\n    (g x)\n"
@@ -94,6 +101,20 @@ test "the body of a lambda in brackets that heads a call is at 2 from its line, 
   let argument := "def f: Nat :=\n  g x\n    (n =>\n      let x := 1\n      x + n)\n    y\n"
   let short := "def f: Nat := (n => n + 1) y\n"
   formats one one && formats filled filled && formats argument argument && formats short short
+
+test "the lines of a block in brackets that heads a call, or of double brackets, are at 2 from its line (SW-9103)" :=
+  let block := "def f: Nat :=\n  (\n    let x := 1\n    x) y\n"
+  let filled := "def f: Nat :=\n  (\n    let x := 1\n    x) y z\n    (g x)\n"
+  let lambda := "def f: Nat :=\n  ((n =>\n    let x := 1\n    x + n)) y\n"
+  let arms := "def f: Nat :=\n  ((match n with\n    | 0 => a\n    | _ => b)) y\n"
+  let twice := "def f: Nat :=\n  ((\n    let x := 1\n    x)) y\n"
+  let argument := "def f: Nat :=\n  g x\n    (\n      let x := 1\n      x)\n    y\n"
+  formats block block
+    && formats filled filled
+    && formats lambda lambda
+    && formats arms arms
+    && formats twice twice
+    && formats argument argument
 
 test "a comment before the comma doesn't displace the next matched expression (SW-8971)" :=
   formats
