@@ -80154,7 +80154,7 @@
     {
       "id": 8123,
       "title": "A computed call as a generic argument or a list item, Some ((if …) x) or [(if …) x], checks and never runs, with no warning",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -80164,7 +80164,7 @@
       "epic": "effects-native",
       "body": "Finding 4 of docs/reviews/SW-8056-computed-calls-review.md (probe 31).",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -80648,7 +80648,7 @@
     {
       "id": 8151,
       "title": "A computed call bound by a let inside a branch of another let's value never runs, with no warning; or a false E-ABILITY",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -80658,7 +80658,7 @@
       "epic": "effects-native",
       "body": "Probes 36 and 36b of docs/reviews/SW-8056-computed-calls-review.md, as before SW-8056: let r := if c == 0 then (let y := (if …) \"x\"; 5) else 3.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -96177,7 +96177,7 @@
     {
       "id": 9006,
       "title": "A lambda in a tuple doesn't wait for the expected type: tag (x => x + 1, 2) 3 against Tag (Nat → {Fail} Nat, Nat) 3 is refused, in a constructor it's accepted; the same for the left side of ++",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96978,7 +96978,7 @@
     {
       "id": 9052,
       "title": "Succs on a call, Succ (Succ (Succ (List.length tail✝))), print as a chain, where those on an unnamed variable print as a sum",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -97010,7 +97010,7 @@
     {
       "id": 9054,
       "title": "if d then [] else if e then [H] else [n], H a computed call, is refused with advice though it could run, as it does with [n] first",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -97026,7 +97026,7 @@
     {
       "id": 9055,
       "title": "[Eq a] without auto is a parse error that never mentions auto or DecEq",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
