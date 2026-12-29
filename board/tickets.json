@@ -1,5 +1,5 @@
 {
-  "next": 9060,
+  "next": 9064,
   "tickets": [
     {
       "id": 47,
@@ -30306,7 +30306,7 @@
     {
       "id": 5178,
       "title": "Formatter lays out (match … ).map f badly: the match's arms break over lines and .map hangs with its argument on the next line (examples/accept/let-map-over-call-result.sw foldMappedMatch)",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -30314,7 +30314,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Found by SW-5169's lane, 29 Nov 2026.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
+      "body": "Found by SW-5169's lane, 29 Nov 2026.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md\n\n29 Dec: not small. Slice 4a of tools/fmt reads the construct, and 16 of its proof files use the layout rule.",
       "created": "2026-11-29",
       "updated": "2026-12-29",
       "commits": []
@@ -96508,7 +96508,7 @@
     {
       "id": 9024,
       "title": "The server tests' setup step fills its library cache on one thread (11.5 min on Overmind): use SW-9013's several workers",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96519,7 +96519,9 @@
       "body": "Found by SW-9013, 28 Dec.",
       "created": "2026-12-28",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "978d112cf9"
+      ]
     },
     {
       "id": 9025,
@@ -96891,7 +96893,7 @@
     {
       "id": 9046,
       "title": "Whether a definition is sealed by an abstract type's home that its namespace doesn't use depends on what was loaded first: seal only by homes it is in or uses",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96902,7 +96904,9 @@
       "body": "Found by SW-9016's lane, 29 Dec 2026: Par.Base, which doesn't import Par, gave another cache entry with three workers. An explicit unfolding of such a definition, accepted today in some orders, would be E-NOT-OPAQUE. A plain bug (D4261).",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "d9aae62eb6"
+      ]
     },
     {
       "id": 9047,
@@ -96923,7 +96927,7 @@
     {
       "id": 9048,
       "title": "run --profile writes its report at a signal through the standard error lock, so an unread printError could stop the signal from ending the run",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96934,12 +96938,15 @@
       "body": "Found by reading by SW-9040's lane, 29 Dec 2026; not shown.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "de64fc2185",
+        "e8248d8deb"
+      ]
     },
     {
       "id": 9049,
       "title": "During a clean stop, a duplicate of the first signal ends the program at once: the 200 ms 'same request' rule isn't applied there",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96947,15 +96954,18 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "Found by reading by SW-9040's lane, 29 Dec 2026; not shown. A supervisor that signals the group and the process gives two.",
+      "body": "Found by reading by SW-9040's lane, 29 Dec 2026; not shown. A supervisor that signals the group and the process gives two.\n\nOn batch-117, runtime and elaborator diffs read. Model result (SW-9049, 9048, 9046, 9024, 9050, 9051, on Overmind): Opus, worked, 88 min (est. 75); SW-5178 left. Tests not rerun after main was merged in; the set's check covers them.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "7d1be12f4f",
+        "e8248d8deb"
+      ]
     },
     {
       "id": 9050,
       "title": "List.allAppendAnd and List.allAppendBool state the same thing: keep one",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96966,12 +96976,14 @@
       "body": "Found by SW-6104's lane, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "cfeee9146a"
+      ]
     },
     {
       "id": 9051,
       "title": "dev/hash-run takes a cache folder, so that a lane doesn't read and write the user's own cache; and bool-and-prop.md's header still says D3479 to D3482 are open",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96982,7 +96994,9 @@
       "body": "Found by SW-9009's lane, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "c046c4d17a"
+      ]
     },
     {
       "id": 9052,
@@ -97108,6 +97122,70 @@
       ],
       "epic": "diagnostics",
       "body": "Found by SW-7558's lane, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9060,
+      "title": "When both Par and Par.Early declare abstract types, Par.Late can unfold Par.Early's sealed functions",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Shown by SW-9046's lane, 29 Dec 2026. Always accepted so far; closing it would refuse something accepted today. The guide says that a home is the declaring namespace and those beneath it, so Par.Late is in Par's home but not in Par.Early's. Read docs/proposals/abstract-types.md section 5 first.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9061,
+      "title": "tools/fmt: SpellProofs.sw has its own allAppendBool, which repeats List.allAppendBool",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "Left by SW-9050, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9062,
+      "title": "docs/proposals/decidable-record.md's header still calls D3483 to D3485 open, though SW-2746 built them",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "docs-tutorials",
+      "body": "Read by SW-9051's lane, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9063,
+      "title": "Formatter: the arms of a match at the head of a call, (match ...) n, are indented by 8",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "Shown by SW-5178's lane, 29 Dec 2026. Both formatters must agree.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
