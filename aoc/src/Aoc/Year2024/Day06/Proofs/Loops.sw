@@ -56,26 +56,25 @@ theorem loopsFromSound ∀ (lab: Lab) (sightlines: Sightlines)
         | Some next => Exists.elim (And.left (simulates guard onTheMap) next turned) (steps both =>
           let later: after lab (now + steps) = Some next := Eq.trans (afterAdd lab now guard reached steps) both.right
           (match says with
-                | Inl repeated => Exists.elim (seenBy next repeated) (earlier when =>
-                  repeatLoops lab earlier
-                    (now + steps)
-                    (arithmetic [when.left, both.left])
-                    (Eq.trans when.right later.flipped)
-                    (rewrite later then Option.someNotNone next))
-                | Inr rest =>
-                  let seenByNext: SeenBy lab (seen.insert next) (now + steps) := guard has =>
-                    match Set.containsInsertElim seen next guard has with
-                      | Inl isNext =>
-                        Witness (now + steps) (Both (Nat.leRefl (now + steps)) (rewrite isNext then later))
-                      | Inr wasSeen => Exists.elim (seenBy guard wasSeen) (earlier when =>
-                        Witness earlier (Both (arithmetic [when.left]) when.right))
-                  loopsFromSound lab sightlines simulates inside budget next
-                    (seen.insert next)
-                    (now + steps)
-                    later
-                    (arithmetic [both.left])
-                    seenByNext
-                    rest) anySteps gone)
+            | Inl repeated => Exists.elim (seenBy next repeated) (earlier when =>
+              repeatLoops lab earlier
+                (now + steps)
+                (arithmetic [when.left, both.left])
+                (Eq.trans when.right later.flipped)
+                (rewrite later then Option.someNotNone next))
+            | Inr rest =>
+              let seenByNext: SeenBy lab (seen.insert next) (now + steps) := guard has =>
+                match Set.containsInsertElim seen next guard has with
+                  | Inl isNext => Witness (now + steps) (Both (Nat.leRefl (now + steps)) (rewrite isNext then later))
+                  | Inr wasSeen => Exists.elim (seenBy guard wasSeen) (earlier when =>
+                    Witness earlier (Both (arithmetic [when.left]) when.right))
+              loopsFromSound lab sightlines simulates inside budget next
+                (seen.insert next)
+                (now + steps)
+                later
+                (arithmetic [both.left])
+                seenByNext
+                rest) anySteps gone)
 
 --| And when she loops, the test says so.
 theorem loopsFromComplete ∀ (lab: Lab) (sightlines: Sightlines)

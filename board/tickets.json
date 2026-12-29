@@ -1,5 +1,5 @@
 {
-  "next": 9162,
+  "next": 9170,
   "tickets": [
     {
       "id": 47,
@@ -71871,11 +71871,11 @@
     {
       "id": 7625,
       "title": "if h: a = b in main on two million-element List.replicate lists fails to check with E-RESOURCE, but passes in a function",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
-      "body": "Found by SW-7547's lane; the same before that change. Lists: List.replicate (n + 1000000) 7.\n\nIn lane/SW-9142 on Overmind, started 29 Dec 2026.",
+      "body": "Found by SW-7547's lane; the same before that change. Lists: List.replicate (n + 1000000) 7.\n\nIn lane/SW-9142 on Overmind, started 29 Dec 2026.\n\nNot reproduced (29 Dec 2026): about 25 shapes, up to 12 million elements, pass under 3 GB on every route. Mended earlier; afce29ac2a is a test only.",
       "created": "2026-12-23",
       "updated": "2026-12-29",
       "commits": [
@@ -73534,7 +73534,7 @@
     {
       "id": 7727,
       "title": "Option.forEach; and { … }: T as a lambda's body is read as ascribing the lambda",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -73542,7 +73542,7 @@
       ],
       "body": "From SW-7706.\n\nFirst half (Option.forEach) built on lane/SW-7638; the second, { … }: T as a lambda's body, is left.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-29",
       "commits": [
         "47c8a2c21f"
       ]
@@ -74533,7 +74533,7 @@
     {
       "id": 7786,
       "title": "ability Std where … gives E-STD-NAMESPACE with a note that shows an internal name (%res); a field of a type named Std is refused at the field",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -74542,8 +74542,10 @@
       ],
       "body": "",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "8c788355f3"
+      ]
     },
     {
       "id": 7787,
@@ -77833,7 +77835,7 @@
     {
       "id": 7984,
       "title": "A record update that waits for its type misses the fact of the if around it, and can't change a type parameter",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -77841,10 +77843,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Review of SW-7945, F2 and F3: if k == 0 then () else State.put { p | n = k, ok = arithmetic } fails when p is unannotated and checks when annotated. Say in docs/syntax.md, or mend.",
+      "body": "Review of SW-7945, F2 and F3: if k == 0 then () else State.put { p | n = k, ok = arithmetic } fails when p is unannotated and checks when annotated. Say in docs/syntax.md, or mend.\n\nSecond half left: a waiting update can't change a type parameter; docs/syntax.md says to write the base's type.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "2320a8d2f5"
+      ]
     },
     {
       "id": 7985,
@@ -82020,7 +82024,7 @@
     {
       "id": 8224,
       "title": "A record update ({ table | shape = … }) doesn't look for a proof field left out, though a full literal does; json.text with json.digits on one field: the second is silently ignored (from reading)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -82030,8 +82034,10 @@
       "epic": "elaborator-kernel",
       "body": "From SW-8208 and SW-8118.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "8c1c823c2b"
+      ]
     },
     {
       "id": 8225,
@@ -82072,7 +82078,7 @@
     {
       "id": 8227,
       "title": "let h := { … } of functions with no type written takes the row as empty before reading the fields; a match whose arms are functions, passed where the row is open, is E-ABILITY even with one ability",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -82082,7 +82088,7 @@
       "epic": "effects-native",
       "body": "From SW-7737. let h: Host _ := … works, and the note says so.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -82529,7 +82535,7 @@
     {
       "id": 8253,
       "title": "A plain rewrite could use what the arms above a catch-all say, where it now stops with E-REWRITE-PREMISE",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -83395,7 +83401,7 @@
     {
       "id": 8302,
       "title": "byFacts [rule _] can succeed with its _ unsettled and fail later as E-UNSOLVED; and big-number work isn't limited in byFacts' second search (3.3 s became 5.5 s)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -84229,7 +84235,7 @@
     {
       "id": 8349,
       "title": "arithmetic doesn't unfold Sql.Table.added in a listed fact; naming the fact with let before the match works",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -84315,7 +84321,7 @@
     {
       "id": 8354,
       "title": "rewrite with a rule headed by a parameter (run …) misses most of its places inside a function under another binder, where the same rule about a definition is used",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -84841,7 +84847,7 @@
     {
       "id": 8384,
       "title": "A local def beside a match with a _ argument can give E-DUPLICATE, 'is the name of a local definition and of a declaration'",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -84851,8 +84857,10 @@
       "epic": "elaborator-kernel",
       "body": "Older than SW-8364, found by its review: programs 42, 43 and 45 on lane/SW-8363-review.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "347bad8ca7"
+      ]
     },
     {
       "id": 8385,
@@ -85220,7 +85228,7 @@
     {
       "id": 8406,
       "title": "Choices in a goal still say 'at the top'; goal --at never shows check's note on hidden hypotheses; the orphan-instance message can name Std twice",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -85230,7 +85238,7 @@
       "epic": "diagnostics",
       "body": "From SW-8293, SW-8019. Also: hypothesisRows in editors/vscode/client.js is unused.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -85345,7 +85353,7 @@
     {
       "id": 8413,
       "title": "audit says 'gives to the text written in it' also where only the function was replaced; inDefault.order%default could be shown more plainly",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -85355,7 +85363,7 @@
       "epic": "diagnostics",
       "body": "From SW-8382 (main.rs).",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -85959,7 +85967,7 @@
     {
       "id": 8447,
       "title": "A namespace that needs a library file that doesn't parse shows only the library's error, not its own other mistakes",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -85969,8 +85977,10 @@
       "epic": "diagnostics",
       "body": "From SW-8432.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "aa76b1ab2b"
+      ]
     },
     {
       "id": 8448,
@@ -86208,7 +86218,7 @@
     {
       "id": 8460,
       "title": "A _ in a let's lambda used as a rewrite rule is refused (E-UNSOLVED), while the same lemma written in the rule works: it could become a premise about the argument",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86630,7 +86640,7 @@
     {
       "id": 8483,
       "title": "call_param_types counts a parameter with a default as taking the first argument, so an argument may be judged run or passed by the wrong parameter",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -86640,8 +86650,10 @@
       "epic": "elaborator-kernel",
       "body": "From SW-8442; not reproduced. The error path was fixed (call_param_types_at); this one could change what is accepted, so reproduce first.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "aaa66c39c8"
+      ]
     },
     {
       "id": 8484,
@@ -87813,7 +87825,7 @@
     {
       "id": 8548,
       "title": "byFacts on a goal ∃ x => … takes its witness only from a fact, not from a shape that fixes it (Some k = Some x)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91119,7 +91131,7 @@
     {
       "id": 8722,
       "title": "A project whose name is also a type's: Desk.Cobalt.refund is looked for in the type, with no word that the import hid the namespace; and the type can have no methods outside its file",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91129,7 +91141,7 @@
       "epic": "diagnostics",
       "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 9. Near SW-8136.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -95476,7 +95488,7 @@
     {
       "id": 8955,
       "title": "rewrite p, q still depends on the order where p's left side is only inside calls: rewrite p, q fails, q, p checks (onlyInCalls)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95602,7 +95614,7 @@
     {
       "id": 8962,
       "title": "A sealed computation in a match's expression is refused: let a := match keep n byComputing with …, where keep wants [7].toBag.take 7 = Bag.empty, is E-MATCH-MOTIVE",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95612,8 +95624,10 @@
       "epic": "elaborator-kernel",
       "body": "Found by SW-7329, 28 Dec; the same before it. def keep (n: Nat) (h: [7].toBag.take 7 = (Bag.empty: Bag Nat)): Nat := n; let a := match keep n byComputing with | 0 => 1 | Succ j => j.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "8426a43e7b"
+      ]
     },
     {
       "id": 8963,
@@ -98683,7 +98697,7 @@
     {
       "id": 9135,
       "title": "arithmetic on q * (1000000 * xs.length) ends in E-RESOURCE",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98807,7 +98821,7 @@
     {
       "id": 9142,
       "title": "About 50 test files still call temp_dir() directly instead of TempFolder",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98825,7 +98839,7 @@
     {
       "id": 9143,
       "title": "Staged calls, what is left: ((.with (n => small n)) box) 3, and sections or lambdas called in place inside a thunk, Fail.toResult (() => (.checked) box 4), where box.checked 4 is accepted",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98833,10 +98847,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Left by SW-9136, 29 Dec 2026: performs_nothing in effects.rs tries the section plainly before its row is known. 30 to 45 min estimated. The second not retried on the new compiler. STITCHWORT_SHADOW_MEMO=1 finds a stale answer of the memo at once.",
+      "body": "Left by SW-9136, 29 Dec 2026: performs_nothing in effects.rs tries the section plainly before its row is known. 30 to 45 min estimated. The second not retried on the new compiler. STITCHWORT_SHADOW_MEMO=1 finds a stale answer of the memo at once.\n\nLane lane/SW-9143 (W/SW-8665, Opus) with SW-8224, 7984, 8962, 9153, 9157, 8384, 8483, 8447, 7786; started 20:34 on 29 Dec 2026, expected 90 min.\n\nModel result (the lane's ten tickets): Opus, worked, 63 min (est. 90).",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "50d20695f7"
+      ]
     },
     {
       "id": 9144,
@@ -98927,7 +98943,7 @@
     {
       "id": 9149,
       "title": "An if on a recursive call is exponential when proved by computing: g 18 takes 8 s, g 20 over 25 s",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -98935,7 +98951,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-9141's lane, 29 Dec 2026. Ask it for the program.\n\nProgram: def g: Nat → Nat | 0 => 1 | Succ n => if g n == 0 then 1 else 0; theorem t: g 18 = g 18 + 0 := byComputing. g 14 in 0.7 s, g 16 in 2.2 s, g 18 in 7.3 s (Overmind, under load): about twice for each step of n. The false g 18 = 0 is refused in 3.6 s.\n\nIn lane/SW-9142 on Overmind, started 29 Dec 2026.",
+      "body": "Found by SW-9141's lane, 29 Dec 2026. Ask it for the program.\n\nProgram: def g: Nat → Nat | 0 => 1 | Succ n => if g n == 0 then 1 else 0; theorem t: g 18 = g 18 + 0 := byComputing. g 14 in 0.7 s, g 16 in 2.2 s, g 18 in 7.3 s (Overmind, under load): about twice for each step of n. The false g 18 = 0 is refused in 3.6 s.\n\nIn lane/SW-9142 on Overmind, started 29 Dec 2026.\n\nCause (Overmind's lane, 29 Dec 2026): the implicit proposition argument [(g n = 0)] of Decidable.holds is evaluated though nothing reads it, so g n runs twice a level: 770,474 steps at 13, 1,540,522 at 14; by Nat.equal 1,108 at 14. Place: def_call_args and the Term::App arms of eval_step in crates/core/src/value.rs. A kernel change. Orchestrator's call: a trial first, on a branch that isn't merged: evaluate an argument of an erased parameter glued, count the std hashes that move and the terms read back differently. A merge only after a separate kernel review, with docs/core.md.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
@@ -98997,7 +99013,7 @@
     {
       "id": 9153,
       "title": "step n …, with its statement to be read off an implication, isn't solved, in a tuple or out of one; Some (_ + 1) with nothing known of its type is E-TYPE-MISMATCH",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99005,10 +99021,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-7816's lane, 29 Dec 2026.",
+      "body": "Found by SW-7816's lane, 29 Dec 2026.\n\nLeft: step n arithmetic (k before => arithmetic), with no lambda, is still E-ARITHMETIC on _p (Succ k). Some (_ + 1) stays refused (D1196), with a note.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "25b9070220"
+      ]
     },
     {
       "id": 9154,
@@ -99031,7 +99049,7 @@
     {
       "id": 9155,
       "title": "search --at: one check may overrun its cap: cases took 135.7 M steps where 70 M was allowed, 40 s in the editor",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -99039,7 +99057,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "Found by SW-9146's lane, 29 Dec 2026.\n\nIn lane/SW-9142 on Overmind, started 29 Dec 2026.",
+      "body": "Found by SW-9146's lane, 29 Dec 2026.\n\nIn lane/SW-9142 on Overmind, started 29 Dec 2026.\n\nhittingDistinct doesn't overrun: cases needs 109.5 M there and is stopped at 70 M as it should be. This mend doesn't make that goal cheaper.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": [
@@ -99066,7 +99084,7 @@
     {
       "id": 9157,
       "title": "let c: Thunk := one 3 says 'expected Thunk, but this has type Nat', while a computed call there passes unrun",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99077,7 +99095,9 @@
       "body": "Found by SW-9152's lane, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "9f60cf6056"
+      ]
     },
     {
       "id": 9158,
@@ -99139,6 +99159,134 @@
       ],
       "epic": "dev-loop-speed",
       "body": "Two lanes copied an old binary on 29 Dec 2026 (SW-9152, SW-8955).",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9162,
+      "title": "A failing argument under nested Eq.flipped is elaborated a Fibonacci number of times (2, 3, 5, 8 at depths 1 to 4)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-9155's lane on Overmind, 29 Dec 2026; it made the search on dyAfter dear. theorem v4 (a b: Nat): a = b := Eq.flipped (Eq.flipped (Eq.flipped (Eq.flipped cases)))",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9163,
+      "title": "run --reference gives E-RESOURCE on = of two lists of a million",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-7625's lane, 29 Dec 2026: if List.replicate 1000000 7 = List.replicate 1000000 7 then …, in main and in a function. The other ways of running it work.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9164,
+      "title": "Unit tests inside src/ still call temp_dir() directly",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Left by SW-9142: native's meaning.rs and code_cache.rs; the driver's library_cache, fingerprint, library_fill and check_cache; lsp's lib.rs; the cli's main.rs.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9165,
+      "title": "dev: a command that fills the tests' library cache with no time limit, since each elab edit empties it and the refill runs into nextest's 600 s",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Cost Overmind's lane about an hour on 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9166,
+      "title": "runs (comp 3), with a default before the computation parameter, runs comp 3 instead of passing it, while comp 3 |> runs passes it",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-8483, 29 Dec 2026: the default is counted as taking the argument. Mending it changes the term of programs that check today; a plain bug (D4261).\n\nLane lane/SW-9166 (W/SW-8665, Opus) with SW-9162, 8227, 7727, 9167, 8722, 9168, 8406, 8413; started 21:39 on 29 Dec 2026, expected 80 min.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9167,
+      "title": "Two marks for a number's JSON form on one field, @[json.text, json.digits]: the first wins silently",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "Confirmed by SW-8224's lane, 29 Dec 2026. docs/syntax.md doesn't say that they exclude each other.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9168,
+      "title": "The list of what can't be checked until an error is fixed names the library's own declarations in a one-file check",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-8447, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9169,
+      "title": "dev: stage chosen hunks of one file for a commit, for lanes that batch tickets in one build",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Asked for by two lanes on 29 Dec 2026 (SW-8955: 8 min, SW-9143: 5 min). git apply --cached --unidiff-zero put hunks in the wrong place.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []

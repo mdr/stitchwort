@@ -252,8 +252,7 @@ theorem lastJoinFinds ∀ (points: List Point) (ps: List (Nat, Nat)) (k: Nat) (d
             | Zero =>
               -- Connection 0 of `ps`: before it, more than one circuit; after it, one.
               let notYet: ¬(OneCircuit n done) := one => before (rewrite List.appendNil done then one)
-              let some: 0 < n := match n with
-                | Succ m => byComputing
+              let some: 0 < n := match n with | Succ m => byComputing
               rewrite countAboveOne n done c inv counted notYet,
                   countOneOf n (List.append done [(f, s)]) (c.join f s) inv2 counted2 some after
             | Succ k =>
