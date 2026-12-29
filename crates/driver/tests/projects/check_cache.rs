@@ -1328,6 +1328,16 @@ fn fresh_and_cached(dir: &Path, cache: &Path) -> Stats {
     cached.stats
 }
 
+/// [`fresh_and_cached`], where time functions may stand elsewhere
+/// ([`assert_same_but_for_times`]).
+fn fresh_and_cached_but_for_times(dir: &Path, cache: &Path) -> Stats {
+    let source = Source::Project("p".to_string(), dir.to_path_buf());
+    let fresh = run_baseline(&source, true);
+    let cached = run(&source, true, Some(cache));
+    assert_same_but_for_times("the cache changed the result", &fresh, &cached);
+    cached.stats
+}
+
 type CollectedEntries = Arc<Mutex<Vec<(String, String, [u8; 32], Vec<u8>)>>>;
 
 /// Runs `source` with the store `make_store` gives the session, on the test's
@@ -1484,9 +1494,9 @@ fn an_edit_re_elaborates_the_namespace_and_what_uses_it() {
     let _ = std::fs::remove_dir_all(&cache);
 }
 
-/// `B` names the time function of `A`'s `Pair2.sum`, which `B` makes, so
-/// `B`'s entry holds a position in `A`'s file (rule 4 of
-/// interface-digest-cache.md §1.4). `C` uses neither.
+/// `B` names the time function of `A`'s `Pair2.sum`, which stands at a
+/// position in `A`'s file. It is made as `B` is checked, but `B`'s entry
+/// depends on it and doesn't hold it. `C` uses neither.
 const TIMED: &[(&str, &str)] = &[
     (
         "src/A.sw",
@@ -1502,23 +1512,25 @@ const TIMED: &[(&str, &str)] = &[
     ("src/C.sw", "namespace C\n\ndef three: Nat := 3\n"),
 ];
 
-/// An entry holding a position in another namespace's file misses when that
-/// file changes, which may move the position, and only then: an edit to a
-/// namespace neither uses leaves it replayed (SW-6310).
+/// A namespace that names another's time function is replayed when the other
+/// file moves the function it is the time of, with the same result as from
+/// source: the replay makes the time function where the owner is now
+/// (SW-9015). That an entry holding such a position itself would miss is
+/// tested on a header alone (`cache::tests::a_position_in_another_…`).
 #[test]
-fn a_position_in_another_namespaces_file_misses_only_when_that_file_changes() {
+fn a_namespace_naming_anothers_time_function_replays_when_that_file_moves_it() {
     let dir = temp_project("foreign", TIMED);
     let cache = temp_cache("foreign-cache");
     let cold = fresh_and_cached(&dir, &cache);
     assert_eq!((cold.namespace_hits, cold.namespace_written), (0, 3));
     // An edit to `C`: only `C`.
     write_file(&dir, "src/C.sw", &format!("-- a comment\n{}", TIMED[2].1));
-    let edited = fresh_and_cached(&dir, &cache);
+    let edited = fresh_and_cached_but_for_times(&dir, &cache);
     assert_eq!((edited.namespace_hits, edited.namespace_misses), (2, 1));
-    // A comment in `A` keeps its digest but moves `Pair2`: `B` too.
+    // A comment in `A` moves `Pair2.sum` but keeps `A`'s digest: only `A`.
     write_file(&dir, "src/A.sw", &format!("-- a comment\n{}", TIMED[0].1));
-    let edited = fresh_and_cached(&dir, &cache);
-    assert_eq!((edited.namespace_hits, edited.namespace_misses), (1, 2));
+    let edited = fresh_and_cached_but_for_times(&dir, &cache);
+    assert_eq!((edited.namespace_hits, edited.namespace_misses), (2, 1));
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&cache);
 }

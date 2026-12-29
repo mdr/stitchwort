@@ -70,6 +70,25 @@ class Refill(unittest.TestCase):
         again = tool.refill("p.md", new, self.expected)
         self.assertEqual((again[0], again[2]), (new, 0))
 
+    def test_only_the_note_about_the_check_cache_goes_unquoted(self):
+        audited = "audited 1 theorem\n"
+        start = "note: taken from the check cache, not checked again: "
+        end = ". `--no-cache` checks everything"
+        files = "75 of 112 library files and namespaces"
+        others = (", and 1 declaration of the others", ", and 20 declarations of the others")
+        for what in ("", *others):
+            self.assertEqual(tool.CACHE_NOTE.sub("", f"{audited}{start}{files}{what}{end}\n"), audited)
+        for line in (
+            "note: a new note",
+            start + files,
+            f"{start}{files}{end}. And more",
+            f"{start}{files}, and 2 theorems{end}",
+            f"{start}some of 112 library files and namespaces{end}",
+            f"  {start}{files}{end}",
+        ):
+            printed = f"{audited}{line}\n"
+            self.assertEqual(tool.CACHE_NOTE.sub("", printed), printed)
+
 
 if __name__ == "__main__":
     unittest.main()
