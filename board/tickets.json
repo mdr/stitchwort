@@ -1,5 +1,5 @@
 {
-  "next": 9092,
+  "next": 9094,
   "tickets": [
     {
       "id": 47,
@@ -91534,7 +91534,7 @@
     {
       "id": 8750,
       "title": "Errors that still double with each level: in a lambda under lambdas (xs.flatMap (q => …), propagate_failed in check/compare.rs); a numeral, a list or Some 1 as the wrong argument under computed calls; a lambda with an error passed to a call with something expected, under ifs",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91542,10 +91542,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From Overmind's SW-8725, 27 Dec.",
+      "body": "From Overmind's SW-8725, 27 Dec.\n\nOn batch-119, diff read. f (if c then xs else ... M) at 5 levels: 38.6 M steps before, 108,000 after. The error of code that may perform operations is kept and given again where the same is asked, and so is one that shows an unknown, for the same unknowns. Lambdas under lambdas no longer doubled but for a bare numeral. Model result (SW-8750, 8944, 8856, 8855): Opus, worked, 72 min (est. 80).",
       "created": "2026-12-27",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "40c002acf1"
+      ]
     },
     {
       "id": 8751,
@@ -93513,7 +93515,7 @@
     {
       "id": 8855,
       "title": "Small finds of SW-8829's lane: the search for a law runs twice for one error (law-by-its-conclusion.sw); steps.withClock says it doesn't take a Sql.Steps first; writesAfter is told to use one transaction round the server",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93521,15 +93523,17 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "27 Dec. Sql.Steps.withClock steps is how that law is used. writesAfter is in examples/accept/lint-split-serves.sw (check, serve, then write). Also: task example:run counts 'still checking' progress lines as a difference.",
+      "body": "27 Dec. Sql.Steps.withClock steps is how that law is used. writesAfter is in examples/accept/lint-split-serves.sw (check, serve, then write). Also: task example:run counts 'still checking' progress lines as a difference.\n\nsteps.withClock is not made to work: the message gives the call that does (orchestrator's call; unfolding the receiver's type would change how every dot call finds its function).",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "4d3cd6dfb0"
+      ]
     },
     {
       "id": 8856,
       "title": "A stale match: name the changed test also inside a match on a write, and where more than one argument changed and the arm uses the equation",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93539,8 +93543,10 @@
       "epic": "diagnostics",
       "body": "From SW-8824, 27 Dec. The inner match shows the read in computed form; it could borrow the enclosing match's wording. The too-large-goal sentence (the goal's next test is ...) has no test, seen only in trial 16's project.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "92b28312c9"
+      ]
     },
     {
       "id": 8857,
@@ -95143,7 +95149,7 @@
     {
       "id": 8944,
       "title": "The arms that SW-8901 doesn't look at after one that ran out: those of a type with indices, those after a guard, and an if's else",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95153,8 +95159,10 @@
       "epic": "diagnostics",
       "body": "crates/elab/src/arms_after_stop.rs names them. Example: examples/reject/wrong-arm-after-one-that-ran-out.sw.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "2bc95e88fd"
+      ]
     },
     {
       "id": 8945,
@@ -97722,6 +97730,38 @@
       ],
       "epic": "test-infra",
       "body": "SW-9015 took such positions out of the test's entry, so a_position_in_another_namespaces_file_misses_only_when_that_file_changes no longer tests what its name says. Two programs tried, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9092,
+      "title": "Several wrong arms: a match on a type with indices tells only the first, as do an if chain and guards after a branch that ran out",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Left by SW-8944, 29 Dec 2026: families::check_case stops at the first error; a plain match tells them all.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9093,
+      "title": "A stale match: no note about the changed test where a definition's own top-level match waits on it and the goal is too large; and arms with unknown names get the long warning, not the note naming the goal's call",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Left by SW-8856, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
