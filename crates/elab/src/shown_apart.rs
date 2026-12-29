@@ -4,12 +4,17 @@
 //! - `(match s with …)` is a call of the `match`'s lifted helper, which takes
 //!   the variables its arms may use beside what it tests ([`captured`],
 //!   SW-7837).
+//! - `(handle c with …)` is a fold over `c`, whose clauses are functions of
+//!   the compiler's own ([`handlers`], SW-7937).
 //!
 //! Only parts outside every binder are looked at: the names of those in scope
 //! are what a message can say. For display alone.
 
+use stitchwort_core::ev::Ev;
+use stitchwort_core::pretty::{self, Difference, NameScope};
+use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::force;
-use stitchwort_core::{Icit, Term, Value};
+use stitchwort_core::{Icit, Name, Term, Value};
 
 use crate::check::{Ctx, Result};
 use crate::matching::same;
@@ -109,4 +114,71 @@ fn captured_apart(
         ty = cod.apply(&g, cx.eval(x)?)?;
     }
     Ok(apart)
+}
+
+/// A proposition a goal shows: whose it is, for a message, and its terms, as
+/// written and as computed.
+pub(crate) struct Stated {
+    pub(crate) whose: String,
+    pub(crate) terms: Vec<Term>,
+}
+
+/// The note for a goal that shows two handlers alike which have started on the
+/// same computation and answer differently: whose they are, and where their
+/// clauses first differ.
+pub(crate) fn handlers(
+    g: &Ev,
+    scope: &dyn NameScope,
+    names: &[Name],
+    stated: &[Stated],
+    lines: &[String],
+) -> Option<String> {
+    let registry = g.env.registry();
+    let started = |t: &Term| {
+        let (head, args) = t.spine_icit();
+        // Written `done call comp`, and before them what a fold over a delayed
+        // computation takes ([`Builtin::FoldCompD`]).
+        let takes = match head {
+            Term::Def(id) if registry.is_def(Builtin::FoldComp, *id) => 3,
+            Term::Def(id) if registry.is_def(Builtin::FoldD, *id) => 3,
+            Term::Def(id) if registry.is_def(Builtin::FoldCompD, *id) => 5,
+            _ => return false,
+        };
+        args.iter()
+            .filter(|(_, icit)| *icit == Icit::Explicit)
+            .count()
+            == takes
+    };
+    let mut shown: Vec<(&str, String, &Term)> = Vec::new();
+    for s in stated {
+        for call in s.terms.iter().flat_map(|t| calls(t, started)) {
+            let text = pretty::term_in(g, scope, names, call);
+            if text.contains(" with …)") && lines.iter().any(|line| line.contains(&text)) {
+                shown.push((&s.whose, text, call));
+            }
+        }
+    }
+    for (i, (whose, text, call)) in shown.iter().enumerate() {
+        for (other, same_text, theirs) in &shown[i + 1..] {
+            if text != same_text || same(call, theirs) {
+                continue;
+            }
+            let found = pretty::first_difference_in(g, scope, names, call, theirs);
+            let Some(Difference { left, right, .. }) = found else {
+                continue;
+            };
+            if left == right || left == "…" || right == "…" {
+                continue;
+            }
+            let place = match whose == other {
+                true => format!("two handlers in {whose}"),
+                false => format!("a handler in {whose} and one in {other}"),
+            };
+            return Some(format!(
+                "{place} are shown alike and differ in their clauses: `{left}` in the first, \
+                 `{right}` in the second"
+            ));
+        }
+    }
+    None
 }
