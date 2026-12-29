@@ -22,6 +22,7 @@ mod kernel_bugs_2026;
 mod let_term;
 mod opaque;
 mod pending;
+mod plain_numbers;
 mod pretty;
 mod proof_marks;
 mod quot;

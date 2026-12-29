@@ -14,6 +14,10 @@
 #[cfg(test)]
 use stitchwort_test_alloc as _;
 
+#[cfg(test)]
+#[path = "../../driver/tests/support/temp_folder.rs"]
+mod temp_folder;
+
 pub mod alloc_trace;
 pub mod apply_sites;
 pub mod array_matches;
