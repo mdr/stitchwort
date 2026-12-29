@@ -2078,11 +2078,17 @@ pub(super) fn propagate_failed(
     // goal said (SW-7687). Or the second fails in an argument the first got
     // past: what is wrong with that one is that the goal isn't known (a
     // lambda whose parameters have no type yet, before the one with a
-    // `cases` that can't close, SW-8033).
+    // `cases` that can't close, SW-8033). Or the second is of the whole call,
+    // since its argument had said what the implicits are, and the first is of
+    // what a lambda gives, which knew what they must be (`Builder.of (a => a)`
+    // against `Builder Text`, SW-8066); not where a computation is needed, since
+    // the lambda isn't to give one: the call is to be made one.
     match old {
         Err(old)
             if !crate::undo::fatal(&old)
                 && (first_says_more(args, &propagated, &old)
+                    || in_a_lambda(expr, &propagated, &old)
+                        && !crate::effects::is_comp_type(cx, expected).unwrap_or(true)
                     || by_named && inside_argument(args, &propagated)) =>
         {
             Err(crate::undo::wrong_too_noted(cx, propagated, &old, noted))
@@ -2364,6 +2370,44 @@ fn first_says_more(args: &[Arg], first: &Diagnostic, second: &Diagnostic) -> boo
     in_same_argument(args, first, second)
         || knew_the_unknown(args, first, second)
         || in_earlier_argument(args, first, second)
+}
+
+/// Whether `second` is about the call `expr` as a whole, as where its type isn't
+/// the one needed, and `first` about something in a lambda, given to `expr` or
+/// to a call that is an argument of it, or what it is a dot call on (`Builder.of
+/// (n => n) |> .with "x"`).
+fn in_a_lambda(expr: &Expr, first: &Diagnostic, second: &Diagnostic) -> bool {
+    let (Some(at), Some(whole)) = (first.primary_span(), second.primary_span()) else {
+        return false;
+    };
+    if first.kind != Kind::Other || second.kind != Kind::Other || whole != expr.span() {
+        return false;
+    }
+    let holds = |value: &&Expr| {
+        let span = value.span();
+        span.file == at.file && span.start <= at.start && at.end <= span.end
+    };
+    let mut around = expr;
+    loop {
+        let (head, args) = spine(around);
+        let mut within = args.iter().filter_map(|arg| match arg {
+            Arg::Explicit(value) | Arg::NamedExplicit(_, value) => Some(*value),
+            _ => None,
+        });
+        let receiver = match head {
+            Expr::Field(receiver, ..) => Some(&**receiver),
+            _ => None,
+        };
+        let mut next = within.find(holds).or_else(|| receiver.filter(holds));
+        while let Some(Expr::Bracketed(inner, _)) = next {
+            next = Some(inner);
+        }
+        around = match next {
+            Some(Expr::Lam(..) | Expr::TypedLam(..)) => return true,
+            Some(inner @ (Expr::App(..) | Expr::Field(..))) => inner,
+            _ => return false,
+        };
+    }
 }
 
 /// Whether the errors `first` and `second` both point inside the same

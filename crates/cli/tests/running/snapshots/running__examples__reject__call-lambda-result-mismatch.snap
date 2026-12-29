@@ -1,0 +1,39 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/call-lambda-result-mismatch.sw:12:45 ]
+    │
+ 12 │ def alone: Builder Text := Builder.of (n => n)
+    │                                             ┬  
+    │                                             ╰── expected `Text`, but this has type `Nat`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/call-lambda-result-mismatch.sw:13:45 ]
+    │
+ 13 │ def piped: Builder Text := Builder.of (n => Nat.max n 3) |> .with "x"
+    │                                             ─────┬─────  
+    │                                                  ╰─────── expected `Text`, but this has type `Nat`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/call-lambda-result-mismatch.sw:14:47 ]
+    │
+ 14 │ def dotted: Builder Text := (Builder.of (n => Nat.max n 3)).with "x"
+    │                                               ─────┬─────  
+    │                                                    ╰─────── expected `Text`, but this has type `Nat`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/call-lambda-result-mismatch.sw:15:41 ]
+    │
+ 15 │ def bare: List Text := [1, 2].map (n => Nat.max n 3) |> .reverse
+    │                                         ─────┬─────  
+    │                                              ╰─────── expected `Text`, but this has type `Nat`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/call-lambda-result-mismatch.sw:19:28 ]
+    │
+ 19 │ def named: Builder Text := Builder.of twice |> .with "x"
+    │                            ──────────────┬──────────────  
+    │                                          ╰──────────────── expected `Builder Text`, but this has type `Builder Nat`
+────╯

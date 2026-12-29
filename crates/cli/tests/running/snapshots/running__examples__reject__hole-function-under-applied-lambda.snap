@@ -3,11 +3,11 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-TYPE-MISMATCH] Error: type mismatch
-    ╭─[ reject/hole-function-under-applied-lambda.sw:17:76 ]
+    ╭─[ reject/hole-function-under-applied-lambda.sw:17:98 ]
     │
  17 │ theorem bad ∀ (n: Nat): ∀ (u w: Type) (x: w) => pick w x n = pick w x n := foo _ (t => (x: t) => lem t _ x)
-    │                                                                            ───────────────┬───────────────  
-    │                                                                                           ╰───────────────── expected `Type → ∀ (w: Type) (x: w) => pick w x n = pick w x n`, but this has type `Type → ∀ (w: Type) (x: w) => _f w x = _f w x`
+    │                                                                                                  ────┬────  
+    │                                                                                                      ╰────── expected `pick t x n = pick t x n`, but this has type `_f t x = _f t x`
     │ 
     │ Note: `_f` is `lem`'s `_` for `f`, not worked out
 ────╯
