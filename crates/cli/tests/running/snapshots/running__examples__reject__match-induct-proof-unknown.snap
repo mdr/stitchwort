@@ -1,0 +1,37 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+   ╭─[ reject/match-induct-proof-unknown.sw:6:11 ]
+   │
+ 6 │   | [x, ..rest], 0 => x
+   │           ──┬─  
+   │             ╰─── `rest` is never used
+   │ 
+   │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+───╯
+try: write `_`
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+   ╭─[ reject/match-induct-proof-unknown.sw:7:6 ]
+   │
+ 7 │   | [x, ..rest], Succ i => get rest i
+   │      ┬  
+   │      ╰── `x` is never used
+   │ 
+   │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+───╯
+try: write `_`
+[E-MATCH-MOTIVE] Error: `match induct` needs the call's argument `ok`, which isn't known here
+   ╭─[ reject/match-induct-proof-unknown.sw:9:50 ]
+   │
+ 9 │ theorem itself ∀ (xs: List a) (i: Nat): i = i := match induct (get xs i) with
+   │                                                  ───────────┬──────┬───  
+   │                                                             ╰──────────── this `match induct`
+   │                                                                    │     
+   │                                                                    ╰───── `ok` is left out of this call
+   │ 
+   │ Note 1: the explicit `f.induct`, with the motive written out, is the fallback (docs/proposals/function-equations.md §5.3)
+   │ 
+   │ Note 2: give it by name: `[ok := …]`
+───╯

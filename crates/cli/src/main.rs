@@ -2158,17 +2158,20 @@ fn library_relative_path(root: &Path, library: &[(&str, &str)], target: &str) ->
 /// name (`Nat/Arith.sw`, `Nat`) if it is inside the library root `root`,
 /// otherwise an error naming the library folder. A target that is already a
 /// library name (a file, or a folder of files) is left as it is, so the
-/// std-relative form never changes meaning; one that doesn't exist on disk
-/// is left for the library lookup to report (`Std.Nat.Arith` is such a name).
+/// std-relative form never changes meaning, and so is `Std`, the whole
+/// library, whatever the current folder has (`std`, where the file system
+/// ignores case); one that doesn't exist on disk is left for the library
+/// lookup to report (`Std.Nat.Arith` is such a name).
 fn std_target_name(
     root: &Path,
     library: &[(&str, &str)],
     target: &str,
 ) -> Result<Option<String>, String> {
     let below = format!("{target}/");
-    if library
-        .iter()
-        .any(|(known, _)| *known == target || known.starts_with(&below))
+    if target == "Std"
+        || library
+            .iter()
+            .any(|(known, _)| *known == target || known.starts_with(&below))
     {
         return Ok(None);
     }
@@ -2190,6 +2193,10 @@ fn std_target_name(
             Some(part) => name.push_str(part),
             None => return Ok(None),
         }
+    }
+    // The library folder itself.
+    if name.is_empty() {
+        name.push_str("Std");
     }
     Ok(Some(name))
 }

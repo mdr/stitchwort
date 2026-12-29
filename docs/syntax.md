@@ -2167,6 +2167,10 @@ theorem countAboveLe ∀ (k: Nat) (xs: List Nat): countAbove k xs ≤ List.lengt
   fixed prefix (`k`) may be any terms; the arguments in the motive's places
   (`xs`) must be distinct variables of the context (`E-MATCH-MOTIVE`
   otherwise, saying to generalise them first). The goal must be a proposition.
+  An implicit or `auto` argument in those places is left out or given by name
+  (`get xs i [ok := ok]`), as in any call. It must be a variable too, unless it
+  is a proof, which may be any term
+  (`examples/accept/match-induct-auto-proof.sw`).
 - **The motive** is the goal with the call replaced by the motive's result and
   those variables by its other parameters. A variable in scope whose type
   mentions the call or one of those variables (and, in turn, one whose type

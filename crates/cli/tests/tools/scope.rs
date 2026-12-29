@@ -159,6 +159,42 @@ fn a_module_function_given_to_a_quotient_is_not_a_type_variable() {
     assert_eq!(codes, ["W-MODULE-NAME"]);
 }
 
+/// An unknown name given to one of the language's words, which no declaration
+/// has the name of, is unknown there as in any call: it was bound as a
+/// parameter, so a misspelt function went unnoticed (SW-9094). It doesn't keep
+/// a name that `Quot a r` binds from being bound.
+#[test]
+fn a_misspelt_argument_of_a_word_of_the_language_is_unknown() {
+    let same = "def same (x y: Nat): Prop := x = y\n\n";
+    for statement in [
+        "∀ (q: Quot Nat same): Quot.lift [b := Nat] nxt respects q = \
+         Quot.lift [b := Nat] nxt respects q",
+        "∀ (q: Quot Nat same): (Quot.ind [p := (z => z = z)] stp q) = \
+         (Quot.ind [p := (z => z = z)] stp q)",
+        "Quot.mk [a := Nat] [r := same] num = Quot.mk num",
+        "∀ (x y: Nat) (p: x = y): J (z q => Nat) bas p = J (z q => Nat) bas p",
+    ] {
+        let (_, result) = load(&format!(
+            "{same}theorem stated {}{statement} := byComputing\n",
+            if statement.starts_with('∀') {
+                ""
+            } else {
+                ": "
+            }
+        ));
+        assert_eq!(
+            codes(&result.unwrap_err()),
+            ["E-UNKNOWN-NAME"],
+            "{statement}"
+        );
+    }
+    let (_, result) = load(
+        "theorem classOf ∀ (q: Quot a r) (x: a): Quot.mk [r := r] x = Quot.mk [r := r] x := \
+         byComputing\n",
+    );
+    result.unwrap();
+}
+
 #[test]
 fn a_module_name_takes_priority_over_a_type_variable_with_a_warning() {
     let size = "def size : List a -> Nat\n  | Nil => 0\n  | Cons _ xs => Succ (size xs)\n\n";

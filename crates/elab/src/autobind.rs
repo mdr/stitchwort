@@ -29,7 +29,9 @@
 //! A type given to a function as an argument, by name (`size [a := a] xs`)
 //! or by position where the parameter is a type (`sizeAt a xs`), counts
 //! neither way: it doesn't bind the name, so a misspelling there is still an
-//! unknown name, but a name that its other uses bind is bound.
+//! unknown name, but a name that its other uses bind is bound. Nor does an
+//! argument of one of the language's own words (`Quot.lift f h q`) count,
+//! but for the type `Quot a r`, which takes a type and a value.
 //!
 //! A value that a bound variable is applied to (`p x`, for `p: a → Prop`)
 //! isn't bound: it must be named, and the error says how.
@@ -357,7 +359,8 @@ enum Position {
     /// almost always meant as one (docs/proposals/indexed-families.md §7).
     Index,
     /// The argument of a function that is given by name in square brackets,
-    /// or is for a parameter that's a type: neither binds the name nor keeps
+    /// or is for a parameter that's a type, or any argument of one of the
+    /// language's words (`Quot.mk r x`): neither binds the name nor keeps
     /// it from being bound. Only an unknown name's use is one: a declared
     /// name there is a reference to it, as in any other argument.
     Given,
@@ -632,10 +635,10 @@ fn walk_at(
             // a parameter unnoticed.
             //
             // `Quot.lift f h q` and the language's other words come here
-            // too, as no declaration has their names. What they take is
-            // known: values, but for the type of `Quot a r`. So a name given
-            // for a value never stands for a type variable, and the module's
-            // own function there gets no warning (SW-9083).
+            // too, as no declaration has their names, but they are known, so
+            // the signature isn't rejected for them. `Quot a r` is a type,
+            // of a type and a value. The others are no types, so what they
+            // are given binds nothing: a misspelling there is unknown.
             if params.is_none()
                 && let Expr::Var(name) = head
                 && name.text.starts_with(|c: char| c.is_ascii_uppercase())
@@ -644,10 +647,11 @@ fn walk_at(
             {
                 let word = RESERVED.contains(&name.text.as_str());
                 for (i, arg) in args.into_iter().enumerate() {
-                    let takes_type = !word || name.text == "Quot" && i == 0;
                     let position = match arg {
-                        Expr::Var(_) if !takes_type => Position::ValueArg,
-                        _ => Position::Type,
+                        _ if !word || name.text == "Quot" && i == 0 => Position::Type,
+                        Expr::Var(_) if name.text == "Quot" => Position::ValueArg,
+                        Expr::Var(_) => Position::Given,
+                        _ => Position::Value,
                     };
                     walk_at(e, arg, bound, position, found)?;
                 }
