@@ -51,7 +51,7 @@ def Desk.lend (desk: Desk) (id: Nat): Result Desk Refusal :=
   Ok { tools = desk.tools.set (id - 1) lent }
 ```
 
-`Tool.lendOne` is where the rule is kept: the `if` names its condition `h`, and `h` is the proof the new tool needs. `{ tool | lent = …, ok = h }` is a copy with those fields replaced ([chapter 3](03-data.md)); leaving `ok` out doesn't compile, since the old proof is about the old `lent`.
+`Tool.lendOne` is where the rule is kept: the `if` names its condition `h`, and `h` is the proof the new tool needs. `{ tool | lent = …, ok = h }` is a copy with those fields replaced ([chapter 3](03-data.md)); the old proof is about the old `lent`, so a new one is needed. It could be left out here, as in a literal, since the compiler looks for it among the facts and the `if` gives it; without the `if`, the function doesn't compile.
 
 `Desk.lend` decides. It takes the desk as it is and gives the desk as it would be, or the reason why not. It has no state, no file and no HTTP in it. That makes it the function to prove something about:
 
