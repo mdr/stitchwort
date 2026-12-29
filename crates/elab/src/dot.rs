@@ -14,6 +14,7 @@
 use std::rc::Rc;
 
 use stitchwort_core::partial::Primitive;
+use stitchwort_core::pretty::Declaration;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{Head, eval, force, force_solved};
 use stitchwort_core::{DataId, DefId, Ev, Icit, Term, Value};
@@ -2012,9 +2013,21 @@ fn tried_list(cx: &Ctx, tried: &[TyHead]) -> String {
     let shown = if shown.is_empty() { tried } else { &shown };
     let names: Vec<String> = shown
         .iter()
-        .map(|h| format!("`{}`", scope::display(&namespace(cx, *h))))
+        .map(|h| format!("`{}`", told(cx, *h)))
         .collect();
     names.join(" or ")
+}
+
+/// The namespace of `h` in a message: a type or a type function that this file
+/// imports under another name by that name, else as it is declared.
+fn told(cx: &Ctx, h: TyHead) -> String {
+    let declaration = match h {
+        TyHead::Data(d) => Declaration::Data(d),
+        TyHead::Def(id) => Declaration::Def(id),
+        TyHead::Eq | TyHead::Function => return scope::display(&namespace(cx, h)).to_string(),
+    };
+    (cx.e.renamed_here(declaration))
+        .unwrap_or_else(|| scope::display(&namespace(cx, h)).to_string())
 }
 
 /// Whether `h` is one of the definitions a computation's type is written
@@ -2543,7 +2556,7 @@ fn unknown_member_worded(
         "E-UNKNOWN-FIELD",
         format!(
             "`{}` has no field or function `{}`",
-            scope::display(&ns),
+            told(cx, last),
             field.text
         ),
     )
@@ -2654,7 +2667,7 @@ fn unknown_member_worded(
     }
     if field.text == "ext"
         && let TyHead::Data(dd) = last
-        && let Some(note) = cx.e.ext_refusal(dd, scope::display(&ns))
+        && let Some(note) = cx.e.ext_refusal(dd, &told(cx, last))
     {
         d = d.with_note(note);
     }

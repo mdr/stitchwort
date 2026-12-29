@@ -1,0 +1,3 @@
+# expect-error: E-UNKNOWN-FIELD
+# Types imported under other names: the messages about their fields call them
+# by those names, not by the ones they were declared with (SW-9144).

@@ -1,0 +1,74 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-FIELD] Error: `Couple` has no field or function `third`
+   ╭─[ type-other-names/src/uses.sw:6:42 ]
+   │
+ 6 │ def read (couple: Couple): Nat := couple.third
+   │                                          ──┬──  
+   │                                            ╰──── looked in `Couple`
+   │ 
+   │ Note: its fields are `first`, `second`
+───╯
+[E-UNKNOWN-FIELD] Error: `Couple` has no field `third`
+   ╭─[ type-other-names/src/uses.sw:8:52 ]
+   │
+ 8 │ def changed (couple: Couple): Couple := { couple | third = 3 }
+   │                                                    ──┬──  
+   │                                                      ╰──── `Couple` has no field `third`
+   │ 
+   │ Note: its fields are `first`, `second`
+───╯
+[E-UNKNOWN-FIELD] Error: `Couple` has no field `third`
+    ╭─[ type-other-names/src/uses.sw:10:35 ]
+    │
+ 10 │ def extra: Couple := { first = 1, third = 3 }
+    │                                   ──┬──  
+    │                                     ╰──── `Couple` has no field `third`
+    │ 
+    │ Note: its fields are `first`, `second`
+────╯
+[E-RECORD-FIELD] Error: this `Couple` is missing `second`
+    ╭─[ type-other-names/src/uses.sw:12:22 ]
+    │
+ 12 │ def short: Couple := { first = 1 }
+    │                      ──────┬──────  
+    │                            ╰──────── every field must be given
+────╯
+[E-UNKNOWN-FIELD] Error: `Couple` has no field `third`
+    ╭─[ type-other-names/src/uses.sw:14:67 ]
+    │
+ 14 │ def matched (couple: Couple): Nat := match couple with | { first, third } => first
+    │                                                                   ──┬──  
+    │                                                                     ╰──── `Couple` has no field `third`
+    │ 
+    │ Note: its fields are `first`, `second`
+────╯
+[E-RECORD-FIELD] Error: this `Tiny` is missing `fits`
+    ╭─[ type-other-names/src/uses.sw:16:32 ]
+    │
+ 16 │ def unproved (n: Nat): Tiny := { size = n }
+    │                                ──────┬─────  
+    │                                      ╰─────── a proof field left out is looked for among the facts here, and `n < 10` isn't one of them
+    │ 
+    │ Note: give it (`fits = …`), or establish it above this line
+────╯
+[E-UNKNOWN-FIELD] Error: `Figure` has no shared field `radius`
+    ╭─[ type-other-names/src/uses.sw:18:44 ]
+    │
+ 18 │ def shared (figure: Figure): Nat := figure.radius
+    │                                            ───┬──  
+    │                                               ╰──── looked in `Figure`
+    │ 
+    │ Note: only `Circle` has `radius`; match on `figure` to read it: `| Circle { radius, .. } => …`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ type-other-names/src/uses.sw:20:58 ]
+    │
+ 20 │ def made (numbers: List Nat): List Couple := numbers.map Couple
+    │                                                          ───┬──  
+    │                                                             ╰──── expected `Nat → {_} _`, but this has type `Type`
+    │ 
+    │ Note: `Couple` is a type, not a function: a function that makes one is `first => { first, second = … }`
+────╯
