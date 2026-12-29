@@ -1,5 +1,5 @@
 {
-  "next": 9080,
+  "next": 9081,
   "tickets": [
     {
       "id": 47,
@@ -92227,7 +92227,7 @@
     {
       "id": 8786,
       "title": "Small: Crypto.pbkdf2HmacSha256 of an unknown password with a literal round count probably unrolls every round in a proof; stitchwort new list looks as if it writes the reserved namespace List.Main; E-RESOURCE while deriving prints 'has no its decision procedure'",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -92237,8 +92237,10 @@
       "epic": "diagnostics",
       "body": "From SW-8771, 27 Dec. The first two weren't tested.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "414e0aba03"
+      ]
     },
     {
       "id": 8787,
@@ -92360,7 +92362,7 @@
     {
       "id": 8793,
       "title": "Building one driver test also builds the js, native and bench crates; run-test --binary needs --package but its usage says it is optional; scan_tests should print every match when a count is exceeded",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -92370,8 +92372,10 @@
       "epic": "test-infra",
       "body": "From SW-8757, 27 Dec: 18 min of queue and build in a 68 min lane, plus 5 min on the other two.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "cc14056f01"
+      ]
     },
     {
       "id": 8794,
@@ -93036,7 +93040,7 @@
     {
       "id": 8830,
       "title": "Word search matches only the beginnings of words: carry doesn't find carries",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93046,8 +93050,10 @@
       "epic": "diagnostics",
       "body": "From SW-8794, 27 Dec.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "816ddf82db"
+      ]
     },
     {
       "id": 8831,
@@ -97357,7 +97363,7 @@
     {
       "id": 9071,
       "title": "Each leading [] in an else-if chain before [f x] doubles the steps: 10 of them add about 1.5 s, and 16 alternating branches run out",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97368,12 +97374,14 @@
       "body": "Found by SW-9054's lane, 29 Dec 2026. The doubling was there before.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "62aec88d21"
+      ]
     },
     {
       "id": 9072,
       "title": "[x => x.nope] ++ fs against an expected type reports a type mismatch and hides the unknown field",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97384,12 +97392,14 @@
       "body": "Found by SW-9006's lane, 29 Dec 2026; the same before.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "62aec88d21"
+      ]
     },
     {
       "id": 9073,
       "title": "ignore [CALL] and ignore (Some CALL), where CALL is a computed call, never run it: should that warn?",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97397,10 +97407,13 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "By the settled rule (bound-names-perform.md section 8) the list holds the computation and nothing runs it. A program that discards one can hardly mean that. From SW-8123, 29 Dec 2026.",
+      "body": "By the settled rule (bound-names-perform.md section 8) the list holds the computation and nothing runs it. A program that discards one can hardly mean that. From SW-8123, 29 Dec 2026.\n\nOn batch-118, elaborator diff read: only a better label and note on what warned already. The new warning is held on lane/SW-9073-warning (cc14056f01) for D4240; docs/syntax.md's sentence on let _ := changes with it. Model result (SW-9073, 9071, 9072, 8786, 8830, 8793): Opus, worked, 63 + 12 min (est. 80).",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "62aec88d21",
+        "ca4df7d48d"
+      ]
     },
     {
       "id": 9074,
@@ -97503,6 +97516,22 @@
       ],
       "epic": "proof-automation",
       "body": "SW-9074, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9080,
+      "title": "Crypto.pbkdf2HmacSha256 of an unknown password unrolls in a proof: 81 M steps at 4 rounds, 96 M and 2.5 GB at 4096",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "Measured by SW-8786's lane, 29 Dec 2026. Matching on the password's list first proves it in 0.17 M steps, but that changes the definition behind a trusted native, whose hash moves, and the proof that both are equal ran out. About an hour on Opus, with a review.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
