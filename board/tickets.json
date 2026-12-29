@@ -96827,7 +96827,7 @@
     {
       "id": 9044,
       "title": "Which hints fire on our own code today: count them per project, fix the ones that are right, mend or drop those that are noise",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96835,10 +96835,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Night of 28 Dec 2026 (Matt: mix in work on hints). Overmind lists them for Std, games/rogue, tools/fmt and apps; aoc/ is the AoC session's to fix.",
+      "body": "Night of 28 Dec 2026 (Matt: mix in work on hints). Overmind lists them for Std, games/rogue, tools/fmt and apps; aoc/ is the AoC session's to fix.\n\napps/whereabouts: 145 hints to 13 by lint --fix=arithmetic-redundant (132 fixes, none refused; the app checks). Left there: 10 L-CONJUNCTION-RECORD, 2 L-UNUSED-IMPORT, 1 L-RANGE. The app had been broken since 24 Dec by SW-8285's renamed lemma (f294d24c68); Overmind's rolling check now covers it.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "7014dc60fc"
+      ]
     },
     {
       "id": 9045,
