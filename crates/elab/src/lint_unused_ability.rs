@@ -182,7 +182,7 @@ fn is_main(name: &str) -> bool {
 /// The row of the first computation in definition `id`'s type, past its
 /// parameters, as the checker reads it: the row its body is checked in.
 /// `None` if there is none or it can't be told.
-fn declared_row(cx: &Ctx, id: stitchwort_core::DefId) -> Option<crate::effects::Row> {
+pub(crate) fn declared_row(cx: &Ctx, id: stitchwort_core::DefId) -> Option<crate::effects::Row> {
     let mut ty = crate::kernel::def_ty(&cx.g(), id).ok()?;
     let mut level = cx.level();
     loop {

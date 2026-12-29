@@ -709,7 +709,7 @@ pub const LINTS: &[Lint] = &[
         doc: "a `Nat` parameter used as fuel (matched as `Zero` or `Succ p` and passed on only \
               as `p`) that every call from the namespace's programs gives a number literal, or \
               a constant whose body is one, where running out gives an ordinary answer (not a \
-              failure, `None` or an `Err`) and a counting arm can stop early (an `if`, a \
+              failure, `None` or an `Err`, nor an action such as closing a socket) and a counting arm can stop early (an `if`, a \
               `match` or a guard); not a `decreasing` definition, and not when a call computes \
               the fuel, passes the function on, is a dot call or has named arguments \
               (docs/proposals/fuel.md §4.3)",

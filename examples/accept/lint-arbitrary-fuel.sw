@@ -6,7 +6,7 @@
 -- `arbitrary-fuel` (a hint) says so. Use `decreasing` with a measure, compute
 -- the fuel from the input, or make running out a failure or `None`. Where the
 -- fuel is proved enough, `@[allow "arbitrary-fuel"] -- why` silences it.
-import Std (Nat)
+import Std (Nat, IO)
 
 def steps: Nat := 1000
 
@@ -32,3 +32,14 @@ def halvingsSmall: (fuel: Nat) → (n: Nat) → Nat
   | Succ fuel, n => if n == 0 then 0 else Succ (halvingsSmall fuel (n / 2))
 
 def smallBits (n: Nat): Nat := halvingsSmall 16 n
+
+-- Fires: the function prints as it goes, but running out only gives `0`.
+def printed: (fuel: Nat) → (n: Nat) → {IO} Nat
+  | Zero, _ => 0
+  | Succ fuel, n =>
+    if n == 0 then 0
+    else
+      IO.print "${n}"
+      printed fuel (n / 2)
+
+def printsAll (n: Nat): {IO} Nat := printed 64 n

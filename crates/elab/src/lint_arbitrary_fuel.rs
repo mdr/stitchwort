@@ -12,6 +12,12 @@
 //! measure, a fuel computed from the input, or an explicit give-up in the
 //! result type. It has no fix, since each of those needs the author.
 //!
+//! A `Zero` arm that performs an action (`Net.close socket`) isn't a
+//! fallback: the last turn does what is left to do, and the number is how
+//! many turns the caller asked for. So the hint is quiet where the arm names
+//! an operation, or a definition whose row has an ability, other than
+//! `Fail`'s: failing is giving up. A dot call in the arm isn't looked up.
+//!
 //! It reads the namespace's declarations, not the checker's record: the
 //! calls are those written in the namespace's own files, found by name,
 //! and anything it can't read as a call with a literal in the fuel's place
@@ -23,12 +29,14 @@
 
 use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_syntax::Diagnostic;
-use stitchwort_syntax::ast::{Alt, Attribute, Decl, Expr, Pattern};
+use stitchwort_syntax::ast::{Alt, Attribute, Decl, Expr, Name, Pattern};
 
-use crate::Elaborator;
+use crate::check::Ctx;
 use crate::lint::{ALLOW_UNUSED, ARBITRARY_FUEL, by_name};
+use crate::lint_unused_ability::declared_row;
 use crate::project::SourceUnit;
 use crate::proof_chain::sub_expressions;
+use crate::{Elaborator, Global};
 
 /// A definition used as a fuel, where the fuel is.
 struct Fuel<'a> {
@@ -41,7 +49,7 @@ struct Fuel<'a> {
 impl Elaborator {
     /// The `L-ARBITRARY-FUEL` hints of a module's files, once everything in
     /// them has been checked.
-    pub(crate) fn arbitrary_fuel(&self, files: &[SourceUnit]) -> Vec<Diagnostic> {
+    pub(crate) fn arbitrary_fuel(&mut self, files: &[SourceUnit]) -> Vec<Diagnostic> {
         if !self.lints_on() {
             return Vec::new();
         }
@@ -75,7 +83,9 @@ impl Elaborator {
             }
         }
         let mut found = Vec::new();
-        for decl in &decls {
+        let in_files = (files.iter().enumerate())
+            .flat_map(|(file, unit)| unit.module.decls.iter().map(move |decl| (file, decl)));
+        for (file, decl) in in_files {
             let Decl::Signature {
                 name,
                 theorem: false,
@@ -96,8 +106,9 @@ impl Elaborator {
                 .and_then(|fuel| {
                     let calls =
                         outside_calls(&name.text, fuel.position, &decls, &proofs, &constants);
-                    calls.then_some(fuel.position)
-                });
+                    calls.then_some(fuel)
+                })
+                .filter(|fuel| !self.performs_in(file, &fuel.zero));
             match (hit, allowed) {
                 (Some(_), None) => found.push(
                     Diagnostic::hint(
@@ -131,6 +142,41 @@ impl Elaborator {
         }
         found
     }
+
+    /// Whether one of `arms`, written in file `file` of the module, names an
+    /// operation or a definition that performs an ability other than `Fail`.
+    fn performs_in(&mut self, file: usize, arms: &[&Expr]) -> bool {
+        // What a name means depends on the imports of the file it is in.
+        let saved = self.unit.module.file.replace(file);
+        let found = names_in(arms).any(|name| self.performs_beyond_fail(name));
+        self.unit.module.file = saved;
+        found
+    }
+
+    fn performs_beyond_fail(&self, name: &Name) -> bool {
+        let fail = format!("{}.Fail", crate::scope::STD);
+        let acts = |ability: usize| self.tables.abilities[ability].order.path != fail;
+        match self.named(&name.text) {
+            Some((Global::Op(ability, _), _)) => acts(*ability),
+            Some((Global::Def(id), _)) => declared_row(&Ctx::new(self, name.span), *id)
+                .is_some_and(|row| row.labels.iter().any(|label| acts(label.ability))),
+            _ => false,
+        }
+    }
+}
+
+/// Every name written as a variable in `exprs`.
+fn names_in<'a>(exprs: &[&'a Expr]) -> impl Iterator<Item = &'a Name> + use<'a> {
+    let mut stack = exprs.to_vec();
+    std::iter::from_fn(move || {
+        loop {
+            let e = stack.pop()?;
+            sub_expressions(e, &mut stack);
+            if let Expr::Var(name) = e {
+                return Some(name);
+            }
+        }
+    })
 }
 
 /// The span and name of an `@[allow "arbitrary-fuel"]` among `attrs`.
