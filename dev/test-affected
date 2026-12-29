@@ -40,6 +40,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import time
 import tomllib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -752,7 +753,7 @@ def find_inventory(path):
     sys.exit("FAIL: no test inventory; run `task test:inventory` first")
 
 
-def refresh_inventory(path):
+def refresh_inventory(path, why):
     """Rebuild this checkout's inventory (tests added or renamed since it was
     made); a checkout with no timings of its own starts from the main
     checkout's, so the estimate keeps its times."""
@@ -763,11 +764,22 @@ def refresh_inventory(path):
         if os.path.exists(main):
             os.makedirs(os.path.dirname(timings), exist_ok=True)
             shutil.copy(main, timings)
-    print("refreshing the test inventory (a rule selected no test)...", file=sys.stderr)
+    print("refreshing the test inventory (%s)..." % why, file=sys.stderr)
     r = subprocess.run([os.path.join(ROOT, "dev", "test-inventory")], cwd=ROOT)
     if r.returncode != 0:
         sys.exit("FAIL: the inventory could not be refreshed")
     return os.path.join(ROOT, "target", "test-inventory.json")
+
+
+def age_note(inv_mod, path, built):
+    """A note that the inventory at `path` is out of date and what it lacks,
+    or None."""
+    lacks = inv_mod.out_of_date(built, inv_mod.profile_names(), inv_mod.source_tests())
+    if not lacks:
+        return None
+    day = time.strftime("%d %b %Y", time.localtime(os.path.getmtime(path)))
+    return ("the test inventory is out of date: %s, built on %s: %s. The selection and its estimate go by it; "
+            "`-- --refresh`, or `task test:inventory`, builds it again" % (path, day, "; ".join(lacks)))
 
 
 def nextest_count(flt):
@@ -797,7 +809,6 @@ def main():
     files = sorted(set(a.paths)) if a.paths else changed_files(a.range)
     TEST_NAMES.update(enabled=not a.paths, range=a.range)
     inv_mod = load_inventory_module()
-    inv = json.load(open(find_inventory(a.inventory)))["tests"]
     cfg = load_rules(a.rules)
     profiles = profile_filters(os.path.join(ROOT, ".config", "nextest.toml"))
     notes = []
@@ -810,15 +821,20 @@ def main():
         return 0
     invpath = find_inventory(a.inventory)
     if a.refresh and not a.inventory:
-        invpath = refresh_inventory(invpath)
-        inv = json.load(open(invpath))["tests"]
+        invpath = refresh_inventory(invpath, "asked for")
+    built = json.load(open(invpath))
+    inv = built["tests"]
     res = select(files, cfg, inv_mod, inv, a.budget, notes, use_crate_graph=not a.no_crate_graph)
     if res["empty"] and a.run and not a.dry_run and not a.refresh and not a.inventory:
-        inv = json.load(open(refresh_inventory(invpath)))["tests"]
+        invpath = refresh_inventory(invpath, "a rule selected no test")
+        built = json.load(open(invpath))
+        inv = built["tests"]
         notes.clear()
         res = select(files, cfg, inv_mod, inv, a.budget, notes, use_crate_graph=not a.no_crate_graph)
     elif res["empty"]:
         notes.append("the inventory may be stale: `task test:affected -- --refresh --dry-run` rebuilds it (--run does so by itself)")
+    if note := age_note(inv_mod, invpath, built):
+        notes.append(note)
     text, flt = report(res, files, profiles, a.budget, a.explain, inv)
     print(text)
     for n in dict.fromkeys(notes):

@@ -65,6 +65,22 @@ class T(unittest.TestCase):
         self.assertEqual(inv.best_time({"broad": {"time": 5, "at": "2"}}), (5, "broad"))
         self.assertEqual(inv.best_time(None), (None, None))
 
+    def test_the_test_functions_of_the_sources_are_found(self):
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "crates/a/src"))
+            with open(os.path.join(root, "crates/a/src/lib.rs"), "w") as f:
+                f.write("#[test]\nfn one() {}\n#[test]\n// why\n#[ignore = \"slow\"]\n    fn two() {}\nfn helper() {}\n")
+            self.assertEqual(inv.source_tests(root), {"one", "two"})
+
+    def test_an_inventory_says_what_it_lacks(self):
+        built = {"profiles": ["quick"], "tests": [{"name": "m::a"}], "unlisted": ["linux_only"]}
+        self.assertEqual(inv.out_of_date(built, ["quick"], {"a", "linux_only"}), [])
+        self.assertEqual(inv.out_of_date(built, ["quick", "lane-x"], {"a", "b"}),
+                         ["it lacks the profile lane-x", "it lacks 1 test that the sources have (b)"])
+        del built["unlisted"]  # one built before they were kept
+        self.assertEqual(inv.out_of_date(built, ["quick"], {"a", "b", "c", "d", "e"}),
+                         ["it lacks 4 tests that the sources have (b, c, d, ...)"])
+
     def test_junit(self):
         with tempfile.NamedTemporaryFile("w", suffix=".xml", delete=False) as f:
             f.write(JUNIT % ("2026-01-01", "1.5"))
