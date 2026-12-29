@@ -7,7 +7,10 @@
 //! is worth can't be told without reading it, so none is left out where a
 //! `cases` could be proved with it: only once the body has failed for good.
 //!
-//! `t` of a `cases then t` still reads every fact, since it may name one.
+//! In that check `byFacts` and `arithmetic` go without them too (SW-9130), in
+//! the `t` of a `cases then t` or beside it: what is left of the steps isn't
+//! enough to read one. A fact they are given by name is read, as is any that
+//! `t` names.
 
 use std::cell::RefCell;
 
@@ -49,6 +52,15 @@ fn costly(cx: &Ctx, l: usize) -> bool {
         Ok(Some(read))
     })
     .is_none()
+}
+
+/// Whether `byFacts` and `arithmetic` are to go without the variable at `l`.
+pub(crate) fn left_out(cx: &Ctx, l: usize) -> bool {
+    cx.e.decl.cases_followed.spares()
+        && match crate::cases::spared(cx) {
+            Some(spared) => spared.leaves_out(cx, l),
+            None => costly(cx, l),
+        }
 }
 
 /// Whether one of the variables at `levels` is a costly fact.

@@ -4906,7 +4906,14 @@ fn visible(cx: &Ctx) -> Vec<usize> {
 }
 
 fn left_out(cx: &Ctx, level: usize) -> bool {
-    (cx.cases.as_ref()).is_some_and(|run| run.manner.spares && run.spared.leaves_out(cx, level))
+    spared(cx).is_some_and(|spared| spared.leaves_out(cx, level))
+}
+
+/// What the `cases` around knows of the facts it leaves out, if it does.
+pub(crate) fn spared<'a>(cx: &'a Ctx) -> Option<&'a crate::spared_facts::SparedFacts> {
+    (cx.cases.as_ref())
+        .filter(|run| run.manner.spares)
+        .map(|run| &run.spared)
 }
 
 pub(crate) fn by_hypothesis(cx: &Ctx, goal: &Value) -> Result<Option<Term>> {
