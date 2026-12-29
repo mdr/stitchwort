@@ -1,5 +1,5 @@
 {
-  "next": 9053,
+  "next": 9054,
   "tickets": [
     {
       "id": 47,
@@ -96979,6 +96979,22 @@
       ],
       "epic": "diagnostics",
       "body": "Left by SW-7449, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9053,
+      "title": "The lint_fix:: tests set STITCHWORT_LIBRARY_CACHE=0, so each checks the library from nothing, 10 to 13 minutes on Overmind: let them share the filled one",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "Found by Overmind, 29 Dec 2026, checking batch 115.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
