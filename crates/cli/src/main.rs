@@ -725,11 +725,13 @@ enum Command {
         /// runs them), so those files are checked afresh each time; the
         /// files they need come from the check cache. A library file is
         /// only checked when something needs it, so `check FILE` of a
-        /// program that doesn't use an edited library file doesn't see it
+        /// program that doesn't use an edited library file doesn't see it.
+        /// With --counterexamples, the theorems the named files declare are
+        /// searched, not those of the files they need
         #[arg(
             long,
             requires = "targets",
-            conflicts_with_all = ["project", "index", "only", "counterexamples"]
+            conflicts_with_all = ["project", "index", "only"]
         )]
         std: bool,
         /// With --std: also print the warnings the core and the library
@@ -2271,11 +2273,6 @@ fn assume_std_for_library_paths(cli: &mut Cli) {
             expand_walk: false,
             expand_facts: false,
             stdout: false,
-            counterexamples:
-                CounterexampleArgs {
-                    counterexamples: false,
-                    ..
-                },
             carry_over: false,
             recheck: false,
             fix: false,
@@ -2411,9 +2408,10 @@ fn run(mut cli: Cli) -> ExitCode {
             targets,
             std: true,
             warnings,
+            counterexamples,
             cache,
             ..
-        } => check_std(&targets, warnings, &cache),
+        } => check_std(&targets, warnings, &counterexamples, &cache),
         Command::Check {
             targets,
             std: false,
@@ -4238,9 +4236,15 @@ fn warn_natives_off_in(checked: &[String], elsewhere: &[String], cache: &CacheAr
 
 /// `check --std`: the library files and folders `targets` name, with what
 /// they need, checked in full: the named files with their tests, which are
-/// checked and not run.
+/// checked and not run, and their theorems searched if `counterexamples`
+/// asks for that.
 #[inline(never)]
-fn check_std(targets: &[String], warnings: bool, cache: &CacheArgs) -> ExitCode {
+fn check_std(
+    targets: &[String],
+    warnings: bool,
+    counterexamples: &CounterexampleArgs,
+    cache: &CacheArgs,
+) -> ExitCode {
     use_index_cache(cache, Path::new("."));
     // The lints of the library files are what a file's author sees, as a
     // program's lints are in a plain `check`; the library's own files are
@@ -4282,6 +4286,15 @@ fn check_std(targets: &[String], warnings: bool, cache: &CacheArgs) -> ExitCode 
                     core.len()
                 );
             }
+            let mut ok = true;
+            if counterexamples.counterexamples {
+                let named: Vec<String> = (files.iter().cloned())
+                    .chain(core.iter().map(|file| file.to_string()))
+                    .collect();
+                ok = search_counterexamples(counterexamples, |budget| {
+                    session.search_library_theorems(budget, &named)
+                });
+            }
             let elsewhere = session.natives_elsewhere(&files, !core.is_empty());
             if elsewhere.is_empty() {
                 warn_natives_off(&session);
@@ -4290,7 +4303,7 @@ fn check_std(targets: &[String], warnings: bool, cache: &CacheArgs) -> ExitCode 
                 discard(session);
                 warn_natives_off_in(&files, &elsewhere, cache);
             }
-            ExitCode::SUCCESS
+            exit(ok)
         }
         Err(diagnostics) => {
             report(&session.sources, &diagnostics);
@@ -4531,7 +4544,9 @@ fn check(
                 ok = write_index(&session, loaded, index, "", &reported) && ok;
             }
             if counterexamples.counterexamples {
-                ok = search_counterexamples(&mut session, counterexamples, &|_| true) && ok;
+                ok = search_counterexamples(counterexamples, |budget| {
+                    session.search_theorems(budget, &|_| true)
+                }) && ok;
             }
             if expand || expand_walk || expand_facts {
                 let asked: Vec<FileId> = (session.sources.iter().skip(library))
@@ -4738,7 +4753,9 @@ fn check(
                         .is_some_and(|rest| rest.starts_with('.'))
                 })
         };
-        ok = search_counterexamples(&mut session, counterexamples, &keep) && ok;
+        ok = search_counterexamples(counterexamples, |budget| {
+            session.search_theorems(budget, &keep)
+        }) && ok;
     }
     if expand || expand_walk || expand_facts {
         let asked = files_asked_for(&session.sources, library, &target);
@@ -4761,13 +4778,14 @@ fn check(
 }
 
 /// `check --counterexamples` (D1159, docs/proposals/counterexample-search.md
-/// §7.3, §9.3): searches the statement of every theorem `keep` keeps, and
-/// prints each counterexample (with `--verbose`, a line for every theorem)
-/// and a summary. `false` if a counterexample was found.
+/// §7.3, §9.3): has `search` search the statements of the theorems asked
+/// for, and prints each counterexample (with `--verbose`, a line for every
+/// theorem) and a summary. `false` if a counterexample was found.
 fn search_counterexamples(
-    session: &mut Session,
     args: &CounterexampleArgs,
-    keep: &dyn Fn(&str) -> bool,
+    search: impl FnOnce(
+        stitchwort_elab::counterexample::Budget,
+    ) -> Vec<stitchwort_cli::counterexample::TheoremSearch>,
 ) -> bool {
     use stitchwort_cli::counterexample::Verdict;
     use stitchwort_elab::counterexample::{Budget, ON_REQUEST};
@@ -4775,7 +4793,7 @@ fn search_counterexamples(
         millis: args.counterexample_budget.unwrap_or(ON_REQUEST.millis),
         ..ON_REQUEST
     };
-    let searches = session.search_theorems(budget, keep);
+    let searches = search(budget);
     let verdicts: Vec<_> = searches.iter().map(|s| s.verdict()).collect();
     // Without --verbose: the counterexamples, and the theorems that checked
     // though no input made their hypotheses true, which may be vacuous (T2
