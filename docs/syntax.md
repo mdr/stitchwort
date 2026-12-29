@@ -1958,8 +1958,10 @@ program's own monad) it doesn't split, those equations aren't made, and
 `stitchwort doc` says why (an arm that starts with one keeps its `f.eq2` and
 its case of `f.induct`; `examples/accept/function-induct-bind.sw`). A
 `:=` body that isn't a `match` on its parameters has no arm equation, only
-its branches, under `f.eq`: `gcd.eq.ifTrue`. (An implicit parameter counts
-where it is written, `[left: Nat]`; `examples/accept/function-induct-implicit.sw`.) Each branch takes the
+its branches, under `f.eq`: `gcd.eq.ifTrue`. (An implicit parameter counts,
+written, `[left: Nat]`, or bound by the signature itself, the `n` of `(xs: Vec a n)`;
+`examples/accept/function-induct-implicit.sw`,
+`examples/accept/function-equations-self-bound.sw`.) Each branch takes the
 hypothesis it was taken under:
 
 ```
