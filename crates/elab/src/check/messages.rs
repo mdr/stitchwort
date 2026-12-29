@@ -1628,11 +1628,13 @@ impl<'e> Ctx<'e> {
             return None;
         }
         let made = self.metas().metas.borrow()[m].span;
-        let d = self.error(
-            "E-TYPE-MISMATCH",
-            "type mismatch",
-            format!("expected `{expected_shown}`, but the type of this isn't known"),
-        );
+        let d = self
+            .error(
+                "E-TYPE-MISMATCH",
+                "type mismatch",
+                format!("expected `{expected_shown}`, but the type of this isn't known"),
+            )
+            .with_type_unknown();
         let d = if made == self.span {
             d
         } else {

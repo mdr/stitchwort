@@ -1389,7 +1389,15 @@ fn lambda_given_arguments(
         // Alone it was refused in the check before.
         return given(cx).map(Some);
     }
-    crate::undo::attempt(cx, given)
+    let mut failed = None;
+    let done = crate::undo::attempt(cx, |cx| {
+        given(cx).inspect_err(|error| failed = Some(error.clone()))
+    });
+    if let Some(error) = failed {
+        let last = values.last().expect("one at least");
+        (cx.e.decl.last_check).note_given(lambda.span().to(last.span()), &error);
+    }
+    done
 }
 
 /// [`infer_app_with`] of a name that isn't a variable, before it's looked

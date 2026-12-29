@@ -35,7 +35,5 @@ expression: output
       │     
       │     Note 4: it is in the case List.head (way.arrange (List.filter now✝.couriers (Sql.Condition.holds …))) = Some value✝¹, (match Sql.Table.setRefusal Couriers.table [Sql.to (.name) name] with …) = Ok { couriers = couriers✝ }, value✝ = { couriers = couriers✝ } (fallback)
       │     
-      │     Note 5: `(match …)` is the `match` marked "this `match`" above, inside `Sql.transactionWith` and `Sql.Table.setThat`, library definitions: source has no name for it. Prove this from the library's theorems about them (`stitchwort search Sql.transactionWith` finds some), rather than by computing into the definition
-      │     
-      │     Note 6: two different `(match …)` appear here, which print alike but are different hidden functions; two such functions are equal only when they split the same value and every branch gives the same result, and neither calls the definition it's written in; to prove something about both, name the step as a `def` and use it in both places
+      │     Note 5: `(match …)` is the `match` marked "this `match`" above, inside `Sql.transactionWith` and `Sql.Table.setThat`, library definitions
 ──────╯

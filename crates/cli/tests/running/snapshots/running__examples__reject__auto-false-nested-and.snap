@@ -1,0 +1,31 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-FALSE] Error: `((True && True) && 5 != 5) = True` is false, so `between` can't be called
+    ╭─[ reject/auto-false-nested-and.sw:10:26 ]
+    │
+ 10 │ def five: Nat := between 5
+    │                          ┬  
+    │                          ╰── the condition that is false is about this
+    │ 
+    │ Note: the part of it that is false is `5 != 5`
+────╯
+[E-AUTO-FALSE] Error: `((False || 3 == 7) && 3 != 5) = True` is false, so `outside` can't be called
+    ╭─[ reject/auto-false-nested-and.sw:11:27 ]
+    │
+ 11 │ def three: Nat := outside 3
+    │                           ┬  
+    │                           ╰── the condition that is false is about this
+    │ 
+    │ Note: the part of it that is false is `False || 3 == 7`
+────╯
+[E-AUTO-FALSE] Error: `(((False && True) && True) && True) = True` is false, so `ready` can't be called
+    ╭─[ reject/auto-false-nested-and.sw:12:29 ]
+    │
+ 12 │ def notReady: Bool := ready False
+    │                             ──┬──  
+    │                               ╰──── the condition that is false is about this
+    │ 
+    │ Note: the part of it that is false is `False`
+────╯

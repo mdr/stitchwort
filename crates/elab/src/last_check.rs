@@ -118,6 +118,10 @@ pub(crate) struct LastCheck {
     /// of `++`. They count as `lambdas` only if the error may come of that
     /// ([`Inferred::explains`]): others are no reason for a whole check.
     inferred: RefCell<HashSet<Inferred>>,
+    /// The lambdas applied where they are written, each with its arguments,
+    /// that failed with the arguments' types known, and how: the lambda was
+    /// then inferred alone.
+    given: RefCell<Vec<(Span, Diagnostic)>>,
     /// Whether a `match` still waited, when nothing was left to say what for.
     waited: Cell<bool>,
     /// Whether this is the last check, made only for such `match`es.
@@ -160,6 +164,7 @@ impl LastCheck {
             && !self.fields.get()
             && self.lambdas.borrow().is_empty()
             && self.inferred.borrow().is_empty()
+            && self.given.borrow().is_empty()
             && !self.waited.get()
             && !self.for_waiting.get()
             && !self.asking.get()
@@ -175,6 +180,7 @@ impl LastCheck {
         self.refused.set(false);
         self.lambdas.borrow_mut().clear();
         self.inferred.borrow_mut().clear();
+        self.given.borrow_mut().clear();
         self.waited.set(false);
         self.end();
         if fields {
@@ -256,6 +262,35 @@ impl LastCheck {
             lambda: left,
             inside: true,
         });
+    }
+
+    /// Notes that the applied lambda at `at`, its arguments included, failed
+    /// with `error` where their types were known.
+    pub(crate) fn note_given(&self, at: Span, error: &Diagnostic) {
+        let mut given = self.given.borrow_mut();
+        given.retain(|(noted, _)| *noted != at);
+        given.push((at, error.clone()));
+    }
+
+    /// The error to tell for `error`, which ended the check: where that is in
+    /// an applied lambda and shows that a type isn't known, the one that the
+    /// lambda gave with its arguments' types known. Only the words: the kind
+    /// stays.
+    pub(crate) fn told_for(&self, error: Diagnostic) -> Diagnostic {
+        let unknown = error.shows_unknown() || error.has_type_unknown();
+        let Some(at) = error.primary_span().filter(|_| unknown) else {
+            return error;
+        };
+        let given = self.given.borrow();
+        let inner = (given.iter().filter(|(applied, _)| within(*applied, at)))
+            .min_by_key(|(applied, _)| applied.end - applied.start);
+        match inner {
+            Some((_, telling)) => {
+                crate::trace::error_replaced(telling, &error);
+                telling.clone().with_kind(error.kind)
+            }
+            None => error,
+        }
     }
 
     /// Whether `second`, the last check's error, is in a tuple's part, or a

@@ -401,7 +401,7 @@ pub fn hover_at(
         return Some(shown);
     }
     if let Some(shown) =
-        text.and_then(|t| crate::comprehension_hover::hover_for(t, line, character))
+        text.and_then(|t| crate::comprehension_hover::hover_for(file, place, t, line, character))
     {
         return Some(shown);
     }

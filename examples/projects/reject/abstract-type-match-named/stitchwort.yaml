@@ -1,0 +1,3 @@
+# expect-error: E-ABSTRACT
+# Patterns that name an abstract type outside its home where no constructor has that name: a type
+# renamed by an import, one named with its namespace, and a record's name before its braces (SW-7819).

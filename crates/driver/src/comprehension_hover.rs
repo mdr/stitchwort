@@ -4,11 +4,31 @@
 //! the library's functions and not the sugar (D3796).
 //!
 //! It reads the editor's tokens, not a syntax tree, so it also answers in a
-//! file that doesn't parse as a whole yet.
+//! file that doesn't parse as a whole yet. Only that a source is a
+//! `NonEmptyList` or another container, read through its `toList`, isn't in the
+//! text: that is taken from the types the last check recorded.
 
 use stitchwort_syntax::{SourceMap, Tok, Token, lex_recovering};
 
-use crate::at::{Hover, offset_at, position_at};
+use crate::at::{Hover, offset_at, position_at, reference_at};
+use crate::live::{FileAnswers, Place};
+
+/// The library's containers with a `ToList` instance, which is their own
+/// `toList`. Of another type the printed name doesn't say whether it is a
+/// synonym of a list, so its source is shown as written.
+const CONTAINERS: &[&str] = &[
+    "NonEmptyList",
+    "Option",
+    "Array",
+    "Set",
+    "Map",
+    "Bag",
+    "Vec",
+    "Bytes",
+];
+
+/// Whether the source of a generator, some tokens, is one of [`CONTAINERS`].
+type IsContainer<'a> = &'a dyn Fn(&[Token]) -> bool;
 
 /// One qualifier, as source text.
 enum Qualifier {
@@ -22,13 +42,43 @@ enum Qualifier {
 }
 
 /// The hover for a cursor on a comprehension's `for`, if it is on one.
-pub fn hover_for(text: &str, line: u32, character: u32) -> Option<Hover> {
+pub fn hover_for(
+    file: &FileAnswers,
+    place: &Place,
+    text: &str,
+    line: u32,
+    character: u32,
+) -> Option<Hover> {
+    hover_with(text, line, character, &|source| {
+        type_of(file, place, text, source).is_some_and(|ty| {
+            let head = ty.split([' ', '\n']).next().unwrap_or_default();
+            CONTAINERS.contains(&head)
+        })
+    })
+}
+
+/// The type of the expression that `source` is, as the last check recorded it:
+/// a name's by its reference.
+fn type_of(file: &FileAnswers, place: &Place, text: &str, source: &[Token]) -> Option<String> {
+    let (first, last) = (source.first()?, source.last()?);
+    let (line, column) = position_at(text, first.span.start as usize);
+    let (end_line, end_column) = position_at(text, last.span.end as usize);
+    let range = [line, column, end_line, end_column];
+    if let Some((_, ty, _)) = file.exprs.iter().find(|(r, _, _)| *r == range) {
+        return Some(ty.clone());
+    }
+    reference_at(file, place, line, column)
+        .filter(|r| r.range == range)?
+        .ty
+}
+
+fn hover_with(text: &str, line: u32, character: u32, is_container: IsContainer) -> Option<Hover> {
     let at = offset_at(text, line, character);
     let tokens = tokens_of(text);
     let index = tokens.iter().position(|t| {
         t.tok == Tok::KwFor && t.span.start as usize <= at && at <= t.span.end as usize
     })?;
-    let (_, calls) = expansion(text, &tokens, index)?;
+    let (_, calls) = expansion(text, &tokens, index, is_container)?;
     let (start_line, start_col) = position_at(text, tokens[index].span.start as usize);
     let (end_line, end_col) = position_at(text, tokens[index].span.end as usize);
     Some(Hover {
@@ -47,7 +97,7 @@ pub fn expansions(text: &str) -> Vec<(std::ops::Range<usize>, String)> {
     let mut found: Vec<(std::ops::Range<usize>, String)> = Vec::new();
     for index in 1..tokens.len() {
         if tokens[index].tok == Tok::KwFor
-            && let Some((range, calls)) = expansion(text, &tokens, index)
+            && let Some((range, calls)) = expansion(text, &tokens, index, &|_| false)
             && found.last().is_none_or(|(last, _)| last.end <= range.start)
         {
             found.push((range, calls));
@@ -116,11 +166,12 @@ fn expansion(
     text: &str,
     tokens: &[Token],
     index: usize,
+    is_container: IsContainer,
 ) -> Option<(std::ops::Range<usize>, String)> {
     if index == 0 || tokens[index - 1].tok != Tok::LBracket {
         return None;
     }
-    let (qualifiers, result, close) = split(text, tokens, index + 1)?;
+    let (qualifiers, result, close) = split(text, tokens, index + 1, is_container)?;
     let mut calls = String::new();
     nest(&qualifiers, &result, 0, &mut calls)?;
     let range = tokens[index - 1].span.start as usize..tokens[close].span.end as usize;
@@ -140,7 +191,12 @@ fn words(text: &str, tokens: &[Token]) -> String {
 
 /// The qualifiers and the result of the comprehension whose tokens start at
 /// `from` (just after its `for`), up to its closing `]`.
-fn split(text: &str, tokens: &[Token], from: usize) -> Option<(Vec<Qualifier>, Result, usize)> {
+fn split(
+    text: &str,
+    tokens: &[Token],
+    from: usize,
+    is_container: IsContainer,
+) -> Option<(Vec<Qualifier>, Result, usize)> {
     let mut depth = 0usize;
     let mut pieces: Vec<&[Token]> = Vec::new();
     let mut piece = from;
@@ -151,7 +207,7 @@ fn split(text: &str, tokens: &[Token], from: usize) -> Option<(Vec<Qualifier>, R
             Tok::RParen | Tok::RBrace | Tok::InterpClose => depth = depth.checked_sub(1)?,
             Tok::RBracket if depth == 0 => {
                 let a = result?;
-                let (qualifiers, result) = finish(text, &pieces, &tokens[a..i])?;
+                let (qualifiers, result) = finish(text, &pieces, &tokens[a..i], is_container)?;
                 return Some((qualifiers, result, i));
             }
             Tok::RBracket => depth -= 1,
@@ -177,7 +233,12 @@ struct Result {
 }
 
 /// Reads `pieces` (the qualifiers) and the result tokens up to the `]`.
-fn finish(text: &str, pieces: &[&[Token]], result: &[Token]) -> Option<(Vec<Qualifier>, Result)> {
+fn finish(
+    text: &str,
+    pieces: &[&[Token]],
+    result: &[Token],
+    is_container: IsContainer,
+) -> Option<(Vec<Qualifier>, Result)> {
     let mut qualifiers = Vec::new();
     for piece in pieces {
         qualifiers.push(match piece.first()?.tok {
@@ -188,9 +249,16 @@ fn finish(text: &str, pieces: &[&[Token]], result: &[Token]) -> Option<(Vec<Qual
                     && piece.get(1).is_some_and(|t| t.tok != Tok::KwIn);
                 let from = usize::from(some);
                 let at = piece.iter().position(|t| t.tok == Tok::KwIn)?;
+                let from_list = &piece[at + 1..];
+                let written = words(text, from_list);
+                let source = match (is_container(from_list), from_list) {
+                    (true, [_]) => format!("{written}.toList"),
+                    (true, _) => format!("({written}).toList"),
+                    (false, _) => written,
+                };
                 Qualifier::Generator {
                     pattern: words(text, &piece[from..at]),
-                    source: words(text, &piece[at + 1..]),
+                    source,
                     some,
                 }
             }
@@ -294,7 +362,7 @@ mod tests {
 
     fn shown(text: &str) -> String {
         let character = text.find("for").unwrap() as u32 + 1;
-        hover_for(text, 0, character).unwrap().markdown
+        hover_with(text, 0, character, &|_| false).unwrap().markdown
     }
 
     #[test]
@@ -335,7 +403,7 @@ mod tests {
 
     #[test]
     fn not_on_a_for_there_is_nothing() {
-        assert!(hover_for("[for x in xs => x]", 0, 10).is_none());
-        assert!(hover_for("for x in xs", 0, 1).is_none());
+        assert!(hover_with("[for x in xs => x]", 0, 10, &|_| false).is_none());
+        assert!(hover_with("for x in xs", 0, 1, &|_| false).is_none());
     }
 }
