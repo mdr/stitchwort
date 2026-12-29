@@ -1,5 +1,5 @@
 {
-  "next": 9133,
+  "next": 9143,
   "tickets": [
     {
       "id": 47,
@@ -4710,7 +4710,7 @@
     {
       "id": 1821,
       "title": "Kept session: drop it at the end of search_worker (crates/lsp/src/lib.rs:1221), not in thread-local teardown (recursive frees at shutdown); Machine::reset's glue/erasure part is SW-1979",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -4719,10 +4719,12 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-1808's review (docs/reviews/SW-1808-kept-search-session.md, finding 4, 5). Two small fixes. Expected: 30 min.\n\nFrom docs/reviews/code-review-core.md (F10): Machine::reset should also clear glue and erasure's active flag (confirmed).\n\nFrom docs/reviews/code-review-elab-tactics.md (F3): the caught-panic case is already live (search.rs:1402); see SW-1820, D2701.\n\nFrom docs/proposals/lsp-failure-policy.md: mostly absorbed by SW-1820 (finding 8) and SW-1979.\n\nAudit note (22 Nov): Overlap (audit 22 Nov): the Machine::reset part is also in SW-1979; do both in one Opus lane. search_worker is at crates/lsp/src/lib.rs:1221.\n\nTriage (D3799, 2026-11-29): Machine::reset leaves glue/erasure; harmless today. Not run. Size M. Evidence: docs/reviews/SW-1808-kept-search-session.md findings 4,5; overlaps SW-1979 (do together)\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Command: `none` Saw: not run Note: LSP kept-session/panic hygiene; needs the language server.\n\nGrooming pass 2 (SW-5095, 2026-11-29): retitled to what is left (was: [Opus] Kept session hardening: Machine::reset leaves glue and erasure as they were (harmless today, a lasting wrong answer if a panic is ever caught mid-request); drop the kept session at the end of search_worker, not in thread-local teardown (recursive frees at shutdown)). reset half duplicated in SW-1979; harmless today so not a bug Evidence: crates/core/src/machine.rs:71-74 reset still clears only budget and transparency; SW-1979 title names Machine::reset\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Command: `none` Saw: not run Note: Internal hardening: needs a caught panic mid-request (fault injection, Options.faults / crates/lsp/tests/it/faults.rs, an in-process Rust test build) or a shutdown-time free; not reachable over stdio and no GUI needed",
+      "body": "From SW-1808's review (docs/reviews/SW-1808-kept-search-session.md, finding 4, 5). Two small fixes. Expected: 30 min.\n\nFrom docs/reviews/code-review-core.md (F10): Machine::reset should also clear glue and erasure's active flag (confirmed).\n\nFrom docs/reviews/code-review-elab-tactics.md (F3): the caught-panic case is already live (search.rs:1402); see SW-1820, D2701.\n\nFrom docs/proposals/lsp-failure-policy.md: mostly absorbed by SW-1820 (finding 8) and SW-1979.\n\nAudit note (22 Nov): Overlap (audit 22 Nov): the Machine::reset part is also in SW-1979; do both in one Opus lane. search_worker is at crates/lsp/src/lib.rs:1221.\n\nTriage (D3799, 2026-11-29): Machine::reset leaves glue/erasure; harmless today. Not run. Size M. Evidence: docs/reviews/SW-1808-kept-search-session.md findings 4,5; overlaps SW-1979 (do together)\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Command: `none` Saw: not run Note: LSP kept-session/panic hygiene; needs the language server.\n\nGrooming pass 2 (SW-5095, 2026-11-29): retitled to what is left (was: [Opus] Kept session hardening: Machine::reset leaves glue and erasure as they were (harmless today, a lasting wrong answer if a panic is ever caught mid-request); drop the kept session at the end of search_worker, not in thread-local teardown (recursive frees at shutdown)). reset half duplicated in SW-1979; harmless today so not a bug Evidence: crates/core/src/machine.rs:71-74 reset still clears only budget and transparency; SW-1979 title names Machine::reset\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Command: `none` Saw: not run Note: Internal hardening: needs a caught panic mid-request (fault injection, Options.faults / crates/lsp/tests/it/faults.rs, an in-process Rust test build) or a shutdown-time free; not reachable over stdio and no GUI needed\n\nMostly mended before; the rest with SW-1979, 29 Dec 2026.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "f80e5022df"
+      ]
     },
     {
       "id": 1823,
@@ -5739,7 +5741,7 @@
     {
       "id": 1901,
       "title": "Put back what's set: auto::decide_from forces glue on and off by hand (auto.rs:1225-1229, proof_equivalence compares less than it says); LeafPath guard; F10, F15",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -5750,10 +5752,12 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 1; F2, F4, F9, F10, F15). 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open: NO_ETA is still thread-local state restored by hand (see value.rs:4912 mention); no commit names SW-1901.\n\nBacklog grooming 27 Nov 2026: The NO_ETA part is done: unify.rs:2890-2900 restores it with a `Drop` guard (487e3ad39, SW-4719). Still open: `auto::decide_from` (auto.rs:1225-1229) sets glue false then true by hand (so a failed decide leaves glue on, and an unglued call re-enabling glue that was off); LeafPath guard; F10, F15.\n\nTriage (D3799, 2026-11-29): Retitle: decide_from glue, LeafPath guard, F10 F15 left Size S. Evidence: NO_ETA done by Drop guard (487e3ad39 SW-4719); auto.rs:1225-1229 decide_from still sets glue by hand\n\nGrooming pass 2 (SW-5095, 2026-11-29): retitled to what is left (was: [Sonnet] Put back what's set: auto::decide_from forces glue on (proof_equivalence compares less than it says); NO_ETA thread-local restored by hand (a caught panic leaves eta off for the thread); LeafPath guard; F10, F15). NO_ETA part done Evidence: 487e3ad39 (SW-4719) NO_ETA now restored by a Drop guard (unify.rs:2890-2900)\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. internal (failed decide_from, or a caught panic)",
+      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 1; F2, F4, F9, F10, F15). 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open: NO_ETA is still thread-local state restored by hand (see value.rs:4912 mention); no commit names SW-1901.\n\nBacklog grooming 27 Nov 2026: The NO_ETA part is done: unify.rs:2890-2900 restores it with a `Drop` guard (487e3ad39, SW-4719). Still open: `auto::decide_from` (auto.rs:1225-1229) sets glue false then true by hand (so a failed decide leaves glue on, and an unglued call re-enabling glue that was off); LeafPath guard; F10, F15.\n\nTriage (D3799, 2026-11-29): Retitle: decide_from glue, LeafPath guard, F10 F15 left Size S. Evidence: NO_ETA done by Drop guard (487e3ad39 SW-4719); auto.rs:1225-1229 decide_from still sets glue by hand\n\nGrooming pass 2 (SW-5095, 2026-11-29): retitled to what is left (was: [Sonnet] Put back what's set: auto::decide_from forces glue on (proof_equivalence compares less than it says); NO_ETA thread-local restored by hand (a caught panic leaves eta off for the thread); LeafPath guard; F10, F15). NO_ETA part done Evidence: 487e3ad39 (SW-4719) NO_ETA now restored by a Drop guard (unify.rs:2890-2900)\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. internal (failed decide_from, or a caught panic)\n\nMostly mended before; the rest with SW-1979, 29 Dec 2026.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "f80e5022df"
+      ]
     },
     {
       "id": 1902,
@@ -6774,7 +6778,7 @@
     {
       "id": 1979,
       "title": "[Opus] Panic hygiene: remove search.rs:1402's per-candidate catch (editor and CLI); guards for NO_ETA (unify.rs:1672, set/reset with no guard at :2030-2032: a panic between leaves eta off on that thread for good) and cancellable_at; Machine::reset",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -6785,10 +6789,12 @@
         "sev:major"
       ],
       "epic": "editor-playground",
-      "body": "From docs/proposals/lsp-failure-policy.md. Stage 2. D2701, D2743. Absorbs the rest of SW-1821, tactics review F3, driver review L7. 45 min.\n\nFrom docs/reviews/record-eta-as-merged.md: the NO_ETA panic leak is also SW-1901; do them as one.\n\nAudit note (22 Nov): Audit 22 Nov: line numbers moved: the per-candidate catch_unwind is now crates/elab/src/search.rs:1512, NO_ETA is set/reset at crates/elab/src/unify.rs:2707-2709 (static at :2280), still without a guard.\n\nBacklog grooming 27 Nov 2026: Per-candidate catch and NO_ETA lines moved again (`search.rs`, `unify.rs`); the ticket should name the symbols, not line numbers. Overlaps SW-1821 (already noted by the audit) and SW-1901: do as one lane.\n\nTriage (D3799, 2026-11-29): Panic hygiene: panic between set and reset leaves eta off for good. Panic rule gives major; hypothetical today. Do as one lane with SW-1821 and SW-1901. Size M. Evidence: search.rs per-candidate catch_unwind and unify.rs NO_ETA set/reset still unguarded (audit 22 Nov)\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Command: `none` Saw: not run Note: LSP panic/session behaviour; needs the language server.\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Command: `none` Saw: not run Note: Needs an injected panic (in-process fault test, a cargo test build); not reachable through the stdio protocol",
+      "body": "From docs/proposals/lsp-failure-policy.md. Stage 2. D2701, D2743. Absorbs the rest of SW-1821, tactics review F3, driver review L7. 45 min.\n\nFrom docs/reviews/record-eta-as-merged.md: the NO_ETA panic leak is also SW-1901; do them as one.\n\nAudit note (22 Nov): Audit 22 Nov: line numbers moved: the per-candidate catch_unwind is now crates/elab/src/search.rs:1512, NO_ETA is set/reset at crates/elab/src/unify.rs:2707-2709 (static at :2280), still without a guard.\n\nBacklog grooming 27 Nov 2026: Per-candidate catch and NO_ETA lines moved again (`search.rs`, `unify.rs`); the ticket should name the symbols, not line numbers. Overlaps SW-1821 (already noted by the audit) and SW-1901: do as one lane.\n\nTriage (D3799, 2026-11-29): Panic hygiene: panic between set and reset leaves eta off for good. Panic rule gives major; hypothetical today. Do as one lane with SW-1821 and SW-1901. Size M. Evidence: search.rs per-candidate catch_unwind and unify.rs NO_ETA set/reset still unguarded (audit 22 Nov)\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Command: `none` Saw: not run Note: LSP panic/session behaviour; needs the language server.\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Command: `none` Saw: not run Note: Needs an injected panic (in-process fault test, a cargo test build); not reachable through the stdio protocol\n\nThe catch around each search candidate stays (the orchestrator's call; D2701 and D2743 in docs/proposals/lsp-failure-policy.md recommended removing it): it has saved the other answers several times, the report counts and warns of it, and the benchmarks fail on one. Three of the guards have no test of their own. Model result (SW-5785, 1979, 9125, 3834, 5161): Opus on Overmind, worked.",
       "created": "2026-11-07",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "f80e5022df"
+      ]
     },
     {
       "id": 1981,
@@ -10312,7 +10318,7 @@
     {
       "id": 2418,
       "title": "Audit the unifier and elaborator for other walks that write a shared value as a tree without the size limit (SW-2409 fixed rename only); and consider a lower per-check size limit or sharing-preserving solutions (10M nodes still costs 1.3-2.2 GB per check)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -10325,7 +10331,7 @@
       "epic": "elaborator-kernel",
       "body": "From SW-2409. 60 min.\n\nNew data (8 Nov 17:26, main after SW-2409): fuzz:elab CASES=20000 SEED=0x2409 still killed at 16.24 GB after 1684 s; slow-check lines named case 14673 and case 15746 (seed 0x2409), the latter most likely. Repro: task fuzz:elab SEED=0x2409 ONLY=15746 DUMP=1 (and 14673) under dev/memguard --cap-gb 4. Start here.\n\nSlow (>5 s) but passing, seed 0x2437 (10k, 8 Nov 20:09): cases 6334 7161 7790 9155 9159 9387 9609 9730. Soundness 0x2436 (6000/4000) passed in 38 min.\n\nSeed 0x2468 (CASES=15000, 8 Nov 2026 23:40, Speedwell): passed but peaked at 11.45 GB physical footprint (Overmind's 0x2467 10k run peaked at 1.5 GB), so some case nearly ran away. Slow (>5 s) cases: 2714 3657 6250 9750 10017 11541 13339 14042 . Find the one with the peak (run each ONLY=n under dev/memguard --report).\n\n23:42: seed 0x2468's 11.45 GB peak is not one case: each of its 8 slow cases alone peaks at 0.15-0.73 GB (scratchpad elab-0x2468-peaks.txt). So memory accumulates across a fuzz run (or across parallel cases), as with the soundness fuzzer on Overmind; SW-2418 and SW-2449 are likely one issue: look for per-process caches or retained sessions shared between cases.\n\nCorrection (00:22): the 23:42 \"accumulation\" note was premature. Overmind job 28 (soundness, seed 0x2466, MUTANTS=3000, RSS sampled each minute) stayed flat at 0.8-1.0 GB with transient spikes (max 2.63 GB at minute 20, back to 0.79 at 21); peak 2.69 GB, same as Speedwell. So no growth across mutants: peaks come from single cases. Job 25's 11.65 GB (seed 0x2439) was likely one mutant near 5880-5920 s; seed 0x2468's 11.45 GB (elab) may be a fast case not among the 8 slow ones, or parallel cases peaking together. Next: find the case (bisect by range under memguard --report).\n\n01:45: seed 0x2468's peak found: case 12893 alone, filed as SW-2467 (Fin literal 2^128). Remaining here: job 25's soundness spike (seed 0x2439, near 5880-5920 s).\n\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it; later SW-2600/2660 (term sharing) are related.\n\nTriage (D3799, 2026-11-29): Other unbounded walks; start from those fuzz cases Size M. Evidence: fuzz:elab seed 0x2409 cases 14673 15746 killed at 16 GB (ticket data)\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `task fuzz:elab SEED=0x2409 CASES=20000 ONLY=15746 / 14673, memguard 10 GB` Saw: both pass in 2.7s and 1.7s, peak 0.23 GB Expected: 16 GB kill per ticket Note: Overmind, at 10e6df74a. Corpus changed since 8 Nov, so different mutants; the audit of other walks isn't probeable. ONLY= runs 0 cases unless CASES=20000 is given",
       "created": "2026-11-08",
-      "updated": "2026-11-29",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -15081,7 +15087,7 @@
     {
       "id": 3143,
       "title": "[Opus] Stack guard coverage on recursion through force: the old SW-3132 path crashed a 2 MiB test thread with a real stack overflow instead of E-RESOURCE; audit other recursion routes through value::force (and natives) for guard checks (SW-3132 finding 2)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -15093,7 +15099,7 @@
       "epic": "elaborator-kernel",
       "body": "Triage (D3799, 2026-11-29): Real stack overflow on 2 MiB thread through force Size M. Evidence: No commit named it\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. needs a 2 MiB test thread",
       "created": "2026-11-13",
-      "updated": "2026-11-29",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -15703,7 +15709,7 @@
     {
       "id": 3271,
       "title": "[Opus] Implicit record not inferred through Reads: Prs.readsNext Char.isAsciiLetter against Prs.Reads Input.text … is E-TYPE-MISMATCH until [input := Input.text] is written; add to generic-parse stage 0's tests (SW-3269 finding)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -15713,10 +15719,12 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "\n\n\nSW-3281 lane (14 Nov 23:45): same family, not fixed. `check_special` forces the expected type before the comparison, which loses the `Reads Input.text …` call, and the inferred call's final comparison doesn't compare by arguments. Two tries, both breaking std (`std/Parse/Reads.sw:2727`, `readsFindAllStarting`: `Parse.readsFindAllWith _ p spec …` no longer checks): (1) compare the inferred call's type with the unforced expected type by arguments, after a plain comparison; (2) the same only after `compare` has failed. (2) still breaks std, because an in-place attempt that is meant to fail and be retried later (a held argument) now succeeds with a guess. Probe gb3.sw passes with either (20.7k / 94k steps). Patch and accept example in the SW-3281 lane scratch: sw3281/sw3271-attempt.patch, sw3281/implicit-record-from-expected-call.sw. A fix needs the guess to be made only where no later retry exists, or the comparison by arguments limited to unknowns the unfolding can't reach.\n\nTriage (D3799, 2026-11-29): Inline repro and tries on the ticket Size L. Evidence: SW-3281 lane tried two fixes that broke std (Reads.sw:2727)",
+      "body": "\n\n\nSW-3281 lane (14 Nov 23:45): same family, not fixed. `check_special` forces the expected type before the comparison, which loses the `Reads Input.text …` call, and the inferred call's final comparison doesn't compare by arguments. Two tries, both breaking std (`std/Parse/Reads.sw:2727`, `readsFindAllStarting`: `Parse.readsFindAllWith _ p spec …` no longer checks): (1) compare the inferred call's type with the unforced expected type by arguments, after a plain comparison; (2) the same only after `compare` has failed. (2) still breaks std, because an in-place attempt that is meant to fail and be retried later (a held argument) now succeeds with a guess. Probe gb3.sw passes with either (20.7k / 94k steps). Patch and accept example in the SW-3281 lane scratch: sw3281/sw3271-attempt.patch, sw3281/implicit-record-from-expected-call.sw. A fix needs the guess to be made only where no later retry exists, or the comparison by arguments limited to unknowns the unfolding can't reach.\n\nTriage (D3799, 2026-11-29): Inline repro and tries on the ticket Size L. Evidence: SW-3281 lane tried two fixes that broke std (Reads.sw:2727)\n\nNo longer happens, 29 Dec 2026: 13 forms check on batch 122's compiler; an accept example guards it.",
       "created": "2026-11-14",
-      "updated": "2026-11-29",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "95e4ae355f"
+      ]
     },
     {
       "id": 3272,
@@ -19373,7 +19381,7 @@
     {
       "id": 3834,
       "title": "[Sonnet] Reference evaluator plain mode builds number literals as Succ^n with no size guard: any definition with large literals (Float.Model's pow2 1074) exhausts memory; fail with E-RESOURCE past a size cap instead (SW-3829 finding; it took Matt's Mac out of memory)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -19386,7 +19394,9 @@
       "body": "Triage (D3799, 2026-11-29): Reference plain mode memory exhaustion on big literals. Size M. Evidence: none\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Gigabyte memory exhaustion on large literals; skipped as heavy.\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `read crates/core/src/reference.rs:180-193` Saw: plain mode nat() still builds Succ^n with no size cap Expected: E-RESOURCE past a cap Note: Overmind, at f120a5369. set_plain only called from tests",
       "created": "2026-11-17",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "df49bdfea1"
+      ]
     },
     {
       "id": 3835,
@@ -29993,7 +30003,7 @@
     {
       "id": 5161,
       "title": "Value-deep walks with no cap left from the SW-5127 audit: auto::size, cases::ctor_vars, closing::smaller_vars, omega Quoter::quote, ring::read_nat, pretty elide_agreeing size/go and list_pieces, check prop_mark; loop or guard each, with a probe through if h:, cases and the lemma search",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -30001,10 +30011,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "SW-5127 follow-up, 29 Nov 2026; probes and classification on SW-5127's note.",
+      "body": "SW-5127 follow-up, 29 Nov 2026; probes and classification on SW-5127's note.\n\nLeft: size, go and list_pieces in pretty.rs and prop_mark in check.rs, all in the kernel crate.",
       "created": "2026-11-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "331a261933"
+      ]
     },
     {
       "id": 5162,
@@ -39067,7 +39079,7 @@
     {
       "id": 5654,
       "title": "Comprehension hover shows List.map for a NonEmptyList source, without the toList it is read through",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
@@ -40898,7 +40910,7 @@
     {
       "id": 5785,
       "title": "LSP: a panic in Checker::library is charged to the whole session (library_due stays set, so all 15 restarts are spent and checking stops for every project); quarantine it like a project",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [],
@@ -40906,7 +40918,9 @@
       "body": "From SW-5749 review (docs/reviews/SW-5749-review.md). Sonnet/Fable, 30 min.",
       "created": "2026-12-03",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "2baadea90d"
+      ]
     },
     {
       "id": 5786,
@@ -48895,7 +48909,7 @@
     {
       "id": 6321,
       "title": "[Opus] A failed attempt leaves every helper it declared in the kernel environment, failed and bodiless; any path that refuses a helper after declaring it and then succeeds on retry makes its namespace uncacheable. Design call: cache skips unreferenced failed declarations, or a failed attempt removes what it declared (SW-6316 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -48905,7 +48919,7 @@
       "epic": "performance",
       "body": "SW-6331 (8 Dec): proof records refuse any helper that isn't final with a body, and V2 refuses failed dependencies, so records are safe without this; no reproducer since SW-6316. Candidate to close unless one turns up.",
       "created": "2026-12-08",
-      "updated": "2026-12-08",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -74583,7 +74597,7 @@
     {
       "id": 7791,
       "title": "arithmetic's printed counterexample can break a listed ≠ fact (a = 0, b = 0 beside a ≠ b)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -74594,7 +74608,8 @@
       "created": "2026-12-23",
       "updated": "2026-12-29",
       "commits": [
-        "e0739c3ae9"
+        "e0739c3ae9",
+        "a9c81fac7f"
       ]
     },
     {
@@ -75033,7 +75048,7 @@
     {
       "id": 7819,
       "title": "Three patterns on an abstract type outside its home say \"isn't a constructor\" instead of E-ABSTRACT: a type renamed by an import, Tally { yes, .. }, and Counts.Voter n",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -76992,7 +77007,7 @@
     {
       "id": 7939,
       "title": "A costly hypothesis nothing needs makes byFacts fail with E-CASES-BUDGET",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -78322,7 +78337,7 @@
     {
       "id": 8015,
       "title": "arithmetic turns % into a subtraction it then can't use",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -78747,7 +78762,7 @@
     {
       "id": 8040,
       "title": "A bare Secret in a library file is refused as ambiguous (Std.Secret or Secret.Secret), but only when the library's doc examples load it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -79680,7 +79695,7 @@
     {
       "id": 8094,
       "title": "rename --json shows generated names (%json%…) in declaration and uses",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86644,7 +86659,7 @@
     {
       "id": 8489,
       "title": "Three noisy notes on a failed cases that split a program's value (rename and match reify, a library match, two alike matches)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97003,7 +97018,7 @@
     {
       "id": 9047,
       "title": "In an abstract type's home, adding one definition checks every theorem there again and gives them no proof records",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98149,7 +98164,7 @@
     {
       "id": 9111,
       "title": "hash_stability::projects doesn't always check the projects: a second run replays them from the full check cache, though hash_snapshot.rs says it checks",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98183,7 +98198,7 @@
     {
       "id": 9113,
       "title": "check --std refuses --counterexamples, so named library files can't be searched",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98201,7 +98216,7 @@
     {
       "id": 9114,
       "title": "The check cache can report a proof as checked that no longer checks: the key covers a statement's unfolding list, and the kernel uses its closure",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98290,7 +98305,7 @@
     {
       "id": 9119,
       "title": "A variable piped past a function's header slips through where a literal is refused: n |> box.scaled 3 is accepted, 4 |> box.scaled 3 is E-DEFAULT-POSITIONAL (D1351)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98308,7 +98323,7 @@
     {
       "id": 9120,
       "title": "Calls through a dot or a pipe with defaults: box.plain 3 4 is E-NOT-A-FUNCTION though Box.plain box 3 4 checks; n |> (box.scaled 3 (plus := 2)) says there is no parameter plus; n |> (box.checked 3) is E-TYPE-MISMATCH in a function that may fail",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98326,7 +98341,7 @@
     {
       "id": 9121,
       "title": "(.opened) box, a method section called in place, is E-ABILITY in a function that may fail",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98345,7 +98360,7 @@
     {
       "id": 9122,
       "title": "What a check lists more than once: each use of a name that a named import doesn't have, beside the import's own error; and in a stopped check an ambiguous name, once per use",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98363,7 +98378,7 @@
     {
       "id": 9123,
       "title": "The E-NO-EQUATION note for f.induct doesn't give the reason that the manual promises",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98397,7 +98412,7 @@
     {
       "id": 9125,
       "title": "Our tests leave stitchwort-run-N and stitchwort-keys-N folders behind: about 3,300 of them on Overmind",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98408,12 +98423,14 @@
       "body": "Overmind, 29 Dec 2026. Like SW-9090.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "f1aa34a890"
+      ]
     },
     {
       "id": 9126,
       "title": "Reasons for a missing f.induct say 'stage 2a' to the user, and stitchwort doc doesn't show the reason for definitions that call each other",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98431,7 +98448,7 @@
     {
       "id": 9127,
       "title": "(box => n |> box.scaled 3) (make 2) is refused as E-TYPE-MISMATCH ('nothing says what type this has'), where the literal form gives E-DEFAULT-POSITIONAL",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98449,7 +98466,7 @@
     {
       "id": 9128,
       "title": "Calls that perform a stage at a time, still refused: box.with (k => …may fail…) 3 where Box.with returns {e} (Nat -> Nat); (.each (n => Fail.fail …)) box; (.checked) box 3",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98460,12 +98477,14 @@
       "body": "Left by SW-9120 and SW-9121, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "c6560b03d6"
+      ]
     },
     {
       "id": 9129,
       "title": "arithmetic doesn't see q * (256 * p) and q * p as multiples of one product, so Bytes.twoDivisions still needs algebra",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98476,12 +98495,14 @@
       "body": "Left by SW-8015, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "93d818e388"
+      ]
     },
     {
       "id": 9130,
       "title": "A fact that is costly to compute, slow 22 = x: cases then byFacts beside it still fails, and byFacts and arithmetic take 10 to 56 s",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98492,12 +98513,14 @@
       "body": "Left by SW-7939, 29 Dec 2026, which mended a plain cases (crates/elab/src/spared_facts.rs).",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "346b125ec8"
+      ]
     },
     {
       "id": 9131,
       "title": "A new type renamed by an import, or named with its namespace, can't be used as a constructor pattern: | Elector n and | Counts2.Voter n are \"isn't a constructor\", with a note about other constructors named Voter",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98505,10 +98528,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-7819's lane, 29 Dec 2026, for a type that isn't abstract.",
+      "body": "Found by SW-7819's lane, 29 Dec 2026, for a type that isn't abstract.\n\nDiff read. Model result (SW-9131, 3271, 9130, 9128, 9129): Opus, worked, 53 min (est. 90).",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "ec48dda011"
+      ]
     },
     {
       "id": 9132,
@@ -98522,6 +98547,166 @@
       ],
       "epic": "editor-playground",
       "body": "Left by SW-5654, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9133,
+      "title": "The warning_pins test over the guide's 74 examples checks the library again for each, about a minute apiece: use the shared library cache and --no-project-cache, as SW-8027 did for goal_index",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "Overmind, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9134,
+      "title": "byFacts and arithmetic on their own still read a costly fact: 4.5 s beside slow 22 = x, over 60 s beside slow 26. A first try without facts over 200,000 steps would be fast but may move terms",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "Left by SW-9130, 29 Dec 2026. Orchestrator's call: a ticket of its own, with the hashes of all projects compared; speed, so not now.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9135,
+      "title": "arithmetic on q * (1000000 * xs.length) ends in E-RESOURCE",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "Found by SW-9129's lane, 29 Dec 2026; the same before it.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9136,
+      "title": "Staged calls in a second pair of brackets are refused: ((.checked) box) 3, ((b => b.checked) box) 3",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Left by SW-9128, 29 Dec 2026. Without the outer brackets they work.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9137,
+      "title": "'Voter takes 1 argument, but is given 2' uses the declared name in a file that imports it as Elector",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Left by SW-9131, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9138,
+      "title": "Tests that check the whole library are picked up by loose filters (test(trial)) and take ten minutes: mark them, and have the test runner say so before it starts",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Friction of SW-7819's lane, 29 Dec 2026. SW-8857's cost estimate may be the place.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9139,
+      "title": "Small frictions of the lanes' tools, 29 Dec: task test:hashes hides a name that matches nothing; a reject example with several codes gets an unclear message; example:run calls the compiler out of date after an edit to docs/syntax.md; dev term doesn't suggest Main.NAME; the error trace names only six callers",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "From docs/agent-feedback/2026-12.md. Each cost a lane 2 to 5 min today.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9140,
+      "title": "Deep walks with no cap in the kernel crate: size, go and list_pieces in pretty.rs (printing), prop_mark in check.rs (needs a kernel review)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Left by SW-5161, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9141,
+      "title": "records.rs reads a resource error from unify as 'no', so a check that ran out goes on as if the types differed",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found from reading by SW-5785's lane at records.rs:1720, 29 Dec 2026. Look for others of the kind.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9142,
+      "title": "About 50 test files still call temp_dir() directly instead of TempFolder",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Left by SW-9125, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []

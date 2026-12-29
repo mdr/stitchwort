@@ -1,0 +1,140 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: json
+---
+[
+  {
+    "code": "L-REWRITE-UNNEEDED",
+    "file": 0,
+    "fixes": [
+      {
+        "applicability": "certain",
+        "edits": [
+          {
+            "range": [
+              9,
+              26,
+              9,
+              59
+            ],
+            "replacement": ""
+          }
+        ],
+        "title": "Drop the rewrite"
+      }
+    ],
+    "labels": [
+      {
+        "file": 0,
+        "message": "nothing to rewrite here: drop this",
+        "range": [
+          9,
+          26,
+          9,
+          58
+        ]
+      }
+    ],
+    "message": "this rule finds nothing: the guard above already replaced its condition in the goal",
+    "notes": [
+      "a guard in a proof's `match` refines the goal as `match` on its condition does, so a rewrite by the guard's fact, or by an equation that has the condition, is no longer needed",
+      "the quick fix \"Drop the rewrite\" does it (docs/syntax.md, pattern guards)"
+    ],
+    "range": [
+      9,
+      26,
+      9,
+      58
+    ],
+    "severity": "warning"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "limit",
+          "type": "Nat"
+        },
+        {
+          "name": "n",
+          "type": "Nat"
+        },
+        {
+          "name": "g",
+          "type": "n ≤ limit"
+        }
+      ],
+      "lemma": "theorem clampLeGoal1 (limit: Nat) (n: Nat) (g: n ≤ limit): n ≤ limit := ?",
+      "target": "n ≤ limit"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "limit: Nat\nn: Nat\ng: n ≤ limit\n⊢ n ≤ limit",
+        "range": [
+          9,
+          59,
+          9,
+          60
+        ]
+      }
+    ],
+    "message": "in `clampLe`",
+    "notes": [],
+    "range": [
+      9,
+      59,
+      9,
+      60
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "L-REWRITE-UNNEEDED",
+    "file": 0,
+    "fixes": [
+      {
+        "applicability": "certain",
+        "edits": [
+          {
+            "range": [
+              10,
+              9,
+              10,
+              42
+            ],
+            "replacement": ""
+          }
+        ],
+        "title": "Drop the rewrite"
+      }
+    ],
+    "labels": [
+      {
+        "file": 0,
+        "message": "nothing to rewrite here: drop this",
+        "range": [
+          10,
+          9,
+          10,
+          41
+        ]
+      }
+    ],
+    "message": "this rule finds nothing: the guard above already replaced its condition in the goal",
+    "notes": [
+      "a guard in a proof's `match` refines the goal as `match` on its condition does, so a rewrite by the guard's fact, or by an equation that has the condition, is no longer needed; the proof checks without it",
+      "the quick fix \"Drop the rewrite\" does it (docs/syntax.md, pattern guards)"
+    ],
+    "range": [
+      10,
+      9,
+      10,
+      41
+    ],
+    "severity": "warning"
+  }
+]
