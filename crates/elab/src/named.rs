@@ -222,6 +222,7 @@ pub(crate) fn plan_indexed<'a>(
                 &params[left_out].name,
                 arg,
                 receiver.is_some(),
+                has_piped(cx, args),
             ));
         }
     }
@@ -270,12 +271,29 @@ pub(crate) fn goes_past_the_end(cx: &Ctx, sig: &Signature, args: &[Arg]) -> bool
 /// positional argument `arg` comes after all of the header's parameters,
 /// in a call that leaves out `left_out`, which has a default.
 /// Called by a dot (`dotted`), it is to be called by its name: `(x.f) a` is
-/// `x.f a`.
-fn past_the_end(defaults: &HeadDefaults, left_out: &Name, arg: Arg, dotted: bool) -> Diagnostic {
+/// `x.f a`. With a value `piped` in, brackets alone don't help: `x |> (f a)`
+/// is `f x a`, as `x |> f a` is.
+fn past_the_end(
+    defaults: &HeadDefaults,
+    left_out: &Name,
+    arg: Arg,
+    dotted: bool,
+    piped: bool,
+) -> Diagnostic {
     let f = &defaults.name;
-    let by_name = match dotted {
-        true => ", by the function's name",
-        false => "",
+    let apply = match (piped, dotted) {
+        (true, _) => format!(
+            "`|>` makes the value before it the first argument of the call, in brackets or not: \
+             to apply the call's result to that value, write it after the brackets: `({f} …) …`"
+        ),
+        (false, true) => format!(
+            "to apply the result of the call to this argument, put the call in brackets, by the \
+             function's name: `({f} …) …`"
+        ),
+        (false, false) => format!(
+            "to apply the result of the call to this argument, put the call in brackets: \
+             `({f} …) …`"
+        ),
     };
     Diagnostic::error(
         "E-DEFAULT-POSITIONAL",
@@ -289,10 +307,18 @@ fn past_the_end(defaults: &HeadDefaults, left_out: &Name, arg: Arg, dotted: bool
         "a parameter with a default is given by name only: to give `{left_out}`, write \
          `({left_out} := …)`"
     ))
-    .with_note(format!(
-        "to apply the result of the call to this argument, put the call in brackets{by_name}: \
-         `({f} …) …`"
-    ))
+    .with_note(apply)
+}
+
+/// Whether the first of `args` is a value piped into the call, for a message.
+/// A literal piped in is an argument as any other (`pipe.rs`): only a piped
+/// one is written before the call's head, where the call's span starts.
+fn has_piped(cx: &Ctx, args: &[Arg]) -> bool {
+    match args.first() {
+        Some(Arg::Piped(piped)) => matches!(piped.origin, crate::check::PipeOrigin::Pipe),
+        Some(Arg::Explicit(e)) => e.span().start <= cx.span.start,
+        _ => false,
+    }
 }
 
 /// What [`plan`] matches each parameter of `sig` with (`Arg::Explicit` for
