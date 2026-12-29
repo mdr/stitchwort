@@ -11,5 +11,7 @@ expression: output
    │ 
    │ Note 1: give a new `small` for the new `size`: `{ … | size = …, small = … }`
    │ 
-   │ Note 2: `.size` is read here as the field `size` itself (a `FieldOf`): its name, with how to read it and how to replace it
+   │ Note 2: a proof field is looked for among the facts here, and `value < 10` isn't one of them
+   │ 
+   │ Note 3: `.size` is read here as the field `size` itself (a `FieldOf`): its name, with how to read it and how to replace it
 ───╯

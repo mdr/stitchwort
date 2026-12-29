@@ -5135,7 +5135,7 @@ pub(crate) fn wants_test_fact(e: &Diagnostic) -> bool {
             | "E-AUTO-FALSE"
             | "E-AUTO"
             | "E-ARITHMETIC"
-    )
+    ) || e.kind == Kind::StuckGoal
 }
 
 /// Whether the `arithmetic` that fails as `plain`, without the fact of a
