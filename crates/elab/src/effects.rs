@@ -6568,12 +6568,6 @@ fn comp_check_in_unhinted(
                 performs |= scrutinee_runs(cx, row, &s.expr, open)?;
             }
             if !performs {
-                if let (ast::MatchKind::Let, [value], [alt]) = (kind, &scrutinees[..], &alts[..])
-                    && matches!(alt.patterns[..], [Pattern::Wildcard(_)])
-                    && literal_parts(cx, &mut value.expr.clone()).is_some()
-                {
-                    crate::no_effect::warn_unread(cx, &value.expr)?;
-                }
                 return values_decide(cx, expr, t, |cx| {
                     branches(cx, row, t, as_written, |cx, expected| {
                         crate::matching::check_match(cx, expr, expected)

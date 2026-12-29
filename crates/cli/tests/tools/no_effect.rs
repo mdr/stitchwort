@@ -171,9 +171,7 @@ fn a_computation_in_a_discarded_value_warns_that_it_is_never_run() {
     for line in [
         format!("ignore [{call}]"),
         format!("ignore (Some ({call}))"),
-        format!("let _ := [{call}]"),
-        format!("let _ := Some ({call})"),
-        format!("let _ := (1, {call})"),
+        format!("ignore (1, {call})"),
     ] {
         let w = one(&format!(
             "def ignore (value: a): () := ()\n\ndef f (short: Bool): {{Parse Char}} Nat :=\n  \
@@ -184,8 +182,7 @@ fn a_computation_in_a_discarded_value_warns_that_it_is_never_run() {
         };
         assert_eq!(part.message, "this computation is never run", "{line}");
         let before = (part.span.start - whole.span.start) as usize;
-        let value = line.strip_prefix("let _ := ").unwrap_or(&line);
-        assert_eq!(Some(before), value.find("if short"), "{line}: {w:?}");
+        assert_eq!(Some(before), line.find("if short"), "{line}: {w:?}");
     }
 }
 

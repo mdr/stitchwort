@@ -1,5 +1,5 @@
 -- expect-warning: W-NO-EFFECT
--- A call whose function is worked out by an `if` is left as written where a value of any type will do, such as an item of a list. If the whole is thrown away, by `ignore` or `let _ :=`, nothing ever runs it, and the warning says so (SW-9073). `main` prints nothing for those, and once for each line of `run`.
+-- A call whose function is worked out by an `if` is left as written where a value of any type will do, such as an item of a list. Where the line does nothing with it, nothing ever runs it, and the warning says which one that is (SW-9073). `main` prints nothing for those, and once for each call that `run` runs.
 import Std (Bool, IO, Nat, Option)
 
 def ignore (value: a): () := ()
@@ -18,12 +18,6 @@ def inArguments (quiet: Bool): {IO} () :=
   ignore (1, (if quiet then note else hello) ())
   IO.print "none ran"
 
-def inLets (quiet: Bool): {IO} () :=
-  let _ := [(if quiet then note else hello) ()]
-  let _ := Some ((if quiet then note else hello) ())
-  let _ := (1, (if quiet then note else hello) ())
-  IO.print "none ran"
-
 -- None of these warns: each call runs, or there is none to run.
 def run (quiet: Bool): {IO} () :=
   ignore [hello()]
@@ -36,5 +30,4 @@ def run (quiet: Bool): {IO} () :=
 
 def main(): {IO} () :=
   inArguments False
-  inLets False
   run False

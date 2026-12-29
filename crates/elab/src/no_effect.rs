@@ -19,9 +19,9 @@
 //!   its type isn't a computation: the callbacks are pure, so the row is
 //!   empty whatever row the line is in.
 //!
-//! `let _ := [(if c then f else g) ()]` is one too: a list, a tuple or a
-//! constructor takes a computation as it is, and nothing reads this one
-//! (docs/proposals/bound-names-perform.md §8; [`warn_unread`], SW-9073).
+//! In `ignore [(if c then f else g) ()]` the list takes the computation as it
+//! is, and nothing runs it (docs/proposals/bound-names-perform.md §8): the
+//! warning says which one ([`unrun_part`], SW-9073).
 //!
 //! A `()` line, a `handle`, and lines whose type is still unknown never
 //! warn. A dropped result of a call that performs (`shortNumber()` read
@@ -245,17 +245,6 @@ fn unrun_part(cx: &mut Ctx, expr: &Expr) -> Result<Option<Span>> {
         }
     }
     Ok(None)
-}
-
-/// Records the warning for `let _ := value`, where `value` is a literal that
-/// has a computation in it: nothing reads it, so nothing runs that.
-#[inline(never)]
-pub(crate) fn warn_unread(cx: &mut Ctx, value: &Expr) -> Result<()> {
-    crate::undo::for_a_hint(cx, |cx| match unrun_part(cx, value)? {
-        Some(unrun) => record(cx, value, NOT_RUN.to_string(), Some(unrun)),
-        None => Ok(()),
-    })?;
-    Ok(())
 }
 
 /// The note where a part of the line is a computation left as written.
