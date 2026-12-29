@@ -96886,7 +96886,7 @@
     {
       "id": 9043,
       "title": "Effect.Always theorems that take a function or a property as a parameter are never searched for counterexamples: most of the library's",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96896,7 +96896,7 @@
       "epic": "audit-fuzzing",
       "body": "Found by SW-9037, 28 Dec.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -96965,7 +96965,7 @@
     {
       "id": 9047,
       "title": "In an abstract type's home, adding one definition checks every theorem there again and gives them no proof records",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -97957,7 +97957,7 @@
     {
       "id": 9103,
       "title": "Formatter leftovers: a block in brackets at the head of a call, (let x := 1 …) y, and a doubly bracketed lambda stay at 8; a one-arm match in list, tuple or record brackets inside an arm still breaks",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
