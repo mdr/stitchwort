@@ -3386,8 +3386,9 @@ pub(super) fn rfl_against_other(cx: &mut Ctx, name: &AstName, expected: &Value) 
         return compare(cx, Term::Refl, &eq, expected);
     }
     // No type to name: say what would give one. The code and kind are a
-    // mismatch's, as in `lambda_type_unknown`.
-    if matches!(expected, Value::Neutral(Head::Meta(_), _)) {
+    // mismatch's, as in `lambda_type_unknown`. A local definition that isn't
+    // finished is an unknown with a name, and is named below.
+    if matches!(expected, Value::Neutral(Head::Meta(m), _) if !cx.metas().meta_frozen(*m)) {
         // The compiler's own is written where its source is, such as the
         // `same` of `rewrite same`: the message doesn't name it.
         let (what, example) = match name.text == BY_COMPUTING {
@@ -3406,14 +3407,16 @@ pub(super) fn rfl_against_other(cx: &mut Ctx, name: &AstName, expected: &Value) 
                  it is in"
             )));
     }
-    let error = cx.error(
-        "E-TYPE-MISMATCH",
-        "type mismatch",
-        format!(
-            "`byComputing` proves an equation or `Unit`, but the expected type is `{}`",
-            cx.show(expected)
-        ),
-    );
+    let error = cx.e.naming_locals(|| {
+        cx.error(
+            "E-TYPE-MISMATCH",
+            "type mismatch",
+            format!(
+                "`byComputing` proves an equation or `Unit`, but the expected type is `{}`",
+                cx.show(expected)
+            ),
+        )
+    });
     let error = match by_decision_note(cx, expected)? {
         Some(note) => {
             let error = error.with_note(note);
