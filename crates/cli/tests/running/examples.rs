@@ -58,12 +58,24 @@ struct Example {
 impl Example {
     /// The error code declared in the file's leading comment lines.
     fn expected_error(&self) -> Option<&str> {
-        self.declared(EXPECT_ERROR)
+        self.one_code(EXPECT_ERROR)
     }
 
     /// The warning code declared in the file's leading comment lines.
     fn expected_warning(&self) -> Option<&str> {
-        self.declared(EXPECT_WARNING)
+        self.one_code(EXPECT_WARNING)
+    }
+
+    /// The code declared after `prefix`; a line with several fails.
+    fn one_code(&self, prefix: &str) -> Option<&str> {
+        let code = self.declared(prefix)?;
+        assert!(
+            !code.contains([',', ' ']),
+            "{}: `{prefix} {code}` names several codes, and only one is allowed: the snapshot \
+             has the others",
+            self.name
+        );
+        Some(code)
     }
 
     /// The test declared to fail, in the file's leading comment lines, because

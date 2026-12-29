@@ -10340,6 +10340,9 @@ fn term_command(
         let g = &session.elab.ev();
         let Some(def) = g.env.def_named(&full) else {
             eprintln!("error: there's no declaration `{name}`");
+            if let Some(full) = definition_ending_in(&session, name) {
+                eprintln!("  note: did you mean `{full}`?");
+            }
             status = ExitCode::FAILURE;
             continue;
         };

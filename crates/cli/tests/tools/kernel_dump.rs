@@ -894,6 +894,34 @@ fn traces_where_errors_are_made_and_left_out_only_when_asked() {
     assert!(!run(Some("NoSuchDeclaration")).contains("[errors]"));
 }
 
+/// `STITCHWORT_TRACE_CALLERS` is how many functions each message made is said
+/// to be asked for by: six without it, or if it isn't a number (SW-9139).
+#[test]
+fn the_error_trace_names_as_many_callers_as_asked_for() {
+    let most = |asked: Option<&str>| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_stitchwort"));
+        command
+            .args(["check", FRESH, "reject/match-near-call.sw"])
+            .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples"))
+            .env("STITCHWORT_TRACE_ERRORS", "pickIsZero")
+            .env_remove("STITCHWORT_TRACE_CALLERS");
+        if let Some(asked) = asked {
+            command.env("STITCHWORT_TRACE_CALLERS", asked);
+        }
+        let out = command.fresh_output();
+        let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+        (stderr.lines())
+            .filter_map(|line| line.strip_prefix("[errors]   by "))
+            .map(|line| line.split(" < ").count())
+            .max()
+            .unwrap_or_else(|| panic!("no callers:\n{stderr}"))
+    };
+    assert_eq!(most(None), 6);
+    assert_eq!(most(Some("many")), 6);
+    assert_eq!(most(Some("2")), 2);
+    assert_eq!(most(Some("12")), 12);
+}
+
 /// `STITCHWORT_TRACE_CASES` says what each attempt of a `cases` failed with, and
 /// which of them the `cases` gives (SW-8942).
 #[test]

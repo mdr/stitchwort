@@ -25,6 +25,9 @@ compiler or the library moved from one that was stale before it.
 
 An option given as '' is one left out.
 
+What it lacks of docs/ is no matter. A name that matches no example is told on
+standard output too, last, with how the others came out.
+
 Exit code: 0 if every snapshot is as it should be, 1 if some aren't, 2 for a
 name that matches no example, or a compiler named that can't be used, and 3 if
 this checkout's can't: it isn't built, or a source is newer than it.
@@ -114,6 +117,18 @@ def verdict(target, now, before):
     return "stale before your change, WHICH MOVES IT TOO; before:\n" + before
 
 
+def unmatched(unknown, targets, good):
+    """The line about names that match no example, or None: the only thing wrong
+    or not, since the exit code is 2 for it either way."""
+    if not unknown:
+        return None
+    parts = ", ".join(f"`{part}`" for part in unknown)
+    rest = "" if not targets else (
+        f"; the other {targets} as they should be" if good else "; others are wrong as well"
+    )
+    return f"hash-run: failed: no example's name contains {parts}{rest}"
+
+
 def main():
     parser = argparse.ArgumentParser(usage=__doc__)
     parser.add_argument("--update", action="store_true")
@@ -128,8 +143,8 @@ def main():
     if args.prelude:
         targets.insert(0, "prelude")
     if not targets:
-        for part in unknown:
-            print(f"hash-run: no example's name contains `{part}`", file=sys.stderr)
+        if unknown:
+            print(unmatched(unknown, 0, True))
         return 2 if unknown or not args.names else 0
     base_std = args.base and (args.base_std or args.base.resolve().parent / "std")
     if args.base and not (args.base.is_file() and base_std.is_dir()):
@@ -142,7 +157,13 @@ def main():
     if not path.is_file():
         refuse(f"no compiler at {path}", stale)
     if args.compiler is None:
-        newer = built.newer_sources(path, "stitchwort-cli", dev=False)
+        newer, only_docs = built.code_only(built.newer_sources(path, "stitchwort-cli", dev=False))
+        if only_docs:
+            print(f"hash-run: {path}: {only_docs}", file=sys.stderr)
+        if newer and unknown:
+            # The test binary, which is asked next, says nothing of them.
+            print(unmatched(unknown, 0, True) + "; nothing was checked")
+            return 2
         if newer:
             refuse(f"{path} is older than its sources ({built.named(newer)})", stale)
 
@@ -164,8 +185,8 @@ def main():
         for target in targets:
             if before[target] != f"{target}: as recorded":
                 print(f"{target}: was stale before your change")
-    for part in unknown:
-        print(f"hash-run: no example's name contains `{part}`", file=sys.stderr)
+    if unknown:
+        print(unmatched(unknown, len(targets), not code))
     return 2 if unknown else (1 if code else 0)
 
 
