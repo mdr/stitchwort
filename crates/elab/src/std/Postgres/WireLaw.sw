@@ -104,13 +104,13 @@ theorem Postgres.Wire.reachedAppend ∀ (bytes more: Bytes) (count: Nat)
 theorem Postgres.Wire.tagAppend ∀ (bytes more: Bytes)
     (some: (bytes.length < 1) = False):
     (bytes.append more).take 1 = bytes.take 1 :=
-  Bytes.takeAppendWithin bytes more 1 (arithmetic)
+  Bytes.takeAppendWithin bytes more 1 arithmetic
 
 --| A message's length field is the same with more bytes after it.
 theorem Postgres.Wire.headAppend ∀ (bytes more: Bytes)
     (headed: (bytes.length < 5) = False):
     (bytes.append more).slice 1 5 = bytes.slice 1 5 :=
-  rewrite Bytes.dropAppendWithin bytes more 1 (arithmetic) then
+  rewrite Bytes.dropAppendWithin bytes more 1 arithmetic then
     Bytes.takeAppendWithin (bytes.drop 1) more 4 (arithmetic [Bytes.lengthDrop bytes 1])
 
 --| A message's body is the same with more bytes after it.
@@ -118,7 +118,7 @@ theorem Postgres.Wire.bodyAppend ∀ (bytes more: Bytes) (to: Nat)
     (headed: (bytes.length < 5) = False)
     (arrived: (bytes.length < to) = False):
     (bytes.append more).slice 5 to = bytes.slice 5 to :=
-  rewrite Bytes.dropAppendWithin bytes more 5 (arithmetic) then
+  rewrite Bytes.dropAppendWithin bytes more 5 arithmetic then
     Bytes.takeAppendWithin (bytes.drop 5) more (to - 5) (arithmetic [Bytes.lengthDrop bytes 5])
 
 --| A cut that isn't waiting is not changed by what arrives later: a whole
@@ -180,7 +180,7 @@ theorem Postgres.Wire.cutAppend ∀ (limits: Postgres.Limits) (bytes more: Bytes
                           tag,
                           head,
                           Postgres.Wire.bodyAppend bytes more ((bytes.slice 1 5).toNatBigEndian + 1) headless short,
-                          Bytes.dropAppendWithin bytes more ((bytes.slice 1 5).toNatBigEndian + 1) (arithmetic)
+                          Bytes.dropAppendWithin bytes more ((bytes.slice 1 5).toNatBigEndian + 1) arithmetic
 
 --| How many bytes a waiting cut waits for; 0 for one that isn't waiting.
 def Postgres.Cut.need: Postgres.Cut → Nat
@@ -442,8 +442,8 @@ theorem Postgres.Wire.cutFramed ∀ (limits: Postgres.Limits) (tag: Nat) (body m
   let tagged: (whole.take 1).toNatBigEndian = tag := rewrite typed then Postgres.Wire.toNumberByte tag byte
   let counted: (whole.slice 1 5).toNatBigEndian = body.length + 4 :=
     rewrite lengthed then Postgres.Wire.toNumberInt32 (body.length + 4) small
-  let some: (whole.length < 1) = False := Nat.leqFalseOfLess 1 (Succ whole.length) (arithmetic)
-  let headed: (whole.length < 5) = False := Nat.leqFalseOfLess 5 (Succ whole.length) (arithmetic)
+  let some: (whole.length < 1) = False := Nat.leqFalseOfLess 1 (Succ whole.length) arithmetic
+  let headed: (whole.length < 5) = False := Nat.leqFalseOfLess 5 (Succ whole.length) arithmetic
   let knownTag: Postgres.Wire.isKnown ((whole.take 1).toNatBigEndian) = True := rewrite tagged then known
   let sized: ((whole.slice 1 5).toNatBigEndian < 4
     ∨ limits.of ((whole.take 1).toNatBigEndian) < (whole.slice 1 5).toNatBigEndian)
@@ -452,10 +452,10 @@ theorem Postgres.Wire.cutFramed ∀ (limits: Postgres.Limits) (tag: Nat) (body m
       Bool.orFalseIntro
         (body.length + 4 < 4)
         (limits.of tag < body.length + 4)
-        (Nat.leqFalseOfLess 4 (Succ (body.length + 4)) (arithmetic))
-        (Nat.leqFalseOfLess (body.length + 4) (Succ (limits.of tag)) (arithmetic))
+        (Nat.leqFalseOfLess 4 (Succ (body.length + 4)) arithmetic)
+        (Nat.leqFalseOfLess (body.length + 4) (Succ (limits.of tag)) arithmetic)
   let arrived: (whole.length < (whole.slice 1 5).toNatBigEndian + 1) = False :=
-    rewrite counted then Nat.leqFalseOfLess (body.length + 4 + 1) (Succ whole.length) (arithmetic)
+    rewrite counted then Nat.leqFalseOfLess (body.length + 4 + 1) (Succ whole.length) arithmetic
   let bodied: whole.slice 5 (body.length + 4 + 1) = body :=
     rewrite Bytes.appendAssoc head body more, Bytes.dropAppendLength head (body.append more) then
       Bytes.takeAppendLength body more

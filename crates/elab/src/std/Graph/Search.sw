@@ -172,7 +172,7 @@ theorem Graph.boundWeaken ∀ [auto ord: Ord v] (settled: Map v Nat) (cost more:
     (bound: Graph.Bound settled cost vertex)
     (le: cost ≤ more):
     Graph.Bound settled more vertex :=
-  Exists.elim bound (found both => Witness found (Both both.left (arithmetic)))
+  Exists.elim bound (found both => Witness found (Both both.left arithmetic))
 
 --| What a search returns, for a `reach` that holds at the sources and along every edge.
 --| Each settled vertex is reached for its cost, each source is settled for no
@@ -194,14 +194,13 @@ theorem Graph.boundAlong ∀ [auto ord: Ord v] (graph: Graph v) (result: Map v N
       → ∀ (path: List (v, Nat)) (finish: v) => graph.Walk start path finish
         → Graph.Bound result (cost + Graph.cost path) finish
   | start, cost, bound, [], finish, walked =>
-    rewrite <- walked then
-      Graph.boundWeaken result cost (cost + Graph.cost ([]: List (v, Nat))) start bound (arithmetic)
+    rewrite <- walked then Graph.boundWeaken result cost (cost + Graph.cost ([]: List (v, Nat))) start bound arithmetic
   | start, cost, bound, [(next, weight), ..rest], finish, (Both edge later) => Exists.elim bound (found both =>
     let stepped := closed start found both.left next weight edge
     let along :=
       Graph.boundAlong graph result closed next
         (cost + weight)
-        (Graph.boundWeaken result (found + weight) (cost + weight) next stepped (arithmetic))
+        (Graph.boundWeaken result (found + weight) (cost + weight) next stepped arithmetic)
         rest
         finish
         later
@@ -619,7 +618,7 @@ theorem Graph.boundByWeaken ∀ (get: v → Option Nat) (cost more: Nat) (vertex
     (bound: Graph.BoundBy get cost vertex)
     (le: cost ≤ more):
     Graph.BoundBy get more vertex :=
-  Exists.elim bound (found both => Witness found (Both both.left (arithmetic)))
+  Exists.elim bound (found both => Witness found (Both both.left arithmetic))
 
 --| `Graph.SearchResult` for a result read by `get`, as the search over any
 --| cost table proves it. At [`Graph.mapCosts`] it is `SearchResult` itself.
@@ -826,7 +825,7 @@ theorem Graph.relaxLowers ∀ [auto ord: Ord v] (costs: Graph.Costs v t) (cost: 
                 Graph.relaxLowers costs cost rest more lowered vertex
                   (cost + weight)
                   (rewrite equal then costs.getSet best next (cost + weight))
-              Witness found (Both final (arithmetic))
+              Witness found (Both final arithmetic)
             | False =>
               Graph.relaxLowers costs cost rest more lowered vertex known
                 (Eq.trans (costs.getSetOther best next (cost + weight) vertex same.read) got)
@@ -856,7 +855,7 @@ theorem Graph.relaxCovers ∀ [auto ord: Ord v] (costs: Graph.Costs v t) (cost: 
           | False =>
             let (Witness known (Both got le)) := Graph.improvesFalse costs best first (cost + firstWeight) better
             let (Witness found (Both final lower)) := Graph.relaxLowers costs cost rest queue best first known got
-            Witness found (Both final (arithmetic))
+            Witness found (Both final arithmetic)
           | True =>
             let (Witness found (Both final lower)) :=
               Graph.relaxLowers costs cost rest
@@ -1552,7 +1551,7 @@ theorem Graph.distancesWithCorrect ∀ [auto ord: Ord v] (graph: Graph v) (costs
               begin
               source
               (Graph.relaxCovers costs 0 sources Set.empty costs.empty source begin member)
-              (arithmetic))
+              arithmetic)
           (vertex cost got => Inl (startQueued vertex cost got))))
   Graph.searchFromCorrect graph costs sources reach edgesReach start.fst start.snd start.fst.popMin byComputing initial
 
@@ -2081,7 +2080,7 @@ theorem Graph.levelClosed ∀ [auto ord: Ord v] (edges: v → List (v, Nat)) (so
   Exists.elim (Map.getOfContains _ next covered) (cost got =>
     match Graph.visitNew (depth + 1) outgoing settled [] next cost got with
       | Inl old => Witness cost (Both got (arithmetic [(settledReach next cost old).right]))
-      | Inr (Both costs others) => Witness cost (Both got (arithmetic)))
+      | Inr (Both costs others) => Witness cost (Both got arithmetic))
 
 --| Each edge out of the frontier leads to a vertex settled for one more at
 --| most, after visiting it.
@@ -2160,7 +2159,7 @@ theorem Graph.levelKeeps ∀ [auto ord: Ord v] (edges: v → List (v, Nat)) (sou
       match origin vertex cost got with
         | Inl old =>
           let (Both reached below) := settledReach vertex cost old
-          Both reached (arithmetic)
+          Both reached arithmetic
         | Inr (Both costs (Both listed (Witness weight edge))) =>
           List.anyElim
             (from => (vertex, weight) ∈ edges from)
@@ -2186,7 +2185,7 @@ theorem Graph.levelKeeps ∀ [auto ord: Ord v] (edges: v → List (v, Nat)) (sou
       (Both
         (vertex cost got below next weight edge =>
           match origin vertex cost got with
-            | Inr (Both costs others) => Void.impossible (arithmetic)
+            | Inr (Both costs others) => Void.impossible arithmetic
             | Inl old =>
               if lower: cost < depth then grows (cost + 1) next (closedBelow vertex cost old lower next weight edge)
               else

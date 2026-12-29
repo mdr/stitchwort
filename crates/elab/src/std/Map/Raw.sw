@@ -947,7 +947,7 @@ theorem Map.Tree.sizeInsertWith ∀ [auto ord: Ord k] (f: v → v → v) (key: k
               r
               (Map.Tree.insertWithSized f key value l sl)
               sr
-          Both (arithmetic) (arithmetic)
+          Both arithmetic arithmetic
         | Equal => Both arithmetic arithmetic
         | Greater =>
           let grown := Map.Tree.sizeInsertWith f key value r sr
@@ -956,7 +956,7 @@ theorem Map.Tree.sizeInsertWith ∀ [auto ord: Ord k] (f: v → v → v) (key: k
               (Map.Tree.insertWith f key value r)
               sl
               (Map.Tree.insertWithSized f key value r sr)
-          Both (arithmetic) (arithmetic)
+          Both arithmetic arithmetic
 
 theorem Map.Tree.insertWithBalanced ∀ [auto ord: Ord k] (f: v → v → v) (key: k) (value: v) (t: Map.Tree k v)
     (st: Map.Tree.Sized t)
@@ -977,8 +977,8 @@ theorem Map.Tree.insertWithBalanced ∀ [auto ord: Ord k] (f: v → v → v) (ke
             sr
             (Map.Tree.insertWithBalanced f key value l sl bl)
             br
-            (arithmetic)
-            (arithmetic)
+            arithmetic
+            arithmetic
         | Equal => Both (Both lr rl) (Both bl br)
         | Greater =>
           let grown := Map.Tree.sizeInsertWith f key value r sr
@@ -988,8 +988,8 @@ theorem Map.Tree.insertWithBalanced ∀ [auto ord: Ord k] (f: v → v → v) (ke
             (Map.Tree.insertWithSized f key value r sr)
             bl
             (Map.Tree.insertWithBalanced f key value r sr br)
-            (arithmetic)
-            (arithmetic)
+            arithmetic
+            arithmetic
 
 --| `deleteMin` takes one key off the node.
 theorem Map.Tree.sizeDeleteMin ∀ (l: Map.Tree k v) (key: k) (value: v) (r: Map.Tree k v)
@@ -1031,8 +1031,8 @@ theorem Map.Tree.deleteMinBalanced ∀ (l: Map.Tree k v) (key: k) (value: v) (r:
         sr
         (Map.Tree.deleteMinBalanced ll lk lv lr2 sll slr bll blr a b)
         br
-        (arithmetic)
-        (arithmetic)
+        arithmetic
+        arithmetic
 
 theorem Map.Tree.sizeGlue ∀ (l r: Map.Tree k v)
     (sl: Map.Tree.Sized l)
@@ -1075,8 +1075,8 @@ theorem Map.Tree.glueBalanced ∀ (l r: Map.Tree k v)
         (Map.Tree.deleteMinSized rl2 rk rv rr srl srr)
         bl
         (Map.Tree.deleteMinBalanced rl2 rk rv rr srl srr brl brr a b)
-        (arithmetic)
-        (arithmetic)
+        arithmetic
+        arithmetic
 
 --| Removing takes off one key, or none when the key wasn't there.
 theorem Map.Tree.sizeRemove ∀ [auto ord: Ord k] (key: k) (t: Map.Tree k v)
@@ -1090,14 +1090,14 @@ theorem Map.Tree.sizeRemove ∀ [auto ord: Ord k] (key: k) (t: Map.Tree k v)
         | Less =>
           let shrunk := Map.Tree.sizeRemove key l sl
           let total := Map.Tree.sizeBalance (Map.Tree.remove key l) kk vv r (Map.Tree.removeSized key l sl) sr
-          Both (arithmetic) (arithmetic)
+          Both arithmetic arithmetic
         | Equal =>
           let total := Map.Tree.sizeGlue l r sl sr
-          Both (arithmetic) (arithmetic)
+          Both arithmetic arithmetic
         | Greater =>
           let shrunk := Map.Tree.sizeRemove key r sr
           let total := Map.Tree.sizeBalance l kk vv (Map.Tree.remove key r) sl (Map.Tree.removeSized key r sr)
-          Both (arithmetic) (arithmetic)
+          Both arithmetic arithmetic
 
 theorem Map.Tree.removeBalanced ∀ [auto ord: Ord k] (key: k) (t: Map.Tree k v)
     (st: Map.Tree.Sized t)
@@ -1118,8 +1118,8 @@ theorem Map.Tree.removeBalanced ∀ [auto ord: Ord k] (key: k) (t: Map.Tree k v)
             sr
             (Map.Tree.removeBalanced key l sl bl)
             br
-            (arithmetic)
-            (arithmetic)
+            arithmetic
+            arithmetic
         | Equal => Map.Tree.glueBalanced l r sl sr bl br lr rl
         | Greater =>
           let shrunk := Map.Tree.sizeRemove key r sr
@@ -1129,8 +1129,8 @@ theorem Map.Tree.removeBalanced ∀ [auto ord: Ord k] (key: k) (t: Map.Tree k v)
             (Map.Tree.removeSized key r sr)
             bl
             (Map.Tree.removeBalanced key r sr br)
-            (arithmetic)
-            (arithmetic)
+            arithmetic
+            arithmetic
 
 --| Taking the smallest entry off keeps the tree balanced.
 theorem Map.Tree.popMinBalanced ∀ (t: Map.Tree k v) (smallest: (k, v)) (rest: Map.Tree k v)
@@ -1232,7 +1232,7 @@ theorem Map.Tree.powThirds ∀ (h k x y: Nat)
                 _ = Nat.pow 3 h3 * 3 * 3 * 3 * y :=
                   (byComputing: Nat.pow 3 (Succ (Succ (Succ h3))) * y = Nat.pow 3 h3 * 3 * 3 * 3 * y)
                 _ = Nat.pow 3 h3 * (27 * y) := algebra
-              let fewer := Map.Tree.powThirds h3 k3 (64 * x) (27 * y) (arithmetic) shifted
+              let fewer := Map.Tree.powThirds h3 k3 (64 * x) (27 * y) arithmetic shifted
               let regroup: Nat.pow 2 k3 * (64 * x) = 64 * (Nat.pow 2 k3 * x) := algebra
               let doubled: Nat.pow 2 (Succ k3) * x = 2 * (Nat.pow 2 k3 * x) := calc Nat.pow 2 (Succ k3) * x
                 _ = Nat.pow 2 k3 * 2 * x := byComputing
@@ -1248,8 +1248,8 @@ theorem Map.Tree.heightLog ∀ (t: Map.Tree k v)
     Map.Tree.height t ≤ 3 * Nat.log2 (Map.Tree.size t + 1) + 2 :=
   let weighed := Map.Tree.heightPow t st bt
   let doubled :=
-    Map.Tree.powThirds (Map.Tree.height t) (Map.Tree.height t / 3) 1 (Map.Tree.size t + 1) arithmetic (arithmetic)
-  let logged := Nat.leLog2OfPowLe (Map.Tree.height t / 3) (Map.Tree.size t + 1) (arithmetic)
+    Map.Tree.powThirds (Map.Tree.height t) (Map.Tree.height t / 3) 1 (Map.Tree.size t + 1) arithmetic arithmetic
+  let logged := Nat.leLog2OfPowLe (Map.Tree.height t / 3) (Map.Tree.size t + 1) arithmetic
   arithmetic
 
 -- Proofs: what `get` finds.

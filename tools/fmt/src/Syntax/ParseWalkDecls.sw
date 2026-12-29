@@ -125,7 +125,7 @@ theorem runGives ∀ (input: List Item) (p: () → {Parse Item} a) (holds: a →
         found
         middle.at
         byComputing
-        (Both byComputing (arithmetic))
+        (Both byComputing arithmetic)
         ran with
         | Witness read (Both starts (Both honest proved)) =>
           let same: found = value := Result.okInjective rest

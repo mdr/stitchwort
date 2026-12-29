@@ -1143,12 +1143,12 @@ theorem Doc.Proofs.readingTouches ∀ (spec: Seam → List Touch → Prop) (prin
     | Zero | Succ _, [], reads, touches => rewrite reads then (sound, touches)
     | Zero, [cmd, ..rest], _, _ =>
       let positive := costPositive cmd
-      Void.impossible (arithmetic)
+      Void.impossible arithmetic
     | Succ more, [cmd, ..rest], Witness next (Witness later (Both steps laterReads)), touches =>
       let lighter := readingLighter printer cmd rest (next, later) steps
       match stepTouches spec printer cmd rest (next, later) steps sound touches with
         | Both nextSound nextTouches =>
-          readingTouches spec next more later final laterReads nextSound nextTouches (arithmetic)
+          readingTouches spec next more later final laterReads nextSound nextTouches arithmetic
 
 --| The waiting comment written at the end of the print adds its word.
 theorem Doc.Proofs.finalTouches ∀ (printer: Printer)
@@ -1177,7 +1177,7 @@ theorem Doc.Proofs.printTouches ∀ (spec: List Touch → Prop) (doc: Doc) (widt
     (runIsReading (Printer.start width) fuel fuel [Print 0 Break doc])
     start
     touches
-    (arithmetic) with
+    arithmetic with
     | Both finalSound holds => rewrite List.reverseReverse ran.flushSuffixes.out, finalTouches ran finalSound then holds
 
 -- The words, and witnesses.

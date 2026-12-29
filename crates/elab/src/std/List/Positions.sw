@@ -134,11 +134,11 @@ theorem List.sortedBetween ∀ (d: Nat) (p: Nat → Prop) (xs: List Nat)
         | True => rewrite <- at then each k ki kj
         -- Past j: the element at j is at most v and at least it, so v is it.
         | False =>
-          let up := List.sortedGetOrLe xs d s j k (arithmetic) kIn
+          let up := List.sortedGetOrLe xs d s j k arithmetic kIn
           rewrite (arithmetic: v = List.getOr xs j d) then each j ij (Nat.leRefl j)
     -- Before i: the same, at i.
     | False =>
-      let down := List.sortedGetOrLe xs d s k i (arithmetic) (arithmetic)
+      let down := List.sortedGetOrLe xs d s k i arithmetic arithmetic
       rewrite (arithmetic: v = List.getOr xs i d) then each i (Nat.leRefl i) ij
 
 theorem List.allBetweenElim ∀ [q: Nat → Bool] [lo hi: Nat]
@@ -146,9 +146,9 @@ theorem List.allBetweenElim ∀ [q: Nat → Bool] [lo hi: Nat]
     (lk: lo ≤ k)
     (kh: k ≤ hi):
     q k = True :=
-  List.allRangeElim q (hi + 1 - lo) lo h k lk (arithmetic)
+  List.allRangeElim q (hi + 1 - lo) lo h k lk arithmetic
 
 theorem List.allBetweenIntro ∀ [q: Nat → Bool] [lo hi: Nat]
     (h: ∀ (k: Nat) => lo ≤ k → k ≤ hi → q k = True):
     List.all (List.range lo (hi + 1)) q = True :=
-  List.allRangeIntro q (hi + 1 - lo) lo (k lk kh => h k lk (arithmetic))
+  List.allRangeIntro q (hi + 1 - lo) lo (k lk kh => h k lk arithmetic)

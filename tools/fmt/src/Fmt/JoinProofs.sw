@@ -1868,7 +1868,7 @@ theorem appPasses ∀ (kinds: Text → Tok) (head: Expr) (arguments: List Expr) 
         seq
         (List.snocNotNil front lastDoc))
       hugs
-      (arithmetic)
+      arithmetic
       short
 
 -- Operator chains.

@@ -18,11 +18,11 @@ theorem List.lengthOfMemWindowsCount ∀ (size: Nat):
     ∀ (count: Nat) (xs: List a) => count ≤ List.length xs + 1 - size
       → ∀ (w ∈ List.windowsCount size count xs) => List.length w = size
   | Zero, xs, h, w, m => m.impossible
-  | Succ count, [], h, w, Inl e => Eq.trans (Eq.cong List.length e.flipped) (List.lengthTake [] size (arithmetic))
-  | Succ count, [], h, w, Inr m => List.lengthOfMemWindowsCount size count [] (arithmetic) w m
+  | Succ count, [], h, w, Inl e => Eq.trans (Eq.cong List.length e.flipped) (List.lengthTake [] size arithmetic)
+  | Succ count, [], h, w, Inr m => List.lengthOfMemWindowsCount size count [] arithmetic w m
   | Succ count, [x, ..rest], h, w, Inl e =>
-    Eq.trans (Eq.cong List.length e.flipped) (List.lengthTake [x, ..rest] size (arithmetic))
-  | Succ count, [x, ..rest], h, w, Inr m => List.lengthOfMemWindowsCount size count rest (arithmetic) w m
+    Eq.trans (Eq.cong List.length e.flipped) (List.lengthTake [x, ..rest] size arithmetic)
+  | Succ count, [x, ..rest], h, w, Inr m => List.lengthOfMemWindowsCount size count rest arithmetic w m
 
 --| Every window of `List.windows xs size` has `size` elements.
 theorem List.lengthOfMemWindows ∀ (xs: List a) (size: Nat) (w: List a)
@@ -59,8 +59,8 @@ theorem List.windowsTails ∀ (xs: List a) (size: Nat):
             Eq.flipped (List.filterKeep _ _ _ (rewrite List.lengthTake [x, ..rest] size h then DecEq.refl size))
       else
         calc List.windows [x, ..rest] size
-          _ = [] := List.windowsShort [x, ..rest] size (arithmetic)
-          _ = List.windows rest size := Eq.flipped (List.windowsShort rest size (arithmetic))
+          _ = [] := List.windowsShort [x, ..rest] size arithmetic
+          _ = List.windows rest size := Eq.flipped (List.windowsShort rest size arithmetic)
           _ = List.filter (List.map (List.tails rest) (.take size)) (.length == size) := List.windowsTails rest size
           _ = List.filter (List.map (List.tails [x, ..rest]) (.take size)) (.length == size) :=
             Eq.flipped
@@ -68,6 +68,6 @@ theorem List.windowsTails ∀ (xs: List a) (size: Nat):
                 (List.map (List.tails rest) (.take size))
                 (.length == size)
                 (List.take [x, ..rest] size)
-                (rewrite List.takeAll [x, ..rest] size (arithmetic) then Decidable.holdsFalse _ (same => arithmetic)))
+                (rewrite List.takeAll [x, ..rest] size arithmetic then Decidable.holdsFalse _ (same => arithmetic)))
 
 theorem List.windowsExample: List.windows [1, 2, 3, 4] 3 = [[1, 2, 3], [2, 3, 4]] := byComputing

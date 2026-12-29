@@ -630,14 +630,26 @@ fn walk_at(
             // variable that only failed to bind because of it. The
             // signature is rejected either way, so no misspelling becomes
             // a parameter unnoticed.
+            //
+            // `Quot.lift f h q` and the language's other words come here
+            // too, as no declaration has their names. What they take is
+            // known: values, but for the type of `Quot a r`. So a name given
+            // for a value never stands for a type variable, and the module's
+            // own function there gets no warning (SW-9083).
             if params.is_none()
                 && let Expr::Var(name) = head
                 && name.text.starts_with(|c: char| c.is_ascii_uppercase())
                 && !bound.contains(&name.text)
                 && matches!(e.resolve(&name.text), Resolved::Missing)
             {
-                for arg in args {
-                    walk_at(e, arg, bound, Position::Type, found)?;
+                let word = RESERVED.contains(&name.text.as_str());
+                for (i, arg) in args.into_iter().enumerate() {
+                    let takes_type = !word || name.text == "Quot" && i == 0;
+                    let position = match arg {
+                        Expr::Var(_) if !takes_type => Position::ValueArg,
+                        _ => Position::Type,
+                    };
+                    walk_at(e, arg, bound, position, found)?;
                 }
                 return Ok(());
             }

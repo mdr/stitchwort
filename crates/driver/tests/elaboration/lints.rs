@@ -1512,6 +1512,12 @@ fn redundant_brackets_keep_the_term_where_they_fire() {
         "def usesField (xs: List Nat): Nat := twice (n => n + 1) (xs.length)",
         "def usesNumber: Nat := twice (n => n + 1) (3)",
         "def usesOperand (xs: List Nat): Bool := (xs.length) == (3)",
+        "def below (n k: Nat) (h: n < k): Nat := n\n\n\
+         def usesArithmetic (n: Nat): Nat := below n (n + 1) (arithmetic)",
+        "def square (n: Nat) (h: n * n = n * n): Nat := n\n\n\
+         def usesAlgebra (n: Nat): Nat := square n (algebra)",
+        "def square (n: Nat) (h: n = n): Nat := n\n\n\
+         def usesCases (n: Nat): Nat := square n (cases)",
     ] {
         let text = format!("{base}{body}\n");
         let before = checked("redundant.sw", &text);
@@ -1545,6 +1551,32 @@ fn redundant_brackets_are_not_found_in_the_unsafe_cases() {
         // These are found, with a blank inside dropped too.
         ("def a (n: Nat): Nat := add2 ( n ) n", 1),
         ("def a (n: Nat): Nat := add2 (n)\n  n", 1),
+        // A keyword that is a whole proof is one piece, but not where it
+        // would take what comes next as its own.
+        (
+            "def a: 1 < 2 → List Nat → Nat := _ _ => 1\n\ndef b: Nat := a (arithmetic) [1]",
+            0,
+        ),
+        (
+            "def a: 1 = 1 → List Nat → Nat := _ _ => 1\n\ndef b: Nat := a (algebra)\n  -- why\n  [1]",
+            0,
+        ),
+        (
+            "def a: 1 = 1 → Bool := _ => True\n\ndef b: Nat := if a (cases) then 1 else 2",
+            0,
+        ),
+        (
+            "def a: 1 < 2 → Bool := _ => True\n\ndef b: Nat := if a (arithmetic) then 1 else 2",
+            1,
+        ),
+        (
+            "def a: 1 < 2 → Nat → Nat := _ n => n\n\ndef b: Nat := a (arithmetic) 1",
+            1,
+        ),
+        (
+            "def a (n: Nat): 1 < 2 → Nat := _ => n\n\ndef b: Nat := a 1 (arithmetic [Nat.zeroLe 1])",
+            0,
+        ),
     ] {
         assert_eq!(redundant(&format!("{base}{body}\n")), count, "{body}");
     }
@@ -1991,6 +2023,26 @@ def zeros (xs: List Nat): List Nat := xs.filter (n =>
     | _ => False)
 "#;
     assert_eq!(lint_codes("matches.sw", text), vec!["L-MATCHES"]);
+}
+
+/// A bracket in a character or a text is no bracket of the code's: the fix is
+/// there, whichever way they'd be out of balance (SW-9084).
+#[test]
+fn matches_has_its_fix_where_a_pattern_is_a_bracket() {
+    for (pattern, body) in [("'('", "True"), ("')'", "True"), ("'a'", "c != ')'")] {
+        let text = format!(
+            "import Std (Bool, Char, List)\n\n\
+             def kept (cs: List Char) (c: Char): List Char := cs.filter (x =>\n  \
+             match x with\n    | {pattern} => {body}\n    | 'z' => True\n    | _ => False)\n"
+        );
+        let before = checked("matches.sw", &text);
+        assert_eq!(lints(&before).len(), 1, "{text}");
+        let fixed = with_fixes("matches.sw", &text, &before);
+        assert!(fixed.contains("cs.filter (matches"), "{fixed}");
+        let after = checked("matches.sw", &fixed);
+        assert!(lints(&after).iter().all(|d| d.code != "L-MATCHES"));
+        assert_eq!(hashes(&before, &text), hashes(&after, &fixed), "{fixed}");
+    }
 }
 
 /// `sum-by` is about speed, so it stays quiet in a definition that only a

@@ -861,10 +861,10 @@ theorem Set.distinctOfSizeFoldInsert ∀ [auto ord: Ord k] (xs: List k) (s: Set 
     | [x, ..rest] =>
       let atMost := Set.sizeFoldInsertAtMost rest (Set.insert s x)
       match c: Set.contains s x with
-        | True => rewrite Set.sizeInsert s x, c at atMost then Void.impossible (arithmetic)
+        | True => rewrite Set.sizeInsert s x, c at atMost then Void.impossible arithmetic
         | False =>
           let grown := Set.sizeInsertNew s x c
-          let Both distinctRest missesRest := Set.distinctOfSizeFoldInsert rest (Set.insert s x) (arithmetic)
+          let Both distinctRest missesRest := Set.distinctOfSizeFoldInsert rest (Set.insert s x) arithmetic
           let holdsX := Set.containsInsert x s
           Both (z => Bool.falseNotTrue (Eq.trans (missesRest x z).flipped holdsX), distinctRest) (y member =>
             match member with
@@ -882,7 +882,7 @@ theorem Set.distinctOfSizeFoldInsert ∀ [auto ord: Ord k] (xs: List k) (s: Set 
 theorem Set.distinctOfSizeFromList ∀ [auto ord: Ord k] (xs: List k)
     (full: xs.toSet.size = xs.length):
     List.Distinct xs :=
-  (Set.distinctOfSizeFoldInsert xs Set.empty (arithmetic)).left
+  (Set.distinctOfSizeFoldInsert xs Set.empty arithmetic).left
 
 --| Inserting the elements of a list with no repeats, none of them in `s`, adds one key per element.
 --| Proof: by induction on the list; the head is new, so inserting it adds one, and the rest misses
@@ -1132,13 +1132,13 @@ theorem Set.countAtMostSize ∀ [auto ord: Ord k] (at: Nat → k) (count: Nat) (
       let rest := Set.remove s (at count)
       let restMembers: ∀ (i: Nat) => i < count → at i ∈ rest := i below =>
         rewrite Set.containsRemoveOther s (at count) (at i) (same =>
-              arithmetic [different i count (arithmetic) (arithmetic) same]) then
-          members i (arithmetic)
+              arithmetic [different i count arithmetic arithmetic same]) then
+          members i arithmetic
       let smaller := Set.countAtMostSize at count rest restMembers (i j below belowJ same =>
-        different i j (arithmetic) (arithmetic) same)
+        different i j arithmetic arithmetic same)
       arithmetic [
-        Set.sizeRemovePresent s (at count) (members count (arithmetic)),
-        Set.sizePositive s (at count) (members count (arithmetic))
+        Set.sizeRemovePresent s (at count) (members count arithmetic),
+        Set.sizePositive s (at count) (members count arithmetic)
       ]
 
 --| Folding a list of sets into `acc` by union holds what `acc` holds or some

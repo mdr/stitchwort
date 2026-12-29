@@ -406,7 +406,7 @@ theorem List.subsetOfDistinctLength ∀ [auto eq: DecEq a] (xs ys: List a)
           match inBigger with
             | Inl same => rewrite <- same then member
             | Inr inXs => drawn z inXs)
-        Void.impossible (arithmetic)
+        Void.impossible arithmetic
 
 --| A list without repeats has each element at one position.
 theorem List.distinctGetInjective ∀ (xs: List a)

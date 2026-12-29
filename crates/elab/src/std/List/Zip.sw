@@ -44,7 +44,7 @@ theorem List.getSomeLt ∀ (xs: List a) (i: Nat) (x: a) (found: List.get xs i = 
 --| [`List.getSomeLt`].
 theorem List.getOfLt ∀ (xs: List a) (i: Nat) (below: i < xs.length): ∃ (x: a) => xs.get i = Some x := match xs, i with
   | [x, ..rest], Zero => Witness x byComputing
-  | [x, ..rest], Succ i => List.getOfLt rest i (arithmetic)
+  | [x, ..rest], Succ i => List.getOfLt rest i arithmetic
 
 --| What `get` finds is an element of the list.
 theorem List.memOfGet ∀ (xs: List a) (k: Nat) (v: a) (h: List.get xs k = Some v): v ∈ xs := match xs, k with
@@ -62,7 +62,7 @@ theorem List.lengthSet ∀ (xs: List a) (i: Nat) (v: a): List.length (List.set x
 theorem List.getSet ∀ (xs: List a) (i: Nat) (v: a) (below: i < List.length xs): List.get (List.set xs i v) i = Some v :=
   match xs, i with
     | [x, ..xs], Zero => byComputing
-    | [x, ..xs], Succ i => List.getSet xs i v (arithmetic)
+    | [x, ..xs], Succ i => List.getSet xs i v arithmetic
 
 --| Where `get` found something, `get` after a `set` there finds the new
 --| value: [`List.getSet`] from the fact a program usually has, what was at
@@ -933,7 +933,7 @@ theorem List.dropNotNil ∀ (docs: List a) (count: Nat)
   match docs, count with
     | [], Zero => cases
     | [doc, ..rest], Zero => List.consNotNil doc rest
-    | [doc, ..rest], Succ more => List.dropNotNil rest more (arithmetic) differs
+    | [doc, ..rest], Succ more => List.dropNotNil rest more arithmetic differs
 
 --| Taking a positive number of elements from a non-empty list leaves some.
 theorem List.takeConsNotNil ∀ (doc: a) (rest: List a) (count: Nat)
@@ -1113,10 +1113,10 @@ theorem List.setNoneMapSomeOfOneApart ∀ [auto eq: DecEq c] (u v: List c)
       let counted := rewrite List.countCons (List.zip u1 v1) (MkPair x y) (pair => pair.fst != pair.snd) at one
       match e: ((x != y): Bool) with
         | True =>
-          let rest: u1 = v1 := List.eqOfZipCountNeZero u1 v1 (arithmetic) (arithmetic)
+          let rest: u1 = v1 := List.eqOfZipCountNeZero u1 v1 arithmetic arithmetic
           (0, arithmetic, rewrite rest)
         | False =>
-          let (i1, below, blanked) := List.setNoneMapSomeOfOneApart u1 v1 (arithmetic) (arithmetic)
+          let (i1, below, blanked) := List.setNoneMapSomeOfOneApart u1 v1 arithmetic arithmetic
           (Succ i1, below, List.consEqOfEq (Some x) (Some y) _ _ (rewrite DecEq.neFalse x y e) blanked)
 
 --| The pairs are their first parts beside their second.

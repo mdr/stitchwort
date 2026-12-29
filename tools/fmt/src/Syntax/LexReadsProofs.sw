@@ -1191,7 +1191,7 @@ theorem lexemesRounds ∀ (source: Text) (found: List (Parse.Located Lexeme))
               (Parse.runFromMark first (m =>
                 (Parse.manyFrom (m.left + 1) (() => item self0 source TopLevel) [] m, Parse.mark()))).flipped
               ranMany
-          let honest: Parse.Honest source.toList.length first.at := Both byComputing (arithmetic)
+          let honest: Parse.Honest source.toList.length first.at := Both byComputing arithmetic
           match atManyFromOr
             (() => item self0 source TopLevel)
             RoundFine

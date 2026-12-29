@@ -1384,7 +1384,7 @@ theorem Doc.Proofs.printedWords ∀ (keep: Text → Bool) (closer suffix: Text �
       (marked, byComputing)
       byComputing
       apart
-      (arithmetic)
+      arithmetic
   match flushWritten ran with
     | (written, _) =>
       calc ran.flushSuffixes.written.filter keep

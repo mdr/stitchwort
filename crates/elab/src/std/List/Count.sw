@@ -186,7 +186,7 @@ theorem List.existsOfCountPositive ∀ (xs: List a) (p: a → Bool)
       match passes: p y with
         | True => (y, Inl byComputing, passes)
         | False =>
-          let (x, member, ok) := List.existsOfCountPositive rest p (arithmetic)
+          let (x, member, ok) := List.existsOfCountPositive rest p arithmetic
           (x, Inr member, ok)
 
 --| A positive count of `== c` puts `c` among the elements: the `== c` case
@@ -196,7 +196,7 @@ theorem List.memOfCountPositive ∀ [auto eq: DecEq a] (c: a) (xs: List a) (posi
     | [x, ..rest] =>
       match t: x == c with
         | True => Inl t.read
-        | False => Inr (List.memOfCountPositive c rest (arithmetic))
+        | False => Inr (List.memOfCountPositive c rest arithmetic)
 
 --| Filtering twice is filtering once by both tests.
 theorem List.filterFilter ∀ (p q: a → Bool) (xs: List a):
@@ -330,9 +330,7 @@ theorem List.countWithIff ∀ [p: a → Prop] (decide: a → Bool)
               backward = same =>
                 Inl
                   (Both holds
-                    (Witness
-                      (rest.count decide)
-                      (Both ((later (rest.count decide)).backward byComputing) (arithmetic))))
+                    (Witness (rest.count decide) (Both ((later (rest.count decide)).backward byComputing) arithmetic)))
             }
           | False =>
             let fails: ¬p item := holds => Bool.falseNotTrue (Eq.trans decided.flipped ((decides item).backward holds))
@@ -340,7 +338,7 @@ theorem List.countWithIff ∀ [p: a → Prop] (decide: a → Bool)
               forward = match
                 | Inl (Both yes more) => (fails yes).impossible
                 | Inr (Both no number) => (later answer).forward number,
-              backward = same => Inr (Both fails ((later answer).backward (arithmetic)))
+              backward = same => Inr (Both fails ((later answer).backward arithmetic))
             }
 
 --| Counting with a test the first element passes.

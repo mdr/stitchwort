@@ -59,20 +59,20 @@ theorem Nat.sqrtSearch ∀ (n: Nat):
       ∧ ((Nat.partitionPoint 0 (n + 1) (Nat.sqrtTest n) = n + 1)
         ∨ (Nat.sqrtTest n (Nat.partitionPoint 0 (n + 1) (Nat.sqrtTest n)) = False)) :=
   let { atLeastLow = above, atMostHigh = below, holdsBefore = before, failsAt = after } :=
-    Nat.partitionPointBounds 0 (n + 1) (Nat.sqrtTest n) (arithmetic)
+    Nat.partitionPointBounds 0 (n + 1) (Nat.sqrtTest n) arithmetic
   let found := Nat.partitionPoint 0 (n + 1) (Nat.sqrtTest n)
   let positive: 1 ≤ found := match isOne: Nat.leq 1 found with
     | True => isOne.read
     | False =>
       let zero: found = 0 := arithmetic
       match after with
-        | Inl top => Void.impossible (arithmetic)
+        | Inl top => Void.impossible arithmetic
         | Inr fails =>
           Void.impossible (Bool.falseNotTrue (Eq.trans (rewrite zero at fails).flipped (Nat.sqrtTestZero n)))
   Both positive
     (Both
       (match before with
-        | Inl zero => Void.impossible (arithmetic)
+        | Inl zero => Void.impossible arithmetic
         | Inr holds => holds)
       after)
 
@@ -165,7 +165,7 @@ theorem Nat.halfRootTriangleLe ∀ (n root k: Nat)
     (halved: k * 2 ≤ root - 1):
     k * k + k ≤ 2 * n :=
   if 1 ≤ root then
-    let squared := Nat.squareMono (2 * k + 1) root (arithmetic)
+    let squared := Nat.squareMono (2 * k + 1) root arithmetic
     let expanded: (2 * k + 1) * (2 * k + 1) = 4 * (k * k) + 4 * k + 1 := algebra []
     arithmetic
   else
@@ -193,9 +193,9 @@ theorem Nat.triangleRootOf ∀ (n k within: Nat)
     Nat.triangleRoot n = k :=
   let square: (2 * k + 1) * (2 * k + 1) = 4 * (k * (k + 1)) + 1 := algebra []
   let next: (2 * k + 3) * (2 * k + 3) = 4 * (k * (k + 1)) + 8 * k + 9 := algebra []
-  let low := Nat.leSqrt (8 * n + 1) (2 * k + 1) (arithmetic)
-  let high := Nat.sqrtLt (8 * n + 1) (2 * k + 3) (arithmetic)
-  Nat.divUnique (Nat.sqrt (8 * n + 1) - 1) 2 k (Nat.sqrt (8 * n + 1) - 1 - 2 * k) (arithmetic) (arithmetic)
+  let low := Nat.leSqrt (8 * n + 1) (2 * k + 1) arithmetic
+  let high := Nat.sqrtLt (8 * n + 1) (2 * k + 3) arithmetic
+  Nat.divUnique (Nat.sqrt (8 * n + 1) - 1) 2 k (Nat.sqrt (8 * n + 1) - 1 - 2 * k) arithmetic arithmetic
 
 --| A count that grows by `k + 1` at step `k` (0, 1, 3, 6, … more than it
 --| started) has added the `steps`-th triangle number after `steps` steps;

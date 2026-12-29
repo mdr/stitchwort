@@ -92,16 +92,16 @@ theorem Bytes.decodeUtf8Char ∀ (char: Char) (rest: List Nat):
   let top := Char.toNatLe char
   match char, top with
     | MkChar n valid, top =>
-      let low := Nat.modLess n 64 (arithmetic)
-      let middle := Nat.modLess (n / 64) 64 (arithmetic)
-      let high := Nat.modLess (n / 4096) 64 (arithmetic)
+      let low := Nat.modLess n 64 arithmetic
+      let middle := Nat.modLess (n / 64) 64 arithmetic
+      let high := Nat.modLess (n / 4096) 64 arithmetic
       let split := Nat.divModEq n 64
       let splitMiddle := Nat.divModEq (n / 64) 64
       let splitHigh := Nat.divModEq (n / 4096) 64
       let twice := Nat.div64Div64 n
       let thrice := Nat.div4096Div64 n
       match one: Nat.leq n 127 with
-        | True => Bytes.decodeUtf8One n rest (arithmetic)
+        | True => Bytes.decodeUtf8One n rest arithmetic
         | False =>
           match two: Nat.leq n 2047 with
             | True =>
@@ -111,11 +111,11 @@ theorem Bytes.decodeUtf8Char ∀ (char: Char) (rest: List Nat):
                     (192 + n / 64)
                     (128 + n % 64)
                     rest
-                    (arithmetic)
-                    (arithmetic)
-                    (arithmetic)
-                    (arithmetic)
-                    (arithmetic)
+                    arithmetic
+                    arithmetic
+                    arithmetic
+                    arithmetic
+                    arithmetic
                 _ = Bytes.decoded n (Bytes.decodeUtf8 rest) :=
                   rewrite (arithmetic: (192 + n / 64 - 192) * 64 + (128 + n % 64 - 128) = n)
             | False =>
@@ -130,15 +130,15 @@ theorem Bytes.decodeUtf8Char ∀ (char: Char) (rest: List Nat):
                         (128 + n / 64 % 64)
                         (128 + n % 64)
                         rest
-                        (arithmetic)
-                        (arithmetic)
-                        (arithmetic)
-                        (arithmetic)
-                        (arithmetic)
-                        (arithmetic)
-                        (arithmetic)
-                        (arithmetic)
-                        (arithmetic)
+                        arithmetic
+                        arithmetic
+                        arithmetic
+                        arithmetic
+                        arithmetic
+                        arithmetic
+                        arithmetic
+                        arithmetic
+                        arithmetic
                     _ = Bytes.decoded n (Bytes.decodeUtf8 rest) :=
                       rewrite (arithmetic: (224 + n / 4096 - 224) * 4096
                         + (128 + n / 64 % 64 - 128) * 64
@@ -158,17 +158,17 @@ theorem Bytes.decodeUtf8Char ∀ (char: Char) (rest: List Nat):
                         (128 + n / 64 % 64)
                         (128 + n % 64)
                         rest
-                        (arithmetic)
-                        (arithmetic)
-                        (arithmetic)
-                        (arithmetic)
-                        (arithmetic)
-                        (arithmetic)
-                        (arithmetic)
-                        (arithmetic)
-                        (arithmetic)
-                        (arithmetic)
-                        (arithmetic)
+                        arithmetic
+                        arithmetic
+                        arithmetic
+                        arithmetic
+                        arithmetic
+                        arithmetic
+                        arithmetic
+                        arithmetic
+                        arithmetic
+                        arithmetic
+                        arithmetic
                     _ = Bytes.decoded n (Bytes.decodeUtf8 rest) :=
                       rewrite (arithmetic: (240 + n / 262144 - 240) * 262144
                         + (128 + n / 4096 % 64 - 128) * 4096
@@ -214,34 +214,28 @@ theorem Char.utf8BytesValues ∀ (char: Char): List.map (Char.utf8Bytes char) (.
   let top := Char.toNatLe char
   match char, top with
     | MkChar n valid, top =>
-      let low := Nat.modLess n 64 (arithmetic)
-      let middle := Nat.modLess (n / 64) 64 (arithmetic)
-      let high := Nat.modLess (n / 4096) 64 (arithmetic)
+      let low := Nat.modLess n 64 arithmetic
+      let middle := Nat.modLess (n / 64) 64 arithmetic
+      let high := Nat.modLess (n / 4096) 64 arithmetic
       match one: Nat.leq n 127 with
-        | True => Byte.valuesOne n (arithmetic)
+        | True => Byte.valuesOne n arithmetic
         | False =>
           match two: Nat.leq n 2047 with
-            | True => Byte.valuesTwo (192 + n / 64) (128 + n % 64) (arithmetic) (arithmetic)
+            | True => Byte.valuesTwo (192 + n / 64) (128 + n % 64) arithmetic arithmetic
             | False =>
               match three: Nat.leq n 65535 with
                 | True =>
-                  Byte.valuesThree
-                    (224 + n / 4096)
-                    (128 + n / 64 % 64)
-                    (128 + n % 64)
-                    (arithmetic)
-                    (arithmetic)
-                    (arithmetic)
+                  Byte.valuesThree (224 + n / 4096) (128 + n / 64 % 64) (128 + n % 64) arithmetic arithmetic arithmetic
                 | False =>
                   Byte.valuesFour
                     (240 + n / 262144)
                     (128 + n / 4096 % 64)
                     (128 + n / 64 % 64)
                     (128 + n % 64)
-                    (arithmetic)
-                    (arithmetic)
-                    (arithmetic)
-                    (arithmetic)
+                    arithmetic
+                    arithmetic
+                    arithmetic
+                    arithmetic
 
 --| Decoding the values of the characters' UTF-8 gives the characters back.
 theorem Bytes.decodeEncodeUtf8 ∀ (chars: List Char):

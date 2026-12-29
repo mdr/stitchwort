@@ -51,7 +51,7 @@ theorem Int.leqMulRight ∀ (a b c: Int)
     (h: Int.leq a b = True)
     (hc: Int.leq (OfNat 0) c = True):
     Int.leq (Int.mul a c) (Int.mul b c) = True :=
-  let d: 0 ≤ (b - a) * c := Int.mulNonneg (b - a) c (arithmetic) hc
+  let d: 0 ≤ (b - a) * c := Int.mulNonneg (b - a) c arithmetic hc
   let e: (b - a) * c = b * c - a * c := algebra
   arithmetic
 

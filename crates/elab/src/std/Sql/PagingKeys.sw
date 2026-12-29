@@ -223,7 +223,7 @@ theorem Sql.Ranked.placeSame ∀ [ranked: Sql.Ranked a] (down: Bool) (x y: a)
 --| Texts with one place by code point are one text.
 theorem Sql.codePointsSame ∀ (x y: Text) (same: Sql.codePoints x = Sql.codePoints y): x = y :=
   let (chars, _) := List.snocInjective _ _ _ _ same
-  Text.toListInjective x y (List.mapInjective (.toNat.toInt + 1) (a b more => Char.ext a b (arithmetic)) _ _ chars)
+  Text.toListInjective x y (List.mapInjective (.toNat.toInt + 1) (a b more => Char.ext a b arithmetic) _ _ chars)
 
 --| The same going up or down.
 theorem Sql.ByCodePoint.placeSame ∀ (down: Bool) (x y: Text)

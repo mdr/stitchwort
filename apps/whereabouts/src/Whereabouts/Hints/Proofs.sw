@@ -31,7 +31,7 @@ theorem wordUnitInUnit ∀ (word: Nat)
       4294967296.0
       positive
       finite
-      (Float.ofNatMonotone 0 word (arithmetic))
+      (Float.ofNatMonotone 0 word arithmetic)
   let atMostTop: Float.ofNat word / 4294967296.0 <= Float.ofNat 4294967295 / 4294967296.0 :=
     Float.divMonotone
       (Float.ofNat word)
@@ -511,11 +511,11 @@ theorem tripNear ∀ (np u: Int) (b z v h p: Nat)
     | Inl s =>
       let s1 := s.left
       let s2 := s.right
-      Both (arithmetic) (arithmetic)
+      Both arithmetic arithmetic
     | Inr s =>
       let s1 := s.left
       let s2 := s.right
-      Both (arithmetic) (arithmetic)
+      Both arithmetic arithmetic
 
 theorem posOfNonzero ∀ (u: Int) (h: Int.leq (OfNat 0) u = True) (nz: u ≠ OfNat 0): Int.less (OfNat 0) u = True :=
   arithmetic
@@ -529,7 +529,7 @@ theorem kBelowTop ∀ (u: Int) (b v: Nat)
     (v1: 1 ≤ v):
     (Int.less u (OfNat (v * 129775726862308212736)) = True)
       ∧ (Int.less (Int.neg (OfNat (v * 129775726862308212736))) u = True) :=
-  Both (arithmetic) (arithmetic)
+  Both arithmetic arithmetic
 
 --| `tripNonzero` once the signs are known: `tripMagnitudes` puts the result
 --| within `20b + 20` units of `(2^55 + 2) b`, under half a unit from `n`
@@ -786,7 +786,7 @@ theorem tenthCoarseArith ∀ (tt b v: Nat)
     (down: b * 36028797018963968 * 9007199254740992
       ≤ tt * 10 * 9007199254740992 + b * 36028797018963968 + 45035996273704960):
     (tt * 10 ≤ b * 36028797018963968 + v * 14404 + 5) ∧ (b * 36028797018963968 ≤ tt * 10 + v * 14404 + 5) :=
-  Both (arithmetic) (arithmetic)
+  Both arithmetic arithmetic
 
 theorem quotientCoarseArith ∀ (qq cc: Nat)
     (up: qq * 3602879701896397 * 9007199254740992
@@ -795,7 +795,7 @@ theorem quotientCoarseArith ∀ (qq cc: Nat)
       ≤ qq * 3602879701896397 * 9007199254740992 + cc * 36028797018963968 + 16225927682921337239877726502912):
     (qq * 3602879701896397 ≤ cc * 36028797018963972 + 3602879701896397)
       ∧ (cc * 36028797018963964 ≤ qq * 3602879701896397 + 3602879701896397) :=
-  Both (arithmetic) (arithmetic)
+  Both arithmetic arithmetic
 
 theorem scaledTop ∀ (x b v: Nat) (e: x = b * 36028797018963968) (bv: b ≤ v * 3601): x ≤ v * 129739698065289248768 :=
   arithmetic
@@ -1350,7 +1350,7 @@ theorem tenfoldCoarse ∀ (z x v: Nat)
     (down: x * 9007199254740992 ≤ z * 9007199254740992 + x + 4503599627370496)
     (top: x ≤ v * 129775726862308212736):
     (z ≤ x + v * 14408 + 1) ∧ (x ≤ z + v * 14408 + 1) :=
-  Both (arithmetic) (arithmetic)
+  Both arithmetic arithmetic
 
 theorem labelNear ∀ (np u: Int) (b z tt v h p: Nat)
     (en: Int.natAbs np = b * 36028797018963968)
@@ -1369,11 +1369,11 @@ theorem labelNear ∀ (np u: Int) (b z tt v h p: Nat)
     | Inl s =>
       let s1 := s.left
       let s2 := s.right
-      Both (arithmetic) (arithmetic)
+      Both arithmetic arithmetic
     | Inr s =>
       let s1 := s.left
       let s2 := s.right
-      Both (arithmetic) (arithmetic)
+      Both arithmetic arithmetic
 
 theorem tenfoldTop ∀ (tt b v: Nat)
     (bv: b ≤ v * 3601)
@@ -1666,7 +1666,7 @@ theorem floatLeOfLt ∀ (x y: Float) (h: x < y): x <= y :=
   (arithmetic: Int.leq (Float.orderKey x) (Float.orderKey y) = True)
 
 theorem floatLtIrrefl ∀ (x: Float) (h: x < x): Void :=
-  Int.leqLessAbsurd (Float.orderKey x) (Float.orderKey x) (arithmetic) h
+  Int.leqLessAbsurd (Float.orderKey x) (Float.orderKey x) arithmetic h
 
 --| If a double `c` below `x`'s tenth divides by 0.1 to below `floor (x / 0.1)`,
 --| `x` is at least `c`, so anything at most `E` units above `c` is at most
@@ -1719,11 +1719,11 @@ theorem roundedSumWithin ∀ (g n s: Int) (w t: Nat)
     | Inl b =>
       let b1 := b.left
       let b2 := b.right
-      Both (arithmetic) (arithmetic)
+      Both arithmetic arithmetic
     | Inr b =>
       let b1 := b.left
       let b2 := b.right
-      Both (arithmetic) (arithmetic)
+      Both arithmetic arithmetic
 
 theorem sumSmall ∀ (g n: Int) (w t: Nat)
     (w2: 2 ≤ w)
@@ -2287,8 +2287,8 @@ theorem stepArith ∀ (s: Bool) (f: Int) (a q r: Nat)
       ∧ ((Int.natAbs (Int.signed s r) < 360)
         ∧ (Int.leq (OfNat 0) f = True → Int.leq (OfNat 0) (Int.signed s r) = True)) :=
   match s with
-    | False => Both (arithmetic) (Both (arithmetic) (n => arithmetic))
-    | True => Both (arithmetic) (Both (arithmetic) (n => arithmetic))
+    | False => Both arithmetic (Both arithmetic (n => arithmetic))
+    | True => Both arithmetic (Both arithmetic (n => arithmetic))
 
 theorem zeroOfMulZero ∀ (a p: Nat) (pp: 0 < p) (e: a * p = 0): a = 0 := match a with
   | Zero => byComputing
@@ -2317,7 +2317,7 @@ theorem subScaledOf ∀ (a b c p: Nat) (e: a = b + c): a * p - b * p = c * p :=
   let e2: (b + c) * p = b * p + c * p := algebra
   rewrite e then arithmetic
 
-theorem subScaled ∀ (a b p: Nat) (h: b ≤ a): a * p - b * p = (a - b) * p := subScaledOf a b (a - b) p (arithmetic)
+theorem subScaled ∀ (a b p: Nat) (h: b ≤ a): a * p - b * p = (a - b) * p := subScaledOf a b (a - b) p arithmetic
 
 --| The whole-number side of `remWholeStep`, for `m = a·p` units over
 --| `d = 360·p`: the quotient `q` has `360q ≤ a < 360q + 360`, and the
@@ -2412,7 +2412,7 @@ theorem wrapArith ∀ (n g1 t1 g2 t2: Int)
   let r: Nat := Int.natAbs g2
   let er: g2 = OfNat r := arithmetic
   let m: Int.modNat (Int.add n (OfNat 180)) 360 = r :=
-    modOf (Int.add n (OfNat 180)) (Int.sub (Int.add t1 t2) (OfNat 1)) r (arithmetic) (arithmetic)
+    modOf (Int.add n (OfNat 180)) (Int.sub (Int.add t1 t2) (OfNat 1)) r arithmetic arithmetic
   rewrite m then arithmetic
 
 theorem liftNonneg ∀ (g: Int) (h: Int.natAbs g < 360): Int.leq (OfNat 0) (Int.add g (OfNat 360)) = True := arithmetic
@@ -2666,14 +2666,14 @@ theorem quotientNearArith ∀ (q c: Int) (w: Nat)
     | Inl b =>
       let b1 := b.left
       let b2 := b.right
-      Both (arithmetic) (arithmetic)
+      Both arithmetic arithmetic
     | Inr r =>
       match r with
         | Inl b =>
           let b1 := b.left
           let b2 := b.right
-          Both (arithmetic) (arithmetic)
-        | Inr z => Both (arithmetic) (arithmetic)
+          Both arithmetic arithmetic
+        | Inr z => Both arithmetic arithmetic
 
 --| `c / 0.1` for `c` within 362°, signed: the quotient's units times 0.1's
 --| significand are within `4 · 362° + 0.1's significand` of `c`'s units
@@ -3533,7 +3533,7 @@ theorem remainderWithin ∀ (u lo hi a: Int) (d p: Nat)
     (ed: Int.natAbs a = p * 360)
     (h: Int.natAbs u < Int.natAbs a):
     (Int.less lo u = True) ∧ (Int.less u hi = True) :=
-  Both (arithmetic) (arithmetic)
+  Both arithmetic arithmetic
 
 theorem turnsDistribute ∀ (t1 t2 u: Int):
     Int.mul (Int.sub (Int.add t1 t2) (OfNat 1)) u = Int.sub (Int.add (Int.mul t1 u) (Int.mul t2 u)) u :=
@@ -3552,7 +3552,7 @@ theorem wrapNearArith ∀ (ux us1 ur1 us2 ur2 uw h u nh t1u t2u tu: Int) (w: Nat
     (dist: tu = Int.sub (Int.add t1u t2u) u):
     (Int.leq uw (Int.add (Int.sub ux tu) (OfNat (w * 6))) = True)
       ∧ (Int.leq (Int.sub ux tu) (Int.add uw (OfNat (w * 6))) = True) :=
-  Both (arithmetic) (arithmetic)
+  Both arithmetic arithmetic
 
 --| `wrap x`, for `x` within 361°, is `x` less a whole number `c` of 360s to
 --| within 6 · 2^-44, in exact units: each `%` is exact (`Float.Theory.remStep`) and each
@@ -3675,15 +3675,15 @@ theorem turnTimes ∀ (c: Int) (d: Nat)
         | Succ Zero => Inr (Inr algebra)
         | Succ (Succ n) =>
           let e: Int.mul (OfNat (Succ (Succ n))) (OfNat d) = OfNat (Succ (Succ n) * d) := Int.mul.eq1 (Succ (Succ n)) d
-          let big: 2 * d ≤ Succ (Succ n) * d := Nat.leMulRight 2 (Succ (Succ n)) d (arithmetic)
-          Void.impossible (arithmetic)
+          let big: 2 * d ≤ Succ (Succ n) * d := Nat.leMulRight 2 (Succ (Succ n)) d arithmetic
+          Void.impossible arithmetic
     | NegSucc j =>
       match j with
         | Zero => Inl algebra
         | Succ n =>
           let e: Int.mul (NegSucc (Succ n)) (OfNat d) = Int.neg (OfNat ((Succ n + 1) * d)) := Int.mul.eq3 (Succ n) d
-          let big: 2 * d ≤ (Succ n + 1) * d := Nat.leMulRight 2 (Succ n + 1) d (arithmetic)
-          Void.impossible (arithmetic)
+          let big: 2 * d ≤ (Succ n + 1) * d := Nat.leMulRight 2 (Succ n + 1) d arithmetic
+          Void.impossible arithmetic
 
 --| Where the wrapped edges `F` and `T` fall against the answer `l`, in
 --| exact units: either `F ≤ l ≤ T` with neither wrapped across ±180°, or
@@ -3715,15 +3715,14 @@ theorem longitudeCases ∀ (ua ub ul uF uT mA mB h u: Int) (w: Nat)
       ∨ (((Int.less uT uF = True) ∧ (Int.less ul uT = True)) ∨ ((Int.less uT uF = True) ∧ (Int.less uF ul = True))) :=
   Or.elim tA
     (a1 =>
-      Or.elim tB (b1 => Void.impossible (arithmetic)) (rest =>
-        Or.elim rest (b0 => Inr (Inl (Both (arithmetic) (arithmetic)))) (b2 => Void.impossible (arithmetic))))
+      Or.elim tB (b1 => Void.impossible arithmetic) (rest =>
+        Or.elim rest (b0 => Inr (Inl (Both arithmetic arithmetic))) (b2 => Void.impossible arithmetic)))
     (rest =>
       Or.elim rest
         (a0 =>
-          Or.elim tB (b1 => Void.impossible (arithmetic)) (rest2 =>
-            Or.elim rest2 (b0 => Inl (Both (arithmetic) (arithmetic))) (b2 =>
-              Inr (Inr (Both (arithmetic) (arithmetic))))))
-        (a2 => Void.impossible (arithmetic)))
+          Or.elim tB (b1 => Void.impossible arithmetic) (rest2 =>
+            Or.elim rest2 (b0 => Inl (Both arithmetic arithmetic)) (b2 => Inr (Inr (Both arithmetic arithmetic)))))
+        (a2 => Void.impossible arithmetic))
 
 --| `turnTimes` for a turn `u` given as an equation.
 theorem turnTimesOf ∀ (c u: Int) (d: Nat)
@@ -3739,7 +3738,7 @@ theorem turnTimesOf ∀ (c u: Int) (d: Nat)
         Int.less (Int.neg (Int.add v v)) (Int.mul c v) = True
           → Int.less (Int.mul c v) (Int.add v v) = True
           → (Int.mul c v = Int.neg v) ∨ ((Int.mul c v = OfNat 0) ∨ (Int.mul c v = v)))
-      (lo2 hi2 => turnTimes c d (arithmetic) (arithmetic))
+      (lo2 hi2 => turnTimes c d arithmetic arithmetic)
       eu.flipped
   step lo hi
 
@@ -3755,7 +3754,7 @@ theorem turnBounds ∀ (x uF m h u: Int) (w: Nat)
     (xLo: Int.less (Int.neg u) x = True)
     (xHi: Int.less x u = True):
     (Int.less (Int.neg (Int.add u u)) m = True) ∧ (Int.less m (Int.add u u) = True) :=
-  Both (arithmetic) (arithmetic)
+  Both arithmetic arithmetic
 
 --| The unrounded edges of a longitude band against the answer, in exact
 --| units, from the margins, the rounding at the step, and the coarse
@@ -3785,10 +3784,10 @@ theorem longitudeEdgeArith ∀ (ua ub ul uf ufw uw u2 u120 um300 h u u361 um361:
         ∧ (((Int.less um361 ua = True) ∧ (Int.less ua u361 = True))
           ∧ ((Int.less um361 ub = True) ∧ (Int.less ub u361 = True)))) :=
   Both
-    (Both (arithmetic) (arithmetic))
+    (Both arithmetic arithmetic)
     (Both
-      (Both (arithmetic) (Both (arithmetic) (arithmetic)))
-      (Both (Both (arithmetic) (arithmetic)) (Both (arithmetic) (arithmetic))))
+      (Both arithmetic (Both arithmetic arithmetic))
+      (Both (Both arithmetic arithmetic) (Both arithmetic arithmetic)))
 
 theorem belowTurn ∀ (ua ul h u: Int) (w: Nat)
     (a: Int.less (Int.add ua (OfNat (w * 6))) ul = True)

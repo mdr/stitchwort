@@ -20,11 +20,11 @@ theorem runFoundLong ∀ (target: Nat) (front: List Nat) (count sum: Nat) (rest 
     2 ≤ count ∨ 0 < rest.length :=
   rewrite run.unfold target front count sum rest at r then
     match e: sum == target && 2 <= count with
-      | True => Inl (arithmetic)
+      | True => Inl arithmetic
       | False =>
         match rest with
           | [] => (Option.noneNotSome found r).impossible
-          | [next, ..more] => Inr (arithmetic)
+          | [next, ..more] => Inr arithmetic
 
 -- The same `if` inside a function inside a `match` arm that isn't the last
 -- thing in the definition, and inside a local `def`: each is in a helper

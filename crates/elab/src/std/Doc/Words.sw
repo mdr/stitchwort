@@ -1129,7 +1129,7 @@ theorem Doc.Proofs.readingWords ∀ (keep: Text → Bool) (closer suffix: Text �
     | Zero | Succ _, [], reads, _, _ => rewrite repeatedly [reads, List.appendNil]
     | Zero, [cmd, ..rest], _, _, _ =>
       let positive := costPositive cmd
-      Void.impossible (arithmetic)
+      Void.impossible arithmetic
     | Succ more, [cmd, ..rest], Witness next (Witness later (Both steps laterReads)), Both first others, Both
           firstMarked othersMarked =>
       let moved := stepWords printer cmd rest (next, later) steps first
@@ -1139,7 +1139,7 @@ theorem Doc.Proofs.readingWords ∀ (keep: Text → Bool) (closer suffix: Text �
       let quiet := stepQuiet closer suffix printer cmd rest (next, later) steps firstMarked waits
       calc final.words.filter keep
         _ = (next.words ++ stackWords later).filter keep :=
-          readingWords keep closer suffix next more later final laterReads kept keptMarked quiet apart (arithmetic)
+          readingWords keep closer suffix next more later final laterReads kept keptMarked quiet apart arithmetic
         _ = (cmd.wordsFrom printer (stackWords rest)).filter keep :=
           Eq.cong ((words: List Text) => words.filter keep) moved
         _ = (printer.words ++ (cmd.words ++ stackWords rest)).filter keep :=

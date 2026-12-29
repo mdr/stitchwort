@@ -124,7 +124,7 @@ theorem dropFinishes ∀ (docs: List Doc) (count: Nat)
       match more, differs with
         | Zero, never => cases
     | [doc, next, ..rest], Zero, ends => ends
-    | [doc, next, ..rest], Succ more, ends => dropFinishes [next, ..rest] more ends (arithmetic) differs
+    | [doc, next, ..rest], Succ more, ends => dropFinishes [next, ..rest] more ends arithmetic differs
 
 --| Each doc after a line break: the last still finishes the docs.
 theorem hardFinishes ∀ (docs: List Doc)

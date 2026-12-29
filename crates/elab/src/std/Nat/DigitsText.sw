@@ -48,7 +48,7 @@ theorem Text.toIntOfDigits ∀ (text: Text) (n: Nat) (digits: List Nat)
     (reads: text.toNat = Some n):
     text.toInt = Some (OfNat n) :=
   match digits, all with
-    | [d, ..more], Both small _ => Text.toIntOfDigit text n d (more.map Nat.digitChar) (arithmetic) spelt reads
+    | [d, ..more], Both small _ => Text.toIntOfDigit text n d (more.map Nat.digitChar) arithmetic spelt reads
 
 --| Writing an integer in decimal and reading it back gives the integer.
 theorem Text.toIntToText ∀ (x: Int): Text.toInt (Int.toText x) = Some x := match x with

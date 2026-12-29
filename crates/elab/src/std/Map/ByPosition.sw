@@ -7,7 +7,7 @@ theorem Map.lookupLastBelow ∀ (k s: Nat) (xs: List a) (h: k < s): Map.lookupLa
   match xs with
     | [] => byComputing
     | [x, ..xs] =>
-      rewrite Map.lookupLastBelow k (Succ s) xs (arithmetic) then
+      rewrite Map.lookupLastBelow k (Succ s) xs arithmetic then
         match c: Nat.compare k s with
           | Equal => arithmetic [Nat.compareEqual k s c]
           | Less | Greater => byComputing

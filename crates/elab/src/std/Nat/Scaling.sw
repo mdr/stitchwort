@@ -19,11 +19,11 @@ theorem Nat.leMulLeft ∀ (a c d: Nat) (h: a ≤ c): d * a ≤ d * c :=
 --| Cancelling a positive factor on the right of `≤`.
 theorem Nat.cancelLe ∀ (a b c: Nat) (pos: 0 < c) (h: a * c ≤ b * c): a ≤ b := match k: Nat.leq a b with
   | True => arithmetic
-  | False => Void.impossible (arithmetic [Nat.ltMulRight b a c (arithmetic) pos])
+  | False => Void.impossible (arithmetic [Nat.ltMulRight b a c arithmetic pos])
 
 --| Cancelling a positive factor on the right of `<`.
 theorem Nat.cancelLess ∀ (a b c: Nat) (h: a * c < b * c): a < b := match k: Nat.leq b a with
-  | True => Void.impossible (arithmetic [Nat.leMulRight b a c (arithmetic)])
+  | True => Void.impossible (arithmetic [Nat.leMulRight b a c arithmetic])
   | False => arithmetic
 
 --| Cancelling a positive factor written on the right of the left side.
@@ -41,8 +41,8 @@ theorem Nat.absDiffMulLe ∀ (a b c: Nat) (k: a ≤ b): Nat.absDiff a b * c = Na
 
 --| Scaling both sides of a difference by `c`.
 theorem Nat.absDiffMul ∀ (a b c: Nat): Nat.absDiff a b * c = Nat.absDiff (a * c) (b * c) := match k: Nat.leq a b with
-  | True => Nat.absDiffMulLe a b c (arithmetic)
-  | False => rewrite Nat.absDiffComm a b, Nat.absDiffComm (a * c) (b * c) then Nat.absDiffMulLe b a c (arithmetic)
+  | True => Nat.absDiffMulLe a b c arithmetic
+  | False => rewrite Nat.absDiffComm a b, Nat.absDiffComm (a * c) (b * c) then Nat.absDiffMulLe b a c arithmetic
 
 --| Comparing two fractions with equal cross-products, from a lower bound.
 theorem Nat.scaleLe ∀ (x t1 d1 t2 d2: Nat) (p1: 0 < d1) (e: t1 * d2 = t2 * d1) (h: d1 * x ≤ t1): d2 * x ≤ t2 :=
@@ -86,14 +86,13 @@ theorem Nat.mulPowLe ∀ (k e b: Nat) (kb: k ≤ Nat.pow 2 b): k * Nat.pow 2 e �
 --| `d · 2^a ≤ t < d · 2^b` puts `a` below `b`.
 theorem Nat.powRoom ∀ (d t a b: Nat) (low: d * Nat.pow 2 a ≤ t) (small: t < d * Nat.pow 2 b): a < b :=
   match c: Nat.leq b a with
-    | True =>
-      Void.impossible (arithmetic [Nat.leMulLeft (Nat.pow 2 b) (Nat.pow 2 a) d (Nat.powMono 1 b a (arithmetic))])
+    | True => Void.impossible (arithmetic [Nat.leMulLeft (Nat.pow 2 b) (Nat.pow 2 a) d (Nat.powMono 1 b a arithmetic)])
     | False => arithmetic
 
 --| `a * m ≤ b * m + c` when `a` and `b` are within `c / m` of each other: the
 --| one-sided half of an absolute-difference bound after scaling by `m`.
 theorem Nat.scaledAbsDiffLe ∀ (a b m c: Nat) (h: Nat.absDiff a b * m ≤ c): a * m ≤ b * m + c :=
   let d: Nat := Nat.absDiff a b
-  let s: a * m ≤ (b + d) * m := Nat.leMulRight a (b + d) m (arithmetic)
+  let s: a * m ≤ (b + d) * m := Nat.leMulRight a (b + d) m arithmetic
   let e: (b + d) * m = b * m + d * m := algebra
   arithmetic

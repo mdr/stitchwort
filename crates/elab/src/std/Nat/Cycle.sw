@@ -13,7 +13,7 @@ theorem Nat.cycleBack ∀ (a k n: Nat) (ok: n ≠ 0): (a + (n - k % n) + k) % n 
   let r: k % n < n := Nat.modLess k n ok
   let e: k = k / n * n + k % n := Nat.divModEq k n
   calc (a + (n - k % n) + k) % n
-    _ = (n + a + k / n * n) % n := Eq.cong (t => t % n) (arithmetic)
+    _ = (n + a + k / n * n) % n := Eq.cong (t => t % n) arithmetic
     _ = (n + a) % n := Nat.modAddMul (n + a) (k / n) n
     _ = a % n := Nat.addModSelf n a
 
@@ -35,7 +35,7 @@ theorem Nat.cycleCycle ∀ (i j k n: Nat): ((i + j) % n + k) % n = (i + (j + k))
 theorem Nat.cycleBackAfter ∀ (i k n: Nat) (ok: n ≠ 0) (h: i < n): ((i + k) % n + (n - k % n)) % n = i :=
   calc ((i + k) % n + (n - k % n)) % n
     _ = (i + k + (n - k % n)) % n := Nat.modAddMod (i + k) (n - k % n) n
-    _ = (i + (n - k % n) + k) % n := Eq.cong (t => t % n) (arithmetic)
+    _ = (i + (n - k % n) + k) % n := Eq.cong (t => t % n) arithmetic
     _ = i % n := Nat.cycleBack i k n ok
     _ = i := Nat.modSmall i n h
 

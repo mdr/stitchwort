@@ -2070,7 +2070,7 @@ theorem Map.Tree.joinBuiltBalanced ∀ (buildRight: List (k, v) → (Map.Tree k 
   match left with
     | (l, [(key, value), ..rest]) =>
       let right := h rest (arithmetic: b ≤ List.length rest)
-      Both (Both (Both (arithmetic) (arithmetic)) (Both bl right.left)) (arithmetic)
+      Both (Both (Both arithmetic arithmetic) (Both bl right.left)) arithmetic
 
 --| With enough fuel and entries, `buildFuel` makes a balanced tree of
 --| exactly `n` keys: each node's two halves differ by at most one key.
@@ -2096,7 +2096,7 @@ theorem Map.Tree.buildBalanced ∀ (fuel n: Nat) (xs: List (k, v))
           left.right
           (rewrite rest then arithmetic)
           (Both arithmetic arithmetic)
-      rewrite Map.Tree.buildStep fuel m xs then Both joined.left (arithmetic)
+      rewrite Map.Tree.buildStep fuel m xs then Both joined.left arithmetic
 
 --| The raw map of a sorted list's entries, O(n). The entries are counted once: the count is both the number of keys
 --| and the fuel the tree is built with.

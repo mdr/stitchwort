@@ -60,7 +60,7 @@ theorem Cost.const ∀ [s: Type] (g: s → Nat) (k: Nat): Cost.O g (x => k) := C
 --| A number is at most its square.
 theorem Cost.leSquare ∀ (n: Nat): n ≤ n * n := match n with
   | Zero => byComputing
-  | Succ m => Nat.leMulPos (Succ m) (Succ m) (arithmetic)
+  | Succ m => Nat.leMulPos (Succ m) (Succ m) arithmetic
 
 --| `O(n) ⊆ O(n * n)`: a size is in `O` of its square.
 theorem Cost.linearInSquare ∀ [s: Type] (n: s → Nat): Cost.O (x => n x * n x) n :=
@@ -371,7 +371,7 @@ theorem Cost.ofThresholdFrom ∀ (g t: Nat → Nat) (m start d: Nat)
   match start with
     | Zero => Cost.ofLe g t m d (n => h n arithmetic)
     | Succ k => Cost.ofThresholdFrom g t m k (d + t k) (n from =>
-      if k + 1 ≤ n then arithmetic [h n (arithmetic)]
+      if k + 1 ≤ n then arithmetic [h n arithmetic]
       else
         let same: n = k := arithmetic
         rewrite same then arithmetic)

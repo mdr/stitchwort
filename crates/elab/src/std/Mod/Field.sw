@@ -185,7 +185,7 @@ theorem Mod.productMapMul ∀ [n: Nat]
 --| isn't reduced to 0.
 theorem Mod.valueOnePrime ∀ [p: Nat] (prime: Nat.Prime p): (Mod.one: Mod p).value = 1 := calc (Mod.one: Mod p).value
   _ = 1 % Mod.size p := Mod.valueOfNat 1
-  _ = 1 := Nat.modSmall 1 (Mod.size p) (arithmetic)
+  _ = 1 := Nat.modSmall 1 (Mod.size p) arithmetic
 
 --| 1 isn't 0 in a prime modulus.
 theorem Mod.oneNeZero ∀ [p: Nat] (prime: Nat.Prime p): (Mod.one: Mod p) ≠ Mod.zero := zero =>

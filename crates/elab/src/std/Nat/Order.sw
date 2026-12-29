@@ -27,7 +27,7 @@ theorem Nat.powSplit ∀ (a b: Nat) (h: a ≤ b): Nat.pow 2 b = Nat.pow 2 (b - a
 
 --| A strict inequality of powers of two reflects to the exponents.
 theorem Nat.powLessReflect ∀ (a b: Nat) (h: Nat.pow 2 a < Nat.pow 2 b): a < b := match c: Nat.leq b a with
-  | True => Void.impossible (arithmetic [Nat.powMono 1 b a (arithmetic)])
+  | True => Void.impossible (arithmetic [Nat.powMono 1 b a arithmetic])
   | False => arithmetic
 
 --| The distance below: `Nat.absDiff a (a + h) = h`.

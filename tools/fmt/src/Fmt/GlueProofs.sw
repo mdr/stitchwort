@@ -138,7 +138,7 @@ theorem pastEnd ∀ (end column count: Nat)
     | False => byComputing
     | True =>
       let equal: end = column + count := DecEq.sound same
-      (filled (arithmetic)).impossible
+      (filled arithmetic).impossible
 
 theorem gapGlue ∀ (before: Option Token) (fresh: Bool) (column count: Nat)
     (reach: reachOf before fresh column = True)

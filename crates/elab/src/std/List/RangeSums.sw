@@ -304,7 +304,7 @@ theorem List.sumRangePick ∀ (g: Nat → Nat) (n v: Nat)
 theorem List.sumRangeNone ∀ (q: Nat → Bool) (g: Nat → Nat) (from until: Nat)
     (h: ∀ (x: Nat) => from ≤ x → x < until → q x = False):
     List.sumBy (List.range from until) (x => Nat.keepIf (g x) (q x)) = 0 :=
-  List.sumRangeFromNone q g (until - from) from (x low high => h x low (arithmetic))
+  List.sumRangeFromNone q g (until - from) from (x low high => h x low arithmetic)
 
 theorem List.sumRangeOne ∀ (q: Nat → Bool) (g: Nat → Nat) (v: Nat)
     (hv: q v = True)
@@ -312,7 +312,7 @@ theorem List.sumRangeOne ∀ (q: Nat → Bool) (g: Nat → Nat) (v: Nat)
     (low: from ≤ v)
     (high: v < until):
     List.sumBy (List.range from until) (x => Nat.keepIf (g x) (q x)) = g v :=
-  List.sumRangeFromOne q g v hv uniq (until - from) from low (arithmetic)
+  List.sumRangeFromOne q g v hv uniq (until - from) from low arithmetic
 
 --| A sum over a range that is 0 has every term 0.
 theorem List.sumRangeZero ∀ (f: Nat → Nat) (from until: Nat)
@@ -320,16 +320,16 @@ theorem List.sumRangeZero ∀ (f: Nat → Nat) (from until: Nat)
     (low: from ≤ x)
     (high: x < until):
     f x = 0 :=
-  List.sumRangeFromZero f (until - from) from h x low (arithmetic)
+  List.sumRangeFromZero f (until - from) from h x low arithmetic
 
 --| Sums over a range that pick out `y`.
 theorem List.sumRangeEq ∀ (y from until: Nat)
     (low: from ≤ y)
     (high: y < until):
     List.sumBy (List.range from until) (x => Nat.keepIf x (y == x)) = y :=
-  List.sumRangeFromEq y (until - from) from low (arithmetic)
+  List.sumRangeFromEq y (until - from) from low arithmetic
 
 theorem List.sumRangeEqNone ∀ (y from until: Nat)
     (h: ∀ (x: Nat) => from ≤ x → x < until → y ≠ x):
     List.sumBy (List.range from until) (x => Nat.keepIf x (y == x)) = 0 :=
-  List.sumRangeFromEqNone y (until - from) from (x low high => h x low (arithmetic))
+  List.sumRangeFromEqNone y (until - from) from (x low high => h x low arithmetic)

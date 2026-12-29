@@ -43,8 +43,7 @@ theorem Http.ResponseLaws.lineFeedFound ∀ (line rest: List Byte) (at: Nat)
     | [byte, ..others], clean =>
       match same: byte == Byte.wrap 10 with
         | True => (clean.left (Eq.cong (.value) (DecEq.sound same))).impossible
-        | False =>
-          rewrite Http.ResponseLaws.lineFeedFound others rest (at + 1) clean.right then Eq.cong Some (arithmetic)
+        | False => rewrite Http.ResponseLaws.lineFeedFound others rest (at + 1) clean.right then Eq.cong Some arithmetic
 
 --| A line and its carriage return have no line feed.
 theorem Http.ResponseLaws.crlfClean ∀ (line: Bytes)
@@ -67,7 +66,7 @@ theorem Http.ResponseLaws.lineEnd ∀ (line rest: Bytes) (left: Nat)
     _ = Some (line.length + 1) := Eq.cong Some (arithmetic [Bytes.lengthAppend line "\r".utf8])
   rewrite <- Bytes.appendAssoc line Http.Wire.crlf rest,
       Bytes.takeAppend whole rest left,
-      Bytes.takeAll whole left (arithmetic) then
+      Bytes.takeAll whole left arithmetic then
     Bytes.findAppendFound whole _ 0 "\n".utf8 (line.length + 1) here
 
 --| Bytes with a carriage return put after them end with one.
@@ -75,7 +74,7 @@ theorem Http.ResponseLaws.endsWithOwn ∀ (line: Bytes): (line.append "\r".utf8)
   let size := Bytes.lengthAppend line "\r".utf8
   let dropped: (line.append "\r".utf8).drop ((line.append "\r".utf8).length - 1) = "\r".utf8 :=
     rewrite size, Nat.addSub line.length 1 then Bytes.dropAppendLength line "\r".utf8
-  (Bool.andReads _ _).backward (Both (arithmetic) ((DecEq.decide _ _).complete dropped))
+  (Bool.andReads _ _).backward (Both arithmetic ((DecEq.decide _ _).complete dropped))
 
 --| How a line's end cuts the bytes: the line has its carriage return, and
 --| what is before and after the line end is what was put there.
@@ -256,8 +255,8 @@ theorem Http.ResponseLaws.lowerChar ∀ (char: Char)
       = True :=
       token
     match low: Nat.leq char.toNat 64 with
-      | True => rewrite Nat.compareOfMore 65 char.toNat (arithmetic)
-      | False => rewrite Nat.compareOfLess 65 char.toNat (arithmetic), Nat.compareOfMore char.toNat 90 (arithmetic)
+      | True => rewrite Nat.compareOfMore 65 char.toNat arithmetic
+      | False => rewrite Nat.compareOfLess 65 char.toNat arithmetic, Nat.compareOfMore char.toNat 90 arithmetic
   rewrite not
 
 --| A header name's characters are in lower case.
@@ -491,8 +490,8 @@ theorem Http.ResponseLaws.blockReads ∀ (limits: Http.Limits) (silent: Bool) (h
         Http.ResponseLaws.lineReads limits silent head next line
           ((Http.ResponseLaws.block more).append rest)
           (Http.ResponseLaws.printedClean header)
-          (arithmetic)
-          (Http.ResponseLaws.headerTook limits silent head header said can.left after (arithmetic))
+          arithmetic
+          (Http.ResponseLaws.headerTook limits silent head header said can.left after arithmetic)
       let others :=
         Http.ResponseLaws.blockReads limits silent more
           { next | left = head.left - (line.length + 2) }
@@ -500,8 +499,8 @@ theorem Http.ResponseLaws.blockReads ∀ (limits: Http.Limits) (silent: Bool) (h
           rest
           can.right
           after
-          (arithmetic)
-          (arithmetic)
+          arithmetic
+          arithmetic
       let joined: (Http.ResponseLaws.block [header, ..more]).append rest
         = line.append (Http.Wire.crlf.append ((Http.ResponseLaws.block more).append rest)) :=
         rewrite Bytes.appendAssoc line (Http.Wire.crlf.append (Http.ResponseLaws.block more)) rest,
@@ -633,7 +632,7 @@ theorem Http.ResponseLaws.lengthReads ∀ (n: Nat)
         (Http.ResponseLaws.digitText digits are).size,
         List.lengthMap digits Nat.digitChar,
         Nat.digitCountLength n
-  let few: Nat.digitCount n ≤ 19 := Nat.digitsLengthLe n 19 (arithmetic) small
+  let few: Nat.digitCount n ≤ 19 := Nat.digitsLengthLe n 19 arithmetic small
   let some: 1 ≤ Nat.digitCount n := Nat.digitsNonEmpty n
   let fits: (n.toText.utf8.isEmpty ∨ 19 < n.toText.utf8.length) = False := arithmetic
   rewrite fits, read
@@ -954,7 +953,7 @@ theorem Http.ResponseLaws.codeOne ∀ (status: Http.Status): Http.ResponseLaws.s
       (List.range 200 600)
       Http.ResponseLaws.everyCode
       status.code
-      (List.memRangeOf status.code 200 600 (arithmetic))
+      (List.memRangeOf status.code 200 600 arithmetic)
   match status with | { code, final } => Eq.trans (Http.ResponseLaws.codeReads.eq.ifTrue code final).flipped one
 
 --| The same of characters, from a test of them.
@@ -963,7 +962,7 @@ theorem Http.ResponseLaws.cleanOf ∀ (chars: List Char)
     List.All (char => char.toNat ≠ 10) chars :=
   match chars with
     | [] => ()
-    | [char, ..rest] => Both (arithmetic) (Http.ResponseLaws.cleanOf rest (Bool.andRight none))
+    | [char, ..rest] => Both arithmetic (Http.ResponseLaws.cleanOf rest (Bool.andRight none))
 
 --| The status line gives the code, and has no line feed.
 theorem Http.ResponseLaws.statusTook ∀ (limits: Http.Limits) (silent: Bool) (left: Nat) (status: Http.Status):
@@ -1056,15 +1055,13 @@ theorem Http.ResponseLaws.endingBy ∀ (limits: Http.Limits) (silent: Bool) (sta
         (rewrite bodiless then Bool.orTrue silent)
         transfer
         (Inl lengths)
-        (arithmetic)
+        arithmetic
     | False =>
       match reset: status.code == 205, silent with
         | True, True =>
-          Http.ResponseLaws.silentEnding limits True status headers 0 byComputing transfer (Inr lengths) (arithmetic)
+          Http.ResponseLaws.silentEnding limits True status headers 0 byComputing transfer (Inr lengths) arithmetic
         | True, False =>
-          Http.ResponseLaws.countedEnding limits status headers 0 bodiless transfer lengths
-            (arithmetic)
-            (arithmetic)
+          Http.ResponseLaws.countedEnding limits status headers 0 bodiless transfer lengths arithmetic arithmetic
             (Inl byComputing)
         | False, True =>
           Http.ResponseLaws.silentEnding limits True status headers n byComputing transfer (Inr lengths) small
@@ -1179,7 +1176,7 @@ theorem Http.ResponseLaws.headRead ∀ (response: Http.Response) (method: Http.M
       first
       ((Http.ResponseLaws.block headers).append end)
       took.left
-      (arithmetic)
+      arithmetic
       took.right
   let head1: Head := { status = Some (response.status.code, False), left = limits.headers - (first.length + 2) }
   let two :=
@@ -1189,7 +1186,7 @@ theorem Http.ResponseLaws.headRead ∀ (response: Http.Response) (method: Http.M
       (Http.ResponseLaws.allOwn response close can.headers)
       byComputing
       (arithmetic [List.lengthAppend (Http.Response.ownSent response) (Http.Response.addedSent response close)])
-      (arithmetic)
+      arithmetic
   let head2: Head := { head1 |
     headers = (headers.map Http.ResponseLaws.unmarked).reverseOnto [],
     count = 0 + headers.length,
@@ -1200,8 +1197,7 @@ theorem Http.ResponseLaws.headRead ∀ (response: Http.Response) (method: Http.M
       (List.reverseReverse (headers.map Http.ResponseLaws.unmarked))
       (Http.ResponseLaws.plainAdded response close)
   let three :=
-    Http.ResponseLaws.lineEnds limits silent head2 Bytes.empty body _ _ ()
-      (arithmetic)
+    Http.ResponseLaws.lineEnds limits silent head2 Bytes.empty body _ _ () arithmetic
       (Http.ResponseLaws.lastTook limits silent head2 response.status
         (Http.Response.received response method close).headers.entries
         (Http.ResponseLaws.endsWhere response method)
@@ -1230,11 +1226,11 @@ theorem Http.ResponseLaws.restRead ∀ (reader: Http.ResponseReader) (head: Head
     (reader.look bytes).closed = Ok response :=
   match none: body.length == 0 with
     | True =>
-      let empty: response.body = Bytes.empty := Eq.trans same (Bytes.emptyOfLength body (arithmetic))
+      let empty: response.body = Bytes.empty := Eq.trans same (Bytes.emptyOfLength body arithmetic)
       rewrite stage, read, <- empty
     | False =>
       let enough: (body.length < body.length) = False := arithmetic
-      let all: body.take body.length = body := Bytes.takeAll body body.length (arithmetic)
+      let all: body.take body.length = body := Bytes.takeAll body body.length arithmetic
       rewrite stage, read, enough, all, <- same
 
 --| **What our server writes, our client reads.** A response written by

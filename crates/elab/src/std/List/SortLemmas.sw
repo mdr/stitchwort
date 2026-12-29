@@ -1599,7 +1599,7 @@ theorem List.takeRightReverse ∀ (xs: List a) (n: Nat):
       let split: List.append (List.take xs cut) (List.drop xs cut) = xs := List.appendTakeDrop xs cut
       let sum := List.lengthDrop xs cut (Nat.subLe (List.length xs) n)
       let size: List.length (List.reverse (List.drop xs cut)) = n :=
-        Eq.trans (List.lengthReverse (List.drop xs cut)) (arithmetic)
+        Eq.trans (List.lengthReverse (List.drop xs cut)) arithmetic
       let reversed: List.reverse xs = List.append (List.reverse (List.drop xs cut)) (List.reverse (List.take xs cut)) :=
         Eq.trans (Eq.cong List.reverse split.flipped) (List.reverseAppend (List.take xs cut) (List.drop xs cut))
       let front: List.take (List.reverse xs) n = List.reverse (List.drop xs cut) :=
@@ -1610,7 +1610,7 @@ theorem List.takeRightReverse ∀ (xs: List a) (n: Nat):
     (e =>
       let past: List.length xs ≤ n := Nat.lessLe (List.length xs) n e.read
       let size := List.lengthReverse xs
-      let whole: List.take (List.reverse xs) n = List.reverse xs := List.takeAll (List.reverse xs) n (arithmetic)
+      let whole: List.take (List.reverse xs) n = List.reverse xs := List.takeAll (List.reverse xs) n arithmetic
       calc List.takeRight xs n
         _ = xs := List.takeRightAll xs n past
         _ = List.reverse (List.reverse xs) := (List.reverseReverse xs).flipped

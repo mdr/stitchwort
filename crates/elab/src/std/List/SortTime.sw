@@ -121,8 +121,8 @@ theorem List.runsWeightAtMost ∀ (level bound: Nat) (runs: List (Option (List a
     | [], _ => arithmetic
     | [None, ..rest], (_, restShaped) => List.runsWeightAtMost (level + 1) bound rest restShaped within
     | [Some run, ..rest], (sized, restShaped) =>
-      let ih := List.runsWeightAtMost (level + 1) bound rest restShaped (arithmetic)
-      let low := Nat.leLog2OfPowLe level bound (arithmetic)
+      let ih := List.runsWeightAtMost (level + 1) bound rest restShaped arithmetic
+      let low := Nat.leLog2OfPowLe level bound arithmetic
       let here := Nat.leMulRight level (Nat.log2 bound) run.length low
       let spread: (run.length + List.runsSize rest) * Nat.log2 bound
         = run.length * Nat.log2 bound + List.runsSize rest * Nat.log2 bound :=
@@ -140,13 +140,13 @@ theorem List.runsSizeAtLeast ∀ (level: Nat) (slot: Option (List a)) (rest: Lis
     | None, [next, ..more], (_, restShaped) =>
       let ih := List.runsSizeAtLeast (level + 1) next more restShaped
       let same: Nat.pow 2 (level + 1 + more.length) = Nat.pow 2 (level + [next, ..more].length) :=
-        Eq.cong (Nat.pow 2) (arithmetic)
+        Eq.cong (Nat.pow 2) arithmetic
       arithmetic
     | Some run, [], (sized, _) => arithmetic
     | Some run, [next, ..more], (sized, restShaped) =>
       let ih := List.runsSizeAtLeast (level + 1) next more restShaped
       let same: Nat.pow 2 (level + 1 + more.length) = Nat.pow 2 (level + [next, ..more].length) :=
-        Eq.cong (Nat.pow 2) (arithmetic)
+        Eq.cong (Nat.pow 2) arithmetic
       arithmetic
 
 --| A binary counter's slots holding `n` elements are at most `n.log2 + 1`
@@ -158,7 +158,7 @@ theorem List.runsLengthAtMost ∀ (runs: List (Option (List a)))
     | [] => (arithmetic, arithmetic)
     | [slot, ..rest] =>
       let least := List.runsSizeAtLeast 0 slot rest shaped
-      let low := Nat.leLog2OfPowLe rest.length (List.runsSize [slot, ..rest]) (arithmetic)
+      let low := Nat.leLog2OfPowLe rest.length (List.runsSize [slot, ..rest]) arithmetic
       (arithmetic, arithmetic [Nat.ltPowTwo rest.length])
 
 --| Adding a run at `level` to the slots: each merge moves the elements it
@@ -255,7 +255,7 @@ theorem List.sortWithTimeAtMost ∀ (xs: List a) (le: a → a → Bool) (leTime:
   let size: List.runsSize runs = n := arithmetic [List.runsSizeBuildRuns le [] xs]
   let build := List.buildRunsTimeAtMost le [] xs leTime k most
   let emptyWeight: k * 0 = 0 := algebra
-  let weighed := List.runsWeightAtMost 0 n runs shaped (arithmetic)
+  let weighed := List.runsWeightAtMost 0 n runs shaped arithmetic
   let weight: List.runsWeight 0 runs ≤ n * Nat.log2 n := rewrite size at weighed then weighed
   let merged := List.mergeRunsTimeAtMost le [] runs leTime k most
   let merging: List.mergeRuns.time le [] runs leTime ≤ ((k + 1) * n + 2) * runs.length + 1 :=
@@ -268,7 +268,7 @@ theorem List.sortWithTimeAtMost ∀ (xs: List a) (le: a → a → Bool) (leTime:
   let mergeLog := Cost.mulLe ((k + 1) * n) runs.length (Nat.log2 n + 1) fewLog2
   let whole: (k + 1) * (n * Nat.log2 n) + (k + 1) * n = (k + 1) * n * (Nat.log2 n + 1) := algebra
   let factor: (k + 1) * (Nat.log2 n + 1) = k * (Nat.log2 n + 1) + Nat.log2 n + 1 := algebra
-  let atLeastOne := Nat.leMulPos n ((k + 1) * (Nat.log2 n + 1)) (arithmetic)
+  let atLeastOne := Nat.leMulPos n ((k + 1) * (Nat.log2 n + 1)) arithmetic
   let regroup: n * ((k + 1) * (Nat.log2 n + 1)) = (k + 1) * n * (Nat.log2 n + 1) := algebra
   let target: 8 * (k + 1) * n * (Nat.log2 n + 1) = 8 * ((k + 1) * n * (Nat.log2 n + 1)) := algebra
   arithmetic

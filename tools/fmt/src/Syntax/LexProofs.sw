@@ -84,7 +84,7 @@ theorem runsSkip ∀ (count: Nat) (read rest: List Char)
         ()
         byComputing
         (Parse.runsNext (char => True) first (others ++ rest) byComputing)
-        (runsSkip more others rest (arithmetic))
+        (runsSkip more others rest arithmetic)
 
 --| A token of `count` characters, read from where `state` is.
 --|
@@ -197,7 +197,7 @@ theorem runsItemsFrom ∀ (self: Place → {Parse Char} List (Parse.Located Lexe
         (Parse.joinReads steps)
         rest
         (found.reverse ++ roundsAt state.at.offset steps)
-  | steps, rest, Zero, found, enough, rounds, state, starts, honest => Void.impossible (arithmetic)
+  | steps, rest, Zero, found, enough, rounds, state, starts, honest => Void.impossible arithmetic
   | [], rest, Succ more, found, enough, declines, state, starts, honest =>
     rewrite List.appendNil found.reverse then
       (Parse.runsFromBindAt state
@@ -292,7 +292,7 @@ theorem runsItems ∀ (self: Place → {Parse Char} List (Parse.Located Lexeme))
       (Parse.joinReads steps)
       rest
       (roundsAt state.at.offset steps)
-      (runsItemsFrom self source steps rest (state.at.left + 1) [] (arithmetic) rounds state)
+      (runsItemsFrom self source steps rest (state.at.left + 1) [] arithmetic rounds state)
       starts
       honest
 
@@ -364,7 +364,7 @@ theorem utf8OfAsciiRun ∀ (chars: List Char)
     | [first, ..more], ascii =>
       let small: ((first.toNat <= 127): Bool) = True := Bool.andLeft ascii
       let later: more.all (.toNat <= 127) = True := Bool.andRight ascii
-      rewrite utf8CharsCons first more, Char.utf8LengthAscii first (arithmetic), utf8OfAsciiRun more later
+      rewrite utf8CharsCons first more, Char.utf8LengthAscii first arithmetic, utf8OfAsciiRun more later
 
 theorem afterLastBreakNone ∀ (chars: List Char) (acc: Option Nat)
     (none: acc = None)
@@ -1113,7 +1113,7 @@ theorem runsFromWordKind ∀ (state: Parse.State Char) (first: Char) (others res
               rest
               atRest2
               honest2
-              (arithmetic))))
+              arithmetic)))
 
 theorem runsFromWord ∀ (state: Parse.State Char) (first: Char) (others rest: List Char) (kind: Tok)
     (word: others.all isWordChar = True)
@@ -1288,7 +1288,7 @@ theorem runsQualified ∀ (fuel: Nat) (upper: Bool) (found: Option Bool)
                       ends
                       noDot
                       next
-                      (arithmetic)))) state starts honest)
+                      arithmetic))) state starts honest)
 
 theorem letterWordChar ∀ (char: Char) (letter: char.isAsciiLetter = True): isWordChar char = True := arithmetic
 
@@ -1583,10 +1583,10 @@ theorem runsTailExponent ∀ (exponent rest: List Char)
     Parse.Runs (() => numberTail False) exponent rest True :=
   let noDot: (exponent ++ rest).head ≠ Some '.' := match exponent, shape with
     | exponent, Inl (Witness marker (Witness digit (Witness digits (Both same (Both isMarker rest2))))) =>
-      rewrite same then List.headNeOfBeqFalse marker ([digit, ..digits] ++ rest) '.' (arithmetic)
+      rewrite same then List.headNeOfBeqFalse marker ([digit, ..digits] ++ rest) '.' arithmetic
     | exponent, Inr
         (Witness marker (Witness sign (Witness digit (Witness digits (Both same (Both isMarker rest2)))))) =>
-      rewrite same then List.headNeOfBeqFalse marker ([sign, digit, ..digits] ++ rest) '.' (arithmetic)
+      rewrite same then List.headNeOfBeqFalse marker ([sign, digit, ..digits] ++ rest) '.' arithmetic
   Parse.runsBind
     (() => fractionPart())
     (fraction =>
@@ -2252,8 +2252,7 @@ theorem exponentNoBreak ∀ (exponent: List Char)
     | exponent, Inl
         (Witness marker (Witness digit (Witness digits (Both same (Both isMarker (Both isDigit isDigits)))))) =>
       rewrite same then
-        Bool.andIntro
-          (arithmetic)
+        Bool.andIntro arithmetic
           (Bool.andIntro
             (digitNoBreak digit isDigit)
             (List.allImpliesBool digits Char.isAsciiDigit (char => char != '\n') digitNoBreak isDigits))
@@ -2262,10 +2261,8 @@ theorem exponentNoBreak ∀ (exponent: List Char)
           (Witness sign
             (Witness digit (Witness digits (Both same (Both isMarker (Both isSign (Both isDigit isDigits)))))))) =>
       rewrite same then
-        Bool.andIntro
-          (arithmetic)
-          (Bool.andIntro
-            (arithmetic)
+        Bool.andIntro arithmetic
+          (Bool.andIntro arithmetic
             (Bool.andIntro
               (digitNoBreak digit isDigit)
               (List.allImpliesBool digits Char.isAsciiDigit (char => char != '\n') digitNoBreak isDigits)))

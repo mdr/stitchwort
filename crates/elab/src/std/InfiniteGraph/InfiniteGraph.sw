@@ -357,7 +357,7 @@ theorem InfiniteGraph.breadthFromCorrect ∀ [auto ord: Ord v] (graph: InfiniteG
       Both
         (vertex count got =>
           let (Both reached below) := settledReach vertex count got
-          Both reached (arithmetic))
+          Both reached arithmetic)
         (Both sourcesBound (vertex count got short next weight edge =>
           if lower: count < depth then closedBelow vertex count got lower next weight edge
           else
@@ -368,8 +368,8 @@ theorem InfiniteGraph.breadthFromCorrect ∀ [auto ord: Ord v] (graph: InfiniteG
       Both
         (vertex count got =>
           let (Both reached below) := settledReach vertex count got
-          Both reached (arithmetic))
-        (Both sourcesBound (vertex count got short => closedBelow vertex count got (arithmetic)))
+          Both reached arithmetic)
+        (Both sourcesBound (vertex count got short => closedBelow vertex count got arithmetic))
     | [first, ..rest], Succ fewer =>
       let visited := Graph.visitLevel graph.edges (depth + 1) [first, ..rest] settled
       let kept :=
@@ -409,24 +409,24 @@ theorem InfiniteGraph.boundWithin ∀ [auto ord: Ord v] (graph: InfiniteGraph v)
         → Graph.Bound result (count + path.length) finish
   | start, count, bound, [], finish, walked, fits =>
     rewrite <- walked then
-      Graph.boundWeaken result count (count + List.length ([]: List (v, Nat))) start bound (arithmetic)
+      Graph.boundWeaken result count (count + List.length ([]: List (v, Nat))) start bound arithmetic
   | start, count, bound, [(next, weight), ..rest], finish, (Both edge later), fits =>
     let (Witness found (Both got le)) := bound
-    let stepped := closed start found got (arithmetic) next weight edge
+    let stepped := closed start found got arithmetic next weight edge
     let along :=
       InfiniteGraph.boundWithin graph result limit closed next
         (count + 1)
-        (Graph.boundWeaken result (found + 1) (count + 1) next stepped (arithmetic))
+        (Graph.boundWeaken result (found + 1) (count + 1) next stepped arithmetic)
         rest
         finish
         later
-        (arithmetic)
+        arithmetic
     Graph.boundWeaken result
       (count + 1 + rest.length)
       (count + List.length [(next, weight), ..rest])
       finish
       along
-      (arithmetic)
+      arithmetic
 
 --| Each count step-limited breadth-first search finds is at most `steps`
 --| and the length of a walk from a source, and every walk from a source of
@@ -468,7 +468,7 @@ theorem InfiniteGraph.breadthFirstWithinShortest ∀ [auto ord: Ord v] (graph: I
           path
           vertex
           walked
-          (arithmetic)
+          arithmetic
       rewrite (arithmetic: path.length = 0 + path.length) then along)
 
 --| The vertices `InfiniteGraph.reachableWithin` returns are exactly those a
@@ -500,8 +500,8 @@ theorem InfiniteGraph.atMostLess ∀ (cap size more: Nat) (first: v) (rest next:
   match next with
     | [] =>
       let same: more = size := arithmetic
-      Nat.LexLess.Second (rewrite same) (arithmetic)
-    | [other, ..others] => Nat.LexLess.First (arithmetic)
+      Nat.LexLess.Second (rewrite same) arithmetic
+    | [other, ..others] => Nat.LexLess.First arithmetic
 
 --| Breadth-first search that gives up once more than `cap` vertices are
 --| settled: `frontier` holds the vertices settled at `depth`. `None` when it
@@ -668,7 +668,7 @@ theorem InfiniteGraph.reachableAtMostSome ∀ [auto ord: Ord v] (graph: Infinite
               path
               vertex
               walked
-              (arithmetic)
+              arithmetic
           let (Witness count (Both got le)) := along
           rewrite <- same then Eq.trans (Map.containsKeySet found vertex) (Map.containsOfGet found vertex count got)
       }
@@ -723,7 +723,7 @@ theorem InfiniteGraph.reachableAtMostOfBound ∀ [auto ord: Ord v] (graph: Infin
     | None =>
       let (reached, distinct, more, reachable) := InfiniteGraph.reachableAtMostNone graph sources vertices returned
       let fits := List.distinctLength reached listed distinct (vertex member => covers vertex (reachable vertex member))
-      Void.impossible (arithmetic)
+      Void.impossible arithmetic
 
 -- A bound on the reachable vertices
 
@@ -782,7 +782,7 @@ theorem InfiniteGraph.reachableAtMostOfBounded ∀ [auto ord: Ord v] (graph: Inf
     | None =>
       let (reached, distinct, more, reachable) := InfiniteGraph.reachableAtMostNone graph sources vertices returned
       let fits := bounded reached distinct reachable
-      Void.impossible (arithmetic)
+      Void.impossible arithmetic
 
 -- The total search
 

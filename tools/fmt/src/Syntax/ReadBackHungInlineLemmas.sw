@@ -61,7 +61,7 @@ theorem linksEndsHung ∀ (modes: Modes)
     (ends: EndsAt modes 5 rest):
     EndsAt modes 6 (Parse.loopReads [] (linkSteps links) ++ rest) :=
   match links, linksSpelt with
-    | [], _ => endsAtUp modes 5 6 rest (arithmetic) ends
+    | [], _ => endsAtUp modes 5 6 rest arithmetic ends
     | [(op, read, value), ..later], (andOr, apart, operand, _) =>
       let after := Parse.loopReads [] (linkSteps later)
       let (open, _) := plainHung modes state op ((read ++ after) ++ rest) quiet (andOrPlain op.kind andOr) bound hung
