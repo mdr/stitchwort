@@ -214,7 +214,8 @@ def Instant.readFractionDigits (worth sum: Nat): (chars: List Char) → Option (
 --| is no `.`, and what comes after them.
 def Instant.readFraction: (chars: List Char) → Option (Nat, List Char)
   | ['.', first, ..rest] =>
-    if (Char.digitValue first).isSome then Instant.readFractionDigits 100000 0 [first, ..rest] else None
+    if (Char.digitValue first).isSome then Instant.readFractionDigits (worth := 100000) (sum := 0) [first, ..rest]
+    else None
   | ['.'] => None
   | chars => Some (0, chars)
 

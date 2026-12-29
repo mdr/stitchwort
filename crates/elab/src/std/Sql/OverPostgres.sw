@@ -604,21 +604,21 @@ def Sql.Live.written (door: Sql.Door (List Text → {Net, Clock, Entropy, Fail |
   match steps with
     | [] => (Ok (Ok ()), connection)
     | [step] if !step.judged =>
-      (match Sql.Live.lone door step.statement.query True tries 0 connection tries with
+      (match Sql.Live.lone door step.statement.query (write := True) tries (doubts := 0) connection tries with
         | (Err why, after) => (Err why, after)
         | (Ok answer, after) =>
           (match step.clash answer, step.unsure with
             | None, _ => (Ok (Ok ()), after)
             | Some clash, None => (Ok (Err clash), after)
             | Some clash, Some sharing =>
-              match Sql.Live.lone door sharing.statement.query False tries 0 after tries with
+              match Sql.Live.lone door sharing.statement.query (write := False) tries (doubts := 0) after tries with
                 | (Err why, last) => (Err why, last)
                 | (Ok found, last) =>
                   if !found.rows.isEmpty then (Ok (Err clash), last)
                   -- The row in the way may have gone between the two statements, so nothing is said of a
                   -- hidden rule yet: the write goes again, with its question in the same transaction.
                   else
-                    Sql.Live.together door (.writing steps judges) False tries 0 last tries))
+                    Sql.Live.together door (.writing steps judges) (asked := False) tries (doubts := 0) last tries))
     | _ => Sql.Live.together door (.writing steps judges) (Sql.Live.asksTaken steps) tries 0 connection tries
 
 --| What a failure at a statement inside a transaction does. A conflict,
@@ -785,7 +785,7 @@ def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema) (tries: 
                     | (Err failure, after) =>
                       Sql.Live.stopped after door failure False (why now => resume (Sql.Answer.Broken why) now))
                 else
-                  (match Sql.Live.lone door statement.query False attempts 0 live.connection attempts with
+                  (match Sql.Live.lone door statement.query (write := False) attempts 0 live.connection attempts with
                     | (Ok answer, after) => resume (Sql.Answer.ofPostgres answer) (Sql.Live.idle after)
                     | (Err why, after) => resume (Sql.Answer.Broken why) (Sql.Live.idle after))
           | Sql.write write, resume => live =>
@@ -818,7 +818,7 @@ def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema) (tries: 
                       Sql.Live.stopped after door failure False (why now => resume (Err why) now)
                     | (Ok result, after) => resume (Ok result) after)
                 else
-                  (match Sql.Live.together door (.adding add) False attempts 0 live.connection attempts with
+                  (match Sql.Live.together door (.adding add) (asked := False) attempts 0 live.connection attempts with
                     | (Ok result, after) => resume (Ok result) (Sql.Live.idle after)
                     | (Err why, after) => resume (Err why) (Sql.Live.idle after))
           | Sql.mark mark, answered => live =>

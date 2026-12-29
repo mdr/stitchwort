@@ -139,7 +139,7 @@ def Json.Reader.wholePart (chars: List Char): Result (Nat, List Char) Json.Reade
         if char.isAsciiDigit then Err { left = chars, problem = "a number with a leading zero" } else Ok (0, rest)
       | [] => Ok (0, rest)
   | _ =>
-    let (value, count, rest) := Json.Reader.digits 0 0 chars
+    let (value, count, rest) := Json.Reader.digits (value := 0) (count := 0) chars
     if count == 0 then Json.Reader.expected "a digit" chars
     else if count > Json.Reader.shortRun then
       let (run, after) := Json.Reader.digitRun chars
@@ -162,7 +162,7 @@ def Json.Reader.fraction (whole: Nat) (wholeChars chars: List Char): Result (Nat
 
 --| The digits of an exponent, at least one.
 def Json.Reader.exponentDigits (chars: List Char): Result (Nat, List Char) Json.Reader.Stop :=
-  let (value, count, rest) := Json.Reader.digits 0 0 chars
+  let (value, count, rest) := Json.Reader.digits (value := 0) (count := 0) chars
   if count == 0 then Json.Reader.expected "a digit in the exponent" chars
   else if count > Json.Reader.shortRun then
     let (run, after) := Json.Reader.digitRun chars
@@ -285,7 +285,7 @@ def Json.Reader.position (line column: Nat): (offset: Nat) → (chars: List Char
 
 --| The error for a stop in the reading of `chars`.
 def Json.Reader.Stop.error (stop: Json.Reader.Stop) (chars: List Char): Json.Error :=
-  let (line, column) := Json.Reader.position 1 1 (chars.length - stop.left.length) chars
+  let (line, column) := Json.Reader.position (line := 1) (column := 1) (chars.length - stop.left.length) chars
   Malformed line column
     (match stop.quoted with
       | None => Described.Reason.own stop.problem
