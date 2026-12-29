@@ -31,7 +31,7 @@
 //! `std/core/`, in the namespace they declare into.
 
 use std::cmp::Reverse;
-use std::collections::{BTreeSet, BinaryHeap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, BinaryHeap, VecDeque};
 use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
 
@@ -1994,6 +1994,21 @@ impl Elaborator {
                 .map(|&f| lib.index.files[f].path.clone())
                 .collect()
         })
+    }
+
+    /// The library files each library file names, by path: what loading it
+    /// loads first.
+    pub fn library_file_needs(&self) -> BTreeMap<String, Vec<String>> {
+        let Some(index) = self.library_index() else {
+            return BTreeMap::new();
+        };
+        let path = |f: usize| index.files[f].path.clone();
+        (index.files.iter())
+            .map(|file| {
+                let needs = file.edges.iter().map(|&f| path(f)).collect();
+                (file.path.clone(), needs)
+            })
+            .collect()
     }
 
     /// The library files in the reach of the module checked last

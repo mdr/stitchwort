@@ -1611,13 +1611,6 @@ theorem printedSpells ∀ (decl: Decl) (doc: Doc) (width: Nat)
 
 -- From what the glue has to what the rules need.
 
-theorem allAppendBool ∀ (xs ys: List Word) (p: Word → Bool): (xs ++ ys).all p = (xs.all p && ys.all p) := match xs with
-  | [] => byComputing
-  | [first, ..rest] =>
-    match p first with
-      | True => allAppendBool rest ys p
-      | False => byComputing
-
 theorem allAndBool ∀ (xs: List Word) (p q: Word → Bool)
     (first: xs.all p = True)
     (second: xs.all q = True):

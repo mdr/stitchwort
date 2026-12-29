@@ -82,8 +82,7 @@ theorem List.pushRunShaped ∀ (le: a → a → Bool) (level: Nat) (run: List a)
     | [], _ => (sized, Trivial)
     | [None, ..rest], (_, restShaped) => (sized, restShaped)
     | [Some older, ..rest], (olderSized, restShaped) =>
-      let merged: (List.merge le older run).length = Nat.pow 2 (level + 1) :=
-        arithmetic [List.lengthMerge le older run, Nat.powSucc 2 level]
+      let merged: (List.merge le older run).length = Nat.pow 2 (level + 1) := arithmetic [List.lengthMerge le older run]
       (
         List.pushRunNotNil le (List.merge le older run) rest,
         List.pushRunShaped le (level + 1) (List.merge le older run) rest merged restShaped
@@ -272,7 +271,7 @@ theorem List.sortWithTimeAtMost ∀ (xs: List a) (le: a → a → Bool) (leTime:
   let atLeastOne := Nat.leMulPos n ((k + 1) * (Nat.log2 n + 1)) (arithmetic)
   let regroup: n * ((k + 1) * (Nat.log2 n + 1)) = (k + 1) * n * (Nat.log2 n + 1) := algebra
   let target: 8 * (k + 1) * n * (Nat.log2 n + 1) = 8 * ((k + 1) * n * (Nat.log2 n + 1)) := algebra
-  arithmetic [List.sortWithTimeIs xs le leTime]
+  arithmetic
 
 --| `List.sortWith` is O(n log n) with a comparison of constant cost.
 theorem List.sortWithTimeBound ∀ (k: Nat):
@@ -317,7 +316,7 @@ theorem List.sortByTimeAtMost ∀ (xs: List a) (cmp: a → a → Ordering) (cmpT
       (x y => cmpTime x y + Ordering.isLessEq.time (cmp x y))
       (k + 1)
       (x y => arithmetic [most x y, Ordering.isLessEqTimeIs (cmp x y)])
-  arithmetic [List.sortByTimeIs xs cmp cmpTime]
+  arithmetic
 
 --| `List.sortOn` sorts by a comparison of the keys, which costs the two
 --| keys' and the key `Ord`'s comparison's, and one call more.
@@ -342,7 +341,7 @@ theorem List.sortOnTimeAtMost ∀ [auto ord: Ord k] (xs: List a) (key: a → k) 
       (x y => keyTime x + keyTime y + (1 + compareTime (key x) (key y)))
       (2 * j + c + 1)
       (x y => arithmetic [mostKey x, mostKey y, mostCompare (key x) (key y)])
-  arithmetic [List.sortOnTimeIs xs key keyTime compareTime]
+  arithmetic
 
 --| `List.sortOnDescending` is `List.sortOn` with the two keys' roles swapped:
 --| the same cost, and one call more.
@@ -369,7 +368,7 @@ theorem List.sortOnDescendingTimeAtMost ∀ [auto ord: Ord k] (xs: List a) (key:
       (x y => keyTime y + keyTime x + (1 + compareTime (key y) (key x)))
       (2 * j + c + 1)
       (x y => arithmetic [mostKey x, mostKey y, mostCompare (key y) (key x)])
-  arithmetic [List.sortOnDescendingTimeIs xs key keyTime compareTime]
+  arithmetic
 
 --| `xs.sortOn key` is O(n log n) for `n` items, a key costing `j` a call and
 --| a key comparison costing `c`: `List.sortOn.time ∈ O (n * (n.log2 + 1))

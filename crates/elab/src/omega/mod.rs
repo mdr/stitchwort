@@ -297,7 +297,7 @@ fn omega_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
         Err(unnamed_note(cx, e, tried))
     })?;
     if extra.len() == facts.len() {
-        note_redundant_items(cx, &lib, facts, &extra, expected, *span);
+        note_redundant_items(cx, &lib, facts, &extra, &proof, expected, *span);
     }
     Ok(proof)
 }
@@ -500,11 +500,16 @@ const REDUNDANT_ONE_BY_ONE: usize = 3;
 /// dropped in turn, on top of the ones already dropped, so that the items
 /// found can all go together. Every retry is undone, and is held to
 /// [`HINT_TRY`]: whatever a retry meets, it only means the item stays.
+///
+/// And which of the lemmas' calls listed there the finished `proof` never
+/// mentions ([`mentions`]): those are dropped together in one search more, on
+/// top of the names. Where the proof mentions them all there is none to pay.
 fn note_redundant_items(
     cx: &mut Ctx,
     lib: &Lib,
     facts: &[Expr],
     extra: &[Extra],
+    proof: &Term,
     expected: &Value,
     span: Span,
 ) {
@@ -519,7 +524,13 @@ fn note_redundant_items(
             )
         })
         .collect();
-    if names.is_empty() {
+    let lemmas: Vec<usize> = (0..facts.len())
+        .filter(|i| !names.contains(i) && matches!(extra[*i].term.spine().0, Term::Def(_)))
+        .collect();
+    let unused: Vec<usize> = (lemmas.iter().copied())
+        .filter(|&i| !mentions(proof, &extra[i].term))
+        .collect();
+    if names.is_empty() && lemmas.is_empty() {
         return;
     }
     let without = |cx: &mut Ctx, dropped: &[usize]| -> bool {
@@ -537,7 +548,7 @@ fn note_redundant_items(
         matches!(result, Some(Ok(_)))
     };
     let mut redundant: Vec<usize> = Vec::new();
-    if without(cx, &names) {
+    if !names.is_empty() && without(cx, &names) {
         redundant = names.clone();
     } else if names.len() <= REDUNDANT_ONE_BY_ONE && names.len() > 1 {
         for &i in &names {
@@ -551,6 +562,24 @@ fn note_redundant_items(
     for &i in &names {
         cx.e.note_lint_arithmetic_item(facts[i].span(), redundant.contains(&i));
     }
+    let all: Vec<usize> = redundant.iter().chain(&unused).copied().collect();
+    let droppable = !unused.is_empty() && without(cx, &all);
+    for &i in &lemmas {
+        let unused = droppable && unused.contains(&i);
+        cx.e.note_lint_arithmetic_lemma(facts[i].span(), unused);
+    }
+}
+
+/// Whether `fact`, a call of a lemma, is somewhere in `proof`, made in the
+/// same context.
+fn mentions(proof: &Term, fact: &Term) -> bool {
+    let Term::Def(lemma) = fact.spine().0 else {
+        return true;
+    };
+    proof.subterms().any(|(part, under)| {
+        matches!(part.spine().0, Term::Def(d) if d == lemma)
+            && crate::matching::same_shifted(fact, part, under, 0)
+    })
 }
 
 /// `arithmetic` as a step of another tactic (`byFacts`): a proof of `goal`

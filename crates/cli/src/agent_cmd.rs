@@ -47,11 +47,11 @@ Never weaken a statement to get a proof through.
 
 /// `stitchwort new NAME [--agent]`: a project folder `NAME` with
 /// `stitchwort.yaml` and `src/<Ns>/Main.sw`, and with `agent` also `AGENTS.md`.
-pub fn new_project(name: &Path, agent: bool) -> ExitCode {
-    let Some(ns) = name
-        .file_name()
-        .and_then(|n| n.to_str())
-        .and_then(stitchwort_driver::project::namespace_of_project)
+/// `reserved` says which names no program's namespace may start with.
+pub fn new_project(name: &Path, agent: bool, reserved: &dyn Fn(&str) -> bool) -> ExitCode {
+    let folder = name.file_name().and_then(|n| n.to_str());
+    let Some(ns) = folder
+        .and_then(|folder| stitchwort_driver::project::namespace_of_new_project(folder, reserved))
     else {
         eprintln!(
             "error: `{}` doesn't give a namespace name (start the folder's name with a letter)",

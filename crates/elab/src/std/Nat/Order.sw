@@ -19,7 +19,7 @@ theorem Nat.zeroOrPos ∀ (m: Nat): (m = 0) ∨ (0 < m) := match m with
   | Succ k => Inr byComputing
 
 --| `2^n < 2^(n + 1)`.
-theorem Nat.powLtDouble ∀ (n: Nat): Nat.pow 2 n < Nat.pow 2 (Succ n) := arithmetic [Nat.powSucc 2 n, Nat.powSuccPos 1 n]
+theorem Nat.powLtDouble ∀ (n: Nat): Nat.pow 2 n < Nat.pow 2 (Succ n) := arithmetic [Nat.powSuccPos 1 n]
 
 --| Splitting a power of two: `2^b = 2^(b - a) * 2^a` for `a ≤ b`.
 theorem Nat.powSplit ∀ (a b: Nat) (h: a ≤ b): Nat.pow 2 b = Nat.pow 2 (b - a) * Nat.pow 2 a :=

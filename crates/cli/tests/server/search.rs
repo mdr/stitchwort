@@ -525,6 +525,14 @@ fn exit_codes_say_found_none_or_refused() {
     // Nothing has all of `add days to a date`, so `to` and `a` are left out.
     let (_, report) = json(&dir, &["add days to a Date"]);
     assert_eq!(report["results"][0]["name"], "Std.Date.addDays", "{report}");
+    // A word finds its other forms, after what has it as written (SW-8830).
+    let (code, report) = json(&dir, &["--limit", "200", "carry"]);
+    assert_eq!(code, 0, "{report}");
+    let found = names(&report);
+    let carries = (found.iter()).position(|name| *name == "Std.Http.Request.withKeyCarries");
+    let carries = carries.unwrap_or_else(|| panic!("{found:?}"));
+    let named = (found.iter()).rposition(|name| name.to_lowercase().contains("carry"));
+    assert!(named.is_some_and(|named| named < carries), "{found:?}");
     // A slip in an expression keeps its error.
     let (code, report) = json(&dir, &["List Natt"]);
     assert_eq!(code, 2, "{report}");

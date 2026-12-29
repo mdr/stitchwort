@@ -435,7 +435,7 @@ impl Elaborator {
         }
         let note = format!(
             "it happened while deriving {what} for `{name}`, which the type's declaration generates; \
-             `{name}` itself is checked, and has no {what}"
+             `{name}` itself is checked, and is without {what}"
         );
         self.unit.module.derive_resource.push(e.with_note(note));
         Ok(())

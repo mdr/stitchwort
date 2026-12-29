@@ -2084,6 +2084,17 @@ pub fn namespace_of_project(name: &str) -> Option<String> {
     (namespace.starts_with(|c: char| c.is_ascii_uppercase())).then_some(namespace)
 }
 
+/// The first part of the namespaces of a new project in a folder named `name`:
+/// [`namespace_of_project`], or `ListApp` for `list`, where no program may have
+/// `List` (`reserved`).
+pub fn namespace_of_new_project(name: &str, reserved: &dyn Fn(&str) -> bool) -> Option<String> {
+    let own = namespace_of_project(name)?;
+    Some(match reserved(&own) {
+        true => format!("{own}App"),
+        false => own,
+    })
+}
+
 /// `E-NAMESPACE-CLASH`: a declaration of namespace `P` that is, or is
 /// inside, the namespace `Q` that is also nested in `P`.
 fn clashes(namespaces: &[Namespace], sketches: &[Vec<FileSketch>]) -> Vec<Diagnostic> {

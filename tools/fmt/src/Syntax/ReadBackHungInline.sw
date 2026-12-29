@@ -463,4 +463,4 @@ theorem inlineHung ∀ (modes: Modes)
     | other, spelt =>
       inlinePlainHung modes quiet other item more rest depth state inner deep spelt free lineRead lineRest open bound
           hung deepItems ends
-          (arithmetic [unaryLevel other [item, ..more] spelt byComputing])
+          (arithmetic)

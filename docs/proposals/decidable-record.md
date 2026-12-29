@@ -1,9 +1,20 @@
 # `Decidable` as a `Bool` with its two proofs (SW-2703)
 
-**Status:** draft 1, 10 November 2026. Design only; nothing built. Follows
-D3480 (bool-and-prop.md §7.2). Open decisions: D3483 to D3485
-([§6](#6-decisions-for-matt)). Code read at `f55b2381b`. Migration cost is
-not counted (D2303).
+**Status:** draft 1, 10 November 2026, following D3480 (bool-and-prop.md
+§7.2). Matt said yes to all three questions of [§6](#6-decisions-for-matt)
+that day (SW-2746), and stages 1 to 4 of [§8](#8-a-staged-plan) are built
+(SW-2733, SW-2746, SW-2761, SW-2823):
+
+- D3483, the field's name: it is `holds`, not the `does` that this note
+  writes.
+- D3484, no `Nat.decEq` native: it went with SW-2746. `Nat.equalRefl`'s and
+  `Nat.equalSound`'s, kept then, have gone too (SW-4703).
+- D3485, no `Yes` and `No` as patterns: a split is written `if h: p` or
+  `match h: <test>`, and `Decidable.yes` and `Decidable.no` are functions.
+
+Of stage 5, the measurements of JavaScript's allocation and of the
+3,000-element check are not done (SW-2824). The rest is as written then.
+Code read at `f55b2381b`. Migration cost is not counted (D2303).
 
 How claims are marked:
 

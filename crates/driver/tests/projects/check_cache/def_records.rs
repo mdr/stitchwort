@@ -55,7 +55,7 @@ fn defs(stats: &Stats) -> (usize, usize, usize) {
 }
 
 /// A cold check of [`DEFS`], into a new cache: every component recorded.
-fn cold(name: &str) -> (PathBuf, PathBuf) {
+fn cold(name: &str) -> (TempFolder, TempFolder) {
     let dir = project(name, DEFS);
     let cache = temp_cache(&format!("{name}-cache"));
     let cold = checked(&dir, &cache);

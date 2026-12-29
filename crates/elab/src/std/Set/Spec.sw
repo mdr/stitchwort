@@ -882,7 +882,7 @@ theorem Set.distinctOfSizeFoldInsert ∀ [auto ord: Ord k] (xs: List k) (s: Set 
 theorem Set.distinctOfSizeFromList ∀ [auto ord: Ord k] (xs: List k)
     (full: xs.toSet.size = xs.length):
     List.Distinct xs :=
-  (Set.distinctOfSizeFoldInsert xs Set.empty (arithmetic [Set.sizeEmpty [ord := ord]])).left
+  (Set.distinctOfSizeFoldInsert xs Set.empty (arithmetic)).left
 
 --| Inserting the elements of a list with no repeats, none of them in `s`, adds one key per element.
 --| Proof: by induction on the list; the head is new, so inserting it adds one, and the rest misses
@@ -911,7 +911,7 @@ theorem Set.sizeFoldInsertDistinct ∀ [auto ord: Ord k] (xs: List k) (s: Set k)
 theorem Set.sizeFromListOfDistinct ∀ [auto ord: Ord k] (xs: List k)
     (distinct: List.Distinct xs):
     xs.toSet.size = xs.length :=
-  arithmetic [Set.sizeFoldInsertDistinct xs Set.empty distinct (y _ => byComputing), Set.sizeEmpty [ord := ord]]
+  arithmetic [Set.sizeFoldInsertDistinct xs Set.empty distinct (y _ => byComputing)]
 
 --| Removing a key the set holds takes one away.
 theorem Set.sizeRemovePresent ∀ [auto ord: Ord k] (s: Set k) (key: k)
@@ -955,12 +955,7 @@ theorem Set.sizeOneOf ∀ [auto ord: Ord k] (s: Set k) (key: k)
     (only: ∀ (other ∈ s) => other = key):
     Set.size s = 1 :=
   let within: s ⊆ Set.singleton key := other inSet => rewrite only other inSet then Set.containsInsert key Set.empty
-  arithmetic [
-    Set.sizeSubset (Set.singleton key) s within,
-    Set.sizePositive s key held,
-    Set.sizeInsertNew Set.empty key byComputing,
-    Set.sizeEmpty [ord := ord]
-  ]
+  arithmetic [Set.sizeSubset (Set.singleton key) s within, Set.sizePositive s key held]
 
 --| Removing a key the set holds leaves strictly fewer keys: the measure that a loop removing a key per step
 --| decreases on ([`Set.sizeRemovePresent`]).

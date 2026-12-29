@@ -14,7 +14,8 @@
 //! otherwise, or a conversion that can't be decided in the limits, is
 //! refused. A proved-equal fix, which may move any hash, is judged only
 //! when the run loads the whole library, so that nothing that uses it goes
-//! unchecked.
+//! unchecked. A fix that makes its file load more of the library is refused
+//! too: every program that uses the file would pay for it.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
@@ -25,7 +26,7 @@ use serde_json::{Value, json};
 use stitchwort_cli::driver::Session;
 use stitchwort_driver::declhash::{self, DeclHash};
 use stitchwort_driver::lint_fix::{self, Candidate, FixError, FixHost};
-use stitchwort_driver::live::{ChangedMeaning, LintFinding, NewDiagnostic, Problems};
+use stitchwort_driver::live::{AddedLoads, ChangedMeaning, LintFinding, NewDiagnostic, Problems};
 use stitchwort_driver::std_terms;
 use stitchwort_elab::lint::FixClass;
 use stitchwort_syntax::Severity;
@@ -149,6 +150,7 @@ fn list(targets: &[String], args: &Args) -> ExitCode {
             "files": files,
             "lints": lints,
             "declarations": declarations,
+            "needs": session.elab.library_file_needs(),
         });
         let read = |path: &Path| -> Result<Value, String> {
             let text = std::fs::read_to_string(path)
@@ -255,6 +257,47 @@ struct Found {
     /// comparison ran out of steps.
     convertible: BTreeMap<String, bool>,
     ran_out: Vec<String>,
+    /// The library files each library file names, by path.
+    needs: BTreeMap<String, Vec<String>>,
+}
+
+impl Found {
+    /// The library files that loading `path` loads, itself included.
+    fn loaded_by(&self, path: &str) -> BTreeSet<&str> {
+        let mut loaded = BTreeSet::new();
+        let mut todo: Vec<&str> = self
+            .needs
+            .get_key_value(path)
+            .map(|(p, _)| &**p)
+            .into_iter()
+            .collect();
+        while let Some(path) = todo.pop() {
+            if loaded.insert(path) {
+                todo.extend(
+                    self.needs
+                        .get(path)
+                        .into_iter()
+                        .flatten()
+                        .map(String::as_str),
+                );
+            }
+        }
+        loaded
+    }
+
+    /// What `path`, as `after` has it, loads that it didn't here, if it
+    /// names a new file itself: a file that loads more only through another
+    /// is that one's to answer for.
+    fn added_loads(&self, after: &Found, path: &str) -> Option<AddedLoads> {
+        let before = self.loaded_by(path);
+        let names_new = (after.needs.get(path)?.iter()).any(|n| !before.contains(n.as_str()));
+        names_new.then(|| AddedLoads {
+            path: path.to_string(),
+            files: (after.loaded_by(path).difference(&before))
+                .map(|p| p.to_string())
+                .collect(),
+        })
+    }
 }
 
 /// `lint --std --json` of `targets`, run on the library in `dir`. The error
@@ -322,12 +365,17 @@ fn found_from(value: &Value) -> Result<Found, String> {
         .get("ran_out")
         .and_then(|c| serde_json::from_value(c.clone()).ok())
         .unwrap_or_default();
+    let needs = value
+        .get("needs")
+        .and_then(|n| serde_json::from_value(n.clone()).ok())
+        .ok_or("can't read which files the library's files load")?;
     Ok(Found {
         findings,
         hashes,
         terms,
         convertible,
         ran_out,
+        needs,
     })
 }
 
@@ -604,6 +652,9 @@ impl FixHost for StdHost {
                         declaration: Some(written(n)),
                     });
                 }
+                problems.loads = (files.iter())
+                    .filter_map(|(path, _)| self.found.added_loads(&found, path))
+                    .collect();
                 Some(found)
             }
         };

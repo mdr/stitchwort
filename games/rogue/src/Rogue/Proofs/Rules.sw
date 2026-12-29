@@ -112,7 +112,7 @@ theorem resolveNoHeal ∀ (dice: Dice) (state: State) (command: Command)
         | Drink => (notDrink byComputing).impossible
         | Descend =>
           match stairs: isStairs state.level state.player with
-            | True => arithmetic [descendHitPoints dice state]
+            | True => arithmetic
             | False => arithmetic
     | Won | Died | GaveUp => arithmetic
 

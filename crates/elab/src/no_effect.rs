@@ -19,6 +19,10 @@
 //!   its type isn't a computation: the callbacks are pure, so the row is
 //!   empty whatever row the line is in.
 //!
+//! In `ignore [(if c then f else g) ()]` the list takes the computation as it
+//! is, and nothing runs it (docs/proposals/bound-names-perform.md §8): the
+//! warning says which one ([`unrun_part`], SW-9073).
+//!
 //! A `()` line, a `handle`, and lines whose type is still unknown never
 //! warn. A dropped result of a call that performs (`shortNumber()` read
 //! only to skip it) isn't this warning (D1713).
@@ -26,8 +30,8 @@
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{Head, force};
 use stitchwort_core::{Icit, Term, Value};
-use stitchwort_syntax::Diagnostic;
 use stitchwort_syntax::ast::Expr;
+use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::check::{Ctx, Result, builtin_data};
 
@@ -63,7 +67,7 @@ pub(crate) fn check_value(cx: &mut Ctx, expr: &Expr, term: &Term, ty: &Value) ->
 }
 
 /// [`check_value`] of a line it is for.
-fn check_dropped(cx: &Ctx, expr: &Expr, term: &Term, ty: &Value) -> Result<()> {
+fn check_dropped(cx: &mut Ctx, expr: &Expr, term: &Term, ty: &Value) -> Result<()> {
     let forced = force(&cx.g(), ty.clone())?;
     if matches!(forced, Value::Neutral(Head::Meta(_), _)) {
         if crate::queue::waiting_literal(cx.e, term) {
@@ -191,7 +195,10 @@ pub(crate) fn warn(cx: &mut Ctx, expr: &Expr, ty: &Value) -> Result<()> {
 }
 
 /// [`warn`] of a line it is for.
-fn warn_dropped(cx: &Ctx, expr: &Expr, ty: &Value) -> Result<()> {
+fn warn_dropped(cx: &mut Ctx, expr: &Expr, ty: &Value) -> Result<()> {
+    if let Some(unrun) = unrun_part(cx, expr)? {
+        return record(cx, expr, NOT_RUN.to_string(), Some(unrun));
+    }
     let note = match ty {
         Value::Pi(_, Icit::Explicit, dom, _, _) => {
             let unit = builtin_data(cx, Builtin::UnitType).ok();
@@ -222,15 +229,43 @@ fn warn_dropped(cx: &Ctx, expr: &Expr, ty: &Value) -> Result<()> {
     warn_with(cx, expr, note)
 }
 
+/// The computation left as written among the arguments and items of `expr`,
+/// which performs nothing: `(if c then f else g) ()` in `ignore [(if c then f
+/// else g) ()]`. The first, if there are several.
+fn unrun_part(cx: &mut Ctx, expr: &Expr) -> Result<Option<Span>> {
+    for part in crate::effects::unjudged_parts(cx, expr)? {
+        let snapshot = crate::undo::Snapshot::take(cx);
+        let performs = crate::check::infer_unrun(cx, part)
+            .and_then(|(_, ty)| crate::effects::performs_something(cx, &ty));
+        snapshot.restore(cx);
+        match performs {
+            Ok(true) => return Ok(Some(part.span())),
+            Err(e) if crate::undo::fatal(&e) => return Err(e),
+            Ok(false) | Err(_) => {}
+        }
+    }
+    Ok(None)
+}
+
+/// The note where a part of the line is a computation left as written.
+const NOT_RUN: &str = "a place that takes a value of any type, such as an item of a list, takes \
+                       the computation itself, and nothing runs it here. To run it, write it on \
+                       a line of its own";
+
 /// The note for a line whose value is a computation nothing runs.
 /// A `let` of the line isn't advised: it would run the call.
 const UNRUN: &str = "its value is a computation that is never run: the line only makes it. If it \
                      performs an ability that the enclosing function's type doesn't have, add \
                      that ability there to run it here; if it isn't wanted, remove the line";
 
-/// Records the warning for the statement line `expr` with `note`. Once per
-/// line.
+/// Records the warning for the statement line `expr` with `note`.
 fn warn_with(cx: &Ctx, expr: &Expr, note: String) -> Result<()> {
+    record(cx, expr, note, None)
+}
+
+/// Records the warning for `expr` with `note`, and `unrun`, a computation in it
+/// that is never run. Once per line.
+fn record(cx: &Ctx, expr: &Expr, note: String, unrun: Option<Span>) -> Result<()> {
     if !applies(expr) {
         return Ok(());
     }
@@ -242,14 +277,16 @@ fn warn_with(cx: &Ctx, expr: &Expr, note: String) -> Result<()> {
     {
         return Ok(());
     }
-    seen.push(
-        Diagnostic::warning(
-            CODE,
-            "this line does nothing: it performs no effects, and its value is dropped",
-        )
-        .with_label(span, "performs nothing")
-        .with_note(note),
-    );
+    let warning = Diagnostic::warning(
+        CODE,
+        "this line does nothing: it performs no effects, and its value is dropped",
+    )
+    .with_label(span, "performs nothing");
+    let warning = match unrun {
+        Some(unrun) => warning.with_label(unrun, "this computation is never run"),
+        None => warning,
+    };
+    seen.push(warning.with_note(note));
     Ok(())
 }
 

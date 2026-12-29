@@ -61,4 +61,4 @@ theorem Nat.iterateRepeatNeverNone ∀ (step: a → Option a) (start: Option a) 
           m
           second
           (Eq.trans both.right.flipped stopped)
-          (arithmetic [both.left])))
+          (arithmetic)))

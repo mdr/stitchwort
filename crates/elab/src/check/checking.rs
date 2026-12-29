@@ -1728,6 +1728,9 @@ pub(super) fn performing_special(
         let plain = |cx: &mut Ctx| Ok((check_value(cx, expr, expected, named)?, expected.clone()));
         return match pure_first(cx, expr, Some(expected), plain)? {
             PureFirst::Done((term, _)) => Ok(Some(term)),
+            PureFirst::Run(Some(e)) if effects::runs_as_plain(cx, expr, (expected, named), &e)? => {
+                Err(e)
+            }
             PureFirst::Run(plain_error) => {
                 let _noted = (plain_error.as_ref()).map(|e| crate::progress::retrying(cx.e, e));
                 let noted = cx.e.attempt.branch_errors.borrow().len();
@@ -2143,6 +2146,11 @@ pub(super) fn check_value_against(
             if is_int_list(cx, &expected)? =>
         {
             int_range_against(cx, *op, a, b, &expected)
+        }
+        (Expr::Binary(BinOp::Append, a, b, _), Value::Data(..))
+            if cx.e.decl.last_check.waits(a.span()) =>
+        {
+            append_against(cx, (a, b), expr.span(), &expected)
         }
         (Expr::Binary(BinOp::In, a, b, op), _) => {
             crate::membership::check_member(cx, *op, a, b, &expected)
@@ -3875,7 +3883,14 @@ pub(super) fn is_int_range(cx: &mut Ctx, a: &Expr, b: &Expr) -> Result<bool> {
 /// checked against it. While that type is an unknown, the choice waits for
 /// it as a number group's operator does (stage 7, D2126): `1 ++ 2` is
 /// reported once the `1` has taken its default, `Nat`.
+///
+/// A lambda in `a` says itself what its type is then. Where that isn't what is
+/// expected, `a` is checked against it in the last check of the body
+/// ([`append_against`]).
 pub(super) fn append(cx: &mut Ctx, at: Span, a: &Expr, b: &Expr) -> Result<(Term, Value)> {
+    if holds_lambda(a) {
+        cx.e.decl.last_check.note_left(at, a.span());
+    }
     let (a, ty) = infer(cx, a)?;
     let (a, ty) = insert(cx, a, ty)?;
     let b = check(cx, b, &ty)?;
@@ -3891,6 +3906,37 @@ pub(super) fn append(cx: &mut Ctx, at: Span, a: &Expr, b: &Expr) -> Result<(Term
         return Ok((term, ty));
     }
     Ok((joined.joined(cx)?, ty))
+}
+
+/// `a ++ b`, with a lambda in `a`, against `expected`, in the last check of a
+/// body ([`crate::last_check`]): both sides are checked against it, each once,
+/// so a chain takes no more checks than it has parts.
+#[inline(never)]
+pub(super) fn append_against(
+    cx: &mut Ctx,
+    (a, b): (&Expr, &Expr),
+    at: Span,
+    expected: &Value,
+) -> Result<Term> {
+    let a = check(cx, a, expected)?;
+    let b = check(cx, b, expected)?;
+    let ty = expected.clone();
+    Append { a, b, ty, at }.joined(cx)
+}
+
+/// Whether `expr` is a lambda, or a list, a tuple or a call that is given one.
+pub(super) fn holds_lambda(expr: &Expr) -> bool {
+    let mut left = vec![expr];
+    while let Some(e) = left.pop() {
+        match e {
+            Expr::Lam(..) | Expr::TypedLam(..) => return true,
+            Expr::Bracketed(inner, _) | Expr::NamedArg(_, inner, _, _) => left.push(inner),
+            Expr::List(items, _) => left.extend(items),
+            Expr::App(a, b) | Expr::Tuple(a, b, _) => left.extend([&**a, &**b]),
+            _ => {}
+        }
+    }
+    false
 }
 
 /// `a ++ b`, elaborated, of type `ty`: the call, once `ty` is known, or a

@@ -127,7 +127,7 @@ theorem Bytes.findInAppendSkipped ∀ (wanted: List Byte) (at: Nat) (bytes more:
               rewrite one, List.startsWithAppendLong [first, ..rest] wanted more fits, starts, <- moved then
                 Bytes.findInAppendSkipped wanted (at + 1) rest more fewer missing byComputing
             | False =>
-              let none: skip = 0 := arithmetic [Nat.leqFalse (List.length wanted) (List.length rest + 1) fits]
+              let none: skip = 0 := arithmetic
               rewrite none
 
 -- Bytes

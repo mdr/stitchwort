@@ -66,13 +66,13 @@ expression: warnings
 [L-IF-NAME-UNUSED] Hint: drop the name `h`: `arithmetic` reads the condition
     ╭─[ accept/lint-if-name-arithmetic.sw:40:6 ]
     │
- 40 │   if h: a < c then Inl arithmetic [h, Nat.zeroLe a] else Inr arithmetic [Nat.zeroLe a, h]
-    │      ─┬                ──────────────┬─────────────          ──────────────┬─────────────  
-    │       ╰──────────────────────────────────────────────────────────────────────────────────── `h` is only listed in `arithmetic [...]`
-    │                                      │                                     │               
-    │                                      ╰───────────────────────────────────────────────────── `h` is listed here (item 1)
-    │                                                                            │               
-    │                                                                            ╰─────────────── `h` is listed here (item 2)
+ 40 │   if h: a * b < c then Inl arithmetic [h, Nat.mulComm a b] else Inr arithmetic [Nat.mulComm a b, h]
+    │      ─┬                    ───────────────┬───────────────          ───────────────┬───────────────  
+    │       ╰────────────────────────────────────────────────────────────────────────────────────────────── `h` is only listed in `arithmetic [...]`
+    │                                           │                                        │                 
+    │                                           ╰────────────────────────────────────────────────────────── `h` is listed here (item 1)
+    │                                                                                    │                 
+    │                                                                                    ╰───────────────── `h` is listed here (item 2)
     │ 
     │ Note: the branches have the condition in scope without a name, and `arithmetic` reads every fact in scope, so listing it adds nothing. The quick fix drops `h:` and the listed `h`; it changes the proof terms, so `stitchwort lint --fix=if-name-unused` applies it, and only where the check afterwards is clean
 ────╯

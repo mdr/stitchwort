@@ -338,10 +338,7 @@ def Http.Wire.chunksOnto (left: Nat) (pieces: List Bytes) (bytes: Bytes): Http.W
               (after.drop (size + 2))
               [decreasing := arithmetic [
                 Bytes.lengthDrop bytes (at + 2),
-                Bytes.lengthDrop (bytes.drop (at + 2)) (size + 2),
-                Bytes.findFits (bytes.take 10) 0 Http.Wire.crlf at found,
-                Bytes.lengthTakeLe bytes 10,
-                Http.Wire.crlfLength
+                Bytes.lengthDrop (bytes.drop (at + 2)) (size + 2)
               ]]
           else Bad (Http.Wire.no 400 "a chunk's bytes are followed by a line end")
 

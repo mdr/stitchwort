@@ -342,7 +342,7 @@ theorem Json.bareNotNull ∀ (scope: Described.Scope) (shape: Described.Shape)
     (value: Described.Data) (bare: Json.writtenBare scope shape)
     (others: Json.ownJson shape = False)
     (read: Json.toData scope shape JNull = Ok value):
-    False :=
+    Void :=
   match shape with
     | SByHand item =>
       let inside: Json.writtenBare scope item := (rewrite others at bare then bare)
@@ -839,7 +839,7 @@ theorem Json.inOrderOfFound ∀ (scope: Described.Scope) (before: List (Text, De
 --| No shape has both a number and a boolean among its data.
 theorem Json.notNatAndBool ∀ (scope: Described.Scope) (shape: Described.Shape)
     (nat: Json.fits scope shape (DNat 0)) (bool: Json.fits scope shape (DBool True)):
-    False :=
+    Void :=
   match shape with | SNotNull item | SByHand item => Json.notNatAndBool scope item nat bool
 
 --| Data that fits a shape is not that of a field left out

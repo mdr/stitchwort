@@ -1169,12 +1169,12 @@ theorem realAppend ∀ (front back: List Word)
     (first: front.all Word.real = True)
     (second: back.all Word.real = True):
     (front ++ back).all Word.real = True :=
-  rewrite allAppendBool front back Word.real then Bool.andIntro first second
+  rewrite List.allAppendBool front back Word.real then Bool.andIntro first second
 
 --| The tokens of an expression are not layout.
 --|
 --| Proof idea: Induction on the expression: a name or numeral is `spellsOfText1`, a bracket or operator a fixed
---| spelling, and the lists join by `allAppendBool`.
+--| spelling, and the lists join by `realAppend`.
 theorem exprReal ∀ (expr: Expr)
     (within: expr.within1 = True)
     (lexical: expr.lexical = True) (spelled: expr.operators):

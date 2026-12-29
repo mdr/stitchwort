@@ -443,10 +443,7 @@ theorem Http.ResponseLaws.emptyFalse ∀ (bytes: Bytes) (some: 0 < bytes.length)
 --| A header's line isn't the blank one.
 theorem Http.ResponseLaws.printedLong ∀ (header: Http.Header): 0 < (Http.ResponseLaws.printed header).length :=
   rewrite (Http.ResponseLaws.shapeOf header).whole then
-    arithmetic [
-      Bytes.lengthAppend header.name.utf8 (": ".utf8.append header.value.utf8),
-      Bytes.lengthAppend ": ".utf8 header.value.utf8
-    ]
+    arithmetic [Bytes.lengthAppend header.name.utf8 (": ".utf8.append header.value.utf8)]
 
 --| A header's line adds the header to the head read so far.
 theorem Http.ResponseLaws.headerTook ∀ (limits: Http.Limits) (silent: Bool) (head: Head)
@@ -488,10 +485,7 @@ theorem Http.ResponseLaws.blockReads ∀ (limits: Http.Limits) (silent: Bool) (h
       let line := Http.ResponseLaws.printed header
       let size: (Http.ResponseLaws.block [header, ..more]).length
         = line.length + 2 + (Http.ResponseLaws.block more).length :=
-        arithmetic [
-          Bytes.lengthAppend line (Http.Wire.crlf.append (Http.ResponseLaws.block more)),
-          Bytes.lengthAppend Http.Wire.crlf (Http.ResponseLaws.block more)
-        ]
+        arithmetic [Bytes.lengthAppend line (Http.Wire.crlf.append (Http.ResponseLaws.block more))]
       let next := { head | headers = [Http.ResponseLaws.unmarked header, ..head.headers], count = head.count + 1 }
       let first :=
         Http.ResponseLaws.lineReads limits silent head next line
@@ -969,7 +963,7 @@ theorem Http.ResponseLaws.cleanOf ∀ (chars: List Char)
     List.All (char => char.toNat ≠ 10) chars :=
   match chars with
     | [] => ()
-    | [char, ..rest] => Both (arithmetic [Bool.andLeft none]) (Http.ResponseLaws.cleanOf rest (Bool.andRight none))
+    | [char, ..rest] => Both (arithmetic) (Http.ResponseLaws.cleanOf rest (Bool.andRight none))
 
 --| The status line gives the code, and has no line feed.
 theorem Http.ResponseLaws.statusTook ∀ (limits: Http.Limits) (silent: Bool) (left: Nat) (status: Http.Status):
@@ -1174,9 +1168,7 @@ theorem Http.ResponseLaws.headRead ∀ (response: Http.Response) (method: Http.M
     (rewrite is then
       arithmetic [
         Bytes.lengthAppend first (Http.Wire.crlf.append ((Http.ResponseLaws.block headers).append end)),
-        Bytes.lengthAppend Http.Wire.crlf ((Http.ResponseLaws.block headers).append end),
-        Bytes.lengthAppend (Http.ResponseLaws.block headers) end,
-        Bytes.lengthAppend Http.Wire.crlf body
+        Bytes.lengthAppend (Http.ResponseLaws.block headers) end
       ])
   let room := can.head
   let took := Http.ResponseLaws.statusTook limits silent limits.headers response.status
@@ -1196,10 +1188,7 @@ theorem Http.ResponseLaws.headRead ∀ (response: Http.Response) (method: Http.M
       end
       (Http.ResponseLaws.allOwn response close can.headers)
       byComputing
-      (arithmetic [
-        can.lines,
-        List.lengthAppend (Http.Response.ownSent response) (Http.Response.addedSent response close)
-      ])
+      (arithmetic [List.lengthAppend (Http.Response.ownSent response) (Http.Response.addedSent response close)])
       (arithmetic)
   let head2: Head := { head1 |
     headers = (headers.map Http.ResponseLaws.unmarked).reverseOnto [],
