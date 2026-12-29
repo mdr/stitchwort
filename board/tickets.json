@@ -1,5 +1,5 @@
 {
-  "next": 9111,
+  "next": 9119,
   "tickets": [
     {
       "id": 47,
@@ -74581,7 +74581,7 @@
     {
       "id": 7791,
       "title": "arithmetic's printed counterexample can break a listed ≠ fact (a = 0, b = 0 beside a ≠ b)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -74590,7 +74590,7 @@
       ],
       "body": "Review of SW-7762, 23 Dec 2026; main does it too.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -76985,7 +76985,7 @@
     {
       "id": 7939,
       "title": "A costly hypothesis nothing needs makes byFacts fail with E-CASES-BUDGET",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -76994,7 +76994,7 @@
       ],
       "body": "docs/reviews/night-of-23-dec-audit.md, finding 6; the same on batch 3's compiler.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -78313,7 +78313,7 @@
     {
       "id": 8015,
       "title": "arithmetic turns % into a subtraction it then can't use",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -78323,7 +78323,7 @@
       "epic": "proof-automation",
       "body": "Found by SW-7989: Bytes.twoDivisions had to be proved by algebra instead.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -79047,7 +79047,7 @@
     {
       "id": 8058,
       "title": "box |> (b => b.note) is E-ABILITY where boxes.map (b => b.note) checks; (box.staged) () is E-DEFAULT-POSITIONAL though its note says to bracket the call",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -79055,10 +79055,13 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-7969's warnings lane.",
+      "body": "Found by SW-7969's warnings lane.\n\nLeft: (box.staged) () with nothing in the brackets is still refused, since the parser drops brackets round a bare box.staged. Keeping them is a syntax tree change with about 60 readers and both formatters. The note now says to call it by the function's name, which checks.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "2554122f04",
+        "9df96ebeb9"
+      ]
     },
     {
       "id": 8059,
@@ -85628,7 +85631,7 @@
     {
       "id": 8435,
       "title": "A check stopped halfway lists the errors that its report would have folded into a broken import: 51 for the sixth trial's project",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -85638,7 +85641,7 @@
       "epic": "diagnostics",
       "body": "From SW-8427.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -91741,7 +91744,7 @@
     {
       "id": 8760,
       "title": "An open row nothing says, three leftovers of SW-8727: a local def of a Prop with Open (...) in a body; Fail.context around a part that only fails, beside one that emits; Open prog and Open (() => prog ()) not interchangeable in a proof",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92549,7 +92552,7 @@
     {
       "id": 8803,
       "title": "Natives switched off: show the warning in the editor on the edited definition; one task that runs the set of agreement tests docs/natives.md names; check --std FILE says nothing of a native in another file that the edit turned off",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94180,7 +94183,7 @@
     {
       "id": 8889,
       "title": "STITCHWORT_TRACE_CASES can change which error is reported: making a case's text (case_path::shown) leaves something behind though Budget::unseen gives its steps back",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -94190,7 +94193,7 @@
       "epic": "elaborator-kernel",
       "body": "From SW-8881's lane on Overmind, 27 Dec, on sql-only-reads-writes.sw with SW-8866's compiler: E-CASES without the trace (4 of 4), E-CASES-BUDGET with it for renameReads (2 of 2), E-CASES with it for a name that doesn't exist. Perhaps a value worked out and kept, so that later work is cheaper. A text made for a message may do the same. Shows only where a proof is within about 0.2 % of a limit; see SW-8888.\n\nThe figure of 0.2 % is from runs with the trace on: it says that the proof is close to a limit, not what tips it.\n\nPerhaps the same cause as SW-8866's example: values opened for a text stay opened. Not tested.\n\nInvestigated in SW-8888's lane: the trace's text alone takes 8.64 M more steps (2.3 %) on the example; a trace that makes no text takes none. Making it from a copy of the values doesn't help (8.66 M): reading a value to copy it opens it. Should work: keep each case, and write its text once the declaration is checked. Texts of messages are made from the same values.\n\nLane started 02:47 28 Dec with SW-8891, SW-8892, SW-8910 and SW-8918, Opus, est. 75 min\n\n865eff1319: a trace puts back what calls had unfolded, so UNIFY and most CASES traces move no steps. Left: sql-only-reads-writes takes 378.5 M steps with the CASES trace against 369.7 M, copyKeeps 0.24 % more, REWRITE moves 3 to 8 library declarations a file. Probably printing a default dictionary runs an instance search and undoes it, which raises meta_epoch, so that every kept unfolding is made again; mend: never reuse an epoch number and restore the old one after the text (other memos are keyed by it). Stays open for that.",
       "created": "2026-12-27",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -95018,7 +95021,7 @@
     {
       "id": 8936,
       "title": "check --expand-facts can print (k.read h).impossible, which doesn't check; fmt takes over 40 s on one body with 20,000 let lines",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95448,7 +95451,7 @@
     {
       "id": 8961,
       "title": "A match on a proof-carrying value in a let is refused (E-LOCAL-DEFINITION) when a later match needs a local definition that uses the let; match h: m on such a let too",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95458,8 +95461,10 @@
       "epic": "proof-automation",
       "body": "Left by SW-7329, 28 Dec: docs/reviews/SW-7329-probes/match-on-a-proof-let.sw.txt. The match's type check in preadmit doesn't let unlifted proofs stand for themselves, as the end of the body does. Mending just that accepts these, but in some programs accepted today a let's value was then written out in full in calls, so it would be computed again at run time; why it isn't folded back isn't known.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "1b70f36cdd"
+      ]
     },
     {
       "id": 8962,
@@ -95700,7 +95705,7 @@
     {
       "id": 8976,
       "title": "f.induct is still missing where a number pattern takes part in the overlap (| 0, [_] then | m, [x, ..r]), and for a part of an indexed type such as Vec",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96894,7 +96899,7 @@
     {
       "id": 9043,
       "title": "Effect.Always theorems that take a function or a property as a parameter are never searched for counterexamples: most of the library's",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96902,10 +96907,12 @@
         "impact:low"
       ],
       "epic": "audit-fuzzing",
-      "body": "Found by SW-9037, 28 Dec.",
+      "body": "Found by SW-9037, 28 Dec.\n\nOn batch-121, diff read. 13 of the library's theorems conclude Effect.Always, 7 were searched already, 1 more is now. Model result (SW-9103, 9047, 9043, 9107): Opus on Overmind, worked, 132 min (est. 120).",
       "created": "2026-12-28",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "f7c18ab507"
+      ]
     },
     {
       "id": 9044,
@@ -96981,10 +96988,12 @@
         "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "Found by SW-9016's lane, 29 Dec 2026: sealed_before counts as a scan of the whole session (abstract_types.rs:229), and the theorems got no proof records ('has a mark a record can't hold').",
+      "body": "Found by SW-9016's lane, 29 Dec 2026: sealed_before counts as a scan of the whole session (abstract_types.rs:229), and the theorems got no proof records ('has a mark a record can't hold').\n\n29 Dec: built on Overmind (efb40371a6 on lane/SW-9103), not merged: proof records are now written for theorems that unfold sealed definitions and for opaque helpers. A mistake there would accept a false theorem without a sound, so a Fable review comes first (orchestrator's call).\n\nReviewed by Fable (docs/reviews/SW-9047-home-records.md): no false theorem; merge after SW-9114, with the tests of findings 1 and 3 and the two proposals corrected (finding 4).",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "efb40371a6"
+      ]
     },
     {
       "id": 9048,
@@ -97777,7 +97786,7 @@
     {
       "id": 9092,
       "title": "Several wrong arms: a match on a type with indices tells only the first, as do an if chain and guards after a branch that ran out",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97795,7 +97804,7 @@
     {
       "id": 9093,
       "title": "A stale match: no note about the changed test where a definition's own top-level match waits on it and the goal is too large; and arms with unknown names get the long warning, not the note naming the goal's call",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97921,7 +97930,7 @@
     {
       "id": 9100,
       "title": "A misspelt function in a type's index, Vec a (dubble n), says 'can't work out an implicit argument' and never names dubble: it should be E-UNKNOWN-NAME",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97939,7 +97948,7 @@
     {
       "id": 9101,
       "title": "A function that recurses on an implicit parameter by match gets no f.induct ('its arm is never reached'); the decreasing form does",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97957,7 +97966,7 @@
     {
       "id": 9102,
       "title": "test:affected takes a test with no recorded time for a quick one, so each new slow test runs for every front-end change until it is timed",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -97975,7 +97984,7 @@
     {
       "id": 9103,
       "title": "Formatter leftovers: a block in brackets at the head of a call, (let x := 1 …) y, and a doubly bracketed lambda stay at 8; a one-arm match in list, tuple or record brackets inside an arm still breaks",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98025,7 +98034,7 @@
     {
       "id": 9106,
       "title": "No equations or f.induct where the body matches on a parameter the signature binds by itself: def size (xs: Vec a n) := match n with",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98043,7 +98052,7 @@
     {
       "id": 9107,
       "title": "hash_stability::projects goes red by whether the tests' library cache was full: Std.List.reverse.time stands first after a replay, third from source",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98051,15 +98060,17 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "Found by Overmind on project-cost-pilot, 29 Dec 2026; every hash is the same in both, and 118's build does it too. Likely mend: compare the library's time functions apart from their place, as c6102b6528 does in check_cache::. The other way: find why a replayed library leads to another order. Since SW-9015 a replay makes the time functions an entry depends on before the entry's own definitions.",
+      "body": "Found by Overmind on project-cost-pilot, 29 Dec 2026; every hash is the same in both, and 118's build does it too. Likely mend: compare the library's time functions apart from their place, as c6102b6528 does in check_cache::. The other way: find why a replayed library leads to another order. Since SW-9015 a replay makes the time functions an entry depends on before the entry's own definitions.\n\nThe cause was not the library's cache but the program's: the test keeps the full check cache on, so a second run takes the project from its own entry.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "b10f221f3e"
+      ]
     },
     {
       "id": 9108,
       "title": "f.induct is still missing where a character literal takes part in an overlap",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98070,12 +98081,14 @@
       "body": "Left by SW-8976, 29 Dec 2026: numbers are told apart as numbers now (Differs::Number, clash_number in equations/induct.rs); the same may do for characters.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "064a7c87f5"
+      ]
     },
     {
       "id": 9109,
       "title": "(byComputing: Goal 3) and let done: Goal 3 := byComputing, with Goal a local Prop, are E-TYPE-MISMATCH: nothing says which equation this proves",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98083,15 +98096,17 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-8760's lane, 29 Dec 2026, with the old compiler; not rechecked.",
+      "body": "Found by SW-8760's lane, 29 Dec 2026, with the old compiler; not rechecked.\n\nThe refusal was already mended by SW-8760; an example guards it, and the message where Goal calls the theorem it is in is mended. Model result (SW-9109, 8058, 8961, 9110, 9108): Opus, worked, 50 min (est. 90).",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "b07df8d7ac"
+      ]
     },
     {
       "id": 9110,
       "title": "Two messages: the mismatch of prog and () => prog () for an opaque def doesn't name Function.thunkEta; E-NO-INDUCT's 'which splits an indexed family' should say that the call uses what the match binds",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98100,6 +98115,136 @@
       ],
       "epic": "diagnostics",
       "body": "Found by SW-8976's lane, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": [
+        "4679aff334"
+      ]
+    },
+    {
+      "id": 9111,
+      "title": "hash_stability::projects doesn't always check the projects: a second run replays them from the full check cache, though hash_snapshot.rs says it checks",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "Found by SW-9107's lane, 29 Dec 2026. Suggested, not tried: use_library_check_cache there.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9112,
+      "title": "Formatter leftovers: rewrite … then, ∀ x => and calc in brackets at the head of a call stay at 8",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "Left by SW-9103, 29 Dec 2026. Both formatters.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9113,
+      "title": "check --std refuses --counterexamples, so named library files can't be searched",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "audit-fuzzing",
+      "body": "Found by SW-9043's lane, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9114,
+      "title": "The check cache can report a proof as checked that no longer checks: the key covers a statement's unfolding list, and the kernel uses its closure",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by the Fable review of SW-9047 (docs/reviews/SW-9047-home-records.md, finding 1), confirmed on main 29 Dec 2026 without any abstract type. Q: opaque def secret: Nat := 5; opaque def width: Nat unfolding secret := 0. P: theorem secretIsFive: secret = 5 unfolding width := byComputing. Change width's list to another definition: check accepts from the cache, check --no-cache refuses (E-REFL). The statement stays true, since opacity only removes conversions: no false theorem comes of it. Mend: each list member's own transparency set goes into the statement hash, into sealed_answer, and into unhashed for an opaque definition. SW-9047 waits for it.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9115,
+      "title": "A home proof's data helpers (a local def, a data-valued match) count as sealed definitions for every theorem after it, so an edit there checks them all again",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Finding 2 of docs/reviews/SW-9047-home-records.md, 29 Dec 2026: by reading. Misses only, no wrong answer.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9116,
+      "title": "A call of a lambda or of a staged method that performs is refused in a function that may fail: (b => b.note) box is E-TYPE-MISMATCH, (Box.staged box 3) 4 is E-ABILITY",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-8058's lane, 29 Dec 2026. (1) (b => b.note) box, where note performs Fail, in a {Fail} function; ((b: Box) => b.note) box checks. (2) (Box.staged box 3) 4 where staged has a default and itself performs before returning its function; the dot form is the same, and on batch 120 too.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9117,
+      "title": "4 |> (Box.scaled box 3) is E-DEFAULT-POSITIONAL, and its note says to add the brackets it already has; (box |> .later) 3 is refused the same way",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-8058's lane, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9118,
+      "title": "docs/syntax.md says a lifted match with a number literal above 64 has no f.induct, but two probes with 100 have one",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "docs-tutorials",
+      "body": "Found by SW-9108's lane, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
