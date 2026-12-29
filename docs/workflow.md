@@ -1062,6 +1062,10 @@ Each task's summary (`task --summary NAME`) has the details.
   one build had several. Then `git commit -F MESSAGE` without naming the file,
   which would commit all of it (SW-9169).
 
+- `task outputs:compare -- BASE=STD NEW=STD PATH...` shows which files two
+  compilers say different things of, as `task steps:compare` does for steps
+  (SW-8986). PATH may be a folder of examples.
+
 ### Lane count and load
 
 At most three build lanes run at once (D3542; D3548 raised two to three,

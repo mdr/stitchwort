@@ -2192,6 +2192,20 @@ tasks:
     cmds:
       - "nice -n 15 python3 '{{.ROOT_DIR}}/dev/steps-compare' {{.CLI_ARGS}}"
 
+  outputs:compare:
+    silent: true
+    dir: '{{.USER_WORKING_DIR}}'
+    desc: 'The files that two compilers say different things of, as a diff (usage: task outputs:compare -- [--command check|test|run] BASE[=STD] NEW[=STD] PATH...)'
+    summary: |
+      dev/outputs-compare: PATH is a .sw file, a project's folder, or a folder
+      of .sw files (examples/reject). Times, the notes on the library's
+      progress and the compilers' own folders don't count. Each command runs
+      under a memory and a time limit. `dev/outputs-compare` itself exits 1 if
+      some differ and 2 if a command was stopped (task turns any failure into
+      201).
+    cmds:
+      - "nice -n 15 python3 '{{.ROOT_DIR}}/dev/outputs-compare' {{.CLI_ARGS}}"
+
   cap:
     silent: true
     desc: 'Run a command under a memory limit and a time limit, for a probe that may run away (usage: task cap -- MB SECONDS COMMAND [ARG...])'
