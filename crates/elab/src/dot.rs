@@ -2652,6 +2652,12 @@ fn unknown_member_worded(
              goal by `cases`",
         );
     }
+    if field.text == "ext"
+        && let TyHead::Data(dd) = last
+        && let Some(note) = cx.e.ext_refusal(dd, scope::display(&ns))
+    {
+        d = d.with_note(note);
+    }
     // The derived enumeration index is left out of a module that declares
     // one of its names (docs/proposals/enum-index.md §5.2).
     if crate::derive_index::NAMES.contains(&field.text.as_str()) {

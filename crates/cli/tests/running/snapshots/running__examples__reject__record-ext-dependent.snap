@@ -8,4 +8,6 @@ expression: output
  9 │ theorem same (a: Sized) (b: Sized) (e: a.size = b.size): a = b := Sized.ext a b e
    │                                                                   ────┬────  
    │                                                                       ╰────── `Sized` has no `ext`
+   │ 
+   │ Note: `Sized` has no generated `ext` (two values are equal when their fields are): the type of its field `items` depends on `size`, a field before it, so the two values' `items` can have different types, and `=` can't be written between them. Take both values apart with a `match`
 ───╯
