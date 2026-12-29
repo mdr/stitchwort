@@ -270,8 +270,7 @@ paths = ["crates/syntax/**", "crates/core/**", "crates/elab/**", "crates/driver/
 why = "the driver's feature tests under 3 s each: elaboration, patterns, records, interfaces, partial functions, ..."
 cheap_only = 3.0
 select = [
-  # The array-copies rule's two long tests count as cheap until they are timed.
-  { package = "driver", not_test = "^(no_copy_goes_uncharged|a_change_that_means_nothing_keeps_the_time)$" },
+  { package = "driver", not_test = "^$" },
 ]
 
 [[rule]]
