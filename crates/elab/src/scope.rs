@@ -2072,6 +2072,19 @@ impl Elaborator {
         ))
     }
 
+    /// The note for `Eq`, which means nothing here, where another language
+    /// has the interface that Stitchwort calls `DecEq`, or the type of
+    /// equations. Not in [`OTHER_SYSTEMS`], since `Std.Eq` is a namespace, and
+    /// not where a namespace of the project declares an `Eq` to import.
+    pub(crate) fn comparing_interface(&self, word: &str) -> Option<String> {
+        let own = |key: &str| short(key) == word && !key.starts_with("Std.");
+        (matches!(word, "Eq" | "Std.Eq") && !self.scope.keys().any(|key| own(key))).then(|| {
+            "the interface of the types whose values `==` compares is `DecEq`, and a function \
+             asks for it with a parameter, `[auto decEq: DecEq a]`; an equation is written `x = y`"
+                .to_string()
+        })
+    }
+
     /// `d`, with a note saying what the short name `x` means here when that
     /// hides another meaning at a later level, and how to reach the hidden
     /// one: for an error whose cause may be that the other was meant.
@@ -3936,6 +3949,9 @@ impl Elaborator {
         }
         if let Some(d) = self.lost_to_a_syntax_error(&name.text, &d) {
             return d;
+        }
+        if let Some(note) = self.comparing_interface(&name.text) {
+            return d.with_note(note);
         }
         if let Some(ours) = with_text_for_string(&name.text)
             && !name.text.contains('.')

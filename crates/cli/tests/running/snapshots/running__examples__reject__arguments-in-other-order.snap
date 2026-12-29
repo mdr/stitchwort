@@ -9,9 +9,7 @@ expression: output
    │                                                                 ┬  
    │                                                                 ╰── expected `(_ → _ → _) → Nat → {_} (_ → _ → _)`, but this has type `Nat`
    │ 
-   │ Note 1: a numeral is a number type's (`Nat`, `Int`, `Fin`, `Rat`, …) or a `CommutativeRing` type's
-   │ 
-   │ Note 2: this argument and the one before it fit in the other order
+   │ Note: this argument and the one before it fit in the other order
 ───╯
 [E-TYPE-MISMATCH] Error: type mismatch
     ╭─[ reject/arguments-in-other-order.sw:11:26 ]

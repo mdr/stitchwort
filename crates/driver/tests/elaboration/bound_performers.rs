@@ -386,6 +386,38 @@ const ASKS: &[(&str, usize)] = &[
         "konst (ask()) (let y := 1; if r.size == 1 then CALL else y)",
         2,
     ),
+    // In a literal at the end of a branch, and given back by a function that
+    // takes any type (SW-9035).
+    (
+        "konst (ask()) (if r.size == 1 then [CALL] else [r.size])",
+        2,
+    ),
+    (
+        "konst (ask()) (if r.size == 0 then [r.size] else [CALL])",
+        2,
+    ),
+    ("konst (ask()) (if r.size == 1 then [CALL] else [1])", 2),
+    ("konst (ask()) (if r.size == 1 then [CALL] else [])", 1),
+    (
+        "konst (ask()) (if r.size == 1 then Some (CALL) else Some 1)",
+        2,
+    ),
+    (
+        "konst (ask()) (match r.size with | 1 => [CALL] | n => [n])",
+        2,
+    ),
+    ("konst (ask()) (if r.size == 0 then [1] else [CALL])", 2),
+    (
+        "konst (ask()) (match r.size with | 0 => [1] | n => [CALL])",
+        2,
+    ),
+    (
+        "let ys := if r.size == 1 then [CALL] else [r.size]\n  konst (ask()) ys",
+        2,
+    ),
+    ("konst (ask()) [konst (CALL) 1, 1]", 2),
+    ("konst (ask()) [1, konst (CALL) 1]", 2),
+    ("konst (ask()) [konst (CALL) 1]", 1),
 ];
 
 /// A line that asks once, and that a declaration's first check refuses: an
