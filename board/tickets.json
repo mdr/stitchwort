@@ -1,5 +1,5 @@
 {
-  "next": 9119,
+  "next": 9124,
   "tickets": [
     {
       "id": 47,
@@ -85631,7 +85631,7 @@
     {
       "id": 8435,
       "title": "A check stopped halfway lists the errors that its report would have folded into a broken import: 51 for the sixth trial's project",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -85642,7 +85642,10 @@
       "body": "From SW-8427.",
       "created": "2026-12-25",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "af5aac1a6e",
+        "193d0e313e"
+      ]
     },
     {
       "id": 8436,
@@ -94183,7 +94186,7 @@
     {
       "id": 8889,
       "title": "STITCHWORT_TRACE_CASES can change which error is reported: making a case's text (case_path::shown) leaves something behind though Budget::unseen gives its steps back",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94191,10 +94194,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8881's lane on Overmind, 27 Dec, on sql-only-reads-writes.sw with SW-8866's compiler: E-CASES without the trace (4 of 4), E-CASES-BUDGET with it for renameReads (2 of 2), E-CASES with it for a name that doesn't exist. Perhaps a value worked out and kept, so that later work is cheaper. A text made for a message may do the same. Shows only where a proof is within about 0.2 % of a limit; see SW-8888.\n\nThe figure of 0.2 % is from runs with the trace on: it says that the proof is close to a limit, not what tips it.\n\nPerhaps the same cause as SW-8866's example: values opened for a text stay opened. Not tested.\n\nInvestigated in SW-8888's lane: the trace's text alone takes 8.64 M more steps (2.3 %) on the example; a trace that makes no text takes none. Making it from a copy of the values doesn't help (8.66 M): reading a value to copy it opens it. Should work: keep each case, and write its text once the declaration is checked. Texts of messages are made from the same values.\n\nLane started 02:47 28 Dec with SW-8891, SW-8892, SW-8910 and SW-8918, Opus, est. 75 min\n\n865eff1319: a trace puts back what calls had unfolded, so UNIFY and most CASES traces move no steps. Left: sql-only-reads-writes takes 378.5 M steps with the CASES trace against 369.7 M, copyKeeps 0.24 % more, REWRITE moves 3 to 8 library declarations a file. Probably printing a default dictionary runs an instance search and undoes it, which raises meta_epoch, so that every kept unfolding is made again; mend: never reuse an epoch number and restore the old one after the text (other memos are keyed by it). Stays open for that.",
+      "body": "From SW-8881's lane on Overmind, 27 Dec, on sql-only-reads-writes.sw with SW-8866's compiler: E-CASES without the trace (4 of 4), E-CASES-BUDGET with it for renameReads (2 of 2), E-CASES with it for a name that doesn't exist. Perhaps a value worked out and kept, so that later work is cheaper. A text made for a message may do the same. Shows only where a proof is within about 0.2 % of a limit; see SW-8888.\n\nThe figure of 0.2 % is from runs with the trace on: it says that the proof is close to a limit, not what tips it.\n\nPerhaps the same cause as SW-8866's example: values opened for a text stay opened. Not tested.\n\nInvestigated in SW-8888's lane: the trace's text alone takes 8.64 M more steps (2.3 %) on the example; a trace that makes no text takes none. Making it from a copy of the values doesn't help (8.66 M): reading a value to copy it opens it. Should work: keep each case, and write its text once the declaration is checked. Texts of messages are made from the same values.\n\nLane started 02:47 28 Dec with SW-8891, SW-8892, SW-8910 and SW-8918, Opus, est. 75 min\n\n865eff1319: a trace puts back what calls had unfolded, so UNIFY and most CASES traces move no steps. Left: sql-only-reads-writes takes 378.5 M steps with the CASES trace against 369.7 M, copyKeeps 0.24 % more, REWRITE moves 3 to 8 library declarations a file. Probably printing a default dictionary runs an instance search and undoes it, which raises meta_epoch, so that every kept unfolding is made again; mend: never reuse an epoch number and restore the old one after the text (other memos are keyed by it). Stays open for that.\n\nText for traces only. A text made for an ordinary message still marks work as out of date: changing that may move step counts of ordinary checks.",
       "created": "2026-12-27",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "c1ca1b029f"
+      ]
     },
     {
       "id": 8890,
@@ -98204,7 +98209,7 @@
     {
       "id": 9116,
       "title": "A call of a lambda or of a staged method that performs is refused in a function that may fail: (b => b.note) box is E-TYPE-MISMATCH, (Box.staged box 3) 4 is E-ABILITY",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98212,15 +98217,17 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-8058's lane, 29 Dec 2026. (1) (b => b.note) box, where note performs Fail, in a {Fail} function; ((b: Box) => b.note) box checks. (2) (Box.staged box 3) 4 where staged has a default and itself performs before returning its function; the dot form is the same, and on batch 120 too.",
+      "body": "Found by SW-8058's lane, 29 Dec 2026. (1) (b => b.note) box, where note performs Fail, in a {Fail} function; ((b: Box) => b.note) box checks. (2) (Box.staged box 3) 4 where staged has a default and itself performs before returning its function; the dot form is the same, and on batch 120 too.\n\nDiff read. Left: a method section called in place, (.opened) box. Model result (SW-9116, 9117, 9118, 8435, 8889): Opus, worked, 57 min (est. 70).",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "d354fe6e93"
+      ]
     },
     {
       "id": 9117,
       "title": "4 |> (Box.scaled box 3) is E-DEFAULT-POSITIONAL, and its note says to add the brackets it already has; (box |> .later) 3 is refused the same way",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98228,15 +98235,17 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-8058's lane, 29 Dec 2026.",
+      "body": "Found by SW-8058's lane, 29 Dec 2026.\n\nOnly the note changed: n |> (box.scaled 3) is accepted today and means box.scaled n applied to 3, so a piped literal has no one clear meaning.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "232afeb855"
+      ]
     },
     {
       "id": 9118,
       "title": "docs/syntax.md says a lifted match with a number literal above 64 has no f.induct, but two probes with 100 have one",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98245,6 +98254,88 @@
       ],
       "epic": "docs-tutorials",
       "body": "Found by SW-9108's lane, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": [
+        "674508fa4d"
+      ]
+    },
+    {
+      "id": 9119,
+      "title": "A variable piped past a function's header slips through where a literal is refused: n |> box.scaled 3 is accepted, 4 |> box.scaled 3 is E-DEFAULT-POSITIONAL (D1351)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-9117's lane, 29 Dec 2026. D1351 (docs/proposals/signature-defaults.md, 6.3) and docs/syntax.md: a positional argument after the parameters ran out, with a default left out, is an error, with both fixes named. A plain bug (D4261).",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9120,
+      "title": "Calls through a dot or a pipe with defaults: box.plain 3 4 is E-NOT-A-FUNCTION though Box.plain box 3 4 checks; n |> (box.scaled 3 (plus := 2)) says there is no parameter plus; n |> (box.checked 3) is E-TYPE-MISMATCH in a function that may fail",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-9117's lane, 29 Dec 2026. With 4 in place of n the second checks.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9121,
+      "title": "(.opened) box, a method section called in place, is E-ABILITY in a function that may fail",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Left by SW-9116, 29 Dec 2026: whether the call performs is judged before the section's argument is known.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9122,
+      "title": "What a check lists more than once: each use of a name that a named import doesn't have, beside the import's own error; and in a stopped check an ambiguous name, once per use",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-8435's lane, 29 Dec 2026. A finished check lists an ambiguous name once per file.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9123,
+      "title": "The E-NO-EQUATION note for f.induct doesn't give the reason that the manual promises",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-9118's lane, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
