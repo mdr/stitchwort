@@ -1,0 +1,20 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-FIELD] Error: `Option` has no field or function `size`
+   ╭─[ reject/field-of-performed-result.sw:8:20 ]
+   │
+ 8 │   IO.print "${line.size}"
+   │                    ──┬─  
+   │                      ╰─── looked in `Option`
+───╯
+[E-UNKNOWN-FIELD] Error: `()` has no field or function `size`
+    ╭─[ reject/field-of-performed-result.sw:10:44 ]
+    │
+ 10 │ def written (): {IO} Nat := (IO.print "a").size
+    │                                            ──┬─  
+    │                                              ╰─── looked in `()`
+    │ 
+    │ Note: it has no fields
+────╯

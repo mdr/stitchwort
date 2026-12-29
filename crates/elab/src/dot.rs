@@ -2002,13 +2002,15 @@ fn section_unknown(cx: &Ctx, field: &AstName) -> Diagnostic {
 }
 
 /// The namespaces tried, for messages: "`Price` or `Nat`". The types the
-/// compiler writes for a computation's result (`CompD d e t` for `{e} t`)
-/// are left out, unless nothing else was tried.
+/// compiler writes for a computation's result (`CompD d e t` for `{e} t`, and
+/// what an ability's operations give) are left out, unless nothing else was
+/// tried.
 fn tried_list(cx: &Ctx, tried: &[TyHead]) -> String {
+    let generated = |h: TyHead| matches!(h, TyHead::Def(id) if cx.g().def(id).name().contains('%'));
     let shown: Vec<TyHead> = tried
         .iter()
         .copied()
-        .filter(|h| !is_computation_head(cx, *h))
+        .filter(|h| !is_computation_head(cx, *h) && !generated(*h))
         .collect();
     let shown = if shown.is_empty() { tried } else { &shown };
     let names: Vec<String> = shown
@@ -2022,6 +2024,9 @@ fn tried_list(cx: &Ctx, tried: &[TyHead]) -> String {
 /// imports under another name by that name, else as it is declared.
 fn told(cx: &Ctx, h: TyHead) -> String {
     let declaration = match h {
+        TyHead::Data(d) if cx.g().env.registry().loaded_data(Builtin::UnitType) == Some(d) => {
+            return "()".to_string();
+        }
         TyHead::Data(d) => Declaration::Data(d),
         TyHead::Def(id) => Declaration::Def(id),
         TyHead::Eq | TyHead::Function => return scope::display(&namespace(cx, h)).to_string(),

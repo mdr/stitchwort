@@ -11,8 +11,9 @@
 
 use std::rc::Rc;
 
+use stitchwort_core::pretty::Declaration;
 use stitchwort_core::value::{conv, force};
-use stitchwort_core::{DataId, Icit, Name, ProofMark, Term, Value};
+use stitchwort_core::{DataId, Icit, Name, ProofMark, Sort, Term, Value};
 use stitchwort_syntax::Diagnostic;
 use stitchwort_syntax::ast::{self, Binder, Decl, Expr};
 
@@ -106,7 +107,7 @@ pub(crate) fn data_app(cx: &mut Ctx, d: DataId, args: &[Arg]) -> Result<(Term, V
     {
         return Err(Diagnostic::unknown_name(format!(
             "`{}`'s parameters are given by position",
-            data.name()
+            cx.e.declared_told(Declaration::Data(d))
         ))
         .with_label(name.span, "a type's parameters can't be given by name"));
     }
@@ -124,7 +125,10 @@ pub(crate) fn data_app(cx: &mut Ctx, d: DataId, args: &[Arg]) -> Result<(Term, V
     if given < needed && !open {
         return Err(cx.error(
             "E-ARITY",
-            format!("`{}` needs {needed} argument(s)", data.name()),
+            format!(
+                "`{}` needs {needed} argument(s)",
+                cx.e.declared_told(Declaration::Data(d))
+            ),
             "here",
         ));
     }
@@ -350,20 +354,33 @@ pub(crate) fn former_as_function(
     let mark = cx.mark();
     let to_sort = ends_in_sort(cx, expected.clone(), params.len());
     cx.reset(mark);
+    let needs = format!(
+        "`{}` needs {} argument(s)",
+        cx.e.declared_told(Declaration::Data(d)),
+        params.len()
+    );
     if !to_sort? {
-        return Ok(None);
+        // Written for a function that makes a value of it: `numbers.map Box`.
+        // In a search pattern it is the type at any arguments, and a `new`
+        // type's name is that function (`new_type_alone`).
+        if cx.e.decl.search_rows.borrow().is_some() || cx.e.new_type_alone(&name.text).is_some() {
+            return Ok(None);
+        }
+        let written = Term::Data(d, Vec::new());
+        let a_type = Value::Sort(Sort::Type(0));
+        let note = cx.type_as_function_note(&written, Some(expected), &a_type);
+        return Ok(note.map(|note| {
+            cx.error("E-ARITY", needs, "a function is expected here")
+                .with_note(note)
+        }));
     }
     let vars = params.join(" ");
     Ok(Some(
-        cx.error(
-            "E-ARITY",
-            format!("`{}` needs {} argument(s)", data.name(), params.len()),
-            "a function is expected here",
-        )
-        .with_note(format!(
-            "a type's name on its own isn't a function: write `({vars} => {} {vars})`",
-            name.text
-        )),
+        cx.error("E-ARITY", needs, "a function is expected here")
+            .with_note(format!(
+                "a type's name on its own isn't a function: write `({vars} => {} {vars})`",
+                name.text
+            )),
     ))
 }
 
