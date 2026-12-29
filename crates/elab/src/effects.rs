@@ -3885,12 +3885,9 @@ fn ability_label(cx: &mut Ctx, expr: &Expr) -> Result<Label> {
         return Err(cx.e.unloaded(name, file));
     }
     let Some((Global::Ability(a), _)) = found else {
-        let mut d = cx
-            .error(
-                "E-ABILITY",
-                format!("`{}` isn't an ability", name.text),
-                "rows list abilities, declared with `ability`",
-            )
+        let message = format!("`{}` isn't an ability", name.text);
+        let mut d = Diagnostic::error("E-ABILITY", message)
+            .with_label(name.span, "rows list abilities, declared with `ability`")
             .with_kind(Kind::Ability);
         if found.is_none() {
             d = d.with_unknown_name(&name.text);
