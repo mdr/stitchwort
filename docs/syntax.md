@@ -2132,9 +2132,13 @@ ignores the motive's last argument.
   position, on a part that the `match` binds
   (`examples/reject/match-induct-nontail-indexed.sw`; a call there on anything
   else has its `ih` with no premise, and an arm's own patterns may split an
-  indexed family: `examples/accept/function-induct-vec.sw`); one with a lifted
-  `match` with a number literal above 64, or a
-  nested pattern on an indexed type, or a catch-all whose earlier alternative
+  indexed family: `examples/accept/function-induct-vec.sw`); one with a `match`
+  in tail position, other than the definition's own arms, with a number literal
+  above 64, alone or inside a pattern (`Some 65`,
+  `examples/reject/match-induct-large-literal.sw`; in the definition's own arms,
+  and in a `match` that isn't in tail position, a literal may be of any size:
+  `examples/accept/function-induct-large-literal.sw`); one with a lifted `match`
+  with a nested pattern on an indexed type, or a catch-all whose earlier alternative
   differs from it only inside a field of a type parameter's type, at a type
   with variables (`Some None`, then `_`, on `Option (Option a)`); a mutual
   group. A lifted `match`'s
