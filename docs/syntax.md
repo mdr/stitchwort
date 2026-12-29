@@ -2127,10 +2127,15 @@ ignores the motive's last argument.
   (`examples/reject/match-induct-nontail-cycle.sw`).
 - **Not generated** (`E-NO-EQUATION` with the reason, and in `doc`'s list): a
   definition with a case whose equation isn't generated (above), or with an
-  overlap hypothesis that a number or character `match` refines; one that
+  overlap hypothesis that a character `match` refines (one that a number
+  `match` refines is proved, `0, [_]` before `n, [x, ..rest]`:
+  `examples/accept/function-induct-number-overlap.sw`); one that
   calls itself with an argument that depends on a binder (a function given to
-  `List.map`), or inside a `match` that isn't in tail position on an indexed
-  family (`examples/reject/match-induct-nontail-indexed.sw`); one with a lifted
+  `List.map`), or, inside a `match` on an indexed family that isn't in tail
+  position, on a part that the `match` binds
+  (`examples/reject/match-induct-nontail-indexed.sw`; a call there on anything
+  else has its `ih` with no premise, and an arm's own patterns may split an
+  indexed family: `examples/accept/function-induct-vec.sw`); one with a lifted
   `match` with a number literal above 64, or a
   nested pattern on an indexed type, or a catch-all whose earlier alternative
   differs from it only inside a field of a type parameter's type, at a type

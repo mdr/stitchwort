@@ -100,12 +100,13 @@
 //!
 //! **Not made** (recorded with the reason, `E-NO-EQUATION` when named): a
 //! definition one of whose cases has no equation, or takes an overlap
-//! hypothesis the proof can't establish (an earlier pattern on a number or
-//! character literal, or on an indexed family, where the values don't
-//! differ in a constructor); a
+//! hypothesis the proof can't establish (an earlier pattern on a character
+//! literal, or on an indexed family, where the values don't differ in a
+//! constructor or a number); a
 //! recursive call whose arguments depend on a binder it is under (a lambda
-//! passed to `List.map`, §5.1), or inside a lifted `match` that isn't in
-//! tail position on an indexed family; a lifted `match` whose
+//! passed to `List.map`, §5.1), or, inside a lifted `match` on an indexed
+//! family that isn't in tail position, on what that `match` binds (the
+//! premise would be an equation between two indices); a lifted `match` whose
 //! patterns aren't constructors, variables and number literals up to 64,
 //! or on an indexed type; a definition whose only recursive calls are in a
 //! split's scrutinee or condition, under a binder their arguments depend
@@ -115,6 +116,7 @@
 use super::*;
 use stitchwort_core::Ev;
 use stitchwort_core::ProofMark;
+use stitchwort_core::unify_index::{Outcome, Scope, unify};
 
 mod parts;
 
@@ -553,6 +555,7 @@ fn helper_calls_under(
         eqs: &eqs,
         rec,
         splits: Vec::new(),
+        unstated: Vec::new(),
         walking: &walking,
         top,
         out,
@@ -578,6 +581,9 @@ struct HelperWalk<'a> {
     /// `%rec`'s parameter and its decrease condition, for `decreasing`.
     rec: Option<(usize, Term)>,
     splits: Vec<Split>,
+    /// Which binders are the fields of a split of an indexed family, which
+    /// no premise is about.
+    unstated: Vec<std::ops::Range<usize>>,
     walking: &'a [DefId],
     top: usize,
     out: &'a mut Vec<Ih>,
@@ -646,13 +652,12 @@ impl HelperWalk<'_> {
                     return unread();
                 }
                 let decl = g.data(*data);
-                if !decl.indices().is_empty() {
-                    return why("which splits an indexed family");
-                }
+                let indexed = !decl.indices().is_empty();
                 let np = decl.params().len();
                 let dargs: Vec<Term> = (dargs.iter())
                     .map(|a| Ok(a.shift(g, cd - tat, 0)?))
                     .collect::<R<_>>()?;
+                let dargs = &dargs[..np];
                 let v = unmark(g, d, &v.shift(g, cd - vat, 0)?)?;
                 for (c, br) in branches.iter().enumerate() {
                     let Some(body) = &br.body else { continue };
@@ -687,6 +692,18 @@ impl HelperWalk<'_> {
                     let at = cd + m;
                     let pattern =
                         Term::ctor(*data, c, (0..m).map(|f| Term::Var(m - 1 - f)).collect());
+                    // The pattern's type has other indices than the value's,
+                    // so no equation says that they are equal. A call that
+                    // needs none of the fields needs no premise.
+                    if indexed {
+                        vals[hl] = (pattern, at);
+                        self.unstated.push(mark..mark + m);
+                        let done = self.tree(body, vals, tys, binders);
+                        self.unstated.pop();
+                        done?;
+                        binders.truncate(mark);
+                        continue;
+                    }
                     let dargs_at: Vec<Term> = (dargs.iter())
                         .map(|a| Ok(a.shift(g, m, 0)?))
                         .collect::<R<_>>()?;
@@ -757,16 +774,71 @@ impl HelperWalk<'_> {
                     };
                     let mut under = binders.clone();
                     under.extend(ih.under);
-                    self.out.push(Ih {
+                    let ih = Ih {
                         under,
                         args: ih.args,
                         proof,
                         part: None,
-                    });
+                    };
+                    match self.without_unstated(ih)? {
+                        Some(ih) => self.out.push(ih),
+                        None => return why("which splits an indexed family"),
+                    }
                 }
                 Ok(())
             }
         }
+    }
+
+    /// `ih` without the binders that no premise is about, or `None` where
+    /// the call or a premise depends on one.
+    fn without_unstated(&self, ih: Ih) -> R<Option<Ih>> {
+        if self.unstated.is_empty() {
+            return Ok(Some(ih));
+        }
+        let (g, top) = (self.g, self.top);
+        let gone = |i: usize| self.unstated.iter().any(|r| r.contains(&i));
+        // How many of the first `i` binders stay.
+        let kept = |i: usize| (0..i).filter(|&j| !gone(j)).count();
+        let all = ih.under.len();
+        let moved = |t: &Term, i: usize| {
+            let to = top + kept(i);
+            remap(g, t, top + i, to, &|l| match l.checked_sub(top) {
+                None => Some(Term::Var(to - 1 - l)),
+                Some(j) if gone(j) => None,
+                Some(j) => Some(Term::Var(to - 1 - (top + kept(j)))),
+            })
+        };
+        let mut under = Vec::new();
+        for (i, (x, icit, ty)) in ih.under.iter().enumerate() {
+            if gone(i) {
+                continue;
+            }
+            let Some(ty) = moved(ty, i)? else {
+                return Ok(None);
+            };
+            under.push((x.clone(), *icit, ty));
+        }
+        let mut args = Vec::new();
+        for (a, icit) in &ih.args {
+            let Some(a) = moved(a, all)? else {
+                return Ok(None);
+            };
+            args.push((a, *icit));
+        }
+        let proof = match &ih.proof {
+            None => None,
+            Some(p) => match moved(p, all)? {
+                Some(p) => Some(p),
+                None => return Ok(None),
+            },
+        };
+        Ok(Some(Ih {
+            under,
+            args,
+            proof,
+            part: None,
+        }))
     }
 
     /// A `decreasing` call's decrease proof `proof` (at `at`, the call's
@@ -1473,6 +1545,12 @@ impl Elaborator {
             );
         }
         let q = lay.prefix();
+        let g = &self.ev();
+        let families = d.tree.subterms().any(
+            |(t, _)| matches!(t, Term::Case(_, data, _) if !g.data(*data).indices().is_empty()),
+        );
+        let mut types: Vec<Option<Term>> = params.iter().map(|b| Some(b.ty.clone())).collect();
+        types.resize(q, None);
         let mut made: Vec<DefId> = splits.made();
         made.extend(members.iter().map(|(part, _)| *part));
         let mut walk = Tree {
@@ -1487,6 +1565,8 @@ impl Elaborator {
             discs: std::mem::take(&mut splits.discs),
             fields: std::mem::take(&mut splits.fields),
             made: &mut made,
+            apart: Vec::new(),
+            types: families.then_some(types),
         };
         let mut fvals = Vec::new();
         for level in 0..d.tree_params() {
@@ -2050,7 +2130,8 @@ impl Elaborator {
 
     /// The hidden definition `[params] → (y: root params) → Prop` that is
     /// `Unit` for a value with the constructors of `path`, then `at`, and
-    /// `Void` for any other; with `inst`, `(y: root inst) → Prop`, for a
+    /// `Void` for any other (for a number `at`, `Void` for it and `Unit` for
+    /// the others); with `inst`, `(y: root inst) → Prop`, for a
     /// path through a field whose declared type is a parameter, which only
     /// the instance makes a data type.
     fn induct_apart(
@@ -2059,7 +2140,7 @@ impl Elaborator {
         discs: &mut HashMap<String, DefId>,
         root: DataId,
         path: &[(DataId, usize, usize)],
-        at: (DataId, usize),
+        at: &Differs,
         inst: Option<&[Term]>,
     ) -> R<DefId> {
         let key = match inst {
@@ -2112,16 +2193,27 @@ impl Elaborator {
         fn build(
             g: &Ev,
             path: &[(DataId, usize, usize)],
-            at: (DataId, usize),
+            at: &Differs,
             unit: DataId,
             void: DataId,
             level: usize,
             depth: usize,
             i: usize,
         ) -> Term {
-            let (data, take, field) = match path.get(i) {
-                Some(&(d, c, f)) => (d, c, Some(f)),
-                None => (at.0, at.1, None),
+            let (data, take, field) = match (path.get(i), at) {
+                (Some(&(d, c, f)), _) => (d, c, Some(f)),
+                (None, Differs::Ctor(d, c)) => (*d, *c, None),
+                (None, Differs::Number(_, n)) => {
+                    let arm = NumArm {
+                        value: n.clone(),
+                        body: Rc::new(Term::Data(void, Vec::new())),
+                    };
+                    return Term::NumCase(
+                        depth - 1 - level,
+                        vec![arm].into(),
+                        Rc::new(Term::Data(unit, Vec::new())),
+                    );
+                }
             };
             let branches: Vec<Branch> = g
                 .data(data)
@@ -2743,8 +2835,8 @@ impl Elaborator {
             }
             return skip(why.unwrap_or("an alternative's hypothesis isn't `v = pattern → Void`"));
         };
-        let inst = apart_instance(g, &path, at, &args, cur)?;
-        let disc = self.induct_apart(x.d, &mut splits.discs, data, &path, at, inst.as_deref())?;
+        let inst = apart_instance(g, &path, &at, &args, cur)?;
+        let disc = self.induct_apart(x.d, &mut splits.discs, data, &path, &at, inst.as_deref())?;
         let args = if inst.is_some() { Vec::new() } else { args };
         let g = &self.ev();
         let registry = g.env.registry();
@@ -3609,6 +3701,13 @@ struct Tree<'a> {
     fields: HashMap<String, DefId>,
     /// The hidden declarations made.
     made: &'a mut Vec<DefId>,
+    /// The numbers a variable (by level) isn't here: those of the arms of a
+    /// number `match` whose default this is below.
+    apart: Vec<(usize, Rc<BigUint>)>,
+    /// Each variable's type, a term in the variables before it, where it is
+    /// one that a split can be on: kept only where the tree splits an
+    /// indexed family.
+    types: Option<Vec<Option<Term>>>,
 }
 
 /// A row's splits ([`Elaborator::induct_split`]), a term in the context of
@@ -3706,22 +3805,100 @@ fn ctor_of(g: &Ev, t: &Term) -> Option<(DataId, usize, Vec<Term>)> {
     }
 }
 
-/// Where `a` and `b` differ in a constructor: the constructors and fields
-/// on the way there (each a type, `a`'s constructor and the field taken),
-/// and the type and `a`'s constructor there.
-fn clash(
+/// How two values differ where they do.
+#[derive(Clone, Debug)]
+enum Differs {
+    /// The first is this constructor of the type, the other another.
+    Ctor(DataId, usize),
+    /// The second is this number (the type is `Nat`), and the first another,
+    /// or a variable known not to be it.
+    Number(DataId, Rc<BigUint>),
+}
+
+impl Differs {
+    /// The type of the two.
+    fn data(&self) -> DataId {
+        match self {
+            Differs::Ctor(d, _) | Differs::Number(d, _) => *d,
+        }
+    }
+}
+
+/// `t` as a number, if it is one with no variable in it.
+fn number_of(g: &Ev, t: &Term) -> Option<BigUint> {
+    let nat = g.env.builtins().nat?;
+    let mut t = t.strip_loc();
+    let mut above = 0u32;
+    loop {
+        match t {
+            Term::Nat(n) => return Some((**n).clone() + above),
+            Term::Ctor(d, 0, _) if *d == nat => return Some(BigUint::from(above)),
+            Term::Ctor(d, 1, args) if *d == nat => {
+                above += 1;
+                t = args.first()?.strip_loc();
+            }
+            _ => return None,
+        }
+    }
+}
+
+/// Where `a` (at `depth`) has a variable that a number `match` found to be
+/// none of its arms' numbers (`apart`, by level) and `b` has one of those
+/// numbers: as [`clash`].
+///
+/// Depth: one frame for each constructor inside another in a pattern.
+fn clash_number(
     g: &Ev,
     a: &Term,
+    depth: usize,
     b: &Term,
+    apart: &[(usize, Rc<BigUint>)],
     path: &mut Vec<(DataId, usize, usize)>,
-) -> Option<(DataId, usize)> {
+) -> Option<Differs> {
+    if let Term::Var(i) = a.strip_loc() {
+        let n = number_of(g, b)?;
+        let level = depth.checked_sub(1 + i)?;
+        let (_, n) = apart.iter().find(|(l, m)| *l == level && **m == n)?;
+        return Some(Differs::Number(g.env.builtins().nat?, n.clone()));
+    }
+    let (d, ca, fa) = ctor_of(g, a)?;
+    let (d2, cb, fb) = ctor_of(g, b)?;
+    if d != d2 || ca != cb || fa.len() != fb.len() {
+        return None;
+    }
+    for (i, (x, y)) in fa.iter().zip(&fb).enumerate() {
+        path.push((d, ca, i));
+        if let Some(found) = clash_number(g, x, depth, y, apart, path) {
+            return Some(found);
+        }
+        path.pop();
+    }
+    None
+}
+
+/// The largest number told apart from a larger one constructor by
+/// constructor. The proof has a step for each: 1000 of them are more than
+/// the generator allows itself.
+const COUNTED: u32 = 32;
+
+/// Where `a` and `b` differ in a constructor: the constructors and fields
+/// on the way there (each a type, `a`'s constructor and the field taken),
+/// and the type and `a`'s constructor there. Two numbers that are both over
+/// [`COUNTED`] differ as numbers instead.
+fn clash(g: &Ev, a: &Term, b: &Term, path: &mut Vec<(DataId, usize, usize)>) -> Option<Differs> {
+    if let (Some(m), Some(n)) = (number_of(g, a), number_of(g, b))
+        && m != n
+        && m.clone().min(n.clone()) > BigUint::from(COUNTED)
+    {
+        return Some(Differs::Number(g.env.builtins().nat?, Rc::new(n)));
+    }
     let (d, ca, fa) = ctor_of(g, a)?;
     let (d2, cb, fb) = ctor_of(g, b)?;
     if d != d2 || fa.len() != fb.len() && ca == cb {
         return None;
     }
     if ca != cb {
-        return Some((d, ca));
+        return Some(Differs::Ctor(d, ca));
     }
     for (i, (x, y)) in fa.iter().zip(&fb).enumerate() {
         path.push((d, ca, i));
@@ -3804,6 +3981,18 @@ impl Tree<'_> {
                 }
             }
         }
+        if found.is_none() {
+            for e in 0..eqs {
+                if let Term::Eq(_, a, b) = binders[vars + e].strip_loc() {
+                    let mut path = Vec::new();
+                    let here = depth + vars + e;
+                    if let Some(at) = clash_number(&g, a, here, b, &self.apart, &mut path) {
+                        found = Some((e, path, at));
+                        break;
+                    }
+                }
+            }
+        }
         let Some((e, path, at)) = found else {
             if let Some(j) = guarded {
                 let tail = bool_tail.then_some(&tail);
@@ -3827,8 +4016,8 @@ impl Tree<'_> {
             );
         }
         let args: Vec<Term> = args.iter().map(|a| (**a).clone()).collect();
-        let inst = apart_instance(&g, &path, at, &args, depth)?;
-        let disc = self.disc(root, &path, at, inst.as_deref())?;
+        let inst = apart_instance(&g, &path, &at, &args, depth)?;
+        let disc = self.disc(root, &path, &at, inst.as_deref())?;
         let args = if inst.is_some() { Vec::new() } else { args };
         let g = self.g();
         let unit = g
@@ -4105,7 +4294,7 @@ impl Tree<'_> {
         &mut self,
         root: DataId,
         path: &[(DataId, usize, usize)],
-        at: (DataId, usize),
+        at: &Differs,
         inst: Option<&[Term]>,
     ) -> R<DefId> {
         let before = self.discs.len();
@@ -4155,7 +4344,7 @@ impl Tree<'_> {
     fn go(&mut self, t: &Term, fvals: &mut Vec<PV>, path: &mut Vec<u32>) -> R<Term> {
         self.g().machine.budget.nesting("equation compiler")?;
         if self.d.row_at(path).is_none()
-            && let Some(j) = self.d.guard_row_at(path)
+            && let Some(j) = self.d.guard_row_at(&self.g(), t, path)
         {
             return self.guard(j, t, fvals, path);
         }
@@ -4192,11 +4381,7 @@ impl Tree<'_> {
                         follow(self, c, args, fvals, path)
                     }
                     PV::Var(v) => {
-                        if !self.g().data(*data).indices().is_empty() {
-                            return skip(
-                                "its case tree splits an indexed family, which stage 2a doesn't",
-                            );
-                        }
+                        let indexed = !self.g().data(*data).indices().is_empty();
                         let depth = self.depth();
                         let mut out = Vec::new();
                         for (c, b) in branches.iter().enumerate() {
@@ -4209,8 +4394,25 @@ impl Tree<'_> {
                             };
                             let m = b.names.len();
                             let fields: Vec<PV> = (depth..depth + m).map(PV::Var).collect();
+                            let entered = match self.types {
+                                Some(_) => self.enter(v, *data, c)?,
+                                None => Entered::default(),
+                            };
+                            if indexed && entered.conflict {
+                                out.push(Branch {
+                                    names: b.names.clone(),
+                                    body: None,
+                                });
+                                continue;
+                            }
                             let saved = self.pvals.clone();
                             self.pvals.extend(fields.iter().cloned());
+                            for (y, value) in entered.solved {
+                                self.pvals[y] = value;
+                            }
+                            if let Some(types) = &mut self.types {
+                                types.extend(entered.types.into_iter().map(Some));
+                            }
                             self.pvals[v] = PV::Ctor(*data, c, fields.clone());
                             let mark = fvals.len();
                             fvals.extend(fields);
@@ -4219,6 +4421,9 @@ impl Tree<'_> {
                             path.pop();
                             fvals.truncate(mark);
                             self.pvals = saved;
+                            if let Some(types) = &mut self.types {
+                                types.truncate(depth);
+                            }
                             out.push(Branch {
                                 names: b.names.clone(),
                                 body: Some(Rc::new(r?)),
@@ -4261,7 +4466,10 @@ impl Tree<'_> {
                             });
                         }
                         path.push(arms.len() as u32);
+                        let mark = self.apart.len();
+                        (self.apart).extend(arms.iter().map(|a| (v, a.value.clone())));
                         let r = self.go(default, fvals, path);
+                        self.apart.truncate(mark);
                         path.pop();
                         Ok(Term::NumCase(depth - 1 - v, out.into(), Rc::new(r?)))
                     }
@@ -4277,6 +4485,75 @@ impl Tree<'_> {
         }
     }
 
+    /// What the branch of a split on variable `v` for constructor `c` of
+    /// `data` knows: its fields' types and, for an indexed family, what the
+    /// kernel's unifier finds the indices to be, as the kernel will when it
+    /// checks the branch.
+    fn enter(&self, v: usize, data: DataId, c: usize) -> R<Entered> {
+        let unread = || Stop::Skip("the type its case tree splits couldn't be read".into());
+        let types = self.types.as_ref().ok_or_else(unread)?;
+        let g = &self.g();
+        let depth = self.depth();
+        let vars: Vec<Value> = (0..depth).map(Value::var_unmarked).collect();
+        let mut env = Vec::new();
+        for l in 0..depth {
+            env.push(eval(g, &vars, &self.term(&PV::Var(l))?)?);
+        }
+        let mut tys = Vec::new();
+        for (l, ty) in types.iter().enumerate() {
+            // One no split is on: nothing is solved from it.
+            let ty = ty.clone().unwrap_or(Term::Sort(Sort::Prop));
+            tys.push(eval(g, &env[..l], &ty)?);
+        }
+        let Value::Data(d, args) = force(g, tys[v].clone())? else {
+            return Err(unread());
+        };
+        let decl = g.data(data);
+        let ctor = &decl.ctors()[c];
+        if d != data || args.len() != decl.params().len() + decl.indices().len() {
+            return Err(unread());
+        }
+        let (params, indices) = args.split_at(decl.params().len());
+        let mut out = Entered::default();
+        let mut field_env = params.to_vec();
+        for (_, ty) in &ctor.fields {
+            let level = env.len();
+            let ty = eval(g, &field_env, ty)?;
+            (out.types).push(crate::check::quote_internal(g, level, &ty)?);
+            field_env.push(Value::var_unmarked(level));
+            env.push(Value::var_unmarked(level));
+            tys.push(ty);
+        }
+        if decl.indices().is_empty() {
+            return Ok(out);
+        }
+        let result = (ctor.result.iter())
+            .map(|r| eval(g, &field_env, r))
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        let level = env.len();
+        let mut scope = Scope {
+            env,
+            types: tys,
+            extra: Vec::new(),
+            rigid: vec![v],
+        };
+        let binders = decl.indices();
+        let base = params.to_vec();
+        match unify(g, &mut scope, binders, base, indices.to_vec(), result)? {
+            Outcome::Conflict(_) => out.conflict = true,
+            Outcome::Stuck(..) => {
+                return skip("its case tree's split of an indexed family couldn't be read");
+            }
+            Outcome::Solved(solved) => {
+                for (y, value) in solved {
+                    let value = crate::check::quote_internal(g, level, &value)?;
+                    out.solved.push((y, PV::of(&value, level)));
+                }
+            }
+        }
+        Ok(out)
+    }
+
     /// At a leaf no arm covers, since a hypothesis rules its case out: the
     /// checker filled in `Void.absurd void` or `Void.impossible void` there
     /// (`impossible_case`), and `void`, read here, proves the goal as well.
@@ -4284,22 +4561,9 @@ impl Tree<'_> {
     /// for any other leaf.
     fn impossible(&self, t: &Term, fvals: &[PV], path: &[u32]) -> R<Option<Term>> {
         let g = self.g();
-        let Term::App(f, void, Icit::Explicit) = t.strip_loc() else {
+        let Some(void) = filled_in(&g, t).filter(|_| self.d.row_at(path).is_none()) else {
             return Ok(None);
         };
-        let Term::App(via, _, Icit::Implicit) = f.strip_loc() else {
-            return Ok(None);
-        };
-        let Term::Def(via) = via.strip_loc() else {
-            return Ok(None);
-        };
-        let registry = g.env.registry();
-        let from_void = [Builtin::VoidAbsurd, Builtin::VoidImpossible];
-        if !(from_void.iter()).any(|&b| registry.def(b) == Some(*via))
-            || self.d.row_at(path).is_some()
-        {
-            return Ok(None);
-        }
         let mut terms: Vec<Option<Term>> = Vec::new();
         for v in fvals {
             terms.push(match v {
@@ -4378,6 +4642,9 @@ impl Tree<'_> {
     ) -> R<Term> {
         let depth = self.depth();
         self.pvals.push(PV::Var(depth));
+        if let Some(types) = &mut self.types {
+            types.push(None);
+        }
         self.facts
             .push((j, fact.unwrap_or(Term::Var(0)), depth + 1));
         fvals.push(binder);
@@ -4387,6 +4654,9 @@ impl Tree<'_> {
         fvals.pop();
         self.facts.pop();
         self.pvals.pop();
+        if let Some(types) = &mut self.types {
+            types.pop();
+        }
         r
     }
 
@@ -4658,6 +4928,34 @@ impl Tree<'_> {
     }
 }
 
+/// What a branch of a split knows ([`Tree::enter`]).
+#[derive(Default)]
+struct Entered {
+    /// The constructor's result can't have the indices here.
+    conflict: bool,
+    /// The fields' types, each at its own level.
+    types: Vec<Term>,
+    /// The variables the indices fix, by level.
+    solved: Vec<(usize, PV)>,
+}
+
+impl PV {
+    /// `t`, a term at `depth`, as far as it is constructors, numbers and
+    /// variables.
+    ///
+    /// Depth: one frame for each constructor inside another in an index.
+    fn of(t: &Term, depth: usize) -> PV {
+        match t.strip_loc() {
+            Term::Var(i) => PV::Var(depth - 1 - i),
+            Term::Ctor(d, c, args) => {
+                PV::Ctor(*d, *c, args.iter().map(|a| PV::of(a, depth)).collect())
+            }
+            Term::Nat(n) => PV::Nat(n.clone()),
+            t => PV::Term(t.clone(), depth),
+        }
+    }
+}
+
 /// Matches the arm's pattern `pat` (a term of its shape) against `v`,
 /// recording the value of each of its variables (by position in the
 /// shape's telescope).
@@ -4728,9 +5026,9 @@ fn bind(g: &Ev, pat: &Term, shape: &Shape, v: &PV, out: &mut Vec<Option<PV>>) ->
 
 /// Whether each field on `path` is declared at a data type, so the hidden
 /// definition that follows it can be stated over its root type's parameters.
-fn generic_path(g: &Ev, path: &[(DataId, usize, usize)], at: (DataId, usize)) -> bool {
+fn generic_path(g: &Ev, path: &[(DataId, usize, usize)], at: &Differs) -> bool {
     path.iter().enumerate().all(|(i, &(data, ctor, field))| {
-        let next = path.get(i + 1).map_or(at.0, |p| p.0);
+        let next = path.get(i + 1).map_or(at.data(), |p| p.0);
         let fields = &g.data(data).ctors()[ctor].fields;
         matches!(fields[field].1.strip_loc(), Term::Data(d, _) if *d == next)
     })
@@ -4744,7 +5042,7 @@ fn generic_path(g: &Ev, path: &[(DataId, usize, usize)], at: (DataId, usize)) ->
 fn apart_instance(
     g: &Ev,
     path: &[(DataId, usize, usize)],
-    at: (DataId, usize),
+    at: &Differs,
     args: &[Term],
     depth: usize,
 ) -> R<Option<Vec<Term>>> {

@@ -2490,7 +2490,13 @@ impl Def {
 
     /// The guarded row whose condition is tested at `path`, if one is:
     /// its leaf is the `then` below it.
-    fn guard_row_at(&self, path: &mut Vec<u32>) -> Option<usize> {
+    ///
+    /// None where `t`, the tree there, tests nothing: the checker filled in
+    /// the whole chain of guards, since a hypothesis rules its case out.
+    fn guard_row_at(&self, g: &Ev, t: &Term, path: &mut Vec<u32>) -> Option<usize> {
+        if matches!(t.strip_loc(), Term::Case(..)) || filled_in(g, t).is_some() {
+            return None;
+        }
         path.push(crate::GUARD_THEN);
         let row = self.row_at(path);
         path.pop();
@@ -6806,6 +6812,26 @@ struct GuardIf {
     otherwise: Term,
 }
 
+/// The proof of `Void` in `t`, where the checker filled in a case that a
+/// hypothesis rules out (`impossible_case`): `Void.absurd void` or
+/// `Void.impossible void`.
+fn filled_in<'t>(g: &Ev, t: &'t Term) -> Option<&'t Term> {
+    let Term::App(f, void, Icit::Explicit) = t.strip_loc() else {
+        return None;
+    };
+    let Term::App(via, _, Icit::Implicit) = f.strip_loc() else {
+        return None;
+    };
+    let Term::Def(via) = via.strip_loc() else {
+        return None;
+    };
+    let registry = g.env.registry();
+    [Builtin::VoidAbsurd, Builtin::VoidImpossible]
+        .iter()
+        .any(|&b| registry.def(b) == Some(*via))
+        .then_some(&**void)
+}
+
 fn guard_if(g: &Ev, t: &Term) -> R<GuardIf> {
     let r = g.env.registry();
     let t = &without_leading_lets(g, t)?;
@@ -6905,7 +6931,7 @@ fn find_rhs(
         }
         return Ok(());
     }
-    if let Some(j) = d.guard_row_at(path) {
+    if let Some(j) = d.guard_row_at(g, t, path) {
         let node = guard_if(g, t)?;
         if j == k {
             out.guard_dec.get_or_insert(node.dec);
@@ -7789,7 +7815,7 @@ impl<'a> Walk<'a> {
             }
             return self.leaf(row, fvals, path);
         }
-        if let Some(j) = self.d.guard_row_at(path) {
+        if let Some(j) = self.d.guard_row_at(&self.g(), t, path) {
             return self.guard(j, t, fvals, path);
         }
         match t.strip_loc() {
@@ -7828,7 +7854,10 @@ impl<'a> Walk<'a> {
                         r
                     }
                     PV::Var(t) if t < self.tk || t >= self.base => {
-                        if !self.g().data(*data).indices().is_empty() {
+                        // One with no branch says only that its case can't be.
+                        if !self.g().data(*data).indices().is_empty()
+                            && branches.iter().any(|b| b.body.is_some())
+                        {
                             return skip(
                                 "proving it needs a split on an indexed family, which stage 1a \
                                  doesn't make",
@@ -7931,7 +7960,18 @@ impl<'a> Walk<'a> {
                     ),
                 }
             }
-            _ => skip("a leaf of the definition's case tree belongs to no arm"),
+            _ => {
+                let void = filled_in(&self.g(), t).cloned();
+                let Some(void) = void else {
+                    return skip("a leaf of the definition's case tree belongs to no arm");
+                };
+                if self.dry.is_some() {
+                    return Ok(Term::Refl);
+                }
+                let void = self.read_tree(&void, fvals)?;
+                let goal = self.goal_here()?;
+                Ok(self.e.branch_lib()?.exfalso(goal, void))
+            }
         }
     }
 
