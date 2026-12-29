@@ -618,8 +618,7 @@ impl Elaborator {
         let mut diagnostics: Vec<(usize, Diagnostic)> = Vec::new();
         let mut planned = self.module_items(namespace, files, &marks, &mut diagnostics);
         if let Err(errors) = self.load_reached(&planned.needs) {
-            self.fail_unchecked_names();
-            return errors;
+            return self.check_without_lost_files(namespace, &mut planned, errors, diagnostics);
         }
         let first_test = self.module_order(namespace, &mut planned);
         // An `import`'s error, say, which is found before any declaration is
@@ -3133,58 +3132,8 @@ impl Elaborator {
                 if matches!(r, Ref::Name(n) if std::ptr::eq(n, &*WALK_MARKER)) {
                     continue;
                 }
-                // A library file's ranges read on `Int` only where its index
-                // entry needs `Int/Range.sw` (`LibraryIndex`'s edges): that
-                // file is built on the list files' own ranges.
-                if let (Some(f), Some(index)) = (own, &library)
-                    && matches!(r, Ref::Name(n) if std::ptr::eq(n, &RANGE[1]))
-                    && index
-                        .owner(&RANGE[1].text)
-                        .is_none_or(|range| !index.files[f].edges.contains(&range))
-                {
+                if !self.note_reference(library.as_deref(), &r, &mut needs) {
                     continue;
-                }
-                // A library file's list literals may be a `List`'s, and
-                // `NonEmptyList`'s file is built on the list files: a library
-                // file that builds a `NonEmptyList` this way names
-                // `prependList` (or `appendList`) itself.
-                if own.is_some()
-                    && matches!(r, Ref::Name(n) if std::ptr::eq(n, &*PREPEND_LIST) || std::ptr::eq(n, &*APPEND_LIST))
-                {
-                    continue;
-                }
-                if matches!(r, Ref::Name(n) if std::ptr::eq(n, &*RING_MARKER)) {
-                    if let Some(index) = &library
-                        && own.is_none()
-                    {
-                        for name in crate::ring::GENERIC_NAMES.iter() {
-                            self.note_library_use(index, &Ref::Name(name), &mut needs);
-                        }
-                    }
-                    continue;
-                }
-                if matches!(r, Ref::Name(n) if std::ptr::eq(n, &*AND_SIDES_MARKER)) {
-                    if let Some(index) = &library
-                        && own.is_none()
-                    {
-                        for name in crate::auto::AND_SIDES_LEMMAS.iter() {
-                            self.note_library_use(index, &Ref::Name(name), &mut needs);
-                        }
-                    }
-                    continue;
-                }
-                if matches!(r, Ref::Name(n) if std::ptr::eq(n, &*REWRITE_MARKER)) {
-                    if let Some(index) = &library
-                        && own.is_none()
-                    {
-                        for name in crate::omega::LIBRARY_NAMES.iter() {
-                            self.note_library_use(index, &Ref::Name(name), &mut needs);
-                        }
-                    }
-                    continue;
-                }
-                if let Some(index) = &library {
-                    self.note_library_use(index, &r, &mut needs);
                 }
                 add(r, in_header);
             }
@@ -3272,6 +3221,113 @@ impl Elaborator {
             needs.files.remove(&f);
         }
         needs
+    }
+
+    /// Notes in `needs` what the reference `r` of one of the module's items
+    /// needs of the `library`. Whether `r` is one as written, and not a mark
+    /// for what the item's tactics may apply.
+    fn note_reference(
+        &self,
+        library: Option<&crate::library::LibraryIndex>,
+        r: &Ref<'_>,
+        needs: &mut crate::library::Needs,
+    ) -> bool {
+        let own = self.scope.loading;
+        let is = |name: &ast::Name| matches!(r, Ref::Name(n) if std::ptr::eq(*n, name));
+        // A library file's ranges read on `Int` only where its index
+        // entry needs `Int/Range.sw` (`LibraryIndex`'s edges): that
+        // file is built on the list files' own ranges.
+        if let (Some(f), Some(index)) = (own, library)
+            && is(&RANGE[1])
+            && index
+                .owner(&RANGE[1].text)
+                .is_none_or(|range| !index.files[f].edges.contains(&range))
+        {
+            return false;
+        }
+        // A library file's list literals may be a `List`'s, and
+        // `NonEmptyList`'s file is built on the list files: a library
+        // file that builds a `NonEmptyList` this way names
+        // `prependList` (or `appendList`) itself.
+        if own.is_some() && (is(&PREPEND_LIST) || is(&APPEND_LIST)) {
+            return false;
+        }
+        let applied: Option<&[ast::Name]> = if is(&RING_MARKER) {
+            Some(&*crate::ring::GENERIC_NAMES)
+        } else if is(&AND_SIDES_MARKER) {
+            Some(&*crate::auto::AND_SIDES_LEMMAS)
+        } else if is(&REWRITE_MARKER) {
+            Some(&*crate::omega::LIBRARY_NAMES)
+        } else {
+            None
+        };
+        if let Some(names) = applied {
+            if let Some(index) = library
+                && own.is_none()
+            {
+                for name in names {
+                    self.note_library_use(index, &Ref::Name(name), needs);
+                }
+            }
+            return false;
+        }
+        if let Some(index) = library {
+            self.note_library_use(index, r, needs);
+        }
+        true
+    }
+
+    /// Checks what of the module needs nothing of the library files that
+    /// didn't load, for its own mistakes to be told beside `lost`, the
+    /// library's errors (SW-8447). The rest is left out: its errors would only
+    /// follow from those.
+    #[cold]
+    fn check_without_lost_files(
+        &mut self,
+        namespace: Option<&str>,
+        planned: &mut Planned,
+        mut lost: Vec<Diagnostic>,
+        mut diagnostics: Vec<(usize, Diagnostic)>,
+    ) -> Vec<Diagnostic> {
+        let whole = self.library_stack_is_empty() && !lost.iter().any(crate::undo::fatal);
+        if whole && self.load_unbroken_reach() {
+            let index = self.library_index().expect("a file of it didn't load");
+            let mut left_out = Vec::with_capacity(planned.items.len());
+            for (i, item) in planned.items.iter().enumerate() {
+                self.unit.module.file = Some(self.unit.module.items[i].file);
+                let mut needs = crate::library::Needs::default();
+                for (r, _) in decl_refs(item.decl, item.equations) {
+                    self.note_reference(Some(&index), &r, &mut needs);
+                }
+                left_out.push(self.needs_broken_file(&needs));
+            }
+            self.unit.module.file = None;
+            loop {
+                let more: Vec<usize> = (0..left_out.len())
+                    .filter(|&i| {
+                        let deps = &self.unit.module.items[i].deps;
+                        !left_out[i] && deps.iter().any(|dep| left_out[dep.item])
+                    })
+                    .collect();
+                if more.is_empty() {
+                    break;
+                }
+                more.into_iter().for_each(|i| left_out[i] = true);
+            }
+            self.module_order(namespace, planned);
+            for component in &planned.order {
+                if !component.iter().any(|&i| left_out[i]) {
+                    self.next_component(namespace, planned, component, &mut diagnostics);
+                }
+            }
+            self.clear_metas();
+            self.unit.module.current.clear();
+        }
+        self.fail_unchecked_names();
+        diagnostics.retain(|(_, d)| d.severity != Severity::Warning);
+        diagnostics.sort_by_key(|(position, _)| *position);
+        lost.extend(diagnostics.into_iter().map(|(_, d)| d));
+        lost
     }
 
     /// The name at the head of the type of a dot call's receiver, where the
