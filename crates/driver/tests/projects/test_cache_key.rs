@@ -5,6 +5,8 @@
 
 use stitchwort_driver::driver::{Cache, Outcome, Session, TestResult};
 
+use crate::temp_folder::TempFolder;
+
 const PROGRAM: &str = "import Nat (libTwice)\n\
     test \"uses\" := libTwice 2 == 4\n\
     test \"apart\" := 1 + 1 == 2\n";
@@ -22,10 +24,8 @@ fn cached(results: &[TestResult]) -> Vec<(&str, bool)> {
         .collect()
 }
 
-fn scratch(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("sw-tck-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    dir
+fn scratch(name: &str) -> TempFolder {
+    TempFolder::new(&format!("stitchwort-test-cache-key-{name}"))
 }
 
 #[test]
@@ -77,7 +77,6 @@ fn a_library_edit_keeps_tests_that_dont_reach_it_cached() {
     let results = run(&broken, &cache);
     assert_eq!(cached(&results), [("uses", false), ("apart", true)]);
     assert_eq!(results[0].outcome, Outcome::Failed);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A run of a variant of the program must leave the real results in the
@@ -99,7 +98,6 @@ fn an_overlay_run_of_a_variant_keeps_the_real_results() {
         [("uses", true), ("apart", true)],
         "the real results survived"
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -144,5 +142,4 @@ fn verifying_compares_fresh_runs_with_the_cache() {
         ("apart", Outcome::Failed, Outcome::Passed)
     );
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "failed");
-    let _ = std::fs::remove_dir_all(&dir);
 }

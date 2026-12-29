@@ -13,6 +13,8 @@ use stitchwort_driver::project::{
 };
 use stitchwort_syntax::{Diagnostic, Severity};
 
+use crate::temp_folder::TempFolder;
+
 fn owned(files: &[(&str, &str)]) -> Vec<(String, String)> {
     files
         .iter()
@@ -1543,12 +1545,9 @@ impl Files for OneByOne {
 
 /// A generated project of nested folders, more files than a handful, with
 /// `unreadable` made unreadable.
-fn generated_project(name: &str, unreadable: &[&str]) -> std::path::PathBuf {
+fn generated_project(name: &str, unreadable: &[&str]) -> TempFolder {
     use std::os::unix::fs::PermissionsExt;
-    let dir =
-        std::env::temp_dir().join(format!("stitchwort-readall-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempFolder::new(&format!("stitchwort-readall-{name}"));
     std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
     for a in 0..5 {
         for b in 0..4 {
@@ -1598,7 +1597,6 @@ fn reading_a_project_in_parallel_matches_one_by_one() {
     assert_eq!(parallel.len(), 101);
     assert_eq!(parallel, one_by_one.unwrap());
     assert!(parallel.windows(2).all(|w| w[0].0 < w[1].0));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// SW-4828: unreadable files give the same errors, in the same order.
@@ -1610,7 +1608,6 @@ fn reading_a_project_in_parallel_reports_the_same_unreadable_files() {
     assert_eq!(parallel.len(), 2, "{parallel:#?}");
     assert!(parallel[0].contains("src/d0/e2/f4.sw"), "{parallel:#?}");
     assert_eq!(parallel, one_by_one);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// `Parse.one` in `P.Own`, where `def Parse.one` makes `P.Own.Parse` the

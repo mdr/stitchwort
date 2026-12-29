@@ -15,6 +15,8 @@ use stitchwort_driver::nav::Range;
 use stitchwort_driver::parallel::{AheadJobs, fill_ahead};
 use stitchwort_driver::rename::{RenameError, Target};
 
+use crate::temp_folder::TempFolder;
+
 const STACK: usize = 16 * 1024 * 1024;
 
 const SHOP: &str = "\
@@ -275,11 +277,7 @@ fn a_rename_reads_the_library_entries_check_writes() {
         let program = "def total (o: Option Nat): Nat := o.getOr 0\n";
         let text = format!("namespace Other\n\n{program}");
         // A folder of its own: the tests' shared one holds `+nav` entries too.
-        let cache = std::env::temp_dir().join(format!(
-            "stitchwort-rename-library-entries-{}",
-            std::process::id()
-        ));
-        let _ = std::fs::remove_dir_all(&cache);
+        let cache = TempFolder::new("stitchwort-rename-library-entries");
         let mut plain = Session::for_stack(STACK);
         plain.use_check_cache(&cache);
         plain.load("plain.sw", program).expect("checks");
@@ -305,7 +303,6 @@ fn a_rename_reads_the_library_entries_check_writes() {
             "{refused:?}"
         );
         let stats = live.check_cache_stats();
-        let _ = std::fs::remove_dir_all(&cache);
         assert!(stats.hits > 0, "{stats:?}");
         assert_eq!(stats.misses, 0, "{stats:?}");
     });
@@ -334,11 +331,8 @@ fn a_rename_filled_in_parallel_finds_what_a_serial_one_does() {
         for new in ["advance", "report"] {
             let outcome = |parallel: bool| {
                 // A folder of its own for each run, so each starts cold.
-                let cache = std::env::temp_dir().join(format!(
-                    "stitchwort-parallel-rename-{}-{new}-{parallel}",
-                    std::process::id()
-                ));
-                let _ = std::fs::remove_dir_all(&cache);
+                let cache =
+                    TempFolder::new(&format!("stitchwort-parallel-rename-{new}-{parallel}"));
                 let make_session = |stack: usize| {
                     let mut session = Session::navigable_for_stack(stack);
                     session.elab.navigate_project_only();
@@ -383,7 +377,6 @@ fn a_rename_filled_in_parallel_finds_what_a_serial_one_does() {
                 );
                 let filled: usize = live.fills().iter().map(|f| f.filled).sum();
                 let replayed = live.check_cache_stats().namespace_hits;
-                let _ = std::fs::remove_dir_all(&cache);
                 (found, filled, replayed)
             };
             let (serial, none, replayed_serial) = outcome(false);
