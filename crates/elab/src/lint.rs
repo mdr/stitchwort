@@ -261,7 +261,7 @@ pub const LINTS: &[Lint] = &[
         class: FixClass::SameTerm,
         looks: "statements",
         fix: Some("Write ∀ instead of ->"),
-        doc: "a statement's `A -> B` between propositions is written `∀ _: A, B`",
+        doc: "a statement's `(x: T) -> P`, for every `x`, is written `∀ (x: T) => P`",
     },
     Lint {
         name: "theorem-binders",
