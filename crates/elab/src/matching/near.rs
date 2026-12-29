@@ -152,14 +152,22 @@ impl<'c, 'e> Search<'c, 'e> {
         };
         let keys = [key.clone()];
         let any = |_: &mut Ctx<'e>, _: &Term, _: usize| Ok(true);
-        let opened = crate::unfold_path::opened(self.cx, goal, &keys, &relevant, &any)?;
+        let (opened, stopped) =
+            crate::unfold_path::opened_or_stopped(self.cx, goal, &keys, &relevant, &any)?;
         if let Some(opened) = opened {
             collect(self.cx, &opened, &key, &mut calls)?;
         }
         trace::near(self.cx, || {
+            let more = match stopped {
+                true => format!(
+                    "; stopped after opening {} calls, so there may be others",
+                    crate::unfold_path::MAX_TRIES
+                ),
+                false => String::new(),
+            };
             format!(
                 "  calls of {}: {as_written} in the goal, {} more once the calls that hide them \
-                 are opened",
+                 are opened{more}",
                 shown(self.cx, written.spine().0),
                 calls.len() - as_written
             )

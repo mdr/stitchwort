@@ -709,7 +709,7 @@ $ STITCHWORT_TRACE_ERRORS=pickIsZero stitchwort check examples/reject/match-near
 
 Not seen: a note or label put into the lists of a diagnostic directly (`d.labels.push`; add notes with `add_note` and `add_note_at`), an error dropped by an `Err(_) =>` or an `.ok()` of its own (call `trace::error_dropped` there, or use `undo::attempt`), and a function that the build put into its caller, in the list after `by`. A lint that finds nothing says nothing here.
 
-**Why does a failed `match` not say what the goal has instead?** `STITCHWORT_TRACE_NEAR=NAME` (`crates/elab/src/matching/near.rs`). For each scrutinee looked for: the goal's size and text, or that it was too large to read; how many calls of the scrutinee's function it has; each comparison with one of them, where `_` or `?7` is the argument left open, and how it came out; and what the search found, or why it has nothing to say: an error in it, which the check drops, or its limit of steps. `not looked for` says that no search was made, and why.
+**Why does a failed `match` not say what the goal has instead?** `STITCHWORT_TRACE_NEAR=NAME` (`crates/elab/src/matching/near.rs`). For each scrutinee looked for: the goal's size and text, or that it was too large to read; how many calls of the scrutinee's function it has, and whether the search stopped after opening 64 calls that may hide more; each comparison with one of them, where `_` or `?7` is the argument left open, and how it came out; and what the search found, or why it has nothing to say: an error in it, which the check drops, or its limit of steps. `not looked for` says that no search was made, and why.
 
 ```
 $ STITCHWORT_TRACE_NEAR=pickIsZero stitchwort check examples/reject/match-near-call.sw
