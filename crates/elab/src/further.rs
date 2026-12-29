@@ -97,7 +97,9 @@
 //! a `match` whose arms are functions, whose type then doesn't depend on what it
 //! matches (`matching.rs`, `function_apart`, SW-8227), and a record of functions
 //! with no type written, which is read as the one record type with its fields
-//! (`records.rs`, `open_row_by_names`, SW-8227).
+//! (`records.rs`, `open_row_by_names`, SW-8227), and a call whose type isn't yet
+//! the one expected, for an unknown record in it that a proof given to it says,
+//! which is checked first (`check/apply.rs`, `equations_first`, SW-8485).
 //!
 //! **A call that can't be judged** before it is elaborated, as performing or
 //! not, is left to the second check too ([`Checks::unjudged`]): the first

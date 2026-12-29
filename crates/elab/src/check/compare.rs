@@ -1287,7 +1287,7 @@ fn proof_by_thunks(cx: &mut Ctx, found: &Value, named: &Value) -> Result<bool> {
 
 /// The unsolved unknowns in `ty` that stand for a record of data and aren't
 /// an `auto` argument still to be found.
-fn unknown_records(cx: &Ctx, ty: &Value) -> Result<Vec<usize>> {
+pub(super) fn unknown_records(cx: &Ctx, ty: &Value) -> Result<Vec<usize>> {
     let g = cx.g();
     let term = quote_folded(&g, cx.level(), ty)?;
     let mut records = Vec::new();
