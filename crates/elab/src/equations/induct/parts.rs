@@ -267,7 +267,8 @@ impl Elaborator {
     ) -> R<Term> {
         let i = at.split.len() - 1;
         let part = &proof.parts[i];
-        let disc = self.induct_apart(d, &mut splits.discs, part.data, &[], (part.data, c), None)?;
+        let at_ctor = Differs::Ctor(part.data, c);
+        let disc = self.induct_apart(d, &mut splits.discs, part.data, &[], &at_ctor, None)?;
         let g = self.ev();
         let same = |e: &Elaborator, to: usize, x: Term| -> R<Term> {
             let mut out = Term::Def(disc);

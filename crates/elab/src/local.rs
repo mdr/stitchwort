@@ -615,12 +615,19 @@ impl Elaborator {
         // Auto arguments found so far fill in what they can; one that can't
         // be proved is the failure being reported, or unrelated. Its error
         // isn't shown, so what it would wait for isn't noted.
-        let marks = crate::auto::Marks::of(self);
-        if let Err(d) = self.solve_obligations() {
-            if crate::undo::fatal(&d) {
-                return Err(d);
+        let solve = || -> Result<()> {
+            let marks = crate::auto::Marks::of(self);
+            if let Err(d) = self.solve_obligations() {
+                if crate::undo::fatal(&d) {
+                    return Err(d);
+                }
+                marks.put_back(self);
             }
-            marks.put_back(self);
+            Ok(())
+        };
+        solve()?;
+        if self.default_local_rests(true)? {
+            solve()?;
         }
         // So do the ability rows left open, as the end of the body would
         // set them: a lambda passed to a function generic in its row

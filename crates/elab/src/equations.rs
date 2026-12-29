@@ -265,7 +265,8 @@ enum Form {
     /// Arms, each with the header's parameters first.
     Arms,
     /// A `:=` body that is, as a whole, a `match` on parameters, the header's
-    /// or implicit ones that are written (D2187): its alternatives are the arms, matching those parameters.
+    /// or implicit ones (D2187): its alternatives are the arms, matching
+    /// those parameters.
     WholeMatch,
     /// Any other `:=` body with a split in tail position: no arms, so no
     /// `f.eqK`, only the branches below the body, `f.eq.ifTrue` (§3.3).
@@ -780,8 +781,7 @@ struct SourceArm {
 type SourceArms = (Form, Vec<String>, Vec<SourceArm>);
 
 /// The implicit parameters that `signature` writes, `[left: Nat]`, which its
-/// body has in scope as it has the header's. One bound automatically isn't
-/// among them: which names those are isn't known from the source alone.
+/// body has in scope as it has the header's.
 fn written_implicits(signature: &Decl) -> Vec<&str> {
     let mut names = Vec::new();
     let Decl::Signature { ty, .. } = signature else {
@@ -808,7 +808,28 @@ fn written_implicits(signature: &Decl) -> Vec<&str> {
     }
 }
 
-fn source_arms(signature: &Decl, equations: &[Decl]) -> Option<SourceArms> {
+/// Whether `x`, matched on by a definition's whole body, is a parameter that
+/// `signature` binds by itself, the `n` of `(xs: Vec a n)`: a name its type
+/// mentions that is one of the definition's `params`. Without those (the
+/// library index, before the file is elaborated) the mention is all there
+/// is to go by, and a declared name can be taken for a parameter: the
+/// index's names are candidates.
+fn bound_by_itself(signature: &Decl, x: &str, params: Option<&[String]>) -> bool {
+    let Decl::Signature { ty, .. } = signature else {
+        return false;
+    };
+    params.is_none_or(|params| params.iter().any(|p| p == x))
+        && (crate::module::free_names_of(ty).iter())
+            .any(|r| matches!(r, crate::module::Ref::Name(n) if n.text == x))
+}
+
+/// The arms of a definition. `params` are its parameters' names, where it
+/// has been elaborated ([`bound_by_itself`]).
+fn source_arms(
+    signature: &Decl,
+    equations: &[Decl],
+    params: Option<&[String]>,
+) -> Option<SourceArms> {
     let first = equations.first()?;
     let Decl::Equation {
         patterns,
@@ -886,7 +907,9 @@ fn source_arms(signature: &Decl, equations: &[Decl]) -> Option<SourceArms> {
             }
             // One matched twice isn't split in the case tree.
             (None, Expr::Var(x))
-                if implicit.contains(&x.text.as_str()) && !columns.contains(&x.text) =>
+                if !columns.contains(&x.text)
+                    && (implicit.contains(&x.text.as_str())
+                        || bound_by_itself(signature, &x.text, params)) =>
             {
                 columns.push(x.text.to_string())
             }
@@ -930,9 +953,14 @@ fn no_arms_reason(equations: &[Decl]) -> String {
 /// equations (§3.3): `eq1`, `eq2`, `eq3.or1`, …, and below each its
 /// branches (`eq2.ifTrue`, `eq3.some.none`; `eq.ifFalse` below a `:=`
 /// body), under the definition's key. The library index lists them before
-/// the file is elaborated.
-pub(crate) fn source_suffixes(signature: &Decl, equations: &[Decl]) -> Vec<String> {
-    let Some((form, _, arms)) = source_arms(signature, equations) else {
+/// the file is elaborated, so without `params`, the definition's parameters'
+/// names ([`Elaborator::parameter_names`]).
+pub(crate) fn source_suffixes(
+    signature: &Decl,
+    equations: &[Decl],
+    params: Option<&[String]>,
+) -> Vec<String> {
+    let Some((form, _, arms)) = source_arms(signature, equations, params) else {
         return Vec::new();
     };
     let mut out = Vec::new();
@@ -2462,7 +2490,13 @@ impl Def {
 
     /// The guarded row whose condition is tested at `path`, if one is:
     /// its leaf is the `then` below it.
-    fn guard_row_at(&self, path: &mut Vec<u32>) -> Option<usize> {
+    ///
+    /// None where `t`, the tree there, tests nothing: the checker filled in
+    /// the whole chain of guards, since a hypothesis rules its case out.
+    fn guard_row_at(&self, g: &Ev, t: &Term, path: &mut Vec<u32>) -> Option<usize> {
+        if matches!(t.strip_loc(), Term::Case(..)) || filled_in(g, t).is_some() {
+            return None;
+        }
         path.push(crate::GUARD_THEN);
         let row = self.row_at(path);
         path.pop();
@@ -2646,6 +2680,12 @@ impl Elaborator {
         result
     }
 
+    /// The names of `f`'s parameters, implicit ones too, as its type has them.
+    pub(crate) fn parameter_names(&self, f: DefId) -> Vec<String> {
+        let def = self.kernel.def(f);
+        probe_names(&split_pis(def.ty(), Some(def.arity())).0)
+    }
+
     fn generate_equations_inner(
         &mut self,
         f: DefId,
@@ -2664,7 +2704,14 @@ impl Elaborator {
         else {
             return Ok(());
         };
-        let Some((form, scrutinees, arms)) = source_arms(signature, equations) else {
+        // A local definition's parameters may be variables around it, which
+        // its signature mentions but doesn't bind.
+        let params = match local_key {
+            Some(_) => Vec::new(),
+            None => self.parameter_names(f),
+        };
+        let params = Some(&params[..]);
+        let Some((form, scrutinees, arms)) = source_arms(signature, equations, params) else {
             // No rows: for a recursive definition, say why its `f.induct`
             // isn't made, rather than leaving it to look non-recursive.
             let why = no_arms_reason(equations);
@@ -2675,7 +2722,7 @@ impl Elaborator {
             Some(k) => k.to_string(),
             None => self.declaration_key(def_name)?,
         };
-        let suffixes = source_suffixes(signature, equations);
+        let suffixes = source_suffixes(signature, equations, params);
         let why_none = if *theorem {
             Some("a theorem's arms have no equations: nothing unfolds a proof")
         } else if *instance {
@@ -6765,6 +6812,26 @@ struct GuardIf {
     otherwise: Term,
 }
 
+/// The proof of `Void` in `t`, where the checker filled in a case that a
+/// hypothesis rules out (`impossible_case`): `Void.absurd void` or
+/// `Void.impossible void`.
+fn filled_in<'t>(g: &Ev, t: &'t Term) -> Option<&'t Term> {
+    let Term::App(f, void, Icit::Explicit) = t.strip_loc() else {
+        return None;
+    };
+    let Term::App(via, _, Icit::Implicit) = f.strip_loc() else {
+        return None;
+    };
+    let Term::Def(via) = via.strip_loc() else {
+        return None;
+    };
+    let registry = g.env.registry();
+    [Builtin::VoidAbsurd, Builtin::VoidImpossible]
+        .iter()
+        .any(|&b| registry.def(b) == Some(*via))
+        .then_some(&**void)
+}
+
 fn guard_if(g: &Ev, t: &Term) -> R<GuardIf> {
     let r = g.env.registry();
     let t = &without_leading_lets(g, t)?;
@@ -6864,7 +6931,7 @@ fn find_rhs(
         }
         return Ok(());
     }
-    if let Some(j) = d.guard_row_at(path) {
+    if let Some(j) = d.guard_row_at(g, t, path) {
         let node = guard_if(g, t)?;
         if j == k {
             out.guard_dec.get_or_insert(node.dec);
@@ -6982,7 +7049,7 @@ impl Elaborator {
                 continue;
             };
             if decreasing {
-                for s in source_suffixes(&def.signature, &def.equations) {
+                for s in source_suffixes(&def.signature, &def.equations, Some(&[])) {
                     self.tables.equation_skips.push((
                         *id,
                         s,
@@ -7067,7 +7134,7 @@ impl Elaborator {
         self.tables.equations_done.push(key.to_string());
         // Made with the definition already (a library file replayed from
         // the check cache, whose own proofs named them).
-        if source_suffixes(signature, equations)
+        if source_suffixes(signature, equations, Some(&self.parameter_names(id)))
             .first()
             .is_some_and(|s| self.scope.get(&format!("{key}.{s}")).is_some())
         {
@@ -7136,7 +7203,7 @@ impl Elaborator {
                             instance: false,
                             ..
                         }
-                    ) && source_arms(d, e).is_some()
+                    ) && source_arms(d, e, None).is_some()
                 })
                 .filter_map(|(d, _)| {
                     let Decl::Signature { name, .. } = d else {
@@ -7748,7 +7815,7 @@ impl<'a> Walk<'a> {
             }
             return self.leaf(row, fvals, path);
         }
-        if let Some(j) = self.d.guard_row_at(path) {
+        if let Some(j) = self.d.guard_row_at(&self.g(), t, path) {
             return self.guard(j, t, fvals, path);
         }
         match t.strip_loc() {
@@ -7787,7 +7854,10 @@ impl<'a> Walk<'a> {
                         r
                     }
                     PV::Var(t) if t < self.tk || t >= self.base => {
-                        if !self.g().data(*data).indices().is_empty() {
+                        // One with no branch says only that its case can't be.
+                        if !self.g().data(*data).indices().is_empty()
+                            && branches.iter().any(|b| b.body.is_some())
+                        {
                             return skip(
                                 "proving it needs a split on an indexed family, which stage 1a \
                                  doesn't make",
@@ -7890,7 +7960,18 @@ impl<'a> Walk<'a> {
                     ),
                 }
             }
-            _ => skip("a leaf of the definition's case tree belongs to no arm"),
+            _ => {
+                let void = filled_in(&self.g(), t).cloned();
+                let Some(void) = void else {
+                    return skip("a leaf of the definition's case tree belongs to no arm");
+                };
+                if self.dry.is_some() {
+                    return Ok(Term::Refl);
+                }
+                let void = self.read_tree(&void, fvals)?;
+                let goal = self.goal_here()?;
+                Ok(self.e.branch_lib()?.exfalso(goal, void))
+            }
         }
     }
 
