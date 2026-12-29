@@ -560,7 +560,7 @@ def Sql.Live.together (door: Sql.Door (List Text → {Net, Clock, Entropy, Fail 
     (left: Nat) → {Net, Clock, Entropy, Fail | e} (Result (Result v Sql.Clash) Text, Postgres.Connection)
   | Zero => (Err (Sql.Live.triedOut "the write" tries), connection)
   | Succ left =>
-    let again := (doubts: Nat) (link: Postgres.Connection) => Sql.Live.together door work asked tries doubts link left
+    let again := (counted: Nat) (link: Postgres.Connection) => Sql.Live.together door work asked tries counted link left
     let rested := (link: Postgres.Connection) =>
       Sql.Live.rest tries left
       again doubts link
@@ -581,8 +581,8 @@ def Sql.Live.together (door: Sql.Door (List Text → {Net, Clock, Entropy, Fail 
             let opened: Sql.Live () := { connection = looked, depth = 1, unsent = Postgres.Connection.opening }
             match work opened with
               | (Err failure, after) =>
-                let link := after.connection.rolledBack
-                if failure.isLoss then doubted failure link else refused failure link
+                let back := after.connection.rolledBack
+                if failure.isLoss then doubted failure back else refused failure back
               | (Ok result, after) =>
                 let ending := if result.isErr then Postgres.Connection.declining else Postgres.Connection.saving
                 match after.connection.closing ending with

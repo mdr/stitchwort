@@ -774,9 +774,9 @@ def Sql.Schema.Table.source (table: Sql.Schema.Table) (after: Text): Text :=
   let unique := (indent: Nat) (columns: List Text) =>
     Sql.Migrate.texts indent (" ".repeat indent) (columns.map Sql.Migrate.literal)
   -- The field's margin and the comma after it, which the record writes, count in its lines.
-  let texts := (field: Text) (texts: List Text) (after: Text) =>
-    let laid := Sql.Migrate.texts 6 "      ${field} = " (texts.map Sql.Migrate.literal) after
-    laid.slice 6 (laid.length - after.length)
+  let texts := (field: Text) (texts: List Text) (ending: Text) =>
+    let laid := Sql.Migrate.texts 6 "      ${field} = " (texts.map Sql.Migrate.literal) ending
+    laid.slice 6 (laid.length - ending.length)
   Sql.Migrate.record 4
     [
       "name = ${Sql.Migrate.literal table.name}",
