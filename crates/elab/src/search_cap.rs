@@ -5,6 +5,9 @@
 //! the operation running, and every attempt starts that count again. A proof
 //! that fails is elaborated many times over in attempts of a few hundred
 //! steps, so a check could go on to its end, at any cost, without one look.
+//!
+//! Only `cases` looks this way. Another tactic whose check is made of many
+//! short attempts could still go past its cap.
 
 use stitchwort_core::Limits;
 use stitchwort_core::budget::POLL;
