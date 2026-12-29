@@ -146,6 +146,9 @@ pub(crate) struct Checks {
     /// The tactics whose error from the further try says more than the one
     /// they had without.
     clearer: RefCell<Vec<Span>>,
+    /// Where the first check said that something may not perform, though the
+    /// further try, which failed elsewhere, let it.
+    may_perform: RefCell<Vec<Span>>,
     /// The steps taken before the second check ([`steps`]), less those of
     /// the first.
     start: Cell<u64>,
@@ -224,6 +227,7 @@ impl Checks {
         self.alone.set(false);
         self.found.set(false);
         self.clearer.take();
+        self.may_perform.take();
         self.failing.set(0);
         self.tries.take();
         self.unjudged.set(false);
@@ -408,6 +412,20 @@ impl Checks {
         if self.check.get() != Check::Outside {
             self.clearer.borrow_mut().push(at);
         }
+    }
+
+    /// Notes that what is at each of `places` may perform what it does: the
+    /// abilities were refused only for want of the further try, which failed at
+    /// something else. The errors there aren't told ([`Self::is_let_perform`]).
+    pub(crate) fn may_perform_there(&self, places: impl Iterator<Item = Span>) {
+        self.may_perform.borrow_mut().extend(places);
+    }
+
+    /// Whether the further try of the second check let what `e`, an error of
+    /// the first, says may not perform.
+    fn is_let_perform(&self, e: &Diagnostic) -> bool {
+        e.kind == Kind::Ability
+            && (e.primary_span()).is_some_and(|at| self.may_perform.borrow().contains(&at))
     }
 
     /// Whether `e`, met in the first check, is at a tactic that has more to
@@ -595,6 +613,18 @@ impl Elaborator {
         let elsewhere =
             further.found.get() && !further.blamed(std::iter::once(&e).chain(&aside.branches));
         let clearer = (second.as_ref().err()).is_some_and(|again| further.clearer(&e, again));
+        let rest: Option<Vec<Diagnostic>> = (std::iter::once(&e).chain(&aside.branches))
+            .any(|e| further.is_let_perform(e))
+            .then(|| {
+                let all = all_errors(Some(&e), &aside.branches).unwrap_or_default();
+                (all.into_iter())
+                    .filter(|e| !further.is_let_perform(e))
+                    .map(|mut e| {
+                        e.take_beside();
+                        e
+                    })
+                    .collect()
+            });
         further.begin(Check::Outside);
         let ran = second.as_ref().is_err_and(|again| {
             let others = self.attempt.branch_errors.borrow();
@@ -669,6 +699,8 @@ impl Elaborator {
         }
         if let Some(found) = instead {
             e = told_instead(e, &mut aside.branches, found);
+        } else if let Some(rest) = rest {
+            e = told_instead(e, &mut aside.branches, rest);
         }
         self.put_back(&before, aside);
         if e.kind == Kind::Resource(Limit::Depth) {
