@@ -88225,9 +88225,9 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8531 (Overmind). let _ := (if r.size == 1 then r.run else r.run) () makes the computation and drops it: documented (docs/syntax.md, SW-8056: 'never run and without a warning'). Until SW-8531 it ran when a bound name happened to be an operation's. SW-8531 restores the documented rule whatever the name. The choice is Matt's: C, warn (rec); B, run it, judged for each call by itself (e9cef58465 on lane/SW-8527 did it all or nothing). Build neither before his answer.",
+      "body": "From SW-8531 (Overmind). let _ := (if r.size == 1 then r.run else r.run) () makes the computation and drops it: documented (docs/syntax.md, SW-8056: 'never run and without a warning'). Until SW-8531 it ran when a bound name happened to be an operation's. SW-8531 restores the documented rule whatever the name. The choice is Matt's: C, warn (rec); B, run it, judged for each call by itself (e9cef58465 on lane/SW-8527 did it all or nothing). Build neither before his answer.\n\n29 Dec 2026: a warning for the plainly thrown-away case (let _ := of a list, tuple, Some, record or constructor holding a computed call) is built and tested on lane/SW-9073-warning, held for D4240. Bare let _ := CALL with a computed call is silent too, and belongs to the same question. let _ := ask x, where ask is a parameter called by name, does run (tried).",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
