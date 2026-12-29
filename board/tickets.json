@@ -3115,7 +3115,7 @@
     {
       "id": 1545,
       "title": "Warn when a lambda parameter hides a local the body uses, not only a function (day 16)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -3126,7 +3126,7 @@
       "epic": "syntax-language",
       "body": "Filed overnight 6 Nov 2026 from SW-1535 (2020 day 16).\n\nAudit note (22 Nov): Audit 22 Nov: still true: W-LAMBDA-SHADOW (crates/elab/src/check.rs:9825) only looks at a first parameter that is a function in scope, not a local the body uses. SW-3536 (open) is about it being noisy.\n\nTriage (D3799, 2026-11-29): Still true; SW-3536 is the noise side. Size M. Evidence: crates/elab/src/check.rs:10184 W-LAMBDA-SHADOW checks only a function in scope",
       "created": "2026-11-06",
-      "updated": "2026-11-29",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -3625,7 +3625,7 @@
     {
       "id": 1621,
       "title": "Audit counterexample search never generates line-break characters, so lemmas with a hypothesis about '\\\\n'/'\\\\r' warn as holding in no case (2020 day 6 breakChar, breakNotQuestion, …) (SW-1612)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -3636,7 +3636,7 @@
       "epic": "audit-fuzzing",
       "body": "From SW-1612, 6 Nov 2026.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no line-break character generation was added to counterexample search (no commit names it).\n\nTriage (D3799, 2026-11-29): Generator never makes \\n/\\r so breakChar-style lemmas warn vacuous Size S. Evidence: no commit names line-break generation in counterexample search",
       "created": "2026-11-06",
-      "updated": "2026-11-29",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -17157,7 +17157,7 @@
     {
       "id": 3536,
       "title": "[Sonnet] W-LAMBDA-SHADOW is noisy in proofs: fires on a lambda parameter named 'next' because it hides Parse.next (from SW-3506); consider not warning when the hidden name is a function and the parameter is used as a value, or not in theorem bodies",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -17167,7 +17167,7 @@
       "epic": "syntax-language",
       "body": "Triage (D3799, 2026-11-29): W-LAMBDA-SHADOW noise in proofs. Size S. Evidence: no commit",
       "created": "2026-11-16",
-      "updated": "2026-11-29",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -20712,7 +20712,7 @@
     {
       "id": 4103,
       "title": "[Sonnet] checker: an 'unreachable, can be deleted' warning on match arms that coverage needs (headLine in Syntax.ReadBackLine, SW-4077); reproduce and fix the warning, with a failing test",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -20724,7 +20724,7 @@
       "epic": "diagnostics",
       "body": "Triage (D3799, 2026-11-29): False 'unreachable' warning on arms coverage needs. Size S. Evidence: no commit; says reproduce first\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. only known case is in tools/fmt",
       "created": "2026-11-19",
-      "updated": "2026-11-29",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -30977,7 +30977,7 @@
     {
       "id": 5216,
       "title": "W-MATCH-NOT-FOUND's note says the search compares what terms compute to, but the match c: occurrence test is syntactic (same_in in matching.rs): it misses a convertible def with the same arms; fix the note, and document that match c: and rewrite use different occurrence tests",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -30987,7 +30987,7 @@
       "epic": "diagnostics",
       "body": "Found by the SW-5213 design lane, 30 Nov 2026 (probe t4 in its scratch). See docs/proposals/clause-lambdas-in-proofs.md.",
       "created": "2026-11-30",
-      "updated": "2026-11-30",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -31842,7 +31842,7 @@
     {
       "id": 5262,
       "title": "W-NO-EFFECT ('this line does nothing') fires on a let's final expression after a type mismatch in that let: a misleading follow-on warning; check on main",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -31852,7 +31852,7 @@
       "epic": "diagnostics",
       "body": "From SW-5233 (Opus, 30 Nov 2026), seen in a draft reject example (noneHeld). Reproduce first.",
       "created": "2026-11-30",
-      "updated": "2026-11-30",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -68930,7 +68930,7 @@
     {
       "id": 7449,
       "title": "[Sonnet] Diagnostics: print a constructor chain on a variable like Succ (Succ (Succ n✝)) as n✝ + 3 (seen in W-UNREACHABLE labels after SW-7440; comes from how the arm's constructor prints) (SW-7440 review, low)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -68939,7 +68939,7 @@
       "epic": "performance",
       "body": "",
       "created": "2026-12-22",
-      "updated": "2026-12-22",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -79556,7 +79556,7 @@
     {
       "id": 8090,
       "title": "check --warnings FILE fails with 'required arguments were not provided: --std': say it goes with --std, or let it work",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -79566,7 +79566,7 @@
       "epic": "diagnostics",
       "body": "Found by SW-8028.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
