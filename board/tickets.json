@@ -85631,7 +85631,7 @@
     {
       "id": 8435,
       "title": "A check stopped halfway lists the errors that its report would have folded into a broken import: 51 for the sixth trial's project",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -85641,7 +85641,7 @@
       "epic": "diagnostics",
       "body": "From SW-8427.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -94183,7 +94183,7 @@
     {
       "id": 8889,
       "title": "STITCHWORT_TRACE_CASES can change which error is reported: making a case's text (case_path::shown) leaves something behind though Budget::unseen gives its steps back",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -94193,7 +94193,7 @@
       "epic": "elaborator-kernel",
       "body": "From SW-8881's lane on Overmind, 27 Dec, on sql-only-reads-writes.sw with SW-8866's compiler: E-CASES without the trace (4 of 4), E-CASES-BUDGET with it for renameReads (2 of 2), E-CASES with it for a name that doesn't exist. Perhaps a value worked out and kept, so that later work is cheaper. A text made for a message may do the same. Shows only where a proof is within about 0.2 % of a limit; see SW-8888.\n\nThe figure of 0.2 % is from runs with the trace on: it says that the proof is close to a limit, not what tips it.\n\nPerhaps the same cause as SW-8866's example: values opened for a text stay opened. Not tested.\n\nInvestigated in SW-8888's lane: the trace's text alone takes 8.64 M more steps (2.3 %) on the example; a trace that makes no text takes none. Making it from a copy of the values doesn't help (8.66 M): reading a value to copy it opens it. Should work: keep each case, and write its text once the declaration is checked. Texts of messages are made from the same values.\n\nLane started 02:47 28 Dec with SW-8891, SW-8892, SW-8910 and SW-8918, Opus, est. 75 min\n\n865eff1319: a trace puts back what calls had unfolded, so UNIFY and most CASES traces move no steps. Left: sql-only-reads-writes takes 378.5 M steps with the CASES trace against 369.7 M, copyKeeps 0.24 % more, REWRITE moves 3 to 8 library declarations a file. Probably printing a default dictionary runs an instance search and undoes it, which raises meta_epoch, so that every kept unfolding is made again; mend: never reuse an epoch number and restore the old one after the text (other memos are keyed by it). Stays open for that.",
       "created": "2026-12-27",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -98204,7 +98204,7 @@
     {
       "id": 9116,
       "title": "A call of a lambda or of a staged method that performs is refused in a function that may fail: (b => b.note) box is E-TYPE-MISMATCH, (Box.staged box 3) 4 is E-ABILITY",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -98220,7 +98220,7 @@
     {
       "id": 9117,
       "title": "4 |> (Box.scaled box 3) is E-DEFAULT-POSITIONAL, and its note says to add the brackets it already has; (box |> .later) 3 is refused the same way",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -98236,7 +98236,7 @@
     {
       "id": 9118,
       "title": "docs/syntax.md says a lifted match with a number literal above 64 has no f.induct, but two probes with 100 have one",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
