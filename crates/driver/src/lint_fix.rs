@@ -774,10 +774,7 @@ fn fix_class<H: FixHost>(
             if problems.is_empty() {
                 "kept".to_string()
             } else {
-                format!(
-                    "refused: {} problems",
-                    problems.diagnostics.len() + problems.changed.len()
-                )
+                format!("refused: {} problems", problems.len())
             },
             started.elapsed().as_secs_f64()
         ));
@@ -841,6 +838,7 @@ fn fix_class<H: FixHost>(
             // An import is in no declaration, and every declaration of its
             // file may need it, so a problem anywhere may be its fix's.
             let elsewhere_allowed = !class.needs_no_trial()
+                || !problems.loads.is_empty()
                 || problems.diagnostics.iter().any(|d| d.code == "E-STD")
                 || tried.iter().any(|(c, _)| c.lint == "unused-import");
             match tried.len() {
@@ -1015,6 +1013,15 @@ fn blame(
         };
         for i in in_declaration(path, &c.name) {
             out.entry(i).or_insert_with(|| what.to_string());
+        }
+    }
+    // Which of several fixes in a file made it load more isn't known: they
+    // are halved.
+    for l in &problems.loads {
+        let mut inside = (tried.iter().enumerate()).filter(|(_, (c, _))| c.path == l.path);
+        if let (Some((only, _)), None) = (inside.next(), inside.next()) {
+            out.entry(only)
+                .or_insert_with(|| format!("it {}", l.describe()));
         }
     }
     out.into_iter().collect()

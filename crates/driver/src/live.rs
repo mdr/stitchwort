@@ -49,8 +49,8 @@ pub(crate) mod term_diff;
 pub(crate) mod trial;
 pub use term_diff::Difference;
 pub use trial::{
-    ChangedMeaning, Edit, ErrorFound, LintFinding, MemberRename, NameMap, NewDiagnostic, Problems,
-    Promise, Refusal, Trial, TrialOutcome, equation_segment_renamed,
+    AddedLoads, ChangedMeaning, Edit, ErrorFound, LintFinding, MemberRename, NameMap,
+    NewDiagnostic, Problems, Promise, Refusal, Trial, TrialOutcome, equation_segment_renamed,
 };
 
 /// A file an answer is about.

@@ -729,6 +729,40 @@ fn lint_std_fix_blames_the_fix_a_failing_declaration_mentions() {
     assert!(!progress.contains("round 3"), "{progress}");
 }
 
+/// SW-5483: a fix that makes its library file load another is refused, though
+/// nothing it means changed and both files are loaded here; the fixes of the
+/// other file, which stay within it, are made.
+#[test]
+fn lint_std_fix_refuses_a_fix_that_loads_another_library_file() {
+    let copy = std_copy("loads", &[PLANTED_NEW_LOAD, PLANTED_OPTION_MAPS]);
+    let out = stitchwort(
+        &repository(),
+        &[
+            "lint",
+            "--std",
+            "--fix=option-map",
+            "--dry-run",
+            "--std-root",
+            copy.to_str().unwrap(),
+            "Nat/Iterate.sw",
+            "Option/Option.sw",
+        ],
+    );
+    let _ = std::fs::remove_dir_all(&copy);
+    let text = String::from_utf8_lossy(&out.stdout).to_string();
+    let progress = String::from_utf8_lossy(&out.stderr).to_string();
+    assert!(
+        text.lines()
+            .any(|l| l.starts_with("refused option-map: Nat/Iterate.sw:")
+                && l.ends_with("it would make Nat/Iterate.sw load Option/Option.sw too")),
+        "{text}\n{progress}"
+    );
+    assert!(
+        text.contains("3 fixes, 1 refused, 0 skipped"),
+        "{text}\n{progress}"
+    );
+}
+
 /// SW-5356: a clause lambda whose last arm ends in a bracketed argument keeps
 /// the bracket, so the fixed text parses.
 #[test]
@@ -1033,6 +1067,21 @@ const PLANTED_MEMBERSHIP: Edit = (
     "List/Toolkit.sw",
     "test \"List.decMem\" :=",
     "theorem List.plantedMembership ∀ (x: a) (xs: List a) (h: List.Mem x xs): List.Mem x xs := h\n\ntest \"List.decMem\" :=",
+);
+
+/// An `option-map` hint in `Nat/Iterate.sw`, which loads neither
+/// `Option/Option.sw`, where `Option.map` is, nor a file that does.
+const PLANTED_NEW_LOAD: Edit = (
+    "Nat/Iterate.sw",
+    "--| One more step is a step first.",
+    "\
+def Nat.plantedMap (option: Option Nat): Option Nat :=
+  let mapped := match option with
+    | Some x => Some (Succ x)
+    | None => None
+  mapped
+
+--| One more step is a step first.",
 );
 
 /// `option-map` hints in `Option/Option.sw`: each `match` is the value of a
