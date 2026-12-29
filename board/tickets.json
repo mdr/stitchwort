@@ -4710,7 +4710,7 @@
     {
       "id": 1821,
       "title": "Kept session: drop it at the end of search_worker (crates/lsp/src/lib.rs:1221), not in thread-local teardown (recursive frees at shutdown); Machine::reset's glue/erasure part is SW-1979",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -5741,7 +5741,7 @@
     {
       "id": 1901,
       "title": "Put back what's set: auto::decide_from forces glue on and off by hand (auto.rs:1225-1229, proof_equivalence compares less than it says); LeafPath guard; F10, F15",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -6778,7 +6778,7 @@
     {
       "id": 1979,
       "title": "[Opus] Panic hygiene: remove search.rs:1402's per-candidate catch (editor and CLI); guards for NO_ETA (unify.rs:1672, set/reset with no guard at :2030-2032: a panic between leaves eta off on that thread for good) and cancellable_at; Machine::reset",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -15713,7 +15713,7 @@
     {
       "id": 3271,
       "title": "[Opus] Implicit record not inferred through Reads: Prs.readsNext Char.isAsciiLetter against Prs.Reads Input.text … is E-TYPE-MISMATCH until [input := Input.text] is written; add to generic-parse stage 0's tests (SW-3269 finding)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -19385,7 +19385,7 @@
     {
       "id": 3834,
       "title": "[Sonnet] Reference evaluator plain mode builds number literals as Succ^n with no size guard: any definition with large literals (Float.Model's pow2 1074) exhausts memory; fail with E-RESOURCE past a size cap instead (SW-3829 finding; it took Matt's Mac out of memory)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -30007,7 +30007,7 @@
     {
       "id": 5161,
       "title": "Value-deep walks with no cap left from the SW-5127 audit: auto::size, cases::ctor_vars, closing::smaller_vars, omega Quoter::quote, ring::read_nat, pretty elide_agreeing size/go and list_pieces, check prop_mark; loop or guard each, with a probe through if h:, cases and the lemma search",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -40914,7 +40914,7 @@
     {
       "id": 5785,
       "title": "LSP: a panic in Checker::library is charged to the whole session (library_due stays set, so all 15 restarts are spent and checking stops for every project); quarantine it like a project",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
@@ -98439,7 +98439,7 @@
     {
       "id": 9125,
       "title": "Our tests leave stitchwort-run-N and stitchwort-keys-N folders behind: about 3,300 of them on Overmind",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98493,7 +98493,7 @@
     {
       "id": 9128,
       "title": "Calls that perform a stage at a time, still refused: box.with (k => …may fail…) 3 where Box.with returns {e} (Nat -> Nat); (.each (n => Fail.fail …)) box; (.checked) box 3",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98511,7 +98511,7 @@
     {
       "id": 9129,
       "title": "arithmetic doesn't see q * (256 * p) and q * p as multiples of one product, so Bytes.twoDivisions still needs algebra",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98529,7 +98529,7 @@
     {
       "id": 9130,
       "title": "A fact that is costly to compute, slow 22 = x: cases then byFacts beside it still fails, and byFacts and arithmetic take 10 to 56 s",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98547,7 +98547,7 @@
     {
       "id": 9131,
       "title": "A new type renamed by an import, or named with its namespace, can't be used as a constructor pattern: | Elector n and | Counts2.Voter n are \"isn't a constructor\", with a note about other constructors named Voter",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98581,7 +98581,7 @@
     {
       "id": 9133,
       "title": "The warning_pins test over the guide's 74 examples checks the library again for each, about a minute apiece: use the shared library cache and --no-project-cache, as SW-8027 did for goal_index",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98631,7 +98631,7 @@
     {
       "id": 9136,
       "title": "Staged calls in a second pair of brackets are refused: ((.checked) box) 3, ((b => b.checked) box) 3",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98649,7 +98649,7 @@
     {
       "id": 9137,
       "title": "'Voter takes 1 argument, but is given 2' uses the declared name in a file that imports it as Elector",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98667,7 +98667,7 @@
     {
       "id": 9138,
       "title": "Tests that check the whole library are picked up by loose filters (test(trial)) and take ten minutes: mark them, and have the test runner say so before it starts",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98685,7 +98685,7 @@
     {
       "id": 9139,
       "title": "Small frictions of the lanes' tools, 29 Dec: task test:hashes hides a name that matches nothing; a reject example with several codes gets an unclear message; example:run calls the compiler out of date after an edit to docs/syntax.md; dev term doesn't suggest Main.NAME; the error trace names only six callers",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
