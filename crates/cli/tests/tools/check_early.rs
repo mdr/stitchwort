@@ -520,6 +520,35 @@ fn a_check_that_is_stopped_prints_a_syntax_error_and_not_what_follows() {
     }
 }
 
+/// So with an import that brought nothing: a stopped check prints the import's
+/// error, and not what only follows from it, as a check that ends does
+/// (SW-8435). It printed that `one` is unknown and that `usesA` can't be
+/// accepted, and no word of `Absent`.
+#[cfg(unix)]
+#[test]
+fn a_check_that_is_stopped_prints_a_broken_import_and_not_what_follows() {
+    let first = "namespace First\n\nimport Std (Nat)\n\ndef one: Nat := 1\n";
+    let second = format!(
+        "namespace Second\n\nimport Absent (..)\nimport First (one\n\nimport Std (Nat, Text)\n\n\
+         def usesOne: Nat := one + 1\n\n\
+         def usesA: Nat := usesOne + 1\n\ndef real: Nat := \"text\"\n\n{FOREVER}"
+    );
+    let dir = project(
+        "import",
+        &[
+            ("stitchwort.yaml", "sources: [src]\n"),
+            ("src/First.sw", first),
+            ("src/Second.sw", &second),
+        ],
+    );
+    let seen = stopped_in_second(&dir, &["check", "--jobs", "2"]);
+    let report = &seen[seen.find("\n[E-").expect("a report")..];
+    for told in ["[E-IMPORT-UNKNOWN]", "[E-PARSE]", "[E-TYPE-MISMATCH]"] {
+        assert_eq!(report.matches(told).count(), 1, "`{told}` in:\n{seen}");
+    }
+    assert_eq!(report.matches("\n[E-").count(), 3, "{seen}");
+}
+
 /// It also prints what the namespaces it finished have to say besides
 /// errors, under the project's settings, and names them; not what it has
 /// found of that kind in the one it was checking (SW-8059).
