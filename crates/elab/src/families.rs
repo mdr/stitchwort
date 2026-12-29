@@ -557,7 +557,7 @@ fn warn_unreached(
             }
         }
         let mut warnings = cx.e.attempt.lambda_warnings.borrow_mut();
-        warnings.retain(|w| {
+        crate::trace::retain(&mut warnings, |w| {
             let held = w.labels.first().is_some_and(|l| blocked.contains(&l.span));
             !(held && w.message == CANT_HAPPEN)
         });

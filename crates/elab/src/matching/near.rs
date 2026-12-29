@@ -1001,7 +1001,8 @@ fn aside<T>(cx: &mut Ctx, search: impl FnOnce(&mut Ctx) -> Result<Option<T>>) ->
             Ok(Some(Some(_))) => format!("  found something in {steps} steps"),
         }
     });
-    if found.is_err() {
+    if let Err(e) = &found {
+        trace::error_dropped(e, "looking for what a goal has");
         crate::undo::recovered(cx);
     }
     found.ok().flatten().flatten()
@@ -1152,7 +1153,9 @@ fn noted(
         }
         if said && !warned_of {
             let mut warnings = cx.e.attempt.lambda_warnings.borrow_mut();
-            warnings.retain(|w| w.kind != Kind::MatchNotFound || w.primary_span() != Some(at));
+            trace::retain(&mut warnings, |w| {
+                w.kind != Kind::MatchNotFound || w.primary_span() != Some(at)
+            });
             if alone {
                 crate::said_where::follows_from_outer(&mut warnings, &arms(), || {
                     branches.iter().chain([&e])

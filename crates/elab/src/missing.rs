@@ -272,7 +272,7 @@ fn describe(d: &mut Diagnostic, mut cases: Vec<(Vec<usize>, String)>) {
         if missing.more() > 0 {
             note.push_str(&format!("\nand {} more", missing.more()));
         }
-        d.notes.insert(0, note);
+        d.add_note_at(0, note);
     }
     d.detail_mut().missing = Some(missing);
     d.detail_mut().missing_words = Some(stitchwort_syntax::MissingWords {

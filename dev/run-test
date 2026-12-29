@@ -26,7 +26,6 @@ nothing, or if there is no such binary or it is out of date; 0 otherwise.
 
 import argparse
 import os
-import re
 import subprocess
 import sys
 import tomllib
@@ -35,6 +34,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import built  # noqa: E402
+import cost  # noqa: E402
 
 ROOT = built.ROOT
 
@@ -50,29 +50,6 @@ def split_known(tests, names):
     return known, [test for test in tests if test not in known]
 
 
-def owner_of(binary, digest):
-    """The package whose test binary `binary` is, with `digest` at the end of its
-    name, by the build folder it is in; `None` if that doesn't say."""
-    for folder in (binary.parent.parent / ".fingerprint").glob(f"*-{digest}"):
-        if any(folder.glob("test-*")):
-            return folder.name.removesuffix(f"-{digest}")
-    return None
-
-
-def candidates(name, package):
-    """The builds of the test binary `name`, newest first, each with its
-    package."""
-    release = ROOT / "target" / os.environ.get("CARGO_BUILD_TARGET", "") / "release"
-    found = []
-    for path in (release / "deps").glob(f"{name}-*"):
-        if not re.fullmatch(r"[0-9a-f]{16}", path.name.removeprefix(f"{name}-")):
-            continue
-        owner = owner_of(path, path.name[-16:])
-        if owner and package in (None, owner):
-            found.append((path, owner))
-    return sorted(found, key=lambda f: f[0].stat().st_mtime, reverse=True)
-
-
 def main():
     parser = argparse.ArgumentParser(usage=__doc__)
     parser.add_argument("--binary", type=Path)
@@ -86,12 +63,12 @@ def main():
         binary = args.binary.resolve()
         if not binary.is_file():
             refuse(f"no file {binary}")
-        package = args.package or owner_of(binary, binary.name[-16:])
+        package = args.package or built.owner_of(binary, binary.name[-16:])
         if not package:
             refuse(f"{binary} isn't in its build folder, which would say whose it is:"
                    " name the crate whose folder the tests run in with --package")
     else:
-        found = candidates(args.bin, args.package)
+        found = built.candidates(args.bin, args.package)
         owners = sorted({owner for _, owner in found})
         if not found:
             refuse(f"no test binary `{args.bin}` is built here")
@@ -138,6 +115,12 @@ def main():
     if not tests:
         return 2
     exact = ["--exact"] if all(test in names for test in tests) else []
+    picked = [name for name in names if any(test in name for test in tests)]
+    if exact:
+        picked = tests
+    suite = package if args.bin == package.replace("-", "_") else f"{package}::{args.bin}"
+    ids = [f"{suite} {name}" for name in picked]
+    cost.say(cost.how_many(ids, cost.known_times(), stale=False), cost.library([package]))
     os.nice(19)
     print(f"run-test: {binary}", file=sys.stderr, flush=True)
     code = run(*tests, *exact, "--test-threads", env["STITCHWORT_TEST_THREADS"]).returncode

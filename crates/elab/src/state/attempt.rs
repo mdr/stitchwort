@@ -480,9 +480,9 @@ impl Attempt {
         meta_names.borrow_mut().truncate(mark.meta_names);
         (unjudged_types.borrow_mut()).truncate(mark.unjudged_types);
         // The errors of other bad branches of an attempt undone here.
-        branch_errors.borrow_mut().truncate(mark.branch_errors);
+        crate::trace::truncate(&mut branch_errors.borrow_mut(), mark.branch_errors);
         let mut i = 0;
-        lambda_warnings.borrow_mut().retain(|w| {
+        crate::trace::retain(&mut lambda_warnings.borrow_mut(), |w| {
             i += 1;
             i <= mark.lambda_warnings || !UNDONE_WARNINGS.contains(&w.code)
         });

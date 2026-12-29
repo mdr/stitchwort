@@ -1,7 +1,7 @@
 //! `STITCHWORT_TRACE_UNIFY`, `STITCHWORT_TRACE_ROWS`,
 //! `STITCHWORT_TRACE_MATCH`, `STITCHWORT_TRACE_REWRITE`,
-//! `STITCHWORT_TRACE_CASES`, `STITCHWORT_TRACE_MISMATCH` and
-//! `STITCHWORT_TRACE_NEAR`: a stderr trace of what the unifier compares,
+//! `STITCHWORT_TRACE_CASES`, `STITCHWORT_TRACE_MISMATCH`,
+//! `STITCHWORT_TRACE_NEAR` and `STITCHWORT_TRACE_ERRORS`: a stderr trace of what the unifier compares,
 //! what the effect rows decide, what a proof `match` generalises (the
 //! scrutinees, the proofs taken out, the motive and whether it is
 //! well-formed) and what each case of a `cases` costs, for finding out why
@@ -24,12 +24,14 @@
 //! nested inside another, are one level deeper than the pair that made them.
 
 use std::cell::Cell;
+use std::panic::Location;
 use std::sync::OnceLock;
 
 use stitchwort_core::collections::HashSet;
 use stitchwort_core::value::{Elim, Head, Shared, Spine};
 use stitchwort_core::{Ev, Name, Value, pretty};
 use stitchwort_syntax::Diagnostic;
+use stitchwort_syntax::origin::Event;
 
 /// The steps one line of a trace may take to write; more, and what it shows
 /// is `…`. Two or three seconds, for the goals of a large proof.
@@ -122,6 +124,156 @@ fn mismatch_switch() -> &'static Switch {
     MISMATCH.get_or_init(|| Switch::read("STITCHWORT_TRACE_MISMATCH"))
 }
 
+static ERRORS: OnceLock<Switch> = OnceLock::new();
+
+fn errors_switch() -> &'static Switch {
+    ERRORS.get_or_init(|| Switch::read("STITCHWORT_TRACE_ERRORS"))
+}
+
+#[inline]
+fn errors_on() -> bool {
+    let s = errors_switch();
+    s.on && s.active()
+}
+
+/// Has each diagnostic traced from now on as it is made and changed, if
+/// `STITCHWORT_TRACE_ERRORS` is set.
+pub(crate) fn watch_errors() {
+    if errors_switch().on {
+        stitchwort_syntax::origin::watch(error_event);
+    }
+}
+
+#[cold]
+fn error_event(d: &Diagnostic, event: Event<'_>, at: &'static Location<'static>) {
+    if !errors_on() {
+        return;
+    }
+    let code = d.code;
+    match event {
+        Event::Made => {
+            eprintln!(
+                "[errors] {code} made at {}: {}",
+                source(at),
+                first_line(&d.message)
+            );
+            eprintln!("[errors]   by {}", callers().join(" < "));
+        }
+        Event::Label(label) => eprintln!(
+            "[errors]   {code} is at {}: {} ({})",
+            crate::retries::place(Some(label.span)),
+            first_line(&label.message),
+            source(at)
+        ),
+        Event::Note(note) => {
+            eprintln!(
+                "[errors]   {code} note: {} ({})",
+                first_line(note),
+                source(at)
+            );
+        }
+        Event::Untold => eprintln!("[errors] not told: {} ({})", described(d), source(at)),
+    }
+}
+
+/// `e` is dropped by the caller, which goes on, for the reason `why`.
+#[inline]
+#[track_caller]
+pub(crate) fn error_dropped(e: &Diagnostic, why: &str) {
+    error_dropped_at(e, why, Location::caller());
+}
+
+/// [`error_dropped`], by the code at `at`.
+#[inline]
+pub(crate) fn error_dropped_at(e: &Diagnostic, why: &str, at: &'static Location<'static>) {
+    if errors_on() {
+        eprintln!("[errors] dropped, {why}: {} ({})", described(e), source(at));
+    }
+}
+
+/// `list.retain(kept)`: those that go are told in the trace, with where.
+#[track_caller]
+pub(crate) fn retain(list: &mut Vec<Diagnostic>, mut kept: impl FnMut(&Diagnostic) -> bool) {
+    let at = Location::caller();
+    list.retain(|d| {
+        let kept = kept(d);
+        if !kept {
+            error_dropped_at(d, "left out", at);
+        }
+        kept
+    });
+}
+
+/// `list.truncate(len)`, for what an attempt noted that is undone, as
+/// [`retain`].
+#[track_caller]
+pub(crate) fn truncate(list: &mut Vec<Diagnostic>, len: usize) {
+    for d in list.get(len..).unwrap_or_default() {
+        error_dropped(d, "with the attempt that found it");
+    }
+    list.truncate(len);
+}
+
+/// The caller gives back `given` where `instead_of` was found too, or first.
+#[inline]
+#[track_caller]
+pub(crate) fn error_replaced(given: &Diagnostic, instead_of: &Diagnostic) {
+    if errors_on() {
+        let at = source(Location::caller());
+        eprintln!("[errors] given on: {} ({at})", described(given));
+        eprintln!("[errors]   instead of: {}", described(instead_of));
+    }
+}
+
+/// `at` in the compiler's own source.
+fn source(at: &Location<'_>) -> String {
+    format!("{}:{}", at.file(), at.line())
+}
+
+/// The first line of `text`, or as much of it as a line of a trace has room for.
+fn first_line(text: &str) -> String {
+    let line = text.lines().next().unwrap_or("");
+    match line.char_indices().nth(160) {
+        Some((end, _)) => format!("{}…", &line[..end]),
+        None => line.to_string(),
+    }
+}
+
+/// `e` in a line: its code, its place in the program and its message.
+#[cold]
+pub(crate) fn described(e: &Diagnostic) -> String {
+    let place = crate::retries::place(e.primary_span());
+    format!("{} at {place}: {}", e.code, first_line(&e.message))
+}
+
+/// The innermost functions of the compiler that are running, but for those that
+/// make diagnostics and traces. One the build put into its caller is missing.
+fn callers() -> Vec<String> {
+    let trace = std::backtrace::Backtrace::force_capture();
+    let mut out: Vec<String> = Vec::new();
+    for function in stitchwort_syntax::stack::functions(&trace) {
+        let own = function.contains("stitchwort_");
+        let makes = ["::diagnostic::", "::origin::", "::trace::"];
+        if !own || makes.iter().any(|part| function.contains(part)) {
+            continue;
+        }
+        // `<stitchwort_elab::matching::near::Search>::fit::{closure#0}`
+        let name = function.replace("stitchwort_elab::", "");
+        let name = name.split("::{").next().unwrap_or_default();
+        let name = name.split("::<").next().unwrap_or_default().to_string();
+        if out.last() != Some(&name) {
+            out.push(name);
+        }
+        if out.len() == CALLERS {
+            break;
+        }
+    }
+    out
+}
+
+/// How many functions [`callers`] names.
+const CALLERS: usize = 6;
+
 static NEAR: OnceLock<Switch> = OnceLock::new();
 
 fn near_switch() -> &'static Switch {
@@ -191,6 +343,7 @@ pub fn wanted() -> bool {
         || cases_switch().on
         || mismatch_switch().on
         || near_switch().on
+        || errors_switch().on
         || crate::rest_count::counting()
 }
 
@@ -326,6 +479,29 @@ pub(crate) fn cases_attempt<T>(g: &Ev, name: &str, f: impl FnOnce() -> T) -> T {
     let result = f();
     cases_attempt_edge(g, None);
     result
+}
+
+/// The attempt `name` failed with `error`; `known` where that was known from
+/// before, and it wasn't made again.
+#[cold]
+#[inline(never)]
+pub(crate) fn cases_failed(name: &str, error: &Diagnostic, known: bool) {
+    if cases_on() {
+        let known = if known { " again, not made again" } else { "" };
+        eprintln!(
+            "[cases] attempt ({name}) failed{known}: {}",
+            described(error)
+        );
+    }
+}
+
+/// The error a `cases` gives, all its attempts having failed, or having run out.
+#[cold]
+#[inline(never)]
+pub(crate) fn cases_gives(error: &Diagnostic) {
+    if cases_on() {
+        eprintln!("[cases] gives: {}", described(error));
+    }
 }
 
 /// The start of the attempt `name`, or the end of the last one started.

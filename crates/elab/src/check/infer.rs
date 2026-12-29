@@ -511,10 +511,16 @@ impl PureFirst {
     ) -> Diagnostic {
         match plain_error {
             Some(plain) if run_error.kind != Kind::Ability && !finds_result(&plain, &run_error) => {
+                crate::trace::error_replaced(&plain, &run_error);
                 let plain = crate::undo::wrong_too_noted(cx, plain, &run_error, noted);
                 crate::retries::error_with_ran_out(plain, run_error)
             }
-            _ => run_error,
+            plain => {
+                if let Some(plain) = plain {
+                    crate::trace::error_replaced(&run_error, &plain);
+                }
+                run_error
+            }
         }
     }
 }

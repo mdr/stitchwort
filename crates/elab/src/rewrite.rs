@@ -2684,7 +2684,7 @@ fn replaced_by_match(cx: &Ctx, lhs: &Value, place: Place, error: Diagnostic) -> 
                 *span,
                 format!("this `match` replaced `{needle}` with {with}"),
             );
-            error.notes.insert(
+            error.add_note_at(
                 0,
                 format!(
                     "`{shown_lhs}` computes to a term with `{needle}` in it, which the `match` \
@@ -2712,7 +2712,7 @@ fn replaced_by_match(cx: &Ctx, lhs: &Value, place: Place, error: Diagnostic) -> 
         );
         // This note says what to do, so it comes before the notes about how
         // the search compares terms (aoc/NOTES-2020.md, Day 1 item 6).
-        error.notes.insert(
+        error.add_note_at(
             0,
             format!(
                 "inside the `match`, `{shown_lhs}` is replaced with {with} in the goal, in the \
@@ -5761,7 +5761,7 @@ fn nothing_found(
         // The rule's other side occurs, so the direction is the mistake: say
         // so first, and leave out the notes about how the search compares
         // terms, which have nothing to do with it.
-        error.notes.insert(0, direction.to_string());
+        error.add_note_at(0, direction.to_string());
     } else {
         error = error.with_generic_note(
             "occurrences are looked for by their outer function and compared by computing; one \

@@ -198,7 +198,7 @@ fn merge_alternative_goals(earlier: Found, found: &mut Found) {
     }
     let d = &mut found.diagnostic;
     d.notes.retain(|n| !n.starts_with("this arm is checked in"));
-    d.notes.push(format!(
+    d.add_note(format!(
         "this arm is checked once for each of its {} alternatives; the goal above is the one \
          in {alternative}, and the others are:\n{}",
         found.alternatives.len(),

@@ -75,7 +75,7 @@ pub(super) fn run_tasks(g: &Unifier<'_>, mut work: Vec<Task>, undone: bool) -> R
             continue;
         }
         g.machine.budget.step()?;
-        if let Some(t) = &traced {
+        if let Some(t) = &mut traced {
             t.compare(g, &task);
         }
         // The pairs of values are the common task, and the one through
@@ -165,6 +165,8 @@ pub(super) struct RunTrace {
     /// The pair of values being compared, and how long the work list was
     /// before its comparison added to it.
     shown: Option<(Value, Value, usize)>,
+    /// The evaluation steps taken before the task.
+    steps: u64,
 }
 
 impl RunTrace {
@@ -176,6 +178,7 @@ impl RunTrace {
             depths: Vec::new(),
             depth: 0,
             shown: None,
+            steps: 0,
         })
     }
 
@@ -189,7 +192,8 @@ impl RunTrace {
 
     #[cold]
     #[inline(never)]
-    fn compare(&self, g: &Unifier<'_>, task: &Task) {
+    fn compare(&mut self, g: &Unifier<'_>, task: &Task) {
+        self.steps = g.machine.budget.steps_so_far();
         crate::trace::set_here(self.depth);
         if let Task::Values(level, a, b) = task {
             crate::trace::compare(g, self.depth, *level, a, b);
@@ -244,7 +248,17 @@ impl RunTrace {
         } else {
             "equal (set aside)"
         };
-        crate::trace::resolved(self.depth, how);
+        // Not those of its parts, which are pairs of their own.
+        let steps = g.machine.budget.steps_so_far().saturating_sub(self.steps);
+        let how = match steps {
+            0 => how.to_string(),
+            1 => format!("{how} (1 step)"),
+            _ => format!(
+                "{how} ({} steps)",
+                stitchwort_core::budget::with_commas(steps)
+            ),
+        };
+        crate::trace::resolved(self.depth, &how);
         if !stepped && same && after > before {
             crate::trace::put_aside(g, self.depth, level, &a, &b);
         }
