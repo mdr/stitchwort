@@ -74621,16 +74621,16 @@
     {
       "id": 7792,
       "title": "cases refuses a condition of two calls: if h: isSmall n && isOdd n",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:medium"
       ],
-      "body": "Review of SW-7762, 23 Dec 2026.",
+      "body": "Review of SW-7762, 23 Dec 2026.\n\nIn lane/SW-7816 (facts that conditions give and proofs don't get), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -74992,31 +74992,31 @@
     {
       "id": 7815,
       "title": "cases can't split through if h: a && b where both are calls: a decision's record has to be carried along two equations",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:medium"
       ],
-      "body": "SW-7762's lane, its item 4: transported_inside only carries a record's proofs when the scrutinee is a decision's test.",
+      "body": "SW-7762's lane, its item 4: transported_inside only carries a record's proofs when the scrutinee is a decision's test.\n\nIn lane/SW-7816 (facts that conditions give and proofs don't get), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
       "id": 7816,
       "title": "arithmetic in the else of an unnamed || sees none of the condition's facts, where auto does",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:medium"
       ],
-      "body": "SW-7762's lane.",
+      "body": "SW-7762's lane.\n\nIn lane/SW-7816 (facts that conditions give and proofs don't get), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -75911,16 +75911,16 @@
     {
       "id": 7872,
       "title": "An unnamed match on b >= n || x == 3 isn't retried with its equation, though the same if is: xs.getLt b refused in the False arm",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:medium"
       ],
-      "body": "From SW-7814: auto_wants_equation retries only when the goal mentions the matched expression itself.",
+      "body": "From SW-7814: auto_wants_equation retries only when the goal mentions the matched expression itself.\n\nIn lane/SW-7816 (facts that conditions give and proofs don't get), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -76127,16 +76127,16 @@
     {
       "id": 7885,
       "title": "arithmetic in the last arm of a match on number patterns isn't told what the earlier patterns excluded",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:medium"
       ],
-      "body": "From SW-7807: match code with | 0 | … | 92 => … | _ => …; stringEscapedCode has a pattern of 93 nested Succs because of it.",
+      "body": "From SW-7807: match code with | 0 | … | 92 => … | _ => …; stringEscapedCode has a pattern of 93 nested Succs because of it.\n\nIn lane/SW-7816 (facts that conditions give and proofs don't get), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -76212,16 +76212,16 @@
     {
       "id": 7890,
       "title": "[auto ok: e = 9 ∨ e = 7] isn't found under a guard that gives e = 7",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
-      "body": "From SW-7814's second review; both compilers refuse it.",
+      "body": "From SW-7814's second review; both compilers refuse it.\n\nIn lane/SW-7816 (facts that conditions give and proofs don't get), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -77770,7 +77770,7 @@
     {
       "id": 7982,
       "title": "In a tuple argument, f … args loses the expected type of its second component where (f … args) hypothesis doesn't",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -77778,9 +77778,9 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-7968, on docs/guide/examples/notes.sw with the theorem stated as '… = 201 → … = \"POST\"': 'this is a function, but the expected type is _holds …'.",
+      "body": "From SW-7968, on docs/guide/examples/notes.sw with the theorem stated as '… = 201 → … = \"POST\"': 'this is a function, but the expected type is _holds …'.\n\nIn lane/SW-7816 (facts that conditions give and proofs don't get), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -80933,7 +80933,7 @@
     {
       "id": 8163,
       "title": "A lambda as a constructor's argument, Some (x => x + 1), is refused where its type comes later",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -80941,9 +80941,9 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "One call to lambda_of_unknown_type, once it is known which callers of ctor_app rely on the failure. From SW-8115.",
+      "body": "One call to lambda_of_unknown_type, once it is known which callers of ctor_app rely on the failure. From SW-8115.\n\nIn lane/SW-7816 (facts that conditions give and proofs don't get), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -81087,7 +81087,7 @@
     {
       "id": 8172,
       "title": "arithmetic doesn't connect x / 60000000 with x / 1000000 / 60, doesn't know Int.toNat, and needs the quotient given for (hour * 60 + minute) % 60 = minute",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -81095,9 +81095,9 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "Met in Instant/Laws.sw (SW-8144). Beside SW-8150 and SW-8161.",
+      "body": "Met in Instant/Laws.sw (SW-8144). Beside SW-8150 and SW-8161.\n\nIn lane/SW-7816 (facts that conditions give and proofs don't get), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
