@@ -1056,6 +1056,11 @@ Each task's summary (`task --summary NAME`) has the details.
   differ from: two lanes tested an old compiler as their new one in a day
   (SW-9161).
 
+- `task stage:hunks -- FILE` numbers the unstaged changes to a file, and `task
+  stage:hunks -- FILE 2 5-7` stages those: for a commit for each ticket when
+  one build had several. Then `git commit -F MESSAGE` without naming the file,
+  which would commit all of it (SW-9169).
+
 ### Lane count and load
 
 At most three build lanes run at once (D3542; D3548 raised two to three,

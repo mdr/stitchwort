@@ -2167,6 +2167,18 @@ tasks:
     cmds:
       - "nice -n 15 python3 '{{.ROOT_DIR}}/dev/same-accepted' {{.CLI_ARGS}}"
 
+  stage:hunks:
+    silent: true
+    dir: '{{.USER_WORKING_DIR}}'
+    desc: 'Number the unstaged changes to a file, and stage some of them for a commit of their own (task stage:hunks -- FILE; task stage:hunks -- FILE 2 5-7)'
+    summary: |
+      dev/stage-hunks, for a file with two tickets' work in it. The list
+      shows each change's number, line and first lines. What is left is
+      numbered anew after each time. Commit without naming the file, which
+      would take all of it.
+    cmds:
+      - "python3 '{{.ROOT_DIR}}/dev/stage-hunks' {{.CLI_ARGS}}"
+
   steps:compare:
     silent: true
     dir: '{{.USER_WORKING_DIR}}'
