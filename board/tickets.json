@@ -1,5 +1,5 @@
 {
-  "next": 9078,
+  "next": 9080,
   "tickets": [
     {
       "id": 47,
@@ -14177,7 +14177,7 @@
     {
       "id": 3039,
       "title": "[Sonnet] Accept examples don't check warnings unless the file declares expect-warning: a new warning anywhere passes unnoticed; make accept examples fail on unexpected warnings (SW-3031 finding 4)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -14185,9 +14185,9 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "\n\nAudit note (22 Nov): 22 Nov: still true: crates/cli/tests/running/examples.rs:336-356 only checks a declared expect-warning; an undeclared warning passes.\n\nTriage (D3799, 2026-11-29): A new warning anywhere passes unnoticed; SW-5015 duplicates this. Size S. Evidence: crates/cli/tests/running/examples.rs:336-356 checks only declared expect-warning (audit 22 Nov)\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. still true Evidence: crates/cli/tests/running/examples.rs:421-426 checks warnings only when expect-warning is declared; SW-5015 closed into this",
+      "body": "\n\nAudit note (22 Nov): 22 Nov: still true: crates/cli/tests/running/examples.rs:336-356 only checks a declared expect-warning; an undeclared warning passes.\n\nTriage (D3799, 2026-11-29): A new warning anywhere passes unnoticed; SW-5015 duplicates this. Size S. Evidence: crates/cli/tests/running/examples.rs:336-356 checks only declared expect-warning (audit 22 Nov)\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. still true Evidence: crates/cli/tests/running/examples.rs:421-426 checks warnings only when expect-warning is declared; SW-5015 closed into this\n\nMoot, 29 Dec 2026: SW-8753 (670f7a0158, 27 Dec) makes the harness fail on an undeclared warning; the 178 old ones, in 89 examples, are pinned in crates/driver/tests/library/warning_pins.tsv. Clearing those is SW-8758.",
       "created": "2026-11-12",
-      "updated": "2026-11-29",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -91702,7 +91702,7 @@
     {
       "id": 8758,
       "title": "Small: the 89 examples with undeclared warnings (warning_pins.tsv) could be cleaned, most L-MATCHES and W-UNREACHABLE; 16 std declarations take slightly different steps in a cargo build and a test build (features?); sql-only-reads-writes takes 34 s to be refused",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91712,7 +91712,7 @@
       "epic": "test-infra",
       "body": "From SW-8748's lane, 27 Dec.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -97405,7 +97405,7 @@
     {
       "id": 9074,
       "title": "Sweep the facts that arithmetic is given and doesn't use: 152 in the library, at least 16 in tools/fmt, two examples",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97413,15 +97413,18 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "The new half of L-ARITHMETIC-REDUNDANT (SW-3597, 29 Dec 2026). Examples: sql-keeps-then-calls.sw, time-bound-point-free.sw. lint --std --fix=arithmetic-redundant.",
+      "body": "The new half of L-ARITHMETIC-REDUNDANT (SW-3597, 29 Dec 2026). Examples: sql-keeps-then-calls.sw, time-bound-point-free.sw. lint --std --fix=arithmetic-redundant.\n\nOn batch-118. 214 firings in 44 library files, 17 in tools/fmt, 1 in the roguelike, 2 in examples, all to 0; no @[allow] needed; steps of 143 declarations fell, none rose; two theorems' hashes moved, statements unchanged. Model result (SW-9074, 9075; 3039 moot): Opus, worked, 65 min (est. 70).",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "2e345d2a08",
+        "bb824d6665"
+      ]
     },
     {
       "id": 9075,
       "title": "lint --fix: when every problem is an added load, it also prints '0 of 4 fixes are in or reachable from the failing declarations'",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97432,7 +97435,9 @@
       "body": "Left by SW-5483, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "feca652659"
+      ]
     },
     {
       "id": 9076,
@@ -97462,6 +97467,38 @@
       ],
       "epic": "test-infra",
       "body": "Left by SW-9069, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9078,
+      "title": "lint --std --fix refuses a fix that drops the last use of a definition's generated equations ('added or removed'): ignore generated names",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "SW-9074, 29 Dec 2026: it then halved its way through 18 rounds, 12 minutes (Nat.mul.eq1, eq2, induct).",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9079,
+      "title": "arithmetic [] with an empty list stands 59 times in our code (17 std, 42 tools/fmt) and no hint says so: does it mean anything else than arithmetic?",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "SW-9074, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
