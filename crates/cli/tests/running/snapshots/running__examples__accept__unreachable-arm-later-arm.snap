@@ -1,0 +1,25 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-UNREACHABLE] Warning: this case can't happen
+    ╭─[ accept/unreachable-arm-later-arm.sw:21:5 ]
+    │
+ 21 │     | Paren _, _ => (Bool.falseNotTrue called).impossible
+    │     ──────────────────────────┬──────────────────────────  
+    │                               ╰──────────────────────────── here `called` is `False = True`, which can't hold
+ 22 │     | _, never => never.impossible
+    │     ───────────────┬──────────────  
+    │                    ╰──────────────── would take its case
+    │ 
+    │ Note: the arm can be deleted together with what is marked after it, which would otherwise take its case and may not check for it
+────╯
+[W-UNREACHABLE] Warning: this case can't happen
+    ╭─[ accept/unreachable-arm-later-arm.sw:22:5 ]
+    │
+ 22 │     | _, never => never.impossible
+    │     ───────────────┬──────────────  
+    │                    ╰──────────────── here `called` is `False = True`, which can't hold
+    │ 
+    │ Note: the arm can be deleted
+────╯
