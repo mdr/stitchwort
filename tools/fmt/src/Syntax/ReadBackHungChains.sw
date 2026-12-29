@@ -140,7 +140,7 @@ theorem mulHung ∀ (modes: Modes)
     free
     facts
     ends.unary
-    (ends.noMul (arithmetic []))
+    (ends.noMul (arithmetic))
     fits
 
 --| `+ -` links after a first operand of the `+` level, nested to the left.
@@ -302,8 +302,8 @@ theorem addHung ∀ (modes: Modes)
     spelt
     free
     facts
-    (endsAtUp modes 14 16 rest (arithmetic []) ends)
-    (ends.noAdd (arithmetic []))
+    (endsAtUp modes 14 16 rest (arithmetic) ends)
+    (ends.noAdd (arithmetic))
     fits
 
 --| The `++` level, nested to the right.
@@ -427,9 +427,9 @@ theorem appendBaseHung ∀ (modes: Modes)
     (List.appendNil read).flipped,
     byComputing,
     addHung modes quiet expr read rest depth state inner deep spelt free facts
-      (endsAtUp modes 12 14 rest (arithmetic []) ends)
+      (endsAtUp modes 12 14 rest (arithmetic) ends)
       high,
-    ends.noAppend (arithmetic [])
+    ends.noAppend (arithmetic)
   )
 
 --| The comparison level, with no comparison at its top.
@@ -449,10 +449,10 @@ theorem cmpAloneHung ∀ (modes: Modes)
       ends.noRange,
       ends.noPipe,
       appendHung modes quiet expr read rest depth state inner deep spelt free facts
-        (endsAtUp modes 6 12 rest (arithmetic []) ends)
+        (endsAtUp modes 6 12 rest (arithmetic) ends)
         high
     ),
-    ends.noCmp (arithmetic [])
+    ends.noCmp (arithmetic)
   )
 
 --| The comparison level: two `++` chains joined once.
@@ -535,7 +535,7 @@ theorem cmpHung ∀ (modes: Modes)
                     hung = parts.hungRight,
                     deepItems = parts.deepRight
                   }
-                  (endsAtUp modes 6 12 rest (arithmetic []) ends)
+                  (endsAtUp modes 6 12 rest (arithmetic) ends)
                   (aboveCmp right rightRead rightSpelt (arithmetic))
               Inr (
                 leftRead,
@@ -551,7 +551,7 @@ theorem cmpHung ∀ (modes: Modes)
                 kinds.left,
                 cmpNoIf modes right rightRead rest rightSpelt parts.openRight,
                 (ends.noRange, ends.noPipe, rightReads),
-                ends.noCmp (arithmetic [])
+                ends.noCmp (arithmetic)
               ))
     | Infix InfixArrow _ _ _, _, fits => Void.impossible (arithmetic)
     | Infix _ _ _ _, (_, _, _, _, never, _), _ => (Bool.falseNotTrue never).impossible

@@ -70,6 +70,6 @@ test "minus is negation" := [1, 2, 3].map (x => x + (-1)) == [0, 1, 2]
 -- A bare operator is a function of two arguments.
 test "a bare operator" := [1, 2, 3].foldLeft 0 (+) == 6
 
-test "a bare conjunction" := [True, True].foldLeft True (∧) == True
+test "a bare conjunction" := [True, True].foldLeft True (∧)
 
 test "a bare subtraction" := ((-): Nat → Nat → Nat) 7 2 == 5

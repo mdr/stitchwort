@@ -1,3 +1,4 @@
+-- expect-warning: W-CTOR-HIDES
 -- A file with its own `Left` and `Right` that also uses `Either`: its own
 -- constructors win the short names, and `Either.Left` names std's (D3615).
 import Std (Either)

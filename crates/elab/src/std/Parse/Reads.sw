@@ -1450,7 +1450,7 @@ theorem Parse.wholeReadsIn âˆ€ [inv: Parse.Invariant t] (chars: List t) (p: () â
         v
         middle.at
         byComputing
-        (Both byComputing (arithmetic []))
+        (Both byComputing (arithmetic))
         ran with
         | Witness read (Both starts (Both honest holds)) =>
           match Parse.endOk middle v value rest with

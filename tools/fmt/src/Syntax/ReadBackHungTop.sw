@@ -48,7 +48,7 @@ theorem fullHung ∀ (modes: Modes)
   fullHungUpTo
     (Succ depth)
     depth
-    (arithmetic [])
+    (arithmetic)
     modes
     expr
     read
@@ -208,7 +208,7 @@ theorem readsBackHung ∀ (seen: Seen) (group: List Leaf) (keyword name colon co
       (
         Succ result.nest,
         fullHung Modes.start startQuiet result typeRead after result.nest HangState.atTop
-          (arithmetic [])
+          (arithmetic)
           typeSpelt
           typePlaced
           typeLine
@@ -222,7 +222,7 @@ theorem readsBackHung ∀ (seen: Seen) (group: List Leaf) (keyword name colon co
   let valueTree: Tree { modes = body, level = LevelFull } valueRead [] value := (
     Succ value.nest,
     fullHung body bodyQuiet value valueRead [] value.nest HangState.atTop
-      (arithmetic [])
+      (arithmetic)
       valueSpelt
       valuePlaced
       valueLine

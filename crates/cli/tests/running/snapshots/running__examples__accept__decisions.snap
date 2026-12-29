@@ -1,0 +1,57 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-NAMED-ARGUMENTS] Hint: this call passes 2 literals by position
+    ╭─[ accept/decisions.sw:24:28 ]
+    │
+ 24 │ def averageOfThree: Nat := average 12 3
+    │                            ──────┬──┬─┬  
+    │                                  ╰─────── name the literal arguments
+    │                                     │ │  
+    │                                     ╰──── `total` (argument 1)
+    │                                       │  
+    │                                       ╰── `count` (argument 2)
+    │ 
+    │ Note: a bare number or boolean says nothing at the call: `f (atLeast := 1) (atMost := 3)` is the same call, the same term
+────╯
+try: name the literal arguments
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ accept/decisions.sw:34:11 ]
+    │
+ 34 │   | [x, ..xs], Zero => x
+    │           ─┬  
+    │            ╰── `xs` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ accept/decisions.sw:35:6 ]
+    │
+ 35 │   | [x, ..xs], Succ i => get xs i
+    │      ┬  
+    │      ╰── `x` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+[W-UNREACHABLE] Warning: this case can't happen
+    ╭─[ accept/decisions.sw:38:3 ]
+    │
+ 38 │   | [], i => Void.absurd (Bool.falseNotTrue ok)
+    │   ──────────────────────┬──────────────────────  
+    │                         ╰──────────────────────── here `ok` is `i < 0`, which can't hold
+    │ 
+    │ Note: the arm can be deleted
+────╯
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ accept/decisions.sw:38:9 ]
+    │
+ 38 │   | [], i => Void.absurd (Bool.falseNotTrue ok)
+    │         ┬  
+    │         ╰── `i` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`

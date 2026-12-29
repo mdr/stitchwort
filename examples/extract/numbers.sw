@@ -8,7 +8,7 @@
 -- run: isEven 7
 -- run: isEven 10
 
-import Std (Bool, List, Nat, Void)
+import Std (Bool, List, Nat)
 
 def total: List Nat → Nat
   | Nil => 0
@@ -19,7 +19,6 @@ export def average (xs: List Nat): Nat := if h: List.length xs ≠ 0 then total 
 def get: (xs: List a) → (i: Nat) → [auto ok: i < List.length xs] → a
   | Cons x xs, Zero => x
   | Cons x xs, Succ i => get xs i
-  | Nil, i => Void.absurd (Bool.falseNotTrue ok)
 
 -- The third element, or 0 if there isn't one.
 export def third (xs: List Nat): Nat := if h: 2 < List.length xs then get xs 2 else 0

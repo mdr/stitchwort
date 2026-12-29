@@ -34,7 +34,7 @@ def Map.insert [auto ord: Ordered k] (m: Map k v) (key: k) (value: v): Map k v :
   { entries = Map.insertList key value m.entries }
 
 -- Any ordering, written as a variable (bound automatically).
-def Map.keys (m: Map k v [ord := o]): List k := m.entries.map (p => match p with | (a, _) => a)
+def Map.keys (m: Map k v [ord := o]): List k := m.entries.map (match | (a, _) => a)
 
 -- `Map Text Nat` is `Map Text Nat [ord := Ordered.instText]`: found by search.
 def words: Map Text Nat := Map.empty |> .insert "b" 2 |> .insert "a" 1 |> .insert "c" 3

@@ -40,9 +40,7 @@ theorem autoFirst ∀ (c first: Char) (tail: List Char)
 -- (`std/Float/Theory.sw`'s `unitsRoundNonpos` has this shape).
 def capped (m: Nat): Nat := if m < 100 then m + 0 else m
 
-theorem cappedExact ∀ (m: Nat) (pm: 0 < m) (hm: m < 100): capped m = m := match c: m < 100 with
-  | True => byComputing
-  | False => byComputing
+theorem cappedExact ∀ (m: Nat) (pm: 0 < m) (hm: m < 100): capped m = m := match c: m < 100 with | True => byComputing
 
 theorem cappedSelf ∀ (x: Nat) (p: 0 < x): capped x + 5 = capped x + 5 := byComputing
 

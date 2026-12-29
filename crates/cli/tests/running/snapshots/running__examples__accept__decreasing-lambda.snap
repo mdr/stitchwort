@@ -1,0 +1,76 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-RANGE] Hint: write `List.rangeFrom (n - 2) 2` as the range `2 ..< n`
+    ╭─[ accept/decreasing-lambda.sw:26:8 ]
+    │
+ 26 │   1 - (List.rangeFrom (n - 2) 2 |> .sumBy (d => if h: d < n then (if Nat.divides d n then weight d else 0) else 0))
+    │        ────────────┬───────────  
+    │                    ╰───────────── write `2 ..< n`
+    │ 
+    │ Note: `List.range a b` unfolds to `List.rangeFrom (b - a) a`, so `a ..< b` has the same value but is a different term (it converts to the call, it is not written the same); the quick fix "Write a range" does it (docs/syntax.md, "Ranges")
+────╯
+try: write a range
+[L-RANGE] Hint: write `List.range 0 n` as the range `0 ..< n`
+    ╭─[ accept/decreasing-lambda.sw:48:22 ]
+    │
+ 48 │     + List.foldLeft (List.range 0 n) 0 (best d =>
+    │                      ───────┬──────  
+    │                             ╰──────── write `0 ..< n`
+    │ 
+    │ Note: `a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, "Ranges"); the quick fix "Write a range" does it
+────╯
+try: write a range
+[L-RANGE] Hint: write `List.range 0 n` as the range `0 ..< n`
+    ╭─[ accept/decreasing-lambda.sw:57:39 ]
+    │
+ 57 │   if h: n - 1 < n then List.foldLeft (List.range 0 n) (grow (n - 1)) (acc d => acc + (if g: d < n then grow d else 0))
+    │                                       ───────┬──────  
+    │                                              ╰──────── write `0 ..< n`
+    │ 
+    │ Note: `a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, "Ranges"); the quick fix "Write a range" does it
+────╯
+try: write a range
+[L-RANGE] Hint: write `List.range 0 n` as the range `0 ..< n`
+    ╭─[ accept/decreasing-lambda.sw:67:15 ]
+    │
+ 67 │   List.sumBy (List.range 0 n) (k => List.sumBy (List.range 0 k) term)
+    │               ───────┬──────  
+    │                      ╰──────── write `0 ..< n`
+    │ 
+    │ Note: `a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, "Ranges"); the quick fix "Write a range" does it
+────╯
+try: write a range
+[L-RANGE] Hint: write `List.range 0 k` as the range `0 ..< k`
+    ╭─[ accept/decreasing-lambda.sw:67:49 ]
+    │
+ 67 │   List.sumBy (List.range 0 n) (k => List.sumBy (List.range 0 k) term)
+    │                                                 ───────┬──────  
+    │                                                        ╰──────── write `0 ..< k`
+    │ 
+    │ Note: `a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, "Ranges"); the quick fix "Write a range" does it
+────╯
+try: write a range
+[L-RANGE] Hint: write `List.range 0 n` as the range `0 ..< n`
+    ╭─[ accept/decreasing-lambda.sw:76:19 ]
+    │
+ 76 │     + List.sumBy (List.range 0 n) (d =>
+    │                   ───────┬──────  
+    │                          ╰──────── write `0 ..< n`
+    │ 
+    │ Note: `a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, "Ranges"); the quick fix "Write a range" does it
+────╯
+try: write a range
+[L-MATCH-LAMBDA] Warning: this lambda only matches on its parameter: write `match |`
+    ╭─[ accept/decreasing-lambda.sw:76:36 ]
+    │
+ 76 │ ╭─▶     + List.sumBy (List.range 0 n) (d =>
+    ┆ ┆   
+ 79 │ ├─▶         | Succ k => if h: Succ k < n then (if Nat.leq n (2 * Succ k) then 0 else oddParts (Succ k)) else 0)
+    │ │                                                                                                                 
+    │ ╰───────────────────────────────────────────────────────────────────────────────────────────────────────────────── write `match | p => e`, without the parameter and `match … with`
+    │     
+    │     Note: `match | p => e` is the lambda `x => match x with | p => e`, the same term (docs/syntax.md, "Clause lambdas"); the quick fix "Write `match |`" does it
+────╯
+try: write `match |`

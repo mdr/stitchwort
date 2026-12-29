@@ -19,14 +19,11 @@ test "longer than one" := keyword "matches" == None
 test "empty" := keyword "" == None
 
 -- Alternatives, escapes and the empty text.
-def answer: Text → Option Bool
-  | "y" | "yes" | "on" => Some True
-  | "n" | "no" | "off" | "" => Some False
-  | _ => None
+def answer: Text → Option Bool := match some
+  | "y" | "yes" | "on" => True
+  | "n" | "no" | "off" | "" => False
 
-def isBreak: Text → Bool
-  | "\n" | "\r\n" => True
-  | _ => False
+def isBreak: Text → Bool := matches | "\n" | "\r\n"
 
 test "yes" := answer "yes" == Some True
 test "off" := answer "off" == Some False

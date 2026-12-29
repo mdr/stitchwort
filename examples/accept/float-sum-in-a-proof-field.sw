@@ -16,4 +16,4 @@ type Timeline = {
 
 def Timeline.empty: Timeline := { spans = [], forward = Trivial }
 
-test "an empty timeline has no spans" := Timeline.empty.spans.length == 0
+test "an empty timeline has no spans" := Timeline.empty.spans.isEmpty

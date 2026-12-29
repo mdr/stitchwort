@@ -6,7 +6,7 @@
 -- can match on the same scrutinee, or rewrite it, as on any other
 -- (docs/proposals/decreasing-with-hypothesis.md, stage 2).
 
-import Std (Bool, Eq, Int, List, Nat, Option, Set, Void)
+import Std (Bool, Eq, Int, List, Nat, Option, Set)
 
 -- Unnamed: `arithmetic` reads `n - k = Succ j` as it stands.
 def countUp (n k: Nat): Nat
@@ -90,10 +90,7 @@ theorem drainWhileStep ∀ (bound: Nat) (set: Set Nat) (total least: Nat) (rest:
     (popped: set.popMin = Some (least, rest))
     (more: total < bound):
     drainWhile bound set total = drainWhile bound rest (total + least + 1) :=
-  rewrite drainWhile.unfold bound set total, popped then
-    match fits: total < bound with
-      | True => byComputing
-      | False => Void.impossible (arithmetic [more, fits])
+  rewrite drainWhile.unfold bound set total, popped then match fits: total < bound with | True => byComputing
 
 -- A `match` in an arm of another: the inner call's proof reads both
 -- equations, and the plain form is made for both, the inner one first.

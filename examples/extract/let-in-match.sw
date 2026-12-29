@@ -1,3 +1,4 @@
+-- expect-warning: L-MATCH-LAMBDA
 -- A `let` used in a `match` arm inside a callback. The `match` becomes a
 -- function of its own, which takes the `let`'s value from the caller, as a
 -- closure would: the value is computed once, not once per element. Where a

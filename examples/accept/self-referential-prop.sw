@@ -1,3 +1,4 @@
+-- expect-warning: W-NO-VALUES
 -- A proposition whose field holds a proof of itself may be declared and
 -- matched to produce other proofs, structural recursion included; only
 -- matching it into data is refused (soundness/self-referential-prop-elim.sw).

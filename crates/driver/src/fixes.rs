@@ -565,8 +565,8 @@ fn arithmetic_item_ranges(
 
 /// The edit for `L-ARITHMETIC-REDUNDANT` on the `arithmetic [...]` at
 /// `from..to`, `data` being the positions of the items to drop (`0 2`): they
-/// go, and a list left empty goes with its brackets, leaving `arithmetic`.
-/// None if the text there isn't an `arithmetic` list of that many items.
+/// go, and a list left empty goes with its brackets, leaving `arithmetic`, as
+/// does one written empty (`data` is empty then). None if the text there isn't an `arithmetic` list of that many items.
 fn arithmetic_redundant(text: &str, from: usize, to: usize, data: &str) -> Option<Vec<Edit>> {
     use stitchwort_syntax::ast::Expr;
     let line_start = text.get(..from)?.rfind('\n').map_or(0, |i| i + 1);
@@ -580,11 +580,11 @@ fn arithmetic_redundant(text: &str, from: usize, to: usize, data: &str) -> Optio
     };
     let omega = *omega;
     let dropped: Vec<usize> = data
-        .split(' ')
+        .split_whitespace()
         .map(str::parse)
         .collect::<Result<_, _>>()
         .ok()?;
-    if dropped.is_empty() || dropped.iter().any(|&i| i >= facts.len()) {
+    if dropped.is_empty() != facts.is_empty() || dropped.iter().any(|&i| i >= facts.len()) {
         return None;
     }
     let spans = arithmetic_item_ranges(&written, facts, omega.end as usize)?;

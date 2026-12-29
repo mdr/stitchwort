@@ -1,3 +1,4 @@
+-- expect-warning: L-TO-SET
 -- A `let`-bound lambda that performs nothing is a pure function, even when
 -- its body calls an effect-polymorphic function (`List.filter`) and it's
 -- called in a body that may fail: its calls are plain calls.

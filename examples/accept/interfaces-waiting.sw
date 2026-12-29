@@ -70,7 +70,7 @@ instance Ordered.instNat: Ordered Nat := { less = m n => Nat.leq (m + 1) n }
 type Box (k: Type) (o: Ordered k) = | MkBox (item: k)
 
 instance Box.instPretty [auto p: Pretty k]: Pretty (Box k o) :=
-  { pretty = b => match b with | MkBox x => "box of " ++ Pretty.pretty x }
+  { pretty = match | MkBox x => "box of " ++ Pretty.pretty x }
 
 def box [auto ord: Ordered k] (x: k): Box k ord := MkBox x
 

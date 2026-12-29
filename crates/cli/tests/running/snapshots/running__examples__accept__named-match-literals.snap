@@ -1,0 +1,85 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-UNREACHABLE] Warning: this case can't happen
+    ╭─[ accept/named-match-literals.sw:15:3 ]
+    │
+ 15 │   | False => 0
+    │   ──────┬─────  
+    │         ╰─────── here `h` is `True = False`, which can't hold
+    │ 
+    │ Note: the arm can be deleted
+────╯
+[W-UNREACHABLE] Warning: this case can't happen
+    ╭─[ accept/named-match-literals.sw:19:3 ]
+    │
+ 19 │   | False => 0
+    │   ──────┬─────  
+    │         ╰─────── here `h` is `True = False`, which can't hold
+    │ 
+    │ Note: the arm can be deleted
+────╯
+[W-UNREACHABLE] Warning: this case can't happen
+    ╭─[ accept/named-match-literals.sw:23:3 ]
+    │
+ 23 │   | False => 0
+    │   ──────┬─────  
+    │         ╰─────── here `h` is `True = False`, which can't hold
+    │ 
+    │ Note: the arm can be deleted
+────╯
+[W-UNREACHABLE] Warning: this case can't happen
+    ╭─[ accept/named-match-literals.sw:27:3 ]
+    │
+ 27 │   | False => 0
+    │   ──────┬─────  
+    │         ╰─────── here `h` is `True = False`, which can't hold
+    │ 
+    │ Note: the arm can be deleted
+────╯
+[W-UNREACHABLE] Warning: this case can't happen
+    ╭─[ accept/named-match-literals.sw:31:3 ]
+    │
+ 31 │   | False => 0
+    │   ──────┬─────  
+    │         ╰─────── here `h` is `True = False`, which can't hold
+    │ 
+    │ Note: the arm can be deleted
+────╯
+[W-UNREACHABLE] Warning: this case can't happen
+    ╭─[ accept/named-match-literals.sw:37:5 ]
+    │
+ 37 │     | False => 0
+    │     ──────┬─────  
+    │           ╰─────── here `h` is `True = False`, which can't hold
+    │ 
+    │ Note: the arm can be deleted
+────╯
+[W-UNREACHABLE] Warning: this case can't happen
+    ╭─[ accept/named-match-literals.sw:47:3 ]
+    │
+ 47 │   | True => most 7 h
+    │   ─────────┬────────  
+    │            ╰────────── here `h` is `7 ≤ 5`, which can't hold
+    │ 
+    │ Note: the arm can be deleted
+────╯
+[W-UNREACHABLE] Warning: this case can't happen
+    ╭─[ accept/named-match-literals.sw:55:5 ]
+    │
+ 55 │     | False => weigh 0
+    │     ─────────┬────────  
+    │              ╰────────── here `h` is `True = False`, which can't hold
+    │ 
+    │ Note: the arm can be deleted
+────╯
+[W-UNREACHABLE] Warning: this case can't happen
+    ╭─[ accept/named-match-literals.sw:62:3 ]
+    │
+ 62 │   | False => 0
+    │   ──────┬─────  
+    │         ╰─────── here `h` is `True = False`, which can't hold
+    │ 
+    │ Note: the arm can be deleted
+────╯

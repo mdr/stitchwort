@@ -1,3 +1,4 @@
+-- expect-warning: W-UNREACHABLE
 -- SW-3055: dividing a number with a huge constant added to an unknown, as in
 -- `(value + 2^128) / 2`, takes the divisor's steps off the constant at once
 -- (`Nat.divFuel`'s native), where one `Succ` at a time was 2^127 steps and

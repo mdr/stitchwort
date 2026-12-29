@@ -1,3 +1,4 @@
+-- expect-warning: W-UNREACHABLE
 -- `match c: e` replaces `e` with the branch's constructor in the goal, in
 -- every hypothesis that mentions it and in `let`-bound lemmas from before
 -- the `match`; the equation `c` keeps `e` as written. So a refined

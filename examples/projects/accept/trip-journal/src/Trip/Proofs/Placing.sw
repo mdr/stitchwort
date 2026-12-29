@@ -9,9 +9,7 @@ theorem findLegMem ∀ (legs: List Leg) (id: Nat) (leg: Leg) (h: findLeg legs id
   And.right (List.findSome legs (l => l.id == id) leg h)
 
 theorem legOfMem ∀ (legs: List Leg) (pos: Position) (leg: Leg) (h: legOf legs pos = Some leg): leg ∈ legs :=
-  match e: pos.leg with
-    | Some id => findLegMem legs id leg h
-    | None => (Option.noneNotSome leg h).impossible
+  match e: pos.leg with | Some id => findLegMem legs id leg h
 
 theorem firstCoveringMem ∀ (legs: List Leg) (t: Float) (leg: Leg)
     (h: firstCovering legs t = Some leg):
@@ -69,9 +67,7 @@ theorem settleSelf ∀ (legs: List Leg)
 -- Pins
 
 theorem keepsFits ∀ (legs: List Leg) (id: Nat) (pin: Pin) (h: keepsIn legs id pin = True): pinFits legs pin = True :=
-  match e: firstCovering legs pin.start with
-    | Some leg => Bool.andRight h
-    | None => cases
+  match e: firstCovering legs pin.start with | Some leg => Bool.andRight h
 
 -- A pin the merge keeps lies wholly inside the first leg covering its start.
 theorem placePinFits ∀ (legs: List Leg) (pin: Pin) (pos: Position) (kept: Pin)
@@ -81,8 +77,6 @@ theorem placePinFits ∀ (legs: List Leg) (pin: Pin) (pos: Position) (kept: Pin)
     | Some leg =>
       match k: keepsIn legs leg.id (pin.startAt (placeIn leg pos)) with
         | True => rewrite <- Option.someInjective h then keepsFits legs leg.id (pin.startAt (placeIn leg pos)) k
-        | False => (Option.noneNotSome kept h).impossible
-    | None => (Option.noneNotSome kept h).impossible
 
 theorem placePinId ∀ (legs: List Leg) (pin: Pin) (pos: Position) (kept: Pin)
     (h: placePin legs pin pos = Some kept):
@@ -91,8 +85,6 @@ theorem placePinId ∀ (legs: List Leg) (pin: Pin) (pos: Position) (kept: Pin)
     | Some leg =>
       match k: keepsIn legs leg.id (pin.startAt (placeIn leg pos)) with
         | True => rewrite <- Option.someInjective h
-        | False => (Option.noneNotSome kept h).impossible
-    | None => (Option.noneNotSome kept h).impossible
 
 theorem pinStartAtSame ∀ (pin: Pin): pin.startAt pin.start = pin := match pin with
   | { id, start, duration } => byComputing
@@ -110,4 +102,3 @@ theorem placePinSelf ∀ (legs: List Leg)
           e,
           DecEq.refl leg.id,
           fits
-    | None => cases

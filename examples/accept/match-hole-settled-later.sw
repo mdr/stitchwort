@@ -1,3 +1,4 @@
+-- expect-warning: W-MATCH-NOT-FOUND
 -- A `_` in what a named `match` is on, settled only after the `match` was
 -- read: by a comparison of ability rows that had to wait, or by a `rewrite`
 -- that proves the `_`s of its rule itself. Nothing may take it for something

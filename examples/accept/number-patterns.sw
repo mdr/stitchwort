@@ -1,3 +1,4 @@
+-- expect-warning: W-REDUNDANT
 -- Number patterns of any size. A column of numbers (with variables and `_`)
 -- compares the argument with each number; it doesn't count down to it.
 -- See docs/proposals/number-patterns.md.
@@ -26,9 +27,7 @@ test "other" := statusText 418 == "Unknown"
 theorem notFound: statusText 404 = "Not Found" := byComputing
 
 -- Very large numbers are fine.
-def isHuge: Nat → Bool
-  | 1000000000000000000000000000000 => True
-  | _ => False
+def isHuge: Nat → Bool := matches | 1000000000000000000000000000000
 
 test "huge" := isHuge (1000000000000000000000000000000 * 1)
 test "not huge" := not (isHuge 999999999999999999999999999999)

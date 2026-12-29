@@ -1,0 +1,41 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-FORALL-ARROW] Warning: this statement is written as a function type: `∀` is for a statement
+    ╭─[ accept/logic-forall.sw:13:24 ]
+    │
+ 13 │ theorem plusZeroArrow: (n: Nat) -> n + 0 = n := plusZero
+    │                        ────┬───  
+    │                            ╰───── write `∀ (…) =>` instead of `(…) ->`
+    │ 
+    │ Note: a statement quantified over a variable is `∀ (x: T) => P`; `(x: T) -> V` is for a function type whose result is a type, and `A -> B` for an implication whose hypothesis is unnamed. The quick fix "Write ∀ instead of ->" does it
+────╯
+try: write ∀ instead of ->
+[L-THEOREM-BINDERS] Warning: the statement of `plusZero` starts with `∀`
+   ╭─[ accept/logic-forall.sw:9:19 ]
+   │
+ 9 │ theorem plusZero: ∀ (n: Nat) => n + 0 = n := n => byComputing
+   │                   ┬  
+   │                   ╰── write these variables before the colon
+   │ 
+   │ Note: `theorem f (n: Nat): P n` says the same as `theorem f: ∀ (n: Nat) => P n` and has the same hash; a proof by arms becomes `:= match n with`. The quick fix "Move ∀ variables before the colon" does it, and `stitchwort sweep theorem-binders` does it for a folder
+───╯
+[L-THEOREM-BINDERS] Warning: the statement of `plusZeroAscii` starts with `∀`
+    ╭─[ accept/logic-forall.sw:11:24 ]
+    │
+ 11 │ theorem plusZeroAscii: forall (n: Nat) => n + 0 = n := plusZero
+    │                        ───┬──  
+    │                           ╰──── write these variables before the colon
+    │ 
+    │ Note: `theorem f (n: Nat): P n` says the same as `theorem f: ∀ (n: Nat) => P n` and has the same hash; a proof by arms becomes `:= match n with`. The quick fix "Move ∀ variables before the colon" does it, and `stitchwort sweep theorem-binders` does it for a folder
+────╯
+[L-THEOREM-BINDERS] Warning: the statement of `successor` starts with `∀`
+    ╭─[ accept/logic-forall.sw:33:20 ]
+    │
+ 33 │ theorem successor: ∀ (n: Nat) => ∃ (m: Nat) => m = n + 1 := n => Witness (n + 1) byComputing
+    │                    ┬  
+    │                    ╰── write these variables before the colon
+    │ 
+    │ Note: `theorem f (n: Nat): P n` says the same as `theorem f: ∀ (n: Nat) => P n` and has the same hash; a proof by arms becomes `:= match n with`. The quick fix "Move ∀ variables before the colon" does it, and `stitchwort sweep theorem-binders` does it for a folder
+────╯

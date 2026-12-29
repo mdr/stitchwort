@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-LAMBDA-SHADOW] Warning: this lambda's first parameter `map` hides the function `List.map`
+    ╭─[ accept/lambda-shadow.sw:10:52 ]
+    │
+ 10 │ def shadowed: (Nat → Nat) → List Nat → List Nat := map xs => List.map xs map
+    │                                                    ─┬─  
+    │                                                     ╰─── `map` is a parameter here
+    │ 
+    │ Note: if you meant to pass a lambda to `map`, put it in brackets: `map (xs => …)`; otherwise rename the parameter
+────╯

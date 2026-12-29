@@ -194,7 +194,7 @@ theorem Parse.locatedToEndReads ∀ [inv: Parse.Invariant Char]
     after
     fine
     honest
-    (arithmetic [])
+    (arithmetic)
     h
 
 --| `all input (() => locatedToEnd lexeme)` gave `found`: the input is what
@@ -240,7 +240,7 @@ theorem Parse.allLocatedToEnd ∀ [inv: Parse.Invariant Char] (input: Text)
                 v0
                 mid0.at
                 fits
-                (Both byComputing (arithmetic []))
+                (Both byComputing (arithmetic))
                 ran0 with
                 | Witness steps (Both joined (Both empty (Both zeroLeft (Both valueSame lexemes)))) =>
                   let honest0: mid0.at.left = mid0.at.rest.length := rewrite empty, zeroLeft

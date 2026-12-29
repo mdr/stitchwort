@@ -43,9 +43,7 @@ export def h: Nat → Nat
   | Succ (Succ k) => k
   | n => n
 
-export def isHuge: Nat → Bool
-  | 1000000000000000000000000000000 => True
-  | _ => False
+export def isHuge: Nat → Bool := matches | 1000000000000000000000000000000
 
 -- A number case inside a loop (the recursive call is in tail position).
 export def countDown: Nat → Nat → Nat

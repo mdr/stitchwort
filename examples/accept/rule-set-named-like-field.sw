@@ -1,3 +1,4 @@
+-- expect-warning: L-REWRITE-UNUSED
 -- A rule set may have the name of a function that dot notation reaches on
 -- a value (`length` beside `List.length`). In `xs.length`, `.length` is
 -- that function, not the set, so a definition that uses it can have a

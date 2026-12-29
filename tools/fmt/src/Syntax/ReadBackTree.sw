@@ -1077,11 +1077,11 @@ theorem treeStep ∀ (self: Goal → {Parse Item} Expr) (goal: Goal) (read rest:
         | { modes, level }, layer =>
           match level, layer with
             | LevelFull, layer =>
-              runsFullTree (TreeN inner) self read.length modes read rest value selfRuns (arithmetic []) layer
+              runsFullTree (TreeN inner) self read.length modes read rest value selfRuns (arithmetic) layer
             | LevelUnary, layer =>
-              runsUnaryTree (TreeN inner) self read.length modes read rest value selfRuns (arithmetic []) layer
+              runsUnaryTree (TreeN inner) self read.length modes read rest value selfRuns (arithmetic) layer
             | LevelArgument, layer =>
-              runsAtomTree (TreeN inner) self read.length modes False read rest value selfRuns (arithmetic []) layer
+              runsAtomTree (TreeN inner) self read.length modes False read rest value selfRuns (arithmetic) layer
             | other, layer => Void.impossible layer
 
 --| The knot for a whole tree (ticket 17c): `expressionAt` reads every tree the relation holds of.

@@ -1,3 +1,4 @@
+-- expect-warning: W-UNREACHABLE
 -- SW-1434: a proof follows `if a && b` with one `match e:` on the whole
 -- `Bool`, as it follows any other `if`. The `if`s here are in a function
 -- with a `decreasing` measure and in helpers lifted from a lambda, a

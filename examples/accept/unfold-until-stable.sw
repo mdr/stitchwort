@@ -11,7 +11,7 @@
 --   water left: 0
 --   steps: 7
 
-import Std (Eq, IO, List, Nat, Option, Pair, Text, Void)
+import Std (Eq, IO, List, Nat, Option, Pair, Text)
 
 -- A countdown: `None` at zero, else the number, going on from one less.
 def countdown: Nat → Option (Pair Nat Nat)
@@ -21,7 +21,6 @@ def countdown: Nat → Option (Pair Nat Nat)
 -- `shrinks` for it: whatever step `countdown` takes from `x`, the new seed
 -- is smaller. A step is `Some (MkPair v y)`, so `y` is the `k` it made.
 theorem countdownShrinks ∀ (x y v: Nat) (h: countdown x = Some (MkPair v y)): y < x := match x with
-  | Zero => Void.impossible (Option.noneNotSome (MkPair v y) h)
   | Succ k =>
     let e := Pair.mkInjectiveSnd (Option.someInjective h)
     Nat.ltCongLeft k y (Succ k) e (Nat.leRefl (Succ k))

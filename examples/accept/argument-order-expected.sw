@@ -1,3 +1,4 @@
+-- expect-warning: L-MATCH-LAMBDA
 -- Arguments whose types a later argument or the expected type fixes, in
 -- the shapes AoC 2021 met that checked before stage 7 (SW-988, the design
 -- of stage 7 in docs/proposals/postponement.md): as a theorem's body,

@@ -1,3 +1,4 @@
+-- expect-warning: W-UNREACHABLE
 -- `match e: x` on a scrutinee with an `auto` dictionary (SW-188): the
 -- scrutinee is found in the goal and in `h` without writing `[ord := ord]`.
 -- (The ticket's report doesn't fail on current main, where an application's

@@ -1,3 +1,4 @@
+-- expect-warning: W-LAMBDA-SHADOW
 -- A lambda whose first parameter hides a function in scope warns
 -- (W-LAMBDA-SHADOW): `map xs => …` is a lambda with two parameters, the first
 -- named `map`, not a call of `map`. The warning doesn't stop the program from

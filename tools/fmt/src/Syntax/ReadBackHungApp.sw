@@ -86,7 +86,7 @@ theorem signArgHung ∀ (modes: Modes)
                         (rewrite isWord),
                         signs,
                         atomHung modes quiet False operand more later below s1
-                          (belowLess below (Succ below) (arithmetic []) inner)
+                          (belowLess below (Succ below) (arithmetic) inner)
                           (arithmetic)
                           operandSpelt
                           atomic
@@ -138,7 +138,7 @@ theorem argumentHung ∀ (modes: Modes)
   let open := (leadHung modes state first (more ++ later) quiet lead bound hungItems).left
   let openRead: openHead modes read = True := rewrite isRead then openHeadOf modes first more open
   let entered := (speltHung modes argument read later state spelt bound hung).left
-  let innerBelow := belowLess below (Succ below) (arithmetic []) inner
+  let innerBelow := belowLess below (Succ below) (arithmetic) inner
   let atom: AtomReads (TreeN below) modes False read later argument := match signed: argument.signed with
     | False =>
       atomHung modes quiet False argument read later below state innerBelow deep spelt
@@ -575,7 +575,7 @@ theorem unaryHung ∀ (modes: Modes)
               (rewrite peekOperand then notExists),
               (rewrite peekOperand then notForall),
               unaryHung modes quiet operand more rest below s1
-                (belowLess below (Succ below) (arithmetic []) inner)
+                (belowLess below (Succ below) (arithmetic) inner)
                 (arithmetic)
                 operandSpelt
                 free

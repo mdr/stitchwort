@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-CTOR-HIDES] Warning: the constructor `Left` hides `Either.Left` in this file
+   ╭─[ accept/either-own-constructors.sw:6:15 ]
+   │
+ 6 │ type Turn = | Left (distance: Nat) | Right (distance: Nat)
+   │               ──┬─  
+   │                 ╰─── `Left` here means `Turn.Left`, not `Either.Left`
+   │ 
+   │ Note: a constructor name means one thing in a file: write `Either.Left` for the hidden one. Better, rename `Turn.Left`, or keep this type in a file that doesn't need the other
+───╯
+[W-CTOR-HIDES] Warning: the constructor `Right` hides `Either.Right` in this file
+   ╭─[ accept/either-own-constructors.sw:6:38 ]
+   │
+ 6 │ type Turn = | Left (distance: Nat) | Right (distance: Nat)
+   │                                      ──┬──  
+   │                                        ╰──── `Right` here means `Turn.Right`, not `Either.Right`
+   │ 
+   │ Note: a constructor name means one thing in a file: write `Either.Right` for the hidden one. Better, rename `Turn.Right`, or keep this type in a file that doesn't need the other
+───╯

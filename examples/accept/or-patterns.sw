@@ -1,3 +1,4 @@
+-- expect-warning: W-UNREACHABLE
 -- Or-patterns: `p | q` matches if either does. An arm with one is checked
 -- as one arm per alternative, with the same body.
 import Std (Bool, Void)

@@ -59,7 +59,7 @@ theorem Nat.sqrtSearch ∀ (n: Nat):
       ∧ ((Nat.partitionPoint 0 (n + 1) (Nat.sqrtTest n) = n + 1)
         ∨ (Nat.sqrtTest n (Nat.partitionPoint 0 (n + 1) (Nat.sqrtTest n)) = False)) :=
   let { atLeastLow = above, atMostHigh = below, holdsBefore = before, failsAt = after } :=
-    Nat.partitionPointBounds 0 (n + 1) (Nat.sqrtTest n) (arithmetic [])
+    Nat.partitionPointBounds 0 (n + 1) (Nat.sqrtTest n) (arithmetic)
   let found := Nat.partitionPoint 0 (n + 1) (Nat.sqrtTest n)
   let positive: 1 ≤ found := match isOne: Nat.leq 1 found with
     | True => isOne.read
@@ -87,7 +87,7 @@ theorem Nat.sqrtSquareLe ∀ (n: Nat): Nat.sqrt n * Nat.sqrt n ≤ n := (Nat.sqr
 theorem Nat.ltSqrtSucc ∀ (n: Nat): n < (Nat.sqrt n + 1) * (Nat.sqrt n + 1) :=
   rewrite Nat.sqrtSucc n then
     match (Nat.sqrtSearch n).right.right with
-      | Inl top => rewrite top then arithmetic []
+      | Inl top => rewrite top then arithmetic
       | Inr fails => Nat.leqFalse _ n fails
 
 --| Any `r` with `r * r ≤ n < (r + 1) * (r + 1)` is `Nat.sqrt n`: the two
@@ -170,7 +170,7 @@ theorem Nat.halfRootTriangleLe ∀ (n root k: Nat)
     arithmetic
   else
     let none: k = 0 := arithmetic
-    rewrite none then arithmetic []
+    rewrite none then arithmetic
 
 --| The triangle root's triangle number is at most `n`, doubled:
 --| `k * k + k ≤ 2 * n` for `k = Nat.triangleRoot n`.
@@ -204,7 +204,7 @@ theorem Nat.growsBySuccTwice ∀ (f: Nat → Nat)
     (grows: ∀ (k: Nat) => f (Succ k) = f k + Succ k) (steps: Nat):
     2 * f steps = 2 * f 0 + steps * (steps + 1) :=
   match steps with
-    | Zero => arithmetic []
+    | Zero => arithmetic
     | Succ before =>
       let expanded: Succ before * (Succ before + 1) = before * (before + 1) + 2 * before + 2 := algebra []
       arithmetic [Nat.growsBySuccTwice f grows before, grows before]

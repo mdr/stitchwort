@@ -1,3 +1,4 @@
+-- expect-warning: L-REWRITE-UNUSED
 -- `rewrite repeatedly` skips a rule whose premise isn't proved. What the arms
 -- above a catch-all say isn't used for it: `conditional` would turn `f n` into
 -- 8, and `closed` would no longer close the goal.

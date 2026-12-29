@@ -1,3 +1,4 @@
+-- expect-warning: W-UNREACHABLE
 -- D1073: `match e: c < x with` on a type whose order is by a key (`Fin`, by
 -- `Ord.byKey Fin.toNat`) decides the same comparison an `if c < x` holds
 -- once unfolded, `Nat.leq (Succ (Fin.toNat c)) (Fin.toNat x)`, so each branch

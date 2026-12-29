@@ -16,14 +16,13 @@ type Expr =
   | Times (left: Expr) (right: Expr)
   | If (condition: Expr) (whenTrue: Expr) (whenFalse: Expr)
 
-def Expr.isPostfix: Expr → Bool
-  | Var _ => True
-  | Number _ => True
-  | Bracketed _ => True
-  | Items _ _ => True
-  | Call _ _ _ => True
-  | Field _ _ => True
-  | _ => False
+def Expr.isPostfix: Expr → Bool := matches
+  | Var _
+  | Number _
+  | Bracketed _
+  | Items _ _
+  | Call _ _ _
+  | Field _ _
 
 def Expr.isOperand: Expr → Bool
   | Negate _ => True

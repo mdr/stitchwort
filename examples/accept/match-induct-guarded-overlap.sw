@@ -6,13 +6,9 @@ import Std (Bool, Eq, List, Nat, Void)
 
 type Kind = | Comma | Close | Word
 
-def isComma: Kind → Bool
-  | Comma => True
-  | _ => False
+def isComma: Kind → Bool := matches | Comma
 
-def isCloser: Kind → Bool
-  | Close => True
-  | _ => False
+def isCloser: Kind → Bool := matches | Close
 
 def hasItem: List Kind → Bool
   | [] => False

@@ -1,0 +1,23 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-UNREACHABLE] Warning: this case can't happen
+    ╭─[ accept/match-inner-match-proof.sw:49:13 ]
+    │
+ 49 │             | Zero => cases
+    │             ───────┬───────  
+    │                    ╰───────── here `hl` is `False = True`, which can't hold
+    │ 
+    │ Note: the arm can be deleted
+────╯
+[L-UNUSED-IMPORT] Hint: `Void` is imported but not used
+   ╭─[ accept/match-inner-match-proof.sw:9:19 ]
+   │
+ 9 │ import Std (Bool, Void)
+   │                   ──┬─  
+   │                     ╰─── nothing in this file uses `Void`
+   │ 
+   │ Note: dot calls (`xs.toSet`), pipe sections (`|> .size`) and instances are found from types and need no import
+───╯
+try: remove the unused import

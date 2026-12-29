@@ -1,3 +1,4 @@
+-- expect-warning: W-MATCH-UNCONFIRMED
 -- As match-saved-write-of-wide-table.sw, with a test of the invoice's state
 -- before the write. The goal is then too large to compute whole: the `match`
 -- on the test is made on the goal as it is written, carrying the test's proof

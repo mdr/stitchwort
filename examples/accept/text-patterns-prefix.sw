@@ -1,3 +1,4 @@
+-- expect-warning: L-MATCHES
 -- Prefix patterns: `"--" ++ rest` matches a text, or a list of characters,
 -- that starts with `--`, and matches the rest with `rest`. On a `List Char`
 -- it is `['-', '-', ..rest]`; on a `Text`, `rest` is the text of the

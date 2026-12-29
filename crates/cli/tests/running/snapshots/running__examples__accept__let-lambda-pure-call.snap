@@ -1,0 +1,24 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-TO-SET] Warning: write `(equalTo (wanted + 1)).toSet` for `Set.fromList (equalTo (wanted + 1))`
+    ╭─[ accept/let-lambda-pure-call.sw:19:36 ]
+    │
+ 19 │     | [_] => { count = 1, others = Set.fromList (equalTo (wanted + 1)) }
+    │                                    ────────────────┬────────────────  
+    │                                                    ╰────────────────── write `(equalTo (wanted + 1)).toSet`
+    │ 
+    │ Note: `List.toSet` is defined as `Set.fromList xs`, so the two are the same Set; the quick fix "Write `.toSet` or `.toMap`" does it
+────╯
+try: write `.toSet` or `.toMap`
+[L-TO-SET] Warning: write `(digits.filter (digit => digit == wanted + 1)).toSet` for `Set.fromList (digits.filter (digit => digit == wanted + 1))`
+    ╭─[ accept/let-lambda-pure-call.sw:26:25 ]
+    │
+ 26 │   { count = 1, others = Set.fromList (digits.filter (digit => digit == wanted + 1)) }
+    │                         ────────────────────────────┬────────────────────────────  
+    │                                                     ╰────────────────────────────── write `(digits.filter (digit => digit == wanted + 1)).toSet`
+    │ 
+    │ Note: `List.toSet` is defined as `Set.fromList xs`, so the two are the same Set; the quick fix "Write `.toSet` or `.toMap`" does it
+────╯
+try: write `.toSet` or `.toMap`

@@ -31,7 +31,7 @@ test "checked" :=
     ∧ first 1 True == 1
     ∧ firstGrouped "x" 2 == "x"
     ∧ larger 3 7 == 7
-    ∧ atMost 9 2 == False
+    ∧ !atMost 9 2
     ∧ silent 4 == 4
     ∧ constant 5 "five" == 5
 

@@ -1,3 +1,4 @@
+-- expect-warning: W-NO-EFFECT
 -- Less common shapes of effectful code, each checked against an exact
 -- result. (abilities.sw has the main semantic tests.)
 

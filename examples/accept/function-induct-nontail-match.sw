@@ -1,3 +1,4 @@
+-- expect-warning: L-IS-EMPTY
 -- A recursive call inside a `match` that isn't the definition's last step
 -- (here under `&&`) gets its induction hypothesis under the `match`'s
 -- alternative (gap G2, docs/proposals/functional-induction.md §3.1): `ih`

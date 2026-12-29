@@ -68,7 +68,6 @@ def unequal [auto eq: DecEq k] (a b: k) (h: (a == b) = False): Nat := distinct a
 -- `∀`, so `auto` still finds `small y` from a member, whether the list was
 -- matched or written as a cons.
 def afterMatch (xs: List Nat) (h: xs.all (x => x < 5)) (y: Nat) (m: y ∈ xs): Nat := match xs with
-  | [] => 0
   | [d, ..more] => small y
 
 def fromCons (d: Nat) (more: List Nat) (h: [d, ..more].all (x => x < 5)) (y: Nat) (m: y ∈ [d, ..more]): Nat := small y

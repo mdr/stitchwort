@@ -1,0 +1,31 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-COMPOSE] Hint: write this lambda as a composition: `g ∘ f`
+    ╭─[ accept/higher-order-in-place.sw:16:35 ]
+    │
+ 16 │ test "lambda in place" := (g f => x => g (f x)) double succ 3 == 8
+    │                                   ──────┬─────  
+    │                                         ╰─────── write `g ∘ f`
+    │ 
+    │ Note: `g ∘ f` is `g` after `f`, the way `x => g (f x)` writes it, so the two are convertible but not written alike and an edited declaration's hash moves (docs/syntax.md, "Composition"); the quick fix "Write a composition" does it
+────╯
+[L-COMPOSE] Hint: write this lambda as a composition: `g ∘ f`
+    ╭─[ accept/higher-order-in-place.sw:24:65 ]
+    │
+ 24 │ test "fold of functions" := [double, succ].foldRight id (g f => x => g (f x)) 1 == 4
+    │                                                                 ──────┬─────  
+    │                                                                       ╰─────── write `g ∘ f`
+    │ 
+    │ Note: `g ∘ f` is `g` after `f`, the way `x => g (f x)` writes it, so the two are convertible but not written alike and an edited declaration's hash moves (docs/syntax.md, "Composition"); the quick fix "Write a composition" does it
+────╯
+[W-NO-EFFECT] Warning: this line does nothing: it performs no effects, and its value is dropped
+    ╭─[ accept/higher-order-in-place.sw:53:44 ]
+    │
+ 53 │ def sequenceGivenFunction: Nat := (run => (run (); 1)) two
+    │                                            ───┬──  
+    │                                               ╰──── performs nothing
+    │ 
+    │ Note: remove the line, or bind its value with `let` if it's meant for later
+────╯

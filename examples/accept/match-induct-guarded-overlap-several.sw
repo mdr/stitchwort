@@ -7,13 +7,9 @@ import Std (Bool, Eq, List, Nat, Void)
 
 type Kind = | Comma | Close | Word
 
-def isComma: Kind → Bool
-  | Comma => True
-  | _ => False
+def isComma: Kind → Bool := matches | Comma
 
-def isCloser: Kind → Bool
-  | Close => True
-  | _ => False
+def isCloser: Kind → Bool := matches | Close
 
 -- Arm 2's pattern is nested deeper than arm 3's and arm 4's.
 def three (behind rest: List Kind): List Kind := match rest with
