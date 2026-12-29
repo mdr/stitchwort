@@ -21,10 +21,12 @@ in the library.
 
 For all but the last, `stitchwort check --std FILE` (or `check` with the file's
 path), `test`, `run` and `build` print a warning, "native code is off for
-changed library definitions", with each definition's name and new hash. They
-look at the definitions they loaded, so a check of `Nat/Arith.sw` doesn't
-speak for `Crypto`. A `stitchwort` installed with its own library never
-prints it.
+changed library definitions", with each definition's name and new hash.
+`check --std FILE` speaks for the natives of `FILE` and of every file that
+uses it: after a change of `Nat/Bits.sw` it says that `Crypto.xor` is off, or
+that `Crypto/Crypto.sw` doesn't check now and so can't be told of. The others
+look at the definitions their program loaded. The editor doesn't show it. A
+`stitchwort` installed with its own library never prints it.
 
 ## The steps, in order
 
@@ -40,13 +42,15 @@ prints it.
 4. Only then pin the new hash, in the file above. A pin says that somebody
    did step 3. A changed `crates/core` pin is a change of what the kernel
    trusts: say so in the report.
-5. Run `pinned_hashes::` (`stitchwort-driver`, binary `library`), then the
-   agreement tests of what you changed: `crypto::` and `bytes::`
-   (`stitchwort-cli`, `running`), `text_natives_agree_with_the_list_definitions`
-   and `int_natives_agree_with_the_definitions` (`stitchwort-cli`,
-   `extraction`), `differential::` in `stitchwort-rt`. They fail while a
-   native they compare is off, since they would compare the definition with
-   itself.
+5. Run `task test:natives`: `pinned_hashes::` (`stitchwort-driver`, binary
+   `library`), then the agreement tests. `task test:natives LIST=1` lists
+   them. Or run `pinned_hashes::` and those of what you changed: `crypto::`
+   and `bytes::` (`stitchwort-cli`, `running`),
+   `text_natives_agree_with_the_list_definitions` and
+   `int_natives_agree_with_the_definitions` (`stitchwort-cli`,
+   `extraction`), `machine::library_tests_agree` and the `machine::` tests of
+   numbers and text (`stitchwort-rt`, `it`). They fail while a native they
+   compare is off, since they would compare the definition with itself.
 
 For the cryptography, [trusted-crypto.md](trusted-crypto.md) says what else
 is trusted.

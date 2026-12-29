@@ -247,6 +247,32 @@ fn every_pinned_declaration_says_that_it_has_a_native() {
     assert!(missing.is_empty(), "no `{NOTE}` above {missing:?}");
 }
 
+/// `check --std FILE` finds the natives of the files that use `FILE`
+/// (SW-8803): every library file with a native is known without loading it,
+/// and those that use a file are told from those that don't.
+#[test]
+fn the_files_that_have_natives_are_known_unloaded() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std");
+    with_session(STACK, Session::for_stack, |session| {
+        let all = session.natives_elsewhere(&[], true);
+        let using = session.natives_elsewhere(&["Nat/Bits.sw".to_string()], false);
+        assert!(using.contains(&"Crypto/Crypto.sw".to_string()), "{using:?}");
+        assert!(!using.contains(&"Fin/Fin.sw".to_string()), "{using:?}");
+        for file in [
+            "Array/Array.sw",
+            "Text/Text.sw",
+            "Float/Float.sw",
+            "Int/Safe.sw",
+        ] {
+            assert!(all.contains(&file.to_string()), "{file}: {all:?}");
+        }
+        for file in &all {
+            let text = std::fs::read_to_string(root.join(file)).expect("read the library");
+            assert!(text.contains("-- Has a native, pinned by hash"), "{file}");
+        }
+    });
+}
+
 /// The scan finds a pin written on its own line, as long constants are.
 #[test]
 fn the_scan_finds_pinned_hashes() {

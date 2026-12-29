@@ -9,7 +9,7 @@
 //! so its users are never told anything.
 
 use stitchwort_elab::StdOrigin;
-use stitchwort_rt::natives::{Unbound, unbound};
+use stitchwort_rt::natives::{Unbound, names, unbound};
 
 use crate::driver::Session;
 
@@ -23,14 +23,50 @@ impl Session {
     /// as a warning to print, if there are any and the library isn't the
     /// one installed with this `stitchwort`.
     pub fn natives_off_warning(&self) -> Option<String> {
-        let dir = stitchwort_elab::std_text().dir.as_ref()?;
-        if stitchwort_elab::std_origin() == Some(StdOrigin::Installed) {
-            return None;
-        }
+        let dir = editable_library()?;
         // Out of resources: the command's own work says that.
         let off = unbound(&self.elab.ev()).ok()?;
-        (!off.is_empty()).then(|| warning(&off, &dir.display().to_string()))
+        (!off.is_empty()).then(|| warning(&off, &dir))
     }
+
+    /// The library files not loaded here that have natives and use one of
+    /// the library files `edited`, or any that have natives if the core was
+    /// edited too: this session's own warning doesn't speak for them.
+    pub fn natives_elsewhere(&self, edited: &[String], core: bool) -> Vec<String> {
+        if editable_library().is_none() {
+            return Vec::new();
+        }
+        (self.elab).library_files_declaring(&names(), (!core).then_some(edited))
+    }
+
+    /// Loads the library files `files`, those that [`Self::natives_elsewhere`]
+    /// gave, so that [`Self::natives_off_warning`] speaks for them, and gives
+    /// a line for those that don't check.
+    pub fn load_for_natives(&mut self, files: &[String]) -> Option<String> {
+        let broken: Vec<&str> = files
+            .iter()
+            .filter(|file| {
+                (self.elab)
+                    .check_library_targets(std::slice::from_ref(*file))
+                    .is_err()
+            })
+            .map(String::as_str)
+            .collect();
+        let first = broken.first()?;
+        Some(format!(
+            "warning: these library files have native code and use what was checked, but don't \
+             check now, so whether their native code is still on isn't known: {}\n  note: \
+             `stitchwort check --std {first}` says what is wrong",
+            broken.join(", ")
+        ))
+    }
+}
+
+/// The library's folder, unless it is the one installed with this
+/// `stitchwort`, which nobody edits.
+fn editable_library() -> Option<String> {
+    let dir = stitchwort_elab::std_text().dir.as_ref()?;
+    (stitchwort_elab::std_origin() != Some(StdOrigin::Installed)).then(|| dir.display().to_string())
 }
 
 fn warning(off: &[Unbound], dir: &str) -> String {
