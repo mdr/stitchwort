@@ -1059,7 +1059,7 @@ impl<'e> Ctx<'e> {
         shown: &str,
         full_bool: bool,
     ) -> Diagnostic {
-        if !matches!(force(&self.g(), side.clone()), Ok(Value::Eq(..))) {
+        if !matches!(force(&self.g(), side.clone()), Ok(Value::Eq(..))) || self.all_computed(side) {
             return d;
         }
         let written = if full_bool {
@@ -1075,6 +1075,15 @@ impl<'e> Ctx<'e> {
             return d;
         }
         d.with_note(note)
+    }
+
+    /// Whether `side`, an equation, is one between constructors without
+    /// arguments, calls kept: `True = True` for `3 ≤ 4`, whose test was computed
+    /// before it got here, so nobody wrote it.
+    fn all_computed(&self, side: &Value) -> bool {
+        let bare = |t: &Term| matches!(t.strip_loc(), Term::Ctor(_, _, args) if args.is_empty());
+        let written = stitchwort_core::value::quote_as_written_shown(&self.g(), self.level(), side);
+        matches!(written.as_ref().map(Term::strip_loc), Ok(Term::Eq(_, a, b)) if bare(a) && bare(b))
     }
 
     /// Where `expected` and `found` first differ as written, calls kept
