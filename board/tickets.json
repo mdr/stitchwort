@@ -96199,7 +96199,7 @@
     {
       "id": 9006,
       "title": "A lambda in a tuple doesn't wait for the expected type: tag (x => x + 1, 2) 3 against Tag (Nat → {Fail} Nat, Nat) 3 is refused, in a constructor it's accepted; the same for the left side of ++",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96207,10 +96207,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-8998, 28 Dec: findings 2 and 4 of its report ([Some (x => x + 1)] ++ [None] against a list of functions that may fail).\n\nNot small (SW-9015's lane, 29 Dec). both (x => x + 1, 2) (p => p.fst p.snd) is accepted today and the same call with a constructor is refused, so making tuples wait as constructors do would refuse it. Tuples need a further try after today's fail, only if a lambda in a tuple was inferred; ++ needs its left side checked again against the expected type after a mismatch, bounded so that chains don't double the work.\n\n29 Dec: a patch lets such lambdas wait in the last check of a body, and accepts every shape tried; but a mistake inside a tuple that holds a lambda then costs one more whole check (11.1 M steps, limit 2 M). Next: count the tuple only when the error is around it, not inside it.",
+      "body": "Found by SW-8998, 28 Dec: findings 2 and 4 of its report ([Some (x => x + 1)] ++ [None] against a list of functions that may fail).\n\nNot small (SW-9015's lane, 29 Dec). both (x => x + 1, 2) (p => p.fst p.snd) is accepted today and the same call with a constructor is refused, so making tuples wait as constructors do would refuse it. Tuples need a further try after today's fail, only if a lambda in a tuple was inferred; ++ needs its left side checked again against the expected type after a mismatch, bounded so that chains don't double the work.\n\n29 Dec: a patch lets such lambdas wait in the last check of a body, and accepts every shape tried; but a mistake inside a tuple that holds a lambda then costs one more whole check (11.1 M steps, limit 2 M). Next: count the tuple only when the error is around it, not inside it.\n\nOn batch-118, diff read. Only in the last check of a refused body, so nothing accepted before gets another term; an error counts by its place, not its text. Model result: Opus, worked, 18 min more (est. 35), after a first try that broke a cost limit.",
       "created": "2026-12-28",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "d499c963c7"
+      ]
     },
     {
       "id": 9007,
