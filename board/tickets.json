@@ -1,5 +1,5 @@
 {
-  "next": 9155,
+  "next": 9158,
   "tickets": [
     {
       "id": 47,
@@ -10318,7 +10318,7 @@
     {
       "id": 2418,
       "title": "Audit the unifier and elaborator for other walks that write a shared value as a tree without the size limit (SW-2409 fixed rename only); and consider a lower per-check size limit or sharing-preserving solutions (10M nodes still costs 1.3-2.2 GB per check)",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -15089,7 +15089,7 @@
     {
       "id": 3143,
       "title": "[Opus] Stack guard coverage on recursion through force: the old SW-3132 path crashed a 2 MiB test thread with a real stack overflow instead of E-RESOURCE; audit other recursion routes through value::force (and natives) for guard checks (SW-3132 finding 2)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -70422,7 +70422,7 @@
     {
       "id": 7535,
       "title": "let (A, b) := p with a capitalised name still says unknown name: give it the message let A := … now has",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -70510,7 +70510,7 @@
     {
       "id": 7541,
       "title": "The note '`True = True` as written' on a mismatch such as n ≤ n doesn't help: drop it when it only repeats a computed trivial proposition",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -71809,7 +71809,7 @@
     {
       "id": 7621,
       "title": "theorem move.quoteKeepsCounter is E-PARSE at the dot, without saying why move can't start a theorem's name",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -71871,13 +71871,13 @@
     {
       "id": 7625,
       "title": "if h: a = b in main on two million-element List.replicate lists fails to check with E-RESOURCE, but passes in a function",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
-      "body": "Found by SW-7547's lane; the same before that change. Lists: List.replicate (n + 1000000) 7.",
+      "body": "Found by SW-7547's lane; the same before that change. Lists: List.replicate (n + 1000000) 7.\n\nIn lane/SW-9142 on Overmind, started 29 Dec 2026.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -74628,7 +74628,7 @@
     {
       "id": 7792,
       "title": "cases refuses a condition of two calls: if h: isSmall n && isOdd n",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -74937,14 +74937,14 @@
     {
       "id": 7811,
       "title": "A few Std.Float.Theory lemmas run out of steps against every ≤ goal on Nat in search --at: leave them out or restate them",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
-      "body": "SW-7782's finding.",
+      "body": "SW-7782's finding.\n\nNot the cause of SW-9146: absBelowUnitsOf, infinityAbove, largestBelow and roundsToInfinity run out of depth while statements are matched, about 11 M steps a goal (29 Dec 2026).",
       "created": "2026-12-23",
       "updated": "2026-12-29",
       "commits": []
@@ -75001,7 +75001,7 @@
     {
       "id": 7815,
       "title": "cases can't split through if h: a && b where both are calls: a decision's record has to be carried along two equations",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -75018,7 +75018,7 @@
     {
       "id": 7816,
       "title": "arithmetic in the else of an unnamed || sees none of the condition's facts, where auto does",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -75570,7 +75570,7 @@
     {
       "id": 7850,
       "title": "'.map ToolId' on a record type: say to write value => { value }",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -75665,7 +75665,7 @@
     {
       "id": 7856,
       "title": "arithmetic used in core/ or Nat/Arith.sw, where it isn't available, reports a bug in the compiler: say it can't be used there",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -75924,7 +75924,7 @@
     {
       "id": 7872,
       "title": "An unnamed match on b >= n || x == 3 isn't retried with its equation, though the same if is: xs.getLt b refused in the False arm",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -76142,7 +76142,7 @@
     {
       "id": 7885,
       "title": "arithmetic in the last arm of a match on number patterns isn't told what the earlier patterns excluded",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -76195,7 +76195,7 @@
     {
       "id": 7888,
       "title": "Or-patterns over two scrutinees: | [], _ | _, [] => is refused with '3 patterns, but the match has 2 scrutinees'",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -76229,7 +76229,7 @@
     {
       "id": 7890,
       "title": "[auto ok: e = 9 ∨ e = 7] isn't found under a guard that gives e = 7",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -76279,17 +76279,19 @@
     {
       "id": 7893,
       "title": "match h: n = 5 with | True => f h: h is n == 5, not n = 5, so the note's advice (match h: … with) doesn't hold for equalities",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:medium"
       ],
-      "body": "From SW-7869. Also: matching n again under h: n ≤ 5 leaves m ≤ 4, so the bound can't be found; the same under if h:.",
+      "body": "From SW-7869. Also: matching n again under h: n ≤ 5 leaves m ≤ 4, so the bound can't be found; the same under if h:.\n\nIn lane/SW-9152 (proof gaps, calls that perform as arguments, goals as written), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "d75ebfc8f6"
+      ]
     },
     {
       "id": 7894,
@@ -76319,9 +76321,9 @@
         "kind:improvement",
         "impact:low"
       ],
-      "body": "From SW-7875. Also: when a theorem's statement holds a ?, its body's goal isn't listed (the old compiler listed one).",
+      "body": "From SW-7875. Also: when a theorem's statement holds a ?, its body's goal isn't listed (the old compiler listed one).\n\nIn lane/SW-9152 (proof gaps, calls that perform as arguments, goals as written), started 29 Dec 2026, est. 100 min for the set.\n\nLeft by SW-9152's lane (29 Dec 2026), each point larger than a display change: ≥ and > are flipped before elaboration and nothing marks them (a note of the places, and a hook in the kernel crate's printer); a data ? under a Bool if has no such fact in scope; the body's goal beside a ? in the statement wasn't looked into.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -76485,7 +76487,7 @@
     {
       "id": 7906,
       "title": "An ext theorem that isn't generated is just an unknown name: say why (Twice.ext: a field depends on another)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -76587,32 +76589,36 @@
     {
       "id": 7912,
       "title": "After rewrite ok, goals and errors print the branch's proof as a long record (ok = { holds = True, sound = e => e transported …): show …",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
-      "body": "From SW-7887's lane. Also there: E-REWRITE-MOTIVE for ok: a = b could suggest cases; std proofs with Decidable.elimEq (PartitionPoint, Iterate, Rat) could be shortened; cases on a whole record whose proof field is name ≠ \"\" is E-CASES where separate variables work.",
+      "body": "From SW-7887's lane. Also there: E-REWRITE-MOTIVE for ok: a = b could suggest cases; std proofs with Decidable.elimEq (PartitionPoint, Iterate, Rat) could be shortened; cases on a whole record whose proof field is name ≠ \"\" is E-CASES where separate variables work.\n\nIn lane/SW-9152 (proof gaps, calls that perform as arguments, goals as written), started 29 Dec 2026, est. 100 min for the set.\n\nWorks already, pinned by examples/goals/rewrite-if-branch.sw (found 29 Dec 2026).",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "e81ab28574"
+      ]
     },
     {
       "id": 7913,
       "title": "both f say n, with f a local helper that performs or is partial and has no written type, is refused where both say f n is accepted: the row is taken from the first argument",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
-      "body": "From SW-7883's lane; on main too for {Ask} helpers. Writing f's type works. Near docs/proposals/row-settling-order.md.",
+      "body": "From SW-7883's lane; on main too for {Ask} helpers. Writing f's type works. Near docs/proposals/row-settling-order.md.\n\nIn lane/SW-9152 (proof gaps, calls that perform as arguments, goals as written), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "860f4deb13"
+      ]
     },
     {
       "id": 7914,
@@ -77330,7 +77336,7 @@
     {
       "id": 7956,
       "title": "A refused mark's conversion names Holder.%instJson in a note, and says to mark a type that is marked",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -77789,7 +77795,7 @@
     {
       "id": 7982,
       "title": "In a tuple argument, f … args loses the expected type of its second component where (f … args) hypothesis doesn't",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -78072,7 +78078,7 @@
     {
       "id": 7998,
       "title": "args as a type parameter or field name fails with 'expected Type, but this has type () → {IO} List Text', which doesn't say the name is taken",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -80196,7 +80202,7 @@
     {
       "id": 8120,
       "title": "A computed call as an argument or operand, f ((if c then loud else quiet) x), is still a type mismatch",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -80204,15 +80210,17 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Left by SW-8056: run_first and run_argument decide before the call is elaborated. What would work: a retry at the failure point in comp_app_at.",
+      "body": "Left by SW-8056: run_first and run_argument decide before the call is elaborated. What would work: a retry at the failure point in comp_app_at.\n\nIn lane/SW-9152 (proof gaps, calls that perform as arguments, goals as written), started 29 Dec 2026, est. 100 min for the set.\n\nWorks already, pinned by computed-call-in-value-place.sw (found 29 Dec 2026).",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "7f96e480d1"
+      ]
     },
     {
       "id": 8121,
       "title": "In an {IO} function passOn c, c a named computation, is a type mismatch, and syntax.md says a computed call passes unrun where a computation is expected",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -80220,15 +80228,17 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Found by SW-8056 (d.sw).",
+      "body": "Found by SW-8056 (d.sw).\n\nIn lane/SW-9152 (proof gaps, calls that perform as arguments, goals as written), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "a0a8b5dccb"
+      ]
     },
     {
       "id": 8122,
       "title": "A mark and an instance that wait for each other: E-MARK-FIELD should say the instance is checked later, as E-INSTANCE-NONE does",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -80990,7 +81000,7 @@
     {
       "id": 8165,
       "title": "[x => x, f] where f performs Fail is refused, though [f, x => x] checks",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -80998,10 +81008,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Batch 42 does the same. See SW-8124 (the first item sets a list's type). From SW-8115.",
+      "body": "Batch 42 does the same. See SW-8124 (the first item sets a list's type). From SW-8115.\n\nIn lane/SW-9152 (proof gaps, calls that perform as arguments, goals as written), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-29",
+      "commits": [
+        "951d809c7f"
+      ]
     },
     {
       "id": 8166,
@@ -81110,7 +81122,7 @@
     {
       "id": 8172,
       "title": "arithmetic doesn't connect x / 60000000 with x / 1000000 / 60, doesn't know Int.toNat, and needs the quotient given for (hour * 60 + minute) % 60 = minute",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -82301,7 +82313,7 @@
     {
       "id": 8241,
       "title": "The note on an arithmetic goal in a catch-all arm could name arithmetic, which now proves it",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -82309,9 +82321,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "goals.rs. From SW-8161, after it is merged.",
+      "body": "goals.rs. From SW-8161, after it is merged.\n\nIn lane/SW-8949 (mistakes hidden by an earlier one, and unclear messages), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -85178,7 +85190,7 @@
     {
       "id": 8405,
       "title": "A failed test's 'right ends, left has 3 (left has 3 elements…)' can be read as an element or a count",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -85186,9 +85198,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8335.",
+      "body": "From SW-8335.\n\nIn lane/SW-8949 (mistakes hidden by an earlier one, and unclear messages), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -85435,7 +85447,7 @@
     {
       "id": 8420,
       "title": "The search for a nearly matching call opens at most 64 calls and doesn't say when it stopped there",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -85443,9 +85455,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8363 (matching/near.rs).",
+      "body": "From SW-8363 (matching/near.rs).\n\nIn lane/SW-8949 (mistakes hidden by an earlier one, and unclear messages), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -85691,7 +85703,7 @@
     {
       "id": 8434,
       "title": "The error for a declared name under a lower-case one (Foo.good.again) could say that this is the rule",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -85699,9 +85711,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8422: today 'expected a parameter ... but found .'.",
+      "body": "From SW-8422: today 'expected a parameter ... but found .'.\n\nIn lane/SW-8949 (mistakes hidden by an earlier one, and unclear messages), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -85726,7 +85738,7 @@
     {
       "id": 8436,
       "title": "The label of 'isn't an ability' underlines the whole row, not the ability's name",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -85734,9 +85746,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8427.",
+      "body": "From SW-8427.\n\nIn lane/SW-8949 (mistakes hidden by an earlier one, and unclear messages), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -86899,7 +86911,7 @@
     {
       "id": 8500,
       "title": "A counterexample's left: and right: lines are cut before they differ: leave them out where the first difference is said",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -86907,9 +86919,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8457.",
+      "body": "From SW-8457.\n\nIn lane/SW-8949 (mistakes hidden by an earlier one, and unclear messages), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -95297,7 +95309,7 @@
     {
       "id": 8947,
       "title": "if h: n == 3 && (xs.map (x => pr n arithmetic)).length == 2, where arithmetic fails, is told only as 'if h: P needs a proposition, which can't perform operations'",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -95305,15 +95317,15 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8943, 28 Dec; the same with batch 97's and 98's compilers.",
+      "body": "From SW-8943, 28 Dec; the same with batch 97's and 98's compilers.\n\nIn lane/SW-8949 (mistakes hidden by an earlier one, and unclear messages), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
       "id": 8948,
       "title": "E-AUTO-STUCK shows a decision's insides for a type compared by a list key: (y == y) = True := byDecision on Vec says it can't decide (Std.List.decEq …).holds, not y.toList == y.toList",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -95321,15 +95333,15 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-7822, 28 Dec; a user's own type with a list as key has it with the old library too. Either keep the goal's term from before it is evaluated, or use the printing rule of E-REFL's notes (equation_decided_by in crates/core/src/pretty.rs). The same notes print y.equal y where goals print y == y. Program: docs/reviews/SW-7822-probes/auto-stuck-by-key.sw once the lane's folder is closed.",
+      "body": "From SW-7822, 28 Dec; a user's own type with a list as key has it with the old library too. Either keep the goal's term from before it is evaluated, or use the printing rule of E-REFL's notes (equation_decided_by in crates/core/src/pretty.rs). The same notes print y.equal y where goals print y == y. Program: docs/reviews/SW-7822-probes/auto-stuck-by-key.sw once the lane's folder is closed.\n\nIn lane/SW-8949 (mistakes hidden by an earlier one, and unclear messages), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
       "id": 8949,
       "title": "Lines below let (a, b) := WRONG aren't looked at: a pattern let whose value is wrong hides the mistakes after it",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -95337,15 +95349,15 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Left by SW-8932, 28 Dec: docs/proposals/error-retry-cost.md, section 29.",
+      "body": "Left by SW-8932, 28 Dec: docs/proposals/error-retry-cost.md, section 29.\n\nIn lane/SW-8949 (mistakes hidden by an earlier one, and unclear messages), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
       "id": 8950,
       "title": "The arms of a match on a value whose type isn't known (its let was wrong) aren't looked at: their mistakes go untold",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -95353,9 +95365,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Left by SW-8932, 28 Dec: docs/proposals/error-retry-cost.md, section 29.",
+      "body": "Left by SW-8932, 28 Dec: docs/proposals/error-retry-cost.md, section 29.\n\nIn lane/SW-8949 (mistakes hidden by an earlier one, and unclear messages), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -95396,7 +95408,7 @@
     {
       "id": 8953,
       "title": "type T (n: Nat) = new Nat, theorem x (s: T n): n = n: told E-NOT-A-TYPE, 'T is a constructor, so it isn't a type', where the reason is that n needs [n: Nat]",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -95404,9 +95416,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-8935's lane, 28 Dec.",
+      "body": "Found by SW-8935's lane, 28 Dec.\n\nIn lane/SW-8949 (mistakes hidden by an earlier one, and unclear messages), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -96539,7 +96551,7 @@
     {
       "id": 9018,
       "title": "NoSuchTool.nothing has another code (E-UNKNOWN-NAME) than r.nothing (E-UNKNOWN-FIELD)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96547,7 +96559,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-9014, 28 Dec. The second needs whatever decides from E-UNKNOWN-NAME changed first.\n\nSW-8815's lane, 28 Dec: IO can be handled (IO.simulate, or a handler with a clause for each operation), so the message isn't wrong, only unhelpful.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md\n\nFirst part done on batch-116 (e987efffca): the message names the library's handler, found by its type. Not for abilities that also have a real-machine handler (Clock, Net). Left: one code for NoSuchTool.nothing and r.nothing.",
+      "body": "Found by SW-9014, 28 Dec. The second needs whatever decides from E-UNKNOWN-NAME changed first.\n\nSW-8815's lane, 28 Dec: IO can be handled (IO.simulate, or a handler with a clause for each operation), so the message isn't wrong, only unhelpful.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md\n\nFirst part done on batch-116 (e987efffca): the message names the library's handler, found by its type. Not for abilities that also have a real-machine handler (Clock, Net). Left: one code for NoSuchTool.nothing and r.nothing.\n\nIn lane/SW-8949 (mistakes hidden by an earlier one, and unclear messages), started 29 Dec 2026, est. 90 min for the set.",
       "created": "2026-12-28",
       "updated": "2026-12-29",
       "commits": [
@@ -98737,7 +98749,7 @@
     {
       "id": 9141,
       "title": "records.rs reads a resource error from unify as 'no', so a check that ran out goes on as if the types differed",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98755,7 +98767,7 @@
     {
       "id": 9142,
       "title": "About 50 test files still call temp_dir() directly instead of TempFolder",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -98763,7 +98775,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "Left by SW-9125, 29 Dec 2026.\n\nNot started by SW-9141's lane; 53 files, a lane of its own.",
+      "body": "Left by SW-9125, 29 Dec 2026.\n\nNot started by SW-9141's lane; 53 files, a lane of its own.\n\nIn lane/SW-9142 on Overmind, started 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
@@ -98787,7 +98799,7 @@
     {
       "id": 9144,
       "title": "Record messages use the declared name of a type that the file imports under another: Counts.Pair has no field third, in a file that calls it Couple",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98821,7 +98833,7 @@
     {
       "id": 9146,
       "title": "search --at no longer offers the induction hypothesis in AoC 2021 day 17's dyAfter step: 8 of 9 where the test's floor is 9",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98829,15 +98841,17 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "search_at_aoc::search_at_on_real_2021_goals_days_17_to_18, found by Overmind on batch 121, 29 Dec 2026; not run from batch 118 on, floors are of 18 Dec (SW-3601). Day17/Proofs/Motion.sw, dyAfter's step, | Succ n => ?, whose proof is arithmetic [dyAfter n (step probe)]. The first suggestion is a half-filled Std.Float.Theory.remStepArith. Out of steps at the usual 140 million, and at 200 million too. See SW-7811 (Float.Theory lemmas that run out against every Nat ≤ goal). First look at where the steps go; bisect only if that doesn't explain it.",
+      "body": "search_at_aoc::search_at_on_real_2021_goals_days_17_to_18, found by Overmind on batch 121, 29 Dec 2026; not run from batch 118 on, floors are of 18 Dec (SW-3601). Day17/Proofs/Motion.sw, dyAfter's step, | Succ n => ?, whose proof is arithmetic [dyAfter n (step probe)]. The first suggestion is a half-filled Std.Float.Theory.remStepArith. Out of steps at the usual 140 million, and at 200 million too. See SW-7811 (Float.Theory lemmas that run out against every Nat ≤ goal). First look at where the steps go; bisect only if that doesn't explain it.\n\nCause: Float.Theory.remStepArith fits the goal and leaves goals about unknowns; every closer was tried on those, and cases alone took 135.7 M of the 140 M steps, so the induction hypothesis was never tried. Mend 9ff8b467f6 (lane/SW-9146): a goal that mentions an unknown gets no closers. Waits for its tests.\n\nDays 17 to 18: 9 of 9; the bench 24 of 27 (floor 21). hittingDistinct is found after 127 M of the 140 M, so it is the next likely to be lost. Model result: Opus on Overmind, worked.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "9ff8b467f6"
+      ]
     },
     {
       "id": 9147,
       "title": "Small message findings of 29 Dec: let (A, B) := p still says unknown name B; 'looked in IO.%res' shows an internal name; W-MODULE-NAME says 'in this module' of an operation of IO; numbers.map Box with a parameterised type says only 'needs 1 argument(s)'; Counts.Pair's parameters by position uses the declared name (data_auto.rs); E-NAMESPACE-CYCLE for arithmetic in Nat/Arith.sw doesn't mention arithmetic; List.map ToolId numbers gets no note",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98845,10 +98859,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Findings of lane/SW-7850.",
+      "body": "Findings of lane/SW-7850.\n\nIn lane/SW-9152 (proof gaps, calls that perform as arguments, goals as written), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "b2c1ce1635"
+      ]
     },
     {
       "id": 9148,
@@ -98869,7 +98885,7 @@
     {
       "id": 9149,
       "title": "An if on a recursive call is exponential when proved by computing: g 18 takes 8 s, g 20 over 25 s",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -98877,7 +98893,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-9141's lane, 29 Dec 2026. Ask it for the program.\n\nProgram: def g: Nat → Nat | 0 => 1 | Succ n => if g n == 0 then 1 else 0; theorem t: g 18 = g 18 + 0 := byComputing. g 14 in 0.7 s, g 16 in 2.2 s, g 18 in 7.3 s (Overmind, under load): about twice for each step of n. The false g 18 = 0 is refused in 3.6 s.",
+      "body": "Found by SW-9141's lane, 29 Dec 2026. Ask it for the program.\n\nProgram: def g: Nat → Nat | 0 => 1 | Succ n => if g n == 0 then 1 else 0; theorem t: g 18 = g 18 + 0 := byComputing. g 14 in 0.7 s, g 16 in 2.2 s, g 18 in 7.3 s (Overmind, under load): about twice for each step of n. The false g 18 = 0 is refused in 3.6 s.\n\nIn lane/SW-9142 on Overmind, started 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
@@ -98885,7 +98901,7 @@
     {
       "id": 9150,
       "title": "A large hypothesis that nobody needs (f: x ≠ full 22) makes cases fail with E-CASES",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98893,10 +98909,12 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "Found by SW-9141's lane, 29 Dec 2026.\n\nProgram: type Tree = | Leaf | Node (left: Tree) (right: Tree); def full: Nat -> Tree | 0 => Leaf | Succ n => (let t := full n; Node t t); def pick (x: Tree) (n: Nat): Nat := match x with | Leaf => 0 | Node a b => n; theorem a4 (x: Tree) (n: Nat) (f: x ≠ full 22): pick x n ≤ n := cases. Accepted with full 5, E-CASES at the second case with full 22. It is not E-CASES-BUDGET, so SW-7939's further check doesn't step in. (b && True) = b beside the same fact is accepted.",
+      "body": "Found by SW-9141's lane, 29 Dec 2026.\n\nProgram: type Tree = | Leaf | Node (left: Tree) (right: Tree); def full: Nat -> Tree | 0 => Leaf | Succ n => (let t := full n; Node t t); def pick (x: Tree) (n: Nat): Nat := match x with | Leaf => 0 | Node a b => n; theorem a4 (x: Tree) (n: Nat) (f: x ≠ full 22): pick x n ≤ n := cases. Accepted with full 5, E-CASES at the second case with full 22. It is not E-CASES-BUDGET, so SW-7939's further check doesn't step in. (b && True) = b beside the same fact is accepted.\n\nIn lane/SW-9152 (proof gaps, calls that perform as arguments, goals as written), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "a02175523e"
+      ]
     },
     {
       "id": 9151,
@@ -98917,7 +98935,7 @@
     {
       "id": 9152,
       "title": "arithmetic doesn't prove a % b < b from b ≠ 0 where b is a variable",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98925,10 +98943,14 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "Found by SW-7816's lane, 29 Dec 2026.",
+      "body": "Found by SW-7816's lane, 29 Dec 2026.\n\nIn lane/SW-9152 (proof gaps, calls that perform as arguments, goals as written), started 29 Dec 2026, est. 100 min for the set.\n\nModel result (the lane's eleven tickets): Opus, worked, 54 min (est. 100). Three worked already, one left (SW-7895).",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "ee4eaf2bb1",
+        "a9afed38c3",
+        "c892b8cc69"
+      ]
     },
     {
       "id": 9153,
@@ -98949,7 +98971,7 @@
     {
       "id": 9154,
       "title": "Hidden facts show as (_) in E-ARITHMETIC's notes under a guard: say 'the guard's test'",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98957,7 +98979,57 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-7816's lane, 29 Dec 2026.",
+      "body": "Found by SW-7816's lane, 29 Dec 2026.\n\nIn lane/SW-9152 (proof gaps, calls that perform as arguments, goals as written), started 29 Dec 2026, est. 100 min for the set.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": [
+        "05f36d773e"
+      ]
+    },
+    {
+      "id": 9155,
+      "title": "search --at: one check may overrun its cap: cases took 135.7 M steps where 70 M was allowed, 40 s in the editor",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "Found by SW-9146's lane, 29 Dec 2026.\n\nIn lane/SW-9142 on Overmind, started 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9156,
+      "title": "both total partial is refused with E-PARTIAL when the total function comes first, for named functions too (the row settling order)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-9152's lane, 29 Dec 2026. Near docs/proposals/row-settling-order.md.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9157,
+      "title": "let c: Thunk := one 3 says 'expected Thunk, but this has type Nat', while a computed call there passes unrun",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-9152's lane, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
