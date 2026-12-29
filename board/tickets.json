@@ -97671,7 +97671,7 @@
     {
       "id": 9087,
       "title": "stitchwort uses --unused never lists a recursive function that nothing uses: what is made from f counts as using f",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97679,10 +97679,12 @@
         "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "Found by SW-9081's lane, 29 Dec 2026, in the one case tried.",
+      "body": "Found by SW-9081's lane, 29 Dec 2026, in the one case tried.\n\nOn batch-119, diff read: what the compiler made from f is no user of f; naming f.eq1 is a use of f. Two functions that only call each other still count as used for --unused; --dead lists them.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "04e599a03c"
+      ]
     },
     {
       "id": 9088,
@@ -97831,7 +97833,7 @@
     {
       "id": 9097,
       "title": "The guide's quotations are out of date in five blocks: audit's line about the check cache changes from run to run, Text.concat's native is gone, and an error has a new note",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97839,10 +97841,12 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "Found by Overmind, 29 Dec 2026, on main at 0552a29905. 10-proofs.md:1774, 12-write-a-service.md:652 and 1495, 14-a-service-with-a-database.md:924, 15-a-rule-about-every-request.md:1345. From SW-9022, SW-9039 and SW-3793. The test and dev/guide-refill leave out audit's 'taken from the check cache' line, and only that one.",
+      "body": "Found by Overmind, 29 Dec 2026, on main at 0552a29905. 10-proofs.md:1774, 12-write-a-service.md:652 and 1495, 14-a-service-with-a-database.md:924, 15-a-rule-about-every-request.md:1345. From SW-9022, SW-9039 and SW-3793. The test and dev/guide-refill leave out audit's 'taken from the check cache' line, and only that one.\n\nOn batch-119, diff read. The whole guide test passes there. Only audit's note about the check cache, matched as a whole line, goes unquoted.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "dd6f3fe85e"
+      ]
     }
   ]
 }
