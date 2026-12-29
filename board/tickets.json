@@ -1,5 +1,5 @@
 {
-  "next": 9107,
+  "next": 9111,
   "tickets": [
     {
       "id": 47,
@@ -91741,7 +91741,7 @@
     {
       "id": 8760,
       "title": "An open row nothing says, three leftovers of SW-8727: a local def of a Prop with Open (...) in a body; Fail.context around a part that only fails, beside one that emits; Open prog and Open (() => prog ()) not interchangeable in a proof",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91749,10 +91749,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From Overmind's SW-8727, 27 Dec. The first two are E-UNSOLVED: 'let p := ...' works for the first. The third is E-TYPE-MISMATCH.",
+      "body": "From Overmind's SW-8727, 27 Dec. The first two are E-UNSOLVED: 'let p := ...' works for the first. The third is E-TYPE-MISMATCH.\n\nThe third part is a rule of the language and stays: Open prog and Open (() => prog ()) don't compute to the same value; rewrite Function.thunkEta prog is the step, now in docs/syntax.md.",
       "created": "2026-12-27",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "f748484af3"
+      ]
     },
     {
       "id": 8761,
@@ -95698,7 +95700,7 @@
     {
       "id": 8976,
       "title": "f.induct is still missing where a number pattern takes part in the overlap (| 0, [_] then | m, [x, ..r]), and for a part of an indexed type such as Vec",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95706,10 +95708,12 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "Left by SW-4298 and SW-4299, 28 Dec.",
+      "body": "Left by SW-4298 and SW-4299, 28 Dec.\n\nOn batch-120, diff read; the kernel checks each induct, untouched. Left: a call on a Vec part that a match not in last position binds; character literals in overlaps. Model result (SW-8976, 9106, 8760): Opus, worked, 80 min (est. 80).",
       "created": "2026-12-28",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "5b555a32be"
+      ]
     },
     {
       "id": 8977,
@@ -97971,7 +97975,7 @@
     {
       "id": 9103,
       "title": "Formatter leftovers: a block in brackets at the head of a call, (let x := 1 …) y, and a doubly bracketed lambda stay at 8; a one-arm match in list, tuple or record brackets inside an arm still breaks",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97979,10 +97983,12 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Left by SW-9088 and SW-9089, 29 Dec 2026. Both formatters.",
+      "body": "Left by SW-9088 and SW-9089, 29 Dec 2026. Both formatters.\n\nOn batch-120, diff read; no acceptance theorem changed.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "68ffe3ca43"
+      ]
     },
     {
       "id": 9104,
@@ -98019,7 +98025,7 @@
     {
       "id": 9106,
       "title": "No equations or f.induct where the body matches on a parameter the signature binds by itself: def size (xs: Vec a n) := match n with",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98028,6 +98034,72 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Left by SW-9101, 29 Dec 2026: the library index names equations from the source alone, which doesn't say what is bound.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": [
+        "d58a215c6d"
+      ]
+    },
+    {
+      "id": 9107,
+      "title": "hash_stability::projects goes red by whether the tests' library cache was full: Std.List.reverse.time stands first after a replay, third from source",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "Found by Overmind on project-cost-pilot, 29 Dec 2026; every hash is the same in both, and 118's build does it too. Likely mend: compare the library's time functions apart from their place, as c6102b6528 does in check_cache::. The other way: find why a replayed library leads to another order. Since SW-9015 a replay makes the time functions an entry depends on before the entry's own definitions.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9108,
+      "title": "f.induct is still missing where a character literal takes part in an overlap",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Left by SW-8976, 29 Dec 2026: numbers are told apart as numbers now (Differs::Number, clash_number in equations/induct.rs); the same may do for characters.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9109,
+      "title": "(byComputing: Goal 3) and let done: Goal 3 := byComputing, with Goal a local Prop, are E-TYPE-MISMATCH: nothing says which equation this proves",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-8760's lane, 29 Dec 2026, with the old compiler; not rechecked.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9110,
+      "title": "Two messages: the mismatch of prog and () => prog () for an opaque def doesn't name Function.thunkEta; E-NO-INDUCT's 'which splits an indexed family' should say that the call uses what the match binds",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-8976's lane, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
