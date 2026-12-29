@@ -84,7 +84,7 @@ theorem unnotedPlain ∀ [expr: Expr] [around: Around]
   match lead: expr.lead, unnoted with
     | { text, comments = { above = [], after, blankBefore } }, _ =>
       match around, single with
-        | { before, hoisted, item = False, at, site }, _ => cases hoisted then byComputing
+        | { before, hoisted, item = False, at, site }, _ => cases hoisted
     | { text, comments = { above = [note, ..rest], after, blankBefore } }, never => (Bool.trueNotFalse never).impossible
 
 -- The node kinds.

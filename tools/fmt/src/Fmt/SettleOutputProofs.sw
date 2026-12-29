@@ -163,7 +163,7 @@ theorem endsOnMatched ∀ (behind: List Leaf) (done: List Word)
                 | None =>
                   rewrite <- afterSame, <- textSame, <- agrees then
                     match closer: leaf.kind.isCloser with
-                      | False => cases earlier then byComputing
+                      | False => cases earlier
                       | True =>
                         match earlier with
                           | [] => rewrite List.eqNilOfIsEmpty older later
@@ -1487,7 +1487,7 @@ theorem noteBack ∀ (note: Note)
       let kept: trimReturns written.toList = written.toList :=
         trimReturnsSame written.toList (Bool.notTrue _ (Bool.andLeft plain)) (Bool.notTrue _ (Bool.andRight plain))
       let unspacedKept: Text.startsWithChars [' '] (written.toList.reverseOnto []) = False := unspaced
-      rewrite kept, unspacedKept then cases written, blankBefore then byComputing
+      rewrite kept, unspacedKept then cases written, blankBefore
 
 theorem notesBack ∀ (notes: List Note)
     (plain: notes.all Note.unreturned = True)
@@ -1784,7 +1784,7 @@ def readNotes (comments: List Comment): List Note :=
 theorem noteRead ∀ (note: Note)
     (plain: note.unreturned = True):
     { text = (noteComment note).text, blankBefore = (noteComment note).blankLines > 0 } = note :=
-  match note with | { text, blankBefore } => rewrite unreturnedSame text plain then cases blankBefore then byComputing
+  match note with | { text, blankBefore } => rewrite unreturnedSame text plain then cases blankBefore
 
 theorem notesRead ∀ (notes: List Note)
     (plain: notes.all Note.unreturned = True):

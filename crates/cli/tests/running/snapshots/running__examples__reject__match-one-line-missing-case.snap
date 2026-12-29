@@ -2,30 +2,27 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-NONEXHAUSTIVE] Error: missing case: no alternative of this `match` matches `None`
-| None => ?
+[E-NONEXHAUSTIVE] Error: missing case: no arm of this `match` matches `None`
    ╭─[ reject/match-one-line-missing-case.sw:6:35 ]
    │
  6 │ def count (o: Option Nat): Nat := match o with | Some n => n
    │                                   ─────────────┬────────────  
-   │                                                ╰────────────── missing case: no alternative of this `match` matches `None`
+   │                                                ╰────────────── an arm is missing here
 ───╯
 try: add `| None => ?`
-[E-NONEXHAUSTIVE] Error: missing case: no alternative of this `match` matches `None`
-| None => ?
+[E-NONEXHAUSTIVE] Error: missing case: no arm of this `match` matches `None`
    ╭─[ reject/match-one-line-missing-case.sw:8:45 ]
    │
  8 │ def inBrackets (o: Option Nat): Nat := 1 + (match o with | Some n => n)
    │                                             ─────────────┬────────────  
-   │                                                          ╰────────────── missing case: no alternative of this `match` matches `None`
+   │                                                          ╰────────────── an arm is missing here
 ───╯
 try: add `| None => ?`
-[E-NONEXHAUSTIVE] Error: missing case: no alternative of this `match` matches `None`
-| None => ?
+[E-NONEXHAUSTIVE] Error: missing case: no arm of this `match` matches `None`
     ╭─[ reject/match-one-line-missing-case.sw:10:58 ]
     │
  10 │ def inALambda (o: Option Nat): List Nat := [1].map (x => match o with | Some n => n + x)
     │                                                          ───────────────┬──────────────  
-    │                                                                         ╰──────────────── missing case: no alternative of this `match` matches `None`
+    │                                                                         ╰──────────────── an arm is missing here
 ────╯
 try: add `| None => ?`

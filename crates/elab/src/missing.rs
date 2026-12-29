@@ -92,14 +92,10 @@ impl Arm {
         });
         let mut d = match &message {
             Some(what) if let Some(kind) = self.texts => {
-                let message = format!("missing case: no arm matches {what}");
-                Diagnostic::error("E-NONEXHAUSTIVE", message.clone())
-                    .with_label(span, message)
-                    .with_note(format!(
-                        "text patterns can't list every {kind}: add an arm with a variable or \
-                         `_` in that position, such as a last arm `| _ => …`"
-                    ))
-                    .with_missing_words(what.clone(), true)
+                in_words(span, what.clone()).with_note(format!(
+                    "text patterns can't list every {kind}: add an arm with a variable or \
+                     `_` in that position, such as a last arm `| _ => …`"
+                ))
             }
             Some(what) => number_diagnostic(span, what.clone()),
             None => return diagnostic(span, vec![(self.order.clone(), self.pattern.clone())]),
@@ -214,16 +210,24 @@ enum Shape {
     },
 }
 
-fn number_diagnostic(span: Span, what: String) -> Diagnostic {
+/// The error for a missing case that isn't a pattern to list, such as
+/// "numbers other than 0 and 1", in the words `what`.
+pub(crate) fn in_words(span: Span, what: String) -> Diagnostic {
     let message = format!("missing case: no arm matches {what}");
-    Diagnostic::error("E-NONEXHAUSTIVE", message.clone())
-        .with_label(span, message)
-        .with_note("add an arm with a variable or `_` in that position")
+    Diagnostic::error("E-NONEXHAUSTIVE", message)
+        .with_label(span, ONE_ARM_MISSING)
         .with_missing_words(what, true)
 }
 
+/// The label where one arm is missing: the message says which.
+const ONE_ARM_MISSING: &str = "an arm is missing here";
+
+fn number_diagnostic(span: Span, what: String) -> Diagnostic {
+    in_words(span, what).with_note("add an arm with a variable or `_` in that position")
+}
+
 /// The error for the cases `cases` (each with its place in the tree): one
-/// message listing them as arms, and the `missing` data for the index.
+/// message for all, and the `missing` data for the index.
 pub(crate) fn diagnostic(span: Span, cases: Vec<(Vec<usize>, String)>) -> Diagnostic {
     let mut d = Diagnostic::error("E-NONEXHAUSTIVE", "").with_label(span, "");
     d.detail_mut().missing = Some(MissingCases::default());
@@ -232,7 +236,9 @@ pub(crate) fn diagnostic(span: Span, cases: Vec<(Vec<usize>, String)>) -> Diagno
 }
 
 /// Sets `d`'s message, label and `missing` to list `cases`: sorted in tree
-/// order, each once, and the first [`MissingCases::CAP`] shown. A case's
+/// order, each once. A few are named in the message, whose `try:` line has
+/// the arms to paste; more ([`MissingCases::NAMED`]) are arms in a note, the
+/// first [`MissingCases::CAP`] of them. `d` has no such note yet. A case's
 /// text is its [`MissingCases::fills`] form, with the field names marked.
 fn describe(d: &mut Diagnostic, mut cases: Vec<(Vec<usize>, String)>) {
     cases.sort();
@@ -243,26 +249,30 @@ fn describe(d: &mut Diagnostic, mut cases: Vec<(Vec<usize>, String)>) {
         patterns: cases.iter().map(|(_, p)| unmarked(p)).collect(),
         fills: cases.into_iter().map(|(_, p)| p).collect(),
     };
-    let (headline, what) = match missing.patterns.as_slice() {
-        [one] => (
-            format!("missing case: no arm matches `{one}`"),
-            format!("`{one}`"),
-        ),
-        many => (
-            format!("missing cases: no arm matches {} patterns", many.len()),
-            format!("{} patterns", many.len()),
-        ),
+    let count = missing.patterns.len();
+    let what = if count <= MissingCases::NAMED {
+        let named: Vec<String> = missing.patterns.iter().map(|p| format!("`{p}`")).collect();
+        crate::scope::or_list(&named)
+    } else {
+        format!("{count} patterns")
     };
-    let mut message = headline.clone();
-    for p in missing.shown() {
-        message.push_str(&format!("\n| {p} => ?"));
+    let (cases, label) = match count {
+        1 => ("missing case", ONE_ARM_MISSING),
+        _ => ("missing cases", "arms are missing here"),
+    };
+    d.message = format!("{cases}: no arm matches {what}");
+    if let Some(first) = d.labels.first_mut() {
+        first.message = label.to_string();
     }
-    if missing.more() > 0 {
-        message.push_str(&format!("\nand {} more", missing.more()));
-    }
-    d.message = message;
-    if let Some(label) = d.labels.first_mut() {
-        label.message = headline;
+    if count > MissingCases::NAMED {
+        let mut note = "the missing arms:".to_string();
+        for p in missing.shown() {
+            note.push_str(&format!("\n| {p} => ?"));
+        }
+        if missing.more() > 0 {
+            note.push_str(&format!("\nand {} more", missing.more()));
+        }
+        d.notes.insert(0, note);
     }
     d.detail_mut().missing = Some(missing);
     d.detail_mut().missing_words = Some(stitchwort_syntax::MissingWords {

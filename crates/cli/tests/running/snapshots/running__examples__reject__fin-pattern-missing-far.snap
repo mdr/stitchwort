@@ -8,7 +8,7 @@ expression: output
  8 │ ╭─▶   | _, 0 => "zero"
  9 │ ├─▶   | _, 340282366920938463463374607431768211456 => "one"
    │ │                                                             
-   │ ╰───────────────────────────────────────────────────────────── missing case: no arm matches 1
+   │ ╰───────────────────────────────────────────────────────────── an arm is missing here
    │     
    │     Note: here the argument has type `Fin (Succ (Succ n✝¹))`, so it can be 1
 ───╯

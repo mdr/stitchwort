@@ -808,11 +808,9 @@ fn text(s: &Shapes, op: PrimOp, t: TextNative, args: &[&Value]) -> Value {
             list(s, parts)
         }
         // `Text.join texts separator`.
-        TextJoin => {
-            let sep = char_of(args[1]);
-            let parts: smallvec::SmallVec<[&Text; 8]> = items(s, args[0]).map(text_of).collect();
-            Value::text(Text::join(parts.iter().copied(), Some(sep)))
-        }
+        TextJoin => joined_texts(s, args[0], Some(&Text::from_chars(&[char_of(args[1])]))),
+        // `Text.joinWith texts separator`.
+        TextJoinWith => joined_texts(s, args[0], Some(text_of(args[1]))),
         NatToText => nat_to_text(args[0]),
         TextToNat => match digits(&text_of(args[0]).to_str()) {
             None => Value::Tag(s.none),
@@ -845,12 +843,15 @@ fn text(s: &Shapes, op: PrimOp, t: TextNative, args: &[&Value]) -> Value {
             Value::text(t.slice(start, end))
         }
         // `Text.concat texts`, which is `Text.joinWith texts ""`.
-        TextConcat => {
-            let parts: smallvec::SmallVec<[&Text; 8]> = items(s, args[0]).map(text_of).collect();
-            Value::text(Text::join(parts.iter().copied(), None))
-        }
+        TextConcat => joined_texts(s, args[0], None),
         TextFold => bad(op, args[0]),
     }
+}
+
+/// The texts of the list `texts`, with `separator` between each two.
+fn joined_texts(s: &Shapes, texts: &Value, separator: Option<&Text>) -> Value {
+    let parts: smallvec::SmallVec<[&Text; 8]> = items(s, texts).map(text_of).collect();
+    Value::text(Text::join(parts.iter().copied(), separator))
 }
 
 // ----------------------------------------------------------------- bytes
@@ -1289,14 +1290,15 @@ pub fn text_repeat_cost(text: &Value, count: &Value) -> Result<u64, TextTooLong>
     }
 }
 
-/// The steps a text-building native (`++`, `Text.join`, `Text.concat`) is
-/// charged beyond its own: with `by_size` ([`crate::Limits::number_words`],
-/// on only in the counterexample search) a step per eight characters of the
-/// result, as a big number's words are (SW-1897: forty doublings of a text
-/// ask for a terabyte, and a search that tries them mustn't). An error for a
-/// result longer than a text can hold ([`crate::text::MAX_LEN`]). Asked
-/// before the text is built, as [`text_repeat_cost`] is, so the run ends
-/// with a resource error rather than a panic after the allocation.
+/// The steps a text-building native ([`TextNative::joins`]: `++`,
+/// `Text.join`, `Text.joinWith`, `Text.concat`) is charged beyond its own:
+/// with `by_size` ([`crate::Limits::number_words`], on only in the
+/// counterexample search) a step per eight characters of the result, as a
+/// big number's words are (SW-1897: forty doublings of a text ask for a
+/// terabyte, and a search that tries them mustn't). An error for a result
+/// longer than a text can hold ([`crate::text::MAX_LEN`]). Asked before the
+/// text is built, as [`text_repeat_cost`] is, so the run ends with a
+/// resource error rather than a panic after the allocation.
 pub fn text_build_cost(
     s: &Shapes,
     op: PrimOp,
@@ -1304,15 +1306,17 @@ pub fn text_build_cost(
     by_size: bool,
 ) -> Result<u64, TextTooLong> {
     let PrimOp::Text(t) = op else { return Ok(0) };
-    match t {
-        TextNative::TextAppend => append_cost(text_of(args[0]), text_of(args[1]), by_size),
-        TextNative::TextJoin | TextNative::TextConcat => joined_cost(
-            items(s, args[0]).map(|part| text_of(part).len() as u64),
-            t == TextNative::TextJoin,
-            by_size,
-        ),
-        _ => Ok(0),
-    }
+    let separator = match t {
+        TextNative::TextAppend => {
+            return append_cost(text_of(args[0]), text_of(args[1]), by_size);
+        }
+        TextNative::TextJoin => 1,
+        TextNative::TextJoinWith => text_of(args[1]).len() as u64,
+        TextNative::TextConcat => 0,
+        _ => return Ok(0),
+    };
+    let lengths = items(s, args[0]).map(|part| text_of(part).len() as u64);
+    joined_cost(lengths, separator, by_size)
 }
 
 /// [`text_build_cost`] for `a ++ b`.
@@ -1320,11 +1324,11 @@ fn append_cost(a: &Text, b: &Text, by_size: bool) -> Result<u64, TextTooLong> {
     text_length_cost(a.len() as u64 + b.len() as u64, by_size)
 }
 
-/// [`text_build_cost`] for texts of these lengths joined, with a
-/// one-character separator between each two if `separated`.
+/// [`text_build_cost`] for texts of these lengths joined, with a separator
+/// of `separator` characters between each two.
 fn joined_cost(
     lengths: impl Iterator<Item = u64>,
-    separated: bool,
+    separator: u64,
     by_size: bool,
 ) -> Result<u64, TextTooLong> {
     let (mut count, mut total) = (0u64, 0u64);
@@ -1332,10 +1336,8 @@ fn joined_cost(
         count += 1;
         total = total.saturating_add(len);
     }
-    if separated {
-        total = total.saturating_add(count.saturating_sub(1));
-    }
-    text_length_cost(total, by_size)
+    let separators = count.saturating_sub(1).saturating_mul(separator);
+    text_length_cost(total.saturating_add(separators), by_size)
 }
 
 /// An error for a text of `len` characters too long to hold; else with
@@ -1876,17 +1878,28 @@ mod text_length_tests {
     #[test]
     fn joined_cost_counts_separators() {
         let lens = || [1u64 << 31, (1 << 31) - 2].into_iter();
-        assert_eq!(joined_cost(lens(), false, false), Ok(0));
+        assert_eq!(joined_cost(lens(), 0, false), Ok(0));
         // One separator reaches the limit exactly, two pass it.
-        assert_eq!(joined_cost(lens(), true, false), Ok(0));
+        assert_eq!(joined_cost(lens(), 1, false), Ok(0));
+        assert_eq!(joined_cost(lens(), 2, false), too_long(1 << 32));
         assert_eq!(
-            joined_cost([1u64 << 31, (1 << 31) - 1].into_iter(), true, false),
+            joined_cost([1u64 << 31, (1 << 31) - 1].into_iter(), 1, false),
             too_long(1 << 32)
         );
         assert_eq!(
-            joined_cost([u64::MAX, u64::MAX].into_iter(), false, false),
+            joined_cost([u64::MAX, u64::MAX].into_iter(), 0, false),
             Err(TextTooLong(None))
         );
+        // The separators alone: too many characters for a `u64`, and none
+        // for one text or no text.
+        let empties = |count| std::iter::repeat_n(0u64, count);
+        assert_eq!(
+            joined_cost(empties(3), u64::MAX / 2 + 1, false),
+            Err(TextTooLong(None))
+        );
+        assert_eq!(joined_cost(empties(1), u64::MAX, false), Ok(0));
+        assert_eq!(joined_cost(empties(0), u64::MAX, false), Ok(0));
+        assert_eq!(joined_cost(empties(3), 5, true), Ok(2));
     }
 
     #[test]
@@ -1896,6 +1909,6 @@ mod text_length_tests {
         assert_eq!(append_cost(&a, &a, true), Ok(1 << 18));
         let half = Text::claiming_len(1 << 31);
         assert_eq!(append_cost(&half, &half, true), too_long(1 << 32));
-        assert_eq!(joined_cost([9u64].into_iter(), false, true), Ok(2));
+        assert_eq!(joined_cost([9u64].into_iter(), 0, true), Ok(2));
     }
 }

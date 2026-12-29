@@ -412,7 +412,7 @@ theorem recordBracesAheadDeaf ∀ (items: List Item):
     recordBracesAhead items = recordBracesAhead (items.map Item.stripped) :=
   match items with
     | [] | [_] => byComputing
-    | [a, first] => rewrite <- recordScanDeaf 0 [first] then cases then rewrite afterCloseBraceDeaf 0 [first] then cases
+    | [a, first] => rewrite <- recordScanDeaf 0 [first] then cases
     | [a, first, second, ..more] =>
       match first.kind == Lower && second.kind == Colon with
         | True => byComputing
@@ -815,7 +815,7 @@ theorem grammar1Deaf ∀ (decl: Decl): decl.grammar1 = (decl.walk blankPure).gra
       | [] =>
         match body with
           | Assigned colonEq value => rewrite headerGrammar1Deaf header, exprGrammar1Deaf value
-          | _ => cases body then byComputing
+          | _ => cases body
   | _ => cases
 
 -- What the lowering's checks read.

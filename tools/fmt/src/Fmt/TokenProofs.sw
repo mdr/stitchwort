@@ -88,7 +88,7 @@ theorem foldKinded ∀ (pieces: List Piece) (laid: Laid)
 theorem codesBackReverse ∀ (pieces: List Piece): (codesBack pieces).reverse = codeTexts pieces := match pieces with
   | [] => byComputing
   | [piece, ..rest] =>
-    rewrite List.reverseAppend (codesBack rest) (codeOf piece), codesBackReverse rest then cases piece then byComputing
+    rewrite List.reverseAppend (codesBack rest) (codeOf piece), codesBackReverse rest then cases piece
 
 --| The leaves' texts, in order, are the `Code` pieces' texts.
 theorem leavesTexts ∀ (pieces: List Piece):

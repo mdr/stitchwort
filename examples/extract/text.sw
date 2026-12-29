@@ -131,6 +131,8 @@ export def split (c: Char) (t: Text): List Text := (Text.split t c).toList
 
 export def joinOn (c: Char) (ts: List Text): Text := Text.join ts c
 
+export def joinWith (separator: Text) (ts: List Text): Text := Text.joinWith ts separator
+
 export def trim (t: Text): Text := Text.trim t
 
 export def toNat (t: Text): Option Nat := Text.toNat t

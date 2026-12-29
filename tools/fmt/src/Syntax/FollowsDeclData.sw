@@ -163,7 +163,7 @@ theorem groupAutoSome ∀ (group twin: Group) (alike: GroupsAlike group twin): g
 theorem isNoneOfAlikeSome ∀ (found twin: Option Comments)
     (same: found.isSome = twin.isSome):
     found.isNone = twin.isNone :=
-  cases found, twin then byComputing
+  cases found, twin
 
 theorem groupNamesEmpty ∀ (group twin: Group)
     (alike: GroupsAlike group twin):

@@ -5,6 +5,9 @@ expression: output
 [E-PARSE] Error: expected an expression, but the guard's `=>` starts here
    ╭─[ reject/recover-guard-open-bracket.sw:7:5 ]
    │
+ 6 │   | a if a == [
+   │               ┬  
+   │               ╰── this `[` is still open
  7 │     => 1
    │     ─┬  
    │      ╰── here

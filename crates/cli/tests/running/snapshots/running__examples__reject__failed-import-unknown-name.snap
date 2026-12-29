@@ -6,6 +6,8 @@ expression: output
    ╭─[ reject/failed-import-unknown-name.sw:5:13 ]
    │
  5 │ import Std (
+   │            ┬│ 
+   │            ╰── this `(` is still open
    │             │ 
    │             ╰─ here
 ───╯

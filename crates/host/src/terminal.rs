@@ -18,7 +18,7 @@
 use std::io::{self, IsTerminal, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Condvar, Mutex, MutexGuard};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use nix::sys::signal::{self, SigSet};
 use nix::sys::termios::{
@@ -188,23 +188,34 @@ pub fn write_held_output_soon() {
 
 impl Write for ProgramOutput {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        self.write_vectored(&[io::IoSlice::new(bytes)])
+    }
+
+    /// All of `parts` under one lock, so that a signal's flush
+    /// ([`flush_program_output`]), which waits for the lock, can't come
+    /// between a printed text and the end of its line.
+    fn write_vectored(&mut self, parts: &[io::IoSlice<'_>]) -> io::Result<usize> {
         // The lock first: the output thread holds it until it has stored the
         // error of a write it is making.
         let mut buffer = Self::pending();
         Self::late_error()?;
-        if buffer.len() + bytes.len() > PENDING_LIMIT {
-            Self::drain(&mut buffer)?;
-        }
-        if bytes.len() >= PENDING_LIMIT {
-            write_raw(bytes)?;
-        } else {
-            let first = buffer.is_empty() && !bytes.is_empty();
-            buffer.extend_from_slice(bytes);
-            if first && SOON.load(Ordering::Relaxed) {
-                HELD.notify_one();
+        let mut written = 0;
+        for bytes in parts {
+            if buffer.len() + bytes.len() > PENDING_LIMIT {
+                Self::drain(&mut buffer)?;
             }
+            if bytes.len() >= PENDING_LIMIT {
+                write_raw(bytes)?;
+            } else {
+                let first = buffer.is_empty() && !bytes.is_empty();
+                buffer.extend_from_slice(bytes);
+                if first && SOON.load(Ordering::Relaxed) {
+                    HELD.notify_one();
+                }
+            }
+            written += bytes.len();
         }
-        Ok(bytes.len())
+        Ok(written)
     }
 
     fn flush(&mut self) -> io::Result<()> {
@@ -220,39 +231,49 @@ impl Drop for ProgramOutput {
     }
 }
 
-/// Writes what the program printed and hasn't been written, from the signal
-/// thread. The main thread holds [`PENDING`] only to copy bytes in, or to
-/// write them out: if it is stuck in a write to a pipe nobody reads, this
-/// gives up after a moment and lets the signal end the process.
+/// How long a signal waits for what the program has printed to be written,
+/// before it ends the process without the rest.
+const LAST_OUTPUT_LIMIT: Duration = Duration::from_millis(500);
+
+/// How soon after a signal another is the same request, not a second one:
+/// `timeout` and a closing terminal can send one more than once. As under
+/// `run --js` (`SAME_REQUEST_MS` in `crates/js/src/run.rs`).
+const SAME_REQUEST: Duration = Duration::from_millis(200);
+
+/// Has what the program printed written, from the signal thread: what is
+/// held, and before it a write the main thread has begun. That thread holds
+/// [`PENDING`] through its write, so waiting for the lock is waiting for the
+/// write: a block larger than the pipe holds goes out as fast as its reader
+/// takes it (SW-9008). A second signal ends the wait at once.
 fn flush_program_output() {
-    // On a thread of its own, waited for only a moment: the write itself
-    // can wait for ever, when standard output is a pipe that is full and
-    // nobody reads, and the signal must still end the process.
+    // On a thread of its own, waited for only so long: either write can
+    // wait for ever, when standard output is a pipe that is full and nobody
+    // reads, and the signal must still end the process.
     let (done, finished) = std::sync::mpsc::channel();
+    let hurried = done.clone();
     let started = std::thread::Builder::new()
         .name("last output".into())
         .spawn(move || {
-            flush_held_output();
+            let _ = ProgramOutput::drain(&mut ProgramOutput::pending());
             let _ = done.send(());
         });
-    if started.is_ok() {
-        let _ = finished.recv_timeout(Duration::from_millis(500));
+    if started.is_err() {
+        return;
     }
-}
-
-/// [`flush_program_output`]'s work. Gives up on the lock after a moment.
-fn flush_held_output() {
-    for _ in 0..200 {
-        match PENDING.try_lock() {
-            Ok(mut buffer) => return drop(ProgramOutput::drain(&mut buffer)),
-            Err(std::sync::TryLockError::Poisoned(p)) => {
-                return drop(ProgramOutput::drain(&mut p.into_inner()));
+    let since = Instant::now();
+    let signals = crate::interrupt::heeded_signals();
+    // Without this thread the limit still holds.
+    let _ = std::thread::Builder::new()
+        .name("second signal".into())
+        .spawn(move || {
+            while signals.wait().is_ok() {
+                if since.elapsed() > SAME_REQUEST {
+                    let _ = hurried.send(());
+                    return;
+                }
             }
-            Err(std::sync::TryLockError::WouldBlock) => {
-                std::thread::sleep(std::time::Duration::from_millis(1));
-            }
-        }
-    }
+        });
+    let _ = finished.recv_timeout(LAST_OUTPUT_LIMIT);
 }
 
 /// Undoes `saved`, as far as it can: errors are ignored, since there's

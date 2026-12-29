@@ -85,7 +85,7 @@ impl Fix {
                 .filter(|l| l.trim().starts_with('|'))
                 .map(|l| format!("`{}`", l.trim()))
                 .collect();
-            if (1..=3).contains(&arms.len()) {
+            if (1..=MissingCases::NAMED).contains(&arms.len()) {
                 // Other edits than the one adding arms are brackets, or the
                 // line breaks of a `match` that was on one line.
                 let brackets = if self.edits.iter().any(|e| e.new_text.trim() == "(") {
@@ -503,6 +503,7 @@ fn lint_edits(
         stitchwort_elab::lint::UNUSED_ABILITY => unused_ability(text, from, to),
         stitchwort_elab::lint::UNUSED_IMPORT => unused_import(text, from, to),
         stitchwort_elab::lint::IF_NAME_UNUSED => if_name_unused(text, from, to, data?),
+        stitchwort_elab::lint::THEN_UNUSED => then_unused(text, from, to).map(|e| vec![e]),
         stitchwort_elab::lint::BOOL_FALSE_PROP => bool_false_prop(text, from, to).map(|e| vec![e]),
         stitchwort_elab::lint::ARITHMETIC_REDUNDANT => arithmetic_redundant(text, from, to, data?),
         _ => clause_lambda(text, code, from, to),
@@ -634,6 +635,26 @@ fn if_name_unused(text: &str, from: usize, to: usize, data: &str) -> Option<Vec<
         edits.extend(arithmetic_redundant(text, start, stop, &positions)?);
     }
     Some(edits)
+}
+
+/// The edit for `L-THEN-UNUSED` on the `t` of a `cases then t` at `from..to`:
+/// `then t` goes, with the brackets round `t` that its span leaves out. None
+/// where a comment sits before `then` on its line or between it and `t`.
+fn then_unused(text: &str, from: usize, to: usize) -> Option<Edit> {
+    let mut before = text.get(..from)?.trim_end();
+    let mut end = to;
+    while let Some(outside) = before.strip_suffix('(') {
+        let after = text.get(end..)?;
+        let rest = after.trim_start().strip_prefix(')')?;
+        end = text.len() - rest.len();
+        before = outside.trim_end();
+    }
+    let kept = before.strip_suffix("then")?.trim_end();
+    let line = kept.rsplit('\n').next().unwrap_or("");
+    (!line.contains("--")).then(|| Edit {
+        range: span(text, kept.len(), end),
+        new_text: String::new(),
+    })
 }
 
 /// The edit for `L-UNUSED-IMPORT` on the import item at `from..to` (`x`, or

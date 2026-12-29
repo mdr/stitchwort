@@ -195,3 +195,34 @@ fn a_library_name_is_found_with_and_without_a_project() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The end of one definition's full name is told that name; what several or
+/// none end in is not.
+#[test]
+fn the_end_of_a_full_name_is_told_the_name() {
+    let dir = std::env::temp_dir().join(format!("stitchwort-axioms-end-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("prog.sw"),
+        "namespace Prog\n\ndef slowConstant: Nat := 5\n\ndef A.size: Nat := 1\n\n\
+         def B.size: Nat := 2\n",
+    )
+    .unwrap();
+    let asked = |name: &str| {
+        let output = stitchwort(&dir, &["axioms", "prog.sw", name]);
+        assert!(!output.status.success());
+        String::from_utf8_lossy(&output.stderr).into_owned()
+    };
+    assert_eq!(
+        asked("slowConstant"),
+        "error: there's no definition `slowConstant`\n  note: did you mean `Prog.slowConstant`?\n"
+    );
+    for name in ["size", "Constant"] {
+        assert_eq!(
+            asked(name),
+            format!("error: there's no definition `{name}`\n")
+        );
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

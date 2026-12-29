@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: these patterns match a `Turn`, but the argument has type `Either Nat Text`
+    ╭─[ reject/constructor-hides-argument.sw:8:39 ]
+    │
+  8 │ ╭─▶ def size (e: Either Nat Text): Nat := match e with
+    ┆ ┆   
+ 10 │ ├─▶   | Right t => 0
+    │ │                      
+    │ ╰────────────────────── these patterns match a `Turn`, but the argument has type `Either Nat Text`
+    │     
+    │     Note: `Left` here means `Turn.Left`, which hides the `Left` of `Either`: write `Either.Left` for that one
+────╯

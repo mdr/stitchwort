@@ -224,6 +224,7 @@ mod tests {
             int_native_js(IntNative::IntDiv),
             text_native_js(TextNative::TextFold),
             text_native_js(TextNative::TextJoin),
+            text_native_js(TextNative::TextJoinWith),
         ] {
             let arrows = js.matches(") => (").count() + 1;
             assert!(uncurry_arrows(js, arrows).is_some(), "{js}");

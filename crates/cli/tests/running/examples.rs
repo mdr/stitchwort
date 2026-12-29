@@ -29,7 +29,7 @@ use stitchwort_cli::driver::{
 };
 use stitchwort_cli::project::{DiskFiles, Target};
 use stitchwort_cli::render::{render, with_repeated_generic_notes_cut};
-use stitchwort_syntax::{Diagnostic, Severity, SourceMap};
+use stitchwort_syntax::{Diagnostic, MissingCases, Severity, SourceMap};
 
 const KNOWN_GAP: &str = "-- known-gap";
 const EXPECT_ERROR: &str = "-- expect-error:";
@@ -1261,18 +1261,24 @@ fn paste_listed_arms(example: &Example) -> Vec<usize> {
         };
         assert_eq!(d.code, "E-NONEXHAUSTIVE", "{}:\n{output}", example.name);
         let missing = d.missing_data().expect("lists the cases");
-        // The message has an arm line for each pattern listed, in order.
-        let lines: Vec<&str> = d.message.lines().filter(|l| l.starts_with("| ")).collect();
         let arms: Vec<String> = (missing.shown().iter())
             .map(|p| format!("| {p} => ?"))
             .collect();
-        assert_eq!(lines, arms, "{}: the message lists the arms", example.name);
-        assert_eq!(
-            d.message.lines().last().unwrap().starts_with("and "),
-            missing.more() > 0,
-            "{}: `and N more` only when cut",
-            example.name
-        );
+        // A few are named on the first line; more are arms, in order, in a
+        // note.
+        let listed = d.notes.iter().find(|n| n.starts_with("the missing arms:"));
+        if missing.patterns.len() <= MissingCases::NAMED {
+            for p in missing.shown() {
+                assert!(d.message.contains(&format!("`{p}`")), "{output}");
+            }
+            assert_eq!(listed, None, "{}: listed once", example.name);
+        } else {
+            let mut lines: Vec<&str> = listed.expect("the arms").lines().skip(1).collect();
+            if missing.more() > 0 {
+                assert_eq!(lines.pop(), Some(&*format!("and {} more", missing.more())));
+            }
+            assert_eq!(lines, arms, "{}: the note lists the arms", example.name);
+        }
         rounds.push(arms.len());
         for arm in arms {
             text.push_str(&format!("\n{indent}{arm}"));

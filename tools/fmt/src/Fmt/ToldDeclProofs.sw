@@ -426,7 +426,7 @@ theorem isComma: Is (Closing ",") [Said "," True True] := spot =>
 theorem closeBool ∀ (closer trails noted before: Bool)
     (cond: (!(closer && trails) || False || noted || before) = True):
     (!(closer && trails) || (!False && (noted || before))) = True :=
-  cases closer, trails, noted, before then byComputing
+  cases closer, trails, noted, before
 
 --| A closer that holds a comment is homed when the code before it ends with one, or it has own-line comments: the
 --| rules' `before` for it is what `homedBack` reads.

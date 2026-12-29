@@ -8,7 +8,7 @@ expression: output
  4 │ ╭─▶   | "->" => 1
  5 │ ├─▶   | "=>" => 2
    │ │                   
-   │ ╰─────────────────── missing case: no arm matches character lists other than "->" and "=>"
+   │ ╰─────────────────── an arm is missing here
    │     
    │     Note: text patterns can't list every character list: add an arm with a variable or `_` in that position, such as a last arm `| _ => …`
 ───╯

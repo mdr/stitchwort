@@ -3,13 +3,12 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-NONEXHAUSTIVE] Error: missing case: no arm matches `[]`
-| [] => ?
    ╭─[ reject/list-pattern-missing-nil.sw:4:3 ]
    │
  4 │ ╭─▶   | [x] => x
    ┆ ┆   
  6 │ ├─▶   | Cons x (Cons y (Cons z rest)) => z
    │ │                                            
-   │ ╰──────────────────────────────────────────── missing case: no arm matches `[]`
+   │ ╰──────────────────────────────────────────── an arm is missing here
 ───╯
 try: add `| [] => ?`

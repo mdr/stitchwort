@@ -2,14 +2,13 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-NONEXHAUSTIVE] Error: missing case: no alternative of this `match` matches `VNil`
-| VNil => ?
+[E-NONEXHAUSTIVE] Error: missing case: no arm of this `match` matches `VNil`
     ╭─[ reject/vec-single-arm-unknown-length.sw:9:3 ]
     │
   9 │ ╭─▶   match items with
  10 │ ├─▶     | VCons x _ => x
     │ │                          
-    │ ╰────────────────────────── missing case: no alternative of this `match` matches `VNil`
+    │ ╰────────────────────────── an arm is missing here
     │     
     │     Note: here `items` has type `Vec Nat n`, and `VNil` can be one
 ────╯

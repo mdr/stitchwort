@@ -3,11 +3,10 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-NONEXHAUSTIVE] Error: missing case: no arm matches `Succ _`
-| Succ _ => ?
    ╭─[ reject/missing-case.sw:3:3 ]
    │
  3 │   | Zero => 1
    │   ─────┬─────  
-   │        ╰─────── missing case: no arm matches `Succ _`
+   │        ╰─────── an arm is missing here
 ───╯
 try: add `| Succ n => ?`

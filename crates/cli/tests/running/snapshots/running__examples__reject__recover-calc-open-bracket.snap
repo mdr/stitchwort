@@ -5,6 +5,9 @@ expression: output
 [E-PARSE] Error: expected an expression, but the next `calc` step starts here
    ╭─[ reject/recover-calc-open-bracket.sw:8:5 ]
    │
+ 7 │     _ ≤ n(
+   │          ┬  
+   │          ╰── this `(` is still open
  8 │     _ ≤ m := h
    │     ┬  
    │     ╰── here

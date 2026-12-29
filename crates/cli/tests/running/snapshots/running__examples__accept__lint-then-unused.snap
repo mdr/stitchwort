@@ -1,0 +1,34 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-THEN-UNUSED] Hint: no case needed this `then`
+   ╭─[ accept/lint-then-unused.sw:8:87 ]
+   │
+ 8 │ theorem impossible ∀ (b: Bool) (h: b = True) (k: b = False): b = True := cases b then nonexistentLemma b
+   │                                                                                       ─────────┬────────  
+   │                                                                                                ╰────────── never tried: each case closes before it
+   │ 
+   │ Note: it isn't checked either, so a misspelt name in it goes unnoticed; without the `then` the proof is the same
+───╯
+try: remove the unused `then`
+[L-THEN-UNUSED] Hint: no case needed this `then`
+    ╭─[ accept/lint-then-unused.sw:10:63 ]
+    │
+ 10 │ theorem computed ∀ (b: Bool): not (not b) = b := cases b then arithmetic
+    │                                                               ─────┬────  
+    │                                                                    ╰────── never tried: each case closes before it
+    │ 
+    │ Note: it isn't checked either, so a misspelt name in it goes unnoticed; without the `then` the proof is the same
+────╯
+try: remove the unused `then`
+[L-THEN-UNUSED] Hint: no case needed this `then`
+    ╭─[ accept/lint-then-unused.sw:12:81 ]
+    │
+ 12 │ theorem known ∀ (n: Nat) (h: n = 7): 1 = 1 ∧ n = 7 := (byComputing, cases then (arithmetic))
+    │                                                                                 ─────┬────  
+    │                                                                                      ╰────── never tried: each case closes before it
+    │ 
+    │ Note: it isn't checked either, so a misspelt name in it goes unnoticed; without the `then` the proof is the same
+────╯
+try: remove the unused `then`

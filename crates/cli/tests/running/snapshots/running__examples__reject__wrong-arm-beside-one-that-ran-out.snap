@@ -39,6 +39,8 @@ expression: output
     ╭─[ reject/wrong-arm-beside-one-that-ran-out.sw:38:18 ]
     │
  38 │   let bad := (1 +
+    │              ┬   │ 
+    │              ╰───── this `(` is still open
     │                  │ 
     │                  ╰─ here
  39 │   size

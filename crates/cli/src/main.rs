@@ -6566,6 +6566,9 @@ fn axioms(target: &str, names: &[String], project: Option<&Path>, cache: &CacheA
         };
         let Some(id) = id else {
             eprintln!("error: there's no definition `{key}`");
+            if let Some(full) = definition_ending_in(&session, key) {
+                eprintln!("  note: did you mean `{full}`?");
+            }
             return ExitCode::FAILURE;
         };
         // Checked assuming open goals hold is reported below; what wasn't
@@ -6625,6 +6628,18 @@ fn axioms(target: &str, names: &[String], project: Option<&Path>, cache: &CacheA
     }
     discard(session);
     ExitCode::SUCCESS
+}
+
+/// The program's definition whose full name ends in `.short`, if there is
+/// just one.
+fn definition_ending_in(session: &Session, short: &str) -> Option<String> {
+    let ending = format!(".{short}");
+    let ev = session.elab.ev();
+    let mut found = (ev.env.def_ids())
+        .map(|id| ev.def(id).path().to_string())
+        .filter(|path| path.ends_with(&ending) && !path.starts_with("Std.") && !path.contains('%'));
+    let full = found.next()?;
+    found.next().is_none().then_some(full)
 }
 
 fn parse_duration(text: &str) -> Option<std::time::Duration> {
@@ -8472,6 +8487,7 @@ fn print_audit(
         .iter()
         .filter(|a| a.status == audit::Status::Unfinished)
         .count();
+    let unsearched = audits.iter().filter(|a| a.unsearched()).count();
     if args.json {
         let json = serde_json::json!({
             "version": 2,
@@ -8498,6 +8514,7 @@ fn print_audit(
                 "passed": audits.len() - failed - warned,
                 "assuming": assuming,
                 "unfinished": unchecked,
+                "unsearched": unsearched,
                 "errors": errors,
             },
         });
@@ -8589,6 +8606,14 @@ fn print_audit(
     }
     if unchecked > 0 {
         parts.push(format!("{unchecked} not checked"));
+    }
+    if unsearched > 0 {
+        let names = match (args.verbose, unsearched) {
+            (true, _) => "",
+            (false, 1) => ": `--verbose` names it",
+            (false, _) => ": `--verbose` names them",
+        };
+        parts.push(format!("{unsearched} not searched{names}"));
     }
     let goals = match parts.is_empty() {
         true => String::new(),

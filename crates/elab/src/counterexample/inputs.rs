@@ -186,7 +186,8 @@ impl Rng {
         z ^ (z >> 31)
     }
 
-    /// A number from 0 to `n` inclusive.
+    /// A number from 0 to `n` inclusive. For a place in a list, `n` is its
+    /// length less one, so the caller has seen that the list isn't empty.
     pub fn upto(&mut self, n: usize) -> usize {
         (self.next() % (n as u64 + 1)) as usize
     }
@@ -959,6 +960,10 @@ impl<'g> Inputs<'g> {
                         .map(|_| self.random(*elem, share, rng, depth + 1, built))
                         .collect::<Option<Vec<Term>>>()?;
                     return Some(list_term(*data, items));
+                }
+                // A type with no constructors has no values.
+                if ctors.is_empty() {
+                    return None;
                 }
                 for _ in 0..PROOF_RETRIES {
                     // At size 0, a constructor without data fields where

@@ -7,7 +7,7 @@ expression: output
    │
  6 │ import Std (
    │            ┬  
-   │            ╰── the list opened here
+   │            ╰── this `(` is still open
    │ 
  9 │   State
    │        │ 

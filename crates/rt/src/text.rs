@@ -300,14 +300,15 @@ impl Text {
 
     /// The texts one after another, with `separator` between each two: one
     /// new buffer, at the narrowest width (an empty or single text is
-    /// returned as it is).
+    /// returned as it is). The caller has asked `prims::text_build_cost`,
+    /// which refuses a result longer than a text can hold.
     pub fn join<'a>(
         texts: impl Iterator<Item = &'a Text> + Clone,
-        separator: Option<char>,
+        separator: Option<&'a Text>,
     ) -> Text {
         let mut count = 0usize;
         let mut len = 0usize;
-        let mut width = separator.map_or(Width::Ascii, Width::of);
+        let mut width = separator.map_or(Width::Ascii, Text::width);
         let mut only = None;
         for t in texts.clone() {
             count += 1;
@@ -317,25 +318,20 @@ impl Text {
             }
             only = Some(t);
         }
-        let separators = if separator.is_some() {
-            count.saturating_sub(1)
-        } else {
-            0
-        };
-        if separators == 0 {
-            match only {
-                None => return Text::empty(),
-                Some(t) if count == 1 => return t.clone(),
-                _ if len == 0 => return Text::empty(),
-                _ => {}
-            }
+        match only {
+            None => return Text::empty(),
+            Some(t) if count == 1 => return t.clone(),
+            _ => {}
         }
-        let len = len + separators;
+        let len = len + separator.map_or(0, Text::len) * (count - 1);
+        if len == 0 {
+            return Text::empty();
+        }
         let mut first = true;
         let chars = texts.flat_map(move |t| {
             let sep = if first { None } else { separator };
             first = false;
-            sep.into_iter().chain(t.chars())
+            sep.into_iter().flat_map(Text::chars).chain(t.chars())
         });
         Text::whole(units_of(width, len, chars))
     }
@@ -649,16 +645,29 @@ mod tests {
         let joined = Text::join([&ascii, &arrow].into_iter(), None);
         assert_eq!(joined.to_str(), "ab\u{2192}");
         assert_eq!(joined.units.width(), Width::Bmp);
-        let joined = Text::join([&ascii, &astral, &arrow].into_iter(), Some(','));
+        let comma = Text::from(",");
+        let joined = Text::join([&ascii, &astral, &arrow].into_iter(), Some(&comma));
         assert_eq!(joined.to_str(), "ab,\u{1F600},\u{2192}");
         assert_eq!(joined.units.width(), Width::Full);
         let narrow = Text::from("\u{2192}xy\u{2192}").slice(1, 3);
         let joined = Text::join([&narrow, &ascii].into_iter(), None);
         assert_eq!(joined.to_str(), "xyab");
         assert_eq!(joined.units.width(), Width::Ascii);
-        assert_eq!(Text::join(std::iter::empty(), Some(',')).len(), 0);
-        let one = Text::join([&arrow].into_iter(), Some(','));
+        assert_eq!(Text::join(std::iter::empty(), Some(&comma)).len(), 0);
+        let one = Text::join([&arrow].into_iter(), Some(&comma));
         assert!(Rc::ptr_eq(&one.units, &arrow.units));
+        // A separator of several characters, the only wide one, and a
+        // narrow piece of a wide one.
+        let wide = Text::from("\u{1F600}\u{2192}");
+        let joined = Text::join([&ascii, &Text::empty(), &ascii].into_iter(), Some(&wide));
+        assert_eq!(joined.to_str(), "ab\u{1F600}\u{2192}\u{1F600}\u{2192}ab");
+        assert_eq!((joined.len(), joined.units.width()), (8, Width::Full));
+        let joined = Text::join([&ascii, &ascii].into_iter(), Some(&narrow));
+        assert_eq!(joined.to_str(), "abxyab");
+        assert_eq!(joined.units.width(), Width::Ascii);
+        let empties = [&Text::empty(), &Text::empty()];
+        assert_eq!(Text::join(empties.into_iter(), Some(&comma)).to_str(), ",");
+        assert_eq!(Text::join(empties.into_iter(), Some(empties[0])).len(), 0);
     }
 
     /// A long piece shares its buffer; a short piece of a long buffer is a

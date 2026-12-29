@@ -214,14 +214,13 @@ theorem leadingKept ∀ (word: Word) (around: Around) (key: Nat) (item closer: B
     (word.kept item closer).leading around key = word.leading around key :=
   match word, around.hoisted with
     | { text, comments = { above, after, blankBefore } }, True => byComputing
-    | { text, comments = { above = [], after, blankBefore } }, False =>
-      rewrite same then cases item, blankBefore then byComputing
+    | { text, comments = { above = [], after, blankBefore } }, False => rewrite same then cases item, blankBefore
     | { text, comments = { above = [first, ..rest], after, blankBefore } }, False =>
       match isCloserText text with
         | True => byComputing
         | False =>
           match closer with
-            | False => cases blankBefore then byComputing
+            | False => cases blankBefore
 
 --| A token's leaf is the same for its calm word.
 --|
@@ -462,7 +461,7 @@ theorem framedByKept ∀ (first: Word) (around: Around) (doc: Doc) (item: Bool)
             same
             byComputing,
           same then
-        cases item, blankBefore then byComputing
+        cases item, blankBefore
     | { text, comments = { above = [head, ..rest], after, blankBefore } } =>
       rewrite leadingKept
         { text, comments = { above = [head, ..rest], after, blankBefore } }
@@ -565,8 +564,8 @@ theorem numeralCalm ∀ (expr: Expr) (item: Bool)
     (within: expr.within1 = True):
     (expr.calm item).numeralApplication = expr.numeralApplication :=
   match expr with
-    | App head arguments => cases head then byComputing
-    | Infix kind left operator right => cases kind then byComputing
+    | App head arguments => cases head
+    | Infix kind left operator right => cases kind
     | _ => byComputing
 
 theorem prefixGapCalm ∀ (operator: Word) (operand: Expr) (item: Bool)

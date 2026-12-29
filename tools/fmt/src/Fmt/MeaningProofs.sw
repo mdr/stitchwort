@@ -127,7 +127,7 @@ theorem forallWalk ∀ (header: Header): walkHeader meaningPure (withForall head
           match explicit: params.any Group.explicit with
             | True => byComputing
             | False => byComputing
-        | _, _ => cases kind, forallKeyword then byComputing
+        | _, _ => cases kind, forallKeyword
 
 def forallKeeps: Keeps forallPure meaningPure := {
   expr = (z => byComputing),

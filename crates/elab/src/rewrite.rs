@@ -460,11 +460,13 @@ fn rewrite_at(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<(Te
     outcome?;
     if !pointless.is_empty() {
         let skipped = Snapshot::take(cx);
+        let goals = cx.e.pending_goals();
         return match close_at(cx, body.as_deref(), name, expected, term, ty) {
             Ok(done) => {
+                let finished = cx.e.pending_goals() == goals;
                 let mut warnings = cx.e.attempt.lambda_warnings.borrow_mut();
                 for (index, _) in &pointless {
-                    let warning = guard_refined_warning(expr, *index, pointless.len());
+                    let warning = guard_refined_warning(expr, *index, pointless.len(), finished);
                     let at = warning.labels.first().map(|l| l.span);
                     if !(warnings.iter())
                         .any(|w| w.code == warning.code && w.labels.first().map(|l| l.span) == at)
@@ -1222,11 +1224,13 @@ fn rewrite_goal_inner(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Ter
     outcome?;
     if !pointless.is_empty() {
         let skipped = Snapshot::take(cx);
+        let goals = cx.e.pending_goals();
         return match close_rewrite(cx, body.as_deref(), rules, &goal, steps) {
             Ok(term) => {
+                let finished = cx.e.pending_goals() == goals;
                 let mut warnings = cx.e.attempt.lambda_warnings.borrow_mut();
                 for (index, _) in &pointless {
-                    let warning = guard_refined_warning(expr, *index, pointless.len());
+                    let warning = guard_refined_warning(expr, *index, pointless.len(), finished);
                     let at = warning.labels.first().map(|l| l.span);
                     if !(warnings.iter())
                         .any(|w| w.code == warning.code && w.labels.first().map(|l| l.span) == at)
@@ -1472,7 +1476,13 @@ fn refined_by_guard(cx: &mut Ctx, rule: &RewriteRule, place: Place) -> Result<bo
 /// fix drops: the whole `rewrite … then` when every rule is pointless (or
 /// the `rewrite` itself, which the fix replaces with `byComputing`, when
 /// it has no `then`; for `at h` the fix leaves `h`), else the rule and the comma beside it.
-fn guard_refined_warning(expr: &Expr, index: usize, pointless: usize) -> Diagnostic {
+/// `finished` if what follows checked with no goal left open.
+fn guard_refined_warning(
+    expr: &Expr,
+    index: usize,
+    pointless: usize,
+    finished: bool,
+) -> Diagnostic {
     let Expr::Rewrite {
         rules,
         keyword,
@@ -1508,11 +1518,17 @@ fn guard_refined_warning(expr: &Expr, index: usize, pointless: usize) -> Diagnos
         },
         "nothing to rewrite here: drop this",
     )
-    .with_note(
+    .with_note(format!(
         "a guard in a proof's `match` refines the goal as `match` on its condition does, so a \
          rewrite by the guard's fact, or by an equation that has the condition, is no longer \
-         needed; the proof checks without it",
-    )
+         needed{}",
+        // An open goal checks with it or without.
+        if finished {
+            "; the proof checks without it"
+        } else {
+            ""
+        }
+    ))
     .with_note("the quick fix \"Drop the rewrite\" does it (docs/syntax.md, pattern guards)")
 }
 
@@ -5517,7 +5533,8 @@ const FOLDED_CANDIDATES: usize = 400;
 /// Whether `body`, the term after `then`, already checks against `goal` as it
 /// stands: the goal may already have computed past the rule (`depth + Succ
 /// more` is `Succ (depth + more)`). Tried within what is left of the search
-/// budget, and undone either way; a failed attempt reports nothing.
+/// budget, and undone either way; a failed attempt reports nothing. Not where
+/// it leaves a goal open: a `?` checks against anything.
 fn checks_without_rewrite(
     cx: &mut Ctx,
     body: &Expr,
@@ -5525,6 +5542,7 @@ fn checks_without_rewrite(
     remaining: &mut u64,
 ) -> Result<bool> {
     let snapshot = Snapshot::take(cx);
+    let goals = cx.e.pending_goals();
     let g = cx.g();
     let outcome = g
         .machine
@@ -5533,9 +5551,10 @@ fn checks_without_rewrite(
     // Solving an unknown is not evidence: the body may check only because
     // the attempt fixed something the failed rewrite left open.
     let solved_nothing = snapshot.solved_since(cx).is_empty();
+    let finished = cx.e.pending_goals() == goals;
     snapshot.restore(cx);
     match outcome {
-        Ok(Some(_)) => Ok(solved_nothing),
+        Ok(Some(_)) => Ok(solved_nothing && finished),
         Err(e) if fatal(&e) => Err(e),
         _ => Ok(false),
     }

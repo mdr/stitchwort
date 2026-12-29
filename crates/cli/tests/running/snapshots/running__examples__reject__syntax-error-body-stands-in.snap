@@ -6,6 +6,8 @@ expression: output
    ╭─[ reject/syntax-error-body-stands-in.sw:7:48 ]
    │
  7 │ theorem doubleTwo: double 2 = 4 := (byComputing
+   │                                    ┬           │ 
+   │                                    ╰───────────── this `(` is still open
    │                                                │ 
    │                                                ╰─ here
 ───╯

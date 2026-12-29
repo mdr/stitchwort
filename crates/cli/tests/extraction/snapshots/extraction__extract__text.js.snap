@@ -935,6 +935,11 @@ const $Std$dText$djoin = (ts, s) => {
   for (let l = ts; l.tag === "Cons"; l = l.tail) parts.push(l.head);
   return parts.join(encodeChar(s));
 };
+const $Std$dText$djoinWith = (ts, s) => {
+  const parts = [];
+  for (let l = ts; l.tag === "Cons"; l = l.tail) parts.push(l.head);
+  return parts.join(s);
+};
 const $Std$dText$dcontains = (t, needle) => ({ tag: t.includes(needle) ? "True" : "False" });
 const $Std$dText$dless = (v0, v1) => $Std$dOrdering$disLess($Std$dText$dcompare(v0, v1));
 const $Std$dText$dtake = (t, n) => {
@@ -970,6 +975,7 @@ const $Main$dorder = $Std$dText$dcompare;
 const $Main$djoin = $Std$dText$dappend;
 const $Main$dsplit = (v0, v1) => $Std$dNonEmptyList$dtoList($Std$dText$dsplit(v1, v0));
 const $Main$djoinOn = (v0, v1) => $Std$dText$djoin(v1, v0);
+const $Main$djoinWith = (v0, v1) => $Std$dText$djoinWith(v1, v0);
 const $Main$dtrim = $Std$dText$dtrim;
 const $Main$dtoNat = $Std$dText$dtoNat;
 const $Main$dfromNat = $Std$dNat$dtoText;
@@ -1242,6 +1248,16 @@ function $$joinOn(arg0, arg1) {
     return encodeFast(enc$5, ty$1, $Main$djoinOn(v0, v1));
   } catch (e) {
     throw outOfResources("joinOn", e);
+  }
+}
+
+function $$joinWith(arg0, arg1) {
+  try {
+    const v0 = decodeFast(dec$1, ty$1, arg0, "separator");
+    const v1 = decodeFast(dec$13, ty$8, arg1, "ts");
+    return encodeFast(enc$5, ty$1, $Main$djoinWith(v0, v1));
+  } catch (e) {
+    throw outOfResources("joinWith", e);
   }
 }
 
@@ -1776,4 +1792,4 @@ function dec$25(x) {
   return first;
 }
 
-export { $$len as len, $$chars as chars, $$fromChars as fromChars, $$echo as echo, $$echoChar as echoChar, $$codeOf as codeOf, $$charOf as charOf, $$same as same, $$order as order, $$join as join, $$split as split, $$joinOn as joinOn, $$trim as trim, $$toNat as toNat, $$fromNat as fromNat, $$uncons as uncons, $$take as take, $$drop as drop, $$contains as contains, $$reverse as reverse, $$countChar as countChar, $$greet as greet, $$initials as initials, $$rename as rename, $$orEmpty as orEmpty, $$firstOf as firstOf, $$located as located, $$empty as empty, $$less as less, $$codes as codes, $$lengths as lengths, $$texts as texts, $$prefixAll as prefixAll, $$firstField as firstField, $$trimmedHead as trimmedHead, $$isText as isText };
+export { $$len as len, $$chars as chars, $$fromChars as fromChars, $$echo as echo, $$echoChar as echoChar, $$codeOf as codeOf, $$charOf as charOf, $$same as same, $$order as order, $$join as join, $$split as split, $$joinOn as joinOn, $$joinWith as joinWith, $$trim as trim, $$toNat as toNat, $$fromNat as fromNat, $$uncons as uncons, $$take as take, $$drop as drop, $$contains as contains, $$reverse as reverse, $$countChar as countChar, $$greet as greet, $$initials as initials, $$rename as rename, $$orEmpty as orEmpty, $$firstOf as firstOf, $$located as located, $$empty as empty, $$less as less, $$codes as codes, $$lengths as lengths, $$texts as texts, $$prefixAll as prefixAll, $$firstField as firstField, $$trimmedHead as trimmedHead, $$isText as isText };

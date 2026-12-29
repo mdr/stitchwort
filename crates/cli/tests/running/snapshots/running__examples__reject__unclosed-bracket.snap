@@ -1,0 +1,59 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: expected `)`, but reached the end of the declaration
+   ╭─[ reject/unclosed-bracket.sw:6:36 ]
+   │
+ 6 │ def round (n: Nat): Nat := g (n + 1
+   │                              ┬     │ 
+   │                              ╰─────── this `(` is still open
+   │                                    │ 
+   │                                    ╰─ here
+───╯
+[E-PARSE] Error: expected `,` or `]`, but reached the end of the declaration
+   ╭─[ reject/unclosed-bracket.sw:8:43 ]
+   │
+ 8 │ def square (n: Nat): List Nat := [g (n), 2
+   │                                  ┬        │ 
+   │                                  ╰────────── this `[` is still open
+   │                                           │ 
+   │                                           ╰─ here
+───╯
+[E-PARSE] Error: expected `,` or `}`, but reached the end of the declaration
+    ╭─[ reject/unclosed-bracket.sw:10:25 ]
+    │
+ 10 │ type Curly = { size: Nat
+    │              ┬          │ 
+    │              ╰──────────── this `{` is still open
+    │                         │ 
+    │                         ╰─ here
+────╯
+[E-PARSE] Error: expected `)`, but the line starting with `y` (in column 3) is at or left of the enclosing block's column (3), so it starts a new statement
+    ╭─[ reject/unclosed-bracket.sw:14:3 ]
+    │
+ 13 │   let y := g (g (n) + 2
+    │              ┬  
+    │              ╰── this `(` is still open
+ 14 │   y
+    │   ┬  
+    │   ╰── here
+────╯
+[E-PARSE] Error: expected `)`, but reached the end of the declaration
+    ╭─[ reject/unclosed-bracket.sw:16:42 ]
+    │
+ 16 │ def inner (n: Nat): List Nat := [g (n + 1
+    │                                    ┬     │ 
+    │                                    ╰─────── this `(` is still open
+    │                                          │ 
+    │                                          ╰─ here
+────╯
+[E-PARSE] Error: expected `)`, but found `]`
+    ╭─[ reject/unclosed-bracket.sw:18:49 ]
+    │
+ 18 │ def otherBracket (n: Nat): List Nat := [g (n + 1]
+    │                                           ┬     ┬  
+    │                                           ╰──────── this `(` is still open
+    │                                                 │  
+    │                                                 ╰── here
+────╯
