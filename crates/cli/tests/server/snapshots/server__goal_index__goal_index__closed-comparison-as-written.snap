@@ -211,7 +211,7 @@ expression: json
     ],
     "message": "in `split`",
     "notes": [
-      "the `≠` lines are known from the arms above; `auto` and `byDecision` prove them"
+      "the `≠` lines are known from the arms above; `auto` and `byDecision` prove them, and `arithmetic` uses those about numbers"
     ],
     "range": [
       15,
