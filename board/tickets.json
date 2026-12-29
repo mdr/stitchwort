@@ -1,5 +1,5 @@
 {
-  "next": 9170,
+  "next": 9172,
   "tickets": [
     {
       "id": 47,
@@ -73534,7 +73534,7 @@
     {
       "id": 7727,
       "title": "Option.forEach; and { … }: T as a lambda's body is read as ascribing the lambda",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -73544,7 +73544,8 @@
       "created": "2026-12-23",
       "updated": "2026-12-29",
       "commits": [
-        "47c8a2c21f"
+        "47c8a2c21f",
+        "977522ec49"
       ]
     },
     {
@@ -82078,7 +82079,7 @@
     {
       "id": 8227,
       "title": "let h := { … } of functions with no type written takes the row as empty before reading the fields; a match whose arms are functions, passed where the row is open, is E-ABILITY even with one ability",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -82089,7 +82090,9 @@
       "body": "From SW-7737. let h: Host _ := … works, and the note says so.",
       "created": "2026-12-24",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "9a12545d06"
+      ]
     },
     {
       "id": 8228,
@@ -85228,7 +85231,7 @@
     {
       "id": 8406,
       "title": "Choices in a goal still say 'at the top'; goal --at never shows check's note on hidden hypotheses; the orphan-instance message can name Std twice",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -85239,7 +85242,9 @@
       "body": "From SW-8293, SW-8019. Also: hypothesisRows in editors/vscode/client.js is unused.",
       "created": "2026-12-25",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "0cc4c694c9"
+      ]
     },
     {
       "id": 8407,
@@ -85353,7 +85358,7 @@
     {
       "id": 8413,
       "title": "audit says 'gives to the text written in it' also where only the function was replaced; inDefault.order%default could be shown more plainly",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -85361,7 +85366,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8382 (main.rs).",
+      "body": "From SW-8382 (main.rs).\n\nAlready done (b7a58262fa, d612220583); pinned in crates/cli/tests/tools/audit.rs.",
       "created": "2026-12-25",
       "updated": "2026-12-29",
       "commits": []
@@ -91131,7 +91136,7 @@
     {
       "id": 8722,
       "title": "A project whose name is also a type's: Desk.Cobalt.refund is looked for in the type, with no word that the import hid the namespace; and the type can have no methods outside its file",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91139,7 +91144,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 9. Near SW-8136.",
+      "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 9. Near SW-8136.\n\nAlready done by SW-8136; pinned in crates/driver/tests/projects/project.rs. The second half (methods outside the type's file) isn't a message: not taken up.",
       "created": "2026-12-26",
       "updated": "2026-12-29",
       "commits": []
@@ -99166,7 +99171,7 @@
     {
       "id": 9162,
       "title": "A failing argument under nested Eq.flipped is elaborated a Fibonacci number of times (2, 3, 5, 8 at depths 1 to 4)",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -99174,7 +99179,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-9155's lane on Overmind, 29 Dec 2026; it made the search on dyAfter dear. theorem v4 (a b: Nat): a = b := Eq.flipped (Eq.flipped (Eq.flipped (Eq.flipped cases)))\n\nTaken by lane/SW-9166 on Speedwell, not Overmind's.",
+      "body": "Found by SW-9155's lane on Overmind, 29 Dec 2026; it made the search on dyAfter dear. theorem v4 (a b: Nat): a = b := Eq.flipped (Eq.flipped (Eq.flipped (Eq.flipped cases)))\n\nTaken by lane/SW-9166 on Speedwell, not Overmind's.\n\nCorrection (SW-9166's lane, 29 Dec 2026): the tries at depths 1 to 6 are 4 x (2, 3, 5, 8, 12, 17), so they grow with the square of the depth, not as Fibonacci numbers. Two tries a level: explicit_arg in place, then finish_application after the expected type; around that, propagate fails and is retried. Remembering the failure (known_arms::failing_once) doesn't work: the two run under different modes that are part of the memo's key. A mend decides when a failure under one mode may stand for the other, and may change the final message. Low priority.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
@@ -99230,7 +99235,7 @@
     {
       "id": 9166,
       "title": "runs (comp 3), with a default before the computation parameter, runs comp 3 instead of passing it, while comp 3 |> runs passes it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99238,15 +99243,17 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-8483, 29 Dec 2026: the default is counted as taking the argument. Mending it changes the term of programs that check today; a plain bug (D4261).\n\nLane lane/SW-9166 (W/SW-8665, Opus) with SW-9162, 8227, 7727, 9167, 8722, 9168, 8406, 8413; started 21:39 on 29 Dec 2026, expected 80 min.",
+      "body": "Found by SW-8483, 29 Dec 2026: the default is counted as taking the argument. Mending it changes the term of programs that check today; a plain bug (D4261).\n\nLane lane/SW-9166 (W/SW-8665, Opus) with SW-9162, 8227, 7727, 9167, 8722, 9168, 8406, 8413; started 21:39 on 29 Dec 2026, expected 80 min.\n\nModel result (the lane's nine tickets): Opus, worked, 62 min (est. 80); two of the nine were done already.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "6e88846dd4"
+      ]
     },
     {
       "id": 9167,
       "title": "Two marks for a number's JSON form on one field, @[json.text, json.digits]: the first wins silently",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99257,12 +99264,14 @@
       "body": "Confirmed by SW-8224's lane, 29 Dec 2026. docs/syntax.md doesn't say that they exclude each other.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "a87acd097c"
+      ]
     },
     {
       "id": 9168,
       "title": "The list of what can't be checked until an error is fixed names the library's own declarations in a one-file check",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99273,7 +99282,9 @@
       "body": "Found by SW-8447, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "64475e6595"
+      ]
     },
     {
       "id": 9169,
@@ -99287,6 +99298,38 @@
       ],
       "epic": "dev-loop-speed",
       "body": "Asked for by two lanes on 29 Dec 2026 (SW-8955: 8 min, SW-9143: 5 min). git apply --cached --unidiff-zero put hunks in the wrong place.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9170,
+      "title": "A record of functions with no type written, inside a list literal (let hs := [{ get = small, … }]), is still refused where the row is open",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "effects-native",
+      "body": "Left by SW-8227, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9171,
+      "title": "xs.map (match b with …): a wrong arm can also report E-ABILITY for the good arm",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-8227's lane, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
