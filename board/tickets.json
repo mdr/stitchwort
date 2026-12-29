@@ -82297,7 +82297,7 @@
     {
       "id": 8240,
       "title": "auto can't prove 3 ≤ m from a catch-all arm where arithmetic's library isn't loaded",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -82305,9 +82305,9 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8161.",
+      "body": "From SW-8161.\n\nIn lane/SW-8955 (rewrite, byFacts, auto and arithmetic: small gaps), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -82527,7 +82527,7 @@
     {
       "id": 8253,
       "title": "A plain rewrite could use what the arms above a catch-all say, where it now stops with E-REWRITE-PREMISE",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -82535,9 +82535,9 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From the review of SW-8161, finding 3. Not rewrite repeatedly, which skips a rule whose premise isn't proved.",
+      "body": "From the review of SW-8161, finding 3. Not rewrite repeatedly, which skips a rule whose premise isn't proved.\n\nIn lane/SW-8955 (rewrite, byFacts, auto and arithmetic: small gaps), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -83391,7 +83391,7 @@
     {
       "id": 8302,
       "title": "byFacts [rule _] can succeed with its _ unsettled and fail later as E-UNSOLVED; and big-number work isn't limited in byFacts' second search (3.3 s became 5.5 s)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -83399,9 +83399,9 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8265's review; the first was so before it.",
+      "body": "From SW-8265's review; the first was so before it.\n\nIn lane/SW-8955 (rewrite, byFacts, auto and arithmetic: small gaps), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -84223,7 +84223,7 @@
     {
       "id": 8349,
       "title": "arithmetic doesn't unfold Sql.Table.added in a listed fact; naming the fact with let before the match works",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -84231,9 +84231,9 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8327 and SW-8328. ",
+      "body": "From SW-8327 and SW-8328. \n\nIn lane/SW-8955 (rewrite, byFacts, auto and arithmetic: small gaps), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -84307,7 +84307,7 @@
     {
       "id": 8354,
       "title": "rewrite with a rule headed by a parameter (run …) misses most of its places inside a function under another binder, where the same rule about a definition is used",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -84315,9 +84315,9 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8325. One line in worth_a_look, but it would rewrite more places in proofs that work today.",
+      "body": "From SW-8325. One line in worth_a_look, but it would rewrite more places in proofs that work today.\n\nIn lane/SW-8955 (rewrite, byFacts, auto and arithmetic: small gaps), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -86198,7 +86198,7 @@
     {
       "id": 8460,
       "title": "A _ in a let's lambda used as a rewrite rule is refused (E-UNSOLVED), while the same lemma written in the rule works: it could become a premise about the argument",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -86206,9 +86206,9 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8444 (examples/reject/rewrite-let-waiting-hole.sw).",
+      "body": "From SW-8444 (examples/reject/rewrite-let-waiting-hole.sw).\n\nIn lane/SW-8955 (rewrite, byFacts, auto and arithmetic: small gaps), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -87801,7 +87801,7 @@
     {
       "id": 8548,
       "title": "byFacts on a goal ∃ x => … takes its witness only from a fact, not from a shape that fixes it (Some k = Some x)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -87809,9 +87809,9 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8513.",
+      "body": "From SW-8513.\n\nIn lane/SW-8955 (rewrite, byFacts, auto and arithmetic: small gaps), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -95462,7 +95462,7 @@
     {
       "id": 8955,
       "title": "rewrite p, q still depends on the order where p's left side is only inside calls: rewrite p, q fails, q, p checks (onlyInCalls)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -95470,9 +95470,9 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "Left by SW-5243, 28 Dec; docs/syntax.md says so. def twice (n: Nat): Nat := n + n; def four (n: Nat): Nat := twice n * 2; def also (n: Nat): Nat := twice n + 3; theorem onlyInCalls ∀ (a b: Nat) (p: twice a = b) (q: four a = b + 1): four a + also a = b + 1 + (b + 3) := rewrite p, q.",
+      "body": "Left by SW-5243, 28 Dec; docs/syntax.md says so. def twice (n: Nat): Nat := n + n; def four (n: Nat): Nat := twice n * 2; def also (n: Nat): Nat := twice n + 3; theorem onlyInCalls ∀ (a b: Nat) (p: twice a = b) (q: four a = b + 1): four a + also a = b + 1 + (b + 3) := rewrite p, q.\n\nIn lane/SW-8955 (rewrite, byFacts, auto and arithmetic: small gaps), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -98667,7 +98667,7 @@
     {
       "id": 9135,
       "title": "arithmetic on q * (1000000 * xs.length) ends in E-RESOURCE",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -98675,7 +98675,7 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "Found by SW-9129's lane, 29 Dec 2026; the same before it.",
+      "body": "Found by SW-9129's lane, 29 Dec 2026; the same before it.\n\nIn lane/SW-8955 (rewrite, byFacts, auto and arithmetic: small gaps), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
@@ -98941,7 +98941,7 @@
     {
       "id": 9151,
       "title": "auto can't split a condition a || b into an [auto: p ∨ q] in a file without arithmetic",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -98949,7 +98949,7 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "Left by SW-7890: it needs Or.elim from the core registry. 29 Dec 2026.",
+      "body": "Left by SW-7890: it needs Or.elim from the core registry. 29 Dec 2026.\n\nIn lane/SW-8955 (rewrite, byFacts, auto and arithmetic: small gaps), started 29 Dec 2026, est. 100 min for the set.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
