@@ -1725,22 +1725,31 @@ pub(super) fn performing_special(
             let (term, found) = insert(cx, term, found)?;
             return compare(cx, term, &found, expected).map(Some);
         }
-        let plain = |cx: &mut Ctx| Ok((check_value(cx, expr, expected, named)?, expected.clone()));
-        return match pure_first(cx, expr, Some(expected), plain)? {
-            PureFirst::Done((term, _)) => Ok(Some(term)),
-            PureFirst::Run(Some(e)) if effects::runs_as_plain(cx, expr, (expected, named), &e)? => {
-                Err(e)
-            }
-            PureFirst::Run(plain_error) => {
-                let _noted = (plain_error.as_ref()).map(|e| crate::progress::retrying(cx.e, e));
-                let noted = cx.e.attempt.branch_errors.borrow().len();
-                run_after_plain(cx, expr, Some(expected), plain_error.as_ref())
-                    .map(|(term, _)| Some(term))
-                    .map_err(|e| PureFirst::error(cx, plain_error, e, noted))
-            }
-        };
+        return crate::known_arms::failing_once(cx, expr, Some(named), |cx| {
+            plain_or_run(cx, expr, expected, named)
+        })
+        .map(Some);
     }
     Ok(None)
+}
+
+/// `expr`, which may perform operations, checked as a value first and run if
+/// that fails.
+fn plain_or_run(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Value) -> Result<Term> {
+    let plain = |cx: &mut Ctx| Ok((check_value(cx, expr, expected, named)?, expected.clone()));
+    match pure_first(cx, expr, Some(expected), plain)? {
+        PureFirst::Done((term, _)) => Ok(term),
+        PureFirst::Run(Some(e)) if effects::runs_as_plain(cx, expr, (expected, named), &e)? => {
+            Err(e)
+        }
+        PureFirst::Run(plain_error) => {
+            let _noted = (plain_error.as_ref()).map(|e| crate::progress::retrying(cx.e, e));
+            let noted = cx.e.attempt.branch_errors.borrow().len();
+            run_after_plain(cx, expr, Some(expected), plain_error.as_ref())
+                .map(|(term, _)| term)
+                .map_err(|e| PureFirst::error(cx, plain_error, e, noted))
+        }
+    }
 }
 
 /// [`check_value`] against `expected`, a forced `Comp` type, with the

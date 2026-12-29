@@ -14,8 +14,12 @@
 //! check may not have). Of `match`es inside each other each looks at its own
 //! arms, so all that come after are looked at, once.
 //!
-//! Not looked at: the arms of a type with indices, those after a guard, and the
-//! `else` of an `if`. Nor any arm inside a `cases`: those that it splits into
+//! The `else` of an `if` is such an arm, and so are the arms after a guard, which
+//! are its `else` ([`crate::both_branches`], `matching::refined_guard`). An `if`
+//! stops at its first wrong branch, so of several of them that are wrong the first
+//! is told.
+//!
+//! Not looked at: any arm inside a `cases`: those that it splits into
 //! are its own and not the program's, what it runs out of there is its own limit,
 //! after which it has other tries, and what it notes of the cases it met, which
 //! those tries and its error go by, isn't undone (SW-8957).

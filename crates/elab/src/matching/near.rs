@@ -531,6 +531,89 @@ impl<'c, 'e> Search<'c, 'e> {
         Ok((on, plain))
     }
 
+    /// What the goal waits for ([`Search::waits_for`]) where that is the test
+    /// `written`, which it hasn't got, with several arguments changed: `most - 1 <
+    /// held + 1` for `most < held`. Both are calls of one function, and have a
+    /// part with a variable in common; and it is none of `later`, the `match`es in
+    /// the alternatives, or this one is there for a reason of its own.
+    fn changed_test(&mut self, written: &Term, later: &[&Expr]) -> Result<Option<Term>> {
+        let Some(next) = self.next.clone() else {
+            return Ok(None);
+        };
+        if key(written, 0) != key(&next, 0) || self.as_later(&next, later)?.is_some() {
+            return Ok(None);
+        }
+        let mut parts = Vec::new();
+        self.parts_of(written, DEEPEST, &mut parts)?;
+        let mut met = false;
+        let next = self.borrowed(&next, &parts, DEEPEST, &mut met)?;
+        Ok(met.then_some(next))
+    }
+
+    /// The calls and variables that `term`'s calls are given, each with its
+    /// type, the outer ones first.
+    ///
+    /// Depth: `depth` counts down from [`DEEPEST`].
+    fn parts_of(&mut self, term: &Term, depth: usize, out: &mut Vec<(Term, Value)>) -> Result<()> {
+        let g = self.cx.g();
+        let level = self.cx.level();
+        for (arg, icit) in term.spine_icit().1 {
+            if icit != Icit::Explicit || free_levels(arg, level).is_empty() {
+                continue;
+            }
+            let kcx = &mut self.kcx;
+            if let Ok((_, ty)) = kernel::without_glue(&g, || kernel::infer(kcx, arg)) {
+                out.push((arg.clone(), ty));
+            }
+            if depth > 0 {
+                self.parts_of(arg, depth - 1, out)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// `term`, which a goal has computed, with what its calls are given written
+    /// as the one of `parts` that it equals. `met` is set where there is one.
+    ///
+    /// Depth: `depth` counts down from [`DEEPEST`].
+    fn borrowed(
+        &mut self,
+        term: &Term,
+        parts: &[(Term, Value)],
+        depth: usize,
+        met: &mut bool,
+    ) -> Result<Term> {
+        let g = self.cx.g();
+        let (head, args) = term.spine_icit();
+        let mut out = head.clone();
+        for (arg, icit) in args {
+            let mut written = None;
+            let kcx = &mut self.kcx;
+            if icit == Icit::Explicit
+                && let Ok((_, of)) = kernel::without_glue(&g, || kernel::infer(kcx, arg))
+            {
+                let value = self.cx.eval(arg)?;
+                for (part, ty) in parts {
+                    // Values are compared at one type only.
+                    if self.cx.conv_now(ty, &of)?
+                        && self.cx.conv_now(&self.cx.eval(part)?, &value)?
+                    {
+                        *met = true;
+                        written = Some(part.clone());
+                        break;
+                    }
+                }
+            }
+            let arg = match written {
+                Some(written) => written,
+                None if depth > 0 => self.borrowed(arg, parts, depth - 1, met)?,
+                None => arg.clone(),
+            };
+            out = Term::app_icit(out, arg, icit);
+        }
+        Ok(out)
+    }
+
     /// Whether `on`, what the goal waits for, is what one of `readings`
     /// computes to.
     fn is_one_of(&mut self, on: &Term, readings: &[(Term, Value)]) -> Result<bool> {
@@ -915,12 +998,12 @@ fn noted(
     }
     let others = &cx.e.attempt.branch_errors;
     let idle = unused(on, alts, &e) || others.borrow().iter().any(|e| unused(on, alts, e));
-    let later = idle.then(|| later(alts));
+    let later = later(alts);
     cx.reset(mark);
     let found = unnoticed(cx, |cx| {
         let mut found = Vec::new();
         for on in on {
-            if let Some(place) = aside(cx, |cx| near_miss(cx, &on.read, goal, later.as_deref())) {
+            if let Some(place) = aside(cx, |cx| near_miss(cx, &on.read, goal, idle, &later)) {
                 found.push((on.at, place));
             }
         }
@@ -1129,7 +1212,14 @@ fn asked_instead(
     }
     let asked = match asked {
         Some(asked) => asked,
-        None => search.worded(&next, &[])?.0,
+        None => {
+            let mut parts = Vec::new();
+            for (term, _) in &readings {
+                search.parts_of(term, DEEPEST, &mut parts)?;
+            }
+            let (asked, _) = search.worded(&next, &[])?;
+            search.borrowed(&asked, &parts, DEEPEST, &mut false)?
+        }
     };
     let asked = search.cx.show_term(&asked);
     let idle = given.is_none();
@@ -1257,16 +1347,26 @@ fn decided(cx: &mut Ctx, expr: &Expr, ty: &Value) -> Result<Option<(Term, Value)
 }
 
 /// Whether `goal` is a proposition: by the declared type of what it is a call
-/// of where that says so, which needs no reading of a goal that may be too large
-/// for it.
+/// of where that says so, or the type an `if` says that it has, which needs no
+/// reading of a goal that may be too large for it.
 pub(crate) fn proposition(cx: &Ctx, goal: &Value) -> Result<bool> {
     let g = cx.g();
-    if let Value::Neutral(Head::Def(id), _) = force(&g, goal.clone())? {
+    if let Value::Neutral(Head::Def(id), spine) = force(&g, goal.clone())? {
         let mut result = g.def(id).ty().strip_loc();
         while let Term::Pi(_, _, _, cod, _) = result {
             result = cod.strip_loc();
         }
         if matches!(result, Term::Sort(stitchwort_core::Sort::Prop)) {
+            return Ok(true);
+        }
+        let is_if = (g.env.registry()).is_def(stitchwort_core::registry::Builtin::IfThenElse, id);
+        if is_if
+            && let Some(Elim::App(of, _)) = spine.iter().next()
+            && matches!(
+                force(&g, of.clone())?,
+                Value::Sort(stitchwort_core::Sort::Prop)
+            )
+        {
             return Ok(true);
         }
     }
@@ -1279,14 +1379,16 @@ fn is_bool(cx: &Ctx, ty: &Value) -> Result<bool> {
 }
 
 /// What to say of the scrutinee `on` if the goal hasn't got it: that it has it
-/// with one other argument, or, where the failed alternative uses nothing of
-/// the `match` ([`unused`]), what the goal waits for. `later`: then what the
-/// `match`es in the alternatives are on.
+/// with one other argument, or as a test with several ([`Search::changed_test`]),
+/// or, where the failed alternative uses nothing of the `match` ([`unused`]:
+/// `idle`), what the goal waits for. `later`: what the `match`es in the
+/// alternatives are on.
 fn near_miss(
     cx: &mut Ctx,
     on: &ReadAs,
     goal: &Value,
-    later: Option<&[&Expr]>,
+    idle: bool,
+    later: &[&Expr],
 ) -> Result<Option<InPlace>> {
     let variable = match on {
         ReadAs::Written(expr) => matches!(expr, Expr::Var(_)),
@@ -1339,7 +1441,7 @@ fn near_miss(
             break;
         }
     }
-    if others.is_empty() && (test || read && later.is_some()) {
+    if others.is_empty() && (test || read && idle) {
         search.next = search.waits_for(goal)?;
         if test
             && search.next.is_some()
@@ -1349,6 +1451,11 @@ fn near_miss(
                 return Ok(None);
             }
             others = search.others(term, ty)?;
+            // An alternative that uses nothing of the `match` is told more
+            // below.
+            if read && !idle && others.is_empty() {
+                others.extend(search.changed_test(term, later)?);
+            }
         }
     }
     if !read {
@@ -1358,7 +1465,8 @@ fn near_miss(
             .map(|next| InPlace::Other(format!("the goal's next test is {next}, not this one"))));
     }
     if others.is_empty()
-        && let (Some(later), Some(next)) = (later, search.next.clone())
+        && idle
+        && let Some(next) = search.next.clone()
     {
         let (next, plain) = search.worded(&next, later)?;
         return Ok(Some(InPlace::Next {

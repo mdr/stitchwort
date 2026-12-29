@@ -89,11 +89,9 @@ expression: warnings
      │ │          
      │ ╰────────── written here (`saved`): what `full` found may no longer be so
      │     
-     │     Note 1: put the read and the write in one `Sql.transaction (() => …)`: then nobody comes between them. If a caller has one already, one here too does no harm
+     │     Note 1: the server runs between the two, and its requests change the database meanwhile, so no `Sql.transaction` can hold both: read it again once the server has stopped, in one `Sql.transaction (() => …)` with the write, and go by what was found there
      │     
-     │     Note 2: where something has to come between them that can't be inside `Sql.transaction`, such as a call to another service, read again inside the `Sql.transaction` that writes, and write only if what was found still holds
-     │     
-     │     Note 3: if the write is right whatever others did meanwhile, say why: `@[allow "split-transaction"] -- why`
+     │     Note 2: if the write is right whatever others did meanwhile, say why: `@[allow "split-transaction"] -- why`
 ─────╯
 [L-SPLIT-TRANSACTION] Warning: `handlerSplits` changes the database because of what it read there, and somebody else may change it in between
      ╭─[ accept/lint-split-serves.sw:107:63 ]

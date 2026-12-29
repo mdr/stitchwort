@@ -46,7 +46,9 @@
 //! before it and used in a handler still is, and a handler's own reads and
 //! writes are looked at as anywhere ([`Does::apart`]). The hint for such a
 //! value says to read it again where the write is, and is always at the
-//! definition itself ([`Split::later`]). The mark is needed
+//! definition itself ([`Apart::Handler`]). So is the hint for a write made once
+//! the server has stopped, of what was read before it started ([`Apart::Server`]).
+//! The mark is needed
 //! because nothing else tells a server from a function that tries a write
 //! again until it succeeds, where the check before it does matter.
 //!
@@ -93,6 +95,19 @@ struct Site {
     span: Option<Span>,
     /// Whether it is in what a function marked `@[shared.apart]` runs.
     served: bool,
+    /// How many times such a function has been run before it, one after another.
+    after: u32,
+}
+
+/// What keeps a read and a write from being one step whoever runs them.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Apart {
+    Nothing,
+    /// The write is made by what a function marked `@[shared.apart]` runs, and
+    /// the read before that.
+    Handler,
+    /// Such a function runs between the two.
+    Server,
 }
 
 /// A write that rests on a read, the two not one step.
@@ -100,9 +115,7 @@ struct Site {
 struct Split {
     read: Site,
     write: Site,
-    /// The write is made by what a function marked `@[shared.apart]` runs, and
-    /// the read before that: no whole can hold both.
-    later: bool,
+    apart: Apart,
 }
 
 impl Split {
@@ -110,7 +123,13 @@ impl Split {
         Split {
             read,
             write,
-            later: write.served && !read.served,
+            apart: if write.served && !read.served {
+                Apart::Handler
+            } else if write.after > read.after {
+                Apart::Server
+            } else {
+                Apart::Nothing
+            },
         }
     }
 }
@@ -151,6 +170,8 @@ struct Does {
     /// among it.
     apart: Option<Site>,
     apart_on: Rests,
+    /// Whether it runs a function so marked.
+    serves: bool,
     /// Whether it may stop: perform an operation nothing resumes.
     stops: bool,
     /// What whether it stops rests on.
@@ -172,6 +193,7 @@ impl Does {
         self.writes_on.add(&other.writes_on);
         self.apart = self.apart.or(other.apart);
         self.apart_on.add(&other.apart_on);
+        self.serves |= other.serves;
         self.stops |= other.stops;
         self.stops_on.add(&other.stops_on);
         for (param, (on, whole)) in &other.runs {
@@ -207,8 +229,8 @@ impl Does {
         {
             self.apart_on.add(on);
             if let Some(read) = on.read {
-                let later = true;
-                self.split = (self.split).or(Some(Split { read, write, later }));
+                let apart = Apart::Handler;
+                self.split = (self.split).or(Some(Split { read, write, apart }));
             }
         }
     }
@@ -325,6 +347,8 @@ struct Walk<'e> {
     /// given to run. Its lambdas are given what comes later, not what was read
     /// before.
     serving: bool,
+    /// How many times such a function has been run before what is walked.
+    after: u32,
     /// Each definition's uses, but for a model's: the user, and whether
     /// inside a whole.
     uses: HashMap<DefId, Vec<(DefId, bool)>>,
@@ -416,7 +440,7 @@ impl Elaborator {
                 }
                 let verdict = match does.split {
                     // No caller can put it in a whole either.
-                    Some(split) if split.later => Verdict::Itself,
+                    Some(split) if split.apart != Apart::Nothing => Verdict::Itself,
                     _ => walk.verdict(*id, importable),
                 };
                 if !matches!(verdict, Verdict::Whole(_)) {
@@ -518,7 +542,7 @@ impl Elaborator {
         walk: &Walk,
         what: &str,
         (id, at): (DefId, Span),
-        Split { read, write, later }: Split,
+        Split { read, write, apart }: Split,
     ) -> Diagnostic {
         let g = self.ev();
         let own = |site: Site| site.span.filter(|s| s.file == at.file && *s != at);
@@ -541,22 +565,28 @@ impl Elaborator {
         if let Some(span) = own(read).filter(|s| Some(*s) != own(write)) {
             d = d.with_label(span, "read here");
         }
-        if later && let Some(whole) = walk.whole_name() {
-            d = d.with_note(format!(
-                "the handler runs later, any number of times, so no `{whole}` can hold this read \
-                 and its write: read it again in the handler, in one `{whole} (() => …)` with the \
-                 write, and go by what was found there"
-            ));
-        } else if let Some(whole) = walk.whole_name() {
-            d = d.with_note(format!(
-                "put the read and the write in one `{whole} (() => …)`: then nobody comes between \
-                 them. If a caller has one already, one here too does no harm"
-            ));
-            if walk.does_more(id) {
+        if let Some(whole) = walk.whole_name() {
+            d = d.with_note(match apart {
+                Apart::Handler => format!(
+                    "the handler runs later, any number of times, so no `{whole}` can hold this \
+                     read and its write: read it again in the handler, in one `{whole} (() => …)` \
+                     with the write, and go by what was found there"
+                ),
+                Apart::Server => format!(
+                    "the server runs between the two, and its requests change {what} meanwhile, so \
+                     no `{whole}` can hold both: read it again once the server has stopped, in one \
+                     `{whole} (() => …)` with the write, and go by what was found there"
+                ),
+                Apart::Nothing => format!(
+                    "put the read and the write in one `{whole} (() => …)`: then nobody comes \
+                     between them. If a caller has one already, one here too does no harm"
+                ),
+            });
+            if apart == Apart::Nothing && walk.does_more(id) {
                 d = d.with_note(look_again(whole));
             }
         }
-        let right = if later {
+        let right = if apart == Apart::Handler {
             "if what was read can't change while the program runs, or the write is right whatever \
              others did meanwhile, say why: `@[allow \"split-transaction\"] -- why`"
         } else {
@@ -671,6 +701,7 @@ impl<'e> Walk<'e> {
             played: false,
             modelled: false,
             serving: false,
+            after: 0,
             uses: HashMap::default(),
         }
     }
@@ -841,6 +872,7 @@ impl<'e> Walk<'e> {
         let played = std::mem::replace(&mut self.played, false);
         let modelled = std::mem::replace(&mut self.modelled, false);
         let serving = std::mem::replace(&mut self.serving, false);
+        let after = std::mem::replace(&mut self.after, 0);
         let inlined = std::mem::take(&mut self.inlined);
         self.open.push(id);
         self.summaries.insert(id, Summary::default());
@@ -871,6 +903,7 @@ impl<'e> Walk<'e> {
         self.played = played;
         self.modelled = modelled;
         self.serving = serving;
+        self.after = after;
         self.summaries[&id].clone()
     }
 
@@ -1079,7 +1112,10 @@ impl<'e> Walk<'e> {
                     rests: first.rests.clone(),
                     ..Seen::default()
                 };
+                let after = self.after;
+                self.after += u32::from(first.does.serves);
                 let rest = self.then_call(next, answer, env, &on, at, depth);
+                self.after = after;
                 first.does.add(&rest.does);
                 return Seen {
                     rests: rest.rests,
@@ -1143,6 +1179,7 @@ impl<'e> Walk<'e> {
             callee: id,
             span: at,
             served: self.serving,
+            after: self.after,
         };
         if let Some(summary) = summary {
             let mut seen = self.applied(&summary, &seen_args, on, site);
@@ -1158,6 +1195,7 @@ impl<'e> Walk<'e> {
         for arg in &seen_args {
             all.add(arg);
         }
+        all.does.serves |= apart;
         match mark {
             Some(SHARED_READ) => {
                 if !self.played {
@@ -1212,6 +1250,7 @@ impl<'e> Walk<'e> {
                 run.given(&others);
             }
             does.add(&run);
+            does.serves |= apart;
             if on_model {
                 given.add(arg.captured());
             } else if arg.does.reads.is_none() {
@@ -1303,6 +1342,7 @@ impl<'e> Walk<'e> {
             reads: its.reads.map(|_| site),
             writes: its.writes.map(|_| site),
             apart: its.apart.map(|_| site),
+            serves: its.serves,
             stops: its.stops,
             split: its.split.filter(|_| part),
             handed: (its.handed.filter(|_| part))
@@ -1323,8 +1363,8 @@ impl<'e> Walk<'e> {
         let writes_on = given(&its.writes_on);
         does.apart_on = given(&its.apart_on);
         if let (Some(write), Some(read)) = (does.apart, does.apart_on.read) {
-            let later = true;
-            does.split = does.split.or(Some(Split { read, write, later }));
+            let apart = Apart::Handler;
+            does.split = does.split.or(Some(Split { read, write, apart }));
         }
         if does.writes.is_some() {
             let mut own = Does {
@@ -1364,7 +1404,8 @@ fn same(a: &Seen, b: &Seen) -> bool {
             rests(&s.does.apart_on),
             s.does.stops,
             rests(&s.does.stops_on),
-            s.does.split.map(|split| split.later),
+            s.does.split.map(|split| split.apart as u8),
+            s.does.serves,
             s.does.handed.is_some(),
             (s.does.runs.iter())
                 .map(|(p, (r, w))| (*p, rests(r), *w))

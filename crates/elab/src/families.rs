@@ -733,7 +733,8 @@ pub(crate) fn check_case(
     let mut missing: Vec<Diagnostic> = Vec::new();
     let scrutinee = cx.show(&Value::Data(d, args.to_vec().into()));
     let split_start = crate::arm_display::root_of(cx, &goal);
-    for (c, (names, subtree)) in branches.iter().enumerate() {
+    let branch = |cx: &mut Ctx, c: usize| {
+        let (names, subtree) = &branches[c];
         let names: Vec<Name> = names
             .iter()
             .zip(&cx.g().data(d).ctors()[c].fields)
@@ -749,13 +750,26 @@ pub(crate) fn check_case(
         cx.e.decl.leaf_log.borrow_mut().path.pop();
         cx.reset(mark);
         cx.restore_values(saved);
-        match result {
-            Ok(body) => out.push(Branch {
-                names: names.clone(),
-                body: body.map(Rc::new),
-            }),
+        result.map(|body| Branch {
+            names,
+            body: body.map(Rc::new),
+        })
+    };
+    for c in 0..branches.len() {
+        match branch(cx, c) {
+            Ok(checked) => out.push(checked),
             // Every constructor no arm matches is listed together.
             Err(e) if crate::missing::listed(&e) => missing.push(e),
+            // The branches after it are looked at only for their mistakes.
+            Err(stop) if missing.is_empty() && crate::undo::stops_arms(&stop) => {
+                let after = c + 1..branches.len();
+                return Err(crate::arms_after_stop::looked_at(
+                    cx,
+                    stop,
+                    after,
+                    &mut |cx, c| branch(cx, c).map(|_| ()),
+                ));
+            }
             Err(e) => return Err(missing.into_iter().next().unwrap_or(e)),
         }
     }

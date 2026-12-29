@@ -179,6 +179,36 @@ in [../proposals/README.md](../proposals/README.md).
 
 ---
 
+## 29 Dec 2026
+
+### A mistake at the end of nested `if`s is found once (SW-8750)
+
+**What.** Code that may perform operations is checked as a value and then run.
+At the end of an `if` in an `else`, each level did both to all below it, and did
+them again for each way of checking the call around it. The error of the whole is
+now kept and given again where the same is asked in the same abilities, as that
+of a lambda is (`known_arms::failing_once`). An error that shows an unknown is
+kept too, for the same unknown.
+
+**Measured.** Evaluation steps of the declaration at 1 to 6 levels, on Speedwell
+(before: 8b475a78b9; `–`: not finished in 20 s). `M` is
+`xs.map (x => x + "a")`, `F` is `xs.map (x => x.nope)`:
+
+| Shape | | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|---|
+| `if c then xs else (… M)` | before | 9,567 | 19,611 | 40,963 | 86,211 | 181,821 | 383,245 |
+| | after | 9,571 | 10,327 | 11,093 | 11,869 | 12,665 | 13,461 |
+| `idl (if c then xs else … M)` | before | 37,214 | 240,914 | 1,408,055 | 7,577,012 | 38,638,655 | – |
+| | after | 37,573 | 69,826 | 80,948 | 93,607 | 107,803 | 123,536 |
+| `idl (if c then xs else … F)` | before | 23,732 | 80,701 | 263,915 | 845,327 | – | – |
+| | after | 23,943 | 34,421 | 43,344 | 48,361 | 53,880 | 59,901 |
+| `idl (… M)` | before | 10,063 | 20,913 | 37,492 | 60,917 | 92,352 | 132,988 |
+| | after | 10,079 | 18,788 | 25,728 | 32,974 | 40,516 | 48,359 |
+| `xs.flatMap (q => … 5)` | before | 5,407 | 14,131 | 29,905 | 60,919 | 124,859 | 259,649 |
+| | after | 5,369 | 11,605 | 23,051 | 39,539 | 61,715 | 90,195 |
+| `(if c then f else f) (… 5)` | before | 1,845 | 4,611 | 13,674 | 33,434 | 67,046 | 114,852 |
+| | after | 1,850 | 4,651 | 10,519 | 15,880 | 21,874 | 28,044 |
+
 ## 28 Dec 2026
 
 ### Catches inside catches take polynomial steps (SW-7643)
