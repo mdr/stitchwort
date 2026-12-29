@@ -9,5 +9,7 @@ expression: output
    │                          ──────┬──────  
    │                                ╰──────── `IO` isn't in the abilities of the enclosing function or handler
    │ 
-   │ Note: a parameter's default can't perform operations: it is computed at each call that leaves the parameter out
+   │ Note 1: a parameter's default can't perform operations: it is computed at each call that leaves the parameter out
+   │ 
+   │ Note 2: to handle `IO`, give what performs it to a handler: `Std.IO.simulate input (() => …)`
 ───╯
