@@ -3888,12 +3888,9 @@ pub fn decide(cx: &mut Ctx, prop: &Value, depth: usize) -> Result<Term> {
 fn decide_from(cx: &mut Ctx, written: Result<Term>, depth: usize) -> Result<Term> {
     let g = cx.g();
     let written = written?;
-    g.machine.glue.set(false);
-    let found = cx
-        .eval(&written)
-        .and_then(|prop| decide_unglued(cx, &prop, depth));
-    g.machine.glue.set(true);
-    found
+    let _unglued = crate::state::ScopedCell::set(&g.machine.glue, false);
+    let prop = cx.eval(&written)?;
+    decide_unglued(cx, &prop, depth)
 }
 
 /// A decision's term with its solved unknowns filled in, or its error's
