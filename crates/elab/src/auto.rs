@@ -117,6 +117,7 @@ use stitchwort_core::{DataId, DefId, Ev, Icit, Name, ProofMark, ResourceError, T
 use stitchwort_syntax::ast::Expr;
 use stitchwort_syntax::{Diagnostic, Kind, Span};
 
+use crate::case_path::CasePath;
 use crate::check::{Ctx, builtin_ctor, builtin_data, builtin_def};
 use crate::false_part::Step;
 use crate::further::Check;
@@ -1169,12 +1170,18 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
                 None => text_with_variable(cx, &written),
                 Some(_) => None,
             };
+            // As it is said once it is one of the declaration's errors: a
+            // decision's test as the `a == b` it came from.
+            let undecided = |cx: &Ctx, computed: bool, shown: &str, before: &str, after: &str| {
+                let goal = if range { &asked } else { &goal };
+                CasePath::undecided(cx, goal, computed, shown.to_string()).said(cx.e, before, after)
+            };
+            let cant_decide = |cx: &Ctx| match depth {
+                0 => undecided(cx, false, &shown, "can't decide `", "` here"),
+                _ => format!("can't decide `{shown}` here"),
+            };
             let error = match (&how, &spliced) {
-                (Some((label, _)), _) => cx.error(
-                    "E-AUTO-STUCK",
-                    format!("can't decide `{shown}` here"),
-                    label.as_str(),
-                ),
+                (Some((label, _)), _) => cx.error("E-AUTO-STUCK", cant_decide(cx), label.as_str()),
                 (None, Some(variable)) => {
                     let text = match &cx.auto_call {
                         Some(Wanted::Call(call)) => {
@@ -1194,7 +1201,7 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
                 }
                 (None, None) => cx.error(
                     "E-AUTO-STUCK",
-                    format!("can't decide `{shown}` here"),
+                    cant_decide(cx),
                     // Not "it depends on run-time values": `most + 1 ≠ 0` before
                     // `Nat.decAddSuccNotZero` holds for every `most`, but
                     // didn't compute (games/rogue/NOTES.md §2).
@@ -1239,7 +1246,10 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
             // (`E-REFL`'s "computing gives" note).
             let computed = cx.show_unfolded(&goal);
             if computed != shown && computed != "…" && spliced.is_none() {
-                error = error.with_note(format!("computing it gives `{computed}`"));
+                error = error.with_note(match depth {
+                    0 if !range => undecided(cx, true, &computed, "computing it gives `", "`"),
+                    _ => format!("computing it gives `{computed}`"),
+                });
             }
             if let Some(note) = hidden_name_note(&shown) {
                 error = error.with_note(note);

@@ -1,0 +1,43 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `2 + n ≤ m`
+   ╭─[ reject/arithmetic-unnamed-tests.sw:8:57 ]
+   │
+ 8 │ def ofIf (n m: Nat): Nat := if n < m then gap (n + 1) m arithmetic else 0
+   │                                                         ─────┬────  
+   │                                                              ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+   │ 
+   │ Note 1: facts: `n < m` (the `if`'s test)
+   │ 
+   │ Note 2: atoms: `n`, `m`
+   │ 
+   │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): n = 0, m = 1
+───╯
+[E-ARITHMETIC] Error: `arithmetic` can't prove `2 + n ≤ m`
+    ╭─[ reject/arithmetic-unnamed-tests.sw:11:33 ]
+    │
+ 11 │   | n if n < m => gap (n + 1) m arithmetic
+    │                                 ─────┬────  
+    │                                      ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+    │ 
+    │ Note 1: facts: `n < m` (the `if`'s test)
+    │ 
+    │ Note 2: atoms: `n`, `m`
+    │ 
+    │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): n = 0, m = 1
+────╯
+[E-ARITHMETIC] Error: `arithmetic` can't prove `2 + n ≤ m`
+    ╭─[ reject/arithmetic-unnamed-tests.sw:14:54 ]
+    │
+ 14 │ def ofAnd (n m: Nat): Bool := n < m && gap (n + 1) m arithmetic < 4
+    │                                                      ─────┬────  
+    │                                                           ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+    │ 
+    │ Note 1: facts: `n < m` (known here)
+    │ 
+    │ Note 2: atoms: `n`, `m`
+    │ 
+    │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): n = 0, m = 1
+────╯

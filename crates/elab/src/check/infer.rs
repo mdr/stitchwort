@@ -2637,6 +2637,9 @@ fn other_type(cx: &mut Ctx, expr: &Expr, default: Sort) -> Result<(Term, Sort)> 
         // parameter types are unknown yet, and that can fail on a dependent
         // field with an error about those unknowns; say what's wrong instead.
         Err(error) => match ctor_head(cx, written)? {
+            // `T` of `type T (n: Nat) = new Nat` is the type's name too: what is
+            // wrong is in its arguments.
+            Some((d, ..)) if cx.g().data(d).new_type() => return Err(error),
             Some((d, c, _)) => {
                 let name = cx.g().data(d).ctors()[c].name.clone();
                 let error = Diagnostic::error("E-NOT-A-TYPE", "expected a type").with_label(

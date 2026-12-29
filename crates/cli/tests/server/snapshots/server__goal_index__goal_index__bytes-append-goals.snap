@@ -85,7 +85,7 @@ expression: json
     ],
     "message": "in `byName`",
     "notes": [
-      "this statement is false; a counterexample:\n  x = <1 byte: 00>\n  y = \"\".utf8\n`x ++ y = y` is false at those values:\n  left:  <1 byte: 00>\n  right: \"\".utf8\n  first difference at [0]: right ends, left has 00 (left has 1 byte, right has 0 bytes)"
+      "this statement is false; a counterexample:\n  x = <1 byte: 00>\n  y = \"\".utf8\n`x ++ y = y` is false at those values:\n  left:  <1 byte: 00>\n  right: \"\".utf8\n  first difference at [0]: right ends, left goes on with 00 (left has 1 byte, right has 0 bytes)"
     ],
     "range": [
       8,

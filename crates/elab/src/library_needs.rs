@@ -118,6 +118,7 @@ const FOR_PROOFS: &[&str] = &[
     "Std.Nat.lessOfCompare",
     "Std.Nat.max",
     "Std.Nat.min",
+    "Std.Nat.modCases",
     "Std.Nat.moreOfCompare",
     "Std.Nat.mulAssoc",
     "Std.Nat.mulComm",

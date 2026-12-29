@@ -1,0 +1,35 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `n ≤ 4`
+    ╭─[ reject/named-condition-wrong-part.sw:11:41 ]
+    │
+ 11 │   if h: n == 3 && (xs.map (x => below n arithmetic)).length == 2 then 1 else 2
+    │                                         ─────┬────  
+    │                                              ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+    │ 
+    │ Note 1: facts: none in scope
+    │ 
+    │ Note 2: atoms: `n`
+    │ 
+    │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): n = 5
+    │ 
+    │ Note 4: the left side, `n == 3`, is a `Bool` here, which tells `arithmetic` nothing: test it on its own, `if h: n == 3 then … else …`, whose branches know it as `h`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/named-condition-wrong-part.sw:13:62 ]
+    │
+ 13 │ def wrongType (xs: List Nat): Nat := if h: (xs.map (x => x + "a")).length == 2 then 1 else 2
+    │                                                          ┬   ─┬─  
+    │                                                          ╰──────── this arithmetic is on `Nat` because of this
+    │                                                               │   
+    │                                                               ╰─── expected `Nat`, but this has type `Text`
+────╯
+[E-ABILITY] Error: `if h: P` needs a proposition, which can't perform operations
+    ╭─[ reject/named-condition-wrong-part.sw:16:43 ]
+    │
+ 16 │ def performs (xs: List Nat): {Ask} Nat := if h: (xs.map (x => Ask.ask () + x)).length == 2 then 1 else 2
+    │                                           ───────────────────────────────┬──────────────────────────────  
+    │                                                                          ╰──────────────────────────────── here
+────╯

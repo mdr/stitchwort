@@ -138,6 +138,13 @@ enum Of {
         sides: Vec<Value>,
         labelled: String,
     },
+    /// The goal that `auto` or `byDecision` can't decide, as it is, or what it
+    /// computes to. A note of the second that comes to say what the first does
+    /// is left out.
+    Undecided {
+        goal: Value,
+        computed: bool,
+    },
 }
 
 impl CasePath {
@@ -210,6 +217,24 @@ impl CasePath {
                 context: cx.kept(),
                 span: cx.span,
                 of: Of::Computed { sides, labelled },
+                defs: cx.g().env.def_count(),
+            })),
+        }
+    }
+
+    /// The `goal` that can't be decided, or what it computes to, `shown`, said
+    /// in the same way.
+    pub(crate) fn undecided(cx: &Ctx, goal: &Value, computed: bool, shown: String) -> CasePath {
+        CasePath {
+            steps: vec![shown],
+            waits_at: Vec::new(),
+            case: Some(Rc::new(Case {
+                context: cx.kept(),
+                span: cx.span,
+                of: Of::Undecided {
+                    goal: goal.clone(),
+                    computed,
+                },
                 defs: cx.g().env.def_count(),
             })),
         }
@@ -347,13 +372,29 @@ impl Elaborator {
             Of::Computed { sides, .. } => budget.aside(crate::assume::side_limits(), || {
                 vec![computed_sides(sides.iter().map(|v| cx.show_unfolded(v)))]
             }),
+            Of::Undecided { goal, computed } => budget.aside(crate::assume::side_limits(), || {
+                vec![match computed {
+                    true => cx.show_unfolded(goal),
+                    false => cx.show(goal),
+                }]
+            }),
         };
         if read(false) != line.path.steps {
             return None;
         }
         self.present.reported.set(true);
         let now = read(true);
+        let said_already = match &case.of {
+            Of::Undecided {
+                goal,
+                computed: true,
+            } => budget.aside(crate::assume::side_limits(), || vec![cx.show(goal)] == now),
+            _ => false,
+        };
         self.present.reported.set(false);
+        if said_already {
+            return Some(None);
+        }
         let now = now.join(", ");
         if matches!(&case.of, Of::Computed { labelled, .. } if *labelled == now) {
             return Some(None);

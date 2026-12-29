@@ -1,0 +1,18 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `n`
+   ╭─[ reject/new-type-wrong-argument.sw:7:33 ]
+   │
+ 7 │ theorem notDeclared ∀ (row: Row n): n = n := byComputing
+   │                                 ┬  
+   │                                 ╰── not in scope
+───╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/new-type-wrong-argument.sw:11:31 ]
+    │
+ 11 │ theorem wrongType ∀ (row: Row "a"): 1 = 1 := byComputing
+    │                               ─┬─  
+    │                                ╰─── expected `Nat`, but this has type `Text`
+────╯

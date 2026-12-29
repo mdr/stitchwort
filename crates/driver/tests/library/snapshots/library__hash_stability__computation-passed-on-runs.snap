@@ -1,0 +1,10 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.passOn 6575e8d5e965e2fb42764965eb314fb3cd31bd244f5ffd523e5707165edad263
+Main.early 8bc02ce1825cd1e8dae6a09e19a68e9c04189b17c73b4fbc8cae67582d9fc0a4
+Main.unperforming 530c1349a4bf6b4292a4df583beb3ae26b0c4fe80785b2dd6ff5d60625ce9312
+Main.performing 1b9364aa5beab526af3caed7bcc502e549a9c0460d5ed17c00a63e8befbf6784
+Main.test "one that performs nothing gives its value" fb08be3c33e30a56257c5d811269c374c419cb0205e158ec51f8b7c74f0dcc83
+Main.main 05f60a1ed76bd3c8dc14c180270a3b5c9ec68c426c4933d056da45a4746af5a8

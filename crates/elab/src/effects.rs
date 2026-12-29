@@ -3885,12 +3885,9 @@ fn ability_label(cx: &mut Ctx, expr: &Expr) -> Result<Label> {
         return Err(cx.e.unloaded(name, file));
     }
     let Some((Global::Ability(a), _)) = found else {
-        let mut d = cx
-            .error(
-                "E-ABILITY",
-                format!("`{}` isn't an ability", name.text),
-                "rows list abilities, declared with `ability`",
-            )
+        let message = format!("`{}` isn't an ability", name.text);
+        let mut d = Diagnostic::error("E-ABILITY", message)
+            .with_label(name.span, "rows list abilities, declared with `ability`")
             .with_kind(Kind::Ability);
         if found.is_none() {
             d = d.with_unknown_name(&name.text);
@@ -6157,7 +6154,7 @@ pub(crate) fn gives_value(cx: &Ctx, ty: Value, explicit: usize) -> Result<bool> 
     let before = cx.e.decl.bare_rows_pure.replace(false);
     let after = after(cx, ty, explicit);
     cx.e.decl.bare_rows_pure.set(before);
-    Ok(after? == After::Value)
+    Ok(matches!(after?, After::Value | After::Given))
 }
 
 /// [`performs_after`] for a call the pre-pass judges, where the type may not
@@ -6174,6 +6171,10 @@ pub(crate) enum After {
     /// The type doesn't say: it is unknown, or a type variable, which may
     /// stand for another function, meets an argument.
     Open,
+    /// A computation in a row that is a parameter of the function's own, which
+    /// the arguments decide: `Effect.Comp e r a` of `passOn (c: Effect.Comp e
+    /// r a)` (SW-8121).
+    Given,
 }
 
 impl After {
@@ -6181,7 +6182,7 @@ impl After {
         match self {
             After::Computation => true,
             After::Value => false,
-            After::Open => unjudged(cx),
+            After::Open | After::Given => unjudged(cx),
         }
     }
 }
@@ -6212,7 +6213,17 @@ fn after_at(cx: &Ctx, mut level: usize, mut ty: Value, mut explicit: usize) -> R
                 ty = cod.open(&g, level, binder)?;
                 level += 1;
             }
-            Value::Data(..) | Value::Sort(_) | Value::Eq(..) => return Ok(After::Value),
+            Value::Data(d, args) => {
+                let of_row = |args: &[Value]| -> Result<bool> {
+                    Ok(matches!(force(&g, args[0].clone())?,
+                        Value::Neutral(Head::Var(l, ..), _) if l >= cx.level()))
+                };
+                return Ok(match data(cx, Builtin::Comp) {
+                    Ok(comp) if comp == d && of_row(&args)? => After::Given,
+                    _ => After::Value,
+                });
+            }
+            Value::Sort(_) | Value::Eq(..) => return Ok(After::Value),
             _ if explicit > 0 => return Ok(After::Open),
             _ => return Ok(After::Value),
         }
@@ -6517,7 +6528,31 @@ fn prop_logic_in(cx: &mut Ctx, expr: &Expr, row: &Row, t: &Value) -> Result<Opti
 }
 
 /// [`comp_check`], or [`comp_check_written`] if `as_written`.
+///
+/// Depth: its own call is for an arm behind a wrong value, or once for the
+/// `match` on an unknown in that value's place: one frame for each `match`
+/// inside another's arm, as written.
 fn comp_check_in(
+    cx: &mut Ctx,
+    expr: &Expr,
+    row: &Row,
+    t: &Value,
+    as_written: bool,
+) -> Result<Term> {
+    if matches!(expr, Expr::Match { .. }) {
+        return crate::both_branches::match_told(
+            cx,
+            (expr, Some(t), row.performs_known()),
+            |cx| comp_check_hinted(cx, expr, row, t, as_written),
+            &mut |cx, other| comp_check_in(cx, other, row, t, as_written),
+        );
+    }
+    comp_check_hinted(cx, expr, row, t, as_written)
+}
+
+/// [`comp_check_in`], but for what a `match` on a wrong value hides.
+#[inline]
+fn comp_check_hinted(
     cx: &mut Ctx,
     expr: &Expr,
     row: &Row,
@@ -7647,17 +7682,48 @@ fn run_condition(
         return Ok(None);
     }
     if binder.is_some() {
-        return Err(cx
+        let refused = cx
             .error(
                 "E-ABILITY",
                 "`if h: P` needs a proposition, which can't perform operations",
                 "here",
             )
-            .with_kind(Kind::Ability));
+            .with_kind(Kind::Ability);
+        return Err(wrong_in_condition(cx, cond)?.unwrap_or(refused));
     }
     let bool_ty = Value::Data(data(cx, Builtin::Bool)?, Vec::new().into());
     let c = comp_check(cx, cond, row, &bool_ty)?;
     Ok(Some((c, bool_ty)))
+}
+
+/// The mistake in `cond`, the condition of an `if h: P` that was taken to
+/// perform something only because it can't be elaborated, as a condition
+/// that performs nothing is checked. Of the kind that the refusal is of, so
+/// that what is tried next doesn't hang on it. Looked for only where the error
+/// may be told, and on steps of its own.
+#[cold]
+#[inline(never)]
+fn wrong_in_condition(cx: &mut Ctx, cond: &Expr) -> Result<Option<Diagnostic>> {
+    if cx.e.only_tested() {
+        return Ok(None);
+    }
+    let found = crate::undo::for_a_hint(cx, |cx| {
+        let before = crate::undo::Snapshot::take(cx);
+        let outer = std::mem::replace(&mut cx.named_condition, true);
+        let read = crate::logic::condition(cx, cond, "if");
+        cx.named_condition = outer;
+        Ok(match read {
+            Ok(_) => {
+                before.restore(cx);
+                None
+            }
+            Err(e) => Some(before.restore_with(cx, e)),
+        })
+    })?;
+    Ok(found
+        .flatten()
+        .filter(|e| e.kind != Kind::Ability && !crate::undo::stops_arms(e))
+        .map(|e| e.with_kind(Kind::Ability)))
 }
 
 /// Whether `pattern` matches a value of any type, taking nothing apart.

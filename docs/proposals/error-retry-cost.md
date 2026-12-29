@@ -1910,8 +1910,7 @@ steps before and 28,649 after (`--seed 544`). The most that any one takes went f
 
 **What is left.**
 
-- *A `let` that takes a value apart*, `let (a, b) := wrong`: nothing says what its names are, so the lines
-  below stay unchecked. So do the arms of a `match` on a wrong value.
+- *A `let` that takes a value apart*, `let (a, b) := wrong`, and the arms of a `match` on a wrong value: section 31.
 - *The value of a `let` with no type written*, if it isn't a call of a named function: a use of the name says
   nothing.
 - *An arm that wasn't run* beside a certain error isn't told, as before, and a line below can now show such an
@@ -1965,3 +1964,54 @@ is as long as the depth.
 
 **What it costs.** Of 17 examples with handlers, 444 definitions and tests, the steps went from 50.93 M to
 50.44 M. 33 of them rose by 4 to 44 steps, at most 0.43%: a row solved by an open one is a function applied.
+
+## 31. A wrong value that is taken apart (29 December 2026)
+
+SW-8949, SW-8950.
+
+**A `let` with a pattern** on a wrong value, `let (a, b) := wrong`, hid every line below it, and **a `match`** on
+one hid its arms, whether the wrong code is written there or above (`let x := wrong`, `match x with`). The last
+check of section 24 now goes on to them. A guard and a pattern are looked at only where a type is written for
+the value, `match (wrong: T) with`: then the whole `match` is checked on an unknown of that type. Else each arm
+is checked by itself, and the names of its patterns have no type. In a tuple that is written out,
+`let (a, b) := (x, wrong)`, a name for a right part has that part's type.
+
+What the function of a wrong call gives is no type for this, though it is for a plain `let` (section 29). A
+first version took it, and said that `k < 3` is wrong in `match xs.take "a" with | k if k < 3 => …`, where
+`xs.length` was meant.
+
+What isn't told is what isn't below a wrong line. In addition, only a certain error is told where the right
+value could say more of a type that an arm is checked with: where the type expected, or a variable's, mentions a
+variable of a value, or a pattern's constructor is of a type with indices. In a proof only
+a certain error is told at all, so the look is taken there only if the code behind the mistake has a name that
+nothing declares. Taken always, it doubled the steps in which a proof with a wrong `let (there, isIt) := …`
+fails (`failed_arm_cost/handler.sw`), for nothing.
+
+**A look that wasn't counted.** The last check has a false fact in scope, so each arm in it seemed impossible,
+and whether its arm could be left out was looked into, on steps that no limit around it counts. It isn't now.
+A wrong `let` above 20 `let`s with a `match` each took 34.0 M steps to fail, where the right program takes 2.7 M,
+and above 40 of them 239 M (10 s).
+
+**Measured** with `wrong-arms --taken-apart 0.5`, 400 definitions of each seed, against batch 125:
+
+| | mistakes | not told, before | after | right lines blamed, before | after |
+|---|---|---|---|---|---|
+| `--seed 1`, may perform | 907 | 400 | 143 | 2 | 1 |
+| `--seed 1`, don't | 820 | 300 | 108 | 0 | 0 |
+| `--seed 5001`, may perform | 870 | 364 | 137 | 1 | 1 |
+| `--seed 5001`, don't | 811 | 297 | 124 | 0 | 0 |
+
+The line blamed after is the use of a name whose value, `(m, ("a"))`, is right by itself: the generator counts the
+value as the mistake. Of 300 definitions without `--taken-apart` (`--seed 9001`) the same are told as before.
+
+**What it costs**, steps of a definition with one mistake, at its top, above lines that are right:
+
+| Lines | right | `let a := wrong`, before | after | `let (a, b) := wrong`, before | after | `match wrong with`, before | after |
+|---|---|---|---|---|---|---|---|
+| 10 | 163,192 | 126,354 | 73,114 | 1,090 | 98,348 | 1,090 | 49,930 |
+| 20 | 2,659,050 | 34,007,384 | 891,934 | 2,090 | 1,136,308 | 2,090 | 816,473 |
+| 40 | 16,787,480 | 238,745,644 | 5,596,374 | 4,090 | 6,280,228 | 4,090 | 5,478,033 |
+
+**What is left.** In a proof, a field that a type hasn't got (`n.nope`) is told behind such a value only beside a
+name that nothing declares. A name whose type isn't known says nothing where it is used. A guard on a wrong value isn't
+looked at, nor is a pattern, unless the value's type is written.

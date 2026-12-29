@@ -232,6 +232,7 @@ use crate::check::{Ctx, Result, builtin_ctor, builtin_data, builtin_def};
 use crate::matching::ToSplit;
 use crate::met::Met;
 use crate::seals::{Bound, Law, Said};
+use crate::spared_facts::Spares;
 use crate::trace::case_phase;
 
 /// The most cases one `cases` makes (§5.8): the largest tree the motivating
@@ -308,9 +309,9 @@ struct Manner {
     /// Whether a value that a fact has in a long range is split before the
     /// range's numbers are ([`ranges_try`], SW-8772).
     ranges: bool,
-    /// Whether facts that cost too much to read are left out
+    /// Which facts that cost too much to read or to write out are left out
     /// ([`crate::spared_facts`], SW-7939).
-    spares: bool,
+    spares: Spares,
 }
 
 /// What a try does in a case that waits for a call of a definition sealed
@@ -383,7 +384,7 @@ impl Way {
                 large: false,
                 binders: false,
                 ranges: false,
-                spares: false,
+                spares: Spares::None,
             },
             early: Early::No,
         }
@@ -924,7 +925,7 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
         && e.kind == Kind::CasesBudget
         && let Expr::Cases { span, .. } = expr
     {
-        let costly = || crate::spared_facts::any_costly(cx, &visible(cx));
+        let costly = || crate::spared_facts::to_spare(cx, &visible(cx));
         cx.e.decl.cases_followed.note(*span, costly);
     }
     result
@@ -946,6 +947,26 @@ fn followed(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     else {
         unreachable!("only called on `cases`")
     };
+    let spares = cx.e.decl.cases_followed.spares();
+    if spares == Spares::Large {
+        // Without the large facts a case may be one the usual tries can split.
+        let manner = Manner {
+            reads: Reads::Inside,
+            seals: Seals::InFull,
+            large: false,
+            binders: false,
+            ranges: false,
+            spares,
+        };
+        let told = (&Wants::default(), &Failures::default());
+        let errors = cx.e.attempt.branch_errors.borrow().len();
+        match all_tries(cx, expr, expected, manner, Some(told)) {
+            Err(e) if !crate::undo::fatal(&e) => {
+                (cx.e.attempt.branch_errors.borrow_mut()).truncate(errors);
+            }
+            result => return result,
+        }
+    }
     // `t` may be written for the goal with the sealed call in it.
     let seals: &[Seals] = match body {
         Some(_) => &[Seals::Briefly, Seals::Past],
@@ -965,7 +986,7 @@ fn followed(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
                 large: true,
                 binders: true,
                 ranges: false,
-                spares: cx.e.decl.cases_followed.spares(),
+                spares,
             },
             early: Early::No,
         };
@@ -1041,7 +1062,7 @@ fn large_try(
                     large: true,
                     binders: false,
                     ranges: false,
-                    spares: false,
+                    spares: Spares::None,
                 },
                 early: Early::No,
             };
@@ -1260,7 +1281,7 @@ fn program_tries(
         large: false,
         binders: false,
         ranges: false,
-        spares: false,
+        spares: Spares::None,
     };
     let Expr::Cases {
         targets,
@@ -2141,7 +2162,7 @@ fn new_run(
     Rc::new(Run {
         outer: cx.cases.clone(),
         manner,
-        spared: Default::default(),
+        spared: crate::spared_facts::SparedFacts::of(manner.spares),
         early,
         rests: Cell::new(0),
         laws: RefCell::new(Vec::new()),
@@ -4317,7 +4338,7 @@ fn unused_fact_notes(cx: &Ctx, run: &Run, goal: &Value) -> Vec<String> {
         let Some(name) = cx.name_of_level(level) else {
             continue;
         };
-        if name.starts_with(LAW) {
+        if name.starts_with(LAW) || left_out(cx, level) {
             continue;
         }
         let ty = cx.types[level].clone();
@@ -4517,6 +4538,7 @@ fn open_case(
     beside.extend(
         (0..cx.level())
             .filter(|&l| !is_equation(cx, l) && cx.name_of_level(l).is_some())
+            .filter(|&l| !left_out(cx, l))
             .map(|l| &cx.types[l]),
     );
     // The first open case is the one reported, and where this `cases` is in
@@ -4582,7 +4604,7 @@ fn open_case(
             continue;
         };
         // What a sealed call is, which the goal has in it already.
-        if name.starts_with(LAW) {
+        if name.starts_with(LAW) || left_out(cx, level) {
             continue;
         }
         if run
@@ -4915,10 +4937,18 @@ fn left_out(cx: &Ctx, level: usize) -> bool {
     spared(cx).is_some_and(|spared| spared.leaves_out(cx, level))
 }
 
+/// Whether a split leaves the variable at `level` as it is: a [`stale`] one,
+/// and a large fact left out ([`Spares::Large`]), which says what it says of
+/// the values before the split. A copy would have it written out.
+fn uncopied(cx: &Ctx, level: usize) -> bool {
+    let large = |run: &Rc<Run>| run.manner.spares == Spares::Large;
+    stale(cx, level) || cx.cases.as_ref().is_some_and(large) && left_out(cx, level)
+}
+
 /// What the `cases` around knows of the facts it leaves out, if it does.
 pub(crate) fn spared<'a>(cx: &'a Ctx) -> Option<&'a crate::spared_facts::SparedFacts> {
     (cx.cases.as_ref())
-        .filter(|run| run.manner.spares)
+        .filter(|run| run.manner.spares != Spares::None)
         .map(|run| &run.spared)
 }
 
@@ -8202,7 +8232,7 @@ fn split_on(
     let result = match (brief, large) {
         (true, _) => split_briefly(cx, run, split, large, goal),
         (false, true) => split_large(cx, run, split, goal),
-        (false, false) => crate::matching::generalised_split(cx, split, stale, run.span, goal),
+        (false, false) => crate::matching::generalised_split(cx, split, uncopied, run.span, goal),
     };
     run.rests.set(rests);
     result
@@ -8230,7 +8260,7 @@ fn split_briefly(
     let mut steps = BRIEFLY;
     let split = g.machine.budget.limited(&mut steps, || match large {
         true => split_large(cx, run, split, goal),
-        false => crate::matching::generalised_split(cx, split, stale, run.span, goal),
+        false => crate::matching::generalised_split(cx, split, uncopied, run.span, goal),
     })?;
     split.ok_or_else(|| {
         run.over.set(true);
@@ -8798,7 +8828,7 @@ fn split_disjunction(
     root: Option<usize>,
 ) -> Result<Term> {
     let split = disjunction_match(cx, run, level, root)?;
-    let result = crate::matching::generalised_split(cx, split, stale, run.span, goal);
+    let result = crate::matching::generalised_split(cx, split, uncopied, run.span, goal);
     run.split_ors.borrow_mut().pop();
     result
 }

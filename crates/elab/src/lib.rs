@@ -6437,19 +6437,31 @@ impl Elaborator {
         // something in this module.
         let mut notes = Vec::new();
         for used in &auto.shadowing {
-            let scope::Resolved::Found { span: defined, .. } = self.resolve(&used.text) else {
-                continue;
+            let (defined, declared, label) = match self.resolve(&used.text) {
+                scope::Resolved::Found {
+                    span,
+                    level: scope::Level::Module,
+                    ..
+                } => (
+                    span,
+                    "the declaration of that name in this module".to_string(),
+                    format!("this is the module's `{}`", used.text),
+                ),
+                scope::Resolved::Found { span, key, .. } => {
+                    let full = scope::display(key);
+                    (span, format!("`{full}`"), format!("this is `{full}`"))
+                }
+                _ => continue,
             };
             self.unit.warnings.push(
                 Diagnostic::warning(
                     "W-MODULE-NAME",
                     format!(
-                        "`{}` in this type is the declaration of that name in this module, not a \
-                         type variable",
+                        "`{}` in this type is {declared}, not a type variable",
                         used.text
                     ),
                 )
-                .with_label(used.span, format!("this is the module's `{}`", used.text))
+                .with_label(used.span, label)
                 .with_label(defined, format!("`{}` is defined here", used.text))
                 .with_note(autobind::shadowing_cure(&used.text)),
             );
@@ -9839,6 +9851,13 @@ fn note_written_arm(
     alternatives: bool,
     later: &[Span],
 ) -> Result<()> {
+    // The false fact in scope behind a mistake makes every arm impossible, and
+    // the look at each has steps of its own, which the limit of the last check
+    // doesn't count (`both_branches`).
+    if cx.e.decl.both_branches.looking() {
+        families::note_arm_case(cx, span, alternatives, None, later);
+        return Ok(());
+    }
     let bound: Vec<usize> = aliases.iter().map(|&(_, level)| level).collect();
     let why = undo::for_a_hint(cx, |cx| {
         Ok(match impossible_reason(cx, &bound)? {

@@ -58,7 +58,7 @@ expression: output
     │              ⊢ n * 2 < 3
     │                computes to n * 2 ≤ 2
     │ 
-    │ Note: the `≠` lines are known from the arms above; `auto` and `byDecision` prove them
+    │ Note: the `≠` lines are known from the arms above; `auto` and `byDecision` prove them, and `arithmetic` uses those about numbers
 ────╯
 [GOAL] Goal: in `nested`
     ╭─[ goals/closed-comparison-as-written.sw:18:45 ]

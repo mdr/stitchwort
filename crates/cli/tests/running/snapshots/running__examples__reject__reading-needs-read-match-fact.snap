@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/reading-needs-read-match-fact.sw:9:20 ]
+   │
+ 9 │   | True => five n h
+   │                    ┬  
+   │                    ╰── expected `n = 5`, but this has type `n == 5`
+   │ 
+   │ Note: this is the test fact `n == 5`, which reads as `n = 5`: add `.read` to use it as that
+───╯

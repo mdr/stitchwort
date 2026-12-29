@@ -35,6 +35,7 @@ mod json_contract;
 mod kernel_dump;
 mod lambda_shadow;
 mod lint_fix;
+mod near_trace;
 mod no_effect;
 mod only_files;
 mod opcode_census;

@@ -60,6 +60,12 @@ fn parts(expr: &Expr) -> (&[Scrutinee], &[Alt], stitchwort_syntax::Span, MatchKi
     (scrutinees, alts, *span, *kind)
 }
 
+/// The variables of `term`, by level, but not those an unknown in it is only
+/// applied to because they are in scope.
+pub(crate) fn known_levels(term: &Term, level: usize) -> Vec<usize> {
+    near::known_levels(term, level)
+}
+
 /// A `match` where no type is expected: its type is a new unknown, which the
 /// first alternative usually determines.
 pub(crate) fn infer_match(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
@@ -67,9 +73,16 @@ pub(crate) fn infer_match(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
     let goal = cx.eval(&unknown_type(cx, expr))?;
     crate::effects::note_unjudged_type(cx, expr, &goal)?;
     let whole = crate::row_joins::Whole::Other;
-    crate::row_joins::check_joining(cx, expr.span(), whole, goal, |cx, goal| {
-        check_match(cx, expr, goal)
-    })
+    crate::both_branches::match_told(
+        cx,
+        (expr, None, false),
+        |cx| {
+            crate::row_joins::check_joining(cx, expr.span(), whole, goal, |cx, goal| {
+                check_match(cx, expr, goal)
+            })
+        },
+        &mut |cx, other| crate::check::infer(cx, other).map(|(term, _)| term),
+    )
 }
 
 /// A new unknown for the type of a `match` where none is expected. It can't
@@ -333,7 +346,7 @@ fn in_context(
     if matches!(kind, MatchKind::Let | MatchKind::Lambda)
         && matches!(d.kind, Kind::UnknownName | Kind::NotAConstructor)
     {
-        return capital_bound(d, kind, patterns);
+        return capital_bound(cx, d, kind, patterns);
     }
     if d.code != "E-NONEXHAUSTIVE" || d.missing_words().is_none() {
         return d;
@@ -355,39 +368,41 @@ fn in_context(
 
 /// `let T := e`, `let (A, b) := e` or `(A, b) => …`: a capitalised name alone is
 /// a constructor pattern, so the error for there being no such constructor says
-/// why it was read as one.
+/// why it was read as one, of every such name in the pattern.
 #[cold]
-fn capital_bound(mut d: Diagnostic, kind: MatchKind, patterns: &[Pattern]) -> Diagnostic {
+fn capital_bound(cx: &Ctx, mut d: Diagnostic, kind: MatchKind, patterns: &[Pattern]) -> Diagnostic {
     let Some(at) = d.labels.first().map(|label| label.span) else {
         return d;
     };
-    let mut left: Vec<&Pattern> = patterns.iter().collect();
-    let mut found = None;
+    let mut left: Vec<&Pattern> = patterns.iter().rev().collect();
+    let mut alone = Vec::new();
     while let Some(pattern) = left.pop() {
         match pattern {
-            Pattern::Ctor(name, args, _) if args.is_empty() && name.span == at => {
-                found = Some(name);
-                break;
+            Pattern::Ctor(name, args, _) if args.is_empty() && !name.text.contains('.') => {
+                alone.push(name);
             }
-            Pattern::Ctor(_, args, _) => left.extend(args),
-            Pattern::Tuple(a, b, _) => left.extend([&**a, &**b]),
+            Pattern::Ctor(_, args, _) => left.extend(args.iter().rev()),
+            Pattern::Tuple(a, b, _) => left.extend([&**b, &**a]),
             Pattern::Record { fields, .. } | Pattern::CtorFields { fields, .. } => {
-                left.extend(fields.iter().map(|(_, p)| p));
+                left.extend(fields.iter().rev().map(|(_, p)| p));
             }
             _ => {}
         }
     }
-    let Some(name) = found.filter(|name| !name.text.contains('.')) else {
+    let Some(name) = alone.iter().find(|name| name.span == at).copied() else {
         return d;
     };
-    let mut chars = name.text.chars();
-    let Some(first) = chars.next() else {
-        return d;
+    let lower = |name: &ast::Name| {
+        let mut chars = name.text.chars();
+        let mut lower: String = (chars.next().into_iter())
+            .flat_map(char::to_lowercase)
+            .chain(chars)
+            .collect();
+        if stitchwort_syntax::keywords().contains(&lower.as_str()) {
+            lower.push('\'');
+        }
+        lower
     };
-    let mut lower: String = first.to_lowercase().chain(chars).collect();
-    if stitchwort_syntax::keywords().contains(&lower.as_str()) {
-        lower.push('\'');
-    }
     d.message = format!(
         "`{}` is read as a constructor: a name bound by {} starts with a small letter",
         name.text,
@@ -398,11 +413,27 @@ fn capital_bound(mut d: Diagnostic, kind: MatchKind, patterns: &[Pattern]) -> Di
         }
     );
     d.labels[0].message = "no such constructor".to_string();
+    alone.retain(|other| {
+        other.span == at || matches!(cx.e.resolve(&other.text), crate::scope::Resolved::Missing)
+    });
+    for other in alone.iter().filter(|other| other.span != at) {
+        d = d.with_label(other.span, "nor this one");
+    }
+    let small: Vec<String> = (alone.iter())
+        .map(|name| format!("`{}`", lower(name)))
+        .collect();
     d.with_note(match patterns {
-        [Pattern::Ctor(alone, ..)] if kind == MatchKind::Let && alone.span == at => {
-            format!("rename it, here and where it's used: `let {lower} …`")
+        [Pattern::Ctor(only, ..)] if kind == MatchKind::Let && only.span == at => {
+            format!(
+                "rename it, here and where it's used: `let {} …`",
+                lower(name)
+            )
         }
-        _ => format!("rename it, here and where it's used: `{lower}`"),
+        _ if small.len() > 1 => format!(
+            "rename them, here and where they're used: {}",
+            crate::opaque::join_and(&small, "and")
+        ),
+        _ => format!("rename it, here and where it's used: {}", small.concat()),
     })
 }
 
@@ -578,12 +609,26 @@ fn note_match_step(cx: &Ctx, alts: &[Alt], span: stitchwort_syntax::Span, goal: 
 /// then compares `_j False` with what it proves, which no unknown applied
 /// to a constructor solves, folded or not, and the argument is checked again
 /// once the unknown is known.
+///
+/// With the errors of the arms beside it where what is matched is wrong
+/// ([`crate::both_branches::match_told`]).
 pub(crate) fn check_match_named(
     cx: &mut Ctx,
     expr: &Expr,
     expected: &Value,
     named: &Value,
 ) -> Result<Term> {
+    crate::both_branches::match_told(
+        cx,
+        (expr, Some(named), false),
+        |cx| check_named(cx, expr, expected, named),
+        &mut |cx, other| crate::check::check(cx, other, named),
+    )
+}
+
+/// [`check_match_named`], but for what a wrong value hides.
+#[inline(never)]
+fn check_named(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Value) -> Result<Term> {
     let _scope = stitchwort_core::open_counts::scope("match");
     if !crate::goals::is_prop_call(&cx.g(), named) {
         return check_match(cx, expr, expected);
