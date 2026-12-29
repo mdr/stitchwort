@@ -3,27 +3,81 @@
 //! file is what the formatters agree on. The trial per class is tested in
 //! the driver (`crates/driver/tests/projects/lint_fix.rs`).
 
+use std::cell::OnceCell;
+use std::ops::Deref;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
 use serde_json::Value;
 
-fn stitchwort(dir: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+use crate::library::RunCache;
+
+/// A test's own folder, removed when dropped, and the cache that its runs
+/// share: the library's entries, from the cache that all these tests share,
+/// and what the runs before it in this folder left.
+struct Folder {
+    dir: PathBuf,
+    cache: OnceCell<RunCache>,
+}
+
+impl Deref for Folder {
+    type Target = Path;
+    fn deref(&self) -> &Path {
+        &self.dir
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+fn stitchwort(folder: &Folder, args: &[&str]) -> Output {
+    let mut command = command(folder, args);
+    let (first, rest) = args.split_first().unwrap();
+    if *first != "fmt" {
+        let cache = folder.cache.get_or_init(|| {
+            // Without a target, `lint` loads the whole library, not only the
+            // files that the project uses.
+            if *first == "lint" && rest.iter().all(|arg| arg.starts_with("--")) {
+                RunCache::with_the_whole_library()
+            } else {
+                RunCache::new()
+            }
+        });
+        command.args(cache.flags());
+    }
+    command.output().expect("run stitchwort")
+}
+
+/// A run on the library's own files, from the repository. Most are `lint
+/// --std`, which has no use for a cache: a file that comes from an entry has
+/// no lints to give, so it checks the files named, and those they need, from
+/// source.
+fn on_the_library(args: &[&str]) -> Output {
+    (command(&repository(), args).output()).expect("run stitchwort")
+}
+
+fn command(dir: &Path, args: &[&str]) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_stitchwort"));
+    command
         .args(args)
         .current_dir(dir)
         .env("STITCHWORT_JOBS", "1")
-        .stdin(Stdio::null())
-        .output()
-        .expect("run stitchwort")
+        .stdin(Stdio::null());
+    command
 }
 
-fn scratch(name: &str) -> PathBuf {
+fn scratch(name: &str) -> Folder {
     let dir =
         std::env::temp_dir().join(format!("stitchwort-lint-fix-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("src")).unwrap();
-    dir
+    Folder {
+        dir,
+        cache: OnceCell::new(),
+    }
 }
 
 /// The golden file both formatters are checked against
@@ -63,7 +117,7 @@ def adds (operators: List Op): List Op := operators.filter (op =>
 def total (operators: List Op): Nat := (costs operators).sum
 ";
 
-fn project(name: &str) -> (PathBuf, String, String) {
+fn project(name: &str) -> (Folder, String, String) {
     let dir = scratch(name);
     std::fs::write(
         dir.join("stitchwort.yaml"),
@@ -194,7 +248,9 @@ fn a_lone_file_without_a_namespace_line_is_fixed() {
 #[test]
 fn fix_names_a_lint_with_a_fix() {
     let (dir, fixes, _) = project("unknown");
-    let out = stitchwort(&dir, &["lint", "--fix=match-sum"]);
+    // With a target, so that the test's runs need no more than a few library
+    // files.
+    let out = stitchwort(&dir, &["lint", "--fix=match-sum", "Fixes"]);
     assert_eq!(out.status.code(), Some(2));
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(
@@ -214,7 +270,7 @@ theorem counted ∀ (n k: Nat): List.count (List.range 0 n) (== k) = Bool.toNat 
 
 /// `Fixes` and, by `extra`'s name, other namespaces, without the excluded
 /// file of [`project`].
-fn project_with(name: &str, extra: &[(&str, String)]) -> PathBuf {
+fn project_with(name: &str, extra: &[(&str, String)]) -> Folder {
     let dir = scratch(name);
     std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
     std::fs::write(dir.join("src/fixes.sw"), LAMBDAS).unwrap();
@@ -275,10 +331,7 @@ fn kept_files_are_written_as_the_run_goes_and_a_namespace_target_fixes_like_its_
 /// a file outside the library given to `--std` is refused too.
 #[test]
 fn a_library_file_needs_std_and_a_project_file_cannot_have_it() {
-    let out = stitchwort(
-        &repository(),
-        &["lint", "--fix=range", "crates/elab/src/std/List/Append.sw"],
-    );
+    let out = on_the_library(&["lint", "--fix=range", "crates/elab/src/std/List/Append.sw"]);
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert_eq!(out.status.code(), Some(2), "{stderr}");
     assert!(
@@ -287,10 +340,7 @@ fn a_library_file_needs_std_and_a_project_file_cannot_have_it() {
     );
     let dir = project_with("std-outside", &[]);
     let outside = dir.join("src/fixes.sw");
-    let out = stitchwort(
-        &repository(),
-        &["lint", "--std", "--fix=range", outside.to_str().unwrap()],
-    );
+    let out = on_the_library(&["lint", "--std", "--fix=range", outside.to_str().unwrap()]);
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert_eq!(out.status.code(), Some(2), "{stderr}");
     assert!(
@@ -342,10 +392,7 @@ fn repository() -> PathBuf {
 fn lint_std_lists_a_hint_of_a_library_file() {
     let copy = std_copy("lists", &[UNUSED_PATTERN]);
     let dir = copy.to_str().unwrap();
-    let out = stitchwort(
-        &repository(),
-        &["--std-dir", dir, "lint", "--std", "Parse.Tokens"],
-    );
+    let out = on_the_library(&["--std-dir", dir, "lint", "--std", "Parse.Tokens"]);
     let table = String::from_utf8_lossy(&out.stdout);
     let report = String::from_utf8_lossy(&out.stderr);
     assert!(
@@ -353,10 +400,7 @@ fn lint_std_lists_a_hint_of_a_library_file() {
         "{table}\n{report}"
     );
     assert!(report.contains("library file"), "{report}");
-    let found = stitchwort(
-        &repository(),
-        &["--std-dir", dir, "check", "--std", "Parse.Tokens"],
-    );
+    let found = on_the_library(&["--std-dir", dir, "check", "--std", "Parse.Tokens"]);
     let _ = std::fs::remove_dir_all(&copy);
     assert!(
         !String::from_utf8_lossy(&found.stderr).contains("L-UNUSED-PATTERN"),
@@ -371,30 +415,24 @@ fn lint_std_lists_a_hint_of_a_library_file() {
 fn lint_std_lists_a_hint_of_a_core_file_and_fix_leaves_it() {
     let copy = std_copy("core", &[PLANTED_CORE_PATTERN]);
     let dir = copy.to_str().unwrap();
-    let out = stitchwort(
-        &repository(),
-        &["--std-dir", dir, "lint", "--std", "core/Show.sw"],
-    );
+    let out = on_the_library(&["--std-dir", dir, "lint", "--std", "core/Show.sw"]);
     let table = String::from_utf8_lossy(&out.stdout);
     let report = String::from_utf8_lossy(&out.stderr);
     assert!(
         table.contains("L-UNUSED-PATTERN\tstd/core/Show.sw\t"),
         "{table}\n{report}"
     );
-    let fixed = stitchwort(
-        &repository(),
-        &[
-            "--std-dir",
-            dir,
-            "lint",
-            "--std",
-            "--fix=unused-pattern",
-            "--dry-run",
-            "--std-root",
-            dir,
-            "core/Show.sw",
-        ],
-    );
+    let fixed = on_the_library(&[
+        "--std-dir",
+        dir,
+        "lint",
+        "--std",
+        "--fix=unused-pattern",
+        "--dry-run",
+        "--std-root",
+        dir,
+        "core/Show.sw",
+    ]);
     let _ = std::fs::remove_dir_all(&copy);
     let text = String::from_utf8_lossy(&fixed.stdout);
     assert!(text.contains("core: fix by hand"), "{text}");
@@ -405,7 +443,7 @@ fn lint_std_lists_a_hint_of_a_core_file_and_fix_leaves_it() {
 /// real unused import (the core's names are not re-exported to programs).
 #[test]
 fn lint_std_core_imports_has_no_unused_import() {
-    let out = stitchwort(&repository(), &["lint", "--std", "core/Imports.sw"]);
+    let out = on_the_library(&["lint", "--std", "core/Imports.sw"]);
     let table = String::from_utf8_lossy(&out.stdout);
     let report = String::from_utf8_lossy(&out.stderr);
     assert!(!table.contains("L-UNUSED-IMPORT"), "{table}\n{report}");
@@ -416,7 +454,7 @@ fn lint_std_core_imports_has_no_unused_import() {
 /// for its tests alone.
 #[test]
 fn lint_std_counts_an_import_only_a_library_test_uses() {
-    let out = stitchwort(&repository(), &["lint", "--std", "Ring/Ring.sw"]);
+    let out = on_the_library(&["lint", "--std", "Ring/Ring.sw"]);
     let table = String::from_utf8_lossy(&out.stdout);
     let report = String::from_utf8_lossy(&out.stderr);
     assert!(!table.contains("L-UNUSED-IMPORT"), "{table}\n{report}");
@@ -433,20 +471,17 @@ fn lint_std_fix_accepts_a_convertible_fix_that_moves_a_hash_and_writes_nothing()
     let dir = copy.to_str().unwrap();
     let path = copy.join("Parse/ReadsChars.sw");
     let before = std::fs::read_to_string(&path).unwrap();
-    let out = stitchwort(
-        &repository(),
-        &[
-            "--std-dir",
-            dir,
-            "lint",
-            "--std",
-            "--fix=method-section",
-            "--dry-run",
-            "--std-root",
-            dir,
-            "Parse.ReadsChars",
-        ],
-    );
+    let out = on_the_library(&[
+        "--std-dir",
+        dir,
+        "lint",
+        "--std",
+        "--fix=method-section",
+        "--dry-run",
+        "--std-root",
+        dir,
+        "Parse.ReadsChars",
+    ]);
     let text = String::from_utf8_lossy(&out.stdout);
     let unchanged = std::fs::read_to_string(&path).unwrap() == before;
     let _ = std::fs::remove_dir_all(&copy);
@@ -492,19 +527,16 @@ fn lint_std_old_terms_are_judged_by_conversion() {
     )
     .unwrap();
     let json = |dir: &Path, flag: &str, file: &Path| -> Value {
-        let out = stitchwort(
-            &repository(),
-            &[
-                "--std-dir",
-                dir.to_str().unwrap(),
-                "lint",
-                "--std",
-                "--json",
-                flag,
-                file.to_str().unwrap(),
-                "Option/Option.sw",
-            ],
-        );
+        let out = on_the_library(&[
+            "--std-dir",
+            dir.to_str().unwrap(),
+            "lint",
+            "--std",
+            "--json",
+            flag,
+            file.to_str().unwrap(),
+            "Option/Option.sw",
+        ]);
         serde_json::from_slice(&out.stdout).unwrap_or_else(|e| {
             panic!("{e}: {}", String::from_utf8_lossy(&out.stderr));
         })
@@ -530,19 +562,16 @@ fn lint_std_old_terms_are_judged_by_conversion() {
 #[test]
 fn lint_std_fix_writes_a_fix_that_keeps_every_hash() {
     let copy = std_copy("writes", &[UNUSED_PATTERN]);
-    let out = stitchwort(
-        &repository(),
-        &[
-            "--std-dir",
-            copy.to_str().unwrap(),
-            "lint",
-            "--std",
-            "--fix=unused-pattern",
-            "--std-root",
-            copy.to_str().unwrap(),
-            "Parse.Tokens",
-        ],
-    );
+    let out = on_the_library(&[
+        "--std-dir",
+        copy.to_str().unwrap(),
+        "lint",
+        "--std",
+        "--fix=unused-pattern",
+        "--std-root",
+        copy.to_str().unwrap(),
+        "Parse.Tokens",
+    ]);
     let text = String::from_utf8_lossy(&out.stdout).to_string();
     let after = std::fs::read_to_string(copy.join("Parse/Tokens.sw")).unwrap();
     let _ = std::fs::remove_dir_all(&copy);
@@ -563,20 +592,17 @@ fn lint_std_fix_without_dry_run_writes_the_fixed_file_and_it_checks() {
     let copy = std_copy("writes-option-map", &[PLANTED_OPTION_MAPS]);
     let dir = copy.to_str().unwrap();
     let path = copy.join("Option/Option.sw");
-    let dry = stitchwort(
-        &repository(),
-        &[
-            "--std-dir",
-            dir,
-            "lint",
-            "--std",
-            "--fix=option-map",
-            "--dry-run",
-            "--std-root",
-            dir,
-            "Option/Option.sw",
-        ],
-    );
+    let dry = on_the_library(&[
+        "--std-dir",
+        dir,
+        "lint",
+        "--std",
+        "--fix=option-map",
+        "--dry-run",
+        "--std-root",
+        dir,
+        "Option/Option.sw",
+    ]);
     let dry_text = String::from_utf8_lossy(&dry.stdout);
     assert!(
         dry_text.contains("3 fixes, 0 refused, 0 skipped")
@@ -590,19 +616,16 @@ fn lint_std_fix_without_dry_run_writes_the_fixed_file_and_it_checks() {
             .contains("| Some x => Some (f x)")
     );
 
-    let out = stitchwort(
-        &repository(),
-        &[
-            "--std-dir",
-            dir,
-            "lint",
-            "--std",
-            "--fix=option-map",
-            "--std-root",
-            dir,
-            "Option/Option.sw",
-        ],
-    );
+    let out = on_the_library(&[
+        "--std-dir",
+        dir,
+        "lint",
+        "--std",
+        "--fix=option-map",
+        "--std-root",
+        dir,
+        "Option/Option.sw",
+    ]);
     let text = String::from_utf8_lossy(&out.stdout);
     let report = String::from_utf8_lossy(&out.stderr);
     let after = std::fs::read_to_string(&path).unwrap();
@@ -616,10 +639,7 @@ fn lint_std_fix_without_dry_run_writes_the_fixed_file_and_it_checks() {
     assert!(after.contains("option.map (x => x + 1)"), "{after}");
     assert!(after.contains("option.flatMap (x => f x)"), "{after}");
 
-    let check = stitchwort(
-        &repository(),
-        &["--std-dir", dir, "check", "--std", "Option/Option.sw"],
-    );
+    let check = on_the_library(&["--std-dir", dir, "check", "--std", "Option/Option.sw"]);
     let checked = check.status.success();
     let errors = String::from_utf8_lossy(&check.stderr).to_string();
     let _ = std::fs::remove_dir_all(&copy);
@@ -637,35 +657,29 @@ fn lint_std_fix_without_dry_run_writes_the_fixed_file_and_it_checks() {
 #[test]
 fn lint_std_fix_skips_a_refused_site_and_writes_the_rest() {
     let copy = std_copy("refuse", &[PLANTED_MEMBERSHIP, PINNED_METHOD_SECTION]);
-    let out = stitchwort(
-        &repository(),
-        &[
-            "lint",
-            "--std",
-            "--fix=membership",
-            "--std-root",
-            copy.to_str().unwrap(),
-            "List.Toolkit",
-        ],
-    );
+    let out = on_the_library(&[
+        "lint",
+        "--std",
+        "--fix=membership",
+        "--std-root",
+        copy.to_str().unwrap(),
+        "List.Toolkit",
+    ]);
     let text = String::from_utf8_lossy(&out.stdout).to_string();
     let progress = String::from_utf8_lossy(&out.stderr).to_string();
     let after = std::fs::read_to_string(copy.join("List/Toolkit.sw")).unwrap();
     // The refusal: `Float.decEqFrom`'s method section (its allow removed in
     // the copy) breaks what the kernel's natives were written for (dry run,
     // nothing written).
-    let refused = stitchwort(
-        &repository(),
-        &[
-            "lint",
-            "--std",
-            "--fix=method-section",
-            "--dry-run",
-            "--std-root",
-            copy.to_str().unwrap(),
-            "Float/Float.sw",
-        ],
-    );
+    let refused = on_the_library(&[
+        "lint",
+        "--std",
+        "--fix=method-section",
+        "--dry-run",
+        "--std-root",
+        copy.to_str().unwrap(),
+        "Float/Float.sw",
+    ]);
     let _ = std::fs::remove_dir_all(&copy);
     let refused_text = String::from_utf8_lossy(&refused.stdout).to_string();
     assert!(
@@ -699,19 +713,16 @@ fn lint_std_fix_skips_a_refused_site_and_writes_the_rest() {
 #[test]
 fn lint_std_fix_blames_the_fix_a_failing_declaration_mentions() {
     let copy = std_copy("blame-uses", &[METHOD_SECTIONS, PINNED_METHOD_SECTION]);
-    let out = stitchwort(
-        &repository(),
-        &[
-            "lint",
-            "--std",
-            "--fix=method-section",
-            "--dry-run",
-            "--std-root",
-            copy.to_str().unwrap(),
-            "Float/Float.sw",
-            "Parse/ReadsChars.sw",
-        ],
-    );
+    let out = on_the_library(&[
+        "lint",
+        "--std",
+        "--fix=method-section",
+        "--dry-run",
+        "--std-root",
+        copy.to_str().unwrap(),
+        "Float/Float.sw",
+        "Parse/ReadsChars.sw",
+    ]);
     let _ = std::fs::remove_dir_all(&copy);
     let text = String::from_utf8_lossy(&out.stdout).to_string();
     let progress = String::from_utf8_lossy(&out.stderr).to_string();
@@ -735,19 +746,16 @@ fn lint_std_fix_blames_the_fix_a_failing_declaration_mentions() {
 #[test]
 fn lint_std_fix_refuses_a_fix_that_loads_another_library_file() {
     let copy = std_copy("loads", &[PLANTED_NEW_LOAD, PLANTED_OPTION_MAPS]);
-    let out = stitchwort(
-        &repository(),
-        &[
-            "lint",
-            "--std",
-            "--fix=option-map",
-            "--dry-run",
-            "--std-root",
-            copy.to_str().unwrap(),
-            "Nat/Iterate.sw",
-            "Option/Option.sw",
-        ],
-    );
+    let out = on_the_library(&[
+        "lint",
+        "--std",
+        "--fix=option-map",
+        "--dry-run",
+        "--std-root",
+        copy.to_str().unwrap(),
+        "Nat/Iterate.sw",
+        "Option/Option.sw",
+    ]);
     let _ = std::fs::remove_dir_all(&copy);
     let text = String::from_utf8_lossy(&out.stdout).to_string();
     let progress = String::from_utf8_lossy(&out.stderr).to_string();
@@ -1149,7 +1157,7 @@ fn a_project_that_does_not_check_reports_its_errors_and_fails() {
 }
 
 /// A project of one file `src/a.sw` and a `stitchwort.yaml`.
-fn one_file(name: &str, text: &str) -> PathBuf {
+fn one_file(name: &str, text: &str) -> Folder {
     let dir = scratch(name);
     std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
     std::fs::write(dir.join("src/a.sw"), text).unwrap();
@@ -1245,7 +1253,7 @@ fn two_fixes_at_one_line_are_reported_at_their_columns() {
     assert!(stdout.contains("2 fixes, 0 refused"), "{stdout}");
 }
 
-fn fix_unused_imports(name: &str, source: &str) -> (PathBuf, String) {
+fn fix_unused_imports(name: &str, source: &str) -> (Folder, String) {
     let dir = scratch(name);
     std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
     std::fs::write(dir.join("src/main.sw"), source).unwrap();
@@ -1345,7 +1353,7 @@ def f (xs: List Nat): Nat := xs.length
     );
 }
 
-fn fix_match_lambda(name: &str, source: &str) -> (PathBuf, String) {
+fn fix_match_lambda(name: &str, source: &str) -> (Folder, String) {
     let dir = scratch(name);
     std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
     std::fs::write(dir.join("src/main.sw"), source).unwrap();
@@ -1422,16 +1430,13 @@ def weights (operators: List Op): List Nat := operators.map (op =>
 /// hint either (SW-6833; it now writes `x ..< y`, SW-6840).
 #[test]
 fn lint_std_is_quiet_before_the_set_operators_exist_and_on_range_from() {
-    let out = stitchwort(
-        &repository(),
-        &[
-            "lint",
-            "--std",
-            "Set/Operators.sw",
-            "Set/Spec.sw",
-            "List/Sort.sw",
-        ],
-    );
+    let out = on_the_library(&[
+        "lint",
+        "--std",
+        "Set/Operators.sw",
+        "Set/Spec.sw",
+        "List/Sort.sw",
+    ]);
     let table = String::from_utf8_lossy(&out.stdout);
     let report = String::from_utf8_lossy(&out.stderr);
     for code in ["L-SET-OPERATOR", "L-RANGE"] {
@@ -1443,7 +1448,7 @@ fn lint_std_is_quiet_before_the_set_operators_exist_and_on_range_from() {
 /// as the session starts, so it is counted, not refused as E-STD-TARGET.
 #[test]
 fn check_std_accepts_a_core_file() {
-    let out = stitchwort(&repository(), &["check", "--std", "core/Show.sw"]);
+    let out = on_the_library(&["check", "--std", "core/Show.sw"]);
     let report = String::from_utf8_lossy(&out.stderr);
     assert!(out.status.success(), "{report}");
     assert!(report.contains("checked 1 core file"), "{report}");
@@ -1457,22 +1462,19 @@ fn check_std_accepts_a_core_file() {
 /// None of those files carries an `@[allow]` for it any more.
 #[test]
 fn lint_std_is_quiet_where_the_replacement_is_circular_or_not_yet_defined() {
-    let out = stitchwort(
-        &repository(),
-        &[
-            "lint",
-            "--std",
-            "core/Effect.sw",
-            "core/Function.sw",
-            "core/Data.sw",
-            "core/Helpers.sw",
-            "Fail/Fail.sw",
-            "Map/Map.sw",
-            "Set/Set.sw",
-            "Nat/Arith.sw",
-            "Quot/Quot.sw",
-        ],
-    );
+    let out = on_the_library(&[
+        "lint",
+        "--std",
+        "core/Effect.sw",
+        "core/Function.sw",
+        "core/Data.sw",
+        "core/Helpers.sw",
+        "Fail/Fail.sw",
+        "Map/Map.sw",
+        "Set/Set.sw",
+        "Nat/Arith.sw",
+        "Quot/Quot.sw",
+    ]);
     let table = String::from_utf8_lossy(&out.stdout);
     let report = String::from_utf8_lossy(&out.stderr);
     for code in [
@@ -1513,20 +1515,17 @@ fn lint_std_fix_vec_brackets_is_not_refused_by_the_definition_of_append() {
         ],
     );
     let dir = copy.to_str().unwrap();
-    let out = stitchwort(
-        &repository(),
-        &[
-            "--std-dir",
-            dir,
-            "lint",
-            "--std",
-            "--fix=vec-brackets",
-            "--dry-run",
-            "--std-root",
-            dir,
-            "Vec/Vec.sw",
-        ],
-    );
+    let out = on_the_library(&[
+        "--std-dir",
+        dir,
+        "lint",
+        "--std",
+        "--fix=vec-brackets",
+        "--dry-run",
+        "--std-root",
+        dir,
+        "Vec/Vec.sw",
+    ]);
     let _ = std::fs::remove_dir_all(&copy);
     let text = String::from_utf8_lossy(&out.stdout);
     let report = String::from_utf8_lossy(&out.stderr);

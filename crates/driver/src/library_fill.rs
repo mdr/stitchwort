@@ -31,7 +31,7 @@ use stitchwort_elab::cache::{Key, Store};
 
 use crate::check_cache::{ClaimStore, Claims, LIBRARY_UNIT_PREFIX};
 use crate::driver::Session;
-use crate::parallel::CLAIM_PATIENCE;
+use crate::parallel::CLAIM_LOOK_EVERY;
 
 /// The most workers a fill uses, the command's own thread among them: each
 /// comes to hold the whole library.
@@ -75,7 +75,7 @@ struct Shared {
 impl Shared {
     fn new(files: usize) -> Shared {
         Shared {
-            claims: Arc::new(Claims::new(CLAIM_PATIENCE)),
+            claims: Arc::new(Claims::new(CLAIM_LOOK_EVERY)),
             next: AtomicUsize::new(1),
             files,
             chains: None,
@@ -500,6 +500,37 @@ mod tests {
         assert!(test.expect("a thread").join().is_ok());
     }
 
+    /// A helper waits for a file that another is in the middle of however
+    /// long that takes, so none is checked twice (SW-9025: after a minute it
+    /// checked the file too, and any file may take that on a busy machine).
+    #[test]
+    fn no_file_is_checked_twice() {
+        let (dir, help) = in_a_new_folder("once");
+        let shared = Arc::new(Shared {
+            claims: Arc::new(Claims::new(Duration::from_millis(1))),
+            ..Shared::new(6)
+        });
+        let checked: usize = std::thread::scope(|threads| {
+            let helpers: Vec<_> = (0..2)
+                .map(|worker| {
+                    let (help, shared) = (&help, &shared);
+                    let helper = std::thread::Builder::new().stack_size(STACK);
+                    let helper = helper.spawn_scoped(threads, move || {
+                        let session = walk(worker, help, shared);
+                        session.elab.check_cache_stats().misses
+                    });
+                    helper.expect("a thread")
+                })
+                .collect();
+            (helpers.into_iter())
+                .map(|helper| helper.join().expect("the files check"))
+                .sum()
+        });
+        assert_eq!(shared.claims.gave_up(), 0);
+        assert_eq!(checked, shared.ready().len());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// Every file is taken once, after those it needs, and the longest chain
     /// first; and a file that doesn't check keeps back those that need it and
     /// no others.
@@ -615,6 +646,51 @@ mod tests {
         for folder in [&dir, &served, &itself] {
             let _ = std::fs::remove_dir_all(folder);
         }
+    }
+
+    /// A session of a small stack that loads only what it uses takes its
+    /// files from the cache that was filled for the large one, once that is
+    /// full, and doesn't check them again (SW-9026).
+    #[test]
+    fn a_full_cache_serves_a_session_of_another_stack_that_loads_two_files() {
+        use crate::driver::TestCacheTurn;
+        const FILL: usize = 64 << 20;
+        const SMALL: usize = 2 << 20;
+        let (root, _) = in_a_new_folder("serves");
+        let folder = |stack: usize| root.join(stack.to_string());
+        let limit = |stack| stitchwort_core::Limits::for_stack(stack).stack;
+        let full = folder(limit(FILL));
+        let store = full.clone();
+        let help = Help {
+            workers: 1,
+            stack: FILL,
+            make_session: Arc::new(|| Session::for_stack(FILL)),
+            make_store: Arc::new(move || Rc::new(CheckCache::at(&store).without_installed())),
+        };
+        let index = LibraryIndex::standard(STACK).unwrap_or_else(|_| panic!("the index"));
+        fill_and_wait(&index, &BTreeSet::from([1, 2]), &help);
+        let misses = || {
+            stitchwort_host::with_stack(SMALL, || {
+                let mut session = Session::for_stack(SMALL);
+                let own = CheckCache::at(&folder(limit(SMALL))).without_installed();
+                session.elab.set_check_cache(Rc::new(own));
+                session.take_library_from_full_test_cache(&folder);
+                // Not into the cache: the next call would find them there.
+                session.elab.set_replay_only(true);
+                (1..3)
+                    .filter(|&file| session.elab.load_library_number(file).is_err())
+                    .count()
+            })
+        };
+        assert_eq!(misses(), 2, "a cache that isn't full was waited for");
+        TestCacheTurn::take(&full).finish();
+        assert_eq!(misses(), 0);
+        let own = folder(limit(SMALL));
+        assert!(
+            !TestCacheTurn::is_full(&own),
+            "it has two files of them all"
+        );
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// A driver test that loads the whole library waits, after a compiler

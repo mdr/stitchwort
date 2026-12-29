@@ -35,6 +35,8 @@ use stitchwort_elab::JournalStats;
 use stitchwort_elab::cache::{Stats, Store, canonical_dump, canonical_dump_by_name};
 use stitchwort_syntax::Diagnostic;
 
+use crate::temp_folder::TempFolder;
+
 mod core_entry;
 mod def_records;
 mod digest;
@@ -50,20 +52,8 @@ mod store;
 pub(crate) const STACK: usize = 16 * 1024 * 1024;
 
 /// A new, empty directory for one cache.
-fn temp_dir(name: &str) -> PathBuf {
-    // The clock alone isn't enough: threads asking at once can read the
-    // same time (macOS counts microseconds).
-    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_nanos());
-    let dir = std::env::temp_dir().join(format!(
-        "stitchwort-check-cache-{name}-{}-{n}-{nanos}",
-        std::process::id()
-    ));
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+fn temp_dir(name: &str) -> TempFolder {
+    TempFolder::new(&format!("stitchwort-check-cache-{name}"))
 }
 
 /// The library's check-cache entries, checked once per build of this test
@@ -129,7 +119,7 @@ pub(crate) fn seed_std(dir: &Path) {
 /// the tests about project namespaces and what they read: they count
 /// namespace, proof and definition entries, never the library's, and the
 /// library's own caching is the whole-library tests' subject.
-fn temp_cache(name: &str) -> PathBuf {
+fn temp_cache(name: &str) -> TempFolder {
     let dir = temp_dir(name);
     seed_std(&dir);
     dir
@@ -847,7 +837,7 @@ theorem keepCopies: keep.time (Some (Array.replicate 3 0)) = 12 := byComputing\n
 }
 
 /// A project of `Bee` and the callers `names`.
-fn copy_project(names: &[&str]) -> (Source, PathBuf) {
+fn copy_project(names: &[&str]) -> (Source, TempFolder) {
     let dir = temp_dir("copy-helper-project");
     std::fs::create_dir_all(dir.join("src")).unwrap();
     std::fs::write(dir.join("stitchwort.yaml"), "# Copy helpers\n").unwrap();
@@ -1290,7 +1280,7 @@ fn a_file_that_runs_out_of_resources_is_not_written() {
 // ---- Project namespaces (stage 2) -------------------------------------
 
 /// A project in a new folder: `files` are (path in it, text).
-fn temp_project(name: &str, files: &[(&str, &str)]) -> PathBuf {
+fn temp_project(name: &str, files: &[(&str, &str)]) -> TempFolder {
     let dir = temp_dir(name);
     write_file(&dir, "stitchwort.yaml", "sources: [src]\n");
     for (path, text) in files {
@@ -2319,7 +2309,8 @@ fn aocs_namespaces_load_on_their_own_from_the_whole_projects_cache() {
     }
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../aoc");
     let kept = std::env::var_os("AOC_CACHE").map(PathBuf::from);
-    let cache = (kept.clone()).unwrap_or_else(|| temp_dir("aoc-targets-cache"));
+    let own = (kept.is_none()).then(|| temp_dir("aoc-targets-cache"));
+    let cache = (kept.or_else(|| own.as_deref().cloned())).unwrap();
     let list = cache.join("written");
     if !list.exists() {
         std::fs::create_dir_all(&cache).unwrap();
@@ -2358,9 +2349,6 @@ fn aocs_namespaces_load_on_their_own_from_the_whole_projects_cache() {
             "{ns}: not every namespace came from the cache"
         );
     });
-    if kept.is_none() {
-        let _ = std::fs::remove_dir_all(&cache);
-    }
 }
 
 /// The lines only one of two dumps by name has: how many, and the first
@@ -2483,7 +2471,7 @@ fn copy_dir(from: &Path, to: &Path) {
 }
 
 /// A copy of the standard library in a new directory.
-fn std_copy(name: &str) -> PathBuf {
+fn std_copy(name: &str) -> TempFolder {
     let std = temp_dir(name);
     copy_dir(
         &Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std"),
@@ -3071,7 +3059,7 @@ fn entry_of(cache: &Path, unit: &str) -> PathBuf {
 }
 
 /// A copy of the cache directory `from`, without the entries of `drop`.
-fn copy_cache(from: &Path, name: &str, drop: &[&str]) -> PathBuf {
+fn copy_cache(from: &Path, name: &str, drop: &[&str]) -> TempFolder {
     let to = temp_dir(name);
     std::fs::create_dir_all(to.join("check")).unwrap();
     std::fs::copy(from.join("check/header"), to.join("check/header")).unwrap();

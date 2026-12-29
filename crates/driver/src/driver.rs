@@ -872,12 +872,19 @@ pub struct TestCacheTurn {
 }
 
 impl TestCacheTurn {
+    /// Whether the cache is marked as full, which waits for nobody.
+    pub(crate) fn is_full(cache_dir: &std::path::Path) -> bool {
+        Self::marks_full(&cache_dir.with_extension("done"))
+    }
+
+    fn marks_full(marker: &std::path::Path) -> bool {
+        std::fs::read_to_string(marker).is_ok_and(|text| text == cache_stamp())
+    }
+
     pub fn take(cache_dir: &std::path::Path) -> Self {
         let marker = cache_dir.with_extension("done");
         let none = |marker| TestCacheTurn { file: None, marker };
-        let full = |marker: &std::path::Path| {
-            std::fs::read_to_string(marker).is_ok_and(|text| text == cache_stamp())
-        };
+        let full = Self::marks_full;
         if full(&marker) {
             return none(marker);
         }
@@ -1028,7 +1035,7 @@ pub fn fill_test_std_cache(stack: usize, navigation: bool) -> std::result::Resul
         } else {
             Session::for_stack(stack)
         };
-        session.use_test_std_cache_in_every_tier();
+        session.keep_in_test_std_cache();
         session.fill_test_std_cache_ahead(navigation);
         (session.elab.load_all_libraries())
             .map_err(|_| "the standard library doesn't check".to_string())
@@ -1099,7 +1106,14 @@ fn check_library_ahead(
 /// What [`TestCacheTurn`] names the lock and the marker of a part of the test
 /// std cache after.
 fn test_std_cache_part(stack: usize, navigation: bool) -> std::path::PathBuf {
-    let dir = test_std_cache_dir(Limits::for_stack(stack).stack);
+    part_of(
+        test_std_cache_dir(Limits::for_stack(stack).stack),
+        navigation,
+    )
+}
+
+/// [`test_std_cache_part`] of the cache folder `dir` of one stack.
+fn part_of(dir: std::path::PathBuf, navigation: bool) -> std::path::PathBuf {
     if navigation {
         dir.join("navigation")
     } else {
@@ -1928,6 +1942,49 @@ impl Session {
         }
     }
 
+    /// For a session that loads only the library files it uses, whose check
+    /// cache is set: if the library is all checked for [`TEST_FILL_STACK`],
+    /// its entries are put in the folder of this session's own stack too, as
+    /// [`Self::fill_test_std_cache_ahead`] does for a session that loads
+    /// everything. Without that, a run with no such session of this stack
+    /// before it checks those files from source beside a full cache.
+    ///
+    /// `folder` is the folder for a stack ([`test_std_cache_dir`]). Where the
+    /// library isn't all checked this does nothing: what the session uses is
+    /// checked sooner than the rest.
+    pub(crate) fn take_library_from_full_test_cache(
+        &mut self,
+        folder: &dyn Fn(usize) -> std::path::PathBuf,
+    ) {
+        use crate::check_cache::{CheckCache, copy_under_keys};
+        use stitchwort_elab::cache::Store;
+        let own = self.elab.options.limits.stack;
+        let shared = Limits::for_stack(TEST_FILL_STACK).stack;
+        let navigation = self.elab.navigation_enabled();
+        if own == shared
+            || own < Limits::default().stack
+            || !TestCacheTurn::is_full(&part_of(folder(shared), navigation))
+        {
+            return;
+        }
+        let turn = TestCacheTurn::take(&part_of(folder(own), navigation));
+        if !turn.is_filling() {
+            return;
+        }
+        let open = |stack| CheckCache::with_grace(&folder(stack), TEST_STD_CACHE_GRACE);
+        let (from, to) = (open(shared), open(own));
+        let entries = self.elab.library_entries_at_stack(shared);
+        let own = self.elab.library_entries_at_stack(own);
+        let both = (entries.into_iter().zip(&own))
+            .map(|((unit, shared_key), (_, own_key))| (unit, shared_key, *own_key));
+        copy_under_keys(&from, &to, both);
+        // Not where an option of this session's is in the keys, or an entry
+        // was evicted: the marker is for the sessions that load everything.
+        if (own.iter()).all(|(unit, key)| to.peek(unit, key).is_some()) {
+            turn.finish();
+        }
+    }
+
     /// [`Session::use_test_std_cache`] for the library's files only: what
     /// the test itself loads is checked every time, a project's namespaces
     /// too, which would be replayed in the second run of a build. For a test
@@ -1943,6 +2000,7 @@ impl Session {
                 .set_check_cache(std::rc::Rc::new(crate::check_cache::LibraryOnly(
                     crate::check_cache::CheckCache::with_grace(&dir, TEST_STD_CACHE_GRACE),
                 )));
+            self.take_library_from_full_test_cache(&test_std_cache_dir);
         }
     }
 
@@ -1953,6 +2011,13 @@ impl Session {
     /// (docs/testing.md, "The test std cache").
     #[doc(hidden)]
     pub fn use_test_std_cache_in_every_tier(&mut self) {
+        self.keep_in_test_std_cache();
+        self.take_library_from_full_test_cache(&test_std_cache_dir);
+    }
+
+    /// Reads library files and project namespaces from the test std cache's
+    /// folder for this session's stack, as it is, and keeps them there.
+    fn keep_in_test_std_cache(&mut self) {
         let dir = test_std_cache_dir(self.elab.options.limits.stack);
         self.elab.set_check_cache(std::rc::Rc::new(
             crate::check_cache::CheckCache::with_grace(&dir, TEST_STD_CACHE_GRACE),

@@ -18,13 +18,15 @@ use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use stitchwort_driver::check_cache::is_library_entry;
+use stitchwort_driver::driver::{LibraryReader, fill_library_cache};
 
 /// The argument that [`Fresh::fresh_output`] replaces. Not a flag of
 /// `stitchwort`, which refuses it.
 pub const FRESH: &str = "--fresh-but-for-the-library";
 
 /// The cache whose library entries are shared: that of the `doc` and `search`
-/// tests.
+/// tests. None of them can be out of date: an entry is found by a key of the
+/// compiler's sources, the library file's text and that of the files it needs.
 fn shared() -> PathBuf {
     Path::new(env!("CARGO_TARGET_TMPDIR")).join("search-cache")
 }
@@ -72,6 +74,25 @@ impl RunCache {
             }
         }
         RunCache { dir, linked }
+    }
+
+    /// [`RunCache::new`] with an entry for every library file, for a run that
+    /// loads the whole library: the first test that needs them all fills the
+    /// shared cache, with several workers, while the others wait. The module
+    /// of such a test is named in an override of `.config/nextest.toml` that
+    /// gives it thirty minutes.
+    #[allow(dead_code)] // Not every test binary has one.
+    pub fn with_the_whole_library() -> Self {
+        // Shown if the test is stopped at its time limit.
+        eprintln!(
+            "filling the library cache {} unless it is full, or waiting for the test that does: \
+             minutes after a change to the compiler (docs/testing.md)",
+            shared().display()
+        );
+        // 64 MiB is the stack of the command line's sessions, which is in
+        // the entries' keys.
+        fill_library_cache(&shared(), 64 << 20, LibraryReader::Search).unwrap();
+        Self::new()
     }
 
     /// The folder, for a test that names it itself.
