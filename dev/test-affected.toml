@@ -270,7 +270,18 @@ paths = ["crates/syntax/**", "crates/core/**", "crates/elab/**", "crates/driver/
 why = "the driver's feature tests under 3 s each: elaboration, patterns, records, interfaces, partial functions, ..."
 cheap_only = 3.0
 select = [
-  { package = "driver" },
+  # The array-copies rule's two long tests count as cheap until they are timed.
+  { package = "driver", not_test = "^(no_copy_goes_uncharged|a_change_that_means_nothing_keeps_the_time)$" },
+]
+
+[[rule]]
+id = "array-copies"
+extra = true
+rank = 2
+paths = ["crates/elab/src/array_copy.rs", "crates/elab/src/consume.rs", "crates/elab/src/time.rs", "crates/rt/src/array*.rs", "crates/rt/src/natives.rs", "crates/rt/src/prims.rs", "crates/elab/src/std/Array/Array.sw"]
+why = "random programs' array copies against the time derived for them (SW-8590, about a minute)"
+select = [
+  { package = "driver", binary = "fuzz_copies" },
 ]
 
 [[rule]]

@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""Run the tests of the Python tools in dev (dev/*_test.py), side by side.
+
+  dev/test-dev-tools [--quick] [--jobs N] [NAME...]
+
+Builds nothing. All run, even when one fails; a failed one's output is
+printed, and the exit code is then 1. NAME (`cost`, for dev/cost_test.py) runs
+only those. --quick, for the quick tier, leaves out the files in SLOW.
+
+The files in OWN_TASK are only named, not run. A file in SLOW is started once
+for each of its tests, so that they run beside each other too.
+"""
+import argparse
+import concurrent.futures
+import importlib.util
+import os
+import subprocess
+import sys
+import time
+import unittest
+from pathlib import Path
+
+DEV = Path(__file__).resolve().parent
+OWN_TASK = {"with-postgres": "test:with-postgres", "bundle-projects": "test:bundles"}
+SLOW = {"lanes", "same-accepted", "wrong-arms"}
+
+
+def tests_in(path):
+    """The names of the file's tests, `CLASS.TEST`."""
+    spec = importlib.util.spec_from_file_location(path.stem.replace("-", "_"), path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    found, suites = [], [unittest.defaultTestLoader.loadTestsFromModule(module)]
+    while suites:
+        for item in suites.pop():
+            if isinstance(item, unittest.TestSuite):
+                suites.append(item)
+            else:
+                found.append(".".join(item.id().split(".")[-2:]))
+    return found
+
+
+def run(path, test):
+    start = time.monotonic()
+    done = subprocess.run([sys.executable, "-W", "ignore", str(path), *([test] if test else [])],
+                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                          text=True, errors="replace")
+    return done.returncode, done.stdout, time.monotonic() - start
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--quick", action="store_true", help="leave out " + ", ".join(sorted(SLOW)))
+    parser.add_argument("--jobs", type=int, default=4)
+    parser.add_argument("names", nargs="*", metavar="NAME")
+    args = parser.parse_args()
+    known = {path.name.removesuffix("_test.py"): path for path in sorted(DEV.glob("*_test.py"))}
+    if unknown := [name for name in args.names if name not in known]:
+        parser.error(f"no dev/{unknown[0]}_test.py")
+    left_out = {} if args.names else {name: f"task {task}" for name, task in OWN_TASK.items()}
+    if args.quick:
+        left_out |= {name: "without --quick" for name in SLOW}
+    names = [name for name in args.names or known if name not in left_out]
+
+    sys.dont_write_bytecode = True
+    units = [(name, test) for name in names
+             for test in (tests_in(known[name]) if name in SLOW else [None])]
+    units.sort(key=lambda unit: unit[0] not in SLOW)
+    start = time.monotonic()
+    failed, took = [], dict.fromkeys(names, 0.0)
+    with concurrent.futures.ThreadPoolExecutor(max(1, args.jobs)) as pool:
+        running = {pool.submit(run, known[name], test): (name, test) for name, test in units}
+        for future in concurrent.futures.as_completed(running):
+            name, test = running[future]
+            code, output, seconds = future.result()
+            took[name] += seconds
+            if code:
+                shown = f"dev/{name}_test.py" + (f" {test}" if test else "")
+                failed.append(shown)
+                print(f"== {shown}: exit {code}\n{output}", flush=True)
+    for name in names:
+        print(f"{took[name]:6.1f} s  dev/{name}_test.py")
+    for name, where in sorted(left_out.items()):
+        print(f"not run:  dev/{name}_test.py ({where})")
+    print(f"{len(names)} files in {time.monotonic() - start:.1f} s, {len(failed)} failed")
+    if failed:
+        sys.exit("failed: " + ", ".join(failed))
+
+
+if __name__ == "__main__":
+    main()

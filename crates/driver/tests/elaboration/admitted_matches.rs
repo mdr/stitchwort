@@ -38,6 +38,10 @@ fn load_collecting(source: &str) -> (Vec<Diagnostic>, Vec<String>) {
 /// the error is reported. The program uses no library, whose own
 /// declarations would add retry lines.
 ///
+/// Once the body has failed for good, `both_branches` checks it again for the
+/// mistakes below `wrong`, with the same attempts inside: the count is of
+/// those before that.
+///
 /// The comparison here waits in the attempt's own elaboration, not only in
 /// a trial undone around it (SW-6882's case, which no program was found to
 /// reach), so this holds with or without an undo restoring
@@ -56,7 +60,10 @@ fn an_attempt_that_called_an_admitted_match_before_its_row_was_known_is_followed
     assert_eq!(error_codes(&errors), ["E-REFL"], "{errors:#?}");
     let fired = |site: &str| {
         let line = format!("retry {site}: fired");
-        lines.iter().filter(|l| **l == line).count()
+        (lines.iter())
+            .take_while(|l| *l != "retry both_branches: fired")
+            .filter(|l| **l == line)
+            .count()
     };
     // The second attempt (after the admission) and the third (declining).
     assert_eq!(fired("local_retries"), 2, "{lines:#?}");
