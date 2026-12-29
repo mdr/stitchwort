@@ -330,8 +330,10 @@ fn in_context(
     patterns: &[Pattern],
     columns: &[usize],
 ) -> Diagnostic {
-    if kind == MatchKind::Let && matches!(d.kind, Kind::UnknownName | Kind::NotAConstructor) {
-        return capital_in_let(d, patterns);
+    if matches!(kind, MatchKind::Let | MatchKind::Lambda)
+        && matches!(d.kind, Kind::UnknownName | Kind::NotAConstructor)
+    {
+        return capital_bound(d, kind, patterns);
     }
     if d.code != "E-NONEXHAUSTIVE" || d.missing_words().is_none() {
         return d;
@@ -351,19 +353,33 @@ fn in_context(
     }
 }
 
-/// `let T := e`: a capitalised name alone is a constructor pattern, so the
-/// error for there being no such constructor says why it was read as one.
+/// `let T := e`, `let (A, b) := e` or `(A, b) => …`: a capitalised name alone is
+/// a constructor pattern, so the error for there being no such constructor says
+/// why it was read as one.
 #[cold]
-fn capital_in_let(mut d: Diagnostic, patterns: &[Pattern]) -> Diagnostic {
-    let [Pattern::Ctor(name, args, _)] = patterns else {
+fn capital_bound(mut d: Diagnostic, kind: MatchKind, patterns: &[Pattern]) -> Diagnostic {
+    let Some(at) = d.labels.first().map(|label| label.span) else {
         return d;
     };
-    if !args.is_empty()
-        || name.text.contains('.')
-        || d.labels.first().is_none_or(|label| label.span != name.span)
-    {
-        return d;
+    let mut left: Vec<&Pattern> = patterns.iter().collect();
+    let mut found = None;
+    while let Some(pattern) = left.pop() {
+        match pattern {
+            Pattern::Ctor(name, args, _) if args.is_empty() && name.span == at => {
+                found = Some(name);
+                break;
+            }
+            Pattern::Ctor(_, args, _) => left.extend(args),
+            Pattern::Tuple(a, b, _) => left.extend([&**a, &**b]),
+            Pattern::Record { fields, .. } | Pattern::CtorFields { fields, .. } => {
+                left.extend(fields.iter().map(|(_, p)| p));
+            }
+            _ => {}
+        }
     }
+    let Some(name) = found.filter(|name| !name.text.contains('.')) else {
+        return d;
+    };
     let mut chars = name.text.chars();
     let Some(first) = chars.next() else {
         return d;
@@ -373,13 +389,21 @@ fn capital_in_let(mut d: Diagnostic, patterns: &[Pattern]) -> Diagnostic {
         lower.push('\'');
     }
     d.message = format!(
-        "`{}` is read as a constructor: a name bound by `let` starts with a small letter",
-        name.text
+        "`{}` is read as a constructor: a name bound by {} starts with a small letter",
+        name.text,
+        if kind == MatchKind::Let {
+            "`let`"
+        } else {
+            "a lambda"
+        }
     );
     d.labels[0].message = "no such constructor".to_string();
-    d.with_note(format!(
-        "rename it, here and where it's used: `let {lower} …`"
-    ))
+    d.with_note(match patterns {
+        [Pattern::Ctor(alone, ..)] if kind == MatchKind::Let && alone.span == at => {
+            format!("rename it, here and where it's used: `let {lower} …`")
+        }
+        _ => format!("rename it, here and where it's used: `{lower}`"),
+    })
 }
 
 /// `E-LET-REFUTABLE` (§5.1): a pattern in `let`, in a lambda or in a handler clause must match
