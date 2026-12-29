@@ -2708,7 +2708,7 @@ pub(crate) fn unsolved_in(cx: &Ctx, v: &Value) -> Result<Option<usize>> {
 impl Elaborator {
     /// The instances declared in the module being elaborated, of interface
     /// `interface`, that aren't checked yet: their names.
-    fn unchecked_instances(&self, interface: DataId) -> Vec<String> {
+    pub(crate) fn unchecked_instances(&self, interface: DataId) -> Vec<String> {
         let mut out = Vec::new();
         for (i, item) in self.unit.module.items.iter().enumerate() {
             if !item.instance || item.status != crate::module::Status::Waiting {
@@ -2722,6 +2722,18 @@ impl Elaborator {
             }
         }
         out
+    }
+
+    /// The module's own decision procedures that aren't checked yet, by name.
+    pub(crate) fn unchecked_decisions(&self) -> Vec<String> {
+        let decidable = self
+            .kernel
+            .env
+            .registry()
+            .data(stitchwort_core::registry::Builtin::Decidable);
+        let mut names = decidable.map_or(Vec::new(), |d| self.unchecked_instances(d));
+        names.retain(|name| crate::marks::Mark::generated_for(name).is_none());
+        names
     }
 
     /// Tries to solve the obligation for metavariable `meta` (just made, for

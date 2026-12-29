@@ -208,7 +208,8 @@ impl Elaborator {
                 // The reader is where a proof field is decided again.
                 let e = if n == reader && e.kind == Kind::NoInstance {
                     let marked = &group[m].0.marked;
-                    mark_proof_error(marked.mark, &marked.name().text, &e)
+                    let later = self.unchecked_decisions();
+                    mark_proof_error(marked.mark, &marked.name().text, &e, &later)
                 } else {
                     e
                 };
