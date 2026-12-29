@@ -1,0 +1,13 @@
+L-CONJUNCTION-RECORD	whereabouts/src/Whereabouts/Hints/Proofs.sw:3782	Hint: this theorem concludes 9 facts joined by `∧`
+L-CONJUNCTION-RECORD	whereabouts/src/Whereabouts/Hints/Proofs.sw:4032	Hint: this takes a conjunction apart three or more deep
+L-CONJUNCTION-RECORD	whereabouts/src/Whereabouts/Hints/Proofs.sw:4032	Hint: this takes a conjunction apart three or more deep
+L-CONJUNCTION-RECORD	whereabouts/src/Whereabouts/Hints/Proofs.sw:4033	Hint: this takes a conjunction apart three or more deep
+L-CONJUNCTION-RECORD	whereabouts/src/Whereabouts/Hints/Proofs.sw:4033	Hint: this takes a conjunction apart three or more deep
+L-CONJUNCTION-RECORD	whereabouts/src/Whereabouts/Hints/Proofs.sw:4094	Hint: this takes a conjunction apart three or more deep
+L-CONJUNCTION-RECORD	whereabouts/src/Whereabouts/Hints/Proofs.sw:4132	Hint: this takes a conjunction apart three or more deep
+L-CONJUNCTION-RECORD	whereabouts/src/Whereabouts/Hints/Proofs.sw:4168	Hint: this takes a conjunction apart three or more deep
+L-CONJUNCTION-RECORD	whereabouts/src/Whereabouts/Hints/Proofs.sw:4169	Hint: this takes a conjunction apart three or more deep
+L-CONJUNCTION-RECORD	whereabouts/src/Whereabouts/Hints/Proofs.sw:4170	Hint: this takes a conjunction apart three or more deep
+L-RANGE	whereabouts/src/Whereabouts/Hints/Tests.sw:120	Hint: write `List.range 0 200` as the range `0 ..< 200`
+L-UNUSED-IMPORT	whereabouts/src/Whereabouts/Hints/Tests.sw:7	Hint: `Nat` is imported but not used
+L-UNUSED-IMPORT	whereabouts/src/Whereabouts/Hints/Tests.sw:7	Hint: `Text` is imported but not used
