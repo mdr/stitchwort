@@ -1,5 +1,5 @@
 {
-  "next": 9071,
+  "next": 9074,
   "tickets": [
     {
       "id": 47,
@@ -80165,7 +80165,7 @@
     {
       "id": 8123,
       "title": "A computed call as a generic argument or a list item, Some ((if …) x) or [(if …) x], checks and never runs, with no warning",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -80173,7 +80173,7 @@
         "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "Finding 4 of docs/reviews/SW-8056-computed-calls-review.md (probe 31).",
+      "body": "Finding 4 of docs/reviews/SW-8056-computed-calls-review.md (probe 31).\n\n29 Dec: match Some CALL and [CALL].sum already run (rows added in bound_performers.rs). ignore (Some CALL) and ignore [CALL] ask 0 times, by the settled rule of bound-names-perform.md section 8.",
       "created": "2026-12-24",
       "updated": "2026-12-29",
       "commits": []
@@ -80659,7 +80659,7 @@
     {
       "id": 8151,
       "title": "A computed call bound by a let inside a branch of another let's value never runs, with no warning; or a false E-ABILITY",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -80670,7 +80670,9 @@
       "body": "Probes 36 and 36b of docs/reviews/SW-8056-computed-calls-review.md, as before SW-8056: let r := if c == 0 then (let y := (if …) \"x\"; 5) else 3.",
       "created": "2026-12-24",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "6819763197"
+      ]
     },
     {
       "id": 8152,
@@ -96197,7 +96199,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-8998, 28 Dec: findings 2 and 4 of its report ([Some (x => x + 1)] ++ [None] against a list of functions that may fail).\n\nNot small (SW-9015's lane, 29 Dec). both (x => x + 1, 2) (p => p.fst p.snd) is accepted today and the same call with a constructor is refused, so making tuples wait as constructors do would refuse it. Tuples need a further try after today's fail, only if a lambda in a tuple was inferred; ++ needs its left side checked again against the expected type after a mismatch, bounded so that chains don't double the work.",
+      "body": "Found by SW-8998, 28 Dec: findings 2 and 4 of its report ([Some (x => x + 1)] ++ [None] against a list of functions that may fail).\n\nNot small (SW-9015's lane, 29 Dec). both (x => x + 1, 2) (p => p.fst p.snd) is accepted today and the same call with a constructor is refused, so making tuples wait as constructors do would refuse it. Tuples need a further try after today's fail, only if a lambda in a tuple was inferred; ++ needs its left side checked again against the expected type after a mismatch, bounded so that chains don't double the work.\n\n29 Dec: a patch lets such lambdas wait in the last check of a body, and accepts every shape tried; but a mistake inside a tuple that holds a lambda then costs one more whole check (11.1 M steps, limit 2 M). Next: count the tuple only when the error is around it, not inside it.",
       "created": "2026-12-28",
       "updated": "2026-12-29",
       "commits": []
@@ -97015,7 +97017,7 @@
     {
       "id": 9052,
       "title": "Succs on a call, Succ (Succ (Succ (List.length tail✝))), print as a chain, where those on an unnamed variable print as a sum",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97026,7 +97028,9 @@
       "body": "Left by SW-7449, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "13b131965c"
+      ]
     },
     {
       "id": 9053,
@@ -97047,7 +97051,7 @@
     {
       "id": 9054,
       "title": "if d then [] else if e then [H] else [n], H a computed call, is refused with advice though it could run, as it does with [n] first",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97055,15 +97059,17 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Left by SW-9035, 29 Dec 2026.",
+      "body": "Left by SW-9035, 29 Dec 2026.\n\nOn batch-117, diff read. Two shapes that were accepted with their call skipped are now refused with a message (a match on such a block without a type; 16 alternating branches of [] and [f x], out of steps). Model result (SW-9054, 9055, 9052, 8151; 8123 needs no change; 9006 goes on alone): Opus, worked, 108 min (est. 60).",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "8b2ccbbe5a"
+      ]
     },
     {
       "id": 9055,
       "title": "[Eq a] without auto is a parse error that never mentions auto or DecEq",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97074,7 +97080,9 @@
       "body": "Found by SW-9042's lane, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "d2cf2554f8"
+      ]
     },
     {
       "id": 9056,
@@ -97314,6 +97322,54 @@
       ],
       "epic": "dev-loop-speed",
       "body": "Found by Overmind, 29 Dec 2026, the same with builds since 27 Dec. About 0.2 s here, but a namespace without an entry goes unnoticed: find why it isn't kept, and have something say so.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9071,
+      "title": "Each leading [] in an else-if chain before [f x] doubles the steps: 10 of them add about 1.5 s, and 16 alternating branches run out",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-9054's lane, 29 Dec 2026. The doubling was there before.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9072,
+      "title": "[x => x.nope] ++ fs against an expected type reports a type mismatch and hides the unknown field",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-9006's lane, 29 Dec 2026; the same before.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9073,
+      "title": "ignore [CALL] and ignore (Some CALL), where CALL is a computed call, never run it: should that warn?",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "By the settled rule (bound-names-perform.md section 8) the list holds the computation and nothing runs it. A program that discards one can hardly mean that. From SW-8123, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
