@@ -415,6 +415,24 @@ const ASKS: &[(&str, usize)] = &[
         "let ys := if r.size == 1 then [CALL] else [r.size]\n  konst (ask()) ys",
         2,
     ),
+    // The branch before the literal is empty, so says only that it is a list
+    // (SW-9054).
+    (
+        "konst (ask()) (if r.size == 0 then [] else if r.size == 1 then [CALL] else [r.size])",
+        2,
+    ),
+    (
+        "konst (ask()) (match r.size with | 0 => [] | 1 => [CALL] | n => [n])",
+        2,
+    ),
+    (
+        "konst (ask()) (if r.size == 0 then None else if r.size == 1 then Some (CALL) else Some 5)",
+        2,
+    ),
+    (
+        "konst (ask()) (if r.size == 0 then [] else if r.size == 1 then [CALL] else if r.size == 2 then [] else if r.size == 3 then [CALL] else [r.size])",
+        2,
+    ),
     // The value of a `let` in a block that is part of something else, with
     // the name unused (SW-8151), and where it keeps its value as written.
     (

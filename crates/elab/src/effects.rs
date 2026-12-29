@@ -4001,7 +4001,10 @@ pub(crate) fn marked_unrun(cx: &Ctx, ty: &Value, e: Diagnostic) -> Diagnostic {
 /// Notes `expected`, the type `expr` is about to be checked against, if it
 /// is unknown and `expr` gives what a call that can't be judged
 /// ([`unjudged`]) does, or a literal with that in it: left as written, the
-/// call may settle the type as a computation's ([`value_beside_unrun`]).
+/// call may settle the type as a computation's ([`value_beside_unrun`]). An
+/// `if` or a `match` that is inferred notes its own, as one checked against
+/// an unknown does: its first branch may be `[]`, which settles it, and only
+/// the next `[f x]`.
 pub(crate) fn note_unjudged_type(cx: &Ctx, expr: &Expr, expected: &Value) -> Result<()> {
     if let Value::Neutral(Head::Meta(m), _) = expected
         && cx.e.decl.further.may_have_met_unjudged()

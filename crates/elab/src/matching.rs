@@ -65,6 +65,7 @@ fn parts(expr: &Expr) -> (&[Scrutinee], &[Alt], stitchwort_syntax::Span, MatchKi
 pub(crate) fn infer_match(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
     let _scope = stitchwort_core::open_counts::scope("match");
     let goal = cx.eval(&unknown_type(cx, expr))?;
+    crate::effects::note_unjudged_type(cx, expr, &goal)?;
     let whole = crate::row_joins::Whole::Other;
     crate::row_joins::check_joining(cx, expr.span(), whole, goal, |cx, goal| {
         check_match(cx, expr, goal)
