@@ -73534,7 +73534,7 @@
     {
       "id": 7727,
       "title": "Option.forEach; and { … }: T as a lambda's body is read as ascribing the lambda",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -73542,7 +73542,7 @@
       ],
       "body": "From SW-7706.\n\nFirst half (Option.forEach) built on lane/SW-7638; the second, { … }: T as a lambda's body, is left.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-29",
       "commits": [
         "47c8a2c21f"
       ]
@@ -82078,7 +82078,7 @@
     {
       "id": 8227,
       "title": "let h := { … } of functions with no type written takes the row as empty before reading the fields; a match whose arms are functions, passed where the row is open, is E-ABILITY even with one ability",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -82088,7 +82088,7 @@
       "epic": "effects-native",
       "body": "From SW-7737. let h: Host _ := … works, and the note says so.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -85228,7 +85228,7 @@
     {
       "id": 8406,
       "title": "Choices in a goal still say 'at the top'; goal --at never shows check's note on hidden hypotheses; the orphan-instance message can name Std twice",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -85238,7 +85238,7 @@
       "epic": "diagnostics",
       "body": "From SW-8293, SW-8019. Also: hypothesisRows in editors/vscode/client.js is unused.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -85353,7 +85353,7 @@
     {
       "id": 8413,
       "title": "audit says 'gives to the text written in it' also where only the function was replaced; inDefault.order%default could be shown more plainly",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -85363,7 +85363,7 @@
       "epic": "diagnostics",
       "body": "From SW-8382 (main.rs).",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -91131,7 +91131,7 @@
     {
       "id": 8722,
       "title": "A project whose name is also a type's: Desk.Cobalt.refund is looked for in the type, with no word that the import hid the namespace; and the type can have no methods outside its file",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91141,7 +91141,7 @@
       "epic": "diagnostics",
       "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 9. Near SW-8136.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -99166,7 +99166,7 @@
     {
       "id": 9162,
       "title": "A failing argument under nested Eq.flipped is elaborated a Fibonacci number of times (2, 3, 5, 8 at depths 1 to 4)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -99230,7 +99230,7 @@
     {
       "id": 9166,
       "title": "runs (comp 3), with a default before the computation parameter, runs comp 3 instead of passing it, while comp 3 |> runs passes it",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -99238,7 +99238,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-8483, 29 Dec 2026: the default is counted as taking the argument. Mending it changes the term of programs that check today; a plain bug (D4261).",
+      "body": "Found by SW-8483, 29 Dec 2026: the default is counted as taking the argument. Mending it changes the term of programs that check today; a plain bug (D4261).\n\nLane lane/SW-9166 (W/SW-8665, Opus) with SW-9162, 8227, 7727, 9167, 8722, 9168, 8406, 8413; started 21:39 on 29 Dec 2026, expected 80 min.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
@@ -99246,7 +99246,7 @@
     {
       "id": 9167,
       "title": "Two marks for a number's JSON form on one field, @[json.text, json.digits]: the first wins silently",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -99262,7 +99262,7 @@
     {
       "id": 9168,
       "title": "The list of what can't be checked until an error is fixed names the library's own declarations in a one-file check",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
