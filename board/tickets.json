@@ -71871,13 +71871,13 @@
     {
       "id": 7625,
       "title": "if h: a = b in main on two million-element List.replicate lists fails to check with E-RESOURCE, but passes in a function",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
-      "body": "Found by SW-7547's lane; the same before that change. Lists: List.replicate (n + 1000000) 7.",
+      "body": "Found by SW-7547's lane; the same before that change. Lists: List.replicate (n + 1000000) 7.\n\nIn lane/SW-9142 on Overmind, started 29 Dec 2026.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-29",
       "commits": []
     },
     {
@@ -98767,7 +98767,7 @@
     {
       "id": 9142,
       "title": "About 50 test files still call temp_dir() directly instead of TempFolder",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -98775,7 +98775,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "Left by SW-9125, 29 Dec 2026.\n\nNot started by SW-9141's lane; 53 files, a lane of its own.",
+      "body": "Left by SW-9125, 29 Dec 2026.\n\nNot started by SW-9141's lane; 53 files, a lane of its own.\n\nIn lane/SW-9142 on Overmind, started 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
@@ -98833,7 +98833,7 @@
     {
       "id": 9146,
       "title": "search --at no longer offers the induction hypothesis in AoC 2021 day 17's dyAfter step: 8 of 9 where the test's floor is 9",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -98841,10 +98841,12 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "search_at_aoc::search_at_on_real_2021_goals_days_17_to_18, found by Overmind on batch 121, 29 Dec 2026; not run from batch 118 on, floors are of 18 Dec (SW-3601). Day17/Proofs/Motion.sw, dyAfter's step, | Succ n => ?, whose proof is arithmetic [dyAfter n (step probe)]. The first suggestion is a half-filled Std.Float.Theory.remStepArith. Out of steps at the usual 140 million, and at 200 million too. See SW-7811 (Float.Theory lemmas that run out against every Nat ≤ goal). First look at where the steps go; bisect only if that doesn't explain it.\n\nCause: Float.Theory.remStepArith fits the goal and leaves goals about unknowns; every closer was tried on those, and cases alone took 135.7 M of the 140 M steps, so the induction hypothesis was never tried. Mend 9ff8b467f6 (lane/SW-9146): a goal that mentions an unknown gets no closers. Waits for its tests.",
+      "body": "search_at_aoc::search_at_on_real_2021_goals_days_17_to_18, found by Overmind on batch 121, 29 Dec 2026; not run from batch 118 on, floors are of 18 Dec (SW-3601). Day17/Proofs/Motion.sw, dyAfter's step, | Succ n => ?, whose proof is arithmetic [dyAfter n (step probe)]. The first suggestion is a half-filled Std.Float.Theory.remStepArith. Out of steps at the usual 140 million, and at 200 million too. See SW-7811 (Float.Theory lemmas that run out against every Nat ≤ goal). First look at where the steps go; bisect only if that doesn't explain it.\n\nCause: Float.Theory.remStepArith fits the goal and leaves goals about unknowns; every closer was tried on those, and cases alone took 135.7 M of the 140 M steps, so the induction hypothesis was never tried. Mend 9ff8b467f6 (lane/SW-9146): a goal that mentions an unknown gets no closers. Waits for its tests.\n\nDays 17 to 18: 9 of 9; the bench 24 of 27 (floor 21). hittingDistinct is found after 127 M of the 140 M, so it is the next likely to be lost. Model result: Opus on Overmind, worked.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "9ff8b467f6"
+      ]
     },
     {
       "id": 9147,
@@ -98883,7 +98885,7 @@
     {
       "id": 9149,
       "title": "An if on a recursive call is exponential when proved by computing: g 18 takes 8 s, g 20 over 25 s",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -98891,7 +98893,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-9141's lane, 29 Dec 2026. Ask it for the program.\n\nProgram: def g: Nat → Nat | 0 => 1 | Succ n => if g n == 0 then 1 else 0; theorem t: g 18 = g 18 + 0 := byComputing. g 14 in 0.7 s, g 16 in 2.2 s, g 18 in 7.3 s (Overmind, under load): about twice for each step of n. The false g 18 = 0 is refused in 3.6 s.",
+      "body": "Found by SW-9141's lane, 29 Dec 2026. Ask it for the program.\n\nProgram: def g: Nat → Nat | 0 => 1 | Succ n => if g n == 0 then 1 else 0; theorem t: g 18 = g 18 + 0 := byComputing. g 14 in 0.7 s, g 16 in 2.2 s, g 18 in 7.3 s (Overmind, under load): about twice for each step of n. The false g 18 = 0 is refused in 3.6 s.\n\nIn lane/SW-9142 on Overmind, started 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
@@ -98987,7 +98989,7 @@
     {
       "id": 9155,
       "title": "search --at: one check may overrun its cap: cases took 135.7 M steps where 70 M was allowed, 40 s in the editor",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -98995,7 +98997,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "Found by SW-9146's lane, 29 Dec 2026.",
+      "body": "Found by SW-9146's lane, 29 Dec 2026.\n\nIn lane/SW-9142 on Overmind, started 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
