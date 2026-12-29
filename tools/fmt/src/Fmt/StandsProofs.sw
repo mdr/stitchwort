@@ -49,7 +49,6 @@ import Fmt (
   fixedWord,
   isCloserText,
   itemsWords,
-  joins,
   operatorText1,
   width
 )

@@ -4,7 +4,7 @@
 
 namespace Whereabouts.Hints.Tests
 import Whereabouts.Hints (..)
-import Std (Float, List, Nat, Text)
+import Std (Float)
 
 --| An answer, with the cosine of its latitude.
 type Place = { at: LatLon, cosLatitude: Float }
@@ -117,7 +117,7 @@ test "seededUnit matches the TypeScript, whole parts taken modulo 2^32" :=
     ∧ seededUnit [5.0] == 0.5400921641848981
 
 test "seededUnit spreads across 0 to 1" :=
-  let values := List.range 0 200 |> .map (i => seededUnit [42.0, Float.ofNat i, 1.0])
+  let values := 0 ..< 200 |> .map (i => seededUnit [42.0, Float.ofNat i, 1.0])
   values.any (v => Float.ieeeLt v 0.1)
     ∧ values.any (v => Float.ieeeLt 0.9 v)
     ∧ values.all (v => Float.ieeeLe 0.0 v ∧ Float.ieeeLt v 1.0)
