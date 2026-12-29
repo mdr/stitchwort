@@ -97442,7 +97442,7 @@
     {
       "id": 9076,
       "title": "check_cache::a_copy_helper_made_by_another_namespace_replays fails since about SW-9003: definition 4508 is Bee.pushInto.%copy0_1c0 where Aye.keep is expected",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97450,15 +97450,17 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "Found by Overmind, 29 Dec 2026, on 2edaca53cd and so in main. Five tests like it were corrected in 0c9eb79922. Show the cause before correcting the test: a replay that makes definitions in another order would be a fault of the cache.",
+      "body": "Found by Overmind, 29 Dec 2026, on 2edaca53cd and so in main. Five tests like it were corrected in 0c9eb79922. Show the cause before correcting the test: a replay that makes definitions in another order would be a fault of the cache.\n\n29 Dec: no fault in the cache. A replay and a check from source make the same 4,516 definitions, byte for byte by name; since SW-9015 the time functions and copy helpers come in another place. The test now compares by name and by order for the rest. On batch-118.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "d0290cdbac"
+      ]
     },
     {
       "id": 9077,
       "title": "Driver tests in include.rs, test_cache_key.rs, trial.rs and project.rs make temporary folders by hand, and a failing one leaves them: use TempFolder",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97469,7 +97471,9 @@
       "body": "Left by SW-9069, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
-      "commits": []
+      "commits": [
+        "b1aa8da32b"
+      ]
     },
     {
       "id": 9078,
