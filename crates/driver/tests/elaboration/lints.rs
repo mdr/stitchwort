@@ -1993,6 +1993,26 @@ def zeros (xs: List Nat): List Nat := xs.filter (n =>
     assert_eq!(lint_codes("matches.sw", text), vec!["L-MATCHES"]);
 }
 
+/// A bracket in a character or a text is no bracket of the code's: the fix is
+/// there, whichever way they'd be out of balance (SW-9084).
+#[test]
+fn matches_has_its_fix_where_a_pattern_is_a_bracket() {
+    for (pattern, body) in [("'('", "True"), ("')'", "True"), ("'a'", "c != ')'")] {
+        let text = format!(
+            "import Std (Bool, Char, List)\n\n\
+             def kept (cs: List Char) (c: Char): List Char := cs.filter (x =>\n  \
+             match x with\n    | {pattern} => {body}\n    | 'z' => True\n    | _ => False)\n"
+        );
+        let before = checked("matches.sw", &text);
+        assert_eq!(lints(&before).len(), 1, "{text}");
+        let fixed = with_fixes("matches.sw", &text, &before);
+        assert!(fixed.contains("cs.filter (matches"), "{fixed}");
+        let after = checked("matches.sw", &fixed);
+        assert!(lints(&after).iter().all(|d| d.code != "L-MATCHES"));
+        assert_eq!(hashes(&before, &text), hashes(&after, &fixed), "{fixed}");
+    }
+}
+
 /// `sum-by` is about speed, so it stays quiet in a definition that only a
 /// theorem, a `Prop` definition or a test uses; one a program uses still
 /// fires (SW-6839, T9).
