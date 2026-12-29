@@ -4,30 +4,17 @@
 //! the library's functions and not the sugar (D3796).
 //!
 //! It reads the editor's tokens, not a syntax tree, so it also answers in a
-//! file that doesn't parse as a whole yet. Only that a source is a
-//! `NonEmptyList` or another container, read through its `toList`, isn't in the
-//! text: that is taken from the types the last check recorded.
+//! file that doesn't parse as a whole yet. Only that a source isn't a list but
+//! a container, read through its type's `ToList` instance, isn't in the text:
+//! the last check recorded that.
 
 use stitchwort_syntax::{SourceMap, Tok, Token, lex_recovering};
 
-use crate::at::{Hover, offset_at, position_at, reference_at};
-use crate::live::{FileAnswers, Place};
+use crate::at::{Hover, offset_at, position_at};
+use crate::live::FileAnswers;
 
-/// The library's containers with a `ToList` instance, which is their own
-/// `toList`. Of another type the printed name doesn't say whether it is a
-/// synonym of a list, so its source is shown as written.
-const CONTAINERS: &[&str] = &[
-    "NonEmptyList",
-    "Option",
-    "Array",
-    "Set",
-    "Map",
-    "Bag",
-    "Vec",
-    "Bytes",
-];
-
-/// Whether the source of a generator, some tokens, is one of [`CONTAINERS`].
+/// Whether the source of a generator, some tokens, is a container that is read
+/// through its `toList`.
 type IsContainer<'a> = &'a dyn Fn(&[Token]) -> bool;
 
 /// One qualifier, as source text.
@@ -42,34 +29,16 @@ enum Qualifier {
 }
 
 /// The hover for a cursor on a comprehension's `for`, if it is on one.
-pub fn hover_for(
-    file: &FileAnswers,
-    place: &Place,
-    text: &str,
-    line: u32,
-    character: u32,
-) -> Option<Hover> {
+pub fn hover_for(file: &FileAnswers, text: &str, line: u32, character: u32) -> Option<Hover> {
     hover_with(text, line, character, &|source| {
-        type_of(file, place, text, source).is_some_and(|ty| {
-            let head = ty.split([' ', '\n']).next().unwrap_or_default();
-            CONTAINERS.contains(&head)
-        })
+        let (Some(first), Some(last)) = (source.first(), source.last()) else {
+            return false;
+        };
+        let (line, column) = position_at(text, first.span.start as usize);
+        let (end_line, end_column) = position_at(text, last.span.end as usize);
+        file.read_as_lists
+            .contains(&[line, column, end_line, end_column])
     })
-}
-
-/// The type of the expression that `source` is, as the last check recorded it:
-/// a name's by its reference.
-fn type_of(file: &FileAnswers, place: &Place, text: &str, source: &[Token]) -> Option<String> {
-    let (first, last) = (source.first()?, source.last()?);
-    let (line, column) = position_at(text, first.span.start as usize);
-    let (end_line, end_column) = position_at(text, last.span.end as usize);
-    let range = [line, column, end_line, end_column];
-    if let Some((_, ty, _)) = file.exprs.iter().find(|(r, _, _)| *r == range) {
-        return Some(ty.clone());
-    }
-    reference_at(file, place, line, column)
-        .filter(|r| r.range == range)?
-        .ty
 }
 
 fn hover_with(text: &str, line: u32, character: u32, is_container: IsContainer) -> Option<Hover> {

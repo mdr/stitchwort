@@ -176,6 +176,9 @@ pub struct FileAnswers {
     /// (empty unless the session records them), and that type with an
     /// outermost `Not` written as `p → Void`, when it has one.
     pub exprs: Vec<(Range, String, Option<String>)>,
+    /// The comprehension sources that aren't lists and were read through
+    /// their type's `ToList` instance.
+    pub read_as_lists: Vec<Range>,
     pub outline: Vec<OutlineItem>,
     pub diagnostics: Vec<LiveDiagnostic>,
     /// The names the file can write unqualified, its own first (empty
@@ -355,6 +358,12 @@ fn answers_from_with<'t>(
                 .or_default()
                 .exprs
                 .push((*range, ty.clone(), unfolded.clone()));
+        }
+    }
+    for (file, range) in &index.read_as_lists {
+        let at = place(*file);
+        if keep(&at) {
+            out.entry(at).or_default().read_as_lists.push(*range);
         }
     }
     for (r, operation) in

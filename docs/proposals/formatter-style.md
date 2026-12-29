@@ -461,6 +461,10 @@ and a handful of sequences in the repo [measured], none long enough to
 matter; the `;` can't become a line break (that changes tokens), so this
 is the only shape available.
 
+In a `let` of a block, which has no `;`, a value that is a sequence, or ends
+in one no bracket closes (`x => f v; y`), starts below the `:=`: on the
+`let`'s line the `;` would be the `let`'s (SW-5370, SW-8972).
+
 What ends a `let`'s value before its `;` starts no line of its own
 (SW-8952): the last arm's body, an `else` branch, or what follows a `then`,
 an arrow or a step's `:=` stays on that line, even a nested `match`. Below
@@ -591,7 +595,9 @@ A function that is alternatives in brackets, or a field of them, is laid out
 on its own, not with the arguments: `(match x with`, its arms at 2 from that
 line, then `…) n` or `….f n`, with the arguments that don't fit there at 4
 (SW-9063). So is a lambda in brackets, `(x =>` with its body at 2 (SW-9089),
-a block in brackets, and any of these in brackets twice (SW-9103).
+a block in brackets, and any of these in brackets twice (SW-9103); and a
+`calc`, a quantifier, and a `rewrite`, `cases`, `byWalking` or `byFacts` with
+its `then` (SW-9112).
 Samples in §4.
 
 **S24. Named arguments** `(name := value)` are bracketed arguments: in a

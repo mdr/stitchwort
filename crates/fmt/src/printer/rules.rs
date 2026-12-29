@@ -1324,11 +1324,25 @@ impl<'a> Rules<'a> {
         self.body_after_in(value, false, false)
     }
 
+    /// Whether the element is a sequence, or ends in one that nothing closes:
+    /// `x => f v; y`. One in a block of its own is that block's.
+    fn ends_in_sequence(el: Element<'_>) -> bool {
+        let mut last = Some(el);
+        while let Some(Element::Node(node)) = last {
+            match node.kind() {
+                NodeKind::Seq => return true,
+                NodeKind::Block => return false,
+                _ => last = node.children().last(),
+            }
+        }
+        false
+    }
+
     /// `body_after`, where `let_value` says the value is a `let`'s: a
-    /// sequence there goes below, since its `;` on the `:=` line would
-    /// read as the `let`'s own (SW-5370). A definition's or an arm's
-    /// sequence body has no such `;` and joins the line. `decl_body` says it
-    /// is a declaration's own `:=` body.
+    /// sequence there, or a value that ends in one, goes below, since its `;`
+    /// on the `:=` line would read as the `let`'s own (SW-5370, SW-8972). A
+    /// definition's or an arm's sequence body has no such `;` and joins the
+    /// line. `decl_body` says it is a declaration's own `:=` body.
     fn body_after_in(
         &mut self,
         value: &[Element<'_>],
@@ -1348,7 +1362,7 @@ impl<'a> Rules<'a> {
             || value.first().is_some_and(|&el| {
                 self.has_leading(el)
                     || Self::kind(el) == Some(NodeKind::Block)
-                    || (let_value && Self::kind(el) == Some(NodeKind::Seq))
+                    || (let_value && Self::ends_in_sequence(el))
             })
         {
             return (below.clone(), below);
@@ -2381,9 +2395,10 @@ impl<'a> Rules<'a> {
         Some(Doc::concat([function, fill]))
     }
 
-    /// Whether a call's function is alternatives, a lambda or a block in
-    /// brackets, however many, `(match x with …)` or `((x => …))`, or a field
-    /// or method of them, `(match x with …).f`.
+    /// Whether a call's function is alternatives, a lambda, a quantifier, a
+    /// block, a `calc` or a proof with a `then` in brackets, however many,
+    /// `(match x with …)` or `((x => …))`, or a field or method of them,
+    /// `(match x with …).f`.
     fn bracketed_clauses(el: Element<'_>) -> bool {
         let Element::Node(node) = el else {
             return false;
@@ -2399,7 +2414,14 @@ impl<'a> Rules<'a> {
                             | NodeKind::Handle
                             | NodeKind::ClauseLambda
                             | NodeKind::Lambda
+                            | NodeKind::Forall
+                            | NodeKind::Exists
                             | NodeKind::Block
+                            | NodeKind::Calc
+                            | NodeKind::Rewrite
+                            | NodeKind::Cases
+                            | NodeKind::Walk
+                            | NodeKind::Facts
                     )
                 ) || (Self::kind(child) == Some(NodeKind::Paren) && Self::bracketed_clauses(child))
             }),
@@ -2408,8 +2430,8 @@ impl<'a> Rules<'a> {
         }
     }
 
-    /// A call's elements that fill lines at 4: its function if that is
-    /// alternatives, a lambda or a block in brackets, whose lines would be
+    /// A call's elements that fill lines at 4: its function if that is laid
+    /// out on its own ([`Self::bracketed_clauses`]), whose lines would be
     /// indented as the fill's are if it were in it, and then the fill.
     fn call_fill(&self, children: &[Element<'_>], docs: &[Doc]) -> (Doc, Doc) {
         let fill = |docs: &[Doc]| Doc::nest(4, Doc::Fill(self.fill_items(children, docs)));

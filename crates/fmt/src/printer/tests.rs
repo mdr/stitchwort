@@ -1563,6 +1563,68 @@ fn a_block_or_double_brackets_at_the_head_of_a_call_are_not_indented_with_its_ar
     check(one, one);
 }
 
+/// So are the body of a quantifier or of a proof with a `then`, and the steps
+/// of a `calc` (SW-9112).
+#[test]
+fn a_rewrite_quantifier_or_calc_at_the_head_of_a_call_is_not_indented_with_its_arguments() {
+    for call in [" y", " y z", ".f y", " y z\n    (g x)"] {
+        for opening in [
+            "rewrite h then",
+            "cases then",
+            "byWalking [h] then",
+            "byFacts [h] then",
+            "∀ n =>",
+            "∃ n =>",
+        ] {
+            let text = format!("def f: P :=\n  ({opening}\n    let x := 1\n    x){call}\n");
+            check(&text, &text);
+        }
+        let text = format!("def f: P :=\n  (calc a\n    _ = b := h\n    _ = c := k){call}\n");
+        check(&text, &text);
+    }
+    // A quantifier's body that goes on in the next line does so at 4.
+    let (names, last) = (long(60), long(40));
+    let text = format!("def f: P :=\n  (∀ (n: Nat) => g {names}\n      {last}) y\n");
+    check(&text, &text);
+    // As an argument, it stands at the arguments' indentation.
+    let argument = "def f: P :=\n  g x\n    (calc a\n      _ = b := h\n      _ = c := k)\n    y\n";
+    check(argument, argument);
+    let one = "def f: P := (rewrite h then x) y\n";
+    check(one, one);
+}
+
+/// A `let`'s value that ends in a sequence goes below the `:=`, whatever the
+/// sequence is in: on the `let`'s line its `;` would be the `let`'s (SW-8972).
+#[test]
+fn a_let_value_that_ends_in_a_sequence_goes_below() {
+    for opening in [
+        "x =>",
+        "∀ x =>",
+        "rewrite h then",
+        "cases then",
+        "byFacts [h] then",
+        "if a then b else",
+        "x => y =>",
+    ] {
+        let below = format!("def f: P :=\n  let y :=\n    {opening} f v; k\n  y\n");
+        for sequence in ["f v; k", "f v;\n          k"] {
+            let text = format!("def f: P :=\n  let y := {opening}\n        {sequence}\n  y\n");
+            check(&text, &below);
+        }
+        check(&below, &below);
+    }
+    // An argument left of the `;`'s part goes on with it.
+    check(
+        "def f: P :=\n  let y := x =>\n        f v; if a then b else c\n         d\n  y\n",
+        "def f: P :=\n  let y :=\n    x => f v; if a then b else c d\n  y\n",
+    );
+    let matched =
+        "def f: P :=\n  let y :=\n    match a with\n      | 0 => b\n      | _ => f v; k\n  y\n";
+    check(matched, matched);
+    let closed = "def f: P :=\n  let y := g (x => f v; k)\n  y\n";
+    check(closed, closed);
+}
+
 /// A unary minus before a numeral that heads an application keeps its
 /// space: `- 2 n` is `Neg (App 2 n)`, where `-2 n` would apply the negative
 /// numeral (`App (Neg 2) n`) (SW-3716).
