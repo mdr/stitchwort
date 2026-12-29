@@ -108,8 +108,18 @@ impl Elaborator {
                 .collect();
             self.after_interface(d, projections)?;
         }
-        // A `new` type's order is stated with its `ext` (`derive_ord.rs`).
         let new_type = self.kernel.data(d).new_type();
+        // The order of a type with one data field is stated with its `ext`
+        // (`derive_ord.rs`).
+        let one_data_field = || {
+            let g = self.kernel.ev();
+            let fields = self.kernel.data(d).ctors()[0].fields.len();
+            (0..fields)
+                .filter(|&i| !is_proof_field(&g, d, 0, i))
+                .count()
+                == 1
+        };
+        let ext_first = new_type || !interface && one_data_field();
         if self.is_abstract(d) {
             return self.unnoted(|e| {
                 e.no_derived_instances(d);
@@ -121,7 +131,7 @@ impl Elaborator {
             });
         }
         self.unnoted(|e| {
-            if new_type {
+            if ext_first {
                 e.derived(d, "its `ext`", None, |e| e.derive_record_ext(d))?;
             }
             e.derived(d, "`==`", Some(Derivation::Eq), |e| e.derive_data_eq(d))?;
@@ -135,7 +145,9 @@ impl Elaborator {
                 e.derived(d, "its isomorphism", None, |e| e.derive_iso(d))?;
             }
             if !interface && !new_type {
-                e.derived(d, "its `ext`", None, |e| e.derive_record_ext(d))?;
+                if !ext_first {
+                    e.derived(d, "its `ext`", None, |e| e.derive_record_ext(d))?;
+                }
                 e.derived(d, "its decision procedure", None, |e| {
                     e.derive_record_decidable(d)
                 })?;

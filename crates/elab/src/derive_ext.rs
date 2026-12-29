@@ -143,7 +143,7 @@ impl Elaborator {
     }
 
     /// Whether the module declares `T.ext` for the item being checked.
-    fn declares_ext(&self) -> bool {
+    pub(crate) fn declares_ext(&self) -> bool {
         let Some(item) = self.unit.module.item else {
             return false;
         };
