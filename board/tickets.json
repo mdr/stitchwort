@@ -1,5 +1,5 @@
 {
-  "next": 9146,
+  "next": 9147,
   "tickets": [
     {
       "id": 47,
@@ -98765,6 +98765,22 @@
       ],
       "epic": "dev-loop-speed",
       "body": "Found by SW-9138, 29 Dec 2026.",
+      "created": "2026-12-29",
+      "updated": "2026-12-29",
+      "commits": []
+    },
+    {
+      "id": 9146,
+      "title": "search --at no longer offers the induction hypothesis in AoC 2021 day 17's dyAfter step: 8 of 9 where the test's floor is 9",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "search_at_aoc::search_at_on_real_2021_goals_days_17_to_18, found by Overmind on batch 121, 29 Dec 2026; not run from batch 118 on, floors are of 18 Dec (SW-3601). Day17/Proofs/Motion.sw, dyAfter's step, | Succ n => ?, whose proof is arithmetic [dyAfter n (step probe)]. The first suggestion is a half-filled Std.Float.Theory.remStepArith. Out of steps at the usual 140 million, and at 200 million too. See SW-7811 (Float.Theory lemmas that run out against every Nat ≤ goal). First look at where the steps go; bisect only if that doesn't explain it.",
       "created": "2026-12-29",
       "updated": "2026-12-29",
       "commits": []
