@@ -5,8 +5,8 @@
 //! ceiling, a project or file not listed gives none, and the table only ever
 //! goes down).
 //!
-//! Each project is checked without the cache (a cached file has no warnings
-//! to give) and its `[W-…]` diagnostics are counted by file and code. Open
+//! Each project's own files are checked afresh (a cached file has no warnings
+//! to give), with the library from the cache the tests share (SW-9133), and its `[W-…]` diagnostics are counted by file and code. Open
 //! goals (`[GOAL]`) are not warnings of this kind: `sf/` and `plus/` keep
 //! theirs on purpose (`check: open-goals: warn`). Examples whose purpose is
 //! to show a warning (`examples/`, `docs/guide/examples/errors/`) are not
@@ -16,6 +16,8 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+
+use crate::library::{FRESH, Fresh as _};
 
 type Counts = BTreeMap<(String, String), usize>;
 
@@ -38,15 +40,14 @@ fn pins(project: &str) -> Counts {
         .collect()
 }
 
-/// `stitchwort check --no-cache` in `dir` with `args`: its standard output
-/// and error together, which must have succeeded.
+/// `stitchwort check` in `dir` with `args`, nothing but the library from a
+/// cache: its standard output and error together, which must have succeeded.
 fn check(dir: &Path, args: &[String]) -> String {
     let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
         .current_dir(dir)
-        .args(["check", "--no-cache", "--color", "never"])
+        .args(["check", FRESH, "--color", "never"])
         .args(args)
-        .output()
-        .expect("run stitchwort");
+        .fresh_output();
     let text = format!(
         "{}{}",
         String::from_utf8_lossy(&output.stdout),
