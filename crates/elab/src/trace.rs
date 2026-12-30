@@ -689,10 +689,10 @@ pub(crate) fn match_term(
 
 /// `value`, in the context `names`, as the unifier's trace shows values.
 pub(crate) fn match_value(g: &Ev, names: &[Name], value: &Value) -> String {
-    if outside(names.len(), value) {
-        return "…".into();
+    match with_outside(names.to_vec(), value) {
+        Some(names) => aside(g, || pretty::value(g, &names, value)),
+        None => "…".into(),
     }
-    aside(g, || pretty::value(g, names, value))
 }
 
 /// A line of the proof `match` trace. Indented under its attempt's header.
@@ -775,13 +775,30 @@ fn names(level: usize) -> Vec<Name> {
     (0..level).map(|i| format!("x{i}").into()).collect()
 }
 
-/// Whether reading `value` back with `level` variables in scope would meet a
-/// variable outside them, which [`pretty::value`] refuses to do. A value can
+/// The most variables outside a comparison's scope that are given names.
+/// Some passes take variables a million levels up, to be apart from any.
+const MOST_OUTSIDE: usize = 1_000;
+
+/// `names`, the variables in scope, with a name for each variable outside
+/// them that `value` holds, which [`pretty::value`] needs: `x7!`, by its
+/// level, marked so that it can't be read as one in scope. `None` where they
+/// can't be named.
+fn with_outside(mut names: Vec<Name>, value: &Value) -> Option<Vec<Name>> {
+    let reach = reach(names.len(), value)?;
+    if reach > names.len() + MOST_OUTSIDE {
+        return None;
+    }
+    names.extend((names.len()..reach).map(|i| Name::from(format!("x{i}!"))));
+    Some(names)
+}
+
+/// How many variables have to be in scope to read `value` back: `level`, or
+/// more if it holds one outside them. A value can
 /// come from a deeper context than the comparison it's printed in: a
 /// metavariable's recorded type does, for instance. The printer walks
 /// closures' environments, spines and shared parts, so this does too,
-/// without forcing or applying anything.
-fn outside(level: usize, value: &Value) -> bool {
+/// without forcing or applying anything. `None` if that can't be told.
+fn reach(level: usize, value: &Value) -> Option<usize> {
     fn push_spine(spine: &Spine, work: &mut Vec<Value>) {
         for elim in spine.iter() {
             match elim {
@@ -806,6 +823,7 @@ fn outside(level: usize, value: &Value) -> bool {
         }
     }
 
+    let mut reach = level;
     let mut seen: HashSet<usize> = HashSet::default();
     let mut work = vec![value.clone()];
     while let Some(value) = work.pop() {
@@ -836,10 +854,10 @@ fn outside(level: usize, value: &Value) -> bool {
             }
             Value::Neutral(head, spine) => {
                 if let Head::Var(l, _, _) = head
-                    && *l >= level
+                    && *l >= reach
                     && !stitchwort_core::erase::is_erased(&value)
                 {
-                    return true;
+                    reach = l + 1;
                 }
                 if let Some(addr) = spine.shared_key()
                     && !seen.insert(addr as usize)
@@ -858,10 +876,10 @@ fn outside(level: usize, value: &Value) -> bool {
             }
             // A resumption's captured values aren't reachable here, and it
             // never reaches the unifier anyway.
-            Value::Resumption(_) => return true,
+            Value::Resumption(_) => return None,
         }
     }
-    false
+    Some(reach)
 }
 
 fn show(g: &Ev, level: usize, v: &Value) -> String {
@@ -874,10 +892,10 @@ fn show(g: &Ev, level: usize, v: &Value) -> String {
     {
         return format!("?{m}");
     }
-    if outside(level, v) {
-        return "…".into();
+    match with_outside(names(level), v) {
+        Some(names) => aside(g, || pretty::value(g, &names, v)),
+        None => "…".into(),
     }
-    aside(g, || pretty::value(g, &names(level), v))
 }
 
 fn line(depth: usize, text: &str) {
@@ -972,5 +990,19 @@ mod tests {
         cx.metas().set_meta_instance(m, made);
         let value = cx.eval(&meta).expect("evaluates");
         assert_eq!(show(&e.ev(), 0, &value), format!("?{m}"));
+    }
+
+    /// A variable outside the comparison's scope is marked, not all of the
+    /// side it is in left out (SW-8077).
+    #[test]
+    fn a_variable_outside_the_scope_is_marked() {
+        let e = Elaborator::new();
+        let side = |levels: [usize; 2]| {
+            let of = |l| Value::var_unmarked(l).into();
+            Value::Eq(of(levels[0]), of(levels[0]), of(levels[1]))
+        };
+        assert_eq!(show(&e.ev(), 2, &side([0, 1])), "x0 = x1");
+        assert_eq!(show(&e.ev(), 2, &side([0, 3])), "x0 = x3!");
+        assert_eq!(show(&e.ev(), 2, &side([0, 1_000_000])), "…");
     }
 }
