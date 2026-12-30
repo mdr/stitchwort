@@ -108,7 +108,7 @@ use stitchwort_core::{DataId, DefId, Ev, Name, Sort, Term};
 use stitchwort_syntax::{FileId, Span};
 
 use crate::library::{Needs, PendingKind};
-use crate::nav::{LocalUse, NamedUse, Noted, ParamBinder};
+use crate::nav::{LocalType, LocalUse, NamedUse, Noted, ParamBinder};
 use crate::project::SourceUnit;
 use crate::scope::ScopeOp;
 use crate::state::project_names::Question;
@@ -121,7 +121,7 @@ use stitchwort_syntax::{Diagnostic, Label, Severity};
 
 /// The version of the entry format, part of every key: a change to what an
 /// entry holds or how it is written bumps it, and old entries are misses.
-pub const FORMAT: u32 = 69;
+pub const FORMAT: u32 = 70;
 
 const MAGIC: &[u8; 8] = b"SWCHECK\0";
 
@@ -4471,7 +4471,7 @@ impl Elaborator {
                 for at in sources {
                     e.span_after(at, &mut prev);
                 }
-                let mut types: Vec<(&(FileId, u32, u32), &String)> = nav
+                let mut types: Vec<(&(FileId, u32, u32), &LocalType)> = nav
                     .local_types
                     .iter()
                     .filter(|((file, _, _), _)| own(file))
@@ -4481,7 +4481,9 @@ impl Elaborator {
                 let mut prev = 0;
                 for ((file, at, end), ty) in types {
                     e.span_after(Span::new(*file, *at, *end), &mut prev);
-                    e.str(ty);
+                    e.str(&ty.text);
+                    // One more than the number, 0 for none.
+                    e.w.uint(ty.cases.map_or(0, |n| u64::from(n) + 1));
                 }
                 let mut types: Vec<(&(FileId, u32, u32), &String)> = nav
                     .local_unfolded
@@ -4958,7 +4960,7 @@ struct NavEntry {
     expr_unfolded: Vec<(Span, String)>,
     call_defaults: Vec<(Span, String)>,
     read_as_lists: Vec<Span>,
-    local_types: Vec<(Span, String)>,
+    local_types: Vec<(Span, LocalType)>,
     local_unfolded: Vec<(Span, String)>,
     locals: Vec<(Span, String, Span)>,
     binders: Vec<(Span, String, Span)>,
@@ -6666,8 +6668,16 @@ fn read_tables(b: &mut Body, files: usize, early: usize) -> Read<Rest> {
         let n = b.count()?;
         let mut prev = 0;
         for _ in 0..n {
-            nav.local_types
-                .push((b.span_after(&mut prev)?, b.string()?));
+            let at = b.span_after(&mut prev)?;
+            let text = b.string()?;
+            let cases = match b.r.uint()? {
+                0 => None,
+                n => match u32::try_from(n - 1) {
+                    Ok(n) => Some(n),
+                    Err(_) => return bad("too many cases"),
+                },
+            };
+            nav.local_types.push((at, LocalType { text, cases }));
         }
         let n = b.count()?;
         let mut prev = 0;
