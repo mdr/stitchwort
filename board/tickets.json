@@ -84777,7 +84777,7 @@
     {
       "id": 8374,
       "title": "Codes that pick what is tried next become kinds: goals::UNFINISHED (the most frequent), E-MATCH-MOTIVE, E-REWRITE-MOTIVE, E-REWRITE-NOTHING, E-TYPE-MISMATCH in numbers.rs",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96733,7 +96733,7 @@
     {
       "id": 9017,
       "title": "matches_shown, printed_matches and draft_note decide from a message's text: carry the fact from where an error is worded",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96741,9 +96741,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Left by SW-9012, 28 Dec: seven codes, 26 snapshots; doing some would lose notes.",
+      "body": "Left by SW-9012, 28 Dec: seven codes, 26 snapshots; doing some would lose notes.\n\nLane lane/SW-9017 with SW-8374 and SW-9223, Opus, started 16:39 on 30 Dec 2026, est. 90 min.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -100389,7 +100389,7 @@
     {
       "id": 9223,
       "title": "The expected side of a type mismatch may still show a computed float index; () on two literals of over 500 parts doesn't say that size is why",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
