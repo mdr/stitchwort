@@ -29737,7 +29737,7 @@
     {
       "id": 5145,
       "title": "stitchwort rename refuses std declarations (RenameError::Library), so a std rename (SW-5138's dedup) is done by hand with no hash comparison; make rename std-aware: edit std plus every dependant project in the repo, with the same diagnostics and content-hash check",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100418,7 +100418,7 @@
     {
       "id": 9224,
       "title": "Hashes asked for out of order are tested for definitions, data types and groups only: add primitives, float primitives, assumptions, stated theorems with a renaming, and a group with a proof member without proofs",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100436,7 +100436,7 @@
     {
       "id": 9225,
       "title": "When hashing runs out of stack the check cache's entry is dropped without a word: say so in a debug line",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100470,7 +100470,7 @@
     {
       "id": 9227,
       "title": "task outputs:compare counts the 'found an error at ...; still checking' note, which depends on time, as a difference",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100488,7 +100488,7 @@
     {
       "id": 9228,
       "title": "The note of () 'only where ... made by different constructors' doesn't mention literals that differ, which () matches since SW-9220",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
