@@ -1,5 +1,5 @@
 {
-  "next": 9203,
+  "next": 9205,
   "tickets": [
     {
       "id": 47,
@@ -84756,7 +84756,7 @@
     {
       "id": 8374,
       "title": "Codes that pick what is tried next become kinds: goals::UNFINISHED (the most frequent), E-MATCH-MOTIVE, E-REWRITE-MOTIVE, E-REWRITE-NOTHING, E-TYPE-MISMATCH in numbers.rs",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -84764,7 +84764,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8345, whose table lists about twenty places, those that choose marked CHOOSES. A few at a time.",
+      "body": "From SW-8345, whose table lists about twenty places, those that choose marked CHOOSES. A few at a time.\n\nLane SW-9196, 30 Dec 2026: left. Four places ask whether an error's kind is Other (dot.rs:395, known_arms.rs:571, left_out.rs:41, effects.rs:3359), so giving a code a kind changes what they do; a fact on the diagnostic, as unknown_field is, would not.",
       "created": "2026-12-25",
       "updated": "2026-12-30",
       "commits": []
@@ -99828,7 +99828,7 @@
     {
       "id": 9192,
       "title": "A search on Std.Rat.invInv's goal runs over 90 s where its limit on work is meant to be about 10",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99836,10 +99836,12 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "Found by SW-8522's lane, 30 Dec 2026 (search_at_bench).",
+      "body": "Found by SW-8522's lane, 30 Dec 2026 (search_at_bench).\n\nAn endless loop in crates/core's printer, not uncounted work: printing only, reviewed by the orchestrator. Such a Rat prints as its record, since 1/0 would be read back as Rat.zero by the search.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "fae837ee34"
+      ]
     },
     {
       "id": 9193,
@@ -99896,7 +99898,7 @@
     {
       "id": 9196,
       "title": "byComputing asks a type's own equality with no limit on big numbers: [past 40 3 n].toSet = [4].toSet ran 6 s, now over 60",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99904,15 +99906,17 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-9190's lane, 30 Dec 2026; since SW-5569 (1d25347d2d, in main): refl_by_decision, then decide_eq and an unbounded quote_folded. past squares at each of 40 levels (huge_call.rs).\n\nLane lane/SW-9196 (W/SW-8665, Opus) with SW-9197, 9198, 9192, 8374; started 05:00 on 30 Dec 2026, expected 65 min, stops at 06:15.",
+      "body": "Found by SW-9190's lane, 30 Dec 2026; since SW-5569 (1d25347d2d, in main): refl_by_decision, then decide_eq and an unbounded quote_folded. past squares at each of 40 levels (huge_call.rs).\n\nLane lane/SW-9196 (W/SW-8665, Opus) with SW-9197, 9198, 9192, 8374; started 05:00 on 30 Dec 2026, expected 65 min, stops at 06:15.\n\nModel result (the lane's five tickets): Opus, worked, 71 min (est. 65).",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "ea2d538d7b"
+      ]
     },
     {
       "id": 9197,
       "title": "Passing h: past 40 3 n = 4 to a lemma with an implicit k runs over 40 s: stuck_on_found reads both sides with no limit on big numbers",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99923,12 +99927,14 @@
       "body": "Found by SW-9190's lane, 30 Dec 2026; the same with batch 104's compiler. theorem use ∀ [k: Nat] (h: k = 3): k = 3 := h, theorem t ∀ (n: Nat) (h: past 40 3 n = 4): past 40 3 n = 3 := use h.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "c739869324"
+      ]
     },
     {
       "id": 9198,
       "title": "check --only A B reads B as a namespace: its E-NAMESPACE-UNKNOWN could say to put a comma or a second --only",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99939,7 +99945,9 @@
       "body": "From SW-5497, 30 Dec 2026; the proving guide says it since.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "54e8ac348c"
+      ]
     },
     {
       "id": 9199,
@@ -100001,6 +100009,38 @@
       ],
       "epic": "dev-loop-speed",
       "body": "Friction of SW-9195's lane, 30 Dec 2026 (3, 2 and 5 minutes).",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9203,
+      "title": "auto and byDecision on [past 40 3 n].toSet = [4].toSet run over 40 s: the decision computes the huge call with no limit",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "Found by SW-9196's lane, 30 Dec 2026; batch 104's compiler ran past 30 s too. So does byComputing on the closed [squares 40 3].toBag = [4].toBag.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9204,
+      "title": "new_types.rs:269 picks a conversion by comparing printed types",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-9196's lane, 30 Dec 2026.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
       "commits": []
