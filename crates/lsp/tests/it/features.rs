@@ -1990,11 +1990,10 @@ fn split_at(
         let offset = |p: &Value| -> usize {
             let line = p["line"].as_u64().unwrap() as usize;
             let character = p["character"].as_u64().unwrap() as usize;
-            text.split_inclusive('\n')
-                .take(line)
-                .map(str::len)
-                .sum::<usize>()
-                + character
+            let start: usize = text.split_inclusive('\n').take(line).map(str::len).sum();
+            let units = text[start..].encode_utf16().take(character);
+            let before: String = char::decode_utf16(units).map(Result::unwrap).collect();
+            start + before.len()
         };
         edits.sort_by_key(|e| std::cmp::Reverse(offset(&e["range"]["start"])));
         let mut out = text.to_string();
@@ -2258,7 +2257,8 @@ fn split_at_mark(s: &mut Session, version: i32, marked: &str, title: &str) -> Op
     let offset = text.find('@').unwrap();
     let text = text.replacen('@', "", 1);
     let line = text[..offset].matches('\n').count() as u32;
-    let column = (offset - text[..offset].rfind('\n').unwrap() - 1) as u32;
+    let before = &text[text[..offset].rfind('\n').unwrap() + 1..offset];
+    let column = before.encode_utf16().count() as u32;
     let (titles, applied) = split_at(s, version, &text, (line, column), title);
     let applied = applied?;
     assert_eq!(titles, [title]);
@@ -2366,7 +2366,7 @@ fn a_split_in_a_proof_keeps_the_proof_in_each_case() {
             ),
             (
                 "Split on `b`",
-                "theorem twice (@b: Bool): not (not b) = b := byComputing\n",
+                "theorem twice ∀ (@b: Bool): not (not b) = b := byComputing\n",
                 ":= match b with\n  | False => byComputing\n  | True => byComputing\n",
             ),
         ]);
