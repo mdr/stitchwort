@@ -66,6 +66,14 @@ def binaries_of(package):
     return names
 
 
+def built_for(package, only, units):
+    """The test binaries of `package` that a run builds: `only` (cargo's
+    `--test`), its unit tests' (`--lib`), or all of them."""
+    if units:
+        return [package.replace("-", "_")]
+    return [only] if only else binaries_of(package)
+
+
 def tests_of(binary):
     """The names of the tests in `binary`, or None if it can't be run."""
     try:

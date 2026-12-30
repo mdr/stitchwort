@@ -6756,13 +6756,20 @@ fn axioms(target: &str, names: &[String], project: Option<&Path>, cache: &CacheA
 /// The program's definition whose full name ends in `.short`, if there is
 /// just one.
 fn definition_ending_in(session: &Session, short: &str) -> Option<String> {
+    match definitions_ending_in(session, short).as_slice() {
+        [full] => Some(full.clone()),
+        _ => None,
+    }
+}
+
+/// The full names of the program's definitions that end in `.short`.
+fn definitions_ending_in(session: &Session, short: &str) -> Vec<String> {
     let ending = format!(".{short}");
     let ev = session.elab.ev();
-    let mut found = (ev.env.def_ids())
+    (ev.env.def_ids())
         .map(|id| ev.def(id).path().to_string())
-        .filter(|path| path.ends_with(&ending) && !path.starts_with("Std.") && !path.contains('%'));
-    let full = found.next()?;
-    found.next().is_none().then_some(full)
+        .filter(|path| path.ends_with(&ending) && !path.starts_with("Std.") && !path.contains('%'))
+        .collect()
 }
 
 fn parse_duration(text: &str) -> Option<std::time::Duration> {
@@ -8443,13 +8450,25 @@ fn audit(
         }
         session.elab.leave_namespace();
     }
-    // The library's files load as programs need them: for its theorems,
-    // every one.
-    if roots.iter().any(|r| is_std_target(r))
-        && let Err(diagnostics) = session.elab.load_all_libraries()
-    {
-        report(&session.sources, &diagnostics);
-        return ExitCode::FAILURE;
+    // The library's files load as programs need them: for its theorems, those
+    // that declare one asked about, with all that they need. What proves a
+    // definition may be in any file, so coverage takes every one.
+    for root in roots.iter().filter(|r| is_std_target(r)) {
+        let mut library = match args.coverage {
+            true => session.elab.load_all_libraries(),
+            false => session.elab.load_libraries_under(root),
+        };
+        // Some theorems are made only when a file asks for them (a time's), and
+        // that may be another than the one that declares what they are about.
+        if library.is_ok()
+            && audit::theorems(&session.elab.ev(), &|path| is_under(path, root)).is_empty()
+        {
+            library = session.elab.load_all_libraries();
+        }
+        if let Err(diagnostics) = library {
+            report(&session.sources, &diagnostics);
+            return ExitCode::FAILURE;
+        }
     }
     let options = audit::Options {
         allowed: allowed_or_default(allowed),
@@ -10334,12 +10353,33 @@ fn term_command(
         }
     } else if from_file {
         for name in lookups {
-            let declared = session.elab.ev().env.def_named(name).is_some();
-            let library = match declared {
-                true => None,
-                false => library_declaration(&mut session, name).unwrap_or_default(),
+            // The file's own declaration first, as written in it, then the
+            // library's.
+            if session.elab.ev().env.def_named(name).is_some() {
+                full_names.push(Some(name.clone()));
+                continue;
+            }
+            // `f.time` is made once it is asked for: `f` is what to look for.
+            let (declared, time) = match name.strip_suffix(".time") {
+                Some(owner) => (owner, ".time"),
+                None => (name.as_str(), ""),
             };
-            full_names.push(Some(library.unwrap_or_else(|| name.clone())));
+            let own = definitions_ending_in(&session, declared);
+            if own.len() > 1 {
+                let own: Vec<String> = own.iter().map(|full| format!("`{full}{time}`")).collect();
+                eprintln!(
+                    "error: `{name}` is more than one declaration of the file: {}",
+                    own.join(", ")
+                );
+                status = ExitCode::FAILURE;
+                full_names.push(None);
+                continue;
+            }
+            let full = match own.into_iter().next() {
+                Some(own) => Some(format!("{own}{time}")),
+                None => library_declaration(&mut session, name).unwrap_or_default(),
+            };
+            full_names.push(Some(full.unwrap_or_else(|| name.clone())));
         }
     } else if let Some(project) = found {
         session.include_from(std::rc::Rc::new(DiskFiles {

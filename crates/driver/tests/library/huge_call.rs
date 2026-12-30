@@ -129,3 +129,21 @@ fn a_proof_tried_at_a_goal_with_a_huge_call() {
         assert_eq!(error.code, "E-RESOURCE", "{error:?}");
     });
 }
+
+/// The same for a goal given by its statement, as the search checks one that
+/// it has no snapshot of.
+#[test]
+fn a_proof_tried_at_a_statement_with_a_huge_call() {
+    with_session(STACK, Session::for_stack, |session| {
+        assert!(session.load("past.sw", PAST).is_ok());
+        let proof = session
+            .parse_expression(
+                "<proof>",
+                "((n => algebra): ∀ (n: Nat) => past 40 3 n + 1 = 1 + past 40 3 n)",
+            )
+            .expect("it parses");
+        let checked = counted(session, |s| s.elab.check_proof(&proof).map(|_| ()));
+        let error = checked.expect_err("it can't be read within the limit");
+        assert_eq!(error.code, "E-RESOURCE", "{error:?}");
+    });
+}

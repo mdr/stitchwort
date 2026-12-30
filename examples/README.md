@@ -76,11 +76,11 @@ extraction snapshots there is no per-example filter, so rerun their test and
 insta rewrites only the files that changed:
 
 ```sh
-task snap:one -- -E 'binary(extraction) & test(=extract::generated_code_is_stable)'
+task snap:one -- -E 'package(stitchwort-cli) & binary(extraction) & test(=extract::generated_code_is_stable)'
 ```
 
-`task snap:one -- -E '…'` works for any one test. It writes the `.snap` file in
-place, so there is no `.snap.new` to rename and no header line to delete;
+`task snap:one -- -E '…'` works for any one test, named with its package and
+binary. It writes the `.snap` file in place, so there is no `.snap.new` to rename and no header line to delete;
 `cargo insta review` is also in the dev shell.
 
 Files in `reject/` and `soundness/` start by declaring the error they expect:

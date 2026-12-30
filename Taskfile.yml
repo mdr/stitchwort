@@ -1253,9 +1253,16 @@ tasks:
         INSTA_UPDATE=no {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- cargo nextest run --release -p stitchwort-driver --test library --no-fail-fast -E "$filter"
 
   snap:one:
-    desc: 'Update the snapshots of the tests matching the arguments after `--`, then list them'
+    desc: "Update the snapshots of the tests matching a filter that names a package, then list them (task snap:one -- -E 'package(stitchwort-cli) & binary(server) & test(=search::what_closes_a_goal)')"
+    summary: |
+      `task test:one` with INSTA_UPDATE=always, so it reads the filter as that
+      task does: it builds only the package and the test binary that the
+      filter names, and refuses one with no `package(...)` unless WORKSPACE=1
+      is set. BIN and DRY=1 are the same too. For the hashes or messages of an
+      example, `task snap:hashes NAME=...` and `task snap:examples NAME=...`
+      need no test binary.
     cmds:
-      - 'INSTA_UPDATE=always {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- cargo nextest run --release --workspace --no-fail-fast {{.CLI_ARGS}}'
+      - "INSTA_UPDATE=always task test:one BIN='{{.BIN}}' DRY='{{.DRY}}' -- {{.CLI_ARGS}}"
       - git status --short -- '*.snap'
 
   guide:update:

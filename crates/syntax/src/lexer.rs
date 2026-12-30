@@ -597,6 +597,9 @@ fn size_error(len: usize) -> Option<Diagnostic> {
 /// where each `${…}` ends, so it ends exactly where the main pass, lexing the
 /// same bytes in the same state, will close it. Otherwise lexing runs to the
 /// end of the text, and the position is its length.
+///
+/// Depth: two. A `"""` text inside a `${…}` that `scan_block` reads is refused,
+/// so that call never makes another.
 fn lex_from(
     file: FileId,
     text: &str,

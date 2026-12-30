@@ -2977,6 +2977,7 @@ enum Step {
     Error(Diagnostic),
 }
 
+// Depth: one frame for each folder inside another, no more than a path can name.
 fn walk(files: &dyn Files, project: &str, dir: &str, steps: &mut Vec<Step>) {
     let mut entries = match files.entries(dir) {
         Ok(entries) => entries,

@@ -6,6 +6,7 @@ import os
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 
@@ -81,15 +82,75 @@ class Cap(unittest.TestCase):
         self.assertIn("usage", done.stderr)
 
 
+def memguard():
+    """dev/memguard as a module."""
+    import importlib.machinery
+    import importlib.util
+
+    loader = importlib.machinery.SourceFileLoader("memguard", os.path.join(HERE, "memguard"))
+    guard = importlib.util.module_from_spec(importlib.util.spec_from_loader("memguard", loader))
+    loader.exec_module(guard)
+    return guard
+
+
+# A `cargo` whose `nextest run` starts three tests' worth of work: `quick`
+# ends, `large` takes 300 MB until it is stopped, and `later` never starts.
+CARGO = """#!/usr/bin/env python3
+import json, os, signal, sys, time
+if sys.argv[2] == "list":
+    case = {"filter-match": {"status": "matches"}}
+    tests = {"quick": case, "large": case, "later": case,
+             "other": {"filter-match": {"status": "mismatch"}}}
+    print(json.dumps({"rust-suites": {"pkg::it": {"testcases": tests}}}))
+    sys.exit()
+def stopped(*_):
+    os.makedirs("target/nextest/all", exist_ok=True)
+    with open("target/nextest/all/junit.xml", "w") as f:
+        f.write('<testsuites><testsuite name="pkg::it"><testcase name="quick"/>'
+                '<testcase name="large"><failure type="test abort" '
+                'message="process aborted with signal 15 (SIGTERM)"/></testcase>'
+                '</testsuite></testsuites>')
+    sys.exit(1)
+signal.signal(signal.SIGTERM, stopped)
+held = bytearray(os.urandom(1 << 20) * 300)
+time.sleep(30)
+"""
+
+
+class TestsNotRun(unittest.TestCase):
+    def test_a_killed_run_leaves_the_tests_not_run_as_a_filter(self):
+        with tempfile.TemporaryDirectory() as folder:
+            cargo = os.path.join(folder, "cargo")
+            with open(cargo, "w") as f:
+                f.write(CARGO)
+            os.chmod(cargo, 0o755)
+            env = dict(os.environ, PATH=folder + os.pathsep + os.environ["PATH"])
+            env.pop("STITCHWORT_MEM_CAP_GB", None)
+            env.pop("CARGO_TARGET_DIR", None)
+            run = ["cargo", "nextest", "run", "--profile", "all", "--test-threads", "2"]
+            done = subprocess.run(
+                [os.path.join(HERE, "memguard"), "--cap-gb", "0.15", "--", *run],
+                cwd=folder, env=env, capture_output=True, text=True, timeout=60,
+            )
+            self.assertEqual(done.returncode, 137, done.stderr)
+            self.assertIn("1 of 3 tests ended", done.stderr)
+            self.assertIn("  pkg::it large\n", done.stderr)
+            self.assertIn("1 hadn't started", done.stderr)
+            with open(os.path.join(folder, "target/nextest/all/not-run.txt")) as f:
+                self.assertEqual(f.read(), "(binary_id(=pkg::it) & (test(=later)))\n")
+
+    def test_the_list_takes_the_runs_choice_of_tests_and_no_more(self):
+        listed, profile = memguard().nextest_list(
+            ["cargo", "nextest", "run", "--release", "-p", "a", "--no-fail-fast", "-j", "4", "--profile=all", "-E", "test(x)"]
+        )
+        self.assertEqual(profile, "all")
+        self.assertEqual(listed[5:], ["--release", "-p", "a", "--profile=all", "-E", "test(x)"])
+        self.assertIsNone(memguard().nextest_list(["cargo", "test"]))
+
+
 class LinuxMemory(unittest.TestCase):
     def setUp(self):
-        sys.path.insert(0, HERE)
-        import importlib.machinery
-        import importlib.util
-
-        loader = importlib.machinery.SourceFileLoader("memguard", os.path.join(HERE, "memguard"))
-        self.guard = importlib.util.module_from_spec(importlib.util.spec_from_loader("memguard", loader))
-        loader.exec_module(self.guard)
+        self.guard = memguard()
 
     def test_a_rollup_counts_what_is_resident_and_what_is_swapped(self):
         text = (

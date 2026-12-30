@@ -386,6 +386,8 @@ fn leak(s: String) -> &'static str {
 
 /// The `.sw` files under `dir` and the core's manifest, as paths under
 /// `root` with `/` separators.
+///
+/// Depth: one frame for each folder inside another, no more than a path can name.
 fn collect(root: &Path, dir: &Path, out: &mut Vec<String>) -> Result<(), String> {
     let entries = std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     for entry in entries {

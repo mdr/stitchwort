@@ -222,6 +222,9 @@ impl Elaborator {
     }
 
     /// The `L-GUARD-REPEAT` hints of the equations of one definition.
+    ///
+    /// Depth: one round for each local definition inside another, as deep as the
+    /// parser let them nest; expressions are walked in a loop.
     pub(crate) fn guard_repeats(&self, equations: &[Decl]) -> Vec<Diagnostic> {
         let mut found = Vec::new();
         let mut exprs: Vec<&Expr> = Vec::new();

@@ -478,9 +478,9 @@ fn unchecked_note(session: &Session, path: &str, namespace: Option<&str>) -> Opt
     )))
 }
 
-/// Loads the library, and what the program needs: the namespaces of
-/// `dependents` (D2146), or all of them when the name is the library's and a
-/// project was named, or the file. Returns the scope to search in, or the
+/// Loads what the program needs: the namespaces of `dependents` (D2146), or
+/// all of them when the name is the library's and a project was named, or the
+/// file; and the whole library, but for a name with `dependents`. Returns the scope to search in, or the
 /// exit code if it can't be loaded.
 fn load(
     session: &mut Session,
@@ -545,7 +545,11 @@ fn load(
     } else {
         Scope::Project(Vec::new())
     };
-    if let Err(diagnostics) = session.elab.load_all_libraries() {
+    // No theorem of the library mentions a program's name, so a search for one
+    // needs no more of the library than the program has loaded.
+    if dependents.is_none()
+        && let Err(diagnostics) = session.elab.load_all_libraries()
+    {
         report(&session.sources, &diagnostics);
         return Err(ExitCode::from(2));
     }
