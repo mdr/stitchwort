@@ -2460,6 +2460,15 @@ impl<'a> Rules<'a> {
         if Self::bracketed_clauses(children[0]) {
             let mut beside = docs.to_vec();
             let function = std::mem::replace(&mut beside[0], Doc::Nil);
+            // One that can go on one line does if it fits there, and a body
+            // it doesn't fit after goes below: a fill measures its first item
+            // whole, where the function alone would be measured up to its
+            // first line break.
+            let function = if function.forces_break() {
+                function
+            } else {
+                Doc::Fill(vec![function])
+            };
             (function, fill(&beside))
         } else {
             (Doc::Nil, fill(docs))
