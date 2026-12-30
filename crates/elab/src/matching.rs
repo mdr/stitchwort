@@ -7793,6 +7793,7 @@ impl Generalise<'_> {
     }
 
     fn apply_under(&self, g: &Ev, term: &Term, under: usize) -> Result<Term> {
+        g.machine.budget.nesting(crate::check::PASS)?;
         let fatal = std::cell::RefCell::new(None);
         let hook = |t: &Term, under: usize| {
             if let Some(found) = self.kept_if(g, t, under) {

@@ -1,4 +1,4 @@
--- expect-error: E-UNKNOWN-NAME
+-- expect-error: E-UNKNOWN-FIELD
 -- Each type that gets no `T.ext` is told why, by name and with a dot.
 import Std (Nat)
 

@@ -283,6 +283,7 @@ fn site(
     remaining: &mut u64,
     missing: &mut Skipped,
 ) -> Result<Option<Site>> {
+    cx.g().machine.budget.nesting(crate::check::PASS)?;
     let g = cx.g();
     let (head, args) = call.spine_icit();
     let Term::Def(f) = head else {

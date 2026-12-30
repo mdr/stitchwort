@@ -35,6 +35,8 @@ pub enum Kind {
     Partial,
     NotAConstructor,
     NoInstance,
+    /// A name, as written in full, means nothing: a bare one, or `T.f` where
+    /// `T` has no `f` (whose code is `E-UNKNOWN-FIELD`).
     UnknownName,
     RewritePremise,
     /// Until SW-1839 removes the unconfirmed path.
@@ -331,6 +333,9 @@ pub struct Detail {
     /// was taken as written, so where it is run instead, that way's error is
     /// about the result, or is another mistake, and is the one to report.
     pub unrun: bool,
+    /// Set on the error that a value, or a constructor given fields by name,
+    /// has no such field or function: `value.f`, not `T.f`.
+    pub unknown_field: bool,
     /// Set on the mismatch of something whose type has a computation in it,
     /// where a call may be left as written and run in another way of
     /// checking. Wider than [`Self::unrun`], and nothing is chosen by it: it
@@ -1024,6 +1029,17 @@ impl Diagnostic {
         self.detail.as_ref().is_some_and(|d| d.unrun)
     }
 
+    /// [`Detail::unknown_field`].
+    pub fn is_unknown_field(&self) -> bool {
+        self.detail.as_ref().is_some_and(|d| d.unknown_field)
+    }
+
+    /// Marks this error as one about a field ([`Detail::unknown_field`]).
+    pub fn with_unknown_field(mut self) -> Self {
+        self.detail_mut().unknown_field = true;
+        self
+    }
+
     /// Marks this error as one about a computation nothing has run
     /// ([`Detail::unrun`]).
     pub fn with_unrun(mut self) -> Self {
@@ -1307,6 +1323,20 @@ impl Diagnostic {
         Self::error("E-UNKNOWN-NAME", message).with_kind(Kind::UnknownName)
     }
 
+    /// An `E-UNKNOWN-FIELD` error for a name written `T.f` whose `T` is
+    /// known and has no `f`. Of [`Kind::UnknownName`], as nothing has the
+    /// name; the code is what `value.f` gets, which reads the same.
+    #[track_caller]
+    pub fn unknown_member(message: impl Into<String>) -> Self {
+        Self::error("E-UNKNOWN-FIELD", message).with_kind(Kind::UnknownName)
+    }
+
+    /// An `E-UNKNOWN-FIELD` error for a field ([`Detail::unknown_field`]).
+    #[track_caller]
+    pub fn unknown_field(message: impl Into<String>) -> Self {
+        Self::error("E-UNKNOWN-FIELD", message).with_unknown_field()
+    }
+
     /// An `E-UNKNOWN-NAME` error for the bare name `name`: `unknown name
     /// \`name\``, with the name recorded ([`Detail::unknown_name`]).
     #[track_caller]
@@ -1481,6 +1511,11 @@ mod tests {
             (
                 Diagnostic::unknown_name("m"),
                 "E-UNKNOWN-NAME",
+                Kind::UnknownName,
+            ),
+            (
+                Diagnostic::unknown_member("m"),
+                "E-UNKNOWN-FIELD",
                 Kind::UnknownName,
             ),
             (

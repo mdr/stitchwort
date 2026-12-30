@@ -1376,6 +1376,12 @@ def lookups (xs: List Nat): Nat := (xs.toArray.get 0).getOr 0 + xs.toArray.getOr
 def ifGreater (a: Array Nat): Nat := if a.size > 1000 then 0 else 1
 
 def ifGreaterBool (a: Array Nat): Nat := if Nat.leq a.size 1000 then 1 else 0
+
+def fromEmpty (xs: List Nat): Array Nat := pushAll Array.empty xs
+
+def isolated (xs: List Nat): Nat := match xs with
+  | [] => (Array.empty: Array Nat).size
+  | [x, ..rest] => (fromEmpty rest).size + x
 ";
 
 /// `n` numbers in an array.
@@ -1448,6 +1454,18 @@ const ARRAYS: &[Pair] = &[
         f: "CostAuditArrays.ifGreaterBool",
         time: "CostAuditArrays.ifGreaterBool.time",
         args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditArrays.fromEmpty",
+        time: "CostAuditArrays.fromEmpty.time",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditArrays.isolated",
+        time: "CostAuditArrays.isolated.time",
+        args: |n| vec![numbers(n)],
         audited: true,
     },
 ];

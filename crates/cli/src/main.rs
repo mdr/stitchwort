@@ -69,6 +69,7 @@ mod profile_native;
 mod rename_cmd;
 mod sweep_cmd;
 mod trial_cmd;
+mod verdicts_cmd;
 
 #[derive(Parser)]
 #[command(name = "stitchwort", version = VERSION.as_str(), about = "The Stitchwort language")]
@@ -685,6 +686,18 @@ from before, with that compiler's own library:
         project: Option<PathBuf>,
         #[command(flatten)]
         cache: CacheArgs,
+    },
+    /// What a definition's array changes cost, side by side: its time
+    /// function, the last-use analysis's verdict at each call that changes
+    /// an array (in place or a copy, and why), and the copies the machine
+    /// makes when the file's `main` runs. Also for each helper lifted out of
+    /// it (`NAME.%match1`), with its body as the analysis and the runtime
+    /// read it. `main` runs with no input and its output isn't shown
+    Verdicts {
+        /// The `.sw` file, checked as `check FILE` checks it
+        file: PathBuf,
+        /// The definition's full name (`Main.f`)
+        name: String,
     },
     /// Stage N0 of docs/proposals/native-compilation.md: JIT-compile the
     /// Cranelift spike, check it and print its measurements. Needs a build
@@ -3107,6 +3120,7 @@ fn run(mut cli: Cli) -> ExitCode {
             project.as_deref(),
             &cache,
         ),
+        Command::Dev(DevCommand::Verdicts { file, name }) => verdicts_cmd::command(&file, &name),
         Command::Dev(DevCommand::StdCache { out }) => std_cache_command(&out),
         Command::Dev(DevCommand::WarmServerTests { tmp }) => warm_server_tests(&tmp),
         Command::Dev(DevCommand::WarmTests { tmp, jobs, only }) => {
@@ -10354,7 +10368,8 @@ fn term_command(
                 .defs()
                 .iter()
                 .any(|d| d.path().to_string() == full)
-            && let Err(d) = session.elab.make_time(owner)
+            && let Some(id) = definition_named(&session, owner)
+            && let Err(d) = session.elab.time_function(id)
         {
             report(&session.sources, &[d]);
             status = ExitCode::FAILURE;
@@ -10402,6 +10417,13 @@ fn term_command(
     }
     discard(session);
     status
+}
+
+/// The definition whose full name is `name`, if there is one.
+fn definition_named(session: &Session, name: &str) -> Option<stitchwort_core::DefId> {
+    let g = session.elab.ev();
+    let at = (g.env.defs().iter()).rposition(|def| def.path().to_string() == name)?;
+    Some(stitchwort_core::DefId(at))
 }
 
 /// The full name of the library declaration `name`, with or without its

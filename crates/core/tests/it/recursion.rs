@@ -7,17 +7,24 @@
 //! function passed by name as a value counts too: `map(name)`, `&name`,
 //! `map(Self::name)`, `map(self::name)`. A bare `name` that a local of the same
 //! name shadows, a field access (`x.name`), a binding (`let name = ...`) and a
-//! struct field name do not count. Mutual recursion (`a` calling `b` calling
-//! `a`) is missed. Braces or calls inside strings and comments do not count,
+//! struct field name do not count. Braces or calls inside strings and comments do not count,
 //! while braces in a macro body are read as ordinary braces; a guard anywhere
 //! in the body, even in a nested function, counts for the outer one. A
 //! `// Depth:` (or doc `/// Depth:`) comment in the function or immediately
 //! above it (past attributes) states a bound instead of a guard.
 //!
-//! The allowlist below is to shrink: remove an entry when its function gains
-//! a guard or a `// Depth:` reason.
+//! A group of functions of one file that call each other in a ring (`a`
+//! calls `b`, `b` calls `a`) needs a guard in every ring: the guarded
+//! functions are taken out, and what still calls itself through others is
+//! found. There a free call goes to a function outside any `impl`, and one on
+//! `self` or `Self` to one of the same type's. Rings through two files are
+//! missed.
+//!
+//! The allowlists below are to shrink: remove an entry when its function gains
+//! a guard or a `// Depth:` reason. An entry says that nobody has shown how
+//! deep the function goes, not that it is safe.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 /// The crates SW-1966 scans: the proposal's findings are in these. Test
@@ -153,7 +160,6 @@ const ALLOWED: &[&str] = &[
     "crates/elab/src/equations/induct.rs:resolve",
     "crates/elab/src/equations/induct.rs:term",
     "crates/elab/src/equations/induct.rs:values",
-    "crates/elab/src/facts.rs:add",
     "crates/elab/src/facts.rs:fit",
     "crates/elab/src/facts.rs:split",
     "crates/elab/src/families.rs:leaf_spans",
@@ -192,7 +198,6 @@ const ALLOWED: &[&str] = &[
     "crates/elab/src/omega/emit.rs:cert_term",
     "crates/elab/src/omega/emit.rs:used_inputs",
     "crates/elab/src/omega/mod.rs:go",
-    "crates/elab/src/omega/prove.rs:prove_goal",
     "crates/elab/src/omega/prove.rs:prove_or",
     "crates/elab/src/omega/read.rs:read",
     "crates/elab/src/omega/split.rs:linear_split",
@@ -215,12 +220,10 @@ const ALLOWED: &[&str] = &[
     "crates/elab/src/queue.rs:go",
     "crates/elab/src/queue.rs:lambda",
     "crates/elab/src/queue.rs:syntax",
-    "crates/elab/src/records.rs:brace_arguments",
     "crates/elab/src/redundant.rs:arm_spans",
     "crates/elab/src/redundant.rs:redundant_alternatives",
     "crates/elab/src/redundant.rs:subsumes",
     "crates/elab/src/rewrite.rs:checks_against",
-    "crates/elab/src/rewrite.rs:infers",
     "crates/elab/src/rewrite/repeatedly.rs:close_parts",
     "crates/elab/src/rewrite/repeatedly.rs:depth",
     "crates/elab/src/rewrite/repeatedly.rs:path",
@@ -247,9 +250,372 @@ const ALLOWED: &[&str] = &[
     "crates/syntax/src/lower/binding.rs:exists_chain",
     "crates/syntax/src/lower/coverage.rs:bodies",
     "crates/syntax/src/lower/exprs.rs:chain",
-    "crates/syntax/src/lower/sections.rs:section_body",
-    "crates/syntax/src/lower/sections.rs:section_dot",
     "crates/syntax/src/tree.rs:dump_node",
+];
+
+/// The functions in a group that call each other with no guard, by file. As
+/// [`ALLOWED`], it only shrinks.
+const GROUPED: &[(&str, &[&str])] = &[
+    (
+        "crates/core/src/check.rs",
+        &[
+            "not_positive",
+            "not_positive_nested",
+            "sort_of",
+            "sort_of_stuck",
+            "type_of_stuck",
+        ],
+    ),
+    (
+        "crates/core/src/pretty.rs",
+        &["go", "print", "print_as", "typed_with_holes"],
+    ),
+    (
+        "crates/core/src/reference.rs",
+        &[
+            "all_conv_but",
+            "apply_closure",
+            "apply_icit",
+            "apply_spine",
+            "call_pair_key",
+            "charge_array_copy",
+            "charge_copies",
+            "conv",
+            "conv_in",
+            "conv_spines",
+            "ends_equal",
+            "eta",
+            "eta_at_site",
+            "eval",
+            "eval_app",
+            "eval_quot",
+            "eval_tree",
+            "folded_numbers_read",
+            "force",
+            "lift",
+            "lift_leaf",
+            "native_time",
+            "number_view",
+            "project",
+            "quote",
+            "quote_quot",
+            "reread_sum",
+            "rule_s",
+            "same_trees",
+            "scrutinee",
+            "type_at",
+            "unfold",
+            "unfold_folded",
+            "unfold_folded_head",
+            "unfold_uncounted",
+            "wrapped_lift_leaf",
+        ],
+    ),
+    (
+        "crates/core/src/value.rs",
+        &[
+            "alike",
+            "apply_all",
+            "apply_icit",
+            "branch",
+            "branch_asked",
+            "call_in_number",
+            "codomains",
+            "conv_step",
+            "conv_with",
+            "ends_meet",
+            "eta_fields",
+            "eval",
+            "eval_step",
+            "field_type",
+            "force",
+            "force_call",
+            "force_now",
+            "force_or_ask",
+            "force_solved",
+            "forcing_for",
+            "from_native",
+            "identical_charged",
+            "identical_within",
+            "lazy_native",
+            "matched_arg",
+            "matches_at_once",
+            "meet_in_evaluation",
+            "one_shape",
+            "parameter_type",
+            "push_eta",
+            "recurse",
+            "reread_on",
+            "reread_sum",
+            "resume",
+            "resume_rare",
+            "run",
+            "run_float",
+            "run_native",
+            "run_on",
+            "same_closure",
+            "same_spines",
+            "same_stuck_trees",
+            "same_trees_of",
+            "same_trees_of_calls",
+            "same_when_solved",
+            "slot_type",
+            "steps_through",
+            "stuck_different",
+            "stuck_same",
+            "tree_scrutinee",
+            "unfold",
+            "unfold_folded",
+            "unfold_folded_head",
+            "unfold_now",
+            "unfold_once",
+            "unfold_unless_float",
+            "walk_tree",
+        ],
+    ),
+    (
+        "crates/elab/src/auto.rs",
+        &[
+            "by_parts",
+            "decide",
+            "decide_as_written",
+            "decide_from",
+            "decide_listed_membership",
+            "decide_range",
+            "decide_unglued",
+            "decision_as_written",
+            "earlier_sides",
+            "how_to_write",
+            "instantiate",
+            "lex_less",
+            "lex_less_long",
+            "prove",
+            "prove_outstanding",
+            "settle",
+            "settled_as_written",
+            "settled_with",
+            "unrelated_hints",
+        ],
+    ),
+    (
+        "crates/elab/src/cases.rs",
+        &[
+            "apply_guarded",
+            "goal_sides",
+            "introduce",
+            "named_rest",
+            "node",
+            "node_choice",
+            "node_closers",
+            "node_next",
+            "open_exists",
+            "open_parts",
+            "substitute",
+            "take_apart",
+            "walk",
+            "walk_spine",
+            "walk_stuck_spine",
+        ],
+    ),
+    ("crates/elab/src/check.rs", &["same_value", "same_values"]),
+    (
+        "crates/elab/src/check/apply.rs",
+        &["apply_args_with_at", "apply_named_args"],
+    ),
+    (
+        "crates/elab/src/check/checking.rs",
+        &[
+            "check_comp_value",
+            "check_inner",
+            "check_special",
+            "check_value",
+            "check_value_against",
+            "ctor_fields_against",
+            "ctor_reading",
+            "lambda_at_non_function",
+            "lambda_not_function",
+            "non_empty_literal",
+            "performing_special",
+            "plain_or_run",
+            "record_reading",
+            "spreads_around_non_empty",
+            "tuple_reading",
+        ],
+    ),
+    (
+        "crates/elab/src/check/compare.rs",
+        &[
+            "compare",
+            "compare_as_is",
+            "compare_named",
+            "compared_aside",
+            "proof_by_thunks",
+            "record_by_arguments",
+        ],
+    ),
+    (
+        "crates/elab/src/check/infer.rs",
+        &[
+            "infer_app_with",
+            "infer_ctor_fields",
+            "infer_ctor_update",
+            "infer_inner",
+            "infer_named_fields",
+            "infer_performing",
+            "infer_plain_or_run",
+            "infer_unusual_name_app",
+            "infer_value",
+        ],
+    ),
+    (
+        "crates/elab/src/consume.rs",
+        &["lambda_result", "lambda_round", "named_round", "passed_to"],
+    ),
+    (
+        "crates/elab/src/counterexample/functions.rs",
+        &["computations", "functions", "try_values_of", "values_of"],
+    ),
+    (
+        "crates/elab/src/counterexample/inputs.rs",
+        &[
+            "data_plan",
+            "map_plan",
+            "plan",
+            "products",
+            "tier",
+            "vec_plan",
+        ],
+    ),
+    (
+        "crates/elab/src/derive_induct.rs",
+        &["all_of", "define_all", "inst"],
+    ),
+    (
+        "crates/elab/src/dot.rs",
+        &["find_in_view", "unknown_member", "unrun_or", "unrun_worded"],
+    ),
+    ("crates/elab/src/equations.rs", &["expand_one", "expand_or"]),
+    (
+        "crates/elab/src/equations/induct.rs",
+        &["alt_sub", "induct_split"],
+    ),
+    (
+        "crates/elab/src/facts.rs",
+        &[
+            "fit",
+            "fit_after",
+            "fit_by_shape",
+            "fit_waiting",
+            "split",
+            "split_test",
+        ],
+    ),
+    (
+        "crates/elab/src/if_line.rs",
+        &["behind_unread", "elaborate"],
+    ),
+    (
+        "crates/elab/src/lint_guard_repeat.rs",
+        &["guard_repeats", "guard_repeats_in_exprs"],
+    ),
+    (
+        "crates/elab/src/matching/untouched.rs",
+        &["closure", "spine", "value"],
+    ),
+    (
+        "crates/elab/src/module.rs",
+        &["dot_result_head", "receiver_head"],
+    ),
+    (
+        "crates/elab/src/omega/explain.rs",
+        &["atom_name", "remainder", "render", "render_parts"],
+    ),
+    (
+        "crates/elab/src/omega/read.rs",
+        &[
+            "read",
+            "read_bool",
+            "read_logic",
+            "read_negated",
+            "read_not_both",
+            "read_range_further",
+        ],
+    ),
+    (
+        "crates/elab/src/omega_search.rs",
+        &["refute", "refute_from", "refute_with"],
+    ),
+    ("crates/elab/src/queue.rs", &["atom", "fields", "syntax"]),
+    (
+        "crates/elab/src/quot.rs",
+        &["data_reaches", "def_reaches", "reaches"],
+    ),
+    (
+        "crates/elab/src/rewrite.rs",
+        &["carried", "kept_if", "proofs_carried", "visit"],
+    ),
+    (
+        "crates/elab/src/scope.rs",
+        &[
+            "candidates",
+            "resolve_short",
+            "resolve_short_in",
+            "visible_as",
+            "visible_as_named",
+        ],
+    ),
+    (
+        "crates/elab/src/shown.rs",
+        &["entries_difference", "walk", "walk_data"],
+    ),
+    (
+        "crates/elab/src/time.rs",
+        &[
+            "app_cost",
+            "cost_function",
+            "method_call_cost",
+            "method_cost",
+            "named_cost_function",
+        ],
+    ),
+    (
+        "crates/elab/src/unify/fold.rs",
+        &["ctor_type_fixed", "type_fixed"],
+    ),
+    (
+        "crates/elab/src/unify/solve.rs",
+        &[
+            "abstract_once",
+            "rename_call",
+            "rename_in",
+            "rename_meta",
+            "rename_other",
+            "rename_quot",
+            "rename_under",
+            "solve",
+            "solve_abstracting",
+        ],
+    ),
+    (
+        "crates/elab/src/unify/structure.rs",
+        &["ctor_type", "type_within"],
+    ),
+    (
+        "crates/elab/src/unify/zonk.rs",
+        &[
+            "zonk_call",
+            "zonk_cases",
+            "zonk_changed",
+            "zonk_in",
+            "zonk_let",
+            "zonk_lifted",
+        ],
+    ),
+    (
+        "crates/elab/src/walk/source.rs",
+        &["code_lines", "then_lines"],
+    ),
+    ("crates/syntax/src/lexer.rs", &["lex_from", "scan_block"]),
 ];
 
 fn is_ident_start(b: u8) -> bool {
@@ -563,6 +929,12 @@ fn preceded_by_self_path(code: &[u8], i: usize) -> bool {
 }
 
 fn calls_itself(code: &[u8], body: (usize, usize), name: &str) -> bool {
+    calls(code, body, name, true) || calls(code, body, name, false)
+}
+
+/// Whether `body` calls the free function `name`, or with `free` false the
+/// method `name` of `self` or `Self`.
+fn calls(code: &[u8], body: (usize, usize), name: &str, free_calls: bool) -> bool {
     let needle = name.as_bytes();
     let (start, end) = body;
     let mut i = start;
@@ -607,7 +979,8 @@ fn calls_itself(code: &[u8], body: (usize, usize), name: &str) -> bool {
                     }
                 }
             }
-            if (free || method) && code.get(j) == Some(&b'(') && !preceded_by_fn(code, i) {
+            let counts = if free_calls { free } else { method };
+            if counts && code.get(j) == Some(&b'(') && !preceded_by_fn(code, i) {
                 return true;
             }
         }
@@ -859,6 +1232,18 @@ fn rebinds_name(code: &[u8], params: (usize, usize), body: (usize, usize), name:
 /// and field access, bindings, struct field names, paths into other items and
 /// macro uses are not values.
 fn passes_itself(code: &[u8], params: (usize, usize), body: (usize, usize), name: &str) -> bool {
+    passes(code, params, body, name, true) || passes(code, params, body, name, false)
+}
+
+/// Whether `body` names the free function `name` as a value, or with `free`
+/// false the function `name` of `Self`.
+fn passes(
+    code: &[u8],
+    params: (usize, usize),
+    body: (usize, usize),
+    name: &str,
+    free_names: bool,
+) -> bool {
     let needle = name.as_bytes();
     let shadowed = rebinds_name(code, params, body, name);
     let (start, end) = body;
@@ -886,7 +1271,8 @@ fn passes_itself(code: &[u8], params: (usize, usize), body: (usize, usize), name
                 || (code.get(j) == Some(&b'=') && code.get(j + 1) != Some(&b'='))
                 || code.get(j..j + 2) == Some(b"=>")
                 || code.get(j..j + 2) == Some(b"::");
-            if (path || free) && !not_value {
+            let counts = if free_names { free } else { path };
+            if counts && !not_value {
                 return true;
             }
         }
@@ -970,6 +1356,264 @@ fn offenders(root: &Path, found: &mut BTreeSet<String>) {
     }
 }
 
+/// The `impl` and `trait` blocks of `code`, each with the name of its type.
+fn impls(code: &[u8]) -> Vec<(usize, usize, String)> {
+    let mut out = Vec::new();
+    let mut line = 0;
+    while line < code.len() {
+        let next =
+            (code[line..].iter().position(|&b| b == b'\n')).map_or(code.len(), |n| line + n + 1);
+        let text = String::from_utf8_lossy(&code[line..next]);
+        let words = text.trim_start();
+        let at = line + (text.len() - words.len());
+        line = next;
+        let words = words
+            .strip_prefix("pub(crate) ")
+            .or(words.strip_prefix("pub "))
+            .unwrap_or(words);
+        if !["impl ", "impl<", "trait ", "unsafe impl "]
+            .iter()
+            .any(|w| words.starts_with(w))
+        {
+            continue;
+        }
+        let Some(open) = body_open(code, at) else {
+            continue;
+        };
+        let Some(close) = matching_brace(code, open) else {
+            continue;
+        };
+        let header = String::from_utf8_lossy(&code[at..open]).into_owned();
+        out.push((open, close, implemented(&header)));
+    }
+    out
+}
+
+/// The name of the type an `impl` or `trait` with this `header` is for:
+/// `Walk` in `impl<'a> Visit for walk::Walk<'a>`.
+fn implemented(header: &str) -> String {
+    let of = match header.split_once(" for ") {
+        Some((_, of)) => of,
+        None => {
+            // Past the parameters, `<'a, F: Fn(u8) -> u8>`.
+            let mut depth = 0;
+            let mut end = None;
+            for (i, c) in header.char_indices() {
+                match c {
+                    '<' => depth += 1,
+                    '>' if !header[..i].ends_with('-') => {
+                        depth -= 1;
+                        if depth == 0 {
+                            end = Some(i + 1);
+                            break;
+                        }
+                    }
+                    c if c.is_whitespace() && depth == 0 => break,
+                    _ => {}
+                }
+            }
+            match end {
+                Some(end) if header.starts_with("impl<") => &header[end..],
+                _ => header
+                    .split_once(char::is_whitespace)
+                    .map_or("", |(_, of)| of),
+            }
+        }
+    };
+    let path = of.trim_start_matches(['&', ' ']);
+    let path = path
+        .split(|c: char| !(c.is_alphanumeric() || c == '_' || c == ':'))
+        .next();
+    path.and_then(|p| p.rsplit("::").next())
+        .unwrap_or("")
+        .to_string()
+}
+
+/// The groups of functions of the source `text` that call each other in a
+/// ring with no guard in it, by name; a function that only calls itself is
+/// [`offenders`]' to find.
+fn unguarded_rings(text: &str) -> Vec<BTreeSet<String>> {
+    let code = strip_code(text);
+    let tests = test_ranges(&code);
+    let impls = impls(&code);
+    let all = functions(&code);
+    // The type whose `impl` a function is directly in.
+    let owner = |f: &Function| {
+        let within =
+            |&&(open, close, _): &&(usize, usize, String)| open < f.start && f.start < close;
+        let (open, _, of) = impls.iter().filter(within).max_by_key(|(open, ..)| *open)?;
+        let nested =
+            (all.iter()).any(|g| *open < g.start && g.body.0 < f.start && f.start < g.body.1);
+        (!nested).then_some(of.as_str())
+    };
+    // The type `self` is of, inside a function in a method too.
+    let around = |f: &Function| {
+        (impls
+            .iter()
+            .filter(|(open, close, _)| *open < f.start && f.start < *close))
+        .max_by_key(|(open, ..)| *open)
+        .map(|(_, _, of)| of.as_str())
+    };
+    let open: Vec<&Function> = (all.iter())
+        .filter(|f| {
+            !tests
+                .iter()
+                .any(|&(start, end)| start <= f.start && f.start < end)
+        })
+        .filter(|f| !has_guard(&code, text, f.body, f.start))
+        .collect();
+    let mut named: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+    for (i, f) in open.iter().enumerate() {
+        named.entry(&f.name).or_default().push(i);
+    }
+    let called: Vec<Vec<usize>> = (open.iter())
+        .map(|f| {
+            let body = std::str::from_utf8(&code[f.body.0..f.body.1]).unwrap_or("");
+            let words: BTreeSet<&str> = body
+                .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                .collect();
+            let mut out = Vec::new();
+            for word in words {
+                let Some(those) = named.get(word) else {
+                    continue;
+                };
+                let uses = |free| {
+                    calls(&code, f.body, word, free) || passes(&code, f.params, f.body, word, free)
+                };
+                let (free, method) = (uses(true), uses(false));
+                out.extend(those.iter().copied().filter(|&g| match owner(open[g]) {
+                    None => free,
+                    of => method && of == around(f),
+                }));
+            }
+            out
+        })
+        .collect();
+    let reached: Vec<BTreeSet<usize>> = (0..open.len())
+        .map(|from| {
+            let mut seen = BTreeSet::new();
+            let mut work = called[from].clone();
+            while let Some(f) = work.pop() {
+                if seen.insert(f) {
+                    work.extend(&called[f]);
+                }
+            }
+            seen
+        })
+        .collect();
+    let mut out = Vec::new();
+    let mut done: BTreeSet<usize> = BTreeSet::new();
+    for f in 0..open.len() {
+        if done.contains(&f) || !reached[f].contains(&f) {
+            continue;
+        }
+        let ring: Vec<usize> = reached[f]
+            .iter()
+            .copied()
+            .filter(|&g| reached[g].contains(&f))
+            .collect();
+        done.extend(&ring);
+        if ring.len() > 1 {
+            out.push(ring.iter().map(|&g| open[g].name.clone()).collect());
+        }
+    }
+    out
+}
+
+#[test]
+fn functions_that_call_each_other_are_guarded_or_stated() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut new = Vec::new();
+    let mut found: BTreeSet<(String, String)> = BTreeSet::new();
+    let allowed: BTreeSet<(String, String)> = (GROUPED.iter())
+        .flat_map(|(file, names)| {
+            names
+                .iter()
+                .map(|name| (file.to_string(), name.to_string()))
+        })
+        .collect();
+    for krate in CRATES {
+        let mut files = Vec::new();
+        source_files(&root.join("crates").join(krate).join("src"), &mut files);
+        for path in files {
+            let text = std::fs::read_to_string(&path).expect("a source file");
+            let file = path
+                .strip_prefix(&root)
+                .expect("under the root")
+                .display()
+                .to_string();
+            for ring in unguarded_rings(&text) {
+                let ring: BTreeSet<_> = ring.into_iter().map(|name| (file.clone(), name)).collect();
+                let names = |of: &mut dyn Iterator<Item = &(String, String)>| {
+                    of.map(|(_, name)| name.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                };
+                if !ring.is_subset(&allowed) {
+                    new.push(format!(
+                        "{file}: {} (all that call each other: {})",
+                        names(&mut ring.difference(&allowed)),
+                        names(&mut ring.iter())
+                    ));
+                }
+                found.extend(ring);
+            }
+        }
+    }
+    let stale: Vec<String> = (allowed.difference(&found))
+        .map(|(file, name)| format!("{file}: {name}"))
+        .collect();
+    assert!(
+        new.is_empty() && stale.is_empty(),
+        "functions that call each other without a guard or a `// Depth:` comment changed.\n\
+         New (add a guard, a `// Depth:` reason, or an entry in GROUPED):\n{}\n\
+         Stale (remove from GROUPED):\n{}",
+        new.join("\n"),
+        stale.join("\n")
+    );
+}
+
+/// The rings of `text`, each as its names in order.
+fn rings(text: &str) -> Vec<String> {
+    let joined = |ring: BTreeSet<String>| ring.into_iter().collect::<Vec<_>>().join(" ");
+    unguarded_rings(text).into_iter().map(joined).collect()
+}
+
+#[test]
+fn functions_that_call_each_other_are_found() {
+    let ring =
+        "fn a(n: u8) { b(n) }\nfn b(n: u8) { c(n) }\nfn c(n: u8) { a(n) }\nfn d(n: u8) { a(n) }\n";
+    assert_eq!(rings(ring), ["a b c"]);
+    let passed = "fn a(v: Vec<u8>) { v.map(b) }\nfn b(n: u8) { a(vec![n]) }\n";
+    assert_eq!(rings(passed), ["a b"]);
+    let alone = "fn a(n: u8) { a(n) }\nfn b(n: u8) { a(n) }\n";
+    assert_eq!(rings(alone), [""; 0]);
+}
+
+#[test]
+fn a_guard_in_every_ring_is_enough() {
+    let guarded = "fn a(n: u8) { budget.nesting(PASS)?; b(n) }\nfn b(n: u8) { a(n) }\n";
+    assert_eq!(rings(guarded), [""; 0]);
+    let stated = "/// Depth: one frame for each arm.\nfn a(n: u8) { b(n) }\nfn b(n: u8) { a(n) }\n";
+    assert_eq!(rings(stated), [""; 0]);
+    let past_the_guard =
+        "fn a(n: u8) { self.deeper()?; b(n) }\nfn b(n: u8) { a(n); c(n) }\nfn c(n: u8) { b(n) }\n";
+    assert_eq!(rings(past_the_guard), ["b c"]);
+}
+
+/// A method and a function of one name, or two types' methods, aren't one.
+#[test]
+fn a_call_goes_to_its_own_type_s_function() {
+    let own =
+        "impl<'a> Walk<'a> {\n    fn a(&self) { self.b() }\n    fn b(&self) { Self::a(self) }\n}\n";
+    assert_eq!(rings(own), ["a b"]);
+    let others = "impl One {\n    fn a(&self) { self.b() }\n}\nimpl Drop for two::Two<'_> {\n    \
+                  fn b(&self) { self.a() }\n}\n";
+    assert_eq!(rings(others), [""; 0]);
+    let free = "impl One {\n    fn a(&self) { b(self) }\n    fn b(&self) { self.a() }\n}\nfn b(x: &One) {}\n";
+    assert_eq!(rings(free), [""; 0]);
+}
+
 #[test]
 fn self_recursion_is_guarded_or_stated() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -1046,7 +1690,7 @@ impl T {
 }
 
 /// Whether the named function in `text` passes itself as a value.
-fn passes(text: &str, name: &str) -> bool {
+fn passes_by_name(text: &str, name: &str) -> bool {
     let code = strip_code(text);
     let f = functions(&code)
         .into_iter()
@@ -1075,11 +1719,11 @@ fn borrowed(v: usize) -> &'static str {
     &borrowed
 }
 "#;
-    assert!(passes(text, "mapped"));
-    assert!(passes(text, "chained"));
-    assert!(passes(text, "by_path"));
-    assert!(passes(text, "by_self_path"));
-    assert!(passes(text, "borrowed"));
+    assert!(passes_by_name(text, "mapped"));
+    assert!(passes_by_name(text, "chained"));
+    assert!(passes_by_name(text, "by_path"));
+    assert!(passes_by_name(text, "by_self_path"));
+    assert!(passes_by_name(text, "borrowed"));
 }
 
 /// A field access, a local that hides the name, and a struct field name are
@@ -1087,11 +1731,11 @@ fn borrowed(v: usize) -> &'static str {
 #[test]
 fn field_access_and_locals_are_not_self_reference() {
     let field = "struct S { probe: usize }\nfn probe(s: &S) -> usize { s.probe }\n";
-    assert!(!passes(field, "probe"));
+    assert!(!passes_by_name(field, "probe"));
 
     let local = "fn probe() -> usize { let probe = 3; probe }\n";
-    assert!(!passes(local, "probe"));
+    assert!(!passes_by_name(local, "probe"));
 
     let struct_field = "struct S { probe: usize }\nfn probe() -> S { S { probe: 1 } }\n";
-    assert!(!passes(struct_field, "probe"));
+    assert!(!passes_by_name(struct_field, "probe"));
 }

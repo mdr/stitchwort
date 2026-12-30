@@ -301,10 +301,10 @@ fn plain_call(e: &Expr) -> Option<String> {
 }
 
 /// [`with_at_keyword_note`] for an error from inferring the target: only
-/// `E-UNKNOWN-NAME` says the word itself didn't resolve, where the note
+/// an unknown name says the word itself didn't resolve, where the note
 /// explains why.
 pub(super) fn noting_at_keyword(target: &Expr, d: Diagnostic) -> Diagnostic {
-    match d.code == "E-UNKNOWN-NAME" {
+    match d.kind == stitchwort_syntax::Kind::UnknownName {
         true => with_at_keyword_note(target, d),
         false => d,
     }
@@ -4830,6 +4830,7 @@ fn checks_against(
 /// them (by the kernel, in the goal's context), or an application of one of
 /// those to arguments, each checked against the function's argument type.
 fn infers(cx: &mut Ctx, kcx: &mut kernel::Ctx, goal: usize, term: &Term) -> Result<Option<Value>> {
+    cx.g().machine.budget.nesting(crate::check::PASS)?;
     let term = term.strip_loc();
     let inner = cx.level() - goal;
     if !mentions_bound(term, inner) {

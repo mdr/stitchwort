@@ -720,11 +720,11 @@ fn dot_on_reading(
         // A field of a test fact is the field of what it reads as: `h.left`
         // is `h.read.left` (§6.6), once. If the reading has no such field
         // either, the error is the fact's own.
-        Err(e) if through_reading && e.code == "E-UNKNOWN-FIELD" => {
+        Err(e) if through_reading && e.is_unknown_field() => {
             let before = crate::undo::Snapshot::take(cx);
             if let Some((term, ty)) = crate::reading::read_fact(cx, &rterm, &rty)? {
                 match dot_on_reading(cx, recv, field, args, term, ty, false) {
-                    Err(again) if again.code == "E-UNKNOWN-FIELD" => before.restore(cx),
+                    Err(again) if again.is_unknown_field() => before.restore(cx),
                     result => return result,
                 }
             } else {
@@ -741,7 +741,7 @@ fn dot_on_reading(
                 Ok(Lookup::Local(term, ty)) => {
                     return local_method_call(cx, recv, field, args, (term, ty), rterm, rty);
                 }
-                Err(e) if e.code != "E-UNKNOWN-FIELD" => return Err(e),
+                Err(e) if !e.is_unknown_field() => return Err(e),
                 Err(e) => e,
             };
             let waiting = crate::reading::waiting_note(&cx.g(), cx.e, &rty)?;
@@ -1753,7 +1753,7 @@ fn find_in_view(
                     && let Some((message, note)) =
                         cx.e.unshared_member(d, &field.text, &shown(recv))
                 {
-                    let mut error = Diagnostic::error("E-UNKNOWN-FIELD", message)
+                    let mut error = Diagnostic::unknown_field(message)
                         .with_label(field.span, format!("looked in {}", tried_list(cx, &tried)))
                         .with_note(note);
                     // `tail` is what most languages call the rest of a list;
@@ -1782,7 +1782,7 @@ fn find_in_view(
                             true => alias_fallback(cx, field, &tried, &receiver_ty)?,
                             false => Fallback::Nothing,
                         };
-                        let bare = || Diagnostic::error("E-UNKNOWN-FIELD", "");
+                        let bare = || Diagnostic::unknown_field("");
                         return match fallback {
                             Fallback::Found(alias, f, key) => {
                                 Ok(Lookup::Found(TyHead::Def(alias), f, key))
@@ -2530,10 +2530,9 @@ fn unrun_worded(
         "…"
     };
     Some(
-        Diagnostic::error(
-            "E-UNKNOWN-FIELD",
-            format!("{it} is a computation that hasn't been run, so it has no `{name}`"),
-        )
+        Diagnostic::unknown_field(format!(
+            "{it} is a computation that hasn't been run, so it has no `{name}`"
+        ))
         .with_label(
             field.span,
             format!(
@@ -2558,14 +2557,11 @@ fn unknown_member_worded(
     let g = cx.g();
     let last = *tried.last().expect("a head was tried");
     let ns = namespace(cx, last);
-    let mut d = Diagnostic::error(
-        "E-UNKNOWN-FIELD",
-        format!(
-            "`{}` has no field or function `{}`",
-            told(cx, last),
-            field.text
-        ),
-    )
+    let mut d = Diagnostic::unknown_field(format!(
+        "`{}` has no field or function `{}`",
+        told(cx, last),
+        field.text
+    ))
     .with_label(field.span, format!("looked in {}", tried_list(cx, tried)));
     let prefix = format!("{ns}.");
     let abstract_outside = matches!(last, TyHead::Data(dd) if cx.e.abstract_outside(dd).is_some());
@@ -3887,7 +3883,7 @@ fn is_whole_value(cx: &Ctx, global: Global) -> bool {
 /// that finds nothing if `name` is `C.f` where `C` is a value and its type
 /// has no `f`: so `NoSuchTool.nothing` says what `r.nothing` says. Not where
 /// `e` knows more, such as an import to add, nor for a function `C`, whose
-/// `f` may be a local definition misspelt. The code and what else `e`
+/// `f` may be a local definition misspelt. The kind and what else `e`
 /// carries stay an unknown name's, for whoever decides from them.
 pub(crate) fn no_such_method(cx: &Ctx, name: &AstName, mut e: Diagnostic) -> Diagnostic {
     if !name.text.contains('.') || !e.notes.is_empty() {
@@ -3924,6 +3920,7 @@ pub(crate) fn no_such_method(cx: &Ctx, name: &AstName, mut e: Diagnostic) -> Dia
     {
         let replacement = found.replacement_data().map(str::to_string);
         let found = found.into_data();
+        e.code = found.code;
         e.message = found.message;
         e.labels = found.labels;
         e.notes = found.notes;

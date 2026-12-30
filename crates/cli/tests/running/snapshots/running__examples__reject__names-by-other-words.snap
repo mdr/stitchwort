@@ -20,7 +20,7 @@ expression: output
     │ 
     │ Note: did you mean `Text`? A string is a `Text` in Stitchwort
 ────╯
-[E-UNKNOWN-NAME] Error: no function `toString` in `Int`
+[E-UNKNOWN-FIELD] Error: no function `toString` in `Int`
     ╭─[ reject/names-by-other-words.sw:12:29 ]
     │
  12 │ def shown (n: Int): Text := Int.toString n
@@ -29,7 +29,7 @@ expression: output
     │ 
     │ Note: did you mean `Int.toText`?
 ────╯
-[E-UNKNOWN-NAME] Error: no function `ofText` in `Date`
+[E-UNKNOWN-FIELD] Error: no function `ofText` in `Date`
     ╭─[ reject/names-by-other-words.sw:14:38 ]
     │
  14 │ def day (text: Text): Option Date := Date.ofText text
@@ -47,7 +47,7 @@ expression: output
     │ 
     │ Note: `S` isn't a Stitchwort name: the number after `n` is `Succ n`, in a pattern too
 ────╯
-[E-UNKNOWN-NAME] Error: no function `eqSound` in `DecEq`
+[E-UNKNOWN-FIELD] Error: no function `eqSound` in `DecEq`
     ╭─[ reject/names-by-other-words.sw:20:62 ]
     │
  20 │ theorem same ∀ (x y: Nat) (equal: (x == y) = True): x = y := DecEq.eqSound equal
@@ -56,7 +56,7 @@ expression: output
     │ 
     │ Note: did you mean `DecEq.sound`?
 ────╯
-[E-UNKNOWN-NAME] Error: no function `orFailWith` in `Result`
+[E-UNKNOWN-FIELD] Error: no function `orFailWith` in `Result`
     ╭─[ reject/names-by-other-words.sw:22:50 ]
     │
  22 │ def got (result: Result Nat Text): {Fail} Nat := Result.orFailWith result "no number"

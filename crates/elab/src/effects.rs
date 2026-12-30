@@ -8857,6 +8857,7 @@ pub fn comp_call(
     row: &Row,
     expected: Option<&Value>,
 ) -> Result<(Term, Value)> {
+    cx.g().machine.budget.nesting(crate::check::PASS)?;
     let (term, ty) = comp_call_inner(cx, expr, row, expected)?;
     cx.e.note_expr(cx, expr.span(), &ty, false);
     Ok((term, ty))

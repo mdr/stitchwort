@@ -248,17 +248,20 @@ pub(crate) fn widen(expr: &mut Expr) -> bool {
 /// The `.` a method section starts with, if `element` is one or is applied
 /// to arguments: a field access with no receiver, `.f`, or one on such an
 /// access or call, `.f.g`, `.f()`, `.f a`.
-pub(super) fn section_dot(element: Element<'_>) -> Option<Leaf<'_>> {
-    let Element::Node(node) = element else {
-        return None;
-    };
-    match node.kind() {
-        NodeKind::FieldAccess => match node.children().next()? {
-            Element::Leaf(dot) if *dot.tok() == Tok::Dot => Some(dot),
-            receiver => section_dot(receiver),
-        },
-        NodeKind::App => section_dot(node.children().next()?),
-        _ => None,
+pub(super) fn section_dot(mut element: Element<'_>) -> Option<Leaf<'_>> {
+    // A loop: a chain `.f.g()…` is as long as it is written.
+    loop {
+        let Element::Node(node) = element else {
+            return None;
+        };
+        let first = node.children().next()?;
+        match (node.kind(), first) {
+            (NodeKind::FieldAccess, Element::Leaf(dot)) if *dot.tok() == Tok::Dot => {
+                return Some(dot);
+            }
+            (NodeKind::FieldAccess | NodeKind::App, first) => element = first,
+            _ => return None,
+        }
     }
 }
 
@@ -314,6 +317,9 @@ impl<'f> Lower<'f> {
         let Element::Node(head) = head else {
             return Err(Unsupported::Missing(NodeKind::Section, "its `.`"));
         };
+        if self.stack.exceeded() {
+            return Err(self.too_deep(head));
+        }
         Ok(Box::new(self.method_section(head)?))
     }
 
@@ -333,6 +339,9 @@ impl<'f> Lower<'f> {
     /// A method section's body, before its arguments: `%section.f`, with
     /// the fields and calls `()` after it.
     fn section_body(&self, node: Node<'f>, dot: Leaf<'f>) -> Lowering<Expr> {
+        if self.stack.exceeded() {
+            return Err(self.too_deep(node));
+        }
         let mut parts = node.children();
         let first = required(parts.next(), node.kind(), "its first part")?;
         match node.kind() {

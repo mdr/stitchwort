@@ -8301,6 +8301,7 @@ impl Elaborator {
         pattern: &Pat<'a>,
         ty: Option<&Value>,
     ) -> Result<Option<CtorPattern<'a>>> {
+        self.kernel.machine.budget.nesting(check::PASS)?;
         match &**pattern {
             Pattern::Var(_) | Pattern::TextRest(_) | Pattern::Wildcard(_) | Pattern::Absurd(_) => {
                 Ok(None)

@@ -18,7 +18,8 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// Codes whose diagnostics carry a kind other than `Kind::Other`
+/// Codes whose diagnostics carry a kind other than `Kind::Other`, or a fact
+/// of their own to decide by,
 /// (`crates/syntax/src/diagnostic.rs`).
 const KIND_CODES: &[&str] = &[
     "E-RESOURCE",
@@ -29,6 +30,7 @@ const KIND_CODES: &[&str] = &[
     "E-AUTO-NONE",
     "E-INSTANCE-NONE",
     "E-UNKNOWN-NAME",
+    "E-UNKNOWN-FIELD",
     "E-REWRITE-PREMISE",
     "E-REWRITE-BUDGET",
     "E-INSTANCE-BUDGET",
@@ -98,7 +100,7 @@ const ALLOWED: &[Allowed] = &[
         file: "crates/elab/src/check/apply.rs",
         rule: Rule::Code,
         needle: "",
-        count: 2,
+        count: 1,
         reason: "shaping notes/messages/reported error keyed on public code (§2.2)",
     },
     Allowed {
@@ -116,20 +118,6 @@ const ALLOWED: &[Allowed] = &[
         reason: "shaping notes/messages/reported error keyed on public code (§2.2)",
     },
     Allowed {
-        file: "crates/elab/src/check/infer.rs",
-        rule: Rule::Code,
-        needle: "",
-        count: 1,
-        reason: "shaping notes/messages/reported error keyed on public code (§2.2)",
-    },
-    Allowed {
-        file: "crates/elab/src/cost.rs",
-        rule: Rule::Code,
-        needle: "",
-        count: 2,
-        reason: "shaping notes for cost errors keyed on public code (§2.2)",
-    },
-    Allowed {
         file: "crates/elab/src/decide_match.rs",
         rule: Rule::Code,
         needle: "",
@@ -140,7 +128,7 @@ const ALLOWED: &[Allowed] = &[
         file: "crates/elab/src/defaults.rs",
         rule: Rule::Code,
         needle: "",
-        count: 2,
+        count: 1,
         reason: "helper_error notes: ErrorFrame shaping keyed on public code (§2.2)",
     },
     Allowed {
@@ -175,7 +163,7 @@ const ALLOWED: &[Allowed] = &[
         file: "crates/elab/src/if_line.rs",
         rule: Rule::Code,
         needle: "",
-        count: 2,
+        count: 1,
         reason: "shaping step notes keyed on public code (§2.2)",
     },
     Allowed {
@@ -191,13 +179,6 @@ const ALLOWED: &[Allowed] = &[
         needle: "e.notes.is_empty()",
         count: 1,
         reason: "shapes the not-a-Bool message and notes; keyed on public code (§2.2)",
-    },
-    Allowed {
-        file: "crates/elab/src/module.rs",
-        rule: Rule::Code,
-        needle: "",
-        count: 1,
-        reason: "named constant UNKNOWN_NAME for report filters keyed on public code (stage 4, §2.2)",
     },
     Allowed {
         file: "crates/elab/src/numbers.rs",
@@ -221,25 +202,11 @@ const ALLOWED: &[Allowed] = &[
         reason: "counts retry statistics; no path choice",
     },
     Allowed {
-        file: "crates/elab/src/rewrite.rs",
-        rule: Rule::Code,
-        needle: "",
-        count: 1,
-        reason: "at-keyword note keyed on public code (§2.2)",
-    },
-    Allowed {
         file: "crates/elab/src/rewrite/as_written.rs",
         rule: Rule::Code,
         needle: "",
         count: 2,
         reason: "W-REWRITE-UNCONFIRMED wording; shaping (stage 6a removes the code)",
-    },
-    Allowed {
-        file: "crates/elab/src/scope.rs",
-        rule: Rule::Code,
-        needle: "",
-        count: 1,
-        reason: "did-you-mean note keyed on public code (§2.2)",
     },
     Allowed {
         file: "crates/elab/src/set_operators.rs",
@@ -380,7 +347,7 @@ const ALLOWED: &[Allowed] = &[
         file: "crates/elab/src/if_line.rs",
         rule: Rule::Text,
         needle: "",
-        count: 3,
+        count: 2,
         reason: "shaping/de-duplicating step and unit notes",
     },
     Allowed {
@@ -508,7 +475,7 @@ const CODE_CHOICES: &[(&str, &str, usize, &str)] = &[
     ("elab/src/derive.rs", "", 1, "words the refusal of a type named `Std`"),
     ("elab/src/derive_finite.rs", "", 1, "CHOOSES: a use of the instance waits for the failed one"),
     ("elab/src/derive_show.rs", "", 1, "CHOOSES: a use of the instance waits for the failed one"),
-    ("elab/src/dot.rs", "", 4, "CHOOSES: a field not found is looked for in what the fact reads as; `flipped` of a `rewrite` with no goal"),
+    ("elab/src/dot.rs", "", 1, "CHOOSES: `flipped` of a `rewrite` with no goal"),
     ("elab/src/failed_part.rs", "", 1, "CHOOSES: an open goal elsewhere isn't this part's failure"),
     ("elab/src/further.rs", "", 1, "CHOOSES: a declaration left with an open goal isn't checked a second time"),
     ("elab/src/goals.rs", "", 1, "adds a note"),
@@ -528,7 +495,7 @@ const CODE_CHOICES: &[(&str, &str, usize, &str)] = &[
     ("elab/src/matching.rs", "", 1, "words the missing cases"),
     ("elab/src/membership.rs", "", 1, "adds a note"),
     ("elab/src/missing.rs", "", 1, "report: puts errors that list missing cases together"),
-    ("elab/src/module.rs", "", 14, "report: which errors of a module are shown, and what they are put down to"),
+    ("elab/src/module.rs", "", 13, "report: which errors of a module are shown, and what they are put down to"),
     ("elab/src/named.rs", "", 1, "adds notes"),
     ("elab/src/new_types.rs", "", 1, "adds a note"),
     ("elab/src/numbers.rs", "why.code == \"E-FAILED-DEPENDENCY\"", 1, "CHOOSES: an operator waits for an instance that failed"),

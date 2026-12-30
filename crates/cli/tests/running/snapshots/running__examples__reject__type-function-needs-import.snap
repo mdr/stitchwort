@@ -14,7 +14,7 @@ expression: output
    │ Note 2: the prelude's `List` comes with its own constructors, fields and operations; the functions and theorems in its namespace need the import
 ───╯
 try: add `import Std (List)`
-[E-UNKNOWN-NAME] Error: no function `lenght` in `List`
+[E-UNKNOWN-FIELD] Error: no function `lenght` in `List`
    ╭─[ reject/type-function-needs-import.sw:9:15 ]
    │
  9 │ def b: Nat := List.lenght [1, 2, 3]

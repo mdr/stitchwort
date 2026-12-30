@@ -704,6 +704,7 @@ impl<'a> Search<'a> {
         wraps: &mut Vec<Wrap>,
         depth: usize,
     ) -> Result<()> {
+        cx.g().machine.budget.nesting(crate::check::PASS)?;
         let g = cx.g();
         let ty = cx.types[level].clone();
         // Its type as given, for taking a conjunction apart and reading a
@@ -977,6 +978,7 @@ impl<'a> Search<'a> {
         top: bool,
         substitute: bool,
     ) -> Result<Option<(Term, Txt)>> {
+        cx.g().machine.budget.nesting(crate::check::PASS)?;
         let goal = if substitute {
             self.substitute(cx, goal, &mut wraps)?
         } else {
