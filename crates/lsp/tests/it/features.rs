@@ -3931,6 +3931,11 @@ fn opened_among(
                 .collect(),
         ),
     });
+    opened_in(memory, text)
+}
+
+/// A server for `memory` that shows progress, with `text` open.
+fn opened_in(memory: Arc<Memory>, text: &str) -> (Inline, Vec<Value>) {
     let mut server = Inline::new(Options::new(STACK), memory).unwrap();
     let mut sent = Vec::new();
     for message in [
@@ -4375,6 +4380,48 @@ fn a_search_before_the_project_is_open_leaves_the_library_to_the_checker() {
         assert_eq!(published(&sent), [json!([])], "the errors came first");
         let kinds = progress(&sent).0;
         assert_eq!(kinds.last().map(String::as_str), Some("end"), "{kinds:?}");
+    });
+}
+
+/// A search from a file on its own looks in the whole library, which with an
+/// empty cache is minutes of checking: the user is told at once, and how far
+/// that is (SW-8930). With every entry there, nothing is shown.
+#[test]
+fn a_search_of_a_file_on_its_own_tells_of_the_library_it_checks() {
+    big_stack(|| {
+        let text = "namespace OnItsOwn\n\ndef three: Nat := 3\n";
+        let part = without_vec("lone");
+        let kinds_and_text = || {
+            let memory = Arc::new(Memory::with_lone_cache(part.clone()));
+            let (mut server, _) = opened_in(memory, text);
+            // The file's own check first, which needs no `Vec`.
+            let _ = work(&mut server, |_| false);
+            let mut sent = receive(
+                &mut server,
+                &json!({"jsonrpc": "2.0", "id": 5, "method": "stitchwort/search", "params": {
+                    "textDocument": {"uri": URI}, "query": "Vec a n → List a", "limit": 5}}),
+            );
+            sent.extend(work(&mut server, |m| m["id"] == 5).0);
+            let found = result(&sent, 5).expect("answered");
+            assert!(found["results"].to_string().contains("Vec."), "{found}");
+            progress(&sent)
+        };
+        let (kinds, text) = kinds_and_text();
+        assert_eq!(kinds.first().map(String::as_str), Some("begin"), "{text}");
+        assert_eq!(kinds.last().map(String::as_str), Some("end"), "{text}");
+        assert!(text.contains("Checking the standard library"), "{text}");
+        assert!(text.contains("The search looks in all of them"), "{text}");
+        // Another server's first search, in another thread's place: the
+        // session that this thread keeps has the library.
+        let again = std::thread::scope(|s| {
+            (std::thread::Builder::new().stack_size(STACK))
+                .spawn_scoped(s, kinds_and_text)
+                .unwrap()
+                .join()
+                .unwrap()
+        });
+        let _ = std::fs::remove_dir_all(&part);
+        assert_eq!(again.0, [""; 0], "{}", again.1);
     });
 }
 

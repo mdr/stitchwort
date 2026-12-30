@@ -30,7 +30,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
@@ -49,7 +49,7 @@ use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_driver::at as pos;
 use stitchwort_driver::check_cache::{
     BundleRecorder, BundleStore, CheckCache, EntrySink, LAYER_CAP_BYTES, LayerBudget, LayeredStore,
-    LibraryBundle,
+    LibraryBundle, LibraryOnly,
 };
 use stitchwort_driver::driver::{Session, StartFault};
 use stitchwort_driver::fixes::{self, FixKind};
@@ -189,6 +189,10 @@ pub struct Options {
     /// The client shows server-started progress
     /// (`window/workDoneProgress/create`): the proof search reports it.
     pub work_done_progress: bool,
+    /// Where a search tells of the library being checked for it
+    /// ([`LibraryProgress`]); `None` if the client shows no progress, or
+    /// before `initialize`.
+    progress_to: Option<Sender<Message>>,
     /// The same for inlay hints (`workspace/inlayHint/refresh`).
     pub refresh_hints: bool,
     /// The client can show a message with buttons
@@ -716,6 +720,7 @@ impl Options {
             settings: Arc::default(),
             refresh_tokens: false,
             work_done_progress: false,
+            progress_to: None,
             refresh_hints: false,
             offer_buttons: false,
             apply_edit: false,
@@ -856,6 +861,7 @@ pub fn serve_from(
     connection
         .initialize_finish(id, reply)
         .map_err(|e| e.to_string())?;
+    options.progress_to = (options.work_done_progress).then(|| connection.sender.clone());
 
     // The standard library is setup: find it now, and if it isn't there,
     // tell the editor why and stop, rather than panicking when a check asks
@@ -4323,7 +4329,7 @@ struct GatedCache {
 /// no entry, so a full cache shows nothing.
 struct LibraryProgress {
     sender: Sender<Message>,
-    project: String,
+    waiting: Waiting,
     files: usize,
     /// The units of the library files looked up: a file is again after each
     /// rewind below it.
@@ -4339,11 +4345,34 @@ struct LibraryProgress {
     over: Cell<bool>,
 }
 
+/// What waits for the library ([`LibraryProgress`]).
+enum Waiting {
+    /// A project's check, in this folder.
+    Project(String),
+    /// A search from a file on its own, which looks in all of the library:
+    /// the search's number, since a token serves once.
+    Search(usize),
+}
+
 impl LibraryProgress {
     fn new(sender: &Sender<Message>, project: &Path, files: usize) -> Rc<Self> {
+        Self::waiting(
+            sender,
+            Waiting::Project(project.display().to_string()),
+            files,
+        )
+    }
+
+    fn for_search(sender: &Sender<Message>, files: usize) -> Rc<Self> {
+        static SEARCHES: AtomicUsize = AtomicUsize::new(0);
+        let number = SEARCHES.fetch_add(1, Ordering::Relaxed);
+        Self::waiting(sender, Waiting::Search(number), files)
+    }
+
+    fn waiting(sender: &Sender<Message>, waiting: Waiting, files: usize) -> Rc<Self> {
         Rc::new(LibraryProgress {
             sender: sender.clone(),
-            project: project.display().to_string(),
+            waiting,
             files: files.max(1),
             seen: RefCell::default(),
             ready: Cell::new(0),
@@ -4392,14 +4421,18 @@ impl LibraryProgress {
             return;
         }
         let (ready, files) = (self.ready.get(), self.files);
-        let errors = if self.answered.get() {
-            "Errors in the open file are shown already."
-        } else {
-            "Those that the open file uses come first, and then its errors are shown."
+        let then = match &self.waiting {
+            Waiting::Search(_) => "The search looks in all of them, once they are checked.",
+            Waiting::Project(_) if self.answered.get() => {
+                "Errors in the open file are shown already."
+            }
+            Waiting::Project(_) => {
+                "Those that the open file uses come first, and then its errors are shown."
+            }
         };
         self.send(serde_json::json!({
             "kind": "report",
-            "message": format!("{ready} of {files} files. {errors}"),
+            "message": format!("{ready} of {files} files. {then}"),
             "percentage": ready * 100 / files,
         }));
     }
@@ -4426,7 +4459,11 @@ impl LibraryProgress {
     }
 
     fn token(&self) -> String {
-        format!("stitchwort-library-{}-{}", self.begun.get(), self.project)
+        let begun = self.begun.get();
+        match &self.waiting {
+            Waiting::Project(folder) => format!("stitchwort-library-{begun}-{folder}"),
+            Waiting::Search(number) => format!("stitchwort-library-search-{begun}-{number}"),
+        }
     }
 
     fn send(&self, value: serde_json::Value) {
@@ -6639,6 +6676,8 @@ impl Inline {
                     let (reply, document_changes) = initialize(&request.params, &mut self.options);
                     self.main.document_changes = document_changes;
                     self.main.work_done_progress = self.options.work_done_progress;
+                    self.options.progress_to = (self.options.work_done_progress)
+                        .then(|| self.main.connection.sender.clone());
                     (self.main.refresh_tokens)
                         .store(self.options.refresh_tokens, Ordering::Relaxed);
                     (self.main.refresh_hints).store(self.options.refresh_hints, Ordering::Relaxed);
@@ -7203,8 +7242,22 @@ fn new_warm(
     cancel: &Arc<AtomicBool>,
 ) -> Option<Warm> {
     let mut session = search_session(server);
-    if let Some(dir) = cache {
-        use_cache(&mut session, dir, library_only);
+    // A project's check tells of the library itself.
+    let progress = (server.progress_to.as_ref())
+        .filter(|_| library_only && !replay)
+        .map(|sender| LibraryProgress::for_search(sender, session.elab.library_file_count()));
+    match (cache, &progress) {
+        (Some(dir), Some(progress)) => {
+            session
+                .elab
+                .set_check_cache(Rc::new(LibraryOnly(GatedCache {
+                    inner: CheckCache::at(dir),
+                    writable: Rc::new(Cell::new(true)),
+                    library: Some(progress.clone()),
+                })));
+        }
+        (Some(dir), None) => use_cache(&mut session, dir, library_only),
+        (None, _) => {}
     }
     // The request's cancellation (a cancel, a newer request or
     // the server stopping) ends a cold load between files,
@@ -7218,6 +7271,9 @@ fn new_warm(
     let loaded = session.load_libraries_for_probes();
     session.elab.set_replay_only(false);
     session.elab.clear_stop_flag();
+    if let Some(progress) = progress {
+        progress.end();
+    }
     if !loaded {
         return None;
     }
