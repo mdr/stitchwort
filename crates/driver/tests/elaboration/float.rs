@@ -122,6 +122,41 @@ fn primitive_hashes_have_their_operation_and_the_contract() {
     );
 }
 
+/// Every declaration of a session that uses `Float`, the core's and the float
+/// primitive among them, has the same hashes asked for in the order declared
+/// and from the last, with none of them known at first.
+#[test]
+fn hashes_asked_for_from_the_last_are_those_asked_for_in_order() {
+    use stitchwort_core::hash::{def_hash, proofless_hash};
+    use stitchwort_core::registry::Builtin;
+    let session = loaded();
+    let g = &session.elab.ev();
+    let to_text = (g.env.registry().loaded_def(Builtin::FloatToText)).expect("loaded");
+    let ids: Vec<_> = (0..g.env.defs().len())
+        .map(stitchwort_core::DefId)
+        .collect();
+    let hashes = |last_first: bool| {
+        g.caches.forget_from(0, 0);
+        let _op = g.machine.budget.operation(Limits::default());
+        let of = |&id| (def_hash(g, id).unwrap(), proofless_hash(g, id).unwrap());
+        let mut found: Vec<_> = match last_first {
+            false => ids.iter().map(of).collect(),
+            true => ids.iter().rev().map(of).collect(),
+        };
+        if last_first {
+            found.reverse();
+        }
+        found
+    };
+    let in_order = hashes(false);
+    assert!(in_order[to_text.0].0.is_some());
+    let from_the_last = hashes(true);
+    for id in ids {
+        let path = g.def(id).path();
+        assert_eq!(from_the_last[id.0], in_order[id.0], "{path}");
+    }
+}
+
 /// The build fingerprint, which keys both caches, changes with the Rust
 /// toolchain and the target, as with the sources and `Cargo.lock` (§3.3).
 #[test]

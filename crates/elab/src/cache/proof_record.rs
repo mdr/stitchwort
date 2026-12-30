@@ -291,7 +291,8 @@ struct RecordIn {
 struct StatementRefs<'g> {
     g: &'g Ev<'g>,
     base: (usize, usize),
-    failed: bool,
+    /// Why a declaration it mentions has no hash.
+    failed: Option<String>,
 }
 
 impl codec::Refs for StatementRefs<'_> {
@@ -302,10 +303,11 @@ impl codec::Refs for StatementRefs<'_> {
             return;
         }
         w.u8(1);
-        w.str(self.g.def(id).path());
-        match interface_hash(self.g, id) {
-            Ok(Some(h)) => w.raw(&h.0),
-            _ => self.failed = true,
+        let path = self.g.def(id).path();
+        w.str(path);
+        match hashed(path, interface_hash(self.g, id)) {
+            Ok(h) => w.raw(&h.0),
+            Err(why) => self.failed = Some(why),
         }
     }
 
@@ -316,10 +318,11 @@ impl codec::Refs for StatementRefs<'_> {
             return;
         }
         w.u8(1);
-        w.str(self.g.data(id).path());
-        match data_hash(self.g, id) {
-            Ok(Some(h)) => w.raw(&h.0),
-            _ => self.failed = true,
+        let path = self.g.data(id).path();
+        w.str(path);
+        match hashed(path, data_hash(self.g, id)) {
+            Ok(h) => w.raw(&h.0),
+            Err(why) => self.failed = Some(why),
         }
     }
 
@@ -620,7 +623,7 @@ impl Elaborator {
             let mut refs = StatementRefs {
                 g,
                 base,
-                failed: false,
+                failed: None,
             };
             let mut terms = TermWriter::by_content();
             let def = g.def(id);
@@ -639,7 +642,8 @@ impl Elaborator {
                     codec::Refs::def(&mut refs, &mut unfolding, unfolded);
                 }
             }
-            if refs.failed {
+            if let Some(why) = refs.failed {
+                debug(&format!("{}: no proof record: {why}", def.path()));
                 return None;
             }
             let mut h = blake3::Hasher::new();
@@ -821,7 +825,7 @@ impl Elaborator {
             for &unfolded in def.unfolding().iter() {
                 e.def(unfolded);
             }
-            e.hash(def_hash(g, id));
+            e.hash(def.path(), def_hash(g, id));
         }
         // The tables' rows and the names, as an entry's write-set holds
         // them (§4.8.3), from just after the statements.
@@ -1082,19 +1086,20 @@ impl Elaborator {
                     let usable = def.state() == State::Final
                         && def.assumption().is_none()
                         && !self.tables.is_unfinished(HashKey::Def(id));
-                    usable
-                        .then(|| interface_hash(g, id).ok().flatten())
-                        .flatten()
+                    usable.then(|| interface_hash(g, id))
                 }),
                 1 => paths.unique_data(path).map(DataId).and_then(|id| {
                     ext_datas[i] = id;
                     let usable = g.data(id).state() == State::Final
                         && !self.tables.is_unfinished(HashKey::Data(id));
-                    usable.then(|| data_hash(g, id).ok().flatten()).flatten()
+                    usable.then(|| data_hash(g, id))
                 }),
                 _ => return bad("an unknown kind of dependency"),
             };
-            if found != Some(*hash) {
+            if let Some(Err(why)) = found {
+                return bad(hashing_stopped(path, why));
+            }
+            if found != Some(Ok(Some(*hash))) {
                 return bad(format!("`{path}` isn't what the record was made with"));
             }
         }

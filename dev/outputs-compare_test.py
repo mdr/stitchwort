@@ -40,6 +40,23 @@ class OutputsCompare(unittest.TestCase):
         done = self.compare(base, new)
         self.assertEqual((done.returncode, done.stdout), (0, "0 differ, 2 the same\n"), done.stderr)
 
+    def test_an_error_told_early_is_left_out_and_the_report_is_not(self):
+        early = ('echo "note: found an error at a.sw:1:2 (E-TYPE: no); still checking, the full report comes at the'
+                 ' end"; echo "note: still checking \\`Main.t\\`: over 9 evaluation steps so far"; ')
+        base = self.compiler("base", "echo 'error[E-TYPE]: no'")
+        new = self.compiler("new", early + "echo 'error[E-TYPE]: no'")
+        done = self.compare(base, new)
+        self.assertEqual((done.returncode, done.stdout), (0, "0 differ, 2 the same\n"), done.stderr)
+        other = self.compiler("other", early + "echo 'note: found an error in the text'")
+        self.assertIn("+note: found an error in the text", self.compare(base, other).stdout)
+
+    def test_a_compiler_is_named_by_its_file_or_its_folder(self):
+        base, new = self.compiler("base", "echo one"), self.compiler("new", "echo one")
+        done = self.compare(str(Path(base).parent), new)
+        self.assertEqual((done.returncode, done.stdout), (0, "0 differ, 2 the same\n"), done.stderr)
+        done = self.compare(str(self.folder / "examples"), new)
+        self.assertIn("no compiler at", done.stderr)
+
     def test_a_changed_line_and_a_changed_exit_code_are_shown_under_the_file(self):
         base = self.compiler("base", "echo one; echo two")
         new = self.compiler("new", "echo one; [ $file = a.sw ] && echo two && exit; echo three; exit 1")

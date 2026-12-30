@@ -11,7 +11,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use stitchwort_core::hash::{
-    ContentHash, data_hash, def_hash, proofless_data_hash, proofless_hash, type_hash,
+    ContentHash, Renaming, data_hash, def_hash, proofless_data_hash, proofless_hash,
+    renamed_data_hash, renamed_def_hash, type_hash,
 };
 use stitchwort_core::{DataId, DefId, Term};
 
@@ -150,6 +151,25 @@ pub fn session_hashes_where(
     first: (usize, usize),
     wanted: impl Fn(&str) -> bool,
 ) -> Vec<DeclHash> {
+    session_hashes_renamed(session, first, wanted, None)
+}
+
+/// [`session_hashes_where`], the content hashes with the names of `renaming`
+/// put back.
+pub fn session_hashes_renamed(
+    session: &Session,
+    first: (usize, usize),
+    wanted: impl Fn(&str) -> bool,
+    renaming: Option<&Renaming>,
+) -> Vec<DeclHash> {
+    let of_data = |g, id| match renaming {
+        Some(r) => renamed_data_hash(g, id, r),
+        None => data_hash(g, id),
+    };
+    let of_def = |g, id| match renaming {
+        Some(r) => renamed_def_hash(g, id, r),
+        None => def_hash(g, id),
+    };
     let g = &session.elab.ev();
     let _op = g.machine.budget.operation(session.elab.options.limits);
     let mut out = Vec::new();
@@ -161,7 +181,7 @@ pub fn session_hashes_where(
         out.push(DeclHash {
             kind: DeclKind::Data,
             name: g.env.datas()[i].path().to_string(),
-            hash: settled(data_hash(g, DataId(i)), &mut ran_out),
+            hash: settled(of_data(g, DataId(i)), &mut ran_out),
             type_hash: None,
             proofless: settled(proofless_data_hash(g, DataId(i)), &mut ran_out),
             ran_out,
@@ -182,7 +202,7 @@ pub fn session_hashes_where(
                 DeclKind::Def
             },
             name: def.path().to_string(),
-            hash: settled(def_hash(g, DefId(i)), &mut ran_out),
+            hash: settled(of_def(g, DefId(i)), &mut ran_out),
             type_hash: settled(type_hash(g, DefId(i)), &mut ran_out),
             proofless: settled(proofless_hash(g, DefId(i)), &mut ran_out),
             ran_out,
@@ -258,14 +278,15 @@ pub struct LocatedWarning {
     pub message: String,
 }
 
-/// [`library_hashes`], and the warnings the library gives, each with its
-/// file and line. The library is loaded from source (no check cache), so
+/// [`library_hashes`] (with the names of `renaming` put back), and the
+/// warnings the library gives, each with its file and line. The library is loaded from source (no check cache), so
 /// every file's warnings are there.
 pub fn library_hashes_and_warnings(
     stack: usize,
+    renaming: Option<&Renaming>,
 ) -> Result<(Vec<DeclHash>, Vec<LocatedWarning>), String> {
     let session = Session::try_eager_library_for_stack(stack).map_err(|f| f.to_string())?;
-    let hashes = session_hashes(&session, (0, 0));
+    let hashes = session_hashes_renamed(&session, (0, 0), |_| true, renaming);
     let warnings = session
         .elab
         .library_warnings()

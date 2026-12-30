@@ -172,7 +172,8 @@ SCRATCH is your scratch folder; write its path out in commands. Read
   in SCRATCH first (its names are Main.NAME), then in a copy of the library
   (`check --std --std-dir COPY FILE`), in a file of its own: each edit of a
   file that many import costs minutes.
-- Steps: `task steps:compare -- BASE=STD NEW=STD FILE.sw…`, or
+- Steps: `task steps:compare -- BASE NEW FILE.sw…`, each the folder that `task
+  build:as` made (or `COMPILER=STD`), or
   `check --timings=all` (on standard error) with both caches equally warm and
   a `--cache-dir` each. Compare steps or CPU time, never elapsed time, and
   after the first working build, not at the end. Work done in `aside` shows in

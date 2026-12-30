@@ -1,5 +1,6 @@
 """A compiler that is already built, named on a command line as PATH or
-PATH=STD: what `dev/wrong-arms` and `dev/steps-compare` take."""
+PATH=STD, where PATH is its file or the folder that `task build:as` made: what
+`dev/wrong-arms`, `dev/steps-compare` and `dev/outputs-compare` take."""
 
 import os
 import sys
@@ -11,6 +12,8 @@ def compiler(text):
     library is STD, else the folder `std` beside it, else the one it finds."""
     path, _, std = text.partition("=")
     path = Path(path).resolve()
+    if path.is_dir():
+        path /= "stitchwort"
     if not (path.is_file() and os.access(path, os.X_OK)):
         sys.exit(f"no compiler at {path}")
     std = Path(std).resolve() if std else path.parent / "std"

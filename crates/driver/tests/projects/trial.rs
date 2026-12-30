@@ -2,7 +2,7 @@
 //! project of two namespaces, one using the other, edited by hand-made
 //! renames.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use stitchwort_core::hash::ContentHash;
 use stitchwort_driver::check_cache::CheckCache;
@@ -10,10 +10,11 @@ use stitchwort_driver::declhash::{self, DeclHash, DeclKind};
 use stitchwort_driver::driver::{Session, with_stack};
 use stitchwort_driver::live::{
     Edit, LiveProject, Place, Problems, Progress, Promise, Refusal, Trial, TrialOutcome,
+    answers_from, apply_edits,
 };
-use stitchwort_driver::nav::Range;
+use stitchwort_driver::nav::{Range, index_data};
 use stitchwort_driver::parallel::{AheadJobs, fill_ahead};
-use stitchwort_driver::rename::{RenameError, Target};
+use stitchwort_driver::rename::{self, RenameError, Target};
 
 use crate::temp_folder::TempFolder;
 
@@ -1369,6 +1370,65 @@ fn a_rename_of_data_keeps_every_hash_through_the_name_map() {
             let trial = checked(live.trial(&plan.edits, &promise).unwrap());
             assert!(!trial.problems.changed.is_empty(), "{name} to {new}");
             live.restore(trial).unwrap();
+            // Hashed with the new names, the project as it is has the hashes
+            // of the edited one.
+            let reversed = plan.promise.reversed();
+            let before = live.declaration_hashes_renamed(reversed.renaming().as_ref());
+            let plain = live.declaration_hashes();
+            let trial = checked(live.trial(&plan.edits, &plan.promise).unwrap());
+            live.keep(trial);
+            let after = live.declaration_hashes();
+            let diff = declhash::compare(&before, &after, &plan.promise);
+            assert_eq!(diff, declhash::HashDiff::default(), "{name} to {new}");
+            let diff = declhash::compare(&plain, &after, &plan.promise);
+            assert!(!diff.changed.is_empty(), "{name} to {new}");
         }
+    });
+}
+
+/// `stitchwort dev rename-library` plans over the library's answers and a
+/// project's as one program's: the declaration is edited in the library's
+/// file and the use in the project's.
+#[test]
+fn a_library_name_is_planned_with_the_library_as_program_files() {
+    run(|| {
+        let mut session = Session::navigable_for_stack(STACK);
+        session.use_test_std_cache();
+        let program = "namespace Other\n\nimport Std (Option)\n\ntheorem either (o: Option Nat): \
+                       o = None ∨ ∃ (x: Nat) => o = Some x := Option.noneOrSome o\n";
+        let mut live = LiveProject::new(
+            session,
+            "other",
+            Some("sources: [src]\n".to_string()),
+            BTreeMap::from([("src/other.sw".to_string(), program.to_string())]),
+        );
+        finish(&mut live);
+        let mut library = Session::navigable_for_stack(STACK);
+        library.use_test_std_cache();
+        (library.elab)
+            .check_library_targets(&["Option/Lemmas.sw".to_string()])
+            .unwrap();
+        let mut answers = answers_from(&index_data(&library, "", &[]), &BTreeSet::new(), "");
+        let programs = live.answers().into_iter();
+        answers.extend(programs.filter(|(at, _)| matches!(at, Place::Program(_))));
+        let mut answers = rename::as_program_files(answers, &|at| match at {
+            Place::Library(path) => format!("std/{path}"),
+            Place::Program(path) => format!("other/{path}"),
+        });
+        let text = |path: &str| match path.strip_prefix("std/") {
+            Some(path) => {
+                let mut library = stitchwort_elab::std_text().library.iter();
+                library.find(|f| f.0 == path).map(|f| f.1.to_string())
+            }
+            None => Some(program.to_string()),
+        };
+        let lemmas = "std/Option/Lemmas.sw".to_string();
+        let texts = BTreeMap::from([(lemmas.clone(), text(&lemmas).unwrap())]);
+        rename::outline_library(&mut answers, &texts, STACK);
+        let target = Target::Name("Std.Option.noneOrSome".to_string());
+        let plan = rename::plan_rename(&answers, &text, &target, "noneOrElseSome").unwrap();
+        let edited = apply_edits(&plan.edits, &text).unwrap();
+        assert!(edited["other/src/other.sw"].contains(":= Option.noneOrElseSome o"));
+        assert!(edited[&lemmas].contains("theorem Option.noneOrElseSome "));
     });
 }

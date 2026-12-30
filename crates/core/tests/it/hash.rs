@@ -5,12 +5,13 @@ use stitchwort_core::ProofMark;
 
 use crate::common::*;
 use stitchwort_core::check;
-use stitchwort_core::globals::HashKey;
+use stitchwort_core::globals::{Assumption, HashKey};
 use stitchwort_core::hash::{
     ContentHash, Renaming, data_hash, def_hash, interface_hash, proofless_data_hash,
     proofless_hash, renamed_data_hash, renamed_def_hash, type_hash,
 };
-use stitchwort_core::{DataId, DefId, Icit, Kernel, Limits, ResourceError, Sort, Term};
+use stitchwort_core::partial::{self, Primitive};
+use stitchwort_core::{DataId, DefId, Icit, Kernel, Limits, ResourceError, Sort, Term, registry};
 
 /// Defines `name : ty = body` in a fresh prelude and returns its hash.
 fn hash(
@@ -232,8 +233,8 @@ struct Program {
 }
 
 /// A group of data types, a group of functions over it, an opaque function,
-/// theorems that unfold it and use one another, and a type with a proof in
-/// it: each mentions what comes before it.
+/// theorems that unfold it and use one another, a type with a proof in it,
+/// and [`more_kinds`]: each mentions what comes before it.
 fn program() -> Program {
     let mut p = Prelude::new();
     let nat = p.nat_ty();
@@ -321,16 +322,139 @@ fn program() -> Program {
     )
     .expect("know");
 
+    let (more_datas, more_defs) = more_kinds(&mut p, tree);
+
     let later = declare(&mut p.g, "later", arrow(of(known), nat));
     let unmade = data(&mut p.g, "Unmade", vec![], Sort::Type(0));
-    let defs = vec![p.add, size, sizes, twice, unfolded, again, know, later];
-    let datas = vec![p.nat, tree, forest, known, unmade];
+    let mut defs = vec![p.add, size, sizes, twice, unfolded, again, know];
+    defs.extend(more_defs);
+    defs.push(later);
+    let mut datas = vec![p.nat, tree, forest, known];
+    datas.extend(more_datas);
+    datas.push(unmade);
     Program {
         p,
         defs,
         datas,
         pending: (later, unmade),
     }
+}
+
+/// What else is hashed in a way of its own: two primitives, an open goal and
+/// the stand-in of a declaration with an error, a stated theorem, and a group
+/// of a function and the theorem it takes a proof from. (`Float`'s primitive
+/// needs the library's `Float`:
+/// `hashes_asked_for_from_the_last_are_those_asked_for_in_order` in the
+/// driver's `float.rs`.)
+fn more_kinds(p: &mut Prelude, tree: DataId) -> (Vec<DataId>, Vec<DefId>) {
+    let nat = p.nat_ty();
+    let tree = Term::Data(tree, vec![]);
+    let same = |n: Term| eq(Some(nat.clone()), n.clone(), n);
+
+    // Primitives are admitted once the declarations their types may name are
+    // bound; those of the two here name only `Delay`.
+    for name in ["Comp", "Plus", "SigMap", "Rec"] {
+        let id = data(&mut p.g, &format!("Effect.{name}"), vec![], Sort::Type(0));
+        check::define_ctors(&mut p.g, id, vec![]).expect(name);
+        registry::bind_data(&mut p.g, id).expect(name);
+    }
+    for name in ["PlusRes", "RecRes"] {
+        let (path, zero) = (format!("Effect.{name}"), p.num(0));
+        let id = define(&mut p.g, &path, nat.clone(), zero).expect(name);
+        registry::bind_def(&mut p.g, id).expect(name);
+    }
+    let replies = |op: usize| arrow(v(op), ty());
+    let delay_ty = pi("op", ty(), pi("res", replies(0), arrow(ty(), ty())));
+    let delay = declare(&mut p.g, "Effect.Delay", delay_ty);
+    partial::define_primitive(&mut p.g, delay, Primitive::Delay).expect("Delay");
+    let delayed = app(Term::Def(delay), [v(3), v(2), v(1)]);
+    let now_ty = ipi("a", ty(), pi("value", v(0), delayed));
+    let now_ty = ipi("op", ty(), ipi("res", replies(0), now_ty));
+    let now = declare(&mut p.g, "Effect.now", now_ty);
+    partial::define_primitive(&mut p.g, now, Primitive::Now).expect("now");
+    let none = lam("o", nat.clone());
+    let waiting = app(Term::Def(delay), [nat.clone(), none, tree.clone()]);
+    let waiting = define(&mut p.g, "Waiting", ty(), waiting).expect("Waiting");
+
+    let mut assume = |name: &str, ty: &Term, label: Assumption| {
+        check::assume(
+            &mut p.g,
+            &name.into(),
+            &name.into(),
+            ty,
+            label,
+            false,
+            span(),
+        )
+        .expect(name)
+    };
+    let goal = assume(
+        "open.?1",
+        &arrow(tree.clone(), nat.clone()),
+        Assumption::goal("open".into(), 1),
+    );
+    let broken = assume("broken", &nat, Assumption::error("broken".into()));
+    let both = p.plus(app(Term::Def(goal), [v(0)]), Term::Def(broken));
+    let relies = arrow(tree.clone(), nat.clone());
+    let relies = define(&mut p.g, "relies", relies, lam("t", both)).expect("relies");
+
+    // The statement as the checker gives it back, as a cache's entry has it,
+    // with the full hash that the entry's replay records.
+    let prove = |g: &mut Kernel, name: &str, ty: Term, proof: Term| {
+        let id = check::declare_def(g, &name.into(), &name.into(), &ty, true, false, span())
+            .expect(name);
+        check::define_def(g, id, &proof).expect(name);
+        id
+    };
+    let sizes = pi("t", tree.clone(), same(app(Term::Def(goal), [v(0)])));
+    let proved = prove(&mut p.g, "proved", sizes.clone(), lam("t", Term::Refl));
+    let checked = p.g.def(proved).ty().clone();
+    let stated = check::admit_trusted_stated(
+        &mut p.g,
+        &"stated".into(),
+        &"stated".into(),
+        &checked,
+        span(),
+    )
+    .expect("stated");
+    let recorded = ContentHash([7; 32]);
+    (p.g.ev().caches.hashes.borrow_mut()).insert(HashKey::Def(stated), recorded);
+    let cites = prove(&mut p.g, "cites", sizes, Term::Def(stated));
+
+    // count 0 = Counted 0 Refl, count (Succ m) = Counted m (holds m)
+    // holds 0 = Refl,           holds (Succ m) = always (count m) (Succ m)
+    let counted = data(&mut p.g, "Counted", vec![], Sort::Type(0));
+    let fields = vec![("n", nat.clone()), ("holds", same(v(0)))];
+    check::define_ctors(&mut p.g, counted, vec![ctor("Counted", fields)]).expect("Counted");
+    let counted_ty = Term::Data(counted, vec![]);
+    let always = pi("c", counted_ty.clone(), pi("n", nat.clone(), same(v(0))));
+    let by_refl = lam("c", lam("n", Term::Refl));
+    let always = prove(&mut p.g, "always", always, by_refl);
+    let count = declare(&mut p.g, "count", arrow(nat.clone(), counted_ty));
+    let all = pi("n", nat.clone(), same(v(0)));
+    let holds = check::declare_def(
+        &mut p.g,
+        &"holds".into(),
+        &"holds".into(),
+        &all,
+        true,
+        false,
+        span(),
+    )
+    .expect("holds");
+    let call = |f: DefId| app(Term::Def(f), [v(0)]);
+    let by_cases =
+        |zero: Term, succ: Term| lam("n", case(0, p.nat, vec![(vec![], zero), (vec!["m"], succ)]));
+    let made = |n: Term, proof: Term| Term::ctor(counted, 0, vec![n, proof]);
+    let count_body = by_cases(made(p.num(0), Term::Refl), made(v(0), call(holds)));
+    let next = app(Term::Def(always), [call(count), p.succ(v(0))]);
+    let holds_body = by_cases(Term::Refl, next);
+    check::define_group(&mut p.g, &[(count, count_body), (holds, holds_body)]).expect("count");
+
+    let defs = vec![
+        delay, now, waiting, goal, broken, relies, proved, stated, cites, always, count, holds,
+    ];
+    (vec![counted], defs)
 }
 
 /// Every kind of hash of every declaration of `program`, asked for from the
@@ -362,6 +486,9 @@ fn every_hash(program: &Program, last_first: bool) -> Vec<Option<ContentHash>> {
     if last_first {
         found.reverse();
     }
+    // Asked for again, now that all the others are known.
+    let again: Vec<_> = asked.iter().map(|hash| hash()).collect();
+    assert_eq!(again, found);
     found
 }
 
@@ -377,7 +504,7 @@ fn a_hash_is_the_same_whether_or_not_what_it_refers_to_was_hashed() {
     assert_eq!(def_hash(g, def), Ok(None));
     assert_eq!(proofless_hash(g, def), Ok(None));
     assert_eq!(data_hash(g, data), Ok(None));
-    assert!(g.caches.hashes.borrow().is_empty());
+    assert_eq!(g.caches.hashes.borrow().len(), 1, "the stated theorem's");
     // Its type is made of final declarations.
     assert!(type_hash(g, def).unwrap().is_some());
 }
@@ -388,12 +515,13 @@ fn a_hash_is_the_same_whether_or_not_what_it_refers_to_was_hashed() {
 fn only_what_a_hash_is_made_from_is_kept() {
     let program = program();
     let g = &program.p.g.ev();
-    let [add, size, sizes, twice, _, again, _, _] = program.defs[..] else {
+    let [add, size, sizes, twice, _, again, ..] = program.defs[..] else {
         unreachable!()
     };
-    let [nat, tree, forest, _, _] = program.datas[..] else {
+    let [nat, tree, forest, ..] = program.datas[..] else {
         unreachable!()
     };
+    g.caches.hashes.borrow_mut().clear();
     def_hash(g, again).unwrap().expect("final");
     let mut kept: Vec<String> = (g.caches.hashes.borrow().keys())
         .map(|key| match key {

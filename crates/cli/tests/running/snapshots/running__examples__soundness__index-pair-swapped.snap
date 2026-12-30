@@ -14,5 +14,5 @@ expression: output
    │         `p = (p.snd, p.fst)` holds
    │         `Void` is false
    │ 
-   │ Note 2: `()` matches an equation only where computing shows that its sides are made by different constructors
+   │ Note 2: `()` matches an equation only where computing shows that its sides are made by different constructors, or are different literals
 ───╯

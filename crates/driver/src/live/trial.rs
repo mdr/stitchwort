@@ -164,9 +164,51 @@ impl Promise {
         )
     }
 
+    /// The promise of the rename back. Its [`Promise::renaming`] hashes the
+    /// project before the edit as it should be after it, for a comparison
+    /// where only the side before is at hand.
+    pub fn reversed(&self) -> Promise {
+        let back = |renames: &BTreeMap<String, String>| -> BTreeMap<String, String> {
+            (renames.iter())
+                .map(|(old, new)| (new.clone(), old.clone()))
+                .collect()
+        };
+        let members = |members: &[MemberRename]| -> Vec<MemberRename> {
+            (members.iter())
+                .map(|m| MemberRename {
+                    owner: self.renamed(&m.owner),
+                    old: m.new.clone(),
+                    new: m.old.clone(),
+                    style: m.style,
+                })
+                .collect()
+        };
+        let mut promise = self.clone();
+        match &mut promise {
+            Promise::SameMeaning { renames }
+            | Promise::SameStatement { renames }
+            | Promise::ProofsOnly { renames }
+            | Promise::Convertible { renames } => *renames = back(renames),
+            Promise::SameMeaningRenamed { renames, names } => {
+                *renames = back(renames);
+                *names = NameMap {
+                    types: back(&names.types),
+                    ctors: members(&names.ctors),
+                    ops: members(&names.ops),
+                    fields: members(&names.fields),
+                    segments: (names.segments.iter())
+                        .map(|(old, new)| (new.clone(), old.clone()))
+                        .collect(),
+                };
+            }
+            Promise::NoNewDiagnostics => {}
+        }
+        promise
+    }
+
     /// The name map to hash the edited project with, if the promise has
     /// one: by the declarations' names after the edit.
-    fn renaming(&self) -> Option<Renaming> {
+    pub fn renaming(&self) -> Option<Renaming> {
         let Promise::SameMeaningRenamed { names, .. } = self else {
             return None;
         };
@@ -731,7 +773,13 @@ impl LiveProject {
     /// Every declaration of the project as checked, with its hashes:
     /// datas then definitions, namespace by namespace in checking order.
     pub fn declaration_hashes(&self) -> Vec<DeclHash> {
-        let hashed = self.hashes(|_, _| true, true, false, None);
+        self.declaration_hashes_renamed(None)
+    }
+
+    /// [`Self::declaration_hashes`], the content hashes with the names of
+    /// `renaming` put back.
+    pub fn declaration_hashes_renamed(&self, renaming: Option<&Renaming>) -> Vec<DeclHash> {
+        let hashed = self.hashes(|_, _| true, true, false, renaming);
         let g = &self.session.elab.ev();
         let mut out = Vec::new();
         for step in &self.steps {
@@ -1019,46 +1067,7 @@ impl LiveProject {
 
     /// The texts of the files `edits` change, edited.
     fn edited_texts(&self, edits: &[Edit]) -> Result<BTreeMap<String, String>, Refusal> {
-        let mut by_file: BTreeMap<&str, Vec<(usize, usize, &str)>> = BTreeMap::new();
-        for edit in edits {
-            let Place::Program(path) = &edit.place else {
-                unreachable!("refused")
-            };
-            let bad = |reason| Refusal::BadEdit {
-                path: path.clone(),
-                reason,
-            };
-            let text = self
-                .texts
-                .get(path)
-                .ok_or_else(|| bad("not a file of the project"))?;
-            let [l1, c1, l2, c2] = edit.range;
-            let start = offset_of(text, l1, c1).ok_or_else(|| bad("a range outside the text"))?;
-            let end = offset_of(text, l2, c2).ok_or_else(|| bad("a range outside the text"))?;
-            if end < start {
-                return Err(bad("a range that ends before it starts"));
-            }
-            by_file
-                .entry(path)
-                .or_default()
-                .push((start, end, &edit.new_text));
-        }
-        let mut out = BTreeMap::new();
-        for (path, mut edits) in by_file {
-            edits.sort_by_key(|&(start, end, _)| (start, end));
-            if edits.windows(2).any(|w| w[1].0 < w[0].1) {
-                return Err(Refusal::BadEdit {
-                    path: path.to_string(),
-                    reason: "two edits overlap",
-                });
-            }
-            let mut text = self.texts[path].clone();
-            for (start, end, new) in edits.into_iter().rev() {
-                text.replace_range(start..end, new);
-            }
-            out.insert(path.to_string(), text);
-        }
-        Ok(out)
+        apply_edits(edits, &|path| self.texts.get(path).cloned())
     }
 
     /// The declarations `step` added that are its namespace's own, datas
@@ -1783,6 +1792,57 @@ fn full(namespace: &str, name: &str) -> String {
     } else {
         format!("{namespace}.{name}")
     }
+}
+
+/// The texts of the program's files that `edits` change, edited. `text` gives
+/// each as it is.
+pub fn apply_edits(
+    edits: &[Edit],
+    text: &dyn Fn(&str) -> Option<String>,
+) -> Result<BTreeMap<String, String>, Refusal> {
+    let mut texts: BTreeMap<&str, String> = BTreeMap::new();
+    let mut by_file: BTreeMap<&str, Vec<(usize, usize, &str)>> = BTreeMap::new();
+    for edit in edits {
+        let path = match &edit.place {
+            Place::Program(path) => path,
+            Place::Library(path) => return Err(Refusal::Library { path: path.clone() }),
+        };
+        let bad = |reason| Refusal::BadEdit {
+            path: path.clone(),
+            reason,
+        };
+        if !texts.contains_key(path.as_str()) {
+            let read = text(path).ok_or_else(|| bad("not a file of the project"))?;
+            texts.insert(path, read);
+        }
+        let text = &texts[path.as_str()];
+        let [l1, c1, l2, c2] = edit.range;
+        let start = offset_of(text, l1, c1).ok_or_else(|| bad("a range outside the text"))?;
+        let end = offset_of(text, l2, c2).ok_or_else(|| bad("a range outside the text"))?;
+        if end < start {
+            return Err(bad("a range that ends before it starts"));
+        }
+        by_file
+            .entry(path)
+            .or_default()
+            .push((start, end, &edit.new_text));
+    }
+    let mut out = BTreeMap::new();
+    for (path, mut edits) in by_file {
+        edits.sort_by_key(|&(start, end, _)| (start, end));
+        if edits.windows(2).any(|w| w[1].0 < w[0].1) {
+            return Err(Refusal::BadEdit {
+                path: path.to_string(),
+                reason: "two edits overlap",
+            });
+        }
+        let mut text = texts.remove(path).expect("read above");
+        for (start, end, new) in edits.into_iter().rev() {
+            text.replace_range(start..end, new);
+        }
+        out.insert(path.to_string(), text);
+    }
+    Ok(out)
 }
 
 /// The byte offset of a position (UTF-16 columns) in `text`, if it is in

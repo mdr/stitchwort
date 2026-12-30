@@ -1,6 +1,6 @@
 # E-NOT-EMPTY: An absurd pattern for a type that isn't shown to have no values
 
-The pattern `()` says the argument can't exist. It is only accepted where the checker finds that by itself: for a type with no constructors, an indexed type none of whose constructors fits, or an equation whose sides compute to different constructors. The error says that the type has values only where it surely has one.
+The pattern `()` says the argument can't exist. It is only accepted where the checker finds that by itself: for a type with no constructors, an indexed type none of whose constructors fits, or an equation whose sides compute to different constructors or different literals (`"a" = "b"`). The error says that the type has values only where it surely has one.
 
 ```sw broken
 def wrong: Nat → Nat
