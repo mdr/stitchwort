@@ -3439,8 +3439,6 @@ fn first_line_differing(a: &str, b: &str) -> String {
     }
 }
 
-/// With `STITCHWORT_CACHE_DEBUG` set, says why an entry wasn't used or
-/// written, on stderr.
 /// After an entry another build wrote has passed this kernel's checks:
 /// keeps it as this build's own, stamped with this build and its kernel
 /// side and not exact, so that the next session carries it over without
@@ -3587,6 +3585,8 @@ fn hashing_stopped(path: &str, why: ResourceError) -> String {
     format!("hashing `{path}` stopped: {why}")
 }
 
+/// With `STITCHWORT_CACHE_DEBUG` set, says why an entry wasn't used or
+/// written, on stderr.
 fn debug(what: &str) {
     if cache_debug() {
         eprintln!("check cache: {what}");

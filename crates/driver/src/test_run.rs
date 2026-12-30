@@ -604,36 +604,30 @@ impl Session {
                 // Each test is one operation, with its own resource limits:
                 // hashing it, then running it unless its result is cached.
                 let _op = g.machine.budget.operation(self.elab.options.limits);
+                let without_a_run = |outcome, unfinished| TestResult {
+                    name: test.name.clone(),
+                    namespace: test.namespace.clone(),
+                    outcome,
+                    cached: false,
+                    hash: None,
+                    detail: None,
+                    unfinished,
+                    assuming: Vec::new(),
+                    not_run: false,
+                    stopped: None,
+                };
                 if let Some(why) = self.unfinished_message_if_unfinished(test) {
-                    return TestResult {
-                        name: test.name.clone(),
-                        namespace: test.namespace.clone(),
-                        outcome: Outcome::Failed,
-                        cached: false,
-                        hash: None,
-                        detail: None,
-                        unfinished: Some(why),
-                        assuming: Vec::new(),
-                        not_run: false,
-                        stopped: None,
-                    };
+                    return without_a_run(Outcome::Failed, Some(why));
                 }
                 let hash = match def_hash(g, test.def) {
-                    Ok(hash) => hash.expect("tests are checked before they run"),
-                    Err(e) => {
-                        return TestResult {
-                            name: test.name.clone(),
-                            namespace: test.namespace.clone(),
-                            outcome: Outcome::OutOfResources(e),
-                            cached: false,
-                            hash: None,
-                            detail: None,
-                            unfinished: None,
-                            assuming: Vec::new(),
-                            not_run: false,
-                            stopped: None,
-                        };
+                    Ok(Some(hash)) => hash,
+                    // It mentions what was generated for a definition that
+                    // was refused afterwards.
+                    Ok(None) => {
+                        let why = "it uses a declaration that has an error".to_string();
+                        return without_a_run(Outcome::Failed, Some(why));
                     }
+                    Err(e) => return without_a_run(Outcome::OutOfResources(e), None),
                 };
                 let unit = Cache::unit(&test.namespace, &test.name);
                 let key = self.result_key(test, hash);

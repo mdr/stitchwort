@@ -55,8 +55,13 @@
 //! again. A declaration whose references have their hashes, as when a file
 //! is hashed in order, is walked once, any other again (a group's shapes
 //! first).
+//!
+//! A declaration that isn't final has no hash, and nothing that depends on
+//! it has one. A final declaration can: `check::fail_admitted` fails one
+//! whose companions (`f.unfold`) were admitted before the refusal, and they
+//! still mention it.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 use crate::budget::Result;
 use crate::collections::{HashMap, HashSet};
@@ -115,14 +120,17 @@ enum Need {
 
 /// The hashes of other declarations that one walk reads, in one mode. Those
 /// that aren't known are noted, and what the walk makes is then no hash of
-/// anything: it is dropped, and [`Refs::keep`] keeps nothing.
+/// anything: it is dropped, and [`Refs::keep`] keeps nothing. The same goes
+/// for a walk that reads of a declaration with no hash.
 struct Refs<'r> {
     mode: Mode<'r>,
     /// The needs met with no known answer, each once, in the order met.
     asked: RefCell<Asked>,
-    /// The answers that no cache holds: `None` for a declaration that isn't
-    /// final.
-    uncached: RefCell<HashMap<Need, Option<ContentHash>>>,
+    /// The needs found to have no hash: a declaration that isn't final, and
+    /// what depends on one.
+    none: RefCell<HashSet<Need>>,
+    /// Whether the walk being made read one of [`Refs::none`].
+    read_none: Cell<bool>,
 }
 
 /// What a walk asks for: a list, and the same as a set, since a long body may
@@ -138,7 +146,8 @@ impl<'r> Refs<'r> {
         Refs {
             mode,
             asked: RefCell::default(),
-            uncached: RefCell::default(),
+            none: RefCell::default(),
+            read_none: Cell::default(),
         }
     }
 
@@ -150,25 +159,32 @@ impl<'r> Refs<'r> {
     fn known(&self, g: &Ev, need: Need) -> Option<Option<ContentHash>> {
         match cached(g, need, self.mode) {
             Some(hash) => Some(Some(hash)),
-            None => self.uncached.borrow().get(&need).copied(),
+            None => self.none.borrow().contains(&need).then_some(None),
         }
     }
 
-    /// The hash of `need`, `None` for a declaration that isn't final, and
-    /// for one asked for.
+    /// The hash of `need`, `None` for one that has none, and for one asked
+    /// for.
     fn read(&self, g: &Ev, need: Need) -> Option<ContentHash> {
-        self.known(g, need).unwrap_or_else(|| {
-            let mut asked = self.asked.borrow_mut();
-            if asked.seen.insert(need) {
-                asked.order.push(need);
+        match self.known(g, need) {
+            Some(hash) => {
+                self.read_none.set(self.read_none.get() || hash.is_none());
+                hash
             }
-            None
-        })
+            None => {
+                let mut asked = self.asked.borrow_mut();
+                if asked.seen.insert(need) {
+                    asked.order.push(need);
+                }
+                None
+            }
+        }
     }
 
-    /// Remembers the hash of `need`, if the walk that made it is whole.
+    /// Remembers the hash of `need`, if the walk that made it read a hash at
+    /// every reference.
     fn keep(&self, g: &Ev, need: Need, hash: ContentHash) {
-        if !self.whole() {
+        if !self.whole() || self.read_none.get() {
             return;
         }
         let (key, cache) = match need {
@@ -192,7 +208,7 @@ fn cached(g: &Ev, need: Need, mode: Mode<'_>) -> Option<ContentHash> {
     mode.cache(g).borrow().get(&key).copied()
 }
 
-/// The hash of `need`, `None` if it isn't final.
+/// The hash of `need`, `None` if it or something it depends on isn't final.
 fn hash_of(g: &Ev, need: Need, mode: Mode<'_>) -> Result<Option<ContentHash>> {
     match cached(g, need, mode) {
         Some(hash) => Ok(Some(hash)),
@@ -231,8 +247,8 @@ fn settle(g: &Ev, refs: &Refs<'_>) -> Result<()> {
         let hash = walk(g, need, refs)?;
         let asked = refs.asked.take().order;
         if asked.is_empty() {
-            if cached(g, need, refs.mode).is_none() {
-                refs.uncached.borrow_mut().insert(need, hash);
+            if hash.is_none() {
+                refs.none.borrow_mut().insert(need);
             }
             pending.pop();
         } else if first {
@@ -248,13 +264,15 @@ fn settle(g: &Ev, refs: &Refs<'_>) -> Result<()> {
 
 /// Hashes `need`, whose hash isn't known, reading the hashes of what it
 /// refers to from `refs`: no hash of anything unless they were all known
-/// ([`Refs::whole`]).
+/// ([`Refs::whole`]). A hash made is kept.
 fn walk(g: &Ev, need: Need, refs: &Refs<'_>) -> Result<Option<ContentHash>> {
-    match need {
-        Need::Def(id) => walk_def(g, id, refs),
-        Need::Interface(id) => walk_interface(g, id, refs).map(Some),
-        Need::Data(id) => walk_data(g, id, refs),
-    }
+    refs.read_none.set(false);
+    let hash = match need {
+        Need::Def(id) => walk_def(g, id, refs)?,
+        Need::Interface(id) => Some(walk_interface(g, id, refs)?),
+        Need::Data(id) => walk_data(g, id, refs)?,
+    };
+    Ok(hash.filter(|_| !refs.read_none.get()))
 }
 
 /// Which hash is being computed: the content hash, the one without proofs
@@ -391,7 +409,8 @@ pub fn renamed_data_hash(g: &Ev, id: DataId, renaming: &Renaming) -> Result<Opti
     hash_of(g, Need::Data(id), Mode::Renamed(renaming))
 }
 
-/// `None` for a definition that isn't final (pending, or failed). For a
+/// `None` for a definition that isn't final (pending, or failed), or that
+/// depends on a declaration that isn't. For a
 /// theorem this is its full hash, proof included; a reference to it hashes
 /// as its [`interface_hash`].
 pub fn def_hash(g: &Ev, id: DefId) -> Result<Option<ContentHash>> {
@@ -502,7 +521,11 @@ fn walk_def(g: &Ev, id: DefId, refs: &Refs<'_>) -> Result<Option<ContentHash>> {
         return Ok(Some(hash));
     }
     if let (Mode::Renamed(_), true, None) = (mode, def.stated, def.body.as_ref()) {
-        return Ok(g.caches.hashes.borrow().get(&HashKey::Def(id)).copied());
+        let hash = g.caches.hashes.borrow().get(&HashKey::Def(id)).copied();
+        if let Some(hash) = hash {
+            refs.keep(g, Need::Def(id), hash);
+        }
+        return Ok(hash);
     }
     let (State::Final, Some(_)) = (def.state, def.body.as_ref()) else {
         return Ok(None);
@@ -633,7 +656,7 @@ pub fn has_interface(g: &Ev, id: DefId) -> bool {
 /// and its statement (with what that mentions by these hashes in turn), so
 /// two theorems with one statement have one interface hash, as they would
 /// for the checker (rule I). For any other definition, its [`def_hash`]
-/// (`None` for one that isn't final).
+/// (`None` for one that isn't final, or that depends on one).
 pub fn interface_hash(g: &Ev, id: DefId) -> Result<Option<ContentHash>> {
     hash_of(g, referred(g, id, Mode::Content), Mode::Content)
 }
@@ -701,7 +724,7 @@ fn walk_float_primitive(
 }
 
 /// `None` for a data type that isn't final: without its constructors, it
-/// isn't yet the type it will be.
+/// isn't yet the type it will be. Nor for one that depends on such a type.
 pub fn data_hash(g: &Ev, id: DataId) -> Result<Option<ContentHash>> {
     hash_of(g, Need::Data(id), Mode::Content)
 }
@@ -1132,7 +1155,6 @@ impl<'g> Hasher<'g> {
                 self.usize(index);
             }
             _ => {
-                // Final declarations only refer to final ones.
                 let hash = self.refs.read(self.g, Need::Data(id));
                 self.unfinished |= hash.is_none();
                 let hash = hash.map_or([0; 32], |h| h.0);
