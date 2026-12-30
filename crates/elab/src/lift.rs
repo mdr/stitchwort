@@ -1050,6 +1050,11 @@ pub(crate) fn is_match_draft(e: &Elaborator, m: usize) -> bool {
 /// the body computes through one only once it is admitted, early when the
 /// body fails (`Elaborator::preadmit`) or with the body, and one shown is
 /// one that couldn't be admitted early, for the reasons `left` gives.
+///
+/// The text says whether it does, as in [`Elaborator::printed_matches`]. A
+/// program's own `"(match …)"`, shown in an error of such a body, gets the note
+/// too: it is an ellipsis nobody writes, and a fact noted by the printer would
+/// be lost where an error is kept and given again.
 pub(crate) fn draft_note(
     d: Diagnostic,
     left: crate::local::MatchesLeft,
@@ -4510,6 +4515,13 @@ impl Elaborator {
     /// `(match s with …)` ([`Shown::note_match_shown`]) in `d`'s text: a
     /// text it made names its helper. Where one text stands for several
     /// helpers, the latest ones, as many as the text occurs.
+    ///
+    /// That is looked for in the finished text on purpose. What the printer
+    /// was asked for isn't what a message says: hundreds of places print a
+    /// side to compare it, to cut it short, or to leave it out for a better
+    /// way to say it, and notes are added long after the error is made. A
+    /// `match` that was printed and isn't in the text must not get a note
+    /// (SW-9017).
     fn printed_matches(&self, d: &Diagnostic) -> Vec<DefId> {
         let texts: Vec<&str> = std::iter::once(d.message.as_str())
             .chain(d.labels.iter().map(|l| l.message.as_str()))
