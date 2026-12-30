@@ -1,5 +1,5 @@
 {
-  "next": 9183,
+  "next": 9188,
   "tickets": [
     {
       "id": 47,
@@ -19336,7 +19336,7 @@
     {
       "id": 3831,
       "title": "[Sonnet] arithmetic gives up ('can't handle numbers this large') when any fact in scope holds a number like Nat.pow 2 2098, or a let unfolds to a big computation: ignore or name the offending fact in the error (SW-3805 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -19347,7 +19347,9 @@
       "body": "SW-3830 hit it too: arithmetic rejects goals once a hypothesis mentioning pow2 1074 * bound is in scope, even when not passed to it.\n\nSW-3844 hit it again: the error points at the goal, not the hypothesis with Nat.pow 2 2097 that caused it.\n\nTriage (D3799, 2026-11-29): arithmetic rejects when any fact holds a huge number Size M. Evidence: omega.rs:3518 message still names no fact",
       "created": "2026-11-17",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "aa63d38459"
+      ]
     },
     {
       "id": 3832,
@@ -21172,7 +21174,7 @@
     {
       "id": 4276,
       "title": "[Sonnet] Goals after rewrite f.unfold show f.%step n (n [auto decreasing: _] => f n), which a reader can't follow or paste back: print the step readably (SW-4274 left it; examples/reject/goal-shows-step-name.sw pins today's output)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -21183,7 +21185,9 @@
       "body": "From SW-4274.\n\nTriage (D3799, 2026-11-29): Free-pass hint checked: the mention says it is left. Size M. Evidence: examples/reject/goal-shows-step-name.sw pins today's output; 975f64cee leaves %step printing to this ticket",
       "created": "2026-11-19",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "d987319028"
+      ]
     },
     {
       "id": 4280,
@@ -22223,7 +22227,7 @@
     {
       "id": 4524,
       "title": "[Opus] byFacts never uses a fact or lemma whose conclusion is an ∧ or a record, even whole: mk: r n → p n ∧ q n fails to prove p n, q n or p n ∧ q n (∨ works); index such conclusions by their parts as well as whole; also it unfolds a goal's definition before matching a lemma about it (day 15 part1FromInput); blocks SW-4483 row 20, AoC 2021 day 12 completesCons, days 13/15 part1FromInput (SW-4516, probe_whole2.sw)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -22231,10 +22235,12 @@
         "impact:high"
       ],
       "epic": "proof-automation",
-      "body": "Triage (D3799, 2026-11-29): byFacts cannot use ∧ conclusions Size M. Evidence: byFacts ignores And/record conclusions per ticket\n\nLane lane/SW-4524 (W/batch-73, Opus) with SW-3831, 5628, 4276, 5286, 5313, 5569, 5102, 9181; started 01:01 on 30 Dec 2026, expected 100 min.",
+      "body": "Triage (D3799, 2026-11-29): byFacts cannot use ∧ conclusions Size M. Evidence: byFacts ignores And/record conclusions per ticket\n\nLane lane/SW-4524 (W/batch-73, Opus) with SW-3831, 5628, 4276, 5286, 5313, 5569, 5102, 9181; started 01:01 on 30 Dec 2026, expected 100 min.\n\nModel result (the lane's nine tickets): Opus, worked, 73 min (est. 100).",
       "created": "2026-11-21",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "cf2dad9d6b"
+      ]
     },
     {
       "id": 4525,
@@ -28891,7 +28897,7 @@
     {
       "id": 5102,
       "title": "task snap:hashes NAME=prelude silently skips the prelude snapshot (NAME selects examples/projects only); make NAME=prelude work or refuse it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -28902,7 +28908,9 @@
       "body": "SW-5088: the lane ran snap:hashes NAME=prelude, saw it pass, and merged without the five new lemmas in the prelude snapshot; the verifier caught it. Either treat NAME=prelude as the prelude test, or say in the task that NAME never covers the prelude.",
       "created": "2026-11-29",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "7344c0e9d4"
+      ]
     },
     {
       "id": 5103,
@@ -32319,7 +32327,7 @@
     {
       "id": 5286,
       "title": "Goals don't fold an effect handler back: after a split or rewrite, Abort.toOption (() => …) prints as Std.Effect.foldComp … handlePlus …, so an instance of a lemma like Abort.toOptionNeed is unrecognisable",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -32330,7 +32338,9 @@
       "body": "From SW-5285 (Fable, 30 Nov 2026), docs/proposals/direct-style-option.md.",
       "created": "2026-11-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "f6d72c7873"
+      ]
     },
     {
       "id": 5287,
@@ -32813,7 +32823,7 @@
     {
       "id": 5313,
       "title": "Elaborator: the container f of a function over f: Type → Type isn't inferred from a value: join (Some (Some 3)) fails 'expected _f (_f _a), but this has type Option (Option _)' (docs/proposals/lawful-monad/ P20, P21)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -32824,7 +32834,9 @@
       "body": "From SW-5309 (Fable, 30 Nov 2026), lawful Monad stage 3.",
       "created": "2026-11-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "f1a157d411"
+      ]
     },
     {
       "id": 5314,
@@ -37629,7 +37641,7 @@
     {
       "id": 5569,
       "title": "byComputing on equal abstract values built differently ([1, 2].toBag = [2, 1].toBag) fails: rule 3 compares trees, and equal bags may have different trees; fall back to the type's DecEq (a == b computes to True) for closed equations of abstract types",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -37637,10 +37649,12 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5554 (Opus), 2 Dec 2026. Map already behaves this way.",
+      "body": "From SW-5554 (Opus), 2 Dec 2026. Map already behaves this way.\n\nOrchestrator's call, 30 Dec 2026: two failing examples take more steps (map-shows-from-list 27,839 to 49,022; match-on-sealed-false 9,206 to 16,558), the type's equality run once; accepted.",
       "created": "2026-12-02",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "1d25347d2d"
+      ]
     },
     {
       "id": 5570,
@@ -38649,7 +38663,7 @@
     {
       "id": 5628,
       "title": "failTime's implicit row arguments, when not inferred, silently default to the empty row (and b := the function's Comp result): the statement means something else and E-TYPE-MISMATCH appears only at the proof; report uninferred row arguments where the statement is written",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -38657,10 +38671,12 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5624 (Sonnet on Overmind) and SW-5610, 2 Dec 2026; documented in docs/syntax.md 'Lemmas about {Fail} computations'.",
+      "body": "From SW-5624 (Sonnet on Overmind) and SW-5610, 2 Dec 2026; documented in docs/syntax.md 'Lemmas about {Fail} computations'.\n\nOrchestrator's call, 30 Dec 2026: option (b), no new warning; the later mismatch explains it. A wrong statement that can be proved stays silent.",
       "created": "2026-12-02",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "f9641a6fc2"
+      ]
     },
     {
       "id": 5629,
@@ -99549,7 +99565,7 @@
     {
       "id": 9181,
       "title": "stitchwort test FILE tests the whole project, without a word, when the file's namespace line doesn't parse",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -99557,7 +99573,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-9175's lane, 30 Dec 2026: another file's error then shows for this one.",
+      "body": "Found by SW-9175's lane, 30 Dec 2026: another file's error then shows for this one.\n\n30 Dec 2026, SW-4524's lane: testing the whole project not reproduced. A file whose namespace line can't be read stops the project from loading, so no test runs; its error then shows for a healthy file too. A stitchwort.yaml that can't be read makes test FILE test the file on its own, without a word: saying so would help. Showing only the named file's errors is a small change.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
       "commits": []
@@ -99574,6 +99590,86 @@
       ],
       "epic": "dev-loop-speed",
       "body": "Found by SW-9175's lane, 30 Dec 2026.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9183,
+      "title": "Deriving T.ext fails with E-INTERNAL for a record with a field over f (f a)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "type Joiner (f: Type → Type): Type 1 = { flatten: ∀ [a: Type] => f (f a) → f a } is E-INTERNAL: deriving T.ext fails with E-UNSOLVED. Found by SW-4524's lane, 30 Dec 2026.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9184,
+      "title": "A goal after unfolding a decreasing definition whose body starts with a match still shows (step of f)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "The part of SW-4276 left: the kernel allows a case tree stuck on a variable only inside its own definition, so showing one needs crates/core to print a stuck case tree as a match.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9185,
+      "title": "E-REFL and E-ARITHMETIC print numbers of hundreds of digits in full",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-4524's lane, 30 Dec 2026 (Nat.pow 2 2098).",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9186,
+      "title": "check --expand-facts writes brackets that aren't needed: ((law n).backward) have",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "Found by SW-4524's lane, 30 Dec 2026.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9187,
+      "title": "A task that builds the release compiler and then copies it and its std to a named folder",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "SW-4524's lane copied the binary before the build had ended and tested the old one (30 Dec 2026).",
       "created": "2026-12-30",
       "updated": "2026-12-30",
       "commits": []
