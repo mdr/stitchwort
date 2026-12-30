@@ -4525,6 +4525,7 @@ impl Elaborator {
             }
             self.mark_unfinished(&waiting, defs_before, datas_before, &blocked);
         }
+        let numbers_apart = self.attempt.numbers_apart.take();
         // A component that failed leaves nothing behind for the next,
         // and anything it left declared is failed, so later uses fail
         // too.
@@ -4540,6 +4541,13 @@ impl Elaborator {
                 let mut advice = 0;
                 if crate::undo::fatal(d) && !d.is_certain() {
                     let mut notes = self.ran_out_notes(component, d.kind, too_large, ran_out_in);
+                    if is_steps_or_depth(d.kind)
+                        && let Some(apart) = &numbers_apart
+                    {
+                        notes.extend(crate::unrolled_literal::numbers_apart_note(apart, |i| {
+                            Some(self.kernel.env.defs().get(i)?.name().to_string())
+                        }));
+                    }
                     if is_steps_or_depth(d.kind)
                         && let Some(theorem) = theorem_extent(items, component)
                     {

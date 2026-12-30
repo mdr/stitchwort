@@ -42,7 +42,11 @@ pub(super) fn run_undone(g: &Unifier<'_>, pair: Task) -> Result<bool> {
 #[inline(never)]
 pub(super) fn run_outermost(g: &Unifier<'_>, work: Vec<Task>) -> Result<bool> {
     let _memo = Scoped::set(&g.attempt.call_memo, Some(CallMemo::default()));
-    run_tasks(g, work, false)
+    let result = run_tasks(g, work, false);
+    if result.is_err() {
+        keep_numbers_apart(g);
+    }
+    result
 }
 
 /// [`run`]'s work list, taken to the end or to the first pair that differs.

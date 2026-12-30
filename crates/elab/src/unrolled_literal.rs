@@ -4,6 +4,7 @@
 //! call it is. The evaluator notes which definition counts down, and from what
 //! ([`Countdown`]); the program's text says where the number is written.
 
+use crate::unify::NumbersApart;
 use stitchwort_core::budget::Countdown;
 use stitchwort_syntax::{Span, Tok, lex_recovering, literals_of, recorded_sources};
 
@@ -38,6 +39,24 @@ pub(crate) fn note(
         "`{name}` is unfolded a step at a time, counting down from {start}; if the proof \
          doesn't need that number, prove it for any number, as a parameter, or name the number \
          with `opaque def`, which stays folded"
+    ))
+}
+
+/// The note for a declaration that ran out comparing two calls that differ in
+/// a large number (SW-8985). It doesn't say that they aren't equal: a
+/// definition may give the same for both, after all those steps.
+pub(crate) fn numbers_apart_note(
+    apart: &NumbersApart,
+    name: impl FnOnce(usize) -> Option<String>,
+) -> Option<String> {
+    let name = name(apart.definition.0).filter(|name| !name.contains('%'))?;
+    let [m, n] = (apart.numbers.each_ref()).map(|n| match apart.added {
+        true => format!("… + {n}"),
+        false => n.to_string(),
+    });
+    Some(format!(
+        "two calls of `{name}` were compared whose numbers differ, `{m}` and `{n}`, which may \
+         take a step for each unit; if they are meant to be the same number, one of them is wrong"
     ))
 }
 

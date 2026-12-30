@@ -241,6 +241,11 @@ pub(crate) struct Attempt {
     /// While the outermost `unify::run` of a comparison runs: the pairs of
     /// calls found different in it (`unify::CallMemo`). Set by a guard.
     pub(crate) call_memo: RefCell<Option<crate::unify::CallMemo>>,
+    /// Two calls whose numbers differ, from the last comparison that ran out
+    /// with such a pair in it: only for the note of the declaration's error,
+    /// which takes it at the declaration's end. An undone attempt's stays,
+    /// as the error may be passed on from there.
+    pub(crate) numbers_apart: RefCell<Option<crate::unify::NumbersApart>>,
     /// The solutions made while comparing two calls of a definition stuck
     /// on an unknown by their arguments (`unify::unify_step`): each
     /// metavariable and its place in `MetaStore::meta_trail`. Equal arguments
@@ -387,6 +392,7 @@ impl Attempt {
             argument_checks: _,
             nested_runs: _,
             call_memo: _,
+            numbers_apart: _,
             pending: _,
             set_aside: _,
             waiting: _,
@@ -461,6 +467,7 @@ impl Attempt {
             argument_checks: _,
             nested_runs: _,
             call_memo: _,
+            numbers_apart: _,
             pending: _,
             set_aside: _,
             waiting: _,
@@ -577,6 +584,7 @@ impl Attempt {
             argument_checks: _,
             nested_runs: _,
             call_memo: _,
+            numbers_apart: _,
             pending: _,
             set_aside: _,
             waiting: _,
@@ -659,6 +667,7 @@ impl Attempt {
             argument_checks: _,
             nested_runs: _,
             call_memo: _,
+            numbers_apart: _,
             pending: _,
             set_aside: _,
             waiting: _,
@@ -742,6 +751,7 @@ impl Attempt {
             argument_checks: _,
             nested_runs: _,
             call_memo: _,
+            numbers_apart: _,
             pending: _,
             set_aside: _,
             waiting: _,
