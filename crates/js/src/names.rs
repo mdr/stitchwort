@@ -538,9 +538,9 @@ pub fn js_string_literal(text: &str) -> String {
 
 /// `ids` (in declaration order) reordered so that a definition comes after
 /// the definitions its body refers to, where it can: a lifted helper (a
-/// `match`'s) is declared after its owner, but a constant computed when
-/// the module loads (`const halves = toOption(...)`) uses it at once, so it
-/// must already exist. A cycle is a group, whose members are functions or
+/// `match`'s) is declared after its owner, but a constant made when the module
+/// loads (`const swap = { forward: …, back: … }`) names it at once, so it must
+/// already exist. A cycle is a group, whose members are functions or
 /// thunks that look each other up only when called, so any order serves
 /// there: the back edge is ignored.
 pub(crate) fn dependency_order(codegen: &Gen, ids: &[DefId]) -> Vec<DefId> {

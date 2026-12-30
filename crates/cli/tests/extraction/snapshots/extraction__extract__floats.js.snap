@@ -758,6 +758,9 @@ define(info$Std$dOption, [
   ["Some", [["value", param(0)]]],
 ]);
 
+// What stands for a constant not read yet.
+const UNREAD = Symbol("unread");
+
 const $Std$dNat$dleq = (m, n) => ({ tag: m <= n ? "True" : "False" });
 const $Std$dNat$dequal = (m, n) => ({ tag: m === n ? "True" : "False" });
 const $Std$dDecidable$dholds = (v1) => {
@@ -820,13 +823,14 @@ const $Std$dFloat$dbits = (v0) => {
   return v1;
 };
 const $Std$dFloat$dmake = (v0) => fromCanonicalBits(v0);
-const $Std$dFloat$dinfinity = $Std$dFloat$dmake(9218868437227405312n);
+const $Std$dFloat$dinfinity = () => $Std$dFloat$dinfinity$v === UNREAD ? ($Std$dFloat$dinfinity$v = (() => $Std$dFloat$dmake(9218868437227405312n))()) : $Std$dFloat$dinfinity$v;
+let $Std$dFloat$dinfinity$v = UNREAD;
 const $Std$dFloat$ddecEq = (a, b) => ({ tag: Object.is(a, b) ? "True" : "False" });
 const $Std$dFloat$dieeeEq = (a, b) => ({ tag: a === b ? "True" : "False" });
 const $Std$dFloat$dabs = (a) => Math.abs(a);
 const $Std$dFloat$dadd = (a, b) => a + b;
 const $Main$didentity = (v0) => v0;
-const $Main$dmakeInfinity = (v0) => $Std$dFloat$dinfinity;
+const $Main$dmakeInfinity = (v0) => $Std$dFloat$dinfinity();
 const $Main$dshift = $Std$dFloat$dadd;
 const $Main$dsameDouble = $Std$dFloat$ddecEq;
 const $Main$dtripleEquals = $Std$dFloat$dieeeEq;

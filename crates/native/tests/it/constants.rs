@@ -1,6 +1,8 @@
 //! When a constant that takes work to compute is computed (SW-7527): the
 //! steps that programs which read one never, once and twice take, on the
-//! machine, natively and on the reference evaluator.
+//! machine, natively and on the reference evaluator. Generated JavaScript
+//! counts no steps: its test, of the same name, is in
+//! `crates/cli/tests/extraction/extract.rs`.
 
 use stitchwort_driver::driver::{Session, with_stack};
 use stitchwort_rt::Limits;

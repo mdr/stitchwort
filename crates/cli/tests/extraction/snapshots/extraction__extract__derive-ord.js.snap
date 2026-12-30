@@ -734,6 +734,9 @@ const encodeFast = (fast, t, v) => {
 };
 
 
+// What stands for a constant not read yet.
+const UNREAD = Symbol("unread");
+
 const $Std$dNat$dleq = (m, n) => ({ tag: m <= n ? "True" : "False" });
 const $Std$dList$dappend = (v1, v2) => {
   let s1 = v1, s2 = v2;
@@ -867,7 +870,8 @@ const $Std$dOrd$d$gcompare = (v1) => {
 const $Std$dOrd$dcompare = $Std$dOrd$d$gcompare;
 const $Std$dOrd$dfromCompare = (v1, v2) => ({ eq: v1, compare: v2, decLessThan: ((v6) => ((v7) => $Std$dOrdering$ddecEq((v2)(v6)(v7), { tag: "Less" }))), decLessEq: ((v6) => ((v7) => ({ tag: !(($Std$dOrdering$ddecEq((v2)(v6)(v7), { tag: "Greater" })).tag === "True") ? "True" : "False" }))) });
 const $Std$dNat$dinstOrd = { eq: $Std$dNat$dinstDecEq, compare: ($Std$dNat$dcompare$c ??= ($p0) => ($p1) => $Std$dNat$dcompare($p0, $p1)), decLessThan: ($Std$dNat$ddecLessThan$c ??= ($p0) => ($p1) => $Std$dNat$ddecLessThan($p0, $p1)), decLessEq: ($Std$dNat$dleq$c ??= ($p0) => ($p1) => $Std$dNat$dleq($p0, $p1)) };
-const $Std$dText$dinstOrd = $Std$dOrd$dfromCompare($Std$dText$dinstDecEq, ($Std$dText$dcompare$c ??= ($p0) => ($p1) => $Std$dText$dcompare($p0, $p1)));
+const $Std$dText$dinstOrd = () => $Std$dText$dinstOrd$v === UNREAD ? ($Std$dText$dinstOrd$v = (() => $Std$dOrd$dfromCompare($Std$dText$dinstDecEq, ($Std$dText$dcompare$c ??= ($p0) => ($p1) => $Std$dText$dcompare($p0, $p1))))()) : $Std$dText$dinstOrd$v;
+let $Std$dText$dinstOrd$v = UNREAD;
 const $Std$dText$dtoText = (v0) => v0;
 const $Std$dShow$d$gtoText = (v1) => {
   const v2 = v1.toText;
@@ -1130,7 +1134,8 @@ const $Std$dShow$dlist = (v1, v2) => {
   }
   throw new Error("unreachable");
 };
-const $Std$dNat$dinstShow = $Std$dShow$dfromText($Std$dNat$dtoText);
+const $Std$dNat$dinstShow = () => $Std$dNat$dinstShow$v === UNREAD ? ($Std$dNat$dinstShow$v = (() => $Std$dShow$dfromText($Std$dNat$dtoText))()) : $Std$dNat$dinstShow$v;
+let $Std$dNat$dinstShow$v = UNREAD;
 const $Std$dText$dinstShow = { toText: $Std$dText$dtoText, toSource: $Std$dShow$dquoteText };
 const $Std$dList$dinstShow = (v1) => $Std$dShow$dfromText(((v2) => $Std$dShow$dlist(((v3) => $Std$dShow$d$gtoSource(v1)(v3)), v2)));
 const $Std$dOrdering$disLessEq = (v0) => {
@@ -1334,7 +1339,8 @@ const $Main$dSuit$d$gshow = (v0) => {
 };
 const $Main$dSuit$d$ginstShow = { toText: $Main$dSuit$d$gshow, toSource: $Main$dSuit$d$gshow };
 const $Main$dSuit$d$gcompare = (v0, v1) => $Std$dNat$dcompare($Main$dSuit$d$gtag(v0), $Main$dSuit$d$gtag(v1));
-const $Main$dSuit$d$ginstOrd = $Std$dOrd$dfromCompare($Main$dSuit$d$ginstDecEq, ($Main$dSuit$d$gcompare$c ??= ($p0) => ($p1) => $Main$dSuit$d$gcompare($p0, $p1)));
+const $Main$dSuit$d$ginstOrd = () => $Main$dSuit$d$ginstOrd$v === UNREAD ? ($Main$dSuit$d$ginstOrd$v = (() => $Std$dOrd$dfromCompare($Main$dSuit$d$ginstDecEq, ($Main$dSuit$d$gcompare$c ??= ($p0) => ($p1) => $Main$dSuit$d$gcompare($p0, $p1))))()) : $Main$dSuit$d$ginstOrd$v;
+let $Main$dSuit$d$ginstOrd$v = UNREAD;
 const $Main$dItem$d$gsame = (v0, v1) => {
   const v2 = v0.name;
   const v3 = v0.price;
@@ -1347,7 +1353,7 @@ const $Main$dItem$d$ginstDecEq = ($Main$dItem$d$gsame$c ??= ($p0) => ($p1) => $M
 const $Main$dItem$d$gshow = (v0) => {
   const v1 = v0.name;
   const v2 = v0.price;
-  return $Std$dText$dappend("{ name = ", $Std$dText$dappend($Std$dShow$d$gtoSource($Std$dText$dinstShow)(v1), $Std$dText$dappend(", price = ", $Std$dText$dappend($Std$dShow$d$gtoSource($Std$dNat$dinstShow)(v2), " }"))));
+  return $Std$dText$dappend("{ name = ", $Std$dText$dappend($Std$dShow$d$gtoSource($Std$dText$dinstShow)(v1), $Std$dText$dappend(", price = ", $Std$dText$dappend($Std$dShow$d$gtoSource($Std$dNat$dinstShow())(v2), " }"))));
 };
 const $Main$dItem$d$ginstShow = { toText: $Main$dItem$d$gshow, toSource: $Main$dItem$d$gshow };
 const $Main$dItem$d$gcompare = (v0, v1) => {
@@ -1357,7 +1363,8 @@ const $Main$dItem$d$gcompare = (v0, v1) => {
   const v6 = v1.price;
   return $Std$dOrdering$dandThen($Std$dText$dcompare(v2, v5), $Std$dNat$dcompare(v3, v6));
 };
-const $Main$dItem$d$ginstOrd = $Std$dOrd$dfromCompare($Main$dItem$d$ginstDecEq, ($Main$dItem$d$gcompare$c ??= ($p0) => ($p1) => $Main$dItem$d$gcompare($p0, $p1)));
+const $Main$dItem$d$ginstOrd = () => $Main$dItem$d$ginstOrd$v === UNREAD ? ($Main$dItem$d$ginstOrd$v = (() => $Std$dOrd$dfromCompare($Main$dItem$d$ginstDecEq, ($Main$dItem$d$gcompare$c ??= ($p0) => ($p1) => $Main$dItem$d$gcompare($p0, $p1))))()) : $Main$dItem$d$ginstOrd$v;
+let $Main$dItem$d$ginstOrd$v = UNREAD;
 const $Main$dShape$d$gtag = (v0) => {
   switch (v0.tag) {
     case "Dot": {
@@ -1470,7 +1477,7 @@ const $Main$dShape$d$gshow = (v0) => {
     }
     case "Circle": {
       const v1 = v0.radius;
-      return $Std$dText$dappend("Circle", $Std$dText$dappend(" ", $Std$dShow$darg($Std$dShow$d$gtoSource($Std$dNat$dinstShow)(v1))));
+      return $Std$dText$dappend("Circle", $Std$dText$dappend(" ", $Std$dShow$darg($Std$dShow$d$gtoSource($Std$dNat$dinstShow())(v1))));
     }
     case "Group": {
       const v1 = v0.first;
@@ -1499,10 +1506,11 @@ const $Main$dShape$d$gfields = (v0, v1) => {
   throw new Error("unreachable");
 };
 const $Main$dShape$d$gcompare = (v0, v1) => ($Std$dNat$dequal($Main$dShape$d$gtag(v0), $Main$dShape$d$gtag(v1)).tag === "True" ? $Main$dShape$d$gfields(v0, v1) : $Std$dNat$dcompare($Main$dShape$d$gtag(v0), $Main$dShape$d$gtag(v1)));
-const $Main$dShape$d$ginstOrd = $Std$dOrd$dfromCompare($Main$dShape$d$ginstDecEq, ($Main$dShape$d$gcompare$c ??= ($p0) => ($p1) => $Main$dShape$d$gcompare($p0, $p1)));
-const $Main$dsuits = (v0) => $Std$dShow$d$gtoText($Std$dList$dinstShow($Main$dSuit$d$ginstShow))($Std$dList$dsort($Main$dSuit$d$ginstOrd, ($Std$dNat$dequal(v0, 0n).tag === "True" ? { tag: "Cons", head: { tag: "Hearts" }, tail: { tag: "Nil" } } : { tag: "Cons", head: { tag: "Spades" }, tail: { tag: "Cons", head: { tag: "Clubs" }, tail: { tag: "Cons", head: { tag: "Hearts" }, tail: { tag: "Cons", head: { tag: "Diamonds" }, tail: { tag: "Cons", head: { tag: "Clubs" }, tail: { tag: "Nil" } } } } } })));
-const $Main$ditems = (v0) => $Std$dShow$d$gtoText($Std$dList$dinstShow($Main$dItem$d$ginstShow))($Std$dList$dsort($Main$dItem$d$ginstOrd, { tag: "Cons", head: { name: "tea", price: v0 }, tail: { tag: "Cons", head: { name: "jam", price: 4n }, tail: { tag: "Cons", head: { name: "jam", price: v0 }, tail: { tag: "Nil" } } } }));
-const $Main$dshapes = (v0) => $Std$dShow$d$gtoText($Std$dList$dinstShow($Main$dShape$d$ginstShow))($Std$dList$dsort($Main$dShape$d$ginstOrd, { tag: "Cons", head: { tag: "Group", first: { tag: "Dot" }, rest: { tag: "Circle", radius: v0 } }, tail: { tag: "Cons", head: { tag: "Circle", radius: 2n }, tail: { tag: "Cons", head: { tag: "Group", first: { tag: "Dot" }, rest: { tag: "Dot" } }, tail: { tag: "Cons", head: { tag: "Dot" }, tail: { tag: "Nil" } } } } }));
+const $Main$dShape$d$ginstOrd = () => $Main$dShape$d$ginstOrd$v === UNREAD ? ($Main$dShape$d$ginstOrd$v = (() => $Std$dOrd$dfromCompare($Main$dShape$d$ginstDecEq, ($Main$dShape$d$gcompare$c ??= ($p0) => ($p1) => $Main$dShape$d$gcompare($p0, $p1))))()) : $Main$dShape$d$ginstOrd$v;
+let $Main$dShape$d$ginstOrd$v = UNREAD;
+const $Main$dsuits = (v0) => $Std$dShow$d$gtoText($Std$dList$dinstShow($Main$dSuit$d$ginstShow))($Std$dList$dsort($Main$dSuit$d$ginstOrd(), ($Std$dNat$dequal(v0, 0n).tag === "True" ? { tag: "Cons", head: { tag: "Hearts" }, tail: { tag: "Nil" } } : { tag: "Cons", head: { tag: "Spades" }, tail: { tag: "Cons", head: { tag: "Clubs" }, tail: { tag: "Cons", head: { tag: "Hearts" }, tail: { tag: "Cons", head: { tag: "Diamonds" }, tail: { tag: "Cons", head: { tag: "Clubs" }, tail: { tag: "Nil" } } } } } })));
+const $Main$ditems = (v0) => $Std$dShow$d$gtoText($Std$dList$dinstShow($Main$dItem$d$ginstShow))($Std$dList$dsort($Main$dItem$d$ginstOrd(), { tag: "Cons", head: { name: "tea", price: v0 }, tail: { tag: "Cons", head: { name: "jam", price: 4n }, tail: { tag: "Cons", head: { name: "jam", price: v0 }, tail: { tag: "Nil" } } } }));
+const $Main$dshapes = (v0) => $Std$dShow$d$gtoText($Std$dList$dinstShow($Main$dShape$d$ginstShow))($Std$dList$dsort($Main$dShape$d$ginstOrd(), { tag: "Cons", head: { tag: "Group", first: { tag: "Dot" }, rest: { tag: "Circle", radius: v0 } }, tail: { tag: "Cons", head: { tag: "Circle", radius: 2n }, tail: { tag: "Cons", head: { tag: "Group", first: { tag: "Dot" }, rest: { tag: "Dot" } }, tail: { tag: "Cons", head: { tag: "Dot" }, tail: { tag: "Nil" } } } } }));
 
 function $$suits(arg0) {
   try {

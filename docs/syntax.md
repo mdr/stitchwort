@@ -2332,10 +2332,9 @@ the runtimes charge (D3873):
   computing it is outside every `f.time`. So one that is never read costs
   nothing, and uses none of the step limit. Handing a constant to a function
   reads it, unless the compiler sees that the function has no use for it.
-  Two ways of running find the same values at another cost: generated
-  JavaScript computes the constants its code mentions as the module loads,
-  and `--reference` computes a constant at each read, and every argument
-  before the call.
+  Generated JavaScript does the same: loading a module computes none of its
+  constants. Only `--reference` finds the same values at another cost: it
+  computes a constant at each read, and every argument before the call.
 - A `decreasing` definition counts one call per step, as it runs; the
   measure costs nothing.
 
