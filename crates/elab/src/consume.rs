@@ -4767,14 +4767,17 @@ impl An<'_> {
             {
                 continue;
             }
-            let used = match o.kind {
+            // A field that is only read (`g.cells.getOr i 0`) is let go of as a
+            // variable that is only read is, the record with it.
+            let kind = o.read_as.unwrap_or(o.kind);
+            let used = match kind {
                 Kind::Read(call) => lf.end.get(&call).copied().unwrap_or(usize::MAX),
                 _ => o.idx,
             };
             if used >= cut {
                 return Err((later, self.place_of(o, path)));
             }
-            match o.kind {
+            match kind {
                 Kind::Borrow(_) | Kind::Change(_) | Kind::Read(_) => {}
                 // A field of a literal (a record's or another constructor's)
                 // passed to the call being judged, as a parameter the callee drops before the change:
@@ -4802,8 +4805,10 @@ impl An<'_> {
         for o in lf.occs.iter().filter(|o| {
             o.key == key
                 && o.ptr != at
-                && (matches!(o.kind, Kind::Borrow(true) | Kind::Change(true))
-                    || self.items_with_call(o))
+                && (matches!(
+                    o.read_as.unwrap_or(o.kind),
+                    Kind::Borrow(true) | Kind::Change(true)
+                ) || self.items_with_call(o))
                 && !disjoint(&o.fields, path)
                 && !here.is_some_and(|here| other_arm(here, &o.arms))
         }) {

@@ -434,6 +434,7 @@ const GROUPED: &[(&str, &[&str])] = &[
             "performing_special",
             "plain_or_run",
             "record_reading",
+            "special_as_written",
             "spreads_around_non_empty",
             "tuple_reading",
         ],

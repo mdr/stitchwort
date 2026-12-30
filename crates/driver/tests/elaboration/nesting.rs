@@ -450,9 +450,10 @@ fn nested_applications_stack_per_level_body() {
 /// nesting of its own and the depth is all the unifier's: it compares the
 /// calls by their arguments, one nested comparison a level.
 ///
-/// Measured in release: 100 levels pass, 105 run out; before SW-3172's
-/// smaller unifier frames 72 passed and 76 ran out. 88 is past the old
-/// limit and 12% under the new one.
+/// Measured in release: 88 levels need 205 KiB of the 320. They needed 313
+/// to 327, by how the compiler had split and inlined the crate, while each
+/// level stood on `unify_shapes`'s frame of 1.3 KiB (SW-9236); before
+/// SW-3172's smaller unifier frames 72 levels passed and 76 ran out.
 #[test]
 fn nested_calls_of_one_definition_unify_under_the_playground_guard() {
     isolated(
@@ -1591,6 +1592,33 @@ fn nested_clause_lambdas_under_webkits_guard() {
 fn nested_piped_clause_lambdas_under_webkits_guard() {
     isolated("nested_piped_clause_lambdas_under_webkits_guard", || {
         let program = nested_clause_lambdas_program(16, true);
+        assert_eq!(error_under_webkits_guard(&program), None);
+    });
+}
+
+/// `((step a0).map (match | 0 => 0 | Succ a1 => …)).getOr 0`, `n` clause
+/// lambdas deep, each a callback of the call that the one before it gives.
+fn nested_callbacks_program(n: usize) -> String {
+    let mut body = "0".to_string();
+    for i in (0..n).rev() {
+        let after = i + 1;
+        body = format!("((step a{i}).map (match | 0 => {i} | Succ a{after} => {body})).getOr 0");
+    }
+    format!(
+        "import Std (Nat, Option)\n\n\
+         def step (n: Nat): Option Nat := if n == 0 then None else Some (n - 1)\n\n\
+         def chain (a0: Nat): Nat := {body}\n"
+    )
+}
+
+/// Nested callbacks of calls under WebKit's guard of 192 KiB (SW-9235): 8
+/// needed 307 KiB, and need 175. Each level stands on the frames that find the
+/// callee of a call, run its receiver, and check the callback's `match` as a
+/// computation, so 7 is where the test keeps a tenth of the guard spare.
+#[test]
+fn nested_callbacks_of_calls_under_webkits_guard() {
+    isolated("nested_callbacks_of_calls_under_webkits_guard", || {
+        let program = nested_callbacks_program(7);
         assert_eq!(error_under_webkits_guard(&program), None);
     });
 }

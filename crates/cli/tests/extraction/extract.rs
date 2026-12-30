@@ -2476,6 +2476,67 @@ export def f (n : Nat) : Nat := helper n
     );
 }
 
+/// A constant that takes work to compute is computed when it is first read,
+/// and once (SW-9237): loading the module computes none, and a branch that
+/// isn't taken reads none. One whose work fails is refused at each read the
+/// same, and computed by a later one that can. `long` is a join of texts, which
+/// the script counts and makes fail; `short` is another name of it, and `both`
+/// is made of it.
+#[test]
+fn a_constant_is_computed_once_when_it_is_first_read() {
+    let mut session = new_session();
+    let source = r#"
+import Std (List, Nat, Text)
+
+def long: Text := ["ab", "cd", "ef"].joinWith ""
+
+def short: Text := long
+
+def both: List Text := [long, short]
+
+export def pick (read: Bool): Text := if read then long else "none"
+
+export def sizes (n: Nat): Nat := (both.map (t => t.length)).foldLeft n (s t => s + t)
+"#;
+    session.load("once.sw", source).expect("it checks");
+    let script = r#"
+import assert from "node:assert/strict";
+let joins = 0;
+let fails = false;
+const join = Array.prototype.join;
+Array.prototype.join = function (between) {
+  if (this[0] === "ab") {
+    joins++;
+    if (fails) throw new RangeError("Invalid string length");
+  }
+  return join.call(this, between);
+};
+const m = await import("./once.mjs");
+assert.equal(joins, 0, "loading the module computes nothing");
+assert.equal(m.pick(false), "none");
+assert.equal(joins, 0, "a branch not taken reads nothing");
+fails = true;
+const refused = () => {
+  try {
+    return m.pick(true);
+  } catch (e) {
+    return `${e.name}: ${e.message}`;
+  }
+};
+const first = refused();
+assert.match(first, /^StitchwortResourceError: /);
+assert.equal(refused(), first, "a second read is refused the same");
+fails = false;
+joins = 0;
+assert.equal(m.pick(true), "abcdef");
+assert.equal(m.pick(true), "abcdef");
+assert.equal(m.sizes(1n), 13n);
+assert.equal(joins, 1, "computed once, however it is read");
+console.log("ok");
+"#;
+    run_script("constants", &[("once.mjs", &session)], script);
+}
+
 /// Runs a Node script, next to the generated modules it imports, and
 /// requires it to print `ok`.
 fn run_script(name: &str, modules: &[(&str, &Session)], script: &str) {

@@ -756,6 +756,9 @@ define(info$Main$dUserId, [
 ], true, [
 ], false, true, true);
 
+// What stands for a constant not read yet.
+const UNREAD = Symbol("unread");
+
 const $Std$dNat$dadd = (m, n) => m + n;
 const $Std$dNat$dsub = (m, n) => (m >= n ? m - n : 0n);
 const $Std$dNat$dmul = (m, n) => m * n;
@@ -910,7 +913,8 @@ const $Std$dOrd$d$gdecLessEq = (v1) => {
 };
 const $Std$dOrd$dcompare = $Std$dOrd$d$gcompare;
 const $Std$dOrd$dfromCompare = (v1, v2) => ({ eq: v1, compare: v2, decLessThan: ((v6) => ((v7) => $Std$dOrdering$ddecEq((v2)(v6)(v7), { tag: "Less" }))), decLessEq: ((v6) => ((v7) => ({ tag: !(($Std$dOrdering$ddecEq((v2)(v6)(v7), { tag: "Greater" })).tag === "True") ? "True" : "False" }))) });
-const $Std$dText$dinstOrd = $Std$dOrd$dfromCompare($Std$dText$dinstDecEq, ($Std$dText$dcompare$c ??= ($p0) => ($p1) => $Std$dText$dcompare($p0, $p1)));
+const $Std$dText$dinstOrd = () => $Std$dText$dinstOrd$v === UNREAD ? ($Std$dText$dinstOrd$v = (() => $Std$dOrd$dfromCompare($Std$dText$dinstDecEq, ($Std$dText$dcompare$c ??= ($p0) => ($p1) => $Std$dText$dcompare($p0, $p1))))()) : $Std$dText$dinstOrd$v;
+let $Std$dText$dinstOrd$v = UNREAD;
 const $Std$dOrd$dbyKey = (v2, v3, v4) => ({ eq: v2, compare: ((v6) => ((v7) => $Std$dOrd$d$gcompare(v3)((v4)(v6))((v4)(v7)))), decLessThan: ((v6) => ((v7) => $Std$dOrd$d$gdecLessThan(v3)((v4)(v6))((v4)(v7)))), decLessEq: ((v6) => ((v7) => $Std$dOrd$d$gdecLessEq(v3)((v4)(v6))((v4)(v7)))) });
 const $Std$dShow$d$gtoText = (v1) => {
   const v2 = v1.toText;
@@ -1526,8 +1530,10 @@ const $Main$dOrderId$dvalue = (v0) => {
 const $Main$dOrderId$d$gsame = $Std$dText$ddecEq;
 const $Main$dOrderId$d$gdecide = $Std$dText$ddecEq;
 const $Main$dOrderId$d$ginstDecEq = $Std$dText$dinstDecEq;
-const $Main$dOrderId$d$ginstOrd = $Std$dOrd$dbyKey($Std$dText$dinstDecEq, $Std$dText$dinstOrd, $Main$dOrderId$dvalue);
-const $Main$dUserId$dinstShow = $Std$dShow$dfromText(((v0) => v0));
+const $Main$dOrderId$d$ginstOrd = () => $Main$dOrderId$d$ginstOrd$v === UNREAD ? ($Main$dOrderId$d$ginstOrd$v = (() => $Std$dOrd$dbyKey($Std$dText$dinstDecEq, $Std$dText$dinstOrd(), $Main$dOrderId$dvalue))()) : $Main$dOrderId$d$ginstOrd$v;
+let $Main$dOrderId$d$ginstOrd$v = UNREAD;
+const $Main$dUserId$dinstShow = () => $Main$dUserId$dinstShow$v === UNREAD ? ($Main$dUserId$dinstShow$v = (() => $Std$dShow$dfromText(((v0) => v0)))()) : $Main$dUserId$dinstShow$v;
+let $Main$dUserId$dinstShow$v = UNREAD;
 const $Main$dOrderId$dinstShow = $Main$dUserId$dinstShow;
 const $Main$dEmail$disValid = (v0) => $Std$dText$dcontains(v0, "@");
 const $Main$dEmail$dvalue = (v0) => {
@@ -1537,16 +1543,16 @@ const $Main$dEmail$dvalue = (v0) => {
 const $Main$dEmail$dparse = (v0) => ($Std$dBool$ddecEq($Main$dEmail$disValid(v0), { tag: "True" }).tag === "True" ? { tag: "Some", value: v0 } : { tag: "None" });
 const $Main$dparseEmail = $Main$dEmail$dparse;
 const $Main$demailText = (v0) => v0;
-const $Main$downerOf = (v0, v1) => $Std$dMap$dget($Main$dOrderId$d$ginstOrd, v0, v1);
-const $Main$dassign = (v0, v1, v2) => $Std$dMap$dinsert($Main$dOrderId$d$ginstOrd, v0, v1, v2);
-const $Main$dordersOf = (v0, v1) => $Std$dList$dfilterMap$e($Std$dMap$dRaw$dtoList($Main$dOrderId$d$ginstOrd, v0), ((v2) => ($Std$dText$ddecEq($Std$dPair$dsnd(v2), v1).tag === "True" ? { tag: "Some", value: $Std$dPair$dfst(v2) } : { tag: "None" })));
-const $Main$ddescribe = (v0, v1) => $Std$dText$dappend("order ", $Std$dText$dappend($Std$dShow$d$gtoText($Main$dUserId$dinstShow)(v0), $Std$dText$dappend(" belongs to ", $Std$dShow$d$gtoText($Main$dUserId$dinstShow)(v1))));
+const $Main$downerOf = (v0, v1) => $Std$dMap$dget($Main$dOrderId$d$ginstOrd(), v0, v1);
+const $Main$dassign = (v0, v1, v2) => $Std$dMap$dinsert($Main$dOrderId$d$ginstOrd(), v0, v1, v2);
+const $Main$dordersOf = (v0, v1) => $Std$dList$dfilterMap$e($Std$dMap$dRaw$dtoList($Main$dOrderId$d$ginstOrd(), v0), ((v2) => ($Std$dText$ddecEq($Std$dPair$dsnd(v2), v1).tag === "True" ? { tag: "Some", value: $Std$dPair$dfst(v2) } : { tag: "None" })));
+const $Main$ddescribe = (v0, v1) => $Std$dText$dappend("order ", $Std$dText$dappend($Std$dShow$d$gtoText($Main$dUserId$dinstShow())(v0), $Std$dText$dappend(" belongs to ", $Std$dShow$d$gtoText($Main$dUserId$dinstShow())(v1))));
 
 // A map that crosses is built and read by the library's own functions.
 const MAP_SHAPE = {
   pair: "MkPair", fst: "fst", snd: "snd",
-  fromList: (($s2) => (($p3) => $Std$dMap$dfromList($s2, $p3)))($Std$dText$dinstOrd),
-  toList: (($s2) => (($p3) => $Std$dMap$dRaw$dtoList($s2, $p3)))($Std$dText$dinstOrd),
+  get fromList() { return (($s2) => (($p3) => $Std$dMap$dfromList($s2, $p3)))($Std$dText$dinstOrd()); },
+  get toList() { return (($s2) => (($p3) => $Std$dMap$dRaw$dtoList($s2, $p3)))($Std$dText$dinstOrd()); },
 };
 
 function $$parseEmail(arg0) {

@@ -433,10 +433,10 @@ pub(crate) fn pure_first(
     if !effects::performs_only_in_bare_rows(cx, expr, expected)? {
         return Ok(PureFirst::Run(None));
     }
-    let snapshot = crate::undo::Snapshot::take(cx);
-    let began = crate::unavoidable::Began::now(cx);
+    // Nested calls stand on this frame: what it keeps is on the heap, and
+    // the answer is worked out in a function of its own.
+    let start = PureStart::now(cx);
     let first_new = cx.e.attempt.row_constraints.borrow().len();
-    let queued = crate::queue::queued(cx);
     // The row comparisons the expression put aside are retried before the
     // row is looked at: a callback whose type was blocked (`Answer ?flag`)
     // may have become a computation with abilities once later arguments were
@@ -446,6 +446,42 @@ pub(crate) fn pure_first(
         while cx.e.retry_rows_from(first_new)? {}
         Ok(found)
     });
+    pure_found(cx, expr, expected, start, found)
+}
+
+/// Where [`pure_first`]'s plain way began.
+struct PureStart {
+    snapshot: crate::undo::Snapshot,
+    began: crate::unavoidable::Began,
+    queued: usize,
+}
+
+impl PureStart {
+    #[inline(never)]
+    fn now(cx: &Ctx) -> Box<PureStart> {
+        Box::new(PureStart {
+            snapshot: crate::undo::Snapshot::take(cx),
+            began: crate::unavoidable::Began::now(cx),
+            queued: crate::queue::queued(cx),
+        })
+    }
+}
+
+/// [`pure_first`], where the plain way gave `found`.
+#[allow(clippy::boxed_local)]
+#[inline(never)]
+fn pure_found(
+    cx: &mut Ctx,
+    expr: &Expr,
+    expected: Option<&Value>,
+    start: Box<PureStart>,
+    found: Result<(Term, Value)>,
+) -> Result<PureFirst> {
+    let PureStart {
+        snapshot,
+        began,
+        queued,
+    } = *start;
     match found {
         // A call that can't be judged, left as written where it won't do.
         Ok(_)

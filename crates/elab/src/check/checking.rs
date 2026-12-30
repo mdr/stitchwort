@@ -1594,58 +1594,13 @@ pub(super) enum Special {
 /// nested check stands on doesn't hold their locals.
 #[inline(never)]
 pub(super) fn check_special(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Special> {
-    if let Expr::Var(name) = expr
-        && name.text == crate::equations::PROBE
-    {
-        return Ok(Special::Done(crate::equations::probe(
-            cx, expected, name.span,
-        )));
-    }
-    // Before forcing: a walk reads its family off the goal as written.
-    if let Expr::Walk(..) = expr {
-        return crate::lift::inside_proof(cx, expected, |cx| {
-            crate::walk::check_walk(cx, expr, expected)
-        })
-        .and_then(|t| crate::lift::lift_proof(cx, t, expected))
-        .map(Special::Done);
-    }
-    if let Expr::Interpolated(text, _) = expr {
-        let term = check_inner(cx, text, expected)?;
-        cx.e.note_expr(cx, text.span(), expected, true);
+    if let Some(term) = special_as_written(cx, expr, expected)? {
         return Ok(Special::Done(term));
     }
-    if let Expr::App(..) = expr
-        && let Some(rewritten) = records::brace_arguments(cx, expr)?
-    {
-        return check_inner(cx, &rewritten, expected).map(Special::Done);
-    }
-    if let Expr::App(..) = expr
-        && let Some((d, c, fields)) = records::named_ctor_call(cx, expr)?
-    {
-        let built = crate::defaults::ctor_with_defaults(cx, d, c, &fields, Some(expected))?;
-        return Ok(Special::Done(built.0));
-    }
-    let g = cx.g();
     let named = expected;
     let expected = cx.form(expected)?;
-    // A type's name on its own where a type constructor is expected:
-    // `Monad Option`.
-    if let Value::Pi(_, Icit::Explicit, dom, ..) = &expected
-        && matches!(force(&g, (**dom).clone())?, Value::Sort(_))
-        && let Some((term, found)) = crate::data_auto::type_former(cx, expr)?
-    {
-        return compare(cx, term, &found, &expected)
-            .map(Special::Done)
-            .map_err(|e| crate::data_auto::former_mismatch(cx, expr, &expected, e));
-    }
-    if let Some(error) = crate::data_auto::former_as_function(cx, expr, &expected)? {
-        return Err(error);
-    }
-    crate::matching::check_clause_result(cx, expr, &expected)?;
-    if cx.e.divergence_case_body() {
-        let (term, found) = infer_unrun(cx, expr)?;
-        let (term, found) = insert(cx, term, found)?;
-        return compare(cx, term, &found, &expected).map(Special::Done);
+    if let Some(term) = special_former(cx, expr, &expected)? {
+        return Ok(Special::Done(term));
     }
     effects::value_beside_unrun(cx, expr, named)?;
     if let Some(term) = comp_special(cx, expr, &expected)? {
@@ -1655,12 +1610,84 @@ pub(super) fn check_special(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Resu
         return Ok(Special::Done(term));
     }
     name_unknown_type(cx, expr, named)?;
-    // `byDecision` for a membership in a written list: its `p` is solved
-    // with the membership, which `auto` decides far faster than the chain of
-    // equations it computes to (`auto.rs`, `decide_listed_membership`). And
-    // `arithmetic` for one in a range with numbers for ends, `x ∈ 1 ..= 31`,
-    // which it proves from the two bounds, not from that chain. So does
-    // `byFacts`, for a range only.
+    match written_membership(cx, expr, named)? {
+        Some(written) => Ok(Special::Value(written)),
+        None => Ok(Special::Value(expected)),
+    }
+}
+
+/// The forms of [`check_special`] that go by the expected type as written.
+#[inline(never)]
+fn special_as_written(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Option<Term>> {
+    if let Expr::Var(name) = expr
+        && name.text == crate::equations::PROBE
+    {
+        return Ok(Some(crate::equations::probe(cx, expected, name.span)));
+    }
+    // Before forcing: a walk reads its family off the goal as written.
+    if let Expr::Walk(..) = expr {
+        return crate::lift::inside_proof(cx, expected, |cx| {
+            crate::walk::check_walk(cx, expr, expected)
+        })
+        .and_then(|t| crate::lift::lift_proof(cx, t, expected))
+        .map(Some);
+    }
+    if let Expr::Interpolated(text, _) = expr {
+        let term = check_inner(cx, text, expected)?;
+        cx.e.note_expr(cx, text.span(), expected, true);
+        return Ok(Some(term));
+    }
+    if let Expr::App(..) = expr
+        && let Some(rewritten) = records::brace_arguments(cx, expr)?
+    {
+        return check_inner(cx, &rewritten, expected).map(Some);
+    }
+    if let Expr::App(..) = expr
+        && let Some((d, c, fields)) = records::named_ctor_call(cx, expr)?
+    {
+        let built = crate::defaults::ctor_with_defaults(cx, d, c, &fields, Some(expected))?;
+        return Ok(Some(built.0));
+    }
+    Ok(None)
+}
+
+/// [`check_special`] of a name that is a type constructor's, or in the body
+/// of a case of a divergence, where `expected` is forced.
+#[inline(never)]
+fn special_former(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Option<Term>> {
+    // A type's name on its own where a type constructor is expected:
+    // `Monad Option`.
+    if let Value::Pi(_, Icit::Explicit, dom, ..) = expected
+        && matches!(force(&cx.g(), (**dom).clone())?, Value::Sort(_))
+        && let Some((term, found)) = crate::data_auto::type_former(cx, expr)?
+    {
+        return compare(cx, term, &found, expected)
+            .map(Some)
+            .map_err(|e| crate::data_auto::former_mismatch(cx, expr, expected, e));
+    }
+    if let Some(error) = crate::data_auto::former_as_function(cx, expr, expected)? {
+        return Err(error);
+    }
+    crate::matching::check_clause_result(cx, expr, expected)?;
+    if cx.e.divergence_case_body() {
+        let (term, found) = infer_unrun(cx, expr)?;
+        let (term, found) = insert(cx, term, found)?;
+        return compare(cx, term, &found, expected).map(Some);
+    }
+    Ok(None)
+}
+
+/// The membership `named`, as written, where `expr` proves it from that form.
+///
+/// `byDecision` for a membership in a written list: its `p` is solved
+/// with the membership, which `auto` decides far faster than the chain of
+/// equations it computes to (`auto.rs`, `decide_listed_membership`). And
+/// `arithmetic` for one in a range with numbers for ends, `x ∈ 1 ..= 31`,
+/// which it proves from the two bounds, not from that chain. So does
+/// `byFacts`, for a range only.
+#[inline(never)]
+fn written_membership(cx: &mut Ctx, expr: &Expr, named: &Value) -> Result<Option<Value>> {
+    let g = cx.g();
     if (matches!(expr, Expr::Var(name) if !name.text.starts_with(char::is_uppercase))
         || matches!(expr, Expr::Omega { .. } | Expr::Facts(_)))
         && let written @ Value::Call(id, ..) =
@@ -1668,9 +1695,9 @@ pub(super) fn check_special(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Resu
         && g.env.registry().is_def(Builtin::ListMem, id)
         && (!matches!(expr, Expr::Facts(_)) || crate::omega::is_range_member(cx, &written)?)
     {
-        return Ok(Special::Value(written));
+        return Ok(Some(written));
     }
-    Ok(Special::Value(expected))
+    Ok(None)
 }
 
 /// [`check_special`] where a computation in a row of abilities is
@@ -1680,7 +1707,7 @@ pub(super) fn check_special(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Resu
 pub(super) fn comp_special(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Option<Term>> {
     // A computation in a row of abilities: computation mode.
     if !matches!(expr, Expr::Hole(_) | Expr::Goal(_) | Expr::Missing(_))
-        && let Some((row, t)) = effects::comp_parts(cx, expected)?
+        && let Some(parts) = boxed_comp_parts(cx, expected)?
     {
         // While its results are unknown (`Comp NoOp ?r Nat`), a computation
         // of its own (`c : Comp NoOp r Nat`) is passed as it is, and decides
@@ -1691,24 +1718,37 @@ pub(super) fn comp_special(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Resul
                 expr,
                 Expr::Var(_) | Expr::App(..) | Expr::Field(..) | Expr::Pipe(..)
             )
-            && let Some(term) = crate::undo::attempt(cx, |cx| {
-                let (term, found) = infer_unrun(cx, expr)?;
-                let (term, found) = insert(cx, term, found)?;
-                if effects::is_comp_type(cx, &found)? && cx.unify(&found, expected)? {
-                    effects::note_passed(cx, &found, expected);
-                    Ok(term)
-                } else {
-                    Err(cx.error("E-TYPE-MISMATCH", "not passed as it is", "here"))
-                }
-            })?
+            && let Some(term) = passed_as_it_is(cx, expr, expected)?
         {
             return Ok(Some(term));
         }
         if effects::settle_results(cx, expected)? {
-            return effects::comp_check_written(cx, expr, &row, &t).map(Some);
+            return effects::comp_check_written(cx, expr, &parts.0, &parts.1).map(Some);
         }
     }
     Ok(None)
+}
+
+/// [`effects::comp_parts`] on the heap: nested computations stand on
+/// [`comp_special`]'s frame.
+#[inline(never)]
+fn boxed_comp_parts(cx: &Ctx, expected: &Value) -> Result<Option<Box<(effects::Row, Value)>>> {
+    Ok(effects::comp_parts(cx, expected)?.map(Box::new))
+}
+
+/// `expr`, if it is a computation of the type `expected` itself.
+#[inline(never)]
+fn passed_as_it_is(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Option<Term>> {
+    crate::undo::attempt(cx, |cx| {
+        let (term, found) = infer_unrun(cx, expr)?;
+        let (term, found) = insert(cx, term, found)?;
+        if effects::is_comp_type(cx, &found)? && cx.unify(&found, expected)? {
+            effects::note_passed(cx, &found, expected);
+            Ok(term)
+        } else {
+            Err(cx.error("E-TYPE-MISMATCH", "not passed as it is", "here"))
+        }
+    })
 }
 
 /// [`check_special`] where `expr` may perform operations: passed as it is,

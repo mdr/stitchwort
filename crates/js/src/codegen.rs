@@ -1,5 +1,8 @@
 use super::*;
 
+/// The name of what stands for a constant not read yet ([`Gen::kept`]).
+const UNREAD: &str = "UNREAD";
+
 pub(crate) struct Gen<'g> {
     pub(crate) g: &'g View<'g>,
     /// The prelude's `Nat`, if the `bigint` representation applies
@@ -28,6 +31,9 @@ pub(crate) struct Gen<'g> {
     pub(crate) array_natives: HashMap<DefId, ArrayNative>,
     /// Per definition, computed on first use ([`Gen::try_info`]).
     pub(crate) infos: Vec<OnceCell<DefInfo>>,
+    /// How many constants are being looked into, each named by the one before
+    /// ([`Gen::is_written_value`]).
+    pub(crate) chain: Cell<usize>,
     /// Whether the program has an open goal standing for data, which a
     /// constant mustn't compute while the module loads ([`Gen::try_info`]).
     pub(crate) goals: bool,
@@ -141,14 +147,14 @@ pub(crate) struct DefInfo {
 pub(crate) enum Convention {
     /// A proof or a type: nothing is generated, and it's `undefined`.
     Erased,
-    /// No runtime parameters, not a case tree and not in a group: `const f =
-    /// …;`, computed when the module loads, used as `f`.
+    /// No runtime parameters, and a value as it is written
+    /// ([`Gen::is_written_value`]): `const f = …;`, used as `f`.
     Value,
-    /// No runtime parameters, and either a case tree (like `absurd`, whose
-    /// case is on an erased proof, so it mustn't run until it's used) or a
-    /// member of a group of definitions that call each other (which mustn't
-    /// call a sibling while the module loads, before the sibling is
-    /// defined): `const f = () => …;`, used as `f()`.
+    /// No runtime parameters, and work to compute, or an error: a constant,
+    /// computed when it is first read and kept ([`Gen::kept`]), used as `f()`.
+    /// So is a case tree (like `absurd`'s, on an erased proof), and a member
+    /// of a group of definitions that call each other, which mustn't call a
+    /// sibling before the sibling is defined.
     Thunk,
     /// Runtime parameters: `const f = (v0) => …;`, used as `f`, applied as
     /// `f(a)`.
@@ -270,6 +276,7 @@ impl<'g> Gen<'g> {
             array,
             array_natives,
             infos: g.env.defs().iter().map(|_| OnceCell::new()).collect(),
+            chain: Cell::new(0),
             goals: g.env.defs().iter().any(|d| d.is_open_goal()),
             fields,
             if_then_else: g.env.registry().def(Builtin::IfThenElse),
@@ -497,9 +504,6 @@ impl<'g> Gen<'g> {
         } else if mask.iter().any(|e| !e) {
             Convention::Function
         } else {
-            let case_tree = def.body().is_some_and(|b| {
-                matches!(b.peel_lams(def.arity()), Term::Case(..) | Term::NumCase(..))
-            });
             let in_group = def.group().as_ref().is_some_and(|m| m.len() > 1);
             // An open goal throws when it's reached ([`goal_stopper`]), not
             // when the module loads, so neither it nor a constant that
@@ -511,7 +515,14 @@ impl<'g> Gen<'g> {
                     &|_| false,
                 )
                 .is_some();
-            if case_tree || in_group || goal {
+            let native = self.effect_native(id).is_some() || self.native_rhs(id).is_some();
+            // A group's members aren't looked into: they lead back here.
+            let written = match def.run_body() {
+                _ if in_group || goal => false,
+                Some(body) if !native => self.is_written_value(body.peel_lams(def.arity()))?,
+                _ => true,
+            };
+            if !written {
                 Convention::Thunk
             } else {
                 Convention::Value
@@ -536,6 +547,144 @@ impl<'g> Gen<'g> {
         }))
     }
 
+    /// Whether `body`, a constant's, is a value as it is written: a literal, a
+    /// function, a call with arguments still missing, a constant that is one,
+    /// or a constructor of such. Making it is no work beyond what is written,
+    /// so it is made as the module loads, and a use of it is a plain variable.
+    /// Any other constant is computed when it is first read.
+    fn is_written_value(&self, body: &Term) -> Fallible<bool> {
+        // Deep in a chain of constants, each naming the next, it isn't looked
+        // for: computing one when it is read is right for any.
+        const CHAIN: usize = 50;
+        let around = self.chain.get();
+        if around == CHAIN {
+            return Ok(false);
+        }
+        self.chain.set(around + 1);
+        let written = self.is_written_value_now(body);
+        self.chain.set(around);
+        written
+    }
+
+    fn is_written_value_now(&self, body: &Term) -> Fallible<bool> {
+        let mut parts = vec![body];
+        while let Some(part) = parts.pop() {
+            match part {
+                Term::Loc(_, inner) | Term::Ann(inner, _) => parts.push(inner),
+                // A variable is a `let`'s around it, whose value is looked at.
+                Term::Var(_)
+                | Term::Nat(_)
+                | Term::Chars(_)
+                | Term::Lam(..)
+                | Term::Data(..)
+                | Term::Sort(_)
+                | Term::Pi(..)
+                | Term::Eq(..)
+                | Term::Refl => {}
+                Term::Let(_, _, value, inner, erased, _) => {
+                    if !erased {
+                        parts.push(value);
+                    }
+                    parts.push(inner);
+                }
+                Term::Ctor(d, c, fields) => {
+                    let data = self.g.data(*d);
+                    if data.sort() == Sort::Prop {
+                        continue;
+                    }
+                    let number = [self.nat, self.int, self.float].contains(&Some(*d));
+                    let literal = match () {
+                        () if Some(*d) == self.nat => self.nat_literal(part).is_some(),
+                        () if number => self.nat_literal(&fields[0]).is_some(),
+                        () if Some(*d) == self.text => text_literal(&fields[0]).is_some(),
+                        () => {
+                            let erased = &data.ctors()[*c].field_erased;
+                            let kept = fields.iter().zip(erased).filter(|(_, erased)| !**erased);
+                            parts.extend(kept.map(|(field, _)| &**field));
+                            true
+                        }
+                    };
+                    if !literal {
+                        return Ok(false);
+                    }
+                }
+                Term::Def(_) | Term::App(..) => {
+                    let (head, args) = part.spine();
+                    let Term::Def(id) = head.strip_loc() else {
+                        return Ok(false);
+                    };
+                    let info = self.try_info(*id)?;
+                    let given = args.iter().zip(&info.mask).filter(|(_, erased)| !**erased);
+                    match info.convention {
+                        Convention::Erased => {}
+                        _ if info.delay.is_some() => {}
+                        Convention::Value if args.len() <= info.mask.len() => {}
+                        Convention::Function
+                            if info.mask.iter().skip(args.len()).any(|erased| !erased) =>
+                        {
+                            parts.extend(given.map(|(arg, _)| *arg));
+                        }
+                        _ => return Ok(false),
+                    }
+                }
+                _ => return Ok(false),
+            }
+        }
+        Ok(true)
+    }
+
+    /// `text`, the declaration of `id` or of its empty-row variant, with a
+    /// constant that is computed ([`Convention::Thunk`]) computed once, when it
+    /// is first read:
+    ///
+    /// ```js
+    /// const f = () => f$v === UNREAD ? (f$v = (() => …)()) : f$v;
+    /// let f$v = UNREAD;
+    /// ```
+    ///
+    /// Nothing reads a constant while the definitions load, so `f$v` is there by
+    /// the first read. The work is in a function of its own, so that the engine
+    /// can put the check of `f$v` in place of a use. If the work throws, nothing
+    /// is kept, and the next read does it again and throws the same.
+    fn kept(&self, id: DefId, variant: bool, text: String) -> Fallible<String> {
+        let info = if variant {
+            self.empty_info(id)?
+        } else {
+            self.info(id)?
+        };
+        if info.convention != Convention::Thunk || self.g.def(id).is_open_goal() {
+            return Ok(text);
+        }
+        let name = self.own_name(id, variant);
+        let Some(compute) = (text.strip_prefix(&format!("const {name} = ")))
+            .and_then(|rest| rest.strip_suffix(";\n"))
+            .filter(|rhs| rhs.starts_with("() => "))
+        else {
+            // Another's name ([`Gen::share`]).
+            return Ok(text);
+        };
+        Ok(format!(
+            "const {name} = () => {name}$v === {UNREAD} ? ({name}$v = ({compute})()) : {name}$v;\n\
+             let {name}$v = {UNREAD};\n"
+        ))
+    }
+
+    /// The declaration of [`UNREAD`], if one of `ids`, which are to be
+    /// generated, is a constant that is computed.
+    pub(crate) fn unread(&self, ids: &[DefId]) -> Fallible<String> {
+        for &id in ids {
+            let thunk = |info: &DefInfo| info.convention == Convention::Thunk;
+            if self.used.borrow()[id.0] && thunk(self.info(id)?)
+                || self.empty.borrow()[id.0] && thunk(self.empty_info(id)?)
+            {
+                return Ok(format!(
+                    "// What stands for a constant not read yet.\nconst {UNREAD} = Symbol(\"unread\");\n\n"
+                ));
+            }
+        }
+        Ok(String::new())
+    }
+
     /// `try_info` for a definition the generator has already consulted:
     /// `generate_with` computes it for every definition it reaches.
     pub(crate) fn info(&self, id: DefId) -> Fallible<&DefInfo> {
@@ -552,10 +701,10 @@ impl<'g> Gen<'g> {
         let mut out = String::new();
         if self.used.borrow()[id.0] {
             let text = self.def_with(id, false)?;
-            out.push_str(&self.share(id, text)?);
+            out.push_str(&self.kept(id, false, self.share(id, text)?)?);
         }
         if self.empty.borrow()[id.0] {
-            out.push_str(&self.def_with(id, true)?);
+            out.push_str(&self.kept(id, true, self.def_with(id, true)?)?);
         }
         Ok(out)
     }
@@ -574,7 +723,7 @@ impl<'g> Gen<'g> {
     /// - `f` is a function that calls `g`, a function taking its arguments
     ///   the same way, with its own parameters in order and nothing else
     ///   (`(v0, v1) => g(v0, v1)`, through `const`s that rename them); or
-    /// - `f` is a value whose right-hand side is `g`'s, or `g` itself.
+    /// - `f` is a constant whose right-hand side is `g`'s, or `g` itself.
     ///   Generated code is pure, and a module-level right-hand side refers
     ///   only to module-level names, so the same text is the same value.
     ///
@@ -605,11 +754,18 @@ impl<'g> Gen<'g> {
                         }
                         target
                     }
-                    Convention::Value if !is_simple(rhs) => {
-                        if let Some(&to) = self.emitted.borrow().get(rhs)
-                            && self.info(to)?.convention == Convention::Value
+                    Convention::Value | Convention::Thunk if !is_simple(rhs) => {
+                        // Reading `g`, `() => g()`, is `g`.
+                        let read = match info.convention {
+                            Convention::Thunk => (rhs.strip_prefix("() => "))
+                                .and_then(|read| read.strip_suffix("()"))
+                                .unwrap_or(rhs),
+                            _ => rhs,
+                        };
+                        if let Some(&to) = self.emitted.borrow().get(read)
+                            && self.info(to)?.convention == info.convention
                         {
-                            return Ok(Some(rhs.to_string()));
+                            return Ok(Some(read.to_string()));
                         }
                         let mut values = self.values.borrow_mut();
                         match values.get(rhs) {

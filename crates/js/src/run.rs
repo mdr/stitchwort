@@ -253,6 +253,7 @@ pub fn generate_program_with(
         .ok_or_else(|| internal("the core's effect machinery isn't loaded".into()))?;
     js.push_str(effect.runtime());
     js.push('\n');
+    js.push_str(&codegen.unread(&used)?);
     for id in crate::dependency_order(&codegen, &used) {
         js.push_str(
             &codegen.def(id).map_err(|e| {

@@ -1014,14 +1014,15 @@ impl<'g> Gen<'g> {
         let ty = Term::Sort(Sort::Type(0));
         let order = Term::Def(at(Builtin::TextInstOrd));
         let mut env = Vec::new();
+        // Getters, as the order is a constant, computed when it's first read.
         let from_list = self.def_ref(at(Builtin::MapFromList), &[&ty, &ty, &order], &mut env)?;
         let to_list = self.def_ref(at(Builtin::MapToList), &[&ty, &ty, &order], &mut env)?;
         Ok(format!(
             "\n// A map that crosses is built and read by the library's own functions.\n\
              const MAP_SHAPE = {{\n  \
                pair: {}, fst: {}, snd: {},\n  \
-               fromList: {from_list},\n  \
-               toList: {to_list},\n\
+               get fromList() {{ return {from_list}; }},\n  \
+               get toList() {{ return {to_list}; }},\n\
              }};\n",
             js_string_literal(&g.data(pair).ctors()[ctor].name),
             js_string_literal(&field_key_at(g, pair, ctor, 0)),
