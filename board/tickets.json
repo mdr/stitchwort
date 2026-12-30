@@ -1,5 +1,5 @@
 {
-  "next": 9230,
+  "next": 9231,
   "tickets": [
     {
       "id": 47,
@@ -29737,7 +29737,7 @@
     {
       "id": 5145,
       "title": "stitchwort rename refuses std declarations (RenameError::Library), so a std rename (SW-5138's dedup) is done by hand with no hash comparison; make rename std-aware: edit std plus every dependant project in the repo, with the same diagnostics and content-hash check",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -29745,10 +29745,12 @@
         "impact:medium"
       ],
       "epic": "dev-loop-speed",
-      "body": "SW-5138 finding (29 Nov 2026). Matt asked to use the rename tool; it refused: 'Std.List.dedup is in the standard library and can't be renamed here'. docs/proposals/refactoring.md says std renames stay by hand.\n\nLane lane/SW-5145 with SW-9228, 9227, 9225 and 9224, Opus, started 17:32 on 30 Dec 2026, est. 110 min.",
+      "body": "SW-5138 finding (29 Nov 2026). Matt asked to use the rename tool; it refused: 'Std.List.dedup is in the standard library and can't be renamed here'. docs/proposals/refactoring.md says std renames stay by hand.\n\nLane lane/SW-5145 with SW-9228, 9227, 9225 and 9224, Opus, started 17:32 on 30 Dec 2026, est. 110 min.\n\nstitchwort dev rename-library OLD NEW [--dry-run]; 3 to 5 minutes a run. The user's rename and the editor still refuse library names. Not tried for real on a constructor, field or operation; doc comments in std are listed, not edited. Model result (five tickets): Opus, worked, 76 min (est. 110).",
       "created": "2026-11-29",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "45895cdb41"
+      ]
     },
     {
       "id": 5146,
@@ -96157,7 +96159,7 @@
     {
       "id": 8985,
       "title": "A wrong numeral under Stream.drop (one too many) is refused only by running out of steps, after about 10 s",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96167,7 +96169,7 @@
       "epic": "elaborator-kernel",
       "body": "Found by SW-6480, 28 Dec; the same before its mend. See the ticket on a definition against its own body.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -100416,7 +100418,7 @@
     {
       "id": 9224,
       "title": "Hashes asked for out of order are tested for definitions, data types and groups only: add primitives, float primitives, assumptions, stated theorems with a renaming, and a group with a proof member without proofs",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100427,12 +100429,14 @@
       "body": "From the review of SW-6822, 30 Dec 2026: these rest on reading. crates/core/tests/it/hash.rs. While there: Refs::read could note an unknown reference once instead of at each occurrence.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "c85add62de"
+      ]
     },
     {
       "id": 9225,
       "title": "When hashing runs out of stack the check cache's entry is dropped without a word: say so in a debug line",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100443,12 +100447,14 @@
       "body": "Found by SW-6822's lane, 30 Dec 2026; much rarer since.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "18e3782946"
+      ]
     },
     {
       "id": 9226,
       "title": "In the browser a chain of about 40 matches on calls runs out of stack in the elaborator (matching::lifted, about 7 KiB a level)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -100464,7 +100470,7 @@
     {
       "id": 9227,
       "title": "task outputs:compare counts the 'found an error at ...; still checking' note, which depends on time, as a difference",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100475,12 +100481,14 @@
       "body": "Found by SW-9017's lane, 30 Dec 2026. It also takes the compiler's file where build:as prints a folder: take either.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "55ff9f1124"
+      ]
     },
     {
       "id": 9228,
       "title": "The note of () 'only where ... made by different constructors' doesn't mention literals that differ, which () matches since SW-9220",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100491,12 +100499,14 @@
       "body": "Found by SW-9223's lane, 30 Dec 2026.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "3bcf787a56"
+      ]
     },
     {
       "id": 9229,
       "title": "rewrite::a_call_is_not_elaborated_again_for_what_a_lambda_cannot_say fails in main: 6,734,597 steps against a limit of 6.5 million (5.9 million on 28 Dec)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -100504,7 +100514,23 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "Found by the check of 30 Dec 2026, 18:00; the same count at ff6fd767fc, so it came in between 940fcd93ba (28 Dec 19:32) and there. Which set isn't known. Find the change that added about 0.8 million steps before touching the limit: a failing call may be elaborated again once more, or a search for a message may be counted. check --timings tells steps taken aside apart. The program is FAILS_UNDER_LAWS in crates/driver/tests/proofs/rewrite.rs.",
+      "body": "Found by the check of 30 Dec 2026, 18:00; the same count at ff6fd767fc, so it came in between 940fcd93ba (28 Dec 19:32) and there. Which set isn't known. Find the change that added about 0.8 million steps before touching the limit: a failing call may be elaborated again once more, or a search for a message may be counted. check --timings tells steps taken aside apart. The program is FAILS_UNDER_LAWS in crates/driver/tests/proofs/rewrite.rs.\n\nLane lane/SW-9229 with SW-8985 and SW-9226, Opus, started 18:50 on 30 Dec 2026, est. 110 min.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9230,
+      "title": "Refs.uncached in crates/core/src/hash.rs may be unreachable: no hash test fills it. Find a case that does, or remove it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-9224's lane, 30 Dec 2026: only a reference to a declaration that isn't final would fill it. Also: the doc comment 'With STITCHWORT_CACHE_DEBUG set, says why' in crates/elab/src/cache/mod.rs stands over keep_rechecked, the wrong function.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
       "commits": []
