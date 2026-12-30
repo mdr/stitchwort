@@ -1,0 +1,21 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-RESOURCE] Error: ran out of resources: it recursed more deeply than allowed
+    ╭─[ reject/numbers-apart-under-drop.sw:9:1 ]
+    │
+  9 │ ╭─▶ theorem shiftedPart ∀ (part: Part) (stream: Stream Nat) (letters: Part → List Nat)
+    ┆ ┆   
+ 12 │ ├─▶       = (stream.drop (part.first + 100000000000001)).take part.length :=
+    │ │                                                                              
+    │ ╰────────────────────────────────────────────────────────────────────────────── while checking this
+    │     
+    │     Note 1: this isn't a type error or a failed test: there's no answer within the limits
+    │     
+    │     Note 2: it happened while checking `shiftedPart`
+    │     
+    │     Note 3: it ran out while unfolding `Part.first`
+    │     
+    │     Note 4: two calls of `Stream.drop` were compared whose numbers differ, `… + 100000000000000` and `… + 100000000000001`, which may take a step for each unit; if they are meant to be the same number, one of them is wrong
+────╯
