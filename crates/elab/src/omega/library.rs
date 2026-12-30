@@ -33,6 +33,8 @@ pub(super) struct Lib {
     pub(super) too_deep: std::cell::Cell<bool>,
     /// Set when a number over [`MUL_LEFT_LIMIT`] times something was read.
     pub(super) large_met: std::cell::Cell<bool>,
+    /// Set when a number too large to read made a term an error.
+    pub(super) too_large: std::cell::Cell<bool>,
     /// The levels of the hypotheses not read, as facts given by term say the
     /// same ([`turning_multiples`]).
     pub(super) turned: std::cell::RefCell<Vec<usize>>,
@@ -709,6 +711,7 @@ impl Lib {
             too_deep: std::cell::Cell::new(false),
             cut_short: std::cell::Cell::new(false),
             large_met: std::cell::Cell::new(false),
+            too_large: std::cell::Cell::new(false),
             turned: std::cell::RefCell::default(),
             auto_goal: None,
             arms: true,

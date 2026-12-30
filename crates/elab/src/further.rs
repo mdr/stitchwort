@@ -86,7 +86,8 @@
 //! SW-7792), and one in a case too large to compute is made of the goal as
 //! written (`matching/as_written.rs`, `opened`, SW-8568); `arithmetic` takes the tests known in scope out of a listed fact
 //! (`omega/known_tests.rs`, SW-8349) and turns `k * t` round for a large `k`
-//! (`omega/multiples.rs`, SW-9135); and `rewrite` puts a rule off until after
+//! (`omega/multiples.rs`, SW-9135) and leaves out a fact with a number too large
+//! for its search (`omega/linear.rs`, SW-3831); and `rewrite` puts a rule off until after
 //! a later one (`shown_only_retried`, SW-8955), proves a premise from the arms
 //! above a last one (`premise_from_arms`, SW-8253) and looks under other
 //! binders for a rule headed by a parameter (`rewrite_once`, SW-8354). So do a
