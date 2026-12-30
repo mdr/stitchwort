@@ -888,17 +888,29 @@ def appFrom (id keep: Nat) (between betweenFront: Bool) (headDoc: Doc) (front: L
     let options := [Flatten all] ++ optionList hugged ++ [Doc.concat [frontDoc, restDoc]]
     { doc = Choice options, hug = hugged }
 
---| A `match`, lambda, quantifier, block, `calc` or proof with a `then` (`rewrite`, `cases`, `byWalking`) in brackets,
---| however many, or a field or method of one (`(match x with …).f`).
+--| Whether a call's function is laid out on its own, not with the arguments: something in brackets that lays clauses
+--| (`Expr.laysClauses`), or a field or method of it (`(match x with …).f`).
 def Expr.isBracketedClauses: Expr → Bool
-  | Paren _ inner _ =>
-    match inner with
-      | Match _ _ _ _ | Binding _ _ _ _ _ | Block _ _ _ | Rewrite _ _ _ _ | Calc _ _ _ | Cases _ _ _ | Walk _ _ _ =>
-        True
-      | Paren _ _ _ => inner.isBracketedClauses
-      | _ => False
+  | Paren _ inner _ => inner.laysClauses
+  | Annotation _ value _ annotation _ => value.laysClauses || annotation.laysClauses
   | FieldAccess (Some target) _ _ => target.isBracketedClauses
   | _ => False
+
+--| A `match`, lambda, quantifier, block, `calc` or proof with a `then` (`rewrite`, `cases`, `byWalking`), whose lines go
+--| in from where it starts, or an operator, call, annotation, field or brackets with one of those as an operand.
+def Expr.laysClauses: Expr → Bool
+  | Match _ _ _ _ | Binding _ _ _ _ _ | Block _ _ _ | Rewrite _ _ _ _ | Calc _ _ _ | Cases _ _ _ | Walk _ _ _ => True
+  | Paren _ inner _ => inner.laysClauses
+  | Annotation _ value _ annotation _ => value.laysClauses || annotation.laysClauses
+  | Infix _ left _ right => left.laysClauses || right.laysClauses
+  | Prefix _ operand => operand.laysClauses
+  | App head arguments => head.laysClauses || anyLaysClauses arguments
+  | FieldAccess (Some target) _ _ => target.laysClauses
+  | _ => False
+
+def anyLaysClauses: List Expr → Bool
+  | [] => False
+  | [expr, ..rest] => expr.laysClauses || anyLaysClauses rest
 
 --| `appFrom`, but arguments that fill lines do so beside the function rather than with it, so its own lines aren't
 --| indented as theirs are: the arms of `(match x with …) n`, the body of `(x => …) n` or of `(rewrite h then …) n`,
