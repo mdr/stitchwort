@@ -1429,6 +1429,7 @@ pub(super) fn compare_failed(
         Ok(Value::Sort(_)) => crate::autobind::type_wanted(cx, cx.with_hidden_type_note(&term, d)),
         _ => d,
     };
+    let d = crate::hidden_use::noted(cx, &term, expected, d);
     Err(match site {
         crate::build::Site::At(at, fact) => d.with_build(at, fact),
         crate::build::Site::Note(note) => d.with_note(note),

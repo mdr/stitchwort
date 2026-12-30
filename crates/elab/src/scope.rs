@@ -78,6 +78,27 @@ pub const PRELUDE: &[&str] = &[
     "not",
 ];
 
+/// The note that `written` means `key` here and hides `hidden`.
+pub(crate) fn hides_text(written: &str, key: &str, hidden: &[(Level, &str)]) -> String {
+    let list: Vec<String> = hidden
+        .iter()
+        .map(|(via, other)| match via {
+            Level::Import => format!("`{}` (imported by name)", display(other)),
+            Level::Wildcard => format!("`{}` (from an `import … (..)`)", display(other)),
+            // Written in full, since its short name is the hiding one.
+            _ => format!("the default `{other}`"),
+        })
+        .collect();
+    let list = list.join(" and ");
+    // An own definition at the file's top level: its full name is the short
+    // one, so `x` here means `x` would say nothing.
+    let meant = match display(key) {
+        shown if shown == written => format!("this file's `{written}`"),
+        shown => format!("`{shown}`"),
+    };
+    format!("`{written}` here means {meant}, which hides {list}; write the full name for the other")
+}
+
 /// What a short name means, its level, and the meanings it hides ([`Elaborator::hidden_meanings`]).
 pub(crate) type HiddenMeanings = (String, Level, Vec<(String, Level)>);
 
@@ -3195,6 +3216,13 @@ impl Elaborator {
     /// imports would otherwise bring, or, for the namespace's own, the
     /// default (D3671: the file's own win, and a type mismatch says so).
     pub(crate) fn hidden_by(&self, written: &str) -> Option<String> {
+        let (key, hidden) = self.hidden_definitions(written)?;
+        Some(hides_text(written, key, &hidden))
+    }
+
+    /// The key of the declaration `written` (a short name) finds, and those
+    /// [`Self::hidden_by`] says it hides, if any.
+    pub(crate) fn hidden_definitions(&self, written: &str) -> Option<(&str, Vec<(Level, &str)>)> {
         if written.contains('.') {
             return None;
         }
@@ -3226,32 +3254,7 @@ impl Elaborator {
                 }
             });
         }
-        if hidden.is_empty() {
-            return None;
-        }
-        let list: Vec<String> = hidden
-            .iter()
-            .map(|(via, other)| match via {
-                Level::Import => format!("`{}` (imported by name)", display(other)),
-                Level::Wildcard => format!("`{}` (from an `import … (..)`)", display(other)),
-                // Written in full, since its short name is the hiding one.
-                _ => format!("the default `{other}`"),
-            })
-            .collect();
-        if display(key) == written {
-            // An own definition at the file's top level: its full name is
-            // the short one, so `x` here means `x` would say nothing.
-            Some(format!(
-                "`{written}` here means this file's `{written}`, which hides {}; write the full name for the other",
-                list.join(" and ")
-            ))
-        } else {
-            Some(format!(
-                "`{written}` here means `{}`, which hides {}; write the full name for the other",
-                display(key),
-                list.join(" and ")
-            ))
-        }
+        (!hidden.is_empty()).then_some((key, hidden))
     }
 
     /// Which declaration `written` found, where, and the other

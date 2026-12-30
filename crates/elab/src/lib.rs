@@ -90,6 +90,7 @@ mod field_value;
 mod goals;
 mod guessed_links;
 mod hidden_copies;
+mod hidden_use;
 mod if_line;
 mod import_hints;
 mod induct_match;
