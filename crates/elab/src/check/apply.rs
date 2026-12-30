@@ -1170,7 +1170,9 @@ pub(super) fn explicit_arg_ready<'a>(
         Ok(parts) => parts,
         Err(e) => {
             let e = not_a_function_hint(cx, &term, previous_function_name, value, named_head, e)?;
-            return Err(match cx.type_as_function_note(&term, None, &ty) {
+            let note = crate::records::type_update_note(cx, &term, value)
+                .or_else(|| cx.type_as_function_note(&term, None, &ty));
+            return Err(match note {
                 Some(note) => e.with_note(note),
                 None => e,
             });

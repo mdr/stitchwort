@@ -839,6 +839,7 @@ impl Build<'_> {
                 }],
                 alts: vec![Alt {
                     patterns: vec![Pattern::Record {
+                        after: None,
                         fields: Vec::new(),
                         rest: true,
                         span: self.span,

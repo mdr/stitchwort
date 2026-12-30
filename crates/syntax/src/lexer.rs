@@ -65,7 +65,7 @@ pub enum Tok {
     Pipe,
     /// `||`
     OrOr,
-    /// `|>`: pipe forward, `x |> f a` is `f a x`.
+    /// `|>`: pipe forward, `x |> f a` is `f x a`.
     PipeGt,
     /// `&&`
     AndAnd,
@@ -279,8 +279,8 @@ pub struct Token {
 /// A `--` comment, kept by [`lex_with_trivia`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Comment {
-    /// The comment as written, from `--` to the end of the line (without a
-    /// trailing `\r`).
+    /// The comment as written, from `--` to the end of the line, without the
+    /// spaces and `\r`s that end it.
     pub text: String,
     pub span: Span,
     /// Byte offset of the `--` from the start of its line.
@@ -313,8 +313,8 @@ pub struct Lexed {
     /// What follows the last token: own-line comments, and the blank lines
     /// after them (or after the last token). Never has a trailing comment.
     pub eof: Trivia,
-    /// The spans of the `--|` comments (to the end of the line, without a
-    /// trailing `\r`), kept even without trivia: the doc links checked after
+    /// The spans of the `--|` comments (to the end of the line, without the
+    /// spaces and `\r`s that end it), kept even without trivia: the doc links checked after
     /// a namespace (docs/proposals/documentation.md §7) are read from them.
     pub bars: Vec<Span>,
 }

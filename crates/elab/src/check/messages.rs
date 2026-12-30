@@ -513,17 +513,21 @@ impl<'e> Ctx<'e> {
         // mismatch compares them: when both sides are `Bool` facts `e = True`
         // and exactly one is written as the bare test `e` while the other is
         // an explicit equation, show both in full (SW-7179).
-        let expected_full = self.show_expected_full_bool(expected);
-        let found_full = self.show_full_bool(found);
+        // Read back in full only for such facts, since a side may take a whole
+        // allowance of big-number work each time it is read.
         let kinds = (
             self.bool_true_fact_bare_test(expected),
             self.bool_true_fact_bare_test(found),
         );
-        let full_bool = matches!(kinds, (Some(a), Some(b)) if a != b)
-            && (expected_full != expected_shown) != (found_full != found_shown);
-        if full_bool {
-            expected_shown = expected_full;
-            found_shown = found_full;
+        let mut full_bool = false;
+        if matches!(kinds, (Some(a), Some(b)) if a != b) {
+            let expected_full = self.show_expected_full_bool(expected);
+            let found_full = self.show_full_bool(found);
+            full_bool = (expected_full != expected_shown) != (found_full != found_shown);
+            if full_bool {
+                expected_shown = expected_full;
+                found_shown = found_full;
+            }
         }
         if let (Ok(Value::Sort(e)), Ok(Value::Sort(f))) = (
             force(&self.g(), expected.clone()),

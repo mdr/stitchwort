@@ -1334,6 +1334,10 @@ fn proof_by_thunks(cx: &mut Ctx, found: &Value, named: &Value) -> Result<bool> {
 /// an `auto` argument still to be found, each as `ty` first has it, with what
 /// it is applied to, unless that is under a binder.
 pub(super) fn unknown_records(cx: &Ctx, ty: &Value) -> Result<Vec<(usize, Option<Term>)>> {
+    // The read-back may compute a huge number until its allowance ends.
+    if cx.metas().metas.borrow().is_empty() {
+        return Ok(Vec::new());
+    }
     let g = cx.g();
     let term = quote_folded(&g, cx.level(), ty)?;
     let mut records = Vec::new();
@@ -1362,6 +1366,10 @@ pub(super) fn unknown_records(cx: &Ctx, ty: &Value) -> Result<Vec<(usize, Option
 /// `_` of function type written with `key` in scope, which is `?f … key …
 /// key kk` in full).
 pub(super) fn applies_to_own_scope(cx: &Ctx, ty: &Value) -> Result<bool> {
+    // As in [`unknown_records`].
+    if cx.metas().metas.borrow().is_empty() {
+        return Ok(false);
+    }
     let g = cx.g();
     let term = quote_folded(&g, cx.level(), ty)?;
     Ok(term.subterms().any(|(t, _)| {

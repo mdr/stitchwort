@@ -781,7 +781,7 @@ fn proofs_as_written_term(
 /// `if n < 2 then 0 else half (n - 2) + 1` (SW-4276). Display only, on a budget
 /// of its own. `None` if there is no such call, or reading it takes too much.
 pub(crate) fn steps_as_bodies(g: &Ev, level: usize, value: &Value) -> Option<Value> {
-    g.machine.budget.aside(step_display_limits(g), || {
+    step_display(g, || {
         let term = stitchwort_core::value::quote_shown_within_words(g, level, value)?;
         let term = with_step_bodies(g, level, &term)?;
         let env: Vec<Value> = (0..level).map(Value::var_unmarked).collect();
@@ -791,7 +791,7 @@ pub(crate) fn steps_as_bodies(g: &Ev, level: usize, value: &Value) -> Option<Val
 
 /// [`steps_as_bodies`] for a term already read back.
 pub(crate) fn steps_as_bodies_term(g: &Ev, level: usize, term: &Term) -> Option<Term> {
-    g.machine.budget.aside(step_display_limits(g), || {
+    step_display(g, || {
         let term = with_step_bodies(g, level, term)?;
         let env: Vec<Value> = (0..level).map(Value::var_unmarked).collect();
         let value = stitchwort_core::value::eval(g, &env, &term).ok()?;
@@ -799,16 +799,24 @@ pub(crate) fn steps_as_bodies_term(g: &Ev, level: usize, term: &Term) -> Option<
     })
 }
 
-/// What [`steps_as_bodies`] may take: a value that costs more to read is cut
-/// short in a message anyway.
-fn step_display_limits(g: &Ev) -> stitchwort_core::Limits {
+/// Runs `f` within what [`steps_as_bodies`] may take, in steps and in words
+/// of big-number work: a value that costs more to read is cut short in a
+/// message anyway, and most have no such call in them.
+fn step_display<T>(g: &Ev, f: impl FnOnce() -> Option<T>) -> Option<T> {
     const STEPS: u64 = 10_000;
-    let limits = g.machine.budget.limits();
-    stitchwort_core::Limits {
+    let budget = &g.machine.budget;
+    let limits = budget.limits();
+    let limits = stitchwort_core::Limits {
         work: limits.work.min(STEPS),
         size: limits.size.min(STEPS),
         ..limits
-    }
+    };
+    budget.aside(limits, || {
+        let shown = budget.limited_words(crate::unify::CHEAP_WORDS, || {
+            Ok::<_, stitchwort_core::ResourceError>(f())
+        });
+        shown.ok().flatten().flatten()
+    })
 }
 
 /// `term` with the body of each `decreasing` definition's step in place of its

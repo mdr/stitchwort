@@ -8339,12 +8339,17 @@ impl Elaborator {
             Pattern::Num(n, span) if self.number_kind(ty)? == NumberKind::Byte => {
                 self.byte_pattern(n, *span).map(Some)
             }
-            Pattern::Record { fields, rest, span } => Ok(Some(match pattern {
+            Pattern::Record {
+                after,
+                fields,
+                rest,
+                span,
+            } => Ok(Some(match pattern {
                 Cow::Borrowed(Pattern::Record { fields, .. }) => {
-                    self.record_pattern(fields, *rest, *span, ty)?
+                    self.record_pattern(after.as_ref(), fields, *rest, *span, ty)?
                 }
                 _ => {
-                    let found = self.record_pattern(fields, *rest, *span, ty)?;
+                    let found = self.record_pattern(after.as_ref(), fields, *rest, *span, ty)?;
                     CtorPattern {
                         args: found
                             .args
@@ -10009,10 +10014,12 @@ fn chosen_in(pattern: &Pattern, chosen: &[Pat]) -> Pattern {
         Pattern::Cons(a, b, span) => Pattern::Cons(one(a), one(b), *span),
         Pattern::Named(x, p, span) => Pattern::Named(x.clone(), one(p), *span),
         Pattern::Record {
+            after,
             fields: f,
             rest,
             span,
         } => Pattern::Record {
+            after: after.clone(),
             fields: fields(f),
             rest: *rest,
             span: *span,
@@ -10343,10 +10350,12 @@ fn without_alternatives(pattern: &Pattern, deleted: &[Span]) -> Option<Pattern> 
         Pattern::Cons(p, q, span) => Pattern::Cons(one(p)?, one(q)?, *span),
         Pattern::Named(x, p, span) => Pattern::Named(x.clone(), one(p)?, *span),
         Pattern::Record {
+            after,
             fields: fs,
             rest,
             span,
         } => Pattern::Record {
+            after: after.clone(),
             fields: fields(fs)?,
             rest: *rest,
             span: *span,

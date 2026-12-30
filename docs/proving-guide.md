@@ -109,9 +109,11 @@ Each step in full: [order-of-work.md](proving/order-of-work.md).
    section 3: compute, then `cases` or `arithmetic`, then one `rewrite`, then
    `rewrite repeatedly`, then induction.
 5. **Check one theorem at a time**: `stitchwort check --only
-   NAMESPACE.theorem`. Check the whole namespace once at the end. A namespace
-   is the name on the file's `namespace` line, not its path. Edit a namespace
-   that many others import as few times as you can.
+   NAMESPACE.theorem`. For several, repeat `--only` or put commas between
+   them: a second name after a space is read as a namespace to check
+   (`E-NAMESPACE-UNKNOWN`). Check the whole namespace once at the end. A
+   namespace is the name on the file's `namespace` line, not its path. Edit a
+   namespace that many others import as few times as you can.
 6. **Experiment in a scratch file** outside the repo: `stitchwort check
    file.sw`. It sees only std.
 7. **Comment sparingly.** A theorem whose proof runs over about 15 lines ends
@@ -194,6 +196,9 @@ Details and examples: [behaviours.md](proving/behaviours.md).
   fact in a record's field needs a `let` of its own first.
 - No proof is ever looked into: only a theorem's statement counts, and an
   unknown that occurs only in a proof has to be written out.
+- `h: x ∈ [y, ..ys]` is `y = x ∨ x ∈ ys`, the list's element on the left:
+  `match h with | Inl same => … | Inr later => …`, and `same.flipped` is
+  `x = y`.
 - Import a name from its namespace: `import Std.List (map)`.
 - There are no named holes: `?name` is an error. Blocks go by indentation,
   without braces.

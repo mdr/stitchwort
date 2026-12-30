@@ -2270,6 +2270,18 @@ pub(super) fn ctor_app(
     args: &[CtorArg],
     expected: Option<&Value>,
 ) -> Result<(Term, Value)> {
+    ctor_app_unexplained(cx, d, c, args, expected)
+        .map_err(|e| records::explain_ctor_update(cx, (d, c), args, e))
+}
+
+/// [`ctor_app`], without its note on an update.
+fn ctor_app_unexplained(
+    cx: &mut Ctx,
+    d: DataId,
+    c: usize,
+    args: &[CtorArg],
+    expected: Option<&Value>,
+) -> Result<(Term, Value)> {
     let g = cx.g();
     let data = g.data(d);
     let ctor = &data.ctors()[c];

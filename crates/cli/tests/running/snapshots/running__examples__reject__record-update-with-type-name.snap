@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-NOT-A-FUNCTION] Error: this isn't a function
+   ╭─[ reject/record-update-with-type-name.sw:5:43 ]
+   │
+ 5 │ def longer (meeting: Meeting): Meeting := Meeting { meeting | minutes = 40 }
+   │                                           ─────────────────┬────────────────  
+   │                                                            ╰────────────────── it's applied to an argument, but its type is `Type`
+   │ 
+   │ Note: `Meeting` is a type, not a function: an update is written without it, `{ meeting | minutes = … }`
+───╯

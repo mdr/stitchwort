@@ -1,0 +1,44 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[GOAL] Goal: in `goal`
+   ╭─[ reject/float-goal-folded.sw:6:93 ]
+   │
+ 6 │ theorem goal ∀ (x y: Float) (n: Nat) (h: x / y = Float.ofNat n): x.floor = x.floor + 0.0 := ?
+   │                                                                                             ┬  
+   │                                                                                             ╰── x: Float
+   │                                                                                                 y: Float
+   │                                                                                                 n: Nat
+   │                                                                                                 h: x / y = Float.ofNat n
+   │                                                                                                 ⊢ x.floor = x.floor + 0.0
+───╯
+[E-REFL] Error: `byComputing` can't prove this
+   ╭─[ reject/float-goal-folded.sw:8:47 ]
+   │
+ 8 │ theorem quotient ∀ (x: Float): x / 1.0 = x := byComputing
+   │                                               ─────┬─────  
+   │                                                    ╰─────── `x / 1.0` and `x` aren't equal
+   │ 
+   │ Note: `byComputing` proves `a = b` only when both sides compute to the same value
+───╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/float-goal-folded.sw:10:61 ]
+    │
+ 10 │ theorem floorTwice ∀ (x: Float): x.floor.floor = x.floor := byComputing
+    │                                                             ─────┬─────  
+    │                                                                  ╰─────── `x.floor.floor` and `x.floor` aren't equal
+    │ 
+    │ Note: (see the note above: "`byComputing` proves `a =…")
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/float-goal-folded.sw:12:74 ]
+    │
+ 12 │ theorem wholeNumber ∀ (n: Nat): (Float.ofNat n).floor = Float.ofNat n := byComputing
+    │                                                                          ─────┬─────  
+    │                                                                               ╰─────── `(Float.ofNat n).floor` and `Float.ofNat n` aren't equal
+    │ 
+    │ Note 1: computing both sides gives `(Float.ofBitsFrom (if n.equal 0 then 0 else if … then 9218868437227405312 else …) ((… || …) || … && …) byComputing).floor` and `Float.ofBitsFrom (if n.equal 0 then 0 else if … then 9218868437227405312 else …) ((… || …) || … && …) byComputing`
+    │ 
+    │ Note 2: (see the note above: "`byComputing` proves `a =…")
+────╯
