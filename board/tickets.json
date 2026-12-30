@@ -1,5 +1,5 @@
 {
-  "next": 9209,
+  "next": 9211,
   "tickets": [
     {
       "id": 47,
@@ -82076,7 +82076,7 @@
     {
       "id": 8222,
       "title": "The interpreter of lowered code that tests use has never run Partial: 248 library and 90 example tests aren't compared",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -82084,10 +82084,12 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "Its largest gap, from SW-8188. Services loop under Partial, so this is the part of compiled code nothing compares there.\n\nLane lane/SW-8222 (W/SW-8665, Opus), started 08:11 on 30 Dec 2026, expected 60 min.",
+      "body": "Its largest gap, from SW-8188. Services loop under Partial, so this is the part of compiled code nothing compares there.\n\nLane lane/SW-8222 (W/SW-8665, Opus), started 08:11 on 30 Dec 2026, expected 60 min.\n\nNo difference between compiled code and the reference evaluator found. In four example parts and 15 library files no test is skipped for a partial computation (317 were). Owed: the whole library sweep and all 32 example parts, to Overmind. Model result: Opus, worked, 28 min (est. 60).",
       "created": "2026-12-24",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "f7061ca59b"
+      ]
     },
     {
       "id": 8223,
@@ -100121,6 +100123,38 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Found by SW-8890's lane, 30 Dec 2026. No search is involved.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9209,
+      "title": "The tests' interpreter of lowered code has no tail calls, so a loop of more than about 20,000 rounds can't be compared",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Found by SW-8222, 30 Dec 2026. It may cover some of the four library tests still skipped.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9210,
+      "title": "The sweeps of lowered code compare only the default lowering: a sampled run with STITCHWORT_DIRECT=0 would compare the Delay route on real programs",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Found by SW-8222, 30 Dec 2026. Now only 12 small tests are sure to use it.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
       "commits": []
