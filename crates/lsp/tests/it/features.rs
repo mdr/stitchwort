@@ -2866,26 +2866,27 @@ fn searches_in_a_row_give_what_fresh_ones_do() {
                        "position": {"line": line, "character": character}}),
             ));
         }
-        // The code actions that still wait for a search worker: splitting a
-        // pattern variable (`o`) and splitting from a parameter of a
-        // declaration whose body is a `?` (`n`). A `?` itself is answered at
-        // once.
-        for (line, character) in [(4, 9), (9, 7)] {
-            jobs.extend(s.queued_searches(
+        // Splitting a pattern variable (`o`) waits for a search worker.
+        // Splitting from a parameter of a declaration whose body is a `?`
+        // (`n`) is answered at once, from the `?` the last check published.
+        for (line, character, waiting) in [(4, 9, 1), (9, 7, 0)] {
+            let queued = s.queued_searches(
                 "textDocument/codeAction",
                 json!({"textDocument": {"uri": URI},
                        "range": {"start": {"line": line, "character": character},
                                  "end": {"line": line, "character": character}},
                        "context": {"diagnostics": []}}),
-            ));
+            );
+            assert_eq!(queued.len(), waiting, "{queued:?}");
+            jobs.extend(queued);
         }
-        assert_eq!(jobs.len(), 8, "{jobs:?}");
+        assert_eq!(jobs.len(), 7, "{jobs:?}");
         let (fresh, fresh_took) = run_searches(&s.memory, &jobs, false);
         let (kept, kept_took) = run_searches(&s.memory, &jobs, true);
         eprintln!("fresh: {fresh_took:?}\nkept:  {kept_took:?}");
         assert_eq!(fresh, kept);
         assert!(
-            fresh.iter().filter(|f| !f.is_null()).count() >= 6,
+            fresh.iter().filter(|f| !f.is_null()).count() >= 5,
             "{fresh:?}"
         );
     });
