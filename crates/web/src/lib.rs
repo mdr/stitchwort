@@ -959,6 +959,7 @@ pub(crate) fn goals_field(session: &Session, goals: &[Diagnostic]) -> String {
 pub(crate) fn reliance_field(session: &Session) -> String {
     let (blocked, relying): (Vec<_>, Vec<_>) = (session.goal_marks(|_| true, str::to_string))
         .into_iter()
+        .filter(|mark| mark.line.is_some())
         .partition(|mark| mark.waits.is_some());
     let blocked: Vec<(String, String)> = (blocked.into_iter())
         .filter_map(|mark| Some((mark.name, mark.waits?)))

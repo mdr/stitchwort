@@ -1,0 +1,67 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ soundness/quot-of-pairs.sw:13:77 ]
+    │
+ 13 │ theorem swapped (p: (Nat, Nat)): (Quot.mk p: Q) = Quot.mk (p.snd, p.fst) := byComputing
+    │                                                                             ─────┬─────  
+    │                                                                                  ╰─────── `Quot.mk p` and `Quot.mk (p.snd, p.fst)` aren't equal
+    │ 
+    │ Note: `byComputing` proves `a = b` only when both sides compute to the same value
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ soundness/quot-of-pairs.sw:15:77 ]
+    │
+ 15 │ theorem otherSecond (p: (Nat, Nat)): (Quot.mk p: Q) = Quot.mk (p.fst, 0) := byComputing
+    │                                                                             ─────┬─────  
+    │                                                                                  ╰─────── `Quot.mk p` and `Quot.mk (p.fst, 0)` aren't equal
+    │ 
+    │ Note: (see the note above: "`byComputing` proves `a =…")
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ soundness/quot-of-pairs.sw:17:85 ]
+    │
+ 17 │ theorem related (p q: (Nat, Nat)) (h: p.fst = q.fst): (Quot.mk p: Q) = Quot.mk q := byComputing
+    │                                                                                     ─────┬─────  
+    │                                                                                          ╰─────── `Quot.mk p` and `Quot.mk q` aren't equal
+    │ 
+    │ Note: (see the note above: "`byComputing` proves `a =…")
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ soundness/quot-of-pairs.sw:19:65 ]
+    │
+ 19 │ theorem relatedNumbers: (Quot.mk (1, 2): Q) = Quot.mk (1, 3) := byComputing
+    │                                                                 ─────┬─────  
+    │                                                                      ╰─────── `Quot.mk (1, 2)` and `Quot.mk (1, 3)` aren't equal
+    │ 
+    │ Note: (see the note above: "`byComputing` proves `a =…")
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ soundness/quot-of-pairs.sw:21:35 ]
+    │
+ 21 │ theorem anyTwo (x y: Q): x = y := byComputing
+    │                                   ─────┬─────  
+    │                                        ╰─────── `x` and `y` aren't equal
+    │ 
+    │ Note: (see the note above: "`byComputing` proves `a =…")
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ soundness/quot-of-pairs.sw:23:52 ]
+    │
+ 23 │ theorem inRecord (r s: R) (h: r.n = s.n): r = s := byComputing
+    │                                                    ─────┬─────  
+    │                                                         ╰─────── `r` and `s` aren't equal
+    │ 
+    │ Note: (see the note above: "`byComputing` proves `a =…")
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ soundness/quot-of-pairs.sw:25:64 ]
+    │
+ 25 │ theorem otherInRecord (r: R) (x: Q): { q = x, n = r.n } = r := byComputing
+    │                                                                ─────┬─────  
+    │                                                                     ╰─────── `{ r | q = x }` and `r` aren't equal
+    │ 
+    │ Note: (see the note above: "`byComputing` proves `a =…")
+────╯

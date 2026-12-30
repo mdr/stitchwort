@@ -72,9 +72,11 @@ Syntax colouring for `.sw` files, and a thin client for the language server
   (a comment, a blank line) it shows the declaration's nearest `?` if it has
   one, else the last answer, dimmed. `?` goals are what the server already
   published as the blue diagnostics, so they also stay through an edit that
-  doesn't parse. In a declaration that relies on another's open goal, or can't
-  be checked until one is filled, the panel starts with a line saying so
-  (`goalAt`'s `reliance`), and the goal's place in it is a link. Not yet:
+  doesn't parse. In a declaration that relies on another's open goal or error,
+  or can't be checked until one is filled or fixed, the panel starts with a
+  line saying so (`goalAt`'s `reliance`), and the place in it is a link. Hover
+  on the declaration's name says the same. An open goal also puts a mark on the
+  name; an error doesn't, since it would come and go as you type. Not yet:
   Next/Previous Step commands, and highlighting the
   part of a goal a step changed.
 - **Run icons** (SW-1121, D2513). The server offers code lenses
@@ -285,15 +287,19 @@ reloaded as before.
 - **"Stitchwort stopped checking after an internal error. Restart the
   server."** The checker ended and a replacement could not be started, so
   diagnostics have stopped. Restart the server (or reload the window).
-- **"Stitchwort stopped checking after repeated internal errors. Restart
-  the server to start again."** Checking used up its session-wide restart
+- **"Stitchwort stopped checking after repeated internal errors. Edits no
+  longer try again: restart the server."** Checking used up its session-wide restart
   budget, so it has stopped for every project. Restart the server (or
   reload the window).
 - **"Stitchwort stopped checking `<project>` after repeated internal
-  errors. Restart the server to start again."** (or "... Edit one of its
-  files to try again.") One project used up its own restart budget. Edit a
-  file of that project when the pop-up says so; otherwise restart the
-  server or reload the window. Other projects keep checking.
+  errors. Edit one of its files to try again; if that keeps failing,
+  restart the server."** Two internal errors with no edit between them.
+  Each edit to the project tries it again.
+- **"Stitchwort stopped checking `<project>` after repeated internal
+  errors. Edits no longer try again: restart the server."** That project
+  has had more than five internal errors in three minutes, so that an error
+  that comes back at each edit doesn't keep the computer busy. Restart the
+  server (or reload the window). Other projects keep checking.
 - **"Stitchwort stopped running proof searches after repeated internal
   errors. Restart the server to get them back."** The pool behind "Search
   for a proof" and the proof quick fixes has stopped; diagnostics keep

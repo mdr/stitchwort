@@ -1,0 +1,151 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TERMINATION] Error: can't show that `swap` terminates
+    ╭─[ soundness/termination-through-pairs.sw:11:15 ]
+    │
+ 11 │   | (a, b) => swap (b, a)
+    │               ─────┬─────  
+    │                    ╰─────── this recursive call might not terminate: the 1st argument, `(b, a)`, isn't seen as smaller
+    │ 
+    │ Note 1: however the recursive calls are repeated, some argument must get smaller (a part of a pattern-matched constructor); an argument passed on unchanged, or rebuilt from its own pattern, is no smaller
+    │ 
+    │ Note 2: non-terminating definitions are rejected. In order of preference: a `decreasing` measure; a `fuel: Nat` argument computed from a real bound, with a proof it is enough; fuel that fails explicitly when it runs out; `{Partial}` in the result type only for a process meant to go on indefinitely or whose termination can't be proved
+────╯
+[E-TERMINATION] Error: can't show that `swapHalves` terminates
+    ╭─[ soundness/termination-through-pairs.sw:13:41 ]
+    │
+ 13 │ def swapHalves (p: (Nat, Nat)): Void := swapHalves (p.snd, p.fst)
+    │                                         ────────────┬────────────  
+    │                                                     ╰────────────── this recursive call might not terminate: no argument is known to be smaller
+    │ 
+    │ Note 1: (see the note above: "however the recursive calls…")
+    │ 
+    │ Note 2: (see the note above: "non-terminating definitions are rejected.…")
+────╯
+[E-TERMINATION] Error: can't show that `same` terminates
+    ╭─[ soundness/termination-through-pairs.sw:15:35 ]
+    │
+ 15 │ def same (p: (Nat, Nat)): Void := same p
+    │                                   ───┬──  
+    │                                      ╰──── this recursive call might not terminate: the 1st argument stays the same
+    │ 
+    │ Note 1: (see the note above: "however the recursive calls…")
+    │ 
+    │ Note 2: (see the note above: "non-terminating definitions are rejected.…")
+────╯
+[E-TERMINATION] Error: can't show that `sameAfterMatch` terminates
+    ╭─[ soundness/termination-through-pairs.sw:17:70 ]
+    │
+ 17 │ def sameAfterMatch (p: (Nat, Nat)): Void := match p with | (a, b) => sameAfterMatch p
+    │                                                                      ────────┬───────  
+    │                                                                              ╰───────── this recursive call might not terminate: the 1st argument, `p`, stays the same
+    │ 
+    │ Note 1: (see the note above: "however the recursive calls…")
+    │ 
+    │ Note 2: (see the note above: "non-terminating definitions are rejected.…")
+────╯
+[E-TERMINATION] Error: can't show that `leafAgain` terminates
+    ╭─[ soundness/termination-through-pairs.sw:20:15 ]
+    │
+ 20 │   | Leaf   => leafAgain Leaf
+    │               ───────┬──────  
+    │                      ╰──────── this recursive call might not terminate: the 1st argument, `Leaf`, stays the same
+    │ 
+    │ Note 1: (see the note above: "however the recursive calls…")
+    │ 
+    │ Note 2: (see the note above: "non-terminating definitions are rejected.…")
+────╯
+[E-TERMINATION] Error: can't show that `swapKids` terminates
+    ╭─[ soundness/termination-through-pairs.sw:25:15 ]
+    │
+ 25 │   | Node k => swapKids (Node (k.snd, k.fst))
+    │               ───────────────┬──────────────  
+    │                              ╰──────────────── this recursive call might not terminate: the 1st argument, `Node (k.snd, k.fst)`, isn't seen as smaller
+    │ 
+    │ Note 1: (see the note above: "however the recursive calls…")
+    │ 
+    │ Note 2: (see the note above: "non-terminating definitions are rejected.…")
+────╯
+[E-TERMINATION] Error: can't show that `swapMatchedKids` terminates
+    ╭─[ soundness/termination-through-pairs.sw:29:20 ]
+    │
+ 29 │   | Node (l, r) => swapMatchedKids (Node (r, l))
+    │                    ──────────────┬──────────────  
+    │                                  ╰──────────────── this recursive call might not terminate: the 1st argument, `Node (r, l)`, isn't seen as smaller
+    │ 
+    │ Note 1: (see the note above: "however the recursive calls…")
+    │ 
+    │ Note 2: (see the note above: "non-terminating definitions are rejected.…")
+────╯
+[E-TERMINATION] Error: can't show that `throughUnwrap` terminates
+    ╭─[ soundness/termination-through-pairs.sw:36:20 ]
+    │
+ 36 │   | Node (l, r) => throughUnwrap (unwrap (Wrap (Node (l, r))))
+    │                    ─────────────────────┬─────────────────────  
+    │                                         ╰─────────────────────── this recursive call might not terminate: the 1st argument, `unwrap (Wrap (Node (l, r)))`, isn't seen as smaller
+    │ 
+    │ Note 1: (see the note above: "however the recursive calls…")
+    │ 
+    │ Note 2: (see the note above: "non-terminating definitions are rejected.…")
+────╯
+[E-TERMINATION] Error: can't show that `rewrapped` terminates
+    ╭─[ soundness/termination-through-pairs.sw:40:27 ]
+    │
+ 40 │   | Wrap (Node (l, r)) => rewrapped (Wrap (Node (l, r)))
+    │                           ───────────────┬──────────────  
+    │                                          ╰──────────────── this recursive call might not terminate: the 1st argument, `Wrap (Node (l, r))`, stays the same
+    │ 
+    │ Note 1: (see the note above: "however the recursive calls…")
+    │ 
+    │ Note 2: (see the note above: "non-terminating definitions are rejected.…")
+────╯
+[E-TERMINATION] Error: can't show that `feedsBack` terminates
+    ╭─[ soundness/termination-through-pairs.sw:44:23 ]
+    │
+ 44 │   | (Zero, Succ b) => feedsBack (b, Zero)
+    │                       ─────────┬─────────  
+    │                                ╰─────────── this recursive call might not terminate: the 1st argument, `(b, 0)`, isn't seen as smaller
+    │ 
+    │ Note 1: (see the note above: "however the recursive calls…")
+    │ 
+    │ Note 2: (see the note above: "non-terminating definitions are rejected.…")
+────╯
+[E-TERMINATION] Error: can't show that `feedsBackMatched` terminates
+    ╭─[ soundness/termination-through-pairs.sw:49:23 ]
+    │
+ 49 │   | (Zero, Succ b) => feedsBackMatched b Zero
+    │                       ───────────┬───────────  
+    │                                  ╰───────────── this recursive call might not terminate: no argument is known to be smaller
+    │ 
+    │ Note 1: `match (a, b) with` takes apart a tuple built from `a` and `b`, and what its patterns bind isn't seen as a part of `a` or `b`, so it isn't seen as smaller: match them directly, `match a, b with` (without the brackets), or give a measure with `decreasing`
+    │ 
+    │ Note 2: (see the note above: "however the recursive calls…")
+    │ 
+    │ Note 3: (see the note above: "non-terminating definitions are rejected.…")
+────╯
+[E-TERMINATION] Error: can't show that `firstRebuilt` terminates
+    ╭─[ soundness/termination-through-pairs.sw:54:18 ]
+    │
+ 54 │   | Node kids => firstRebuilt (Node kids, p.snd)
+    │                  ───────────────┬───────────────  
+    │                                 ╰───────────────── this recursive call might not terminate: no argument is known to be smaller
+    │ 
+    │ Note 1: `match p.fst with` matches a computed value, so what its patterns bind isn't seen as a part of `p`: if the recursion is on a part of `p`, match `p` itself (`match p with`), or give a measure with `decreasing`
+    │ 
+    │ Note 2: (see the note above: "however the recursive calls…")
+    │ 
+    │ Note 3: (see the note above: "non-terminating definitions are rejected.…")
+────╯
+[E-TERMINATION] Error: can't show that `takesTurns` terminates
+    ╭─[ soundness/termination-through-pairs.sw:58:25 ]
+    │
+ 58 │   | (Node (l, r), t) => takesTurns (t, Node (l, r))
+    │                         ─────────────┬─────────────  
+    │                                      ╰─────────────── this recursive call might not terminate: the 1st argument, `(t, Node (l, r))`, isn't seen as smaller
+    │ 
+    │ Note 1: (see the note above: "however the recursive calls…")
+    │ 
+    │ Note 2: (see the note above: "non-terminating definitions are rejected.…")
+────╯

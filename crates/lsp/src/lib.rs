@@ -4909,12 +4909,12 @@ fn keep_checker(
         } else if !session.spend() {
             notices.recovery(
                 lsp_types::MessageType::ERROR,
-                "Stitchwort stopped checking after repeated internal errors. Restart \
-                 the server to start again.",
+                "Stitchwort stopped checking after repeated internal errors. Edits no \
+                 longer try again: restart the server.",
             );
             kept.stopped = Some(
-                "internal error: checking stopped after repeated internal errors; reload \
-                 the window"
+                "internal error: checking stopped after repeated internal errors, and \
+                 edits no longer try again: restart the server"
                     .to_string(),
             );
         } else if let Some(workspace) = panic.workspace.clone()
@@ -4953,26 +4953,29 @@ fn quarantine(
             &format!(
                 "Stitchwort stopped checking {name} after repeated internal errors. {}",
                 if retired {
-                    "Restart the server to start again."
+                    "Edits no longer try again: restart the server."
                 } else {
-                    "Edit one of its files to try again."
+                    "Edit one of its files to try again; if that keeps failing, restart the server."
                 }
             ),
         );
     }
     kept.suspects.remove(&workspace);
-    let remedy = if retired {
-        "checking it has stopped after repeated internal errors; reload the window"
+    let why = if retired {
+        format!(
+            "checking {name} has stopped after repeated internal errors, and edits no longer \
+             try again: restart the server. The last internal error: {message}"
+        )
     } else {
-        "edit a file of it to try again"
+        format!(
+            "internal error while checking {name}: {message}; edit a file of it to try again, \
+             or if that keeps failing, restart the server"
+        )
     };
     if retired {
         kept.retired.insert(workspace.clone());
     }
-    kept.quarantined.insert(
-        workspace,
-        format!("internal error while checking {name}: {message}; {remedy}"),
-    );
+    kept.quarantined.insert(workspace, why);
 }
 
 impl Checker {
@@ -5890,7 +5893,7 @@ impl Checker {
                     .iter()
                     .map(|d| diagnostic(ws, key, d))
                     .collect();
-                diagnostics.extend(file.goal_marks.iter().map(goal_mark));
+                diagnostics.extend(file.goal_marks.iter().filter_map(goal_mark));
                 diagnostics.extend(rename::warnings_for(&self.warnings, &uri));
                 let mut goals = pos::goals_of(&file);
                 if let Some((_, before)) = self.published.get(&uri) {
@@ -6899,18 +6902,20 @@ fn diagnostic(
 /// A declaration's reliance on an open goal, for the client: a hint, which
 /// stays out of VS Code's Problems list, since an exercise book has many;
 /// information for one that isn't checked at all. No code: it is neither an
-/// error to look up nor a lint to allow.
-fn goal_mark(mark: &stitchwort_driver::live::LiveGoalMark) -> lsp_types::Diagnostic {
-    lsp_types::Diagnostic {
+/// error to look up nor a lint to allow. `None` for one that relies only on an
+/// error, which the hover and the Goals panel say: errors come and go at each
+/// keystroke, and marks on names would with them.
+fn goal_mark(mark: &stitchwort_driver::live::LiveGoalMark) -> Option<lsp_types::Diagnostic> {
+    Some(lsp_types::Diagnostic {
         range: range(mark.range),
         severity: Some(match mark.waits {
             None => DiagnosticSeverity::HINT,
             Some(_) => DiagnosticSeverity::INFORMATION,
         }),
         source: Some("stitchwort".to_string()),
-        message: mark.line.clone(),
+        message: mark.line.clone()?,
         ..Default::default()
-    }
+    })
 }
 
 /// The answer to `stitchwort/contextAt` at `line` and `character` of the
@@ -7656,8 +7661,8 @@ const CONTEXT_AT: &str = "stitchwort/contextAt";
 /// published, kept ones included, so it is the goal the editor already
 /// shows as a diagnostic; there is no second check. The answer is
 /// `{range, owner, goal, context: [{name, type, value?}], facts, text}`, or
-/// null. In a declaration that relies on another's open goal or waits for
-/// one it also has `reliance`, the line that says so in pieces, `[{text,
+/// null. In a declaration that relies on another's open goal or error or
+/// waits for one it also has `reliance`, the line that says so in pieces, `[{text,
 /// uri?, range?}]`, a piece with a `uri` being a link; without a goal of its
 /// own the answer is only that.
 fn goal_at(nav: &Nav, uri: &Url, position: Position) -> Option<serde_json::Value> {
@@ -7710,8 +7715,10 @@ fn reliance(nav: &Nav, params: &RelianceParams) -> serde_json::Value {
         let file = locate(nav, uri).and_then(|(_, ws, place)| ws.files.get(&place));
         for mark in file.into_iter().flat_map(|f| &f.goal_marks) {
             match &mark.waits {
-                None => relying += 1,
                 Some(why) => blocked.push((mark.name.clone(), why.clone())),
+                None if mark.line.is_some() => relying += 1,
+                // It relies on an error, which these lines aren't about.
+                None => {}
             }
         }
     }

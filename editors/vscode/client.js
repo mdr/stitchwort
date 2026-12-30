@@ -233,8 +233,8 @@ const goalIsHere = (goal, position) => !!goal && !!goal.range && positionInRange
 // scripts, so a link in it can only be a command's.
 const OPEN_PLACE = 'stitchwort.openPlace';
 
-// The panel's first line in a declaration that relies on another's open goal,
-// or waits for one: the pieces of a `goalAt` answer's `reliance`, the places
+// The panel's first line in a declaration that relies on another's open goal
+// or error, or waits for one: the pieces of a `goalAt` answer's `reliance`, the places
 // as links. Empty elsewhere.
 const relianceHtml = (pieces) => {
   if (!pieces || !pieces.length) return '';

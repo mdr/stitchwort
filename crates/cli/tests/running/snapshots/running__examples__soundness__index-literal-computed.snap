@@ -1,0 +1,60 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-NOT-EMPTY] Error: `IsA 'a'` has values, so this argument can't be `()`
+    ╭─[ soundness/index-literal-computed.sw:17:5 ]
+    │
+ 17 │   | ()
+    │     ─┬  
+    │      ╰── `IsA 'a'` has values, so this argument can't be `()`
+────╯
+[E-NOT-EMPTY] Error: `IsA c` has values, so this argument can't be `()`
+    ╭─[ soundness/index-literal-computed.sw:20:5 ]
+    │
+ 20 │   | ()
+    │     ─┬  
+    │      ╰── `IsA c` has values, so this argument can't be `()`
+────╯
+[E-NOT-EMPTY] Error: `IsT ("a" ++ "b")` has values, so this argument can't be `()`
+    ╭─[ soundness/index-literal-computed.sw:23:5 ]
+    │
+ 23 │   | ()
+    │     ─┬  
+    │      ╰── `IsT ("a" ++ "b")` has values, so this argument can't be `()`
+────╯
+[E-NOT-EMPTY] Error: `IsT "ab"` has values, so this argument can't be `()`
+    ╭─[ soundness/index-literal-computed.sw:26:5 ]
+    │
+ 26 │   | ()
+    │     ─┬  
+    │      ╰── `IsT "ab"` has values, so this argument can't be `()`
+────╯
+[E-NOT-EMPTY] Error: `IsF (Float.ofBits (Float.Model.sqrtBits 4598175219545276416))` has values, so this argument can't be `()`
+    ╭─[ soundness/index-literal-computed.sw:29:5 ]
+    │
+ 29 │   | ()
+    │     ─┬  
+    │      ╰── `IsF (Float.ofBits (Float.Model.sqrtBits 4598175219545276416))` has values, so this argument can't be `()`
+────╯
+[E-NOT-EMPTY] Error: `IsF (Float.ofBits (Float.Model.addBits 4598175219545276416 4598175219545276416))` has values, so this argument can't be `()`
+    ╭─[ soundness/index-literal-computed.sw:32:5 ]
+    │
+ 32 │   | ()
+    │     ─┬  
+    │      ╰── `IsF (Float.ofBits (Float.Model.addBits 4598175219545276416 4598175219545276416))` has values, so this argument can't be `()`
+────╯
+[E-NOT-EMPTY] Error: `IsP (1, "x")` has values, so this argument can't be `()`
+    ╭─[ soundness/index-literal-computed.sw:35:5 ]
+    │
+ 35 │   | ()
+    │     ─┬  
+    │      ╰── `IsP (1, "x")` has values, so this argument can't be `()`
+────╯
+[E-NOT-EMPTY] Error: `IsP (n, "x")` has values, so this argument can't be `()`
+    ╭─[ soundness/index-literal-computed.sw:38:5 ]
+    │
+ 38 │   | ()
+    │     ─┬  
+    │      ╰── `IsP (n, "x")` has values, so this argument can't be `()`
+────╯

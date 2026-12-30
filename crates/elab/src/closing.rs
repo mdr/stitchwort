@@ -202,9 +202,12 @@ impl Elaborator {
     /// Opens a goal for stage 2: `expr` is its statement, `(x: A) → (h: B)
     /// → T`, whose first `hyps` binders are its hypotheses; the target's
     /// own leading explicit binders become variables the proof introduces.
-    /// An error if the statement doesn't elaborate here.
+    /// An error if the statement doesn't elaborate here. Outside a
+    /// declaration, whose state it leaves empty, as [`Elaborator::glued`]
+    /// does; the goal's metavariables stay.
     pub fn open_goal(&mut self, expr: &Expr, hyps: usize) -> Result<Goal, Diagnostic> {
         self.clear_metas();
+        self.decl.reset();
         let was = self.kernel.machine.glue.replace(self.gluing());
         let saved = self.kernel.machine.budget.start(self.options.limits);
         let result = (|| -> Result<Goal, Diagnostic> {
@@ -221,6 +224,7 @@ impl Elaborator {
         })();
         self.kernel.machine.budget.restore(saved);
         self.kernel.machine.glue.set(was);
+        self.decl.reset();
         result
     }
 
@@ -234,6 +238,7 @@ impl Elaborator {
         span: Span,
     ) -> Result<Goal, Diagnostic> {
         self.clear_metas();
+        self.decl.reset();
         let was = self.kernel.machine.glue.replace(self.gluing());
         let saved = self.kernel.machine.budget.start(self.options.limits);
         let result = (|| -> Result<Goal, Diagnostic> {
@@ -264,6 +269,7 @@ impl Elaborator {
         })();
         self.kernel.machine.budget.restore(saved);
         self.kernel.machine.glue.set(was);
+        self.decl.reset();
         result
     }
 

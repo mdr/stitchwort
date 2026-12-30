@@ -294,3 +294,43 @@ def held (n: Nat): Nat := ?
         }
     })
 }
+
+/// A search leaves nothing for the next declaration either: a mark can be made
+/// straight after its pattern is elaborated, and after a goal is opened for it
+/// (SW-9215). Neither has an unknown, which would stay for the search to use,
+/// and no mark can be made while there is one.
+#[test]
+fn what_a_search_elaborates_leaves_nothing_behind() {
+    use stitchwort_elab::GoalSnapshot;
+    const COUNT: &str = "type Count = | Zero | Next (count: Count)
+
+def after (count: Count): Count := Next count
+
+theorem same: after Zero = Next Zero := byComputing
+";
+    with_stack(STACK, || {
+        let mut session = session();
+        session.load("count.sw", COUNT).expect("checks");
+        let call = (session.parse_expression("<search>", "after Zero")).expect("parses");
+        let goal = (session.parse_expression("<goal>", "after Zero = Next Zero")).expect("parses");
+        let kernel = &session.elab.kernel;
+        let same = (kernel.env.defs().iter()).find(|d| &**d.path() == "Main.same");
+        let snapshot = GoalSnapshot::target_for_tests(same.expect("declared").ty().clone());
+        let span = goal.span();
+        let mut left = Vec::new();
+        for opened in ["search_pattern", "open_goal", "open_goal_at"] {
+            // Whatever the one before left is gone.
+            session.elab.infer_expr(&call).expect("checks");
+            match opened {
+                "search_pattern" => drop(session.elab.search_pattern(&call, &[]).expect("read")),
+                "open_goal" => drop(session.elab.open_goal(&goal, 0).expect("opens")),
+                _ => drop(session.elab.open_goal_at(&snapshot, span).expect("opens")),
+            }
+            match catch_unwind(AssertUnwindSafe(|| session.mark())) {
+                Ok(mark) => session.release(mark),
+                Err(_) => left.push(opened),
+            }
+        }
+        assert_eq!(left, Vec::<&str>::new());
+    })
+}
