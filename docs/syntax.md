@@ -2711,6 +2711,14 @@ theorem reverseLinear: List.reverse.time ∈ O (n) where n := xs.length :=
   ys.length`. A `where` that names one of the parameters fixes it instead:
   `List.map.time ∈ O (n) where n := xs.length, fTime := x => k` bounds a
   map whose function costs `k` a call, for any `k` the theorem takes.
+  Read that with care: the constants hidden by `O` are chosen once `k` is
+  known, so they may grow with it, and nothing in `O (n)` says so. Here one
+  of them does: the map takes `(k + 1) * n + 1`. The same holds of `f costs
+  ≤ k` and of every parameter of the theorem. Where the growth matters, say
+  it: leave `fTime` a parameter that the bound mentions, `List.map.time ∈ O
+  (xs.sumBy fTime + n) where n := xs.length`, whose constants serve every
+  `fTime`, or state the count without `O`, `List.map.time xs f (x => k) ≤
+  (k + 1) * xs.length + 1`.
 - It elaborates to `Cost.O g t` (std `Std.Cost`), where `t` and `g` are
   functions of the arguments (nested as pairs when there are several, each
   bound back to its name by a `let`) and `g` is the bound with the sizes'
