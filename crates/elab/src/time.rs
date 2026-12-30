@@ -377,6 +377,14 @@ impl Elaborator {
             .map_err(|why| no_time_error(self, id, failing, Span::NOWHERE, &why))
     }
 
+    /// The time function of the definition `id`, made if it isn't yet:
+    /// [`Self::make_time`] for a caller with no scope that names it.
+    /// `E-NO-TIME` if it can't be made.
+    pub fn time_function(&mut self, id: DefId) -> std::result::Result<DefId, Diagnostic> {
+        (self.time_of(id, false, &mut Vec::new()))
+            .map_err(|why| no_time_error(self, id, false, Span::NOWHERE, &why))
+    }
+
     /// The definition `written` names the time function of, if it names
     /// one: `f.time` for a function `f` (a constant's `.time` is a dot call
     /// on its value), or `f.failTime` (with `true`); then whether it is made.

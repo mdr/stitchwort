@@ -27,6 +27,7 @@ mod dev_doc;
 mod dev_hashes;
 mod dev_term;
 mod dev_tree;
+mod dev_verdicts;
 mod doc;
 mod doc_equations;
 mod doc_examples;

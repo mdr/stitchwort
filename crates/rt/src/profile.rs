@@ -294,6 +294,11 @@ impl Profile {
         *self.copies.lock().unwrap_or_else(|e| e.into_inner()) = Some(summary);
     }
 
+    /// The run's array copies, once it has ended.
+    pub fn copies(&self) -> Option<CopySummary> {
+        (self.copies.lock().unwrap_or_else(|e| e.into_inner())).clone()
+    }
+
     /// Records handler removal's summary, for [`Profile::report`].
     pub fn set_removal(&self, summary: RemovalSummary) {
         *self.removal.lock().unwrap_or_else(|e| e.into_inner()) = Some(summary);
