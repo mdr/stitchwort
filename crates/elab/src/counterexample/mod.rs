@@ -788,6 +788,7 @@ impl Elaborator {
         let built = self.build_checker(def, about, instance);
         let ran_out = self.kernel.machine.budget.exhausted();
         self.clear_metas();
+        self.decl.reset();
         self.kernel.machine.budget.restore(saved);
         let built = match (built, ran_out) {
             (Err(_), Some(ResourceError::Work)) => Err(format!(
@@ -934,7 +935,7 @@ impl Elaborator {
 
     /// Whether the theorem `def`'s statement is in scope for the search:
     /// `Err` says why not. For measuring (the proposal's §12); leaves the
-    /// metavariables cleared.
+    /// metavariables and the declaration's state cleared.
     pub fn counterexample_scope(&mut self, def: DefId) -> Result<(), String> {
         let saved = self.kernel.machine.budget.start(self.options.limits);
         let built = self.build_checker(def, None, &mut Instance::default());
@@ -950,6 +951,7 @@ impl Elaborator {
             Ok(())
         });
         self.clear_metas();
+        self.decl.reset();
         self.kernel.machine.budget.restore(saved);
         built
     }

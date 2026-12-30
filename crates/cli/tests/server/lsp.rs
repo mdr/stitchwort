@@ -2769,6 +2769,37 @@ fn what_relies_on_another_file_s_goal_is_marked() {
     client.shutdown();
 }
 
+/// A goal about a call with arguments, in a project of two files: both are
+/// answered, and again after an edit, with no internal error (SW-9211).
+#[test]
+fn a_goal_about_a_call_in_a_project_is_answered() {
+    let dir = temp_dir("goal-of-a-call");
+    use_shared_cache(&dir);
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
+    let count = "namespace Tally.Count\n\n\
+                 type Count = | Zero | Next (count: Count)\n\n\
+                 def count: Nat → Count\n  | 0 => Zero\n  | Succ n => Next (count n)\n\n\
+                 theorem two (n: Nat): count n = count 2 := ?\n";
+    let user = "namespace Tally.Use\nimport Tally.Count (count, Count)\n\n\
+                def three: Count := count 3\n";
+    std::fs::write(dir.join("src/Count.sw"), count).unwrap();
+    std::fs::write(dir.join("src/Use.sw"), user).unwrap();
+    let (count_uri, user_uri) = (uri(&dir.join("src/Count.sw")), uri(&dir.join("src/Use.sw")));
+    let mut client = Client::start();
+    client.open(&user_uri, user);
+    client.open(&count_uri, count);
+    let found = client.diagnostics(&count_uri, 1);
+    assert_eq!(codes_with_goals(&found), ["GOAL"], "{found:?}");
+    assert_eq!(client.diagnostics(&user_uri, 1), Vec::<Value>::new());
+    for version in 2..5 {
+        client.change(&count_uri, version, &format!("{count}\n-- {version}\n"));
+        let again = client.diagnostics(&count_uri, version);
+        assert_eq!(again, found);
+    }
+    client.shutdown();
+}
+
 #[test]
 fn goals_stay_while_their_declaration_does_not_parse() {
     let dir = temp_dir("goal-unparsable");
