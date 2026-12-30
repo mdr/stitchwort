@@ -12951,7 +12951,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: docs/proposals/using-unfinished-proofs.md §8 lists the stages; no commit for stage 4. Open.\n\nTriage (D3799, 2026-11-29): Editor marks stage open. Size M. Evidence: using-unfinished-proofs.md §8 stage 4; no commit\n\nLane lane/SW-2807 (W/SW-8665, Opus) with SW-5889, 7549; started 08:40 on 30 Dec 2026, expected 80 min.\n\nModel result (the lane's four tickets): Opus, worked, 102 min (est. 80 + 30). About 5 ms more for each publish on sf/. Six browser tests are owed (listed in the lane's report: the Goals section, the goals panel, the book's chapters, a project's status).",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: docs/proposals/using-unfinished-proofs.md §8 lists the stages; no commit for stage 4. Open.\n\nTriage (D3799, 2026-11-29): Editor marks stage open. Size M. Evidence: using-unfinished-proofs.md §8 stage 4; no commit\n\nLane lane/SW-2807 (W/SW-8665, Opus) with SW-5889, 7549; started 08:40 on 30 Dec 2026, expected 80 min.\n\nModel result (the lane's four tickets): Opus, worked, 102 min (est. 80 + 30). About 5 ms more for each publish on sf/. Six browser tests are owed (listed in the lane's report: the Goals section, the goals panel, the book's chapters, a project's status).\n\nThe six browser tests pass on main as of e33583ab32, 30 Dec 2026 11:26.",
       "created": "2026-11-11",
       "updated": "2026-12-30",
       "commits": [
