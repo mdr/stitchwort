@@ -7713,7 +7713,10 @@ mod tests {
     /// once in the log (docs/proposals/check-cache-across-updates.md §6).
     #[test]
     fn the_editor_carries_over_an_earlier_builds_entries() {
-        const STACK: usize = 16 * 1024 * 1024;
+        use stitchwort_driver::driver::{LibraryReader, fill_library_cache, test_std_cache_dir};
+        // With this stack the library's entries are those that the command
+        // line's server tests share, which `task test:warm` fills.
+        const STACK: usize = 64 * 1024 * 1024;
         stitchwort_driver::driver::with_stack(STACK, || {
             stitchwort_elab::load_std_text().unwrap();
             let dir = TempFolder::new("stitchwort-lsp-carry");
@@ -7735,6 +7738,11 @@ mod tests {
             let source: Arc<dyn Source> = Arc::new(Disk::default());
             let cache = source.project_cache(&dir).unwrap();
             let project = source.project(&dir).unwrap();
+            let target = test_std_cache_dir(STACK);
+            let target = target.ancestors().nth(2).unwrap();
+            let shared = target.join("tmp/lsp-check-cache");
+            fill_library_cache(&shared, STACK, LibraryReader::Editor).unwrap();
+            stitchwort_driver::check_cache::share_library_entries(&shared, &cache).unwrap();
             let check = |live: &mut LiveProject| {
                 while !matches!(live.step(), Ok(Progress::Done | Progress::Waiting)) {}
             };
@@ -7745,6 +7753,9 @@ mod tests {
                 "earlierbuild",
                 stitchwort_driver::driver::KERNEL_FINGERPRINT,
             );
+            // It takes the library from this build's entries, the other way
+            // round.
+            session.elab.set_carry_over(true);
             let name = dir.file_name().unwrap().to_string_lossy().into_owned();
             let mut earlier = LiveProject::new_except(
                 session,
@@ -7758,6 +7769,8 @@ mod tests {
                 earlier.session.elab.check_cache_stats().namespace_written,
                 2
             );
+
+            assert_eq!(earlier.session.elab.check_cache_stats().misses, 0);
 
             let (sender, received) = crossbeam_channel::unbounded();
             let mut checker = Checker::new(options, source, sender, Arc::default(), Arc::default());
