@@ -99,6 +99,13 @@ impl Snapshot {
         }
     }
 
+    /// [`Snapshot::take`] on the heap, for a frame that nested expressions
+    /// stand on.
+    #[inline(never)]
+    pub(crate) fn boxed(cx: &Ctx) -> Box<Snapshot> {
+        Box::new(Snapshot::take(cx))
+    }
+
     /// How many metavariables there were: those numbered below were made
     /// before the snapshot.
     pub(crate) fn metas(&self) -> usize {
@@ -737,6 +744,39 @@ pub(crate) fn attempt<T>(cx: &mut Ctx, f: impl FnOnce(&mut Ctx) -> Result<T>) ->
             Ok(None)
         }
     })
+}
+
+/// [`attempt`], with where it began on the heap: for one that nested
+/// expressions stand on.
+#[track_caller]
+pub(crate) fn attempt_nested<T>(
+    cx: &mut Ctx,
+    f: impl FnOnce(&mut Ctx) -> Result<T>,
+) -> Result<Option<T>> {
+    let at = std::panic::Location::caller();
+    let snapshot = Snapshot::boxed(cx);
+    match f(cx) {
+        Ok(found) => Ok(Some(found)),
+        Err(e) => attempt_failed(cx, snapshot, e, at).map(|()| None),
+    }
+}
+
+/// [`attempt_nested`] where that failed with `e`.
+#[allow(clippy::boxed_local)]
+#[cold]
+#[inline(never)]
+fn attempt_failed(
+    cx: &mut Ctx,
+    snapshot: Box<Snapshot>,
+    e: Diagnostic,
+    at: &'static std::panic::Location<'static>,
+) -> Result<()> {
+    if fatal(&e) {
+        return Err(e);
+    }
+    crate::trace::error_dropped_at(&e, "to go on another way", at);
+    snapshot.restore(cx);
+    Ok(())
 }
 
 /// Whether `a` and `b` unify; if they don't, nothing is solved.

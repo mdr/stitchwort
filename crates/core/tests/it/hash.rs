@@ -614,3 +614,57 @@ fn definitions_that_mention_each_other_outside_a_group_have_no_hash() {
             .any(|id| kept.contains_key(&HashKey::Def(*id)))
     );
 }
+
+/// A definition failed after others that mention it were admitted, as `f`
+/// is when a later companion of it is refused. Nothing that depends on it
+/// has a hash: a hash without it would be the same whichever definition
+/// failed.
+#[test]
+fn nothing_that_depends_on_a_failed_definition_has_a_hash() {
+    let mut p = Prelude::new();
+    let (nat, one, two) = (p.nat_ty(), p.num(1), p.num(2));
+    let f = define(&mut p.g, "f", nat.clone(), one.clone()).unwrap();
+    let g = define(&mut p.g, "g", nat.clone(), two).unwrap();
+    let mut mentioning = |failed: DefId| {
+        let call = Term::Def(failed);
+        let user = define(&mut p.g, "user", nat.clone(), call.clone()).unwrap();
+        let further = define(&mut p.g, "further", nat.clone(), Term::Def(user)).unwrap();
+        let statement = eq(None, call.clone(), call);
+        let id = check::declare_def(
+            &mut p.g,
+            &"same".into(),
+            &"same".into(),
+            &statement,
+            true,
+            false,
+            span(),
+        )
+        .unwrap();
+        check::define_def(&mut p.g, id, &Term::Refl).unwrap();
+        [user, further, id]
+    };
+    let users: Vec<DefId> = [mentioning(f), mentioning(g)].concat();
+    let apart = define(&mut p.g, "apart", nat, one).unwrap();
+    check::fail_admitted(&mut p.g, f);
+    check::fail_admitted(&mut p.g, g);
+    let ev = &p.g.ev();
+    for &id in &users {
+        let name = ev.def(id).path();
+        let interface = interface_hash(ev, id);
+        assert_eq!(interface, Ok(None), "{name}");
+        assert_eq!(def_hash(ev, id), Ok(None), "{name}");
+        assert_eq!(proofless_hash(ev, id), Ok(None), "{name}");
+        assert_eq!(
+            renamed_def_hash(ev, id, &Renaming::default()),
+            Ok(None),
+            "{name}"
+        );
+    }
+    assert_eq!(type_hash(ev, users[2]), Ok(None));
+    assert!(def_hash(ev, apart).unwrap().is_some());
+    let kept = ev.caches.hashes.borrow();
+    assert!(
+        !(users.iter().chain(&[f, g])).any(|id| kept.contains_key(&HashKey::Def(*id))),
+        "none is kept"
+    );
+}

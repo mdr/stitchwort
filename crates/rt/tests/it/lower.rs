@@ -68,7 +68,7 @@ struct Compared {
 
 impl Compared {
     /// Nearly every library test was compared (there were 2,207 on 30 Dec
-    /// 2026): the few skipped nest deeper than the interpreter goes.
+    /// 2026): any skipped nest deeper than the interpreter goes.
     fn most_of_the_library(self) {
         assert!(
             self.ran >= 2_000 && self.skipped * 50 <= self.ran,
@@ -376,6 +376,55 @@ fn tests_that_may_fail_lower_and_agree() {
     assert!(tests.ran >= 2 && tests.skipped == 0, "{tests:?}");
 }
 
+/// Examples whose tests handle abilities, keep state, fail, and run partial
+/// code, also through function values and the library's own (`Map`, `Parse`).
+const THROUGH_DELAY: &[&str] = &[
+    "abilities",
+    "abilities-edge",
+    "adder",
+    "effect-polymorphic-chains",
+    "effect-rows",
+    "fail",
+    "io",
+    "let-spec-facts-lifted",
+    "map-set-effectful-callbacks",
+    "parse-basics",
+    "partial-handlers",
+    "partial-tests",
+    "sql-service",
+    "terminal-walk",
+];
+
+/// The sweeps lower with direct code for handlers and `{Partial}`; without
+/// it (`STITCHWORT_DIRECT=0`), when both go through `Delay` and the runner,
+/// the tests of [`THROUGH_DELAY`] agree with the reference evaluator too
+/// (SW-9210).
+#[test]
+fn a_sample_of_examples_agrees_without_direct_code() {
+    let paths: Vec<PathBuf> = (THROUGH_DELAY.iter())
+        .map(|name| root().join(format!("examples/accept/{name}.sw")))
+        .collect();
+    let session = |_| {
+        let mut session = Session::for_stack(STACK);
+        session.use_test_std_cache_in_every_tier();
+        session
+    };
+    let label = |path: &PathBuf| path.display().to_string();
+    let per_file = par_map_sessions_caught(STACK, &paths, label, session, |session, path| {
+        with_switch(false, || lower_example(session, path)).1
+    });
+    let mut ran = 0;
+    for (path, tests) in paths.iter().zip(raise_all("examples", per_file)) {
+        assert!(
+            tests.ran > 0 && tests.skipped == 0,
+            "{}: {tests:?}",
+            path.display()
+        );
+        ran += tests.ran;
+    }
+    eprintln!("ran {ran} tests without direct code");
+}
+
 /// Partial code of each shape on the reference interpreter: a loop, a
 /// recursion with work left after each call, one that fails part of the way,
 /// members that call each other, a handler round partial code that performs
@@ -546,19 +595,71 @@ test "a loop under a handler" := (State.run 0 counting).fst == 0
     let too_deep = |why: &String| {
         why.starts_with("unsupported: nested over") && why.contains("recursive calls of partial")
     };
-    // The walker has no tail calls, so every direct twin nests.
-    let direct = given_up(true);
-    assert!(
-        direct.len() == 3 && direct.iter().all(too_deep),
-        "{direct:?}"
-    );
-    // The loops of `Delay`s keep nothing pending, handler or not.
-    let delays = given_up(false);
     let still_running =
         |why: &String| why.starts_with("unsupported: a partial computation still running after");
-    assert!(still_running(&delays[0]), "{delays:?}");
-    assert!(too_deep(&delays[1]), "{delays:?}");
-    assert!(still_running(&delays[2]), "{delays:?}");
+    // The loops keep nothing pending, handler or not, as direct twins and as
+    // `Delay`s.
+    for direct in [true, false] {
+        let why = given_up(direct);
+        assert!(still_running(&why[0]), "{direct}: {why:?}");
+        assert!(too_deep(&why[1]), "{direct}: {why:?}");
+        assert!(still_running(&why[2]), "{direct}: {why:?}");
+    }
+}
+
+/// Loops of 40,000 rounds, which would nest far past `interp::MAX_DEPTH`
+/// if each round stood on the one before: through a tail call of a function,
+/// of a function value, of two functions in turn, under a handler, and with
+/// a continuation that a handler runs. All are compared (SW-9209).
+#[test]
+fn long_loops_agree_on_the_interpreter() {
+    let source = r#"import Std (Fail, List, State)
+
+def loop: Nat → Nat → Nat
+  | 0, total => total
+  | Succ n, total => loop n (total + n)
+
+def through (next: Nat → Nat): Nat → Nat → Nat
+  | 0, total => total
+  | Succ n, total => if n % 2 == 0 then through next n (next total) else through next n total
+
+def ping: Nat → {Partial} Bool
+  | 0 => True
+  | n => pong (n - 1)
+
+def pong: Nat → {Partial} Bool
+  | 0 => False
+  | n => ping (n - 1)
+
+def count: Nat → {State Nat} ()
+  | 0 => ()
+  | Succ n =>
+    State.modify (total => total + 1)
+    count n
+
+def countOrFail: Nat → {State Nat, Fail} ()
+  | 0 => Fail.fail "at ${State.get ()}"
+  | Succ n =>
+    State.modify (total => total + 1)
+    countOrFail n
+
+test "a tail call" := loop 40000 0 == 799980000
+test "a tail call past a function value" := through (total => total + 1) 40000 0 == 20000
+test "two functions in turn" := ping 40000
+test "under a handler" := (State.run 0 (() => count 40000)).fst == 40000
+test "under two handlers" := Fail.toResult (() => State.run 0 (() => countOrFail 40000)) == Err "at 40000"
+"#;
+    with_stack(STACK, || {
+        let mut session = Session::for_stack(STACK);
+        session
+            .load("test.sw", source)
+            .unwrap_or_else(|e| panic!("doesn't check: {e:?}"));
+        for direct in [true, false] {
+            let what = format!("test.sw, direct {direct}");
+            let tests = with_switch(direct, || lower_everything(&session, &what));
+            assert_eq!(tests.ran, source.matches("\ntest ").count(), "{what}");
+        }
+    });
 }
 
 /// Loads the project in `dir`, then lowers every `main` it has (each as

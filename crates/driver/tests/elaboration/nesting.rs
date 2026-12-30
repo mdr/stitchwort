@@ -1545,6 +1545,72 @@ fn nested_matches_on_calls_under_webkits_guard() {
     });
 }
 
+/// `(match | None => 0 | Some a1 => …) (step a0)`, `n` clause lambdas deep,
+/// each called in place in the last arm of the one before; or, `piped`, each
+/// `step a0 |> match | …`.
+fn nested_clause_lambdas_program(n: usize, piped: bool) -> String {
+    let mut body = "0".to_string();
+    for i in (0..n).rev() {
+        let lambda = format!("(match | None => {i} | Some a{} => {body})", i + 1);
+        body = match piped {
+            true => format!("step a{i} |> {lambda}"),
+            false => format!("{lambda} (step a{i})"),
+        };
+    }
+    format!(
+        "import Std (Nat, Option)\n\n\
+         def step (n: Nat): Option Nat := if n == 0 then None else Some (n - 1)\n\n\
+         def chain (a0: Nat): Nat := {body}\n"
+    )
+}
+
+/// The code `text` is refused with under WebKit's guard of 192 KiB, if it is.
+fn error_under_webkits_guard(text: &str) -> Option<&'static str> {
+    let mut session = Session::new();
+    session.elab.options.limits = Limits {
+        stack: guard(192),
+        ..Limits::default()
+    };
+    first_error(&mut session, "x.sw", text)
+}
+
+/// Nested clause lambdas under WebKit's guard of 192 KiB (SW-9233): with the
+/// snapshots, and what comes before and after a lambda's body, in the frames
+/// that the body stands on, 14 needed 323 KiB natively. In the playground,
+/// whose frames are smaller, 40 check. `task stack:wasm` shows the frames.
+#[test]
+fn nested_clause_lambdas_under_webkits_guard() {
+    isolated("nested_clause_lambdas_under_webkits_guard", || {
+        let program = nested_clause_lambdas_program(14, false);
+        assert_eq!(error_under_webkits_guard(&program), None);
+    });
+}
+
+/// The same, with what each lambda takes piped into it: 16 needed 292 KiB.
+#[test]
+fn nested_piped_clause_lambdas_under_webkits_guard() {
+    isolated("nested_piped_clause_lambdas_under_webkits_guard", || {
+        let program = nested_clause_lambdas_program(16, true);
+        assert_eq!(error_under_webkits_guard(&program), None);
+    });
+}
+
+/// Nested lambdas and the function type they are checked against, under
+/// WebKit's guard of 192 KiB (SW-9233): 80 needed 266 KiB. It is the type
+/// that takes the most.
+#[test]
+fn nested_function_types_under_webkits_guard() {
+    isolated("nested_function_types_under_webkits_guard", || {
+        let n = 80;
+        let program = format!(
+            "def x : {}Nat := {}0\n",
+            "Nat -> ".repeat(n),
+            "y => ".repeat(n)
+        );
+        assert_eq!(error_under_webkits_guard(&program), None);
+    });
+}
+
 /// `cases` on a right-nested disjunction `m < j ∨ (m < j ∨ …)`, `n` deep,
 /// its leaves closed by `arithmetic` on `n < k ∨ n ≥ k`: the proof is `n`
 /// nested `match`es, each standing on `cases::node` and the split's

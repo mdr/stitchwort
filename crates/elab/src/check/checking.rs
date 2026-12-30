@@ -834,16 +834,27 @@ pub fn check(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
         if let Some(d) = absurd_for_proposition(cx, expr, expected)? {
             return Err(d);
         }
-        let term = match whole_test(cx, expr, expected) {
-            Ok(Some(term)) => Ok(term),
+        let checked = match whole_test(cx, expr, expected) {
             Ok(None) => check_inner(cx, expr, expected),
+            Ok(Some(term)) => Ok(term),
             Err(e) => Err(e),
-        }
-        .map_err(|e| explain_check_error(cx, expr, expected, e))?;
-        note_after_check(cx, span, &term, expected);
-        note_map_call(cx, expr, expected);
-        Ok(Term::Loc(span, Rc::new(term)))
+        };
+        after_check(cx, (expr, span), expected, checked)
     })
+}
+
+/// What [`check`] gives of `expr`, at `span`, once checking it gave `checked`.
+#[inline(never)]
+fn after_check(
+    cx: &mut Ctx,
+    (expr, span): (&Expr, Span),
+    expected: &Value,
+    checked: Result<Term>,
+) -> Result<Term> {
+    let term = checked.map_err(|e| explain_check_error(cx, expr, expected, e))?;
+    note_after_check(cx, span, &term, expected);
+    note_map_call(cx, expr, expected);
+    Ok(Term::Loc(span, Rc::new(term)))
 }
 
 /// What [`check`] notes before checking `expr`: the goal, for a probe (the
@@ -2064,10 +2075,11 @@ pub(super) fn logic_against(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Resu
 
 /// [`check_value`] with the type as written kept for [`Ctx::mismatch`].
 ///
-/// Every level of a nested expression stands on this function's frame, so
-/// the arms that need more than a call are out of line: each one's locals
-/// take stack only when that arm runs (the playground's stack is small:
-/// WebKit's 192 KiB guard, SW-6776).
+/// Every level of a nested expression stands on this function's frame, so the
+/// forms that nest most, a lambda, a `match` and what is inferred
+/// ([`fallback_named`]), are checked from here, and any other from
+/// [`form_against`]'s frame (the playground's stack is small: WebKit's 192
+/// KiB guard, SW-6776, SW-9233).
 #[inline(never)]
 pub(super) fn check_value_against(
     cx: &mut Ctx,
@@ -2075,13 +2087,56 @@ pub(super) fn check_value_against(
     expected: &Value,
     named: &Value,
 ) -> Result<Term> {
+    match (expr, expected) {
+        // Implicit parameters are introduced first.
+        (_, Value::Pi(_, icit, ..)) if icit.is_implicit() => {}
+        (Expr::Match { .. }, _) => {
+            return crate::matching::check_match_named(cx, expr, expected, named);
+        }
+        (Expr::Lam(..), Value::Pi(..)) => return function_against(cx, expr, expected),
+        _ => {}
+    }
+    match form_against(cx, expr, expected, named)? {
+        Some(term) => Ok(term),
+        None => fallback_named(cx, expr, expected, named),
+    }
+}
+
+/// The lambda `expr` against the function type `expected`, whose parameter is
+/// explicit.
+fn function_against(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
+    let (Expr::Lam(names, body, span), Value::Pi(_, _, dom, cod, _)) = (expr, expected) else {
+        unreachable!("called on a lambda and a function type")
+    };
+    let checked = |cx: &mut Ctx| {
+        cx.in_lambda(|cx| lambda_against(cx, expr, (names, body, *span), dom, cod, expected))
+    };
+    // A `?` in it shows the statement as it is written there.
+    if cx.statement.is_some() || !cx.statement_params.is_empty() {
+        checked(cx)
+    } else {
+        crate::known_arms::failing_once(cx, expr, Some(expected), checked)
+    }
+}
+
+/// [`check_value_against`] by the form of `expr` and of `expected`; `None` for
+/// an expression that is inferred, and its type compared. The arms that need
+/// more than a call are out of line: each one's locals take stack only when
+/// that arm runs.
+#[inline(never)]
+fn form_against(
+    cx: &mut Ctx,
+    expr: &Expr,
+    expected: &Value,
+    named: &Value,
+) -> Result<Option<Term>> {
     let g = cx.g();
     let expected = expected.clone();
     if let Some(term) = logic_against(cx, expr, &expected)? {
-        return Ok(term);
+        return Ok(Some(term));
     }
     note_expected_lints(cx, expr, &expected);
-    match (expr, &expected) {
+    let checked = match (expr, &expected) {
         (Expr::Unit(_), Value::Sort(_)) => unit_type(cx, &expected),
         // `()` where a proof of the proposition `Unit` is wanted is its one
         // proof, `Trivial`.
@@ -2174,7 +2229,6 @@ pub(super) fn check_value_against(
             arithmetic_against(cx, expr, &expected)
         }
         (Expr::Neg(..), _) => arithmetic_against(cx, expr, &expected),
-        (Expr::Match { .. }, _) => crate::matching::check_match_named(cx, expr, &expected, named),
         (Expr::Reify { .. }, _) => crate::reify::check_reify(cx, expr, &expected),
         (Expr::Induct { .. }, _) => crate::induct_match::check_induct(cx, expr, &expected),
         (Expr::Calc { .. }, _) => crate::calc::check_calc(cx, expr, &expected),
@@ -2198,19 +2252,6 @@ pub(super) fn check_value_against(
         ) => check_if(cx, binder.as_ref(), cond, then, otherwise, &expected, named),
         // Elaborated as the nested form of its reading (`if_line.rs`).
         (Expr::IfLine { .. }, _) => if_line_against(cx, expr, &expected, named),
-        (Expr::Lam(names, body, span), Value::Pi(_, Icit::Explicit, dom, cod, _)) => {
-            let checked = |cx: &mut Ctx| {
-                cx.in_lambda(|cx| {
-                    lambda_against(cx, expr, (names, body, *span), dom, cod, &expected)
-                })
-            };
-            // A `?` in it shows the statement as it is written there.
-            if cx.statement.is_some() || !cx.statement_params.is_empty() {
-                checked(cx)
-            } else {
-                crate::known_arms::failing_once(cx, expr, Some(&expected), checked)
-            }
-        }
         (
             Expr::TypedLam(name, Mode::Explicit, ann, body, _),
             Value::Pi(_, Icit::Explicit, dom, cod, _),
@@ -2263,11 +2304,11 @@ pub(super) fn check_value_against(
                 {
                     match new_type_function(cx, expr) {
                         Some(ctor) => fallback_named(cx, &ctor, &expected, named),
-                        None => fallback_named(cx, expr, &expected, named),
+                        None => return Ok(None),
                     }
                 }
                 Some(_) => ctor_head_against(cx, expr, &expected),
-                None => fallback_named(cx, expr, &expected, named),
+                None => return Ok(None),
             }
         }
         // A record literal where a test fact is expected builds the record
@@ -2301,11 +2342,12 @@ pub(super) fn check_value_against(
         (Expr::Str(s, _), Value::Data(d, _)) if g.data(*d).new_type() => {
             match new_type_text(cx, expr, s, &expected)? {
                 Some(term) => Ok(term),
-                None => fallback_named(cx, expr, &expected, named),
+                None => return Ok(None),
             }
         }
-        _ => fallback_named(cx, expr, &expected, named),
-    }
+        _ => return Ok(None),
+    };
+    checked.map(Some)
 }
 
 /// `fun x y => body` where a function is expected.
@@ -3157,7 +3199,9 @@ pub(super) fn implicit_lambda(
 }
 
 /// The lambda `expr` (`names => body`, at `span`) checked against an
-/// explicit function type, `expected`, from `dom` to `cod`.
+/// explicit function type, `expected`, from `dom` to `cod`. Nested lambdas
+/// stand on this frame, so what comes before and after the body is out of
+/// line (SW-9233).
 #[inline(never)]
 pub(super) fn explicit_lambda(
     cx: &mut Ctx,
@@ -3167,100 +3211,189 @@ pub(super) fn explicit_lambda(
     cod: &Closure,
     expected: &Value,
 ) -> Result<Term> {
-    if expr.section_name().is_some() {
-        // What the section takes isn't known yet: it waits (K3).
-        if let Some(term) = crate::dot::queue_section(cx, expr, dom, expected)? {
-            return Ok(term);
-        }
-        if let Some(term) = crate::dot::section_partial(cx, expr, dom, expected)? {
-            return Ok(term);
-        }
+    if expr.section_name().is_some()
+        && let Some(term) = waiting_section(cx, expr, dom, expected)?
+    {
+        return Ok(term);
     }
-    let shadowed = shadowing_lambda(cx, names, span)?;
-    let Some((first, rest)) = names.split_first() else {
-        debug_assert!(false, "a lambda has parameters");
-        return Err(
-            Diagnostic::error("E-INTERNAL", "internal error: a lambda with no parameters")
-                .with_label(span, "here")
-                .with_note("this is a bug in the compiler, not in your program"),
-        );
-    };
-    let mark = cx.mark();
-    let var = cx.fresh_var(dom);
-    // A lambda checked against the statement `∀ x, p x` has its body checked
-    // against `p x` (`Ctx::statement`).
-    let saved_statement = cx.statement.clone();
-    let under = (saved_statement.as_ref())
-        .filter(|s| s.at == span && s.level == cx.level())
-        .and_then(|s| match s.term.strip_loc() {
-            Term::Pi(_, Icit::Explicit, written, cod, _) => Some((
-                written.clone(),
-                Statement {
-                    term: cod.clone(),
-                    level: s.level + 1,
-                    at: if rest.is_empty() { body.span() } else { span },
-                    outer: None,
-                },
-            )),
-            _ => None,
-        });
-    // The parameter's type as the statement writes it, for a `?` that is
-    // an argument of a call of it (`parameter_statement`).
-    let (written, under) = match under {
-        Some((written, under)) => (Some(written), Some(under)),
-        None => (None, None),
-    };
-    let params = cx.statement_params.len();
-    if let Some(written) = written {
-        cx.statement_params.push((cx.level(), written));
-    }
-    cx.bind(&first.text, dom.clone());
-    cx.statement = under.map(Rc::new);
-    let cod = cod.apply(&cx.g(), var)?;
-    let row = crate::lint::row_of_named_calls(cx, expr, &cod)?;
-    note_binder_step(cx, StepForm::Lambda, first.span, None, expected, &cod);
-    let check_body = |cx: &mut Ctx| {
-        let result = if rest.is_empty() {
-            settle_section_comparison(cx, first, body, &cod)
-                .and_then(|()| check(cx, body, &cod))
-                .and_then(|term| {
-                    crate::lint::note_composition(cx, expr, dom, &cod)?;
-                    if let Some(row) = &row {
-                        crate::lint::note_moved_lambda(cx, expr, dom, row)?;
-                    }
-                    Ok(term)
-                })
-        } else {
-            check(
-                cx,
-                &Expr::Lam(rest.to_vec(), Box::new(body.clone()), span),
-                &cod,
-            )
-        };
-        cx.reset(mark);
-        cx.statement = saved_statement;
-        cx.statement_params.truncate(params);
-        result
-    };
-    let result = match &shadowed {
-        None => check_body(cx),
-        Some(shadowed) => {
-            let result = crate::queue::framed(cx, check_body, |_| ShadowFrame {
-                shadowed: shadowed.clone(),
-            });
-            // An error in the body has the advice itself.
-            if result.is_ok() && !shadow_is_meant(cx, first, body, dom, expected)? {
-                warn_lambda_shadow(cx, shadowed);
-            }
-            result
-        }
+    let bound = Bound::enter(cx, expr, (names, body, span), (dom, cod), expected)?;
+    let term = if bound.shadowed.is_some() {
+        under_shadowing(cx, expr, (names, body, span), (dom, expected), bound)?
+    } else {
+        let checked = under_parameter(cx, expr, (names, body, span), dom, &bound);
+        bound.leave(cx, checked)?
     };
     Ok(Term::Lam(
-        first.text.as_str().into(),
+        names[0].text.as_str().into(),
         Icit::Explicit,
-        Rc::new(result?),
+        Rc::new(term),
         ProofMark::Unknown,
     ))
+}
+
+/// [`explicit_lambda`] of a section: what it takes isn't known yet, so it
+/// waits (K3), or it is partly known.
+#[inline(never)]
+fn waiting_section(
+    cx: &mut Ctx,
+    expr: &Expr,
+    dom: &Value,
+    expected: &Value,
+) -> Result<Option<Term>> {
+    if let Some(term) = crate::dot::queue_section(cx, expr, dom, expected)? {
+        return Ok(Some(term));
+    }
+    crate::dot::section_partial(cx, expr, dom, expected)
+}
+
+/// An [`explicit_lambda`]'s first parameter, bound: what its body is checked
+/// against, and the context as it was.
+struct Bound {
+    shadowed: Option<(AstName, AstName)>,
+    mark: Mark,
+    /// `Ctx::statement` as it was, and how many `Ctx::statement_params`.
+    statement: Option<Rc<Statement>>,
+    params: usize,
+    cod: Value,
+    /// The row of the body's type, for a lint.
+    row: Option<Value>,
+}
+
+impl Bound {
+    #[inline(never)]
+    fn enter(
+        cx: &mut Ctx,
+        expr: &Expr,
+        (names, body, span): (&[AstName], &Expr, Span),
+        (dom, cod): (&Value, &Closure),
+        expected: &Value,
+    ) -> Result<Box<Bound>> {
+        let shadowed = shadowing_lambda(cx, names, span)?;
+        let Some((first, rest)) = names.split_first() else {
+            debug_assert!(false, "a lambda has parameters");
+            return Err(Diagnostic::error(
+                "E-INTERNAL",
+                "internal error: a lambda with no parameters",
+            )
+            .with_label(span, "here")
+            .with_note("this is a bug in the compiler, not in your program"));
+        };
+        let mark = cx.mark();
+        let var = cx.fresh_var(dom);
+        // A lambda checked against the statement `∀ x, p x` has its body checked
+        // against `p x` (`Ctx::statement`).
+        let statement = cx.statement.clone();
+        let under = (statement.as_ref())
+            .filter(|s| s.at == span && s.level == cx.level())
+            .and_then(|s| match s.term.strip_loc() {
+                Term::Pi(_, Icit::Explicit, written, cod, _) => Some((
+                    written.clone(),
+                    Statement {
+                        term: cod.clone(),
+                        level: s.level + 1,
+                        at: if rest.is_empty() { body.span() } else { span },
+                        outer: None,
+                    },
+                )),
+                _ => None,
+            });
+        // The parameter's type as the statement writes it, for a `?` that is
+        // an argument of a call of it (`parameter_statement`).
+        let (written, under) = match under {
+            Some((written, under)) => (Some(written), Some(under)),
+            None => (None, None),
+        };
+        let params = cx.statement_params.len();
+        if let Some(written) = written {
+            cx.statement_params.push((cx.level(), written));
+        }
+        cx.bind(&first.text, dom.clone());
+        cx.statement = under.map(Rc::new);
+        let cod = cod.apply(&cx.g(), var)?;
+        let row = crate::lint::row_of_named_calls(cx, expr, &cod)?;
+        note_binder_step(cx, StepForm::Lambda, first.span, None, expected, &cod);
+        Ok(Box::new(Bound {
+            shadowed,
+            mark,
+            statement,
+            params,
+            cod,
+            row,
+        }))
+    }
+
+    /// `result`, the context as it was before the parameter.
+    #[allow(clippy::boxed_local)]
+    #[inline(never)]
+    fn leave(self: Box<Self>, cx: &mut Ctx, result: Result<Term>) -> Result<Term> {
+        cx.reset(self.mark);
+        cx.statement = self.statement;
+        cx.statement_params.truncate(self.params);
+        result
+    }
+}
+
+/// The body of the lambda `expr` under its first parameter, `bound`.
+fn under_parameter(
+    cx: &mut Ctx,
+    expr: &Expr,
+    (names, body, span): (&[AstName], &Expr, Span),
+    dom: &Value,
+    bound: &Bound,
+) -> Result<Term> {
+    let [first] = names else {
+        return under_rest(cx, (&names[1..], body, span), &bound.cod);
+    };
+    settle_section_comparison(cx, first, body, &bound.cod)?;
+    let term = check(cx, body, &bound.cod)?;
+    note_body_checked(cx, expr, dom, bound)?;
+    Ok(term)
+}
+
+/// The lints of [`under_parameter`]'s body.
+#[inline(never)]
+fn note_body_checked(cx: &mut Ctx, expr: &Expr, dom: &Value, bound: &Bound) -> Result<()> {
+    crate::lint::note_composition(cx, expr, dom, &bound.cod)?;
+    if let Some(row) = &bound.row {
+        crate::lint::note_moved_lambda(cx, expr, dom, row)?;
+    }
+    Ok(())
+}
+
+/// `rest => body`, the rest of a lambda's parameters and its body.
+#[inline(never)]
+fn under_rest(
+    cx: &mut Ctx,
+    (rest, body, span): (&[AstName], &Expr, Span),
+    cod: &Value,
+) -> Result<Term> {
+    let lambda = Box::new(Expr::Lam(rest.to_vec(), Box::new(body.clone()), span));
+    check(cx, &lambda, cod)
+}
+
+/// [`under_parameter`] of a lambda whose first parameter hides a function
+/// (`W-LAMBDA-SHADOW`), and the context as it was before it.
+#[inline(never)]
+fn under_shadowing(
+    cx: &mut Ctx,
+    expr: &Expr,
+    (names, body, span): (&[AstName], &Expr, Span),
+    (dom, expected): (&Value, &Value),
+    bound: Box<Bound>,
+) -> Result<Term> {
+    let shadowed = bound.shadowed.clone().expect("a parameter that shadows");
+    let check_body = |cx: &mut Ctx| {
+        let checked = under_parameter(cx, expr, (names, body, span), dom, &bound);
+        bound.leave(cx, checked)
+    };
+    let term = crate::queue::framed(cx, check_body, |_| ShadowFrame {
+        shadowed: shadowed.clone(),
+    })?;
+    // An error in the body has the advice itself.
+    if !shadow_is_meant(cx, &names[0], body, dom, expected)? {
+        warn_lambda_shadow(cx, &shadowed);
+    }
+    Ok(term)
 }
 
 /// Whether `a` and `b`, closed (no unknown or variable left in either),

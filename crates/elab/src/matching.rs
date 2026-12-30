@@ -630,28 +630,46 @@ pub(crate) fn check_match_named(
 #[inline(never)]
 fn check_named(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Value) -> Result<Term> {
     let _scope = stitchwort_core::open_counts::scope("match");
-    if !crate::goals::is_prop_call(&cx.g(), named) {
-        return check_match(cx, expr, expected);
+    if crate::goals::is_prop_call(&cx.g(), named) {
+        check_folded(cx, expr, expected, named)
+    } else {
+        check_match(cx, expr, expected)
     }
-    let snapshot = crate::undo::Snapshot::take(cx);
-    let written = cx.written_goal.clone();
+}
+
+/// [`check_named`] where `named` is a call of a `Prop` definition.
+#[inline(never)]
+fn check_folded(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Value) -> Result<Term> {
+    let start = crate::unfold_path::start(cx);
     let folded = undone_if_failed(cx, Fate::Undone, |cx| check_match(cx, expr, named));
     match folded {
-        Err(e) if !crate::undo::fatal(&e) => {
-            let mut said = snapshot.restore_saying(cx);
-            // Reported if the second way runs out.
-            let e = said.with(e);
-            cx.written_goal = written;
-            let _noted = crate::progress::retrying(cx.e, &e);
-            let fired =
-                crate::retries::fire(crate::retries::Site::MatchNamed, Some(expr.span()), &e);
-            let result = check_match(cx, expr, expected);
-            // Not found either time: said of the goal as written.
-            said.in_place(cx);
-            fired.finish(result)
-        }
+        Err(e) if !crate::undo::fatal(&e) => check_computed(cx, expr, expected, start, e),
         done => done,
     }
+}
+
+/// [`check_folded`]'s second way, against the goal computed, after the first
+/// failed with `e`: out of line, as nested `match`es stand on its frame.
+#[allow(clippy::boxed_local)]
+#[inline(never)]
+fn check_computed(
+    cx: &mut Ctx,
+    expr: &Expr,
+    expected: &Value,
+    start: Box<crate::unfold_path::Start>,
+    e: Diagnostic,
+) -> Result<Term> {
+    let (snapshot, written) = *start;
+    let mut said = snapshot.restore_saying(cx);
+    // Reported if the second way runs out.
+    let e = said.with(e);
+    cx.written_goal = written;
+    let _noted = crate::progress::retrying(cx.e, &e);
+    let fired = crate::retries::fire(crate::retries::Site::MatchNamed, Some(expr.span()), &e);
+    let result = check_match(cx, expr, expected);
+    // Not found either time: said of the goal as written.
+    said.in_place(cx);
+    fired.finish(result)
 }
 
 /// Whether `goal` is a proposition, as far as a few steps tell.
@@ -727,17 +745,20 @@ enum Apart {
 /// again without the late search if it used that
 /// ([`crate::unfold_path::late_retried`]).
 fn check_match_retried(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term> {
+    // The term is boxed to pass through the frames of both, which nested
+    // `match`es stand on.
     crate::unfold_path::late_retried(
         cx,
         |cx| {
             crate::unfold_path::retried(
                 cx,
-                |cx| check_match_once(cx, expr, goal),
+                |cx| check_match_once(cx, expr, goal).map(Box::new),
                 || as_written::report_retried(parts(expr).2),
             )
         },
         || as_written::report_late_retried(parts(expr).2),
     )
+    .map(|term| *term)
 }
 
 /// How far into its goal [`apart_from_matched`] looks: `Result (a, b) e`
@@ -1625,7 +1646,8 @@ fn read_columns(
 }
 
 /// [`lifted`] where every scrutinee is a variable: a case tree on them, with
-/// nothing to generalise.
+/// nothing to generalise. The arms stand on this frame, so what comes before
+/// and after them is out of line.
 #[inline(never)]
 fn lifted_variables(
     cx: &mut Ctx,
@@ -1636,6 +1658,27 @@ fn lifted_variables(
     goal: &Value,
     base: usize,
 ) -> Result<Term> {
+    let on = compile_variables(cx, columns, alts, span, kind)?;
+    let (levels, compiled) = &*on;
+    let body = in_alternatives(cx, kind, alts, levels, |cx| {
+        let outer = crate::families::enter_reach(cx);
+        let result = check_tree_here(cx, &compiled.tree, goal);
+        leave_variables(cx, outer, &on, span, goal, result)
+    })?;
+    draft_variables(cx, base, on, body, goal, span)
+}
+
+/// The levels of [`lifted_variables`]'s scrutinees, and the case tree on them.
+type OnVariables<'a> = Box<(Vec<usize>, Compiled<'a>)>;
+
+#[inline(never)]
+fn compile_variables<'a>(
+    cx: &Ctx,
+    columns: &[Column],
+    alts: &'a [Alt],
+    span: stitchwort_syntax::Span,
+    kind: MatchKind,
+) -> Result<OnVariables<'a>> {
     let levels: Vec<usize> = columns
         .iter()
         .map(|c| match c {
@@ -1644,23 +1687,38 @@ fn lifted_variables(
         })
         .collect();
     let compiled = compile(cx, alts, &[], &levels, span, kind)?;
-    let body = in_alternatives(cx, kind, alts, &levels, |cx| {
-        let recheck = compiled.recheck(&levels, span, cx.level(), goal);
-        crate::families::warn_unreachable(cx, &recheck, |cx| {
-            check_tree_here(cx, &compiled.tree, goal)
-        })
-    })?;
+    Ok(Box::new((levels, compiled)))
+}
+
+/// [`crate::families::leave_reach`] of the arms of `on`, which gave `result`.
+#[inline(never)]
+fn leave_variables(
+    cx: &mut Ctx,
+    outer: Box<crate::families::OuterReach>,
+    on: &OnVariables,
+    span: stitchwort_syntax::Span,
+    goal: &Value,
+    result: Result<Term>,
+) -> Result<Term> {
+    let (levels, compiled) = &**on;
+    let recheck = compiled.recheck(levels, span, cx.level(), goal);
+    crate::families::leave_reach(cx, outer, false, &recheck, result)
+}
+
+/// The helper of `body`, the case tree of `on` checked.
+#[inline(never)]
+fn draft_variables(
+    cx: &Ctx,
+    base: usize,
+    on: OnVariables,
+    body: Term,
+    goal: &Value,
+    span: stitchwort_syntax::Span,
+) -> Result<Term> {
+    let (levels, _) = *on;
     let eqs = vec![None; levels.len()];
-    lift::draft_with(
-        cx,
-        base,
-        Vec::new(),
-        body,
-        goal,
-        span,
-        false,
-        Some((levels, eqs)),
-    )
+    let columns = Some((levels, eqs));
+    lift::draft_with(cx, base, Vec::new(), body, goal, span, false, columns)
 }
 
 /// The name of a `match`'s equation when the source doesn't name it and a
