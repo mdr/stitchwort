@@ -2919,7 +2919,7 @@
     {
       "id": 1499,
       "title": "Editor: case split for header parameters (body becomes match x with …), and split-and-fill when the body uses the variable",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -2930,7 +2930,7 @@
       "epic": "editor-playground",
       "body": "Filed overnight 6 Nov 2026 from SW-1492 (day 13) or SW-1119.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Case split for header parameters and split-and-fill. Size M. Evidence: audit 22 Nov: still open",
       "created": "2026-11-06",
-      "updated": "2026-11-29",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -100316,7 +100316,7 @@
     {
       "id": 9219,
       "title": "E-TYPE-MISMATCH prints a computed float index as Float.ofBits (Float.Model.addBits ...) on its found side",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -100332,7 +100332,7 @@
     {
       "id": 9220,
       "title": "() doesn't match \"a\" = \"b\", which cases proves",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
