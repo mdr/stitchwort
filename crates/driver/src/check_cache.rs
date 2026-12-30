@@ -1989,9 +1989,9 @@ impl std::fmt::Debug for LibraryBundle {
 /// A check cache that keeps only the library's entries (unit names `std.…`,
 /// and its files' equations, `eqs.std.…`), not those of project
 /// namespaces: `--no-project-cache`.
-pub struct LibraryOnly(pub CheckCache);
+pub struct LibraryOnly<S = CheckCache>(pub S);
 
-impl Store for LibraryOnly {
+impl<S: Store> Store for LibraryOnly<S> {
     fn compiler(&self) -> &str {
         self.0.compiler()
     }

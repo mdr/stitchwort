@@ -543,6 +543,9 @@ enum DevCommand {
         /// the others by up to four, one after the other
         #[arg(long, default_value_t = 2)]
         jobs: usize,
+        /// Only those that the driver's tests read (`driver`)
+        #[arg(long, value_name = "WHOSE", value_parser = ["driver"])]
+        only: Option<String>,
     },
     /// Check the examples of a library file's docs, or of a guide chapter, and
     /// run their tests, printing what failed: what the tests
@@ -634,8 +637,9 @@ from before, with that compiler's own library:
     /// project's namespace is loaded, or the file given first and then the
     /// names in it (`dev term hello.sw Main.double`, checked as `check FILE`
     /// is, with no project). A name that is in neither is looked up in the
-    /// library, with or without its `Std.`. Without the check cache. An unknown name is an
-    /// error, exit status 1, after the other names are printed
+    /// library, with or without its `Std.`. What `check` has kept in its cache
+    /// is read from there. An unknown name is an error, exit status 1, after
+    /// the other names are printed
     Term {
         /// Declarations' full names, or a file (`.sw`, or a path with a
         /// `/`) and then the names in it
@@ -679,6 +683,8 @@ from before, with that compiler's own library:
         /// one above it
         #[arg(long, conflicts_with = "std")]
         project: Option<PathBuf>,
+        #[command(flatten)]
+        cache: CacheArgs,
     },
     /// Stage N0 of docs/proposals/native-compilation.md: JIT-compile the
     /// Cranelift spike, check it and print its measurements. Needs a build
@@ -3088,6 +3094,7 @@ fn run(mut cli: Cli) -> ExitCode {
             run,
             std,
             project,
+            cache,
         }) => term_command(
             &names,
             r#type,
@@ -3098,10 +3105,13 @@ fn run(mut cli: Cli) -> ExitCode {
             run,
             std,
             project.as_deref(),
+            &cache,
         ),
         Command::Dev(DevCommand::StdCache { out }) => std_cache_command(&out),
         Command::Dev(DevCommand::WarmServerTests { tmp }) => warm_server_tests(&tmp),
-        Command::Dev(DevCommand::WarmTests { tmp, jobs }) => warm_tests(&tmp, jobs),
+        Command::Dev(DevCommand::WarmTests { tmp, jobs, only }) => {
+            warm_tests(&tmp, jobs, only.is_some())
+        }
         Command::Dev(DevCommand::NativeSpike { rounds, memory }) => {
             native_spike(rounds, memory.as_deref())
         }
@@ -5300,7 +5310,7 @@ fn warm_server_tests(tmp: &Path) -> ExitCode {
 }
 
 /// `dev warm-tests`: the longest first, so that none is left to run alone.
-fn warm_tests(tmp: &Path, jobs: usize) -> ExitCode {
+fn warm_tests(tmp: &Path, jobs: usize, only_driver: bool) -> ExitCode {
     let caches = [
         SERVER_TEST_CACHE,
         TestCache::Shared("search-cache", LibraryReader::Search),
@@ -5308,6 +5318,9 @@ fn warm_tests(tmp: &Path, jobs: usize) -> ExitCode {
         TestCache::Driver(16, true),
         TestCache::Driver(2, false),
     ];
+    let caches: Vec<_> = (caches.into_iter())
+        .filter(|cache| !only_driver || matches!(cache, TestCache::Driver(..)))
+        .collect();
     fill_test_caches(tmp, jobs, &caches)
 }
 
@@ -10192,11 +10205,27 @@ fn term_command(
     run: bool,
     std: bool,
     project: Option<&Path>,
+    cache: &CacheArgs,
 ) -> ExitCode {
-    let mut session = new_session(false);
     // A file path, as `check FILE` takes it, and then the declarations in it:
     // no project is needed.
     let from_file = names.first().is_some_and(|first| is_file_target(first));
+    let no_project =
+        project.is_none() && std::env::current_dir().is_ok_and(|cwd| find_project(&cwd).is_none());
+    // Found before the session starts, which reads the library's names and
+    // the core from the cache folder there.
+    let found = if std || from_file || no_project {
+        None
+    } else {
+        match locate_project(project, "print a term of", "dev term hello.sw Main.double") {
+            Some(found) => Some(found),
+            None => return ExitCode::FAILURE,
+        }
+    };
+    let base = found.as_ref().map_or(Path::new("."), |p| &p.dir);
+    use_index_cache(cache, base);
+    let mut session = new_session(false);
+    use_cache(&mut session, cache, base);
     let lookups: &[String] = if from_file {
         let first = &names[0];
         if names.len() == 1 {
@@ -10225,8 +10254,6 @@ fn term_command(
     // Each lookup's full name, or `None` for one already reported as being in
     // no namespace of the project.
     let mut full_names: Vec<Option<String>> = Vec::with_capacity(lookups.len());
-    let no_project =
-        project.is_none() && std::env::current_dir().is_ok_and(|cwd| find_project(&cwd).is_none());
     if std {
         for name in lookups {
             match library_declaration(&mut session, name) {
@@ -10246,27 +10273,7 @@ fn term_command(
             };
             full_names.push(Some(library.unwrap_or_else(|| name.clone())));
         }
-    } else if no_project {
-        // No project to look in: a name is the library's, or unknown.
-        for name in lookups {
-            let found = library_declaration(&mut session, name).unwrap_or_default();
-            if found.is_none() {
-                eprintln!("error: the library has no declaration `{name}`");
-                eprintln!(
-                    "  note: there's no stitchwort.yaml here or in any folder above, so only the \
-                     library was searched; for a file's own declaration give the file first, as \
-                     in `stitchwort dev term hello.sw {name}`"
-                );
-                status = ExitCode::FAILURE;
-            }
-            full_names.push(found);
-        }
-    } else {
-        let Some(project) =
-            locate_project(project, "print a term of", "dev term hello.sw Main.double")
-        else {
-            return ExitCode::FAILURE;
-        };
+    } else if let Some(project) = found {
         session.include_from(std::rc::Rc::new(DiskFiles {
             root: project.dir.clone(),
         }));
@@ -10316,6 +10323,21 @@ fn term_command(
                 report(&session.sources, &[d]);
                 status = ExitCode::FAILURE;
             }
+        }
+    } else {
+        // No project to look in: a name is the library's, or unknown.
+        for name in lookups {
+            let found = library_declaration(&mut session, name).unwrap_or_default();
+            if found.is_none() {
+                eprintln!("error: the library has no declaration `{name}`");
+                eprintln!(
+                    "  note: there's no stitchwort.yaml here or in any folder above, so only the \
+                     library was searched; for a file's own declaration give the file first, as \
+                     in `stitchwort dev term hello.sw {name}`"
+                );
+                status = ExitCode::FAILURE;
+            }
+            full_names.push(found);
         }
     }
     for (name, full) in lookups.iter().zip(full_names) {

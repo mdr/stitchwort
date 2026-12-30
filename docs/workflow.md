@@ -156,7 +156,8 @@ patch folder here, not from upstream docs. Costs and the limits' reasons:
   `open-goals: error` makes `check` exit 1 on one. Let through with a warning:
   no release binary; a binary older or newer than the std (the "prelude doesn't
   declare ..." or another internal error; run `task build`); and 90 s in all
-  (`HOOK_BUDGET` seconds, in the environment, changes it).
+  (`HOOK_BUDGET` seconds, in the environment, changes it). Its last lines then
+  name each file `NOT CHECKED` (SW-7892): that is no check, so make it yourself.
 - `dev/hooks/cargo-check-merge`: `cargo check --all-targets -p CRATE...` (so
   the tests compile too, 6 s more for the elaborator, SW-8928) for the crates under
   `crates/` whose `.rs` files a merge changes (the index against `HEAD`), with

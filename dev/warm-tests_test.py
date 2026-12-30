@@ -36,6 +36,8 @@ class WarmTests(unittest.TestCase):
         said = f"dev warm-tests --jobs 1 {self.repo}/target/tmp\n"
         self.assertEqual(self.warm().stdout, "2 workers: " + said)
         self.assertEqual(self.warm("--workers", "4").stdout, "4 workers: " + said)
+        self.assertEqual(self.warm("--only", "driver").stdout,
+                         "2 workers: " + said.strip() + " --only driver\n")
         # A compiler older than a source: the tests are of another build.
         os.utime(compiler, (1, 1))
         ran = self.warm()
