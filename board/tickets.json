@@ -81586,7 +81586,7 @@
     {
       "id": 8195,
       "title": "Nested ifs inside call arguments take steeply longer with depth: 12 deep takes 7 s, 18 s where their functions' abilities differ",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -81596,7 +81596,7 @@
       "epic": "elaborator-kernel",
       "body": "6.7 s with every type written, before SW-8109. A dot call's receiver is also elaborated twice (as an argument, then by the dot form), which the retry trace doesn't show: a trace line in dot::call_or_block would. From SW-8109.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -93722,7 +93722,7 @@
     {
       "id": 8854,
       "title": "The notes that name a law can't name one whose library file isn't loaded: byAName loses its note unless something in the file uses that law",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93732,7 +93732,7 @@
       "epic": "diagnostics",
       "body": "From SW-8842, 27 Dec. library.rs says a program elaborates as if every file were loaded; these notes don't follow it. Either load a file while reporting an error (the Sql proof files took about 40 s cold), or keep statements in the name index.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -99738,7 +99738,7 @@
     {
       "id": 9188,
       "title": "A tuple type or parameter with 100,000 components overflows the stack in the derived Expr::clone",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -99834,7 +99834,7 @@
     {
       "id": 9194,
       "title": "arithmetic on (x + 1000000) * y ≤ (y + 1000000) * y runs over 60 s without an answer",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -99850,7 +99850,7 @@
     {
       "id": 9195,
       "title": "Formatter: a lambda that fits on its line is broken when it is an argument in a call's bracketed head",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -99858,7 +99858,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Since SW-9174. aoc/src/Aoc/Year2024/Day22/Proofs/Keys.sw, totalsIn: (buyers.foldLeft totals (totals buyer => …)).get key fitted on one line and is now broken after the arrow. Both formatters.",
+      "body": "Since SW-9174. aoc/src/Aoc/Year2024/Day22/Proofs/Keys.sw, totalsIn: (buyers.foldLeft totals (totals buyer => …)).get key fitted on one line and is now broken after the arrow. Both formatters.\n\nLane lane/SW-9195 (W/batch-73, Opus) with SW-9194, 9188, 8195, 8854; started 04:36 on 30 Dec 2026, expected 80 min, stops at 06:15.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
       "commits": []
