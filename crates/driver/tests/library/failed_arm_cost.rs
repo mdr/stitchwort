@@ -12,6 +12,9 @@
 //! And for a program whose `if` was changed after it was proved, so that a
 //! `match` of the proof is on a test the goal no longer has
 //! (`failed_arm_cost/stale.sw`, SW-8809).
+//!
+//! And for a `cases` that can't go on
+//! (`examples/reject/cases-stuck-in-helper.sw`, SW-7901).
 
 use stitchwort_driver::driver::Session;
 use stitchwort_syntax::Severity;
@@ -75,6 +78,13 @@ const OTHERS_MISTAKE: [&str; 2] = ["| Err _ => some", "| Err _ => before"];
 /// each failure of the arm wrote out the whole goal's types to say in which
 /// case it was.
 const OTHERS_LIMIT: u64 = 22_000_000;
+
+/// A `cases` stuck on a call that throws.
+const STUCK: &str = include_str!("../../../../examples/reject/cases-stuck-in-helper.sw");
+
+/// The most steps it may take: 58 M before SW-7901, when what the program does
+/// after an answer that there can't be was split over and over.
+const STUCK_LIMIT: u64 = 20_000_000;
 
 /// A session with the whole library loaded: only the steps of the programs
 /// here are bounded, so no load may have a library file's in it, whose number
@@ -188,6 +198,21 @@ fn naming_the_case_of_a_wrong_arm_costs_little() {
     assert!(
         added < OTHERS_LIMIT,
         "the mistake adds {added} steps to {right}, over {OTHERS_LIMIT} (37 M before SW-8910)"
+    );
+}
+
+#[test]
+fn a_stuck_cases_does_not_follow_a_program_that_cannot_go_on() {
+    let (steps, errors) = stitchwort_driver::driver::par_map(STACK, &[()], |()| {
+        let mut session = session();
+        load(&mut session, STUCK)
+    })
+    .remove(0);
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(errors[0].starts_with("E-CASES: "), "{errors:?}");
+    assert!(
+        steps < STUCK_LIMIT,
+        "{steps} steps, over {STUCK_LIMIT} (58 M before SW-7901)"
     );
 }
 
