@@ -1,5 +1,5 @@
 {
-  "next": 9229,
+  "next": 9230,
   "tickets": [
     {
       "id": 47,
@@ -100489,6 +100489,22 @@
       ],
       "epic": "diagnostics",
       "body": "Found by SW-9223's lane, 30 Dec 2026.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9229,
+      "title": "rewrite::a_call_is_not_elaborated_again_for_what_a_lambda_cannot_say fails in main: 6,734,597 steps against a limit of 6.5 million (5.9 million on 28 Dec)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "Found by the check of 30 Dec 2026, 18:00; the same count at ff6fd767fc, so it came in between 940fcd93ba (28 Dec 19:32) and there. Which set isn't known. Find the change that added about 0.8 million steps before touching the limit: a failing call may be elaborated again once more, or a search for a message may be counted. check --timings tells steps taken aside apart. The program is FAILS_UNDER_LAWS in crates/driver/tests/proofs/rewrite.rs.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
       "commits": []
