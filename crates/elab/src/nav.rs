@@ -46,7 +46,7 @@ pub(crate) struct Recorder {
     /// its first component for a use like `x.f`, as the walk spans it): a
     /// made-up node sharing a written name's start has a span of its own
     /// (SW-6495).
-    pub(crate) local_types: Logged<(FileId, u32, u32), String>,
+    pub(crate) local_types: Logged<(FileId, u32, u32), LocalType>,
     /// Those with an outermost `Not` written as `p → Void` (`not_unfolded`).
     pub(crate) local_unfolded: Logged<(FileId, u32, u32), String>,
     /// Local variables used, from the walk.
@@ -149,11 +149,14 @@ impl Recorder {
                 )
             })
             .collect();
-        lines.extend(
-            self.local_types
-                .iter()
-                .map(|((file, at, end), ty)| format!("nav type @{}:{at}-{end} {ty}", file.index())),
-        );
+        lines.extend(self.local_types.iter().map(
+            |((file, at, end), LocalType { text, cases })| {
+                format!(
+                    "nav type @{}:{at}-{end} {text} cases {cases:?}",
+                    file.index()
+                )
+            },
+        ));
         lines.extend(self.local_unfolded.iter().map(|((file, at, end), ty)| {
             format!("nav type-unfolded @{}:{at}-{end} {ty}", file.index())
         }));
@@ -209,6 +212,10 @@ impl Recorder {
             out.push_str(&line);
             out.push('\n');
         }
+    }
+
+    fn local_type(&self, at: Span) -> Option<&LocalType> {
+        self.local_types.get(&(at.file, at.start, at.end))
     }
 
     /// A local variable bound at `span`.
@@ -419,9 +426,26 @@ impl Logs for Recorder {
 pub(crate) enum PendingType {
     /// Of the context with those names.
     Value(Value, Vec<Name>),
-    /// Printed already, as its unknowns are gone ([`LeftForEditor`]); and, if
-    /// it is an outermost `Not`, written as `p → Void`.
-    Shown(String, Option<String>),
+    /// Printed already, as its unknowns are gone ([`LeftForEditor`]).
+    Shown(ShownType),
+}
+
+/// A type noted, as printed.
+#[derive(Clone)]
+pub(crate) struct ShownType {
+    text: String,
+    /// If it is an outermost `Not`, written as `p → Void`.
+    unfolded: Option<String>,
+    /// Of a variable: [`LocalType::cases`].
+    cases: Option<u32>,
+}
+
+/// The type of a local variable where it is bound or used.
+#[derive(Clone)]
+pub(crate) struct LocalType {
+    pub(crate) text: String,
+    /// [`Elaborator::split_cases`] of it.
+    pub(crate) cases: Option<u32>,
 }
 
 impl PendingType {
@@ -566,6 +590,9 @@ pub struct NavRef {
     pub dot: Option<String>,
     pub target: NavTarget,
     pub ty: Option<String>,
+    /// Of a local variable: how many cases a split of it has, 0 where a
+    /// split has no use; `None` if that isn't known.
+    pub cases: Option<u32>,
     /// The type with an outermost `Not`, if it has one, written as
     /// `p → Void` (`not_unfolded`), for hover.
     pub unfolded: Option<String>,
@@ -1105,18 +1132,25 @@ impl Elaborator {
     /// than the operation running allows, if there is one. Running
     /// out shows `…` and, unlike an attempt's, isn't passed on, so a
     /// check doesn't depend on whether navigation is on.
-    fn shown_type(&self, ty: PendingType) -> (String, Option<String>) {
+    ///
+    /// `expr`: it is an expression's, not a variable's.
+    fn shown_type(&self, ty: PendingType, expr: bool) -> ShownType {
         let (ty, names) = match ty {
             PendingType::Value(ty, names) => (ty, names),
-            PendingType::Shown(text, unfolded) => return (text, unfolded),
+            PendingType::Shown(shown) => return shown,
         };
         let g = &self.ev();
         let budget = &self.kernel.machine.budget;
         let saved = budget.start_attempt(self.options.limits);
         let text = pretty::value_for_message_in(g, self, &names, &ty);
         let unfolded = value_not_unfolded(g, &names, &ty);
+        let cases = if expr { None } else { self.split_cases(&ty) };
         budget.restore(saved);
-        (text, unfolded)
+        ShownType {
+            text,
+            unfolded,
+            cases,
+        }
     }
 
     /// What has been noted since there were `refs` changes to references and
@@ -1140,10 +1174,9 @@ impl Elaborator {
         };
         self.shown_unnoted(|| {
             self.printing_as_checked(|| {
-                for (_, ty, _) in &mut left.types {
+                for (_, ty, expr) in &mut left.types {
                     if let PendingType::Value(..) = ty {
-                        let (text, unfolded) = self.shown_type(ty.clone());
-                        *ty = PendingType::Shown(text, unfolded);
+                        *ty = PendingType::Shown(self.shown_type(ty.clone(), *expr));
                     }
                 }
             });
@@ -1179,7 +1212,11 @@ impl Elaborator {
         };
         self.printing_as_checked(|| {
             for (span, ty, expr) in pending {
-                let (text, unfolded) = self.shown_type(ty);
+                let ShownType {
+                    text,
+                    unfolded,
+                    cases,
+                } = self.shown_type(ty, expr);
                 let mut nav = nav.borrow_mut();
                 if expr {
                     nav.expr_types.insert(span, text);
@@ -1188,7 +1225,7 @@ impl Elaborator {
                     }
                 } else {
                     nav.local_types
-                        .insert((span.file, span.start, span.end), text);
+                        .insert((span.file, span.start, span.end), LocalType { text, cases });
                     if let Some(unfolded) = unfolded {
                         nav.local_unfolded
                             .insert((span.file, span.start, span.end), unfolded);
@@ -1483,6 +1520,7 @@ impl Elaborator {
                 dot: noted.dot.clone(),
                 target: NavTarget::Symbol(index),
                 ty: symbols[index].ty.clone(),
+                cases: None,
                 unfolded: symbols[index].unfolded.clone(),
                 defaults: nav.call_defaults.get(at).cloned(),
                 pun: false,
@@ -1536,6 +1574,7 @@ impl Elaborator {
             if !wanted(used.span, None) {
                 continue;
             }
+            let noted = nav.local_type(used.span);
             refs.push(NavRef {
                 span: used.span,
                 dot: None,
@@ -1543,10 +1582,8 @@ impl Elaborator {
                     name: used.name.clone(),
                     span: param.binder,
                 },
-                ty: nav
-                    .local_types
-                    .get(&(used.span.file, used.span.start, used.span.end))
-                    .cloned(),
+                ty: noted.map(|l| l.text.clone()),
+                cases: noted.and_then(|l| l.cases),
                 unfolded: nav
                     .local_unfolded
                     .get(&(used.span.file, used.span.start, used.span.end))
@@ -1570,6 +1607,7 @@ impl Elaborator {
                 .get(&local.binder)
                 .copied()
                 .filter(|&i| symbols[i].kind == "field");
+            let noted = nav.local_type(local.span);
             refs.push(NavRef {
                 span: local.span,
                 dot: None,
@@ -1580,10 +1618,8 @@ impl Elaborator {
                         span: local.binder,
                     },
                 },
-                ty: nav
-                    .local_types
-                    .get(&(local.span.file, local.span.start, local.span.end))
-                    .cloned(),
+                ty: noted.map(|l| l.text.clone()),
+                cases: noted.and_then(|l| l.cases),
                 unfolded: nav
                     .local_unfolded
                     .get(&(local.span.file, local.span.start, local.span.end))
@@ -1609,6 +1645,7 @@ impl Elaborator {
                 dot: Some(last.to_string()),
                 target: NavTarget::Symbol(i),
                 ty: symbols[i].ty.clone(),
+                cases: None,
                 unfolded: symbols[i].unfolded.clone(),
                 defaults: None,
                 pun: false,
@@ -1666,6 +1703,7 @@ impl Elaborator {
                 dot: None,
                 target: NavTarget::Symbol(index),
                 ty: symbols[index].ty.clone(),
+                cases: None,
                 unfolded: symbols[index].unfolded.clone(),
                 defaults: None,
                 pun: false,
@@ -1693,6 +1731,7 @@ impl Elaborator {
                 dot: Some(last.to_string()),
                 target: NavTarget::Symbol(i),
                 ty: symbol.ty.clone(),
+                cases: None,
                 unfolded: symbol.unfolded.clone(),
                 defaults: None,
                 pun: false,
@@ -1719,6 +1758,7 @@ impl Elaborator {
             {
                 continue;
             }
+            let noted = nav.local_type(binder.span);
             refs.push(NavRef {
                 span: binder.span,
                 dot: None,
@@ -1726,10 +1766,8 @@ impl Elaborator {
                     name: binder.name.clone(),
                     span: binder.binder,
                 },
-                ty: nav
-                    .local_types
-                    .get(&(binder.span.file, binder.span.start, binder.span.end))
-                    .cloned(),
+                ty: noted.map(|l| l.text.clone()),
+                cases: noted.and_then(|l| l.cases),
                 unfolded: nav
                     .local_unfolded
                     .get(&(binder.span.file, binder.span.start, binder.span.end))

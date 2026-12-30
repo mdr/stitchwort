@@ -5,8 +5,12 @@ use stitchwort_core::ProofMark;
 
 use crate::common::*;
 use stitchwort_core::check;
-use stitchwort_core::hash::{ContentHash, data_hash, def_hash, proofless_hash};
-use stitchwort_core::{DataId, Icit, Kernel, Sort, Term};
+use stitchwort_core::globals::HashKey;
+use stitchwort_core::hash::{
+    ContentHash, Renaming, data_hash, def_hash, interface_hash, proofless_data_hash,
+    proofless_hash, renamed_data_hash, renamed_def_hash, type_hash,
+};
+use stitchwort_core::{DataId, DefId, Icit, Kernel, Limits, ResourceError, Sort, Term};
 
 /// Defines `name : ty = body` in a fresh prelude and returns its hash.
 fn hash(
@@ -216,4 +220,269 @@ fn a_proofless_hash_keeps_a_casts_ends() {
     let (full_refl, refl) = cast_hashes(2, 2, refl_at(2));
     assert_ne!(full_hypothesis, full_refl, "the full hash keeps the proof");
     assert_eq!(hypothesis, refl, "the same ends, different proofs");
+}
+
+/// The declarations that [`every_hash`] asks for, in the order declared.
+struct Program {
+    p: Prelude,
+    defs: Vec<DefId>,
+    datas: Vec<DataId>,
+    /// Declared, with no body or constructors.
+    pending: (DefId, DataId),
+}
+
+/// A group of data types, a group of functions over it, an opaque function,
+/// theorems that unfold it and use one another, and a type with a proof in
+/// it: each mentions what comes before it.
+fn program() -> Program {
+    let mut p = Prelude::new();
+    let nat = p.nat_ty();
+    let group = check::declare_data_group(
+        &mut p.g,
+        vec![],
+        Sort::Type(0),
+        ["Tree", "Forest"]
+            .map(|n| (n.into(), n.into(), span()))
+            .to_vec(),
+    )
+    .expect("declares");
+    let (tree, forest) = (group[0], group[1]);
+    let of = |d| Term::Data(d, vec![]);
+    let node = ctor("Node", vec![("label", nat.clone()), ("kids", of(forest))]);
+    let more = ctor("More", vec![("first", of(tree)), ("rest", of(forest))]);
+    check::define_data_group(
+        &mut p.g,
+        vec![
+            (tree, vec![node]),
+            (forest, vec![ctor("None", vec![]), more]),
+        ],
+    )
+    .expect("Tree and Forest");
+
+    let size = declare(&mut p.g, "size", arrow(of(tree), nat.clone()));
+    let sizes = declare(&mut p.g, "sizes", arrow(of(forest), nat.clone()));
+    let call = |f: DefId, x: usize| app(Term::Def(f), [v(x)]);
+    let size_body = lam("t", case(0, tree, vec![(vec!["l", "k"], call(sizes, 0))]));
+    let both = p.plus(call(size, 1), call(sizes, 0));
+    let sizes_body = lam(
+        "f",
+        case(0, forest, vec![(vec![], p.num(0)), (vec!["t", "f"], both)]),
+    );
+    check::define_group(&mut p.g, &[(size, size_body), (sizes, sizes_body)]).expect("sizes");
+
+    let twice = declare(&mut p.g, "twice", arrow(of(tree), nat.clone()));
+    check::mark_opaque(&mut p.g, twice);
+    let body = lam("t", p.plus(call(size, 0), call(size, 0)));
+    check::define_def(&mut p.g, twice, &body).expect("twice");
+
+    let mut theorem = |name: &str, unfolds: &[DefId], ty: Term, proof: Term| {
+        let id = check::declare_def(
+            &mut p.g,
+            &name.into(),
+            &name.into(),
+            &ty,
+            true,
+            false,
+            span(),
+        )
+        .expect("states");
+        if !unfolds.is_empty() {
+            check::mark_opaque(&mut p.g, id);
+            check::set_unfolding(&mut p.g, id, unfolds);
+        }
+        check::define_def(&mut p.g, id, &proof).expect("proves");
+        id
+    };
+    let same = |a: Term, b: Term| pi("t", of(tree), eq(Some(nat.clone()), a, b));
+    let sum = app(Term::Def(p.add), [call(size, 0), call(size, 0)]);
+    let by_refl = || lam("t", Term::Refl);
+    let unfolded = theorem(
+        "unfolded",
+        &[twice],
+        same(call(twice, 0), sum.clone()),
+        by_refl(),
+    );
+    let again = theorem(
+        "again",
+        &[],
+        same(call(twice, 0), sum),
+        lam("t", call(unfolded, 0)),
+    );
+
+    let holds = |n: Term| eq(Some(nat.clone()), n.clone(), n);
+    let known = data(&mut p.g, "Known", vec![], Sort::Type(0));
+    let fields = vec![("tree", of(tree)), ("holds", holds(call(twice, 0)))];
+    check::define_ctors(&mut p.g, known, vec![ctor("Known", fields)]).expect("Known");
+    let know = define(
+        &mut p.g,
+        "know",
+        arrow(of(tree), of(known)),
+        lam("t", Term::ctor(known, 0, vec![v(0), Term::Refl])),
+    )
+    .expect("know");
+
+    let later = declare(&mut p.g, "later", arrow(of(known), nat));
+    let unmade = data(&mut p.g, "Unmade", vec![], Sort::Type(0));
+    let defs = vec![p.add, size, sizes, twice, unfolded, again, know, later];
+    let datas = vec![p.nat, tree, forest, known, unmade];
+    Program {
+        p,
+        defs,
+        datas,
+        pending: (later, unmade),
+    }
+}
+
+/// Every kind of hash of every declaration of `program`, asked for from the
+/// first or from the last, and listed in one order.
+fn every_hash(program: &Program, last_first: bool) -> Vec<Option<ContentHash>> {
+    let g = &program.p.g.ev();
+    let mut renaming = Renaming::default();
+    renaming.data_type("Tree", "Shrub");
+    renaming.ctor("Forest", "More", "Another");
+    let mut asked: Vec<Box<dyn Fn() -> Option<ContentHash> + '_>> = Vec::new();
+    for &d in &program.datas {
+        asked.push(Box::new(move || data_hash(g, d).unwrap()));
+        asked.push(Box::new(move || proofless_data_hash(g, d).unwrap()));
+        let renaming = &renaming;
+        asked.push(Box::new(move || renamed_data_hash(g, d, renaming).unwrap()));
+    }
+    for &id in &program.defs {
+        asked.push(Box::new(move || interface_hash(g, id).unwrap()));
+        asked.push(Box::new(move || type_hash(g, id).unwrap()));
+        asked.push(Box::new(move || def_hash(g, id).unwrap()));
+        asked.push(Box::new(move || proofless_hash(g, id).unwrap()));
+        let renaming = &renaming;
+        asked.push(Box::new(move || renamed_def_hash(g, id, renaming).unwrap()));
+    }
+    let mut found: Vec<_> = match last_first {
+        false => asked.iter().map(|hash| hash()).collect(),
+        true => asked.iter().rev().map(|hash| hash()).collect(),
+    };
+    if last_first {
+        found.reverse();
+    }
+    found
+}
+
+/// Asked for in the order declared, a declaration refers only to ones that
+/// have their hashes. Asked for from the last, those have to be found first.
+#[test]
+fn a_hash_is_the_same_whether_or_not_what_it_refers_to_was_hashed() {
+    let (first, last) = (every_hash(&program(), false), every_hash(&program(), true));
+    assert_eq!(first, last);
+    let program = program();
+    let g = &program.p.g.ev();
+    let (def, data) = program.pending;
+    assert_eq!(def_hash(g, def), Ok(None));
+    assert_eq!(proofless_hash(g, def), Ok(None));
+    assert_eq!(data_hash(g, data), Ok(None));
+    assert!(g.caches.hashes.borrow().is_empty());
+    // Its type is made of final declarations.
+    assert!(type_hash(g, def).unwrap().is_some());
+}
+
+/// Hashing `again` keeps the hashes of what it mentions, and no others: not
+/// a theorem's own, which is mentioned by its statement.
+#[test]
+fn only_what_a_hash_is_made_from_is_kept() {
+    let program = program();
+    let g = &program.p.g.ev();
+    let [add, size, sizes, twice, _, again, _, _] = program.defs[..] else {
+        unreachable!()
+    };
+    let [nat, tree, forest, _, _] = program.datas[..] else {
+        unreachable!()
+    };
+    def_hash(g, again).unwrap().expect("final");
+    let mut kept: Vec<String> = (g.caches.hashes.borrow().keys())
+        .map(|key| match key {
+            HashKey::Def(id) => format!("def {}", id.0),
+            HashKey::Data(id) => format!("data {}", id.0),
+        })
+        .collect();
+    let mut expected: Vec<String> = ([add, size, sizes, twice, again].iter())
+        .map(|id| format!("def {}", id.0))
+        .chain(
+            [nat, tree, forest]
+                .iter()
+                .map(|id| format!("data {}", id.0)),
+        )
+        .collect();
+    kept.sort();
+    expected.sort();
+    assert_eq!(kept, expected);
+}
+
+/// However little work hashing may do before it is stopped, what it had
+/// found by then is right.
+#[test]
+fn a_hash_that_runs_out_leaves_the_others_right() {
+    let expected = every_hash(&program(), false);
+    let mut stopped = 0;
+    for work in 0..200 {
+        let program = program();
+        {
+            let g = &program.p.g.ev();
+            let _op = g.machine.budget.operation(Limits {
+                work,
+                ..Limits::default()
+            });
+            for &id in program.defs.iter().rev() {
+                stopped += usize::from(proofless_hash(g, id).is_err());
+                stopped += usize::from(def_hash(g, id).is_err());
+            }
+        }
+        assert_eq!(every_hash(&program, true), expected, "after {work} steps");
+    }
+    assert!(stopped > 0);
+}
+
+/// `f1 := f0`, `f2 := f1` and so on: hashing the last one stands on no more
+/// stack than hashing the first.
+#[test]
+fn a_long_chain_of_definitions_is_hashed_on_little_stack() {
+    let chain = || {
+        let mut p = Prelude::new();
+        let (nat, zero) = (p.nat_ty(), p.num(0));
+        let mut ids = vec![define(&mut p.g, "f0", nat.clone(), zero).unwrap()];
+        for i in 1..1000 {
+            let before = Term::Def(ids[i - 1]);
+            ids.push(define(&mut p.g, &format!("f{i}"), nat.clone(), before).unwrap());
+        }
+        (p, ids)
+    };
+    let (p, ids) = chain();
+    let g = &p.g.ev();
+    let in_order: Vec<_> = (ids.iter()).map(|id| def_hash(g, *id).unwrap()).collect();
+    let (p, ids) = chain();
+    let g = &p.g.ev();
+    let _op = g.machine.budget.operation(Limits {
+        stack: 64 * 1024,
+        ..Limits::default()
+    });
+    assert_eq!(def_hash(g, ids[999]), Ok(in_order[999]));
+}
+
+/// The kernel admits no two definitions that mention each other but as a
+/// group. Were there any, hashing them would end with an error.
+#[test]
+fn definitions_that_mention_each_other_outside_a_group_have_no_hash() {
+    let mut p = Prelude::new();
+    let (nat, zero) = (p.nat_ty(), p.num(0));
+    let first = define(&mut p.g, "f", nat, zero).unwrap();
+    let (a, b) = (DefId(first.0 + 1), DefId(first.0 + 2));
+    for (name, mentions) in [("a", b), ("b", a)] {
+        let body = Some(Rc::new(Term::Def(mentions)));
+        (p.g.env).push_copy_unchecked_for_tests(first, name.into(), body);
+    }
+    let g = &p.g.ev();
+    let _op = g.machine.budget.operation(Limits::default());
+    assert_eq!(def_hash(g, a), Err(ResourceError::Nesting("hasher")));
+    let kept = g.caches.hashes.borrow();
+    assert!(
+        ![a, b]
+            .iter()
+            .any(|id| kept.contains_key(&HashKey::Def(*id)))
+    );
 }

@@ -48,12 +48,18 @@
 //! a case without impossible branches hash as they did before indices.
 //!
 //! A term is walked with a work list, since it can nest more deeply than
-//! recursion could follow. Hashing a reference hashes the declaration it
-//! refers to first (if it hasn't been yet), which does recurse, once per
-//! declaration in a chain of dependencies: that's guarded like the other
-//! recursive passes, and needs an operation to be running.
+//! recursion could follow. So are the declarations it refers to, since a
+//! chain of them can be as long as a program: a walk that meets references
+//! to declarations with no hash yet asks for them ([`Refs`]) and comes to
+//! nothing, they are hashed from a list ([`settle`]), and the walk is made
+//! again. A declaration whose references have their hashes, as when a file
+//! is hashed in order, is walked once, any other again (a group's shapes
+//! first).
+
+use std::cell::RefCell;
 
 use crate::budget::Result;
+use crate::collections::{HashMap, HashSet};
 use crate::ev::Ev;
 use crate::globals::{Assumption, Data, HashKey, State};
 use crate::term::{DataId, DefId, Icit, ProofMark, QuotForm, Sort, Term};
@@ -94,8 +100,151 @@ enum Itself<'a> {
     },
 }
 
-/// The name the hasher's depth guard reports.
+/// The name the hasher's guard reports.
 const PASS: &str = "hasher";
+
+/// A hash that another is made from.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum Need {
+    /// Of a definition, its proof included if it is a theorem.
+    Def(DefId),
+    /// Of a theorem's statement.
+    Interface(DefId),
+    Data(DataId),
+}
+
+/// The hashes of other declarations that one walk reads, in one mode. Those
+/// that aren't known are noted, and what the walk makes is then no hash of
+/// anything: it is dropped, and [`Refs::keep`] keeps nothing.
+struct Refs<'r> {
+    mode: Mode<'r>,
+    /// The needs met with no known answer, in the order met.
+    asked: RefCell<Vec<Need>>,
+    /// The answers that no cache holds: `None` for a declaration that isn't
+    /// final.
+    uncached: RefCell<HashMap<Need, Option<ContentHash>>>,
+}
+
+impl<'r> Refs<'r> {
+    fn new(mode: Mode<'r>) -> Self {
+        Refs {
+            mode,
+            asked: RefCell::default(),
+            uncached: RefCell::default(),
+        }
+    }
+
+    /// Whether every hash read so far was known.
+    fn whole(&self) -> bool {
+        self.asked.borrow().is_empty()
+    }
+
+    fn known(&self, g: &Ev, need: Need) -> Option<Option<ContentHash>> {
+        match cached(g, need, self.mode) {
+            Some(hash) => Some(Some(hash)),
+            None => self.uncached.borrow().get(&need).copied(),
+        }
+    }
+
+    /// The hash of `need`, `None` for a declaration that isn't final, and
+    /// for one asked for.
+    fn read(&self, g: &Ev, need: Need) -> Option<ContentHash> {
+        self.known(g, need).unwrap_or_else(|| {
+            self.asked.borrow_mut().push(need);
+            None
+        })
+    }
+
+    /// Remembers the hash of `need`, if the walk that made it is whole.
+    fn keep(&self, g: &Ev, need: Need, hash: ContentHash) {
+        if !self.whole() {
+            return;
+        }
+        let (key, cache) = match need {
+            Need::Interface(id) => {
+                self.mode.interfaces(g).borrow_mut().insert(id, hash);
+                return;
+            }
+            Need::Def(id) => (HashKey::Def(id), self.mode.cache(g)),
+            Need::Data(id) => (HashKey::Data(id), self.mode.cache(g)),
+        };
+        cache.borrow_mut().insert(key, hash);
+    }
+}
+
+fn cached(g: &Ev, need: Need, mode: Mode<'_>) -> Option<ContentHash> {
+    let key = match need {
+        Need::Interface(id) => return mode.interfaces(g).borrow().get(&id).copied(),
+        Need::Def(id) => HashKey::Def(id),
+        Need::Data(id) => HashKey::Data(id),
+    };
+    mode.cache(g).borrow().get(&key).copied()
+}
+
+/// The hash of `need`, `None` if it isn't final.
+fn hash_of(g: &Ev, need: Need, mode: Mode<'_>) -> Result<Option<ContentHash>> {
+    match cached(g, need, mode) {
+        Some(hash) => Ok(Some(hash)),
+        None => settled(g, mode, |refs| walk(g, need, refs)),
+    }
+}
+
+/// What `make` makes once the hashes it reads are all known.
+fn settled<T>(g: &Ev, mode: Mode<'_>, make: impl Fn(&Refs) -> Result<T>) -> Result<T> {
+    g.machine.budget.nesting(PASS)?;
+    let refs = Refs::new(mode);
+    loop {
+        let made = make(&refs)?;
+        if refs.whole() {
+            return Ok(made);
+        }
+        settle(g, &refs)?;
+    }
+}
+
+/// Finds the hashes `refs` was asked for, and before each those it is made
+/// from.
+fn settle(g: &Ev, refs: &Refs<'_>) -> Result<()> {
+    let mut pending = refs.asked.take();
+    pending.reverse();
+    let mut begun: HashSet<Need> = HashSet::default();
+    while let Some(&need) = pending.last() {
+        if refs.known(g, need).is_some() {
+            pending.pop();
+            continue;
+        }
+        let first = begun.insert(need);
+        if first {
+            g.machine.budget.nesting(PASS)?;
+        }
+        let hash = walk(g, need, refs)?;
+        let asked = refs.asked.take();
+        if asked.is_empty() {
+            if cached(g, need, refs.mode).is_none() {
+                refs.uncached.borrow_mut().insert(need, hash);
+            }
+            pending.pop();
+        } else if first {
+            pending.extend(asked.into_iter().rev());
+        } else {
+            // Its own hash is among those it is made from. The kernel admits
+            // no such declarations but in a group, which is hashed as one.
+            return Err(g.machine.budget.too_deep(PASS));
+        }
+    }
+    Ok(())
+}
+
+/// Hashes `need`, whose hash isn't known, reading the hashes of what it
+/// refers to from `refs`: no hash of anything unless they were all known
+/// ([`Refs::whole`]).
+fn walk(g: &Ev, need: Need, refs: &Refs<'_>) -> Result<Option<ContentHash>> {
+    match need {
+        Need::Def(id) => walk_def(g, id, refs),
+        Need::Interface(id) => walk_interface(g, id, refs).map(Some),
+        Need::Data(id) => walk_data(g, id, refs),
+    }
+}
 
 /// Which hash is being computed: the content hash, the one without proofs
 /// ([`proofless_hash`]), or the content hash with names put back
@@ -108,10 +257,7 @@ enum Mode<'r> {
 }
 
 impl<'r> Mode<'r> {
-    fn cache<'a>(
-        self,
-        g: &'a Ev,
-    ) -> &'a std::cell::RefCell<crate::collections::HashMap<HashKey, ContentHash>>
+    fn cache<'a>(self, g: &'a Ev) -> &'a RefCell<HashMap<HashKey, ContentHash>>
     where
         'r: 'a,
     {
@@ -119,6 +265,18 @@ impl<'r> Mode<'r> {
             Mode::Content => &g.caches.hashes,
             Mode::Proofless => &g.caches.proofless,
             Mode::Renamed(r) => &r.hashes,
+        }
+    }
+
+    /// Where theorems' interface hashes are kept (without proofs, a theorem
+    /// is hashed as a definition).
+    fn interfaces<'a>(self, g: &'a Ev) -> &'a RefCell<HashMap<DefId, ContentHash>>
+    where
+        'r: 'a,
+    {
+        match self {
+            Mode::Renamed(r) => &r.interfaces,
+            Mode::Content | Mode::Proofless => &g.caches.interfaces,
         }
     }
 
@@ -214,19 +372,19 @@ type Literal = (Vec<char>, Vec<char>);
 /// replayed from the check cache was checked against what it mentions
 /// unchanged.
 pub fn renamed_def_hash(g: &Ev, id: DefId, renaming: &Renaming) -> Result<Option<ContentHash>> {
-    def_hash_in(g, id, Mode::Renamed(renaming))
+    hash_of(g, Need::Def(id), Mode::Renamed(renaming))
 }
 
 /// [`data_hash`] with the names of `renaming` put back.
 pub fn renamed_data_hash(g: &Ev, id: DataId, renaming: &Renaming) -> Result<Option<ContentHash>> {
-    data_hash_in(g, id, Mode::Renamed(renaming))
+    hash_of(g, Need::Data(id), Mode::Renamed(renaming))
 }
 
 /// `None` for a definition that isn't final (pending, or failed). For a
 /// theorem this is its full hash, proof included; a reference to it hashes
 /// as its [`interface_hash`].
 pub fn def_hash(g: &Ev, id: DefId) -> Result<Option<ContentHash>> {
-    def_hash_in(g, id, Mode::Content)
+    hash_of(g, Need::Def(id), Mode::Content)
 }
 
 /// The content hash of definition `id` with its proofs left out: what a run
@@ -252,37 +410,34 @@ pub fn def_hash(g: &Ev, id: DefId) -> Result<Option<ContentHash>> {
 /// accepts, and nothing is cached by it. `None` while a declaration it
 /// depends on isn't final.
 pub fn proofless_hash(g: &Ev, id: DefId) -> Result<Option<ContentHash>> {
-    def_hash_in(g, id, Mode::Proofless)
+    hash_of(g, Need::Def(id), Mode::Proofless)
 }
 
 /// [`data_hash`] without proofs: see [`proofless_hash`].
 pub fn proofless_data_hash(g: &Ev, id: DataId) -> Result<Option<ContentHash>> {
-    data_hash_in(g, id, Mode::Proofless)
+    hash_of(g, Need::Data(id), Mode::Proofless)
 }
 
-fn def_hash_in(g: &Ev, id: DefId, mode: Mode<'_>) -> Result<Option<ContentHash>> {
-    if let Some(hash) = mode.cache(g).borrow().get(&HashKey::Def(id)) {
-        return Ok(Some(*hash));
-    }
-    g.machine.budget.nesting(PASS)?;
+fn walk_def(g: &Ev, id: DefId, refs: &Refs<'_>) -> Result<Option<ContentHash>> {
+    let mode = refs.mode;
     let def = g.def(id);
     if def.state == State::Final
         && let Some(prim) = g.env.builtins().primitive(id)
     {
         // `Delay` and its constants have no body: they're their name and
         // type (docs/proposals/partial.md §7.2).
-        let mut h = Hasher::new(g, Itself::Def(id), mode);
+        let mut h = Hasher::new(g, Itself::Def(id), refs);
         h.tag("primitive");
         h.str(prim.name());
         h.term(&def.ty)?;
         let hash = h.finish();
-        mode.cache(g).borrow_mut().insert(HashKey::Def(id), hash);
+        refs.keep(g, Need::Def(id), hash);
         return Ok(Some(hash));
     }
     if def.state == State::Final && g.env.builtins().float_primitive(id).is_some() {
-        let hash = float_primitive_hash_in(g, id, crate::float::FLOAT_CONTRACT, mode)?
+        let hash = walk_float_primitive(g, id, crate::float::FLOAT_CONTRACT, refs)?
             .expect("a float primitive");
-        mode.cache(g).borrow_mut().insert(HashKey::Def(id), hash);
+        refs.keep(g, Need::Def(id), hash);
         return Ok(Some(hash));
     }
     if def.state == State::Final
@@ -293,7 +448,7 @@ fn def_hash_in(g: &Ev, id: DefId, mode: Mode<'_>) -> Result<Option<ContentHash>>
         // hashed, so two `?`s with the same goal stay distinct, a stand-in
         // never hashes as a goal, and filling the gap changes every user's
         // hash (docs/core.md "Assumptions (open goals)").
-        let mut h = Hasher::new(g, Itself::Def(id), mode);
+        let mut h = Hasher::new(g, Itself::Def(id), refs);
         match label.kind {
             crate::globals::AssumptionKind::Goal(hole) => {
                 h.tag("assume");
@@ -307,7 +462,7 @@ fn def_hash_in(g: &Ev, id: DefId, mode: Mode<'_>) -> Result<Option<ContentHash>>
         }
         h.term(&def.ty)?;
         let hash = h.finish();
-        mode.cache(g).borrow_mut().insert(HashKey::Def(id), hash);
+        refs.keep(g, Need::Def(id), hash);
         return Ok(Some(hash));
     }
     // A theorem left stated before its proof was checked has no full hash:
@@ -327,12 +482,12 @@ fn def_hash_in(g: &Ev, id: DefId, mode: Mode<'_>) -> Result<Option<ContentHash>>
     // resources, and would then hash a body there isn't.
     if def.stated && mode.proofless() {
         debug_assert!(def.proof);
-        let mut h = Hasher::new(g, Itself::Def(id), mode);
+        let mut h = Hasher::new(g, Itself::Def(id), refs);
         h.tag("proof-def");
         h.bool(def.theorem);
         h.term(&def.ty)?;
         let hash = h.finish();
-        mode.cache(g).borrow_mut().insert(HashKey::Def(id), hash);
+        refs.keep(g, Need::Def(id), hash);
         return Ok(Some(hash));
     }
     if let (Mode::Renamed(_), true, None) = (mode, def.stated, def.body.as_ref()) {
@@ -360,13 +515,13 @@ fn def_hash_in(g: &Ev, id: DefId, mode: Mode<'_>) -> Result<Option<ContentHash>>
         }
     };
     if let Some(members) = members.filter(|m| m.len() > 1 && m.contains(&id)) {
-        group_hashes(g, &members, mode)?;
-        return Ok(mode.cache(g).borrow().get(&HashKey::Def(id)).copied());
+        walk_group(g, &members, refs)?;
+        return Ok(cached(g, Need::Def(id), mode));
     }
-    let mut h = Hasher::new(g, Itself::Def(id), mode);
+    let mut h = Hasher::new(g, Itself::Def(id), refs);
     h.declaration(id)?;
     let hash = h.finish();
-    mode.cache(g).borrow_mut().insert(HashKey::Def(id), hash);
+    refs.keep(g, Need::Def(id), hash);
     Ok(Some(hash))
 }
 
@@ -469,40 +624,37 @@ pub fn has_interface(g: &Ev, id: DefId) -> bool {
 /// for the checker (rule I). For any other definition, its [`def_hash`]
 /// (`None` for one that isn't final).
 pub fn interface_hash(g: &Ev, id: DefId) -> Result<Option<ContentHash>> {
-    interface_hash_in(g, id, Mode::Content)
+    hash_of(g, referred(g, id, Mode::Content), Mode::Content)
 }
 
-/// [`interface_hash`] in `mode`, which is the content hash or the renamed
-/// one.
-fn interface_hash_in(g: &Ev, id: DefId, mode: Mode<'_>) -> Result<Option<ContentHash>> {
-    if !has_interface(g, id) {
-        return def_hash_in(g, id, mode);
+/// The hash that a reference to definition `id` is hashed as.
+fn referred(g: &Ev, id: DefId, mode: Mode<'_>) -> Need {
+    if !mode.proofless() && has_interface(g, id) {
+        Need::Interface(id)
+    } else {
+        Need::Def(id)
     }
-    let cache = match mode {
-        Mode::Renamed(r) => &r.interfaces,
-        _ => &g.caches.interfaces,
-    };
-    if let Some(hash) = cache.borrow().get(&id) {
-        return Ok(Some(*hash));
-    }
-    g.machine.budget.nesting(PASS)?;
-    let mut h = Hasher::new(g, Itself::Def(id), mode);
+}
+
+fn walk_interface(g: &Ev, id: DefId, refs: &Refs<'_>) -> Result<ContentHash> {
+    let mut h = Hasher::new(g, Itself::Def(id), refs);
     h.tag("theorem");
     h.term(&g.def(id).ty)?;
     let hash = h.finish();
-    cache.borrow_mut().insert(id, hash);
-    Ok(Some(hash))
+    refs.keep(g, Need::Interface(id), hash);
+    Ok(hash)
 }
 
 /// The hash of the type of definition `id` alone, with the hashes of what it
 /// mentions: what a statement says, whatever its proof. `None` while a
 /// definition it mentions isn't final.
 pub fn type_hash(g: &Ev, id: DefId) -> Result<Option<ContentHash>> {
-    g.machine.budget.nesting(PASS)?;
-    let mut h = Hasher::new(g, Itself::Def(id), Mode::Content);
-    h.tag("type");
-    h.term(&g.def(id).ty)?;
-    Ok((!h.unfinished).then(|| h.finish()))
+    settled(g, Mode::Content, |refs| {
+        let mut h = Hasher::new(g, Itself::Def(id), refs);
+        h.tag("type");
+        h.term(&g.def(id).ty)?;
+        Ok((!h.unfinished).then(|| h.finish()))
+    })
 }
 
 /// The hash of float primitive `id` (today only `Float.toText`) under
@@ -513,20 +665,22 @@ pub fn type_hash(g: &Ev, id: DefId) -> Result<Option<ContentHash>> {
 /// changes every hash that depends on one. [`def_hash`] uses the current
 /// contract; another is for the test that a bump changes the hashes.
 pub fn float_primitive_hash(g: &Ev, id: DefId, contract: u32) -> Result<Option<ContentHash>> {
-    float_primitive_hash_in(g, id, contract, Mode::Content)
+    settled(g, Mode::Content, |refs| {
+        walk_float_primitive(g, id, contract, refs)
+    })
 }
 
-fn float_primitive_hash_in(
+fn walk_float_primitive(
     g: &Ev,
     id: DefId,
     contract: u32,
-    mode: Mode<'_>,
+    refs: &Refs<'_>,
 ) -> Result<Option<ContentHash>> {
     let Some(op) = g.env.builtins().float_primitive(id) else {
         return Ok(None);
     };
     let def = g.def(id);
-    let mut h = Hasher::new(g, Itself::Def(id), mode);
+    let mut h = Hasher::new(g, Itself::Def(id), refs);
     h.tag("primitive");
     h.str(op.name());
     h.tag("float-contract");
@@ -538,23 +692,20 @@ fn float_primitive_hash_in(
 /// `None` for a data type that isn't final: without its constructors, it
 /// isn't yet the type it will be.
 pub fn data_hash(g: &Ev, id: DataId) -> Result<Option<ContentHash>> {
-    data_hash_in(g, id, Mode::Content)
+    hash_of(g, Need::Data(id), Mode::Content)
 }
 
-fn data_hash_in(g: &Ev, id: DataId, mode: Mode<'_>) -> Result<Option<ContentHash>> {
-    if let Some(hash) = mode.cache(g).borrow().get(&HashKey::Data(id)) {
-        return Ok(Some(*hash));
-    }
-    g.machine.budget.nesting(PASS)?;
+fn walk_data(g: &Ev, id: DataId, refs: &Refs<'_>) -> Result<Option<ContentHash>> {
+    let mode = refs.mode;
     let data = g.data(id);
     if data.state != State::Final {
         return Ok(None);
     }
     if data.group.len() > 1 {
-        data_group_hashes(g, &data.group, mode)?;
-        return Ok(mode.cache(g).borrow().get(&HashKey::Data(id)).copied());
+        walk_data_group(g, &data.group, refs)?;
+        return Ok(cached(g, Need::Data(id), mode));
     }
-    let mut h = Hasher::new(g, Itself::Data(id), mode);
+    let mut h = Hasher::new(g, Itself::Data(id), refs);
     h.tag("data");
     h.str(mode.data_path(&data.path));
     h.sort(data.sort);
@@ -567,13 +718,13 @@ fn data_hash_in(g: &Ev, id: DataId, mode: Mode<'_>) -> Result<Option<ContentHash
     h.indices(data)?;
     h.ctors(data)?;
     let hash = h.finish();
-    mode.cache(g).borrow_mut().insert(HashKey::Data(id), hash);
+    refs.keep(g, Need::Data(id), hash);
     Ok(Some(hash))
 }
 
 /// Hashes every member of a final group of two or more definitions, and
-/// stores their hashes.
-fn group_hashes(g: &Ev, members: &[DefId], mode: Mode<'_>) -> Result<()> {
+/// keeps their hashes.
+fn walk_group(g: &Ev, members: &[DefId], refs: &Refs<'_>) -> Result<()> {
     let declaration = |h: &mut Hasher, id: DefId| h.declaration(id);
     // Every member's shape, then the canonical order: by shape, and by full
     // name where shapes are the same.
@@ -585,11 +736,15 @@ fn group_hashes(g: &Ev, members: &[DefId], mode: Mode<'_>) -> Result<()> {
                 members,
                 order: None,
             },
-            mode,
+            refs,
         );
         h.tag("shape");
         declaration(&mut h, id)?;
         shapes.push(h.finish().0);
+    }
+    // The shapes say nothing yet, and read all that the group does.
+    if !refs.whole() {
+        return Ok(());
     }
     let mut order: Vec<usize> = (0..members.len()).collect();
     order.sort_by(|&a, &b| {
@@ -607,7 +762,7 @@ fn group_hashes(g: &Ev, members: &[DefId], mode: Mode<'_>) -> Result<()> {
             members,
             order: Some(&order),
         },
-        mode,
+        refs,
     );
     h.tag("group");
     h.usize(members.len());
@@ -616,20 +771,19 @@ fn group_hashes(g: &Ev, members: &[DefId], mode: Mode<'_>) -> Result<()> {
     }
     let group = h.finish();
     for (index, &m) in order.iter().enumerate() {
-        let mut h = Hasher::new(g, Itself::Def(members[m]), mode);
+        let mut h = Hasher::new(g, Itself::Def(members[m]), refs);
         h.tag("member");
         h.bytes(&group.0);
         h.usize(index);
-        mode.cache(g)
-            .borrow_mut()
-            .insert(HashKey::Def(members[m]), h.finish());
+        refs.keep(g, Need::Def(members[m]), h.finish());
     }
     Ok(())
 }
 
 /// Hashes every member of a final group of two or more data types, and
-/// stores their hashes.
-fn data_group_hashes(g: &Ev, members: &[DataId], mode: Mode<'_>) -> Result<()> {
+/// keeps their hashes.
+fn walk_data_group(g: &Ev, members: &[DataId], refs: &Refs<'_>) -> Result<()> {
+    let mode = refs.mode;
     // The canonical order: by name, and as declared where names are the same.
     let mut order: Vec<usize> = (0..members.len()).collect();
     order.sort_by(|&a, &b| {
@@ -643,7 +797,7 @@ fn data_group_hashes(g: &Ev, members: &[DataId], mode: Mode<'_>) -> Result<()> {
             members,
             order: &order,
         },
-        mode,
+        refs,
     );
     h.tag("data-group");
     h.usize(members.len());
@@ -664,13 +818,11 @@ fn data_group_hashes(g: &Ev, members: &[DataId], mode: Mode<'_>) -> Result<()> {
     }
     let group = h.finish();
     for (index, &m) in order.iter().enumerate() {
-        let mut h = Hasher::new(g, Itself::Data(members[m]), mode);
+        let mut h = Hasher::new(g, Itself::Data(members[m]), refs);
         h.tag("data-member");
         h.bytes(&group.0);
         h.usize(index);
-        mode.cache(g)
-            .borrow_mut()
-            .insert(HashKey::Data(members[m]), h.finish());
+        refs.keep(g, Need::Data(members[m]), h.finish());
     }
     Ok(())
 }
@@ -678,6 +830,7 @@ fn data_group_hashes(g: &Ev, members: &[DataId], mode: Mode<'_>) -> Result<()> {
 struct Hasher<'g> {
     g: &'g Ev<'g>,
     itself: Itself<'g>,
+    refs: &'g Refs<'g>,
     mode: Mode<'g>,
     inner: blake3::Hasher,
     /// Whether a reference met a declaration that isn't final, hashed as
@@ -689,11 +842,12 @@ struct Hasher<'g> {
 }
 
 impl<'g> Hasher<'g> {
-    fn new(g: &'g Ev<'g>, itself: Itself<'g>, mode: Mode<'g>) -> Self {
+    fn new(g: &'g Ev<'g>, itself: Itself<'g>, refs: &'g Refs<'g>) -> Self {
         Hasher {
             g,
             itself,
-            mode,
+            refs,
+            mode: refs.mode,
             inner: blake3::Hasher::new(),
             unfinished: false,
             literals: &[],
@@ -892,7 +1046,8 @@ impl<'g> Hasher<'g> {
         self.tag("opaque");
         let mut unfolded = Vec::new();
         for id in reached {
-            unfolded.push(def_hash_in(self.g, id, self.mode)?.map_or([0; 32], |h| h.0));
+            let hash = self.refs.read(self.g, Need::Def(id));
+            unfolded.push(hash.map_or([0; 32], |h| h.0));
         }
         unfolded.sort_unstable();
         unfolded.dedup();
@@ -937,10 +1092,7 @@ impl<'g> Hasher<'g> {
                 }
             }
             _ => {
-                let hash = match self.mode {
-                    Mode::Content | Mode::Renamed(_) => interface_hash_in(self.g, id, self.mode)?,
-                    Mode::Proofless => def_hash_in(self.g, id, self.mode)?,
-                };
+                let hash = (self.refs).read(self.g, referred(self.g, id, self.mode));
                 self.unfinished |= hash.is_none();
                 // A stand-in for a declaration with an error is identified
                 // by its statement alone, so editing the broken body
@@ -970,7 +1122,7 @@ impl<'g> Hasher<'g> {
             }
             _ => {
                 // Final declarations only refer to final ones.
-                let hash = data_hash_in(self.g, id, self.mode)?;
+                let hash = self.refs.read(self.g, Need::Data(id));
                 self.unfinished |= hash.is_none();
                 let hash = hash.map_or([0; 32], |h| h.0);
                 self.tag("ref");
@@ -1232,7 +1384,8 @@ mod tests {
     fn hash_term(term: &Term) -> ContentHash {
         let g = crate::globals::Kernel::default();
         let ev = g.ev();
-        let mut h = Hasher::new(&ev, Itself::Def(DefId(usize::MAX)), Mode::Content);
+        let refs = Refs::new(Mode::Content);
+        let mut h = Hasher::new(&ev, Itself::Def(DefId(usize::MAX)), &refs);
         h.term(term).unwrap();
         h.finish()
     }

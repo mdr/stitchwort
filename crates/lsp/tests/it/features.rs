@@ -2642,6 +2642,36 @@ fn a_split_of_a_variable_known_to_have_no_cases_is_not_listed() {
     });
 }
 
+/// It goes by what the type is, not by how it is written: a name for a
+/// function type has no cases, and a name for a list's has a list's.
+#[test]
+fn a_split_is_listed_by_what_a_named_type_stands_for() {
+    big_stack(|| {
+        let types = "def Rule: Type := Nat -> Bool\n\ndef Row: Type := List Nat\n\ndef Octet: Type := Std.Byte\n\n";
+        let mut s = Session::open_applying("namespace Demo\n");
+        let parameter = |ty: &str| format!("def f (@x: {ty}) (y: Nat): Nat := y\n");
+        let arm = |ty: &str| {
+            format!(
+                "def f (o: Option {ty}): Nat := match o with\n  | None => 0\n  | Some @x => 1\n"
+            )
+        };
+        for (i, (ty, listed)) in [("Rule", false), ("Row", true), ("Octet", false)]
+            .into_iter()
+            .enumerate()
+        {
+            let version = 2 + 2 * i as i32;
+            for (version, program, title) in [
+                (version, parameter(ty), "Split on `x`"),
+                (version + 1, arm(ty), "Split `x` into its cases"),
+            ] {
+                let found = listed_at_mark(&mut s, version, &format!("{types}{program}"), title);
+                assert!(errors(&s).is_empty(), "{ty}: {:?}", s.diagnostics);
+                assert_eq!(found.is_some(), listed, "{title}: {ty}");
+            }
+        }
+    });
+}
+
 /// The edit of a picked action is for the text it was listed for.
 #[test]
 fn an_edit_of_the_file_stops_a_picked_split() {

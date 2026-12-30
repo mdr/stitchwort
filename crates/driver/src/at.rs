@@ -346,10 +346,14 @@ pub fn reference_at(
     Some(match file.ref_at(line, character) {
         Some(r) if r.kind == "local" && r.ty.is_none() => {
             // A binder's own reference has no type: a use of it does.
-            let ty = file
+            let (ty, cases) = file
                 .binder_exactly(place, r.target.range)
-                .and_then(|b| b.ty);
-            LiveRef { ty, ..r.clone() }
+                .map_or((None, None), |b| (b.ty, b.cases));
+            LiveRef {
+                ty,
+                cases,
+                ..r.clone()
+            }
         }
         Some(r) => r.clone(),
         None => file.binder_at(place, line, character)?,
