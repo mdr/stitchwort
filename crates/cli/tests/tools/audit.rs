@@ -1709,3 +1709,53 @@ fn an_audit_says_how_much_came_from_the_check_cache() {
         "{note}"
     );
 }
+
+/// A library theorem named in full is audited with the files it rests on, not
+/// the whole library (SW-7795: 180 s for one that takes 3): an error in
+/// another file isn't met. One in its own file is.
+#[test]
+fn a_library_theorem_is_audited_without_the_rest_of_the_library() {
+    let dir = folder("library-name");
+    let std = dir.join("std");
+    copy_dir(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std"),
+        &std,
+    );
+    let file = std.join("BiMap/BiMap.sw");
+    let text = std::fs::read_to_string(&file).unwrap();
+    std::fs::write(
+        &file,
+        text + "\ntheorem BiMap.broken: 1 = 2 := byComputing\n",
+    )
+    .unwrap();
+    let audit = |name: &str| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_stitchwort"));
+        command.args(["audit", name, "--json", FRESH]);
+        command.env("STITCHWORT_STD_DIR", &std).fresh_output()
+    };
+    let output = audit("Std.Bool.orOfNotTrue");
+    let out = String::from_utf8(output.stdout).unwrap();
+    let report: serde_json::Value = serde_json::from_str(&out).expect(&out);
+    assert_eq!(report["ok"], true, "{report}");
+    assert_eq!(report["summary"]["theorems"], 1, "{report}");
+    assert_eq!(report["theorems"][0]["name"], "Std.Bool.orOfNotTrue");
+    let output = audit("Std.BiMap.broken");
+    let err = String::from_utf8(output.stderr).unwrap();
+    assert!(
+        !output.status.success() && err.contains("E-STD-BROKEN"),
+        "{err}"
+    );
+}
+
+fn copy_dir(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let to = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            copy_dir(&entry.path(), &to);
+        } else {
+            std::fs::copy(entry.path(), to).unwrap();
+        }
+    }
+}

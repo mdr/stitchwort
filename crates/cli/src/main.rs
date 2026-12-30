@@ -8389,13 +8389,25 @@ fn audit(
         }
         session.elab.leave_namespace();
     }
-    // The library's files load as programs need them: for its theorems,
-    // every one.
-    if roots.iter().any(|r| is_std_target(r))
-        && let Err(diagnostics) = session.elab.load_all_libraries()
-    {
-        report(&session.sources, &diagnostics);
-        return ExitCode::FAILURE;
+    // The library's files load as programs need them: for its theorems, those
+    // that declare one asked about, with all that they need. What proves a
+    // definition may be in any file, so coverage takes every one.
+    for root in roots.iter().filter(|r| is_std_target(r)) {
+        let mut library = match args.coverage {
+            true => session.elab.load_all_libraries(),
+            false => session.elab.load_libraries_under(root),
+        };
+        // Some theorems are made only when a file asks for them (a time's), and
+        // that may be another than the one that declares what they are about.
+        if library.is_ok()
+            && audit::theorems(&session.elab.ev(), &|path| is_under(path, root)).is_empty()
+        {
+            library = session.elab.load_all_libraries();
+        }
+        if let Err(diagnostics) = library {
+            report(&session.sources, &diagnostics);
+            return ExitCode::FAILURE;
+        }
     }
     let options = audit::Options {
         allowed: allowed_or_default(allowed),

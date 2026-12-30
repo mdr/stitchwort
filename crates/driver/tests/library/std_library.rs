@@ -164,7 +164,7 @@ fn library_files_do_not_form_a_cycle() {
 #[test]
 fn the_library_warnings_names_and_builtins_are_as_stated() {
     type Part = (&'static str, fn(&Session));
-    const PARTS: [Part; 8] = [
+    const PARTS: [Part; 9] = [
         (
             "every_guard_lemma_resolves_after_the_library_loads",
             every_guard_lemma_resolves_after_the_library_loads,
@@ -188,6 +188,10 @@ fn the_library_warnings_names_and_builtins_are_as_stated() {
         (
             "the_index_holds_exactly_the_names_an_eager_load_makes",
             the_index_holds_exactly_the_names_an_eager_load_makes,
+        ),
+        (
+            "the_files_under_a_name_declare_every_theorem_under_it",
+            the_files_under_a_name_declare_every_theorem_under_it,
         ),
         (
             "every_builtin_is_bound_once_every_file_has_loaded",
@@ -227,6 +231,38 @@ fn the_library_has_no_broken_doc_links(session: &Session) {
         .map(|w| w.message.as_str())
         .collect();
     assert!(found.is_empty(), "{found:#?}");
+}
+
+/// `audit Std.Nat` loads the files that [`LibraryIndex::files_under`] gives, so
+/// they must be those that every theorem under the name is in, for every name a
+/// theorem of the library is under: `Std`, its namespaces, and its own.
+fn the_files_under_a_name_declare_every_theorem_under_it(session: &Session) {
+    let index = standard_index();
+    let theorems = stitchwort_driver::audit::theorems(&session.elab.ev(), &|_| true);
+    let mut files_under = BTreeMap::new();
+    let mut left_out = Vec::new();
+    for (id, path) in &theorems {
+        let span = session.elab.ev().def(*id).span();
+        let (file, _) = stitchwort_driver::render::location(&session.sources, span);
+        let Some(file) = file.strip_prefix("std/") else {
+            continue;
+        };
+        let Some(f) = (index.files.iter()).position(|other| other.path == file) else {
+            continue; // the core's, always loaded
+        };
+        let ends = path.match_indices('.').map(|(at, _)| at);
+        for end in ends.chain([path.len()]) {
+            let name = &path[..end];
+            let files = files_under
+                .entry(name.to_string())
+                .or_insert_with(|| index.files_under(name));
+            if f != 0 && !files.contains(&f) {
+                left_out.push(format!("{path} ({file}) is under {name}"));
+            }
+        }
+    }
+    assert!(files_under.len() > 5000, "{} names", files_under.len());
+    assert!(left_out.is_empty(), "{left_out:#?}");
 }
 
 fn the_index_holds_exactly_the_names_an_eager_load_makes(session: &Session) {
