@@ -24,7 +24,7 @@ use stitchwort_core::globals::PrintLabel;
 use stitchwort_core::value::force;
 use stitchwort_core::{Icit, Term, Value};
 use stitchwort_syntax::ast::{Decl, LocalDef};
-use stitchwort_syntax::{Diagnostic, Kind};
+use stitchwort_syntax::{Diagnostic, Kind, Limit};
 
 use crate::Elaborator;
 use crate::check::{Ctx, Result, check_type};
@@ -863,11 +863,16 @@ impl Elaborator {
             candidate.fill(false);
         }
         self.decl.preadmitted.borrow_mut().sealed_left = sealed_left;
-        let waiting: Vec<(String, String)> = drafts
-            .iter()
-            .zip(&pending)
-            .filter_map(|(d, called)| Some((d.local.as_ref()?.name.clone(), called.clone()?)))
-            .collect();
+        let mut waiting = Vec::new();
+        for (d, called) in drafts.iter().zip(&pending) {
+            if let (Some(local), Some(called)) = (&d.local, called) {
+                waiting.push(LocalWaits {
+                    name: local.name.clone(),
+                    called: called.clone(),
+                    through: self.waits_through(d, (&index, &pending), owner)?,
+                });
+            }
+        }
         // The body's own `match`es left, numbered after or among the chosen.
         let mut left = MatchesLeft::default();
         let mut others = early;
@@ -998,6 +1003,89 @@ impl Elaborator {
         })
     }
 
+    /// The `let` of its context through which `d`, a local definition that
+    /// waits for a declaration still being checked, does, as the note names it:
+    /// `d` uses the `let`, whose value calls that declaration or a draft that is
+    /// `pending` for one, or uses another whose value needs it. `None` if `d`
+    /// calls such a thing itself.
+    /// Only words a note, so its steps are its own.
+    fn waits_through(
+        &self,
+        d: &Draft,
+        (index, pending): (
+            &stitchwort_core::collections::HashMap<usize, usize>,
+            &[Option<String>],
+        ),
+        owner: &str,
+    ) -> Result<Option<String>> {
+        let frozen = |m: usize| self.attempt.store.meta_frozen(m);
+        // Whether `terms` call it, and the `let`s they use, with `level`
+        // variables in scope.
+        let read = |terms: &[&Term], level: usize| -> Result<(bool, Vec<usize>)> {
+            let terms = (terms.iter())
+                .map(|t| self.zonk_keeping(t, level, &frozen))
+                .collect::<Result<Vec<Term>>>()?;
+            let lets = (terms.iter().flat_map(Term::subterms))
+                .filter_map(|(t, binders)| match t {
+                    Term::Var(ix) => level.checked_sub(ix.checked_sub(binders)? + 1),
+                    _ => None,
+                })
+                .filter(|&l| d.lets.get(l).is_some_and(Option::is_some))
+                .collect();
+            let found = self.mentions(Ok(terms), index, owner)?;
+            let waits = found.waits.is_some() || found.drafts.iter().any(|&j| pending[j].is_some());
+            Ok((waits, lets))
+        };
+        let look = || -> Result<Option<String>> {
+            let (itself, used) = read(&[&d.body, &d.goal], d.env.len())?;
+            if itself {
+                return Ok(None);
+            }
+            // Each with the one that `d` uses itself.
+            let mut next: Vec<(usize, usize)> = used.into_iter().map(|l| (l, l)).collect();
+            let named = |level: usize| {
+                let name = &*d.names[level];
+                (!name.starts_with(['%', '_'])).then(|| format!("`{name}`"))
+            };
+            let mut seen = Vec::new();
+            while let Some((level, first)) = next.pop() {
+                let Some(Some(def)) = d.lets.get(level) else {
+                    continue;
+                };
+                if seen.contains(&level) {
+                    continue;
+                }
+                seen.push(level);
+                let (waits, used) = read(&[&def.value], level)?;
+                if waits {
+                    return Ok(match (named(first), named(level)) {
+                        (Some(first), Some(last)) if first != last => {
+                            Some(format!("{first}, and so {last}"))
+                        }
+                        (_, last) => last,
+                    });
+                }
+                next.extend(used.into_iter().map(|l| (l, first)));
+            }
+            Ok(None)
+        };
+        let budget = &self.kernel.machine.budget;
+        let found = crate::known_arms::uncounted_note(self, || {
+            budget.aside(crate::assume::side_limits(), look)
+        });
+        match found {
+            Ok(name) => Ok(name),
+            // The host has asked for the check to end.
+            Err(e) if matches!(e.kind, Kind::Resource(Limit::Deadline | Limit::Cancelled)) => {
+                Err(e)
+            }
+            Err(_) => {
+                budget.take_too_large();
+                Ok(None)
+            }
+        }
+    }
+
     /// What `terms`, which `index` gives the drafts of, mention that isn't
     /// finished; terms that couldn't be worked out aren't.
     fn mentions(
@@ -1068,10 +1156,19 @@ pub(crate) struct Preadmission {
     /// Whether anything was admitted.
     pub admitted: bool,
     /// The local definitions that weren't because they call something still
-    /// being checked (the owner, or one defined together with it), each
-    /// with the name of what it calls.
-    pub waiting: Vec<(String, String)>,
+    /// being checked (the owner, or one defined together with it).
+    pub waiting: Vec<LocalWaits>,
     pub left: MatchesLeft,
+}
+
+/// A local definition that can't be finished before its owner is.
+pub(crate) struct LocalWaits {
+    pub name: String,
+    /// The declaration still being checked that it calls.
+    pub called: String,
+    /// The `let` whose value calls that, as a note names it, where the
+    /// definition only uses the `let`.
+    pub through: Option<String>,
 }
 
 /// Why the body's own `match`es that weren't admitted early weren't: the
@@ -1129,11 +1226,11 @@ pub(crate) fn admission_failed(
 /// still being checked: such a definition doesn't compute there.
 pub(crate) fn unfinished(
     d: Diagnostic,
-    waiting: &[(String, String)],
+    waiting: &[LocalWaits],
     owner: &stitchwort_syntax::ast::Name,
 ) -> Diagnostic {
     let shown = d.locals_shown();
-    let Some((name, called)) = waiting.iter().find(|(name, _)| shown.contains(name)) else {
+    let Some(found) = waiting.iter().find(|w| shown.contains(&w.name)) else {
         return match d.kind {
             Kind::LocalUnfinished => d.with_note(
                 "a top-level definition is finished before the one that calls it: write this \
@@ -1143,7 +1240,11 @@ pub(crate) fn unfinished(
         };
     };
     let owner = &owner.text;
-    let calls = calls(called, owner);
+    let name = &found.name;
+    let calls = match (&found.through, calls(&found.called, owner)) {
+        (Some(used), calls) => format!("uses {used}, whose value {calls}"),
+        (None, calls) => calls,
+    };
     d.with_note(format!(
         "`{name}` {calls} and doesn't compute while `{owner}` is checked; a fact about it needs \
          `{owner}` finished: state it as a top-level theorem about `{owner}.{name}`"

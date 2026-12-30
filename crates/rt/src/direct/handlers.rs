@@ -138,7 +138,7 @@
 //! ([`report_sizes`]). `STITCHWORT_DIRECT_RESIDUALS` set writes, for each
 //! twin with a residual fold, what the folds run (`T::describe`), to find
 //! what the pass doesn't reach, and a line for each handler it left to the
-//! runtime, with the reason ([`declined`]).
+//! runtime, with the reason ([`declined`]) and whether direct code reads it.
 //!
 //! **The allowance** (§4). Twins may add at most the program's own size, or
 //! [`TWIN_ALLOWANCE`] nodes, whichever is more, counted as the size of the
@@ -532,6 +532,9 @@ struct Twins {
     skip: HashSet<(Of, usize)>,
     /// What `STITCHWORT_DIRECT_RESIDUALS` writes, once the pass is done.
     report: Vec<String>,
+    /// The dispatches of the inner handlers that direct code reads itself
+    /// ([`T::caught`], [`T::forwarding`]).
+    read: HashSet<LambdaId>,
     /// The lambdas made for views ([`View::dispatch`]), to follow the
     /// program's own: kept from one translation to the next, like the views.
     lambdas: Vec<crate::ir::Lambda>,
@@ -732,11 +735,12 @@ pub(super) fn apply(
     let (Some(comp), Some(plus)) = (comp, plus) else {
         return None;
     };
-    if residuals_reported() {
-        for line in declined(program, plus) {
-            eprintln!("{line}");
-        }
-    }
+    // The handlers as they are before the pass, told once it is known which of
+    // them the direct code reads.
+    let left = match residuals_reported() {
+        true => declined(program, plus),
+        false => Vec::new(),
+    };
     // The conventions, from the handle sites.
     let mut pairs: Vec<(LambdaId, LambdaId)> = Vec::new();
     super::walk_all(program, |e| {
@@ -775,6 +779,9 @@ pub(super) fn apply(
         })
         .collect();
     if pairs.is_empty() && fused.is_empty() {
+        for handler in &left {
+            eprintln!("{}", handler.said(&HashSet::default()));
+        }
         return None;
     }
     let closures = closures(program);
@@ -864,6 +871,9 @@ pub(super) fn apply(
         work,
         sites: _,
     } = round;
+    for handler in &left {
+        eprintln!("{}", handler.said(&twins.read));
+    }
     for line in &twins.report {
         eprintln!("{line}");
     }
@@ -999,6 +1009,7 @@ fn translate(
         tables: HashMap::default(),
         skip,
         report: Vec::new(),
+        read: HashSet::default(),
         lambdas,
         sites: Vec::new(),
         declined,
@@ -1403,14 +1414,45 @@ fn site(e: &Expr) -> Option<(LambdaId, LambdaId, &Expr, &Expr)> {
     (rc.is_empty() && dc.is_empty()).then_some((*ret, *dispatch, c, s0))
 }
 
-/// The handlers in `program` that stay with the runtime, a line each with
-/// the reason, for `STITCHWORT_DIRECT_RESIDUALS`.
-pub fn declined(program: &Program, plus: TypeId) -> Vec<String> {
+/// A handler that stays with the runtime ([`declined`]).
+pub struct Declined {
+    /// The function, lambda or entry it is written in.
+    name: String,
+    pub why: &'static str,
+    /// The closures it is given: its clauses, or a computation.
+    closures: Vec<LambdaId>,
+}
+
+impl Declined {
+    /// Its line for `STITCHWORT_DIRECT_RESIDUALS`. A handler whose dispatch is
+    /// among `read` is left only in the code as written, which runs where no
+    /// direct code calls it (SW-7634).
+    fn said(&self, read: &HashSet<LambdaId>) -> String {
+        let Declined { name, why, .. } = self;
+        match self.closures.iter().any(|l| read.contains(l)) {
+            true => {
+                format!("handler left in {name}, but not in direct code, which reads it: {why}")
+            }
+            false => format!("handler left in {name}: {why}"),
+        }
+    }
+}
+
+/// The handlers in `program` that stay with the runtime, each with the
+/// reason, for `STITCHWORT_DIRECT_RESIDUALS`.
+pub fn declined(program: &Program, plus: TypeId) -> Vec<Declined> {
     let mut out = Vec::new();
     let mut body = |name: &str, body: &Expr| {
         let mut applied: Vec<*const Expr> = Vec::new();
         let mut pure: Vec<*const Expr> = Vec::new();
+        // The closures bound by a `let`: a slot is bound once in a body.
+        let mut bound: HashMap<Slot, LambdaId> = HashMap::default();
         super::walk_expr(body, |e| {
+            if let Expr::Let(x, v, _) = e
+                && let Expr::Closure(l, _) = &**v
+            {
+                bound.insert(*x, *l);
+            }
             applied.extend(applied_fold(e).map(|(fold, _)| fold.as_ptr()));
             if let Expr::Prim(PrimOp::Effect(EffectOp::RunPure), a) = e
                 && let [Expr::Prim(PrimOp::Effect(_), a)] = &a[..]
@@ -1443,7 +1485,18 @@ pub fn declined(program: &Program, plus: TypeId) -> Vec<String> {
                 EffectOp::Bind | EffectOp::Translate | EffectOp::RunPure => None,
             };
             if let Some(why) = why {
-                out.push(format!("handler left in {name}: {why}"));
+                let closures = (a.iter())
+                    .filter_map(|e| match e {
+                        Expr::Closure(l, _) => Some(*l),
+                        Expr::Local(x) => bound.get(x).copied(),
+                        _ => None,
+                    })
+                    .collect();
+                out.push(Declined {
+                    name: name.to_string(),
+                    why,
+                    closures,
+                });
             }
         });
     };
@@ -4058,6 +4111,7 @@ impl T<'_, '_> {
         let out = self.seq(first, rbase, s1, rest, Some((dbase, s2, handler)));
         let mut lets: Vec<(Slot, Expr)> = rslots.into_iter().zip(rcaps.iter().cloned()).collect();
         lets.extend(dslots.into_iter().zip(dcaps.iter().cloned()));
+        self.twins.read.insert(*dl);
         Some(with_lets(lets, out))
     }
 
@@ -4179,6 +4233,7 @@ impl T<'_, '_> {
         );
         let mut lets: Vec<(Slot, Expr)> = rslots.into_iter().zip(rcaps.iter().cloned()).collect();
         lets.extend(dslots.into_iter().zip(dcaps.iter().cloned()));
+        self.twins.read.insert(dl);
         Some(with_lets(lets, out))
     }
 

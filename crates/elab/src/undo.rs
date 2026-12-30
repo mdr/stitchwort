@@ -247,6 +247,7 @@ pub(crate) struct LeftForRetries {
     hole_log: Option<usize>,
     unfold_kept: u64,
     unfold_kept_late: u64,
+    row_joins: crate::row_joins::Joins,
 }
 
 impl LeftForRetries {
@@ -268,6 +269,7 @@ impl LeftForRetries {
             hole_log: decl.hole_log.borrow().as_ref().map(Vec::len),
             unfold_kept: crate::unfold_path::kept(),
             unfold_kept_late: crate::unfold_path::kept_late(),
+            row_joins: decl.row_joins.borrow().clone(),
         }
     }
 
@@ -292,6 +294,7 @@ impl LeftForRetries {
         }
         crate::unfold_path::put_back_kept(self.unfold_kept);
         crate::unfold_path::put_back_kept_late(self.unfold_kept_late);
+        decl.row_joins.replace(self.row_joins);
     }
 }
 
@@ -1367,8 +1370,8 @@ mod tests {
         );
     }
 
-    /// A lambda that a search put off, or a retry accepted in it, says
-    /// nothing of the attempt around it (SW-8881).
+    /// A lambda that a search put off, a retry accepted in it, or a clash it
+    /// met, says nothing of the attempt around it (SW-8881, SW-8890).
     #[test]
     fn a_search_leaves_nothing_for_the_retries_around_it() {
         use crate::state::LambdaWaits;
@@ -1383,7 +1386,9 @@ mod tests {
         crate::unfold_path::note_kept();
         let kept_late = crate::unfold_path::kept_late();
         crate::unfold_path::count_late(1);
+        decl.row_joins.borrow_mut().wanted = true;
         left.put_back(&cx);
+        assert!(!decl.row_joins.borrow().again_wanted());
         assert_eq!(decl.lambda_waits.get(), LambdaWaits::Allowed);
         assert_eq!(decl.holes_rescued.get(), 0);
         assert_eq!(crate::unfold_path::kept(), kept);
