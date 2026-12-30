@@ -1,5 +1,5 @@
 {
-  "next": 9207,
+  "next": 9209,
   "tickets": [
     {
       "id": 47,
@@ -66921,7 +66921,7 @@
     {
       "id": 7330,
       "title": "[Sonnet] Early admission stage 3 (SW-7327): note on E-LOCAL-DEFINITION naming the let that kept a local definition out; fix the wrong E-MATCH-MOTIVE ('no definition to lift it into') for a frozen metavariable in a definition's body (let k := keep 3 byComputing before SW-7316's example)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -66932,7 +66932,9 @@
       "body": "",
       "created": "2026-12-19",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "08a4e4b2fb"
+      ]
     },
     {
       "id": 7331,
@@ -70709,7 +70711,7 @@
     {
       "id": 7550,
       "title": "Printing an open goal runs inside the equation probe (flush_goals under probe_row_in): a costly print may use up the probe's steps, so whether equations are generated could depend on printing",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -70718,7 +70720,9 @@
       "body": "From SW-7489: seen in backtraces; the consequence isn't verified.",
       "created": "2026-12-23",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "93fc268060"
+      ]
     },
     {
       "id": 7551,
@@ -72067,7 +72071,7 @@
     {
       "id": 7634,
       "title": "STITCHWORT_DIRECT_RESIDUALS says a handler is left in for a catch that compiled code reads directly",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -72076,7 +72080,9 @@
       "body": "Finding of SW-7581's lane: the original function still holds the handler, so the line is misleading. Also asked for: a switch to dump the IR as the direct pass sees it.",
       "created": "2026-12-23",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "3c900f889f"
+      ]
     },
     {
       "id": 7635,
@@ -94437,7 +94443,7 @@
     {
       "id": 8890,
       "title": "row_joins: a search for a message can overwrite the note of a clash that decides whether a body is checked once more with wider types",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94445,10 +94451,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8881's lane, 27 Dec, by reading; seen seven times in tools/fmt, in four declarations, all accepted. Taking it back could refuse a program that passes today, or accept one that doesn't: count first; refusing one is Matt's.\n\nLane lane/SW-8890 (W/SW-8665, Opus) with SW-7550, 7330, 7634; started 06:59 on 30 Dec 2026, expected 75 min.",
+      "body": "From SW-8881's lane, 27 Dec, by reading; seen seven times in tools/fmt, in four declarations, all accepted. Taking it back could refuse a program that passes today, or accept one that doesn't: count first; refusing one is Matt's.\n\nLane lane/SW-8890 (W/SW-8665, Opus) with SW-7550, 7330, 7634; started 06:59 on 30 Dec 2026, expected 75 min.\n\nA program that was refused because of a search for a message is now accepted: a plain compiler bug, the orchestrator's call under D4261. Checked with it: Fmt, Aoc.Common, Aoc.Year2024, Aoc.Year2026, nothing refused. Model result (the lane's four tickets): Opus, worked, 41 min and then 28 min for SW-8890 (est. 75 and 40).",
       "created": "2026-12-27",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "31ed977b18"
+      ]
     },
     {
       "id": 8891,
@@ -100081,6 +100089,38 @@
       ],
       "epic": "diagnostics",
       "body": "Left by SW-9204, 30 Dec 2026. One has both types at hand; the other has only the message's text.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9207,
+      "title": "Searches for a message that keep only a Snapshot can still overwrite the clash that decides on wider types (function_ability_help, sibling_note, at_argument_note, rigid_notes and others): one shared wrapper that puts row_joins back",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Left by SW-8890, 30 Dec 2026. No program found that loses by it; the sites are listed in the lane's report: function_ability_help, sibling_note, at_argument_note, rigid_notes, makers_of, waits_of, parts_make_record, codomain_is_value, members_after, unrefined_note, note_arm_type, and the trials in lint_fact_hints.rs and lint_if_name.rs.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9208,
+      "title": "A list isn't widened where the clash is in another argument's type: [onlyZed, after ambText onlyZed] is refused",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-8890's lane, 30 Dec 2026. No search is involved.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
       "commits": []
