@@ -1651,6 +1651,27 @@ fn an_operator_call_or_annotation_with_arms_at_the_head_of_a_call_is_not_indente
     check(flat, flat);
 }
 
+/// A call in brackets that heads another stays on one line where it fits, and
+/// a body goes below for that, a lambda in it or not (SW-9195).
+#[test]
+fn a_call_with_a_lambda_at_the_head_of_a_call_stays_whole_where_it_fits() {
+    let (name, body) = (long(40), long(70));
+    for head in [
+        format!("(xs.foldLeft t (x => {body}))"),
+        format!("(x => g {body})"),
+        format!("(a + (x => {body}))"),
+    ] {
+        for call in [".get key", " y", " y z (g x)"] {
+            let below = format!("def {name}: P :=\n  {head}{call}\n");
+            check(&below, &below);
+            let one = format!("def {name}: P := {head}{call}\n");
+            check(&one, &below);
+        }
+        let quantified = format!("def f: P :=\n  ∀ ({name}: Nat) =>\n    {head}.get key\n");
+        check(&quantified, &quantified);
+    }
+}
+
 /// A unary minus before a numeral that heads an application keeps its
 /// space: `- 2 n` is `Neg (App 2 n)`, where `-2 n` would apply the negative
 /// numeral (`App (Neg 2) n`) (SW-3716).

@@ -166,6 +166,15 @@ test "an operator, call, annotation or prefix with a `match` in it that heads a 
     && formats twice twice
     && formats short short
 
+test "a call with a lambda in it that heads a call stays on one line where it fits, and a body goes below for that (SW-9195)" :=
+  let name := "longName".repeat 5
+  let body := "someName".repeat 9
+  ["(xs.foldLeft t (x => ${body}))", "(x => g ${body})", "(a + (x => ${body}))"].all (head =>
+    [".get key", " y", " y z (g x)"].all (call =>
+      let below := "def ${name}: P :=\n  ${head}${call}\n"
+      formats below below && formats "def ${name}: P := ${head}${call}\n" below)
+      && (let quantified := "def f: P :=\n  ∀ (${name}: Nat) =>\n    ${head}.get key\n"; formats quantified quantified))
+
 test "a comment above the `[` after `repeatedly` leaves the set on one line (SW-8971)" :=
   formats "theorem a ∀ (n: Nat): P :=\n  rewrite repeatedly\n      -- c\n      [h, k] then 0\n"
       "theorem a ∀ (n: Nat): P :=\n  rewrite repeatedly\n      -- c\n      [h, k] then\n    0\n"

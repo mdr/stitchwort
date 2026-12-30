@@ -4,7 +4,7 @@
 //! call it is. The evaluator notes which definition counts down, and from what
 //! ([`Countdown`]); the program's text says where the number is written.
 
-use stitchwort_core::budget::{COUNTDOWN_OVER, Countdown};
+use stitchwort_core::budget::Countdown;
 use stitchwort_syntax::{Span, Tok, lex_recovering, literals_of, recorded_sources};
 
 /// How many places the note names.
@@ -41,15 +41,14 @@ pub(crate) fn note(
     ))
 }
 
-/// The note for the theorem declared at `theorem`, which ran out while a
-/// product or a sum of `Nat`s was unfolded, if it writes a product whose first
-/// factor is a sum with a number over [`COUNTDOWN_OVER`] in it: of
-/// `(x + 1000000) * y`, a million `y`s are added one at a time, where
-/// `y * (x + 1000000)` waits for `y` (SW-3874).
-pub(crate) fn sum_multiplied_note(theorem: Span) -> Option<String> {
+/// The note for the theorem declared at `theorem`, which recursed too deeply,
+/// if it writes a product whose first factor is a sum with a number over
+/// `over` in it: of `(x + 1000000) * y`, a million `y`s are added one at a
+/// time, where `y * (x + 1000000)` waits for `y` (SW-3874).
+pub(crate) fn sum_multiplied_note(theorem: Span, over: u64) -> Option<String> {
     let sources = recorded_sources();
     let text = &sources.file(theorem.file)?.text;
-    let sum = sum_multiplied(theorem, text)?;
+    let sum = sum_multiplied(theorem, text, over)?;
     let shown = text.get(sum.start as usize..sum.end as usize)?;
     let shown = shown.split_whitespace().collect::<Vec<_>>().join(" ");
     let place = sources.place(sum)?;
@@ -60,9 +59,9 @@ pub(crate) fn sum_multiplied_note(theorem: Span) -> Option<String> {
     ))
 }
 
-/// The first sum in brackets, with a number over [`COUNTDOWN_OVER`] as a term of
-/// it, that is multiplied by something: the brackets and what is in them.
-fn sum_multiplied(theorem: Span, text: &str) -> Option<Span> {
+/// The first sum in brackets, with a number over `over` as a term of it, that
+/// is multiplied by something: the brackets and what is in them.
+fn sum_multiplied(theorem: Span, text: &str, over: u64) -> Option<Span> {
     let tokens = lex_recovering(theorem.file, text).tokens;
     // Of each bracket open: where it starts, and whether a `+` and a large
     // number stand in it, not in one inside it.
@@ -91,7 +90,7 @@ fn sum_multiplied(theorem: Span, text: &str) -> Option<Span> {
                     *plus = true;
                 }
             }
-            Tok::Num(n) if *n > COUNTDOWN_OVER.into() => {
+            Tok::Num(n) if *n > over.into() => {
                 if let Some((_, _, large)) = open.last_mut() {
                     *large = true;
                 }
@@ -143,7 +142,8 @@ mod tests {
                 start: 0,
                 end: text.len() as u32,
             };
-            sum_multiplied(all, text).map(|at| text[at.start as usize..at.end as usize].to_string())
+            sum_multiplied(all, text, 100)
+                .map(|at| text[at.start as usize..at.end as usize].to_string())
         };
         let sum = Some("(x + 1000)".to_string());
         assert_eq!(found("theorem t: (y + 1) * (x + 1000) * y = y := h\n"), sum);

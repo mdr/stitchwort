@@ -151,11 +151,8 @@ impl<'f> Lower<'f> {
     /// closing bracket.
     #[inline(never)]
     fn tuple(&self, node: Node<'f>) -> Lowering<Expr> {
-        let items = items(node, &[Tok::LParen, Tok::Comma, Tok::RParen])
-            .into_iter()
-            .map(|item| self.expr(item))
-            .collect::<Lowering<Vec<_>>>()?;
-        tuple_of(node, items)
+        let items = items(node, &[Tok::LParen, Tok::Comma, Tok::RParen]);
+        tuple_of(node, self.components(node, items, |item| self.expr(item))?)
     }
 
     /// `(x := e)` or `[x := e]`, an argument by name; `[decreasing := p]`.

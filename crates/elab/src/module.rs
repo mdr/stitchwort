@@ -44,7 +44,7 @@ use std::collections::BinaryHeap;
 use std::rc::Rc;
 
 use crate::kernel;
-use stitchwort_core::budget::NO_ANSWER;
+use stitchwort_core::budget::{COUNTDOWN_OVER, NO_ANSWER};
 use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_core::globals::State;
 use stitchwort_core::registry::Builtin;
@@ -4544,10 +4544,18 @@ impl Elaborator {
                         notes.extend(crate::unrolled_literal::note(&countdown, theorem, |i| {
                             Some(self.kernel.env.defs().get(i)?.name().to_string())
                         }));
-                        if d.kind == ErrorKind::Resource(Limit::Depth)
-                            && ran_out_in.is_some_and(|i| self.adds_or_multiplies(DefId(i)))
-                        {
-                            notes.extend(crate::unrolled_literal::sum_multiplied_note(theorem));
+                        if d.kind == ErrorKind::Resource(Limit::Depth) {
+                            // Elsewhere (in what `arithmetic` proves of the
+                            // sum), only a number that alone is too deep: the
+                            // checker takes three frames for each one added.
+                            let adds =
+                                ran_out_in.is_some_and(|i| self.adds_or_multiplies(DefId(i)));
+                            let over = match adds {
+                                true => COUNTDOWN_OVER,
+                                false => self.options.limits.frames as u64 / 3,
+                            };
+                            let note = crate::unrolled_literal::sum_multiplied_note(theorem, over);
+                            notes.extend(note);
                         }
                     }
                     // Where, before any advice the error came with.

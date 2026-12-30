@@ -270,3 +270,44 @@ fn an_interpolated_text_spans_its_quotes() {
 fn an_expression_is_112_bytes() {
     assert_eq!(std::mem::size_of::<Expr>(), 112);
 }
+
+/// Each component of a tuple is a level deeper than the one before, which no
+/// recursion of the parser's or the lowering's shows: one with a hundred
+/// thousand ran off the stack where its expression was copied (SW-9188). The
+/// components of a tuple that ends another count with that one's.
+#[test]
+fn a_tuple_of_very_many_components_is_nested_too_deeply() {
+    let kinds = |text: &str| -> Vec<_> {
+        let file = SourceMap::new().next_id();
+        let (_, errors) = parse_module_recovering(file, text, DEFAULT_STACK);
+        errors.iter().map(|e| (e.code, e.kind)).collect()
+    };
+    let many = |n: usize| "a, ".repeat(n);
+    let too_deep = [("E-RESOURCE", crate::Kind::Resource(crate::Limit::Nesting))];
+    let most = crate::lower::MOST_COMPONENTS;
+    let check = move || {
+        for (n, expected) in [(most - 10, &[][..]), (most + 2, &too_deep[..])] {
+            let half = many(n / 2);
+            for text in [
+                format!("def f (x: ({}a)): Nat := 0\n", many(n)),
+                format!("def f: Nat := g ({}a)\n", many(n)),
+                format!("def f: Nat := g ({half}({half}a))\n"),
+                format!(
+                    "def f (x: Nat): Nat := match x with\n  | ({}a) => 0\n",
+                    many(n)
+                ),
+                // Beside each other they are no deeper.
+                format!("def f: Nat := g ({half}a) ({half}a) ({}a)\n", many(n)),
+            ] {
+                assert_eq!(kinds(&text), expected, "{n}: {}", &text[..40]);
+            }
+        }
+    };
+    // Room for freeing the expressions, which recurses without a limit.
+    std::thread::Builder::new()
+        .stack_size(256 << 20)
+        .spawn(check)
+        .unwrap()
+        .join()
+        .unwrap();
+}

@@ -1,0 +1,23 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `100000 * y + x * y ≤ 100000 * y + y * y`
+   ╭─[ reject/arithmetic-sum-times.sw:9:68 ]
+   │
+ 9 │ theorem wrong ∀ (x y: Nat): (x + 100000) * y ≤ (y + 100000) * y := arithmetic
+   │                                                                    ─────┬────  
+   │                                                                         ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+   │ 
+   │ Note 1: facts: none in scope
+   │ 
+   │ Note 2: atoms: `y`, `x * y`, `y * y`
+   │ 
+   │ Note 3: `x * y` and `y * y` differ only in `x` and `y`, and no fact connects them
+   │ 
+   │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): y = 0, x * y = 1, y * y = 0
+   │ 
+   │ Note 5: unsupported structure: `x * y` is an atom (a product of two unknowns isn't linear)
+   │ 
+   │ Note 6: unsupported structure: `y * y` is an atom (a product of two unknowns isn't linear)
+───╯

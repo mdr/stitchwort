@@ -128,10 +128,10 @@ theorem totalsIn ∀ (possible: List Changes)
     (contains: HoldsDigitChanges possible) (count: Nat):
     ∀ (buyers: List Nat) (totals: Map Changes Nat) => (∀ (key: Changes) (value: Nat) => totals.get key = Some value
       → key ∈ possible)
-      → ∀ (key: Changes) (value: Nat) => (buyers.foldLeft totals (totals buyer =>
-        totals.unionWith (firstSales (prices count buyer)) Nat.add)).get key
-        = Some value
-        → key ∈ possible
+      → ∀ (key: Changes) (value: Nat) =>
+        (buyers.foldLeft totals (totals buyer => totals.unionWith (firstSales (prices count buyer)) Nat.add)).get key
+          = Some value
+          → key ∈ possible
   | [], totals, inTotals, key, value, found => inTotals key value found
   | [buyer, ..rest], totals, inTotals, key, value, found =>
     let sales := firstSales (prices count buyer)
