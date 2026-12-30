@@ -3874,12 +3874,15 @@ fn load_project_into(
         target,
         Load::Everything,
         None,
+        None,
         reported,
     )
     .is_some()
 }
 
-/// [`load_project_into`], giving the number of namespaces checked.
+/// [`load_project_into`], giving the number of namespaces checked. `file` is
+/// the one file that was asked for, if one was ([`report_file_first`]).
+#[allow(clippy::too_many_arguments)]
 fn load_project_counting(
     session: &mut Session,
     project: &Project,
@@ -3887,6 +3890,7 @@ fn load_project_counting(
     target: &Target,
     load: Load,
     config: Option<&stitchwort_cli::project::Config>,
+    file: Option<&str>,
     reported: &mut Vec<Diagnostic>,
 ) -> Option<(usize, Option<TheoremCount>)> {
     let open_goals = open_goals_mode(config.and_then(|c| c.open_goals));
@@ -3898,16 +3902,49 @@ fn load_project_counting(
             }
             soften_goals(reported, open_goals);
             stitchwort_elab::progress::found_reported();
-            report(&session.sources, reported);
+            report_file_first(session, reported, file);
             Some((loaded.checked.len(), loaded.theorems))
         }
         Err(diagnostics) => {
             stitchwort_elab::progress::found_reported();
-            report(&session.sources, &diagnostics);
+            report_file_first(session, &diagnostics, file);
             reported.extend(diagnostics);
             None
         }
     }
+}
+
+/// [`report`], or where one `file` of the project was asked for, what is wrong
+/// in it first, and then, under a line that says so, what is wrong in others.
+fn report_file_first(session: &Session, diagnostics: &[Diagnostic], file: Option<&str>) {
+    let sources = &session.sources;
+    let Some(file) = file else {
+        return report(sources, diagnostics);
+    };
+    let (own, others): (Vec<Diagnostic>, Vec<Diagnostic>) = (diagnostics.iter().cloned())
+        .partition(|d| {
+            d.primary_span()
+                .is_none_or(|span| sources.get(span.file).name.as_str() == file)
+        });
+    report(sources, &own);
+    let errors = |list: &[Diagnostic]| {
+        (list.iter())
+            .filter(|d| d.severity == Severity::Error)
+            .count()
+    };
+    let what = match errors(&others) {
+        0 => None,
+        1 => Some("an error in another file".to_string()),
+        n => Some(format!("{n} errors in other files")),
+    };
+    if let Some(what) = what {
+        if errors(&own) == 0 && !something_checked(session) {
+            eprintln!("`{file}` can't be tested yet: {what} of its project");
+        } else {
+            eprintln!("{what} of the project, not in `{file}`:");
+        }
+    }
+    report(sources, &others);
 }
 
 // ---- Files -------------------------------------------------------------
@@ -4713,6 +4750,7 @@ fn check(
         &target,
         load,
         Some(&config),
+        None,
         &mut reported,
     );
     let goals = goals_open(&reported);
@@ -5701,7 +5739,11 @@ fn test(
                     namespace,
                 ));
             }
-            Ok(None) => {}
+            Ok(None) => {
+                if let Some(why) = unreadable_project(Path::new(file)) {
+                    eprintln!("warning: `{file}` is tested on its own, without its project: {why}");
+                }
+            }
             Err(message) => {
                 eprintln!("error: {message}");
                 return ExitCode::FAILURE;
@@ -5793,6 +5835,7 @@ fn test(
                 &target,
                 Load::Everything,
                 Some(&config),
+                file.as_deref(),
                 &mut reported,
             )
             .is_some();
@@ -7528,6 +7571,17 @@ fn project_of_file(
             .map_or("the project can't be read".into(), |d| d.message.clone())),
         Err(_) => Ok(None),
     }
+}
+
+/// Why the project that `path` is in, found from its folder up, can't be read,
+/// if it is in one that can't: [`project_of_file`] then takes the file as one
+/// on its own.
+fn unreadable_project(path: &Path) -> Option<String> {
+    let absolute = std::fs::canonicalize(path).ok()?;
+    let dir = find_project(absolute.parent()?)?;
+    let name = project_name(&dir);
+    let errors = project_sources(&DiskFiles { root: dir }, &name, &mut SourceMap::new()).err()?;
+    errors.first().map(|d| d.message.clone())
 }
 
 /// Prints what `search --at` found (or why it couldn't), logs it, and

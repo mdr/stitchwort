@@ -169,3 +169,61 @@ fn a_failing_test_says_which_definition_hid_an_import() {
     );
     assert!(stdout.contains("right: 4"), "{stdout}");
 }
+
+/// A file whose namespace line can't be read stops its project from loading:
+/// an error in it is told as another file's, after those of the file named
+/// (SW-9181).
+#[test]
+fn another_files_error_is_told_as_another_files() {
+    let dir = project("file-beside-a-broken-one");
+    std::fs::write(
+        dir.join("src/Broken.sw"),
+        "namespace Tests..Broken\n\ndef one: Nat := 1\n",
+    )
+    .expect("write");
+    let healthy = test(&dir, &["src/Tests/First.sw"]);
+    let stderr = text(&healthy.stderr);
+    assert!(!healthy.status.success());
+    let (said, error) = (
+        "`proj/src/Tests/First.sw` can't be tested yet: an error in another file of its project",
+        "proj/src/Broken.sw:1:",
+    );
+    let (said, error) = (stderr.find(said), stderr.find(error));
+    assert!(said.is_some() && said < error, "{stderr}");
+
+    // The broken file's own error isn't another's.
+    let broken = text(&test(&dir, &["src/Broken.sw"]).stderr);
+    assert!(broken.contains("proj/src/Broken.sw:1:"), "{broken}");
+    assert!(!broken.contains("another file"), "{broken}");
+
+    // Two of them, with the file named read last.
+    std::fs::write(dir.join("src/Zlast.sw"), "namespace Z..Last\n").expect("write");
+    let last = text(&test(&dir, &["src/Zlast.sw"]).stderr);
+    let places = [
+        "proj/src/Zlast.sw:1:",
+        "an error in another file of the project, not in `proj/src/Zlast.sw`:",
+        "proj/src/Broken.sw:1:",
+    ]
+    .map(|what| last.find(what));
+    assert!(places.iter().all(Option::is_some), "{last}");
+    assert!(places.is_sorted(), "{last}");
+}
+
+/// Where `stitchwort.yaml` can't be read, the file is tested on its own, and
+/// that is said, with why (SW-9181).
+#[test]
+fn a_project_that_cant_be_read_is_said() {
+    let dir = project("file-in-an-unreadable-project");
+    std::fs::write(dir.join("stitchwort.yaml"), "sources: [src\n  - x: : y\n").expect("write");
+    let output = test(&dir, &["src/Tests/Second.sw"]);
+    let stderr = text(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
+    assert!(text(&output.stdout).contains("second"));
+    assert!(
+        stderr.contains(
+            "warning: `src/Tests/Second.sw` is tested on its own, without its project: \
+             `proj/stitchwort.yaml`: "
+        ),
+        "{stderr}"
+    );
+}
