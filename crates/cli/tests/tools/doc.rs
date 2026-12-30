@@ -531,6 +531,21 @@ fn a_project_name_looks_in_its_namespace_and_those_that_use_it() {
     assert!(out.starts_with("Shapes.Shape.scale  definition\n"), "{out}");
 }
 
+/// Documenting a project's name loads the library files that its namespace and
+/// those that use it need, and no others: no theorem of the library can mention
+/// the name (SW-4295).
+#[test]
+fn a_project_name_loads_only_the_library_it_uses() {
+    let dir = shop("library");
+    let cache = dir.join("cache");
+    let (code, out, err) = doc_in(&dir, &cache, &["Shape.scale", "--json"]);
+    assert_eq!(code, 0, "{out}\n{err}");
+    let report: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(report["theorems"]["total"], 2, "{report}");
+    let kept = files_under(&cache);
+    assert!(kept < 60, "{kept} cached results");
+}
+
 /// In a namespace with an error, `doc` says whether the declaration asked
 /// about is one of those that didn't check, and answers from the rest
 /// (SW-8106).
