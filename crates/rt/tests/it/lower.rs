@@ -376,6 +376,55 @@ fn tests_that_may_fail_lower_and_agree() {
     assert!(tests.ran >= 2 && tests.skipped == 0, "{tests:?}");
 }
 
+/// Examples whose tests handle abilities, keep state, fail, and run partial
+/// code, also through function values and the library's own (`Map`, `Parse`).
+const THROUGH_DELAY: &[&str] = &[
+    "abilities",
+    "abilities-edge",
+    "adder",
+    "effect-polymorphic-chains",
+    "effect-rows",
+    "fail",
+    "io",
+    "let-spec-facts-lifted",
+    "map-set-effectful-callbacks",
+    "parse-basics",
+    "partial-handlers",
+    "partial-tests",
+    "sql-service",
+    "terminal-walk",
+];
+
+/// The sweeps lower with direct code for handlers and `{Partial}`; without
+/// it (`STITCHWORT_DIRECT=0`), when both go through `Delay` and the runner,
+/// the tests of [`THROUGH_DELAY`] agree with the reference evaluator too
+/// (SW-9210).
+#[test]
+fn a_sample_of_examples_agrees_without_direct_code() {
+    let paths: Vec<PathBuf> = (THROUGH_DELAY.iter())
+        .map(|name| root().join(format!("examples/accept/{name}.sw")))
+        .collect();
+    let session = |_| {
+        let mut session = Session::for_stack(STACK);
+        session.use_test_std_cache_in_every_tier();
+        session
+    };
+    let label = |path: &PathBuf| path.display().to_string();
+    let per_file = par_map_sessions_caught(STACK, &paths, label, session, |session, path| {
+        with_switch(false, || lower_example(session, path)).1
+    });
+    let mut ran = 0;
+    for (path, tests) in paths.iter().zip(raise_all("examples", per_file)) {
+        assert!(
+            tests.ran > 0 && tests.skipped == 0,
+            "{}: {tests:?}",
+            path.display()
+        );
+        ran += tests.ran;
+    }
+    eprintln!("ran {ran} tests without direct code");
+}
+
 /// Partial code of each shape on the reference interpreter: a loop, a
 /// recursion with work left after each call, one that fails part of the way,
 /// members that call each other, a handler round partial code that performs
