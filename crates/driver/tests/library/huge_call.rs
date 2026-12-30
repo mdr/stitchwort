@@ -11,6 +11,9 @@ use stitchwort_syntax::Severity;
 
 const STACK: usize = 64 * 1024 * 1024;
 
+/// What a test may take: 15 reads that each stop at their own allowance
+/// (`stitchwort_core::budget::READ_WORDS`, all of it charged). An error that
+/// takes more reads the call back too often, though each read is bounded.
 const WORDS: u64 = 30_000_000_000;
 
 /// `past 40 3 n` squares a number at each of 40 levels, each under a test on
@@ -32,7 +35,10 @@ fn counted<T>(session: &mut Session, f: impl FnOnce(&mut Session) -> T) -> T {
     // An attempt takes running out of words as its own answer, so one more
     // word is asked for at the end.
     let _ = budget.number_words(|| 1);
-    assert!(!budget.end_words(allowance), "it computed the huge number");
+    assert!(
+        !budget.end_words(allowance),
+        "it computed the huge number, or read it back 15 times"
+    );
     result
 }
 
