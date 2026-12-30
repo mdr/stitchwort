@@ -102,7 +102,9 @@
 //! with no type written, which is read as the one record type with its fields
 //! (`records.rs`, `open_row_by_names`, SW-8227), and a call whose type isn't yet
 //! the one expected, for an unknown record in it that a proof given to it says,
-//! which is checked first (`check/apply.rs`, `equations_first`, SW-8485).
+//! which is checked first (`check/apply.rs`, `equations_first`, SW-8485), and
+//! `byFacts`, which applies a rule for one part of what it concludes
+//! ([`crate::facts`], SW-4524).
 //!
 //! **A call that can't be judged** before it is elaborated, as performing or
 //! not, is left to the second check too ([`Checks::unjudged`]): the first
