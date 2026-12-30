@@ -1,5 +1,5 @@
 {
-  "next": 9212,
+  "next": 9215,
   "tickets": [
     {
       "id": 47,
@@ -12943,7 +12943,7 @@
     {
       "id": 2807,
       "title": "Using unfinished proofs, stage 4: editor marks and the Goals panel line (docs/proposals/using-unfinished-proofs.md; D3504-D3507)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -12951,10 +12951,12 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: docs/proposals/using-unfinished-proofs.md §8 lists the stages; no commit for stage 4. Open.\n\nTriage (D3799, 2026-11-29): Editor marks stage open. Size M. Evidence: using-unfinished-proofs.md §8 stage 4; no commit\n\nLane lane/SW-2807 (W/SW-8665, Opus) with SW-5889, 7549; started 08:40 on 30 Dec 2026, expected 80 min.",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: docs/proposals/using-unfinished-proofs.md §8 lists the stages; no commit for stage 4. Open.\n\nTriage (D3799, 2026-11-29): Editor marks stage open. Size M. Evidence: using-unfinished-proofs.md §8 stage 4; no commit\n\nLane lane/SW-2807 (W/SW-8665, Opus) with SW-5889, 7549; started 08:40 on 30 Dec 2026, expected 80 min.\n\nModel result (the lane's four tickets): Opus, worked, 102 min (est. 80 + 30). About 5 ms more for each publish on sf/. Six browser tests are owed (listed in the lane's report: the Goals section, the goals panel, the book's chapters, a project's status).",
       "created": "2026-11-11",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "33b6d01ec4"
+      ]
     },
     {
       "id": 2808,
@@ -42417,7 +42419,7 @@
     {
       "id": 5889,
       "title": "Equality patterns stage 3: editor hover and semantic token for a repeat's later occurrence",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [],
@@ -42425,7 +42427,9 @@
       "body": "From SW-5883 (docs/proposals/equality-patterns.md). After stage 2. Sonnet, 20 min.",
       "created": "2026-12-04",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "9b9f7d60cf"
+      ]
     },
     {
       "id": 5890,
@@ -70697,7 +70701,7 @@
     {
       "id": 7549,
       "title": "Playground: after an interrupted or failed load, a link with a line (#…:line) may still show the line against another project or none",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -70706,7 +70710,9 @@
       "body": "From SW-5847, by reading: openFromHash calls showLinkedLine whatever became of the load. Not reproduced.",
       "created": "2026-12-23",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "3068860292"
+      ]
     },
     {
       "id": 7550,
@@ -100162,7 +100168,7 @@
     {
       "id": 9211,
       "title": "The language server's checker crashes on a project with a proof that is wholly ? about a call with arguments: Decl::arguments_at isn't empty at a mark",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100170,7 +100176,57 @@
         "impact:high"
       ],
       "epic": "editor-playground",
-      "body": "Found by SW-2807's lane, 30 Dec 2026, on sf/: with Lists/NatList.sw open the editor shows only 'internal error while checking sf', and gives up after 6 panics; with only Basics.sw open every second edit checks everything again. Decl::arguments_at came in with b8dde54a48 (SW-8635, 26 Dec), so main has had it since then (inferred). Small program: two files, A.sw with theorem t (n: Nat): ofNat n = ofNat 2 := ? where ofNat is a recursive definition. Being fixed on lane/SW-2807.",
+      "body": "Found by SW-2807's lane, 30 Dec 2026, on sf/: with Lists/NatList.sw open the editor shows only 'internal error while checking sf', and gives up after 6 panics; with only Basics.sw open every second edit checks everything again. Decl::arguments_at came in with b8dde54a48 (SW-8635, 26 Dec), so main has had it since then (inferred). Small program: two files, A.sw with theorem t (n: Nat): ofNat n = ofNat 2 := ? where ofNat is a recursive definition. Being fixed on lane/SW-2807.\n\nCause: the search for a counterexample runs after a declaration's own check and elaborates; since SW-8635 (26 Dec) that leaves Decl::arguments_at filled, and the next mark panics. The end of a component now empties the whole of Decl. Not caught because the rewind tests turn that search off.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": [
+        "8ea16a6e67"
+      ]
+    },
+    {
+      "id": 9212,
+      "title": "The rewind tests never run with the counterexample search on, which is how SW-9211 got past them: run a part of them with it",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "Found by SW-2807's lane, 30 Dec 2026.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9213,
+      "title": "After several panics the language server stops checking and answers each edit with the old internal error, though its message says to edit a file to try again",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
+      "body": "Found by SW-2807's lane while looking at SW-9211, 30 Dec 2026.\n\nLane lane/SW-9213 (W/SW-8665, Opus) with SW-9212, 9214; started 10:24 on 30 Dec 2026, expected 60 min.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9214,
+      "title": "In the editor, a declaration that relies only on one with an error gets no mark",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
+      "body": "Left by SW-2807, 30 Dec 2026: only open goals are marked. check tells of both (D3527).",
       "created": "2026-12-30",
       "updated": "2026-12-30",
       "commits": []
