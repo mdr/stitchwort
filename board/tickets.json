@@ -1,5 +1,5 @@
 {
-  "next": 9181,
+  "next": 9183,
   "tickets": [
     {
       "id": 47,
@@ -74961,7 +74961,7 @@
     {
       "id": 7812,
       "title": "task test:one can't run a crate's own unit test: an option, or a line in docs/testing.md",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -74971,7 +74971,9 @@
       "body": "Working friction of SW-7782.",
       "created": "2026-12-23",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "414a658dac"
+      ]
     },
     {
       "id": 7813,
@@ -76036,14 +76038,14 @@
     {
       "id": 7878,
       "title": "A way to list a file's own declarations with their steps, however quick (--timings shows only the slowest)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
-      "body": "Two reviewers of 24 Dec wanted a small probe's steps.",
+      "body": "Two reviewers of 24 Dec wanted a small probe's steps.\n\nExisted since SW-4213: stitchwort check --timings=all FILE.",
       "created": "2026-12-24",
       "updated": "2026-12-30",
       "commits": []
@@ -76275,7 +76277,7 @@
     {
       "id": 7892,
       "title": "The commit hook's stitchwort check skips new examples when its binary looks older than std",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -76285,7 +76287,9 @@
       "body": "From SW-7879's lane: it said so and passed; harmless with the batch check, but a lane may take it for a check.",
       "created": "2026-12-24",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "0f0f108949"
+      ]
     },
     {
       "id": 7893,
@@ -86843,7 +86847,7 @@
     {
       "id": 8493,
       "title": "dev term takes no cache flags, so its tests check the library from source",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -86854,7 +86858,9 @@
       "body": "From SW-8484 and SW-8396.",
       "created": "2026-12-25",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "69254b6019"
+      ]
     },
     {
       "id": 8494,
@@ -95077,7 +95083,7 @@
     {
       "id": 8930,
       "title": "The first type search of a loose file with an empty shared cache takes about 260 s; two live_freshness tests take as long each",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95088,7 +95094,9 @@
       "body": "From SW-8916's lane, 28 Dec, on a loaded machine. See where the time goes: probably the whole library is loaded. The tests are with SW-8867's lane.",
       "created": "2026-12-28",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "8b28c21077"
+      ]
     },
     {
       "id": 8931,
@@ -95743,7 +95751,7 @@
     {
       "id": 8968,
       "title": "A switch that prints each try of cases with its allowance and how it ended",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95754,7 +95762,9 @@
       "body": "Asked for by SW-8957's lane, 28 Dec: would have shown the cause at once, 15 minutes and three builds.",
       "created": "2026-12-28",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "d0f2ce21a4"
+      ]
     },
     {
       "id": 8969,
@@ -99387,7 +99397,7 @@
     {
       "id": 9172,
       "title": "The language server's unit test the_editor_carries_over_an_earlier_builds_entries takes 192 s: it checks the library from source in a folder of its own",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99398,12 +99408,14 @@
       "body": "Found by SW-9164, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "f80b5bea7e"
+      ]
     },
     {
       "id": 9173,
       "title": "task test:warm: a choice of only the driver's caches, which would save a lane about 110 s",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99414,7 +99426,9 @@
       "body": "Found by SW-9165, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "e650058eae"
+      ]
     },
     {
       "id": 9174,
@@ -99435,15 +99449,15 @@
     {
       "id": 9175,
       "title": "stitchwort test FILE repeated a parse error after it was mended, until check --exact ran: seen once, not reduced",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug",
-        "impact:medium"
+        "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Seen by Overmind's lane on SW-9112, 29 Dec 2026. A saved result kept past its source: reproduce first.\n\nLane lane/SW-9175 (W/batch-73, Opus) with SW-8930, 7878, 8968, 9178, 7892, 8493, 7812, 9173, 9172, 9177; started 00:10 on 30 Dec 2026, expected 80 min.",
+      "body": "Seen by Overmind's lane on SW-9112, 29 Dec 2026. A saved result kept past its source: reproduce first.\n\nLane lane/SW-9175 (W/batch-73, Opus) with SW-8930, 7878, 8968, 9178, 7892, 8493, 7812, 9173, 9172, 9177; started 00:10 on 30 Dec 2026, expected 80 min.\n\nNot reproduced (30 Dec 2026): 2,144 random breaks and mends of a live project, also with two compilers on one cache and edits during runs, gave the same output as a fresh copy; cache entries never hold errors. Likely causes, unproven: the commit hook had set the unstaged mend aside; the command ran in another worktree; a file whose namespace line doesn't parse makes test FILE test the whole project. If it is seen again, save the output, pwd, git status and .stitchwort/cache before running check. Model result (the lane's eleven tickets): Opus, worked, 49 min (est. 80).",
       "created": "2026-12-29",
       "updated": "2026-12-30",
       "commits": []
@@ -99467,7 +99481,7 @@
     {
       "id": 9177,
       "title": "No example pins the message 'case too large to split' since cases-split-too-large.sw changed",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99478,12 +99492,14 @@
       "body": "Found by SW-8568, 30 Dec 2026.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "b4783aeb13"
+      ]
     },
     {
       "id": 9178,
       "title": "task snap:hashes: an option for the examples whose hashes differ between two compilers",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99494,7 +99510,9 @@
       "body": "SW-5311's lane wrote a script for it: 10 min, 30 Dec 2026.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "2927f8a9cb"
+      ]
     },
     {
       "id": 9179,
@@ -99524,6 +99542,38 @@
       ],
       "epic": "diagnostics",
       "body": "Found by SW-8485, 30 Dec 2026.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9181,
+      "title": "stitchwort test FILE tests the whole project, without a word, when the file's namespace line doesn't parse",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-9175's lane, 30 Dec 2026: another file's error then shows for this one.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9182,
+      "title": "dev term FILE small refuses the short name and suggests Main.small; dev/run-cost says that the it binary must be rebuilt when only --lib is",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Found by SW-9175's lane, 30 Dec 2026.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
       "commits": []
