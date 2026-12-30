@@ -1,0 +1,23 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `a.hours < b.hours`
+   ╭─[ reject/record-order-two-fields.sw:9:64 ]
+   │
+ 9 │ theorem earlier ∀ (a b: Time) (h: a < b): a.hours < b.hours := arithmetic
+   │                                                                ─────┬────  
+   │                                                                     ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+   │ 
+   │ Note 1: this statement is false; a counterexample:
+   │           a = { hours = 0, minutes = 0 }
+   │           b = { hours = 0, minutes = 1 }
+   │         `a < b` holds
+   │         `a.hours < b.hours` is false
+   │ 
+   │ Note 2: facts: none in scope
+   │ 
+   │ Note 3: atoms: `a.hours`, `b.hours`
+   │ 
+   │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): a.hours = 0, b.hours = 0
+───╯

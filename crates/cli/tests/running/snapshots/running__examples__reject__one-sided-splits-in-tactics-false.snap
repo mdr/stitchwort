@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CASES] Error: `cases` couldn't close the case it reached by the splits t = True, (8 <= a + b + c + d + e + f + g) = False
+   ╭─[ reject/one-sided-splits-in-tactics-false.sw:8:57 ]
+   │
+ 8 │     (if t then 8 else 6) ≤ a + b + c + d + e + f + g := cases
+   │                                                         ──┬──  
+   │                                                           ╰──── this `cases`
+   │ 
+   │ Note 1: goal: False = True
+   │ 
+   │ Note 2: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+   │ 
+   │ Note 3: 2 other cases were closed (1 by computation, 1 by `arithmetic`)
+───╯

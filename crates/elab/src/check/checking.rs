@@ -3363,7 +3363,12 @@ pub(super) fn rfl_against_equation(
         // The message shows the sides as the failed comparison left
         // them.
         cx.unify(a, b)?;
-        Err(refl_error(cx, a, b))
+        let error = refl_error(cx, a, b);
+        // The kind stays, which callers go by.
+        Err(match Elaborator::error_of_waiting(cx) {
+            Some(waited) => waited.with_kind(error.kind),
+            None => error,
+        })
     }
 }
 

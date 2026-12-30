@@ -74,6 +74,9 @@ struct FailedTry {
     asked: Asked,
     unfold_path: (bool, bool),
     as_written: bool,
+    /// It left something to try where nothing else is left
+    /// ([`crate::further::Checks::allowed_alone`]): it may do better there.
+    more_alone: bool,
     question: Question,
     found: Found,
 }
@@ -204,6 +207,7 @@ pub(crate) fn known(cx: &Ctx, asked: Asked, goal: &Value) -> Option<Found> {
         t.asked == asked
             && t.unfold_path == crate::unfold_path::searches()
             && t.as_written == cx.parts_as_written
+            && !(t.more_alone && cx.e.decl.further.alone())
             && t.question.variables.len() == cx.level()
     };
     if !cx.e.decl.failed_cases.borrow().tries.iter().any(here) {
@@ -218,7 +222,15 @@ pub(crate) fn known(cx: &Ctx, asked: Asked, goal: &Value) -> Option<Found> {
 /// Keeps what the try `asked` of the goal gave, where that can be told from
 /// another question. The context is as the try found it, and `lines` how many
 /// lines the declaration had then ([`crate::case_path::CaseLines`]).
-pub(crate) fn keep(cx: &Ctx, asked: Asked, goal: &Value, found: Found, lines: usize) {
+/// `more_alone` is [`FailedTry::more_alone`].
+pub(crate) fn keep(
+    cx: &Ctx,
+    asked: Asked,
+    goal: &Value,
+    found: Found,
+    lines: usize,
+    more_alone: bool,
+) {
     if let Some(question) = question(cx, goal) {
         let defs = cx.e.decl.failed_cases.borrow().defs;
         (cx.e.decl.case_lines.borrow_mut()).keep(lines, defs);
@@ -226,6 +238,7 @@ pub(crate) fn keep(cx: &Ctx, asked: Asked, goal: &Value, found: Found, lines: us
             asked,
             unfold_path: crate::unfold_path::searches(),
             as_written: cx.parts_as_written,
+            more_alone,
             question,
             found,
         });
@@ -472,7 +485,7 @@ mod tests {
                 wants: Wants::default(),
                 whole: 0,
             };
-            keep(&Ctx::new(&e, span), asked, &goal, found, 0);
+            keep(&Ctx::new(&e, span), asked, &goal, found, 0, false);
             assert!(known(&Ctx::new(&e, span), asked, &goal).is_some());
             note(&e);
             assert!(e.starts_over(&error, &before, start));

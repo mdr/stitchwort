@@ -2423,6 +2423,39 @@ impl Elaborator {
         probe.declaration = Some(owner);
     }
 
+    /// Where two handlers that the goal `p`, shown as `lines`, shows alike
+    /// differ ([`crate::shown_apart::handlers`]).
+    fn handlers_note(&self, p: &Pending, scope: &GoalScope, lines: &[String]) -> Option<String> {
+        let g = &self.ev();
+        let taken = p.taken.as_ref();
+        let read = |value: &Value| {
+            let value = taken_value(taken, g, value);
+            let budget = &g.machine.budget;
+            let read = budget.aside(budget.limits(), || {
+                let level = p.names.len();
+                let computed =
+                    stitchwort_core::value::quote_shown_computed_at_most(g, level, &value, 50_000)?;
+                let written = stitchwort_core::value::quote_as_written_shown(g, level, &value)?;
+                Ok::<_, stitchwort_core::ResourceError>(
+                    computed.into_iter().chain([written]).collect(),
+                )
+            });
+            read.unwrap_or_default()
+        };
+        let mut stated: Vec<crate::shown_apart::Stated> = (p.context.iter())
+            .filter(|e| e.written.is_none())
+            .map(|e| crate::shown_apart::Stated {
+                whose: format!("`{}`", e.name),
+                terms: read(&e.ty),
+            })
+            .collect();
+        stated.push(crate::shown_apart::Stated {
+            whose: "the goal".to_string(),
+            terms: read(&p.expected),
+        });
+        crate::shown_apart::handlers(g, scope, &p.names, &stated, lines)
+    }
+
     fn print_goal(&self, leaf: &Pending) -> Found {
         // A goal at an arm shows the arm as written: its context and goal in
         // place of the leaf's.
@@ -2589,6 +2622,9 @@ impl Elaborator {
                 "`(handle c with …)` is a handler that has started on the computation `c`: \
                  its clauses aren't shown, and what remains is what `c` does next",
             );
+            if let Some(note) = self.handlers_note(p, &scope, &lines) {
+                diagnostic = diagnostic.with_note(note);
+            }
         }
         if let Some(a) = arm
             && let Some((n, _)) = &a.cases

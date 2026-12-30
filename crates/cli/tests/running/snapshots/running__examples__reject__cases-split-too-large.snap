@@ -2,16 +2,16 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-CASES-BUDGET] Error: `cases` made a case too large to split: its goal and hypotheses, written out in full, have more than a million parts
-    ╭─[ reject/cases-split-too-large.sw:23:80 ]
+[E-CASES] Error: `cases` couldn't close the case it reached by the splits b = False
+    ╭─[ reject/cases-split-too-large.sw:24:76 ]
     │
- 23 │ theorem pickGrown ∀ (b: Bool): pick b (grow 20 (seed b)) = grow 20 (seed b) := cases
-    │                                                                                ──┬──  
-    │                                                                                  ╰──── this `cases`
+ 24 │ theorem pickGrown ∀ (b: Bool): pick b (grow 20 (seed b)) = grow 20 Leaf := cases
+    │                                                                            ──┬──  
+    │                                                                              ╰──── this `cases`
     │ 
-    │ Note 1: it split on 1: `b`
+    │ Note 1: goal: pick False (grow 20 (seed False)) = grow 20 Leaf
     │ 
-    │ Note 2: the first case still open: the first, before any split
+    │ Note 2: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
     │ 
-    │ Note 3: prove a fact that decides some of the cases at once and give it as `cases then t`, or split by hand with `match`
+    │ Note 3: 1 other case was closed (1 by computation)
 ────╯

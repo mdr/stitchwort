@@ -3,8 +3,10 @@
 //!
 //! Nothing marks such a type. An equation between two of its values is the
 //! one between their numbers, as for a `new` type ([`new_type_base`]). Its
-//! order is recognised by what it computes to: `a < b` in a derived order is
-//! `T.compare a b = Less`, and `a ≤ b` is `T.compare a b ≠ Greater`, and the
+//! order is recognised by what it computes to: `a < b` in a library type's
+//! derived order is `T.compare a b = Less`, and `a ≤ b` is `T.compare a b ≠
+//! Greater` (a program's record of one field has the field's own order, as a
+//! `new` type does, `derive_ord.rs`), and the
 //! comparison of two records of one field converts to the comparison of the
 //! fields. So `Int.lessOfCompare` and its partners (and `Nat`'s) prove one from
 //! the other as they stand.

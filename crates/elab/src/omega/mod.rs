@@ -645,16 +645,65 @@ fn reading_ranges(lib: &mut Lib, ranges: bool) {
 /// `rewrite repeatedly` skips a rule whose premise isn't proved, so proving
 /// more premises makes it rewrite more, and a goal that a hypothesis closed as
 /// it was left would no longer close. With `arms`, with them: a later try of a
-/// `rewrite` that fails for such a premise.
+/// `rewrite` that fails for such a premise. `chains` says whether a failure may
+/// be followed by [`chains_further`].
 pub(crate) fn prove_rule_premise(
     cx: &mut Ctx,
     goal: &Value,
     span: Span,
     arms: bool,
+    chains: bool,
 ) -> Result<Option<Term>> {
-    let set = |lib: &mut Lib| lib.arms = arms;
+    let set = |lib: &mut Lib| {
+        lib.arms = arms;
+        lib.chains_further = chains;
+    };
     let mut left = Left::default();
     prove_premise_within(cx, goal, span, search::LIMITS, set, &[], &mut left)
+}
+
+/// The most steps of [`chains_further`]: seven facts `x ≠ 0` take under
+/// 100,000.
+const CHAINS_TRY: u64 = 2_000_000;
+
+/// `goal` once more, after a search that ran out of depth for its case splits,
+/// with chains of them free ([`search::Limits::chains`]), for what tries
+/// `arithmetic` among other ways (SW-8016). `arithmetic` as written does so at
+/// once ([`prove_with_chains`]); here a failure tells what is around it to go
+/// on another way, so it is only where the definition fails without
+/// ([`crate::further::Checks::allowed_alone`]). What the failed search did has
+/// been undone.
+fn chains_further(
+    cx: &mut Ctx,
+    lib: &Lib,
+    goal: &Value,
+    facts: &[Extra],
+    at: Span,
+) -> Result<Option<Term>> {
+    if !lib.too_deep.get() {
+        return Ok(None);
+    }
+    let total = crate::known_arms::steps(cx.e);
+    let Some(steps) = (cx.e.decl.further).allowed_alone(at, total, CHAINS_TRY) else {
+        return Ok(None);
+    };
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let before = cx.g().machine.budget.total_work();
+    lib.chains.set(true);
+    let tried = within_try(cx, try_limits(steps), |cx| {
+        prove_goal(cx, lib, goal, facts, at)
+    });
+    lib.chains.set(false);
+    let took = cx.g().machine.budget.total_work() - before;
+    (cx.e.decl.further).tried(at, matches!(tried, Some(Ok(_))), took);
+    match tried {
+        Some(Ok(proof)) => return Ok(Some(proof)),
+        Some(Err(e)) if crate::undo::fatal(&e) => return Err(e),
+        Some(Err(_)) => {}
+        None => cx.e.decl.further.ran_out(),
+    }
+    snapshot.restore(cx);
+    Ok(None)
 }
 
 /// The search limits of `arithmetic` for an `auto` argument: smaller than those
@@ -695,6 +744,7 @@ pub(crate) fn prove_for_auto(
         AUTO_LIMITS,
         |lib| {
             lib.auto_goal = Some(goal.clone());
+            lib.chains_further = true;
             reading_ranges(lib, ranges);
         },
         &facts,
@@ -755,7 +805,10 @@ fn prove_premise_within(
             left.cut_short = lib.cut_short.get();
             left.range |= lib.range_unread.get();
             snapshot.restore(cx);
-            Ok(None)
+            match lib.chains_further {
+                true => chains_further(cx, &lib, goal, facts, span),
+                false => Ok(None),
+            }
         }
     }
 }
@@ -998,6 +1051,9 @@ pub(crate) fn prove_case(cx: &mut Ctx, goal: &Value, span: Span) -> Result<Optio
         Err(e) if crate::undo::fatal(&e) => Err(e),
         Err(_) => {
             snapshot.restore(cx);
+            if let Some(proof) = chains_further(cx, &lib, goal, &[], span)? {
+                return Ok(Some(proof));
+            }
             with_unnamed_equations(cx, &lib, RECORDS_TRY, &[], |cx, extra| {
                 prove_goal(cx, &lib, goal, extra, span)
             })?;

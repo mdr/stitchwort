@@ -76,12 +76,15 @@
 //! without that way there would be no second check, and the definition would
 //! have failed. These do: `arithmetic` bounds `x / y * y` by `x`
 //! (`omega/remainder.rs`, SW-8015), says what `x.toNat` is (SW-8172) and uses
-//! up to twice as many arms above a last one (SW-7885); an `[auto]` argument
+//! up to twice as many arms above a last one (SW-7885); `arithmetic` as `auto`,
+//! `cases` and a premise of `rewrite` ask it takes more one-sided case splits
+//! than its depth (`omega/mod.rs`, `chains_further`, SW-8016); an `[auto]` argument
 //! proves `p ∨ q` from one side (`auto.rs`, `either_further`, SW-7890); a
 //! guarded arm and those below it know a `Bool` condition (`check/checking.rs`,
 //! `guard_with_fact`, SW-7816); a split of `cases` carries the whole record
 //! of a decision that joins others (`matching.rs`, `with_proposition_kept`,
-//! SW-7792); `arithmetic` takes the tests known in scope out of a listed fact
+//! SW-7792), and one in a case too large to compute is made of the goal as
+//! written (`matching/as_written.rs`, `opened`, SW-8568); `arithmetic` takes the tests known in scope out of a listed fact
 //! (`omega/known_tests.rs`, SW-8349) and turns `k * t` round for a large `k`
 //! (`omega/multiples.rs`, SW-9135); and `rewrite` puts a rule off until after
 //! a later one (`shown_only_retried`, SW-8955), proves a premise from the arms
@@ -377,6 +380,19 @@ impl Checks {
             Check::Second if self.alone.get() => self.allowed(at, total, most),
             Check::Second | Check::Outside => None,
         }
+    }
+
+    /// Before a try of which [`Checks::end_leaves`] tells whether it left
+    /// something to [`Checks::allowed_alone`].
+    pub(crate) fn begin_leaves(&self) -> bool {
+        self.noted_alone.replace(false)
+    }
+
+    /// Whether the try since [`Checks::begin_leaves`], which gave `before`, did.
+    pub(crate) fn end_leaves(&self, before: bool) -> bool {
+        let left = self.noted_alone.get();
+        self.noted_alone.set(before || left);
+        left
     }
 
     /// Whether [`Checks::allowed_alone`] says yes: for a tactic that would

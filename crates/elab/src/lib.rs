@@ -207,6 +207,7 @@ mod search_cap;
 mod set_operators;
 mod shared;
 pub mod shown;
+mod shown_apart;
 mod signature_types;
 mod silent;
 mod size_measure;
