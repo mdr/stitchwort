@@ -19336,7 +19336,7 @@
     {
       "id": 3831,
       "title": "[Sonnet] arithmetic gives up ('can't handle numbers this large') when any fact in scope holds a number like Nat.pow 2 2098, or a let unfolds to a big computation: ignore or name the offending fact in the error (SW-3805 finding)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -21174,7 +21174,7 @@
     {
       "id": 4276,
       "title": "[Sonnet] Goals after rewrite f.unfold show f.%step n (n [auto decreasing: _] => f n), which a reader can't follow or paste back: print the step readably (SW-4274 left it; examples/reject/goal-shows-step-name.sw pins today's output)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -21186,7 +21186,8 @@
       "created": "2026-11-19",
       "updated": "2026-12-30",
       "commits": [
-        "d987319028"
+        "d987319028",
+        "ef8bc24e8c"
       ]
     },
     {
@@ -22227,7 +22228,7 @@
     {
       "id": 4524,
       "title": "[Opus] byFacts never uses a fact or lemma whose conclusion is an ∧ or a record, even whole: mk: r n → p n ∧ q n fails to prove p n, q n or p n ∧ q n (∨ works); index such conclusions by their parts as well as whole; also it unfolds a goal's definition before matching a lemma about it (day 15 part1FromInput); blocks SW-4483 row 20, AoC 2021 day 12 completesCons, days 13/15 part1FromInput (SW-4516, probe_whole2.sw)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -28897,7 +28898,7 @@
     {
       "id": 5102,
       "title": "task snap:hashes NAME=prelude silently skips the prelude snapshot (NAME selects examples/projects only); make NAME=prelude work or refuse it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -32327,7 +32328,7 @@
     {
       "id": 5286,
       "title": "Goals don't fold an effect handler back: after a split or rewrite, Abort.toOption (() => …) prints as Std.Effect.foldComp … handlePlus …, so an instance of a lemma like Abort.toOptionNeed is unrecognisable",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -32823,7 +32824,7 @@
     {
       "id": 5313,
       "title": "Elaborator: the container f of a function over f: Type → Type isn't inferred from a value: join (Some (Some 3)) fails 'expected _f (_f _a), but this has type Option (Option _)' (docs/proposals/lawful-monad/ P20, P21)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -37641,7 +37642,7 @@
     {
       "id": 5569,
       "title": "byComputing on equal abstract values built differently ([1, 2].toBag = [2, 1].toBag) fails: rule 3 compares trees, and equal bags may have different trees; fall back to the type's DecEq (a == b computes to True) for closed equations of abstract types",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -38663,7 +38664,7 @@
     {
       "id": 5628,
       "title": "failTime's implicit row arguments, when not inferred, silently default to the empty row (and b := the function's Comp result): the statement means something else and E-TYPE-MISMATCH appears only at the proof; report uninferred row arguments where the statement is written",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -74977,7 +74978,7 @@
     {
       "id": 7812,
       "title": "task test:one can't run a crate's own unit test: an option, or a line in docs/testing.md",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -76293,7 +76294,7 @@
     {
       "id": 7892,
       "title": "The commit hook's stitchwort check skips new examples when its binary looks older than std",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -79485,7 +79486,7 @@
     {
       "id": 8077,
       "title": "The unifier trace prints … for a side holding a variable outside its scope: print its head, or mark the variable",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -82278,7 +82279,7 @@
     {
       "id": 8236,
       "title": "The recursion test misses functions that call each other, and its allowlist hides walks with no guard",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86868,7 +86869,7 @@
     {
       "id": 8493,
       "title": "dev term takes no cache flags, so its tests check the library from source",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89149,7 +89150,7 @@
     {
       "id": 8615,
       "title": "Array.empty has no time function, so nothing that uses it has one",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89235,7 +89236,7 @@
     {
       "id": 8620,
       "title": "dev verdicts FILE NAME: print a definition's f.time, its copy verdicts and the machine's copies side by side",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95108,7 +95109,7 @@
     {
       "id": 8930,
       "title": "The first type search of a loose file with an empty shared cache takes about 260 s; two live_freshness tests take as long each",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95694,7 +95695,7 @@
     {
       "id": 8963,
       "title": "let a := match f xs k with …, where f is the owner, keeps every other local definition out of early admission",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95778,7 +95779,7 @@
     {
       "id": 8968,
       "title": "A switch that prints each try of cases with its allowance and how it ended",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96673,7 +96674,7 @@
     {
       "id": 9018,
       "title": "NoSuchTool.nothing has another code (E-UNKNOWN-NAME) than r.nothing (E-UNKNOWN-FIELD)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -99425,7 +99426,7 @@
     {
       "id": 9172,
       "title": "The language server's unit test the_editor_carries_over_an_earlier_builds_entries takes 192 s: it checks the library from source in a folder of its own",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -99443,7 +99444,7 @@
     {
       "id": 9173,
       "title": "task test:warm: a choice of only the driver's caches, which would save a lane about 110 s",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -99509,7 +99510,7 @@
     {
       "id": 9177,
       "title": "No example pins the message 'case too large to split' since cases-split-too-large.sw changed",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -99527,7 +99528,7 @@
     {
       "id": 9178,
       "title": "task snap:hashes: an option for the examples whose hashes differ between two compilers",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
