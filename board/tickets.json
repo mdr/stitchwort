@@ -1,5 +1,5 @@
 {
-  "next": 9179,
+  "next": 9181,
   "tickets": [
     {
       "id": 47,
@@ -79280,7 +79280,7 @@
     {
       "id": 8066,
       "title": "A misfit in a pipeline is reported on the whole of it: Builder.of (a => a + 1) |> .with \"x\" against Builder Nat blames the pipeline, not a + 1",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -79290,8 +79290,10 @@
       "epic": "diagnostics",
       "body": "Found by SW-7992.",
       "created": "2026-12-24",
-      "updated": "2026-12-29",
-      "commits": []
+      "updated": "2026-12-30",
+      "commits": [
+        "b866665854"
+      ]
     },
     {
       "id": 8067,
@@ -81263,7 +81265,7 @@
     {
       "id": 8179,
       "title": "An automatic proof can still guess an untyped variable in rewrite, and in nested calls the message comes from the guess",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -81271,10 +81273,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "prove_now (rewrite's automatic arguments) takes a variable whose type is open; waiting there could refuse something accepted today. ignore (k => least 2), with ignore taking any function, says: a must be a Type, but here it is True = True. From SW-8088.",
+      "body": "prove_now (rewrite's automatic arguments) takes a variable whose type is open; waiting there could refuse something accepted today. ignore (k => least 2), with ignore taking any function, says: a must be a Type, but here it is True = True. From SW-8088.\n\nThe message part is done. Left: waiting instead of guessing could refuse something accepted today.",
       "created": "2026-12-24",
-      "updated": "2026-12-29",
-      "commits": []
+      "updated": "2026-12-30",
+      "commits": [
+        "2226cd654e"
+      ]
     },
     {
       "id": 8180,
@@ -85634,7 +85638,7 @@
     {
       "id": 8428,
       "title": "Smaller finds of the sixth trial: Last in a match on Sql.Pieces suggests Sql.Attempts.Last; E-REWRITE-NOTHING doesn't say that the other side is in the goal; a moment with nine decimals doesn't say that a column holds microseconds",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -85644,8 +85648,10 @@
       "epic": "diagnostics",
       "body": "trial-6/report.md, Smaller findings.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md",
       "created": "2026-12-25",
-      "updated": "2026-12-29",
-      "commits": []
+      "updated": "2026-12-30",
+      "commits": [
+        "1ff008bfbb"
+      ]
     },
     {
       "id": 8429,
@@ -86695,7 +86701,7 @@
     {
       "id": 8485,
       "title": "A law whose result type mentions an unknown record's own field ('mine' = ?c.sql) still fails when the record is left out",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -86705,8 +86711,10 @@
       "epic": "elaborator-kernel",
       "body": "From SW-8473.",
       "created": "2026-12-25",
-      "updated": "2026-12-29",
-      "commits": []
+      "updated": "2026-12-30",
+      "commits": [
+        "7d712c9656"
+      ]
     },
     {
       "id": 8486,
@@ -97336,7 +97344,7 @@
     {
       "id": 9057,
       "title": "W-ARRAY-COPY says 'may be shared' of a list that another function has just built, one (rows n 2): needs summaries to say that a result's parts are fresh",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -97344,15 +97352,15 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Left by SW-6014, 29 Dec 2026: 0 copies counted.",
+      "body": "Left by SW-6014, 29 Dec 2026: 0 copies counted.\n\nDesign (30 Dec 2026): a warning-only field in a definition's summary, 'the result's parts are unshared if these parameters are, and if these callbacks' results are', settled in the same rounds as parts and gives, and read only where the warning is made, since the existing result value also sets time charges and so hashes. It must keep warning where a callback returns one shared row (2 real copies).",
       "created": "2026-12-29",
-      "updated": "2026-12-29",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
       "id": 9058,
       "title": "W-ARRAY-COPY warns of a State.get value that is read only inside the modify function, cells.set i (old.getOr i 0 + 1)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97360,15 +97368,17 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Left by SW-7558, 29 Dec 2026: 0 copies counted. The read comes before the change.\n\nLane lane/SW-9058 (W/SW-8665, Opus) with SW-9059, 9057, 9171, 8066, 9170, 8428, 8485, 8179; started 22:44 on 29 Dec 2026, expected 90 min.",
+      "body": "Left by SW-7558, 29 Dec 2026: 0 copies counted. The read comes before the change.\n\nLane lane/SW-9058 (W/SW-8665, Opus) with SW-9059, 9057, 9171, 8066, 9170, 8428, 8485, 8179; started 22:44 on 29 Dec 2026, expected 90 min.\n\nThe ticket's premise was false: that program does copy, 1 machine copy a change, since the function keeps the captured value until it returns. The warning stays and says to read first. Records nearby were wrong both ways and are mended. Model result (the lane's nine tickets): Opus, worked, 92 min (est. 90).",
       "created": "2026-12-29",
-      "updated": "2026-12-29",
-      "commits": []
+      "updated": "2026-12-30",
+      "commits": [
+        "75d68acdae"
+      ]
     },
     {
       "id": 9059,
       "title": "W-ARRAY-COPY: the array State.run started from, used again afterwards, is copied once without a warning; and a def whose whole body is the copying call has its def line underlined",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -97378,8 +97388,10 @@
       "epic": "diagnostics",
       "body": "Found by SW-7558's lane, 29 Dec 2026.",
       "created": "2026-12-29",
-      "updated": "2026-12-29",
-      "commits": []
+      "updated": "2026-12-30",
+      "commits": [
+        "990d0de997"
+      ]
     },
     {
       "id": 9060,
@@ -99339,7 +99351,7 @@
     {
       "id": 9170,
       "title": "A record of functions with no type written, inside a list literal (let hs := [{ get = small, … }]), is still refused where the row is open",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99349,13 +99361,15 @@
       "epic": "effects-native",
       "body": "Left by SW-8227, 29 Dec 2026.",
       "created": "2026-12-29",
-      "updated": "2026-12-29",
-      "commits": []
+      "updated": "2026-12-30",
+      "commits": [
+        "fdc56a6c2f"
+      ]
     },
     {
       "id": 9171,
       "title": "xs.map (match b with …): a wrong arm can also report E-ABILITY for the good arm",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99365,8 +99379,10 @@
       "epic": "diagnostics",
       "body": "Found by SW-8227's lane, 29 Dec 2026.",
       "created": "2026-12-29",
-      "updated": "2026-12-29",
-      "commits": []
+      "updated": "2026-12-30",
+      "commits": [
+        "d75965e394"
+      ]
     },
     {
       "id": 9172,
@@ -99476,6 +99492,38 @@
       ],
       "epic": "dev-loop-speed",
       "body": "SW-5311's lane wrote a script for it: 10 min, 30 Dec 2026.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9179,
+      "title": "W-ARRAY-COPY and the time charge: let next := game.cells.getOr 1 0 + 1; { game | cells = game.cells.set 1 next } is warned of and charged with 0 copies",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-9058's lane, 30 Dec 2026. Mending the charge moves hashes. Also: a function bound by let that reads game.turn copies without a warning; and several changes in a row after one State.get each warn though only the first copies.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9180,
+      "title": "When a law's left-out record is really wrong, the message says 'expected keep _c rows = after': it could name the record that the proof gives",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-8485, 30 Dec 2026.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
       "commits": []
