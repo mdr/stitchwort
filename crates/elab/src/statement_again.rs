@@ -104,6 +104,7 @@ impl Elaborator {
         };
         let stated = self.kernel.def(id).ty().clone();
         let literals = self.decl.header_literals.borrow().clone();
+        let empty_rows = self.decl.header_rows.borrow().clone();
         let bool_statement = self.decl.bool_statement.get();
         // For the messages about the first check.
         let said_where = std::mem::take(&mut self.decl.said_where);
@@ -131,6 +132,7 @@ impl Elaborator {
                 self.decl.said_where = said_where;
                 self.decl.both_branches = both_branches;
                 *self.decl.header_literals.borrow_mut() = literals;
+                *self.decl.header_rows.borrow_mut() = empty_rows;
                 self.decl.bool_statement.set(bool_statement);
                 kernel::retype_def(&mut self.kernel, &self.tables, id, &stated)?;
             }

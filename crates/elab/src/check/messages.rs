@@ -752,10 +752,11 @@ impl<'e> Ctx<'e> {
             None => d,
         };
         let d = if hidden {
-            d.with_note(
+            let d = d.with_note(
                 "the two types differ only in arguments the compiler fills in, shown here in \
                  `[brackets]` (an implicit or instance argument; proofs are never compared)",
-            )
+            );
+            crate::rows::explain_header_row(self, d, expected, found)
         } else if moved {
             // To rows with more abilities, or to the same in another order.
             let widened = (self.moves_apart(as_declared, found))
@@ -2217,6 +2218,7 @@ fn sides_not_equal(cx: &Ctx, a: &Value, b: &Value) -> Diagnostic {
             "the two sides differ only in arguments the compiler fills in, shown here in \
              `[brackets]` (an implicit or instance argument; proofs are never compared)",
         );
+        error = crate::rows::explain_header_row(cx, error, a, b);
     } else if let Some((whole, others)) = &others {
         if let Some(others) = others {
             error = error.with_note(others.clone());

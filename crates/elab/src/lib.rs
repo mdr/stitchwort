@@ -6557,9 +6557,11 @@ impl Elaborator {
         // (The unfinished term is dropped here, not kept alive while the
         // kernel checks the finished one.)
         let unfinished = ty;
+        let waiting = rows::waiting_rows(self)?;
         let ty = self
             .finish(&unfinished, 0)
             .map_err(|d| with_notes(self, d))?;
+        *self.decl.header_rows.borrow_mut() = rows::header_rows(self, waiting);
         *self.decl.header_literals.borrow_mut() = numbers::header_literals(self);
         Ok((ty, notes))
     }

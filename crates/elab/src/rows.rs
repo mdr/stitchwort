@@ -16,12 +16,13 @@
 //! re-checks the final term anyway.
 
 use std::collections::BTreeSet;
+use std::rc::Rc;
 
 use crate::check::quote_or_written;
 use stitchwort_core::budget::ResourceError;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{Head, Spine, eval, force};
-use stitchwort_core::{Ev, Name, Term, Value};
+use stitchwort_core::{Ev, Icit, Name, Term, Value};
 use stitchwort_syntax::Span;
 
 use crate::Elaborator;
@@ -983,6 +984,136 @@ pub(crate) fn default_row(cx: &Ctx, m: usize) -> Result<bool> {
         item.settled_empty = true;
     }
     Ok(settled)
+}
+
+/// An implicit row parameter of a call in a declaration's own type that nothing
+/// said the abilities of, and so the empty row, as
+/// [`explain_header_row`] needs it.
+#[derive(Clone)]
+pub(crate) struct HeaderRow {
+    /// The call.
+    span: Span,
+    callee: stitchwort_core::DefId,
+    param: Rc<str>,
+}
+
+/// The unknowns of implicit row parameters not solved yet: asked before the
+/// header is finished, for [`header_rows`].
+pub(crate) fn waiting_rows(e: &Elaborator) -> Result<Vec<(usize, Span)>> {
+    let mut waiting = Vec::new();
+    for item in e.attempt.row_metas.borrow().iter() {
+        if !item.divergence
+            && let Term::Meta(m) = item.meta.spine().0
+            && still_unknown(&e.ev(), item)?.is_some()
+        {
+            waiting.push((*m, item.span));
+        }
+    }
+    Ok(waiting)
+}
+
+/// Those of `waiting` that the end of the header made the empty row.
+pub(crate) fn header_rows(e: &Elaborator, waiting: Vec<(usize, Span)>) -> Vec<HeaderRow> {
+    let metas = e.attempt.store.metas.borrow();
+    (waiting.into_iter())
+        .filter_map(|(m, span)| {
+            let meta = metas.get(m)?;
+            Some(HeaderRow {
+                span,
+                callee: meta.callee?,
+                param: meta.param.clone()?,
+            })
+        })
+        .collect()
+}
+
+/// Says of a mismatch between `a` and `b`, alike but for arguments the compiler
+/// fills in, that one of them is a row of the declaration's own type that was
+/// taken as empty, where that is so: at the call there, with what else was
+/// worked out from it (SW-5628). The call may mean it so, `List.map` over a
+/// function whose results are computations left unrun, so nothing is said until
+/// a mismatch shows that it didn't.
+pub(crate) fn explain_header_row(
+    cx: &Ctx,
+    d: stitchwort_syntax::Diagnostic,
+    a: &Value,
+    b: &Value,
+) -> stitchwort_syntax::Diagnostic {
+    let rows = cx.e.decl.header_rows.borrow();
+    if rows.is_empty() {
+        return d;
+    }
+    let (g, level) = (cx.g(), cx.level());
+    let quote = |v: &Value| stitchwort_core::value::quote_shown_within_words(&g, level, v);
+    let (Some(a), Some(b)) = (quote(a), quote(b)) else {
+        return d;
+    };
+    let empty = |t: &Term| {
+        let ctor = g.env.registry().ctor(Builtin::RowEmpty);
+        matches!(t.strip_loc(), Term::Ctor(d, c, _) if Some((*d, *c)) == ctor)
+    };
+    let comp = g.env.registry().data(Builtin::Comp);
+    let computation = |t: &Term| matches!(t.strip_loc(), Term::Data(d, _) if Some(*d) == comp);
+    for row in rows.iter() {
+        let params = implicit_params(g.def(row.callee).ty());
+        let Some(at) = params.iter().position(|p| **p == *row.param) else {
+            continue;
+        };
+        // The implicit arguments of each call of it, with the row empty or not.
+        let calls = |side: &Term, wanted: bool| -> Option<Vec<Term>> {
+            side.subterms().find_map(|(part, _)| {
+                let (head, args) = part.spine_icit();
+                if !matches!(head.strip_loc(), Term::Def(f) if *f == row.callee) {
+                    return None;
+                }
+                let implicit: Vec<Term> = (args.iter())
+                    .filter(|(_, icit)| *icit != Icit::Explicit)
+                    .map(|(arg, _)| (*arg).clone())
+                    .collect();
+                (empty(implicit.get(at)?) == wanted).then_some(implicit)
+            })
+        };
+        let (stated, other) = match (calls(&a, true), calls(&b, false)) {
+            (Some(stated), Some(other)) => (stated, other),
+            _ => match (calls(&b, true), calls(&a, false)) {
+                (Some(stated), Some(other)) => (stated, other),
+                _ => continue,
+            },
+        };
+        let callee = g.def(row.callee).name();
+        let left = (params.iter().zip(stated.iter().zip(&other)))
+            .find(|(_, (stated, other))| computation(stated) && !computation(other))
+            .map(|(param, (stated, _))| {
+                format!(", and its `{param}` as `{}`", cx.show_term(stated))
+            })
+            .unwrap_or_default();
+        return d
+            .with_label(
+                row.span,
+                format!("`{callee}`'s implicit `{}` is the empty row here", row.param),
+            )
+            .with_note(format!(
+                "nothing in the declaration's type says which abilities this `{callee}` performs, so \
+                 its `{0}` was taken as the empty row{left}. If it was meant to perform some, write \
+                 them in the type of the function it is given, `{{Fail}} T` or `{{{0}}} T` for a \
+                 `[{0}: Effect.Effects]` of the declaration, or give that row with `[{0} := {0}]`",
+                row.param
+            ));
+    }
+    d
+}
+
+/// The names of the implicit parameters of a function of type `ty`, in order.
+fn implicit_params(ty: &Term) -> Vec<Name> {
+    let mut names = Vec::new();
+    let mut ty = ty.strip_loc();
+    while let Term::Pi(name, icit, _, rest, _) = ty {
+        if *icit != Icit::Explicit {
+            names.push(name.clone());
+        }
+        ty = rest.strip_loc();
+    }
+    names
 }
 
 /// The row and divergence unknowns not solved yet, which the end of a part,

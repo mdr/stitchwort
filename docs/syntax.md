@@ -2661,9 +2661,13 @@ internal to std (`E-STD-INTERNAL` where a program names it).
   f fTime` gets `E-TYPE-MISMATCH`, "the two types differ only in arguments the
   compiler fills in": the expected type shows `List.map.failTime [Nat]
   [Empty] [Total] [Comp op res Nat] xs f fTime` and the lemma's
-  `List.map.failTime [Nat] [Ops op res] [Total] [Nat] xs f fTime`. If the
-  brackets in such a mismatch differ, an implicit argument of `failTime` was
-  not inferred. Pass the lemma from std rather than restating it, or, for a
+  `List.map.failTime [Nat] [Ops op res] [Total] [Nat] xs f fTime`. A label at
+  the `failTime` in the statement then says that its `e` is the empty row,
+  and a note what to write: the abilities in the type of `f`, `f: Nat →
+  {Fail} Nat`, or `f: Nat → {e} Nat` for a parameter `[e: Effect.Effects]`.
+  A wrong statement that can be proved is told nothing, since a function whose
+  results are computations left unrun is a legal reading. Pass the lemma
+  from std rather than restating it, or, for a
   concrete function, keep `f` as the definition's own name (so its type gives
   the row) as in the example above. In std, write `[e := Effect.Effects.Ops
   op res]` on every `failTime` in the statement and the proof, as
