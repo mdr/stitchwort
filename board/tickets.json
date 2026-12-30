@@ -29737,7 +29737,7 @@
     {
       "id": 5145,
       "title": "stitchwort rename refuses std declarations (RenameError::Library), so a std rename (SW-5138's dedup) is done by hand with no hash comparison; make rename std-aware: edit std plus every dependant project in the repo, with the same diagnostics and content-hash check",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -29745,9 +29745,9 @@
         "impact:medium"
       ],
       "epic": "dev-loop-speed",
-      "body": "SW-5138 finding (29 Nov 2026). Matt asked to use the rename tool; it refused: 'Std.List.dedup is in the standard library and can't be renamed here'. docs/proposals/refactoring.md says std renames stay by hand.",
+      "body": "SW-5138 finding (29 Nov 2026). Matt asked to use the rename tool; it refused: 'Std.List.dedup is in the standard library and can't be renamed here'. docs/proposals/refactoring.md says std renames stay by hand.\n\nLane lane/SW-5145 with SW-9228, 9227, 9225 and 9224, Opus, started 17:32 on 30 Dec 2026, est. 110 min.",
       "created": "2026-11-29",
-      "updated": "2026-11-29",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -75006,16 +75006,16 @@
     {
       "id": 7810,
       "title": "The library's check cache belongs to a project's folder, so each new project's first search checks all of std again (a minute or more): share std's entries for a user",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:medium"
       ],
-      "body": "SW-7782's finding. Two ways it names: a user-level cache for std entries, or using the installed library bundle (LibraryBundle::installed) with repo builds. docs/proposals/check-cache-trust.md first. check in a new folder has the same silent wait; the note's hook (check_cache::on_first_library_miss) could serve it meanwhile.",
+      "body": "SW-7782's finding. Two ways it names: a user-level cache for std entries, or using the installed library bundle (LibraryBundle::installed) with repo builds. docs/proposals/check-cache-trust.md first. check in a new folder has the same silent wait; the note's hook (check_cache::on_first_library_miss) could serve it meanwhile.\n\nDone by SW-8249: the library's entries are in the user's cache folder, shared by every project (docs/projects.md, 'The library's cache'). Closed as moot, 30 Dec 2026.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -100416,7 +100416,7 @@
     {
       "id": 9224,
       "title": "Hashes asked for out of order are tested for definitions, data types and groups only: add primitives, float primitives, assumptions, stated theorems with a renaming, and a group with a proof member without proofs",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -100432,7 +100432,7 @@
     {
       "id": 9225,
       "title": "When hashing runs out of stack the check cache's entry is dropped without a word: say so in a debug line",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -100464,7 +100464,7 @@
     {
       "id": 9227,
       "title": "task outputs:compare counts the 'found an error at ...; still checking' note, which depends on time, as a difference",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -100480,7 +100480,7 @@
     {
       "id": 9228,
       "title": "The note of () 'only where ... made by different constructors' doesn't mention literals that differ, which () matches since SW-9220",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
