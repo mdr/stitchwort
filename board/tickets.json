@@ -1,5 +1,5 @@
 {
-  "next": 9219,
+  "next": 9221,
   "tickets": [
     {
       "id": 47,
@@ -100090,7 +100090,7 @@
     {
       "id": 9206,
       "title": "mismatch_note in new_types.rs still compares printed types in two places",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100101,12 +100101,14 @@
       "body": "Left by SW-9204, 30 Dec 2026. One has both types at hand; the other has only the message's text.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "bbd8cb9c79"
+      ]
     },
     {
       "id": 9207,
       "title": "Searches for a message that keep only a Snapshot can still overwrite the clash that decides on wider types (function_ability_help, sibling_note, at_argument_note, rigid_notes and others): one shared wrapper that puts row_joins back",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100114,10 +100116,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Left by SW-8890, 30 Dec 2026. No program found that loses by it; the sites are listed in the lane's report: function_ability_help, sibling_note, at_argument_note, rigid_notes, makers_of, waits_of, parts_make_record, codomain_is_value, members_after, unrefined_note, note_arm_type, and the trials in lint_fact_hints.rs and lint_if_name.rs.",
+      "body": "Left by SW-8890, 30 Dec 2026. No program found that loses by it; the sites are listed in the lane's report: function_ability_help, sibling_note, at_argument_note, rigid_notes, makers_of, waits_of, parts_make_record, codomain_is_value, members_after, unrefined_note, note_arm_type, and the trials in lint_fact_hints.rs and lint_if_name.rs.\n\nundo::only_to_say. No program found that it changes. In theory a program accepted only because such a search's own clash asked for a second check is now refused; the examples and projects are checked before main.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "eb54f763c4"
+      ]
     },
     {
       "id": 9208,
@@ -100260,7 +100264,7 @@
     {
       "id": 9216,
       "title": "E-NOT-EMPTY says an equation that can't hold has values (n = Succ n, xs = [n, ..xs])",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100268,10 +100272,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-5718's lane, 30 Dec 2026. The refusal of () is right, since the checker can't show the equation is empty by its own rule, but the message states something false: that n = Succ n has values. Say only what is known.",
+      "body": "Found by SW-5718's lane, 30 Dec 2026. The refusal of () is right, since the checker can't show the equation is empty by its own rule, but the message states something false: that n = Succ n has values. Say only what is known.\n\nOne code changed, the orchestrator's call: an indexed type such as Fin 0 matched by () below an arm with a condition was E-NOT-EMPTY and is E-GUARD-ARMS, whose advice works. Model result (the lane's four tickets): Opus, worked, 36 min (est. 75).",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "e2b9573c59"
+      ]
     },
     {
       "id": 9217,
@@ -100292,7 +100298,7 @@
     {
       "id": 9218,
       "title": "E-NOT-EMPTY prints a float index as Float.ofBits (Float.Model.addBits ...)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100301,6 +100307,40 @@
       ],
       "epic": "diagnostics",
       "body": "Found by SW-5718's lane, 30 Dec 2026: examples/soundness/index-literal-computed.sw, floatSum. Nobody wrote that term; show the expression as written, or its value.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": [
+        "d2a15300ce"
+      ]
+    },
+    {
+      "id": 9219,
+      "title": "E-TYPE-MISMATCH prints a computed float index as Float.ofBits (Float.Model.addBits ...) on its found side",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Left by SW-9218, 30 Dec 2026: def shown (x: IsF (0.25 + 0.25)): Nat := x. The general printer: measure what a change moves first.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9220,
+      "title": "() doesn't match \"a\" = \"b\", which cases proves",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-9216's lane, 30 Dec 2026. The absurd pattern doesn't find that two different text literals conflict; cases does.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
       "commits": []
