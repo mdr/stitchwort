@@ -496,6 +496,33 @@ pub(crate) fn cases_attempt<T>(g: &Ev, name: &str, f: impl FnOnce() -> T) -> T {
     result
 }
 
+/// How the attempt `name` ended (`outcome`), with the steps it `took` of those
+/// it was `allowed`, and why those were fewer than such an attempt has.
+#[inline]
+pub(crate) fn cases_took(name: &str, (took, allowed): (u64, u64), full: u64, outcome: &str) {
+    if cases_on() {
+        print_took(name, (took, allowed), full, outcome);
+    }
+}
+
+#[cold]
+#[inline(never)]
+fn print_took(name: &str, (took, allowed): (u64, u64), full: u64, outcome: &str) {
+    use stitchwort_core::budget::with_commas;
+    let fewer = match allowed < full {
+        true => format!(
+            " (of {}: the declaration's earlier ones took the rest)",
+            with_commas(full)
+        ),
+        false => String::new(),
+    };
+    eprintln!(
+        "[cases] attempt ({name}) {outcome}: {} steps of the {} it had{fewer}",
+        with_commas(took),
+        with_commas(allowed),
+    );
+}
+
 /// The attempt `name` failed with `error`; `known` where that was known from
 /// before, and it wasn't made again.
 #[cold]
