@@ -4,16 +4,16 @@
 use std::path::PathBuf;
 use std::process::{Command, Output};
 
+use crate::library::{FRESH, Fresh, RunCache};
 use crate::temp_folder::TempFolder;
 
 fn run(dir: &std::path::Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_stitchwort"))
         .current_dir(dir)
         .env("STITCHWORT_JOBS", "2")
-        .args(["dev", "term"])
+        .args(["dev", "term", FRESH])
         .args(args)
-        .output()
-        .expect("run stitchwort")
+        .fresh_output()
 }
 
 fn project() -> TempFolder {
@@ -74,6 +74,32 @@ fn an_unknown_name_outside_a_project_is_said_to_be_unknown() {
         "{stderr}"
     );
     assert!(stdout.contains("== Bool.orOfNotTrue\nvalue: "), "{stdout}");
+}
+
+/// A term read from the check cache prints as the one just made does, to the
+/// node, the project's and the library's (SW-8493).
+#[test]
+fn a_term_from_the_cache_is_the_one_that_was_made() {
+    let project = project();
+    let cache = RunCache::new();
+    let terms = |flags: &[&str]| {
+        let out = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+            .current_dir(&*project)
+            .args(["dev", "term", "--raw", "--type", "--run", "--helpers"])
+            .args(flags)
+            .args(["Demo.halve", "Demo.halve.%step", "Bool.orOfNotTrue"])
+            .fresh_output();
+        assert!(out.status.success(), "{}", text(&out.stderr));
+        text(&out.stdout)
+    };
+    let made = terms(&cache.flags());
+    let kept = std::fs::read_dir(cache.dir().join("check")).expect("the cache");
+    let kept = kept.flatten().map(|e| e.file_name()).collect::<Vec<_>>();
+    let demo = kept
+        .iter()
+        .any(|name| name.to_string_lossy().contains("-ns.Demo-"));
+    assert!(demo, "no entry for the namespace: {kept:?}");
+    assert_eq!(terms(&cache.flags()), made);
 }
 
 #[test]
