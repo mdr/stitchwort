@@ -114,6 +114,7 @@ hint changed only `known_arms.taken` (1,196 times) and `row_joins` (7). And by r
 | `builds.reads`, `builds.wanted` | where the source has a `.read`; the type is set again each time one is checked |
 | `type_names`, `ne_ascii`, `keep_arms`, `char_patterns`, `byte_patterns`, `text_spans`, `repeat_arms`, `computed_matches` | of the source, by where it is written |
 | `further.receivers` | numbers them; only which came later counts |
+| `further.hint_steps` | counts what the searches for hints took, for a limit on them all; only what a message or a warning says hangs on it |
 | `leaf_log`, `arm_reach` | of what arms were reached, which every attempt undone adds to as well; `leaf_log`'s place in the tree is put back |
 
 **Only a message or a warning reads them,** never whether something checks. An attempt undone leaves them in the same way:
