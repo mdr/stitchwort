@@ -23,3 +23,31 @@ expression: output
     │                                        ┬  
     │                                        ╰── expected `Text`, but this has type `AtNat 2`
 ────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mismatch-index-as-written.sw:21:44 ]
+    │
+ 21 │ def numberGiven (n: Nat): Nat := takesHalf n
+    │                                            ┬  
+    │                                            ╰── expected `AtFloat (0.25 + 0.25)`, but this has type `Nat`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mismatch-index-as-written.sw:23:60 ]
+    │
+ 23 │ def otherGiven (x: AtFloat (0.5 + 0.25)): Nat := takesHalf x
+    │                                                            ┬  
+    │                                                            ╰── expected `AtFloat (0.25 + 0.25)`, but this has type `AtFloat (0.5 + 0.25)`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mismatch-index-as-written.sw:26:38 ]
+    │
+ 26 │   let half: AtFloat (0.25 + 0.25) := n
+    │                                      ┬  
+    │                                      ╰── expected `AtFloat (0.25 + 0.25)`, but this has type `Nat`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mismatch-index-as-written.sw:29:44 ]
+    │
+ 29 │ def numberForTwo (n: Nat): Nat := takesTwo n
+    │                                            ┬  
+    │                                            ╰── expected `AtNat 2`, but this has type `Nat`
+────╯
