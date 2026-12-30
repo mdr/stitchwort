@@ -1,7 +1,7 @@
 //! `check --expand-facts` end to end: the terms it writes for every
 //! `byFacts` of `examples/accept/facts-probes.sw`, `facts-forms.sw`,
-//! `facts-cases-then.sw` and `facts-long-test.sw`, and of a project's
-//! namespaces, check again (docs/syntax.md, "byFacts").
+//! `facts-cases-then.sw`, `facts-conclusion-parts.sw` and
+//! `facts-long-test.sw`, and of a project's namespaces, check again (docs/syntax.md, "byFacts").
 
 use std::path::Path;
 use std::process::{Command, Output};
@@ -25,6 +25,12 @@ fn facts_expansions_check_again() {
         ("facts-forms.sw", "facts_forms_expand", 2),
         ("facts-cases-then.sw", "facts_cases_then_expand", 1),
         ("facts-long-test.sw", "facts_long_test_expand", 0),
+        // A part of a lemma applied, `(law n).backward have` (SW-9186).
+        (
+            "facts-conclusion-parts.sw",
+            "facts_conclusion_parts_expand",
+            0,
+        ),
     ] {
         let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
         let _ = std::fs::remove_dir_all(&dir);
