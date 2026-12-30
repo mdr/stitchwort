@@ -144,3 +144,63 @@ fn constructor_braces_nested_20000_deep_are_refused_without_crashing() {
     let (open, close) = ("C { a = ".repeat(20_000), " }".repeat(20_000));
     survives(format!("(x => match x with | {open}y{close} => 1)"));
 }
+
+/// `n` levels of `open`, then `x`, then `n` of `close`, where `%` is the level.
+fn nested(n: usize, open: &str, close: &str) -> String {
+    let open: String = (0..n).map(|i| open.replace('%', &i.to_string())).collect();
+    format!("{open}x{}", close.repeat(n))
+}
+
+/// `n` `match`es, each the last line of a block in the last one's arm.
+fn nested_in_blocks(n: usize) -> String {
+    let mut text = String::new();
+    for i in 0..n {
+        let indent = "    ".repeat(i);
+        text += &format!("match f a{i} with\n{indent}  | None => {i}\n{indent}  | Some b{i} =>\n");
+        text += &format!("{indent}    let c{i} := {i}\n{indent}    ");
+    }
+    text + "x"
+}
+
+/// The least stack, to 1 KiB, that `text` is read with: the parser has half
+/// of it, and the lowering all.
+fn stack_needed(text: &str) -> usize {
+    let mut sources = SourceMap::new();
+    let file = sources.add("deep.sw", text);
+    let (mut no, mut yes) = (0, 4 << 20);
+    while yes - no > 1024 {
+        let mid = (no + yes) / 2;
+        match parse_expression_within(file, text, mid) {
+            Ok(_) => yes = mid,
+            Err(_) => no = mid,
+        }
+    }
+    yes
+}
+
+/// 40 nested `match`es: bare, in brackets, as clause lambdas, as handlers and
+/// each last in a block of the last one's arm (SW-9231). They need 28, 99,
+/// 103, 94 and 81 KiB; read through iterators, whose frames each hold an arm
+/// or a line, they needed 193, 205, 218, 142 and 426. In brackets most of it is
+/// the parser's, for the brackets.
+#[test]
+#[cfg_attr(debug_assertions, ignore = "a debug build's frames are larger")]
+fn a_level_of_nested_matches_takes_little_stack() {
+    let needed = |text: String, most: usize| {
+        let kib = stack_needed(&text) >> 10;
+        assert!(kib <= most, "{kib} KiB, over {most}, for {}…", &text[..40]);
+    };
+    std::thread::Builder::new()
+        .stack_size(8 << 20)
+        .spawn(move || {
+            let arms = "with | None => % | Some b% => ";
+            needed(nested(40, &format!("match f a% {arms}"), ""), 48);
+            needed(nested(40, &format!("(match f a% {arms}"), ")"), 120);
+            needed(nested(40, "(match | None => % | Some b% => ", ")"), 124);
+            needed(nested(40, "(handle f () with | return x => ", ")"), 116);
+            needed(nested_in_blocks(40), 104);
+        })
+        .expect("a thread")
+        .join()
+        .expect("no crash or panic");
+}
