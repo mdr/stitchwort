@@ -1,5 +1,5 @@
 {
-  "next": 9227,
+  "next": 9229,
   "tickets": [
     {
       "id": 47,
@@ -84780,7 +84780,7 @@
     {
       "id": 8374,
       "title": "Codes that pick what is tried next become kinds: goals::UNFINISHED (the most frequent), E-MATCH-MOTIVE, E-REWRITE-MOTIVE, E-REWRITE-NOTHING, E-TYPE-MISMATCH in numbers.rs",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -84788,10 +84788,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8345, whose table lists about twenty places, those that choose marked CHOOSES. A few at a time.\n\nLane SW-9196, 30 Dec 2026: left. Four places ask whether an error's kind is Other (dot.rs:395, known_arms.rs:571, left_out.rs:41, effects.rs:3359), so giving a code a kind changes what they do; a fact on the diagnostic, as unknown_field is, would not.",
+      "body": "From SW-8345, whose table lists about twenty places, those that choose marked CHOOSES. A few at a time.\n\nLane SW-9196, 30 Dec 2026: left. Four places ask whether an error's kind is Other (dot.rs:395, known_arms.rs:571, left_out.rs:41, effects.rs:3359), so giving a code a kind changes what they do; a fact on the diagnostic, as unknown_field is, would not.\n\nLeft, the orchestrator's call: E-TYPE-MISMATCH in numbers.rs (about 80 makers, eight in the kernel, for one decision).",
       "created": "2026-12-25",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "3f926f2629"
+      ]
     },
     {
       "id": 8375,
@@ -96736,7 +96738,7 @@
     {
       "id": 9017,
       "title": "matches_shown, printed_matches and draft_note decide from a message's text: carry the fact from where an error is worded",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96744,10 +96746,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Left by SW-9012, 28 Dec: seven codes, 26 snapshots; doing some would lose notes.\n\nLane lane/SW-9017 with SW-8374 and SW-9223, Opus, started 16:39 on 30 Dec 2026, est. 90 min.",
+      "body": "Left by SW-9012, 28 Dec: seven codes, 26 snapshots; doing some would lose notes.\n\nLane lane/SW-9017 with SW-8374 and SW-9223, Opus, started 16:39 on 30 Dec 2026, est. 90 min.\n\nLeft as it is on purpose, the reason written on printed_matches and draft_note: of 37 errors for which a match was printed (75 examples), 15 show fewer than were printed and 8 show none, so 'printed' can't stand for 'shown'. Model result (three tickets): Opus, worked, 51 min (est. 90).",
       "created": "2026-12-28",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "1dd2cc8683"
+      ]
     },
     {
       "id": 9018,
@@ -100394,7 +100398,7 @@
     {
       "id": 9223,
       "title": "The expected side of a type mismatch may still show a computed float index; () on two literals of over 500 parts doesn't say that size is why",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100405,7 +100409,9 @@
       "body": "Left by SW-9219 and SW-9220, 30 Dec 2026.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "fa5cb24ec7"
+      ]
     },
     {
       "id": 9224,
@@ -100451,6 +100457,38 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Measured by SW-6822's lane, 30 Dec 2026, under WebKit's 192 KiB guard: a clean error, now the nearest limit of this kind.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9227,
+      "title": "task outputs:compare counts the 'found an error at ...; still checking' note, which depends on time, as a difference",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Found by SW-9017's lane, 30 Dec 2026. It also takes the compiler's file where build:as prints a folder: take either.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9228,
+      "title": "The note of () 'only where ... made by different constructors' doesn't mention literals that differ, which () matches since SW-9220",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-9223's lane, 30 Dec 2026.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
       "commits": []
