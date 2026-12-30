@@ -1,5 +1,5 @@
 {
-  "next": 9215,
+  "next": 9216,
   "tickets": [
     {
       "id": 47,
@@ -100186,7 +100186,7 @@
     {
       "id": 9212,
       "title": "The rewind tests never run with the counterexample search on, which is how SW-9211 got past them: run a part of them with it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100197,12 +100197,14 @@
       "body": "Found by SW-2807's lane, 30 Dec 2026.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "a4f273125a"
+      ]
     },
     {
       "id": 9213,
       "title": "After several panics the language server stops checking and answers each edit with the old internal error, though its message says to edit a file to try again",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100210,15 +100212,17 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "Found by SW-2807's lane while looking at SW-9211, 30 Dec 2026.\n\nLane lane/SW-9213 (W/SW-8665, Opus) with SW-9212, 9214; started 10:24 on 30 Dec 2026, expected 60 min.",
+      "body": "Found by SW-2807's lane while looking at SW-9211, 30 Dec 2026.\n\nLane lane/SW-9213 (W/SW-8665, Opus) with SW-9212, 9214; started 10:24 on 30 Dec 2026, expected 60 min.\n\nThe server already tried again at each edit, five times in three minutes, and then stopped: that is D2741 (Matt, 7 Nov 2026), kept. The messages now say so. Model result (the lane's tickets): Opus, worked, 65 min (est. 60).",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "81b6b1cba1"
+      ]
     },
     {
       "id": 9214,
       "title": "In the editor, a declaration that relies only on one with an error gets no mark",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -100226,7 +100230,23 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "Left by SW-2807, 30 Dec 2026: only open goals are marked. check tells of both (D3527).",
+      "body": "Left by SW-2807, 30 Dec 2026: only open goals are marked. check tells of both (D3527).\n\nMarks on names would come and go at each keystroke (measured by SW-9213's lane, 30 Dec 2026). The orchestrator's call: say it in the hover and the Goals panel only, which can't flicker.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9215,
+      "title": "search_pattern, open_goal and open_goal_at leave the declaration's state (Decl) filled: reset it as glued does",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by reading by SW-9212's lane, 30 Dec 2026. Harmless today: each session is rewound or dropped before another mark. A mark straight after one could panic, as in SW-9211.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
       "commits": []
