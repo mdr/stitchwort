@@ -39,9 +39,9 @@ use lsp_server::{Connection, ErrorCode, Message, Notification, Request, Response
 use lsp_types::notification::Notification as _;
 use lsp_types::request::Request as _;
 use lsp_types::{
-    DiagnosticRelatedInformation, DiagnosticSeverity, DocumentLink, DocumentSymbol,
-    DocumentSymbolResponse, FoldingRange, FoldingRangeKind, GotoDefinitionResponse, Hover,
-    HoverContents, Location, MarkupContent, MarkupKind, NumberOrString, Position,
+    CodeActionTriggerKind, DiagnosticRelatedInformation, DiagnosticSeverity, DocumentLink,
+    DocumentSymbol, DocumentSymbolResponse, FoldingRange, FoldingRangeKind, GotoDefinitionResponse,
+    Hover, HoverContents, Location, MarkupContent, MarkupKind, NumberOrString, Position,
     PublishDiagnosticsParams, SymbolInformation, SymbolKind, Url, WorkspaceSymbolResponse,
     notification, request,
 };
@@ -2341,6 +2341,12 @@ impl Main {
             goal.filter(|_| searching),
             self.search_target(&uri).filter(|_| searching),
         ) else {
+            // Each action below takes a check of the file or several. A
+            // client asks by itself wherever the cursor rests, to show that
+            // there are actions: that gets the fixes already found, and the
+            // user's asking, or a client that doesn't say, gets the rest.
+            let asked = p.context.trigger_kind != Some(CodeActionTriggerKind::AUTOMATIC);
+            let searching = searching && asked;
             let header = {
                 let texts = self.texts.borrow();
                 let at = p.range.start;

@@ -2373,6 +2373,62 @@ fn a_split_in_a_proof_keeps_the_proof_in_each_case() {
     });
 }
 
+/// The actions that need a check of the file wait for the user to ask: a
+/// client's own request, wherever the cursor rests, gets the fixes found.
+#[test]
+fn a_resting_cursor_gets_the_quick_fixes_and_no_split() {
+    big_stack(|| {
+        let text = "namespace Demo\n\n\
+                    def used (o: Option Nat) (more: Nat): Nat := match o with\n\
+                    \x20 | None => more\n\
+                    \x20 | Some held => held + (Rat.zero + more)\n\n\
+                    def unused (o: Option Nat): Nat := match o with\n\
+                    \x20 | None => 0\n\
+                    \x20 | Some idle => 3\n\n\
+                    def hole (b: Bool): Nat := ?\n";
+        let mut s = Session::open(text);
+        let all = s.diagnostics.clone();
+        let mut titles = |at: &str, trigger: Value| -> Vec<String> {
+            let offset = text.find(at).unwrap();
+            let line = text[..offset].matches('\n').count();
+            let character = offset - text[..offset].rfind('\n').unwrap() - 1;
+            let at = json!({"line": line, "character": character});
+            let near: Vec<&Value> = (all.iter())
+                .filter(|d| d["range"]["start"]["line"] == line)
+                .collect();
+            let mut context = json!({"diagnostics": near});
+            if !trigger.is_null() {
+                context["triggerKind"] = trigger;
+            }
+            let actions = s.request_any(
+                "textDocument/codeAction",
+                json!({"textDocument": {"uri": URI}, "range": {"start": at, "end": at},
+                       "context": context}),
+            );
+            let actions = actions.as_array().cloned().unwrap_or_default();
+            (actions.iter())
+                .map(|a| a["title"].as_str().unwrap().to_string())
+                .collect()
+        };
+        let fix = "Add `import Std (Rat)`";
+        for (at, split, fixes) in [
+            ("held =>", "Split `held` into its cases", vec![fix]),
+            ("more: Nat", "Split on `more`", vec![]),
+            (
+                "idle =>",
+                "Split `idle` into its cases",
+                vec!["Write `_`", "Allow `unused-pattern` on `unused`"],
+            ),
+            ("b: Bool", "Split on `b`", vec![]),
+        ] {
+            assert_eq!(titles(at, json!(2)), fixes, "{at}");
+            let asked: Vec<&str> = fixes.iter().copied().chain([split]).collect();
+            assert_eq!(titles(at, json!(1)), asked, "{at}");
+            assert_eq!(titles(at, Value::Null), asked, "{at}");
+        }
+    });
+}
+
 #[test]
 fn a_parameter_splits_with_the_body_in_each_case() {
     big_stack(|| {
