@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-NOT-EMPTY] Error: can't tell that `… = …` has no values, so this argument can't be `()`
+    ╭─[ reject/absurd-large-literals.sw:12:5 ]
+    │
+ 12 │   | ()
+    │     ─┬  
+    │      ╰── can't tell that `… = …` has no values, so this argument can't be `()`
+    │ 
+    │ Note: the two sides are different literals, but both have over 500 parts (numbers, characters and constructors), more than `()` takes apart. `auto` proves that they differ: name the argument and use that, as in `| h => match (Std.auto: … ≠ …) h with | ()`, with the two sides in place of `… ≠ …`
+────╯
+[E-NOT-EMPTY] Error: can't tell that `Named … = Named …` has no values, so this argument can't be `()`
+    ╭─[ reject/absurd-large-literals.sw:28:5 ]
+    │
+ 28 │   | ()
+    │     ─┬  
+    │      ╰── can't tell that `Named … = Named …` has no values, so this argument can't be `()`
+    │ 
+    │ Note: the two sides are different literals, but both have over 500 parts (numbers, characters and constructors), more than `()` takes apart
+────╯

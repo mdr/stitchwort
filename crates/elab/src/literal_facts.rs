@@ -27,7 +27,7 @@ use stitchwort_core::ProofMark;
 
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::term::{Branch, NumArm};
-use stitchwort_core::value::{apart_of, force};
+use stitchwort_core::value::{apart_of, conv, force};
 use stitchwort_core::{DataId, Icit, Sort, Term, Value};
 
 use crate::check::{Ctx, Result, builtin_ctor, builtin_data};
@@ -49,7 +49,7 @@ struct Marked {
 
 /// The most numbers, characters and constructors in a literal that [`refute`]
 /// takes apart: the proof has a branch for each.
-const REFUTED_LITERAL: usize = 500;
+pub(crate) const REFUTED_LITERAL: usize = 500;
 
 /// A proof of `goal` from the variable at `level`, where its type equates a
 /// literal (a number, a character, a text, or constructors of them) and
@@ -94,6 +94,20 @@ pub(crate) fn refute(cx: &mut Ctx, level: usize, goal: &Value) -> Result<Option<
     let differ = Term::Ann(Rc::new(differ), Rc::new(refuted));
     let h = Term::Var(cx.level() - 1 - level);
     crate::cases::absurd(cx, Term::app(differ, h), goal).map(Some)
+}
+
+/// Whether the type of the variable at `level` equates two different literals
+/// that [`refute`] doesn't take apart only because both are too large.
+pub(crate) fn too_large(cx: &Ctx, level: usize) -> Result<bool> {
+    let g = cx.g();
+    let Value::Eq(_, left, right) = force(&g, cx.types[level].clone())? else {
+        return Ok(false);
+    };
+    let (left, right) = (force(&g, (*left).clone())?, force(&g, (*right).clone())?);
+    // [`tree`] matches on no type with indices.
+    let large =
+        |side: &Value| !small_literal(side) && literal_of(side, |d| g.data(d).indices().is_empty());
+    Ok(large(&left) && large(&right) && !conv(&g, cx.level(), &left, &right)?)
 }
 
 /// Whether [`prove`] has a proof of `goal`. It only reads: nothing is noted or
@@ -260,15 +274,21 @@ fn small_literal(value: &Value) -> bool {
 }
 
 /// A value built only from numbers, characters, texts and constructors
-/// applied to such (and erased proofs). The fields still to look at are on
-/// the heap, as a literal can be as deep as a list is long.
+/// applied to such (and erased proofs).
 fn closed_literal(value: &Value) -> bool {
+    literal_of(value, |_| true)
+}
+
+/// Whether `value` is a [`closed_literal`] whose constructors are all of types
+/// that are `among` some. The fields still to look at are on the heap, as a
+/// literal can be as deep as a list is long.
+fn literal_of(value: &Value, among: impl Fn(DataId) -> bool) -> bool {
     let mut met = Met::new();
     let mut pending = vec![value];
     while let Some(value) = pending.pop() {
         match value {
             Value::Nat(_) | Value::Chars(_) | Value::Refl => {}
-            Value::Ctor(_, _, fields) => {
+            Value::Ctor(d, _, fields) if among(*d) => {
                 if met.first(fields, value) {
                     pending.extend(fields.iter().rev());
                 }

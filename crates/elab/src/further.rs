@@ -123,7 +123,7 @@ use crate::Elaborator;
 use crate::check::Result;
 use crate::known_arms::steps;
 use crate::lift::within;
-use crate::{goals, progress, retries, undo};
+use crate::{progress, retries, undo};
 
 /// The steps the further tries of a short proof may take before they have to
 /// be in proportion to it: about a second's.
@@ -613,7 +613,7 @@ impl Elaborator {
         let e = match first {
             Err(e)
                 if left
-                    && e.code != goals::UNFINISHED
+                    && e.kind != Kind::OpenGoal
                     && !self.failed_part_undecided()
                     && (!undo::fatal(&e) || self.first_checks_limit(&e)) =>
             {

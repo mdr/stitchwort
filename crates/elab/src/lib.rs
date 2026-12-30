@@ -2705,8 +2705,7 @@ impl Elaborator {
             }
             m if self.attempt.store.meta_frozen(m) => {
                 let span = self.attempt.store.metas.borrow()[m].span;
-                Diagnostic::error(
-                    "E-MATCH-MOTIVE",
+                Diagnostic::match_motive(
                     "a `match` can't be used here: there is no definition to lift it into",
                 )
                 .with_label(span, "this `match`")
@@ -3003,7 +3002,7 @@ impl Elaborator {
         }
         let defined = kernel::define_def(&mut self.kernel, &self.tables, id, &body);
         let unfinished = match &defined {
-            Err(d) if d.code == goals::UNFINISHED => self.unfinished_use(id).or_else(|| {
+            Err(d) if d.kind == Kind::OpenGoal => self.unfinished_use(id).or_else(|| {
                 // A dependency from another namespace isn't one of this
                 // module's items; name the first unfinished declaration the
                 // test's body mentions.
@@ -3045,7 +3044,7 @@ impl Elaborator {
             Err(d) => {
                 // A test that uses an unfinished declaration is still a
                 // test: `stitchwort test` fails it, naming the `?` (SW-2909).
-                if d.code == goals::UNFINISHED {
+                if d.kind == Kind::OpenGoal {
                     self.tables.tests.push(test);
                 }
                 return Err(d);
@@ -4539,7 +4538,7 @@ impl Elaborator {
         let waited = self.decl.proposition_waited.replace(outer_waited);
         let differs = self.decl.proposition_differs.replace(outer_differs);
         let first_error = match first {
-            Err(e) if waited && !undo::fatal(&e) && e.code != goals::UNFINISHED => e,
+            Err(e) if waited && !undo::fatal(&e) && e.kind != Kind::OpenGoal => e,
             first => {
                 self.decl.settle_propositions.set(outer_on);
                 return first;
@@ -4578,7 +4577,7 @@ impl Elaborator {
             Err(again) if first_error.kind == Kind::StuckGoal && again.kind == Kind::FalseGoal => {
                 Err(again)
             }
-            Err(again) if !undo::fatal(&again) && again.code != goals::UNFINISHED => {
+            Err(again) if !undo::fatal(&again) && again.kind != Kind::OpenGoal => {
                 self.unit.warnings.truncate(warnings);
                 self.unit.warnings.extend(first_warnings);
                 let mut lambda = self.attempt.lambda_warnings.borrow_mut();
@@ -4635,7 +4634,7 @@ impl Elaborator {
         let first = attempt(self);
         let planned = self.decl.variable_plans.replace(outer_plans) > 0;
         let first_error = match first {
-            Err(e) if planned && !undo::fatal(&e) && e.code != goals::UNFINISHED => e,
+            Err(e) if planned && !undo::fatal(&e) && e.kind != Kind::OpenGoal => e,
             first => {
                 self.decl.variable_propagation.set(outer_on);
                 return first;
@@ -4722,7 +4721,7 @@ impl Elaborator {
         let first = attempt(self);
         let settled = self.decl.settled.replace(outer);
         let e = match first {
-            Err(e) if !settled.is_empty() && !undo::fatal(&e) && e.code != goals::UNFINISHED => e,
+            Err(e) if !settled.is_empty() && !undo::fatal(&e) && e.kind != Kind::OpenGoal => e,
             first => {
                 self.decl.settling.set(outer_settling);
                 return first;
@@ -4855,7 +4854,7 @@ impl Elaborator {
             return first;
         }
         if let Err(e) = &first
-            && (undo::fatal(e) || e.code == goals::UNFINISHED)
+            && (undo::fatal(e) || e.kind == Kind::OpenGoal)
         {
             return first;
         }
@@ -5156,7 +5155,7 @@ impl Elaborator {
         let noted = self.decl.row_joins.borrow().again();
         let wanted = self.decl.row_joins.borrow().again_wanted();
         let first_error = match first {
-            Err(e) if wanted && !undo::fatal(&e) && e.code != goals::UNFINISHED => e,
+            Err(e) if wanted && !undo::fatal(&e) && e.kind != Kind::OpenGoal => e,
             first => {
                 *self.decl.row_joins.borrow_mut() = outer;
                 return first;
