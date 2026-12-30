@@ -1959,6 +1959,43 @@ def yes: Bool := True
     });
 }
 
+/// What `Attempt::lossy` notes, and what it doesn't: `pick ?b ?n` against
+/// `pick ?b 3` is solved from the arguments by either comparison, and only the
+/// plain one notes it (SW-8813).
+#[test]
+fn only_a_plain_comparison_notes_what_it_solves_from_arguments() {
+    let text = "def pick: (b: Bool) → (n: Nat) → Nat
+  | True, n => n
+  | False, _ => 0
+";
+    with_core_and(text, |e| {
+        let g = &e.unifier();
+        g.machine.glue.set(true);
+        let (b, _) = meta(g, &[]);
+        let (n, _) = meta(g, &[]);
+        let pick = Term::Def(e.lookup_def("pick").expect("pick"));
+        let call = |n: Term| {
+            let call = Term::app(Term::app(pick.clone(), Term::Meta(b)), n);
+            stitchwort_core::value::eval(g, &[], &call).unwrap()
+        };
+        let (unknown, three) = (
+            call(Term::Meta(n)),
+            call(Term::Nat(Rc::new(BigUint::from(3u32)))),
+        );
+        for plain in [true, false] {
+            let trail = g.store.meta_trail.borrow().len();
+            let same = match plain {
+                true => unify(g, 0, &unknown, &three),
+                false => unify_solving_arguments(g, 0, &unknown, &three),
+            };
+            assert!(same.unwrap());
+            assert!(g.meta_solution(n).is_some());
+            assert_eq!(solved_lossily(g, n), plain);
+            undo_since(g, trail);
+        }
+    });
+}
+
 /// How many pairs are recorded as failing as the last of their run.
 fn recorded(g: &Unifier<'_>) -> usize {
     let memo = g.attempt.call_memo.borrow();

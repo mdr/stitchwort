@@ -521,8 +521,8 @@ impl Logs for SessionLogs<'_> {
 /// trigger); comparisons that failed at an unfilled placeholder (`met
 /// unfilled`, its other half, `Stats::met_unfilled`); fills whose
 /// placeholder unification had solved first (`solved first`), and of
-/// those, solved by comparing two calls' arguments (`lossy`, the caveat to
-/// D2016's P1); fills that disagreed with that solution; fills whose term
+/// those, solved by comparing two calls' arguments where that is noted
+/// (`lossy`, `Attempt::lossy`, the caveat to D2016's P1); fills that disagreed with that solution; fills whose term
 /// couldn't be written as a call of the placeholder, so zonking reads the
 /// solution back (`read back`); resumptions that met another unknown and
 /// waited again (`requeued`); and `.field`s queued with their receiver

@@ -440,7 +440,8 @@ pub(super) fn note_lossy(g: &Unifier<'_>, trail: usize) {
 }
 
 /// Whether metavariable `m`'s solution, as it now is, was made by comparing
-/// two calls of a definition by their arguments (`Attempt::lossy`).
+/// two calls of a definition by their arguments, as far as that is noted
+/// (`Attempt::lossy`): for a count, as `false` doesn't say that it wasn't.
 pub(crate) fn solved_lossily(g: &Unifier<'_>, m: usize) -> bool {
     let trail = g.store.meta_trail.borrow();
     let Some(at) = trail.iter().rposition(|(solved, _)| *solved == m) else {

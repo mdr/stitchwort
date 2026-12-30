@@ -1007,8 +1007,7 @@ pub(super) fn same_calls(
     // `List.rangeFrom (?b - ?a) ?a`, which against `List.rangeFrom (n - 1) 2`
     // would read `?b - ?a` against `n - 1` before `?a` is known, and
     // guess `?b := n`; the arguments `2` and `n + 1` say what was written
-    // (SW-1379). What they solve is noted as lossy, like any solution made
-    // from arguments.
+    // (SW-1379). What they solve is noted as lossy (`Attempt::lossy`).
     if (all_unknown_arguments(g, s1)? || all_unknown_arguments(g, s2)?)
         && (blocked(g, a)? || blocked(g, b)?)
     {
