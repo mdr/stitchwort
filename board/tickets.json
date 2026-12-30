@@ -1,5 +1,5 @@
 {
-  "next": 9221,
+  "next": 9224,
   "tickets": [
     {
       "id": 47,
@@ -2919,7 +2919,7 @@
     {
       "id": 1499,
       "title": "Editor: case split for header parameters (body becomes match x with …), and split-and-fill when the body uses the variable",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -2928,10 +2928,15 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "Filed overnight 6 Nov 2026 from SW-1492 (day 13) or SW-1119.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Case split for header parameters and split-and-fill. Size M. Evidence: audit 22 Nov: still open",
+      "body": "Filed overnight 6 Nov 2026 from SW-1492 (day 13) or SW-1119.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Case split for header parameters and split-and-fill. Size M. Evidence: audit 22 Nov: still open\n\nReview found that each rest of the cursor started two to four checks of the file (up to 35 s in an AoC proof file; the old split took 18 s there too). Now nothing is checked until the split is picked. Limits, the orchestrator's calls: at most 40 lines added; no lightbulb for splits. Model result (three tickets): Opus, needed fixes (the cost of an automatic request), 99 min in three parts (est. 85, 35 and 45).",
       "created": "2026-11-06",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "0bd153da0c",
+        "c14cb35c28",
+        "cc0bcae2dc",
+        "e3b29ea1f9"
+      ]
     },
     {
       "id": 1500,
@@ -100316,7 +100321,7 @@
     {
       "id": 9219,
       "title": "E-TYPE-MISMATCH prints a computed float index as Float.ofBits (Float.Model.addBits ...) on its found side",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100327,12 +100332,14 @@
       "body": "Left by SW-9218, 30 Dec 2026: def shown (x: IsF (0.25 + 0.25)): Nat := x. The general printer: measure what a change moves first.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "6ad5e49f3d"
+      ]
     },
     {
       "id": 9220,
       "title": "() doesn't match \"a\" = \"b\", which cases proves",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100341,6 +100348,56 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Found by SW-9216's lane, 30 Dec 2026. The absurd pattern doesn't find that two different text literals conflict; cases does.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": [
+        "f8d992a414"
+      ]
+    },
+    {
+      "id": 9221,
+      "title": "Publish which variables can be split, and into what, with the editor's last check: the menu reads it from printed types and a list of type names",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
+      "body": "From SW-1499, 30 Dec 2026: surely_unsplit in crates/lsp/src/split.rs. The checker knows it (the context's splits). It would also make 'would add 1006 lines' immediate, which takes a whole check today.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9222,
+      "title": "A picked case split takes one or two whole checks of the namespace: 17 to 35 s in a large AoC proof file",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "Measured by SW-1499's lane, 30 Dec 2026: Day09/Proofs/Part2.sw 17.5 s a check, ReadBackRuns.sw (tools/fmt) 3.3 s. Reusing the declarations before the edited one would help most. Member completion after a dot shares the worker and waits behind one.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9223,
+      "title": "The expected side of a type mismatch may still show a computed float index; () on two literals of over 500 parts doesn't say that size is why",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Left by SW-9219 and SW-9220, 30 Dec 2026.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
       "commits": []
