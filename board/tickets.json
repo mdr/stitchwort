@@ -3934,7 +3934,7 @@
     {
       "id": 1663,
       "title": "Brace syntax error notes: mention the declaration style for | Some { name, .. } on Option Nat, the E-ARITY Label case, and Meeting { e | minutes = 4 } (bare E-CANNOT-INFER) (SW-1632)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -19125,7 +19125,7 @@
     {
       "id": 3810,
       "title": "Float goals stay folded: a reject example showing a stuck x / y, Float.floor x and ofNat n (SW-3800) in a goal and a failed byComputing; widen the Arithmetic bullet of docs/syntax.md's Float section",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -19192,7 +19192,7 @@
     {
       "id": 3814,
       "title": "[DeepSeek] crates/syntax: Tok::PipeGt's doc comment says 'x |> f a is f a x'; it is f x a (docs/syntax.md). Fix the comment (SW-3808 finding)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -19753,7 +19753,7 @@
     {
       "id": 3874,
       "title": "[Sonnet] The elaborator folds closed constants (Float.Model.pow2 1074) inside type annotations into literals, so a rewrite with pow2 1074 = v * 2^53 silently finds nothing; J with an explicit motive works. Make rewrite see through the folding or warn; and algebra runs out of resources on identities with 30-digit constants (SW-3858 findings)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -20421,7 +20421,7 @@
     {
       "id": 4037,
       "title": "[Opus] stitchwort elaborator findings from SW-4023: importing a method name (import M (Lexeme.within)) says 'expected a name to import'; inside a namespace stop() resolved to Parse.stop rather than the Lexer's stop; after a generated match reduces, combinator lemmas' implicit p/j often can't be inferred (raw Call (L (%mark ())) against located ...). Repro each, fix or file",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -20514,7 +20514,7 @@
     {
       "id": 4063,
       "title": "[Sonnet] crates/syntax: Comment.text's doc says 'without a trailing \\r'; now every trailing \\r is stripped (SW-4054); one-line doc fix",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -21238,7 +21238,7 @@
     {
       "id": 4295,
       "title": "[Sonnet] stitchwort doc NAME in a big project (tools/fmt) ran over 2 min: it seems to check the whole project; make it load only what the name needs (SW-4261 finding)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -27164,7 +27164,7 @@
     {
       "id": 4999,
       "title": "Docs: how imports work inside a std file (core names are E-IMPORT-CLASH there; a dotted type's constructors need import Stream.Cells (Done, Cell)), a line in docs/testing.md or docs/syntax.md (SW-4997 friction)",
-      "status": "review",
+      "status": "done",
       "agent": "DeepSeek",
       "where": "",
       "labels": [
@@ -29979,7 +29979,7 @@
     {
       "id": 5158,
       "title": "Make search::what_closes_a_goal sturdy against std growth: mask budget.matched/tried, the count in warnings[0], results[].line, rewrites[].line and total.*, as the _in_a_project variant does; keep asserting the top results; or search a fixed fixture",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -30052,7 +30052,7 @@
     {
       "id": 5162,
       "title": "Recursion audit noise: capped walks (~15, plus within and js_to_string) get // Depth: comments and leave the allowlist; text-only false positives (check eval/quote/conv calling the free function, value drop, pretty defaulted) are recognised",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -32065,7 +32065,7 @@
     {
       "id": 5271,
       "title": "docs/syntax.md 'Proofs about effectful code' says laws about computations that resume aren't supported yet, but Effect.AlwaysTree proved the Writer law in 4 lines (docs/proposals/emit/src/Probe/Seq.sw): update the section",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -34637,7 +34637,7 @@
     {
       "id": 5408,
       "title": "task snap:one builds every test target in the workspace (cargo test --no-run --workspace); make it build only the package and binary its filter names, and say in docs/testing.md how to re-record one hash snapshot",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -36352,7 +36352,7 @@
     {
       "id": 5497,
       "title": "Docs: proving guide's --only loop (several theorems are --only A --only B or --only A,B; a second bare name is read as a namespace, E-NAMESPACE-UNKNOWN: say so, and consider a better message); vacuity witnesses must be closed with explicit arguments (one with a parameter or _ arguments isn't recognised by the audit: document, or make the audit accept it); syntax.md: an or-pattern across several columns is written one column at a time (| A | B, Zero | Succ _), whole rows are a parse error",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -39369,7 +39369,7 @@
     {
       "id": 5671,
       "title": "Doc warning: a where that fixes a parameter hides a dependence (List.map.time ∈ O (n) where fTime := x => k has constants growing with k)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
@@ -51105,7 +51105,7 @@
     {
       "id": 6437,
       "title": "A declaration that lists some implicits explicitly ([f: Type → Type]) stops auto-binding the others (a, b, c → E-UNKNOWN-NAME), and a listed-but-unused implicit is 'unsolved'; decide whether intended, then document in docs/syntax.md or give a clearer error (found by SW-6434)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -58757,7 +58757,7 @@
     {
       "id": 6873,
       "title": "[Sonnet] Proving guide 'Behaviours lanes rediscover': x ∈ [y, ..ys] gives y = x (not x = y) in its first case (SW-6867); docs/syntax.md crib: Nat has no ^ (Nat.pow), 'test' is a keyword (SW-6866), Void.absurd (not .impossible) produces data (SW-6864); formatter layout of a long statement with a lambda breaks oddly (aStarBoundedExample) — file separately if real",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -74171,7 +74171,7 @@
     {
       "id": 7761,
       "title": "A row variable under a type's argument isn't solved: Step {Log} isn't taken where Step {Log | e} is wanted",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -74736,7 +74736,7 @@
     {
       "id": 7795,
       "title": "audit of one std theorem by name takes over 110 s where check --no-cache of its file takes 10 s",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -76476,7 +76476,7 @@
     {
       "id": 7901,
       "title": "cases: taking a throwing call apart often runs to its 20 million steps before failing, splitting the call's continuation over and over",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -81604,7 +81604,7 @@
     {
       "id": 8195,
       "title": "Nested ifs inside call arguments take steeply longer with depth: 12 deep takes 7 s, 18 s where their functions' abilities differ",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87428,7 +87428,7 @@
     {
       "id": 8522,
       "title": "test:all and test:all:heavy pass the 16 GB memory limit on Speedwell and stop part-way",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95438,7 +95438,7 @@
     {
       "id": 8946,
       "title": "known_arms: Decl's fields marked 'only a message reads it' are skipped by modes, but a kept lambda or receiver error is told: compare them too (written_expected first)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95446,7 +95446,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8943, 28 Dec. No program shows a fault yet.",
+      "body": "From SW-8943, 28 Dec. No program shows a fault yet.\n\nDone as c6ad439b1b and reverted as c5a6e15296, 30 Dec 2026: under a proposition that is a definition, no arm was known to fail any more, so each was checked again. No program shows the difference the ticket is about; closed unless one does.",
       "created": "2026-12-28",
       "updated": "2026-12-30",
       "commits": [
@@ -95811,7 +95811,7 @@
     {
       "id": 8967,
       "title": "known_arms::leave_out counts nested work twice: 246 M steps left out where 160 M were taken, so the limits of further tries are too small",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95989,7 +95989,7 @@
     {
       "id": 8977,
       "title": "docs/syntax.md doesn't say that a \"\"\" text's line may not start with ${...} in column 0 (it ends the declaration; a ${x} there is accepted)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -99252,7 +99252,7 @@
     {
       "id": 9159,
       "title": "undo::for_a_hint has 10 M steps for each call that no outer limit counts: other hints inside a failing check could multiply",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -99517,7 +99517,7 @@
     {
       "id": 9174,
       "title": "Both formatters: other bracketed heads of a call still stand at 8 columns (an operator, a call, an annotation, a prefix: (a + (match n with …)) z)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -99620,7 +99620,7 @@
     {
       "id": 9180,
       "title": "When a law's left-out record is really wrong, the message says 'expected keep _c rows = after': it could name the record that the proof gives",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -99638,7 +99638,7 @@
     {
       "id": 9181,
       "title": "stitchwort test FILE tests the whole project, without a word, when the file's namespace line doesn't parse",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -99656,7 +99656,7 @@
     {
       "id": 9182,
       "title": "dev term FILE small refuses the short name and suggests Main.small; dev/run-cost says that the it binary must be rebuilt when only --lib is",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -99674,7 +99674,7 @@
     {
       "id": 9183,
       "title": "Deriving T.ext fails with E-INTERNAL for a record with a field over f (f a)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -99708,7 +99708,7 @@
     {
       "id": 9185,
       "title": "E-REFL and E-ARITHMETIC print numbers of hundreds of digits in full",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -99726,7 +99726,7 @@
     {
       "id": 9186,
       "title": "check --expand-facts writes brackets that aren't needed: ((law n).backward) have",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -99760,7 +99760,7 @@
     {
       "id": 9188,
       "title": "A tuple type or parameter with 100,000 components overflows the stack in the derived Expr::clone",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -99794,7 +99794,7 @@
     {
       "id": 9190,
       "title": "Writing the error of a wrong claim about a huge call computes the call: huge_call::a_wrong_claim_about_a_huge_call fails",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -99828,7 +99828,7 @@
     {
       "id": 9192,
       "title": "A search on Std.Rat.invInv's goal runs over 90 s where its limit on work is meant to be about 10",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -99862,7 +99862,7 @@
     {
       "id": 9194,
       "title": "arithmetic on (x + 1000000) * y ≤ (y + 1000000) * y runs over 60 s without an answer",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -99880,7 +99880,7 @@
     {
       "id": 9195,
       "title": "Formatter: a lambda that fits on its line is broken when it is an argument in a call's bracketed head",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -99898,7 +99898,7 @@
     {
       "id": 9196,
       "title": "byComputing asks a type's own equality with no limit on big numbers: [past 40 3 n].toSet = [4].toSet ran 6 s, now over 60",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -99916,7 +99916,7 @@
     {
       "id": 9197,
       "title": "Passing h: past 40 3 n = 4 to a lemma with an implicit k runs over 40 s: stuck_on_found reads both sides with no limit on big numbers",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -99934,7 +99934,7 @@
     {
       "id": 9198,
       "title": "check --only A B reads B as a namespace: its E-NAMESPACE-UNKNOWN could say to put a comma or a second --only",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
