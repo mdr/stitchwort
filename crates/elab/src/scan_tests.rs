@@ -3,10 +3,10 @@
 //! stage 5; SW-1976, SW-7189). A decision on a code string (`e.code ==
 //! "E-ABILITY"`) or on message/label/note text (`.message.contains(...)`,
 //! `message == ...`, `.notes.contains(...)`), and any hand-built
-//! `"E-RESOURCE"` literal (which has no `Kind::Resource`), fails this scan,
-//! naming the file and line. So does a choice by any other error's code,
+//! literal of a code that a maker of its own gives its kind or fact
+//! ([`MADE_IN_ONE_PLACE`]), fails this scan, naming the file and line. So does a choice by any other error's code,
 //! which has no kind yet (`E-TYPE-MISMATCH`, `E-REFL`; SW-8345): give the
-//! error a kind and read that. A warning's or a hint's code is what it is,
+//! error a kind, or a fact such as `did_not_apply`, and read that. A warning's or a hint's code is what it is,
 //! and is not looked at.
 //!
 //! Message-shaping readers keyed on public codes stay (§2.2, D2772). The
@@ -37,6 +37,17 @@ const KIND_CODES: &[&str] = &[
     "E-CASES-BUDGET",
 ];
 
+/// Codes whose errors are made only by [`stitchwort_syntax::Diagnostic`]'s
+/// makers: one built by hand would lack the kind or the fact that callers
+/// choose by.
+const MADE_IN_ONE_PLACE: &[&str] = &[
+    "E-RESOURCE",
+    "E-MATCH-MOTIVE",
+    "E-REWRITE-NOTHING",
+    "E-REWRITE-MOTIVE",
+    "E-REWRITE-CONG",
+];
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Rule {
     /// A kind-bearing code literal outside an error maker.
@@ -46,8 +57,8 @@ enum Rule {
     AnyCode,
     /// A read of message, label or note text.
     Text,
-    /// A hand-built `"E-RESOURCE"` literal.
-    Resource,
+    /// A literal of one of [`MADE_IN_ONE_PLACE`].
+    HandMade,
 }
 
 impl Rule {
@@ -56,7 +67,7 @@ impl Rule {
             Rule::Code => "code decision on a code that has a kind",
             Rule::AnyCode => "decision on an error's code (give the error a kind, and read that)",
             Rule::Text => "decision on message text",
-            Rule::Resource => "hand-built \"E-RESOURCE\" (use Diagnostic::resource)",
+            Rule::HandMade => "a code that only a maker writes (use Diagnostic's)",
         }
     }
 
@@ -65,7 +76,7 @@ impl Rule {
             Rule::Code => "code",
             Rule::AnyCode => "any code",
             Rule::Text => "text",
-            Rule::Resource => "resource",
+            Rule::HandMade => "hand made",
         }
     }
 }
@@ -406,17 +417,17 @@ const ALLOWED: &[Allowed] = &[
         count: 1,
         reason: "avoids adding NOTE twice; shaping",
     },
-    // ---- Hand-built E-RESOURCE literals (SW-7189) ----
+    // ---- Codes that only a maker writes (SW-7189, SW-8374) ----
     Allowed {
         file: "crates/syntax/src/diagnostic.rs",
-        rule: Rule::Resource,
+        rule: Rule::HandMade,
         needle: "",
-        count: 1,
-        reason: "Diagnostic::resource is the one constructor that pairs E-RESOURCE with Kind::Resource",
+        count: 5,
+        reason: "the makers, which give each its kind or its fact",
     },
     Allowed {
         file: "crates/cli/src/main.rs",
-        rule: Rule::Resource,
+        rule: Rule::HandMade,
         needle: "",
         count: 1,
         reason: "Node.js out-of-resources exit: the error is only reported and exits, no path choice",
@@ -441,7 +452,7 @@ const ALLOWED: &[Allowed] = &[
 /// a part of the line as in [`Allowed::needle`], how many, and why. Most add
 /// a note, word the error, or say which errors are shown. A reason that
 /// starts with `CHOOSES` is of one that picks what is tried next, and is to
-/// read a kind once its code has one (SW-8345).
+/// read a kind, or a fact on the diagnostic, once its error has one (SW-8345).
 #[rustfmt::skip]
 const CODE_CHOICES: &[(&str, &str, usize, &str)] = &[
     ("cli/src/breaks_cmd.rs", "", 1, "report: whether an edit gave any error, from codes kept as text"),
@@ -451,7 +462,6 @@ const CODE_CHOICES: &[(&str, &str, usize, &str)] = &[
     ("driver/src/lint_fix.rs", "E-STD", 2, "CHOOSES: a library that no longer loads has the fixes tried again by halves"),
     ("driver/src/live/trial.rs", "", 1, "report: leaves out what only repeats another error"),
     ("driver/src/project.rs", "", 3, "report: which errors are shown, and which first"),
-    ("driver/src/run.rs", "", 1, "CHOOSES: an unfinished declaration ends the search for a way to call"),
     ("driver/src/search.rs", "", 1, "CHOOSES: a clash of imports leaves one of them out, and the search goes on"),
     ("driver/src/underline.rs", "", 1, "report: how far a termination error's labels reach"),
     ("lsp/src/lib.rs", "", 2, "a file that doesn't parse keeps its last answers; the code is the parser's own mark"),
@@ -476,22 +486,13 @@ const CODE_CHOICES: &[(&str, &str, usize, &str)] = &[
     ("elab/src/derive_finite.rs", "", 1, "CHOOSES: a use of the instance waits for the failed one"),
     ("elab/src/derive_show.rs", "", 1, "CHOOSES: a use of the instance waits for the failed one"),
     ("elab/src/dot.rs", "", 1, "CHOOSES: `flipped` of a `rewrite` with no goal"),
-    ("elab/src/failed_part.rs", "", 1, "CHOOSES: an open goal elsewhere isn't this part's failure"),
-    ("elab/src/further.rs", "", 1, "CHOOSES: a declaration left with an open goal isn't checked a second time"),
     ("elab/src/goals.rs", "", 1, "adds a note"),
     ("elab/src/induct_match.rs", "", 3, "adds a note"),
-    ("elab/src/known_arms.rs", "", 1, "CHOOSES: an open goal isn't kept as an arm's failure"),
-    ("elab/src/lib.rs", "&& e.code != goals::UNFINISHED => e,", 4, "CHOOSES: an open goal isn't tried another way"),
-    ("elab/src/lib.rs", "again.code != goals::UNFINISHED =>", 1, "CHOOSES: an open goal in a second try is the answer"),
-    ("elab/src/lib.rs", "(undo::fatal(e) || e.code == goals::UNFINISHED)", 1, "CHOOSES: an open goal isn't tried another way"),
-    ("elab/src/lib.rs", "if d.code == goals::UNFINISHED {", 1, "CHOOSES: a test of something unfinished is still a test"),
-    ("elab/src/lib.rs", "", 7, "report: names what is unfinished, adds a note, or which of two errors is given"),
+    ("elab/src/lib.rs", "", 6, "report: names what is unfinished, adds a note, or which of two errors is given"),
     ("elab/src/library.rs", "", 2, "words the library's own error"),
     ("elab/src/lift.rs", "", 3, "adds a note, or names a helper as written"),
     ("elab/src/lint.rs", "", 1, "words a hint's fix, by which hint it is"),
     ("elab/src/local.rs", "", 1, "report: an open goal isn't told as an earlier error"),
-    ("elab/src/matching.rs", "Err(e) if e.code == \"E-MATCH-MOTIVE\"", 2, "CHOOSES: a match whose type doesn't check is tried with its proofs taken along"),
-    ("elab/src/matching.rs", "again.code != \"E-MATCH-MOTIVE\"", 1, "report: whether naming the equation is worth a note"),
     ("elab/src/matching.rs", "", 1, "words the missing cases"),
     ("elab/src/membership.rs", "", 1, "adds a note"),
     ("elab/src/missing.rs", "", 1, "report: puts errors that list missing cases together"),
@@ -504,14 +505,10 @@ const CODE_CHOICES: &[(&str, &str, usize, &str)] = &[
     ("elab/src/progress.rs", "", 2, "report: which errors are shown early, as driver/src/project.rs shows them at the end"),
     ("elab/src/quot.rs", "", 1, "words the refusal"),
     ("elab/src/records.rs", "", 3, "adds a note, or words the error"),
-    ("elab/src/rewrite.rs", "Err(e) if e.code == \"E-REWRITE-NOTHING\" && refined_by_guard", 2, "CHOOSES: a rule with nothing to rewrite is skipped where a guard did it"),
-    ("elab/src/rewrite.rs", "\"E-REWRITE-MOTIVE\" => e,", 1, "CHOOSES: a rewrite whose type doesn't check is tried another way"),
-    ("elab/src/rewrite.rs", "return Err(d)", 1, "CHOOSES: a type that doesn't check ends the tries"),
-    ("elab/src/rewrite.rs", "", 6, "adds a note, words the error, or writes the trace"),
+    ("elab/src/rewrite.rs", "", 4, "adds a note, words the error, or writes the trace"),
     ("elab/src/rewrite/as_written.rs", "", 2, "words the warning"),
-    ("elab/src/rewrite/repeatedly.rs", "DOES_NOT_APPLY", 1, "CHOOSES: a rule that doesn't apply is skipped"),
     ("elab/src/rewrite/repeatedly.rs", "E-NO-EQUATION", 1, "CHOOSES: an arm with no equation is skipped"),
-    ("elab/src/rewrite/repeatedly.rs", "", 5, "adds a note, or words the error"),
+    ("elab/src/rewrite/repeatedly.rs", "", 4, "adds a note, or words the error"),
     ("elab/src/saturate.rs", "", 1, "adds a note"),
     ("elab/src/search.rs", "", 1, "adds a note"),
     ("elab/src/state/attempt.rs", "", 1, "a list of warnings' codes, not errors'"),
@@ -910,11 +907,11 @@ fn scan_source(
                 });
             }
         }
-        if stripped.contains("\"E-RESOURCE\"") {
+        if (MADE_IN_ONE_PLACE.iter()).any(|code| stripped.contains(&format!("\"{code}\""))) {
             findings.push(Finding {
                 file: rel.to_string(),
                 line: line_no,
-                rule: Rule::Resource,
+                rule: Rule::HandMade,
                 text: stripped_trim.to_string(),
             });
         }
@@ -1134,6 +1131,31 @@ fn matched(findings: &[Finding], allowed: &[&Allowed]) -> (Vec<usize>, Vec<Strin
     (used, problems)
 }
 
+/// An error made by hand with a code that has a maker is found: it would lack
+/// what the maker says of it beside the code (SW-8374).
+#[test]
+fn an_error_made_by_hand_where_there_is_a_maker_is_found() {
+    for (found, source) in [
+        (1, "Diagnostic::error(\"E-REWRITE-NOTHING\", message)"),
+        (
+            1,
+            "Diagnostic::error(\n    \"E-MATCH-MOTIVE\",\n    message,\n)",
+        ),
+        (0, "Diagnostic::rewrite_nothing(message)"),
+        (0, "Diagnostic::error(\"E-REFL\", message)"),
+    ] {
+        let mut findings = Vec::new();
+        scan_source(
+            "crates/elab/src/a.rs",
+            source,
+            &BTreeSet::new(),
+            &mut findings,
+        );
+        assert_eq!(findings.len(), found, "{source}");
+        assert!(findings.iter().all(|f| f.rule == Rule::HandMade));
+    }
+}
+
 /// A file over its count says so, with every hit the new ones are among; a
 /// hit that no entry could cover is said alone.
 #[test]
@@ -1182,16 +1204,13 @@ fn a_decision_on_an_errors_code_is_found() {
         (1, "error\n    .code\n    == \"E-REFL\""),
         (1, "error.code == goals::UNFINISHED"),
         (1, "matches!(e.code, \"E-TYPE-MISMATCH\" | \"E-REFL\")"),
-        (1, "[\"E-REFL\", \"E-REWRITE-MOTIVE\"].contains(&d.code)"),
+        (1, "[\"E-REFL\", \"E-REWRITE-RULE\"].contains(&d.code)"),
         (1, "DOES_NOT_APPLY.contains(&e.code)"),
         (1, "d.code.starts_with(\"E-IMPORT\")"),
         (1, "match e.code {"),
         (1, "\"E-REFL\" | \"E-TYPE-MISMATCH\" if open => {"),
         (1, "(\"E-NO-EQUATION\", Some(why)) => why,"),
-        (
-            1,
-            "let (true, \"E-REWRITE-MOTIVE\") = (last, e.code) else {",
-        ),
+        (1, "let (true, \"E-REWRITE-RULE\") = (last, e.code) else {"),
         (0, "Diagnostic::error(\"E-REFL\", message)"),
         (0, "cx.error(\n    \"E-TYPE-MISMATCH\",\n    message,\n)"),
         (0, "DiagnosticData { code: \"E-REFL\", ..data }"),

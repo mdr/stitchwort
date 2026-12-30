@@ -864,7 +864,7 @@ fn ended(cx: &Ctx, (at, of): (At, Of), gave: &Gave, began: &Began) -> Option<End
     };
     let steps = steps(cx.e).saturating_sub(began.steps);
     let stops = matches!(gave, Gave::Error(error)
-        if crate::undo::fatal(error) || error.code == crate::goals::UNFINISHED);
+        if crate::undo::fatal(error) || error.kind == Kind::OpenGoal);
     if steps < worth || stops {
         if once {
             crate::retries::note_arm("not kept: it took few steps, or stops the check", at.1);

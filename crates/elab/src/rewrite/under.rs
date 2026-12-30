@@ -716,20 +716,14 @@ pub(super) fn missing_lemma(
         sketch,
     } = first;
     let mut error = match why {
-        None => Diagnostic::error(
-            "E-REWRITE-CONG",
-            format!(
-                "`rewrite` can't go inside the function passed to `{function}`: there is no \
+        None => Diagnostic::rewrite_congruence(format!(
+            "`rewrite` can't go inside the function passed to `{function}`: there is no \
                  `{lemma}`"
-            ),
-        ),
-        Some(_) => Diagnostic::error(
-            "E-REWRITE-CONG",
-            format!(
-                "`rewrite` can't go inside the function passed to `{function}`: `{lemma}` \
+        )),
+        Some(_) => Diagnostic::rewrite_congruence(format!(
+            "`rewrite` can't go inside the function passed to `{function}`: `{lemma}` \
                  isn't a congruence lemma for it"
-            ),
-        ),
+        )),
     }
     .with_label(
         rule.span,

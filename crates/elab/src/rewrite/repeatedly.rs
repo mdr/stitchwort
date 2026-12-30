@@ -50,7 +50,7 @@ use stitchwort_core::collections::HashMap;
 use stitchwort_core::value::{Elim, Spine, force, unfold_once};
 use stitchwort_core::{DefId, Term, Value};
 use stitchwort_syntax::ast::{Expr, Name as AstName, NodeId, RewriteRule};
-use stitchwort_syntax::{Diagnostic, Kind, Severity, Span};
+use stitchwort_syntax::{Diagnostic, DidNotApply, Kind, Severity, Span};
 
 use super::{
     Equation, Key, Place, Repeated, Stats, Step, elaborate_rule, goal_as_written, key,
@@ -64,10 +64,19 @@ use crate::undo::{Snapshot, fatal};
 /// this is almost always going round in a cycle.
 pub(crate) const STEP_LIMIT: usize = 500;
 
-/// Errors from a rule's search that mean only "this rule doesn't apply
-/// here": it is skipped, as a rule that isn't there would be. (`E-REWRITE-PREMISE`
-/// is skipped by its kind, `Kind::RewritePremise`, instead.)
-const DOES_NOT_APPLY: [&str; 3] = ["E-REWRITE-NOTHING", "E-REWRITE-MOTIVE", "E-REWRITE-CONG"];
+/// Whether `e`, from a rule's search, means only that the rule doesn't apply
+/// here: it is skipped, as a rule that isn't there would be.
+fn skips_rule(e: &Diagnostic) -> bool {
+    e.kind == Kind::RewritePremise
+        || matches!(
+            e.did_not_apply,
+            Some(
+                DidNotApply::RewriteNothing
+                    | DidNotApply::RewriteMotive
+                    | DidNotApply::RewriteCongruence
+            )
+        )
+}
 
 /// A rule as used: a written one, or one of the equations a definition's
 /// name stands for.
@@ -1010,9 +1019,9 @@ fn rewrite_repeatedly_once(
             }
             Ok(_) => restore(cx, snapshot, errors),
             Err(e) if fatal(&e) => return Err(e),
-            Err(e) if e.kind == Kind::RewritePremise || DOES_NOT_APPLY.contains(&e.code) => {
+            Err(e) if skips_rule(&e) => {
                 restore(cx, snapshot, errors);
-                if e.code != "E-REWRITE-NOTHING" {
+                if e.did_not_apply != Some(DidNotApply::RewriteNothing) {
                     skipped[this] = Some(e);
                 }
             }

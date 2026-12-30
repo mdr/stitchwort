@@ -115,14 +115,32 @@ pub enum Limit {
     Cancelled,
 }
 
+/// What a way of checking couldn't do, where another way may be tried or the
+/// step left out ([`DiagnosticData::did_not_apply`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DidNotApply {
+    /// The type of a `match` or a `match induct` can't be built, or isn't one
+    /// once what is matched is a variable in it.
+    MatchMotive,
+    /// `rewrite` found nothing to replace.
+    RewriteNothing,
+    /// What `rewrite` replaces can't be a variable where it is: that isn't a
+    /// type, or it can't be put back.
+    RewriteMotive,
+    /// `rewrite` would go into a function given to a call that has no
+    /// congruence lemma.
+    RewriteCongruence,
+}
+
 // `Diagnostic` is one pointer and its data doesn't grow: `Kind` is two
-// bytes and fits in the padding after `severity` (SW-1056, SW-1972).
+// bytes and `did_not_apply` one, which fit in the padding after `severity`
+// (SW-1056, SW-1972).
 const _: () = assert!(std::mem::size_of::<Diagnostic>() == std::mem::size_of::<usize>());
-// Compared with the same fields without `kind` rather than a byte count,
+// Compared with the same fields without those two rather than a byte count,
 // which differs between targets (104 on aarch64 macOS, not on Overmind's
 // x86_64 Linux).
 #[allow(dead_code)]
-struct WithoutKind {
+struct WithoutCause {
     severity: Severity,
     code: &'static str,
     message: String,
@@ -130,7 +148,7 @@ struct WithoutKind {
     notes: Vec<String>,
     detail: Option<Box<Detail>>,
 }
-const _: () = assert!(std::mem::size_of::<DiagnosticData>() == std::mem::size_of::<WithoutKind>());
+const _: () = assert!(std::mem::size_of::<DiagnosticData>() == std::mem::size_of::<WithoutCause>());
 
 /// A message attached to a span of source code.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -175,6 +193,7 @@ impl std::fmt::Debug for Diagnostic {
         let DiagnosticData {
             severity,
             kind: _,
+            did_not_apply: _,
             code,
             message,
             labels,
@@ -198,6 +217,11 @@ pub struct DiagnosticData {
     pub severity: Severity,
     /// The cause, for the compiler's decisions ([`Kind`]); never shown.
     pub kind: Kind,
+    /// Which way of checking this says didn't apply, for the callers that then
+    /// try another; never shown. Not a [`Kind`], as an error of
+    /// [`Kind::Other`] is one that notes may be added to, and a `match` not
+    /// finished yet has a kind of its own.
+    pub did_not_apply: Option<DidNotApply>,
     /// Stable identifier such as `E-POSITIVITY`. Tests match on this rather than
     /// on the message, so a rejection only counts if it's for the right reason.
     pub code: &'static str,
@@ -1367,6 +1391,35 @@ impl Diagnostic {
         Self::error("E-REWRITE-PREMISE", message).with_kind(Kind::RewritePremise)
     }
 
+    /// An `E-MATCH-MOTIVE` error ([`DidNotApply::MatchMotive`]).
+    #[track_caller]
+    pub fn match_motive(message: impl Into<String>) -> Self {
+        Self::error("E-MATCH-MOTIVE", message).of_way(DidNotApply::MatchMotive)
+    }
+
+    /// An `E-REWRITE-NOTHING` error ([`DidNotApply::RewriteNothing`]).
+    #[track_caller]
+    pub fn rewrite_nothing(message: impl Into<String>) -> Self {
+        Self::error("E-REWRITE-NOTHING", message).of_way(DidNotApply::RewriteNothing)
+    }
+
+    /// An `E-REWRITE-MOTIVE` error ([`DidNotApply::RewriteMotive`]).
+    #[track_caller]
+    pub fn rewrite_motive(message: impl Into<String>) -> Self {
+        Self::error("E-REWRITE-MOTIVE", message).of_way(DidNotApply::RewriteMotive)
+    }
+
+    /// An `E-REWRITE-CONG` error ([`DidNotApply::RewriteCongruence`]).
+    #[track_caller]
+    pub fn rewrite_congruence(message: impl Into<String>) -> Self {
+        Self::error("E-REWRITE-CONG", message).of_way(DidNotApply::RewriteCongruence)
+    }
+
+    fn of_way(mut self, way: DidNotApply) -> Self {
+        self.did_not_apply = Some(way);
+        self
+    }
+
     /// An `E-REWRITE-BUDGET` error ([`Kind::RewriteBudget`]).
     #[track_caller]
     pub fn rewrite_budget(message: impl Into<String>) -> Self {
@@ -1390,6 +1443,7 @@ impl Diagnostic {
         let made = Diagnostic::from(DiagnosticData {
             severity,
             kind: Kind::Other,
+            did_not_apply: None,
             code,
             message: message.into(),
             labels: Vec::new(),

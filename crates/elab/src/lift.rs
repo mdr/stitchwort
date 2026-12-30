@@ -1112,16 +1112,13 @@ const FINISHED_FIRST: &str = "a top-level helper with a written signature is fin
 /// nothing is tried again, so it says what to write; in a body
 /// [`draft_note`] does, once it's known why the `match` wasn't finished.
 pub(crate) fn unfinished_match(span: Span, in_type: bool) -> Diagnostic {
-    let error = Diagnostic::error(
-        "E-MATCH-MOTIVE",
-        "a `match` is needed before it is finished",
-    )
-    .with_kind(Kind::MatchUnfinished)
-    .with_label(span, "this `match`")
-    .with_note(
-        "a `match` inside an expression is made into a definition of its own, and a \
-         definition's type can only mention finished ones",
-    );
+    let error = Diagnostic::match_motive("a `match` is needed before it is finished")
+        .with_kind(Kind::MatchUnfinished)
+        .with_label(span, "this `match`")
+        .with_note(
+            "a `match` inside an expression is made into a definition of its own, and a \
+             definition's type can only mention finished ones",
+        );
     match in_type {
         true => error.with_note(FINISHED_FIRST),
         false => error,
@@ -2884,10 +2881,9 @@ impl Elaborator {
             if let Some(split) = crate::cases::refused_split(self, draft, &d) {
                 return split;
             }
-            Diagnostic::error(
-                "E-MATCH-MOTIVE",
-                "this `match` can't be given a type: generalising its scrutinee makes the \
-                     types it depends on ill-formed",
+            Diagnostic::match_motive(
+                "this `match` can't be given a type: generalising its scrutinee makes the types \
+                 it depends on ill-formed",
             )
             .with_label(draft.span, "this `match`")
             .with_note(format!("the kernel's reason: {}", d.message))
@@ -3438,14 +3434,11 @@ impl Elaborator {
                     .iter()
                     .position(|l| deps[l].iter().all(|d| ordered.contains(d)))
                 else {
-                    return Err(Diagnostic::error(
-                        "E-MATCH-MOTIVE",
-                        format!(
-                            "{}'s type can't be built: the types of the variables it uses \
-                             depend on each other in a cycle",
-                            described(d)
-                        ),
-                    )
+                    return Err(Diagnostic::match_motive(format!(
+                        "{}'s type can't be built: the types of the variables it uses \
+                         depend on each other in a cycle",
+                        described(d)
+                    ))
                     .with_label(d.span, "here")
                     .with_note(
                         "write the helper as a top-level definition with its own signature \

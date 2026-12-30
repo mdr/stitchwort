@@ -44,7 +44,7 @@ use std::cell::{Cell, RefCell};
 use stitchwort_core::budget::Limits;
 use stitchwort_core::globals::KernelMark;
 use stitchwort_core::{DefId, Term, Value};
-use stitchwort_syntax::{Diagnostic, Span};
+use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::check::{Ctx, Result};
 use crate::lift::within;
@@ -292,7 +292,7 @@ impl Elaborator {
         (self.goals.borrow_mut().pending).retain(|p| !left_open.contains(&p.span));
         match result {
             Err(e) if undo::fatal(&e) => Err(e),
-            Err(e) if e.code != goals::UNFINISHED => {
+            Err(e) if e.kind != Kind::OpenGoal => {
                 let in_one = |at: Span| left_open.iter().any(|part| within(*part, at));
                 let warnings = failed.warnings.borrow();
                 let kept = (warnings.iter()).filter(|w| w.primary_span().is_some_and(in_one));

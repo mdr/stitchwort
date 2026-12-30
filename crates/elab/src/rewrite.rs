@@ -59,7 +59,7 @@ use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{Elim, Head, apply, eval, force};
 use stitchwort_core::{DataId, DefId, Icit, Term, Value};
 use stitchwort_syntax::ast::{Expr, Name as AstName, RewriteEnd, RewriteRule};
-use stitchwort_syntax::{Diagnostic, Kind, Span};
+use stitchwort_syntax::{Diagnostic, DidNotApply, Kind, Span};
 
 use crate::calc::lemma;
 use crate::check::{
@@ -412,7 +412,10 @@ fn rewrite_at(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<(Te
             &mut stats,
             None,
         ) {
-            Err(e) if e.code == "E-REWRITE-NOTHING" && refined_by_guard(cx, rule, place)? => {
+            Err(e)
+                if e.did_not_apply == Some(DidNotApply::RewriteNothing)
+                    && refined_by_guard(cx, rule, place)? =>
+            {
                 pointless.push((index, e));
             }
             Ok(steps) => {
@@ -450,7 +453,7 @@ fn rewrite_at(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<(Te
                 }
             }
             Err(e) => {
-                let note = match e.code == "E-REWRITE-NOTHING" {
+                let note = match e.did_not_apply == Some(DidNotApply::RewriteNothing) {
                     true => at_argument_note(cx, rule, target),
                     false => None,
                 };
@@ -1305,7 +1308,10 @@ fn rewrite_goal_inner(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Ter
             &mut stats,
             None,
         ) {
-            Err(e) if e.code == "E-REWRITE-NOTHING" && refined_by_guard(cx, rule, Place::Goal)? => {
+            Err(e)
+                if e.did_not_apply == Some(DidNotApply::RewriteNothing)
+                    && refined_by_guard(cx, rule, Place::Goal)? =>
+            {
                 pointless.push((index, e));
             }
             Ok(found) => {
@@ -2342,10 +2348,7 @@ fn huge_as_written(
 
 /// `E-REWRITE-NOTHING` for a rule looked for only as written.
 fn not_as_written() -> Diagnostic {
-    Diagnostic::error(
-        "E-REWRITE-NOTHING",
-        "the rule's left side isn't in the goal as written",
-    )
+    Diagnostic::rewrite_nothing("the rule's left side isn't in the goal as written")
 }
 
 /// The rewrite by `rule`, which has no unknowns, in a goal with none, where
@@ -2734,8 +2737,7 @@ fn rewrite_once(
         return Err(e);
     }
     if repeated.is_some() {
-        return Err(Diagnostic::error(
-            "E-REWRITE-NOTHING",
+        return Err(Diagnostic::rewrite_nothing(
             "the rule's left side isn't in the goal",
         ));
     }
@@ -3156,7 +3158,7 @@ fn replace_occurrences_as(
         (first.0, first.1, None),
         remaining,
     ) {
-        Err(e) if e.code == "E-REWRITE-MOTIVE" => e,
+        Err(e) if e.did_not_apply == Some(DidNotApply::RewriteMotive) => e,
         other => return other,
     };
     // Last, with the proofs written in the goal whose places the rewrite
@@ -4995,7 +4997,7 @@ fn nothing_left(cx: &Ctx, rule_span: Span, place: Place, lhs: &Value) -> Diagnos
             ),
         ),
     };
-    Diagnostic::error("E-REWRITE-MOTIVE", message)
+    Diagnostic::rewrite_motive(message)
         .with_label(rule_span, label)
         .with_note(note)
         .with_note("drop this rule")
@@ -5061,14 +5063,11 @@ fn check_motive(
         Ok(_) => Ok(Motive::Checked),
         Err(e) if fatal(&e) => Err(e),
         Err(_) if only_in_made_proofs(cx, body) => Err(nothing_left(cx, rule_span, place, lhs)),
-        Err(e) => Err(Diagnostic::error(
-            "E-REWRITE-MOTIVE",
-            format!(
-                "replacing `{}` everywhere in {} doesn't give a valid proposition",
-                shown(cx, lhs),
-                place.the()
-            ),
-        )
+        Err(e) => Err(Diagnostic::rewrite_motive(format!(
+            "replacing `{}` everywhere in {} doesn't give a valid proposition",
+            shown(cx, lhs),
+            place.the()
+        ))
         .with_label(
             rule_span,
             format!(
@@ -5158,7 +5157,7 @@ fn trace_checked(what: &str, checked: &Result<Motive>) {
     let text = match checked {
         Ok(Motive::Checked) => "checked, well-formed".to_string(),
         Ok(Motive::Unsolved) => "skipped: the motive holds an unsolved unknown".to_string(),
-        Err(e) if e.code == "E-REWRITE-MOTIVE" => format!(
+        Err(e) if e.did_not_apply == Some(DidNotApply::RewriteMotive) => format!(
             "ill-formed: {}",
             e.notes
                 .iter()
@@ -5265,7 +5264,7 @@ impl crate::Elaborator {
             }
             match checked {
                 Ok(Motive::Checked) => k.checked.set(true),
-                Err(d) if d.code == "E-REWRITE-MOTIVE" => return Err(d),
+                Err(d) if d.did_not_apply == Some(DidNotApply::RewriteMotive) => return Err(d),
                 Ok(Motive::Unsolved) | Err(_) => {}
             }
         }
@@ -5905,10 +5904,10 @@ fn nothing_found(
     // Compared before the names are a program's, which change no term.
     let computes = computed_lhs != shown(cx, lhs);
     let goal_text = cx.show(goal);
-    let mut error = Diagnostic::error(
-        "E-REWRITE-NOTHING",
-        format!("`rewrite` found no `{shown_lhs}` in {}", place.the()),
-    )
+    let mut error = Diagnostic::rewrite_nothing(format!(
+        "`rewrite` found no `{shown_lhs}` in {}",
+        place.the()
+    ))
     .with_label(rule.span, format!("looking for `{shown_lhs}`"));
     let what = match place {
         Place::Goal => "goal".to_string(),
@@ -6167,7 +6166,7 @@ fn round_trip_error(
             place.the()
         ),
     };
-    Diagnostic::error("E-REWRITE-MOTIVE", message)
+    Diagnostic::rewrite_motive(message)
         .with_label(
             rule.span,
             format!(
