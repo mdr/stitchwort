@@ -230,8 +230,8 @@ enum Way {
 /// its constructor and `.value`. `Secret.reveal`, `Out`; `Secret.of`, `In`.
 /// One that performs an ability, or gives an `Option`, isn't among them.
 fn functions(cx: &Ctx, d: DataId, args: &[Value], way: Way) -> Result<Vec<(String, DefId)>> {
-    let new_type = cx.show(&Value::Data(d, args.to_vec().into()));
-    let field = cx.show(&base(cx, d, args)?);
+    let new_type = Value::Data(d, args.to_vec().into());
+    let field = base(cx, d, args)?;
     let (from, to) = match way {
         Way::In => (field, new_type),
         Way::Out => (new_type, field),
@@ -244,6 +244,13 @@ fn functions(cx: &Ctx, d: DataId, args: &[Value], way: Way) -> Result<Vec<(Strin
         .collect();
     members.sort_unstable();
     let g = cx.g();
+    // For a message, so on steps of its own: running out is a no.
+    let same = |level: usize, a: &Value, b: &Value| {
+        let compared = (g.machine.budget).aside(crate::assume::side_limits(), || {
+            stitchwort_core::value::conv(&g, level, a, b)
+        });
+        matches!(compared, Ok(true))
+    };
     let mut found = Vec::new();
     for member in members {
         let key = format!("{prefix}{member}");
@@ -266,8 +273,8 @@ fn functions(cx: &Ctx, d: DataId, args: &[Value], way: Way) -> Result<Vec<(Strin
             ty = force(&g, cod.apply(&g, arg.clone())?)?;
         }
         if let Value::Pi(_, Icit::Explicit, dom, cod, _) = &ty
-            && cx.show(dom) == from
-            && cx.show(&cod.apply(&g, cx.fresh_var(dom))?) == to
+            && same(cx.level(), dom, &from)
+            && same(cx.level() + 1, &cod.apply(&g, cx.fresh_var(dom))?, &to)
         {
             found.push((member, id));
         }

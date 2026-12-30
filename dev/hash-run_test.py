@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Tests of what dev/hash-run says of a name that no example has:
-`python3 dev/hash-run_test.py`."""
+"""Tests of what dev/hash-run says of a name that no example has, and while it
+waits: `python3 dev/hash-run_test.py`."""
 
 import os
 import subprocess
@@ -60,6 +60,28 @@ class HashRun(unittest.TestCase):
         ran = self.run_tool("bare-row-stages", *self.compiler())
         self.assertEqual((ran.returncode, ran.stderr), (0, ""))
         self.assertNotIn("failed", ran.stdout)
+
+    def test_the_compiler_s_notes_come_at_once_and_belong_to_no_example(self):
+        # It ends only once the note has been read, or after a while.
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        seen = Path(folder.name) / "seen"
+        waits = f'''#!/bin/sh
+shift 3
+echo "$1: moved"
+echo "note: checking the library" >&2
+for i in 1 2 3 4 5 6 7 8 9 10; do [ -e '{seen}' ] && break; sleep 1; done
+[ -e '{seen}' ] && echo "  a line of it" || echo "  the note was held back"
+'''
+        ran = subprocess.Popen(
+            [sys.executable, str(TOOL), *self.compiler(waits), "bare-row-stages"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        self.assertEqual(ran.stderr.readline(), "note: checking the library\n")
+        seen.touch()
+        output, _ = ran.communicate()
+        self.assertEqual(output.splitlines(),
+                         ["examples/accept/bare-row-stages.sw: moved", "  a line of it"])
 
     def test_only_what_the_compilers_differ_in_is_shown_and_recorded(self):
         # `--write` says what was asked of it; the base finds another hash for

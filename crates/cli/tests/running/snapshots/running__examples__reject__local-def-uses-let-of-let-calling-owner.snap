@@ -1,0 +1,20 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-LOCAL-DEFINITION] Error: the local definition `weight` is needed before it is finished
+    ╭─[ reject/local-def-uses-let-of-let-calling-owner.sw:15:9 ]
+    │
+ 15 │         def weight (x: Nat): Nat := x + twice
+    │             ───┬──  
+    │                ╰──── defined here
+ 16 │ ╭─▶     match xs.minBy weight with
+    ┆ ┆   
+ 18 │ ├─▶       | Some chosen => chosen
+    │ │                                   
+    │ ╰─────────────────────────────────── needed by this `match`, whose own type or expression mentions it
+    │     
+    │     Note 1: a `match` inside an expression is made into a definition of its own, and a definition's type can only mention finished ones
+    │     
+    │     Note 2: `weight` uses `twice`, and so `rest`, whose value calls `total`, so it's defined together with `total` and doesn't compute while `total` is checked; a fact about it needs `total` finished: state it as a top-level theorem about `total.weight`
+────╯

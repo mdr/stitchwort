@@ -63,3 +63,30 @@ expression: output
     │                                           ──┬──  
     │                                             ╰──── expected `Boxed Nat`, but this has type `List Nat`
 ────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ abstract-new-type-mismatch/src/shop.sw:21:32 ]
+    │
+ 21 │ def code (text: Text): Code := text
+    │                                ──┬─  
+    │                                  ╰─── expected `Code`, but this has type `Text`
+    │ 
+    │ Note: a `Text` isn't a `Code`: wrap it, `Code.ofLine text`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ abstract-new-type-mismatch/src/shop.sw:23:32 ]
+    │
+ 23 │ def line (code: Code): Text := code
+    │                                ──┬─  
+    │                                  ╰─── expected `Text`, but this has type `Code`
+    │ 
+    │ Note: a `Code` isn't a `Text`: take its value, `code.line`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ abstract-new-type-mismatch/src/shop.sw:25:22 ]
+    │
+ 25 │ def literal: Code := "tea"
+    │                      ──┬──  
+    │                        ╰──── expected `Code`, but this has type `Text`
+    │ 
+    │ Note: a literal isn't a `Code` on its own: write `Code.ofLine "tea"`
+────╯

@@ -1400,3 +1400,28 @@ fn the_note_about_an_equations_match_names_the_definition() {
         .join()
         .unwrap();
 }
+
+/// What an open goal takes to print doesn't come off what a definition's
+/// equations may take: `wide`'s `?` is printed while its first equation is
+/// probed, and working out what the goal computes to takes all of that (SW-7550).
+#[test]
+fn a_goal_that_is_costly_to_print_leaves_the_equations() {
+    let source = r#"
+import Std (List, Nat)
+
+def Wide: Nat → Prop
+  | 0 => 1 = 2
+  | Succ k => Wide k ∧ Wide k
+
+def wide (n: Nat) (xs: List Nat): Nat := match n, xs with
+  | 0, _ => 0
+  | Succ k, [] => k
+  | Succ k, [_, ..rest] =>
+    let big: Wide 22 := ?
+    wide k rest
+"#;
+    with_source(source.to_string(), |s| {
+        assert_eq!(generated(s, "wide.eq1"), "(xs: List Nat) → wide 0 xs = 0");
+        assert_eq!(generated(s, "wide.eq2"), "(k: Nat) → wide (Succ k) [] = k");
+    });
+}

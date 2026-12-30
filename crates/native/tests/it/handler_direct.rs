@@ -1946,9 +1946,9 @@ def main(): {IO, Fail} () :=
             .position(|t| &*t.name == "Effect.Plus")
             .expect("Plus");
         let plus = stitchwort_rt::ir::TypeId(plus as u32);
-        let mut why: Vec<String> = stitchwort_rt::direct::handlers::declined(&program, plus)
+        let mut why: Vec<&str> = stitchwort_rt::direct::handlers::declined(&program, plus)
             .iter()
-            .map(|line| line.split_once(": ").expect("a reason").1.to_string())
+            .map(|handler| handler.why)
             .collect();
         why.sort();
         why.dedup();

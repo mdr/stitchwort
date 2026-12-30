@@ -70,6 +70,7 @@ Added now:
 | `rewrite_places.tries`, `.said` | took from the second tries that the `rewrite`s around it share |
 | `hole_log` | listed `_`s whose unknowns are gone |
 | `unfold_path`'s count of results kept (a thread's, not in `Decl`) | made a failure around it look as if the step had mattered |
+| `row_joins` (SW-8890) | put its own clash in place of the program's, so that a list, an `if` or a record whose functions a wider type joins was refused |
 
 Does taking these back refuse a program that a search had helped? In the corpora counted above, no: of all the fields here, a search or
 hint changed only `known_arms.taken` (1,196 times) and `row_joins` (7). And by reading, for each:
@@ -77,6 +78,9 @@ hint changed only `known_arms.taken` (1,196 times) and `row_joins` (7). And by r
 - `lambda_waits`: no, as above.
 - `holes_rescued`: no. The retry is left out only where it would be the same again from the same state. It differs only through a retry
   accepted inside it, and here only the search had one.
+- `row_joins`: not ruled out. It counts only where the whole body has failed and is checked once more with wider types
+  (`Elaborator::rows_joined`), and a search's own clash could be what asked for a second check that passes. Of the seven shapes tried
+  none was accepted for one, and it would be by chance: the clash is of code that the program doesn't have.
 - `unfold_path`'s count: no. It asks for a try with that step off. If the program kept none of the step's results, that try does what
   the first did.
 - `rewrite_places`: no. It gives second tries back, so only more is tried.
@@ -136,7 +140,6 @@ is a narrowing, however unlikely. Nobody has seen one.
 | `further.another_type` | It has the error of an argument marked as one that no other way avoids (`unavoidable.rs`), so that the other ways are skipped. A search overwrites it. Where that hides the program's own mark, ways are tried that taking it back would skip. They can't succeed if the mark is right, and nothing more than that is known. SW-8893 |
 | what `note_composition` leaves | It runs where a declaration checks, and has only a `Snapshot`. With `LeftForRetries` the older fields would be taken back there for the first time, and most of them ask for another way of checking. SW-8893 |
 | `known_arms.whole`, `.resting` | The 40,000,000 steps shared by the later tries of `cases`. A `cases` that fails in a search takes from them, so one of the program's may have fewer and be refused. Giving them back can only let more be tried. In the corpora above no search took any |
-| `row_joins` | the clash that an open literal reads. It counts only where the whole body has failed and is checked once more with wider types (`Elaborator::rows_joined`), so a body that checks the first time is the same either way. Otherwise a search can overwrite the program's clash, and a join is lost; or its own clash can be what asks for a second check that passes, and taking it back would refuse that program. Seven searches in four declarations of fmt left another clash. SW-8890 |
 
 ## Who elaborates only to word something
 

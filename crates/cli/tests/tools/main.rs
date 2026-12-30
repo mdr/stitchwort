@@ -40,6 +40,7 @@ mod json_contract;
 mod kernel_dump;
 mod lambda_shadow;
 mod lint_fix;
+mod match_memory;
 mod near_trace;
 mod no_effect;
 mod only_files;

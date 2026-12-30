@@ -2,7 +2,7 @@
 """Check named examples with a compiler that is already built, as the example
 tests do, building nothing (`task example:run`).
 
-  dev/example-run [--update] [--compiler PATH] [--std-dir DIR] [--jobs N] NAMES
+  dev/example-run [--exact] [--update] [--compiler PATH] [--std-dir DIR] [--jobs N] NAMES
   dev/example-run --kind KIND [--memory MB --seconds S] [...] [NAMES]
 
 NAMES is what the tests' EXAMPLES takes: parts of example file names (with
@@ -13,6 +13,9 @@ warning its header declares, runs its tests on the reference evaluator, and
 compares what the compiler prints with the snapshot. --update records a
 snapshot that differs or is missing, as insta writes it. The rules are written
 twice, here and there: a change to one belongs in the other.
+
+With --exact NAMES are whole names, with or without their `.sw`: `list` is then
+`list.sw` alone (of each folder that has one), not every name with `list` in it.
 
 The compiler is this checkout's target/release/stitchwort, which is refused
 when a source of it is newer (not for docs/ alone, which it only quotes), unless --compiler names one (a copy, or another
@@ -130,9 +133,10 @@ class Example:
         return any(re.search(r"\btest\b", file.read_text()) for file in files)
 
 
-def matching(names, kinds=()):
-    """The examples whose names contain a part, and the parts none contains;
-    with `kinds`, only of those, and all of them for no names."""
+def matching(names, kinds=(), exact=False):
+    """The examples whose names contain a part, or with `exact` are one, and the
+    parts of which there is none; with `kinds`, only of those, and all of them
+    for no names."""
     everything = [
         Example(kind, path)
         for kind in FILE_KINDS
@@ -148,8 +152,12 @@ def matching(names, kinds=()):
         everything = [e for e in everything if e.kind in kinds]
         if not parts:
             return everything, []
-    chosen = [e for e in everything if any(part in e.path.name for part in parts)]
-    return chosen, [p for p in parts if not any(p in e.path.name for e in chosen)]
+
+    def fits(part, name):
+        return part in (name, name.removesuffix(".sw")) if exact else part in name
+
+    chosen = [e for e in everything if any(fits(part, e.path.name) for part in parts)]
+    return chosen, [p for p in parts if not any(fits(p, e.path.name) for e in chosen)]
 
 
 class Compiler:
@@ -452,12 +460,13 @@ def run_all(compiler, examples, update, jobs, quiet):
     return good + sum([tell(one(example)) for example in again])
 
 
-def verdict(good, count, unknown):
+def verdict(good, count, unknown, exact=False):
     """The exit code, saying last what else than an example makes it fail."""
     if unknown:
         parts = ", ".join(f"`{part}`" for part in unknown)
         only = "the only thing wrong" if good == count and count else "wrong as well"
-        print(f"example-run: failed: no example's name contains {parts} ({only})", file=sys.stderr)
+        none = "no example is named" if exact else "no example's name contains"
+        print(f"example-run: failed: {none} {parts} ({only})", file=sys.stderr)
     if good != count:
         return 1
     return 2 if unknown or not count else 0
@@ -465,6 +474,7 @@ def verdict(good, count, unknown):
 
 def main():
     parser = argparse.ArgumentParser(usage=__doc__)
+    parser.add_argument("--exact", action="store_true")
     parser.add_argument("--update", action="store_true")
     parser.add_argument("--compiler", type=Path)
     parser.add_argument("--std-dir", type=Path, default=ROOT / "crates/elab/src/std")
@@ -491,7 +501,7 @@ def main():
             print(f"example-run: {path} is older than its sources ({built.named(newer)}): "
                   "`task build`, or name another with COMPILER=PATH", file=sys.stderr)
             return 2
-    examples, unknown = matching(args.names, kinds)
+    examples, unknown = matching(args.names, kinds, args.exact)
     if kinds:
         for example in [e for e in examples if e.only_the_test_can()]:
             examples.remove(example)
@@ -502,7 +512,7 @@ def main():
         memory, slowest = max(compiler.took), max(compiler.took, key=lambda t: t[1])
         print(f"most memory: {memory[0]} MB, {memory[2]}; slowest: {slowest[1]} s, {slowest[2]}")
     print(f"{good} of {len(examples)} examples are as they should be, by {path}", flush=True)
-    return verdict(good, len(examples), unknown)
+    return verdict(good, len(examples), unknown, args.exact)
 
 
 if __name__ == "__main__":

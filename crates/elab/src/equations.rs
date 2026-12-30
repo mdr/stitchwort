@@ -3130,6 +3130,19 @@ impl Elaborator {
         Ok(Some(why))
     }
 
+    /// [`Self::clear_metas`] inside [`Self::attempt`]. It prints the
+    /// definition's open goals first, and the types an editor shows, which has
+    /// as much again for itself: what a `?` takes to print says nothing of the
+    /// equations (SW-7550).
+    fn clear_metas_of_a_probe(&self) {
+        let budget = &self.kernel.machine.budget;
+        budget.aside(budget.limits(), || {
+            self.flush_navigation();
+            self.flush_goals();
+        });
+        self.clear_metas();
+    }
+
     /// `f`, with a step, size and frame budget of its own ([`ATTEMPT`]):
     /// running out of steps, size or frames skips the equation, with the
     /// reason, instead of failing the definition. Running out of stack or
@@ -3440,7 +3453,7 @@ impl Elaborator {
             .borrow_mut()
             .truncate(branch_errors);
         let found = std::mem::take(&mut *self.decl.arm_probe.borrow_mut()).found;
-        self.clear_metas();
+        self.clear_metas_of_a_probe();
         match result {
             Ok(Some(())) => {}
             Ok(None) => return skip("its patterns aren't a match on its parameters"),
@@ -3677,7 +3690,7 @@ impl Elaborator {
             .branch_errors
             .borrow_mut()
             .truncate(branch_errors);
-        self.clear_metas();
+        self.clear_metas_of_a_probe();
         // A condition that needs an earlier guarded arm's failed condition
         // (`| n if h: n = 0 => … | n if 10 % n > 2 => …`) can't be
         // elaborated outside the definition's tree, where that fact is in
@@ -7330,7 +7343,7 @@ impl Elaborator {
             log.leaves.truncate(logged);
             leaves
         };
-        self.clear_metas();
+        self.clear_metas_of_a_probe();
         match result {
             Ok(Some(())) => Ok(Some(leaves)),
             Ok(None) => Ok(None),
