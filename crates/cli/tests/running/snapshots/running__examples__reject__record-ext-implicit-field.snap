@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-FIELD] Error: no function `ext` in `Joiner`
+   ╭─[ reject/record-ext-implicit-field.sw:5:45 ]
+   │
+ 5 │ theorem same ∀ (x y: Joiner List): x = y := Joiner.ext x y
+   │                                             ─────┬────  
+   │                                                  ╰────── `Joiner` has no `ext`
+   │ 
+   │ Note: `Joiner` has no generated `ext` (two values are equal when their fields are): the type of its field `flatten` starts with an implicit parameter, which every use of the field is given an argument for, so `=` can't be written between the two values' `flatten`. Take both values apart with a `match`
+───╯

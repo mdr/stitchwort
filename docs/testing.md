@@ -572,7 +572,7 @@ How to read the value column: a *switch* is off when unset, empty, `0` or `false
 | `STITCHWORT_STEP_PHASES` | `1` prints the steps spent in each phase. | `1` | `check` | |
 | `STITCHWORT_TEST_LAYOUT_PROBE_FAILS` | Makes the native layout probe fail, for its test. | set | tests | |
 | `STITCHWORT_TEST_PANIC_IN` | Makes checking the namespace with this name panic, for the crash-handling test. Needs `stitchwort-driver/test-bypass`: every test build has it, and `task build` with `--features stitchwort-cli/dev`. | name | tests | |
-| `STITCHWORT_TEST_HINT_STEPS` | Steps that finding out whether code earns a hint may take, in a test build. Needs `stitchwort-elab/test-bypass`: every test build has it, and `task build` with `--features stitchwort-cli/dev`. | count | tests | |
+| `STITCHWORT_TEST_HINT_STEPS` | Steps that finding out whether code earns a hint may take, in a test build; all of one declaration's together may take three times that. Needs `stitchwort-elab/test-bypass`: every test build has it, and `task build` with `--features stitchwort-cli/dev`. | count | tests | |
 | `STITCHWORT_TEST_PANIC_IN_DECL` | Makes elaborating the declaration with this name panic, for the same test. Needs `stitchwort-elab/test-bypass`: every test build has it, and `task build` with `--features stitchwort-cli/dev`. | name | tests | |
 | `STITCHWORT_TEST_RUN` | Which runner the CLI run tests use: `native` or `machine`; anything else fails. | name | tests | [Which runner](#which-runner-the-cli-suites-use) |
 | `STITCHWORT_TEST_TAG_OF_NO_CONSTRUCTOR` | Set by `cell_cache`'s `a_tag_of_no_constructor_stops_the_process` for the process of its own in which it expects the crash. | the tag | tests | |

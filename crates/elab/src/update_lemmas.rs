@@ -17,9 +17,11 @@
 //! for `xs: Vec Nat n`), as an update written in source has to. A field `g`
 //! is read when it's data and its type mentions no field: otherwise the two
 //! sides' types differ (`Vec Nat ({ x | … }).n` and `Vec Nat n`). Neither is
-//! made when `f`'s update forces a field that isn't shared, nor for records
-//! (their updates compute, so these hold by `byComputing`), propositions or indexed
-//! families.
+//! made when `f`'s update forces a field that isn't shared, for a field that
+//! is a function starting with an implicit parameter (each use of it, or of its
+//! new value, is given an argument for it: [`Elaborator::takes_implicit`]), nor
+//! for records (their updates compute, so these hold by `byComputing`),
+//! propositions or indexed families.
 //!
 //! Each is source, elaborated and checked like a theorem written by hand,
 //! proved by one `byComputing` per constructor. The update in its statement is the
@@ -103,14 +105,25 @@ impl Elaborator {
         let shared = self.shared_fields(d)?.shared;
         let data = self.kernel.data(d);
         let is_shared = |f: &Name| shared.iter().any(|(s, _)| s == f);
-        // Read back: data whose type, in every constructor, mentions no field.
+        // Read back: data whose type, in every constructor, mentions no field,
+        // and that isn't given an argument by its being written.
+        let mut implicit: Vec<&Name> = Vec::new();
+        for (f, positions) in &shared {
+            for (c, &pos) in positions.iter().enumerate() {
+                if self.takes_implicit(d, c, pos)? {
+                    implicit.push(f);
+                    break;
+                }
+            }
+        }
         let readable: Vec<&Name> = shared
             .iter()
-            .filter(|(_, positions)| {
-                data.ctors().iter().zip(positions).all(|(ctor, &pos)| {
-                    ctor.field_sorts[pos] != Sort::Prop
-                        && (0..pos).all(|j| !ctor.fields[pos].1.mentions(j))
-                })
+            .filter(|(f, positions)| {
+                !implicit.contains(&f)
+                    && data.ctors().iter().zip(positions).all(|(ctor, &pos)| {
+                        ctor.field_sorts[pos] != Sort::Prop
+                            && (0..pos).all(|j| !ctor.fields[pos].1.mentions(j))
+                    })
             })
             .map(|(f, _)| f)
             .collect();
@@ -142,7 +155,9 @@ impl Elaborator {
                     }
                 }
             }
-            if !updatable {
+            // Nor can the new value of such a field be a parameter that the
+            // statement names.
+            if !updatable || replaced.iter().any(|f| implicit.contains(&f)) {
                 continue;
             }
             // In the shared fields' order, the root first.

@@ -187,6 +187,154 @@ pub fn cut_to(text: &str, limit: usize) -> String {
     cut
 }
 
+/// The most digits of a number that an error shows in full.
+const LONGEST_NUMBER: usize = 60;
+
+/// How many digits at each end of a longer one are shown.
+const NUMBER_ENDS: usize = 20;
+
+/// How many digits on each side of where two numbers first differ are shown,
+/// where their ends and lengths are the same.
+const NUMBER_APART: usize = 5;
+
+/// The numbers in the `texts` of one message with more than [`LONGEST_NUMBER`]
+/// digits, shortened to their ends and how many digits they have:
+/// `36385714125121577340…59025932596281344 (632 digits)`. Two that are different
+/// are never shown alike: those that would be are shown with the digits around
+/// where they first differ too.
+pub fn numbers_apart(texts: &mut [&mut String]) {
+    if stitchwort_core::pretty::full_terms() {
+        return;
+    }
+    let mut numbers: Vec<String> = Vec::new();
+    for text in texts.iter() {
+        for at in long_numbers(text) {
+            if !numbers.iter().any(|n| *n == text[at.clone()]) {
+                numbers.push(text[at].to_string());
+            }
+        }
+    }
+    if numbers.is_empty() {
+        return;
+    }
+    let shown = numbers_shown(&numbers);
+    for text in texts.iter_mut() {
+        for at in long_numbers(text).into_iter().rev() {
+            let number = numbers.iter().position(|n| *n == text[at.clone()]);
+            text.replace_range(at, &shown[number.expect("one of them")]);
+        }
+    }
+}
+
+/// [`numbers_apart`] of all that an error says. A goal's own text stays as it
+/// is: the editor and the index give it too.
+pub(crate) fn error_numbers_apart(d: &mut stitchwort_syntax::Diagnostic) {
+    let goal = d.goal_data().map(|goal| goal.shown().to_string());
+    let d = &mut **d;
+    let mut texts = vec![&mut d.message];
+    texts.extend(d.labels.iter_mut().map(|label| &mut label.message));
+    texts.extend(&mut d.notes);
+    if let Some(goal) = goal {
+        texts.retain(|text| !text.contains(&goal));
+    }
+    numbers_apart(&mut texts);
+}
+
+/// How the different `numbers`, written in digits, are shown shortened.
+fn numbers_shown(numbers: &[String]) -> Vec<String> {
+    let ends: Vec<String> = numbers.iter().map(|n| number_shown(n, None)).collect();
+    let apart: Vec<String> = (numbers.iter().enumerate())
+        .map(|(i, number)| {
+            let alike = (0..numbers.len()).find(|&j| j != i && ends[j] == ends[i]);
+            match alike {
+                None => ends[i].clone(),
+                Some(j) => {
+                    let differs = number.bytes().zip(numbers[j].bytes());
+                    number_shown(number, differs.into_iter().position(|(a, b)| a != b))
+                }
+            }
+        })
+        .collect();
+    (apart.iter().enumerate())
+        .map(|(i, shown)| {
+            let alone = !(0..apart.len()).any(|j| j != i && apart[j] == *shown);
+            if alone { shown } else { &numbers[i] }.clone()
+        })
+        .collect()
+}
+
+/// The ends of `number`, the digits around `at` if that is given, and how many
+/// it has.
+fn number_shown(number: &str, at: Option<usize>) -> String {
+    let length = number.len();
+    let ends = NUMBER_ENDS.min(length);
+    let around = at.map(|at| at.saturating_sub(NUMBER_APART)..(at + NUMBER_APART + 1).min(length));
+    let mut out = String::new();
+    let mut shown = 0;
+    let parts = [Some(0..ends), around, Some(length - ends..length)];
+    for part in parts.into_iter().flatten() {
+        if part.start > shown {
+            out.push('…');
+        }
+        if part.end > shown {
+            out.push_str(&number[part.start.max(shown)..part.end]);
+            shown = part.end;
+        }
+    }
+    format!("{out} ({length} digits)")
+}
+
+/// Where the numbers of more than [`LONGEST_NUMBER`] digits are in `text`: not
+/// in a quoted text, nor one that is part of a name or a decimal, nor one that
+/// is cut off, which may have more digits than it says.
+fn long_numbers(text: &str) -> Vec<std::ops::Range<usize>> {
+    let bytes = text.as_bytes();
+    let mut found = Vec::new();
+    let (mut at, mut quoted) = (0, false);
+    while at < bytes.len() {
+        if !bytes[at].is_ascii_digit() {
+            match bytes[at] {
+                b'\\' if quoted => at += 1,
+                b'"' => quoted = !quoted,
+                _ => {}
+            }
+            at += 1;
+            continue;
+        }
+        let start = at;
+        while at < bytes.len() && bytes[at].is_ascii_digit() {
+            at += 1;
+        }
+        let part_of = |c: Option<&u8>| {
+            c.is_some_and(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'\''))
+        };
+        let before = start.checked_sub(1).and_then(|i| bytes.get(i));
+        let decimal = before == Some(&b'.')
+            || bytes.get(at) == Some(&b'.') && bytes.get(at + 1).is_some_and(u8::is_ascii_digit);
+        if at - start > LONGEST_NUMBER
+            && !quoted
+            && !decimal
+            && !part_of(before)
+            && !part_of(bytes.get(at))
+            && !text[at..].starts_with('…')
+        {
+            found.push(start..at);
+        }
+    }
+    found
+}
+
+/// Whether `text` is one whole number, or `cut` one, of which only the first
+/// digits are there.
+pub(crate) fn is_number(text: &str, cut: bool) -> bool {
+    let digits = text.strip_prefix('-').unwrap_or(text);
+    let digits = match cut {
+        true => digits.strip_suffix('…').unwrap_or(""),
+        false => digits,
+    };
+    !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit())
+}
+
 /// The most texts of a list that a note shows one to a line
 /// ([`texts_lines`]); the rest are counted.
 pub const TEXTS_SHOWN: usize = 12;
@@ -548,6 +696,20 @@ fn short(s: &str) -> String {
     }
 }
 
+/// The two parts where two values differ, each [`short`]: two long numbers
+/// that begin alike by their ends too ([`numbers_apart`]).
+fn short_apart(a: &str, b: &str) -> (String, String) {
+    let (short_a, short_b) = (short(a), short(b));
+    if short_a != short_b || a == b || !is_number(a, false) || !is_number(b, false) {
+        return (short_a, short_b);
+    }
+    // The same sign, since they begin alike.
+    let sign = if a.starts_with('-') { "-" } else { "" };
+    let digits = [a, b].map(|n| n.trim_start_matches('-').to_string());
+    let shown = numbers_shown(&digits);
+    (format!("{sign}{}", shown[0]), format!("{sign}{}", shown[1]))
+}
+
 fn count(noun: &str, n: usize) -> String {
     format!("{n} {noun}{}", if n == 1 { "" } else { "s" })
 }
@@ -644,7 +806,10 @@ fn walk(
     let (left, right) = (left.strip_loc(), right.strip_loc());
     let leaf = |path: &String| -> Option<Found> {
         let (a, b) = (print(g, scope, left), print(g, scope, right));
-        (a != b).then(|| Found::parts(path, short(&a), short(&b)))
+        (a != b).then(|| {
+            let (a, b) = short_apart(&a, &b);
+            Found::parts(path, a, b)
+        })
     };
     if depth > WALK_DEPTH {
         return leaf(path);
@@ -910,7 +1075,10 @@ fn walk_data(
 ) -> Option<Found> {
     let leaf = |path: &String| -> Option<Found> {
         let (a, b) = (print(g, scope, left), print(g, scope, right));
-        (a != b).then(|| Found::parts(path, short(&a), short(&b)))
+        (a != b).then(|| {
+            let (a, b) = short_apart(&a, &b);
+            Found::parts(path, a, b)
+        })
     };
     let (Term::Ctor(d, c, a), Term::Ctor(d2, c2, b)) = (left, right) else {
         return leaf(path);
@@ -980,4 +1148,59 @@ fn walk_data(
         }
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn apart(a: &str, b: &str) -> (String, String) {
+        let (mut a, mut b) = (a.to_string(), b.to_string());
+        numbers_apart(&mut [&mut a, &mut b]);
+        (a, b)
+    }
+
+    /// Long numbers are shown by their ends, and by where they differ if that
+    /// is between them (SW-9185).
+    #[test]
+    fn two_long_numbers_are_never_shown_alike() {
+        let zeros = "0".repeat(100);
+        let (a, b) = apart(&format!("x = 1{zeros}1"), &format!("`1{zeros}2`"));
+        let head = &format!("1{zeros}")[..20];
+        let tail = "0".repeat(19);
+        assert_eq!(a, format!("x = {head}…{tail}1 (102 digits)"));
+        assert_eq!(b, format!("`{head}…{tail}2 (102 digits)`"));
+
+        let half = "0".repeat(50);
+        let (a, b) = apart(&format!("1{half}3{half}"), &format!("1{half}4{half}"));
+        assert!(a.contains("…00000300000…"), "{a}");
+        assert!(b.contains("…00000400000…"), "{b}");
+
+        // One digit past the first end, and three that are alike in pairs.
+        for at in [19, 20, 21, 50, 79, 80, 81] {
+            let with =
+                |d: char| -> String { (0..101).map(|i| if i == at { d } else { '7' }).collect() };
+            let mut all = [with('1'), with('2'), with('3')];
+            let [a, b, c] = &mut all;
+            numbers_apart(&mut [a, b, c]);
+            assert!(a != b && b != c && a != c, "{at}: {a} {b} {c}");
+        }
+    }
+
+    /// A short number, one in a text or a name, and one that is cut off stay.
+    #[test]
+    fn other_digits_are_left() {
+        let long = "7".repeat(61);
+        for text in [
+            "7".repeat(60),
+            format!("\"{long}\""),
+            format!("x{long}"),
+            format!("0.{long}"),
+            format!("{long}.5"),
+            format!("{long}…"),
+        ] {
+            assert_eq!(apart(&text, "").0, text);
+        }
+        assert!(apart(&format!("{long}."), "").0.ends_with("(61 digits)."));
+    }
 }

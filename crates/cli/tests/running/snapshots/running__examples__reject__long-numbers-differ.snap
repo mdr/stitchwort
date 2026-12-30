@@ -1,0 +1,53 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+   ╭─[ reject/long-numbers-differ.sw:6:54 ]
+   │
+ 6 │ theorem last: Nat.pow 2 2098 = Nat.pow 2 2098 + 1 := byComputing
+   │                                                      ─────┬─────  
+   │                                                           ╰─────── `Nat.pow 2 2098` and `Nat.pow 2 2098 + 1` aren't equal
+   │ 
+   │ Note 1: this statement is false:
+   │         `Nat.pow 2 2098 = Nat.pow 2 2098 + 1` is false:
+   │           left:  36385714125121577340…49659025932596281344 (632 digits)
+   │           right: 36385714125121577340…49659025932596281345 (632 digits)
+   │ 
+   │ Note 2: computing both sides gives `36385714125121577340…49659025932596281344 (632 digits)` and `36385714125121577340…49659025932596281345 (632 digits)`
+   │ 
+   │ Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
+───╯
+[E-REFL] Error: `byComputing` can't prove this
+   ╭─[ reject/long-numbers-differ.sw:8:90 ]
+   │
+ 8 │ theorem middle: Nat.pow 10 300 + Nat.pow 10 150 = Nat.pow 10 300 + 2 * Nat.pow 10 150 := byComputing
+   │                                                                                          ─────┬─────  
+   │                                                                                               ╰─────── `Nat.pow 10 300 + Nat.pow 10 150` and `Nat.pow 10 300 + 2 * Nat.pow 10 150` aren't equal
+   │ 
+   │ Note 1: this statement is false:
+   │         `Nat.pow 10 300 + Nat.pow 10 150 = Nat.pow 10 300 + 2 * Nat.pow 10 150` is false:
+   │           left:  10000000000000000000…00000100000…00000000000000000000 (301 digits)
+   │           right: 10000000000000000000…00000200000…00000000000000000000 (301 digits)
+   │ 
+   │ Note 2: computing both sides gives `10000000000000000000…00000100000…00000000000000000000 (301 digits)` and `10000000000000000000…00000200000…00000000000000000000 (301 digits)`
+   │ 
+   │ Note 3: (see the note above: "`byComputing` proves `a =…")
+───╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/long-numbers-differ.sw:10:59 ]
+    │
+ 10 │ theorem inAList: [Nat.pow 2 298] = [Nat.pow 2 298 + 1] := byComputing
+    │                                                           ─────┬─────  
+    │                                                                ╰─────── `[Nat.pow 2 298]` and `[Nat.pow 2 298 + 1]` aren't equal
+    │ 
+    │ Note 1: this statement is false:
+    │         `[Nat.pow 2 298] = [Nat.pow 2 298 + 1]` is false:
+    │           left:  [50925899408362152156…24940834176545849344 (90 digits)]
+    │           right: [50925899408362152156…24940834176545849345 (90 digits)]
+    │           first difference at [0]: 50925899408362152156…24940834176545849344 (90 digits) vs 50925899408362152156…24940834176545849345 (90 digits)
+    │ 
+    │ Note 2: computing both sides gives `[50925899408362152156…24940834176545849344 (90 digits)]` and `[50925899408362152156…24940834176545849345 (90 digits)]`
+    │ 
+    │ Note 3: (see the note above: "`byComputing` proves `a =…")
+────╯

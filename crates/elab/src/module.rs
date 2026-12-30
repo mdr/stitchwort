@@ -4562,12 +4562,18 @@ impl Elaborator {
             if component.len() == 1 && !ran_out {
                 self.note_counterexample(&items[component[0]], &mut diagnostics[before..]);
             }
+            for (_, d) in &mut diagnostics[before..] {
+                crate::shown::error_numbers_apart(d);
+            }
             if !unfinished {
                 self.stand_in_for_failed(items, component, &diagnostics[before..]);
             }
         } else if relying && component.len() == 1 && !ran_out {
             // A proof that is wholly `?`, checked assuming its goal.
             self.note_counterexample(&items[component[0]], &mut diagnostics[before..]);
+            for (_, d) in &mut diagnostics[before..] {
+                crate::shown::error_numbers_apart(d);
+            }
         }
         // A refusal of a whole group is held by each member (so each
         // is blamed for it), and reported once.

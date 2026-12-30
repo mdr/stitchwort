@@ -152,12 +152,28 @@ impl Txt {
         self.then(Txt::s(text))
     }
 
-    /// Whether the text is one word or a chain of fields, so needs no
-    /// brackets as an argument. A quoted item was bracketed when listed.
+    /// Whether the text is one word or a chain of fields, of a word or of
+    /// something in brackets (`(law n).backward`), so needs no brackets as an
+    /// argument. A quoted item was bracketed when listed.
     fn atomic(&self) -> bool {
-        self.0.iter().all(|p| match p {
-            Piece::Text(t) => !t.contains([' ', '\n']),
-            _ => true,
+        let texts = || {
+            self.0.iter().filter_map(|p| match p {
+                Piece::Text(t) => Some(t.as_str()),
+                _ => None,
+            })
+        };
+        // A bracket in a text or a character is none.
+        if texts().any(|t| t.contains(['"', '\''])) {
+            return !texts().any(|t| t.contains([' ', '\n']));
+        }
+        let mut open = 0usize;
+        texts().flat_map(str::chars).all(|c| {
+            match c {
+                '(' => open += 1,
+                ')' => open = open.saturating_sub(1),
+                _ => {}
+            }
+            open > 0 || !matches!(c, ' ' | '\n')
         })
     }
 

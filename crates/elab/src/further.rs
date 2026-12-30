@@ -169,6 +169,9 @@ pub(crate) struct Checks {
     /// How many further tries, or looks at whether there is more to try, ran
     /// out of steps.
     ran_out: Cell<u64>,
+    /// The steps that looking for hints has taken, in both checks
+    /// ([`undo::for_a_hint`]).
+    pub(crate) hint_steps: Cell<u64>,
     /// Whether this check met a call the effects pre-pass can't judge: the
     /// first takes it to perform nothing.
     unjudged: Cell<bool>,
