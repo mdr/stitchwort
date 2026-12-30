@@ -47,11 +47,13 @@ pub(crate) fn noted(cx: &mut Ctx, term: &Term, expected: &Value, error: Diagnost
 }
 
 /// Whether the program has the name `written` at the start of `at`, and not
-/// `Parse.stop` for `stop`. A program whose text isn't kept is taken to.
+/// `Parse.stop` for `stop`. No if the program's text isn't kept
+/// (`stitchwort_syntax::record_sources`): the note would be wrong of a name
+/// written in full.
 fn starts_with(at: Span, written: &str) -> bool {
     let sources = recorded_sources();
     let Some(file) = sources.file(at.file) else {
-        return true;
+        return false;
     };
     (file.text.get(at.start as usize..))
         .map(|text| text.trim_start_matches('('))

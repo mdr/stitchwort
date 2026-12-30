@@ -1132,6 +1132,8 @@ fn the_review_services_and_programs_still_check() {
 #[test]
 fn rejected_projects_fail_for_the_expected_reason() {
     let _unknown = unknown_names();
+    // As `check` does: some notes read the program's text.
+    stitchwort_syntax::record_sources();
     let all = projects("reject");
     if !filtering() {
         assert!(!all.is_empty());
