@@ -62,7 +62,7 @@ fixed before rename ships, or refused.
 | **Doc links**, `` [`name`] `` in doc comments | Links are resolved (`SymbolLink`) but have no ranges, and aren't refs | Leave stale links (a doc-link warning) | caught as a new warning only | Record link ranges as refs (S); the roadmap's row 12 wants them too |
 | **Files not checked yet** | `references` reads only checked files (`WorkspaceNav::files`); unchecked namespaces have outlines only | Miss uses in the rest of a big project (`aoc/` has 633 files) | caught by the trial check of the dependants, but slow | Wait for the project to finish checking, saying so (S) |
 | **Files that don't parse** | `WorkspaceNav::parsed` keeps the answers of the last text that parsed | Edit at ranges from older text | corrupting | Refuse while any file in the project has `E-PARSE`, and check each answer's text version against the editor's (S) |
-| **Names Rust and std's machinery mean**, `registry.rs`, calls built by name (SW-1392) | Std only, which the editor never edits | Nothing in the editor | n/a | A std rename stays a repo change, by hand (SW-1392's guard catches mistakes) |
+| **Names Rust and std's machinery mean**, `registry.rs`, calls built by name (SW-1392) | Std only, which the editor never edits | Nothing in the editor | n/a | A std rename stays a repo change: `dev rename-library` lists these places, to edit by hand (SW-1392's guard catches mistakes) |
 
 Checked and fine: names in proofs and tactics are ordinary expressions
 (`rewrite p at h in t` walks `p`, `h` and `t`; `omega [e]`, `ring [e]` and
@@ -237,9 +237,12 @@ style). Unit tests per refactoring use small fixtures, one per row of §1.2.
 **Standard library.** Read-only in both surfaces: a rename whose target is
 a std declaration is refused at `prepareRename` with "the standard library
 can't be renamed here". A user can still rename their *own* alias of it
-(`import List (map as each)`). Renaming std itself stays a repo change made
-by hand, because Rust code and the registry name std declarations
-(`registry.rs`, SW-1392), and docs and the guide mention them.
+(`import List (map as each)`). Renaming std itself stays a repo change,
+because Rust code and the registry name std declarations (`registry.rs`,
+SW-1392), and docs and the guide mention them. Its maintainers have
+`stitchwort dev rename-library` (SW-5145), which plans and checks the edits to
+the library and the repo's programs as a user's rename is, and lists what is
+left to do by hand.
 
 **A project's own users.** A project's tests are `test` declarations in its
 own files, so they're in the rename. What lies outside the project isn't:

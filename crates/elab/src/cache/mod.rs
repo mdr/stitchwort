@@ -98,6 +98,7 @@ use std::rc::Rc;
 
 use crate::kernel;
 use stitchwort_core::Kernel;
+use stitchwort_core::budget::ResourceError;
 use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_core::globals::HashKey;
 use stitchwort_core::globals::{Ctor, State};
@@ -2770,13 +2771,10 @@ impl Refs for Out<'_> {
         // By interface hash: a theorem is what the entry was made with as
         // long as its statement is (§1.2).
         let def = self.g.def(id);
-        let hash = match interface_hash(self.g, id) {
-            Ok(Some(hash)) => hash,
-            _ => {
-                self.fail(format!("`{}` has no content hash", def.path()));
-                ContentHash([0; 32])
-            }
-        };
+        let hash = hashed(def.path(), interface_hash(self.g, id)).unwrap_or_else(|why| {
+            self.fail(why);
+            ContentHash([0; 32])
+        });
         if self.paths.unique_def(def.path()).is_none() {
             self.fail(format!("`{}` names more than one definition", def.path()));
         }
@@ -2804,13 +2802,10 @@ impl Refs for Out<'_> {
             return;
         }
         let data = self.g.data(id);
-        let hash = match data_hash(self.g, id) {
-            Ok(Some(hash)) => hash,
-            _ => {
-                self.fail(format!("`{}` has no content hash", data.path()));
-                ContentHash([0; 32])
-            }
-        };
+        let hash = hashed(data.path(), data_hash(self.g, id)).unwrap_or_else(|why| {
+            self.fail(why);
+            ContentHash([0; 32])
+        });
         if self.paths.unique_data(data.path()).is_none() {
             self.fail(format!("`{}` names more than one data type", data.path()));
         }
@@ -2982,8 +2977,8 @@ impl Encoding<'_> {
         self.w.usize(n);
     }
 
-    /// A declaration's content hash, if it has one.
-    fn hash(&mut self, hash: stitchwort_core::budget::Result<Option<ContentHash>>) {
+    /// The content hash of the declaration `path`, if it has one.
+    fn hash(&mut self, path: &str, hash: MaybeHash) {
         match hash {
             Ok(Some(h)) => {
                 self.w.bool(true);
@@ -2993,9 +2988,9 @@ impl Encoding<'_> {
             // Stopped (cancelled, mostly): written as no hash, the entry
             // would say the declaration isn't final, and its digest would
             // differ from the one an uninterrupted check writes (SW-4744).
-            Err(_) => {
+            Err(why) => {
                 self.w.bool(false);
-                self.out.fail("hashing a declaration stopped".to_string());
+                self.out.fail(hashing_stopped(path, why));
             }
         }
     }
@@ -3566,6 +3561,30 @@ fn hex(key: &Key) -> String {
 fn cache_debug() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| stitchwort_core::env_flag::env_flag("STITCHWORT_CACHE_DEBUG"))
+}
+
+/// What asking for a declaration's content hash gives.
+type MaybeHash = stitchwort_core::budget::Result<Option<ContentHash>>;
+
+/// The hash of the declaration `path`, or why there is none, for a debug
+/// line: it isn't final, or hashing it was stopped, which says nothing of
+/// the declaration.
+fn hashed(path: &str, hash: MaybeHash) -> Result<ContentHash, String> {
+    match hash {
+        Ok(Some(hash)) => Ok(hash),
+        Ok(None) => Err(format!("`{path}` has no content hash")),
+        Err(why) => Err(hashing_stopped(path, why)),
+    }
+}
+
+fn hashing_stopped(path: &str, why: ResourceError) -> String {
+    let why = match why {
+        ResourceError::Depth | ResourceError::Nesting(_) => "it ran out of stack".to_string(),
+        ResourceError::Work => "it ran out of steps".to_string(),
+        ResourceError::Cancelled => "the check was cancelled".to_string(),
+        other => format!("{other:?}"),
+    };
+    format!("hashing `{path}` stopped: {why}")
 }
 
 fn debug(what: &str) {
@@ -4239,13 +4258,13 @@ impl Elaborator {
                 e.term(run);
             }
             if digest {
-                e.hash(interface_hash(g, id));
+                e.hash(def.path(), interface_hash(g, id));
             } else if def.unproved() {
                 // No full hash: its proof isn't known (asking for one is
                 // an internal error). Its admission records none.
                 e.w.bool(false);
             } else {
-                e.hash(def_hash(g, id));
+                e.hash(def.path(), def_hash(g, id));
             }
             e.enter(Context::Root);
         }
@@ -4319,7 +4338,7 @@ impl Elaborator {
             });
             e.w.usize(data.datas_before() - before.datas);
             e.span(data.span());
-            e.hash(data_hash(g, d));
+            e.hash(data.path(), data_hash(g, d));
         }
         // The built-ins bound: replay binds them again the same way, and
         // checks it got these.
@@ -5408,17 +5427,20 @@ impl Elaborator {
         let mut ext_datas = vec![DataId(usize::MAX); deps.len()];
         for (i, (kind, path, hash)) in deps.iter().enumerate() {
             let found = match kind {
-                0 => paths.unique_def(path).map(DefId).and_then(|id| {
+                0 => paths.unique_def(path).map(DefId).map(|id| {
                     ext_defs[i] = id;
-                    interface_hash(g, id).ok().flatten()
+                    interface_hash(g, id)
                 }),
-                1 => paths.unique_data(path).map(DataId).and_then(|id| {
+                1 => paths.unique_data(path).map(DataId).map(|id| {
                     ext_datas[i] = id;
-                    data_hash(g, id).ok().flatten()
+                    data_hash(g, id)
                 }),
                 _ => return bad("an unknown kind of dependency"),
             };
-            if found != Some(*hash) {
+            if let Some(Err(why)) = found {
+                return bad(hashing_stopped(path, why));
+            }
+            if found != Some(Ok(Some(*hash))) {
                 return bad(format!("`{path}` isn't what the entry was made with"));
             }
         }
@@ -6811,6 +6833,34 @@ mod tests {
             e.foreign_file_hash(stitchwort_syntax::FileId::SCRATCH),
             None
         );
+    }
+
+    /// An entry that isn't written because hashing a declaration stopped says
+    /// which and why, unlike one that uses a declaration with no hash.
+    #[test]
+    fn hashing_that_stops_is_told_apart_from_a_declaration_with_no_hash() {
+        let text = "type T = | A\n\ndef f (x: T): T := x\n";
+        let mut sources = stitchwort_syntax::SourceMap::new();
+        let file = sources.add("t.sw", text);
+        let module = stitchwort_syntax::parse_module(file, text).expect("parses");
+        let mut e = Elaborator::new();
+        e.unit.loading_prelude = true;
+        let errors = e.elaborate_module(&module);
+        assert!(errors.is_empty(), "{errors:?}");
+        let g = &e.ev();
+        let id = stitchwort_core::DefId(g.env.def_count() - 1);
+        let why = |limits| {
+            g.caches.forget_from(0, 0);
+            let _op = g.machine.budget.operation(limits);
+            super::hashed("f", super::def_hash(g, id)).err()
+        };
+        let limits = stitchwort_core::Limits::default();
+        assert_eq!(why(limits), None);
+        let stack = stitchwort_core::Limits { stack: 0, ..limits };
+        let said = "hashing `f` stopped: it ran out of stack";
+        assert_eq!(why(stack).as_deref(), Some(said));
+        let said = "`f` has no content hash";
+        assert_eq!(super::hashed("f", Ok(None)).err().as_deref(), Some(said));
     }
 
     /// A namespace's entry that says it binds built-ins is refused before

@@ -25,7 +25,7 @@ use stitchwort_syntax::{SourceMap, Tok, keywords, lex};
 
 use crate::live::{
     Answers, Edit, LiveProject, Loc, MemberRename, NameMap, Place, Progress, Promise, Scope,
-    equation_segment_renamed,
+    equation_segment_renamed, outline_of_library_text,
 };
 use crate::nav::Range;
 use crate::rewind::Cancelled;
@@ -347,6 +347,48 @@ impl LiveProject {
             target,
             new,
         )
+    }
+}
+
+/// `answers` with each file known by the path that `path_of` gives, as a file
+/// of the program: what `stitchwort dev rename-library` plans with, for which
+/// the library's files are to be edited like any other. (To a project they are
+/// never its own, and [`plan_rename`] refuses a rename there.)
+pub fn as_program_files(answers: Answers, path_of: &dyn Fn(&Place) -> String) -> Answers {
+    let place = |at: &Place| Place::Program(path_of(at));
+    (answers.into_iter())
+        .map(|(at, mut file)| {
+            for r in file.refs.iter_mut().chain(&mut file.operators) {
+                r.target.place = place(&r.target.place);
+            }
+            (place(&at), file)
+        })
+        .collect()
+}
+
+/// Gives the library's files in `answers` ([`as_program_files`]) the outlines
+/// that a program's answers leave out for them, read from their `texts`. A
+/// reference says what a declaration is called; the text alone doesn't always
+/// (a constructor's type is in its name).
+pub fn outline_library(answers: &mut Answers, texts: &BTreeMap<String, String>, stack: usize) {
+    let named: BTreeMap<(Place, Range), (String, &'static str)> = (answers.values())
+        .flat_map(|file| file.refs.iter().chain(&file.operators))
+        .filter(|r| matches!(&r.target.place, Place::Program(path) if texts.contains_key(path)))
+        .map(|r| {
+            let at = (r.target.place.clone(), r.target.range);
+            (at, (r.name.clone(), r.kind))
+        })
+        .collect();
+    for (path, text) in texts {
+        let place = Place::Program(path.clone());
+        let mut outline = outline_of_library_text(text, stack);
+        for item in &mut outline {
+            if let Some((name, kind)) = named.get(&(place.clone(), item.range)) {
+                item.name.clone_from(name);
+                item.kind = kind;
+            }
+        }
+        answers.entry(place).or_default().outline = outline;
     }
 }
 

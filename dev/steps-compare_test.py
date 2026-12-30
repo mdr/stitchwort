@@ -47,6 +47,11 @@ class T(unittest.TestCase):
         self.assertEqual(rows[2], ["total", "of", "all", "147", "157", "+6.8%"])
         self.assertEqual(done.stdout.splitlines()[3], "1 moved, 2 the same, 147 steps before and 157 after")
 
+    def test_a_compiler_is_named_by_its_file_or_its_folder(self):
+        base, new = self.compiler("base", [("f", 100)]), self.compiler("new", [("f", 110)])
+        done = self.compare(os.path.dirname(base), os.path.dirname(new))
+        self.assertIn("+10.0%", done.stdout, done.stderr)
+
     def test_the_share_that_fails_is_the_callers(self):
         base, new = self.compiler("base", [("f", 100)]), self.compiler("new", [("f", 90)])
         self.assertEqual(self.compare("--over", "10", base, new).returncode, 0)

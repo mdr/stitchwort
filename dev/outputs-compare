@@ -7,10 +7,11 @@ outputs:compare`).
 A PATH is a .sw file, a project's folder, or a folder of .sw files, such as
 examples/reject. Each is checked (or tested, or run) by both compilers, --jobs
 at a time, and the changes in what they printed and in the exit code are shown
-as a diff. Times, the notes on the library's progress, and where the library
-and the caches are don't count.
+as a diff. Times, the notes that come by the clock (on the library's progress,
+on a check still running), and where the library and the caches are don't count.
 
-A compiler's library is STD, or the folder `std` beside it. Each keeps the
+BASE and NEW are each a compiler or the folder that `task build:as` made. A
+compiler's library is STD, or the folder `std` beside it. Each keeps the
 library that it has checked under --out, as `dev/steps-compare` does, so a first
 run takes minutes. A command is stopped past --memory MB or --seconds
 (dev/cap): run again, one that was checking the library goes on from there.
@@ -32,6 +33,8 @@ import ready  # noqa: E402
 
 DEV = Path(__file__).resolve().parent
 STOPPED = {124: "its time", 137: "its memory"}
+# Printed or not by how long a check has taken so far.
+BY_THE_CLOCK = re.compile(r"cap: |note: (checking the |\d+ of the \d+ |still checking |found an error .*; still checking, )")
 TIME = re.compile(r"\b\d+(\.\d+)? ?(ms|s|min)\b")
 
 
@@ -54,7 +57,7 @@ def plain(text, compiler, cache):
     for place, name in ((cache, "CACHE"), (env.get("STITCHWORT_STD_DIR"), "STD"), (path.parent, "COMPILER")):
         text = text.replace(str(place), name) if place else text
     lines = [line for line in text.splitlines()
-             if not re.match(r"cap: |note: (checking the |\d+ of the \d+ )", line)]
+             if not BY_THE_CLOCK.match(line)]
     return [TIME.sub("TIME", line) for line in lines]
 
 

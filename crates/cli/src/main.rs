@@ -67,6 +67,7 @@ mod oracle_sites;
 mod phases;
 mod profile_native;
 mod rename_cmd;
+mod rename_library_cmd;
 mod sweep_cmd;
 mod trial_cmd;
 mod verdicts_cmd;
@@ -389,6 +390,30 @@ struct OracleArgs {
 
 #[derive(Subcommand)]
 enum DevCommand {
+    /// Rename a declaration of the standard library, in the library and in
+    /// this repository's programs that use it (aoc, games, tools, examples,
+    /// the guide's), for the library's maintainers. Nothing is written unless
+    /// the library and those programs check as before and every declaration
+    /// keeps its hash. Lists where the old name is left: the compiler's
+    /// sources, documents, comments, snapshots. Takes minutes, since it
+    /// checks the whole library twice. Exit status 0 renamed, 1 problems and
+    /// 2 refused, with nothing written (SW-5145)
+    RenameLibrary {
+        /// The declaration's full name (`Std.Int.signCases`)
+        old: String,
+        /// Its new name, without what is before the last dot
+        new: String,
+        /// Do all but write the files
+        #[arg(long)]
+        dry_run: bool,
+        /// The repository (default: the one this folder is in). Its library
+        /// must be the one read: see `--std-dir`
+        #[arg(long, value_name = "DIR")]
+        root: Option<PathBuf>,
+        /// The command's own: check what it asks of the edited files
+        #[arg(long, value_name = "FILE", hide = true)]
+        after: Option<PathBuf>,
+    },
     /// Load the whole standard library, generate JavaScript for every
     /// `@[tailrec]` definition in it (and for the empty-row variant of each
     /// that has one), and print their paths, one per line. Exit status 1,
@@ -3064,6 +3089,19 @@ fn run(mut cli: Cli) -> ExitCode {
         }),
         Command::Dev(DevCommand::FmtTree { paths, print }) => fmt_tree_command(&paths, print),
         Command::Dev(DevCommand::JsTailrec) => js_tailrec_command(),
+        Command::Dev(DevCommand::RenameLibrary {
+            old,
+            new,
+            dry_run,
+            root,
+            after,
+        }) => rename_library_cmd::run(&rename_library_cmd::Args {
+            old: &old,
+            new: &new,
+            dry_run,
+            root: root.as_deref(),
+            after: after.as_deref(),
+        }),
         Command::Dev(DevCommand::Env) => {
             print!(
                 "{}",

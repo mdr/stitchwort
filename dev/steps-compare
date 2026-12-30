@@ -8,7 +8,8 @@ moved, with both numbers and the change, then the totals of all. Exits 1 if
 one moved by more than PERCENT, up or down (0: if any moved), or is there
 under one compiler only; 2 if a file couldn't be compared.
 
-A compiler's library is STD, or the folder `std` beside it. Each compiler keeps a
+BASE and NEW are each a compiler or the folder that `task build:as` made. A
+compiler's library is STD, or the folder `std` beside it. Each compiler keeps a
 cache of its own under --out, and a file is measured with its library
 loaded from there: a cold library moves the steps of the files that use it.
 The first run with a compiler therefore checks the library, in minutes.

@@ -52,7 +52,7 @@ pub(crate) mod trial;
 pub use term_diff::Difference;
 pub use trial::{
     AddedLoads, ChangedMeaning, Edit, ErrorFound, LintFinding, MemberRename, NameMap,
-    NewDiagnostic, Problems, Promise, Refusal, ToldChange, Trial, TrialOutcome,
+    NewDiagnostic, Problems, Promise, Refusal, ToldChange, Trial, TrialOutcome, apply_edits,
     equation_segment_renamed,
 };
 
@@ -2810,10 +2810,26 @@ fn written_signature(
 /// The outline of program text, read from its syntax alone, for a file
 /// asked about before its first check has finished.
 pub fn outline_of_text(text: &str, stack: usize) -> Vec<OutlineItem> {
+    // A file on its own, without a namespace line, is the namespace `Main`.
+    outline_of_text_in(text, "Main", stack)
+}
+
+/// The outline of a library file's text ([`outline_of_text`]): what it
+/// declares is under `Std`, whether or not it has a namespace line.
+pub fn outline_of_library_text(text: &str, stack: usize) -> Vec<OutlineItem> {
+    let mut items = outline_of_text_in(text, "Std", stack);
+    for item in &mut items {
+        if !item.name.starts_with("Std.") {
+            item.name = format!("Std.{}", item.name);
+        }
+    }
+    items
+}
+
+fn outline_of_text_in(text: &str, implicit_namespace: &str, stack: usize) -> Vec<OutlineItem> {
     let mut sources = stitchwort_syntax::SourceMap::new();
     let id = sources.add("outline".to_string(), text.to_string());
     let (module, errors) = parse_module_recovering(id, text, stack);
-    // A file on its own, without a namespace line, is the namespace `Main`.
     syntactic_outline(
         &ParsedFile {
             path: String::new(),
@@ -2823,7 +2839,7 @@ pub fn outline_of_text(text: &str, stack: usize) -> Vec<OutlineItem> {
             module,
             errors,
         },
-        Some("Main"),
+        Some(implicit_namespace),
     )
 }
 
