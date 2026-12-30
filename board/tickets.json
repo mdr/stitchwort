@@ -99952,7 +99952,7 @@
     {
       "id": 9199,
       "title": "A tuple pattern of 20,000 components takes over 4.4 GB within a second",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -99968,7 +99968,7 @@
     {
       "id": 9200,
       "title": "stitchwort fmt takes over 40 s on a tuple type of 1,000 components",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -100000,7 +100000,7 @@
     {
       "id": 9202,
       "title": "Lane tools: a task that formats the repository but its deliberately unformatted files, an exact match for example:run NAME, and a line while test:hashes checks the library",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -100008,7 +100008,7 @@
         "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "Friction of SW-9195's lane, 30 Dec 2026 (3, 2 and 5 minutes).",
+      "body": "Friction of SW-9195's lane, 30 Dec 2026 (3, 2 and 5 minutes).\n\nLane lane/SW-9202 (W/batch-73, Opus) with SW-9200, 9199, 9204; started 06:12 on 30 Dec 2026, expected 65 min, stops at 07:35.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
       "commits": []
@@ -100032,7 +100032,7 @@
     {
       "id": 9204,
       "title": "new_types.rs:269 picks a conversion by comparing printed types",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
