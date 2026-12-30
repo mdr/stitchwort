@@ -1278,7 +1278,11 @@ fn record_by_arguments(cx: &mut Ctx, found: &Value, expected: &Value) -> Result<
     let same = compared_aside(cx, |cx| {
         crate::undo::unify_solving_arguments(cx, found, expected)
     })?;
-    if same && records.iter().any(|&m| cx.g().meta_solution(m).is_some()) {
+    if same
+        && records
+            .iter()
+            .any(|(m, _)| cx.g().meta_solution(*m).is_some())
+    {
         return Ok(true);
     }
     snapshot.restore(cx);
@@ -1327,14 +1331,17 @@ fn proof_by_thunks(cx: &mut Ctx, found: &Value, named: &Value) -> Result<bool> {
 }
 
 /// The unsolved unknowns in `ty` that stand for a record of data and aren't
-/// an `auto` argument still to be found.
-pub(super) fn unknown_records(cx: &Ctx, ty: &Value) -> Result<Vec<usize>> {
+/// an `auto` argument still to be found, each as `ty` first has it, with what
+/// it is applied to, unless that is under a binder.
+pub(super) fn unknown_records(cx: &Ctx, ty: &Value) -> Result<Vec<(usize, Option<Term>)>> {
     let g = cx.g();
     let term = quote_folded(&g, cx.level(), ty)?;
     let mut records = Vec::new();
-    for (t, _) in term.subterms() {
-        let Term::Meta(m) = t else { continue };
-        if records.contains(m) || g.meta_solution(*m).is_some() {
+    for (t, under) in term.subterms() {
+        let Term::Meta(m) = t.spine().0 else {
+            continue;
+        };
+        if records.iter().any(|(r, _)| r == m) || g.meta_solution(*m).is_some() {
             continue;
         }
         let Some((ty, _)) = cx.metas().meta_type(*m) else {
@@ -1344,7 +1351,7 @@ pub(super) fn unknown_records(cx: &Ctx, ty: &Value) -> Result<Vec<usize>> {
         let searched = (cx.e.attempt.obligations.borrow().iter())
             .any(|ob| matches!(ob.meta.spine().0, Term::Meta(o) if o == m));
         if record && !searched {
-            records.push(*m);
+            records.push((*m, (under == 0).then(|| t.clone())));
         }
     }
     Ok(records)

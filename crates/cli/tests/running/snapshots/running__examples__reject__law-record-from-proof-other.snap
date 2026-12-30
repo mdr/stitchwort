@@ -11,5 +11,5 @@ expression: output
     │ 
     │ Note 1: `_c` is `sqlOf`'s implicit `c`, not worked out; give it with `[c := …]`
     │ 
-    │ Note 2: the call's own type `_c.sql = _c.sql` also does not match the expected type `"small" = "small"`
+    │ Note 2: `_c` is `large` by the proof given: the call's own type is then `large.sql = large.sql`, which does not match the expected type `"small" = "small"`
 ────╯
