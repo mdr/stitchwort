@@ -9719,20 +9719,17 @@ fn note_arm_type(
     if undo::fatal(&error) || cx.e.decl.in_arm_probe.get() {
         return Err(error);
     }
-    let snapshot = undo::Snapshot::take(cx);
     cx.e.decl.in_arm_probe.set(true);
     // With counters of its own: running out here leaves the declaration's
     // budget, and so its errors, as they were.
-    let differs = cx
-        .g()
-        .machine
-        .budget
-        .aside(crate::assume::side_limits(), || match infer(cx, rhs) {
+    let budget = &cx.e.kernel.machine.budget;
+    let differs = budget.aside(crate::assume::side_limits(), || {
+        undo::only_to_say(cx, |cx| match infer(cx, rhs) {
             Ok((_, own)) => undo::unify(cx, &own, goal).map(|same| !same),
             Err(_) => Ok(false),
-        });
+        })
+    });
     cx.e.decl.in_arm_probe.set(false);
-    snapshot.restore(cx);
     if !matches!(differs, Ok(true)) {
         return Err(error);
     }

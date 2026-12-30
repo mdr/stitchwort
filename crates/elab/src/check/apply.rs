@@ -2541,12 +2541,12 @@ fn function_ability_help(
     if !cx.has_help(*id) || e.primary_span() != Some(value.span()) {
         return e;
     }
-    let snapshot = crate::undo::Snapshot::take(cx);
     let marks = crate::auto::Marks::of(cx.e);
-    let performs = infer(cx, value)
-        .and_then(|(term, ty)| insert(cx, term, ty))
-        .and_then(|(_, found)| effects::abilities_not_allowed(cx, dom, &found));
-    snapshot.restore(cx);
+    let performs = crate::undo::only_to_say(cx, |cx| {
+        let (term, ty) = infer(cx, value)?;
+        let (_, found) = insert(cx, term, ty)?;
+        effects::abilities_not_allowed(cx, dom, &found)
+    });
     marks.put_back(cx.e);
     match performs {
         Ok(Some(_)) => cx.help_of(*id, e),
@@ -2653,12 +2653,12 @@ pub(super) fn sibling_note(
     if heads.len() < 2 || heads.contains(&Some(made)) || **g.data(made).path() != *namespace {
         return e;
     }
-    let snapshot = crate::undo::Snapshot::take(cx);
     let marks = crate::auto::Marks::of(cx.e);
-    let found = infer(cx, arg)
-        .and_then(|(term, ty)| insert(cx, term, ty))
-        .and_then(|(_, ty)| Ok(force(&cx.g(), ty)?));
-    snapshot.restore(cx);
+    let found = crate::undo::only_to_say(cx, |cx| {
+        let (term, ty) = infer(cx, arg)?;
+        let (_, ty) = insert(cx, term, ty)?;
+        Ok::<_, Diagnostic>(force(&cx.g(), ty)?)
+    });
     // An error met here isn't shown.
     marks.put_back(cx.e);
     let Ok(found_ty @ Value::Data(found, _)) = found else {

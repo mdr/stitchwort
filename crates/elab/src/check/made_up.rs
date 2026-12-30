@@ -40,12 +40,12 @@ pub(super) fn is(cx: &mut Ctx, expected: &Value) -> bool {
         return false;
     }
     let elaborator = cx.e;
-    let snapshot = crate::undo::Snapshot::take(cx);
     let budget = &elaborator.kernel.machine.budget;
     let found = budget.aside(crate::assume::side_limits(), || {
-        (types.iter().rev()).any(|ty| matches!(crate::undo::unify(cx, ty, expected), Ok(true)))
+        crate::undo::only_to_say(cx, |cx| {
+            (types.iter().rev()).any(|ty| matches!(crate::undo::unify(cx, ty, expected), Ok(true)))
+        })
     });
-    snapshot.restore(cx);
     crate::undo::recovered(cx);
     found
 }

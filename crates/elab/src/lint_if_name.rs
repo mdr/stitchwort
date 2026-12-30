@@ -45,28 +45,29 @@ pub(crate) fn bare_if_checks(
         .iter()
         .flat_map(|l| l.names.iter().map(|&i| l.facts[i]))
         .collect();
-    let snapshot = crate::undo::Snapshot::take(cx);
     let retries = cx.e.decl.if_retry_failed.take();
     let unlisted = cx.e.decl.unlisted.replace(items);
     cx.e.decl.in_hint_trial.set(true);
-    let checks = crate::lint_fact_hints::apart(cx, |cx| {
-        crate::undo::attempt(cx, |cx| {
-            let queued = crate::queue::queued(cx);
-            let obligations = cx.e.obligations_queued();
-            check(cx)?;
-            let outside = snapshot.metas();
-            if !cx.e.settles_from(queued, outside)? || !cx.e.provable_since(obligations)? {
-                return Ok(false);
-            }
-            // An unknown from outside was solved, by a default perhaps:
-            // what comes after the `if` may say otherwise.
-            Ok(snapshot.solved_since(cx).iter().all(|&m| m >= outside))
+    let checks = crate::undo::only_to_say(cx, |cx| {
+        let before = crate::undo::Snapshot::take(cx);
+        crate::lint_fact_hints::apart(cx, |cx| {
+            crate::undo::attempt(cx, |cx| {
+                let queued = crate::queue::queued(cx);
+                let obligations = cx.e.obligations_queued();
+                check(cx)?;
+                let outside = before.metas();
+                if !cx.e.settles_from(queued, outside)? || !cx.e.provable_since(obligations)? {
+                    return Ok(false);
+                }
+                // An unknown from outside was solved, by a default perhaps:
+                // what comes after the `if` may say otherwise.
+                Ok(before.solved_since(cx).iter().all(|&m| m >= outside))
+            })
         })
     });
     cx.e.decl.in_hint_trial.set(false);
     cx.e.decl.unlisted.replace(unlisted);
     cx.e.decl.if_retry_failed.replace(retries);
-    snapshot.restore(cx);
     matches!(checks, Ok(Some(true)))
 }
 

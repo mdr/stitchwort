@@ -62,8 +62,7 @@ pub(crate) fn explained<T>(
     };
     // The call may have failed under a lambda of its own.
     cx.reset(mark);
-    let after = crate::undo::Snapshot::take(cx);
-    let found = Elaborator::unnoted_in(cx, |cx| {
+    let look = |cx: &mut Ctx| {
         let mut left_out = LeftOut::of(cx, call, &args, place)?;
         let limits = cx.g().machine.budget.limits();
         if !fits(cx, &left_out.call, limits, &elaborate) {
@@ -73,8 +72,8 @@ pub(crate) fn explained<T>(
             left_out.ty = ty;
         }
         Some(left_out)
-    });
-    after.restore(cx);
+    };
+    let found = crate::undo::only_to_say(cx, |cx| Elaborator::unnoted_in(cx, look));
     match found {
         Some(left_out) => left_out.error(&function.text, e),
         None => e,
@@ -139,13 +138,13 @@ fn swapped<T>(
             written(args.get(other)?)?;
             let exchanged = with_exchanged(call, args.len() - 1 - place.max(other))?;
             cx.reset(mark);
-            let after = crate::undo::Snapshot::take(cx);
-            let goals = cx.e.pending_goals();
-            let fits = Elaborator::unnoted_in(cx, |cx| {
-                fits(cx, &exchanged, limits, elaborate) && cx.e.pending_goals() == goals
+            let fits = crate::undo::only_to_say(cx, |cx| {
+                let goals = cx.e.pending_goals();
+                let fits = Elaborator::unnoted_in(cx, |cx| {
+                    fits(cx, &exchanged, limits, elaborate) && cx.e.pending_goals() == goals
+                });
+                fits && !same_type(cx, call, args, [place, other])
             });
-            let fits = fits && !same_type(cx, call, args, [place, other]);
-            after.restore(cx);
             fits.then_some(word)
         })
 }

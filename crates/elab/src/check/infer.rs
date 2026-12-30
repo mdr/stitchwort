@@ -976,17 +976,13 @@ pub(super) fn codomain_is_value(cx: &mut Ctx, expr: &Expr) -> bool {
     if matches!(written, Expr::Pi { .. } | Expr::Arrow(..)) {
         return false;
     }
-    let snapshot = crate::undo::Snapshot::take(cx);
-    let is_value = match infer(cx, expr) {
+    crate::undo::only_to_say(cx, |cx| match infer(cx, expr) {
         Ok((_, ty)) => matches!(
             force(&cx.g(), ty),
             Ok(Value::Data(d, _)) if !cx.g().env.registry().is_data(Builtin::Bool, d)
         ),
         Err(_) => false,
-    };
-    // Only a question: the instance obligations and solutions it made go.
-    snapshot.restore(cx);
-    is_value
+    })
 }
 
 /// [`infer_value`] of `A -> B`.

@@ -321,25 +321,24 @@ pub(super) fn at_argument_note(cx: &mut Ctx, rule: &RewriteRule, target: &Expr) 
     let Expr::Var(word) = target else {
         return None;
     };
-    let snapshot = Snapshot::take(cx);
     let at = Expr::Var(AstName {
         text: "at".into(),
         span: word.span,
     });
-    let Ok((_, at_ty)) = infer(cx, &at) else {
-        snapshot.restore(cx);
-        return None;
-    };
-    let next = infer(cx, &rule.proof)
-        .and_then(|(proof, ty)| insert(cx, proof, ty))
-        .and_then(|(_, ty)| Ok(force(&cx.g(), ty)?));
-    let fits = match next {
-        Ok(Value::Pi(_, Icit::Explicit, domain, _, _)) => {
-            crate::undo::unify(cx, &domain, &at_ty).unwrap_or(false)
+    let fits = crate::undo::only_to_say(cx, |cx| {
+        let Ok((_, at_ty)) = infer(cx, &at) else {
+            return false;
+        };
+        let next = infer(cx, &rule.proof)
+            .and_then(|(proof, ty)| insert(cx, proof, ty))
+            .and_then(|(_, ty)| Ok(force(&cx.g(), ty)?));
+        match next {
+            Ok(Value::Pi(_, Icit::Explicit, domain, _, _)) => {
+                crate::undo::unify(cx, &domain, &at_ty).unwrap_or(false)
+            }
+            _ => false,
         }
-        _ => false,
-    };
-    snapshot.restore(cx);
+    });
     fits.then(|| {
         format!(
             "`at` is the rewrite keyword, so `{0}` after it is read as the hypothesis to rewrite, \
@@ -5778,23 +5777,22 @@ fn checks_without_rewrite(
     goal: &Value,
     remaining: &mut u64,
 ) -> Result<bool> {
-    let snapshot = Snapshot::take(cx);
-    let goals = cx.e.pending_goals();
-    let g = cx.g();
-    let outcome = g
-        .machine
-        .budget
-        .limited(remaining, || check(cx, body, goal));
-    // Solving an unknown is not evidence: the body may check only because
-    // the attempt fixed something the failed rewrite left open.
-    let solved_nothing = snapshot.solved_since(cx).is_empty();
-    let finished = cx.e.pending_goals() == goals;
-    snapshot.restore(cx);
-    match outcome {
-        Ok(Some(_)) => Ok(solved_nothing && finished),
-        Err(e) if fatal(&e) => Err(e),
-        _ => Ok(false),
-    }
+    crate::undo::only_to_say(cx, |cx| {
+        let before = Snapshot::take(cx);
+        let goals = cx.e.pending_goals();
+        let g = cx.g();
+        let outcome = g
+            .machine
+            .budget
+            .limited(remaining, || check(cx, body, goal));
+        match outcome {
+            // Solving an unknown is not evidence: the body may check only
+            // because the attempt fixed something the failed rewrite left open.
+            Ok(Some(_)) => Ok(before.solved_since(cx).is_empty() && cx.e.pending_goals() == goals),
+            Err(e) if fatal(&e) => Err(e),
+            _ => Ok(false),
+        }
+    })
 }
 
 /// Whether the rule written the other way round would rewrite something in
@@ -5807,7 +5805,6 @@ fn other_direction_rewrites(
     place: Place,
     goal: &Value,
 ) -> Result<bool> {
-    let attempt = Snapshot::take(cx);
     let flipped = RewriteRule {
         reverse: !rule.reverse,
         unfold: rule.unfold,
@@ -5815,7 +5812,7 @@ fn other_direction_rewrites(
         span: rule.span,
     };
     let mut remaining = search_budget(cx);
-    let outcome = (|| -> Result<bool> {
+    let outcome = crate::undo::only_to_say(cx, |cx| -> Result<bool> {
         let equation = elaborate_rule(cx, &flipped, place)?;
         let term = cx.quote_unfolded(goal)?;
         let lhs_term = cx.quote_unfolded(&equation.lhs)?;
@@ -5877,8 +5874,7 @@ fn other_direction_rewrites(
             }
         }
         Ok(false)
-    })();
-    attempt.restore(cx);
+    });
     match outcome {
         Ok(found) => Ok(found),
         Err(e) if fatal(&e) => Err(e),
