@@ -1,0 +1,16 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-NOT-EMPTY] Error: `p = (p.fst, p.snd)` has values, so this argument can't be `()`
+   ╭─[ soundness/index-pair-rebuilt.sw:6:8 ]
+   │
+ 6 │   | p, ()
+   │        ─┬  
+   │         ╰── `p = (p.fst, p.snd)` has values, so this argument can't be `()`
+   │ 
+   │ Note: this statement is false; a counterexample:
+   │         p = (0, 0)
+   │       `p = (p.fst, p.snd)` holds
+   │       `Void` is false
+───╯

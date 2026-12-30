@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-INDEX-STUCK] Error: can't tell whether `Mk` can be here
+   ╭─[ soundness/index-two-projections.sw:8:5 ]
+   │
+ 8 │   | ()
+   │     ─┬  
+   │      ╰── the argument has type `At 0 1`; matching `Mk` needs `0 = p.fst`
+   │ 
+   │ Note: matching works when each index is a variable or built from constructors
+───╯
