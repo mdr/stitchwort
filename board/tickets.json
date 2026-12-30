@@ -82076,7 +82076,7 @@
     {
       "id": 8222,
       "title": "The interpreter of lowered code that tests use has never run Partial: 248 library and 90 example tests aren't compared",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -82084,9 +82084,9 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "Its largest gap, from SW-8188. Services loop under Partial, so this is the part of compiled code nothing compares there.",
+      "body": "Its largest gap, from SW-8188. Services loop under Partial, so this is the part of compiled code nothing compares there.\n\nLane lane/SW-8222 (W/SW-8665, Opus), started 08:11 on 30 Dec 2026, expected 60 min.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
