@@ -1,5 +1,5 @@
 {
-  "next": 9205,
+  "next": 9207,
   "tickets": [
     {
       "id": 47,
@@ -66921,7 +66921,7 @@
     {
       "id": 7330,
       "title": "[Sonnet] Early admission stage 3 (SW-7327): note on E-LOCAL-DEFINITION naming the let that kept a local definition out; fix the wrong E-MATCH-MOTIVE ('no definition to lift it into') for a frozen metavariable in a definition's body (let k := keep 3 byComputing before SW-7316's example)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -66931,7 +66931,7 @@
       "epic": "proof-automation",
       "body": "",
       "created": "2026-12-19",
-      "updated": "2026-12-19",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -70709,7 +70709,7 @@
     {
       "id": 7550,
       "title": "Printing an open goal runs inside the equation probe (flush_goals under probe_row_in): a costly print may use up the probe's steps, so whether equations are generated could depend on printing",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -70717,7 +70717,7 @@
       ],
       "body": "From SW-7489: seen in backtraces; the consequence isn't verified.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -72067,7 +72067,7 @@
     {
       "id": 7634,
       "title": "STITCHWORT_DIRECT_RESIDUALS says a handler is left in for a catch that compiled code reads directly",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -72075,7 +72075,7 @@
       ],
       "body": "Finding of SW-7581's lane: the original function still holds the handler, so the line is misleading. Also asked for: a switch to dump the IR as the direct pass sees it.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -94437,7 +94437,7 @@
     {
       "id": 8890,
       "title": "row_joins: a search for a message can overwrite the note of a clash that decides whether a body is checked once more with wider types",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -94445,9 +94445,9 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8881's lane, 27 Dec, by reading; seen seven times in tools/fmt, in four declarations, all accepted. Taking it back could refuse a program that passes today, or accept one that doesn't: count first; refusing one is Matt's.",
+      "body": "From SW-8881's lane, 27 Dec, by reading; seen seven times in tools/fmt, in four declarations, all accepted. Taking it back could refuse a program that passes today, or accept one that doesn't: count first; refusing one is Matt's.\n\nLane lane/SW-8890 (W/SW-8665, Opus) with SW-7550, 7330, 7634; started 06:59 on 30 Dec 2026, expected 75 min.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -100041,6 +100041,38 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Found by SW-9196's lane, 30 Dec 2026.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9205,
+      "title": "Checking a tuple match takes steps that grow with the cube of its length (5 s at 500 components, 36 s at 1,000); a list pattern of 400 elements takes over 20 s, of 200 about 1",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-9202's lane, 30 Dec 2026. See SW-9189 on long inputs.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9206,
+      "title": "mismatch_note in new_types.rs still compares printed types in two places",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Left by SW-9204, 30 Dec 2026. One has both types at hand; the other has only the message's text.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
       "commits": []
