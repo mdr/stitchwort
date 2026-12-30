@@ -96159,7 +96159,7 @@
     {
       "id": 8985,
       "title": "A wrong numeral under Stream.drop (one too many) is refused only by running out of steps, after about 10 s",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100456,7 +100456,7 @@
     {
       "id": 9226,
       "title": "In the browser a chain of about 40 matches on calls runs out of stack in the elaborator (matching::lifted, about 7 KiB a level)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100510,7 +100510,7 @@
     {
       "id": 9229,
       "title": "rewrite::a_call_is_not_elaborated_again_for_what_a_lambda_cannot_say fails in main: 6,734,597 steps against a limit of 6.5 million (5.9 million on 28 Dec)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
