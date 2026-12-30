@@ -543,6 +543,9 @@ enum DevCommand {
         /// the others by up to four, one after the other
         #[arg(long, default_value_t = 2)]
         jobs: usize,
+        /// Only those that the driver's tests read (`driver`)
+        #[arg(long, value_name = "WHOSE", value_parser = ["driver"])]
+        only: Option<String>,
     },
     /// Check the examples of a library file's docs, or of a guide chapter, and
     /// run their tests, printing what failed: what the tests
@@ -3106,7 +3109,9 @@ fn run(mut cli: Cli) -> ExitCode {
         ),
         Command::Dev(DevCommand::StdCache { out }) => std_cache_command(&out),
         Command::Dev(DevCommand::WarmServerTests { tmp }) => warm_server_tests(&tmp),
-        Command::Dev(DevCommand::WarmTests { tmp, jobs }) => warm_tests(&tmp, jobs),
+        Command::Dev(DevCommand::WarmTests { tmp, jobs, only }) => {
+            warm_tests(&tmp, jobs, only.is_some())
+        }
         Command::Dev(DevCommand::NativeSpike { rounds, memory }) => {
             native_spike(rounds, memory.as_deref())
         }
@@ -5305,7 +5310,7 @@ fn warm_server_tests(tmp: &Path) -> ExitCode {
 }
 
 /// `dev warm-tests`: the longest first, so that none is left to run alone.
-fn warm_tests(tmp: &Path, jobs: usize) -> ExitCode {
+fn warm_tests(tmp: &Path, jobs: usize, only_driver: bool) -> ExitCode {
     let caches = [
         SERVER_TEST_CACHE,
         TestCache::Shared("search-cache", LibraryReader::Search),
@@ -5313,6 +5318,9 @@ fn warm_tests(tmp: &Path, jobs: usize) -> ExitCode {
         TestCache::Driver(16, true),
         TestCache::Driver(2, false),
     ];
+    let caches: Vec<_> = (caches.into_iter())
+        .filter(|cache| !only_driver || matches!(cache, TestCache::Driver(..)))
+        .collect();
     fill_test_caches(tmp, jobs, &caches)
 }
 

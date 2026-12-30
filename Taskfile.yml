@@ -820,7 +820,7 @@ tasks:
       - python3 dev/with-postgres_test.py
 
   test:warm:
-    desc: Fill the caches of the standard library that the tests share, with no time limit; once after a build, before the tests (task test:warm; WORKERS=4 JOBS=2)
+    desc: Fill the caches of the standard library that the tests share, with no time limit; once after a build, before the tests (task test:warm; ONLY=driver for the driver's; WORKERS=4 JOBS=2)
     summary: |
       After a change to the compiler or the library, whichever test first needs
       the library checks it, for minutes, within its own time limit, and those
@@ -832,8 +832,10 @@ tasks:
       it was. It builds nothing, and refuses a target/release/stitchwort older
       than its sources, whose entries the tests couldn't use. For one test of
       a small program, don't: it checks only the library files that it uses.
+      ONLY=driver fills the driver's three, for a lane that runs no test of the
+      command line or the language server.
     cmds:
-      - '{{.ROOT_DIR}}/dev/warm-tests --jobs {{.JOBS | default "1"}} --workers {{.WORKERS | default "2"}}'
+      - '{{.ROOT_DIR}}/dev/warm-tests --jobs {{.JOBS | default "1"}} --workers {{.WORKERS | default "2"}}{{if .ONLY}} --only {{.ONLY}}{{end}}'
 
   test:dev-tools:
     desc: 'The tests of the Python tools in dev (dev/*_test.py), side by side (about 25 s, no build; NAME=cost,run-test for some)'
