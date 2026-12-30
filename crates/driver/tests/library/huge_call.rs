@@ -29,7 +29,12 @@ def past: (fuel: Nat) → (b: Nat) → (n: Nat) → Nat
 
 /// `f`'s result, which must take at most [`WORDS`] words in `session`.
 fn counted<T>(session: &mut Session, f: impl FnOnce(&mut Session) -> T) -> T {
-    let allowance = session.elab.kernel.machine.budget.start_words(WORDS);
+    counted_within(session, WORDS, f)
+}
+
+/// [`counted`] with at most `words` words.
+fn counted_within<T>(session: &mut Session, words: u64, f: impl FnOnce(&mut Session) -> T) -> T {
+    let allowance = session.elab.kernel.machine.budget.start_words(words);
     let result = f(session);
     let budget = &session.elab.kernel.machine.budget;
     // An attempt takes running out of words as its own answer, so one more
@@ -37,7 +42,7 @@ fn counted<T>(session: &mut Session, f: impl FnOnce(&mut Session) -> T) -> T {
     let _ = budget.number_words(|| 1);
     assert!(
         !budget.end_words(allowance),
-        "it computed the huge number, or read it back 15 times"
+        "it computed the huge number, or read it back too often"
     );
     result
 }
@@ -106,6 +111,29 @@ fn a_wrong_claim_about_a_huge_call() {
             assert!(errors.iter().any(|d| d.code == code), "{errors:?}");
         });
     }
+}
+
+/// The call given to a lemma for its implicit argument, which the wrong
+/// hypothesis then doesn't fit: looking for a dictionary found since in the
+/// two types gives up on reading them (SW-9197). Its error reads the call
+/// more often than the others' do, each time bounded.
+#[test]
+fn a_wrong_hypothesis_for_an_implicit_argument_about_a_huge_call() {
+    with_session(STACK, Session::for_stack, move |session| {
+        let text = format!(
+            "{PAST}theorem use ∀ [k: Nat] (h: k = 3): k = 3 := h
+
+theorem wrong ∀ (n: Nat) (h: past 40 3 n = 4): past 40 3 n = 3 := use h\n"
+        );
+        let loaded = counted_within(session, 2 * WORDS, |s| {
+            s.load("wrong.sw", &text).map(|_| ())
+        });
+        let errors = loaded.expect_err("it is wrong");
+        assert!(
+            errors.iter().any(|d| d.code == "E-TYPE-MISMATCH"),
+            "{errors:?}"
+        );
+    });
 }
 
 /// `byComputing` on containers built from the call goes by the type's own
