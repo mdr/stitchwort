@@ -20413,7 +20413,7 @@
     {
       "id": 4037,
       "title": "[Opus] stitchwort elaborator findings from SW-4023: importing a method name (import M (Lexeme.within)) says 'expected a name to import'; inside a namespace stop() resolved to Parse.stop rather than the Lexer's stop; after a generated match reduces, combinator lemmas' implicit p/j often can't be inferred (raw Call (L (%mark ())) against located ...). Repro each, fix or file",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -20425,7 +20425,7 @@
       "epic": "diagnostics",
       "body": "Triage (D3799, 2026-11-29): Three elaborator findings; item 3 overlaps SW-3579. Size M. Evidence: no commit; ticket says repro each\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. item 1 still live (message now carries a hint), items 2-3 unchecked: stays needs-repro Evidence: item 1 reproduced: project with `import Probe.Types (Lexeme.within)` gives [E-PARSE] expected a name to import, but found `Lexeme.within`, plus a Note suggesting `import Probe.Types.Lexeme (within)`; items 2 and 3 not reproduced here; item 3 overlaps SW-3579\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. item 1's error now has a note giving the right import form; items 2-3 not rebuilt",
       "created": "2026-11-18",
-      "updated": "2026-11-29",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -21225,7 +21225,7 @@
     {
       "id": 4295,
       "title": "[Sonnet] stitchwort doc NAME in a big project (tools/fmt) ran over 2 min: it seems to check the whole project; make it load only what the name needs (SW-4261 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -21235,7 +21235,7 @@
       "epic": "dev-loop-speed",
       "body": "From SW-4261.\n\nTriage (D3799, 2026-11-29): doc NAME loads whole project. Size M. Evidence: none",
       "created": "2026-11-19",
-      "updated": "2026-11-29",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -29962,7 +29962,7 @@
     {
       "id": 5158,
       "title": "Make search::what_closes_a_goal sturdy against std growth: mask budget.matched/tried, the count in warnings[0], results[].line, rewrites[].line and total.*, as the _in_a_project variant does; keep asserting the top results; or search a fixed fixture",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -29972,7 +29972,7 @@
       "epic": "test-infra",
       "body": "SW-5153 recommendation, 29 Nov 2026: this snapshot broke twice today as std gained lemmas (SW-5128, SW-5153).\n\nRed again 29 Nov 2026 at 7eb638d6c: search::what_closes_a_goal_in_a_project '51 declarations match' -> 52 after SW-5157 added std lemmas. Re-record now, and do this ticket's masking so std growth stops breaking it.",
       "created": "2026-11-29",
-      "updated": "2026-11-29",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -30033,7 +30033,7 @@
     {
       "id": 5162,
       "title": "Recursion audit noise: capped walks (~15, plus within and js_to_string) get // Depth: comments and leave the allowlist; text-only false positives (check eval/quote/conv calling the free function, value drop, pretty defaulted) are recognised",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -30043,7 +30043,7 @@
       "epic": "test-infra",
       "body": "SW-5127 follow-up, 29 Nov 2026; probes and classification on SW-5127's note.",
       "created": "2026-11-29",
-      "updated": "2026-11-29",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -34614,7 +34614,7 @@
     {
       "id": 5408,
       "title": "task snap:one builds every test target in the workspace (cargo test --no-run --workspace); make it build only the package and binary its filter names, and say in docs/testing.md how to re-record one hash snapshot",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -34624,7 +34624,7 @@
       "epic": "test-infra",
       "body": "From SW-5401 (1 Dec 2026): a lane used snap:one for the prelude snapshot as docs/testing.md suggests, which ran a workspace-wide build (forbidden for lanes), ~5 min of load.",
       "created": "2026-12-01",
-      "updated": "2026-12-01",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -74138,7 +74138,7 @@
     {
       "id": 7761,
       "title": "A row variable under a type's argument isn't solved: Step {Log} isn't taken where Step {Log | e} is wanted",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -74147,7 +74147,7 @@
       ],
       "body": "From SW-7733; open [e := {}] is the workaround. Also there: a field call on (open [e := {}]) isn't seen as performing.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -74701,7 +74701,7 @@
     {
       "id": 7795,
       "title": "audit of one std theorem by name takes over 110 s where check --no-cache of its file takes 10 s",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -74710,7 +74710,7 @@
       ],
       "body": "Finding 4 of SW-7763's lane.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -76439,7 +76439,7 @@
     {
       "id": 7901,
       "title": "cases: taking a throwing call apart often runs to its 20 million steps before failing, splitting the call's continuation over and over",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -76448,7 +76448,7 @@
       ],
       "body": "From SW-7731's lane; on main too. Most of the 51 million steps of a failing proof there (examples/reject/cases-stuck-in-helper.sw).",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -86886,7 +86886,7 @@
     {
       "id": 8494,
       "title": "Test caches still filled separately (goal-index-cache, lsp-check-cache, build, run, js, files); extract.rs and rt's clause_kinds load the whole library within the ordinary time limit",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -86896,7 +86896,7 @@
       "epic": "test-infra",
       "body": "From SW-8484.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -87385,7 +87385,7 @@
     {
       "id": 8522,
       "title": "test:all and test:all:heavy pass the 16 GB memory limit on Speedwell and stop part-way",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -87393,9 +87393,9 @@
         "impact:high"
       ],
       "epic": "test-infra",
-      "body": "Full run of 25-26 Dec (SW-8501, commit 3496afb0cd). test:all was stopped by dev/memguard after 2,503 of 5,315 tests at 17.23 GB: search_at_bench::stage_two_closes_std_goals_with_their_lemma alone held 8.98 GB, hash_stability::examples 3.99 GB, hash_stability::projects 2.78 GB. test:all:heavy was stopped after 12 of 64 at 16.18 GB, with three example sweeps and search_at_bench::stage_two_on_any_std_statement at once. Neither is a leak shown yet. Wanted: both finish as they are set up. Ways: a nextest group that runs the two search_at_bench tests alone; two heavy tests at once instead of four; and see why one search over std holds 9 GB (it was not so at the last full run on this Mac, 1 Dec: check). A stop should also leave a list of the tests not run, as a filter to go on with: scratch scripts did that this time.\n\nAlone, search_at_bench::stage_two_closes_std_goals_with_their_lemma still passes 16 GB (16.35 GB after 102 s, 26 Dec 02:48): in the all tier it takes every std theorem proved by one lemma, in one process, and std has grown. So a group of its own isn't enough: sample it, split it into parts each with a session of its own, or find what the session keeps between goals. test:all's other 5,314 tests ran in two parts: 24 failed.\n\nHeavy set, 06:29 on 26 Dec: stopped again, 17.72 GB, two tests at a time. conv_shortcut::every_rejected_example_gets_the_same_verdict_without_the_shortcut held 14.38 GB after 30 s with STITCHWORT_TEST_THREADS=5; examples_wide::emptying_the_caches_changes_nothing_for_the_examples 3.32 GB (cut off after 52 min, no difference so far).\n\nconv_shortcut::every_rejected_example_gets_the_same_verdict_without_the_shortcut needs more than 16 GB by itself: 17.92 GB after 38 s, with STITCHWORT_TEST_THREADS=1. So it grows with one example, or keeps what each leaves. search_at_bench::stage_two_on_any_std_statement: 16.02 GB alone after 441 s.",
+      "body": "Full run of 25-26 Dec (SW-8501, commit 3496afb0cd). test:all was stopped by dev/memguard after 2,503 of 5,315 tests at 17.23 GB: search_at_bench::stage_two_closes_std_goals_with_their_lemma alone held 8.98 GB, hash_stability::examples 3.99 GB, hash_stability::projects 2.78 GB. test:all:heavy was stopped after 12 of 64 at 16.18 GB, with three example sweeps and search_at_bench::stage_two_on_any_std_statement at once. Neither is a leak shown yet. Wanted: both finish as they are set up. Ways: a nextest group that runs the two search_at_bench tests alone; two heavy tests at once instead of four; and see why one search over std holds 9 GB (it was not so at the last full run on this Mac, 1 Dec: check). A stop should also leave a list of the tests not run, as a filter to go on with: scratch scripts did that this time.\n\nAlone, search_at_bench::stage_two_closes_std_goals_with_their_lemma still passes 16 GB (16.35 GB after 102 s, 26 Dec 02:48): in the all tier it takes every std theorem proved by one lemma, in one process, and std has grown. So a group of its own isn't enough: sample it, split it into parts each with a session of its own, or find what the session keeps between goals. test:all's other 5,314 tests ran in two parts: 24 failed.\n\nHeavy set, 06:29 on 26 Dec: stopped again, 17.72 GB, two tests at a time. conv_shortcut::every_rejected_example_gets_the_same_verdict_without_the_shortcut held 14.38 GB after 30 s with STITCHWORT_TEST_THREADS=5; examples_wide::emptying_the_caches_changes_nothing_for_the_examples 3.32 GB (cut off after 52 min, no difference so far).\n\nconv_shortcut::every_rejected_example_gets_the_same_verdict_without_the_shortcut needs more than 16 GB by itself: 17.92 GB after 38 s, with STITCHWORT_TEST_THREADS=1. So it grows with one example, or keeps what each leaves. search_at_bench::stage_two_on_any_std_statement: 16.02 GB alone after 441 s.\n\nLane lane/SW-8522 (W/SW-8665, Opus) with SW-5158, 5408, 5162, 8494, 7795, 4295, 9187, 9182; started 02:19 on 30 Dec 2026, expected 90 min.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -99199,7 +99199,7 @@
     {
       "id": 9159,
       "title": "undo::for_a_hint has 10 M steps for each call that no outer limit counts: other hints inside a failing check could multiply",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -99209,7 +99209,7 @@
       "epic": "elaborator-kernel",
       "body": "Found by SW-8949's lane, 29 Dec 2026.",
       "created": "2026-12-29",
-      "updated": "2026-12-29",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -99561,7 +99561,7 @@
     {
       "id": 9180,
       "title": "When a law's left-out record is really wrong, the message says 'expected keep _c rows = after': it could name the record that the proof gives",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -99577,7 +99577,7 @@
     {
       "id": 9181,
       "title": "stitchwort test FILE tests the whole project, without a word, when the file's namespace line doesn't parse",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -99585,7 +99585,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-9175's lane, 30 Dec 2026: another file's error then shows for this one.\n\n30 Dec 2026, SW-4524's lane: testing the whole project not reproduced. A file whose namespace line can't be read stops the project from loading, so no test runs; its error then shows for a healthy file too. A stitchwort.yaml that can't be read makes test FILE test the file on its own, without a word: saying so would help. Showing only the named file's errors is a small change.",
+      "body": "Found by SW-9175's lane, 30 Dec 2026: another file's error then shows for this one.\n\n30 Dec 2026, SW-4524's lane: testing the whole project not reproduced. A file whose namespace line can't be read stops the project from loading, so no test runs; its error then shows for a healthy file too. A stitchwort.yaml that can't be read makes test FILE test the file on its own, without a word: saying so would help. Showing only the named file's errors is a small change.\n\nLane lane/SW-9181 (W/batch-73, Opus) with SW-9183, 4037, 7761, 9185, 9186, 9180, 7901, 9159; started 02:19 on 30 Dec 2026, expected 90 min.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
       "commits": []
@@ -99593,7 +99593,7 @@
     {
       "id": 9182,
       "title": "dev term FILE small refuses the short name and suggests Main.small; dev/run-cost says that the it binary must be rebuilt when only --lib is",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -99609,7 +99609,7 @@
     {
       "id": 9183,
       "title": "Deriving T.ext fails with E-INTERNAL for a record with a field over f (f a)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -99641,7 +99641,7 @@
     {
       "id": 9185,
       "title": "E-REFL and E-ARITHMETIC print numbers of hundreds of digits in full",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -99657,7 +99657,7 @@
     {
       "id": 9186,
       "title": "check --expand-facts writes brackets that aren't needed: ((law n).backward) have",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -99673,7 +99673,7 @@
     {
       "id": 9187,
       "title": "A task that builds the release compiler and then copies it and its std to a named folder",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
