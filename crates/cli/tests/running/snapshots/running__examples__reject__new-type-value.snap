@@ -11,3 +11,23 @@ expression: output
    │ 
    │ Note: a `GuardId` isn't a `Nat`: take its value, `id.value`
 ───╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/new-type-value.sw:12:37 ]
+    │
+ 12 │ def counted (id: GuardId): Count := id
+    │                                     ─┬  
+    │                                      ╰── expected `Count`, but this has type `GuardId`
+    │ 
+    │ Note 1: `Count` is `Nat`
+    │ 
+    │ Note 2: a `GuardId` isn't a `Count`: take its value, `id.value`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/new-type-value.sw:14:38 ]
+    │
+ 14 │ def named (count: Count): GuardId := count
+    │                                      ──┬──  
+    │                                        ╰──── expected `GuardId`, but this has type `Count`
+    │ 
+    │ Note: a `Count` isn't a `GuardId`: wrap it, `GuardId count`
+────╯
