@@ -171,6 +171,7 @@ impl<'f> Lower<'f> {
     fn pattern_record(&self, node: Node<'f>) -> Lowering<Pattern> {
         let (fields, rest) = self.field_patterns(node)?;
         Ok(Pattern::Record {
+            after: None,
             fields,
             rest,
             span: whole(node)?,

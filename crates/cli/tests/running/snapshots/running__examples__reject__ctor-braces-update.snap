@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CANNOT-INFER] Error: `Meeting` is missing 1 argument(s)
+   ╭─[ reject/ctor-braces-update.sw:8:37 ]
+   │
+ 8 │ def longer (event: Event): Event := Meeting { event | minutes = 40 }
+   │                                     ────────────────┬───────────────  
+   │                                                     ╰───────────────── add the missing arguments, or a type annotation
+   │ 
+   │ Note: `Meeting` is declared with its fields in braces, so braces after it name its fields and can't update a value: write `{ event | minutes = … }`, without `Meeting`
+───╯
+[E-CANNOT-INFER] Error: `Meeting` is missing 1 argument(s)
+    ╭─[ reject/ctor-braces-update.sw:10:38 ]
+    │
+ 10 │ def renamed (event: Event): Event := Meeting { event | title = "Review" }
+    │                                      ──────────────────┬─────────────────  
+    │                                                        ╰─────────────────── add the missing arguments, or a type annotation
+    │ 
+    │ Note: `Meeting` is declared with its fields in braces, so braces after it name its fields and can't update a value: `{ event | … }`, without `Meeting`, updates a field that every constructor has; for another, take `event` apart with a `match`
+────╯

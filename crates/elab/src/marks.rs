@@ -2431,6 +2431,7 @@ impl<'a> Gen<'a> {
                 }
             }
             let pattern = Pattern::Record {
+                after: None,
                 rest: fields.len() < ctors[0].fields.len(),
                 fields,
                 span: self.span,

@@ -713,9 +713,15 @@ fn expand_one(p: &Pattern) -> Vec<(Pattern, Vec<Span>)> {
         Pattern::Named(n, q, span) => many(std::slice::from_ref(&**q), &|mut qs| {
             Pattern::Named(n.clone(), Box::new(qs.pop().expect("one")), *span)
         }),
-        Pattern::Record { fields, rest, span } => {
+        Pattern::Record {
+            after,
+            fields,
+            rest,
+            span,
+        } => {
             let ps: Vec<Pattern> = fields.iter().map(|(_, p)| p.clone()).collect();
             many(&ps, &|qs| Pattern::Record {
+                after: after.clone(),
                 fields: fields.iter().map(|(n, _)| n.clone()).zip(qs).collect(),
                 rest: *rest,
                 span: *span,
