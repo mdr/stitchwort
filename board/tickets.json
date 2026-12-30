@@ -2919,7 +2919,7 @@
     {
       "id": 1499,
       "title": "Editor: case split for header parameters (body becomes match x with …), and split-and-fill when the body uses the variable",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100321,7 +100321,7 @@
     {
       "id": 9219,
       "title": "E-TYPE-MISMATCH prints a computed float index as Float.ofBits (Float.Model.addBits ...) on its found side",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100339,7 +100339,7 @@
     {
       "id": 9220,
       "title": "() doesn't match \"a\" = \"b\", which cases proves",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
