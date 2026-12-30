@@ -292,18 +292,18 @@ pub fn goal_at<'g>(
     })
 }
 
-/// What the declaration at the position relies on or waits for, if it does:
-/// the mark on its name.
+/// What the declaration at the position relies on or waits for, if it does.
 pub fn goal_mark_at(file: &FileAnswers, line: u32, character: u32) -> Option<&LiveGoalMark> {
     let within = |r: Range, p: (u32, u32)| (r[0], r[1]) <= p && p <= (r[2], r[3]);
     (file.goal_marks.iter()).find(|m| within(m.full_range, (line, character)))
 }
 
-/// `mark`'s line in pieces, in order: text, and each place in it with where
-/// it leads, for a link.
-pub fn linked(mark: &LiveGoalMark) -> Vec<(&str, Option<&Loc>)> {
+/// What `mark` says ([`LiveGoalMark::whole`]) in pieces, in order: text, and
+/// each place in it with where it leads, for a link.
+pub fn linked(mark: &LiveGoalMark) -> Vec<(String, Option<&Loc>)> {
     let mut pieces = Vec::new();
-    let mut rest = mark.line.as_str();
+    let whole = mark.whole();
+    let mut rest = whole.as_str();
     while let Some((at, written, loc)) = (mark.places.iter())
         .filter_map(|(written, loc)| {
             // With its brackets: `a.sw:3:4` is also the start of `a.sw:3:46`.
@@ -312,12 +312,12 @@ pub fn linked(mark: &LiveGoalMark) -> Vec<(&str, Option<&Loc>)> {
         })
         .min_by_key(|(at, ..)| *at)
     {
-        pieces.push((&rest[..at], None));
-        pieces.push((&rest[at..at + written.len()], Some(loc)));
+        pieces.push((rest[..at].to_string(), None));
+        pieces.push((written.clone(), Some(loc)));
         rest = &rest[at + written.len()..];
     }
     if !rest.is_empty() {
-        pieces.push((rest, None));
+        pieces.push((rest.to_string(), None));
     }
     pieces
 }
@@ -426,7 +426,7 @@ pub fn hover_at(
             shown.markdown.push_str(&format!("\n\n{compared}"));
         }
         if let Some(mark) = mark {
-            shown.markdown.push_str(&format!("\n\n{}", mark.line));
+            shown.markdown.push_str(&format!("\n\n{}", mark.whole()));
         }
         return Some(shown);
     }
@@ -434,7 +434,7 @@ pub fn hover_at(
     if let Some(mark) = mark {
         return Some(Hover {
             range: mark.range,
-            markdown: mark.line.clone(),
+            markdown: mark.whole(),
         });
     }
     // A proof tactic's keyword: a hint of what it does.

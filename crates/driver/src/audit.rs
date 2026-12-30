@@ -24,13 +24,13 @@ use stitchwort_core::globals::{HashKey, State};
 use stitchwort_core::value::force;
 use stitchwort_core::{DefId, Ev, Limits, Term, Value};
 use stitchwort_elab::counterexample::{Budget, STATEMENT_STEPS};
-use stitchwort_syntax::Span;
+use stitchwort_syntax::{FileId, Span};
 
 use crate::axioms::AxiomWalk;
 use crate::counterexample::{TheoremSearch, Verdict};
 use crate::driver::Session;
 use crate::meanings::Marks;
-use crate::reliance::{ErrorPlace, Errors, GoalPlace, describe_goals, relies_on};
+use crate::reliance::{ErrorPlace, Errors, GoalPlace, relies_on, relies_on_errors};
 
 /// Every axiom there is. Today the core has one (docs/core.md, Axioms).
 pub const AXIOMS: &[&str] = &["Quot.sound"];
@@ -197,13 +197,23 @@ pub(crate) struct Generated {
 
 impl Generated {
     pub(crate) fn new(g: &Ev) -> Self {
+        Self::within(g, |_| true)
+    }
+
+    /// [`Self::new`] for asking only about the declarations of the files `keep`
+    /// keeps: one is made for a declaration of its own file. For an editor,
+    /// which asks at each edit: most definitions are the library's.
+    pub(crate) fn within(g: &Ev, keep: impl Fn(FileId) -> bool) -> Self {
         let mut at: HashMap<Span, Vec<Rc<str>>> = HashMap::default();
         let mut by_path: HashMap<Rc<str>, DefId> = HashMap::default();
         for (i, def) in g.env.defs().iter().enumerate() {
+            if !keep(def.span().file) {
+                continue;
+            }
             at.entry(def.span()).or_default().push(def.path().clone());
             by_path.insert(def.path().clone(), DefId(i));
         }
-        for data in g.env.datas() {
+        for data in g.env.datas().iter().filter(|data| keep(data.span().file)) {
             at.entry(data.span()).or_default().push(data.path().clone());
         }
         Generated { at, by_path }
@@ -667,8 +677,8 @@ fn assuming_message(name: &str, goals: &[GoalPlace]) -> String {
             "their statements"
         };
         parts.push(format!(
-            "relies on {}; checked assuming {statement}",
-            describe_goals(&errors, false)
+            "{}; checked assuming {statement}",
+            relies_on_errors(&errors)
         ));
     }
     if !own.is_empty() {

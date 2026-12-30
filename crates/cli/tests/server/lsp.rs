@@ -2769,6 +2769,121 @@ fn what_relies_on_another_file_s_goal_is_marked() {
     client.shutdown();
 }
 
+/// What relies on a declaration with an error, or can't be checked until one
+/// is fixed, is told in the hover on its name and the panel's first line, with
+/// the place a link, and never by a diagnostic (SW-9214). One that relies on
+/// a goal too says both.
+#[test]
+fn what_relies_on_an_error_is_told_without_a_mark() {
+    let dir = temp_dir("error-reliance");
+    use_shared_cache(&dir);
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
+    let base = "namespace Shop.Base\n\n\
+                theorem same (n: Nat): 0 + n = n := ?\n\n\
+                theorem wrong (n: Nat): 0 + n = n := Trivial\n\n\
+                def broken (n: Nat): Nat := True\n\n\
+                def lost (n: Missing): Nat := 1\n";
+    let user = "namespace Shop.Use\nimport Shop.Base (same, wrong, broken, lost)\n\n\
+                theorem uses (n: Nat): 0 + n = n := wrong n\n\n\
+                theorem both (n: Nat): 0 + n = n ∧ 0 + n = n := (same n, wrong n)\n\n\
+                theorem one: broken 1 = 1 := byComputing\n\n\
+                def free: Nat := 1\n\n\
+                def found: Nat := lost 1\n\n\
+                test \"lost\" := lost 1 = 1\n";
+    std::fs::write(dir.join("src/Base.sw"), base).unwrap();
+    std::fs::write(dir.join("src/Use.sw"), user).unwrap();
+    let (base_uri, user_uri) = (uri(&dir.join("src/Base.sw")), uri(&dir.join("src/Use.sw")));
+    let mut client = Client::start();
+    client.open(&user_uri, user);
+    client.open(&base_uri, base);
+    let found = client.diagnostics(&user_uri, 1);
+    let project = dir.file_name().unwrap().to_string_lossy().into_owned();
+    let file = format!("{project}/src/Base.sw");
+    let goal = format!("relies on an open goal: `same`'s ({file}:3:37)");
+    let error = format!("relies on `wrong`, which has an error ({file}:5:38)");
+    let waits = format!("can't be checked until `broken` ({file}:7:29) is fixed");
+    let lost = format!("can't be checked until `lost` ({file}:9:14) is fixed");
+    // The goal's mark is as it was, and the only others are the two on the
+    // `import`, for what it names that has an error.
+    assert_eq!(goal_marks(&found), [(4, 5, goal.clone())], "{found:?}");
+    let on_import = |d: &&Value| d["range"]["start"]["line"] == 1;
+    assert_eq!(found.iter().filter(on_import).count(), 2, "{found:?}");
+    assert_eq!(found.len(), 3, "{found:?}");
+    let both = format!("{error}; {goal}");
+    for (line, name, said, places) in [
+        (3, 8, &error, 1),
+        (5, 8, &both, 2),
+        (7, 8, &waits, 1),
+        (11, 4, &lost, 1),
+        (13, 2, &lost, 1),
+    ] {
+        let hover = client.at("textDocument/hover", &user_uri, line, name);
+        let shown = hover["contents"]["value"].as_str().unwrap_or_default();
+        assert!(shown.ends_with(said.as_str()), "line {line}: {hover}");
+        // Later in the declaration, where there is no goal.
+        let (told, links) = panel_line(&mut client, &user_uri, line, 20);
+        assert_eq!(told, **said, "line {line}");
+        assert_eq!(links.len(), places, "{links:?}");
+        assert!(links.iter().all(|l| l["uri"] == json!(base_uri)));
+    }
+    assert_eq!(client.at("stitchwort/goalAt", &user_uri, 9, 5), Value::Null);
+    let hover = client.at("textDocument/hover", &user_uri, 9, 5);
+    assert!(!hover.to_string().contains("relies"), "{hover}");
+    // The one with the error has its diagnostic, and nothing more.
+    let own = client.at("stitchwort/goalAt", &base_uri, 4, 10);
+    assert!(own["reliance"].is_null(), "{own}");
+    // `check`'s lines on goals, which the playground prints, leave errors out.
+    let lines = client.request("stitchwort/reliance", json!({ "uris": [user_uri] }));
+    assert_eq!(
+        lines["lines"],
+        json!(["1 declaration relies on open goals, checked assuming they hold"])
+    );
+
+    // Fixed in the other file, nothing is said.
+    let fixed =
+        (base.replace("Trivial", "byComputing").replace("True", "n")).replace("Missing", "Nat");
+    client.change(&base_uri, 2, &fixed);
+    let found = client.diagnostics(&user_uri, 1);
+    assert_eq!(goal_marks(&found), [(4, 5, goal)], "{found:?}");
+    assert_eq!(found.len(), 1, "{found:?}");
+    for (line, name) in [(3, 8), (7, 8), (11, 4), (13, 2)] {
+        let answer = client.at("stitchwort/goalAt", &user_uri, line, 20);
+        assert_eq!(answer, Value::Null, "line {line}");
+        let hover = client.at("textDocument/hover", &user_uri, line, name);
+        assert!(!hover.to_string().contains("Base.sw:"), "{hover}");
+    }
+    client.shutdown();
+}
+
+/// The same in a file on its own, which has no namespace.
+#[test]
+fn what_relies_on_an_error_of_a_file_on_its_own_is_told() {
+    let dir = temp_dir("error-reliance-file");
+    let file = dir.join("lone.sw");
+    let text = "theorem wrong (n: Nat): 0 + n = n := Trivial\n\n\
+                def lost (n: Missing): Nat := 1\n\n\
+                theorem uses (n: Nat): 0 + n = n := wrong n\n\n\
+                def found: Nat := lost 1\n\n\
+                test \"lost\" := lost 1 = 1\n";
+    std::fs::write(&file, text).unwrap();
+    let uri = uri(&file);
+    let mut client = Client::start();
+    client.open(&uri, text);
+    let found = client.diagnostics(&uri, 1);
+    assert_eq!(goal_marks(&found), [], "{found:?}");
+    assert_eq!(found.len(), 2, "{found:?}");
+    let error = "relies on `wrong`, which has an error (lone.sw:1:38)";
+    let lost = "can't be checked until `lost` (lone.sw:3:14) is fixed";
+    for (line, name, said) in [(4, 8, error), (6, 4, lost), (8, 2, lost)] {
+        let hover = client.at("textDocument/hover", &uri, line, name);
+        let shown = hover["contents"]["value"].as_str().unwrap_or_default();
+        assert!(shown.ends_with(said), "line {line}: {hover}");
+        assert_eq!(panel_line(&mut client, &uri, line, 20).0, said);
+    }
+    client.shutdown();
+}
+
 /// A goal about a call with arguments, in a project of two files: both are
 /// answered, and again after an edit, with no internal error (SW-9211).
 #[test]
