@@ -153,6 +153,37 @@ fn prints_a_declaration_from_a_file_with_no_project() {
     assert!(!dir.join("stitchwort.yaml").exists());
 }
 
+/// A name of the file given first is taken as it is written there, if just one
+/// of its declarations ends so; the file's own comes before the library's.
+#[test]
+fn a_file_s_declaration_is_found_by_its_short_name() {
+    let dir = TempFolder::new("stitchwort-dev-term-short");
+    std::fs::write(
+        dir.join("probe.sw"),
+        "def small (n: Nat): Nat := n + 1\n\n\
+         def byDecision (n: Nat): Nat := n + 2\n\n\
+         def One.twin (n: Nat): Nat := n + 3\n\n\
+         def Two.twin (n: Nat): Nat := n + 4\n",
+    )
+    .expect("write source");
+    for (name, value) in [("small", "n + 1"), ("byDecision", "n + 2")] {
+        let out = run(&dir, &["probe.sw", name]);
+        let (stdout, stderr) = (text(&out.stdout), text(&out.stderr));
+        assert!(out.status.success(), "{stderr}");
+        assert_eq!(stdout, format!("value: n => {value}\n"));
+    }
+    let out = run(&dir, &["probe.sw", "small.time"]);
+    assert!(out.status.success(), "{}", text(&out.stderr));
+    let out = run(&dir, &["probe.sw", "twin", "One.twin"]);
+    let (stdout, stderr) = (text(&out.stdout), text(&out.stderr));
+    assert_eq!(out.status.code(), Some(1));
+    assert_eq!(
+        stderr,
+        "error: `twin` is more than one declaration of the file: `Main.One.twin`, `Main.Two.twin`\n"
+    );
+    assert_eq!(stdout, "== One.twin\nvalue: n => n + 3\n");
+}
+
 /// `==` on an operand stuck on a variable puts the operand in place
 /// (SW-7027); a closed one, a constant, or one on a `let`'s variable stays
 /// bound, so the kernel doesn't compute it (SW-412).
@@ -521,25 +552,4 @@ fn an_unknown_name_fails() {
     let out = run(&std::env::temp_dir(), &["--std", "List.nothing"]);
     assert_eq!(out.status.code(), Some(1));
     assert!(text(&out.stderr).contains("there's no declaration `List.nothing`"));
-}
-
-/// A file's declaration asked for by its short name is told by its full one:
-/// a file with no `namespace` line is `Main`.
-#[test]
-fn a_short_name_in_a_file_is_told_its_full_one() {
-    let dir = project();
-    let file = dir.join("loose.sw");
-    std::fs::write(
-        &file,
-        "import Std (Nat)\n\ndef twice (n: Nat): Nat := n + n\n",
-    )
-    .unwrap();
-    let file = file.to_str().expect("a UTF-8 path");
-    let out = run(&dir, &[file, "twice"]);
-    assert_eq!(out.status.code(), Some(1));
-    assert_eq!(
-        text(&out.stderr),
-        "error: there's no declaration `twice`\n  note: did you mean `Main.twice`?\n"
-    );
-    assert!(run(&dir, &[file, "Main.twice"]).status.success());
 }

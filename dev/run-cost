@@ -30,13 +30,14 @@ def main():
     scope, args = args[:split], args[split + 1 :]
     packages = [scope[i + 1] for i, word in enumerate(scope[:-1]) if word == "-p"]
     only = args[args.index("--test") + 1] if "--test" in args[:-1] else None
+    units = "--lib" in args
     if not packages:
         cost.say("the filter confines the run to no package: every test binary is built")
         return
     picks = cost.picked_by(args)
     times, found, builds, missing = cost.known_times(), [], [], False
     for package in packages:
-        for name in [only] if only else cost.binaries_of(package):
+        for name in cost.built_for(package, only, units):
             there = built.candidates(name, package)
             binary = there[0][0] if there else None
             newer = built.newer_sources(binary, package, dev=True) if binary else None
