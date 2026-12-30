@@ -1,0 +1,19 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-RESOURCE] Error: ran out of resources: it recursed more deeply than allowed
+   ╭─[ reject/algebra-sum-times.sw:9:1 ]
+   │
+ 9 │ theorem spread ∀ (x y: Nat): (x + 1000000) * y = x * y + y * 1000000 := algebra
+   │ ──────────────────────────────────┬─────────────────────────────────  
+   │                                   ╰─────────────────────────────────── while checking this
+   │ 
+   │ Note 1: this isn't a type error or a failed test: there's no answer within the limits
+   │ 
+   │ Note 2: it happened while checking `spread`
+   │ 
+   │ Note 3: it ran out while unfolding `Nat.add`
+   │ 
+   │ Note 4: a product of `Nat`s is computed by its first factor, so that of `(x + 1000000)`, written at reject/algebra-sum-times.sw:9:30, takes as many steps as the number in it says; with the sum second, `… * (x + 1000000)`, it stays as it is written
+───╯

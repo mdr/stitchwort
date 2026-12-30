@@ -1,0 +1,8 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+RewriteFoldedConstant.inLet 343cba2d380a818b4ca2e3e07fd50f83822308a46017098c8a499539622657c6
+RewriteFoldedConstant.computed 60166b8771097e1544b73e74d54d733ecd452381eb9608d149cce4f0f48d2ff8
+RewriteFoldedConstant.inCalc ead730904665ebffa214b13d906e53351597f8ca5ea4e33f2e48a34e064704e0
+RewriteFoldedConstant.spread e420ebbaed4ec8c8081b2f3a873ec54e9be2130fcee3edf7fcb6ba7fd5df3c80
