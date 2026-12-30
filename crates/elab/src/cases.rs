@@ -1038,7 +1038,7 @@ fn large_try(
     let pool = crate::known_arms::Pool::Large;
     cx.e.decl.known_arms.change_pools(pool);
     let left = cx.e.decl.known_arms.whole_left();
-    let before = budget.total_work();
+    let before = crate::known_arms::taken(cx.e);
     let (large, steps) = budget.apart(|| {
         if left == 0 || holds_unknown(cx, expected)? {
             return Ok(None);
@@ -1101,7 +1101,7 @@ fn large_try(
         Ok(None) => None,
         Err(e) => Some(e),
     };
-    crate::known_arms::leave_out(cx.e, before);
+    crate::known_arms::leave_out_since(cx.e, before);
     Err(match (left, short) {
         (0, _) => error.with_note(no_last_try("didn't make", LARGE_CASES)),
         (_, true) => error.with_note(no_last_try("cut short", LARGE_CASES)),
@@ -1152,7 +1152,7 @@ fn sealed_tries(
     let pool = crate::known_arms::Pool::PastSeals;
     cx.e.decl.known_arms.change_pools(pool);
     let left = cx.e.decl.known_arms.whole_left();
-    let before = budget.total_work();
+    let before = crate::known_arms::taken(cx.e);
     let (past, steps) = budget.apart(|| {
         if left == 0 || holds_unknown(cx, expected)? {
             return Ok(None);
@@ -1176,7 +1176,7 @@ fn sealed_tries(
         Ok(None) => None,
         Err(e) => Some(e),
     };
-    crate::known_arms::leave_out(cx.e, before);
+    crate::known_arms::leave_out_since(cx.e, before);
     // What stopped early goes on as if neither it nor the last tries had been
     // made: with all the steps there were.
     let error = match brief {
@@ -1310,7 +1310,7 @@ fn program_tries(
     // several ways to elaborate a term). So that it goes on as it would
     // without this try, one that fails takes nothing from the declaration's
     // limits, nor from those set by the steps taken so far.
-    let before = budget.total_work();
+    let before = crate::known_arms::taken(cx.e);
     let manner = Manner {
         reads: Reads::Whole,
         ..inside
@@ -1352,7 +1352,7 @@ fn program_tries(
         Ok(None) => None,
         Err(e) => Some(e),
     };
-    crate::known_arms::leave_out(cx.e, before);
+    crate::known_arms::leave_out_since(cx.e, before);
     // It had fewer steps than its error says, and perhaps than it needs.
     if cut_short(left, cx.e.decl.known_arms.whole_left()) {
         return Err(error.with_note(no_last_try("cut short", WHOLE_READS)));
@@ -1886,7 +1886,7 @@ fn binders_try(
     let pool = crate::known_arms::Pool::Binders;
     cx.e.decl.known_arms.change_pools(pool);
     let left = cx.e.decl.known_arms.whole_left();
-    let before = budget.total_work();
+    let before = crate::known_arms::taken(cx.e);
     let (under, steps) = budget.apart(|| {
         if left == 0 || holds_unknown(cx, expected)? {
             return Ok(None);
@@ -1922,7 +1922,7 @@ fn binders_try(
     };
     // The tries it is one of there leave its steps out with their own.
     if !manner.large && manner.seals != Seals::Past {
-        crate::known_arms::leave_out(cx.e, before);
+        crate::known_arms::leave_out_since(cx.e, before);
     }
     Err(match (left, short) {
         (0, _) => error.with_note(no_last_try("didn't make", UNDER_BINDERS)),
