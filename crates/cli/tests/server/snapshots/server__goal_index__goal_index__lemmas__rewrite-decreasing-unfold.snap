@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+4 lemmas, 1 goals without one
+
+rewrite-decreasing-unfold goal 1: theorem inGoalGoal1 (n: Nat): (if n < 2 then 0 else half (n - 2) + 1) = 0 := ?
+rewrite-decreasing-unfold goal 2: theorem inHypothesisGoal1 (n: Nat) (h: (if n < 2 then 0 else half (n - 2) + 1) = 5): n = 0 := ?
+rewrite-decreasing-unfold goal 3: theorem inFactGoal1 (n: Nat) (e: half n = (if n < 2 then 0 else half (n - 2) + 1)): half n + 1 = 0 := ?
+rewrite-decreasing-unfold goal 4: no lemma
+rewrite-decreasing-unfold goal 5: theorem inArmGoal1 (a: Nat) (k: Nat): shrink (a + k) (k / 2) = 0 := ?

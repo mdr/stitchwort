@@ -2722,6 +2722,7 @@ impl Elaborator {
         let unwritable = |text: &str| {
             text.contains(['✝', '?', '…', '\n'])
                 || text.contains("(body of ")
+                || text.contains("(step of ")
                 || text
                     .split('%')
                     .skip(1)

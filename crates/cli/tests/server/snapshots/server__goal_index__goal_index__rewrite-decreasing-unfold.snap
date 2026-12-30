@@ -1,0 +1,204 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: json
+---
+[
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "n",
+          "type": "Nat"
+        }
+      ],
+      "lemma": "theorem inGoalGoal1 (n: Nat): (if n < 2 then 0 else half (n - 2) + 1) = 0 := ?",
+      "target": "(if n < 2 then 0 else half (n - 2) + 1) = 0"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "n: Nat\n⊢ (if n < 2 then 0 else half (n - 2) + 1) = 0",
+        "range": [
+          10,
+          68,
+          10,
+          69
+        ]
+      }
+    ],
+    "message": "in `inGoal`",
+    "notes": [],
+    "range": [
+      10,
+      68,
+      10,
+      69
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "n",
+          "type": "Nat"
+        },
+        {
+          "name": "h",
+          "type": "(if n < 2 then 0 else half (n - 2) + 1) = 5"
+        }
+      ],
+      "lemma": "theorem inHypothesisGoal1 (n: Nat) (h: (if n < 2 then 0 else half (n - 2) + 1) = 5): n = 0 := ?",
+      "target": "n = 0"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "n: Nat\nh: (if n < 2 then 0 else half (n - 2) + 1) = 5\n⊢ n = 0",
+        "range": [
+          12,
+          90,
+          12,
+          91
+        ]
+      }
+    ],
+    "message": "in `inHypothesis`",
+    "notes": [
+      "1 earlier hypothesis hidden by a later one of the same name (as a `match` or `rewrite … at` binds) isn't listed, as nothing shown mentions it"
+    ],
+    "range": [
+      12,
+      90,
+      12,
+      91
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "n",
+          "type": "Nat"
+        },
+        {
+          "name": "e",
+          "type": "half n = (if n < 2 then 0 else half (n - 2) + 1)"
+        }
+      ],
+      "lemma": "theorem inFactGoal1 (n: Nat) (e: half n = (if n < 2 then 0 else half (n - 2) + 1)): half n + 1 = 0 := ?",
+      "target": "half n + 1 = 0"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "n: Nat\ne: half n = (if n < 2 then 0 else half (n - 2) + 1)\n⊢ half n + 1 = 0",
+        "range": [
+          16,
+          2,
+          16,
+          3
+        ]
+      }
+    ],
+    "message": "in `inFact`",
+    "notes": [],
+    "range": [
+      16,
+      2,
+      16,
+      3
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "a",
+          "type": "Nat"
+        },
+        {
+          "name": "b",
+          "type": "Nat"
+        }
+      ],
+      "target": "(step of shrink) a b (a b [auto decreasing: _] => shrink a b) = 0"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "a: Nat\nb: Nat\n⊢ (step of shrink) a b (a b [auto decreasing: _] => shrink a b) = 0",
+        "range": [
+          27,
+          83,
+          27,
+          84
+        ]
+      }
+    ],
+    "message": "in `beforeSplit`",
+    "notes": [],
+    "range": [
+      27,
+      83,
+      27,
+      84
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "a",
+          "type": "Nat"
+        },
+        {
+          "name": "k",
+          "type": "Nat"
+        }
+      ],
+      "lemma": "theorem inArmGoal1 (a: Nat) (k: Nat): shrink (a + k) (k / 2) = 0 := ?",
+      "target": "(step of shrink) a (Succ k) (a b [auto decreasing: _] => shrink a b) = 0",
+      "targetComputed": "shrink (a + k) (k / 2) = 0"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "a: Nat\nk: Nat\n⊢ (step of shrink) a (Succ k) (a b [auto decreasing: _] => shrink a b) = 0\n  computes to shrink (a + k) (k / 2) = 0",
+        "range": [
+          29,
+          91,
+          29,
+          92
+        ]
+      }
+    ],
+    "message": "in `inArm`",
+    "notes": [],
+    "range": [
+      29,
+      91,
+      29,
+      92
+    ],
+    "severity": "goal"
+  }
+]
