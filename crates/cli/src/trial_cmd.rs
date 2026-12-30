@@ -777,7 +777,7 @@ pub(super) fn hash(args: &HashArgs) -> ExitCode {
     let asked = if !args.std {
         project_hashes(args)
     } else if args.warnings {
-        (declhash::library_hashes_and_warnings(STACK).map_err(broken)).map(|(all, found)| {
+        (declhash::library_hashes_and_warnings(STACK, None).map_err(broken)).map(|(all, found)| {
             warnings = Some(found);
             Asked::among(all, args.names)
         })

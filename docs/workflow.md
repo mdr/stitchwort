@@ -778,6 +778,15 @@ own tickets as described in [board/README.md](../board/README.md).
   `stitchwort rename` ([syntax.md, "Renaming"](syntax.md#renaming-stitchwort-rename)),
   not by search and replace: it edits every use, checks that no meaning
   changed, and writes nothing if it did (`--anyway` to fix by hand).
+- A library name, which `rename` refuses, is renamed with `stitchwort dev
+  rename-library Std.Int.signCases signSplit --dry-run`, then without `--dry-run`
+  (`--root DIR` for another checkout, with `--std-dir
+  DIR/crates/elab/src/std` before `dev`). It edits the library and the
+  programs under `aoc/`, `apps/`, `book/`, `docs/guide/`, `examples/`,
+  `games/`, `sf/` and `tools/` that write the name, and writes nothing if one
+  has a new error or warning or a hash moves. It takes minutes. Then rename by
+  hand what it lists: the compiler's sources, documents and comments. The
+  snapshots it lists are recorded again (SW-5145).
 - Lanes that change performance run the benchmarks before merging
   (`nix develop -c cargo run --release -p stitchwort-bench`) and record an
   intended change with `-- --update`, saying why in the commit. The
