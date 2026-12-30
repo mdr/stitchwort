@@ -172,8 +172,8 @@ patch folder here, not from upstream docs. Costs and the limits' reasons:
   per stage). A merge with no Rust change costs about 0.2 s; one that changes
   a small crate, 1 to 4 s warm, 13 to 26 s on a first build.
 
-A refused commit lists the files; run `stitchwort fmt FILE` or `rustfmt
---edition 2024 FILE` and commit again. To commit unformatted files on
+A refused commit lists the files; run `stitchwort fmt FILE` (or `task
+fmt:repo`, below) or `rustfmt --edition 2024 FILE` and commit again. To commit unformatted files on
 purpose, `git commit --no-verify` (also skips the type check; `git merge
 --no-verify` skips the merge check). Entering `nix develop` installs the hook
 (into the shared git dir, with an absolute `core.hooksPath`, so every
@@ -589,7 +589,8 @@ times. A clean rebuild with `RUSTC_WRAPPER=` empty is the test of one run.
 - **Checking or recording a few examples, with nothing to build.** `task
   example:run NAME=a,b` checks them with this checkout's compiler, or
   `COMPILER=PATH`, against their snapshots, about 2 s each; `UPDATE=1`
-  records. The few things only `task test:example` checks are at the top of
+  records. `NAME` holds parts of names; with `EXACT=1` they are whole names
+  (`NAME=list EXACT=1` is `list.sw` alone). The few things only `task test:example` checks are at the top of
   `dev/example-run`.
 - **An example's hashes, with no test binary.** `task snap:hashes NAME=a,b`
   records them and `task test:hashes NAME=a,b` compares them, naming the lines
@@ -713,8 +714,11 @@ lane worktree the command is the worktree's own `target/release/stitchwort fmt
 <file>`, since `nix develop -c stitchwort` is not on the `PATH` there. The
 test `crates/cli/tests/tools/fmt.rs` fails, naming the files, if any tracked
 `.sw` file is not formatted. It skips `examples/reject`, `examples/soundness`,
-`examples/projects/reject`, `crates/fmt/tests/it/golden` and
-`examples/accept/list-literal-layout.sw`, so leave those as written.
+`examples/projects/reject`, `crates/fmt/tests/it/golden` and the rest of
+`DELIBERATELY_UNFORMATTED` (`crates/fmt/src/lib.rs`), so leave those as written.
+`task fmt:repo` formats every tracked file but those, with the compiler already
+built or `COMPILER=PATH`, and prints what it changed: for a change to the
+formatter, or a sweep. `CHECK=1` only lists them.
 
 The formatter chooses every line break itself, from the code's structure, in
 120 columns; you keep only your blank lines and the comments
