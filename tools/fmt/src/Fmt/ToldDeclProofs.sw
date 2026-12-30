@@ -1494,15 +1494,15 @@ theorem callHugShape ∀ (value: Expr) (inside: Around) (prior: List Word)
     | App head arguments =>
       (hugged same =>
         (appDocsShape head arguments inside prior
-              (Bool.andLeft within)
-              (Bool.andLeft sound)
-              (Bool.andLeft nonCloser)
-              (around prior w s n h => elShape head around prior w s n h)
-              (Bool.andRight within)
-              (Bool.andRight sound)
-              (Bool.andRight nonCloser)
-              (allElShape arguments (Bool.andRight within) (Bool.andRight sound) (Bool.andRight nonCloser))
-              homed).right hugged same)
+          (Bool.andLeft within)
+          (Bool.andLeft sound)
+          (Bool.andLeft nonCloser)
+          (around prior w s n h => elShape head around prior w s n h)
+          (Bool.andRight within)
+          (Bool.andRight sound)
+          (Bool.andRight nonCloser)
+          (allElShape arguments (Bool.andRight within) (Bool.andRight sound) (Bool.andRight nonCloser))
+          homed).right hugged same)
     | _ => (hugged same => cases)
 
 --| A hug after a space tells what the hug does.

@@ -317,10 +317,10 @@ theorem boxMemLocations ∀ (box: Box f) (coords: Coords f): coords ∈ box.loca
       forward = mem =>
         let (y, x, yMem, xMem, same) :=
           (List.memFlatMapMap
-                (box.low.y ..= box.high.y)
-                (y => box.low.x ..= box.high.x)
-                (y x => ({ x, y }: Coords f))
-                coords).forward mem
+            (box.low.y ..= box.high.y)
+            (y => box.low.x ..= box.high.x)
+            (y x => ({ x, y }: Coords f))
+            coords).forward mem
         rewrite same then arithmetic,
       backward = holds =>
         match coords with

@@ -220,9 +220,9 @@ theorem settledAlbumsOk ∀ (local remote: Trip) (legs: List Leg)
       (entry inEntries e =>
         rewrite <- e then
           match (List.memAppendNewBy entry
-                (local.albums.map (a => (withPhotosOf remote.albums a, locate local.legs a.start)))
-                (remote.albums.map (a => (a, locate remote.legs a.start)))
-                (entry => entry.fst.id)).forward inEntries with
+            (local.albums.map (a => (withPhotosOf remote.albums a, locate local.legs a.start)))
+            (remote.albums.map (a => (a, locate remote.legs a.start)))
+            (entry => entry.fst.id)).forward inEntries with
             | Inl fromLocal =>
               List.anyElim
                 (a => (withPhotosOf remote.albums a, locate local.legs a.start) = entry)

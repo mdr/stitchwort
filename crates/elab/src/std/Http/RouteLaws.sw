@@ -695,8 +695,8 @@ def Http.Tests.tallyRoutes (count: () → {e} Nat) (keep: Nat → {e} ()): Http.
 --| every change in `Emit`: two abilities of the service's own.
 def Http.Tests.tallying (request: Http.Request): {Throw Http.ApiError, Fail, State Nat, Emit Text} Http.Response :=
   (Http.Tests.tallyRoutes (() => State.get ()) (next =>
-        Emit.emit "now ${next}"
-        State.put next)).respond request
+    Emit.emit "now ${next}"
+    State.put next)).respond request
 
 --| A `GET` leaves the tally as it was: the same fact for a service with
 --| two abilities of its own, by its named routes.
