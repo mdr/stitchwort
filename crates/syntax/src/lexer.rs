@@ -65,7 +65,7 @@ pub enum Tok {
     Pipe,
     /// `||`
     OrOr,
-    /// `|>`: pipe forward, `x |> f a` is `f a x`.
+    /// `|>`: pipe forward, `x |> f a` is `f x a`.
     PipeGt,
     /// `&&`
     AndAnd,
