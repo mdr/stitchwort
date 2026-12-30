@@ -163,7 +163,7 @@ pub(crate) fn late_retried<'e, T>(
     if LATE.get() == Late::Used || !enabled() || AGAIN.get() {
         return once(cx);
     }
-    let start = Box::new((crate::undo::Snapshot::take(cx), cx.written_goal.clone()));
+    let start = start(cx);
     let g = cx.g();
     let (first, used) = {
         let _outer = Restore(&LATE, LATE.replace(Late::Allowed));
@@ -177,7 +177,14 @@ pub(crate) fn late_retried<'e, T>(
 }
 
 /// Where a `match` or `rewrite` began: `Ctx::written_goal` beside the rest.
-type Start = (crate::undo::Snapshot, Option<Term>);
+pub(crate) type Start = (crate::undo::Snapshot, Option<Term>);
+
+/// Where `cx` is now, for a `match` or `rewrite` that may be tried again: out
+/// of line, as it is made on the stack before it is moved to the heap.
+#[inline(never)]
+pub(crate) fn start(cx: &Ctx) -> Box<Start> {
+    Box::new((crate::undo::Snapshot::take(cx), cx.written_goal.clone()))
+}
 
 /// [`late_retried`] once `once` hasn't given a result: out of line, as
 /// nested `match`es stand on its frame.
@@ -288,7 +295,7 @@ pub(crate) fn retried<T>(
     if !enabled() {
         return once(cx);
     }
-    let start = Box::new((crate::undo::Snapshot::take(cx), cx.written_goal.clone()));
+    let start = start(cx);
     let before = kept();
     let first = undone_if_failed(cx, Fate::UndoneIfUnfolded(before), &mut once);
     match first {
