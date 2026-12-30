@@ -1,5 +1,5 @@
 {
-  "next": 9224,
+  "next": 9227,
   "tickets": [
     {
       "id": 47,
@@ -57849,7 +57849,7 @@
     {
       "id": 6822,
       "title": "[Opus] hash::def_hash_in / interface_hash_in recurse once per chained %match helper, 4.6 KiB a level in wasm: 40 nested cases need 197 KiB of linear stack, over WebKit's guard(192), and hashing doesn't check the guard (no clean error). Make the walk iterative or shallower; hashes must not change (verify all hash_stability). crates/core: Fable review after (SW-6814 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -57857,10 +57857,13 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Fable review, 30 Dec 2026: merge as is; no wrong hash can be kept, returned or used for ordering. Hashes of library, examples and projects unchanged. Not covered out of order by a test, by reading only: primitives, assumptions, stated theorems in renamed mode, a proofless group with a proof member. Model result (both tickets): Opus, worked, 88 min (est. 90).",
       "created": "2026-12-13",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "4b960d47db",
+        "897d589fbf"
+      ]
     },
     {
       "id": 6823,
@@ -100357,7 +100360,7 @@
     {
       "id": 9221,
       "title": "Publish which variables can be split, and into what, with the editor's last check: the menu reads it from printed types and a list of type names",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100368,7 +100371,9 @@
       "body": "From SW-1499, 30 Dec 2026: surely_unsplit in crates/lsp/src/split.rs. The checker knows it (the context's splits). It would also make 'would add 1006 lines' immediate, which takes a whole check today.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "d53ad70349"
+      ]
     },
     {
       "id": 9222,
@@ -100398,6 +100403,54 @@
       ],
       "epic": "diagnostics",
       "body": "Left by SW-9219 and SW-9220, 30 Dec 2026.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9224,
+      "title": "Hashes asked for out of order are tested for definitions, data types and groups only: add primitives, float primitives, assumptions, stated theorems with a renaming, and a group with a proof member without proofs",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From the review of SW-6822, 30 Dec 2026: these rest on reading. crates/core/tests/it/hash.rs. While there: Refs::read could note an unknown reference once instead of at each occurrence.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9225,
+      "title": "When hashing runs out of stack the check cache's entry is dropped without a word: say so in a debug line",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Found by SW-6822's lane, 30 Dec 2026; much rarer since.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9226,
+      "title": "In the browser a chain of about 40 matches on calls runs out of stack in the elaborator (matching::lifted, about 7 KiB a level)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Measured by SW-6822's lane, 30 Dec 2026, under WebKit's 192 KiB guard: a clean error, now the nearest limit of this kind.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
       "commits": []
