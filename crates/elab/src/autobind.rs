@@ -81,6 +81,9 @@ pub struct AutoBound {
     /// The unknown names given to a bound variable whose kind takes a value
     /// there, each with that value's type, where it is a name.
     applied: Vec<(Name, String)>,
+    /// The unknown names applied, where a type is expected, to nothing but
+    /// types, each with how many.
+    heads: Vec<(Name, usize)>,
     /// The bound names whose first use is as a function in an index.
     functions: Vec<IndexFunction>,
 }
@@ -170,6 +173,14 @@ impl AutoBound {
             return d;
         }
         let at = d.labels.first().map(|l| l.span);
+        if let Some((name, takes)) = self.heads.iter().find(|(name, _)| Some(name.span) == at) {
+            return d.with_note(format!(
+                "a name applied to types isn't bound automatically: if `{0}` stands for any type \
+                 that takes them, write `[{0}: {1}Type]` before the parameters that use it",
+                name.text,
+                "Type → ".repeat(*takes)
+            ));
+        }
         match self.applied.iter().find(|(name, _)| Some(name.span) == at) {
             Some((name, ty)) => d.with_note(format!(
                 "if `{0}` stands for any `{ty}`, write `[{0}: {ty}]` before the parameters that \
@@ -317,6 +328,7 @@ fn auto_bound_from(
     let Found {
         uses,
         applied,
+        heads,
         mut functions,
         ..
     } = found;
@@ -377,6 +389,7 @@ fn auto_bound_from(
         values,
         indexed_rows,
         applied,
+        heads,
         functions,
     })
 }
@@ -392,6 +405,8 @@ struct Found<'a, 'c> {
     outside: usize,
     /// [`AutoBound::applied`].
     applied: Vec<(Name, String)>,
+    /// [`AutoBound::heads`].
+    heads: Vec<(Name, usize)>,
     /// Every name applied in an index.
     functions: Vec<IndexFunction>,
     /// Where a local definition's signature is written.
@@ -650,6 +665,31 @@ fn auto_param(e: &Elaborator, head: &Expr, x: &str, bound: &[String]) -> bool {
         .any(|((p, _), auto)| *auto && **p == *x)
 }
 
+/// Whether `name` is a lowercase name that nothing in scope has.
+fn unknown_variable(e: &Elaborator, name: &Name, bound: &[String]) -> bool {
+    name.text.starts_with(|c: char| c.is_ascii_lowercase())
+        && !bound.contains(&name.text)
+        && !RESERVED.contains(&name.text.as_str())
+        && matches!(e.resolve(&name.text), Resolved::Missing)
+}
+
+/// Whether each of `args` is a type variable, one that the signature binds
+/// as such or an unknown name.
+fn types_only(e: &Elaborator, args: &[&Expr], bound: &[String], found: &Found) -> Result<bool> {
+    for arg in args {
+        let Expr::Var(name) = arg else {
+            return Ok(false);
+        };
+        let a_type = found
+            .kind_of(arg, bound)?
+            .is_some_and(|takes| takes.is_empty());
+        if !a_type && !unknown_variable(e, name, bound) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 /// The name `expr` applies, if it is an application of one.
 fn index_function(expr: &Expr) -> Option<IndexFunction> {
     let (mut head, mut calls) = (expr, Vec::new());
@@ -801,6 +841,13 @@ fn walk_at(
                 return Ok(());
             }
             if params.is_none() {
+                if is_type
+                    && let Expr::Var(name) = head
+                    && unknown_variable(e, name, bound)
+                    && types_only(e, &args, bound, found)?
+                {
+                    found.heads.push((name.clone(), args.len()));
+                }
                 walk(e, head, bound, false, found)?;
             }
             // Each argument's parameter, filled as a call fills them
