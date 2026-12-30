@@ -19336,7 +19336,7 @@
     {
       "id": 3831,
       "title": "[Sonnet] arithmetic gives up ('can't handle numbers this large') when any fact in scope holds a number like Nat.pow 2 2098, or a let unfolds to a big computation: ignore or name the offending fact in the error (SW-3805 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -19346,7 +19346,7 @@
       "epic": "proof-automation",
       "body": "SW-3830 hit it too: arithmetic rejects goals once a hypothesis mentioning pow2 1074 * bound is in scope, even when not passed to it.\n\nSW-3844 hit it again: the error points at the goal, not the hypothesis with Nat.pow 2 2097 that caused it.\n\nTriage (D3799, 2026-11-29): arithmetic rejects when any fact holds a huge number Size M. Evidence: omega.rs:3518 message still names no fact",
       "created": "2026-11-17",
-      "updated": "2026-11-29",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -21172,7 +21172,7 @@
     {
       "id": 4276,
       "title": "[Sonnet] Goals after rewrite f.unfold show f.%step n (n [auto decreasing: _] => f n), which a reader can't follow or paste back: print the step readably (SW-4274 left it; examples/reject/goal-shows-step-name.sw pins today's output)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -21182,7 +21182,7 @@
       "epic": "diagnostics",
       "body": "From SW-4274.\n\nTriage (D3799, 2026-11-29): Free-pass hint checked: the mention says it is left. Size M. Evidence: examples/reject/goal-shows-step-name.sw pins today's output; 975f64cee leaves %step printing to this ticket",
       "created": "2026-11-19",
-      "updated": "2026-11-29",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -22223,7 +22223,7 @@
     {
       "id": 4524,
       "title": "[Opus] byFacts never uses a fact or lemma whose conclusion is an ∧ or a record, even whole: mk: r n → p n ∧ q n fails to prove p n, q n or p n ∧ q n (∨ works); index such conclusions by their parts as well as whole; also it unfolds a goal's definition before matching a lemma about it (day 15 part1FromInput); blocks SW-4483 row 20, AoC 2021 day 12 completesCons, days 13/15 part1FromInput (SW-4516, probe_whole2.sw)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -22231,9 +22231,9 @@
         "impact:high"
       ],
       "epic": "proof-automation",
-      "body": "Triage (D3799, 2026-11-29): byFacts cannot use ∧ conclusions Size M. Evidence: byFacts ignores And/record conclusions per ticket",
+      "body": "Triage (D3799, 2026-11-29): byFacts cannot use ∧ conclusions Size M. Evidence: byFacts ignores And/record conclusions per ticket\n\nLane lane/SW-4524 (W/batch-73, Opus) with SW-3831, 5628, 4276, 5286, 5313, 5569, 5102, 9181; started 01:01 on 30 Dec 2026, expected 100 min.",
       "created": "2026-11-21",
-      "updated": "2026-11-29",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -28891,7 +28891,7 @@
     {
       "id": 5102,
       "title": "task snap:hashes NAME=prelude silently skips the prelude snapshot (NAME selects examples/projects only); make NAME=prelude work or refuse it",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -28901,7 +28901,7 @@
       "epic": "test-infra",
       "body": "SW-5088: the lane ran snap:hashes NAME=prelude, saw it pass, and merged without the five new lemmas in the prelude snapshot; the verifier caught it. Either treat NAME=prelude as the prelude test, or say in the task that NAME never covers the prelude.",
       "created": "2026-11-29",
-      "updated": "2026-11-29",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -32319,7 +32319,7 @@
     {
       "id": 5286,
       "title": "Goals don't fold an effect handler back: after a split or rewrite, Abort.toOption (() => …) prints as Std.Effect.foldComp … handlePlus …, so an instance of a lemma like Abort.toOptionNeed is unrecognisable",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -32329,7 +32329,7 @@
       "epic": "diagnostics",
       "body": "From SW-5285 (Fable, 30 Nov 2026), docs/proposals/direct-style-option.md.",
       "created": "2026-11-30",
-      "updated": "2026-11-30",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -32813,7 +32813,7 @@
     {
       "id": 5313,
       "title": "Elaborator: the container f of a function over f: Type → Type isn't inferred from a value: join (Some (Some 3)) fails 'expected _f (_f _a), but this has type Option (Option _)' (docs/proposals/lawful-monad/ P20, P21)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -32823,7 +32823,7 @@
       "epic": "elaborator-kernel",
       "body": "From SW-5309 (Fable, 30 Nov 2026), lawful Monad stage 3.",
       "created": "2026-11-30",
-      "updated": "2026-11-30",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -37629,7 +37629,7 @@
     {
       "id": 5569,
       "title": "byComputing on equal abstract values built differently ([1, 2].toBag = [2, 1].toBag) fails: rule 3 compares trees, and equal bags may have different trees; fall back to the type's DecEq (a == b computes to True) for closed equations of abstract types",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -37639,7 +37639,7 @@
       "epic": "syntax-language",
       "body": "From SW-5554 (Opus), 2 Dec 2026. Map already behaves this way.",
       "created": "2026-12-02",
-      "updated": "2026-12-02",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -38649,7 +38649,7 @@
     {
       "id": 5628,
       "title": "failTime's implicit row arguments, when not inferred, silently default to the empty row (and b := the function's Comp result): the statement means something else and E-TYPE-MISMATCH appears only at the proof; report uninferred row arguments where the statement is written",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -38659,7 +38659,7 @@
       "epic": "syntax-language",
       "body": "From SW-5624 (Sonnet on Overmind) and SW-5610, 2 Dec 2026; documented in docs/syntax.md 'Lemmas about {Fail} computations'.",
       "created": "2026-12-02",
-      "updated": "2026-12-02",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -99549,7 +99549,7 @@
     {
       "id": 9181,
       "title": "stitchwort test FILE tests the whole project, without a word, when the file's namespace line doesn't parse",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
