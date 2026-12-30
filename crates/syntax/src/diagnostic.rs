@@ -367,6 +367,9 @@ pub struct Detail {
     /// Set on a type mismatch that prints an unknown nothing has worked out,
     /// so that one which knew what it is can be reported instead.
     pub unknown_shown: bool,
+    /// For a type mismatch where a `new` type is expected and what was found is
+    /// of the type it holds: which type that is, by its number.
+    pub value_of_new: Option<usize>,
     /// Set on the type mismatch of something whose whole type nothing says.
     pub type_unknown: bool,
     /// Set once a note says which of two functions a `.name` called
@@ -1096,6 +1099,18 @@ impl Diagnostic {
             origin::tell(self, Event::Untold, Location::caller());
         }
         self.detail_mut().untold = true;
+    }
+
+    /// The `new` type that was expected of a value of the type it holds
+    /// ([`Detail::value_of_new`]).
+    pub fn value_of_new(&self) -> Option<usize> {
+        self.detail.as_ref().and_then(|d| d.value_of_new)
+    }
+
+    /// Records that `new_type` was ([`Detail::value_of_new`]).
+    pub fn with_value_of_new(mut self, new_type: usize) -> Self {
+        self.detail_mut().value_of_new = Some(new_type);
+        self
     }
 
     /// Whether the parameters of a function had no type here

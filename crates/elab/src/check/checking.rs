@@ -2620,9 +2620,9 @@ fn parts_make_record(cx: &mut Ctx, parts: &[&Expr], ty: &Value) -> Result<bool> 
             .collect(),
         span: cx.span,
     };
-    let snapshot = crate::undo::Snapshot::take(cx);
-    let made = Elaborator::unnoted_in(cx, |cx| check(cx, &literal, ty));
-    snapshot.restore(cx);
+    let made = crate::undo::only_to_say(cx, |cx| {
+        Elaborator::unnoted_in(cx, |cx| check(cx, &literal, ty))
+    });
     match made {
         Ok(_) => Ok(true),
         Err(e) if crate::undo::fatal(&e) => Err(e),
@@ -3528,12 +3528,10 @@ pub(super) fn rfl_against_other(cx: &mut Ctx, name: &AstName, expected: &Value) 
     if name.text == BY_COMPUTING || cx.e.only_tested() {
         return Err(error);
     }
-    let snapshot = crate::undo::Snapshot::take(cx);
     let limits = cx.g().machine.budget.limits();
     let saved = cx.g().machine.budget.start_attempt(limits);
-    let parts = computed_parts(cx, expected, &mut 4);
+    let parts = crate::undo::only_to_say(cx, |cx| computed_parts(cx, expected, &mut 4));
     cx.g().machine.budget.restore_attempt(saved);
-    snapshot.restore(cx);
     Err(match parts {
         Ok(Some(proof)) if proof != "byComputing" => {
             error.with_note(format!("each part is proved by computing: `{proof}`"))

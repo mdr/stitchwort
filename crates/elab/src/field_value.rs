@@ -286,9 +286,9 @@ pub(crate) fn wrapped_field_note(
         }
         Value::Neutral(Head::Meta(unknown), _) => {
             for (goal, instance) in instances_waited_for(cx, unknown)? {
-                let snapshot = crate::undo::Snapshot::take(cx);
-                let found = calls_for_instance(cx, expr, expected, field_of, &goal, instance);
-                snapshot.restore(cx);
+                let found = crate::undo::only_to_say(cx, |cx| {
+                    calls_for_instance(cx, expr, expected, field_of, &goal, instance)
+                });
                 match found {
                     Ok(found) => calls.extend(found),
                     Err(e) if crate::undo::fatal(&e) => return Err(e),
@@ -400,16 +400,14 @@ fn read_for_instance(cx: &mut Ctx, goal: &Value) -> Result<Option<(Span, String)
     }
     let mut calls = Vec::new();
     for instance in instances {
-        let snapshot = crate::undo::Snapshot::take(cx);
-        let found = (|| {
+        let found = crate::undo::only_to_say(cx, |cx| {
             let made = cx.fresh_meta();
             let made = cx.eval(&made)?;
             let mut wanted = args.to_vec();
             wanted[0] = made.clone();
             let wanted = Value::Data(*interface, wanted.into());
             calls_for_instance(cx, &section, &made, field_of, &wanted, instance)
-        })();
-        snapshot.restore(cx);
+        });
         match found {
             Ok(found) => calls.extend(found),
             Err(e) if crate::undo::fatal(&e) => return Err(e),
@@ -489,9 +487,9 @@ fn makers_of(cx: &mut Ctx, expr: &Expr, expected: &Value, field_of: DataId) -> R
             span: expr.span(),
         });
         let call = Expr::App(Box::new(called), Box::new(expr.clone()));
-        let snapshot = crate::undo::Snapshot::take(cx);
-        let made = Elaborator::unnoted_in(cx, |cx| check(cx, &call, expected));
-        snapshot.restore(cx);
+        let made = crate::undo::only_to_say(cx, |cx| {
+            Elaborator::unnoted_in(cx, |cx| check(cx, &call, expected))
+        });
         match made {
             Ok(_) => calls.push(name),
             Err(e) if crate::undo::fatal(&e) => return Err(e),
@@ -1006,12 +1004,11 @@ fn waits_of(
     arg: &Expr,
     wanted: Option<(DataId, &[usize])>,
 ) -> Result<Option<(DataId, Waits)>> {
-    let snapshot = crate::undo::Snapshot::take(cx);
-    let waits = infer(cx, arg)
-        .and_then(|(term, ty)| insert(cx, term, ty))
-        .and_then(|(_, ty)| still_takes(cx, wanted, ty));
-    snapshot.restore(cx);
-    waits
+    crate::undo::only_to_say(cx, |cx| {
+        let (term, ty) = infer(cx, arg)?;
+        let (_, ty) = insert(cx, term, ty)?;
+        still_takes(cx, wanted, ty)
+    })
 }
 
 /// What an argument that is only part-made still takes: each value's name,

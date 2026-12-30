@@ -740,7 +740,7 @@ Every code has a one-file explanation in `docs/codes/` (`stitchwort explain CODE
 | `E-DECREASING` | A definition with `decreasing` whose recursion can't be compiled: a call `auto` can't prove smaller, a call under a lambda, a measure with no header parameter, a mutual group, or (an internal error) a generated definition the kernel refused |
 | `E-UNSOLVED` | An implicit argument the elaborator couldn't work out |
 | `E-AUTO-FALSE` / `E-AUTO-STUCK` / `E-AUTO-NONE` | An auto argument is false, can't be decided at compile time, or has no decision procedure |
-| `E-NOT-EMPTY` | An absurd pattern `()` for a type that has values |
+| `E-NOT-EMPTY` | An absurd pattern `()` for a type that isn't shown to have no values |
 | `E-INDEX-STUCK` | A `case` on an indexed type where unifying a constructor's indices with the scrutinee's gets stuck: neither solved nor a conflict ([unifying indices](#unifying-indices)) |
 | `E-IMPLICIT-FIELD` | An automatic implicit field of a constructor whose type would mention a written field: write it out, after that field |
 | `E-RECORD-INDICES` | A record declared with indices |

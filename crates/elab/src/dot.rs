@@ -4480,10 +4480,7 @@ fn members_after(cx: &mut Ctx, recv: &Expr) -> Result<Vec<crate::nav::ScopeName>
             }
         }
     }
-    let before = crate::undo::Snapshot::take(cx);
-    let found = receiver_members(cx, recv);
-    before.restore(cx);
-    found
+    crate::undo::only_to_say(cx, |cx| receiver_members(cx, recv))
 }
 
 /// The member `name` of a library file that isn't loaded, for completion:

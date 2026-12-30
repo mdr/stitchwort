@@ -1,0 +1,9 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.ownSuccessor 98653474e80b3f1b7ba46cbbe6f718663bdd9333444166e9853ca931403aecc9
+Main.anyList 900e5d2c343347fe87e0227b89e05708126b9035bcdece77c01cd00ee21713bf
+Main.anyList.eq1 2d9185b34d19be46c0731baf3aa5365d99b438c6fab91b5b9c0d76732a928b82
+Main.ownTail c245013901e1a032cb6f2bab7909b56996aecb9072da6a8486e88020110f291c
+Main.below df3db7924eafd5c21b82a95cd8a1e0f546e1277888b928235ffe713a6085a160

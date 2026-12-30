@@ -1112,6 +1112,37 @@ pub(crate) fn empty_case(
     Ok(Some(Term::Case(cx.level() - 1 - level, d, branches.into())))
 }
 
+/// Whether the variable at `level`, of an indexed family, surely may have a
+/// value: a constructor can be here, and there is one for each of its fields.
+pub(crate) fn has_value(cx: &mut Ctx, level: usize) -> Result<bool> {
+    let g = cx.g();
+    let Value::Data(d, args) = force(&g, cx.types[level].clone())? else {
+        return Ok(false);
+    };
+    for (c, ctor) in g.data(d).ctors().iter().enumerate() {
+        let names: Vec<Name> = ctor.fields.iter().map(|(x, _)| x.clone()).collect();
+        let mark = cx.mark();
+        let saved = cx.save_values();
+        let base = cx.level();
+        let entered = enter(cx, level, d, c, &args, &names, Value::Sort(Sort::Prop));
+        let fields = cx.types[base..].to_vec();
+        let end = cx.level();
+        cx.reset(mark);
+        cx.restore_values(saved);
+        if !matches!(entered?, Entered::Solved(_)) {
+            continue;
+        }
+        let mut sure = true;
+        for ty in &fields {
+            sure = sure && crate::not_empty::sure_value(&g, end, ty)?;
+        }
+        if sure {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// `E-INDEX-STUCK`, with hints for `n + 1` (D145).
 fn index_stuck(
     cx: &Ctx,

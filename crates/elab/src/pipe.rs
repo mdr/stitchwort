@@ -208,11 +208,7 @@ pub(crate) fn unrefined_note(
         span: *span,
         kind: MatchKind::Match,
     };
-    // Only to learn whether it would check: nothing it does is kept.
-    let snapshot = crate::undo::Snapshot::take(cx);
-    let works = check(cx, &matched, expected).is_ok();
-    snapshot.restore(cx);
-    if !works {
+    if !crate::undo::only_to_say(cx, |cx| check(cx, &matched, expected).is_ok()) {
         return e;
     }
     let written = match strip_brackets(value) {

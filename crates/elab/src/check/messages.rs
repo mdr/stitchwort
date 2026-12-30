@@ -450,6 +450,10 @@ impl<'e> Ctx<'e> {
             Some(note) => d.with_note(note),
             None => d,
         };
+        let d = match crate::new_types::holding(self, expected, found) {
+            Some(new_type) => d.with_value_of_new(new_type.0),
+            None => d,
+        };
         match self.safe_number_note(expected, found) {
             Some(note) => d.with_note(note),
             None => d,
