@@ -40025,7 +40025,7 @@
     {
       "id": 5718,
       "title": "Soundness corpus: add the audit's new angles with accepted neighbours (probes a01, a02, a04, a05, h01, q01, t01)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100188,7 +100188,7 @@
     {
       "id": 9212,
       "title": "The rewind tests never run with the counterexample search on, which is how SW-9211 got past them: run a part of them with it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100206,7 +100206,7 @@
     {
       "id": 9213,
       "title": "After several panics the language server stops checking and answers each edit with the old internal error, though its message says to edit a file to try again",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100224,7 +100224,7 @@
     {
       "id": 9214,
       "title": "In the editor, a declaration that relies only on one with an error gets no mark",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100242,7 +100242,7 @@
     {
       "id": 9215,
       "title": "search_pattern, open_goal and open_goal_at leave the declaration's state (Decl) filled: reset it as glued does",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
