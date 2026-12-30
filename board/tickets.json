@@ -12943,7 +12943,7 @@
     {
       "id": 2807,
       "title": "Using unfinished proofs, stage 4: editor marks and the Goals panel line (docs/proposals/using-unfinished-proofs.md; D3504-D3507)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -42419,7 +42419,7 @@
     {
       "id": 5889,
       "title": "Equality patterns stage 3: editor hover and semantic token for a repeat's later occurrence",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
@@ -70701,7 +70701,7 @@
     {
       "id": 7549,
       "title": "Playground: after an interrupted or failed load, a link with a line (#…:line) may still show the line against another project or none",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -82082,7 +82082,7 @@
     {
       "id": 8222,
       "title": "The interpreter of lowered code that tests use has never run Partial: 248 library and 90 example tests aren't compared",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100168,7 +100168,7 @@
     {
       "id": 9211,
       "title": "The language server's checker crashes on a project with a proof that is wholly ? about a call with arguments: Decl::arguments_at isn't empty at a mark",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
