@@ -118,11 +118,19 @@ enum Need {
 /// anything: it is dropped, and [`Refs::keep`] keeps nothing.
 struct Refs<'r> {
     mode: Mode<'r>,
-    /// The needs met with no known answer, in the order met.
-    asked: RefCell<Vec<Need>>,
+    /// The needs met with no known answer, each once, in the order met.
+    asked: RefCell<Asked>,
     /// The answers that no cache holds: `None` for a declaration that isn't
     /// final.
     uncached: RefCell<HashMap<Need, Option<ContentHash>>>,
+}
+
+/// What a walk asks for: a list, and the same as a set, since a long body may
+/// mention one declaration many times.
+#[derive(Default)]
+struct Asked {
+    order: Vec<Need>,
+    seen: HashSet<Need>,
 }
 
 impl<'r> Refs<'r> {
@@ -136,7 +144,7 @@ impl<'r> Refs<'r> {
 
     /// Whether every hash read so far was known.
     fn whole(&self) -> bool {
-        self.asked.borrow().is_empty()
+        self.asked.borrow().order.is_empty()
     }
 
     fn known(&self, g: &Ev, need: Need) -> Option<Option<ContentHash>> {
@@ -150,7 +158,10 @@ impl<'r> Refs<'r> {
     /// for one asked for.
     fn read(&self, g: &Ev, need: Need) -> Option<ContentHash> {
         self.known(g, need).unwrap_or_else(|| {
-            self.asked.borrow_mut().push(need);
+            let mut asked = self.asked.borrow_mut();
+            if asked.seen.insert(need) {
+                asked.order.push(need);
+            }
             None
         })
     }
@@ -205,7 +216,7 @@ fn settled<T>(g: &Ev, mode: Mode<'_>, make: impl Fn(&Refs) -> Result<T>) -> Resu
 /// Finds the hashes `refs` was asked for, and before each those it is made
 /// from.
 fn settle(g: &Ev, refs: &Refs<'_>) -> Result<()> {
-    let mut pending = refs.asked.take();
+    let mut pending = refs.asked.take().order;
     pending.reverse();
     let mut begun: HashSet<Need> = HashSet::default();
     while let Some(&need) = pending.last() {
@@ -218,7 +229,7 @@ fn settle(g: &Ev, refs: &Refs<'_>) -> Result<()> {
             g.machine.budget.nesting(PASS)?;
         }
         let hash = walk(g, need, refs)?;
-        let asked = refs.asked.take();
+        let asked = refs.asked.take().order;
         if asked.is_empty() {
             if cached(g, need, refs.mode).is_none() {
                 refs.uncached.borrow_mut().insert(need, hash);
