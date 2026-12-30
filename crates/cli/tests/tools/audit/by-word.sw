@@ -265,9 +265,9 @@ theorem inStatement: ((all.ordered { said = _ => "\"id\"", rank = job => (0, [jo
 
 theorem inStatedMatch ∀ (flag: Bool):
     ((all.ordered
-          (match flag with
-            | True => { said = _ => "\"id\"", rank = job => (0, [job.pence.toInt]) }
-            | False => (Sql.the .id).ascending)).run two).length
+      (match flag with
+        | True => { said = _ => "\"id\"", rank = job => (0, [job.pence.toInt]) }
+        | False => (Sql.the .id).ascending)).run two).length
       = 2 :=
   match flag with
     | True => byComputing
