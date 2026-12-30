@@ -13263,7 +13263,7 @@
     {
       "id": 2859,
       "title": "Waiting on goals, follow-ups (SW-2855): audit gives no entry to a declaration whose signature waits (no kernel definition; record whether it's a theorem in ItemInfo or waiting_names); the per-use goals list is thread-local (USED_UNFINISHED), so an undone attempt's entries can name an extra goal: thread an accumulator through kernel::define_group's callers; stale waiting_names entries when a namespace disappears in an editor session; effects.rs/reify.rs lookups still say 'has errors' for a waiting name; repl/eval of an unfinished name should name the goal like run's main_call (SW-2858)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -13273,7 +13273,7 @@
       "epic": "proof-automation",
       "body": "\n\nAudit note (22 Nov): Audit 22 Nov: USED_UNFINISHED is still a thread-local (goals.rs:1226); no commit mentions SW-2859.\n\nTriage (D3799, 2026-11-29): Waiting-on-goals follow-ups Size M. Evidence: goals.rs:1226 USED_UNFINISHED thread-local",
       "created": "2026-11-11",
-      "updated": "2026-11-29",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -18088,7 +18088,7 @@
     {
       "id": 3656,
       "title": "[Sonnet] Split code action: also leave out arms ruled out by other hypotheses (h: f x = C, Bool facts) beyond the direct x = C that SW-3645 handles; and the web-guide warning pin test takes >600 s in a debug build: make it cheaper (check the pages once, cached, or in release only)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -18096,9 +18096,9 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Split omits arms ruled out by hypotheses; make web-guide pin test cheaper. Size M. Evidence: audit 22 Nov: still open",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Split omits arms ruled out by hypotheses; make web-guide pin test cheaper. Size M. Evidence: audit 22 Nov: still open\n\nLane lane/SW-3656 with SW-2859 and SW-9238, Opus, started 22:34 on 30 Dec 2026, est. 100 min.",
       "created": "2026-11-16",
-      "updated": "2026-11-29",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -100674,7 +100674,7 @@
     {
       "id": 9238,
       "title": "check::fail_admitted forgets no hashes: a definition's hash, and those of what mentions it, made before it is failed stay in the caches",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
