@@ -16,6 +16,7 @@ use std::collections::BTreeSet;
 
 use serde::Serialize;
 use stitchwort_core::DefId;
+use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_elab::HeldBack;
 use stitchwort_syntax::{Diagnostic, FileId, Severity, Span};
 
@@ -83,6 +84,16 @@ pub fn short_name(name: &str) -> &str {
     name.rsplit_once('.').map_or(name, |(_, last)| last)
 }
 
+/// The full name `name` of a declaration of the elaborator's log of failures,
+/// as its definition's path would be: that of a file with no `namespace`, which
+/// the log leaves empty, starts with `Main`.
+pub(crate) fn as_path(namespace: &str, name: String) -> String {
+    match namespace {
+        "" => format!("Main.{name}"),
+        _ => name,
+    }
+}
+
 /// Up to the first three goals, then "and N more".
 pub fn describe_goals(goals: &[GoalPlace], word: bool) -> String {
     let mut parts: Vec<String> = (goals.iter().take(3)).map(|g| g.describe(word)).collect();
@@ -129,6 +140,12 @@ pub fn relies_on(goals: &[GoalPlace]) -> String {
     format!("relies on {count}: {}", describe_goals(goals, false))
 }
 
+/// "relies on `beats`, which has an error (src/a.sw:9:1)", for declarations
+/// with an error, which stand in for their statements (D3527); at least one.
+pub fn relies_on_errors(errors: &[GoalPlace]) -> String {
+    format!("relies on {}", describe_goals(errors, false))
+}
+
 /// The lines `check` ends with for what relies on open goals (`relying`
 /// declarations) and what waits for one (`blocked`: each one's name and why,
 /// [`Waits::in_words`]); none for none. `listed` says where the rest are
@@ -167,19 +184,26 @@ pub fn summary_lines(relying: usize, blocked: &[(String, String)], listed: &str)
     lines
 }
 
-/// What an editor says on the name of a declaration that relies on another's
-/// open goal, or that can't be checked until one is filled
-/// ([`Session::goal_marks`]).
+/// What an editor says of a declaration that relies on another's open goal or
+/// error, or that can't be checked until one is filled or fixed
+/// ([`Session::goal_marks`]). At least one of `line` and `error` is there.
 #[derive(Clone, Debug)]
 pub struct GoalMark {
     /// The declaration's full name.
     pub name: String,
-    /// "relies on an open goal: …", or "can't be checked until … is filled".
-    pub line: String,
-    /// For one that waits, why, as `check` lists it: "needs `half`'s goal (…)".
+    /// Of open goals: "relies on an open goal: …", or "can't be checked until
+    /// … is filled", which also names the errors it waits for.
+    pub line: Option<String>,
+    /// Of errors, where `line` doesn't tell of them: "relies on `beats`, which
+    /// has an error (…)", or "can't be checked until `beats` (…) is fixed".
+    /// Shown only where the reader asks (a hover, the Goals panel): errors
+    /// come and go at each keystroke, and a mark on a name would too.
+    pub error: Option<String>,
+    /// For one that waits for a goal, why, as `check` lists it: "needs
+    /// `half`'s goal (…)".
     pub waits: Option<String>,
-    /// The gaps `line` tells of, with where each is written.
-    pub goals: Vec<(GoalPlace, Span)>,
+    /// The gaps `line` and `error` tell of, with where each is written.
+    pub gaps: Vec<(GoalPlace, Span)>,
 }
 
 /// The declarations written in source that rely on goals, those that wait
@@ -469,19 +493,24 @@ impl Session {
 
     /// Where assumption `id`'s `?` or error is written.
     pub fn goal_place(&self, id: DefId) -> GoalPlace {
-        let span = self.elab.assumption_span(id);
+        let kind = match self.elab.is_error_stand_in(id) {
+            true => GapKind::Error,
+            false => GapKind::Goal,
+        };
+        let declaration = self.elab.assumption_owner(id).unwrap_or_default();
+        self.gap_at(declaration, self.elab.assumption_span(id), kind)
+    }
+
+    /// The gap of `declaration` that is written at `span`.
+    fn gap_at(&self, declaration: String, span: Span, kind: GapKind) -> GoalPlace {
         let file = self.sources.get(span.file);
         let before = &file.text[..(span.start as usize).min(file.text.len())];
         GoalPlace {
-            declaration: self.elab.assumption_owner(id).unwrap_or_default(),
+            declaration,
             file: file.name.clone(),
             line: before.matches('\n').count() + 1,
             column: before.rsplit('\n').next().unwrap_or("").chars().count() + 1,
-            kind: if self.elab.is_error_stand_in(id) {
-                GapKind::Error
-            } else {
-                GapKind::Goal
-            },
+            kind,
         }
     }
 
@@ -512,14 +541,17 @@ impl Session {
     /// definition, whose file isn't known.
     fn dependents(&self, assumptions: &[DefId], within: impl Fn(FileId) -> bool) -> Dependents {
         let defs = self.elab.ev().env.defs().len();
-        let made = Generated::new(&self.elab.ev());
+        // Asked of every definition, and an editor's `within` looks a path up.
+        let kept: Vec<bool> = self.sources.iter().map(|(file, _)| within(file)).collect();
+        let kept = |file: FileId| kept.get(file.index()).copied().unwrap_or(true);
+        let made = Generated::within(&self.elab.ev(), kept);
         let mut relying: Vec<(DefId, BTreeSet<DefId>)> = Vec::new();
         let mut blocked: Vec<(DefId, BTreeSet<DefId>)> = Vec::new();
         let mut generated: Vec<(DefId, BTreeSet<DefId>)> = Vec::new();
         if let Some(first) = assumptions.first() {
             for i in first.0..defs {
                 let id = DefId(i);
-                if !within(self.elab.ev().def(id).span().file) {
+                if !kept(self.elab.ev().def(id).span().file) {
                     continue;
                 }
                 if !self.written(&made, id) {
@@ -569,67 +601,154 @@ impl Session {
         }
     }
 
-    /// The marks an editor shows in the files `within` keeps (and those of
-    /// declarations without a definition, wherever they are), with each file
-    /// called what `shown` makes of its name. A declaration's own goals
-    /// aren't told, since its `?` is, nor is what relies on or waits for
-    /// only a declaration with an error (D3527).
+    /// What an editor says of the declarations in the files `within` keeps
+    /// (and of those without a definition, wherever they are), with each file
+    /// called what `shown` makes of its name. A declaration's own goals and
+    /// errors aren't told, since they show where they are.
     pub fn goal_marks(
         &self,
         within: impl Fn(FileId) -> bool,
         shown: impl Fn(&str) -> String,
     ) -> Vec<GoalMark> {
         let assumptions = self.elab.assumptions();
-        if (assumptions.iter()).all(|a| self.elab.is_error_stand_in(*a)) {
-            return Vec::new();
-        }
+        let mut marks = match assumptions.is_empty() {
+            true => Vec::new(),
+            false => self.assuming_marks(&assumptions, within, &shown),
+        };
+        self.add_failed_marks(&mut marks, &shown);
+        marks
+    }
+
+    /// [`Self::goal_marks`] of what relies on or waits for `assumptions`, all
+    /// there are: open goals, and declarations with an error that stand in for
+    /// their statements (D3527).
+    fn assuming_marks(
+        &self,
+        assumptions: &[DefId],
+        within: impl Fn(FileId) -> bool,
+        shown: impl Fn(&str) -> String,
+    ) -> Vec<GoalMark> {
         let Dependents {
             relying, blocked, ..
-        } = self.dependents(&assumptions, within);
+        } = self.dependents(assumptions, within);
+        // Many may rely on the same one, and its place is counted out of its
+        // file's text.
+        let mut places: HashMap<DefId, (GoalPlace, Span)> = HashMap::default();
         // In source order, each place once.
-        let placed = |ids: &BTreeSet<DefId>| {
-            let mut goals: Vec<(GoalPlace, Span)> = (ids.iter())
+        let mut placed = |ids: &BTreeSet<DefId>| {
+            let mut gaps: Vec<(GoalPlace, Span)> = (ids.iter())
                 .map(|id| {
-                    let mut place = self.goal_place(*id);
-                    place.file = shown(&place.file);
-                    (place, self.elab.assumption_span(*id))
+                    let gap = places.entry(*id).or_insert_with(|| {
+                        let mut place = self.goal_place(*id);
+                        place.file = shown(&place.file);
+                        (place, self.elab.assumption_span(*id))
+                    });
+                    gap.clone()
                 })
                 .collect();
-            goals.sort_by(|a, b| a.0.cmp(&b.0));
-            goals.dedup_by(|a, b| a.0 == b.0);
-            goals
+            gaps.sort_by(|a, b| a.0.cmp(&b.0));
+            gaps.dedup_by(|a, b| a.0 == b.0);
+            gaps
         };
-        let places = |goals: &[(GoalPlace, Span)]| -> Vec<GoalPlace> {
-            goals.iter().map(|(place, _)| place.clone()).collect()
+        // The open goals, and the errors.
+        let kinds = |gaps: &[(GoalPlace, Span)]| -> (Vec<GoalPlace>, Vec<GoalPlace>) {
+            (gaps.iter().map(|(place, _)| place.clone())).partition(|place| !place.is_error())
         };
         let mut marks = Vec::new();
         for (name, ids) in relying {
-            let mut goals = placed(&ids);
-            goals.retain(|(g, _)| !g.is_error() && g.declaration != name);
-            if !goals.is_empty() {
+            let mut gaps = placed(&ids);
+            gaps.retain(|(gap, _)| gap.declaration != name);
+            let (open, errors) = kinds(&gaps);
+            if !gaps.is_empty() {
                 marks.push(GoalMark {
-                    line: relies_on(&places(&goals)),
+                    line: (!open.is_empty()).then(|| relies_on(&open)),
+                    error: (!errors.is_empty()).then(|| relies_on_errors(&errors)),
                     waits: None,
                     name,
-                    goals,
+                    gaps,
                 });
             }
         }
         for (name, ids) in blocked {
-            let goals = placed(&ids);
-            let all = places(&goals);
-            let open: Vec<GoalPlace> = all.iter().filter(|g| !g.is_error()).cloned().collect();
+            let gaps = placed(&ids);
+            let (open, errors) = kinds(&gaps);
+            let all: Vec<GoalPlace> = gaps.iter().map(|(place, _)| place.clone()).collect();
+            let line = format!("can't be checked until {}", until(&all));
             if !open.is_empty() {
                 let why = Waits::new(&name, self.elab.held_waiting(&name));
                 marks.push(GoalMark {
-                    line: format!("can't be checked until {}", until(&all)),
+                    line: Some(line),
+                    error: None,
                     waits: Some(why.in_words(&describe_goals(&open, true))),
                     name,
-                    goals,
+                    gaps,
+                });
+            } else if !errors.is_empty() {
+                marks.push(GoalMark {
+                    line: None,
+                    error: Some(line),
+                    waits: None,
+                    name,
+                    gaps,
                 });
             }
         }
         marks
+    }
+
+    /// Adds to `marks` the declarations of the program that failed only
+    /// because of an error in another.
+    fn add_failed_marks(&self, marks: &mut Vec<GoalMark>, shown: impl Fn(&str) -> String) {
+        let failed = self.elab.failed_decls();
+        if failed.iter().all(|f| f.own || f.library) {
+            return;
+        }
+        let own: HashSet<String> = (failed.iter().filter(|f| f.own))
+            .map(|f| as_path(&f.namespace, f.full_name()))
+            .collect();
+        // A marked type and the instance made for it share a name, so one may
+        // be there already.
+        let mut at: HashMap<String, usize> = (marks.iter().enumerate())
+            .map(|(i, mark)| (mark.name.clone(), i))
+            .collect();
+        let mut places: HashMap<(&str, Span), GoalPlace> = HashMap::default();
+        for f in failed.iter().filter(|f| !f.own && !f.library) {
+            let name = as_path(&f.namespace, f.full_name());
+            if own.contains(&name) {
+                continue;
+            }
+            let span = (f.error_at).filter(|span| span.file.index() < self.sources.len());
+            let gap = span.map(|span| {
+                let place = places.entry((&f.root, span)).or_insert_with(|| {
+                    let mut place = self.gap_at(f.root.clone(), span, GapKind::Error);
+                    place.file = shown(&place.file);
+                    place
+                });
+                (place.clone(), span)
+            });
+            let until = match &gap {
+                Some((place, _)) => until(std::slice::from_ref(place)),
+                None => format!("`{}` is fixed", short_name(&f.root)),
+            };
+            let error = format!("can't be checked until {until}");
+            match at.get(&name) {
+                Some(i) if marks[*i].error.is_some() => {}
+                Some(i) => {
+                    marks[*i].error = Some(error);
+                    marks[*i].gaps.extend(gap);
+                }
+                None => {
+                    at.insert(name.clone(), marks.len());
+                    marks.push(GoalMark {
+                        name,
+                        line: None,
+                        error: Some(error),
+                        waits: None,
+                        gaps: gap.into_iter().collect(),
+                    });
+                }
+            }
+        }
     }
 
     /// The goals `reported` lists, and what relies on or waits for them.

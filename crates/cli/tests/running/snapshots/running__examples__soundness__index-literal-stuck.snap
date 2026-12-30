@@ -1,0 +1,40 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-INDEX-STUCK] Error: can't tell whether `T` can be here
+    ╭─[ soundness/index-literal-stuck.sw:12:5 ]
+    │
+ 12 │   | ()
+    │     ─┬  
+    │      ╰── the argument has type `IsT (MkText t.chars)`; matching `T` needs `t.chars = ['a', 'b']`
+    │ 
+    │ Note: matching works when each index is a variable or built from constructors
+────╯
+[E-INDEX-STUCK] Error: can't tell whether `T` can be here
+    ╭─[ soundness/index-literal-stuck.sw:15:5 ]
+    │
+ 15 │   | ()
+    │     ─┬  
+    │      ╰── the argument has type `IsT (t ++ "b")`; matching `T` needs `t.chars ++ ['b'] = ['a', 'b']`
+    │ 
+    │ Note: matching works when each index is a variable or built from constructors
+────╯
+[E-INDEX-STUCK] Error: can't tell whether `P` can be here
+    ╭─[ soundness/index-literal-stuck.sw:18:5 ]
+    │
+ 18 │   | ()
+    │     ─┬  
+    │      ╰── the argument has type `IsP (p.fst, p.snd)`; matching `P` needs `p.fst = 1`
+    │ 
+    │ Note: matching works when each index is a variable or built from constructors
+────╯
+[E-INDEX-STUCK] Error: can't tell whether `P` can be here
+    ╭─[ soundness/index-literal-stuck.sw:21:5 ]
+    │
+ 21 │   | ()
+    │     ─┬  
+    │      ╰── the argument has type `IsP (p.fst, "x")`; matching `P` needs `p.fst = 1`
+    │ 
+    │ Note: matching works when each index is a variable or built from constructors
+────╯

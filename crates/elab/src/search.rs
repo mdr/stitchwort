@@ -1865,8 +1865,11 @@ impl Elaborator {
     /// interface dictionaries in it, the same with each of them a hole (the
     /// instance double search). An error for a pattern that doesn't
     /// elaborate, or that is a hole on its own (it would match everything).
+    /// Outside a declaration, whose state it leaves empty, as
+    /// [`Elaborator::glued`] does; the pattern's metavariables stay.
     pub fn search_pattern(&mut self, expr: &Expr, holes: &[String]) -> Result<Vec<Pattern>> {
         self.clear_metas();
+        self.decl.reset();
         let was = self.kernel.machine.glue.replace(self.gluing());
         let saved = self.kernel.machine.budget.start(self.options.limits);
         *self.decl.search_rows.borrow_mut() = Some(Vec::new());
@@ -2049,9 +2052,9 @@ impl Elaborator {
                 _ => Ok(vec![make(value, None)]),
             }
         })();
-        self.decl.search_rows.borrow_mut().take();
         self.kernel.machine.budget.restore(saved);
         self.kernel.machine.glue.set(was);
+        self.decl.reset();
         result
     }
 

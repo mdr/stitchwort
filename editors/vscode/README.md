@@ -72,9 +72,11 @@ Syntax colouring for `.sw` files, and a thin client for the language server
   (a comment, a blank line) it shows the declaration's nearest `?` if it has
   one, else the last answer, dimmed. `?` goals are what the server already
   published as the blue diagnostics, so they also stay through an edit that
-  doesn't parse. In a declaration that relies on another's open goal, or can't
-  be checked until one is filled, the panel starts with a line saying so
-  (`goalAt`'s `reliance`), and the goal's place in it is a link. Not yet:
+  doesn't parse. In a declaration that relies on another's open goal or error,
+  or can't be checked until one is filled or fixed, the panel starts with a
+  line saying so (`goalAt`'s `reliance`), and the place in it is a link. Hover
+  on the declaration's name says the same. An open goal also puts a mark on the
+  name; an error doesn't, since it would come and go as you type. Not yet:
   Next/Previous Step commands, and highlighting the
   part of a goal a step changed.
 - **Run icons** (SW-1121, D2513). The server offers code lenses

@@ -477,6 +477,16 @@ pub struct BrokenTest {
     pub own: bool,
 }
 
+impl BrokenTest {
+    /// `Namespace.test "label"`, as [`FailedDecl::full_name`] has it.
+    pub fn full_name(&self) -> String {
+        match self.namespace.as_str() {
+            "" => format!("test \"{}\"", self.name),
+            namespace => format!("{namespace}.test \"{}\"", self.name),
+        }
+    }
+}
+
 /// A declaration that has an error, or can't be checked until one is fixed
 /// (SW-2943): what `check`'s summary, `test` and `audit` report. Each
 /// declaration of a failed component is listed, whether the error is its

@@ -30,6 +30,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::rc::Rc;
 use stitchwort_core::budget::Instant;
 
+use stitchwort_core::collections::HashMap;
 pub use stitchwort_elab::ScopeName;
 use stitchwort_elab::project::{FileSketch, IncludeFiles, NamespaceSyntax, SourceUnit};
 use stitchwort_syntax::{
@@ -43,6 +44,7 @@ use crate::project::{
     Analysis, Namespace, NamespaceOutcome, NamespaceSources, ParsedFile, analyse, analyse_kept,
     canonical_order, closure, cycle_diagnostic, dependents, namespace_keys, sketch_of,
 };
+use crate::reliance::as_path;
 use crate::rewind::{Cancelled, Mark};
 
 pub(crate) mod term_diff;
@@ -163,8 +165,8 @@ pub struct LiveDiagnostic {
     pub missing: Option<MissingCases>,
 }
 
-/// What is said on the name of a declaration that relies on another's open
-/// goal, or can't be checked until one is filled
+/// What is said of a declaration that relies on another's open goal or error,
+/// or can't be checked until one is filled or fixed
 /// ([`crate::reliance::GoalMark`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LiveGoalMark {
@@ -174,12 +176,28 @@ pub struct LiveGoalMark {
     pub range: Range,
     /// The whole declaration.
     pub full_range: Range,
-    /// "relies on an open goal: `addComm`'s (src/a.sw:3:46)".
-    pub line: String,
+    /// Of open goals: "relies on an open goal: `addComm`'s (src/a.sw:3:46)".
+    /// It is also a diagnostic on the name.
+    pub line: Option<String>,
+    /// Of errors, for a hover and the Goals panel only: "relies on `beats`,
+    /// which has an error (src/a.sw:9:1)".
+    pub error: Option<String>,
     /// For one that waits: "needs `half`'s goal (src/a.sw:5:27)".
     pub waits: Option<String>,
-    /// The places `line` gives, as it writes them, and where each is.
+    /// The places `line` and `error` give, as they write them, and where
+    /// each is.
     pub places: Vec<(String, Loc)>,
+}
+
+impl LiveGoalMark {
+    /// All there is to say of it, in one line: of errors, then of open goals,
+    /// as `audit` does.
+    pub fn whole(&self) -> String {
+        let both: Vec<&str> = (self.error.iter().chain(&self.line))
+            .map(String::as_str)
+            .collect();
+        both.join("; ")
+    }
 }
 
 /// Everything known about one file.
@@ -200,7 +218,7 @@ pub struct FileAnswers {
     pub read_as_lists: Vec<Range>,
     pub outline: Vec<OutlineItem>,
     pub diagnostics: Vec<LiveDiagnostic>,
-    /// Its declarations that rely on or wait for open goals. Not among
+    /// Its declarations that rely on or wait for open goals or errors. Not among
     /// `diagnostics`, whose other readers (a rename, a fix tried) look there
     /// for problems.
     pub goal_marks: Vec<LiveGoalMark>,
@@ -560,8 +578,8 @@ fn test_name_end(text: &str, start: usize) -> Option<usize> {
 }
 
 /// Adds to the program files of `answers` (their names in the session start
-/// with `root`) what relies on or waits for open goals in each. `shown` is
-/// what to call a file.
+/// with `root`) what relies on or waits for open goals and errors in each.
+/// `shown` is what to call a file.
 fn mark_goals(
     session: &Session,
     root: &str,
@@ -582,23 +600,30 @@ fn mark_goals(
     if marks.is_empty() {
         return;
     }
-    let live = |mark: &crate::reliance::GoalMark, range: Range, full_range: Range| LiveGoalMark {
-        name: mark.name.clone(),
-        range,
-        full_range,
-        line: mark.line.clone(),
-        waits: mark.waits.clone(),
-        places: (mark.goals.iter())
-            .filter_map(|(goal, span)| {
-                let text = &session.sources.get(span.file).text;
-                let loc = Loc {
-                    place: Place::Program(path_of(span.file)?.to_string()),
-                    range: lsp_range(text, span.start as usize, span.end as usize),
-                };
-                Some((goal.place(), loc))
-            })
-            .collect(),
-    };
+    // Many may rely on the same one, and its place is counted out of its
+    // file's text.
+    let mut found: HashMap<Span, Option<Loc>> = HashMap::default();
+    let mut live =
+        |mark: &crate::reliance::GoalMark, range: Range, full_range: Range| LiveGoalMark {
+            name: mark.name.clone(),
+            range,
+            full_range,
+            line: mark.line.clone(),
+            error: mark.error.clone(),
+            waits: mark.waits.clone(),
+            places: (mark.gaps.iter())
+                .filter_map(|(gap, span)| {
+                    let loc = found.entry(*span).or_insert_with(|| {
+                        let text = &session.sources.get(span.file).text;
+                        Some(Loc {
+                            place: Place::Program(path_of(span.file)?.to_string()),
+                            range: lsp_range(text, span.start as usize, span.end as usize),
+                        })
+                    });
+                    Some((gap.place(), loc.clone()?))
+                })
+                .collect(),
+        };
     let mut marks: BTreeMap<&str, &crate::reliance::GoalMark> =
         marks.iter().map(|m| (m.name.as_str(), m)).collect();
     for (place, file) in answers.iter_mut() {
@@ -614,15 +639,18 @@ fn mark_goals(
         }
     }
     // The outline leaves tests out.
-    if marks.is_empty() {
+    if !marks.keys().any(|name| name.contains("test \"")) {
         return;
     }
-    for def in session.elab.ev().env.defs() {
-        let span = def.span();
-        if !def.path().contains("test \"") {
-            continue;
-        }
-        let Some(mark) = marks.remove(&**def.path()) else {
+    let ev = session.elab.ev();
+    let checked = (ev.env.defs().iter())
+        .filter(|def| def.path().contains("test \""))
+        .map(|def| (def.path().to_string(), def.span()));
+    // One that uses what has an error has no definition.
+    let broken = (session.elab.broken_tests().iter())
+        .map(|test| (as_path(&test.namespace, test.full_name()), test.span));
+    for (name, span) in checked.chain(broken) {
+        let Some(mark) = marks.remove(name.as_str()) else {
             continue;
         };
         let place = path_of(span.file).map(|path| Place::Program(path.to_string()));

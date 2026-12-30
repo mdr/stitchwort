@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-INDEX-STUCK] Error: can't tell whether `One` can be here
+    ╭─[ soundness/quot-of-pairs-index.sw:12:5 ]
+    │
+ 12 │   | ()
+    │     ─┬  
+    │      ╰── the argument has type `At (Quot.mk (1, 3))`; matching `One` needs `Quot.mk (1, 3) = Quot.mk (1, 2)`
+    │ 
+    │ Note: matching works when each index is a variable or built from constructors
+────╯
+[E-INDEX-STUCK] Error: can't tell whether `One` can be here
+    ╭─[ soundness/quot-of-pairs-index.sw:15:5 ]
+    │
+ 15 │   | ()
+    │     ─┬  
+    │      ╰── the argument has type `At (Quot.mk (p.fst, p.snd))`; matching `One` needs `Quot.mk (p.fst, p.snd) = Quot.mk (1, 2)`
+    │ 
+    │ Note: matching works when each index is a variable or built from constructors
+────╯
