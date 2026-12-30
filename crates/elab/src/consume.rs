@@ -3116,8 +3116,7 @@ impl An<'_> {
     /// `ran` has the abilities that each argument's computation changes by.
     fn tell_of_start(
         &mut self,
-        site: Span,
-        callee: DefId,
+        (site, callee): (Span, DefId),
         args: &[(&Rc<Term>, stitchwort_core::Icit)],
         ran: &[Vec<DataId>],
         cut: usize,
@@ -3128,7 +3127,7 @@ impl An<'_> {
         let mut starts: Vec<(usize, usize)> = Vec::new();
         let mut state: Vec<usize> = Vec::new();
         let mut ty = g.def(callee).ty().strip_loc();
-        for k in 0..args.len() {
+        for (k, by) in ran.iter().enumerate() {
             let Term::Pi(_, _, dom, cod, _) = ty else {
                 break;
             };
@@ -3137,10 +3136,10 @@ impl An<'_> {
             {
                 starts.push((k, s));
             }
-            if !ran[k].is_empty() {
+            if !by.is_empty() {
                 for (t, binders) in dom.subterms() {
                     let Term::Data(d, of) = t else { continue };
-                    if ran[k].contains(d) {
+                    if by.contains(d) {
                         state.extend(of.iter().filter_map(|a| match a.strip_loc() {
                             Term::Var(ix) => (k + binders).checked_sub(ix + 1),
                             _ => None,
@@ -3396,7 +3395,7 @@ impl An<'_> {
                 }
                 let Some(site) = span else { return };
                 if ran.iter().any(|by| !by.is_empty()) {
-                    self.tell_of_start(site, id, &args, &ran, cut, env, lf);
+                    self.tell_of_start((site, id), &args, &ran, cut, env, lf);
                 }
                 if let Some(k) = self.e.consuming_native(id) {
                     if let Some((a, _)) = args.get(k) {
