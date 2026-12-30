@@ -50,7 +50,7 @@ use crate::matching::{free_levels, is_var, same_shifted, same_shifted_but_proofs
 /// which the motive then can't be worked out from.
 pub(crate) fn infer_induct(_cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
     Err(
-        Diagnostic::error("E-MATCH-MOTIVE", "`match induct` needs a goal to work from")
+        Diagnostic::match_motive("`match induct` needs a goal to work from")
             .with_label(expr.span(), "no type is expected here")
             .with_note(
                 "the motive is the goal with the call abstracted: use `match induct` as the body \
@@ -60,7 +60,7 @@ pub(crate) fn infer_induct(_cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> 
 }
 
 fn motive_error(span: Span, message: impl Into<String>) -> Diagnostic {
-    Diagnostic::error("E-MATCH-MOTIVE", message)
+    Diagnostic::match_motive(message)
         .with_label(span, "this `match induct`")
         .with_note(
             "the explicit `f.induct`, with the motive written out, is the fallback \
@@ -261,8 +261,7 @@ pub(crate) fn check_induct(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Te
     // By its type, so a stuck call of a definition into `Prop`
     // (`FullyReacted (react polymer)`) is one.
     if !crate::cases::is_proposition(cx, goal)? {
-        return Err(Diagnostic::error(
-            "E-MATCH-MOTIVE",
+        return Err(Diagnostic::match_motive(
             "`match induct` proves a proposition, and this isn't one",
         )
         .with_label(span, "the goal here isn't a proposition")

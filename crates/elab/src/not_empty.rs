@@ -3,13 +3,15 @@
 //! some: `n = Succ n` has none, and no rule for `()` finds that out. So the
 //! error says so only where a value is sure to exist.
 
+use std::rc::Rc;
+
 use stitchwort_core::value::{conv, force};
-use stitchwort_core::{Ev, Value};
+use stitchwort_core::{Ev, Icit, ProofMark, Term, Value};
 use stitchwort_syntax::{Diagnostic, Span};
 
-use crate::check::{Ctx, Result};
+use crate::check::{Ctx, Result, builtin_data};
 use crate::registry::Builtin;
-use crate::undo;
+use crate::{literal_facts, undo};
 
 /// How deep in one another [`sure_value`] looks at types. It starts at one, as
 /// a constructor that needs little may come after one that needs much.
@@ -58,6 +60,10 @@ pub(crate) fn refused(cx: &mut Ctx, level: usize, span: Span, goal: &Value) -> R
              `| h => arithmetic`",
         ));
     }
+    if undo::for_a_hint(cx, |cx| literal_facts::too_large(cx, level))? == Some(true) {
+        let proved = undo::for_a_hint(cx, |cx| auto_proves_different(cx, &ty))?;
+        return Ok(e.with_note(too_large_note(proved == Some(true))));
+    }
     let Value::Eq(_, left, right) = &ty else {
         return Ok(e);
     };
@@ -75,6 +81,44 @@ pub(crate) fn refused(cx: &mut Ctx, level: usize, span: Span, goal: &Value) -> R
              different constructors"
         }
     }))
+}
+
+/// The note for an equation of two different literals that are too large for
+/// `()` ([`literal_facts::too_large`]), with the way round it where that was
+/// `tried`.
+fn too_large_note(tried: bool) -> String {
+    let why = format!(
+        "the two sides are different literals, but both have over {} parts (numbers, characters \
+         and constructors), more than `()` takes apart",
+        literal_facts::REFUTED_LITERAL
+    );
+    match tried {
+        true => format!(
+            "{why}. `auto` proves that they differ: name the argument and use that, as in \
+             `| h => match (Std.auto: … ≠ …) h with | ()`, with the two sides in place of `… ≠ …`"
+        ),
+        false => why,
+    }
+}
+
+/// Whether `auto` proves that the sides of `equation` differ.
+fn auto_proves_different(cx: &mut Ctx, equation: &Value) -> Result<bool> {
+    undo::only_to_say(cx, |cx| {
+        let void = Term::data(builtin_data(cx, Builtin::Void)?, Vec::new());
+        let different = Term::Pi(
+            "h".into(),
+            Icit::Explicit,
+            Rc::new(cx.quote_folded(equation)?),
+            Rc::new(void),
+            ProofMark::Unknown,
+        );
+        let goal = cx.eval(&different)?;
+        match crate::auto::prove(cx, &goal, 0) {
+            Ok(_) => Ok(true),
+            Err(e) if undo::fatal(&e) => Err(e),
+            Err(_) => Ok(false),
+        }
+    })
 }
 
 /// Whether the variable at `level`, of type `ty`, surely may have a value.

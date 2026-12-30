@@ -28,7 +28,7 @@ use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_core::value::{Head, proof_field, proof_param, quote_at_most};
 use stitchwort_core::{DataId, DefId, Ev, Name, Term, Value, pretty};
 use stitchwort_syntax::ast::{self, Alt, Expr, MatchKind, Pattern, Scrutinee};
-use stitchwort_syntax::{Diagnostic, Kind};
+use stitchwort_syntax::{Diagnostic, DidNotApply, Kind};
 
 use crate::check::{Ctx, Result, infer, insert};
 use crate::lift::{self, Draft};
@@ -206,7 +206,7 @@ fn note_computed_match(cx: &Ctx, s: &Scrutinee, term: &Term, span: stitchwort_sy
 }
 
 fn motive_error(span: stitchwort_syntax::Span, message: impl Into<String>) -> Diagnostic {
-    Diagnostic::error("E-MATCH-MOTIVE", message)
+    Diagnostic::match_motive(message)
         .with_label(span, "this `match`")
         .with_note(
             "a top-level helper with a written signature can always do what this `match` \
@@ -3005,7 +3005,7 @@ fn generalised_usual(
             Ok((bound, later))
         })();
         match usual {
-            Err(e) if e.code == "E-MATCH-MOTIVE" && w.is_none() => {
+            Err(e) if e.did_not_apply == Some(DidNotApply::MatchMotive) && w.is_none() => {
                 before.restore(cx);
                 if let Some(bound) = with_proofs_taken(cx, exprs, &today, base, span)? {
                     return Ok((bound, false));
@@ -3701,7 +3701,7 @@ fn bind_usual(
     // the decision's proofs with it ([`Transport`]). Tried second, so
     // nothing that checks the usual way changes.
     match first {
-        Err(e) if e.code == "E-MATCH-MOTIVE" && skip.is_none() => {
+        Err(e) if e.did_not_apply == Some(DidNotApply::MatchMotive) && skip.is_none() => {
             retry.restore(cx);
             let last = crate::undo::Snapshot::take(cx);
             let named: Vec<Scrut> = (exprs.iter())
@@ -4250,7 +4250,7 @@ fn with_hidden_equation(
             // do the same. The same error again means the equation didn't
             // help (SW-1538), and a motive that fails with it named would
             // fail named by hand too.
-            let elsewhere = again.code != "E-MATCH-MOTIVE"
+            let elsewhere = again.did_not_apply != Some(DidNotApply::MatchMotive)
                 && (again.code != e.code || primary_span(&again) != primary_span(&e));
             learn(
                 cx,

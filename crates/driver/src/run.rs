@@ -35,7 +35,7 @@ pub use stitchwort_rt::host::{ConsoleInfo, NoTerminal, Terminal};
 use stitchwort_rt::host::{
     args, print_error, random_seed, read_all, read_bytes, read_line, write_line, write_text,
 };
-use stitchwort_syntax::{Diagnostic, Span};
+use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::driver::Session;
 
@@ -294,7 +294,7 @@ impl Session {
                         goals: self.elab.goals_relied_on(id),
                     });
                 }
-                Err(d) if d.is_resource() || d.is_ill_typed() || d.code == "E-UNFINISHED" => {
+                Err(d) if d.is_resource() || d.is_ill_typed() || d.kind == Kind::OpenGoal => {
                     return Err(CallError::Other(d));
                 }
                 Err(_) => {}

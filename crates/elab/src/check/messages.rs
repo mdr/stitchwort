@@ -534,10 +534,14 @@ impl<'e> Ctx<'e> {
         crate::trace::mismatch(self, expected, found);
         let mut expected_shown = self.show_expected(expected);
         let mut found_shown = self.show(found);
-        if let Some(written) = self.index_as_written(found, &found_shown)
-            && written != expected_shown
-        {
-            found_shown = written;
+        let expected_index = self.index_as_written(expected, &expected_shown);
+        let found_index = self.index_as_written(found, &found_shown);
+        if expected_index.is_some() || found_index.is_some() {
+            let expected_index = expected_index.unwrap_or_else(|| expected_shown.clone());
+            let found_index = found_index.unwrap_or_else(|| found_shown.clone());
+            if expected_index != found_index {
+                (expected_shown, found_shown) = (expected_index, found_index);
+            }
         }
         // `e = True` and its short form `e` are the same proposition, but a
         // mismatch compares them: when both sides are `Bool` facts `e = True`
