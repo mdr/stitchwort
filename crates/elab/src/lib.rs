@@ -141,6 +141,7 @@ mod nav;
 mod nested_match;
 mod new_types;
 mod no_effect;
+mod not_empty;
 mod performs_memo;
 mod proof_chain;
 mod proof_time;
@@ -7878,22 +7879,20 @@ impl Elaborator {
                 span,
             )?;
             if !is_flat(&tree) {
-                // `()` where the type has values: the error it is without
-                // the guard.
+                // `()` for data with constructors: the error it is without
+                // the guard. An indexed family may be empty here, which only
+                // the checker finds, and so it is about the order of the arms.
                 if let Some((level, at)) = first_absurd(&tree)
                     && let Some(j) = columns.iter().position(|&c| c == level)
                     && let Some(Value::Data(d, _)) =
                         types[j].clone().map(|t| force(&self.ev(), t)).transpose()?
                     && !self.kernel.data(d).ctors().is_empty()
+                    && self.kernel.data(d).indices().is_empty()
                 {
-                    return Err(error(
-                        "E-NOT-EMPTY",
-                        at,
-                        format!(
-                            "`{}` has values, so this argument can't be `()`",
-                            self.kernel.data(d).name()
-                        ),
-                    ));
+                    let ty = types[j].as_ref().expect("its data type is known");
+                    let sure = not_empty::sure_value(&self.ev(), depth, ty)?;
+                    let name = self.kernel.data(d).name().to_string();
+                    return Err(not_empty::refusal(at, &name, sure));
                 }
                 return Err(error(
                     "E-GUARD-ARMS",
@@ -10966,16 +10965,7 @@ fn check_absurd(cx: &mut Ctx, level: usize, span: Span, goal: &Value) -> Result<
     if let Some(term) = empty_data_case(cx, level)? {
         return Ok(Term::Loc(span, Rc::new(term)));
     }
-    // As written, as a number of an index may compute to a call of a function
-    // that no program names.
-    Err(error(
-        "E-NOT-EMPTY",
-        span,
-        format!(
-            "`{}` has values, so this argument can't be `()`",
-            cx.show_as_written(&force(&cx.g(), cx.types[level].clone())?)
-        ),
-    ))
+    Err(not_empty::refused(cx, level, span, goal)?)
 }
 
 /// A tuple pattern at a proposition not yet worked out (`ty`).

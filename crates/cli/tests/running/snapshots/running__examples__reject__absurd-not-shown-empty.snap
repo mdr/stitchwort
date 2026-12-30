@@ -1,0 +1,123 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-NOT-EMPTY] Error: can't tell that `n = Succ n` has no values, so this argument can't be `()`
+    ╭─[ reject/absurd-not-shown-empty.sw:15:5 ]
+    │
+ 15 │   | ()
+    │     ─┬  
+    │      ╰── can't tell that `n = Succ n` has no values, so this argument can't be `()`
+    │ 
+    │ Note: `arithmetic` proves this case: name the argument and give the proof, as in `| h => arithmetic`
+────╯
+[E-NOT-EMPTY] Error: can't tell that `xs = [n, ..xs]` has no values, so this argument can't be `()`
+    ╭─[ reject/absurd-not-shown-empty.sw:18:5 ]
+    │
+ 18 │   | ()
+    │     ─┬  
+    │      ╰── can't tell that `xs = [n, ..xs]` has no values, so this argument can't be `()`
+    │ 
+    │ Note: one side is the other with items added, so `arithmetic` proves this case from the lengths: name the argument and give the proof, as in `| h => arithmetic [Std.Eq.cong .length h]`
+────╯
+[E-NOT-EMPTY] Error: can't tell that `"a" = "b"` has no values, so this argument can't be `()`
+    ╭─[ reject/absurd-not-shown-empty.sw:21:5 ]
+    │
+ 21 │   | ()
+    │     ─┬  
+    │      ╰── can't tell that `"a" = "b"` has no values, so this argument can't be `()`
+    │ 
+    │ Note: `()` matches an equation only where computing shows that its sides are made by different constructors
+────╯
+[E-NOT-EMPTY] Error: can't tell that `n = m` has no values, so this argument can't be `()`
+    ╭─[ reject/absurd-not-shown-empty.sw:24:5 ]
+    │
+ 24 │   | ()
+    │     ─┬  
+    │      ╰── can't tell that `n = m` has no values, so this argument can't be `()`
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           n = 0
+    │           m = 0
+    │         `n = m` holds
+    │         `Void` is false
+    │ 
+    │ Note 2: `()` matches an equation only where computing shows that its sides are made by different constructors
+────╯
+[E-NOT-EMPTY] Error: `n = n` has values, so this argument can't be `()`
+    ╭─[ reject/absurd-not-shown-empty.sw:27:5 ]
+    │
+ 27 │   | ()
+    │     ─┬  
+    │      ╰── `n = n` has values, so this argument can't be `()`
+    │ 
+    │ Note: this statement is false; a counterexample:
+    │         n = 0
+    │       `n = n` holds
+    │       `Void` is false
+────╯
+[E-NOT-EMPTY] Error: can't tell that `n < n` has no values, so this argument can't be `()`
+    ╭─[ reject/absurd-not-shown-empty.sw:30:5 ]
+    │
+ 30 │   | ()
+    │     ─┬  
+    │      ╰── can't tell that `n < n` has no values, so this argument can't be `()`
+    │ 
+    │ Note: `arithmetic` proves this case: name the argument and give the proof, as in `| h => arithmetic`
+────╯
+[E-NOT-EMPTY] Error: can't tell that `p ∧ q` has no values, so this argument can't be `()`
+    ╭─[ reject/absurd-not-shown-empty.sw:33:5 ]
+    │
+ 33 │   | ()
+    │     ─┬  
+    │      ╰── can't tell that `p ∧ q` has no values, so this argument can't be `()`
+────╯
+[E-NOT-EMPTY] Error: can't tell that `a` has no values, so this argument can't be `()`
+    ╭─[ reject/absurd-not-shown-empty.sw:36:5 ]
+    │
+ 36 │   | ()
+    │     ─┬  
+    │      ╰── can't tell that `a` has no values, so this argument can't be `()`
+────╯
+[E-NOT-EMPTY] Error: `List a` has values, so this argument can't be `()`
+    ╭─[ reject/absurd-not-shown-empty.sw:39:5 ]
+    │
+ 39 │   | ()
+    │     ─┬  
+    │      ╰── `List a` has values, so this argument can't be `()`
+────╯
+[E-NOT-EMPTY] Error: `Nat → Nat` has values, so this argument can't be `()`
+    ╭─[ reject/absurd-not-shown-empty.sw:42:5 ]
+    │
+ 42 │   | ()
+    │     ─┬  
+    │      ╰── `Nat → Nat` has values, so this argument can't be `()`
+────╯
+[E-NOT-EMPTY] Error: can't tell that `Sealed` has no values, so this argument can't be `()`
+    ╭─[ reject/absurd-not-shown-empty.sw:45:5 ]
+    │
+ 45 │   | ()
+    │     ─┬  
+    │      ╰── can't tell that `Sealed` has no values, so this argument can't be `()`
+────╯
+[E-NOT-EMPTY] Error: can't tell that `AtThree 3` has no values, so this argument can't be `()`
+    ╭─[ reject/absurd-not-shown-empty.sw:48:5 ]
+    │
+ 48 │   | ()
+    │     ─┬  
+    │      ╰── can't tell that `AtThree 3` has no values, so this argument can't be `()`
+────╯
+[E-NOT-EMPTY] Error: `AtHalf (0.25 + 0.25)` has values, so this argument can't be `()`
+    ╭─[ reject/absurd-not-shown-empty.sw:51:5 ]
+    │
+ 51 │   | ()
+    │     ─┬  
+    │      ╰── `AtHalf (0.25 + 0.25)` has values, so this argument can't be `()`
+────╯
+[E-NOT-EMPTY] Error: can't tell that `Sealed` has no values, so this argument can't be `()`
+    ╭─[ reject/absurd-not-shown-empty.sw:55:9 ]
+    │
+ 55 │   | (_, ()) => 0
+    │         ─┬  
+    │          ╰── can't tell that `Sealed` has no values, so this argument can't be `()`
+────╯
