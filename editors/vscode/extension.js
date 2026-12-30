@@ -373,6 +373,7 @@ const goalPage = (body) => `<!doctype html><html><head><meta charset="utf-8">
 <style>
 body { font-family: var(--vscode-editor-font-family, monospace); font-size: var(--vscode-editor-font-size, 13px); padding: 8px; }
 .owner { opacity: 0.7; margin-bottom: 6px; }
+.reliance { white-space: pre-wrap; margin-bottom: 6px; }
 .h, .goal { white-space: pre-wrap; margin: 2px 0; }
 .n { color: var(--vscode-symbolIcon-variableForeground, var(--vscode-textLink-foreground)); }
 .v { opacity: 0.8; }
@@ -413,7 +414,7 @@ async function refreshGoal() {
   // A newer question was sent meanwhile: its answer is the one to show.
   if (asked !== goalAsked) return;
   const position = editor.selection.active;
-  if (cfg.goalIsHere(goal, position)) return showGoal(cfg.goalHtml(goal));
+  if (cfg.goalIsHere(goal, position)) return showGoal(cfg.panelBody(goal, null, position));
   // Not on a hole: the nearest hole of the declaration is only a fallback.
   // Meanwhile the previous answer stays.
   clearTimeout(contextTimer);
@@ -423,6 +424,16 @@ async function refreshGoal() {
     const body = cfg.panelBody(goal, context, position);
     showGoal(body === null ? cfg.staleBody(lastBody) : body);
   }, CONTEXT_DEBOUNCE_MS - GOAL_DEBOUNCE_MS);
+}
+
+// Shows a place the panel links to, in the editor beside it. `range` is the
+// server's.
+function openPlace(uri, range) {
+  const { start, end } = range;
+  return vscode.window.showTextDocument(vscode.Uri.parse(uri), {
+    viewColumn: vscode.window.visibleTextEditors[0]?.viewColumn ?? vscode.ViewColumn.One,
+    selection: new vscode.Range(start.line, start.character, end.line, end.character),
+  });
 }
 
 function scheduleGoal() {
@@ -441,7 +452,7 @@ function openGoalPanel() {
       'stitchwortGoals',
       'Stitchwort Goals',
       { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
-      { enableScripts: false },
+      { enableScripts: false, enableCommandUris: [cfg.OPEN_PLACE] },
     );
     goalPanel.onDidDispose(() => {
       goalPanel = undefined;
@@ -472,6 +483,7 @@ function activate(context) {
   context.subscriptions.push(
     unicodeInput.register(vscode),
     vscode.commands.registerCommand('stitchwort.showGoals', openGoalPanel),
+    vscode.commands.registerCommand(cfg.OPEN_PLACE, openPlace),
     vscode.commands.registerCommand('stitchwort.restartServer', restartServer),
     vscode.window.onDidChangeTextEditorSelection(scheduleGoal),
     vscode.window.onDidChangeActiveTextEditor(scheduleGoal),

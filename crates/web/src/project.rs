@@ -15,8 +15,8 @@ use stitchwort_syntax::{Diagnostic, Severity};
 use wasm_bindgen::prelude::wasm_bindgen;
 
 use super::{
-    MAX_READS_PAST_END, OutputSink, evaluate_in, failure, goals_field, json_string, rendered,
-    rendered_field, run_by_line_of, split_goals, test_answer,
+    MAX_READS_PAST_END, OutputSink, evaluate_in, failure, goals_field, json_string, reliance_field,
+    rendered, rendered_field, run_by_line_of, split_goals, test_answer,
 };
 
 /// The tests run on threads with a big stack: the AoC proofs need more
@@ -185,9 +185,10 @@ fn failed(project: &str, session: &Session, diagnostics: Vec<Diagnostic>) -> Str
         .map(|d| stitchwort_driver::render::render(&session.sources, d, false))
         .collect();
     format!(
-        r#"{{"ok":false,"errors":{}{warnings_field}{hints_field}{},{}}}"#,
+        r#"{{"ok":false,"errors":{}{warnings_field}{hints_field}{}{},{}}}"#,
         json_string(&text),
         goals_field(session, &goals),
+        reliance_field(session),
         diagnostics_json(project, session, &all)
     )
 }
@@ -296,9 +297,10 @@ pub fn check_project(
                 + &rendered_field("hints", session, &hints);
             let all: Vec<&Diagnostic> = loaded.session.warnings.iter().collect();
             format!(
-                r#"{{"ok":true,"checked":[{}]{warnings}{},{}}}"#,
+                r#"{{"ok":true,"checked":[{}]{warnings}{}{},{}}}"#,
                 checked.join(","),
                 goals_field(&loaded.session, &goals),
+                reliance_field(&loaded.session),
                 diagnostics_json(project, &loaded.session, &all)
             )
         }

@@ -30,7 +30,7 @@ use crate::axioms::AxiomWalk;
 use crate::counterexample::{TheoremSearch, Verdict};
 use crate::driver::Session;
 use crate::meanings::Marks;
-use crate::reliance::{ErrorPlace, Errors, GoalPlace, describe_goals};
+use crate::reliance::{ErrorPlace, Errors, GoalPlace, describe_goals, relies_on};
 
 /// Every axiom there is. Today the core has one (docs/core.md, Axioms).
 pub const AXIOMS: &[&str] = &["Quot.sound"];
@@ -679,15 +679,12 @@ fn assuming_message(name: &str, goals: &[GoalPlace]) -> String {
         });
     }
     if !others.is_empty() {
-        let (a, it) = if others.len() == 1 {
-            ("an open goal".to_string(), "it holds")
+        let it = if others.len() == 1 {
+            "it holds"
         } else {
-            (format!("{} open goals", others.len()), "they hold")
+            "they hold"
         };
-        parts.push(format!(
-            "relies on {a}: {}; checked assuming {it}",
-            describe_goals(&others, false)
-        ));
+        parts.push(format!("{}; checked assuming {it}", relies_on(&others)));
     }
     parts.join("; ")
 }

@@ -3652,7 +3652,9 @@ fn report_errors(session: &Session) {
 /// that stands in for its statement (docs/proposals/tests-with-errors.md
 /// §4.3, D3527).
 fn report_goals(session: &Session, reported: &[Diagnostic]) {
-    use stitchwort_driver::reliance::{Dependent, GoalPlace, describe_goals, is_goal};
+    use stitchwort_driver::reliance::{
+        Dependent, GoalPlace, describe_goals, is_goal, summary_lines,
+    };
     report_errors(session);
     let goals = reported.iter().filter(|d| is_goal(d)).count();
     let stand_ins = (session.elab.assumptions().iter()).any(|a| session.elab.is_error_stand_in(*a));
@@ -3676,30 +3678,14 @@ fn report_goals(session: &Session, reported: &[Diagnostic]) {
             })
             .collect()
     };
-    let rely = |n: usize| {
-        if n == 1 {
-            ("", "relies")
-        } else {
-            ("s", "rely")
-        }
-    };
-    let list_blocked = |blocked: &[Dependent], needs: &dyn Fn(&[GoalPlace]) -> String| {
-        let width = blocked.iter().map(|b| b.name.len()).max().unwrap_or(0);
-        const SHOWN: usize = 20;
-        for b in blocked.iter().take(SHOWN) {
-            eprintln!("  {:width$}  {}", b.name, b.why.in_words(&needs(&b.goals)));
-        }
-        if blocked.len() > SHOWN {
-            eprintln!(
-                "  and {} more (`stitchwort goal` lists them)",
-                blocked.len() - SHOWN
-            );
-        }
-    };
     // What waits for an error is listed with the errors, above.
     let relying = of_kind(&reliance.relying, true).len();
     if relying > 0 {
-        let (s, rely) = rely(relying);
+        let (s, rely) = if relying == 1 {
+            ("", "relies")
+        } else {
+            ("s", "rely")
+        };
         eprintln!(
             "{relying} declaration{s} {rely} on a declaration with an error, checked assuming \
              its statement"
@@ -3720,21 +3706,14 @@ fn report_goals(session: &Session, reported: &[Diagnostic]) {
             eprintln!("{goals} goal{s} open");
         }
         let relying = of_kind(&reliance.relying, false).len();
-        if relying > 0 {
-            let (s, rely) = rely(relying);
-            eprintln!(
-                "{relying} declaration{s} {rely} on open goals, checked assuming they hold \
-                 (`stitchwort goal` lists them)"
-            );
-        }
-        let blocked = of_kind(&reliance.blocked, false);
-        if !blocked.is_empty() {
-            let s = if blocked.len() == 1 { "" } else { "s" };
-            eprintln!(
-                "{} declaration{s} can't be checked until a goal is filled (not checked at all):",
-                blocked.len()
-            );
-            list_blocked(&blocked, &|gaps| describe_goals(gaps, true));
+        let blocked: Vec<(String, String)> = (of_kind(&reliance.blocked, false).into_iter())
+            .map(|b| {
+                let why = b.why.in_words(&describe_goals(&b.goals, true));
+                (b.name, why)
+            })
+            .collect();
+        for line in summary_lines(relying, &blocked, " (`stitchwort goal` lists them)") {
+            eprintln!("{line}");
         }
     }
 }

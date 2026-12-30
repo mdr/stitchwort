@@ -12,11 +12,11 @@
 use std::time::Duration;
 
 use serde::Serialize;
-use stitchwort_syntax::Severity;
+use stitchwort_syntax::{DEFAULT_STACK, Severity, SourceMap, parse_module_recovering};
 
 use crate::completion::{self, Parameter};
 use crate::driver::Session;
-use crate::live::{FileAnswers, LiveRef, Place, ScopeName};
+use crate::live::{FileAnswers, LiveGoalMark, LiveRef, Loc, Place, ScopeName};
 use crate::nav::Range;
 use crate::project::Files;
 use crate::search_at::{
@@ -292,6 +292,36 @@ pub fn goal_at<'g>(
     })
 }
 
+/// What the declaration at the position relies on or waits for, if it does:
+/// the mark on its name.
+pub fn goal_mark_at(file: &FileAnswers, line: u32, character: u32) -> Option<&LiveGoalMark> {
+    let within = |r: Range, p: (u32, u32)| (r[0], r[1]) <= p && p <= (r[2], r[3]);
+    (file.goal_marks.iter()).find(|m| within(m.full_range, (line, character)))
+}
+
+/// `mark`'s line in pieces, in order: text, and each place in it with where
+/// it leads, for a link.
+pub fn linked(mark: &LiveGoalMark) -> Vec<(&str, Option<&Loc>)> {
+    let mut pieces = Vec::new();
+    let mut rest = mark.line.as_str();
+    while let Some((at, written, loc)) = (mark.places.iter())
+        .filter_map(|(written, loc)| {
+            // With its brackets: `a.sw:3:4` is also the start of `a.sw:3:46`.
+            let at = rest.find(&format!("({written})"))? + 1;
+            Some((at, written, loc))
+        })
+        .min_by_key(|(at, ..)| *at)
+    {
+        pieces.push((&rest[..at], None));
+        pieces.push((&rest[at..at + written.len()], Some(loc)));
+        rest = &rest[at + written.len()..];
+    }
+    if !rest.is_empty() {
+        pieces.push((rest, None));
+    }
+    pieces
+}
+
 // ---- hover --------------------------------------------------------------
 
 /// What to show over a position.
@@ -383,11 +413,29 @@ pub fn hover_at(
     if let Some(found) = selection.and_then(|s| selection_hover(file, place, text, s)) {
         return Some(found);
     }
+    let mark = (file.goal_marks.iter()).find(|m| {
+        let r = m.range;
+        (r[0], r[1]) <= (line, character) && (line, character) < (r[2], r[3])
+    });
     if let Some(r) = reference_at(file, place, line, character) {
         if let Some(shown) = alternatives_hover(file, &r, text) {
             return Some(shown);
         }
-        return Some(hover_of(&r));
+        let mut shown = hover_of(&r);
+        if let Some(compared) = text.and_then(|t| repeat_line(&r, place, t)) {
+            shown.markdown.push_str(&format!("\n\n{compared}"));
+        }
+        if let Some(mark) = mark {
+            shown.markdown.push_str(&format!("\n\n{}", mark.line));
+        }
+        return Some(shown);
+    }
+    // A name the index has no reference for (a test's).
+    if let Some(mark) = mark {
+        return Some(Hover {
+            range: mark.range,
+            markdown: mark.line.clone(),
+        });
     }
     // A proof tactic's keyword: a hint of what it does.
     if let Some(shown) = text.and_then(|t| crate::tactic_hover::hover_for(t, line, character)) {
@@ -447,6 +495,34 @@ pub fn hover_at(
         range: goal.range,
         markdown,
     })
+}
+
+/// For a name written again in an arm's patterns, what that does
+/// (docs/proposals/equality-patterns.md §4.1): "compared with `a` (column
+/// 9): this arm matches only when they are equal". `r` is the reference
+/// there, a use of the first; the text says which uses are in a pattern.
+fn repeat_line(r: &LiveRef, place: &Place, text: &str) -> Option<String> {
+    if r.kind != "local" || r.binding || r.range == r.target.range || r.target.place != *place {
+        return None;
+    }
+    let mut sources = SourceMap::new();
+    let id = sources.add("hover", "");
+    let (module, _) = parse_module_recovering(id, text, DEFAULT_STACK);
+    let start = offset_at(text, r.range[0], r.range[1]);
+    let (first, _) = (stitchwort_elab::lint_guard_repeat::repeated_names(&module).into_iter())
+        .find(|(_, later)| later.start as usize == start)?;
+    let before = text.get(..first.start as usize)?;
+    let line = before.matches('\n').count() as u32;
+    let column = before.rsplit('\n').next()?.chars().count() + 1;
+    let at = if line == r.range[0] {
+        format!("column {column}")
+    } else {
+        format!("line {}, column {column}", line + 1)
+    };
+    let name = r.name.rsplit('.').next().unwrap_or(&r.name);
+    Some(format!(
+        "compared with `{name}` ({at}): this arm matches only when they are equal"
+    ))
 }
 
 /// The hover of a name an or-pattern binds in each alternative, when its

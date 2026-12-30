@@ -210,6 +210,26 @@ test('goals panel: the hole under the cursor, else the context, else the nearest
   assert.strictEqual(cfg.panelBody(null, null, at(2, 8)), null);
 });
 
+test('goals panel: what the declaration relies on comes first, its places as links', () => {
+  const at = (line, character) => ({ line, character });
+  const range = { start: at(0, 36), end: at(0, 37) };
+  const reliance = [
+    { text: "relies on an open goal: `f<`'s (" },
+    { text: 'a.sw:1:37', uri: 'file:///x/a.sw', range },
+    { text: ')' },
+  ];
+  const line = cfg.panelBody({ reliance }, null, at(4, 9));
+  assert.match(line, /^<div class="reliance">relies on an open goal: `f&lt;`&#39;s \(<a href="command:/);
+  assert.match(line, />a\.sw:1:37<\/a>\)<\/div>$/);
+  const args = line.match(/command:stitchwort\.openPlace\?([^"]*)"/)[1];
+  assert.deepStrictEqual(JSON.parse(decodeURIComponent(args)), ['file:///x/a.sw', range]);
+  // Before the context, and before the declaration's own goal.
+  const context = { type: 'Nat', checked: true, kind: 'program', locals: [] };
+  assert.match(cfg.panelBody({ reliance }, context, at(4, 9)), /^<div class="reliance">.*expected Nat/);
+  const goal = { range, owner: '`g`', goal: 'g', context: [], reliance };
+  assert.match(cfg.panelBody(goal, context, at(0, 36)), /^<div class="reliance">.*⊢ g/);
+});
+
 test('goals panel: no answer keeps the last one, dimmed with a note', () => {
   assert.match(cfg.staleBody(undefined), /No open goal/);
   const kept = cfg.staleBody('<div class="goal">⊢ g</div>');

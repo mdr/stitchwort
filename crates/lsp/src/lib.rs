@@ -3533,6 +3533,10 @@ impl Main {
                 };
                 serde_json::to_value(goal)
             }),
+            RELIANCE => parse::<RelianceParams>(&request).map(|p| {
+                let nav = self.nav.read().unwrap_or_else(|e| e.into_inner());
+                Ok(reliance(&nav, &p))
+            }),
             request::Formatting::METHOD => parse::<lsp_types::DocumentFormattingParams>(&request)
                 .map(|p| serde_json::to_value(self.formatted(&p.text_document.uri, None))),
             request::RangeFormatting::METHOD => {
@@ -5886,6 +5890,7 @@ impl Checker {
                     .iter()
                     .map(|d| diagnostic(ws, key, d))
                     .collect();
+                diagnostics.extend(file.goal_marks.iter().map(goal_mark));
                 diagnostics.extend(rename::warnings_for(&self.warnings, &uri));
                 let mut goals = pos::goals_of(&file);
                 if let Some((_, before)) = self.published.get(&uri) {
@@ -6891,6 +6896,23 @@ fn diagnostic(
     }
 }
 
+/// A declaration's reliance on an open goal, for the client: a hint, which
+/// stays out of VS Code's Problems list, since an exercise book has many;
+/// information for one that isn't checked at all. No code: it is neither an
+/// error to look up nor a lint to allow.
+fn goal_mark(mark: &stitchwort_driver::live::LiveGoalMark) -> lsp_types::Diagnostic {
+    lsp_types::Diagnostic {
+        range: range(mark.range),
+        severity: Some(match mark.waits {
+            None => DiagnosticSeverity::HINT,
+            Some(_) => DiagnosticSeverity::INFORMATION,
+        }),
+        source: Some("stitchwort".to_string()),
+        message: mark.line.clone(),
+        ..Default::default()
+    }
+}
+
 /// The answer to `stitchwort/contextAt` at `line` and `character` of the
 /// document `target` ([`Main::context_at`]).
 fn context_at(
@@ -7634,20 +7656,67 @@ const CONTEXT_AT: &str = "stitchwort/contextAt";
 /// published, kept ones included, so it is the goal the editor already
 /// shows as a diagnostic; there is no second check. The answer is
 /// `{range, owner, goal, context: [{name, type, value?}], facts, text}`, or
-/// null.
+/// null. In a declaration that relies on another's open goal or waits for
+/// one it also has `reliance`, the line that says so in pieces, `[{text,
+/// uri?, range?}]`, a piece with a `uri` being a link; without a goal of its
+/// own the answer is only that.
 fn goal_at(nav: &Nav, uri: &Url, position: Position) -> Option<serde_json::Value> {
     let goals = nav.goals.get(uri)?;
-    let file = locate(nav, uri).and_then(|(_, ws, place)| ws.files.get(&place));
-    let found = pos::goal_at(goals, file, position.line, position.character)?;
-    Some(serde_json::json!({
-        "range": range(found.range),
-        "owner": found.owner,
-        "goal": found.goal,
-        "goalComputed": found.goal_computed,
-        "context": found.context,
-        "facts": found.facts,
-        "text": found.text,
-    }))
+    let located =
+        locate(nav, uri).and_then(|(root, ws, place)| Some((root, ws, ws.files.get(&place)?)));
+    let file = located.map(|(_, _, file)| file);
+    let mut answer = serde_json::Map::new();
+    if let Some(found) = pos::goal_at(goals, file, position.line, position.character) {
+        for (key, value) in [
+            ("range", serde_json::json!(range(found.range))),
+            ("owner", serde_json::json!(found.owner)),
+            ("goal", serde_json::json!(found.goal)),
+            ("goalComputed", serde_json::json!(found.goal_computed)),
+            ("context", serde_json::json!(found.context)),
+            ("facts", serde_json::json!(found.facts)),
+            ("text", serde_json::json!(found.text)),
+        ] {
+            answer.insert(key.to_string(), value);
+        }
+    }
+    if let Some((root, ws, file)) = located
+        && let Some(mark) = pos::goal_mark_at(file, position.line, position.character)
+    {
+        let pieces = (pos::linked(mark).into_iter())
+            .map(|(text, loc)| match loc.and_then(|l| ws.location(root, l)) {
+                Some(to) => serde_json::json!({"text": text, "uri": to.uri, "range": to.range}),
+                None => serde_json::json!({ "text": text }),
+            })
+            .collect();
+        answer.insert("reliance".to_string(), serde_json::Value::Array(pieces));
+    }
+    (!answer.is_empty()).then_some(serde_json::Value::Object(answer))
+}
+
+/// The custom request for the lines `check` ends with when goals are open:
+/// what relies on them and what can't be checked yet. `{uris}`, the files
+/// to count, gives `{lines}`.
+const RELIANCE: &str = "stitchwort/reliance";
+
+#[derive(serde::Deserialize)]
+struct RelianceParams {
+    uris: Vec<Url>,
+}
+
+fn reliance(nav: &Nav, params: &RelianceParams) -> serde_json::Value {
+    let mut relying = 0;
+    let mut blocked = Vec::new();
+    for uri in &params.uris {
+        let file = locate(nav, uri).and_then(|(_, ws, place)| ws.files.get(&place));
+        for mark in file.into_iter().flat_map(|f| &f.goal_marks) {
+            match &mark.waits {
+                None => relying += 1,
+                Some(why) => blocked.push((mark.name.clone(), why.clone())),
+            }
+        }
+    }
+    let lines = stitchwort_driver::reliance::summary_lines(relying, &blocked, "");
+    serde_json::json!({ "lines": lines })
 }
 
 /// Whether `diagnostic` is an open goal.

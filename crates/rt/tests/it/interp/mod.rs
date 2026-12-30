@@ -1,9 +1,10 @@
 //! A tiny reference interpreter for the IR, to test lowering by running what
 //! it makes: a tree walker on the Rust stack, with eval/apply for calls of
-//! function values. Pure code only: it refuses `Delay`'s constants. Not the
-//! stage 2 machine, and not part of the crate's interface.
+//! function values. Partial code is run by [`delay`]. Not the stage 2
+//! machine, and not part of the crate's interface.
 
 mod bytes;
+mod delay;
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -12,6 +13,7 @@ use num_bigint::{BigInt, BigUint, Sign};
 use stitchwort_core::collections::HashMap;
 use stitchwort_core::native::Native;
 use stitchwort_rt::Program;
+use stitchwort_rt::direct::handlers::{ENTRY, NO_ENTRY};
 use stitchwort_rt::effect::EffectOp;
 use stitchwort_rt::ir::{Expr, GlobalId, GlobalKind, HoleOp, Lit, MatchKind, PrimOp};
 use stitchwort_rt::natives::{ArrayNative, FloatPrim, IntNative, TextNative};
@@ -29,6 +31,8 @@ pub enum V {
     /// A `Bytes`: its list of bytes, with no shared buffer behind a piece.
     Bytes(Rc<[u8]>),
     Fun(Rc<Fun>),
+    /// A partial computation, not run yet.
+    Delay(Rc<delay::Delay>),
     Erased,
 }
 
@@ -85,6 +89,15 @@ pub enum EffK {
     Jump,
     JumpWith(V),
     Jumped(V, V),
+    /// `y => around (resume (rest y))`, a `Delay` ([`delay`]).
+    Delayed {
+        around: delay::Around,
+        rest: V,
+    },
+    /// `y => run (k y)`, the computation that `Delay` runs as.
+    Run {
+        k: V,
+    },
 }
 
 type R<T> = Result<T, String>;
@@ -131,11 +144,15 @@ fn chars(text: &str) -> V {
 pub struct Interp<'p> {
     p: &'p Program,
     constants: RefCell<HashMap<u32, V>>,
-    /// How many `eval`s are nested right now.
+    /// How many `eval`s and `run_delay`s are nested right now.
     depth: Cell<usize>,
+    /// How many recursive calls of partial code this test has made.
+    ticks: Cell<usize>,
+    /// How many times `directEntry` found a twin.
+    entries: Cell<usize>,
 }
 
-/// The deepest nesting of `eval`s the walker attempts. It has no tail
+/// The deepest nesting of `eval`s and `run_delay`s the walker attempts. It has no tail
 /// calls, so a loop over a big input (day 8's real input is 500000 pairs)
 /// nests as deep as it iterates; past this it gives up with `unsupported`,
 /// as for any program it doesn't run, rather than overflow the thread's
@@ -153,6 +170,26 @@ impl<'p> Interp<'p> {
             p,
             constants: RefCell::new(HashMap::default()),
             depth: Cell::new(0),
+            ticks: Cell::new(0),
+            entries: Cell::new(0),
+        }
+    }
+
+    /// How many function values ran as their direct twins.
+    pub fn entries(&self) -> usize {
+        self.entries.get()
+    }
+
+    /// The value of global `g`, a test, and if that is a partial
+    /// computation, its result.
+    pub fn test(&self, g: GlobalId) -> R<V> {
+        self.ticks.set(0);
+        match self.global(g)? {
+            V::Delay(d) => match self.run_delay(&d)? {
+                V::Ctor(t, f) if t == self.p.shapes.done => Ok(f[0].clone()),
+                other => Err(format!("a test that performs an operation: {other:?}")),
+            },
+            value => Ok(value),
         }
     }
 
@@ -250,12 +287,23 @@ impl<'p> Interp<'p> {
     }
 
     fn eval(&self, frame: &mut Frame, expr: &Expr) -> R<V> {
+        self.deeper(|| self.eval_inner(frame, expr))
+    }
+
+    /// `run`, one level deeper, given up past [`MAX_DEPTH`].
+    fn deeper(&self, run: impl FnOnce() -> R<V>) -> R<V> {
         let depth = self.depth.get();
         if depth >= MAX_DEPTH {
-            return Err(format!("unsupported: nested over {MAX_DEPTH} deep"));
+            let ticks = self.ticks.get();
+            let calls = if ticks == 0 {
+                String::new()
+            } else {
+                format!(", after {ticks} recursive calls of partial code")
+            };
+            return Err(format!("unsupported: nested over {MAX_DEPTH} deep{calls}"));
         }
         self.depth.set(depth + 1);
-        let result = self.eval_inner(frame, expr);
+        let result = run();
         self.depth.set(depth);
         result
     }
@@ -507,6 +555,11 @@ impl<'p> Interp<'p> {
             EffK::Jump => Ok(V::Fun(Rc::new(Fun::Eff(EffK::JumpWith(y))))),
             EffK::JumpWith(v) => Ok(V::Fun(Rc::new(Fun::Eff(EffK::Jumped(v.clone(), y))))),
             EffK::Jumped(..) => Err("applied a jump".into()),
+            EffK::Delayed { around, rest } => Ok(around.resume(rest, y)),
+            EffK::Run { k } => match self.apply(k.clone(), vec![y])? {
+                V::Delay(d) => self.run_delay(&d),
+                other => Err(format!("ran {other:?} as a Delay")),
+            },
             EffK::Translate { m, o, rest } => {
                 let V::Ctor(_, sig) = m else {
                     return Err("a SigMap that isn't a constructor".into());
@@ -771,8 +824,17 @@ impl<'p> Interp<'p> {
                     }
                 }
             }
-            PrimOp::Delay(_) | PrimOp::Tick | PrimOp::DirectEntry => {
-                return Err("unsupported: a partial computation".into());
+            PrimOp::Delay(p) => delay::build(p, &args)?,
+            PrimOp::Tick => {
+                self.tick()?;
+                ctor(self.p.shapes.unit, vec![])
+            }
+            PrimOp::DirectEntry => {
+                let entry = direct_entry(&args)?;
+                if matches!(entry, V::Ctor(ENTRY, _)) {
+                    self.entries.set(self.entries.get() + 1);
+                }
+                entry
             }
             PrimOp::Effect(op) => return self.effect(op, args),
             PrimOp::Hole(op) => hole(op, &args)?,
@@ -872,6 +934,48 @@ impl<'p> Interp<'p> {
             PrimOp::Bytes(b) => bytes::native(b, &args)?,
         })
     }
+}
+
+/// `directEntry g index table`: `Entry` of the direct twin of `g`'s code,
+/// with what `g` captured applied, or `NoEntry` if `index` lists none.
+/// `index` is hexadecimal: eight digits for where its part for functions
+/// starts, then four for each lambda, then four for each function: the
+/// twin's place in `table`, or `----`.
+fn direct_entry(args: &[V]) -> R<V> {
+    let (V::Fun(g), V::Text(index), V::Ctor(_, table)) = (&args[0], &args[1], &args[2]) else {
+        return Err(format!("directEntry of {args:?}"));
+    };
+    let number = |from: usize, digits: usize| {
+        let text = index.get(from..from + digits)?;
+        usize::from_str_radix(text, 16).ok()
+    };
+    // An empty index lists nothing.
+    let functions = number(0, 8).unwrap_or(8);
+    let (place, captured) = match &**g {
+        Fun::Closure(l, captured, args) if args.is_empty() => {
+            let at = 8 + *l as usize * 4;
+            (
+                if at < functions { number(at, 4) } else { None },
+                &captured[..],
+            )
+        }
+        Fun::Pap(g, args) if args.is_empty() => (number(functions + g.0 as usize * 4, 4), &[][..]),
+        _ => (None, &[][..]),
+    };
+    let Some(place) = place else {
+        return Ok(ctor(NO_ENTRY, vec![]));
+    };
+    let twin = match (&table[place], captured) {
+        (twin, []) => twin.clone(),
+        (V::Fun(f), captured) => match &**f {
+            Fun::Pap(g, args) if args.is_empty() => {
+                V::Fun(Rc::new(Fun::Pap(*g, captured.to_vec())))
+            }
+            other => return Err(format!("a twin that is {other:?}")),
+        },
+        (other, _) => return Err(format!("a twin that is {other:?}")),
+    };
+    Ok(ctor(ENTRY, vec![twin]))
 }
 
 /// The hole operations of a loop that links the cells of its result

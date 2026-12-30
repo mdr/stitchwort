@@ -229,13 +229,32 @@ const positionInRange = (p, r) =>
 // choice when the cursor is somewhere else.
 const goalIsHere = (goal, position) => !!goal && !!goal.range && positionInRange(position, goal.range);
 
+// The command a place in the panel runs, with [uri, range]: the page has no
+// scripts, so a link in it can only be a command's.
+const OPEN_PLACE = 'stitchwort.openPlace';
+
+// The panel's first line in a declaration that relies on another's open goal,
+// or waits for one: the pieces of a `goalAt` answer's `reliance`, the places
+// as links. Empty elsewhere.
+const relianceHtml = (pieces) => {
+  if (!pieces || !pieces.length) return '';
+  const shown = pieces.map(({ text, uri, range }) => {
+    if (!uri) return escapeHtml(text);
+    const args = encodeURIComponent(JSON.stringify([uri, range]));
+    return `<a href="command:${OPEN_PLACE}?${escapeHtml(args)}">${escapeHtml(text)}</a>`;
+  });
+  return `<div class="reliance">${shown.join('')}</div>`;
+};
+
 // Which answer the panel shows: the hole under the cursor, else the
 // expression's context, else the declaration's nearest hole; null when none.
+// `goal` may have only a `reliance`, which comes first whatever follows.
 function panelBody(goal, context, position) {
-  if (goalIsHere(goal, position)) return goalHtml(goal);
-  if (context) return contextHtml(context);
-  if (goal) return goalHtml(goal);
-  return null;
+  const reliance = relianceHtml(goal && goal.reliance);
+  if (goalIsHere(goal, position)) return reliance + goalHtml(goal);
+  if (context) return reliance + contextHtml(context);
+  if (goal && goal.range) return reliance + goalHtml(goal);
+  return reliance || null;
 }
 
 // How a missing answer is shown: the last body kept, dimmed with a note, or
@@ -397,6 +416,7 @@ module.exports = {
   serverSettings,
   CONTEXT_AT,
   contextHtml,
+  OPEN_PLACE,
   panelBody,
   staleBody,
   goalIsHere,

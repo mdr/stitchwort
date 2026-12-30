@@ -17,7 +17,7 @@ use std::collections::BTreeSet;
 use serde::Serialize;
 use stitchwort_core::DefId;
 use stitchwort_elab::HeldBack;
-use stitchwort_syntax::{Diagnostic, Severity};
+use stitchwort_syntax::{Diagnostic, FileId, Severity, Span};
 
 use crate::audit::Generated;
 use crate::driver::Session;
@@ -117,6 +117,77 @@ pub fn until(gaps: &[GoalPlace]) -> String {
         parts.push(format!("{} {} fixed", named.join(", "), verb(errors.len())));
     }
     parts.join(" and ")
+}
+
+/// "relies on an open goal: `addComm`'s (src/a.sw:3:46)", for goals that are
+/// another declaration's; at least one.
+pub fn relies_on(goals: &[GoalPlace]) -> String {
+    let count = match goals.len() {
+        1 => "an open goal".to_string(),
+        n => format!("{n} open goals"),
+    };
+    format!("relies on {count}: {}", describe_goals(goals, false))
+}
+
+/// The lines `check` ends with for what relies on open goals (`relying`
+/// declarations) and what waits for one (`blocked`: each one's name and why,
+/// [`Waits::in_words`]); none for none. `listed` says where the rest are
+/// listed, `` (`stitchwort goal` lists them)``, or is empty.
+pub fn summary_lines(relying: usize, blocked: &[(String, String)], listed: &str) -> Vec<String> {
+    const SHOWN: usize = 20;
+    let mut lines = Vec::new();
+    if relying > 0 {
+        let (s, rely) = if relying == 1 {
+            ("", "relies")
+        } else {
+            ("s", "rely")
+        };
+        lines.push(format!(
+            "{relying} declaration{s} {rely} on open goals, checked assuming they hold{listed}"
+        ));
+    }
+    if !blocked.is_empty() {
+        let s = if blocked.len() == 1 { "" } else { "s" };
+        lines.push(format!(
+            "{} declaration{s} can't be checked until a goal is filled (not checked at all):",
+            blocked.len()
+        ));
+        let width = blocked
+            .iter()
+            .map(|(name, _)| name.len())
+            .max()
+            .unwrap_or(0);
+        for (name, why) in blocked.iter().take(SHOWN) {
+            lines.push(format!("  {name:width$}  {why}"));
+        }
+        if blocked.len() > SHOWN {
+            lines.push(format!("  and {} more{listed}", blocked.len() - SHOWN));
+        }
+    }
+    lines
+}
+
+/// What an editor says on the name of a declaration that relies on another's
+/// open goal, or that can't be checked until one is filled
+/// ([`Session::goal_marks`]).
+#[derive(Clone, Debug)]
+pub struct GoalMark {
+    /// The declaration's full name.
+    pub name: String,
+    /// "relies on an open goal: …", or "can't be checked until … is filled".
+    pub line: String,
+    /// For one that waits, why, as `check` lists it: "needs `half`'s goal (…)".
+    pub waits: Option<String>,
+    /// The gaps `line` tells of, with where each is written.
+    pub goals: Vec<(GoalPlace, Span)>,
+}
+
+/// The declarations written in source that rely on goals, those that wait
+/// for one, and the generated ones that rely on goals.
+struct Dependents {
+    relying: Vec<(String, BTreeSet<DefId>)>,
+    blocked: Vec<(String, BTreeSet<DefId>)>,
+    generated: Vec<(String, BTreeSet<DefId>)>,
 }
 
 /// A declaration, written in source, and the goals it relies on or waits
@@ -436,13 +507,10 @@ impl Session {
         def.assumption().is_none() && !def.path().contains('%') && !generated.contains(g, id)
     }
 
-    /// The goals `reported` lists, and what relies on or waits for them.
-    /// Goals the elaborator couldn't state as an assumption (see
-    /// `assume.rs`) are listed with nothing that relies on them. Only
-    /// definitions and theorems are listed in `relied_on_by` and the rely
-    /// counts, never types.
-    pub fn reliance(&self, reported: &[Diagnostic]) -> Reliance {
-        let assumptions = self.elab.assumptions();
+    /// What relies on or waits for `assumptions`, all there are, among the
+    /// declarations of the files `within` keeps, and those without a
+    /// definition, whose file isn't known.
+    fn dependents(&self, assumptions: &[DefId], within: impl Fn(FileId) -> bool) -> Dependents {
         let defs = self.elab.ev().env.defs().len();
         let made = Generated::new(&self.elab.ev());
         let mut relying: Vec<(DefId, BTreeSet<DefId>)> = Vec::new();
@@ -451,6 +519,9 @@ impl Session {
         if let Some(first) = assumptions.first() {
             for i in first.0..defs {
                 let id = DefId(i);
+                if !within(self.elab.ev().def(id).span().file) {
+                    continue;
+                }
                 if !self.written(&made, id) {
                     if self.elab.relies_on_goal(id) && made.contains(&self.elab.ev(), id) {
                         generated.push((id, self.elab.goals_relied_on(id)));
@@ -491,6 +562,88 @@ impl Session {
                 .map(|(name, goals)| (name, goals.into_iter().collect())),
         );
         blocked.sort_by(|a, b| a.0.cmp(&b.0));
+        Dependents {
+            relying,
+            blocked,
+            generated,
+        }
+    }
+
+    /// The marks an editor shows in the files `within` keeps (and those of
+    /// declarations without a definition, wherever they are), with each file
+    /// called what `shown` makes of its name. A declaration's own goals
+    /// aren't told, since its `?` is, nor is what relies on or waits for
+    /// only a declaration with an error (D3527).
+    pub fn goal_marks(
+        &self,
+        within: impl Fn(FileId) -> bool,
+        shown: impl Fn(&str) -> String,
+    ) -> Vec<GoalMark> {
+        let assumptions = self.elab.assumptions();
+        if (assumptions.iter()).all(|a| self.elab.is_error_stand_in(*a)) {
+            return Vec::new();
+        }
+        let Dependents {
+            relying, blocked, ..
+        } = self.dependents(&assumptions, within);
+        // In source order, each place once.
+        let placed = |ids: &BTreeSet<DefId>| {
+            let mut goals: Vec<(GoalPlace, Span)> = (ids.iter())
+                .map(|id| {
+                    let mut place = self.goal_place(*id);
+                    place.file = shown(&place.file);
+                    (place, self.elab.assumption_span(*id))
+                })
+                .collect();
+            goals.sort_by(|a, b| a.0.cmp(&b.0));
+            goals.dedup_by(|a, b| a.0 == b.0);
+            goals
+        };
+        let places = |goals: &[(GoalPlace, Span)]| -> Vec<GoalPlace> {
+            goals.iter().map(|(place, _)| place.clone()).collect()
+        };
+        let mut marks = Vec::new();
+        for (name, ids) in relying {
+            let mut goals = placed(&ids);
+            goals.retain(|(g, _)| !g.is_error() && g.declaration != name);
+            if !goals.is_empty() {
+                marks.push(GoalMark {
+                    line: relies_on(&places(&goals)),
+                    waits: None,
+                    name,
+                    goals,
+                });
+            }
+        }
+        for (name, ids) in blocked {
+            let goals = placed(&ids);
+            let all = places(&goals);
+            let open: Vec<GoalPlace> = all.iter().filter(|g| !g.is_error()).cloned().collect();
+            if !open.is_empty() {
+                let why = Waits::new(&name, self.elab.held_waiting(&name));
+                marks.push(GoalMark {
+                    line: format!("can't be checked until {}", until(&all)),
+                    waits: Some(why.in_words(&describe_goals(&open, true))),
+                    name,
+                    goals,
+                });
+            }
+        }
+        marks
+    }
+
+    /// The goals `reported` lists, and what relies on or waits for them.
+    /// Goals the elaborator couldn't state as an assumption (see
+    /// `assume.rs`) are listed with nothing that relies on them. Only
+    /// definitions and theorems are listed in `relied_on_by` and the rely
+    /// counts, never types.
+    pub fn reliance(&self, reported: &[Diagnostic]) -> Reliance {
+        let assumptions = self.elab.assumptions();
+        let Dependents {
+            relying,
+            blocked,
+            generated,
+        } = self.dependents(&assumptions, |_| true);
         // Each reported goal, with the assumption made for it, if any.
         let mut goals: Vec<OpenGoal> = Vec::new();
         for d in reported.iter().filter(|d| is_goal(d)) {

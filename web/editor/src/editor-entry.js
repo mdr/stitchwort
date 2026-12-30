@@ -566,6 +566,15 @@ export class Editor {
   }
 
   /**
+   * What relies on open goals in the files `uris`, and what can't be checked
+   * until one is filled: the lines `check` ends with, from the last check.
+   */
+  async relianceOf(uris) {
+    const answer = await this.client.request("stitchwort/reliance", { uris }).catch(() => null);
+    return answer?.lines ?? [];
+  }
+
+  /**
    * Resolves when the server has checked the text of `uri` as it is now (an
    * edit not sent yet is sent first), and what the page asked it to check
    * with it (`focus`), and published the diagnostics: to `true`, or to

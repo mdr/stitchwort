@@ -4,6 +4,7 @@
 use stitchwort_driver::at;
 use stitchwort_driver::driver::{Session, with_stack};
 use stitchwort_driver::live::{FileAnswers, LiveFile, Place};
+use stitchwort_driver::marks::{TOKEN_TYPES, semantic_marks};
 use stitchwort_syntax::Severity;
 
 const STACK: usize = 64 * 1024 * 1024;
@@ -820,4 +821,56 @@ def quarter: Rat := 0.25
         "{:?}",
         decimal.range
     );
+}
+
+/// A name written again in an arm's patterns is a use of the first, and
+/// coloured as one; hover on it says that the two are compared (SW-5889).
+#[test]
+fn a_repeated_pattern_name_says_it_is_compared() {
+    const REPEATS: &str = "\
+def same: (Nat, Nat) → Bool
+  | (a, a) => True
+  | _ => False
+
+def agree (left right: List Nat): Nat :=
+  match left, right with
+    | [x, ..rest],
+      [x, .._] => x + rest.length
+    | _, _ => 0
+";
+    let file = answers(REPEATS);
+    let place = Place::Program("demo.sw".into());
+    let hover = |needle: &str, shift: usize| {
+        let (line, col) = at_text(REPEATS, needle, shift);
+        at::hover_at(&file, &place, Some(REPEATS), line, col, None)
+            .expect("a hover")
+            .markdown
+    };
+    let again = hover("(a, a)", 4);
+    assert!(again.starts_with("```stitchwort\nNat\n```"), "{again}");
+    assert!(
+        again.ends_with("compared with `a` (column 6): this arm matches only when they are equal"),
+        "{again}"
+    );
+    assert!(
+        hover("[x, .._] =>", 1).ends_with(
+            "compared with `x` (line 7, column 8): this arm matches only when they are equal"
+        ),
+        "{}",
+        hover("[x, .._] =>", 1)
+    );
+    // Neither the first, nor a use in the body.
+    for (needle, shift) in [("(a, a)", 1), ("[x, ..rest]", 1), ("x + rest", 0)] {
+        let shown = hover(needle, shift);
+        assert!(!shown.contains("compared with"), "{needle}: {shown}");
+    }
+    let declared = |needle: &str, shift: usize| {
+        let (line, start) = at_text(REPEATS, needle, shift);
+        semantic_marks(&file, &place, REPEATS)
+            .into_iter()
+            .find(|m| (m.line, m.start) == (line, start))
+            .map(|m| (TOKEN_TYPES[m.token_type as usize], m.modifiers != 0))
+    };
+    assert_eq!(declared("(a, a)", 1), Some(("variable", true)));
+    assert_eq!(declared("(a, a)", 4), Some(("variable", false)));
 }

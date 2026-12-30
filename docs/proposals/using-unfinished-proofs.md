@@ -5,6 +5,8 @@ are open, [at the end](#decisions-for-matt). Direction from Matt, D3502:
 "it would be good to allow unchecked stuff to be used in a larger proof
 ... it's okay to have holes or, you know, sorrys mixed in, as long as it's
 clear that those issues exist when we're reporting to the user."
+Stage 4, the editor's marks (§5.5), is built (SW-2807), with the places and
+wording of `check`.
 
 Builds on [lsp-goal-holes.md](lsp-goal-holes.md) (D636: a declaration
 with a `?` is unfinished, and so is anything that uses it) and on

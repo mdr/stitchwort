@@ -251,3 +251,46 @@ fn a_name_lost_to_a_syntax_error_is_not_looked_for_in_the_library() {
         }
     })
 }
+
+/// However a declaration ends, it leaves nothing for the next: here a
+/// theorem that is wholly `?`, one that is wrong, and one that waits for a
+/// goal, where the search for a counterexample elaborates calls of the
+/// statement after the declaration's own check (SW-9211). A leftover panics
+/// at the next namespace's mark.
+#[test]
+fn a_statement_searched_for_a_counterexample_leaves_nothing_behind() {
+    const COUNT: &str = "type Count = | Zero | Next (count: Count)
+
+def count: Nat → Count
+  | 0 => Zero
+  | Succ n => Next (count n)
+
+def held (n: Nat): Nat := ?
+";
+    with_stack(STACK, || {
+        for theorem in [
+            "theorem open (n: Nat): count n = count 2 := ?",
+            "theorem wrong (n: Nat): count n = count 2 := byComputing",
+            "theorem waits: count (held 1) = count 2 := byComputing",
+        ] {
+            let files = BTreeMap::from([
+                (
+                    "src/Alpha.sw".to_string(),
+                    format!("namespace Alpha\n\n{COUNT}\n{theorem}\n"),
+                ),
+                ("src/Beta/Beta.sw".to_string(), BETA_FOO.to_string()),
+            ]);
+            let mut live = LiveProject::new(session(), "leaves", Some("{}".to_string()), files);
+            let check = |live: &mut LiveProject| {
+                let mut checked = Vec::new();
+                while let Progress::Checked { .. } = live.step().expect("not cancelled") {
+                    checked.push(live.last_checked().unwrap().to_string());
+                }
+                checked
+            };
+            assert_eq!(check(&mut live), ["Alpha", "Beta"], "{theorem}");
+            live.set_text("src/Beta/Beta.sw", Some(BETA_BAR.to_string()));
+            assert_eq!(check(&mut live), ["Beta"], "{theorem}");
+        }
+    })
+}

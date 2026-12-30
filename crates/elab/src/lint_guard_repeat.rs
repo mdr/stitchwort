@@ -21,7 +21,7 @@
 //! capture (an inner binder of `a` round it: a lambda, a `let`, a `match`
 //! arm) or that is a punned field.
 
-use stitchwort_syntax::ast::{Alt, BinOp, Decl, Expr, Guard, Name, Pattern};
+use stitchwort_syntax::ast::{Alt, BinOp, Decl, Expr, Guard, Module, Name, Pattern};
 use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::lint::GUARD_REPEAT;
@@ -29,6 +29,51 @@ use crate::module::{Ref, free_names_of, uses_renamable};
 use crate::proof_chain::sub_expressions;
 use crate::scope::Resolved;
 use crate::{Elaborator, Global};
+
+/// The names an arm's patterns write again, compared with the first, in
+/// `module`: where the first is and where the later one, in no order.
+pub fn repeated_names(module: &Module) -> Vec<(Span, Span)> {
+    fn add(guard: Option<&Guard>, found: &mut Vec<(Span, Span)>) {
+        found.extend(
+            (guard.iter())
+                .flat_map(|g| &g.repeats)
+                .map(|r| (r.first.span, r.later.span)),
+        );
+    }
+    let mut found = Vec::new();
+    let mut stack: Vec<&Expr> = Vec::new();
+    for decl in &module.decls {
+        match decl {
+            Decl::Equation { guard, rhs, .. } => {
+                add(guard.as_ref(), &mut found);
+                stack.extend(guard.iter().map(|g| &g.cond));
+                stack.extend(rhs.iter());
+            }
+            Decl::Signature { ty, .. } => stack.push(ty),
+            Decl::Test { expr, .. } => stack.push(expr),
+            _ => {}
+        }
+    }
+    while let Some(expr) = stack.pop() {
+        match expr {
+            Expr::Match { alts, .. } => {
+                for alt in alts {
+                    add(alt.guard.as_ref(), &mut found);
+                }
+            }
+            Expr::LocalDefs { defs, .. } => {
+                for decl in defs.iter().flat_map(|def| &def.equations) {
+                    if let Decl::Equation { guard, .. } = decl {
+                        add(guard.as_ref(), &mut found);
+                    }
+                }
+            }
+            _ => {}
+        }
+        sub_expressions(expr, &mut stack);
+    }
+    found
+}
 
 /// What the lint and its fix need of one arm.
 pub struct Shape<'a> {
