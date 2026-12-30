@@ -298,7 +298,11 @@ pub(crate) fn condition(cx: &mut Ctx, cond: &Expr, what: &str) -> Result<Conditi
     let drafted = snapshot.drafted_since(cx);
     let said = snapshot.restore_saying(cx);
     let before = crate::undo::Snapshot::take(cx);
-    match decided(cx, cond, what, &not_bool)? {
+    let read = match failed_in_operand(cond, &not_bool) {
+        true => None,
+        false => decided(cx, cond, what, &not_bool)?,
+    };
+    match read {
         Some(found) => Ok(found),
         None if drafted => {
             before.restore(cx);
@@ -352,6 +356,25 @@ fn chain_condition(
             prop: binding.inline(cx, &prop)?,
             decision: binding.wrap(decision),
         },
+    })
+}
+
+/// Whether `cond` is `a == b` and `not_bool` is about something inside one of
+/// the operands: that is wrong whatever the condition is read as, since `==`
+/// gives a `Bool` in both readings and its operands are checked without
+/// reference to it. A second reading would double the work at each level of
+/// `if f (if … == 0 then g else h) == 0 …` (SW-8195).
+fn failed_in_operand(cond: &Expr, not_bool: &Diagnostic) -> bool {
+    let Expr::Binary(BinOp::EqEq, a, b, _) = cond else {
+        return false;
+    };
+    let Some(at) = not_bool.labels.first().map(|label| label.span) else {
+        return false;
+    };
+    [a, b].into_iter().any(|operand| {
+        let whole = operand.span();
+        let within = whole.file == at.file && whole.start <= at.start && at.end <= whole.end;
+        within && whole != at
     })
 }
 

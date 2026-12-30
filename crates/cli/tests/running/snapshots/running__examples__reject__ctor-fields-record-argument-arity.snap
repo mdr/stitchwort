@@ -8,4 +8,6 @@ expression: output
  12 │   | W { name, .. } => name
     │     ───────┬──────  
     │            ╰──────── `W` has 2 fields, but this pattern has 1
+    │ 
+    │ Note: `W` is declared with its fields in brackets, so braces after it are a record pattern for its first field, and don't name its own: write `W _ name`, or declare it `| W { … }`
 ────╯

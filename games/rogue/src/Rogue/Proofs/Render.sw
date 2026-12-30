@@ -23,9 +23,9 @@ theorem glyphAtPlayer ∀ (state: State) (terrain: Char):
 theorem lookupMonsterMark ∀ (position: Position) (found: Monster) (rest: List (Nat, Char)) (monsters: List Monster)
     (located: monsterAt position monsters = Some found):
     (List.append
-          (monsters.filterMap (monster =>
-            if monster.position.row == position.row then Some (monster.position.column, monster.kind.glyph) else None))
-          rest).lookup position.column
+      (monsters.filterMap (monster =>
+        if monster.position.row == position.row then Some (monster.position.column, monster.kind.glyph) else None))
+      rest).lookup position.column
       = Some found.kind.glyph :=
   match monsters with
     | [monster, ..others] =>

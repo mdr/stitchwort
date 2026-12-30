@@ -602,23 +602,38 @@ pub(crate) fn recovered(cx: &Ctx) {
 /// The most evaluation steps [`for_a_hint`] may take: about a second.
 const HINT_STEPS: u64 = 10_000_000;
 
+/// The most all the calls of [`for_a_hint`] that one declaration makes may take,
+/// as a multiple of [`HINT_STEPS`]: no limit around them counts their steps, and
+/// code that is checked several ways looks for its hints each time.
+const HINTS_AT_MOST: u64 = 3;
+
 /// Runs `look`, which finds out whether code that is being checked earns a
 /// hint or a warning, and which undoes what it did to the attempt itself
 /// ([`Snapshot`]). It has steps of its own, so that neither a limit around it
-/// nor what checks the code another way goes by it; `None` if they run out,
+/// nor what checks the code another way goes by it; `None` if they run out, or
+/// the declaration's hints have taken all that they may ([`HINTS_AT_MOST`]),
 /// which is no reason to refuse the code.
 pub(crate) fn for_a_hint<'e, T>(
     cx: &mut Ctx<'e>,
     look: impl FnOnce(&mut Ctx<'e>) -> Result<T>,
 ) -> Result<Option<T>> {
+    let budget = &cx.e.kernel.machine.budget;
+    let taken = cx.e.decl.further.hint_steps.get();
+    let work = (HINTS_AT_MOST * hint_steps()).saturating_sub(taken);
+    if work == 0 {
+        return Ok(None);
+    }
     let left = LeftForRetries::note(cx);
     let further = cx.e.decl.further.noted_so_far();
-    let budget = &cx.e.kernel.machine.budget;
     let limits = stitchwort_core::Limits {
-        work: hint_steps(),
+        work: work.min(hint_steps()),
         ..budget.limits()
     };
+    let before = budget.total_work();
     let found = budget.aside(limits, || look(cx));
+    // Set, not added: what a hint looked for inside it took is part of this.
+    let took = budget.total_work().saturating_sub(before);
+    (cx.e.decl.further.hint_steps).set(taken.saturating_add(took));
     left.put_back(cx);
     cx.e.decl.further.put_back(further);
     match found {
@@ -671,6 +686,25 @@ pub(crate) fn transaction<T>(
         }
         done => done,
     }
+}
+
+/// [`transaction`] with at most `READ_WORDS` words of big-number work
+/// ([`stitchwort_core::budget::READ_WORDS`]), which steps don't bound: for a
+/// way that is tried last, whose failure is told by the error that follows.
+/// Needing more is `Ok(None)`, everything undone.
+pub(crate) fn transaction_within_words<T>(
+    cx: &mut Ctx,
+    f: impl FnOnce(&mut Ctx) -> Result<Option<T>>,
+) -> Result<Option<T>> {
+    let snapshot = Snapshot::take(cx);
+    let words = stitchwort_core::budget::read_words();
+    let allowance = cx.g().machine.budget.start_words(words);
+    let done = transaction(cx, f);
+    if cx.g().machine.budget.end_words(allowance) {
+        snapshot.restore(cx);
+        return Ok(None);
+    }
+    done
 }
 
 /// Runs `f`, or if it fails (other than by running out of resources),
@@ -1268,6 +1302,28 @@ mod tests {
         .unwrap();
         assert!(found.is_none());
         assert!(!solved(&cx, b));
+    }
+
+    /// The hints of one declaration have a limit together, which nothing
+    /// around them counts (SW-9159).
+    #[test]
+    fn the_hints_of_a_declaration_take_no_more_than_their_limit() {
+        let e = crate::Elaborator::test_elaborator();
+        let mut cx = Ctx::new(&e, span());
+        let _op = cx.g().machine.budget.operation(Limits::default());
+        let before = cx.g().machine.budget.total_work();
+        for _ in 0..8 {
+            let found = for_a_hint(&mut cx, |cx| -> Result<()> {
+                loop {
+                    cx.g().machine.budget.step()?;
+                }
+            });
+            assert_eq!(found.unwrap(), None);
+        }
+        let took = cx.g().machine.budget.total_work() - before;
+        assert!(took >= HINT_STEPS, "{took}");
+        assert!(took <= HINTS_AT_MOST * HINT_STEPS + 100, "{took}");
+        assert_eq!(for_a_hint(&mut cx, |_| Ok(())).unwrap(), None);
     }
 
     /// A call noted as settled inside an attempt undone through the

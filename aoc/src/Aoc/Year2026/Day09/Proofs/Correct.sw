@@ -222,7 +222,7 @@ theorem candidateIff ∀ (grid: Grid Tile) (position: Position) (shape: Shape):
               | Inr other => Inr (Inl other.flipped)
             (neighbourIff grid position direction).forward
               ((List.allReads shape.ends.toList (direction =>
-                    (board.findUnobstructedNeighbour position direction).isSome)).forward fitsShape direction listed)
+                (board.findUnobstructedNeighbour position direction).isSome)).forward fitsShape direction listed)
         ),
       backward = (keeps, leads) =>
         let inStart: shape ∈ start :=
@@ -240,7 +240,7 @@ theorem candidateIff ∀ (grid: Grid Tile) (position: Position) (shape: Shape):
           (neighbourIff grid position direction).backward (leads direction connects)
         let fitsShape: fits shape = True :=
           (List.allReads shape.ends.toList (direction =>
-                (board.findUnobstructedNeighbour position direction).isSome)).backward leadsAll
+            (board.findUnobstructedNeighbour position direction).isSome)).backward leadsAll
         (Set.containsFilterIff start shape fits).backward (inStart, fitsShape)
     }
 

@@ -8,4 +8,6 @@ expression: output
  6 │   | Some { name, .. } => name
    │     ────────┬────────  
    │             ╰────────── this is a record pattern, but it matches a `Nat`, which isn't a record
+   │ 
+   │ Note: `Some` is declared with its fields in brackets, so braces after it are a record pattern for its first field, and don't name its own
 ───╯

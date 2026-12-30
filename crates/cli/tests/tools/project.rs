@@ -935,6 +935,29 @@ fn check_only_named_theorems() {
     }
 }
 
+/// A second name after `--only A` is a namespace to check; where it may be a
+/// theorem's, the error says how to name several (SW-9198).
+#[test]
+fn check_only_says_how_to_name_several_theorems() {
+    let dir = project(
+        "check_only_several",
+        &[("stitchwort.yaml", ""), ("src/proofs.sw", ONLY_PROOFS)],
+    );
+    let second = |name: &str| {
+        let arguments = ["check", "--only", "P.Proofs.unrelated", name];
+        fails(&dir, &arguments, "E-NAMESPACE-UNKNOWN")
+    };
+    for name in ["P.Proofs.usesHelper", "usesHelper"] {
+        let said = second(name);
+        let several = format!("(`--only P.Proofs.unrelated,{name}`)");
+        assert!(said.contains(&several), "{said}");
+    }
+    for name in ["Other", "proofs"] {
+        let said = second(name);
+        assert!(!said.contains("--only"), "{said}");
+    }
+}
+
 /// A local definition of a theorem's proof is private to it (D3736), so
 /// `check --only` on one is `E-PROOF-PRIVATE`, as naming it anywhere else
 /// is, not "there's no theorem".

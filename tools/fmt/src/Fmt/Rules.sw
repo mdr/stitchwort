@@ -888,31 +888,46 @@ def appFrom (id keep: Nat) (between betweenFront: Bool) (headDoc: Doc) (front: L
     let options := [Flatten all] ++ optionList hugged ++ [Doc.concat [frontDoc, restDoc]]
     { doc = Choice options, hug = hugged }
 
---| A `match`, lambda, quantifier, block, `calc` or proof with a `then` (`rewrite`, `cases`, `byWalking`) in brackets,
---| however many, or a field or method of one (`(match x with …).f`).
+--| Whether a call's function is laid out on its own, not with the arguments: something in brackets that lays clauses
+--| (`Expr.laysClauses`), or a field or method of it (`(match x with …).f`).
 def Expr.isBracketedClauses: Expr → Bool
-  | Paren _ inner _ =>
-    match inner with
-      | Match _ _ _ _ | Binding _ _ _ _ _ | Block _ _ _ | Rewrite _ _ _ _ | Calc _ _ _ | Cases _ _ _ | Walk _ _ _ =>
-        True
-      | Paren _ _ _ => inner.isBracketedClauses
-      | _ => False
+  | Paren _ inner _ => inner.laysClauses
+  | Annotation _ value _ annotation _ => value.laysClauses || annotation.laysClauses
   | FieldAccess (Some target) _ _ => target.isBracketedClauses
   | _ => False
 
+--| A `match`, lambda, quantifier, block, `calc` or proof with a `then` (`rewrite`, `cases`, `byWalking`), whose lines go
+--| in from where it starts, or an operator, call, annotation, field or brackets with one of those as an operand.
+def Expr.laysClauses: Expr → Bool
+  | Match _ _ _ _ | Binding _ _ _ _ _ | Block _ _ _ | Rewrite _ _ _ _ | Calc _ _ _ | Cases _ _ _ | Walk _ _ _ => True
+  | Paren _ inner _ => inner.laysClauses
+  | Annotation _ value _ annotation _ => value.laysClauses || annotation.laysClauses
+  | Infix _ left _ right => left.laysClauses || right.laysClauses
+  | Prefix _ operand => operand.laysClauses
+  | App head arguments => head.laysClauses || anyLaysClauses arguments
+  | FieldAccess (Some target) _ _ => target.laysClauses
+  | _ => False
+
+def anyLaysClauses: List Expr → Bool
+  | [] => False
+  | [expr, ..rest] => expr.laysClauses || anyLaysClauses rest
+
 --| `appFrom`, but arguments that fill lines do so beside the function rather than with it, so its own lines aren't
 --| indented as theirs are: the arms of `(match x with …) n`, the body of `(x => …) n` or of `(rewrite h then …) n`,
---| the steps of a `calc` and the lines of a block in brackets stay at 2 from the bracket's line.
+--| the steps of a `calc` and the lines of a block in brackets stay at 2 from the bracket's line. A function that can go
+--| on one line is a fill of its own, which is measured whole: it stays on one line where it fits, and a body it doesn't
+--| fit after goes below.
 def appBeside (id keep: Nat) (between betweenFront: Bool) (headDoc: Doc) (front: List Doc)
     (lastDoc: Doc) (hug: Option Doc):
     Applied :=
   let laid := appFrom id keep between betweenFront headDoc front lastDoc hug
   let docs := [Nothing, ..front] ++ [lastDoc]
-  if keep == docs.length then if between then laid else { doc = Doc.concat [headDoc, Nest 4 (Fill docs)], hug = None }
+  let function := if headDoc.forcesBreak then headDoc else Fill [headDoc]
+  if keep == docs.length then if between then laid else { doc = Doc.concat [function, Nest 4 (Fill docs)], hug = None }
   else if keep > 2 && !betweenFront then
     let beside := IdGroup id (Nest 4 (Fill (docs.take keep))) False
     let rest := Doc.concat (docs.drop keep |> .concatMap (doc => [HardLine, doc]))
-    let broken := Doc.concat [headDoc, beside, IfBroken id (Nest 4 rest) (Nest 2 rest)]
+    let broken := Doc.concat [function, beside, IfBroken id (Nest 4 rest) (Nest 2 rest)]
     let options := [Flatten (spaced ([headDoc, ..front] ++ [lastDoc]))] ++ optionList laid.hug ++ [broken]
     { laid | doc = Choice options }
   else laid

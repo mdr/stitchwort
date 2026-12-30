@@ -1092,43 +1092,43 @@ theorem Parse.runsManyFrom ∀ (p: () → {Parse t} a):
   | [], rest, Succ more, found, enough, declines, state, starts, honest =>
     rewrite List.appendNil found.reverse then
       (Parse.runsFromBindAt state
-            (() => Parse.optionalFrom state.at p)
-            (found2 => Parse.manyRound more p found state.at found2)
-            []
-            []
-            []
-            rest
-            None
-            found.reverse
-            byComputing
-            (Parse.declinesRuns p rest declines state)
-            (middle atRest honest2 offset => Parse.runsPure found.reverse rest middle)) starts honest
+        (() => Parse.optionalFrom state.at p)
+        (found2 => Parse.manyRound more p found state.at found2)
+        []
+        []
+        []
+        rest
+        None
+        found.reverse
+        byComputing
+        (Parse.declinesRuns p rest declines state)
+        (middle atRest honest2 offset => Parse.runsPure found.reverse rest middle)) starts honest
   | [(read, v), ..steps], rest, Succ more, found, enough, Both nonEmpty (Both runsP later), state, starts, honest =>
     let short: steps.length < more := arithmetic
     let value: found.reverse ++ [v, ..Parse.stepValues steps] = [v, ..found].reverse ++ Parse.stepValues steps :=
       rewrite List.reverseCons v found, List.appendAssoc found.reverse [v] (Parse.stepValues steps)
     rewrite value then
       (Parse.runsFromBindAt state
-            (() => Parse.optionalFrom state.at p)
-            (found2 => Parse.manyRound more p found state.at found2)
-            read
+        (() => Parse.optionalFrom state.at p)
+        (found2 => Parse.manyRound more p found state.at found2)
+        read
+        (Parse.joinReads steps)
+        (read ++ Parse.joinReads steps)
+        rest
+        (Some v)
+        ([v, ..found].reverse ++ Parse.stepValues steps)
+        byComputing
+        (Parse.runsOptional p read (Parse.joinReads steps ++ rest) v runsP state)
+        (middle atRest honest2 offset =>
+          let advanced: state.at.offset < middle.at.offset := match read with
+            | [] => (nonEmpty byComputing).impossible
+            | [char, ..others] => arithmetic
+          Parse.runsFromManyRound state.at more p found v middle
             (Parse.joinReads steps)
-            (read ++ Parse.joinReads steps)
             rest
-            (Some v)
             ([v, ..found].reverse ++ Parse.stepValues steps)
-            byComputing
-            (Parse.runsOptional p read (Parse.joinReads steps ++ rest) v runsP state)
-            (middle atRest honest2 offset =>
-              let advanced: state.at.offset < middle.at.offset := match read with
-                | [] => (nonEmpty byComputing).impossible
-                | [char, ..others] => arithmetic
-              Parse.runsFromManyRound state.at more p found v middle
-                (Parse.joinReads steps)
-                rest
-                ([v, ..found].reverse ++ Parse.stepValues steps)
-                advanced
-                (Parse.runsManyFrom p steps rest more [v, ..found] short later middle))) starts honest
+            advanced
+            (Parse.runsManyFrom p steps rest more [v, ..found] short later middle))) starts honest
 
 --| `many p` where `p` succeeds round after round and then declines: it reads
 --| the rounds' text and gives their values, in order. Note that `rest` is where
@@ -1231,41 +1231,41 @@ theorem Parse.runsLoopFrom ∀ (step: () → {Parse t} Option a) (stopRead: List
   | [], rest, Succ more, found, enough, stops, state, starts, honest =>
     rewrite List.appendNil found.reverse then
       (Parse.runsFromBindAt state step
-            (found2 => Parse.loopRound more step found state.at found2)
-            stopRead
-            []
-            stopRead
-            rest
-            None
-            found.reverse
-            (Eq.flipped (List.appendNil stopRead))
-            (stops state)
-            (middle atRest honest2 offset => Parse.runsPure found.reverse rest middle)) starts honest
+        (found2 => Parse.loopRound more step found state.at found2)
+        stopRead
+        []
+        stopRead
+        rest
+        None
+        found.reverse
+        (Eq.flipped (List.appendNil stopRead))
+        (stops state)
+        (middle atRest honest2 offset => Parse.runsPure found.reverse rest middle)) starts honest
   | [(read, v), ..steps], rest, Succ more, found, enough, Both nonEmpty (Both runsStep later), state, starts, honest =>
     let short: steps.length < more := arithmetic
     let value: found.reverse ++ [v, ..Parse.stepValues steps] = [v, ..found].reverse ++ Parse.stepValues steps :=
       rewrite List.reverseCons v found, List.appendAssoc found.reverse [v] (Parse.stepValues steps)
     rewrite value then
       (Parse.runsFromBindAt state step
-            (found2 => Parse.loopRound more step found state.at found2)
-            read
+        (found2 => Parse.loopRound more step found state.at found2)
+        read
+        (Parse.loopReads stopRead steps)
+        (read ++ Parse.loopReads stopRead steps)
+        rest
+        (Some v)
+        ([v, ..found].reverse ++ Parse.stepValues steps)
+        byComputing
+        (runsStep state)
+        (middle atRest honest2 offset =>
+          let advanced: state.at.offset < middle.at.offset := match read with
+            | [] => (nonEmpty byComputing).impossible
+            | [char, ..others] => arithmetic
+          Parse.runsFromLoopRound state.at more step found v middle
             (Parse.loopReads stopRead steps)
-            (read ++ Parse.loopReads stopRead steps)
             rest
-            (Some v)
             ([v, ..found].reverse ++ Parse.stepValues steps)
-            byComputing
-            (runsStep state)
-            (middle atRest honest2 offset =>
-              let advanced: state.at.offset < middle.at.offset := match read with
-                | [] => (nonEmpty byComputing).impossible
-                | [char, ..others] => arithmetic
-              Parse.runsFromLoopRound state.at more step found v middle
-                (Parse.loopReads stopRead steps)
-                rest
-                ([v, ..found].reverse ++ Parse.stepValues steps)
-                advanced
-                (Parse.runsLoopFrom step stopRead steps rest more [v, ..found] short later middle))) starts honest
+            advanced
+            (Parse.runsLoopFrom step stopRead steps rest more [v, ..found] short later middle))) starts honest
 
 --| `loop step` where `step` goes on round after round and then stops: it
 --| reads the rounds' text and the last round's, and gives their values, in
@@ -2465,35 +2465,34 @@ theorem Parse.runsRepeatOptional ∀ (p: () → {Parse t} a) (rest: List t) (ext
     | Succ more, [], declines => state starts honest =>
       rewrite List.appendNil found.reverse then
         (Parse.runsBind
-              (() => Parse.optional p)
-              (found2 =>
-                Parse.onFound found2 (value => Parse.repeatOptional more p [value, ..found]) (() => found.reverse))
-              []
-              []
-              []
-              rest
-              None
-              found.reverse
-              byComputing
-              (Parse.declinesRuns p rest declines)
-              (Parse.runsPure found.reverse rest)) state starts honest
+          (() => Parse.optional p)
+          (found2 => Parse.onFound found2 (value => Parse.repeatOptional more p [value, ..found]) (() => found.reverse))
+          []
+          []
+          []
+          rest
+          None
+          found.reverse
+          byComputing
+          (Parse.declinesRuns p rest declines)
+          (Parse.runsPure found.reverse rest)) state starts honest
     | Succ more, [(read, v), ..steps], Both runsP later => state starts honest =>
       let value: found.reverse ++ [v, ..Parse.stepValues steps] = [v, ..found].reverse ++ Parse.stepValues steps :=
         rewrite List.reverseCons v found, List.appendAssoc found.reverse [v] (Parse.stepValues steps)
       rewrite value then
         (Parse.runsBind
-              (() => Parse.optional p)
-              (found2 =>
-                Parse.onFound found2 (value2 => Parse.repeatOptional more p [value2, ..found]) (() => found.reverse))
-              read
-              (Parse.joinReads steps)
-              (read ++ Parse.joinReads steps)
-              rest
-              (Some v)
-              ([v, ..found].reverse ++ Parse.stepValues steps)
-              byComputing
-              (Parse.runsOptional p read (Parse.joinReads steps ++ rest) v runsP)
-              (Parse.runsRepeatOptional p rest more steps [v, ..found] later)) state starts honest
+          (() => Parse.optional p)
+          (found2 =>
+            Parse.onFound found2 (value2 => Parse.repeatOptional more p [value2, ..found]) (() => found.reverse))
+          read
+          (Parse.joinReads steps)
+          (read ++ Parse.joinReads steps)
+          rest
+          (Some v)
+          ([v, ..found].reverse ++ Parse.stepValues steps)
+          byComputing
+          (Parse.runsOptional p read (Parse.joinReads steps ++ rest) v runsP)
+          (Parse.runsRepeatOptional p rest more steps [v, ..found] later)) state starts honest
 
 --| `repeatFrom count extra p found` on `count` required rounds and then the
 --| optional ones of [`Parse.RepeatRuns`].
@@ -2517,16 +2516,16 @@ theorem Parse.runsRepeatFrom ∀ (p: () → {Parse t} a) (extra: Nat) (rest: Lis
             List.appendAssoc found.reverse [v] (Parse.stepValues steps ++ Parse.stepValues optional)
       rewrite value then
         (Parse.runsBind p
-              (value2 => Parse.repeatFrom more extra p [value2, ..found])
-              read
-              (Parse.joinReads steps ++ Parse.joinReads optional)
-              ((read ++ Parse.joinReads steps) ++ Parse.joinReads optional)
-              rest
-              v
-              ([v, ..found].reverse ++ (Parse.stepValues steps ++ Parse.stepValues optional))
-              (List.appendAssoc read (Parse.joinReads steps) (Parse.joinReads optional))
-              (rewrite List.appendAssoc (Parse.joinReads steps) (Parse.joinReads optional) rest then runsP)
-              (Parse.runsRepeatFrom p extra rest optional optionalRuns more steps [v, ..found] arithmetic later)) state
+          (value2 => Parse.repeatFrom more extra p [value2, ..found])
+          read
+          (Parse.joinReads steps ++ Parse.joinReads optional)
+          ((read ++ Parse.joinReads steps) ++ Parse.joinReads optional)
+          rest
+          v
+          ([v, ..found].reverse ++ (Parse.stepValues steps ++ Parse.stepValues optional))
+          (List.appendAssoc read (Parse.joinReads steps) (Parse.joinReads optional))
+          (rewrite List.appendAssoc (Parse.joinReads steps) (Parse.joinReads optional) rest then runsP)
+          (Parse.runsRepeatFrom p extra rest optional optionalRuns more steps [v, ..found] arithmetic later)) state
             starts honest
 
 --| `repeat atLeast atMost p` on `atLeast` rounds that succeed ([`Parse.StepsRun`])

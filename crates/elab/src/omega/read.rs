@@ -1199,6 +1199,15 @@ pub(super) enum QuoteStep {
     Within(Around, Value),
 }
 
+/// What [`Quoter::copies`] found a value to be.
+pub(super) enum Copies {
+    /// `k * t`, folded or computed.
+    Product(BigUint, Value),
+    /// No product: `t + (t + … + u)` with this many copies of `t` and another
+    /// `u`, so that none of the sums in it is one either; 0 if it is no sum.
+    Sums(u32),
+}
+
 /// What goes around the term of the part of a value still to quote.
 pub(super) enum Around {
     /// Nothing: the part is the whole value, unfolded or recomputed.

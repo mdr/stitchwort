@@ -152,6 +152,29 @@ test "a `rewrite`, `cases`, `byWalking`, quantifier or `calc` in brackets that h
     && formats argument argument
     && formats short short
 
+test "an operator, call, annotation or prefix with a `match` in it that heads a call has its lines at 2 (SW-9174)" :=
+  let operator := "def a: P :=\n  (b\n    + (match n with\n      | 0 => x\n      | _ => y)) z\n    (g x)\n"
+  let called := "def b: P :=\n  (g\n    (match n with\n      | 0 => x\n      | _ => y)) z\n"
+  let annotated := "def c: P :=\n  (match n with\n    | 0 => x\n    | _ => y: T) z w\n"
+  let negated := "def d: P :=\n  (!(match n with\n    | 0 => x\n    | _ => y)).f z\n"
+  let twice := "def e: P :=\n  ((g (x =>\n    let y := 1\n    y))) z\n"
+  let short := "def f: P := (compose g (x => x)) z\n"
+  formats operator operator
+    && formats called called
+    && formats annotated annotated
+    && formats negated negated
+    && formats twice twice
+    && formats short short
+
+test "a call with a lambda in it that heads a call stays on one line where it fits, and a body goes below for that (SW-9195)" :=
+  let name := "longName".repeat 5
+  let body := "someName".repeat 9
+  ["(xs.foldLeft t (x => ${body}))", "(x => g ${body})", "(a + (x => ${body}))"].all (head =>
+    [".get key", " y", " y z (g x)"].all (call =>
+      let below := "def ${name}: P :=\n  ${head}${call}\n"
+      formats below below && formats "def ${name}: P := ${head}${call}\n" below)
+      && (let quantified := "def f: P :=\n  ∀ (${name}: Nat) =>\n    ${head}.get key\n"; formats quantified quantified))
+
 test "a comment above the `[` after `repeatedly` leaves the set on one line (SW-8971)" :=
   formats "theorem a ∀ (n: Nat): P :=\n  rewrite repeatedly\n      -- c\n      [h, k] then 0\n"
       "theorem a ∀ (n: Nat): P :=\n  rewrite repeatedly\n      -- c\n      [h, k] then\n    0\n"

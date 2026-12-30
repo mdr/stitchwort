@@ -93,10 +93,8 @@ impl<'f> Lower<'f> {
         let kind = NodeKind::PatternTuple;
         let span = whole(node)?;
         let close = required(node.leaf(&Tok::RParen), kind, "`)`")?.span();
-        let mut items = items(node, &[Tok::LParen, Tok::Comma, Tok::RParen])
-            .into_iter()
-            .map(|item| self.pattern(item))
-            .collect::<Lowering<Vec<_>>>()?;
+        let items = items(node, &[Tok::LParen, Tok::Comma, Tok::RParen]);
+        let mut items = self.components(node, items, |item| self.pattern(item))?;
         if items.len() < 2 {
             return Err(Unsupported::Missing(kind, "two components"));
         }
@@ -171,6 +169,7 @@ impl<'f> Lower<'f> {
     fn pattern_record(&self, node: Node<'f>) -> Lowering<Pattern> {
         let (fields, rest) = self.field_patterns(node)?;
         Ok(Pattern::Record {
+            after: None,
             fields,
             rest,
             span: whole(node)?,

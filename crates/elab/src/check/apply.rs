@@ -1170,7 +1170,9 @@ pub(super) fn explicit_arg_ready<'a>(
         Ok(parts) => parts,
         Err(e) => {
             let e = not_a_function_hint(cx, &term, previous_function_name, value, named_head, e)?;
-            return Err(match cx.type_as_function_note(&term, None, &ty) {
+            let note = crate::records::type_update_note(cx, &term, value)
+                .or_else(|| cx.type_as_function_note(&term, None, &ty));
+            return Err(match note {
                 Some(note) => e.with_note(note),
                 None => e,
             });
@@ -1833,11 +1835,13 @@ pub(super) fn finish_application(
     // the values of the `let`s it uses left waiting, are resumed if they
     // can be (W1, scoped; D2014, D3819).
     cx.e.resume_adopting(cx, queued_from, &term)?;
+    // What the proofs of equations say of an unknown record, for a message.
+    let mut said = None;
     if !searches.is_empty() {
         // A search that waits for the proof of an equation, which says what a
         // record in its goal is.
         if let (false, Some(expected)) = (after_expected.is_empty(), &expecting) {
-            equations_first(cx, &mut term, &ty, expected, &mut after_expected)?;
+            equations_first(cx, &mut term, &ty, expected, &mut after_expected, &mut said)?;
         }
         let from = (queued_from, metas_from);
         check_searches_last(cx, (&mut term, &mut ty), searches, expecting.as_ref(), from)?;
@@ -1881,7 +1885,7 @@ pub(super) fn finish_application(
                 }
                 || property_read_off(cx, &ty, expected)?
                 || proofs_first(cx, &mut term, &ty, expected, &mut after_expected)?
-                || equations_first(cx, &mut term, &ty, expected, &mut after_expected)?)
+                || equations_first(cx, &mut term, &ty, expected, &mut after_expected, &mut said)?)
         {
             return Err(match first_error.take() {
                 // The earlier error is the lambda's, found in place; the
@@ -1902,6 +1906,13 @@ pub(super) fn finish_application(
                     } else if first.code == "E-TYPE-MISMATCH"
                         && !crate::numbers::all_unknown(cx, &ty)?
                     {
+                        if let Some(note) = said {
+                            // Known to the second check alone.
+                            if let Some(at) = first.primary_span() {
+                                cx.e.decl.further.says_more(at);
+                            }
+                            return Err((*first).with_note(note));
+                        }
                         (*first).with_note(format!(
                             "the call's own type `{}` also does not match the expected type `{}`",
                             cx.show(&ty),
@@ -2085,13 +2096,15 @@ fn proofs_first(
     if !held.iter().any(waits) {
         return Ok(false);
     }
-    these_first(cx, term, ty, expected, held, waits)
+    these_first(cx, term, ty, expected, held, waits, |_| ())
 }
 
 /// [`proofs_first`] for the proofs of equations, where `ty` has a record that
 /// is still unknown: `"mine" = ?c.sql` can't be compared with `"mine" =
 /// "mine"`, and the proof of `keep ?c rows = after` says what `c` is (SW-8485).
 /// Only where the definition doesn't check otherwise ([`crate::further`]).
+/// `said` is the note for the error if the types still differ
+/// ([`record_by_proofs`]).
 #[inline(never)]
 fn equations_first(
     cx: &mut Ctx,
@@ -2099,6 +2112,7 @@ fn equations_first(
     ty: &Value,
     expected: &Value,
     held: &mut Vec<(&Expr, Value, Value, usize)>,
+    said: &mut Option<String>,
 ) -> Result<bool> {
     let g = cx.g();
     let mut equations = Vec::new();
@@ -2109,10 +2123,15 @@ fn equations_first(
             equations.push(*id);
         }
     }
-    if equations.is_empty()
-        || super::compare::unknown_records(cx, ty)?.is_empty()
-        || crate::undo::unify(cx, ty, expected)?
-    {
+    if equations.is_empty() {
+        return Ok(false);
+    }
+    let records = super::compare::unknown_records(cx, ty)?;
+    if records.is_empty() {
+        return Ok(false);
+    }
+    let record = records.iter().find_map(|(_, record)| record.as_ref());
+    if crate::undo::unify(cx, ty, expected)? {
         return Ok(false);
     }
     let steps = crate::known_arms::steps(cx.e);
@@ -2120,15 +2139,53 @@ fn equations_first(
     if (further.allowed_alone(cx.span, steps, u64::MAX)).is_none() {
         return Ok(false);
     }
-    let found = these_first(cx, term, ty, expected, held, |(.., id)| {
-        equations.contains(id)
-    })?;
+    let mut is = None;
+    let found = these_first(
+        cx,
+        term,
+        ty,
+        expected,
+        held,
+        |(.., id)| equations.contains(id),
+        |cx| is = record.and_then(|record| record_by_proofs(cx, record, ty, expected)),
+    )?;
+    if let (Some(record), Some(is)) = (record, is) {
+        *said = Some(format!("`{}` {is}", cx.show_term(record)));
+    }
     let took = crate::known_arms::steps(cx.e) - steps;
     cx.e.decl.further.tried(cx.span, found, took);
     Ok(found)
 }
 
-/// [`proofs_first`] of the arguments in `held` that `waits` says.
+/// The note for a call whose type `ty` isn't the one `expected` even when the
+/// proofs of equations among its arguments, checked here, have said what
+/// `record` is, an unknown in it: what it is by them, and the call's type with
+/// it, which the message has with the unknown (SW-9180). `None` if they don't.
+#[cold]
+#[inline(never)]
+fn record_by_proofs(cx: &Ctx, record: &Term, ty: &Value, expected: &Value) -> Option<String> {
+    if cx.e.only_tested() {
+        return None;
+    }
+    let value = cx.eval(record).ok()?;
+    if matches!(
+        force(&cx.g(), value.clone()),
+        Ok(Value::Neutral(Head::Meta(_), _)) | Err(_)
+    ) {
+        return None;
+    }
+    Some(format!(
+        "is `{}` by the proof given: the call's own type is then `{}`, which does not match the \
+         expected type `{}`",
+        cx.show(&value),
+        cx.show(ty),
+        cx.show_expected(expected)
+    ))
+}
+
+/// [`proofs_first`] of the arguments in `held` that `waits` says. `differ` is
+/// called where they check and the types still aren't equal, before all is
+/// undone.
 fn these_first<'a>(
     cx: &mut Ctx,
     term: &mut Term,
@@ -2136,6 +2193,7 @@ fn these_first<'a>(
     expected: &Value,
     held: &mut Vec<(&'a Expr, Value, Value, usize)>,
     waits: impl Fn(&(&'a Expr, Value, Value, usize)) -> bool,
+    differ: impl FnOnce(&Ctx),
 ) -> Result<bool> {
     match cx.e.decl.holes_retry.get() {
         HolesRetry::Now => {}
@@ -2160,7 +2218,11 @@ fn these_first<'a>(
             }
             filled = fill_placeholder(&filled, *id, &checked).unwrap_or_else(|| filled.clone());
         }
-        cx.unify(ty, expected)
+        let fits = cx.unify(ty, expected)?;
+        if !fits {
+            differ(cx);
+        }
+        Ok(fits)
     });
     match fits {
         Ok(true) => {

@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
 use serde_json::Value;
+use stitchwort_driver::driver::{LibraryReader, fill_library_cache};
 
 use crate::temp_folder::TempFolder;
 
@@ -67,16 +68,20 @@ fn share(part: usize) -> Vec<(String, String)> {
     share
 }
 
-/// The library comes from a cache the tests share, and the file or project
+/// The library comes from the cache that the language server's tests and
+/// `goal_at`'s share, and the file or project
 /// under test is checked afresh each time (`--no-project-cache`). With
 /// `--no-cache` every run loaded the library from its source, 4 to 9 s of a
 /// run that otherwise takes about one (SW-8027).
 fn stitchwort(cwd: &Path, args: &[&str]) -> Output {
+    let cache = Path::new(env!("CARGO_TARGET_TMPDIR")).join("lsp-check-cache");
+    // Full already when nextest runs this (`dev/warm-server-tests`).
+    fill_library_cache(&cache, 64 << 20, LibraryReader::Editor).unwrap();
     Command::new(env!("CARGO_BIN_EXE_stitchwort"))
         .args(args)
         .arg("--no-project-cache")
         .arg("--cache-dir")
-        .arg(Path::new(env!("CARGO_TARGET_TMPDIR")).join("goal-index-cache"))
+        .arg(cache)
         .current_dir(cwd)
         .stdin(Stdio::null())
         .output()

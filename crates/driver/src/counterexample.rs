@@ -72,10 +72,9 @@ impl TheoremSearch {
             );
         }
         if let Some(found) = &log.found {
-            return (
-                Verdict::False,
-                format!("counterexample: {}", found.join(", ")),
-            );
+            let mut found = found.join(", ");
+            stitchwort_elab::shown::numbers_apart(&mut [&mut found]);
+            return (Verdict::False, format!("counterexample: {found}"));
         }
         if log.disagreed {
             return (

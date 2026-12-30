@@ -90,6 +90,7 @@ fn deeply_nested_patterns_drop_without_recursing() {
         drop(nest(depth, |p| Pattern::Named(name("n"), Box::new(p), at)));
         drop(nest(depth, |p| Pattern::Or(vec![leaf(), p], at)));
         drop(nest(depth, |p| Pattern::Record {
+            after: None,
             fields: vec![(name("f"), p)],
             rest: false,
             span: at,

@@ -1278,7 +1278,11 @@ fn record_by_arguments(cx: &mut Ctx, found: &Value, expected: &Value) -> Result<
     let same = compared_aside(cx, |cx| {
         crate::undo::unify_solving_arguments(cx, found, expected)
     })?;
-    if same && records.iter().any(|&m| cx.g().meta_solution(m).is_some()) {
+    if same
+        && records
+            .iter()
+            .any(|(m, _)| cx.g().meta_solution(*m).is_some())
+    {
         return Ok(true);
     }
     snapshot.restore(cx);
@@ -1327,14 +1331,21 @@ fn proof_by_thunks(cx: &mut Ctx, found: &Value, named: &Value) -> Result<bool> {
 }
 
 /// The unsolved unknowns in `ty` that stand for a record of data and aren't
-/// an `auto` argument still to be found.
-pub(super) fn unknown_records(cx: &Ctx, ty: &Value) -> Result<Vec<usize>> {
+/// an `auto` argument still to be found, each as `ty` first has it, with what
+/// it is applied to, unless that is under a binder.
+pub(super) fn unknown_records(cx: &Ctx, ty: &Value) -> Result<Vec<(usize, Option<Term>)>> {
+    // The read-back may compute a huge number until its allowance ends.
+    if cx.metas().metas.borrow().is_empty() {
+        return Ok(Vec::new());
+    }
     let g = cx.g();
     let term = quote_folded(&g, cx.level(), ty)?;
     let mut records = Vec::new();
-    for (t, _) in term.subterms() {
-        let Term::Meta(m) = t else { continue };
-        if records.contains(m) || g.meta_solution(*m).is_some() {
+    for (t, under) in term.subterms() {
+        let Term::Meta(m) = t.spine().0 else {
+            continue;
+        };
+        if records.iter().any(|(r, _)| r == m) || g.meta_solution(*m).is_some() {
             continue;
         }
         let Some((ty, _)) = cx.metas().meta_type(*m) else {
@@ -1344,7 +1355,7 @@ pub(super) fn unknown_records(cx: &Ctx, ty: &Value) -> Result<Vec<usize>> {
         let searched = (cx.e.attempt.obligations.borrow().iter())
             .any(|ob| matches!(ob.meta.spine().0, Term::Meta(o) if o == m));
         if record && !searched {
-            records.push(*m);
+            records.push((*m, (under == 0).then(|| t.clone())));
         }
     }
     Ok(records)
@@ -1355,6 +1366,10 @@ pub(super) fn unknown_records(cx: &Ctx, ty: &Value) -> Result<Vec<usize>> {
 /// `_` of function type written with `key` in scope, which is `?f … key …
 /// key kk` in full).
 pub(super) fn applies_to_own_scope(cx: &Ctx, ty: &Value) -> Result<bool> {
+    // As in [`unknown_records`].
+    if cx.metas().metas.borrow().is_empty() {
+        return Ok(false);
+    }
     let g = cx.g();
     let term = quote_folded(&g, cx.level(), ty)?;
     Ok(term.subterms().any(|(t, _)| {
@@ -1422,6 +1437,7 @@ pub(super) fn compare_failed(
         Ok(Value::Sort(_)) => crate::autobind::type_wanted(cx, cx.with_hidden_type_note(&term, d)),
         _ => d,
     };
+    let d = crate::hidden_use::noted(cx, &term, expected, d);
     Err(match site {
         crate::build::Site::At(at, fact) => d.with_build(at, fact),
         crate::build::Site::Note(note) => d.with_note(note),

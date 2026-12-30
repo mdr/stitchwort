@@ -139,7 +139,8 @@
 //! split into those numbers and the rest (where the number is apart from
 //! them, docs/core.md, so the `NumCase` takes its default); or a value of a
 //! recursive type other than `Nat`, split into its constructors, unless it
-//! is a field of an earlier split of its type. Or an atom split already
+//! is a field of an earlier split of its type, or what a program does after
+//! answers that there can't be ([`Finder::runs_on_from_nothing`], SW-7901). Or an atom split already
 //! that a later split exposed again, split once more.
 //!
 //! A case still open then, not a `Π`, is split anyway, as a *fallback*
@@ -1037,7 +1038,7 @@ fn large_try(
     let pool = crate::known_arms::Pool::Large;
     cx.e.decl.known_arms.change_pools(pool);
     let left = cx.e.decl.known_arms.whole_left();
-    let before = budget.total_work();
+    let before = crate::known_arms::taken(cx.e);
     let (large, steps) = budget.apart(|| {
         if left == 0 || holds_unknown(cx, expected)? {
             return Ok(None);
@@ -1100,7 +1101,7 @@ fn large_try(
         Ok(None) => None,
         Err(e) => Some(e),
     };
-    crate::known_arms::leave_out(cx.e, before);
+    crate::known_arms::leave_out_since(cx.e, before);
     Err(match (left, short) {
         (0, _) => error.with_note(no_last_try("didn't make", LARGE_CASES)),
         (_, true) => error.with_note(no_last_try("cut short", LARGE_CASES)),
@@ -1151,7 +1152,7 @@ fn sealed_tries(
     let pool = crate::known_arms::Pool::PastSeals;
     cx.e.decl.known_arms.change_pools(pool);
     let left = cx.e.decl.known_arms.whole_left();
-    let before = budget.total_work();
+    let before = crate::known_arms::taken(cx.e);
     let (past, steps) = budget.apart(|| {
         if left == 0 || holds_unknown(cx, expected)? {
             return Ok(None);
@@ -1175,7 +1176,7 @@ fn sealed_tries(
         Ok(None) => None,
         Err(e) => Some(e),
     };
-    crate::known_arms::leave_out(cx.e, before);
+    crate::known_arms::leave_out_since(cx.e, before);
     // What stopped early goes on as if neither it nor the last tries had been
     // made: with all the steps there were.
     let error = match brief {
@@ -1309,7 +1310,7 @@ fn program_tries(
     // several ways to elaborate a term). So that it goes on as it would
     // without this try, one that fails takes nothing from the declaration's
     // limits, nor from those set by the steps taken so far.
-    let before = budget.total_work();
+    let before = crate::known_arms::taken(cx.e);
     let manner = Manner {
         reads: Reads::Whole,
         ..inside
@@ -1351,7 +1352,7 @@ fn program_tries(
         Ok(None) => None,
         Err(e) => Some(e),
     };
-    crate::known_arms::leave_out(cx.e, before);
+    crate::known_arms::leave_out_since(cx.e, before);
     // It had fewer steps than its error says, and perhaps than it needs.
     if cut_short(left, cx.e.decl.known_arms.whole_left()) {
         return Err(error.with_note(no_last_try("cut short", WHOLE_READS)));
@@ -1885,7 +1886,7 @@ fn binders_try(
     let pool = crate::known_arms::Pool::Binders;
     cx.e.decl.known_arms.change_pools(pool);
     let left = cx.e.decl.known_arms.whole_left();
-    let before = budget.total_work();
+    let before = crate::known_arms::taken(cx.e);
     let (under, steps) = budget.apart(|| {
         if left == 0 || holds_unknown(cx, expected)? {
             return Ok(None);
@@ -1921,7 +1922,7 @@ fn binders_try(
     };
     // The tries it is one of there leave its steps out with their own.
     if !manner.large && manner.seals != Seals::Past {
-        crate::known_arms::leave_out(cx.e, before);
+        crate::known_arms::leave_out_since(cx.e, before);
     }
     Err(match (left, short) {
         (0, _) => error.with_note(no_last_try("didn't make", UNDER_BINDERS)),
@@ -6933,6 +6934,12 @@ struct Family {
 /// The most values the search for an atom visits in one case.
 const VISITS: usize = 100_000;
 
+/// How many times on the way to one case a program is split where it goes on
+/// from an answer that there can't be ([`Finder::runs_on_from_nothing`]). The
+/// second time finds what the first did; one more is for a goal that looks a
+/// few operations ahead.
+const MAX_FROM_NOTHING: usize = 3;
+
 impl<'a, 'e> Finder<'a, 'e> {
     fn new(cx: &'a Ctx<'e>, run: &'a Run) -> Self {
         let mut known = Vec::new();
@@ -7327,6 +7334,66 @@ impl<'a, 'e> Finder<'a, 'e> {
         Ok(false)
     }
 
+    /// Whether `term` is what a program does after an answer that there can't
+    /// be, for the [`MAX_FROM_NOTHING`]th time on the way to this case: `rest o`,
+    /// where an earlier split found `Call o rest` and `o` is a variable of a
+    /// type with no values, an operation of a row with no abilities left.
+    /// Splitting it finds such a call again, and the case is as it was but for
+    /// the names, so a `cases` that hasn't closed it by then never does
+    /// ([`Last::Closing`] closes it by `o`).
+    fn runs_on_from_nothing(&self, term: &Term) -> Result<bool> {
+        let cx = self.cx;
+        let g = cx.g();
+        let mut current = term.clone();
+        for _ in 0..MAX_FROM_NOTHING {
+            let (head, args) = current.spine();
+            let &Term::Var(rest) = head.strip_loc() else {
+                return Ok(false);
+            };
+            let mut from_nothing = false;
+            for (part, under) in args.iter().flat_map(|a| a.subterms()) {
+                if let &Term::Var(ix) = part
+                    && ix >= under
+                    && let Some(level) = (cx.level() - 1).checked_sub(ix - under)
+                    && let Value::Data(d, _) = force(&g, cx.types[level].clone())?
+                {
+                    from_nothing |= g.data(d).ctors().is_empty();
+                }
+            }
+            if !from_nothing {
+                return Ok(false);
+            }
+            let rest = cx.level() - 1 - rest;
+            let Some(called) = self.found_with_field(rest)? else {
+                return Ok(false);
+            };
+            current = called;
+        }
+        Ok(true)
+    }
+
+    /// The value that a split of this case found to be a constructor with the
+    /// variable at `field` as a field, read back.
+    fn found_with_field(&self, field: usize) -> Result<Option<Term>> {
+        let cx = self.cx;
+        let g = cx.g();
+        for level in (0..cx.level()).rev().filter(|&l| is_equation(cx, l)) {
+            let Value::Eq(_, left, right) = force(&g, cx.types[level].clone())? else {
+                continue;
+            };
+            let Value::Ctor(_, _, fields) = force(&g, (*right).clone())? else {
+                continue;
+            };
+            for value in fields.iter() {
+                if matches!(force(&g, value.clone())?, Value::Neutral(Head::Var(l, ..), spine) if l == field && spine.is_empty())
+                {
+                    return read_back(&g, cx.level(), &left, RESORT_READ);
+                }
+            }
+        }
+        Ok(None)
+    }
+
     fn walk(&mut self, value: &Value) -> Result<Option<Atom>> {
         let g = self.cx.g();
         self.visits += 1;
@@ -7679,7 +7746,7 @@ impl<'a, 'e> Finder<'a, 'e> {
         let Some(term) = read_back(&g, cx.level(), raw, RESORT_READ)? else {
             return Ok(None);
         };
-        if !again && self.split_field(&term, d)? {
+        if !again && (self.split_field(&term, d)? || self.runs_on_from_nothing(&term)?) {
             return Ok(None);
         }
         Ok(Some(Atom {

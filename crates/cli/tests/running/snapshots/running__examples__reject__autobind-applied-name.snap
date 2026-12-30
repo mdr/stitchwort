@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `f`
+   ╭─[ reject/autobind-applied-name.sw:7:19 ]
+   │
+ 7 │ def unnamed (_xs: f a) (_each: a → b) (ys: f b): f b := ys
+   │                   ┬  
+   │                   ╰── not in scope
+   │ 
+   │ Note: a name applied to types isn't bound automatically: if `f` stands for any type that takes them, write `[f: Type → Type]` before the parameters that use it
+───╯

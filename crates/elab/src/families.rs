@@ -324,6 +324,14 @@ impl Elaborator {
             .map(|i| ctor.implicit.get(i).copied().unwrap_or(false))
             .collect();
         let explicit = implicit.iter().filter(|i| !**i).count();
+        let braces = match args.first().map(|p| &**p) {
+            Some(Pattern::Record {
+                after: Some(_),
+                fields,
+                ..
+            }) => Some(self.pattern_braces_note(d, c, fields, span)),
+            _ => None,
+        };
         let mut out: Vec<Option<Pat<'a>>> = vec![None; k];
         let mut positional = Vec::new();
         for arg in args {
@@ -373,6 +381,9 @@ impl Elaborator {
                     positional.len()
                 ),
             );
+            if let Some(note) = braces {
+                e = e.with_note(note);
+            }
             if explicit != k {
                 e = e.with_note(
                     "implicit fields are skipped in a pattern; match one by name with `[n := p]`",

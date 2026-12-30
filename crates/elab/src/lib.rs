@@ -90,6 +90,7 @@ mod field_value;
 mod goals;
 mod guessed_links;
 mod hidden_copies;
+mod hidden_use;
 mod if_line;
 mod import_hints;
 mod induct_match;
@@ -2187,12 +2188,33 @@ impl Elaborator {
     /// a file's are ([`Checked::Goals`]), and nothing reaches the kernel.
     /// One operation, with its own resource limits.
     pub fn check_proof(&mut self, expr: &Expr) -> Result<Checked> {
+        self.check_tried(expr, |e| e.check_proof_glued(expr))
+    }
+
+    /// Runs `check`, of the proof `body` that a search tries, with a proof's
+    /// limits.
+    ///
+    /// A proof that takes more than `READ_WORDS` words of big-number work to
+    /// check isn't offered: its limits on steps don't bound that, and a tactic
+    /// tried on a goal that states `Nat.bitLengthSquaring 64 n 1 2 []` heads
+    /// for 2^(2^64) (SW-7639, SW-8522).
+    fn check_tried(
+        &mut self,
+        body: &Expr,
+        check: impl FnOnce(&mut Self) -> Result<Checked>,
+    ) -> Result<Checked> {
         let saved = self.kernel.machine.budget.start(self.proof_limits());
-        let result = self.glued(|e| e.check_proof_glued(expr));
+        let words = stitchwort_core::budget::read_words();
+        let allowance = self.kernel.machine.budget.start_words(words);
+        let result = self.glued(check);
+        let result = match self.kernel.machine.budget.end_words(allowance) {
+            true => Err(stitchwort_core::ResourceError::Work.into()),
+            false => result,
+        };
         self.kernel.machine.budget.restore(saved);
         self.clear_metas();
         self.clear_goals();
-        result.map_err(|d| self.locate(d, expr.span()))
+        result.map_err(|d| self.locate(d, body.span()))
     }
 
     fn check_proof_glued(&mut self, expr: &Expr) -> Result<Checked> {
@@ -2239,11 +2261,6 @@ impl Elaborator {
     /// its type: the induction hypothesis (SW-993). What is checked is then
     /// the proof given it; that the call is on a smaller argument is
     /// checked only with the proof in its declaration.
-    ///
-    /// A proof that takes more than `READ_WORDS` words of big-number work to
-    /// check isn't offered: its limits on steps don't bound that, and a tactic
-    /// tried on a goal that states `Nat.bitLengthSquaring 64 n 1 2 []` heads
-    /// for 2^(2^64) (SW-7639).
     pub fn check_proof_at(
         &mut self,
         snapshot: &GoalSnapshot,
@@ -2251,18 +2268,9 @@ impl Elaborator {
         recursive: Option<&str>,
         body: &Expr,
     ) -> Result<Checked> {
-        let saved = self.kernel.machine.budget.start(self.proof_limits());
-        let words = stitchwort_core::budget::read_words();
-        let allowance = self.kernel.machine.budget.start_words(words);
-        let result = self.glued(|e| e.check_proof_at_glued(snapshot, extra, recursive, body));
-        let result = match self.kernel.machine.budget.end_words(allowance) {
-            true => Err(stitchwort_core::ResourceError::Work.into()),
-            false => result,
-        };
-        self.kernel.machine.budget.restore(saved);
-        self.clear_metas();
-        self.clear_goals();
-        result.map_err(|d| self.locate(d, body.span()))
+        self.check_tried(body, |e| {
+            e.check_proof_at_glued(snapshot, extra, recursive, body)
+        })
     }
 
     fn check_proof_at_glued(
@@ -8331,12 +8339,17 @@ impl Elaborator {
             Pattern::Num(n, span) if self.number_kind(ty)? == NumberKind::Byte => {
                 self.byte_pattern(n, *span).map(Some)
             }
-            Pattern::Record { fields, rest, span } => Ok(Some(match pattern {
+            Pattern::Record {
+                after,
+                fields,
+                rest,
+                span,
+            } => Ok(Some(match pattern {
                 Cow::Borrowed(Pattern::Record { fields, .. }) => {
-                    self.record_pattern(fields, *rest, *span, ty)?
+                    self.record_pattern(after.as_ref(), fields, *rest, *span, ty)?
                 }
                 _ => {
-                    let found = self.record_pattern(fields, *rest, *span, ty)?;
+                    let found = self.record_pattern(after.as_ref(), fields, *rest, *span, ty)?;
                     CtorPattern {
                         args: found
                             .args
@@ -10001,10 +10014,12 @@ fn chosen_in(pattern: &Pattern, chosen: &[Pat]) -> Pattern {
         Pattern::Cons(a, b, span) => Pattern::Cons(one(a), one(b), *span),
         Pattern::Named(x, p, span) => Pattern::Named(x.clone(), one(p), *span),
         Pattern::Record {
+            after,
             fields: f,
             rest,
             span,
         } => Pattern::Record {
+            after: after.clone(),
             fields: fields(f),
             rest: *rest,
             span: *span,
@@ -10335,10 +10350,12 @@ fn without_alternatives(pattern: &Pattern, deleted: &[Span]) -> Option<Pattern> 
         Pattern::Cons(p, q, span) => Pattern::Cons(one(p)?, one(q)?, *span),
         Pattern::Named(x, p, span) => Pattern::Named(x.clone(), one(p)?, *span),
         Pattern::Record {
+            after,
             fields: fs,
             rest,
             span,
         } => Pattern::Record {
+            after: after.clone(),
             fields: fields(fs)?,
             rest: *rest,
             span: *span,

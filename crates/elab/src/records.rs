@@ -25,6 +25,7 @@ use stitchwort_core::Ev;
 use crate::derive::Derivation;
 use crate::kernel;
 use stitchwort_core::collections::HashSet;
+use stitchwort_core::pretty::Declaration;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{eval, force, unused};
 use stitchwort_core::{DataId, DefId, Icit, Name, Sort, Term, Value};
@@ -32,7 +33,7 @@ use stitchwort_syntax::ast::{self, Expr, Pattern};
 use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::abstract_types::Use;
-use crate::check::{Ctx, check, infer, insert};
+use crate::check::{CtorArg, Ctx, check, infer, insert};
 use crate::{CtorPattern, Elaborator, Result, auto, error};
 
 impl Elaborator {
@@ -282,9 +283,11 @@ impl Elaborator {
 
     /// The constructor pattern a record pattern stands for, matching a value
     /// of type `ty` (if known): each field's pattern in declaration order,
-    /// with `_` for those left out by `..`.
+    /// with `_` for those left out by `..`. `after` is the constructor that
+    /// the braces are written after, if any.
     pub(crate) fn record_pattern<'a>(
         &self,
+        after: Option<&ast::Name>,
         fields: &'a [(ast::Name, Pattern)],
         rest: bool,
         span: Span,
@@ -314,6 +317,12 @@ impl Elaborator {
                         g.data(d).name()
                     ),
                 );
+                let e = match after.map(|name| (name, self.ctor_named(&name.text, name.span))) {
+                    Some((name, Ok((d, c)))) => {
+                        e.with_note(self.pattern_braces_note(d, c, fields, name.span))
+                    }
+                    _ => e,
+                };
                 let waiting = match ty {
                     Some(t) => crate::reading::waiting_note(g, self, t)?,
                     None => None,
@@ -578,6 +587,144 @@ impl Elaborator {
         }
         e
     }
+}
+
+impl Elaborator {
+    /// The note for a pattern `C { … }` that doesn't fit, where `C`,
+    /// constructor `c` of `d`, is declared with brackets: what the braces
+    /// mean, and the pattern for `C`'s own fields if they name those.
+    pub(crate) fn pattern_braces_note(
+        &self,
+        d: DataId,
+        c: usize,
+        fields: &[(ast::Name, Pattern)],
+        span: Span,
+    ) -> String {
+        let told = self.ctor_told(d, c);
+        let ctor = &self.kernel.data(d).ctors()[c];
+        let own: Vec<&str> = (0..ctor.fields.len())
+            .filter(|&i| !ctor.implicit.get(i).copied().unwrap_or(false))
+            .map(|i| &*ctor.fields[i].0)
+            .collect();
+        let note = format!(
+            "`{told}` is declared with its fields in brackets, so braces after it are a record \
+             pattern for its first field, and don't name its own"
+        );
+        if fields.is_empty() || !fields.iter().all(|(n, _)| own.contains(&&*n.text)) {
+            return note;
+        }
+        let patterns = (own.iter())
+            .map(
+                |field| match fields.iter().find(|(n, _)| n.text == *field) {
+                    Some((_, pattern)) => pattern.clone(),
+                    None => Pattern::Wildcard(span),
+                },
+            )
+            .collect();
+        let name = ast::Name {
+            text: told.clone(),
+            span,
+        };
+        format!(
+            "{note}: write `{}`, or declare it `| {told} {{ … }}`",
+            Pattern::Ctor(name, patterns, span).shown()
+        )
+    }
+}
+
+/// How `argument`, an update `{ r | … }` that `of` is applied to, updates `r`
+/// itself, where `r` is a variable of type `of`: `r`, the update as it is
+/// written, and whether each field it gives is one every constructor has. `None` for any
+/// other argument.
+fn own_update(cx: &Ctx, of: DataId, argument: &Expr) -> Option<(String, String, bool)> {
+    let Expr::Record {
+        base: Some(base),
+        fields,
+        ..
+    } = argument
+    else {
+        return None;
+    };
+    // Only a variable's type is known without elaborating it again.
+    let Expr::Var(updated) = &**base else {
+        return None;
+    };
+    let ty = cx.types[cx.lookup(&updated.text)?].clone();
+    if !matches!(force(&cx.g(), ty), Ok(Value::Data(d, _)) if d == of) {
+        return None;
+    }
+    let given: Vec<String> = (fields.iter())
+        .map(|(field, _)| format!("{} = …", field.text))
+        .collect();
+    let shared = cx.e.shared_fields(of).is_ok_and(|all| {
+        (fields.iter()).all(|(n, _)| all.shared.iter().any(|(f, _)| **f == *n.text))
+    });
+    let updated = updated.text.to_string();
+    let update = format!("{{ {updated} | {} }}", given.join(", "));
+    Some((updated, update, shared))
+}
+
+/// The note for `Meeting { meeting | … }`, a record type applied to an update
+/// of a value of it.
+#[cold]
+pub(crate) fn type_update_note(cx: &Ctx, function: &Term, argument: &Expr) -> Option<String> {
+    let Term::Data(d, _) = function.strip_loc() else {
+        return None;
+    };
+    if !cx.g().data(*d).record() {
+        return None;
+    }
+    let (_, update, _) = own_update(cx, *d, argument)?;
+    let name = cx.e.declared_told(Declaration::Data(*d));
+    Some(format!(
+        "`{name}` is a type, not a function: an update is written without it, `{update}`"
+    ))
+}
+
+/// `e`, an error of constructor `c` of `d` applied to `args`, with how to write
+/// the update where that is `C { r | … }` with `r` of `d` itself and the fields
+/// of `C` declared in braces.
+#[cold]
+pub(crate) fn explain_ctor_update(
+    cx: &Ctx,
+    (d, c): (DataId, usize),
+    args: &[CtorArg],
+    e: Diagnostic,
+) -> Diagnostic {
+    let [
+        CtorArg::Pos(
+            argument @ Expr::Record {
+                base: Some(base),
+                span,
+                ..
+            },
+        ),
+    ] = args
+    else {
+        return e;
+    };
+    // About the call, its record or the value updated, not about a field's
+    // new value or a name in it.
+    let about_update = e.kind != Kind::UnknownName
+        && (e.primary_span()).is_some_and(|at| at.end == span.end || at == base.span());
+    if !about_update || !cx.g().data(d).ctors()[c].braced {
+        return e;
+    }
+    let Some((updated, update, shared)) = own_update(cx, d, argument) else {
+        return e;
+    };
+    let name = cx.e.ctor_told(d, c);
+    let instead = match shared {
+        true => format!("write `{update}`, without `{name}`"),
+        false => format!(
+            "`{{ {updated} | … }}`, without `{name}`, updates a field that every constructor \
+             has; for another, take `{updated}` apart with a `match`"
+        ),
+    };
+    e.with_note(format!(
+        "`{name}` is declared with its fields in braces, so braces after it name its \
+         fields and can't update a value: {instead}"
+    ))
 }
 
 /// A note for braces after a constructor declared with brackets that look

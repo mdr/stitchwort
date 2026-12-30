@@ -65,7 +65,7 @@ pub enum Tok {
     Pipe,
     /// `||`
     OrOr,
-    /// `|>`: pipe forward, `x |> f a` is `f a x`.
+    /// `|>`: pipe forward, `x |> f a` is `f x a`.
     PipeGt,
     /// `&&`
     AndAnd,
@@ -279,8 +279,8 @@ pub struct Token {
 /// A `--` comment, kept by [`lex_with_trivia`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Comment {
-    /// The comment as written, from `--` to the end of the line (without a
-    /// trailing `\r`).
+    /// The comment as written, from `--` to the end of the line, without the
+    /// spaces and `\r`s that end it.
     pub text: String,
     pub span: Span,
     /// Byte offset of the `--` from the start of its line.
@@ -313,8 +313,8 @@ pub struct Lexed {
     /// What follows the last token: own-line comments, and the blank lines
     /// after them (or after the last token). Never has a trailing comment.
     pub eof: Trivia,
-    /// The spans of the `--|` comments (to the end of the line, without a
-    /// trailing `\r`), kept even without trivia: the doc links checked after
+    /// The spans of the `--|` comments (to the end of the line, without the
+    /// spaces and `\r`s that end it), kept even without trivia: the doc links checked after
     /// a namespace (docs/proposals/documentation.md §7) are read from them.
     pub bars: Vec<Span>,
 }
@@ -597,6 +597,9 @@ fn size_error(len: usize) -> Option<Diagnostic> {
 /// where each `${…}` ends, so it ends exactly where the main pass, lexing the
 /// same bytes in the same state, will close it. Otherwise lexing runs to the
 /// end of the text, and the position is its length.
+///
+/// Depth: two. A `"""` text inside a `${…}` that `scan_block` reads is refused,
+/// so that call never makes another.
 fn lex_from(
     file: FileId,
     text: &str,

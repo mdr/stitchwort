@@ -44,7 +44,7 @@ use std::collections::BinaryHeap;
 use std::rc::Rc;
 
 use crate::kernel;
-use stitchwort_core::budget::NO_ANSWER;
+use stitchwort_core::budget::{COUNTDOWN_OVER, NO_ANSWER};
 use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_core::globals::State;
 use stitchwort_core::registry::Builtin;
@@ -1489,6 +1489,13 @@ impl Elaborator {
     fn ran_out_note(&self, definition: Option<usize>) -> Option<String> {
         let name = self.kernel.env.defs().get(definition?)?.name();
         Some(format!("it ran out while {}", unfolding(name)?))
+    }
+
+    /// Whether `definition` is the sum or the product of `Nat`s.
+    fn adds_or_multiplies(&self, definition: DefId) -> bool {
+        use stitchwort_core::native::Native;
+        let native = self.kernel.env.builtins().native(definition);
+        matches!(native, Some(Native::Add | Native::Mul))
     }
 
     /// Names the declaration(s) of `component`, so a check that ran out of
@@ -4537,6 +4544,19 @@ impl Elaborator {
                         notes.extend(crate::unrolled_literal::note(&countdown, theorem, |i| {
                             Some(self.kernel.env.defs().get(i)?.name().to_string())
                         }));
+                        if d.kind == ErrorKind::Resource(Limit::Depth) {
+                            // Elsewhere (in what `arithmetic` proves of the
+                            // sum), only a number that alone is too deep: the
+                            // checker takes three frames for each one added.
+                            let adds =
+                                ran_out_in.is_some_and(|i| self.adds_or_multiplies(DefId(i)));
+                            let over = match adds {
+                                true => COUNTDOWN_OVER,
+                                false => self.options.limits.frames as u64 / 3,
+                            };
+                            let note = crate::unrolled_literal::sum_multiplied_note(theorem, over);
+                            notes.extend(note);
+                        }
                     }
                     // Where, before any advice the error came with.
                     let at = usize::from(d.notes.first().is_some_and(|n| n == NO_ANSWER));
@@ -4562,12 +4582,18 @@ impl Elaborator {
             if component.len() == 1 && !ran_out {
                 self.note_counterexample(&items[component[0]], &mut diagnostics[before..]);
             }
+            for (_, d) in &mut diagnostics[before..] {
+                crate::shown::error_numbers_apart(d);
+            }
             if !unfinished {
                 self.stand_in_for_failed(items, component, &diagnostics[before..]);
             }
         } else if relying && component.len() == 1 && !ran_out {
             // A proof that is wholly `?`, checked assuming its goal.
             self.note_counterexample(&items[component[0]], &mut diagnostics[before..]);
+            for (_, d) in &mut diagnostics[before..] {
+                crate::shown::error_numbers_apart(d);
+            }
         }
         // A refusal of a whole group is held by each member (so each
         // is blamed for it), and reported once.

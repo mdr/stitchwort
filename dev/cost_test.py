@@ -91,6 +91,11 @@ class Cost(unittest.TestCase):
             self.assertTrue(cost.marked_long("stitchwort-cli", binary, name),
                             f"{name} is in no override of .config/nextest.toml with 30 minutes")
 
+    def test_unit_tests_alone_build_no_other_binary(self):
+        self.assertEqual(cost.built_for("stitchwort-core", None, True), ["stitchwort_core"])
+        self.assertEqual(cost.built_for("stitchwort-core", "it", False), ["it"])
+        self.assertIn("it", cost.built_for("stitchwort-core", None, False))
+
     def test_only_tests_that_load_the_library_are_told_of_its_cache(self):
         self.assertIsNone(cost.library(["stitchwort-core"]))
 

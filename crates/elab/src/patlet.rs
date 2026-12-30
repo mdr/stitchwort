@@ -495,8 +495,13 @@ fn destructure(cx: &mut Ctx, p: &Pattern, level: usize, lets: &mut Lets) -> Resu
         // A record pattern on a test fact (`h: inRange 1 x 9`) reads it
         // through its reading, which the `match` does.
         Pattern::Record { .. } if crate::reading::test_fact(cx, &ty)?.is_some() => Ok(false),
-        Pattern::Record { fields, rest, span } => {
-            let pattern = cx.e.record_pattern(fields, *rest, *span, Some(&ty))?;
+        Pattern::Record {
+            after,
+            fields,
+            rest,
+            span,
+        } => {
+            let pattern = (cx.e).record_pattern(after.as_ref(), fields, *rest, *span, Some(&ty))?;
             (cx.e).check_abstract(pattern.data, *span, crate::abstract_types::Use::Match)?;
             let Value::Data(_, params) = ty else {
                 unreachable!("`record_pattern` accepts only a record type")

@@ -76,15 +76,15 @@ theorem addressesSteps ∀ (contact: Nat) (addresses: List AddressBody):
     Sql.Steps [r := ApiError] Db.Homed (() => saveAddresses contact addresses) :=
   Sql.Steps.forEach [xs := addresses] (body now way kept =>
     match ran: (Addresses.table.add (id =>
-          {
-            id,
-            contact,
-            label = body.label,
-            street = body.street,
-            city = body.city,
-            postcode = body.postcode,
-            country = body.country
-          })).onModel way now with
+      {
+        id,
+        contact,
+        label = body.label,
+        street = body.street,
+        city = body.city,
+        postcode = body.postcode,
+        country = body.country
+      })).onModel way now with
       | Ok (id, after) =>
         (addressAddHomed now after _ id kept (Sql.Add.onModelSaved _ way now after id ran), byComputing)
       | Err _ => .impossible)

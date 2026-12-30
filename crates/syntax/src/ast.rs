@@ -1275,6 +1275,9 @@ pub enum Pattern {
     /// its name), with `rest` for a trailing `..` that ignores the other
     /// fields.
     Record {
+        /// For the braces of `C { … }` read as `C`'s argument: `C`
+        /// ([`Pattern::as_record`]).
+        after: Option<Name>,
         fields: Vec<(Name, Pattern)>,
         rest: bool,
         span: Span,
@@ -1627,17 +1630,18 @@ impl Pattern {
     /// of a constructor declared with brackets.
     pub fn as_record(&self) -> Option<&Pattern> {
         let Pattern::CtorFields {
+            ctor,
             fields,
             rest,
             span,
             record,
-            ..
         } = self
         else {
             return None;
         };
         Some(record.get_or_init(|| {
             Box::new(Pattern::Record {
+                after: Some(ctor.clone()),
                 fields: fields.clone(),
                 rest: *rest,
                 span: *span,

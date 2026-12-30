@@ -201,17 +201,17 @@ theorem runsItemsFrom ∀ (self: Place → {Parse Char} List (Parse.Located Lexe
   | [], rest, Succ more, found, enough, declines, state, starts, honest =>
     rewrite List.appendNil found.reverse then
       (Parse.runsFromBindAt state
-            (() => Parse.optionalFrom state.at (() => item self source TopLevel))
-            (found2 => Parse.manyRound more (() => item self source TopLevel) found state.at found2)
-            []
-            []
-            []
-            rest
-            None
-            found.reverse
-            byComputing
-            (Parse.declinesRuns (() => item self source TopLevel) rest declines state)
-            (middle atRest honest2 offset => Parse.runsPure found.reverse rest middle)) starts honest
+        (() => Parse.optionalFrom state.at (() => item self source TopLevel))
+        (found2 => Parse.manyRound more (() => item self source TopLevel) found state.at found2)
+        []
+        []
+        []
+        rest
+        None
+        found.reverse
+        byComputing
+        (Parse.declinesRuns (() => item self source TopLevel) rest declines state)
+        (middle atRest honest2 offset => Parse.runsPure found.reverse rest middle)) starts honest
   | [(read, lexeme), ..steps], rest, Succ more, found, enough, Both nonEmpty
       (Both reads later), state, starts, honest =>
     let short: steps.length < more := arithmetic
@@ -228,43 +228,42 @@ theorem runsItemsFrom ∀ (self: Place → {Parse Char} List (Parse.Located Lexe
             (roundsAt (state.at.offset + read.length) steps)
     rewrite value then
       (Parse.runsFromBindAt state
-            (() => Parse.optionalFrom state.at (() => item self source TopLevel))
-            (found2 => Parse.manyRound more (() => item self source TopLevel) found state.at found2)
-            read
-            (Parse.joinReads steps)
-            (read ++ Parse.joinReads steps)
-            rest
-            (Some [{ value = lexeme, offset = state.at.offset, length = read.length }])
-            ([[{ value = lexeme, offset = state.at.offset, length = read.length }], ..found].reverse
-              ++ roundsAt (state.at.offset + read.length) steps)
-            byComputing
-            (Parse.runsFromOptionalOf state
+        (() => Parse.optionalFrom state.at (() => item self source TopLevel))
+        (found2 => Parse.manyRound more (() => item self source TopLevel) found state.at found2)
+        read
+        (Parse.joinReads steps)
+        (read ++ Parse.joinReads steps)
+        rest
+        (Some [{ value = lexeme, offset = state.at.offset, length = read.length }])
+        ([[{ value = lexeme, offset = state.at.offset, length = read.length }], ..found].reverse
+          ++ roundsAt (state.at.offset + read.length) steps)
+        byComputing
+        (Parse.runsFromOptionalOf state
+          (() => item self source TopLevel)
+          read
+          (Parse.joinReads steps ++ rest) _
+          (reads self source state))
+        (middle atRest honest2 offset =>
+          let advanced: state.at.offset < middle.at.offset := match read with
+            | [] => (nonEmpty byComputing).impossible
+            | [char, ..others] => arithmetic
+          let same: roundsAt middle.at.offset steps = roundsAt (state.at.offset + read.length) steps := rewrite offset
+          rewrite <- same then
+            Parse.runsFromManyRound state.at more
               (() => item self source TopLevel)
-              read
-              (Parse.joinReads steps ++ rest) _
-              (reads self source state))
-            (middle atRest honest2 offset =>
-              let advanced: state.at.offset < middle.at.offset := match read with
-                | [] => (nonEmpty byComputing).impossible
-                | [char, ..others] => arithmetic
-              let same: roundsAt middle.at.offset steps = roundsAt (state.at.offset + read.length) steps :=
-                rewrite offset
-              rewrite <- same then
-                Parse.runsFromManyRound state.at more
-                  (() => item self source TopLevel)
-                  found
-                  [{ value = lexeme, offset = state.at.offset, length = read.length }]
-                  middle
-                  (Parse.joinReads steps)
-                  rest
-                  ([[{ value = lexeme, offset = state.at.offset, length = read.length }], ..found].reverse
-                    ++ roundsAt middle.at.offset steps)
-                  advanced
-                  (runsItemsFrom self source steps rest more
-                    [[{ value = lexeme, offset = state.at.offset, length = read.length }], ..found]
-                    short
-                    later
-                    middle))) starts honest
+              found
+              [{ value = lexeme, offset = state.at.offset, length = read.length }]
+              middle
+              (Parse.joinReads steps)
+              rest
+              ([[{ value = lexeme, offset = state.at.offset, length = read.length }], ..found].reverse
+                ++ roundsAt middle.at.offset steps)
+              advanced
+              (runsItemsFrom self source steps rest more
+                [[{ value = lexeme, offset = state.at.offset, length = read.length }], ..found]
+                short
+                later
+                middle))) starts honest
 
 theorem concatRounds ∀ (offset: Nat) (steps: List (List Char, Lexeme)):
     List.concat (roundsAt offset steps) = Parse.locatedSteps offset steps :=
@@ -1254,41 +1253,41 @@ theorem runsQualified ∀ (fuel: Nat) (upper: Bool) (found: Option Bool)
         (starts honest =>
           rewrite starts, isUpper, isLetter then
             (Parse.runsBind
-                  (() => skip 1)
-                  (skipped =>
-                    let component := Parse.span isWordChar
-                    qualified more letter.isAsciiUppercase (Some letter.isAsciiUppercase))
-                  ['.']
-                  ([letter, ..word] ++ qualChars others)
-                  (['.', letter, ..word] ++ qualChars others)
+              (() => skip 1)
+              (skipped =>
+                let component := Parse.span isWordChar
+                qualified more letter.isAsciiUppercase (Some letter.isAsciiUppercase))
+              ['.']
+              ([letter, ..word] ++ qualChars others)
+              (['.', letter, ..word] ++ qualChars others)
+              rest
+              ()
+              (qualFound found [(letter, word), ..others])
+              byComputing
+              (runsSkip 1 ['.'] (([letter, ..word] ++ qualChars others) ++ rest) byComputing)
+              (Parse.runsBind
+                (() => Parse.span isWordChar)
+                (component => qualified more letter.isAsciiUppercase (Some letter.isAsciiUppercase))
+                [letter, ..word]
+                (qualChars others)
+                ([letter, ..word] ++ qualChars others)
+                rest
+                [letter, ..word]
+                (qualFound found [(letter, word), ..others])
+                byComputing
+                (Parse.runsSpan isWordChar
+                  [letter, ..word]
+                  (qualChars others ++ rest)
+                  (Bool.andIntro (letterWordChar letter isLetter) isWord)
+                  (qualCharsStops others rest ends))
+                (runsQualified more letter.isAsciiUppercase
+                  (Some letter.isAsciiUppercase)
+                  others
                   rest
-                  ()
-                  (qualFound found [(letter, word), ..others])
-                  byComputing
-                  (runsSkip 1 ['.'] (([letter, ..word] ++ qualChars others) ++ rest) byComputing)
-                  (Parse.runsBind
-                    (() => Parse.span isWordChar)
-                    (component => qualified more letter.isAsciiUppercase (Some letter.isAsciiUppercase))
-                    [letter, ..word]
-                    (qualChars others)
-                    ([letter, ..word] ++ qualChars others)
-                    rest
-                    [letter, ..word]
-                    (qualFound found [(letter, word), ..others])
-                    byComputing
-                    (Parse.runsSpan isWordChar
-                      [letter, ..word]
-                      (qualChars others ++ rest)
-                      (Bool.andIntro (letterWordChar letter isLetter) isWord)
-                      (qualCharsStops others rest ends))
-                    (runsQualified more letter.isAsciiUppercase
-                      (Some letter.isAsciiUppercase)
-                      others
-                      rest
-                      ends
-                      noDot
-                      next
-                      arithmetic))) state starts honest)
+                  ends
+                  noDot
+                  next
+                  arithmetic))) state starts honest)
 
 theorem letterWordChar ∀ (char: Char) (letter: char.isAsciiLetter = True): isWordChar char = True := arithmetic
 
@@ -1322,75 +1321,75 @@ theorem runsFromWordQualified ∀ (state: Parse.State Char) (first: Char) (other
     { value = TokenLexeme (if lastUpper then Upper else Lower), offset = state.at.offset, length = read.length }
   Parse.runsFromMark state (wordFrom False) read rest value (starts1 honest1 =>
     (Parse.runsFromBind state
-          (() => Parse.span isWordChar)
-          (taken =>
-            let firstUpper := taken.head.map (.isAsciiUppercase) |> .getOrElse False
-            let kind2 := match qualified (state.at.left + 1) firstUpper None with
+      (() => Parse.span isWordChar)
+      (taken =>
+        let firstUpper := taken.head.map (.isAsciiUppercase) |> .getOrElse False
+        let kind2 := match qualified (state.at.left + 1) firstUpper None with
+          | Some wasUpper => if wasUpper then Upper else Lower
+          | None => wordKind False (Text.fromList taken)
+        located (TokenLexeme kind2) state.at)
+      [first, ..others]
+      (qualChars comps)
+      read
+      rest
+      [first, ..others]
+      value
+      byComputing
+      (Parse.runsSpan isWordChar
+        [first, ..others]
+        (qualChars comps ++ rest)
+        (Bool.andIntro (wordStartChar first starts) word)
+        (qualCharsStops comps rest ends))
+      (middle atRest honest offset =>
+        Parse.runsFromBind middle
+          (() =>
+            match qualified (state.at.left + 1) first.isAsciiUppercase None with
               | Some wasUpper => if wasUpper then Upper else Lower
-              | None => wordKind False (Text.fromList taken)
-            located (TokenLexeme kind2) state.at)
-          [first, ..others]
+              | None => wordKind False (Text.fromList [first, ..others]))
+          (kind3 => located (TokenLexeme kind3) state.at)
           (qualChars comps)
-          read
+          []
+          (qualChars comps)
           rest
-          [first, ..others]
+          (if lastUpper then Upper else Lower)
           value
-          byComputing
-          (Parse.runsSpan isWordChar
-            [first, ..others]
-            (qualChars comps ++ rest)
-            (Bool.andIntro (wordStartChar first starts) word)
-            (qualCharsStops comps rest ends))
-          (middle atRest honest offset =>
-            Parse.runsFromBind middle
-              (() =>
-                match qualified (state.at.left + 1) first.isAsciiUppercase None with
-                  | Some wasUpper => if wasUpper then Upper else Lower
-                  | None => wordKind False (Text.fromList [first, ..others]))
-              (kind3 => located (TokenLexeme kind3) state.at)
-              (qualChars comps)
-              []
-              (qualChars comps)
+          (List.appendNil (qualChars comps)).flipped
+          (Parse.runsBind
+            (() => qualified (state.at.left + 1) first.isAsciiUppercase None)
+            (match
+              | Some wasUpper => if wasUpper then Upper else Lower
+              | None => wordKind False (Text.fromList [first, ..others]))
+            (qualChars comps)
+            []
+            (qualChars comps)
+            rest
+            (Some lastUpper)
+            (if lastUpper then Upper else Lower)
+            (List.appendNil (qualChars comps)).flipped
+            (rewrite found at runsQualified
+              (state.at.left + 1)
+              first.isAsciiUppercase
+              None
+              comps
               rest
-              (if lastUpper then Upper else Lower)
-              value
-              (List.appendNil (qualChars comps)).flipped
-              (Parse.runsBind
-                (() => qualified (state.at.left + 1) first.isAsciiUppercase None)
-                (match
-                  | Some wasUpper => if wasUpper then Upper else Lower
-                  | None => wordKind False (Text.fromList [first, ..others]))
-                (qualChars comps)
-                []
-                (qualChars comps)
-                rest
-                (Some lastUpper)
-                (if lastUpper then Upper else Lower)
-                (List.appendNil (qualChars comps)).flipped
-                (rewrite found at runsQualified
-                  (state.at.left + 1)
-                  first.isAsciiUppercase
-                  None
-                  comps
-                  rest
-                  ends
-                  noDot
-                  tail
-                  (arithmetic [
-                    qualCharsLength comps,
-                    Eq.cong List.length starts1,
-                    List.lengthAppend read rest,
-                    List.lengthAppend [first, ..others] (qualChars comps)
-                  ]))
-                (runsPureKind lastUpper rest))
-              (middle2 atRest2 honest2 offset2 =>
-                runsFromLocatedAfter state middle2
-                  (TokenLexeme (if lastUpper then Upper else Lower))
-                  read
-                  rest
-                  atRest2
-                  honest2
-                  (arithmetic [List.lengthAppend [first, ..others] (qualChars comps)])))) starts1 honest1)
+              ends
+              noDot
+              tail
+              (arithmetic [
+                qualCharsLength comps,
+                Eq.cong List.length starts1,
+                List.lengthAppend read rest,
+                List.lengthAppend [first, ..others] (qualChars comps)
+              ]))
+            (runsPureKind lastUpper rest))
+          (middle2 atRest2 honest2 offset2 =>
+            runsFromLocatedAfter state middle2
+              (TokenLexeme (if lastUpper then Upper else Lower))
+              read
+              rest
+              atRest2
+              honest2
+              (arithmetic [List.lengthAppend [first, ..others] (qualChars comps)])))) starts1 honest1)
 
 --| `word`, as the one-item list `item` gives.
 theorem runsFromWordQualifiedList ∀ (state: Parse.State Char) (first: Char) (others rest: List Char)
@@ -1512,30 +1511,30 @@ theorem runsExponent ∀ (exponent rest: List Char)
           Parse.runsFromMark state exponentFrom [marker, digit, ..digits] rest True (starts honest =>
             rewrite starts, exponentSkipPlain marker digit (digits ++ rest) isMarker isDigit then
               (Parse.runsBind
-                    (() => skip 1)
-                    (skipped =>
-                      let power := Parse.span Char.isAsciiDigit
-                      True)
-                    [marker]
-                    [digit, ..digits]
-                    [marker, digit, ..digits]
-                    rest
-                    ()
-                    True
-                    byComputing
-                    (runsSkip 1 [marker] ([digit, ..digits] ++ rest) byComputing)
-                    (Parse.runsBind
-                      (() => Parse.span Char.isAsciiDigit)
-                      (power => True)
-                      [digit, ..digits]
-                      []
-                      [digit, ..digits]
-                      rest
-                      [digit, ..digits]
-                      True
-                      (List.appendNil [digit, ..digits]).flipped
-                      (Parse.runsSpan Char.isAsciiDigit [digit, ..digits] rest (Bool.andIntro isDigit isDigits) ends)
-                      (Parse.runsPure True rest))) state starts honest)
+                (() => skip 1)
+                (skipped =>
+                  let power := Parse.span Char.isAsciiDigit
+                  True)
+                [marker]
+                [digit, ..digits]
+                [marker, digit, ..digits]
+                rest
+                ()
+                True
+                byComputing
+                (runsSkip 1 [marker] ([digit, ..digits] ++ rest) byComputing)
+                (Parse.runsBind
+                  (() => Parse.span Char.isAsciiDigit)
+                  (power => True)
+                  [digit, ..digits]
+                  []
+                  [digit, ..digits]
+                  rest
+                  [digit, ..digits]
+                  True
+                  (List.appendNil [digit, ..digits]).flipped
+                  (Parse.runsSpan Char.isAsciiDigit [digit, ..digits] rest (Bool.andIntro isDigit isDigits) ends)
+                  (Parse.runsPure True rest))) state starts honest)
     | exponent, Inr
         (Witness marker
           (Witness sign
@@ -1545,30 +1544,30 @@ theorem runsExponent ∀ (exponent rest: List Char)
           Parse.runsFromMark state exponentFrom [marker, sign, digit, ..digits] rest True (starts honest =>
             rewrite starts, exponentSkipSigned marker sign digit (digits ++ rest) isMarker isSign isDigit then
               (Parse.runsBind
-                    (() => skip 2)
-                    (skipped =>
-                      let power := Parse.span Char.isAsciiDigit
-                      True)
-                    [marker, sign]
-                    [digit, ..digits]
-                    [marker, sign, digit, ..digits]
-                    rest
-                    ()
-                    True
-                    byComputing
-                    (runsSkip 2 [marker, sign] ([digit, ..digits] ++ rest) byComputing)
-                    (Parse.runsBind
-                      (() => Parse.span Char.isAsciiDigit)
-                      (power => True)
-                      [digit, ..digits]
-                      []
-                      [digit, ..digits]
-                      rest
-                      [digit, ..digits]
-                      True
-                      (List.appendNil [digit, ..digits]).flipped
-                      (Parse.runsSpan Char.isAsciiDigit [digit, ..digits] rest (Bool.andIntro isDigit isDigits) ends)
-                      (Parse.runsPure True rest))) state starts honest)
+                (() => skip 2)
+                (skipped =>
+                  let power := Parse.span Char.isAsciiDigit
+                  True)
+                [marker, sign]
+                [digit, ..digits]
+                [marker, sign, digit, ..digits]
+                rest
+                ()
+                True
+                byComputing
+                (runsSkip 2 [marker, sign] ([digit, ..digits] ++ rest) byComputing)
+                (Parse.runsBind
+                  (() => Parse.span Char.isAsciiDigit)
+                  (power => True)
+                  [digit, ..digits]
+                  []
+                  [digit, ..digits]
+                  rest
+                  [digit, ..digits]
+                  True
+                  (List.appendNil [digit, ..digits]).flipped
+                  (Parse.runsSpan Char.isAsciiDigit [digit, ..digits] rest (Bool.andIntro isDigit isDigits) ends)
+                  (Parse.runsPure True rest))) state starts honest)
 
 --| A fraction's text: a `.`, a digit and more digits.
 def FractionAs (fraction: List Char): Prop :=

@@ -263,8 +263,8 @@ pub(super) fn reading_further(
     if lib.long_range_unread.get() {
         let g = cx.g();
         let budget = &g.machine.budget;
-        let before = budget.total_work();
-        let work = (before - began).max(RECORDS_TRY.work);
+        let work = (budget.total_work() - began).max(RECORDS_TRY.work);
+        let before = crate::known_arms::taken(cx.e);
         lib.further.set(Further::Read);
         snapshot.restore(cx);
         snapshot = crate::undo::Snapshot::take(cx);
@@ -276,7 +276,7 @@ pub(super) fn reading_further(
                 return Ok(proof);
             }
             Some(Err(e)) if crate::undo::fatal(&e) => return Err(e),
-            _ => crate::known_arms::leave_out(cx.e, before),
+            _ => crate::known_arms::leave_out_since(cx.e, before),
         }
         lib.further.set(Further::Met);
     }

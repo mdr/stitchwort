@@ -1092,3 +1092,43 @@ theorem total (a: Nat) (b: Nat) (h: a ≤ b): a ≤ b + 1 := ?
         "{shown}"
     );
 }
+
+/// A rational whose denominator is 0, which only an impossible case has, is
+/// shown as its record, and one that isn't as a number. Printing the first
+/// never ended (SW-9192). The search reads the goal back from its text where
+/// it has no snapshot, so that text means the same value: `h` closes the
+/// goal, which it wouldn't as `1/0`, `Rat.zero`.
+#[test]
+fn a_rational_with_the_denominator_zero_is_its_record() {
+    let text = "\
+import Std (Int, Nat, Rat)
+
+theorem zero (p: 0 < 0) (r: Nat.gcd 1 0 = 1) (h: ({ num = 1, den = 0, denPos = p, reduced = r }: Rat) = Rat.one): ({ num = 1, den = 0, denPos = p, reduced = r }: Rat) = Rat.one := ?
+
+theorem third (p: 0 < 3) (r: Nat.gcd 1 3 = 1): ({ num = 1, den = 3, denPos = p, reduced = r }: Rat) = Rat.zero := ?
+";
+    with_session(STACK, Session::for_stack, |session| {
+        let (file, diagnostics) = load(session, text);
+        let goals = goals_in(&session.sources, file, &diagnostics);
+        let [zero, third] = goals.as_slice() else {
+            panic!("{diagnostics:?}");
+        };
+        assert_eq!(
+            [&*zero.data.target, &*third.data.target],
+            [
+                "{ num = 1, den = 0, denPos = p, reduced = r } = Rat.one",
+                "1/3 = Rat.zero"
+            ]
+        );
+        let mut found = zero.clone();
+        found.file = None;
+        let report = session
+            .search_at(&found, "goals.sw", &options(), &Scope::File, None)
+            .unwrap_or_else(|d| panic!("{}: {}", d.code, d.message));
+        assert!(
+            report.results.iter().any(|s| s.proof == "h"),
+            "{:?}",
+            report.results.iter().map(|s| &s.proof).collect::<Vec<_>>()
+        );
+    });
+}

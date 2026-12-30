@@ -1,6 +1,7 @@
 //! Words for the user: notes on facts that read as nothing, the way a goal and its facts are shown, and the failure message.
 
 use super::*;
+use crate::BTreeMap;
 
 /// Whether `term` mentions a metavariable.
 pub(super) fn has_meta(term: &Term) -> bool {
@@ -453,16 +454,56 @@ pub(super) fn render_int(cx: &Ctx, quoter: &Quoter, t: &ITerm) -> String {
     render_parts(cx, quoter, &t.0)
 }
 
+/// The most copies of a term added to each other that a message writes out;
+/// more are shown as a product. `(x + 1000000) * y` computes to a million `y`s.
+const COPIES_SHOWN: u32 = 100;
+
 /// An operand as a message shows it, for the operation around it.
 struct Rendered<'p> {
     text: String,
+    /// The copies of `text`, a term of a sum, that are still to be written
+    /// before the rest of it: `t + (t + (… + rest))`, for a `Nat` sum. Written
+    /// one by one, each would copy the whole text after it.
+    copies: Option<Copied<'p>>,
     /// The operation it is, or the atom or number.
     part: &'p Part,
     /// If it is negative, what a sum subtracts instead of adding it.
     minus: Option<String>,
 }
 
+/// See [`Rendered::copies`]: how many, the part each is, and the rest.
+struct Copied<'p> {
+    count: u32,
+    part: &'p Part,
+    rest: String,
+}
+
 impl Rendered<'_> {
+    /// With its copies written.
+    fn written(mut self) -> Self {
+        let Some(Copied { count, part, rest }) = self.copies.take() else {
+            return self;
+        };
+        let copy = Rendered {
+            text: self.text,
+            copies: None,
+            part,
+            minus: None,
+        };
+        let left = match part {
+            Part::V(_) => copy.factor(),
+            _ => copy.text.clone(),
+        };
+        self.text = if count > COPIES_SHOWN {
+            format!("{count} * {} + {rest}", copy.factor())
+        } else {
+            let before = format!("{left} + (").repeat(count as usize - 1);
+            let after = ")".repeat(count as usize - 1);
+            format!("{before}{left} + {rest}{after}")
+        };
+        self
+    }
+
     /// As the operand of a `Nat` operation that binds tighter than `+`.
     fn factor(&self) -> String {
         if matches!(self.part, Part::Lit(_) | Part::V(_)) {
@@ -491,24 +532,47 @@ impl Rendered<'_> {
 
 fn render_parts(cx: &Ctx, quoter: &Quoter, parts: &[Part]) -> String {
     let mut done: Vec<Rendered> = Vec::new();
+    let mut names = BTreeMap::new();
     for part in parts {
-        let mut operand = || done.pop().expect("an operation comes after its operands");
+        if let Part::Add = part {
+            let mut operand = || done.pop().expect("an operation comes after its operands");
+            let (mut b, a) = (operand(), operand().written());
+            if let Some(copies) = &mut b.copies
+                && copies.part == a.part
+                && b.text == a.text
+            {
+                copies.count = copies.count.saturating_add(1);
+                done.push(b);
+                continue;
+            }
+            let b = b.written();
+            let rest = match b.part {
+                Part::Add | Part::Succ => format!("({})", b.text),
+                _ => b.text,
+            };
+            done.push(Rendered {
+                text: a.text,
+                copies: Some(Copied {
+                    count: 1,
+                    part: a.part,
+                    rest,
+                }),
+                part,
+                minus: None,
+            });
+            continue;
+        }
+        let mut operand = || {
+            let operand = done.pop().expect("an operation comes after its operands");
+            operand.written()
+        };
         let mut minus = None;
         let text = match part {
-            Part::V(i) | Part::IntV(i) => atom_name(cx, quoter, *i),
+            Part::V(i) | Part::IntV(i) => (names.entry(*i))
+                .or_insert_with(|| atom_name(cx, quoter, *i))
+                .clone(),
             Part::Lit(k) => k.to_string(),
-            Part::Add => {
-                let (b, a) = (operand(), operand());
-                let right = match b.part {
-                    Part::Add | Part::Succ => format!("({})", b.text),
-                    _ => b.text,
-                };
-                let left = match a.part {
-                    Part::V(_) => a.factor(),
-                    _ => a.text,
-                };
-                format!("{left} + {right}")
-            }
+            Part::Add => unreachable!("read above"),
             Part::Succ => {
                 let a = operand();
                 match a.part {
@@ -552,9 +616,15 @@ fn render_parts(cx: &Ctx, quoter: &Quoter, parts: &[Part]) -> String {
                 format!("{} - {}", a.to_int(), b.to_int())
             }
         };
-        done.push(Rendered { text, part, minus });
+        done.push(Rendered {
+            text,
+            copies: None,
+            part,
+            minus,
+        });
     }
-    done.pop().expect("a quoted term is one expression").text
+    let whole = done.pop().expect("a quoted term is one expression");
+    whole.written().text
 }
 
 /// `a <= b`, or `a' < b` when `a` is `a' + 1`.

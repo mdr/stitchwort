@@ -5,17 +5,17 @@ expression: "serde_json::to_string_pretty(&report).unwrap()"
 {
   "budget": {
     "candidates": "(the library's size)",
-    "checks": "(varies)",
+    "checks": "(the library's size)",
     "exhausted": true,
     "inFile": {
-      "checked": 6,
+      "checked": "(the library's size)",
       "rejected": 0
     },
     "internalErrors": 0,
     "matched": "(the library's size)",
     "maxCandidates": 50,
-    "outOfBudget": 1,
-    "tried": "(varies)",
+    "outOfBudget": "(the library's size)",
+    "tried": "(the library's size)",
     "truncated": true
   },
   "goal": {
@@ -106,11 +106,10 @@ expression: "serde_json::to_string_pretty(&report).unwrap()"
   "total": {
     "applicable": "(the library's size)",
     "closing": "(the library's size)",
-    "rewrites": 8
+    "rewrites": "(the library's size)"
   },
   "version": 1,
   "warnings": [
-    "(the library's size) declarations match the target; the first 50 were tried (--candidates N for more)",
-    "1 comparison ran out of steps (with Std.Float.Theory.overflowHalf): those may match and weren't listed"
+    "(the library's size) declarations match the target; the first 50 were tried (--candidates N for more)"
   ]
 }

@@ -93,9 +93,9 @@ def Sql.Within (rule: db → Prop) (ends: db → Result (Result a r) Text → Pr
     (way: Sql.Way) (rest: () → {Sql db, Fail, Throw r} a):
     Prop :=
   (Sql.piecesFrom (Sql.outcome (() => Sql.Stepping.closing closed rest)) {
-        world = { now, kept = [start], way },
-        used = True
-      }).Keeps rule ends
+    world = { now, kept = [start], way },
+    used = True
+  }).Keeps rule ends
 
 --| For [`Sql.Within.regroup`]: a program whose first two parts are one.
 def Sql.Within.grouped (prog: () → {Sql db, Fail, Throw r} a) (first: a → {Sql db, Fail, Throw r} b)

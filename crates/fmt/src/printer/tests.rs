@@ -1625,6 +1625,53 @@ fn a_let_value_that_ends_in_a_sequence_goes_below() {
     check(closed, closed);
 }
 
+/// Nor is an operator, a call, an annotation or a prefix that has such lines in
+/// it (SW-9174).
+#[test]
+fn an_operator_call_or_annotation_with_arms_at_the_head_of_a_call_is_not_indented_with_its_arguments()
+ {
+    for call in [" z", " y z", ".f y", " y z\n    (g x)"] {
+        for (opening, closing, indent) in [
+            ("(a\n    + (match n with", "))", 6),
+            ("(g\n    (match n with", "))", 6),
+            ("(match n with", ": T)", 4),
+            ("(!(match n with", "))", 4),
+            ("((a, b).map\n    (match n with", "))", 6),
+        ] {
+            let arm = " ".repeat(indent);
+            let text =
+                format!("def f: P :=\n  {opening}\n{arm}| 0 => x\n{arm}| _ => y{closing}{call}\n");
+            check(&text, &text);
+        }
+    }
+    // Brackets twice, and a lambda.
+    let twice = "def f: P :=\n  ((g (x =>\n    let y := 1\n    y))) z\n";
+    check(twice, twice);
+    let flat = "def f: P := (compose g (x => x)) z\n";
+    check(flat, flat);
+}
+
+/// A call in brackets that heads another stays on one line where it fits, and
+/// a body goes below for that, a lambda in it or not (SW-9195).
+#[test]
+fn a_call_with_a_lambda_at_the_head_of_a_call_stays_whole_where_it_fits() {
+    let (name, body) = (long(40), long(70));
+    for head in [
+        format!("(xs.foldLeft t (x => {body}))"),
+        format!("(x => g {body})"),
+        format!("(a + (x => {body}))"),
+    ] {
+        for call in [".get key", " y", " y z (g x)"] {
+            let below = format!("def {name}: P :=\n  {head}{call}\n");
+            check(&below, &below);
+            let one = format!("def {name}: P := {head}{call}\n");
+            check(&one, &below);
+        }
+        let quantified = format!("def f: P :=\n  ∀ ({name}: Nat) =>\n    {head}.get key\n");
+        check(&quantified, &quantified);
+    }
+}
+
 /// A unary minus before a numeral that heads an application keeps its
 /// space: `- 2 n` is `Neg (App 2 n)`, where `-2 n` would apply the negative
 /// numeral (`App (Neg 2) n`) (SW-3716).

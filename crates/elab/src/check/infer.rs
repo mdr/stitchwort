@@ -1219,7 +1219,9 @@ pub(super) fn infer_app_with(
             let head = (Term::Def(*id), crate::kernel::def_ty(&cx.g(), *id)?);
             apply_named_head(cx, head, args, fill, name.span).map_err(|e| {
                 match cx.e.hidden_by(&name.text) {
-                    Some(note) if e.code == "E-TYPE-MISMATCH" => e.with_note(note),
+                    Some(note) if e.code == "E-TYPE-MISMATCH" && !e.notes.contains(&note) => {
+                        e.with_note(note)
+                    }
                     _ => e,
                 }
             })
@@ -2262,6 +2264,18 @@ pub(crate) fn note_param_origin(cx: &Ctx, meta: &Term, param: &Name, origin: Str
 /// implicit fields not given by name are left to unification too.
 /// A partially applied constructor is a function, which needs `expected`.
 pub(super) fn ctor_app(
+    cx: &mut Ctx,
+    d: DataId,
+    c: usize,
+    args: &[CtorArg],
+    expected: Option<&Value>,
+) -> Result<(Term, Value)> {
+    ctor_app_unexplained(cx, d, c, args, expected)
+        .map_err(|e| records::explain_ctor_update(cx, (d, c), args, e))
+}
+
+/// [`ctor_app`], without its note on an update.
+fn ctor_app_unexplained(
     cx: &mut Ctx,
     d: DataId,
     c: usize,

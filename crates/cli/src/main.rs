@@ -3874,12 +3874,15 @@ fn load_project_into(
         target,
         Load::Everything,
         None,
+        None,
         reported,
     )
     .is_some()
 }
 
-/// [`load_project_into`], giving the number of namespaces checked.
+/// [`load_project_into`], giving the number of namespaces checked. `file` is
+/// the one file that was asked for, if one was ([`report_file_first`]).
+#[allow(clippy::too_many_arguments)]
 fn load_project_counting(
     session: &mut Session,
     project: &Project,
@@ -3887,6 +3890,7 @@ fn load_project_counting(
     target: &Target,
     load: Load,
     config: Option<&stitchwort_cli::project::Config>,
+    file: Option<&str>,
     reported: &mut Vec<Diagnostic>,
 ) -> Option<(usize, Option<TheoremCount>)> {
     let open_goals = open_goals_mode(config.and_then(|c| c.open_goals));
@@ -3898,16 +3902,49 @@ fn load_project_counting(
             }
             soften_goals(reported, open_goals);
             stitchwort_elab::progress::found_reported();
-            report(&session.sources, reported);
+            report_file_first(session, reported, file);
             Some((loaded.checked.len(), loaded.theorems))
         }
         Err(diagnostics) => {
             stitchwort_elab::progress::found_reported();
-            report(&session.sources, &diagnostics);
+            report_file_first(session, &diagnostics, file);
             reported.extend(diagnostics);
             None
         }
     }
+}
+
+/// [`report`], or where one `file` of the project was asked for, what is wrong
+/// in it first, and then, under a line that says so, what is wrong in others.
+fn report_file_first(session: &Session, diagnostics: &[Diagnostic], file: Option<&str>) {
+    let sources = &session.sources;
+    let Some(file) = file else {
+        return report(sources, diagnostics);
+    };
+    let (own, others): (Vec<Diagnostic>, Vec<Diagnostic>) = (diagnostics.iter().cloned())
+        .partition(|d| {
+            d.primary_span()
+                .is_none_or(|span| sources.get(span.file).name.as_str() == file)
+        });
+    report(sources, &own);
+    let errors = |list: &[Diagnostic]| {
+        (list.iter())
+            .filter(|d| d.severity == Severity::Error)
+            .count()
+    };
+    let what = match errors(&others) {
+        0 => None,
+        1 => Some("an error in another file".to_string()),
+        n => Some(format!("{n} errors in other files")),
+    };
+    if let Some(what) = what {
+        if errors(&own) == 0 && !something_checked(session) {
+            eprintln!("`{file}` can't be tested yet: {what} of its project");
+        } else {
+            eprintln!("{what} of the project, not in `{file}`:");
+        }
+    }
+    report(sources, &others);
 }
 
 // ---- Files -------------------------------------------------------------
@@ -4713,6 +4750,7 @@ fn check(
         &target,
         load,
         Some(&config),
+        None,
         &mut reported,
     );
     let goals = goals_open(&reported);
@@ -5701,7 +5739,11 @@ fn test(
                     namespace,
                 ));
             }
-            Ok(None) => {}
+            Ok(None) => {
+                if let Some(why) = unreadable_project(Path::new(file)) {
+                    eprintln!("warning: `{file}` is tested on its own, without its project: {why}");
+                }
+            }
             Err(message) => {
                 eprintln!("error: {message}");
                 return ExitCode::FAILURE;
@@ -5793,6 +5835,7 @@ fn test(
                 &target,
                 Load::Everything,
                 Some(&config),
+                file.as_deref(),
                 &mut reported,
             )
             .is_some();
@@ -6713,13 +6756,20 @@ fn axioms(target: &str, names: &[String], project: Option<&Path>, cache: &CacheA
 /// The program's definition whose full name ends in `.short`, if there is
 /// just one.
 fn definition_ending_in(session: &Session, short: &str) -> Option<String> {
+    match definitions_ending_in(session, short).as_slice() {
+        [full] => Some(full.clone()),
+        _ => None,
+    }
+}
+
+/// The full names of the program's definitions that end in `.short`.
+fn definitions_ending_in(session: &Session, short: &str) -> Vec<String> {
     let ending = format!(".{short}");
     let ev = session.elab.ev();
-    let mut found = (ev.env.def_ids())
+    (ev.env.def_ids())
         .map(|id| ev.def(id).path().to_string())
-        .filter(|path| path.ends_with(&ending) && !path.starts_with("Std.") && !path.contains('%'));
-    let full = found.next()?;
-    found.next().is_none().then_some(full)
+        .filter(|path| path.ends_with(&ending) && !path.starts_with("Std.") && !path.contains('%'))
+        .collect()
 }
 
 fn parse_duration(text: &str) -> Option<std::time::Duration> {
@@ -7528,6 +7578,17 @@ fn project_of_file(
             .map_or("the project can't be read".into(), |d| d.message.clone())),
         Err(_) => Ok(None),
     }
+}
+
+/// Why the project that `path` is in, found from its folder up, can't be read,
+/// if it is in one that can't: [`project_of_file`] then takes the file as one
+/// on its own.
+fn unreadable_project(path: &Path) -> Option<String> {
+    let absolute = std::fs::canonicalize(path).ok()?;
+    let dir = find_project(absolute.parent()?)?;
+    let name = project_name(&dir);
+    let errors = project_sources(&DiskFiles { root: dir }, &name, &mut SourceMap::new()).err()?;
+    errors.first().map(|d| d.message.clone())
 }
 
 /// Prints what `search --at` found (or why it couldn't), logs it, and
@@ -8389,13 +8450,25 @@ fn audit(
         }
         session.elab.leave_namespace();
     }
-    // The library's files load as programs need them: for its theorems,
-    // every one.
-    if roots.iter().any(|r| is_std_target(r))
-        && let Err(diagnostics) = session.elab.load_all_libraries()
-    {
-        report(&session.sources, &diagnostics);
-        return ExitCode::FAILURE;
+    // The library's files load as programs need them: for its theorems, those
+    // that declare one asked about, with all that they need. What proves a
+    // definition may be in any file, so coverage takes every one.
+    for root in roots.iter().filter(|r| is_std_target(r)) {
+        let mut library = match args.coverage {
+            true => session.elab.load_all_libraries(),
+            false => session.elab.load_libraries_under(root),
+        };
+        // Some theorems are made only when a file asks for them (a time's), and
+        // that may be another than the one that declares what they are about.
+        if library.is_ok()
+            && audit::theorems(&session.elab.ev(), &|path| is_under(path, root)).is_empty()
+        {
+            library = session.elab.load_all_libraries();
+        }
+        if let Err(diagnostics) = library {
+            report(&session.sources, &diagnostics);
+            return ExitCode::FAILURE;
+        }
     }
     let options = audit::Options {
         allowed: allowed_or_default(allowed),
@@ -10280,12 +10353,33 @@ fn term_command(
         }
     } else if from_file {
         for name in lookups {
-            let declared = session.elab.ev().env.def_named(name).is_some();
-            let library = match declared {
-                true => None,
-                false => library_declaration(&mut session, name).unwrap_or_default(),
+            // The file's own declaration first, as written in it, then the
+            // library's.
+            if session.elab.ev().env.def_named(name).is_some() {
+                full_names.push(Some(name.clone()));
+                continue;
+            }
+            // `f.time` is made once it is asked for: `f` is what to look for.
+            let (declared, time) = match name.strip_suffix(".time") {
+                Some(owner) => (owner, ".time"),
+                None => (name.as_str(), ""),
             };
-            full_names.push(Some(library.unwrap_or_else(|| name.clone())));
+            let own = definitions_ending_in(&session, declared);
+            if own.len() > 1 {
+                let own: Vec<String> = own.iter().map(|full| format!("`{full}{time}`")).collect();
+                eprintln!(
+                    "error: `{name}` is more than one declaration of the file: {}",
+                    own.join(", ")
+                );
+                status = ExitCode::FAILURE;
+                full_names.push(None);
+                continue;
+            }
+            let full = match own.into_iter().next() {
+                Some(own) => Some(format!("{own}{time}")),
+                None => library_declaration(&mut session, name).unwrap_or_default(),
+            };
+            full_names.push(Some(full.unwrap_or_else(|| name.clone())));
         }
     } else if let Some(project) = found {
         session.include_from(std::rc::Rc::new(DiskFiles {

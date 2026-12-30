@@ -213,28 +213,20 @@ fn counted(all: u64) -> u64 {
 /// an error, which may be caught, so it mustn't raise a limit set by them. Nor
 /// does it leave a note for a second check ([`crate::further`]).
 pub(crate) fn uncounted<'e, T>(cx: &mut Ctx<'e>, f: impl FnOnce(&mut Ctx<'e>) -> T) -> T {
-    let before = cx.e.kernel.machine.budget.total_work();
+    let before = taken(cx.e);
     let noted = cx.e.decl.further.noted_so_far();
     let out = f(cx);
     cx.e.decl.further.put_back(noted);
-    leave_out(cx.e, before);
+    leave_out_since(cx.e, before);
     out
 }
 
 /// [`uncounted`], for a note worded with nothing but a look at the context.
 pub(crate) fn uncounted_note<T>(e: &crate::Elaborator, f: impl FnOnce() -> T) -> T {
-    let before = e.kernel.machine.budget.total_work();
+    let before = taken(e);
     let out = f();
-    leave_out(e, before);
+    leave_out_since(e, before);
     out
-}
-
-/// Leaves out of [`taken`] and [`steps`] what was taken since the budget's
-/// own count was `before`.
-pub(crate) fn leave_out(e: &crate::Elaborator, before: u64) {
-    let own = e.kernel.machine.budget.total_work() - before;
-    let noted = &e.decl.known_arms.noted;
-    noted.set(noted.get().saturating_add(own));
 }
 
 /// The evaluation steps taken so far, from where [`taken`] counts, those of
@@ -254,8 +246,8 @@ pub(crate) fn count_again(e: &crate::Elaborator, since: u64) {
     saved.set(saved.get().saturating_add(took));
 }
 
-/// Leaves out all that was taken since [`taken`] was `before`, some of it left
-/// out already perhaps.
+/// Leaves out of [`taken`] and [`steps`] all that was taken since [`taken`] was
+/// `before`. What work inside it left out already is left out once.
 pub(crate) fn leave_out_since(e: &crate::Elaborator, before: u64) {
     let all = counted(e.kernel.machine.budget.total_work());
     let noted = &e.decl.known_arms.noted;
@@ -1638,15 +1630,32 @@ mod tests {
             };
             taking(before);
             let _outer = budget.operation(stitchwort_core::Limits::default());
-            let began = budget.total_work();
+            let began = taken(&e);
             budget.spend(5_000).unwrap();
-            leave_out(&e, began);
+            leave_out_since(&e, began);
             let _inner = budget.operation(stitchwort_core::Limits::default());
             let from = steps(&e);
             budget.spend(100).unwrap();
             steps(&e) - from
         };
         assert_eq!((counted(0), counted(1_000_000)), (100, 100));
+    }
+
+    /// SW-8967: work left out inside other work left out is so once, and what is
+    /// taken after both counts whole.
+    #[test]
+    fn nested_work_is_left_out_once() {
+        let e = crate::Elaborator::test_elaborator();
+        let mut cx = Ctx::new(&e, span());
+        let budget = &e.kernel.machine.budget;
+        let _operation = budget.operation(stitchwort_core::Limits::default());
+        let from = steps(&e);
+        uncounted(&mut cx, |_| {
+            budget.spend(1_000).unwrap();
+            uncounted_note(&e, || budget.spend(5_000)).unwrap();
+        });
+        budget.spend(7_000).unwrap();
+        assert_eq!(steps(&e) - from, 7_000);
     }
 
     fn span() -> Span {

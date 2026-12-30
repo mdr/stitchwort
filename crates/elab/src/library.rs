@@ -700,6 +700,20 @@ impl LibraryIndex {
         }
     }
 
+    /// The files, but for the core, that may declare a full name that is
+    /// `target` or starts with it and a dot.
+    pub fn files_under(&self, target: &str) -> BTreeSet<usize> {
+        let under = |name: &str| {
+            (name.strip_prefix(target)).is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+        };
+        (self.names())
+            .filter(|(name, _)| under(name))
+            .map(|(_, f)| f)
+            .chain(self.owner_of_path(target))
+            .filter(|&f| f != 0)
+            .collect()
+    }
+
     /// Every full name the index holds, with its file.
     pub fn names(&self) -> impl Iterator<Item = (&str, usize)> {
         self.owner.iter().map(|(k, f)| (k.as_str(), *f))
@@ -1876,6 +1890,19 @@ impl Elaborator {
     /// The library index, if there is one.
     pub(crate) fn library_index(&self) -> Option<Arc<LibraryIndex>> {
         self.session.library.as_ref().map(|lib| lib.index.clone())
+    }
+
+    /// Loads the library files that declare something named `target` or under
+    /// it (`Std.Nat`, `Std.Nat.addComm`), and the files those need: what a
+    /// theorem rests on is always loaded with it. What is generated for a
+    /// declaration (`T.ext`, `f.eq2`) is in the declaration's file, so for such
+    /// a `target` that is the file loaded.
+    pub fn load_libraries_under(&mut self, target: &str) -> Result<(), Vec<Diagnostic>> {
+        let Some(index) = self.library_index() else {
+            return Ok(());
+        };
+        let files = index.files_under(target);
+        self.load_libraries(&files)
     }
 
     /// Tells `marks` which marks the library declares. Called before an

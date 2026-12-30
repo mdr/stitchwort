@@ -111,7 +111,7 @@ theorem powersTable ∀ [n: Nat]
       = start + count
       ∧ (∀ (index: Nat) => index < start + count
         → ((List.rangeFrom count start).foldLeft table (entries _ =>
-              entries.push (entries.getOr (entries.size - 1) Mod.one * root))).getOr index Mod.one
+          entries.push (entries.getOr (entries.size - 1) Mod.one * root))).getOr index Mod.one
           = Mod.pow root index) :=
   match count with
     | Zero => ((rewrite sized), ((index: Nat) (below: index < start + 0) => holds index arithmetic))

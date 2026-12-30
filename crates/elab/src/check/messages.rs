@@ -513,17 +513,21 @@ impl<'e> Ctx<'e> {
         // mismatch compares them: when both sides are `Bool` facts `e = True`
         // and exactly one is written as the bare test `e` while the other is
         // an explicit equation, show both in full (SW-7179).
-        let expected_full = self.show_expected_full_bool(expected);
-        let found_full = self.show_full_bool(found);
+        // Read back in full only for such facts, since a side may take a whole
+        // allowance of big-number work each time it is read.
         let kinds = (
             self.bool_true_fact_bare_test(expected),
             self.bool_true_fact_bare_test(found),
         );
-        let full_bool = matches!(kinds, (Some(a), Some(b)) if a != b)
-            && (expected_full != expected_shown) != (found_full != found_shown);
-        if full_bool {
-            expected_shown = expected_full;
-            found_shown = found_full;
+        let mut full_bool = false;
+        if matches!(kinds, (Some(a), Some(b)) if a != b) {
+            let expected_full = self.show_expected_full_bool(expected);
+            let found_full = self.show_full_bool(found);
+            full_bool = (expected_full != expected_shown) != (found_full != found_shown);
+            if full_bool {
+                expected_shown = expected_full;
+                found_shown = found_full;
+            }
         }
         if let (Ok(Value::Sort(e)), Ok(Value::Sort(f))) = (
             force(&self.g(), expected.clone()),
@@ -2119,7 +2123,9 @@ const SIDE_SHOWN: usize = 80;
 /// `check`, whose stack frame is on every recursion).
 #[inline(never)]
 pub(crate) fn refl_error(cx: &Ctx, a: &Value, b: &Value) -> Diagnostic {
-    cx.e.naming_locals(|| sides_not_equal(cx, a, b))
+    let mut error = cx.e.naming_locals(|| sides_not_equal(cx, a, b));
+    crate::shown::error_numbers_apart(&mut error);
+    error
 }
 
 /// [`refl_error`]'s words.
@@ -2129,7 +2135,13 @@ fn sides_not_equal(cx: &Ctx, a: &Value, b: &Value) -> Diagnostic {
         opened[0].as_ref().unwrap_or(a),
         opened[1].as_ref().unwrap_or(b),
     );
-    let (shown_a, shown_b) = (cx.show(a), cx.show(b));
+    // A number is written in full here, and shortened beside the other once the
+    // error is made ([`crate::shown::error_numbers_apart`]).
+    let shown = |side: &Value| {
+        let shown = cx.show(side);
+        cx.number_in_full(shown, || cx.read_unfolded(side))
+    };
+    let (shown_a, shown_b) = (shown(a), shown(b));
     let sides = [NoteSide::new(a), NoteSide::new(b)];
     // What the sides compute to: their normal forms, calls unfolded.
     let mut decision_test = false;
@@ -2137,10 +2149,11 @@ fn sides_not_equal(cx: &Ctx, a: &Value, b: &Value) -> Diagnostic {
         let (read_a, read_b) = (cx.read_unfolded(a), cx.read_unfolded(b));
         decision_test =
             (read_a.iter().chain(&read_b)).any(|t| pretty::has_decision_test(&cx.g(), t));
-        (
-            cx.show_computed(read_a.as_ref()),
-            cx.show_computed(read_b.as_ref()),
-        )
+        let shown = |read: Option<Term>| {
+            let shown = cx.show_computed(read.as_ref());
+            cx.number_in_full(shown, || read)
+        };
+        (shown(read_a), shown(read_b))
     } else {
         (shown_a.clone(), shown_b.clone())
     };

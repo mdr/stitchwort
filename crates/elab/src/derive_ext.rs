@@ -27,8 +27,10 @@
 //!
 //! A proof field whose type mentions an earlier proof field isn't handled
 //! yet, a data field of computation type has no `x.f = y.f` (an
-//! operand of `=` is run in place), and a data field whose type mentions an
-//! earlier field has no `x.f = y.f` to state. Then nothing is generated, nor for the library's
+//! operand of `=` is run in place), a data field whose type mentions an
+//! earlier field has no `x.f = y.f` to state, and nor has one whose type starts
+//! with an implicit parameter (`∀ [a: Type] => f a → f a`): each `x.f` is given
+//! an argument for it, which nothing says. Then nothing is generated, nor for the library's
 //! own records (its index lists names from source; `Std.Mod` has its own).
 //! A module that declares
 //! its own `T.ext` keeps it, with no error: the generated one is skipped, as
@@ -36,7 +38,8 @@
 //!
 //! The names are the field's own (`valueEq`), `x`, `y` and the parameters'.
 
-use stitchwort_core::{DataId, Sort};
+use stitchwort_core::value::{eval, force};
+use stitchwort_core::{DataId, Icit, Sort, Value};
 use stitchwort_syntax::ast::{self, BinOp, Bracket, Decl, Expr, NodeId, Pattern};
 
 use crate::{Elaborator, Result, derive::fields_equal, interfaces};
@@ -65,6 +68,11 @@ impl Elaborator {
             Ok(plan) => plan,
             Err(_) => return Ok(()),
         };
+        for (k, kind) in plan.fields[0][0].iter().enumerate() {
+            if *kind != crate::derive::Field::Proof && self.takes_implicit(d, 0, k)? {
+                return Ok(());
+            }
+        }
         // `T.%mk%P%k`, the proof fields' types.
         for (k, kind) in plan.fields[0][0].iter().enumerate() {
             if *kind == crate::derive::Field::Proof {
@@ -83,6 +91,20 @@ impl Elaborator {
                 .map(|_| ()),
             Ok(()) => Ok(()),
         }
+    }
+
+    /// Whether the type of field `k` of constructor `c` of `d` starts with a
+    /// parameter that a use of the field is given without its being written, so
+    /// that the field itself can't be an operand of `=`.
+    pub(crate) fn takes_implicit(&self, d: DataId, c: usize, k: usize) -> Result<bool> {
+        let g = &self.ev();
+        let data = g.data(d);
+        // The parameters and the fields before it, as variables.
+        let env: Vec<Value> = (0..data.params().len() + k)
+            .map(Value::var_unmarked)
+            .collect();
+        let ty = force(g, eval(g, &env, &data.ctors()[c].fields[k].1)?)?;
+        Ok(matches!(ty, Value::Pi(_, icit, ..) if icit != Icit::Explicit))
     }
 
     /// The note that says why `d`, written `shown`, has no generated `ext`, for
@@ -136,6 +158,12 @@ impl Elaborator {
                      two values' `{field}` can have different types, and `=` can't be written \
                      between them. Take both values apart with a `match`",
                     ctor.fields[j].0
+                ));
+            } else if self.takes_implicit(d, 0, k).unwrap_or(false) {
+                return Some(format!(
+                    "the type of its field `{field}` starts with an implicit parameter, which \
+                     every use of the field is given an argument for, so `=` can't be written \
+                     between the two values' `{field}`. Take both values apart with a `match`"
                 ));
             }
         }

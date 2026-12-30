@@ -67,15 +67,17 @@
 //! shapes it needs up to 1.55 times the parser's stack per level
 //! (`(.f (.f …))`, `f (f (…))`; 1.2 in release builds). Giving the parser
 //! half keeps the rule that whatever parses lowers, so [`Unsupported::TooDeep`]
-//! is reached only by a bug. A function on a recursive path should keep its
-//! frame small: a lowering function that inlines a large helper can cost the
-//! nesting limit more than a measurable slowdown would.
+//! is reached only by a tuple of tens of thousands of components or a bug. A
+//! function on a recursive path should keep its frame small: a lowering
+//! function that inlines a large helper can cost the nesting limit more than a
+//! measurable slowdown would.
 
 use crate::ast::{Decl, Expr, FailedImport, FailedName, Import, Module, NamespaceDecl};
 use crate::source::FileId;
 use crate::stack::StackLimit;
-use crate::tree::{Node, NodeKind, SyntaxFile};
+use crate::tree::{Element, Node, NodeKind, SyntaxFile};
 use crate::{Diagnostic, Span};
+use std::cell::Cell;
 use std::fmt;
 
 mod access;
@@ -120,8 +122,9 @@ pub enum Unsupported {
     /// An expression or pattern nested more deeply than the stack the
     /// lowering was given allows, at the first token of the node it was
     /// about to lower. The parser stops at half the stack the lowering gets,
-    /// so a declaration that parsed shouldn't reach it; if one does, it is
-    /// an `E-RESOURCE` error like the parser's.
+    /// so a declaration that parsed shouldn't reach it, but for a tuple of
+    /// very many components ([`MOST_COMPONENTS`]). It is an `E-RESOURCE`
+    /// error like the parser's.
     TooDeep(Span),
     /// A declaration whose marks the tree's builder couldn't nest, and why
     /// ([`Node::misnested`]): a parser bug. Its tree isn't what was parsed,
@@ -171,7 +174,20 @@ pub struct Lower<'f> {
     pub(crate) errors: &'f [Diagnostic],
     /// How deep the lowering may recurse, as the parser's `StackLimit`.
     pub(crate) stack: StackLimit,
+    /// How many more tuple components may follow others at this place
+    /// ([`MOST_COMPONENTS`]).
+    components_left: Cell<usize>,
 }
+
+/// The most components that a tuple may have, with those of the tuples it is
+/// a later component of. `(a, b, c)` is `(a, (b, c))`, so each is a level deeper
+/// than the one before, which neither the parser's nor the lowering's own
+/// recursion shows. The elaborator runs out below 25,000 on the command line's
+/// stack, and copying or freeing the expression, which nothing guards, overflows
+/// that at some 90,000 (SW-9188). Not a share of the stack that is given, as
+/// the limits on recursion are: the formatter gives little, and takes any
+/// tuple that fits.
+pub(crate) const MOST_COMPONENTS: usize = 40_000;
 
 impl<'f> Lower<'f> {
     /// `tree` is `text`'s, and `errors` the errors of the parse that built
@@ -188,6 +204,7 @@ impl<'f> Lower<'f> {
             file,
             errors,
             stack: StackLimit::from_here(crate::DEFAULT_STACK),
+            components_left: Cell::new(MOST_COMPONENTS),
         }
     }
 
@@ -285,6 +302,31 @@ impl<'f> Lower<'f> {
     pub(crate) fn too_deep(&self, node: Node<'f>) -> Unsupported {
         let first = self.tree.tokens().get(node.token_range().start);
         Unsupported::TooDeep(first.map_or(Span::NOWHERE, |token| token.span))
+    }
+
+    /// The components `items` of the tuple `node`, each lowered with `lower`,
+    /// and each after the first a level deeper than the one before.
+    fn components<T>(
+        &self,
+        node: Node<'f>,
+        items: Vec<Element<'f>>,
+        lower: impl Fn(Element<'f>) -> Lowering<T>,
+    ) -> Lowering<Vec<T>> {
+        let outside = self.components_left.get();
+        let lowered = items
+            .into_iter()
+            .enumerate()
+            .map(|(i, item)| {
+                if i > 0 {
+                    let left = self.components_left.get().checked_sub(1);
+                    self.components_left
+                        .set(left.ok_or_else(|| self.too_deep(node))?);
+                }
+                lower(item)
+            })
+            .collect();
+        self.components_left.set(outside);
+        lowered
     }
 
     /// The root of a single expression's tree ([`NodeKind::Expression`],

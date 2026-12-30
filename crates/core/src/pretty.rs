@@ -2922,10 +2922,7 @@ impl<'g> Printer<'g> {
             // A closed `Rat`, as `Rat.toText` shows it (D4005): `0.75`,
             // `1/3`, `5`; the proof fields have nothing to say.
             Term::Ctor(d, 0, args)
-                if is_loaded(self.g, Builtin::Rat, *d)
-                    && args.len() == 4
-                    && let Some((negative, num)) = int_literal(self.g, &args[0])
-                    && let Some(den) = nat_literal(self.g, &args[1]) =>
+                if let Some((negative, num, den)) = closed_rat(self.g, *d, args) =>
             {
                 let shown = rat_text(negative, &num, &den);
                 let prec = if shown.contains('/') {
@@ -6686,17 +6683,27 @@ fn past_unnamed<'t>(g: &Ev, names: &[Name], term: &'t Term) -> Option<(&'t Term,
 /// Whether `term` is a closed `Rat`, which the printer shows as a value
 /// (`0.75`) rather than as its record.
 pub fn is_closed_rat(g: &Ev, term: &Term) -> bool {
-    matches!(term.strip_loc(), Term::Ctor(d, 0, args)
-        if is_loaded(g, Builtin::Rat, *d)
-            && args.len() == 4
-            && int_literal(g, &args[0]).is_some()
-            && nat_literal(g, &args[1]).is_some())
+    matches!(term.strip_loc(), Term::Ctor(d, 0, args) if closed_rat(g, *d, args).is_some())
+}
+
+/// The closed `Rat` that `d`'s constructor makes of `args`: whether it's
+/// negative, its numerator's magnitude and its denominator. `None` for a
+/// denominator of 0, which an impossible case can have: its record is shown,
+/// since `1/0` would be read back as a division by zero, `Rat.zero`.
+fn closed_rat(g: &Ev, d: DataId, args: &[Rc<Term>]) -> Option<(bool, BigUint, BigUint)> {
+    if !is_loaded(g, Builtin::Rat, d) || args.len() != 4 {
+        return None;
+    }
+    let (negative, num) = int_literal(g, &args[0])?;
+    let den = nat_literal(g, &args[1])?;
+    (den != BigUint::from(0u32)).then_some((negative, num, den))
 }
 
 /// The text of the rational `±num/den` (`den` positive, in lowest terms), the
 /// same as std's `Rat.toText` (D4005): a whole number as itself (`5`), one
 /// whose decimal form ends in that decimal, in full (`0.75`, `-0.5`), any
-/// other as `1/3`. A test pins the two together.
+/// other as `1/3`. A test pins the two together. A `den` of 0, which isn't a
+/// rational's, gives `1/0`.
 pub fn rat_text(negative: bool, num: &BigUint, den: &BigUint) -> String {
     let sign = if negative && *num != BigUint::from(0u32) {
         "-"
@@ -6706,6 +6713,10 @@ pub fn rat_text(negative: bool, num: &BigUint, den: &BigUint) -> String {
     let one = BigUint::from(1u32);
     if *den == one {
         return format!("{sign}{num}");
+    }
+    // Every number divides 0, so counting its factors wouldn't end.
+    if *den == BigUint::from(0u32) {
+        return format!("{sign}{num}/{den}");
     }
     // Count the factors 2 and 5 of the denominator; anything left over means
     // the decimal form doesn't end.

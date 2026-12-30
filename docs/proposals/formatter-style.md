@@ -597,7 +597,10 @@ line, then `…) n` or `….f n`, with the arguments that don't fit there at 4
 (SW-9063). So is a lambda in brackets, `(x =>` with its body at 2 (SW-9089),
 a block in brackets, and any of these in brackets twice (SW-9103); and a
 `calc`, a quantifier, and a `rewrite`, `cases`, `byWalking` or `byFacts` with
-its `then` (SW-9112).
+its `then` (SW-9112). An operator, a call, an annotation or a prefix in brackets
+is laid out so when one of these is an operand of it, `(a + (match x with …)) n`
+(SW-9174). One that fits on one line stays on it, and a body it doesn't
+fit after goes below for that (SW-9195).
 Samples in §4.
 
 **S24. Named arguments** `(name := value)` are bracketed arguments: in a

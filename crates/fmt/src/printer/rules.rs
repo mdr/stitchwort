@@ -2395,37 +2395,59 @@ impl<'a> Rules<'a> {
         Some(Doc::concat([function, fill]))
     }
 
-    /// Whether a call's function is alternatives, a lambda, a quantifier, a
-    /// block, a `calc` or a proof with a `then` in brackets, however many,
-    /// `(match x with …)` or `((x => …))`, or a field or method of them,
-    /// `(match x with …).f`.
+    /// Whether a call's function is laid out on its own, not with the
+    /// arguments: something in brackets that [`Self::lays_clauses`],
+    /// `(match x with …)`, `((x => …))` or `(a + (match x with …))`, or a
+    /// field or method of it, `(match x with …).f`.
+    // Depth: a frame for each field written after the brackets, as the
+    // printer's own rules take.
     fn bracketed_clauses(el: Element<'_>) -> bool {
         let Element::Node(node) = el else {
             return false;
         };
         match node.kind() {
-            NodeKind::Paren => node.children().any(|child| {
-                matches!(
-                    Self::kind(child),
-                    Some(
-                        NodeKind::Match
-                            | NodeKind::Induct
-                            | NodeKind::Reify
-                            | NodeKind::Handle
-                            | NodeKind::ClauseLambda
-                            | NodeKind::Lambda
-                            | NodeKind::Forall
-                            | NodeKind::Exists
-                            | NodeKind::Block
-                            | NodeKind::Calc
-                            | NodeKind::Rewrite
-                            | NodeKind::Cases
-                            | NodeKind::Walk
-                            | NodeKind::Facts
-                    )
-                ) || (Self::kind(child) == Some(NodeKind::Paren) && Self::bracketed_clauses(child))
-            }),
+            NodeKind::Paren | NodeKind::Annotation => node.children().any(Self::lays_clauses),
             NodeKind::FieldAccess => node.children().next().is_some_and(Self::bracketed_clauses),
+            _ => false,
+        }
+    }
+
+    /// Whether an expression is alternatives, a lambda, a quantifier, a
+    /// block, a `calc` or a proof with a `then`, whose lines go in from where
+    /// it starts, or an operator, call, annotation, field or brackets with
+    /// one of those as an operand.
+    // Depth: a frame for each node the printer's own rules go into.
+    fn lays_clauses(el: Element<'_>) -> bool {
+        let Element::Node(node) = el else {
+            return false;
+        };
+        match node.kind() {
+            NodeKind::Match
+            | NodeKind::Induct
+            | NodeKind::Reify
+            | NodeKind::Handle
+            | NodeKind::ClauseLambda
+            | NodeKind::Lambda
+            | NodeKind::Forall
+            | NodeKind::Exists
+            | NodeKind::Block
+            | NodeKind::Calc
+            | NodeKind::Rewrite
+            | NodeKind::Cases
+            | NodeKind::Walk
+            | NodeKind::Facts => true,
+            NodeKind::Paren
+            | NodeKind::Annotation
+            | NodeKind::Binary
+            | NodeKind::Membership
+            | NodeKind::Range
+            | NodeKind::Pipe
+            | NodeKind::Arrow
+            | NodeKind::Iff
+            | NodeKind::Seq
+            | NodeKind::Prefix
+            | NodeKind::App => node.children().any(Self::lays_clauses),
+            NodeKind::FieldAccess => node.children().next().is_some_and(Self::lays_clauses),
             _ => false,
         }
     }
@@ -2438,6 +2460,15 @@ impl<'a> Rules<'a> {
         if Self::bracketed_clauses(children[0]) {
             let mut beside = docs.to_vec();
             let function = std::mem::replace(&mut beside[0], Doc::Nil);
+            // One that can go on one line does if it fits there, and a body
+            // it doesn't fit after goes below: a fill measures its first item
+            // whole, where the function alone would be measured up to its
+            // first line break.
+            let function = if function.forces_break() {
+                function
+            } else {
+                Doc::Fill(vec![function])
+            };
             (function, fill(&beside))
         } else {
             (Doc::Nil, fill(docs))

@@ -77,19 +77,39 @@ fn project(name: &str) -> TempFolder {
 }
 
 /// A report's share of the library as placeholders: how many declarations
-/// matched the goal, in the budget and in the warning that says the list was
-/// truncated, and how many of the first 50 candidates (a truncated list)
-/// closed or applied to it. All grow whenever std gains a lemma the goal
-/// fits, which says nothing about the answers these snapshots are for.
+/// matched the goal, were tried and ran out of steps, in the budget and in the
+/// warnings, how many of the first 50 candidates (a truncated list) closed,
+/// applied to or rewrote it, and a library result's line and its rank among
+/// them. Any of these may change when std gains a lemma, which says nothing
+/// about the answers these snapshots are for.
 fn without_library_size(report: &mut Value) {
-    report["budget"]["matched"] = "(the library's size)".into();
-    report["total"]["closing"] = "(the library's size)".into();
-    report["total"]["applicable"] = "(the library's size)".into();
-    let warnings = report.get_mut("warnings").and_then(Value::as_array_mut);
-    for warning in warnings.into_iter().flatten() {
-        let text = warning.as_str().unwrap();
-        if let Some((_, rest)) = text.split_once(" declarations match") {
-            *warning = format!("(the library's size) declarations match{rest}").into();
+    const SIZE: &str = "(the library's size)";
+    for count in ["matched", "candidates", "checks", "tried", "outOfBudget"] {
+        report["budget"][count] = SIZE.into();
+    }
+    if let Some(in_file) = report["budget"].get_mut("inFile") {
+        in_file["checked"] = SIZE.into();
+    }
+    for count in ["closing", "applicable", "rewrites"] {
+        report["total"][count] = SIZE.into();
+    }
+    for list in ["results", "rewrites"] {
+        for hit in report[list].as_array_mut().into_iter().flatten() {
+            if hit["file"].as_str().is_some_and(|f| f.starts_with("std/")) {
+                hit["line"] = "(the library's line)".into();
+                if let Some(rank) = hit.get_mut("searchRank") {
+                    *rank = SIZE.into();
+                }
+            }
+        }
+    }
+    if let Some(warnings) = report.get_mut("warnings").and_then(Value::as_array_mut) {
+        warnings.retain(|w| !w.as_str().unwrap().contains(" ran out of steps (with "));
+        for warning in warnings {
+            let text = warning.as_str().unwrap();
+            if let Some((_, rest)) = text.split_once(" declarations match") {
+                *warning = format!("{SIZE} declarations match{rest}").into();
+            }
         }
     }
 }
@@ -818,13 +838,6 @@ fn what_closes_a_goal() {
         "{report}"
     );
     let mut report = report;
-    report["budget"]["candidates"] = "(the library's size)".into();
-    report["budget"]["checks"] = "(varies)".into();
-    for list in ["results", "rewrites"] {
-        for hit in report[list].as_array_mut().unwrap() {
-            hit["line"] = "(the library's line)".into();
-        }
-    }
     without_library_size(&mut report);
     insta::assert_snapshot!(serde_json::to_string_pretty(&report).unwrap());
     // Nothing closes a false goal: 1. No goal there, or a query too: 2.
@@ -938,9 +951,6 @@ fn what_closes_a_goal_in_a_project() {
         "{report}"
     );
     let mut report = report;
-    report["budget"]["candidates"] = "(the library's size)".into();
-    report["budget"]["checks"] = "(varies)".into();
-    report["budget"]["tried"] = "(varies)".into();
     without_library_size(&mut report);
     insta::assert_snapshot!(serde_json::to_string_pretty(&report).unwrap());
     // `--project` naming another project than the file's is refused.

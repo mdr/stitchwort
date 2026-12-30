@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITY] Error: `Label` has 3 fields, but this pattern has 1
+   ╭─[ reject/ctor-braces-pattern-fields.sw:9:5 ]
+   │
+ 9 │   | Label { size, shown = Some 3, .. } => size
+   │     ─────────────────┬────────────────  
+   │                      ╰────────────────── `Label` has 3 fields, but this pattern has 1
+   │ 
+   │ Note: `Label` is declared with its fields in brackets, so braces after it are a record pattern for its first field, and don't name its own: write `Label _ size (Some 3)`, or declare it `| Label { … }`
+───╯

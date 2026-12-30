@@ -1444,6 +1444,8 @@ pub(super) fn type_of(g: &Unifier<'_>, v: &Value) -> Result<Option<Known>> {
 pub(super) const CTOR_TYPE_DEPTH: usize = 3;
 
 /// [`type_of`], looking at most `depth` constructors deep.
+///
+/// Depth: `depth` counts down, from [`CTOR_TYPE_DEPTH`].
 pub(super) fn type_within(g: &Unifier<'_>, v: &Value, depth: usize) -> Result<Option<Known>> {
     let v = force(g, v.clone())?;
     let (ty, args) = match &v {
