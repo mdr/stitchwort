@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-UNKNOWN-NAME] Error: no function `iso` in `Small`
+[E-UNKNOWN-FIELD] Error: no function `iso` in `Small`
     ╭─[ reject/derived-iso-proof-field.sw:10:34 ]
     │
  10 │ def Small.pair: Iso Small Nat := Small.iso

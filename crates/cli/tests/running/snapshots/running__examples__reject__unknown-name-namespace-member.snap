@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-UNKNOWN-NAME] Error: no function `unitz` in `Float.Theory`
+[E-UNKNOWN-FIELD] Error: no function `unitz` in `Float.Theory`
    ╭─[ reject/unknown-name-namespace-member.sw:7:26 ]
    │
  7 │ def a (x: Float): Int := Float.Theory.unitz x
@@ -11,7 +11,7 @@ expression: output
    │ 
    │ Note: did you mean `units`?
 ───╯
-[E-UNKNOWN-NAME] Error: no function `orCase` in `Float.Theory`
+[E-UNKNOWN-FIELD] Error: no function `orCase` in `Float.Theory`
    ╭─[ reject/unknown-name-namespace-member.sw:8:27 ]
    │
  8 │ def b (x: Float): Bool := Float.Theory.orCase x

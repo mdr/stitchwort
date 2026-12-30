@@ -264,7 +264,7 @@ fn a_std_without_a_lemma_of_arithmetic_is_refused_at_the_start() {
     let renamed = source.replace(lemma, "theorem Nat.divFuelNone ") + used;
     std::fs::write(&file, renamed).unwrap();
     let unfinished = check();
-    for wanted in ["E-UNKNOWN-NAME", "std/Nat/Arith.sw", "divFuelZero"] {
+    for wanted in ["E-UNKNOWN-FIELD", "std/Nat/Arith.sw", "divFuelZero"] {
         assert!(unfinished.contains(wanted), "{wanted}:\n{unfinished}");
     }
 
@@ -1300,7 +1300,7 @@ fn a_fault_in_the_std_source_is_an_ordinary_error() {
                 "\ntheorem List.badHeader ∀ (xs: List a): List.noSuchThing xs = xs := byComputing\n",
             )],
             &["--std", "List/Index.sw"],
-            &["E-STD-BROKEN", "std/List/Index.sw:", "E-UNKNOWN-NAME"],
+            &["E-STD-BROKEN", "std/List/Index.sw:", "E-UNKNOWN-FIELD"],
         ),
         (
             // Two files that use each other.

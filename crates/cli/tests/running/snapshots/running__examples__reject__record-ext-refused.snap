@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-UNKNOWN-NAME] Error: no function `ext` in `Twice`
+[E-UNKNOWN-FIELD] Error: no function `ext` in `Twice`
    ╭─[ reject/record-ext-refused.sw:7:67 ]
    │
  7 │ theorem sameTwice ∀ (a b: Twice) (e: a.count = b.count): a = b := Twice.ext a b e
@@ -22,7 +22,7 @@ expression: output
    │ 
    │ Note 2: `Twice` has no generated `ext` (two values are equal when their fields are): what its field `both` proves is about `small`, a proof field before it, for which it isn't made
 ───╯
-[E-UNKNOWN-NAME] Error: no function `ext` in `Shape`
+[E-UNKNOWN-FIELD] Error: no function `ext` in `Shape`
     ╭─[ reject/record-ext-refused.sw:13:44 ]
     │
  13 │ theorem sameShape ∀ (a b: Shape): a = b := Shape.ext a b
@@ -39,7 +39,7 @@ expression: output
     │ 
     │ Note 2: `Shape` has no generated `ext` (two values are equal when their fields are): it is made only for a type with one constructor, and this one has 2. Split both values with `cases` or a `match`
 ────╯
-[E-UNKNOWN-NAME] Error: no function `ext` in `Made`
+[E-UNKNOWN-FIELD] Error: no function `ext` in `Made`
     ╭─[ reject/record-ext-refused.sw:17:44 ]
     │
  17 │ theorem sameMade ∀ (a b: Made 0): a = b := Made.ext a b

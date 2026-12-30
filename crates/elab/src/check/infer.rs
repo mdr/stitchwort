@@ -1309,7 +1309,7 @@ pub(super) fn infer_unnamed_head_app(
     };
     match apply_args(cx, head, args) {
         Err(e)
-            if e.code == "E-UNKNOWN-NAME"
+            if e.kind == Kind::UnknownName
                 && goal.is_some_and(|span| {
                     args.iter().any(|arg| {
                         matches!(arg, Arg::Explicit(Expr::Var(name)) if name.span.start == span.end)

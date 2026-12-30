@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-UNKNOWN-NAME] Error: no function `dedup` in `List`
+[E-UNKNOWN-FIELD] Error: no function `dedup` in `List`
    ╭─[ reject/list-dedup-renamed.sw:7:20 ]
    │
  7 │ def a: List Nat := List.dedup [1, 1, 2, 1]
@@ -20,7 +20,7 @@ expression: output
    │ 
    │ Note: did you mean `unique` or `dedupAdjacent`?
 ───╯
-[E-UNKNOWN-NAME] Error: no function `dedupAfter` in `List`
+[E-UNKNOWN-FIELD] Error: no function `dedupAfter` in `List`
    ╭─[ reject/list-dedup-renamed.sw:9:20 ]
    │
  9 │ def c: List Nat := List.dedupAfter 1 [1, 2]
@@ -29,7 +29,7 @@ expression: output
    │ 
    │ Note: did you mean `List.dedupAdjacentAfter`?
 ───╯
-[E-UNKNOWN-NAME] Error: no function `dedup` in `NonEmptyList`
+[E-UNKNOWN-FIELD] Error: no function `dedup` in `NonEmptyList`
     ╭─[ reject/list-dedup-renamed.sw:10:28 ]
     │
  10 │ def d: NonEmptyList Nat := NonEmptyList.dedup (NonEmptyList.singleton 1)

@@ -1,4 +1,4 @@
--- expect-error: E-UNKNOWN-NAME
+-- expect-error: E-UNKNOWN-FIELD
 -- No `T.ext` for a record whose data fields depend on each other (`items`
 -- has a type that mentions `size`): `x.items = y.items` isn't a statement.
 

@@ -316,7 +316,9 @@ fn bounded(
         let bound = check(cx, &sized, &nat_value).map_err(|d| {
             let d = function_bound_note(d, g, &params);
             // An arrow type's parameter (`Nat → Nat`) is `_`.
-            if d.code == "E-UNKNOWN-NAME" && params.iter().any(|p| p.name == "_") {
+            if d.kind == stitchwort_syntax::Kind::UnknownName
+                && params.iter().any(|p| p.name == "_")
+            {
                 d.with_note(
                     "the function bounded has a parameter with no name for a size to \
                      mention: name it in the definition's type, `def f: (xs: List a) → Nat \
@@ -540,10 +542,10 @@ fn no_such_cost(t: &Expr, of: &AstName, params: &[(String, Value)]) -> Diagnosti
 /// The note for a name that isn't in scope in `e` of `x costs ≤ e`: an
 /// argument of the function, or a number the theorem doesn't take.
 fn outside_arguments_note(d: Diagnostic, params: &[(String, Value)]) -> Diagnostic {
-    if d.code != "E-UNKNOWN-NAME" {
+    if d.kind != stitchwort_syntax::Kind::UnknownName {
         return d;
     }
-    let unknown = d.message.split('`').nth(1).unwrap_or_default();
+    let unknown = d.unknown_name_data().unwrap_or_default();
     let first = unknown.split('.').next().unwrap_or_default();
     if params.iter().any(|(name, _)| name == first) {
         d.with_note(

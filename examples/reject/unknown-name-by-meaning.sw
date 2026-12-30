@@ -1,4 +1,4 @@
--- expect-error: E-UNKNOWN-NAME
+-- expect-error: E-UNKNOWN-FIELD
 -- Names other languages use for something std spells differently get a
 -- "did you mean" by meaning, since spelling distance can't find them:
 -- `Char.isLower` is `Char.isAsciiLowercase`. A name with no such meaning gets

@@ -1,4 +1,4 @@
--- expect-error: E-UNKNOWN-NAME
+-- expect-error: E-UNKNOWN-FIELD
 -- `List.lenght` names a function of `List`'s, and there's none: the error
 -- says so, with the near misses, rather than reading `List` as a value
 -- (it was `E-ARITY: List needs 1 argument(s)`, and for `Text.lenght`,

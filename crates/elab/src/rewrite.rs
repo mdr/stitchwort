@@ -301,10 +301,10 @@ fn plain_call(e: &Expr) -> Option<String> {
 }
 
 /// [`with_at_keyword_note`] for an error from inferring the target: only
-/// `E-UNKNOWN-NAME` says the word itself didn't resolve, where the note
+/// an unknown name says the word itself didn't resolve, where the note
 /// explains why.
 pub(super) fn noting_at_keyword(target: &Expr, d: Diagnostic) -> Diagnostic {
-    match d.code == "E-UNKNOWN-NAME" {
+    match d.kind == stitchwort_syntax::Kind::UnknownName {
         true => with_at_keyword_note(target, d),
         false => d,
     }

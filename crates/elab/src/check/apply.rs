@@ -76,7 +76,7 @@ pub(super) fn ctor_fill<'a>(
     let sig = ctor_signature(cx, d, c);
     let (assigned, overflow) = crate::named::assign(cx, &sig, &as_args).map_err(|e| {
         // The constructor's own wording for a field it doesn't have.
-        if e.code == "E-UNKNOWN-NAME" {
+        if e.kind == Kind::UnknownName {
             let mut e = e;
             let told = cx.e.ctor_told(d, c);
             e.message = format!("`{told}` has no such field or type parameter");

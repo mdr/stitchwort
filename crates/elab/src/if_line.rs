@@ -17,7 +17,7 @@
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::{Sort, Term, Value};
 use stitchwort_syntax::ast::{Expr, Name as AstName};
-use stitchwort_syntax::{Diagnostic, Span};
+use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::both_branches;
 use crate::check::{Ctx, Result, builtin_data, check, check_type};
@@ -162,7 +162,7 @@ fn below_step(e: Diagnostic, p: &Parts) -> Diagnostic {
     }
     let binder = p.binder.map(|b| b.text.as_str());
     let missing_binder =
-        e.code == "E-UNKNOWN-NAME" && binder.is_some_and(|h| e.message.contains(&format!("`{h}`")));
+        binder.is_some_and(|h| e.kind == Kind::UnknownName && e.unknown_name_data() == Some(h));
     let missing_fact = matches!(
         e.code,
         "E-DECREASING" | "E-AUTO" | "E-AUTO-NONE" | "E-AUTO-STUCK" | "E-AUTO-FALSE"

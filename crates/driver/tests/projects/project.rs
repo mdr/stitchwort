@@ -1661,7 +1661,7 @@ fn a_full_name_behind_a_type_of_the_same_name_says_what_to_import() {
     ]);
     assert_eq!(
         errors.iter().map(|d| d.code).collect::<Vec<_>>(),
-        ["E-UNKNOWN-NAME"]
+        ["E-UNKNOWN-FIELD"]
     );
     assert_eq!(
         errors[0].notes,

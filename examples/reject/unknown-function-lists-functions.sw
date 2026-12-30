@@ -1,4 +1,4 @@
--- expect-error: E-UNKNOWN-NAME
+-- expect-error: E-UNKNOWN-FIELD
 -- An unknown function of a type, spelt like none of its functions: a name
 -- made of the same words is offered, or else the few functions there are.
 namespace Example

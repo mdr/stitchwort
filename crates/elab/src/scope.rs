@@ -2900,7 +2900,7 @@ impl Elaborator {
         found
     }
 
-    /// `E-UNKNOWN-NAME` for `T.member` where the type (or namespace) `key`
+    /// `E-UNKNOWN-FIELD` for `T.member` where the type (or namespace) `key`
     /// has no `member`, with near misses among its members as suggestions.
     /// (One that exists but needs an import never gets here: `resolve`
     /// doesn't find the type's prefix for it, and `unknown` says what to
@@ -3329,7 +3329,10 @@ impl Elaborator {
         // A note already says something better about this name (where the
         // library has it, how to import it, another language's word): a
         // spelling guess would be noise on top.
-        if d.code != "E-UNKNOWN-NAME" || name.text.contains('.') || !d.notes.is_empty() {
+        if d.kind != stitchwort_syntax::Kind::UnknownName
+            || name.text.contains('.')
+            || !d.notes.is_empty()
+        {
             return d;
         }
         let Some(best) = self.nearest_visible_name(&name.text, locals, call.proof) else {
@@ -3402,12 +3405,8 @@ impl Elaborator {
                 if let Some((key, rest)) = self.namespace_prefix(key, &rest) {
                     return Err(self.no_member(name, &key, &rest[0]));
                 }
-                Err(error(
-                    "E-UNKNOWN-NAME",
-                    name.span,
-                    format!("`{}` has no `{}`", display(key), rest.join(".")),
-                )
-                .with_kind(stitchwort_syntax::Kind::UnknownName))
+                let message = format!("`{}` has no `{}`", display(key), rest.join("."));
+                Err(Diagnostic::unknown_member(message.clone()).with_label(name.span, message))
             }
             // A `new` type's name, in a value or a pattern: its constructor.
             Resolved::Ambiguous(keys, _) if self.new_type_pair(&keys) => {
@@ -5964,10 +5963,10 @@ pub fn meaning_suggestions(key: &str, member: &str, exists: impl Fn(&str) -> boo
     found
 }
 
-/// `E-UNKNOWN-NAME` for `shown.member`, written at `at`, where the type or
+/// `E-UNKNOWN-FIELD` for `shown.member`, written at `at`, where the type or
 /// namespace `shown` has no `member`.
 pub(crate) fn no_function(at: Span, shown: &str, member: &str) -> Diagnostic {
-    Diagnostic::unknown_name(format!("no function `{member}` in `{shown}`"))
+    Diagnostic::unknown_member(format!("no function `{member}` in `{shown}`"))
         .with_label(at, format!("`{shown}` has no `{member}`"))
 }
 

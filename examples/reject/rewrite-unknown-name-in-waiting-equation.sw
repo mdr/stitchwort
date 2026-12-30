@@ -1,4 +1,4 @@
--- expect-error: E-UNKNOWN-NAME
+-- expect-error: E-UNKNOWN-FIELD
 -- An unknown name in the equation a `rewrite` states, inside a `let`'s
 -- lambda whose parameter type isn't known yet, is an ordinary unknown-name
 -- error. The elaborator tries the body more than one way and undoes the

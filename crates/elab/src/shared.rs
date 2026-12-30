@@ -556,7 +556,9 @@ pub(crate) fn variant_update(
                 (format!("`{type_name}` has no field `{}`", name.text), note)
             }
         };
-        return Err(crate::error("E-UNKNOWN-FIELD", name.span, message).with_note(note));
+        return Err(crate::error("E-UNKNOWN-FIELD", name.span, message)
+            .with_unknown_field()
+            .with_note(note));
     }
     if !data.indices().is_empty() {
         return Err(cx
