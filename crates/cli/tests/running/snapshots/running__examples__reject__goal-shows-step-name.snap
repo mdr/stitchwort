@@ -7,7 +7,7 @@ expression: output
     │
  14 │ theorem halfZero ∀ (n: Nat): half n = 0 := rewrite half.unfold n
     │                                                    ──────┬──────  
-    │                                                          ╰──────── `(step of half) n (n [auto decreasing: _] => half n)` and `0` aren't equal
+    │                                                          ╰──────── `if n < 2 then 0 else half (n - 2) + 1` and `0` aren't equal
     │ 
     │ Note 1: this statement is false; a counterexample:
     │           n = 2
@@ -19,5 +19,5 @@ expression: output
     │ 
     │ Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
     │ 
-    │ Note 4: this is the goal after rewriting; `rewrite p` without `then` closes it with `byComputing`: `(step of half) n (n [auto decreasing: _] => half n) = 0`
+    │ Note 4: this is the goal after rewriting; `rewrite p` without `then` closes it with `byComputing`: `(if n < 2 then 0 else half (n - 2) + 1) = 0`
 ────╯

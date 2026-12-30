@@ -2124,6 +2124,11 @@ pub(crate) fn refl_error(cx: &Ctx, a: &Value, b: &Value) -> Diagnostic {
 
 /// [`refl_error`]'s words.
 fn sides_not_equal(cx: &Ctx, a: &Value, b: &Value) -> Diagnostic {
+    let opened = [a, b].map(|side| crate::check::steps_as_bodies(&cx.g(), cx.level(), side));
+    let (a, b) = (
+        opened[0].as_ref().unwrap_or(a),
+        opened[1].as_ref().unwrap_or(b),
+    );
     let (shown_a, shown_b) = (cx.show(a), cx.show(b));
     let sides = [NoteSide::new(a), NoteSide::new(b)];
     // What the sides compute to: their normal forms, calls unfolded.

@@ -1471,9 +1471,10 @@ fn close_rewrite(
             // would replace that rule's own reference.
             match crate::Elaborator::unnoted_in(cx, |cx| check(cx, &rfl, &goal)) {
                 Err(e) if e.code == "E-REFL" => {
+                    let shown = crate::check::steps_as_bodies(&cx.g(), cx.level(), &goal);
                     let e = e.with_note(format!(
                         "this is the goal after rewriting; `rewrite p` without `then` closes it with `byComputing`: `{}`",
-                        cx.show(&goal)
+                        cx.show(shown.as_ref().unwrap_or(&goal))
                     ));
                     return Err(with_occurrence_notes(cx, e, &steps, &goal));
                 }

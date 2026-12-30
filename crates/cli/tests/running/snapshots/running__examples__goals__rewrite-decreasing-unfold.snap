@@ -1,0 +1,51 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[GOAL] Goal: in `inGoal`
+    ╭─[ goals/rewrite-decreasing-unfold.sw:11:69 ]
+    │
+ 11 │ theorem inGoal ∀ (n: Nat): half n = 0 := rewrite half.unfold n then ?
+    │                                                                     ┬  
+    │                                                                     ╰── n: Nat
+    │                                                                         ⊢ (if n < 2 then 0 else half (n - 2) + 1) = 0
+────╯
+[GOAL] Goal: in `inHypothesis`
+    ╭─[ goals/rewrite-decreasing-unfold.sw:13:91 ]
+    │
+ 13 │ theorem inHypothesis ∀ (n: Nat) (h: half n = 5): n = 0 := rewrite half.unfold n at h then ?
+    │                                                                                           ┬  
+    │                                                                                           ╰── n: Nat
+    │                                                                                               h: (if n < 2 then 0 else half (n - 2) + 1) = 5
+    │                                                                                               ⊢ n = 0
+    │ 
+    │ Note: 1 earlier hypothesis hidden by a later one of the same name (as a `match` or `rewrite … at` binds) isn't listed, as nothing shown mentions it
+────╯
+[GOAL] Goal: in `inFact`
+    ╭─[ goals/rewrite-decreasing-unfold.sw:17:3 ]
+    │
+ 17 │   ?
+    │   ┬  
+    │   ╰── n: Nat
+    │       e: half n = (if n < 2 then 0 else half (n - 2) + 1)
+    │       ⊢ half n + 1 = 0
+────╯
+[GOAL] Goal: in `beforeSplit`
+    ╭─[ goals/rewrite-decreasing-unfold.sw:28:84 ]
+    │
+ 28 │ theorem beforeSplit ∀ (a b: Nat): shrink a b = 0 := rewrite shrink.unfold a b then ?
+    │                                                                                    ┬  
+    │                                                                                    ╰── a: Nat
+    │                                                                                        b: Nat
+    │                                                                                        ⊢ (step of shrink) a b (a b [auto decreasing: _] => shrink a b) = 0
+────╯
+[GOAL] Goal: in `inArm`
+    ╭─[ goals/rewrite-decreasing-unfold.sw:30:92 ]
+    │
+ 30 │ theorem inArm ∀ (a k: Nat): shrink a (Succ k) = 0 := rewrite shrink.unfold a (Succ k) then ?
+    │                                                                                            ┬  
+    │                                                                                            ╰── a: Nat
+    │                                                                                                k: Nat
+    │                                                                                                ⊢ (step of shrink) a (Succ k) (a b [auto decreasing: _] => shrink a b) = 0
+    │                                                                                                  computes to shrink (a + k) (k / 2) = 0
+────╯

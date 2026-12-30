@@ -774,6 +774,84 @@ fn proofs_as_written_term(
     crate::lift::replace_with(g, term, level, &f, &|_, _| None).ok()
 }
 
+/// `value`, in a context of `level` variables, with each call of a `decreasing`
+/// definition's step written as the definition's body: `rewrite half.unfold n`
+/// leaves `half.%step n (n' => half n')`, a name no source can write applied to
+/// a function that says nothing, and is shown as
+/// `if n < 2 then 0 else half (n - 2) + 1` (SW-4276). Display only, on a budget
+/// of its own. `None` if there is no such call, or reading it takes too much.
+pub(crate) fn steps_as_bodies(g: &Ev, level: usize, value: &Value) -> Option<Value> {
+    g.machine.budget.aside(step_display_limits(g), || {
+        let term = stitchwort_core::value::quote_shown_within_words(g, level, value)?;
+        let term = with_step_bodies(g, level, &term)?;
+        let env: Vec<Value> = (0..level).map(Value::var_unmarked).collect();
+        stitchwort_core::value::eval(g, &env, &term).ok()
+    })
+}
+
+/// [`steps_as_bodies`] for a term already read back.
+pub(crate) fn steps_as_bodies_term(g: &Ev, level: usize, term: &Term) -> Option<Term> {
+    g.machine.budget.aside(step_display_limits(g), || {
+        let term = with_step_bodies(g, level, term)?;
+        let env: Vec<Value> = (0..level).map(Value::var_unmarked).collect();
+        let value = stitchwort_core::value::eval(g, &env, &term).ok()?;
+        stitchwort_core::value::quote_shown_within_words(g, level, &value)
+    })
+}
+
+/// What [`steps_as_bodies`] may take: a value that costs more to read is cut
+/// short in a message anyway.
+fn step_display_limits(g: &Ev) -> stitchwort_core::Limits {
+    const STEPS: u64 = 10_000;
+    let limits = g.machine.budget.limits();
+    stitchwort_core::Limits {
+        work: limits.work.min(STEPS),
+        size: limits.size.min(STEPS),
+        ..limits
+    }
+}
+
+/// `term` with the body of each `decreasing` definition's step in place of its
+/// name where it has all its arguments. `None` if there is none.
+fn with_step_bodies(g: &Ev, level: usize, term: &Term) -> Option<Term> {
+    let step = |t: &Term| -> Option<Term> {
+        let (head, args) = t.spine_icit();
+        let Term::Def(f) = head.strip_loc() else {
+            return None;
+        };
+        let def = g.def(*f);
+        if !def.name().ends_with(".%step") {
+            return None;
+        }
+        let body = def.body()?;
+        let mut inner: &Term = body.strip_loc();
+        for _ in &args {
+            let Term::Lam(_, _, rest, _) = inner else {
+                return None;
+            };
+            inner = rest.strip_loc();
+        }
+        // One with fewer arguments than it takes stays a name, and so does one
+        // whose body starts with a `match`: only a definition's own case tree
+        // may be stuck on a variable.
+        let splits = |t: &Term| matches!(t, Term::Case(..) | Term::NumCase(..));
+        if args.is_empty()
+            || matches!(inner, Term::Lam(..))
+            || inner.subterms().any(|(t, _)| splits(t))
+        {
+            return None;
+        }
+        Some((args.iter()).fold((**body).clone(), |f, (arg, icit)| {
+            Term::app_icit(f, (*arg).clone(), *icit)
+        }))
+    };
+    if !term.subterms().any(|(t, _)| step(t).is_some()) {
+        return None;
+    }
+    let same = |l: usize| -> Result<Term> { Ok(Term::Var(level - 1 - l)) };
+    crate::lift::replace_with(g, term, level, &same, &|t, _| step(t)).ok()
+}
+
 /// The values and types of a [`Ctx`]'s variables as they were, with the
 /// context's identity then, to put back with [`Ctx::restore_values`] after
 /// a narrowing.
