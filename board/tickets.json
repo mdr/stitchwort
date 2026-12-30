@@ -1,5 +1,5 @@
 {
-  "next": 9181,
+  "next": 9190,
   "tickets": [
     {
       "id": 47,
@@ -19336,7 +19336,7 @@
     {
       "id": 3831,
       "title": "[Sonnet] arithmetic gives up ('can't handle numbers this large') when any fact in scope holds a number like Nat.pow 2 2098, or a let unfolds to a big computation: ignore or name the offending fact in the error (SW-3805 finding)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -19346,8 +19346,10 @@
       "epic": "proof-automation",
       "body": "SW-3830 hit it too: arithmetic rejects goals once a hypothesis mentioning pow2 1074 * bound is in scope, even when not passed to it.\n\nSW-3844 hit it again: the error points at the goal, not the hypothesis with Nat.pow 2 2097 that caused it.\n\nTriage (D3799, 2026-11-29): arithmetic rejects when any fact holds a huge number Size M. Evidence: omega.rs:3518 message still names no fact",
       "created": "2026-11-17",
-      "updated": "2026-11-29",
-      "commits": []
+      "updated": "2026-12-30",
+      "commits": [
+        "aa63d38459"
+      ]
     },
     {
       "id": 3832,
@@ -21172,7 +21174,7 @@
     {
       "id": 4276,
       "title": "[Sonnet] Goals after rewrite f.unfold show f.%step n (n [auto decreasing: _] => f n), which a reader can't follow or paste back: print the step readably (SW-4274 left it; examples/reject/goal-shows-step-name.sw pins today's output)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -21182,8 +21184,10 @@
       "epic": "diagnostics",
       "body": "From SW-4274.\n\nTriage (D3799, 2026-11-29): Free-pass hint checked: the mention says it is left. Size M. Evidence: examples/reject/goal-shows-step-name.sw pins today's output; 975f64cee leaves %step printing to this ticket",
       "created": "2026-11-19",
-      "updated": "2026-11-29",
-      "commits": []
+      "updated": "2026-12-30",
+      "commits": [
+        "d987319028"
+      ]
     },
     {
       "id": 4280,
@@ -22223,7 +22227,7 @@
     {
       "id": 4524,
       "title": "[Opus] byFacts never uses a fact or lemma whose conclusion is an ∧ or a record, even whole: mk: r n → p n ∧ q n fails to prove p n, q n or p n ∧ q n (∨ works); index such conclusions by their parts as well as whole; also it unfolds a goal's definition before matching a lemma about it (day 15 part1FromInput); blocks SW-4483 row 20, AoC 2021 day 12 completesCons, days 13/15 part1FromInput (SW-4516, probe_whole2.sw)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -22231,10 +22235,12 @@
         "impact:high"
       ],
       "epic": "proof-automation",
-      "body": "Triage (D3799, 2026-11-29): byFacts cannot use ∧ conclusions Size M. Evidence: byFacts ignores And/record conclusions per ticket",
+      "body": "Triage (D3799, 2026-11-29): byFacts cannot use ∧ conclusions Size M. Evidence: byFacts ignores And/record conclusions per ticket\n\nLane lane/SW-4524 (W/batch-73, Opus) with SW-3831, 5628, 4276, 5286, 5313, 5569, 5102, 9181; started 01:01 on 30 Dec 2026, expected 100 min.\n\nModel result (the lane's nine tickets): Opus, worked, 73 min (est. 100).",
       "created": "2026-11-21",
-      "updated": "2026-11-29",
-      "commits": []
+      "updated": "2026-12-30",
+      "commits": [
+        "cf2dad9d6b"
+      ]
     },
     {
       "id": 4525,
@@ -28891,7 +28897,7 @@
     {
       "id": 5102,
       "title": "task snap:hashes NAME=prelude silently skips the prelude snapshot (NAME selects examples/projects only); make NAME=prelude work or refuse it",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -28901,8 +28907,10 @@
       "epic": "test-infra",
       "body": "SW-5088: the lane ran snap:hashes NAME=prelude, saw it pass, and merged without the five new lemmas in the prelude snapshot; the verifier caught it. Either treat NAME=prelude as the prelude test, or say in the task that NAME never covers the prelude.",
       "created": "2026-11-29",
-      "updated": "2026-11-29",
-      "commits": []
+      "updated": "2026-12-30",
+      "commits": [
+        "7344c0e9d4"
+      ]
     },
     {
       "id": 5103,
@@ -32319,7 +32327,7 @@
     {
       "id": 5286,
       "title": "Goals don't fold an effect handler back: after a split or rewrite, Abort.toOption (() => …) prints as Std.Effect.foldComp … handlePlus …, so an instance of a lemma like Abort.toOptionNeed is unrecognisable",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -32329,8 +32337,10 @@
       "epic": "diagnostics",
       "body": "From SW-5285 (Fable, 30 Nov 2026), docs/proposals/direct-style-option.md.",
       "created": "2026-11-30",
-      "updated": "2026-11-30",
-      "commits": []
+      "updated": "2026-12-30",
+      "commits": [
+        "f6d72c7873"
+      ]
     },
     {
       "id": 5287,
@@ -32813,7 +32823,7 @@
     {
       "id": 5313,
       "title": "Elaborator: the container f of a function over f: Type → Type isn't inferred from a value: join (Some (Some 3)) fails 'expected _f (_f _a), but this has type Option (Option _)' (docs/proposals/lawful-monad/ P20, P21)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -32823,8 +32833,10 @@
       "epic": "elaborator-kernel",
       "body": "From SW-5309 (Fable, 30 Nov 2026), lawful Monad stage 3.",
       "created": "2026-11-30",
-      "updated": "2026-11-30",
-      "commits": []
+      "updated": "2026-12-30",
+      "commits": [
+        "f1a157d411"
+      ]
     },
     {
       "id": 5314,
@@ -37629,7 +37641,7 @@
     {
       "id": 5569,
       "title": "byComputing on equal abstract values built differently ([1, 2].toBag = [2, 1].toBag) fails: rule 3 compares trees, and equal bags may have different trees; fall back to the type's DecEq (a == b computes to True) for closed equations of abstract types",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -37637,10 +37649,12 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5554 (Opus), 2 Dec 2026. Map already behaves this way.",
+      "body": "From SW-5554 (Opus), 2 Dec 2026. Map already behaves this way.\n\nOrchestrator's call, 30 Dec 2026: two failing examples take more steps (map-shows-from-list 27,839 to 49,022; match-on-sealed-false 9,206 to 16,558), the type's equality run once; accepted.",
       "created": "2026-12-02",
-      "updated": "2026-12-02",
-      "commits": []
+      "updated": "2026-12-30",
+      "commits": [
+        "1d25347d2d"
+      ]
     },
     {
       "id": 5570,
@@ -38649,7 +38663,7 @@
     {
       "id": 5628,
       "title": "failTime's implicit row arguments, when not inferred, silently default to the empty row (and b := the function's Comp result): the statement means something else and E-TYPE-MISMATCH appears only at the proof; report uninferred row arguments where the statement is written",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -38657,10 +38671,12 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5624 (Sonnet on Overmind) and SW-5610, 2 Dec 2026; documented in docs/syntax.md 'Lemmas about {Fail} computations'.",
+      "body": "From SW-5624 (Sonnet on Overmind) and SW-5610, 2 Dec 2026; documented in docs/syntax.md 'Lemmas about {Fail} computations'.\n\nOrchestrator's call, 30 Dec 2026: option (b), no new warning; the later mismatch explains it. A wrong statement that can be proved stays silent.",
       "created": "2026-12-02",
-      "updated": "2026-12-02",
-      "commits": []
+      "updated": "2026-12-30",
+      "commits": [
+        "f9641a6fc2"
+      ]
     },
     {
       "id": 5629,
@@ -73977,14 +73993,14 @@
     {
       "id": 7753,
       "title": "A Text longer than the runtime can hold relies on the step charge failing: refuse it directly, as Bytes does since SW-7722",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
-      "body": "From SW-7722 (its F5).",
+      "body": "From SW-7722 (its F5).\n\nAlready so since e3302caa8f and 439957c75d: Text.repeat and Text.join give E-RESOURCE naming the text's length (probed 30 Dec 2026).",
       "created": "2026-12-23",
       "updated": "2026-12-30",
       "commits": []
@@ -74961,7 +74977,7 @@
     {
       "id": 7812,
       "title": "task test:one can't run a crate's own unit test: an option, or a line in docs/testing.md",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -74971,7 +74987,9 @@
       "body": "Working friction of SW-7782.",
       "created": "2026-12-23",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "414a658dac"
+      ]
     },
     {
       "id": 7813,
@@ -76036,14 +76054,14 @@
     {
       "id": 7878,
       "title": "A way to list a file's own declarations with their steps, however quick (--timings shows only the slowest)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
-      "body": "Two reviewers of 24 Dec wanted a small probe's steps.",
+      "body": "Two reviewers of 24 Dec wanted a small probe's steps.\n\nExisted since SW-4213: stitchwort check --timings=all FILE.",
       "created": "2026-12-24",
       "updated": "2026-12-30",
       "commits": []
@@ -76275,7 +76293,7 @@
     {
       "id": 7892,
       "title": "The commit hook's stitchwort check skips new examples when its binary looks older than std",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -76285,7 +76303,9 @@
       "body": "From SW-7879's lane: it said so and passed; harmless with the batch check, but a lane may take it for a check.",
       "created": "2026-12-24",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "0f0f108949"
+      ]
     },
     {
       "id": 7893,
@@ -79465,7 +79485,7 @@
     {
       "id": 8077,
       "title": "The unifier trace prints … for a side holding a variable outside its scope: print its head, or mark the variable",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -79476,7 +79496,9 @@
       "body": "Found by SW-8068.",
       "created": "2026-12-24",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "7694d5b87e"
+      ]
     },
     {
       "id": 8078,
@@ -82256,7 +82278,7 @@
     {
       "id": 8236,
       "title": "The recursion test misses functions that call each other, and its allowlist hides walks with no guard",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -82264,10 +82286,13 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "read_int and int_op in ring.rs, which call each other, went unnoticed; quote_int was on the allowlist and overflowed. From SW-8211.",
+      "body": "read_int and int_op in ring.rs, which call each other, went unnoticed; quote_int was on the allowlist and overflowed. From SW-8211.\n\nLeft: groups through two files aren't found; 38 files' groups (269 functions) are listed by name in GROUPED (crates/core/tests/it/recursion.rs), a list meant to shrink. 231 probes at depth 100,000 overflowed nowhere in them.",
       "created": "2026-12-24",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "980d7d0ec1",
+        "1ce4ea7581"
+      ]
     },
     {
       "id": 8237,
@@ -86843,7 +86868,7 @@
     {
       "id": 8493,
       "title": "dev term takes no cache flags, so its tests check the library from source",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -86854,7 +86879,9 @@
       "body": "From SW-8484 and SW-8396.",
       "created": "2026-12-25",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "69254b6019"
+      ]
     },
     {
       "id": 8494,
@@ -89122,7 +89149,7 @@
     {
       "id": 8615,
       "title": "Array.empty has no time function, so nothing that uses it has one",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89133,7 +89160,9 @@
       "body": "From SW-8590; the same in batch 72.",
       "created": "2026-12-26",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "9d457b16e5"
+      ]
     },
     {
       "id": 8616,
@@ -89206,7 +89235,7 @@
     {
       "id": 8620,
       "title": "dev verdicts FILE NAME: print a definition's f.time, its copy verdicts and the machine's copies side by side",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89217,7 +89246,9 @@
       "body": "From the review of SW-8590: a lifted helper's body can't be seen as the analysis and the runtime read it, and there is no ready way to compare f.time with the machine. copy_model.rs holds the logic.",
       "created": "2026-12-26",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "cf7e9756cc"
+      ]
     },
     {
       "id": 8621,
@@ -95077,7 +95108,7 @@
     {
       "id": 8930,
       "title": "The first type search of a loose file with an empty shared cache takes about 260 s; two live_freshness tests take as long each",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95088,7 +95119,9 @@
       "body": "From SW-8916's lane, 28 Dec, on a loaded machine. See where the time goes: probably the whole library is loaded. The tests are with SW-8867's lane.",
       "created": "2026-12-28",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "8b28c21077"
+      ]
     },
     {
       "id": 8931,
@@ -95661,7 +95694,7 @@
     {
       "id": 8963,
       "title": "let a := match f xs k with …, where f is the owner, keeps every other local definition out of early admission",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95672,7 +95705,9 @@
       "body": "Left by SW-7329, 28 Dec: docs/reviews/SW-7329-probes/let-calling-the-owner.sw.txt.",
       "created": "2026-12-28",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "a388488440"
+      ]
     },
     {
       "id": 8964,
@@ -95743,7 +95778,7 @@
     {
       "id": 8968,
       "title": "A switch that prints each try of cases with its allowance and how it ended",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95754,7 +95789,9 @@
       "body": "Asked for by SW-8957's lane, 28 Dec: would have shown the cause at once, 15 minutes and three builds.",
       "created": "2026-12-28",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "d0f2ce21a4"
+      ]
     },
     {
       "id": 8969,
@@ -96636,7 +96673,7 @@
     {
       "id": 9018,
       "title": "NoSuchTool.nothing has another code (E-UNKNOWN-NAME) than r.nothing (E-UNKNOWN-FIELD)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96644,11 +96681,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-9014, 28 Dec. The second needs whatever decides from E-UNKNOWN-NAME changed first.\n\nSW-8815's lane, 28 Dec: IO can be handled (IO.simulate, or a handler with a clause for each operation), so the message isn't wrong, only unhelpful.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md\n\nFirst part done on batch-116 (e987efffca): the message names the library's handler, found by its type. Not for abilities that also have a real-machine handler (Clock, Net). Left: one code for NoSuchTool.nothing and r.nothing.\n\nIn lane/SW-8949 (mistakes hidden by an earlier one, and unclear messages), started 29 Dec 2026, est. 90 min for the set.\n\nLeft by SW-8949's lane (over 25 min). These decide by E-UNKNOWN-NAME: scope.rs 3332, if_line.rs 165, cost.rs 319 and 543, defaults.rs 408, rewrite.rs 307, check/infer.rs 1277, check/apply.rs 79; by E-UNKNOWN-FIELD: dot.rs 723 to 744. NoSuchTool.nothing n and Nat.nothing n give the first, n.nothing the second.\n\nLane lane/SW-9018 (W/SW-8665, Opus) with SW-8236, 9163, 7753, 8963, 8615, 8077, 8620; started 00:18 on 30 Dec 2026, expected 90 min.",
+      "body": "Found by SW-9014, 28 Dec. The second needs whatever decides from E-UNKNOWN-NAME changed first.\n\nSW-8815's lane, 28 Dec: IO can be handled (IO.simulate, or a handler with a clause for each operation), so the message isn't wrong, only unhelpful.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md\n\nFirst part done on batch-116 (e987efffca): the message names the library's handler, found by its type. Not for abilities that also have a real-machine handler (Clock, Net). Left: one code for NoSuchTool.nothing and r.nothing.\n\nIn lane/SW-8949 (mistakes hidden by an earlier one, and unclear messages), started 29 Dec 2026, est. 90 min for the set.\n\nLeft by SW-8949's lane (over 25 min). These decide by E-UNKNOWN-NAME: scope.rs 3332, if_line.rs 165, cost.rs 319 and 543, defaults.rs 408, rewrite.rs 307, check/infer.rs 1277, check/apply.rs 79; by E-UNKNOWN-FIELD: dot.rs 723 to 744. NoSuchTool.nothing n and Nat.nothing n give the first, n.nothing the second.\n\nLane lane/SW-9018 (W/SW-8665, Opus) with SW-8236, 9163, 7753, 8963, 8615, 8077, 8620; started 00:18 on 30 Dec 2026, expected 90 min.\n\nModel result (the lane's eight tickets): Opus, worked, 116 min (est. 90).",
       "created": "2026-12-28",
       "updated": "2026-12-30",
       "commits": [
-        "e987efffca"
+        "e987efffca",
+        "4f2061e655"
       ]
     },
     {
@@ -99227,7 +99265,7 @@
     {
       "id": 9163,
       "title": "run --reference gives E-RESOURCE on = of two lists of a million",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -99235,7 +99273,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-7625's lane, 29 Dec 2026: if List.replicate 1000000 7 = List.replicate 1000000 7 then …, in main and in a function. The other ways of running it work.",
+      "body": "Found by SW-7625's lane, 29 Dec 2026: if List.replicate 1000000 7 = List.replicate 1000000 7 then …, in main and in a function. The other ways of running it work.\n\nLeft by SW-9018's lane, 30 Dec 2026: List.decEq isn't tail recursive, so 1,000,000 elements meet the reference machine's limit of 2,000,000 frames, about 1 KB each; run --help documents the limit. A fix is a tail-recursive decEq or smaller frames.",
       "created": "2026-12-29",
       "updated": "2026-12-30",
       "commits": []
@@ -99387,7 +99425,7 @@
     {
       "id": 9172,
       "title": "The language server's unit test the_editor_carries_over_an_earlier_builds_entries takes 192 s: it checks the library from source in a folder of its own",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99398,12 +99436,14 @@
       "body": "Found by SW-9164, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "f80b5bea7e"
+      ]
     },
     {
       "id": 9173,
       "title": "task test:warm: a choice of only the driver's caches, which would save a lane about 110 s",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99414,7 +99454,9 @@
       "body": "Found by SW-9165, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "e650058eae"
+      ]
     },
     {
       "id": 9174,
@@ -99435,15 +99477,15 @@
     {
       "id": 9175,
       "title": "stitchwort test FILE repeated a parse error after it was mended, until check --exact ran: seen once, not reduced",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug",
-        "impact:medium"
+        "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Seen by Overmind's lane on SW-9112, 29 Dec 2026. A saved result kept past its source: reproduce first.\n\nLane lane/SW-9175 (W/batch-73, Opus) with SW-8930, 7878, 8968, 9178, 7892, 8493, 7812, 9173, 9172, 9177; started 00:10 on 30 Dec 2026, expected 80 min.",
+      "body": "Seen by Overmind's lane on SW-9112, 29 Dec 2026. A saved result kept past its source: reproduce first.\n\nLane lane/SW-9175 (W/batch-73, Opus) with SW-8930, 7878, 8968, 9178, 7892, 8493, 7812, 9173, 9172, 9177; started 00:10 on 30 Dec 2026, expected 80 min.\n\nNot reproduced (30 Dec 2026): 2,144 random breaks and mends of a live project, also with two compilers on one cache and edits during runs, gave the same output as a fresh copy; cache entries never hold errors. Likely causes, unproven: the commit hook had set the unstaged mend aside; the command ran in another worktree; a file whose namespace line doesn't parse makes test FILE test the whole project. If it is seen again, save the output, pwd, git status and .stitchwort/cache before running check. Model result (the lane's eleven tickets): Opus, worked, 49 min (est. 80).",
       "created": "2026-12-29",
       "updated": "2026-12-30",
       "commits": []
@@ -99467,7 +99509,7 @@
     {
       "id": 9177,
       "title": "No example pins the message 'case too large to split' since cases-split-too-large.sw changed",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99478,12 +99520,14 @@
       "body": "Found by SW-8568, 30 Dec 2026.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "b4783aeb13"
+      ]
     },
     {
       "id": 9178,
       "title": "task snap:hashes: an option for the examples whose hashes differ between two compilers",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99494,7 +99538,9 @@
       "body": "SW-5311's lane wrote a script for it: 10 min, 30 Dec 2026.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "2927f8a9cb"
+      ]
     },
     {
       "id": 9179,
@@ -99524,6 +99570,150 @@
       ],
       "epic": "diagnostics",
       "body": "Found by SW-8485, 30 Dec 2026.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9181,
+      "title": "stitchwort test FILE tests the whole project, without a word, when the file's namespace line doesn't parse",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-9175's lane, 30 Dec 2026: another file's error then shows for this one.\n\n30 Dec 2026, SW-4524's lane: testing the whole project not reproduced. A file whose namespace line can't be read stops the project from loading, so no test runs; its error then shows for a healthy file too. A stitchwort.yaml that can't be read makes test FILE test the file on its own, without a word: saying so would help. Showing only the named file's errors is a small change.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9182,
+      "title": "dev term FILE small refuses the short name and suggests Main.small; dev/run-cost says that the it binary must be rebuilt when only --lib is",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Found by SW-9175's lane, 30 Dec 2026.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9183,
+      "title": "Deriving T.ext fails with E-INTERNAL for a record with a field over f (f a)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "type Joiner (f: Type → Type): Type 1 = { flatten: ∀ [a: Type] => f (f a) → f a } is E-INTERNAL: deriving T.ext fails with E-UNSOLVED. Found by SW-4524's lane, 30 Dec 2026.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9184,
+      "title": "A goal after unfolding a decreasing definition whose body starts with a match still shows (step of f)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "The part of SW-4276 left: the kernel allows a case tree stuck on a variable only inside its own definition, so showing one needs crates/core to print a stuck case tree as a match.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9185,
+      "title": "E-REFL and E-ARITHMETIC print numbers of hundreds of digits in full",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-4524's lane, 30 Dec 2026 (Nat.pow 2 2098).",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9186,
+      "title": "check --expand-facts writes brackets that aren't needed: ((law n).backward) have",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "Found by SW-4524's lane, 30 Dec 2026.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9187,
+      "title": "A task that builds the release compiler and then copies it and its std to a named folder",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "SW-4524's lane copied the binary before the build had ended and tested the old one (30 Dec 2026).",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9188,
+      "title": "A tuple type or parameter with 100,000 components overflows the stack in the derived Expr::clone",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-8236, 30 Dec 2026. 40,000 components give E-RESOURCE. No guard can go in a derived clone.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9189,
+      "title": "Long inputs cost too much: g()() chains 9 s at 40,000 calls; at 4,000 long && and else-if chains, enums with a match and nested exists pass 2.5 GB; chains of !, pipes, Some and records take over 40 s",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-8236's probes, 30 Dec 2026. The calls: check::infer::spine and copies of Expr lists. Also quadratic: triple-quoted texts nested in an interpolation, 2.2 s at 4,000. quot looks exponential on chains of types, since seen is removed after each (read, not measured).",
       "created": "2026-12-30",
       "updated": "2026-12-30",
       "commits": []
