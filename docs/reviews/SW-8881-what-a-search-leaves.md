@@ -150,9 +150,11 @@ is a narrowing, however unlikely. Nobody has seen one.
 | `said_where.rs` (SW-8872) | The whole check, with `set_aside`, `forget_check` and `put_back`: it runs once the body has failed for good, and its result is never used. What stays in `Decl` nobody reads any more but messages. Its own list is taken when it begins, and nothing is noted while it looks |
 | `lint.rs` `note_moved_lambda` | `Snapshot`, and now `LeftForRetries`: the declaration goes on after it |
 | `lint.rs` `note_composition` (two places) | `Snapshot` only (SW-8893). It left nothing but steps too |
-| `pipe.rs` `unrefined_note`, `lib.rs` `note_arm_type`, `no_effect.rs`, `lint_fact_hints.rs`, `lint_if_name.rs` | `Snapshot` only. In the corpora they left nothing but steps (SW-8891, below) |
-| `check/apply.rs` `function_ability_help`, `sibling_note`; `rewrite.rs` `at_argument_note`; `named.rs` `rigid_notes`; `field_value.rs` `makers_of`, `waits_of`; `check/checking.rs` `parts_make_record`; `check/infer.rs` `codomain_is_value`; `dot.rs` `members_after` | `Snapshot` only. All are at an error. Each can leave what the four searches could. Not counted, so not changed |
-| `check/made_up.rs`, `interfaces.rs` `findable`, `lib.rs` `fills_in` and `deletable` | `Snapshot`, and no lambda of the program is elaborated in them |
+| `pipe.rs` `unrefined_note`, `lib.rs` `note_arm_type`, `lint_fact_hints.rs`, `lint_if_name.rs` | `Snapshot`, and since SW-9207 `row_joins` (`undo::only_to_say`). In the corpora they left nothing but steps (SW-8891, below) |
+| `no_effect.rs` | `Snapshot`, and `LeftForRetries` by `for_a_hint` |
+| `check/apply.rs` `function_ability_help`, `sibling_note`; `rewrite.rs` `at_argument_note`; `named.rs` `rigid_notes`; `field_value.rs` `makers_of`, `waits_of`; `check/checking.rs` `parts_make_record`; `check/infer.rs` `codomain_is_value`; `dot.rs` `members_after` | `Snapshot`, and since SW-9207 `row_joins` (`undo::only_to_say`). All are at an error. Of the rest, each can leave what the four searches could. Not counted, so not changed |
+| `field_value.rs` `wrapped_field_note`, `read_for_instance`; `rewrite.rs` `checks_without_rewrite`, `other_direction_rewrites`; `check/checking.rs` `rfl_against_other`; `effects.rs` `list_traverse_as_map`; `omega/mod.rs` `note_redundant_items`; `left_out.rs`, around its trials; `check/made_up.rs` | The same (SW-9207) |
+| `interfaces.rs` `findable`, `lib.rs` `fills_in` and `deletable` | `Snapshot`, and no lambda of the program is elaborated in them |
 
 The other trials undone in full (`new_types::range_type`, `membership`, `effects::computed_call_reaches`, `if_line`) decide how the
 program is read. They are part of its check, not of a message.

@@ -29,7 +29,7 @@ use std::cell::RefCell;
 use std::sync::OnceLock;
 
 use num_bigint::BigUint;
-use stitchwort_core::value::{Elim, Head, eval, force};
+use stitchwort_core::value::{Elim, Head, conv, eval, force};
 use stitchwort_core::{DataId, Sort, Term, Value};
 use stitchwort_core::{Ev, native};
 use stitchwort_syntax::{CasesFailure, Diagnostic};
@@ -235,7 +235,7 @@ fn free(cx: &Ctx, ty: &Value) -> Result<bool> {
             return Ok(false);
         }
     }
-    has_value(cx, cx.level(), ty, DEPTH)
+    has_value(&g, cx.level(), ty, DEPTH, Some(cx))
 }
 
 /// `Type` or `Prop` where `ty` is that, or the type of functions to it.
@@ -261,31 +261,41 @@ fn is_type_variable(cx: &Ctx, level: usize) -> Result<bool> {
 }
 
 /// Whether `ty` surely has a value, as far as `depth` types in one another tell.
-/// A type that the theorem is about every one of may have one, which is enough.
+/// With the context of a theorem as `about`, a type that it is about every one
+/// of may have one, which is enough, and proofs aren't looked for.
 ///
 /// Depth: at most `depth` frames, one for each type in another.
-fn has_value(cx: &Ctx, level: usize, ty: &Value, depth: usize) -> Result<bool> {
-    let g = &cx.g();
+pub(crate) fn has_value(
+    g: &Ev,
+    level: usize,
+    ty: &Value,
+    depth: usize,
+    about: Option<&Ctx>,
+) -> Result<bool> {
     g.machine.budget.step()?;
     if depth == 0 {
         return Ok(false);
     }
     match force(g, ty.clone())? {
         Value::Sort(_) => Ok(true),
-        Value::Neutral(Head::Var(level, ..), _) => is_type_variable(cx, level),
+        Value::Neutral(Head::Var(level, ..), _) => match about {
+            Some(cx) => is_type_variable(cx, level),
+            None => Ok(false),
+        },
+        Value::Eq(_, a, b) if about.is_none() => Ok(conv(g, level, &a, &b)?),
         Value::Pi(_, _, _, to, mark) => {
             let to = to.open(g, level, mark)?;
-            has_value(cx, level + 1, &to, depth - 1)
+            has_value(g, level + 1, &to, depth - 1, about)
         }
         Value::Data(d, _) => {
             let data = g.data(d);
-            if data.sort() == Sort::Prop || !data.indices().is_empty() {
+            if (about.is_some() && data.sort() == Sort::Prop) || !data.indices().is_empty() {
                 return Ok(false);
             }
             'ctors: for (c, ctor) in data.ctors().iter().enumerate() {
                 for field in 0..ctor.fields.len() {
                     let has = match field_type(g, ty, c, field)? {
-                        Some(ty) => has_value(cx, level, &ty, depth - 1)?,
+                        Some(ty) => has_value(g, level, &ty, depth - 1, about)?,
                         None => false,
                     };
                     if !has {

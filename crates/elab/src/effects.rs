@@ -1787,9 +1787,8 @@ fn list_traverse_as_map(
         .fold(Expr::Field(recv.clone(), map, NodeId::fresh()), |f, a| {
             Expr::App(Box::new(f), Box::new((*a).clone()))
         });
-    let snapshot = crate::undo::Snapshot::take(cx);
-    let checked = comp_check_in_unhinted(cx, &call, row, t, false);
-    snapshot.restore(cx);
+    let checked =
+        crate::undo::only_to_say(cx, |cx| comp_check_in_unhinted(cx, &call, row, t, false));
     match checked {
         Ok(_) => Ok(true),
         Err(e) if crate::undo::fatal(&e) => Err(e),

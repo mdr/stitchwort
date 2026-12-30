@@ -236,15 +236,16 @@ pub(crate) fn note_fact_hints(
     } else {
         return Ok(());
     };
-    let snapshot = crate::undo::Snapshot::take(cx);
     cx.e.decl.in_hint_trial.set(true);
     // As an attempt with its own counters: running out inside it leaves the
     // declaration's own budget as it was.
-    let fits = cx.g().machine.budget.aside(trial_limits(), || {
-        crate::undo::attempt(cx, |cx| check(cx, &rewritten))
+    let budget = &cx.e.kernel.machine.budget;
+    let fits = budget.aside(trial_limits(), || {
+        crate::undo::only_to_say(cx, |cx| {
+            crate::undo::attempt(cx, |cx| check(cx, &rewritten))
+        })
     });
     cx.e.decl.in_hint_trial.set(false);
-    snapshot.restore(cx);
     // Any error, resource errors included, means no hint: the declaration
     // checked without the trial, so it must not fail because of it.
     if matches!(fits, Ok(Some(_))) {

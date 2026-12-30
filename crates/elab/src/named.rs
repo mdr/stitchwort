@@ -899,21 +899,20 @@ fn rigid_notes(cx: &mut Ctx, head: (Term, Value), slots: &[Slot]) -> Vec<String>
             _ => None,
         })
         .collect();
-    let snapshot = crate::undo::Snapshot::take(cx);
-    let solved: Vec<String> = match infer_missing(cx, head, slots) {
-        Ok(unknowns) => unknowns
-            .iter()
-            .filter_map(|(x, value)| {
-                let forced = force(&cx.g(), value.clone()).ok()?;
-                if matches!(forced, Value::Neutral(Head::Meta(_), _)) {
-                    return None;
-                }
-                Some(format!("`({x} := {})`", cx.show(&forced)))
-            })
-            .collect(),
-        Err(_) => Vec::new(),
-    };
-    snapshot.restore(cx);
+    let solved: Vec<String> =
+        crate::undo::only_to_say(cx, |cx| match infer_missing(cx, head, slots) {
+            Ok(unknowns) => unknowns
+                .iter()
+                .filter_map(|(x, value)| {
+                    let forced = force(&cx.g(), value.clone()).ok()?;
+                    if matches!(forced, Value::Neutral(Head::Meta(_), _)) {
+                        return None;
+                    }
+                    Some(format!("`({x} := {})`", cx.show(&forced)))
+                })
+                .collect(),
+            Err(_) => Vec::new(),
+        });
     let names = list(missing.iter().map(|x| format!("`{x}`")).collect());
     let mut notes = vec![format!(
         "this call leaves out {names}, so it must work for every value of {}",

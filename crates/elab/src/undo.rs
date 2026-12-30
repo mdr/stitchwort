@@ -602,6 +602,20 @@ pub(crate) fn recovered(cx: &Ctx) {
     cx.g().machine.budget.take_too_large();
 }
 
+/// Runs `look`, a search that only words a message, and undoes all it did to the
+/// attempt. So it does with a clash between two types that `look` noted in place
+/// of the program's own, which [`Snapshot::restore`] leaves there: by that, a
+/// body that failed is checked again with wider types (`row_joins`).
+/// [`for_a_hint`] puts back more, and gives the search steps of its own.
+pub(crate) fn only_to_say<'e, T>(cx: &mut Ctx<'e>, look: impl FnOnce(&mut Ctx<'e>) -> T) -> T {
+    let snapshot = Snapshot::take(cx);
+    let joins = cx.e.decl.row_joins.borrow().clone();
+    let found = look(cx);
+    snapshot.restore(cx);
+    cx.e.decl.row_joins.replace(joins);
+    found
+}
+
 /// The most evaluation steps [`for_a_hint`] may take: about a second.
 const HINT_STEPS: u64 = 10_000_000;
 
@@ -1397,6 +1411,20 @@ mod tests {
         assert!(LambdaWaits::put_off(&cx));
         LeftForRetries::note(&cx).put_back(&cx);
         assert_eq!(decl.lambda_waits.get(), LambdaWaits::Used);
+    }
+
+    /// Nor does a search that only words a message put its clash in place of
+    /// the program's (SW-9207).
+    #[test]
+    fn a_search_for_a_message_keeps_the_program_s_clash() {
+        let e = crate::Elaborator::test_elaborator();
+        let mut cx = Ctx::new(&e, span());
+        let clash = |wanted| e.decl.row_joins.borrow_mut().wanted = wanted;
+        only_to_say(&mut cx, |_| clash(true));
+        assert!(!e.decl.row_joins.borrow().again_wanted());
+        clash(true);
+        only_to_say(&mut cx, |_| clash(false));
+        assert!(e.decl.row_joins.borrow().again_wanted());
     }
 
     /// G2: a metavariable frozen inside an attempt is thawed when the

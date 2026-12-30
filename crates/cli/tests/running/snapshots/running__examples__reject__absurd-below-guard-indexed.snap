@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-GUARD-ARMS] Error: the arms below this arm's condition need a case split the condition can't wait for
+   ╭─[ reject/absurd-below-guard-indexed.sw:7:12 ]
+   │
+ 7 │   | (n, _) if b => n
+   │            ──┬─  
+   │              ╰─── the arms below this arm's condition need a case split the condition can't wait for
+   │ 
+   │ Note: this happens with an absurd arm (`()`) below it; move that arm above the arm with the condition
+───╯

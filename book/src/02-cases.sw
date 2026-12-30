@@ -263,8 +263,8 @@ theorem rockBeatsOnlyScissorsAbsurd ∀ (theirs: Move) (h: beats Rock theirs): t
 
 -- `()` is the pattern for a value that can't exist. The checker computes
 -- the type `h` has in that arm, `False = True`, sees that it has no
--- proofs, and builds the `Void.impossible` proof above itself. If the type
--- could have a value, it says so instead (`E-NOT-EMPTY`).
+-- proofs, and builds the `Void.impossible` proof above itself. If it can't
+-- tell that the type has no values, it says so instead (`E-NOT-EMPTY`).
 --
 -- Before the shorter forms, look at the long one again: the checker tells
 -- you the `Rock` and `Paper` arms can go (try it). Each is underlined with

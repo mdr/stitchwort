@@ -565,11 +565,11 @@ fn note_redundant_items(
             .filter(|(i, _)| !dropped.contains(i))
             .map(|(_, e)| e.clone())
             .collect();
-        let snapshot = crate::undo::Snapshot::take(cx);
-        let result = within_try(cx, HINT_TRY, |cx| {
-            prove_reading_records(cx, lib, expected, &kept, span)
+        let result = crate::undo::only_to_say(cx, |cx| {
+            within_try(cx, HINT_TRY, |cx| {
+                prove_reading_records(cx, lib, expected, &kept, span)
+            })
         });
-        snapshot.restore(cx);
         matches!(result, Some(Ok(_)))
     };
     let mut redundant: Vec<usize> = Vec::new();

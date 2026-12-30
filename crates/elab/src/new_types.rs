@@ -225,6 +225,23 @@ enum Way {
     Out,
 }
 
+/// Whether `a` and `b`, with `level` variables in scope, are the same type. For
+/// a message, so on steps of its own: running out is a no.
+fn same(cx: &Ctx, level: usize, a: &Value, b: &Value) -> bool {
+    let g = cx.g();
+    let compared = (g.machine.budget).aside(crate::assume::side_limits(), || {
+        stitchwort_core::value::conv(&g, level, a, b)
+    });
+    matches!(compared, Ok(true))
+}
+
+/// The `new` type that `expected` is, if `found` is the type it holds.
+pub(crate) fn holding(cx: &Ctx, expected: &Value, found: &Value) -> Option<DataId> {
+    let (d, args) = new_type_of(cx, expected).ok()??;
+    let field = base(cx, d, &args).ok()?;
+    same(cx, cx.level(), &field, found).then_some(d)
+}
+
 /// The functions of `new` type `d` (at `args`) that take one written
 /// argument and go `way`, each with its last name: what to use where `d` hides
 /// its constructor and `.value`. `Secret.reveal`, `Out`; `Secret.of`, `In`.
@@ -244,13 +261,6 @@ fn functions(cx: &Ctx, d: DataId, args: &[Value], way: Way) -> Result<Vec<(Strin
         .collect();
     members.sort_unstable();
     let g = cx.g();
-    // For a message, so on steps of its own: running out is a no.
-    let same = |level: usize, a: &Value, b: &Value| {
-        let compared = (g.machine.budget).aside(crate::assume::side_limits(), || {
-            stitchwort_core::value::conv(&g, level, a, b)
-        });
-        matches!(compared, Ok(true))
-    };
     let mut found = Vec::new();
     for member in members {
         let key = format!("{prefix}{member}");
@@ -273,8 +283,8 @@ fn functions(cx: &Ctx, d: DataId, args: &[Value], way: Way) -> Result<Vec<(Strin
             ty = force(&g, cod.apply(&g, arg.clone())?)?;
         }
         if let Value::Pi(_, Icit::Explicit, dom, cod, _) = &ty
-            && same(cx.level(), dom, &from)
-            && same(cx.level() + 1, &cod.apply(&g, cx.fresh_var(dom))?, &to)
+            && same(cx, cx.level(), dom, &from)
+            && same(cx, cx.level() + 1, &cod.apply(&g, cx.fresh_var(dom))?, &to)
         {
             found.push((member, id));
         }
@@ -373,8 +383,7 @@ pub(crate) fn mismatch_note(
         _ => None,
     };
     if let Ok(Some((d, args))) = new_type_of(cx, expected) {
-        let field = base(cx, d, &args).ok()?;
-        if cx.show(&field) != found_shown {
+        if e.value_of_new() != Some(d.0) {
             return None;
         }
         let arg = text.as_deref().unwrap_or("(…)");
@@ -396,10 +405,10 @@ pub(crate) fn mismatch_note(
     };
     let (d, args) = new_type_of(cx, &ty).ok()??;
     let field = base(cx, d, &args).ok()?;
-    let expected_shown = cx.show(expected);
-    if cx.show(&field) != expected_shown {
+    if !same(cx, cx.level(), &field, expected) {
         return None;
     }
+    let expected_shown = cx.show(expected);
     let readers = if cx.e.abstract_outside(d).is_none() {
         vec!["value".to_string()]
     } else {
