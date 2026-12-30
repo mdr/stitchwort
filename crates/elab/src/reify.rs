@@ -202,19 +202,25 @@ fn computation(cx: &mut Ctx, thunk: &Expr) -> Result<(Term, Value, Row)> {
 
 /// `e`, when `thunk` is `() => e` (a lambda whose one parameter is the unit
 /// pattern, which the parser writes as a one-alternative `match`).
-pub(crate) fn lambda_body(thunk: &Expr) -> Option<&Expr> {
+fn lambda_body(thunk: &Expr) -> Option<&Expr> {
     let Expr::Lam(names, body, _) = thunk else {
         return None;
     };
     let [name] = &names[..] else {
         return None;
     };
+    thunk_body(name, body)
+}
+
+/// `e`, when `body` is that of `… () => e`, a lambda whose last parameter,
+/// named `name`, is the unit pattern and whose others are no patterns.
+pub(crate) fn thunk_body<'e>(name: &ast::Name, body: &'e Expr) -> Option<&'e Expr> {
     let Expr::Match {
         scrutinees,
         alts,
         kind: MatchKind::Lambda,
         ..
-    } = &**body
+    } = body
     else {
         return None;
     };
