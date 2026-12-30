@@ -3,6 +3,7 @@
 //! and the AoC project lowers without error, and a few small programs lower
 //! to the IR in the snapshots.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -12,6 +13,7 @@ use stitchwort_driver::driver::{
     raise_all, with_stack,
 };
 use stitchwort_driver::project::{DiskFiles, Target};
+use stitchwort_rt::direct::handlers::with_switch;
 use stitchwort_rt::{Program, lower_definitions, lower_main};
 
 use crate::interp;
@@ -31,7 +33,7 @@ fn well_formed(program: &Program, what: &str) {
 
 /// Every definition with a body (or a primitive), lowered together, and
 /// the program's tests run on the IR.
-fn lower_everything(session: &Session, what: &str) -> usize {
+fn lower_everything(session: &Session, what: &str) -> Compared {
     lower_everything_where(session, what, |_| true)
 }
 
@@ -40,7 +42,7 @@ fn lower_everything_where(
     session: &Session,
     what: &str,
     keep: impl Fn(&stitchwort_elab::TestDecl) -> bool + Copy,
-) -> usize {
+) -> Compared {
     let g = &session.elab.ev();
     // Not what relies on an open goal: it may reach the goal's assumption,
     // which has nothing to run.
@@ -56,23 +58,42 @@ fn lower_everything_where(
     run_tests(session, &program, what, false, keep)
 }
 
+/// How many tests were compared with the reference evaluator, and how many
+/// the interpreter or the evaluator gave up on.
+#[derive(Clone, Copy, Debug)]
+struct Compared {
+    ran: usize,
+    skipped: usize,
+}
+
+impl Compared {
+    /// Nearly every library test was compared (there were 2,207 on 30 Dec
+    /// 2026): the few skipped nest deeper than the interpreter goes.
+    fn most_of_the_library(self) {
+        assert!(
+            self.ran >= 2_000 && self.skipped * 50 <= self.ran,
+            "{self:?}"
+        );
+    }
+}
+
 /// Runs the program's own tests on the IR, with the reference interpreter
 /// in `interp/`, and compares each outcome with the reference evaluator's
-/// (`stitchwort test`). A test that uses partial computations, which the
-/// interpreter doesn't run, is skipped. How many tests ran.
+/// (`stitchwort test`). A test the interpreter gives up on is skipped,
+/// with its reason printed.
 fn run_tests(
     session: &Session,
     program: &Program,
     what: &str,
     library: bool,
     keep: impl Fn(&stitchwort_elab::TestDecl) -> bool + Copy,
-) -> usize {
+) -> Compared {
     // The real-input tests are left out, as in `machine.rs`'s `aoc_agrees`:
     // on the reference evaluator they take minutes (SW-412), and the
     // machine checks the answers (`aoc_answers`).
     let keep = |t: &stitchwort_elab::TestDecl| !t.name.starts_with("real input") && keep(t);
     let results = if library {
-        session.run_library_tests(&Cache::disabled())
+        session.run_library_tests_where(&Cache::disabled(), keep)
     } else {
         session.run_tests_where(&Cache::disabled(), keep)
     };
@@ -80,10 +101,15 @@ fn run_tests(
         .elab
         .tests()
         .iter()
-        .filter(|t| t.library == library && (library || keep(t)));
+        .filter(|t| t.library == library && keep(t));
     let interp = interp::Interp::new(program);
     let mut ran = 0;
-    let skipped = |name: &str, why: &str| eprintln!("{what}: not compared: {name:?}: {why}");
+    // How many tests were skipped, by reason.
+    let mut skips: BTreeMap<String, usize> = BTreeMap::new();
+    let mut skipped = |name: &str, why: &str| {
+        eprintln!("{what}: not compared: {name:?}: {why}");
+        *skips.entry(why.to_string()).or_default() += 1;
+    };
     // Every test that disagrees, so that one doesn't hide the next.
     let mut failures = Vec::new();
     for (decl, result) in decls.zip(results) {
@@ -101,7 +127,7 @@ fn run_tests(
             continue;
         };
         let g = stitchwort_rt::ir::GlobalId(u32::try_from(g).unwrap());
-        match interp.global(g) {
+        match interp.test(g) {
             Ok(interp::V::Ctor(c, fields)) => {
                 let passed = test_passed(c, &fields);
                 if passed != expected {
@@ -121,13 +147,22 @@ fn run_tests(
         }
         ran += 1;
     }
+    for (why, tests) in &skips {
+        eprintln!("{what}: {tests} not compared: {why}");
+    }
     assert!(
         failures.is_empty(),
         "{what}: {} tests disagree:\n{}",
         failures.len(),
         failures.join("\n")
     );
-    ran
+    if library {
+        eprintln!("ran {ran} library tests on the IR");
+    }
+    Compared {
+        ran,
+        skipped: skips.values().sum(),
+    }
 }
 
 /// Whether a test global's value passes. A plain test is a `Bool` (`True`
@@ -163,9 +198,9 @@ fn has_main(text: &str) -> bool {
 }
 
 /// One example file: lowers its `main` and every definition, and runs its
-/// tests on the IR. Whether it has a `main`, and how many tests ran.
+/// tests on the IR. How many `main`s it has (0 or 1), and its tests.
 /// `session` is new, or as new (`Session::rewind_fresh`).
-fn lower_example(session: &mut Session, path: &Path) -> (usize, usize) {
+fn lower_example(session: &mut Session, path: &Path) -> (usize, Compared) {
     let what = path.display().to_string();
     let text = std::fs::read_to_string(path).expect("read example");
     let name = path.file_name().unwrap().to_string_lossy().to_string();
@@ -204,6 +239,11 @@ fn all_examples() -> Vec<PathBuf> {
 /// an eighth of them (165 files, two threads; SW-8158).
 const PARTS: usize = 32;
 
+/// The most tests of a part that may go uncompared: a few examples nest
+/// deeper than the interpreter goes. More means that it lacks something that
+/// compiled code uses.
+const MAX_SKIPPED: usize = 3;
+
 /// The files of part `part` (from 0) of `all`: every [`PARTS`]th, so the
 /// parts stay the same size as examples are added.
 fn part_of(all: &[PathBuf], part: usize) -> Vec<PathBuf> {
@@ -226,7 +266,7 @@ fn examples_lower(part: usize) {
     let paths = part_of(&all_examples(), part);
     let from_source = daily_seed("EXAMPLES_SEED") % PARTS as u64 == part as u64;
     let label = |path: &PathBuf| path.display().to_string();
-    // Each file on the thread pool: (whether it has a `main`, its tests run).
+    // Each file on the thread pool: (whether it has a `main`, its tests).
     let per_file = if from_source {
         eprintln!("each file in a new session, the library from source");
         par_map_labelled_caught(STACK, &paths, label, |path| {
@@ -246,8 +286,13 @@ fn examples_lower(part: usize) {
     let per_file = raise_all("examples", per_file);
     let files = per_file.len();
     let mains: usize = per_file.iter().map(|(m, _)| m).sum();
-    let tests: usize = per_file.iter().map(|(_, t)| t).sum();
-    eprintln!("lowered {mains} mains and everything in {files} files; ran {tests} tests on the IR");
+    let tests: usize = per_file.iter().map(|(_, t)| t.ran).sum();
+    let skipped: usize = per_file.iter().map(|(_, t)| t.skipped).sum();
+    eprintln!(
+        "lowered {mains} mains and everything in {files} files; ran {tests} tests on the IR, \
+         {skipped} not compared"
+    );
+    assert!(skipped <= MAX_SKIPPED, "{skipped} tests not compared");
 }
 
 /// One test for each part: `$name` is [`examples_lower`] on part `$part`.
@@ -328,7 +373,192 @@ fn tests_that_may_fail_lower_and_agree() {
         lower_example(&mut Session::for_stack(STACK), p)
     })
     .remove(0);
-    assert!(tests >= 2, "{tests}");
+    assert!(tests.ran >= 2 && tests.skipped == 0, "{tests:?}");
+}
+
+/// Partial code of each shape on the reference interpreter: a loop, a
+/// recursion with work left after each call, one that fails part of the way,
+/// members that call each other, a handler round partial code that performs
+/// its operation, one that resumes twice, and a function that takes partial
+/// code. All agree with `stitchwort test`, and none is skipped: as direct
+/// twins, which recurse as ordinary functions, and as `Delay`s
+/// (`stitchwort_rt::direct`).
+const PARTIAL_TESTS: &str = r#"import Std (Fail, List, State)
+
+def loop: Nat → Nat → {Partial} Nat
+  | 0, total => total
+  | n, total => loop (n - 1) (total + n)
+
+def sum: Nat → {Partial} Nat
+  | 0 => 0
+  | n => n + sum (n - 1)
+
+def until: Nat → {Fail, Partial} Nat
+  | 0 => Fail.fail "reached 0"
+  | 7 => 70
+  | n => until (n - 1)
+
+def isEven: Nat → {Partial} Bool
+  | 0 => True
+  | n => isOdd (n - 1)
+
+def isOdd: Nat → {Partial} Bool
+  | 0 => False
+  | n => isEven (n - 1)
+
+def count: Nat → {State Nat, Partial} ()
+  | 0 => ()
+  | n =>
+    State.modify (total => total + n)
+    count (n - 1)
+
+def draw: Nat → {State Nat, Fail, Partial} Nat
+  | 0 => Fail.fail "at ${State.get ()}"
+  | n =>
+    State.modify (total => total + 1)
+    if State.get () == 5 then 50 else draw (n - 1)
+
+def twice (f: Nat → {e} Nat) (n: Nat): {e} Nat := f (f n)
+
+test "a loop that ends" := loop 100 0 == 5050
+test "work left after each call" := sum 100 == 5050
+test "a loop that finds its answer before it fails" := Fail.toResult (() => until 9) == Ok 70
+test "a failure inside a loop" := Fail.toResult (() => until 5) == Err "reached 0"
+test "a failure that the test lets through" := until 5 == 70
+test "members that call each other" := isEven 10 ∧ isOdd 7
+test "state in a loop" := (State.run 1 (() => count 10)).fst == 56
+test "state and failure, an answer" := Fail.toResult (() => State.run 0 (() => draw 9)) == Ok (5, 50)
+test "state and failure, a failure" := Fail.toResult (() => State.run 0 (() => draw 3)) == Err "at 3"
+test "state round failure" := State.run 0 (() => Fail.toResult (() => draw 3)) == (3, Err "at 3")
+test "a function given partial code" := twice sum 4 == 55
+test "a wrong answer" := sum 4 == 11
+"#;
+
+#[test]
+fn partial_code_agrees_on_the_interpreter() {
+    with_stack(STACK, || {
+        let mut session = Session::for_stack(STACK);
+        session
+            .load("test.sw", PARTIAL_TESTS)
+            .unwrap_or_else(|e| panic!("doesn't check: {e:?}"));
+        for direct in [true, false] {
+            let what = format!("test.sw, direct {direct}");
+            let tests = with_switch(direct, || lower_everything(&session, &what));
+            assert_eq!(tests.ran, PARTIAL_TESTS.matches("\ntest ").count());
+        }
+    });
+}
+
+/// Function values applied under a handler run as their direct twins
+/// (`PrimOp::DirectEntry`), captures and all: the interpreter reads the
+/// index of twins itself, and one that found none would still agree.
+#[test]
+fn function_values_run_as_their_direct_twins_on_the_interpreter() {
+    let source = r#"import Std (List, State)
+
+def add (by n: Nat): {State Nat} Nat :=
+  State.modify (total => total + by)
+  n + by
+
+def double (n: Nat): {State Nat} Nat :=
+  State.modify (total => total * 2)
+  n * 2
+
+def steps (by: Nat): List (Nat → {State Nat} Nat) := [add by, double, n => add (n + by) n]
+
+def through: List (Nat → {State Nat} Nat) → Nat → {State Nat} Nat
+  | [], n => n
+  | [f, ..rest], n => through rest (f n)
+
+def throughEach: List Nat → Nat → {State Nat} Nat
+  | [], n => n
+  | [by, ..rest], n => throughEach rest (through (steps by) n)
+
+test "each step in turn" := State.run 1 (() => throughEach [3, 1] 2) == (93, 97)
+"#;
+    with_stack(STACK, || {
+        let mut session = Session::for_stack(STACK);
+        session
+            .load("test.sw", source)
+            .unwrap_or_else(|e| panic!("doesn't check: {e:?}"));
+        assert_eq!(lower_everything(&session, "test.sw").ran, 1);
+        let test = session.elab.tests()[0].def;
+        let g = &session.elab.ev();
+        let program = lower_definitions(g, session.elab.options.limits, &[test]).expect("lowers");
+        let interp = interp::Interp::new(&program);
+        let at = program.globals.iter().position(|g| g.def == test);
+        let at = u32::try_from(at.expect("lowered")).unwrap();
+        let value = interp.test(stitchwort_rt::ir::GlobalId(at));
+        assert!(matches!(value, Ok(interp::V::Ctor(1, _))), "{value:?}");
+        // `double` and the lambda, twice; `add by` is a partial application,
+        // which has no direct entry.
+        assert_eq!(interp.entries(), 4, "{program}");
+    });
+}
+
+/// The interpreter's value of each test of `source`, printed, without running it on
+/// the reference evaluator: for tests that never end.
+fn on_the_interpreter(source: &str, direct: bool) -> Vec<Result<String, String>> {
+    with_stack(STACK, || {
+        let mut session = Session::for_stack(STACK);
+        session
+            .load("test.sw", source)
+            .unwrap_or_else(|e| panic!("doesn't check: {e:?}"));
+        let tests: Vec<DefId> = session.elab.tests().iter().map(|t| t.def).collect();
+        let g = &session.elab.ev();
+        let limits = session.elab.options.limits;
+        let program = with_switch(direct, || lower_definitions(g, limits, &tests)).expect("lowers");
+        let interp = interp::Interp::new(&program);
+        (tests.iter())
+            .map(|def| {
+                let g = program.globals.iter().position(|g| g.def == *def);
+                let g = u32::try_from(g.expect("lowered")).unwrap();
+                (interp.test(stitchwort_rt::ir::GlobalId(g))).map(|value| format!("{value:?}"))
+            })
+            .collect()
+    })
+}
+
+/// A partial computation that never ends is given up with a reason that
+/// says so, in bounded time and stack: as a loop that keeps nothing pending,
+/// as one that keeps something at each call, and under a handler.
+#[test]
+fn partial_code_that_never_ends_is_given_up() {
+    let source = r#"import Std (State)
+
+def forever (n: Nat): {Partial} Nat := forever (n + 1)
+
+def deeper (n: Nat): {Partial} Nat := 1 + deeper n
+
+def counting (): {State Nat, Partial} Nat :=
+  State.modify (total => total + 1)
+  counting ()
+
+test "a loop" := forever 0 == 0
+test "a deep recursion" := deeper 0 == 0
+test "a loop under a handler" := (State.run 0 counting).fst == 0
+"#;
+    let given_up = |direct: bool| -> Vec<String> {
+        (on_the_interpreter(source, direct).into_iter())
+            .map(|value| value.expect_err("never ends"))
+            .collect()
+    };
+    let too_deep = |why: &String| {
+        why.starts_with("unsupported: nested over") && why.contains("recursive calls of partial")
+    };
+    // The walker has no tail calls, so every direct twin nests.
+    let direct = given_up(true);
+    assert!(
+        direct.len() == 3 && direct.iter().all(too_deep),
+        "{direct:?}"
+    );
+    // The loops of `Delay`s keep nothing pending, handler or not.
+    let delays = given_up(false);
+    let still_running =
+        |why: &String| why.starts_with("unsupported: a partial computation still running after");
+    assert!(still_running(&delays[0]), "{delays:?}");
+    assert!(too_deep(&delays[1]), "{delays:?}");
+    assert!(still_running(&delays[2]), "{delays:?}");
 }
 
 /// Loads the project in `dir`, then lowers every `main` it has (each as
@@ -342,7 +572,7 @@ fn lower_project(dir: &Path) -> usize {
     session
         .load_project(&files, &name, &Target::Everything)
         .unwrap_or_else(|e| panic!("{name} doesn't check: {e:?}"));
-    let tests = lower_everything(&session, &name);
+    let tests = lower_everything(&session, &name).ran;
     eprintln!("{name}: ran {tests} tests on the IR");
     let g = &session.elab.ev();
     let mains: Vec<String> = g
@@ -413,7 +643,7 @@ fn every_aoc_main_lowers() {
                 .unwrap_or_else(|e| panic!("lowering {main_name}: {e:?}"));
             well_formed(&program, main_name);
         }
-        (tests, mains.len())
+        (tests.ran, mains.len())
     });
     let tests: usize = lowered.iter().map(|(t, _)| t).sum();
     let mains: usize = lowered.iter().map(|(_, m)| m).sum();
@@ -425,10 +655,26 @@ fn every_aoc_main_lowers() {
 
 /// The whole library lowers, and its own tests (many of them of the text
 /// and integer natives) give the same outcomes on the IR.
+///
+/// `LIBRARY_TESTS=<file>,<file>` runs only the tests of those library files,
+/// named as for `check --std`, and lowers only them and what they need:
+/// `LIBRARY_TESTS=Net/Net.sw,Http/Serve.sw task test:one -- …`.
 #[test]
 fn the_library_lowers_and_its_tests_agree() {
+    let only = std::env::var("LIBRARY_TESTS").ok();
     with_stack(STACK, || {
-        let session = Session::with_library_tests();
+        let mut files = Vec::new();
+        let session = match &only {
+            None => Session::with_library_tests(),
+            Some(only) => {
+                let targets: Vec<String> = only.split(',').map(str::to_string).collect();
+                let mut session = Session::for_stack(STACK);
+                session.elab.options.library_tests = true;
+                files = (session.elab.check_library_targets(&targets))
+                    .unwrap_or_else(|e| panic!("{only}: {e:?}"));
+                session
+            }
+        };
         let g = &session.elab.ev();
         let ids: Vec<DefId> = (0..g.env.defs().len())
             .map(DefId)
@@ -441,9 +687,14 @@ fn the_library_lowers_and_its_tests_agree() {
         let census = stitchwort_rt::erasure::take_census();
         assert!(census.is_empty(), "rebuilds that call: {census:#?}");
         well_formed(&program, "the library");
-        let ran = run_tests(&session, &program, "the library", true, |_| true);
-        eprintln!("ran {ran} library tests on the IR");
-        assert!(ran >= 70, "{ran}");
+        let ran = run_tests(&session, &program, "the library", true, |t| {
+            let file = &session.sources.get(t.span.file).name;
+            only.is_none() || files.iter().any(|f| *file == format!("std/{f}"))
+        });
+        match only {
+            None => ran.most_of_the_library(),
+            Some(_) => assert!(ran.ran > 0, "no tests in those files"),
+        }
     });
 }
 
@@ -464,8 +715,7 @@ fn the_library_rebuilds_its_determined_fields() {
         let program = lower_definitions(g, session.elab.options.limits, &ids).expect("lowers");
         well_formed(&program, "the library");
         let ran = run_tests(&session, &program, "the library", true, |_| true);
-        eprintln!("ran {ran} library tests on the IR");
-        assert!(ran >= 70, "{ran}");
+        ran.most_of_the_library();
     });
 }
 
@@ -1035,7 +1285,7 @@ fn a_long_literal_is_converted_at_run_time() {
             session
                 .load("test.sw", &source)
                 .unwrap_or_else(|e| panic!("doesn't check: {e:?}"));
-            assert_eq!(lower_everything(&session, what), 1);
+            assert_eq!(lower_everything(&session, what).ran, 1);
         });
     }
 }
@@ -2184,7 +2434,7 @@ fn array_matches_mean_what_the_definitions_do() {
         session
             .load("test.sw", &crate::array_matches::as_test())
             .unwrap_or_else(|e| panic!("doesn't check: {e:?}"));
-        assert_eq!(lower_everything(&session, "array matches"), 1);
+        assert_eq!(lower_everything(&session, "array matches").ran, 1);
     });
 }
 
