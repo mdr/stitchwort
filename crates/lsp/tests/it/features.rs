@@ -2004,7 +2004,12 @@ fn split_at(
                 e["newText"].as_str().unwrap(),
             );
         }
-        assert_cursor_on_new_hole(a, &out);
+        // A split that keeps the code has no new `?` to go to.
+        if !a["command"].is_null() {
+            assert_cursor_on_new_hole(a, &out);
+        } else {
+            assert!(!out.contains("=> ?"), "no cursor: {a}");
+        }
         out
     });
     (titles, applied)
@@ -2243,6 +2248,193 @@ fn a_goal_splits_a_variable_inside_a_constructor_pattern_in_place() {
         );
         s.change(3, &applied);
         assert!(errors(&s).is_empty(), "{:?}", s.diagnostics);
+    });
+}
+
+/// The program after the split offered at the `@` of `marked` (left out of
+/// the program), which must check with no error; `None` if none is offered.
+fn split_at_mark(s: &mut Session, version: i32, marked: &str, title: &str) -> Option<String> {
+    let text = format!("namespace Demo\n\n{marked}");
+    let offset = text.find('@').unwrap();
+    let text = text.replacen('@', "", 1);
+    let line = text[..offset].matches('\n').count() as u32;
+    let column = (offset - text[..offset].rfind('\n').unwrap() - 1) as u32;
+    let (titles, applied) = split_at(s, version, &text, (line, column), title);
+    let applied = applied?;
+    assert_eq!(titles, [title]);
+    s.change(version + 1, &applied);
+    assert!(errors(s).is_empty(), "{applied}\n{:?}", s.diagnostics);
+    Some(applied["namespace Demo\n\n".len()..].to_string())
+}
+
+/// Splits at the `@` of each program: `(title, program, end of the result)`.
+fn assert_splits(cases: &[(&str, &str, &str)]) {
+    let mut s = Session::open("namespace Demo\n");
+    for (i, (title, marked, wanted)) in cases.iter().enumerate() {
+        let found = split_at_mark(&mut s, 2 + 2 * i as i32, marked, title);
+        let found = found.unwrap_or_else(|| panic!("no split of\n{marked}"));
+        assert!(found.ends_with(wanted), "{found}");
+    }
+}
+
+#[test]
+fn a_variable_its_arm_uses_splits_with_the_pattern_in_place_of_each_use() {
+    big_stack(|| {
+        assert_splits(&[
+            (
+                "Split `o` into its cases",
+                "def orZero (o: Option Nat): Nat := match o with\n  | None => 0\n  | Some n => n\n\ndef f: Option (Option Nat) -> Nat\n  | Some @o => orZero o + 1\n  | None => 0\n",
+                "  | Some None => orZero None + 1\n  | Some (Some value) => orZero (Some value) + 1\n  | None => 0\n",
+            ),
+            // `Zero` has an arm already.
+            (
+                "Split `m` into its cases",
+                "def f (n: Nat): Nat := match n with\n  | 0 => 1\n  | @m => m * 2\n",
+                "  | 0 => 1\n  | Succ n1 => Succ n1 * 2\n",
+            ),
+            (
+                "Split `s` into its cases",
+                "type Shape = | Circle (radius: Nat) | Rect (width: Nat) (height: Nat)\n\ndef area (s: Shape): Nat := match s with\n  | Circle r => r\n  | Rect w h => w * h\n\ndef total: List Shape -> Nat\n  | [] => 0\n  | [@s, ..rest] =>\n    let a := area s\n    a + total rest\n",
+                "  | [] => 0\n  | [Circle radius, ..rest] =>\n    let a := area (Circle radius)\n    a + total rest\n  | [Rect width height, ..rest] =>\n    let a := area (Rect width height)\n    a + total rest\n",
+            ),
+            (
+                "Split `rest` into its cases",
+                "def total: List Nat -> Nat\n  | [] => 0\n  | [x, ..@rest] => x + total rest\n",
+                "  | [] => 0\n  | [x] => x + total []\n  | [x, y, ..xs] => x + total [y, ..xs]\n",
+            ),
+            // The guard's use too.
+            (
+                "Split `n` into its cases",
+                "def f (o: Option Nat): Nat := match o with\n  | Some @n if n > 3 => n\n  | _ => 0\n",
+                "  | Some Zero if Zero > 3 => Zero\n  | Some (Succ n) if Succ n > 3 => Succ n\n  | _ => 0\n",
+            ),
+            // A lambda's own `n` stays.
+            (
+                "Split `n` into its cases",
+                "def f: Option Nat -> List Nat\n  | None => []\n  | Some @n => [1, 2].map (n => n + 1) ++ [n]\n",
+                "  | Some Zero => [1, 2].map (n => n + 1) ++ [Zero]\n  | Some (Succ n) => [1, 2].map (n => n + 1) ++ [Succ n]\n",
+            ),
+        ]);
+    });
+}
+
+#[test]
+fn a_record_or_a_pair_its_arm_uses_splits_into_its_fields() {
+    big_stack(|| {
+        assert_splits(&[
+            (
+                "Split `p` into its cases",
+                "type Person = { name: Text, age: Nat }\n\ndef f: Option Person -> Nat\n  | None => 0\n  | Some @p => p.age + p.name.length\n",
+                "  | None => 0\n  | Some ({ name, age }) => age + name.length\n",
+            ),
+            (
+                "Split `p` into its cases",
+                "def f: (Nat, Bool) -> Nat\n  | @p => if p.snd then p.fst else 0\n",
+                "  | (x, y) => if y then x else 0\n",
+            ),
+            // A field and a variable at once.
+            (
+                "Split `n` into its cases",
+                "type Box = { n: Nat }\n\ndef f (o: Option Nat): Box := match o with\n  | None => { n = 0 }\n  | Some @n => { n }\n",
+                "  | Some Zero => { n = Zero }\n  | Some (Succ n) => { n = Succ n }\n",
+            ),
+        ]);
+    });
+}
+
+#[test]
+fn a_split_keeps_the_name_where_the_pattern_would_not_check() {
+    big_stack(|| {
+        // `[].length` doesn't say of what the list is.
+        assert_splits(&[(
+            "Split `xs` into its cases",
+            "def f: List Nat -> Nat\n  | @xs => xs.length\n",
+            "  | xs =>\n    match xs with\n      | [] => xs.length\n      | [x, ..xs1] => xs.length\n",
+        )]);
+    });
+}
+
+#[test]
+fn a_split_in_a_proof_keeps_the_proof_in_each_case() {
+    big_stack(|| {
+        // `byComputing` proves each case, not the whole.
+        assert_splits(&[
+            (
+                "Split `b` into its cases",
+                "theorem twice: (b: Bool) -> not (not b) = b\n  | @b => byComputing\n",
+                "  | False => byComputing\n  | True => byComputing\n",
+            ),
+            (
+                "Split on `b`",
+                "theorem twice (@b: Bool): not (not b) = b := byComputing\n",
+                ":= match b with\n  | False => byComputing\n  | True => byComputing\n",
+            ),
+        ]);
+    });
+}
+
+#[test]
+fn a_parameter_splits_with_the_body_in_each_case() {
+    big_stack(|| {
+        assert_splits(&[
+            (
+                "Split on `b`",
+                "def f (@b: Bool) (n: Nat): Nat := if b then n else 0\n",
+                "def f (b: Bool) (n: Nat): Nat := match b with\n  | False => if b then n else 0\n  | True => if b then n else 0\n",
+            ),
+            (
+                "Split on `n`",
+                "def f (b: Bool) (@n: Nat): Nat :=\n  let d := n + n\n  match b with\n    | True => d\n    | False => n\n",
+                ":= match n with\n  | Zero =>\n    let d := n + n\n    match b with\n      | True => d\n      | False => n\n  | Succ n1 =>\n    let d := n + n\n    match b with\n      | True => d\n      | False => n\n",
+            ),
+            // The hypothesis leaves one case.
+            (
+                "Split on `n`",
+                "def f (@n: Nat) (h: n = 3): Nat := n\n",
+                ":= match n with | Succ n1 => n\n",
+            ),
+        ]);
+    });
+}
+
+#[test]
+fn a_split_that_would_not_help_is_not_offered() {
+    big_stack(|| {
+        let mut s = Session::open("namespace Demo\n");
+        let long = format!(
+            "def f (@b: Bool): Nat :=\n{}  if b then 1 else 0\n",
+            (0..40)
+                .map(|i| format!("  let x{i} := {i}\n"))
+                .collect::<String>()
+        );
+        let cases = [
+            // Its cases are there already.
+            (
+                "Split on `b`",
+                "def f (@b: Bool): Nat := match b with\n  | True => 1\n  | False => 0\n",
+            ),
+            (
+                "Split `o` into its cases",
+                "def f: Option Nat -> Nat\n  | @o => match o with\n    | None => 0\n    | Some n => n\n",
+            ),
+            // `g` relies on `f n 1` computing to `n + 1`.
+            (
+                "Split on `n`",
+                "def f (@n: Nat) (m: Nat): Nat := n + m\n\ntheorem g ∀ (n: Nat): f n 1 = n + 1 := byComputing\n",
+            ),
+            // No constructors.
+            ("Split on `g`", "def f (@g: Nat -> Nat): Nat := g 1\n"),
+            // New indentation would change the text.
+            (
+                "Split on `b`",
+                "def f (@b: Bool): Text := \"\"\"\n  one\n  two\n  \"\"\"\n",
+            ),
+            ("Split on `b`", long.as_str()),
+        ];
+        for (i, (title, marked)) in cases.into_iter().enumerate() {
+            let found = split_at_mark(&mut s, 2 + 2 * i as i32, marked, title);
+            assert_eq!(found, None, "{marked}");
+        }
     });
 }
 

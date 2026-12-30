@@ -3629,7 +3629,7 @@ pub fn line_at(starts: &[usize], at: usize) -> usize {
 
 /// The lines of the declaration that holds line `line`: from the last line
 /// at column 0 up to it, to the next one after it, which isn't in it.
-fn declaration_lines(lines: &[&str], line: usize) -> (usize, usize) {
+pub fn declaration_lines(lines: &[&str], line: usize) -> (usize, usize) {
     let starts_declaration =
         |l: &str| l.chars().next().is_some_and(|c| !c.is_whitespace()) && !l.starts_with("--");
     let from = (0..=line)

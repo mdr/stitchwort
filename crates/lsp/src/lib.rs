@@ -73,6 +73,7 @@ mod lens;
 mod lint_fix;
 mod rename;
 mod source;
+mod split;
 mod type_search;
 use source::sources_hold;
 pub use source::{Disk, Memory, MemoryProject, ProjectFiles, Source};
@@ -1178,6 +1179,13 @@ enum SearchKind {
         versioned: Option<i32>,
         fixes: serde_json::Value,
     },
+    /// Splitting a parameter of a definition whose body isn't a `?`
+    /// ([`split::split_body`]), after the quick fixes `fixes`.
+    SplitBody {
+        body: split::Body,
+        versioned: Option<i32>,
+        fixes: serde_json::Value,
+    },
     /// Splitting a variable at the `?` at `hole`: just `only` when set,
     /// else every variable ([`hole_splits`]), after the quick fixes
     /// `fixes` already found and before `last`, the "Search for a proof"
@@ -1236,6 +1244,7 @@ impl Search {
             SearchKind::ContextAt { .. }
             | SearchKind::Members { .. }
             | SearchKind::Split { .. }
+            | SearchKind::SplitBody { .. }
             | SearchKind::SplitHole { .. }
             | SearchKind::Expand { .. } => growing == Some(false),
             SearchKind::Proofs { .. } | SearchKind::Types { .. } => growing.is_some(),
@@ -1320,33 +1329,50 @@ impl Search {
                 versioned,
                 fixes,
             } => {
-                let text = target.text.clone();
-                let patterns = with_context(
-                    server,
-                    source,
-                    target,
-                    split.body.0,
-                    split.body.1,
-                    cancel,
-                    |session, context| session.split_patterns(&context?, &split.name),
-                )
-                .flatten();
                 let mut actions = fixes.as_array().cloned().unwrap_or_default();
-                if let Some(edit) = patterns
-                    .filter(|p| p.len() > 1)
-                    .and_then(|p| arms::split_arm(&text, &split, &p))
-                {
-                    let edits = [edit];
-                    actions.push(with_cursor(
-                        serde_json::json!({
-                            "title": format!("Split `{}` into its cases", split.name),
-                            "kind": "refactor.rewrite",
-                            "edit": workspace_edit(&uri, versioned, &edits),
-                        }),
-                        &uri,
-                        &text,
-                        &edits,
-                    ));
+                let title = format!("Split `{}` into its cases", split.name);
+                if split.used {
+                    if let Some(edits) = split::split_arm(server, source, &target, &split, &cancel)
+                    {
+                        actions.push(split_action(&title, &uri, versioned, &edits));
+                    }
+                } else {
+                    let text = target.text.clone();
+                    let patterns = with_context(
+                        server,
+                        source,
+                        target,
+                        split.body.0,
+                        split.body.1,
+                        cancel,
+                        |session, context| session.split_patterns(&context?, &split.name),
+                    )
+                    .flatten();
+                    if let Some(edit) = patterns.and_then(|p| arms::split_arm(&text, &split, &p)) {
+                        let edits = [edit];
+                        actions.push(with_cursor(
+                            split_action(&title, &uri, versioned, &edits),
+                            &uri,
+                            &text,
+                            &edits,
+                        ));
+                    }
+                }
+                if actions.is_empty() {
+                    serde_json::Value::Null
+                } else {
+                    serde_json::Value::Array(actions)
+                }
+            }
+            SearchKind::SplitBody {
+                body,
+                versioned,
+                fixes,
+            } => {
+                let mut actions = fixes.as_array().cloned().unwrap_or_default();
+                if let Some(edits) = split::split_body(server, source, &target, &body, &cancel) {
+                    let title = format!("Split on `{}`", body.name);
+                    actions.push(split_action(&title, &uri, versioned, &edits));
                 }
                 if actions.is_empty() {
                     serde_json::Value::Null
@@ -2335,6 +2361,25 @@ impl Main {
                         versioned: document_changes.then_some(version),
                         fixes,
                         last: None,
+                    },
+                });
+                return;
+            }
+            let body = {
+                let texts = self.texts.borrow();
+                let at = p.range.start;
+                (texts.get(&uri)).and_then(|t| split::parameter_body(t, at.line, at.character))
+            };
+            if let (Some(body), Some(target), true) = (body, self.search_target(&uri), searching) {
+                let document_changes = self.document_changes;
+                self.queue_search(id, &uri.clone(), "codeAction", move |version| Search {
+                    uri,
+                    target,
+                    time_ms: None,
+                    kind: SearchKind::SplitBody {
+                        body,
+                        versioned: document_changes.then_some(version),
+                        fixes,
                     },
                 });
                 return;
@@ -7016,6 +7061,44 @@ fn with_context<R>(
     }
 }
 
+/// Checks the document `target`, with `text` in its place if given, and says
+/// what was found, with the context at the line and column `at`. The document
+/// is read as [`with_context`] reads it.
+fn check_file(
+    server: &Options,
+    source: &dyn Source,
+    target: &SearchTarget,
+    text: Option<&str>,
+    at: Option<(u32, u32)>,
+    cancel: &Arc<AtomicBool>,
+) -> Option<pos::FileCheck> {
+    let text = text.unwrap_or(&target.text);
+    let Some((root, relative, open)) = &target.project else {
+        let mut session = lone_file_session(server, source, &target.path, cancel.clone());
+        let name = (target.path.file_name())
+            .and_then(|n| n.to_str())
+            .unwrap_or("file.sw");
+        let found = session.check_file_at_text(name, text, at);
+        note_lone_file_search(&session);
+        return Some(found);
+    };
+    let base = source.files(root);
+    let mut texts = open.clone();
+    texts.insert(relative.clone(), text.to_string());
+    let files = stitchwort_driver::search_at::Overlay {
+        base: &*base,
+        texts,
+    };
+    let name = root
+        .file_name()
+        .map_or("project".to_string(), |n| n.to_string_lossy().into_owned());
+    let cache = source.project_cache(root);
+    with_probe_session(server, root, cache.as_deref(), cancel.clone(), |session| {
+        session.check_file_at_project(&name, &files, relative, cache.as_deref(), at)
+    })
+    .and_then(|(found, _)| found)
+}
+
 /// Makes `cancel` stop what `session` checks from now on, within a few
 /// thousand steps and between a search's candidates: a search whose request
 /// was cancelled or superseded gives its worker back (SW-4948). What it
@@ -7470,6 +7553,20 @@ fn workspace_edit(
         }]}),
         None => serde_json::json!({"changes": {uri.as_str(): edits}}),
     }
+}
+
+/// A code action that splits a variable.
+fn split_action(
+    title: &str,
+    uri: &Url,
+    versioned: Option<i32>,
+    edits: &[lsp_types::TextEdit],
+) -> serde_json::Value {
+    serde_json::json!({
+        "title": title,
+        "kind": "refactor.rewrite",
+        "edit": workspace_edit(uri, versioned, edits),
+    })
 }
 
 /// The "Split `x`" actions for the `?` at `hole`: one for each variable in

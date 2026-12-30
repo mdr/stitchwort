@@ -1169,6 +1169,22 @@ pub fn index_of(session: &Session) -> NavIndex {
     index_of_files(session, &|_| true, &|_| true, None)
 }
 
+/// The places in `file` that name a local variable.
+pub(crate) fn locals_of(session: &Session, file: FileId) -> Vec<crate::at::LocalUse> {
+    let here = |f: FileId| f == file;
+    let index = index_of_files(session, &here, &here, Some(&here));
+    (index.refs.into_iter())
+        .filter_map(|r| match r.target {
+            NavTarget::Binder { span, .. } if span.file == file => Some(crate::at::LocalUse {
+                binder: span.range(),
+                at: r.span.range(),
+                pun: r.pun,
+            }),
+            _ => None,
+        })
+        .collect()
+}
+
 /// The operators whose span is a reference to the declaration they stand
 /// for, in both spellings: `let x <- e`'s arrow is the `flatMap` or `map`
 /// it calls.
