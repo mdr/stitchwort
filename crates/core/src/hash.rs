@@ -53,7 +53,8 @@
 //! to declarations with no hash yet asks for them ([`Refs`]) and comes to
 //! nothing, they are hashed from a list ([`settle`]), and the walk is made
 //! again. A declaration whose references have their hashes, as when a file
-//! is hashed in order, is walked once, any other twice.
+//! is hashed in order, is walked once, any other again (a group's shapes
+//! first).
 
 use std::cell::RefCell;
 
