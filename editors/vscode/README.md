@@ -285,15 +285,19 @@ reloaded as before.
 - **"Stitchwort stopped checking after an internal error. Restart the
   server."** The checker ended and a replacement could not be started, so
   diagnostics have stopped. Restart the server (or reload the window).
-- **"Stitchwort stopped checking after repeated internal errors. Restart
-  the server to start again."** Checking used up its session-wide restart
+- **"Stitchwort stopped checking after repeated internal errors. Edits no
+  longer try again: restart the server."** Checking used up its session-wide restart
   budget, so it has stopped for every project. Restart the server (or
   reload the window).
 - **"Stitchwort stopped checking `<project>` after repeated internal
-  errors. Restart the server to start again."** (or "... Edit one of its
-  files to try again.") One project used up its own restart budget. Edit a
-  file of that project when the pop-up says so; otherwise restart the
-  server or reload the window. Other projects keep checking.
+  errors. Edit one of its files to try again; if that keeps failing,
+  restart the server."** Two internal errors with no edit between them.
+  Each edit to the project tries it again.
+- **"Stitchwort stopped checking `<project>` after repeated internal
+  errors. Edits no longer try again: restart the server."** That project
+  has had more than five internal errors in three minutes, so that an error
+  that comes back at each edit doesn't keep the computer busy. Restart the
+  server (or reload the window). Other projects keep checking.
 - **"Stitchwort stopped running proof searches after repeated internal
   errors. Restart the server to get them back."** The pool behind "Search
   for a proof" and the proof quick fixes has stopped; diagnostics keep

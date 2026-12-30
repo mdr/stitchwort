@@ -4909,12 +4909,12 @@ fn keep_checker(
         } else if !session.spend() {
             notices.recovery(
                 lsp_types::MessageType::ERROR,
-                "Stitchwort stopped checking after repeated internal errors. Restart \
-                 the server to start again.",
+                "Stitchwort stopped checking after repeated internal errors. Edits no \
+                 longer try again: restart the server.",
             );
             kept.stopped = Some(
-                "internal error: checking stopped after repeated internal errors; reload \
-                 the window"
+                "internal error: checking stopped after repeated internal errors, and \
+                 edits no longer try again: restart the server"
                     .to_string(),
             );
         } else if let Some(workspace) = panic.workspace.clone()
@@ -4953,26 +4953,29 @@ fn quarantine(
             &format!(
                 "Stitchwort stopped checking {name} after repeated internal errors. {}",
                 if retired {
-                    "Restart the server to start again."
+                    "Edits no longer try again: restart the server."
                 } else {
-                    "Edit one of its files to try again."
+                    "Edit one of its files to try again; if that keeps failing, restart the server."
                 }
             ),
         );
     }
     kept.suspects.remove(&workspace);
-    let remedy = if retired {
-        "checking it has stopped after repeated internal errors; reload the window"
+    let why = if retired {
+        format!(
+            "checking {name} has stopped after repeated internal errors, and edits no longer \
+             try again: restart the server. The last internal error: {message}"
+        )
     } else {
-        "edit a file of it to try again"
+        format!(
+            "internal error while checking {name}: {message}; edit a file of it to try again, \
+             or if that keeps failing, restart the server"
+        )
     };
     if retired {
         kept.retired.insert(workspace.clone());
     }
-    kept.quarantined.insert(
-        workspace,
-        format!("internal error while checking {name}: {message}; {remedy}"),
-    );
+    kept.quarantined.insert(workspace, why);
 }
 
 impl Checker {
