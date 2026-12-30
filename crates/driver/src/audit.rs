@@ -282,8 +282,9 @@ pub fn unknown_axioms<'a>(allowed: impl IntoIterator<Item = &'a String>) -> Vec<
 
 impl Session {
     /// The audits of the theorems that have an error or can't be checked
-    /// until one is fixed, which have no definition for [`Session::audit`]
-    /// to look at (`keep` as for [`theorems`], on their full names).
+    /// until one is fixed, or whose signature waits for an open goal, which
+    /// have no definition for [`Session::audit`] to look at (`keep` as for
+    /// [`theorems`], on their full names).
     pub fn audit_failed(&self, keep: &dyn Fn(&str) -> bool) -> Vec<TheoremAudit> {
         let errors = self.errors();
         let mut audits = Vec::new();
@@ -310,6 +311,23 @@ impl Session {
                     message,
                 }],
             });
+        }
+        // One whose signature waits for a goal.
+        for (name, waits) in self.elab.waiting_without_definition() {
+            if waits.theorem && keep(&name) && !audits.iter().any(|a| a.name == name) {
+                let goals = self.goal_places(&waits.goals.iter().copied().collect());
+                audits.push(TheoremAudit {
+                    name,
+                    generated: false,
+                    status: Status::Unfinished,
+                    error: None,
+                    axioms: Vec::new(),
+                    meanings: Vec::new(),
+                    search: None,
+                    findings: vec![waits_for(&goals)],
+                    open_goals: goals,
+                });
+            }
         }
         audits
     }
@@ -393,18 +411,7 @@ impl Session {
                 return audit;
             }
             Status::Unfinished => {
-                let message = if goals.is_empty() {
-                    "unfinished: it, or something it uses, has an open goal (`?`), so it isn't \
-                     checked"
-                        .to_string()
-                } else {
-                    format!("can't be checked until {}", crate::reliance::until(&goals))
-                };
-                audit.findings.push(Finding {
-                    check: Check::Unfinished,
-                    severity: Severity::Fail,
-                    message,
-                });
+                audit.findings.push(waits_for(&goals));
                 return audit;
             }
             // Only `audit_failed` makes these: they have no definition.
@@ -629,6 +636,21 @@ fn rejecting(log: &stitchwort_elab::counterexample::SearchLog) -> Option<(usize,
             log.hypotheses.get(j).map(|shown| (j, shown.as_str()))
         }
         _ => None,
+    }
+}
+
+/// That a theorem isn't checked, as it waits for `goals`.
+fn waits_for(goals: &[GoalPlace]) -> Finding {
+    let message = if goals.is_empty() {
+        "unfinished: it, or something it uses, has an open goal (`?`), so it isn't checked"
+            .to_string()
+    } else {
+        format!("can't be checked until {}", crate::reliance::until(goals))
+    };
+    Finding {
+        check: Check::Unfinished,
+        severity: Severity::Fail,
+        message,
     }
 }
 

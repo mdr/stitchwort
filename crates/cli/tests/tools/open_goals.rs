@@ -1201,6 +1201,108 @@ fn a_use_of_what_waits_for_a_goal_waits_for_it_too() {
     assert!(stderr.contains("`1` and `2` aren't equal"), "{stderr}");
 }
 
+/// A project whose `Book.slot` and ability `Book.Ask` have signatures that
+/// wait for `width`'s goal.
+fn waiting_signatures(name: &str) -> TempFolder {
+    let dir = project(name, "check:\n  open-goals: warn\n");
+    std::fs::write(
+        dir.join("src/w.sw"),
+        "namespace Book\n\n\
+         def width: Nat -> Type\n  | 0 => Nat\n  | Succ n => ?\n\n\
+         def half: Nat -> Nat\n  | 0 => 0\n  | Succ n => ?\n\n\
+         theorem halfOne: half 1 = 0 := byComputing\n\n\
+         theorem slot (x: width 1) (y: Nat) (h: x = y): 1 = 1 := byComputing\n\n\
+         def sized (x: width 1) (y: Nat) (h: x = y): Nat := y\n\n\
+         ability Ask where\n  ask: (slot = slot) -> {Ask} Nat\n\n\
+         type Holder = | Hold (h: slot = slot)\n",
+    )
+    .unwrap();
+    dir
+}
+
+/// A theorem whose signature waits for a goal, so that it has no
+/// definition, gets a verdict from `audit`, also when it is named; a `def`
+/// gets none, as ever.
+#[test]
+fn audit_tells_of_a_theorem_whose_signature_waits_for_a_goal() {
+    let dir = waiting_signatures("audit-signature");
+    for args in [&["audit"][..], &["audit", "Book.slot"]] {
+        let out = stitchwort(&dir, args);
+        let (stdout, stderr) = (text(&out.stdout), text(&out.stderr));
+        assert_eq!(out.status.code(), Some(1), "{stdout}{stderr}");
+        let verdict = (stdout.lines())
+            .skip_while(|l| !l.ends_with(" Book.slot"))
+            .nth(1);
+        assert!(
+            verdict.is_some_and(|l| l.contains("fail: can't be checked until `width`'s goal")),
+            "{args:?}: {stdout}{stderr}"
+        );
+        assert!(!stdout.contains("Book.sized"), "{stdout}");
+    }
+}
+
+/// A use of a type, an ability or an operation of another namespace that
+/// waits for a goal waits for it too: in a signature, in a row, in a
+/// handler's clause and in a clause of `match reify`.
+#[test]
+fn a_use_of_a_type_or_an_ability_that_waits_for_a_goal_waits_for_it_too() {
+    let dir = waiting_signatures("ability");
+    std::fs::write(
+        dir.join("src/o.sw"),
+        "namespace Other\n\n\
+         ability Tell where\n  tell: Nat -> {Tell} Nat\n\n\
+         def tells (u: ()): {Tell} Nat := tell 1\n\n\
+         def asks (u: ()): {Book.Ask} Nat := 3\n\n\
+         def holds (x: Book.Holder): Nat := 3\n\n\
+         def handled: Nat := handle 3 with\n  | return x => x\n  | Book.Ask.ask h, k => k 3\n\n\
+         theorem reified: 1 = 1 := match reify (() => tells ()) with\n  \
+         | return x => byComputing\n  | Book.Ask.ask h, k => byComputing\n",
+    )
+    .unwrap();
+    let out = stitchwort(&dir, &["check"]);
+    let stderr = text(&out.stderr);
+    assert_eq!(out.status.code(), Some(0), "{stderr}");
+    for name in [
+        "Other.asks ",
+        "Other.handled ",
+        "Other.reified ",
+        "Book.Ask.ask ",
+    ] {
+        let line = stderr.lines().find(|l| l.trim_start().starts_with(name));
+        assert!(
+            line.is_some_and(|l| l.contains("needs `width`'s goal")),
+            "{name}: {stderr}"
+        );
+    }
+    assert!(!stderr.contains('%'), "{stderr}");
+}
+
+/// `eval` of what waits for a goal, or relies on one that stands for a
+/// proof, names the goal, as `run` does (SW-2858).
+#[test]
+fn eval_of_something_unfinished_names_the_goal() {
+    let dir = waiting_signatures("eval");
+    for (expression, goal) in [
+        ("halfOne", Some("`half`'s goal (")),
+        ("sized 1 1", Some("`width`'s goal (")),
+        ("exercise 1", Some("`exercise`'s goal (")),
+        // Its own `?` is where the message points.
+        ("1 + ?", None),
+    ] {
+        let out = stitchwort(&dir, &["eval", "src/w.sw", expression]);
+        let stderr = text(&out.stderr);
+        assert_eq!(out.status.code(), Some(1), "{stderr}");
+        assert!(stderr.contains("[E-UNFINISHED]"), "{stderr}");
+        match goal {
+            Some(goal) => assert!(
+                stderr.contains(&format!("Note: it waits until {goal}")),
+                "{stderr}"
+            ),
+            None => assert!(!stderr.contains("it waits until"), "{stderr}"),
+        }
+    }
+}
+
 /// A declaration with two messages, each showing a term stuck on a
 /// different goal, waits for both (SW-2856).
 #[test]

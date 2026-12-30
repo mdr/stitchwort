@@ -494,7 +494,7 @@ fn evaluate_in(session: &mut Session, imports: &str, expr: &str) -> String {
                 json_string(type_only),
                 json_string(&session.elab.show(&ty))
             ),
-            Err(error) => failure_in(session, &[error]),
+            Err(error) => failure_in(session, &[session.naming_goals(error)]),
         };
     }
     let result = session
@@ -506,7 +506,7 @@ fn evaluate_in(session: &mut Session, imports: &str, expr: &str) -> String {
             json_string(&value),
             json_string(&ty)
         ),
-        Err(error) => failure_in(session, &[error]),
+        Err(error) => failure_in(session, &[session.naming_goals(error)]),
     }
 }
 

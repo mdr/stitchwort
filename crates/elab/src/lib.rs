@@ -36,6 +36,7 @@ mod arm_display;
 mod array_copy;
 mod arrow_bind;
 mod assume;
+pub use assume::Waits;
 mod attributes;
 mod auto;
 mod autobind;
@@ -2339,6 +2340,7 @@ impl Elaborator {
     fn infer_expr_glued(&mut self, expr: &Expr, usage: ExprUse) -> Result<(Term, Value)> {
         self.session.standalone_inputs += 1;
         let key = format!("<input {}>", self.session.standalone_inputs);
+        goals::take_used_unfinished();
         let term = self.stated_further(|e| e.input_term(expr, &key))?;
         self.clear_metas();
         // A `?` typed in is never shown as a goal; and nothing unfinished
@@ -2351,6 +2353,7 @@ impl Elaborator {
             ExprUse::Run => self.mentions_unfinished_beyond_holes(&term),
         };
         if unfinished {
+            self.note_unfinished_in(&term);
             return Err(goals::uses_unfinished(Some(expr.span())));
         }
         kernel::without_glue(&self.ev(), || {

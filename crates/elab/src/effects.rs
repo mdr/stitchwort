@@ -3888,7 +3888,7 @@ fn ability_label(cx: &mut Ctx, expr: &Expr) -> Result<Label> {
         return Err(cx.e.unchecked(name, item));
     }
     if let Some((Global::Failed, _)) = found {
-        return Err(crate::module::failed_name(name));
+        return Err(cx.e.failed_global(name));
     }
     if let Some((Global::Pending(file, _), _)) = found {
         return Err(cx.e.unloaded(name, file));
@@ -11340,7 +11340,7 @@ fn handle(cx: &mut Ctx, body: &Expr, clauses: &[Clause], out: &Row, t: &Value) -
                     return Err(cx.e.unchecked(op, item));
                 }
                 if let Some((Global::Failed, _)) = found {
-                    return Err(crate::module::failed_name(op));
+                    return Err(cx.e.failed_global(op));
                 }
                 if let Some((Global::Pending(file, _), _)) = found {
                     return Err(cx.e.unloaded(op, file));

@@ -41,6 +41,14 @@ use stitchwort_core::{DataId, DefId, Icit, Name, Term};
 
 use crate::Elaborator;
 
+/// What a declaration whose signature waits for open goals waits for.
+#[derive(Clone, Debug)]
+pub struct Waits {
+    /// The goals' assumptions.
+    pub goals: std::rc::Rc<[DefId]>,
+    pub theorem: bool,
+}
+
 /// Where the assumptions this session made start: every declaration before
 /// `floor` was final before any of them existed, so relies on none.
 #[derive(Clone, Copy, Debug)]
@@ -129,6 +137,44 @@ impl Elaborator {
             }
             _ => false,
         })
+    }
+
+    /// Notes what `term`, an expression typed in, mentions that isn't
+    /// finished, for [`Self::goals_awaited`].
+    pub(crate) fn note_unfinished_in(&self, term: &Term) {
+        for (t, _) in term.subterms() {
+            match t {
+                Term::Def(id) if self.is_unfinished(*id) => {
+                    crate::goals::note_used_unfinished(*id);
+                }
+                Term::Data(d, _)
+                | Term::Ctor(d, _, _)
+                | Term::Case(_, d, _)
+                | Term::Proj(d, ..) => {
+                    (self.goals_relied_on(*d).into_iter())
+                        .for_each(crate::goals::note_used_unfinished);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// The open goals' assumptions that the expression typed in last, which
+    /// uses something unfinished, waits for. Asked once.
+    pub fn goals_awaited(&self) -> std::collections::BTreeSet<DefId> {
+        let mut awaited = std::collections::BTreeSet::new();
+        for id in crate::goals::take_used_unfinished() {
+            let Some(def) = self.kernel.env.defs().get(id.0) else {
+                continue;
+            };
+            if def.assumption().is_some() {
+                awaited.insert(id);
+            } else {
+                awaited.extend(self.goals_relied_on(id));
+                awaited.extend(self.blocked_on(id));
+            }
+        }
+        awaited
     }
 
     /// [`Self::mentions_unfinished_beyond_goals`] for the call of a `main`
@@ -297,10 +343,10 @@ impl Elaborator {
     /// The declarations that wait for open goals but have no definition (a
     /// signature that waited), by full name, with the goals' assumptions:
     /// [`Self::blocked_on`] for the rest.
-    pub fn waiting_without_definition(&self) -> Vec<(String, Vec<DefId>)> {
+    pub fn waiting_without_definition(&self) -> Vec<(String, Waits)> {
         (self.session.waiting_names.borrow().iter())
             .filter(|(key, _)| matches!(self.scope.stored(key), Some((crate::Global::Failed, _))))
-            .map(|(key, goals)| (key.clone(), goals.to_vec()))
+            .map(|(key, waits)| (key.clone(), waits.clone()))
             .collect()
     }
 
