@@ -156,7 +156,7 @@ impl Main {
                 // The text may have moved on since that check.
                 && known.kind == "local"
                 && known.name == name
-                && (known.ty.as_deref()).is_some_and(|ty| split::surely_unsplit(ty, &file.names))
+                && known.cases == Some(0)
             {
                 return None;
             }

@@ -18,7 +18,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use lsp_types::TextEdit;
 use stitchwort_driver::at::FileCheck;
 use stitchwort_driver::fixes::declaration_lines;
-use stitchwort_driver::live::ScopeName;
 use stitchwort_syntax::{Severity, SourceMap, Tok, Token, lex_recovering};
 
 use super::arms::{self, Bound, Split, arm_extent, bound, indent_of, is_word, push_spread};
@@ -76,79 +75,6 @@ impl Refused {
             Refused::Stopped => format!("Splitting `{name}` was stopped"),
         }
     }
-}
-
-/// Whether a variable whose type is printed as `ty` is known to have no use
-/// for a split: a function, a proposition, a type variable's value, an indexed
-/// type, or a number or character that is one constructor around its code.
-/// `names` are those the file can write, for the constructors of the type. A
-/// type not known there may have cases.
-pub(super) fn surely_unsplit(ty: &str, names: &[ScopeName]) -> bool {
-    const ONE_NUMBER: [&str; 5] = ["Char", "Float", "SafeInt", "SafeNat", "Byte"];
-    let ty = ty.trim();
-    let words = top_words(ty);
-    let Some(&head) = words.first() else {
-        return false;
-    };
-    if words.len() == 1 && ty.starts_with('(') && ty.ends_with(')') {
-        let inner = &ty[1..ty.len() - 1];
-        let pair = top_words(inner).iter().any(|w| w.ends_with(','));
-        return !pair && surely_unsplit(inner, names);
-    }
-    // An operator (`→`, `=`, `∧`) or an ability row.
-    let starts = |w: &&str| w.starts_with(|c: char| is_word(c) || "([".contains(c));
-    if !words.iter().all(starts) {
-        return true;
-    }
-    let last = |name: &str| name.rsplit('.').next().unwrap_or(name).to_string();
-    let short = last(head);
-    let in_scope = || names.iter().filter(|n| n.import.is_none());
-    // The library's, not a type of the program's own with that name.
-    let one_number = ONE_NUMBER.contains(&head.strip_prefix("Std.").unwrap_or(head))
-        && !in_scope().any(|n| n.name == head && (n.own || n.key != n.name));
-    if short.starts_with(char::is_lowercase) || matches!(head, "Type" | "Prop") || one_number {
-        return true;
-    }
-    let is_prop = |n: &ScopeName| {
-        n.name == head
-            && matches!(n.kind, "data" | "record")
-            && (n.ty.as_deref()).is_some_and(|t| top_words(t).last() == Some(&"Prop"))
-    };
-    // A constructor of a type without indices makes `T a b`, of variables
-    // that are its parameters, each once.
-    let has_index = |n: &ScopeName| {
-        let Some(made) = n.ty.as_deref().filter(|_| n.kind == "ctor") else {
-            return false;
-        };
-        let made = top_words(made);
-        let from = (made.iter()).rposition(|w| matches!(*w, "→" | "->" | "=>"));
-        let result = &made[from.map_or(0, |i| i + 1)..];
-        let Some((of, arguments)) = result.split_first() else {
-            return false;
-        };
-        let written = || arguments.iter().filter(|a| !a.starts_with('['));
-        let distinct: BTreeSet<&&str> = written().collect();
-        last(of) == short
-            && (distinct.len() != written().count()
-                || written().any(|a| !a.starts_with(char::is_lowercase)))
-    };
-    in_scope().any(|n| is_prop(n) || has_index(n))
-}
-
-/// The words of `text` outside brackets, each with the brackets that belong
-/// to it.
-fn top_words(text: &str) -> Vec<&str> {
-    let mut depth = 0i32;
-    text.split(|c: char| {
-        match c {
-            '(' | '[' | '{' => depth += 1,
-            ')' | ']' | '}' => depth -= 1,
-            _ => {}
-        }
-        depth == 0 && c == ' '
-    })
-    .filter(|w| !w.is_empty())
-    .collect()
 }
 
 /// The code after the `:=` of a definition, for a split on the parameter

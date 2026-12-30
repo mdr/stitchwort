@@ -87,6 +87,9 @@ pub struct LiveRef {
     /// The declaration's kind (`def`, `ctor`, ...), or `local`.
     pub kind: &'static str,
     pub ty: Option<String>,
+    /// Of a local variable: how many cases a split of it has, 0 where a
+    /// split has no use; `None` if that isn't known.
+    pub cases: Option<u32>,
     /// The type with an outermost `Not`, if it has one, written as
     /// `p → Void` (`NavRef::unfolded`), for hover.
     pub unfolded: Option<String>,
@@ -461,6 +464,7 @@ fn answers_from_with<'t>(
             name,
             kind,
             ty,
+            cases: r.cases,
             unfolded,
             signature,
             header,

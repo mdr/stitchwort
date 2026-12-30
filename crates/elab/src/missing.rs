@@ -11,9 +11,11 @@
 use stitchwort_core::collections::{HashMap, HashSet};
 
 use num_bigint::BigUint;
-use stitchwort_core::DataId;
+use stitchwort_core::globals::Data;
 use stitchwort_core::pretty::{Declaration, NameScope};
 use stitchwort_core::registry::{Builtin, Registry};
+use stitchwort_core::value::{Head, Value, force, proof_field};
+use stitchwort_core::{DataId, Term};
 use stitchwort_syntax::{Diagnostic, MissingCases, Span};
 
 use std::rc::Rc;
@@ -397,6 +399,13 @@ pub(crate) fn fold(all: Vec<Diagnostic>) -> Vec<Diagnostic> {
     kept
 }
 
+/// Whether each constructor of `data` is a case of any value of it.
+fn has_patterns(data: &Data) -> bool {
+    data.indices().is_empty()
+        && !data.ctors().is_empty()
+        && data.sort() != stitchwort_core::Sort::Prop
+}
+
 impl Elaborator {
     /// The patterns that split a value of data type `d`, one per
     /// constructor, in the form of [`MissingCases::fills`]: a list as `[]`
@@ -408,10 +417,7 @@ impl Elaborator {
         let g = &self.ev();
         let reg = g.env.registry();
         let data = g.data(d);
-        if !data.indices().is_empty()
-            || data.ctors().is_empty()
-            || data.sort() == stitchwort_core::Sort::Prop
-        {
+        if !has_patterns(data) {
             return None;
         }
         let non_empty = reg.loaded_data(Builtin::NonEmptyList) == Some(d);
@@ -439,6 +445,48 @@ impl Elaborator {
             });
         }
         Some(out)
+    }
+
+    /// How many cases a split of a variable of type `ty` has, for the
+    /// editor's menu: 0 where a split has no use. That is a type with no
+    /// [`Elaborator::constructor_patterns`], a computation, whose
+    /// constructors programs don't write, and a number of the library's in
+    /// one constructor with proofs about it (`Char`, `Float`, `Byte`).
+    /// `None` if the type isn't known, or takes too much to work out.
+    pub(crate) fn split_cases(&self, ty: &Value) -> Option<u32> {
+        let g = &self.ev();
+        let d = match force(g, ty.clone()).ok()? {
+            Value::Data(d, _) => d,
+            Value::Neutral(Head::Meta(_), _) => return None,
+            _ => return Some(0),
+        };
+        let data = g.data(d);
+        let computation = g.env.registry().loaded_data(Builtin::Comp) == Some(d);
+        if !has_patterns(data) || computation || self.is_library_number(d) {
+            return Some(0);
+        }
+        u32::try_from(data.ctors().len()).ok()
+    }
+
+    fn is_library_number(&self, d: DataId) -> bool {
+        let g = &self.ev();
+        let data = g.data(d);
+        let reg = g.env.registry();
+        let [ctor] = data.ctors() else {
+            return false;
+        };
+        let [(_, number), proofs @ ..] = &ctor.fields[..] else {
+            return false;
+        };
+        let Term::Data(number, _) = number.strip_loc() else {
+            return false;
+        };
+        !proofs.is_empty()
+            && [Builtin::Nat, Builtin::Int]
+                .map(|n| reg.loaded_data(n))
+                .contains(&Some(*number))
+            && (1..ctor.fields.len()).all(|k| proof_field(g, d, 0, k))
+            && data.span().file.index() < self.std_file_count()
     }
 
     /// Constructor `c` of `d` written with its type, if its short name

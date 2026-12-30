@@ -142,6 +142,9 @@ pub struct Ref {
     pub range: Range,
     pub target: RefTarget,
     pub ty: Option<String>,
+    /// Of a local variable: how many cases a split of it has
+    /// (`NavRef::cases`).
+    pub cases: Option<u32>,
     /// The type with an outermost `Not`, if it has one, written as
     /// `p → Void` (`NavRef::unfolded`), for hover.
     pub unfolded: Option<String>,
@@ -728,6 +731,7 @@ pub fn index_data_within(
             range: at,
             target,
             ty: r.ty.clone(),
+            cases: r.cases,
             unfolded: r.unfolded.clone(),
             defaults: r.defaults.clone(),
             name_range,
@@ -763,6 +767,7 @@ pub fn index_data_within(
             range: at,
             target: RefTarget::Symbol(s),
             ty: symbols[s].ty.clone(),
+            cases: None,
             unfolded: symbols[s].unfolded.clone(),
             defaults: None,
             name_range,
