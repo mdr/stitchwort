@@ -196,6 +196,9 @@ Details and examples: [behaviours.md](proving/behaviours.md).
   fact in a record's field needs a `let` of its own first.
 - No proof is ever looked into: only a theorem's statement counts, and an
   unknown that occurs only in a proof has to be written out.
+- `h: x ∈ [y, ..ys]` is `y = x ∨ x ∈ ys`, the list's element on the left:
+  `match h with | Inl same => … | Inr later => …`, and `same.flipped` is
+  `x = y`.
 - Import a name from its namespace: `import Std.List (map)`.
 - There are no named holes: `?name` is an error. Blocks go by indentation,
   without braces.
