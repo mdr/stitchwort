@@ -1512,7 +1512,7 @@ tasks:
       - python3 -I dev/stack-peak {{.PROBE_SW}} {{.PROBE_TARGET}}/peak.txt
 
   stack:wasm:
-    desc: 'What the browser needs to check a namespace: wasm stack peak and V8 stack by bisection (args after --: [--root DIR] [--dir aoc] [--all] [--peak-only] [--no-build [--stale]] NAMESPACE|FILE.sw..., or --build-only)'
+    desc: 'What the browser needs to check a namespace: wasm stack peak and V8 stack by bisection (args after --: [--root DIR] [--dir aoc] [--all] [--peak-only] [--no-build [--stale]] [--no-inline] NAMESPACE|FILE.sw..., or --build-only)'
     summary: |
       Builds the playground's WebAssembly as web/build.sh does (with the stack
       probe on, the guard lifted and names kept) into target/stack-wasm, and
@@ -1528,7 +1528,10 @@ tasks:
       own. `--peak-only` gives the stack in linear memory alone, in seconds.
       `--build-only` builds and stops; `--no-build` measures the module that is
       there, saying how old it is, and refuses one older than its sources
-      unless `--stale` is given. `--root DIR` measures another worktree or clone
+      unless `--stale` is given. `--no-inline` measures a module of its own
+      that wasm-opt inlined nothing in, so that every function is in the
+      lists of what takes the stack; the ordinary one is the one that ships.
+      `--root DIR` measures another worktree or clone
       (default: the current directory). `task stack:peak` is the native check,
       which doesn't run navigation and isn't the browser. docs/testing.md,
       "Stack".
