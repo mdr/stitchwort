@@ -9026,9 +9026,41 @@ impl Elaborator {
                 .and_then(|d| {
                     self.ambiguous_in_pattern(ctor, span, d)
                         .or_else(|| self.internal_in_pattern(ctor, span, d))
+                        .or_else(|| self.unimported_in_pattern(ctor, &error, d))
                 })
                 .unwrap_or(error)
         })
+    }
+
+    /// `error`, that nothing here is named `ctor`, for a pattern on a value of
+    /// type `matched` that has a constructor of that name: only that one can
+    /// have been meant, whatever else the library has of the name.
+    fn unimported_in_pattern(
+        &self,
+        ctor: &str,
+        error: &Diagnostic,
+        matched: DataId,
+    ) -> Option<Diagnostic> {
+        let data = self.kernel.data(matched);
+        if error.kind != Kind::UnknownName
+            || error.unknown_name_data() != Some(ctor)
+            || !data.ctors().iter().any(|c| &*c.name == ctor)
+        {
+            return None;
+        }
+        let path = data.path().to_string();
+        let mut error = error.clone();
+        error.notes.clear();
+        Some(
+            error
+                .with_note(format!(
+                    "it is a constructor of `{}`, the type of the value matched: write `{}` in \
+                     full, or `import {path} ({ctor})`",
+                    scope::display(&path),
+                    scope::display(&format!("{path}.{ctor}")),
+                ))
+                .with_import(path, ctor),
+        )
     }
 
     /// The error for a pattern `ctor` on a value of type `matched`, where the

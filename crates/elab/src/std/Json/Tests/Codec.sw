@@ -451,11 +451,18 @@ test "Json: a moment and a day are their standard texts, both ways" :=
 test "Json: what isn't a moment or a day is refused, saying what was expected" :=
   let moment := (text: Text) => (Json.decodeText text: Result Instant Json.Error).mapError (.message)
   let day := (text: Text) => (Json.decodeText text: Result Date Json.Error).mapError (.message)
-  [moment "\"2026-12-24\"", moment "\"2026-12-24T14:08:01\"", moment "1798121281"]
+  [
+    moment "\"2026-12-24\"",
+    moment "\"2026-12-24T14:08:01\"",
+    moment "\"2026-12-24T14:08:01.123456789Z\"",
+    moment "1798121281"
+  ]
     == [
-      Err "expected a moment such as \"2026-12-24T14:08:01Z\", found \"2026-12-24\"",
-      Err "expected a moment such as \"2026-12-24T14:08:01Z\", found \"2026-12-24T14:08:01\"",
-      Err "expected a moment such as \"2026-12-24T14:08:01Z\", found 1798121281"
+      Err "expected a moment such as \"2026-12-24T14:08:01Z\" (six decimals at most), found \"2026-12-24\"",
+      Err "expected a moment such as \"2026-12-24T14:08:01Z\" (six decimals at most), found \"2026-12-24T14:08:01\"",
+      Err
+          "expected a moment such as \"2026-12-24T14:08:01Z\" (six decimals at most), found \"2026-12-24T14:08:01.123456789Z\"",
+      Err "expected a moment such as \"2026-12-24T14:08:01Z\" (six decimals at most), found 1798121281"
     ]
     ∧ day "\"24/12/2026\"" == Err "expected a day such as \"2026-12-24\", found \"24/12/2026\""
 

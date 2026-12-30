@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/record-of-functions-in-list-wrong-field.sw:13:25 ]
+    │
+ 13 │   let hosts := [{ get = small, twice = k => "no" }]
+    │                         ──┬──  
+    │                           ╰──── expected `Nat → Nat`, but this has type `Nat → {Fail} Nat`
+    │ 
+    │ Note: the abilities `r` of this `Host` are none (`{}`) here, and `get` performs some: if no type is written for it, write one that leaves `r` open, as in `let x: Host _ := …`
+────╯

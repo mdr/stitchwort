@@ -1262,7 +1262,8 @@ test "Http.Misread.describe: the names of our type are shown, and nothing of the
       "rates.***: expected a whole number, found \"***\"",
       "weight_gram: expected a whole number from 0 to 9007199254740991, found ***",
       "line 1, column 13: the key \"***\" a second time", "expected an object, found null",
-      "expected a moment such as \"2026-12-24T14:08:01Z\", found \"***\"", "refused by the type's own check"]
+      "expected a moment such as \"2026-12-24T14:08:01Z\" (six decimals at most), found \"***\"",
+      "refused by the type's own check"]
 
 test "Http.Client.call: a number where a text was wanted isn't in the words for a log" :=
   let read := () => Http.Client.call Get Http.Tests.Client.api (Http.Path.from "pin").path () Text

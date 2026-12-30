@@ -3,11 +3,11 @@ source: crates/cli/tests/running/examples.rs
 expression: warnings
 ---
 [W-ARRAY-COPY] Warning: this call of `firstCell` copies each array it changes in its argument: this definition doesn't own it: it may be shared elsewhere
-    ╭─[ accept/array-copy-not-owned.sw:10:1 ]
+    ╭─[ accept/array-copy-not-owned.sw:10:34 ]
     │
  10 │ def firstOfSame (i: Nat): Nat := firstCell (List.replicate 2 (Array.replicate 4 0)) i
-    │ ──────────────┬──────────────  
-    │               ╰──────────────── copies whole arrays, O(size) each
+    │                                  ──────────────────────────┬─────────────────────────  
+    │                                                            ╰─────────────────────────── copies whole arrays, O(size) each
     │ 
     │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
 ────╯

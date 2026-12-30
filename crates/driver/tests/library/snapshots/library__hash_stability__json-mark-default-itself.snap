@@ -274,14 +274,14 @@ Main.Box.%json%to 912c4c17b170fabf466b236329cc676f8cd380ac88078d96de3a27dbc28ede
 Main.Box.%json%shape 8b5e96af75a2514b41eadb3e38c14f0462a60dae81106e1dbac6a01deac9297b
 Main.Box.%json%from b3e8ef8aa5e7ad446f809b92dae5d0dbf8f5cb812961415df34314519d24bd74
 Main.Box.%instJson d510e25cd78a7e872fddfaf8027fee35f37f213bf1b5b2b2c22c03c21d7b6167
-Main.read 52529d61d6516fe9df0a6a45df1694b47e83e76be96cd0e8615d8446c871013f
-Main.test "a key left out is the default" f39db253a623e9bccc9f332df1d2c17af50937668186e446819f27a11f77a3aa
-Main.test "null is what the codec reads" d783a39d5ef8c2369465698b296098204a845125071f8781841e71c0dfd435f2
-Main.test "a value is itself, beside a key left out" c954aeb7e98167aade53e3406d6e7d945db2435b7a8476f555801761184b404f
-Main.test "what is wrong is still said, beside a key left out" 590197f09f2c84ce8ac2d477a7be835daf2d9b4cc3703188a5f9342d33be5c20
-Main.test "in a constructor" bc5779c09622e754ae71a922eeadd09bc72209e4f770b2badebaef6f947658dd
-Main.test "a proof is decided again beside a key left out" bd2f1796e4ac8c8ce5be019a9ccc2120482dd20f364ee72c8fa22450934ae995
-Main.test "a default that holds the type itself" 2c4daaf63369d5618d3a40d65270d2ba26b106443c33ea9f284b9abf41594b58
-Main.test "a generic type" 9ec952e7717b0717995efc1b1ee280a4401fac2b25ae5fa407a46fc8b991a97a
+Main.read 86e47b96ed5cbc8bf28cfad781dc849c5d545e543f65d6bb2c80123bb9502691
+Main.test "a key left out is the default" 4645c8ca9d7ed7c51d5c4ec5315b42903be2e9f737dd785a0a615ad8117a6f5b
+Main.test "null is what the codec reads" 0890494f643d5dad35509a58fe89656c1d96ad3b2866d523e2606e0da0c8559b
+Main.test "a value is itself, beside a key left out" a858ae80e18f947cdbf5cad2fe35c48dc6311fe5b111f348da6ceaac814f309e
+Main.test "what is wrong is still said, beside a key left out" 98e1bbcfd081dbbb10db8be755a12197265ff7ca865886b8a69feffd48d57f03
+Main.test "in a constructor" 60f98d625106676fe0d629eac790541e6e9be133736c8d787e576c4d743f72b8
+Main.test "a proof is decided again beside a key left out" 43aafaad691421c89a9c7d6ca741c2376b6305f4488b69e5e7bfc8cbebb89911
+Main.test "a default that holds the type itself" e40ea7d50bf5eacf22db290f416ad6de3c14959dc495186cbbbf8ac29698fe6a
+Main.test "a generic type" 2741a86d5fe9bef479254a89a0ba40bcf429381729722ad8d8cb9d7acb807f3d
 Main.test "a default that is read back is its data".%match1 ad9f0c1caa846f634a3cfe9e558e0fcb683f13b80f8155fc0ef6fd1a23a4c7eb
 Main.test "a default that is read back is its data" 190bb5759962a2c63301d32e58699493197b1dde4c08300f405602a9c73430a0

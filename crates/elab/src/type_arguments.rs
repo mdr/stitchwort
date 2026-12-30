@@ -26,6 +26,7 @@ use crate::Elaborator;
 /// What [`Elaborator::explain_type_argument`] found: an unknown of type
 /// `Type i`, solved with a proposition.
 struct Culprit {
+    unknown: usize,
     span: Span,
     /// The parameter it stands for, and its call's name with `'s` (the
     /// first word of [`stitchwort_core::globals::Meta::origin`]), where
@@ -56,6 +57,16 @@ impl Elaborator {
         let Some(culprit) = found else {
             return d;
         };
+        // The proposition is only what an automatic proof guessed for the type
+        // of a variable: what is wrong is that nothing says the type.
+        let guessed = self.attempt.guessed_types.borrow();
+        let guess = |m: &&usize| {
+            (self.proposition_for_type(**m, at).ok().flatten())
+                .is_some_and(|c| c.shown == culprit.shown)
+        };
+        if guessed.iter().any(|m| guess(&m)) {
+            return self.unsolved_error(culprit.unknown);
+        }
         let what = match &culprit.shown {
             Some(p) => format!("`{p}`, a proposition"),
             None => "a proposition".to_string(),
@@ -115,7 +126,12 @@ impl Elaborator {
             .ok()
             .filter(|term| !(0..arity).any(|ix| term.mentions(ix)))
             .map(|term| pretty::term(&g, &[], &term));
-        Ok(Some(Culprit { span, param, shown }))
+        Ok(Some(Culprit {
+            unknown: m,
+            span,
+            param,
+            shown,
+        }))
     }
 }
 

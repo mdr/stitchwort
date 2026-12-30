@@ -1,0 +1,33 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `Last`
+   ╭─[ reject/pattern-not-imported-constructor.sw:7:5 ]
+   │
+ 7 │   | Last => 1
+   │     ──┬─  
+   │       ╰─── not in scope
+   │ 
+   │ Note: it is a constructor of `Sql.Pieces`, the type of the value matched: write `Sql.Pieces.Last` in full, or `import Std.Sql.Pieces (Last)`
+───╯
+try: add `import Std.Sql.Pieces (Last)`
+[E-UNKNOWN-NAME] Error: unknown name `Last`
+    ╭─[ reject/pattern-not-imported-constructor.sw:11:10 ]
+    │
+ 11 │   | Some Last => 1
+    │          ──┬─  
+    │            ╰─── not in scope
+    │ 
+    │ Note: it is a constructor of `Sql.Pieces`, the type of the value matched: write `Sql.Pieces.Last` in full, or `import Std.Sql.Pieces (Last)`
+────╯
+try: add `import Std.Sql.Pieces (Last)`
+[E-UNKNOWN-NAME] Error: unknown name `Last`
+    ╭─[ reject/pattern-not-imported-constructor.sw:18:5 ]
+    │
+ 18 │   | Last => 1
+    │     ──┬─  
+    │       ╰─── not in scope
+    │ 
+    │ Note: the library has `Sql.Attempts.Last`, `Sql.Pieces.Last` or `Std.Http.ResponseReader.Stepped.Last`: write it in full, or `import Std.Sql.Attempts (Last)`
+────╯

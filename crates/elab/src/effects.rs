@@ -200,6 +200,16 @@ impl RowAround {
         self.abilities.contains(&ability)
             || (self.tail.as_ref()).is_some_and(|tail| is_unknown(cx, tail).unwrap_or(true))
     }
+
+    /// Whether the ability that `e` refuses is allowed here ([`Self::allows`]).
+    pub(crate) fn allows_refused(&self, cx: &Ctx, e: &Diagnostic) -> bool {
+        let abilities = &cx.e.tables.abilities;
+        e.refused_ability().is_some_and(|refused| {
+            abilities.iter().enumerate().any(|(ability, info)| {
+                info.order.path == refused.ability && self.allows(cx, ability)
+            })
+        })
+    }
 }
 
 impl Row {

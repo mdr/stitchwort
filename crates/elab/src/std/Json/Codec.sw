@@ -289,7 +289,7 @@ def Json.missing (name: Text): Result a Json.Error :=
   Err (Mismatch [] (Described.Reason.own "missing field ${Json.quote name}"))
 
 --| What the text of an `Instant` is, for a message.
-def Json.momentForm: Text := "a moment such as \"2026-12-24T14:08:01Z\""
+def Json.momentForm: Text := "a moment such as \"2026-12-24T14:08:01Z\" (six decimals at most)"
 
 --| What the text of a `Date` is, for a message.
 def Json.dayForm: Text := "a day such as \"2026-12-24\""

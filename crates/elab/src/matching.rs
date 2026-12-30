@@ -919,9 +919,10 @@ fn function_apart(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term> {
     let others = cx.e.attempt.branch_errors.borrow_mut().split_off(reported);
     snapshot.restore(cx);
     cx.written_goal = written;
-    let again = match kept_apart(cx, &unknowns, &matched)? {
-        Some(_) => check_match_retried(cx, expr, goal),
-        None => Err(first.clone()),
+    let apart = kept_apart(cx, &unknowns, &matched)?.is_some();
+    let again = match apart {
+        true => check_match_retried(cx, expr, goal),
+        false => Err(first.clone()),
     };
     let took = crate::known_arms::steps(cx.e) - steps;
     (cx.e.decl.further).tried(expr.span(), again.is_ok(), took);
@@ -930,6 +931,22 @@ fn function_apart(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term> {
             return e;
         }
         let mut errors = cx.e.attempt.branch_errors.borrow_mut();
+        if apart && !crate::undo::stops_arms(&e) {
+            let again = std::iter::once(&e).chain(&errors[reported..]);
+            let still: Vec<stitchwort_syntax::Span> = (again.filter(|e| e.kind == Kind::Ability))
+                .filter_map(Diagnostic::primary_span)
+                .collect();
+            // Those that the abilities around allow (`Ctx::row_around`): with none
+            // of them, what performs one is wrong wherever the unknown stands.
+            let may = (std::iter::once(&first).chain(&others))
+                .filter(|e| {
+                    e.kind == Kind::Ability
+                        && (cx.row_around.as_ref()).is_some_and(|row| row.allows_refused(cx, e))
+                })
+                .filter_map(Diagnostic::primary_span)
+                .filter(|at| !still.contains(at));
+            cx.e.decl.further.may_perform_there(may);
+        }
         errors.truncate(reported);
         errors.extend(others);
         first

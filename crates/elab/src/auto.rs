@@ -1011,7 +1011,12 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
     }
     for level in (0..cx.level()).rev() {
         let ty = cx.types[level].clone();
-        if let Some(open) = cx.open_types.clone()
+        // Its type if nothing says it yet, read without a step taken.
+        let open = match &ty {
+            Value::Neutral(Head::Meta(m), _) if cx.g().meta_solution(*m).is_none() => Some(*m),
+            _ => None,
+        };
+        if let Some(waits) = cx.open_types.clone()
             && matches!(
                 force(&cx.g(), ty.clone())?,
                 Value::Neutral(Head::Meta(_), _)
@@ -1023,7 +1028,7 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
                 Ok(None::<()>)
             })?;
             if fits {
-                open.0.set(true);
+                waits.0.set(true);
                 return Err(untyped_error(cx));
             }
             continue;
@@ -1033,6 +1038,9 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
         })?
         .is_some()
         {
+            if let Some(m) = open {
+                cx.e.attempt.guessed_types.borrow_mut().push(m);
+            }
             return Ok(Term::Var(cx.level() - 1 - level));
         }
     }

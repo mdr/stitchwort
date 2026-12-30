@@ -1834,6 +1834,11 @@ pub(super) fn finish_application(
     // can be (W1, scoped; D2014, D3819).
     cx.e.resume_adopting(cx, queued_from, &term)?;
     if !searches.is_empty() {
+        // A search that waits for the proof of an equation, which says what a
+        // record in its goal is.
+        if let (false, Some(expected)) = (after_expected.is_empty(), &expecting) {
+            equations_first(cx, &mut term, &ty, expected, &mut after_expected)?;
+        }
         let from = (queued_from, metas_from);
         check_searches_last(cx, (&mut term, &mut ty), searches, expecting.as_ref(), from)?;
     }
@@ -1875,7 +1880,8 @@ pub(super) fn finish_application(
                     None => false,
                 }
                 || property_read_off(cx, &ty, expected)?
-                || proofs_first(cx, &mut term, &ty, expected, &mut after_expected)?)
+                || proofs_first(cx, &mut term, &ty, expected, &mut after_expected)?
+                || equations_first(cx, &mut term, &ty, expected, &mut after_expected)?)
         {
             return Err(match first_error.take() {
                 // The earlier error is the lambda's, found in place; the
@@ -2079,6 +2085,58 @@ fn proofs_first(
     if !held.iter().any(waits) {
         return Ok(false);
     }
+    these_first(cx, term, ty, expected, held, waits)
+}
+
+/// [`proofs_first`] for the proofs of equations, where `ty` has a record that
+/// is still unknown: `"mine" = ?c.sql` can't be compared with `"mine" =
+/// "mine"`, and the proof of `keep ?c rows = after` says what `c` is (SW-8485).
+/// Only where the definition doesn't check otherwise ([`crate::further`]).
+#[inline(never)]
+fn equations_first(
+    cx: &mut Ctx,
+    term: &mut Term,
+    ty: &Value,
+    expected: &Value,
+    held: &mut Vec<(&Expr, Value, Value, usize)>,
+) -> Result<bool> {
+    let g = cx.g();
+    let mut equations = Vec::new();
+    for (value, dom, _, id) in held.iter() {
+        if !matches!(value, Expr::Lam(..) | Expr::TypedLam(..))
+            && matches!(force(&g, dom.clone())?, Value::Eq(..))
+        {
+            equations.push(*id);
+        }
+    }
+    if equations.is_empty()
+        || super::compare::unknown_records(cx, ty)?.is_empty()
+        || crate::undo::unify(cx, ty, expected)?
+    {
+        return Ok(false);
+    }
+    let steps = crate::known_arms::steps(cx.e);
+    let further = &cx.e.decl.further;
+    if (further.allowed_alone(cx.span, steps, u64::MAX)).is_none() {
+        return Ok(false);
+    }
+    let found = these_first(cx, term, ty, expected, held, |(.., id)| {
+        equations.contains(id)
+    })?;
+    let took = crate::known_arms::steps(cx.e) - steps;
+    cx.e.decl.further.tried(cx.span, found, took);
+    Ok(found)
+}
+
+/// [`proofs_first`] of the arguments in `held` that `waits` says.
+fn these_first<'a>(
+    cx: &mut Ctx,
+    term: &mut Term,
+    ty: &Value,
+    expected: &Value,
+    held: &mut Vec<(&'a Expr, Value, Value, usize)>,
+    waits: impl Fn(&(&'a Expr, Value, Value, usize)) -> bool,
+) -> Result<bool> {
     match cx.e.decl.holes_retry.get() {
         HolesRetry::Now => {}
         HolesRetry::Deferred => {
