@@ -536,6 +536,7 @@ impl Elaborator {
                 name.span,
                 format!("`{}` is an implicit field of `{}`", name.text, ctor.name),
             )
+            .with_unknown_field()
             .with_note(format!(
                 "braces name explicit fields only; {verb} an implicit one positionally, \
                  `{} [{} := {}] …`",
@@ -554,6 +555,7 @@ impl Elaborator {
             name.span,
             format!("`{told}` has no field `{}`", name.text),
         )
+        .with_unknown_field()
         .with_note(if listed.is_empty() {
             format!("`{told}` has no fields")
         } else {
@@ -593,13 +595,14 @@ pub(crate) struct ArgumentHint {
 impl ArgumentHint {
     /// `e`, with the note if it is about the record the braces make.
     pub(crate) fn apply(&self, e: Diagnostic) -> Diagnostic {
-        let about_record = matches!(
-            e.code,
-            "E-NOT-A-RECORD" | "E-TYPE-MISMATCH" | "E-UNKNOWN-FIELD" | "E-CANNOT-INFER"
-        ) && e
-            .labels
-            .first()
-            .is_some_and(|l| l.span == self.record || l.span == self.call);
+        let about_record = (e.is_unknown_field()
+            || matches!(
+                e.code,
+                "E-NOT-A-RECORD" | "E-TYPE-MISMATCH" | "E-CANNOT-INFER"
+            ))
+            && e.labels
+                .first()
+                .is_some_and(|l| l.span == self.record || l.span == self.call);
         if about_record {
             e.with_note(self.note.clone())
         } else {
@@ -787,6 +790,7 @@ pub(crate) fn brace_arguments(cx: &Ctx, expr: &Expr) -> Result<Option<Expr>> {
     let Expr::App(f, a) = expr else {
         return Ok(None);
     };
+    cx.g().machine.budget.nesting("elaborator")?;
     let f2 = brace_arguments(cx, f)?;
     let arg = match &**a {
         Expr::CtorFields {
@@ -1143,6 +1147,7 @@ fn unknown_field(e: &Elaborator, d: DataId, name: &ast::Name) -> Diagnostic {
             name.text
         ),
     )
+    .with_unknown_field()
     .with_note(listed)
 }
 

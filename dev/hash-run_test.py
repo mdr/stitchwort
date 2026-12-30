@@ -48,10 +48,48 @@ class HashRun(unittest.TestCase):
         self.assertEqual(ran.returncode, 2)
         self.assertIn("no example's name contains `no-such-example`", ran.stdout)
 
+    def test_the_library_s_own_snapshot_is_not_taken_for_an_example(self):
+        # `exists-in-prelude.sw` would match, and the prelude be left out.
+        for names in ("prelude", "bare-row-stages, prelude"):
+            ran = self.run_tool(names, *self.compiler())
+            self.assertEqual(ran.returncode, 2)
+            self.assertEqual(ran.stdout, "")
+            self.assertIn("PRELUDE=1", ran.stderr)
+
     def test_names_that_all_match_pass(self):
         ran = self.run_tool("bare-row-stages", *self.compiler())
         self.assertEqual((ran.returncode, ran.stderr), (0, ""))
         self.assertNotIn("failed", ran.stdout)
+
+    def test_only_what_the_compilers_differ_in_is_shown_and_recorded(self):
+        # `--write` says what was asked of it; the base finds another hash for
+        # one example, and both the same stale one for another.
+        said = '''#!/bin/sh
+how=$3; shift 3
+for target; do case "$how $target" in
+  --write*) echo "$target: recorded";;
+  *bare-row-stages*) echo "$target: %s";;
+  *cases-bool*) echo "$target: stale";;
+  *) echo "$target: as recorded";;
+esac; done
+'''
+        new = self.compiler(said % "moved")
+        base = self.compiler(said % "as recorded")[1]
+        (Path(base).parent / "std").mkdir()
+        names = "bare-row-stages,cases-bool,cases-beside-too-large"
+        ran = self.run_tool(names, *new, "--base", base, "--moved", "--update")
+        example = "examples/accept/bare-row-stages.sw"
+        self.assertEqual((ran.returncode, ran.stderr), (0, ""))
+        self.assertEqual(ran.stdout.splitlines(), [
+            f"{example}: moved",
+            "  YOUR CHANGE moved it: it was as recorded before",
+            f"{example}: recorded",
+            "hash-run: the compilers differ in 1 of 3: bare-row-stages.sw",
+        ])
+        ran = self.run_tool(names, *new, "--base", base, "--moved")
+        self.assertEqual(ran.returncode, 1)
+        self.assertNotIn(": recorded", ran.stdout)
+        self.assertEqual(self.run_tool(names, *new, "--moved").returncode, 2)
 
 
 if __name__ == "__main__":

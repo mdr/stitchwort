@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-UNKNOWN-NAME] Error: no function `ext` in `Sized`
+[E-UNKNOWN-FIELD] Error: no function `ext` in `Sized`
    ╭─[ reject/record-ext-dependent.sw:9:67 ]
    │
  9 │ theorem same (a: Sized) (b: Sized) (e: a.size = b.size): a = b := Sized.ext a b e

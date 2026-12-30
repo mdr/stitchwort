@@ -508,22 +508,26 @@ fn written_unless_same(
         .filter(|w| w != shown && !shows_helper(w))
 }
 
-/// `value` as a goal prints it: each proof a generalised `match` took out of
-/// the goal written as it was (`h n`), not by the compiler-made name of the
-/// variable standing for it (`proof`) (SW-6899). Display only.
-fn taken_value(taken: Option<&TakenDisplay>, g: &Ev, value: &Value) -> Value {
-    match taken.and_then(|t| t.value(g, value)) {
+/// `value` as a goal prints it, in a context of `level` variables: each proof a
+/// generalised `match` took out of the goal written as it was (`h n`), not by
+/// the compiler-made name of the variable standing for it (`proof`) (SW-6899),
+/// and a `decreasing` definition's step as its body
+/// ([`crate::check::steps_as_bodies`]). Display only.
+fn taken_value(taken: Option<&TakenDisplay>, g: &Ev, level: usize, value: &Value) -> Value {
+    let shown = match taken.and_then(|t| t.value(g, value)) {
         Some(shown) => shown,
         None => value.clone(),
-    }
+    };
+    crate::check::steps_as_bodies(g, level, &shown).unwrap_or(shown)
 }
 
 /// [`taken_value`] for a term already read back (a `let`'s type as written).
-fn taken_term(taken: Option<&TakenDisplay>, g: &Ev, term: &Term) -> Term {
-    match taken.and_then(|t| t.term(g, term)) {
+fn taken_term(taken: Option<&TakenDisplay>, g: &Ev, level: usize, term: &Term) -> Term {
+    let shown = match taken.and_then(|t| t.term(g, term)) {
         Some(shown) => shown,
         None => term.clone(),
-    }
+    };
+    crate::check::steps_as_bodies_term(g, level, &shown).unwrap_or(shown)
 }
 
 /// The statement as written ([`Pending::statement`]), with what the goal's
@@ -1846,14 +1850,20 @@ impl Elaborator {
         let g = &self.ev();
         let predicates = self.predicate_flags(names.len(), context, &[]);
         let show = |v: &Value| {
-            pretty::value_for_goal(g, scope, names, &predicates, &taken_value(taken, g, v))
+            pretty::value_for_goal(
+                g,
+                scope,
+                names,
+                &predicates,
+                &taken_value(taken, g, names.len(), v),
+            )
         };
         context
             .iter()
             .map(|e| {
                 let (ty, computed) = if let Some(term) = &e.written {
                     let before = e.level.min(names.len());
-                    let term = taken_term(taken, g, term);
+                    let term = taken_term(taken, g, before, term);
                     let ty = pretty::term_for_goal_in(
                         g,
                         scope,
@@ -1867,7 +1877,7 @@ impl Elaborator {
                         .ok()
                         .flatten())
                     .unwrap_or_else(|| e.ty.clone());
-                    let ty = taken_value(taken, g, &ty);
+                    let ty = taken_value(taken, g, names.len(), &ty);
                     let computed = show(&ty);
                     match written_unless_same(g, scope, names, &predicates, &ty, &computed) {
                         Some(written) => (written, Some(computed)),
@@ -1907,14 +1917,14 @@ impl Elaborator {
                         scope,
                         &names[..*l],
                         &predicates[..(*l).min(predicates.len())],
-                        &taken_term(taken, g, term),
+                        &taken_term(taken, g, *l, term),
                     ),
                     _ => pretty::value_for_goal(
                         g,
                         scope,
                         names,
                         predicates,
-                        &taken_value(taken, g, ty),
+                        &taken_value(taken, g, names.len(), ty),
                     ),
                 },
             )
@@ -2319,7 +2329,7 @@ impl Elaborator {
                         &scope,
                         &s.names,
                         &predicates,
-                        &taken_value(taken, g, v),
+                        &taken_value(taken, g, s.names.len(), v),
                     )
                 };
                 let written = |v: &Value| {
@@ -2328,7 +2338,7 @@ impl Elaborator {
                         &scope,
                         &s.names,
                         &predicates,
-                        &taken_value(taken, g, v),
+                        &taken_value(taken, g, s.names.len(), v),
                         &show(v),
                     )
                 };
@@ -2340,7 +2350,7 @@ impl Elaborator {
                 let after = show(&s.note.after);
                 let after_written = match &s.note.after_term {
                     Some(term) => {
-                        let term = taken_term(taken, g, term);
+                        let term = taken_term(taken, g, s.names.len(), term);
                         let line =
                             pretty::term_for_goal_in(g, &scope, &s.names, &predicates, &term);
                         (line != after && !shows_helper(&line)).then_some(line)
@@ -2382,7 +2392,7 @@ impl Elaborator {
                         &scope,
                         &p.names,
                         &predicates,
-                        &taken_value(taken, g, v),
+                        &taken_value(taken, g, p.names.len(), v),
                     )
                 };
                 let ty = show(&p.ty);
@@ -2391,7 +2401,7 @@ impl Elaborator {
                     &scope,
                     &p.names,
                     &predicates,
-                    &taken_value(taken, g, &p.ty),
+                    &taken_value(taken, g, p.names.len(), &p.ty),
                     &ty,
                 );
                 let found = p.found.as_ref().map(show).filter(|f| *f != ty);
@@ -2429,7 +2439,7 @@ impl Elaborator {
         let g = &self.ev();
         let taken = p.taken.as_ref();
         let read = |value: &Value| {
-            let value = taken_value(taken, g, value);
+            let value = taken_value(taken, g, p.names.len(), value);
             let budget = &g.machine.budget;
             let read = budget.aside(budget.limits(), || {
                 let level = p.names.len();
@@ -2485,7 +2495,13 @@ impl Elaborator {
         let predicates = self.predicate_flags(p.names.len(), &p.context, &p.hidden);
         let taken = p.taken.as_ref();
         let show = |v: &Value| {
-            pretty::value_for_goal(g, &scope, &p.names, &predicates, &taken_value(taken, g, v))
+            pretty::value_for_goal(
+                g,
+                &scope,
+                &p.names,
+                &predicates,
+                &taken_value(taken, g, p.names.len(), v),
+            )
         };
         let hypotheses = self.print_hypotheses(&scope, &p.names, &p.context, taken);
         let mut lines: Vec<String> = Vec::new();
@@ -2514,7 +2530,7 @@ impl Elaborator {
             "(the type here isn't known yet)".to_string()
         };
         let written = if known {
-            let expected = taken_value(taken, g, &p.expected);
+            let expected = taken_value(taken, g, p.names.len(), &p.expected);
             let by_value =
                 || written_unless_same(g, &scope, &p.names, &predicates, &expected, &target);
             let by_statement = || {
@@ -2527,7 +2543,7 @@ impl Elaborator {
             match leaf.named.as_ref().filter(|_| arm.is_none()) {
                 Some(named) => by_statement()
                     .or_else(|| {
-                        let named = taken_value(taken, g, named);
+                        let named = taken_value(taken, g, p.names.len(), named);
                         written_unless_same(g, &scope, &p.names, &predicates, &named, &target)
                     })
                     .or_else(by_value),
@@ -2706,6 +2722,7 @@ impl Elaborator {
         let unwritable = |text: &str| {
             text.contains(['✝', '?', '…', '\n'])
                 || text.contains("(body of ")
+                || text.contains("(step of ")
                 || text
                     .split('%')
                     .skip(1)

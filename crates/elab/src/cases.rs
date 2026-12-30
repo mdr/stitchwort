@@ -2080,6 +2080,12 @@ fn attempt_once(
             .limited(&mut steps, || node(cx, &run, expected))
     });
     crate::rest_count::end(cx, counting, &name, matches!(result, Ok(Some(_))));
+    let outcome = match &result {
+        Ok(Some(_)) => "closed the goal",
+        Ok(None) => "ran out",
+        Err(_) => "didn't close it",
+    };
+    crate::trace::cases_took(&name, (allowed - steps, allowed), way.steps(), outcome);
     if apart && !matches!(result, Ok(Some(_))) {
         cx.e.decl.known_arms.take_whole(allowed - steps);
     }

@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-UNKNOWN-NAME] Error: no function `secnds` in `Json`
+[E-UNKNOWN-FIELD] Error: no function `secnds` in `Json`
    ╭─[ reject/json-mark-as-unknown.sw:6:26 ]
    │
  6 │ type Event = { @[json.as Json.secnds] created: Instant }

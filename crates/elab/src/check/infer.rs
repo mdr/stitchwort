@@ -1309,7 +1309,7 @@ pub(super) fn infer_unnamed_head_app(
     };
     match apply_args(cx, head, args) {
         Err(e)
-            if e.code == "E-UNKNOWN-NAME"
+            if e.kind == Kind::UnknownName
                 && goal.is_some_and(|span| {
                     args.iter().any(|arg| {
                         matches!(arg, Arg::Explicit(Expr::Var(name)) if name.span.start == span.end)
@@ -2619,6 +2619,7 @@ pub(crate) fn check_type_defaulting(
 /// [`check_type_defaulting`] of anything but `∧`, `∨` and `¬`.
 #[inline(never)]
 fn other_type(cx: &mut Ctx, expr: &Expr, default: Sort) -> Result<(Term, Sort)> {
+    cx.g().machine.budget.nesting(crate::check::PASS)?;
     let span = expr.span();
     if let Expr::Unit(_) = expr {
         return Ok((

@@ -58,7 +58,6 @@ use crate::project::SourceUnit;
 use crate::{BrokenTest, Elaborator, Global, error, goals, interfaces};
 
 /// The public codes the report's filters and de-dups key on (SW-1975).
-const UNKNOWN_NAME: &str = "E-UNKNOWN-NAME";
 pub(crate) const FAILED_DEPENDENCY: &str = "E-FAILED-DEPENDENCY";
 pub(crate) const USES_FAILED: &str = "E-USES-FAILED";
 const AMBIGUOUS: &str = "E-AMBIGUOUS";
@@ -1632,7 +1631,7 @@ impl Elaborator {
         if let Some(key) = elsewhere {
             let text = key.rsplit('.').next().unwrap_or(&key).to_string();
             for (_, d) in &mut diagnostics[before..] {
-                if d.severity == Severity::Error && d.code != UNKNOWN_NAME {
+                if d.severity == Severity::Error && d.kind != ErrorKind::UnknownName {
                     *d = match d.primary_span() {
                         Some(span) => failed_name(&ast::Name {
                             text: text.clone(),
@@ -1954,16 +1953,11 @@ impl Elaborator {
     /// unchanged one above it calls, and a theorem about that one then
     /// fails far from the cause (SW-6327).
     fn note_hidden_imports(&mut self, component: &[usize], found: &mut [(usize, Diagnostic)]) {
-        const NOT_ABOUT_MEANING: &[&str] = &[
-            UNKNOWN_NAME,
-            FAILED_DEPENDENCY,
-            USES_FAILED,
-            PARSE,
-            DUPLICATE,
-            AMBIGUOUS,
-        ];
+        const NOT_ABOUT_MEANING: &[&str] =
+            &[FAILED_DEPENDENCY, USES_FAILED, PARSE, DUPLICATE, AMBIGUOUS];
         let about_meaning = |d: &Diagnostic| {
             d.severity == Severity::Error
+                && d.kind != ErrorKind::UnknownName
                 && !NOT_ABOUT_MEANING.contains(&d.code)
                 && !d.code.starts_with("E-IMPORT")
         };
@@ -5506,7 +5500,7 @@ pub const UNPARSED_BODY: &str = "E-UNPARSED-BODY";
 /// declaration uses: an error, but not an unknown name, which is wrong
 /// whatever else is, nor one that says already what failed.
 fn may_be_fallout(d: &Diagnostic) -> bool {
-    let stays = d.code == UNKNOWN_NAME || d.code == FAILED_DEPENDENCY;
+    let stays = d.kind == ErrorKind::UnknownName || d.code == FAILED_DEPENDENCY;
     d.severity == Severity::Error && !stays
 }
 

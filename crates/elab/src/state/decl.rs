@@ -151,6 +151,9 @@ pub(crate) struct Decl {
     /// checked: a mismatch in the body that shows one says so
     /// (`numbers::explain_header_default`).
     pub(crate) header_literals: RefCell<Vec<crate::numbers::HeaderLiteral>>,
+    /// The implicit rows of calls in the declaration's own type that were taken
+    /// as empty when the header was finished (`rows::explain_header_row`).
+    pub(crate) header_rows: RefCell<Vec<crate::rows::HeaderRow>>,
     /// Set when the declaration's own type has a `match`, an `if` or a `let` that
     /// was read as a `Bool`, and so as the proposition that it is `True`,
     /// though an equation is stated in it (`logic::branching_statement`):
@@ -807,6 +810,7 @@ impl Decl {
             failed_arms,
             made_up_types,
             header_literals,
+            header_rows,
             bool_statement,
             bool_result_hints,
             no_propagation,
@@ -929,6 +933,7 @@ impl Decl {
             ("failed_arms", failed_arms.borrow().is_empty()),
             ("made_up_types", made_up_types.borrow().is_empty()),
             ("header_literals", header_literals.borrow().is_empty()),
+            ("header_rows", header_rows.borrow().is_empty()),
             ("bool_statement", bool_statement.get().is_none()),
             ("bool_result_hints", bool_result_hints.borrow().is_empty()),
             ("no_propagation", no_propagation.get() == 0),

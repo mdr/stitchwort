@@ -120,3 +120,26 @@ fn a_comprehension_of_20000_generators_is_refused_or_lowers_without_crashing() {
         let _ = parse_expression_within(file, &text, SMALL_STACK / 2);
     });
 }
+
+/// `text`, an expression of many levels, is parsed or refused: a level that
+/// isn't measured overflows the small stack.
+fn survives(text: String) {
+    on_small_stack(move || {
+        let mut sources = SourceMap::new();
+        let file = sources.add("deep.sw", &text);
+        let _ = parse_expression_within(file, &text, SMALL_STACK / 2);
+    });
+}
+
+#[test]
+fn a_section_of_100000_calls_is_refused_or_lowers_without_crashing() {
+    survives(format!("(.f{} 1)", ".g()".repeat(100_000)));
+}
+
+/// `C { a = C { a = … } }`: the parser goes from a constructor's arguments
+/// to its braces and back without reading a pattern between.
+#[test]
+fn constructor_braces_nested_20000_deep_are_refused_without_crashing() {
+    let (open, close) = ("C { a = ".repeat(20_000), " }".repeat(20_000));
+    survives(format!("(x => match x with | {open}y{close} => 1)"));
+}

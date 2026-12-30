@@ -52,10 +52,12 @@
 //! ([`crate::further`], SW-8340).
 //!
 //! **After that**, where nothing else is left for the second check, a
-//! search that has two things more: the witness of an `∃` part is what the
+//! search that has three things more: the witness of an `∃` part is what the
 //! shape of its fact allows alone, as an unknown of a premise is (SW-8548);
-//! and a listed term whose `_` nothing would settle is passed over
-//! ([`settling_items`], SW-8302).
+//! a listed term whose `_` nothing would settle is passed over
+//! ([`settling_items`], SW-8302); and a fact or listed term that concludes an
+//! `∧` or a record of proofs is applied for a part of it, `(mk c).left`, or
+//! for the whole ([`Search::apply_for_a_part`], SW-4524).
 //!
 //! It never splits data or an `∨`, rewrites with a lemma, unfolds to
 //! search, or uses a lemma that isn't in scope or listed. The facts are
@@ -210,7 +212,7 @@ struct Item {
 
 /// The head of a proposition, for matching a conclusion to a goal before
 /// unifying them.
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 enum Key {
     Eq,
     Data(DataId),
@@ -271,6 +273,9 @@ struct Search<'a> {
     span: Span,
     /// Fact lists in which no two facts refute each other.
     consistent: stitchwort_core::collections::HashSet<u64>,
+    /// The fact lists and heads of a part for which it was asked whether a
+    /// rule concludes in parts ([`Search::concludes_in_a_part`]).
+    looked: stitchwort_core::collections::HashSet<(u64, Option<Key>)>,
     /// Parts that failed, by the facts and the goal as shown, with the
     /// least depth they failed at: they fail again at that depth or deeper.
     failed: stitchwort_core::collections::HashMap<(u64, usize, String), usize>,
@@ -613,6 +618,7 @@ impl<'a> Search<'a> {
             parts: 0,
             span: call.span,
             consistent: Default::default(),
+            looked: Default::default(),
             failed: Default::default(),
             ancestors: Vec::new(),
             pruned: 0,
@@ -698,6 +704,7 @@ impl<'a> Search<'a> {
         wraps: &mut Vec<Wrap>,
         depth: usize,
     ) -> Result<()> {
+        cx.g().machine.budget.nesting(crate::check::PASS)?;
         let g = cx.g();
         let ty = cx.types[level].clone();
         // Its type as given, for taking a conjunction apart and reading a
@@ -971,6 +978,7 @@ impl<'a> Search<'a> {
         top: bool,
         substitute: bool,
     ) -> Result<Option<(Term, Txt)>> {
+        cx.g().machine.budget.nesting(crate::check::PASS)?;
         let goal = if substitute {
             self.substitute(cx, goal, &mut wraps)?
         } else {
@@ -1077,6 +1085,9 @@ impl<'a> Search<'a> {
                 found
             }
             Value::Data(d, args) if reg.is_data(Builtin::And, *d) && args.len() == 2 => {
+                if let Some(found) = self.whole(cx, goal, depth)? {
+                    return Ok(Some(found));
+                }
                 let mut proofs = Vec::new();
                 let mut texts = Vec::new();
                 let mut whole = true;
@@ -1096,6 +1107,9 @@ impl<'a> Search<'a> {
                 Ok(Some((Term::ctor(*d, 0, proofs), text)))
             }
             Value::Data(d, args) if is_record_of_proofs(cx, *d) => {
+                if let Some(found) = self.whole(cx, goal, depth)? {
+                    return Ok(Some(found));
+                }
                 let data = g.data(*d);
                 let ctor = &data.ctors()[0];
                 let np = data.params().len();
@@ -1383,11 +1397,7 @@ impl<'a> Search<'a> {
                 if !fact.function || !fits(fact.key, goal_key) {
                     continue;
                 }
-                let term = Term::Var(cx.level() - 1 - fact.level);
-                let ty = cx.types[fact.level].clone();
-                let text = fact.text.clone();
-                let name = plain(&text);
-                if let Some(found) = self.apply(cx, term, ty, text, &name, goal, depth)? {
+                if let Some(found) = self.apply_fact(cx, k, &[], goal, depth)? {
                     return Ok(Some(found));
                 }
                 if self.over {
@@ -1398,25 +1408,16 @@ impl<'a> Search<'a> {
                 if self.over || !fits(self.items[i].key, goal_key) {
                     continue;
                 }
-                let item = &self.items[i];
-                let term = item.term.shift(&cx.g(), cx.level() - item.at, 0)?;
-                let (ty, text) = (item.ty.clone(), item.text.clone());
-                let name = item.written.clone();
-                let used = self.items.iter().map(|i| i.used).collect::<Vec<_>>();
-                let before = self.later.then(|| Snapshot::take(cx));
-                if let Some(found) = self.apply(cx, term, ty, text, &name, goal, depth)? {
-                    match before {
-                        // Its `_` would be refused ([`settling_items`]).
-                        Some(before) if item_waits(cx, &self.items[i])? => before.restore(cx),
-                        _ => {
-                            self.items[i].used = true;
-                            return Ok(Some(found));
-                        }
-                    }
+                if let Some(found) = self.apply_item(cx, i, &[], goal, depth)? {
+                    return Ok(Some(found));
                 }
-                for (item, was) in self.items.iter_mut().zip(used) {
-                    item.used = was;
+            }
+            if self.later {
+                if let Some(found) = self.apply_for_a_part(cx, goal, goal_key, depth)? {
+                    return Ok(Some(found));
                 }
+            } else if !self.has_later && self.looked.insert((self.version, goal_key)) {
+                self.has_later = worth_it(cx, |cx| self.concludes_in_a_part(cx, goal_key));
             }
         }
         let now = force(&cx.g(), goal.clone())?;
@@ -1429,6 +1430,135 @@ impl<'a> Search<'a> {
             return Ok(Some((term, self.arithmetic_text(cx))));
         }
         Ok(None)
+    }
+
+    /// [`Search::apply`] for the `k`-th fact, or the part of it at `path`.
+    fn apply_fact(
+        &mut self,
+        cx: &mut Ctx,
+        k: usize,
+        path: &[usize],
+        goal: &Value,
+        depth: usize,
+    ) -> Result<Option<(Term, Txt)>> {
+        let fact = &self.facts[k];
+        let term = Term::Var(cx.level() - 1 - fact.level);
+        let ty = cx.types[fact.level].clone();
+        let text = fact.text.clone();
+        let name = plain(&text);
+        self.apply(cx, term, ty, text, &name, path, goal, depth)
+    }
+
+    /// [`Search::apply`] for the `i`-th listed term, or the part of it at
+    /// `path`: noted as used if it is.
+    fn apply_item(
+        &mut self,
+        cx: &mut Ctx,
+        i: usize,
+        path: &[usize],
+        goal: &Value,
+        depth: usize,
+    ) -> Result<Option<(Term, Txt)>> {
+        let item = &self.items[i];
+        let term = item.term.shift(&cx.g(), cx.level() - item.at, 0)?;
+        let (ty, text) = (item.ty.clone(), item.text.clone());
+        let name = item.written.clone();
+        let used = self.items.iter().map(|i| i.used).collect::<Vec<_>>();
+        let before = self.later.then(|| Snapshot::take(cx));
+        if let Some(found) = self.apply(cx, term, ty, text, &name, path, goal, depth)? {
+            match before {
+                // Its `_` would be refused ([`settling_items`]).
+                Some(before) if item_waits(cx, &self.items[i])? => before.restore(cx),
+                _ => {
+                    self.items[i].used = true;
+                    return Ok(Some(found));
+                }
+            }
+        }
+        for (item, was) in self.items.iter_mut().zip(used) {
+            item.used = was;
+        }
+        Ok(None)
+    }
+
+    /// A fact or listed term applied whose conclusion is an `∧` or a record of
+    /// proofs with a part that `goal`, of head `goal_key`, may be: `(mk c).left`
+    /// for `mk: r → p ∧ q` (SW-4524).
+    fn apply_for_a_part(
+        &mut self,
+        cx: &mut Ctx,
+        goal: &Value,
+        goal_key: Option<Key>,
+        depth: usize,
+    ) -> Result<Option<(Term, Txt)>> {
+        for k in (0..self.facts.len()).rev() {
+            let fact = &self.facts[k];
+            // One that isn't a function was taken apart.
+            if !fact.function || !has_parts(cx, fact.key) {
+                continue;
+            }
+            let ty = cx.types[fact.level].clone();
+            for (path, key) in conclusion_parts(cx, &ty)? {
+                if self.over {
+                    return Ok(None);
+                }
+                if fits(key, goal_key)
+                    && let Some(found) = self.apply_fact(cx, k, &path, goal, depth)?
+                {
+                    return Ok(Some(found));
+                }
+            }
+        }
+        for i in 0..self.items.len() {
+            if !has_parts(cx, self.items[i].key) {
+                continue;
+            }
+            let ty = self.items[i].ty.clone();
+            for (path, key) in conclusion_parts(cx, &ty)? {
+                if self.over {
+                    return Ok(None);
+                }
+                if fits(key, goal_key)
+                    && let Some(found) = self.apply_item(cx, i, &path, goal, depth)?
+                {
+                    return Ok(Some(found));
+                }
+            }
+        }
+        Ok(None)
+    }
+
+    /// Whether [`Search::apply_for_a_part`] has something to apply.
+    fn concludes_in_a_part(&self, cx: &Ctx, goal_key: Option<Key>) -> Result<bool> {
+        let facts = (self.facts.iter())
+            .filter(|f| f.function)
+            .map(|f| (f.key, &cx.types[f.level]));
+        for (key, ty) in facts.chain(self.items.iter().map(|i| (i.key, &i.ty))) {
+            if has_part_of(cx, key, ty, goal_key)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// A goal that is an `∧` or a record of proofs, by a fact or listed term
+    /// that concludes the whole of it. Only in the last further search: its
+    /// parts are looked for one at a time else, which can't always tell the
+    /// unknowns of a rule that the whole does.
+    fn whole(&mut self, cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Option<(Term, Txt)>> {
+        if !self.later {
+            return Ok(None);
+        }
+        for a in &self.ancestors {
+            if conv(&cx.g(), cx.level(), a, goal)? {
+                self.pruned += 1;
+                return Ok(None);
+            }
+        }
+        self.ancestors.push(goal.clone());
+        let found = self.search(cx, goal, depth);
+        self.ancestors.pop();
+        found
     }
 
     /// Whether `goal`, computed, is `Void` with a membership in a range among
@@ -1631,7 +1761,8 @@ impl<'a> Search<'a> {
     /// `term: ty`, applied to fit `goal`: each unknown fixed by the goal or
     /// by a fact one of its premises is, each other premise proved to
     /// `depth + 1`. Undone if it doesn't fit. `name` is how `E-FACTS` names
-    /// it.
+    /// it. With a `path`, the part of its conclusion there has to fit
+    /// ([`conclusion_parts`]).
     #[allow(clippy::too_many_arguments)]
     fn apply(
         &mut self,
@@ -1640,6 +1771,7 @@ impl<'a> Search<'a> {
         ty: Value,
         text: Txt,
         name: &str,
+        path: &[usize],
         goal: &Value,
         depth: usize,
     ) -> Result<Option<(Term, Txt)>> {
@@ -1651,15 +1783,26 @@ impl<'a> Search<'a> {
         let found = (|| -> Result<Option<(Term, Txt)>> {
             // The binders, each an unknown for now.
             let mut binders: Vec<(Icit, Value, Term)> = Vec::new();
+            let whole = ty.clone();
             let mut ty = ty;
-            while let Value::Pi(_, icit, dom, cod, _) = force(&g, ty.clone())? {
-                if binders.len() > 32 {
-                    return Ok(None);
+            let mut steps = path.iter();
+            loop {
+                while let Value::Pi(_, icit, dom, cod, _) = force(&g, ty.clone())? {
+                    if binders.len() > 32 {
+                        return Ok(None);
+                    }
+                    let m = cx.fresh_meta_of(&dom);
+                    let v = cx.eval(&m)?;
+                    binders.push((icit, (*dom).clone(), m));
+                    ty = cod.apply(&g, v)?;
                 }
-                let m = cx.fresh_meta_of(&dom);
-                let v = cx.eval(&m)?;
-                binders.push((icit, (*dom).clone(), m));
-                ty = cod.apply(&g, v)?;
+                let Some(&step) = steps.next() else {
+                    break;
+                };
+                let Some((_, part)) = parts_of(cx, &ty)?.into_iter().nth(step) else {
+                    return Ok(None);
+                };
+                ty = part;
             }
             let waiting = if !self.further {
                 if !cx.unify(&ty, goal)? {
@@ -1684,6 +1827,9 @@ impl<'a> Search<'a> {
             let mut proofs: Vec<Option<(Term, Txt)>> = vec![None; binders.len()];
             if !self.fit(cx, &binders, &premise, &mut proofs, 0, &rule, depth)? {
                 return Ok(None);
+            }
+            if !path.is_empty() {
+                return applied_part(cx, (term, whole, text), path, &binders, proofs);
             }
             let mut out = term.clone();
             let mut args = Vec::new();
@@ -2166,14 +2312,16 @@ impl<'a> Search<'a> {
             if out.len() >= 4 {
                 break;
             }
-            if fact.key.is_some() && fits(fact.key, goal_key) && fact.key != Some(Key::Any) {
+            let fits = fits(fact.key, goal_key) && fact.key != Some(Key::Any);
+            if fits || fact.function && has_part_of(cx, fact.key, &cx.types[fact.level], goal_key)?
+            {
                 let name = plain(&fact.text);
                 let line = format!("{name}: {}", cx.show(&cx.types[fact.level]));
                 out.push(self.with_premise(line, &name));
             }
         }
         for item in &self.items {
-            if fits(item.key, goal_key) {
+            if fits(item.key, goal_key) || has_part_of(cx, item.key, &item.ty, goal_key)? {
                 let line = format!("{} (listed): {}", item.written, cx.show(&item.ty));
                 out.push(self.with_premise(line, &item.written));
             }
@@ -2859,6 +3007,134 @@ fn conclusion_key(cx: &Ctx, ty: &Value) -> Result<Option<Key>> {
         }
     }
     key(cx, &ty, cx.level())
+}
+
+/// Whether a conclusion with head `key` is an `∧` or a record of proofs.
+fn has_parts(cx: &Ctx, key: Option<Key>) -> bool {
+    let Some(Key::Data(d)) = key else {
+        return false;
+    };
+    cx.g().env.registry().is_data(Builtin::And, d) || is_record_of_proofs(cx, d)
+}
+
+/// The sides of the `∧`, or the fields of the record of proofs, that `ty` is,
+/// by name; none for any other `ty`.
+fn parts_of(cx: &Ctx, ty: &Value) -> Result<Vec<(Name, Value)>> {
+    let g = cx.g();
+    if let Value::Data(d, args) = force(&g, ty.clone())?
+        && g.env.registry().is_data(Builtin::And, d)
+        && args.len() == 2
+    {
+        return Ok(vec![
+            ("left".into(), args[0].clone()),
+            ("right".into(), args[1].clone()),
+        ]);
+    }
+    Ok(record_field_types(cx, ty)?.unwrap_or_default())
+}
+
+/// The parts of the conclusion of `ty`, an `∧` or a record of proofs, taken
+/// apart to the end, `∀`s and `→`s inside it too: for each, which part to take
+/// at each step ([`parts_of`]), and its own conclusion's head. At most
+/// [`MAX_PARTS`] are looked at.
+fn conclusion_parts(cx: &Ctx, ty: &Value) -> Result<Vec<(Vec<usize>, Option<Key>)>> {
+    let g = cx.g();
+    let mut found = Vec::new();
+    let mut waiting = vec![(Vec::new(), ty.clone(), cx.level())];
+    let mut looked = 0;
+    while let Some((path, ty, mut k)) = waiting.pop() {
+        looked += 1;
+        if looked > MAX_PARTS {
+            break;
+        }
+        let mut ty = force(&g, ty)?;
+        while let Value::Pi(_, _, _, cod, binder) = ty {
+            ty = force(&g, cod.open(&g, k, binder)?)?;
+            k += 1;
+            if k > cx.level() + 64 {
+                return Ok(found);
+            }
+        }
+        let parts = parts_of(cx, &ty)?;
+        if parts.is_empty() {
+            if !path.is_empty() {
+                found.push((path, key(cx, &ty, cx.level())?));
+            }
+            continue;
+        }
+        for (i, (_, part)) in parts.into_iter().enumerate().rev() {
+            let mut path = path.clone();
+            path.push(i);
+            waiting.push((path, part, k));
+        }
+    }
+    Ok(found)
+}
+
+/// Whether `ty`, whose conclusion has the head `of`, concludes in parts, one of
+/// which a goal with the head `goal_key` may be.
+fn has_part_of(cx: &Ctx, of: Option<Key>, ty: &Value, goal_key: Option<Key>) -> Result<bool> {
+    Ok(has_parts(cx, of)
+        && (conclusion_parts(cx, ty)?.into_iter()).any(|(_, key)| fits(key, goal_key)))
+}
+
+/// `term: ty`, written as `text`, applied to `binders`' values, or where a
+/// premise was proved to its proof, with the part taken at each step of `path`:
+/// `(mk c).left`.
+fn applied_part(
+    cx: &mut Ctx,
+    (mut term, mut ty, mut text): (Term, Value, Txt),
+    path: &[usize],
+    binders: &[(Icit, Value, Term)],
+    proofs: Vec<Option<(Term, Txt)>>,
+) -> Result<Option<(Term, Txt)>> {
+    let g = cx.g();
+    let mut args = binders.iter().zip(proofs);
+    let mut steps = path.iter();
+    loop {
+        let mut shown = Vec::new();
+        while let Value::Pi(_, icit, _, cod, _) = force(&g, ty.clone())? {
+            let Some(((_, _, m), proof)) = args.next() else {
+                return Ok(None);
+            };
+            let (arg, written) = match proof {
+                Some(proof) => proof,
+                None => (m.clone(), value_text(cx, m)?),
+            };
+            ty = cod.apply(&g, cx.eval(&arg)?)?;
+            term = Term::app_icit(term, arg, icit);
+            if icit == Icit::Explicit {
+                shown.push(written);
+            }
+        }
+        text = text.applied(shown);
+        let Some(&step) = steps.next() else {
+            return Ok(Some((term, text)));
+        };
+        let Some((name, part)) = parts_of(cx, &ty)?.into_iter().nth(step) else {
+            return Ok(None);
+        };
+        term = match record_field_proofs(cx, &term, &ty)? {
+            Some(fields) => match fields.into_iter().find(|(field, ..)| *field == name) {
+                Some((_, proof, _)) => proof,
+                None => return Ok(None),
+            },
+            None => conjunct(cx, term, &ty, step)?,
+        };
+        ty = part;
+        text = text.field(&name);
+    }
+}
+
+/// The left side of `proof`, a proof of the `∧` `ty`, or the right for `side` 1.
+fn conjunct(cx: &Ctx, proof: Term, ty: &Value, side: usize) -> Result<Term> {
+    let sides = parts_of(cx, ty)?;
+    let of = [Builtin::AndLeft, Builtin::AndRight][side];
+    let mut head = Term::Def(builtin_def(cx, of)?);
+    for (_, side) in &sides {
+        head = Term::app_icit(head, cx.quote_or_written(side)?, Icit::Implicit);
+    }
+    Ok(Term::app(head, proof))
 }
 
 /// The head of a proposition, already computed; a variable at or past

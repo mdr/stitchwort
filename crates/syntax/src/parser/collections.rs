@@ -83,6 +83,7 @@ impl<'t> Parser<'t> {
     /// [`Self::tuple_component`] where the caller names what it expects
     /// instead of a pattern, as a `let` expects `:=` after its pattern.
     pub(super) fn tuple_component_expected(&mut self, expected: &str) -> Result<()> {
+        self.deeper()?;
         let start = self.mark();
         if self.ctor_ahead() {
             // A constructor's arguments run to the next `,` or `)`:

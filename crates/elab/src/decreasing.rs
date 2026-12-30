@@ -3282,6 +3282,8 @@ impl LexParts {
     }
 
     /// Decision `i` and those after it.
+    ///
+    /// Depth: one frame for each part of the measure, as written.
     fn elim(&self, p: &Prelude, theorem: bool, i: usize) -> Term {
         apps(
             Term::Def(if theorem { p.elim_proof } else { p.elim }),

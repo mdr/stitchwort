@@ -1,0 +1,9 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+3 lemmas, 0 goals without one
+
+handler-after-split goal 1: theorem bySplitGoal1 (m: Map Nat Nat) (k: Nat) (rest: List Nat) (ih: Abort.toOption (_ => total m rest) = Some ((Abort.toOption (_ => total m rest)).getOrElse 0)) (x: Nat) (found: m.get k = Some x): Abort.toOption (_ => let x1 := total m rest; x + x1) = Some ((Abort.toOption (_ => let x1 := total m rest; x + x1)).getOrElse 0) := ?
+handler-after-split goal 2: theorem bySplitGoal2 (m: Map Nat Nat) (k: Nat) (rest: List Nat) (ih: Abort.toOption (_ => total m rest) = Some ((Abort.toOption (_ => total m rest)).getOrElse 0)) (found: m.get k = None): Abort.toOption (_ => let y := Abort.stop (); let x := total m rest; y.absurd + x) = Some ((Abort.toOption (_ => let y := Abort.stop (); let x := total m rest; y.absurd + x)).getOrElse 0) := ?
+handler-after-split goal 3: theorem byRewriteGoal1 (m: Map Nat Nat) (k: Nat) (rest: List Nat) (found: m.get k = Some 1) (ih: Abort.toOption (_ => total m rest) = Some 0): Abort.toOption (_ => total m rest + 1) = Some 1 := ?

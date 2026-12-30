@@ -21,10 +21,11 @@
 # fails on them in a project whose stitchwort.yaml says `open-goals: error`
 # (aoc), so a failure with a "goals open" line and no "errors" line is let through.
 #
-# Never the commit's fault, so let through with a warning: no release binary
-# (this checkout's, the main one's or one above; see find-stitchwort.sh); a
-# binary older than the std it reads ("the prelude doesn't declare ..."), or
-# any other internal error; and more than 90 s in all (HOOK_BUDGET to change).
+# Never the commit's fault, so let through: no release binary (this checkout's,
+# the main one's or one above; see find-stitchwort.sh); a binary older or newer
+# than the std it reads ("the prelude doesn't declare ..."), or any other
+# internal error; and more than 90 s in all (HOOK_BUDGET to change). The last
+# lines then name each file that was NOT CHECKED (SW-7892).
 # `git commit --no-verify` skips the hook.
 set -u
 
@@ -35,13 +36,20 @@ here=$(cd "$(dirname "$0")" && pwd)
 . "$here/run-limited.sh"
 
 if [ -z "$bin" ]; then
-  echo "stitchwort-check: no release stitchwort (target/release or target/<triple>/release) in this checkout, the main one or a folder above; skipping the .sw type check" >&2
+  echo "stitchwort-check: NOTHING WAS CHECKED: no release stitchwort (target/release or target/<triple>/release) in this checkout, the main one or a folder above" >&2
   exit 0
 fi
 
 budget=${HOOK_BUDGET:-90}
 export STITCHWORT_JOBS=2
 std=crates/elab/src/std
+# What the output says where the binary failed, not the file.
+inside="the prelude doesn't declare|E-INTERNAL|panicked"
+# So does a library that is broken for it, unless this commit changes the library.
+case " $*" in
+  *" $std/"*) ;;
+  *) inside="$inside|E-STD-BROKEN|E-ARITHMETIC-INTERNAL" ;;
+esac
 # Every check reads this checkout's own std, whichever binary runs: a binary
 # found in the main checkout (find-stitchwort.sh) otherwise reads main's std,
 # and a std edit staged here, used by a staged project file, is then refused
@@ -90,27 +98,29 @@ done
 start=$SECONDS
 status=0
 n=0
+unchecked=()   # what each job left out was of
 for job in "${jobs[@]}"; do
   n=$((n + 1))
   dir=${job%%|*}
   args=${job#*|}
+  args=${args//$'\n'/ }
   left=$((budget - (SECONDS - start)))
   if [ $left -le 0 ]; then
-    echo "stitchwort-check: over ${budget} s; the rest is not checked, commit let through" >&2
-    break
+    unchecked+=("$dir ($args): no time was left of the ${budget} s")
+    continue
   fi
   out=$tmp/out.$n
   # shellcheck disable=SC2086 # args are words by construction
   (cd "$root/$dir" && run_limited "$left" "$out" "$bin" check $args)
   rc=$?
   if [ $rc = 124 ]; then
-    echo "stitchwort-check: over ${budget} s checking $dir ($args); commit let through, check it with \`stitchwort check\`" >&2
-    break
+    unchecked+=("$dir ($args): it took more than was left of the ${budget} s")
+    continue
   fi
   [ $rc = 0 ] && continue
-  if grep -qE "the prelude doesn't declare|E-INTERNAL|panicked" "$out"; then
-    echo "stitchwort-check: stitchwort failed inside ($dir: $args), probably a binary older or newer than the std (\`task build\`); skipped:" >&2
-    grep -m3 -E "the prelude doesn't declare|E-INTERNAL|panicked" "$out" >&2
+  if grep -qE "$inside" "$out"; then
+    grep -m3 -E "$inside" "$out" >&2
+    unchecked+=("$dir ($args): $bin failed inside, being older or newer than the std, probably")
     continue
   fi
   if grep -qE '^[0-9]+ errors?\b' "$out" || ! grep -qE 'goals? open' "$out"; then
@@ -119,4 +129,10 @@ for job in "${jobs[@]}"; do
     status=1
   fi
 done
+if [ ${#unchecked[@]} -gt 0 ]; then
+  all=
+  [ ${#unchecked[@]} = ${#jobs[@]} ] && all="NOTHING WAS CHECKED. "
+  echo "stitchwort-check: ${all}NOT CHECKED, though the commit is let through (\`task build\`, then \`stitchwort check\`):" >&2
+  printf '  %s\n' "${unchecked[@]}" >&2
+fi
 exit $status

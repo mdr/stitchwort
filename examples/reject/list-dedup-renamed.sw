@@ -1,4 +1,4 @@
--- expect-error: E-UNKNOWN-NAME
+-- expect-error: E-UNKNOWN-FIELD
 -- `List.dedup` is now `List.dedupAdjacent` (it drops only a repeat straight
 -- after its copy), and `List.unique` drops every repeat. The old name says
 -- which of the two it may have meant. Each line is one error.

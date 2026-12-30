@@ -1,4 +1,4 @@
--- expect-error: E-UNKNOWN-NAME
+-- expect-error: E-UNKNOWN-FIELD
 
 import Std (Nat, Decidable)
 

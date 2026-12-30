@@ -241,6 +241,7 @@ impl<'t> Parser<'t> {
     /// [`Self::record_pattern`] without its mark: a constructor's braces,
     /// `C { f = p }`, are part of the constructor's own node.
     pub(super) fn record_pattern_braces(&mut self) -> Result<()> {
+        self.deeper()?;
         self.expect(Tok::LBrace, "`{`")?;
         if self.peek() != Some(&Tok::RBrace) {
             loop {

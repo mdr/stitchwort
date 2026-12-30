@@ -9,14 +9,14 @@ expression: output
     │                                       ───┬───  
     │                                          ╰───── looked in `Refusal`
 ────╯
-[E-UNKNOWN-NAME] Error: `Refusal` has no field or function `nothing`
+[E-UNKNOWN-FIELD] Error: `Refusal` has no field or function `nothing`
     ╭─[ reject/method-the-type-has-not.sw:17:38 ]
     │
  17 │ def onConstructor: Nat := NoSuchTool.nothing
     │                                      ───┬───  
     │                                         ╰───── looked in `Refusal`
 ────╯
-[E-UNKNOWN-NAME] Error: `Refusal` has no field or function `sise`
+[E-UNKNOWN-FIELD] Error: `Refusal` has no field or function `sise`
     ╭─[ reject/method-the-type-has-not.sw:19:33 ]
     │
  19 │ def misspelt: Nat := NoSuchTool.sise
@@ -32,7 +32,7 @@ expression: output
     │                          ──────┬──────  
     │                                ╰──────── looked in `Refusal`
 ────╯
-[E-UNKNOWN-NAME] Error: `Refusal` has no field or function `nothing`
+[E-UNKNOWN-FIELD] Error: `Refusal` has no field or function `nothing`
     ╭─[ reject/method-the-type-has-not.sw:23:37 ]
     │
  23 │ def withArgument: Nat := NoSuchTool.nothing 3

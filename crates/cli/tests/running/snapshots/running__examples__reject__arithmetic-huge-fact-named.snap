@@ -1,0 +1,25 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `n ≤ 1237940039285380274899124224`
+   ╭─[ reject/arithmetic-huge-fact-named.sw:6:89 ]
+   │
+ 6 │ theorem needed ∀ (n: Nat) (big: n < Nat.pow 2 2098) (small: 3 ≤ n): n ≤ Nat.pow 2 90 := arithmetic
+   │                                                                                         ─────┬────  
+   │                                                                                              ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+   │ 
+   │ Note 1: this statement is false; a counterexample:
+   │           n = 1237940039285380274899124225
+   │         `n < Nat.pow 2 2098` holds
+   │         `3 ≤ n` holds
+   │         `n ≤ Nat.pow 2 90` is false
+   │ 
+   │ Note 2: facts: `3 ≤ n` (small)
+   │ 
+   │ Note 3: atoms: `n`
+   │ 
+   │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): n = 1237940039285380274899124225
+   │ 
+   │ Note 5: not used, since a number in it is too large for the search: `big`
+───╯

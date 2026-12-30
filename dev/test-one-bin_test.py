@@ -13,7 +13,7 @@ loader.exec_module(one)
 
 class T(unittest.TestCase):
     def check(self, args, want):
-        self.assertEqual(one.pick(args), want)
+        self.assertEqual(one.pick(args), want and ["--test", want])
 
     def test_a_filter_naming_one_package_and_binary_picks_it(self):
         self.check(
@@ -25,8 +25,17 @@ class T(unittest.TestCase):
             "projects",
         )
 
-    def test_a_library_unit_test_filter_picks_nothing(self):
+    def test_a_unit_test_filter_without_its_kind_picks_nothing(self):
         self.check(["-E", "package(stitchwort-elab) & test(/cache::tests/)"], None)
+
+    def test_a_crates_own_unit_tests_pick_the_library(self):
+        for rest in ("", " & test(/a::(b|c)/)", " & (test(a) | test(/b & kind(bin)/))"):
+            self.assertEqual(one.pick(["-E", f"package(p) & kind(lib){rest}"]), ["--lib"], rest)
+        for other in ("package(p) & kind(lib) | test(a)", "package(p) & !kind(lib)",
+                      "package(p) & (kind(lib) | test(a))", "package(p) & not kind(lib)",
+                      "package(p) & kind(lib) & package(q)", "kind(lib) & test(a)",
+                      "package(p) & kind(lib) or test(a)"):
+            self.assertIsNone(one.pick(["-E", other]), other)
 
     def test_two_binaries_pick_nothing(self):
         self.check(

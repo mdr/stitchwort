@@ -301,10 +301,10 @@ fn plain_call(e: &Expr) -> Option<String> {
 }
 
 /// [`with_at_keyword_note`] for an error from inferring the target: only
-/// `E-UNKNOWN-NAME` says the word itself didn't resolve, where the note
+/// an unknown name says the word itself didn't resolve, where the note
 /// explains why.
 pub(super) fn noting_at_keyword(target: &Expr, d: Diagnostic) -> Diagnostic {
-    match d.code == "E-UNKNOWN-NAME" {
+    match d.kind == stitchwort_syntax::Kind::UnknownName {
         true => with_at_keyword_note(target, d),
         false => d,
     }
@@ -1471,9 +1471,10 @@ fn close_rewrite(
             // would replace that rule's own reference.
             match crate::Elaborator::unnoted_in(cx, |cx| check(cx, &rfl, &goal)) {
                 Err(e) if e.code == "E-REFL" => {
+                    let shown = crate::check::steps_as_bodies(&cx.g(), cx.level(), &goal);
                     let e = e.with_note(format!(
                         "this is the goal after rewriting; `rewrite p` without `then` closes it with `byComputing`: `{}`",
-                        cx.show(&goal)
+                        cx.show(shown.as_ref().unwrap_or(&goal))
                     ));
                     return Err(with_occurrence_notes(cx, e, &steps, &goal));
                 }
@@ -4829,6 +4830,7 @@ fn checks_against(
 /// them (by the kernel, in the goal's context), or an application of one of
 /// those to arguments, each checked against the function's argument type.
 fn infers(cx: &mut Ctx, kcx: &mut kernel::Ctx, goal: usize, term: &Term) -> Result<Option<Value>> {
+    cx.g().machine.budget.nesting(crate::check::PASS)?;
     let term = term.strip_loc();
     let inner = cx.level() - goal;
     if !mentions_bound(term, inner) {

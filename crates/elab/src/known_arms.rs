@@ -1437,6 +1437,7 @@ pub(crate) fn modes(cx: &Ctx) -> Option<Modes> {
         // The same all through an attempt at a body, or only added to by it:
         // the first check of the arm has added what another would.
         header_literals: _,
+        header_rows: _,
         bool_statement: _,
         bool_result_hints: _,
         variable_plans: _,

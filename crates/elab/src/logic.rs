@@ -263,6 +263,7 @@ impl Condition {
 /// needs their drafts. Undoing the reading drops them, so if it made any,
 /// it's done again.
 pub(crate) fn condition(cx: &mut Ctx, cond: &Expr, what: &str) -> Result<Condition> {
+    cx.g().machine.budget.nesting(crate::check::PASS)?;
     if let Some((name, value, body)) = cond.as_chain_let() {
         return chain_condition(cx, name, value, body, what);
     }

@@ -181,6 +181,7 @@ impl<'t> Parser<'t> {
     /// its dots and `()` calls, as any argument takes them.
     #[inline(never)]
     pub(super) fn negative_atom(&mut self) -> Result<()> {
+        self.deeper()?;
         let numeral = negative_numeral(self.tokens, self.pos);
         if !argument_minus(self.tokens, self.pos) && !numeral {
             return Err(self.unexpected_name("an expression").into());
@@ -202,6 +203,7 @@ impl<'t> Parser<'t> {
     /// calls, as any argument takes them.
     #[inline(never)]
     pub(super) fn bang_atom(&mut self) -> Result<()> {
+        self.deeper()?;
         if !argument_bang(self.tokens, self.pos) {
             return Err(self.unexpected_name("an expression").into());
         }

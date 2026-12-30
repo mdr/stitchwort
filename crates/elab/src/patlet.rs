@@ -415,6 +415,7 @@ fn bind(
 /// variable at `level`. False where a tuple pattern meets a proof of `∃`,
 /// which can't be projected.
 fn destructure(cx: &mut Ctx, p: &Pattern, level: usize, lets: &mut Lets) -> Result<bool> {
+    cx.g().machine.budget.nesting(crate::check::PASS)?;
     let g = cx.g();
     let ty = force(&g, cx.types[level].clone())?;
     let registry = g.env.registry();

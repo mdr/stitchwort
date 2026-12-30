@@ -84,6 +84,7 @@ impl Quoter {
                 return Ok(QuoteStep::Within(Around::Copies(extra, t), rest));
             }
             if k > limit {
+                lib.too_large.set(true);
                 return Err(Diagnostic::error(
                     "E-ARITHMETIC",
                     format!("`arithmetic` doesn't take `{k} * …`: the number is too large"),

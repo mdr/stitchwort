@@ -569,6 +569,27 @@ fn nested_functions_and_function_types() {
     });
 }
 
+/// `g()()…`: the parser loops, building a call as deep as the chain is long.
+/// Refused for its name, or run out, but never a crash. The stack is a small
+/// one, so that a chain that needs more than it has is quick to check.
+#[test]
+fn long_chains_of_calls() {
+    isolated("long_chains_of_calls", || {
+        const SMALL: usize = 8 * 1024 * 1024;
+        with_stack(SMALL, || {
+            let mut session = Session::for_stack(SMALL);
+            for n in [100, 10_000, 20_000] {
+                let text = format!("def p{n} : Nat := g{}\n", "()".repeat(n));
+                let code = first_error(&mut session, &format!("p{n}.sw"), &text);
+                assert!(
+                    matches!(code, Some("E-RESOURCE" | "E-UNKNOWN-NAME")),
+                    "{n}: {code:?}"
+                );
+            }
+        });
+    });
+}
+
 /// `++` is right-associative: the parser recurses for each one.
 #[test]
 fn long_appends() {

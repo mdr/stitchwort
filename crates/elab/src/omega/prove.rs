@@ -255,6 +255,7 @@ pub(super) fn prove_goal(
     extra: &[Extra],
     span: Span,
 ) -> Result<Term> {
+    cx.g().machine.budget.nesting(crate::check::PASS)?;
     // A membership in a range, from its two bounds.
     if let Some(ranges) = &lib.ranges
         && let Some((kind, mut args)) = match ranges.parts(cx, expected)? {

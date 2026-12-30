@@ -924,6 +924,9 @@ fn traces_which_failure_a_cases_gives() {
     let second = after("[cases] attempt (the goal first) failed: ");
     assert_ne!(first, second);
     assert_eq!(after("[cases] gives: "), first);
+    // How much each had, and how it ended (SW-8968).
+    let took = after("[cases] attempt (`∨` first) didn't close it: ");
+    assert!(took.contains(" steps of the "), "{took}");
 }
 
 /// `STITCHWORT_RETRY_METRICS=trace` has a method call's second try, by dot

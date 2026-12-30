@@ -1,0 +1,18 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/statement-empty-row.sw:10:3 ]
+    │
+  9 │     List.map.failTime xs f fTime ≤ xs.sumBy fTime + xs.length + 1 :=
+    │     ──────────────┬─────────────  
+    │                   ╰─────────────── `List.map.failTime`'s implicit `e` is the empty row here
+ 10 │   List.mapFailTimeLe xs f fTime
+    │   ──────────────┬──────────────  
+    │                 ╰──────────────── expected `List.map.failTime [Nat] [Empty] [Total] [Comp op res Nat] xs f fTime ≤ List.sumBy [Nat] [Nat] [Empty] [Total] [Nat.instAdd] xs fTime + List.length [Nat] xs + 1`, but this has type `List.map.failTime [Nat] [Ops op res] [Total] [Nat] xs f fTime ≤ List.sumBy [Nat] [Nat] [Empty] [Total] [Nat.instAdd] xs fTime + List.length [Nat] xs + 1`
+    │ 
+    │ Note 1: the two types differ only in arguments the compiler fills in, shown here in `[brackets]` (an implicit or instance argument; proofs are never compared)
+    │ 
+    │ Note 2: nothing in the declaration's type says which abilities this `List.map.failTime` performs, so its `e` was taken as the empty row, and its `b` as `Comp op res Nat`. If it was meant to perform some, write them in the type of the function it is given, `{Fail} T` or `{e} T` for a `[e: Effect.Effects]` of the declaration, or give that row with `[e := e]`
+────╯

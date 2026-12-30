@@ -479,7 +479,7 @@ fn exit_codes_say_found_none_or_refused() {
     // A pattern that doesn't elaborate, or is a hole on its own.
     let (code, report) = json(&dir, &["List.nope _"]);
     assert_eq!(code, 2, "{report}");
-    assert_eq!(report["error"]["code"], "E-UNKNOWN-NAME");
+    assert_eq!(report["error"]["code"], "E-UNKNOWN-FIELD");
     let (code, report) = json(&dir, &["_"]);
     assert_eq!(code, 2, "{report}");
     assert_eq!(report["error"]["code"], "E-SEARCH-PATTERN");
@@ -597,7 +597,7 @@ fn the_query_log_gets_a_line_per_search() {
     assert_eq!(results.len(), 3, "{first}");
     assert_eq!(results[0]["rank"], 1);
     assert!(results[0]["name"].is_string() && first["ms"].is_u64());
-    assert_eq!(lines[1]["error"]["code"], "E-UNKNOWN-NAME");
+    assert_eq!(lines[1]["error"]["code"], "E-UNKNOWN-FIELD");
 }
 
 /// The JSON contract, version 1 (draft 3 §4.1): a search of a file's own
@@ -1128,7 +1128,7 @@ fn a_query_that_cant_be_read_is_refused_before_the_library_is_checked() {
         ("(?xs.filter ?p)", "E-CANNOT-INFER"),
         ("List.filter (_ +", "E-PARSE"),
         ("List _, Nat → Nat", "E-SEARCH-QUERY"),
-        ("List.filterr ?p ?xs = _", "E-UNKNOWN-NAME"),
+        ("List.filterr ?p ?xs = _", "E-UNKNOWN-FIELD"),
     ] {
         let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
             .args(["search", query, "--json", "--cache-dir", "cache"])

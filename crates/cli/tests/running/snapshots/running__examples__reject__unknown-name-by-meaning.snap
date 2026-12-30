@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-UNKNOWN-NAME] Error: no function `isLower` in `Char`
+[E-UNKNOWN-FIELD] Error: no function `isLower` in `Char`
    ╭─[ reject/unknown-name-by-meaning.sw:8:16 ]
    │
  8 │ def a: Bool := Char.isLower 'a'
@@ -11,7 +11,7 @@ expression: output
    │ 
    │ Note: did you mean `Char.isAsciiLowercase`?
 ───╯
-[E-UNKNOWN-NAME] Error: no function `size` in `List`
+[E-UNKNOWN-FIELD] Error: no function `size` in `List`
    ╭─[ reject/unknown-name-by-meaning.sw:9:15 ]
    │
  9 │ def b: Nat := List.size [1, 2, 3]
@@ -20,7 +20,7 @@ expression: output
    │ 
    │ Note: did you mean `List.length`?
 ───╯
-[E-UNKNOWN-NAME] Error: no function `len` in `Text`
+[E-UNKNOWN-FIELD] Error: no function `len` in `Text`
     ╭─[ reject/unknown-name-by-meaning.sw:10:15 ]
     │
  10 │ def c: Nat := Text.len "abc"
@@ -40,7 +40,7 @@ expression: output
     │ 
     │ Note 2: its fields are `code`, `valid`
 ────╯
-[E-UNKNOWN-NAME] Error: no function `isFrobnicated` in `Char`
+[E-UNKNOWN-FIELD] Error: no function `isFrobnicated` in `Char`
     ╭─[ reject/unknown-name-by-meaning.sw:12:16 ]
     │
  12 │ def e: Bool := Char.isFrobnicated 'a'

@@ -6557,9 +6557,11 @@ impl Elaborator {
         // (The unfinished term is dropped here, not kept alive while the
         // kernel checks the finished one.)
         let unfinished = ty;
+        let waiting = rows::waiting_rows(self)?;
         let ty = self
             .finish(&unfinished, 0)
             .map_err(|d| with_notes(self, d))?;
+        *self.decl.header_rows.borrow_mut() = rows::header_rows(self, waiting);
         *self.decl.header_literals.borrow_mut() = numbers::header_literals(self);
         Ok((ty, notes))
     }
@@ -8299,6 +8301,7 @@ impl Elaborator {
         pattern: &Pat<'a>,
         ty: Option<&Value>,
     ) -> Result<Option<CtorPattern<'a>>> {
+        self.kernel.machine.budget.nesting(check::PASS)?;
         match &**pattern {
             Pattern::Var(_) | Pattern::TextRest(_) | Pattern::Wildcard(_) | Pattern::Absurd(_) => {
                 Ok(None)

@@ -377,6 +377,14 @@ impl Elaborator {
             .map_err(|why| no_time_error(self, id, failing, Span::NOWHERE, &why))
     }
 
+    /// The time function of the definition `id`, made if it isn't yet:
+    /// [`Self::make_time`] for a caller with no scope that names it.
+    /// `E-NO-TIME` if it can't be made.
+    pub fn time_function(&mut self, id: DefId) -> std::result::Result<DefId, Diagnostic> {
+        (self.time_of(id, false, &mut Vec::new()))
+            .map_err(|why| no_time_error(self, id, false, Span::NOWHERE, &why))
+    }
+
     /// The definition `written` names the time function of, if it names
     /// one: `f.time` for a function `f` (a constant's `.time` is a dot call
     /// on its value), or `f.failTime` (with `true`); then whether it is made.
@@ -3191,14 +3199,38 @@ impl Walk<'_> {
     /// What copying the list `list` between an array and its list costs,
     /// `list.length + 1`, as the runtimes' `FromList` and `ToList` do
     /// (`crates/rt/src/natives.rs`) and the counter charges. `typed` is
-    /// the array or list whose element type `List.length` is taken at.
+    /// the array or list whose element type `List.length` is taken at. A
+    /// list written out whose element type can't be read off (`Array.empty`'s
+    /// `[]`) is counted here instead.
     fn array_copy(&self, list: &Term, typed: &Term, d: usize) -> std::result::Result<Term, Why> {
-        let elem = self.elem_type(typed, d)?.ok_or(
-            "it builds an array, or reads an array's `toList`, whose element type the time \
-             function can't name: the copy's cost \
-             needs it",
-        )?;
-        self.list_copy(list, elem)
+        if let Some(elem) = self.elem_type(typed, d)? {
+            return self.list_copy(list, elem);
+        }
+        match self.written_length(list) {
+            Some(n) => Ok(number(n + 1)),
+            None => Err(
+                "it builds an array, or reads an array's `toList`, whose element type the time \
+                 function can't name: the copy's cost \
+                 needs it"
+                    .into(),
+            ),
+        }
+    }
+
+    /// How many elements `list` has, if all of its cells are written out.
+    fn written_length(&self, list: &Term) -> Option<u32> {
+        let data = self.e.kernel.env.registry().data(Builtin::List)?;
+        let (mut list, mut n) = (list.strip_loc(), 0);
+        loop {
+            match list {
+                Term::Ctor(d, 0, args) if *d == data && args.is_empty() => return Some(n),
+                Term::Ctor(d, 1, args) if *d == data && args.len() == 2 => {
+                    list = args[1].strip_loc();
+                    n += 1;
+                }
+                _ => return None,
+            }
+        }
     }
 
     /// [`Self::array_copy`] for the characters `list` of a text.

@@ -456,6 +456,8 @@ pub(super) fn note_rescued(cx: &Ctx) {
 }
 
 /// `value |> f` checked as the call it is ([`fallback_named`]).
+///
+/// Depth: one. The call that [`crate::pipe::as_call`] gives isn't a pipe.
 #[inline(never)]
 pub(super) fn fallback_pipe(
     cx: &mut Ctx,
@@ -496,6 +498,9 @@ pub(super) fn fallback_inferred(
 /// told its application something, so if this fails after a lambda was put
 /// off, the application is elaborated once more, holding at every level.
 /// That second outcome stands. One more try however many are nested.
+///
+/// Depth: one. [`fallback_inferred`] calls this only while no lambda waits is
+/// set, and it is until this returns.
 #[inline(never)]
 fn waiting_for_the_outermost(
     cx: &mut Ctx,
@@ -1205,7 +1210,43 @@ pub(super) fn compare_as_is(
     {
         return Ok(term);
     }
+    if container_by_value(cx, found, expected)? {
+        return Ok(term);
+    }
     compare_failed(cx, term, found, expected)
+}
+
+/// Whether `found` and `expected` are equal once an unknown container `?f`
+/// applied to a type is the one type of the other side that takes one
+/// ([`crate::unify::unify_container`]): only where the definition fails
+/// without and has nothing else to try, since what is solved so may not be
+/// what a later argument would say ([`crate::further`], SW-5313).
+fn container_by_value(cx: &mut Ctx, found: &Value, expected: &Value) -> Result<bool> {
+    let g = cx.g();
+    let applied = |v: &Value| -> Result<bool> {
+        Ok(
+            matches!(force(&g, v.clone())?, Value::Neutral(Head::Meta(_), spine) if !spine.is_empty()),
+        )
+    };
+    let one = |v: &Value| -> Result<bool> {
+        Ok(matches!(force(&g, v.clone())?, Value::Data(_, args) if args.len() == 1))
+    };
+    if !(applied(expected)? && one(found)? || applied(found)? && one(expected)?) {
+        return Ok(false);
+    }
+    let steps = crate::known_arms::steps(cx.e);
+    let further = &cx.e.decl.further;
+    if further.allowed_alone(cx.span, steps, u64::MAX).is_none() {
+        return Ok(false);
+    }
+    let same = crate::undo::transaction(cx, |cx| {
+        let same = crate::unify::unify_container(&cx.u_typed(), cx.level(), found, expected)?;
+        Ok(same.then_some(()))
+    })?
+    .is_some();
+    let took = crate::known_arms::steps(cx.e) - steps;
+    cx.e.decl.further.tried(cx.span, same, took);
+    Ok(same)
 }
 
 /// Whether `found` and `expected`, whose comparison failed, are equal once

@@ -216,6 +216,12 @@ pub(super) fn size_cases(
 /// gets the law and the argument `t` of each atom `Int.natAbs t`, and in the
 /// further tries ([`knowing_products`]) of each `Int.toNat t` and `x % y`, for
 /// [`size_cases`] should this fail.
+///
+/// A fact that holds a number too large for the search is left out where the
+/// definition fails without ([`Checks::allowed_alone`]), and named if the proof
+/// then fails; else it is an error (SW-3831).
+///
+/// [`Checks::allowed_alone`]: crate::further::Checks::allowed_alone
 pub(super) fn linear_once(
     cx: &mut Ctx,
     lib: &Lib,
@@ -224,6 +230,87 @@ pub(super) fn linear_once(
     span: Span,
     reader: Reader,
     sizes: &mut Vec<(DefId, Vec<Value>)>,
+) -> Result<Term> {
+    let mut left_out = Vec::new();
+    let result = linear(cx, lib, goal, expected, span, reader, sizes, &mut left_out);
+    if left_out.is_empty() {
+        return result;
+    }
+    let further = &cx.e.decl.further;
+    further.tried(span, result.is_ok(), 0);
+    result.map_err(|e| {
+        if crate::undo::fatal(&e) {
+            return e;
+        }
+        further.says_more(span);
+        let names = (left_out.iter())
+            .map(|name| in_ticks(name))
+            .collect::<Vec<_>>()
+            .join(", ");
+        e.with_note(format!(
+            "not used, since a number in it is too large for the search: {names}"
+        ))
+    })
+}
+
+/// A fact's name in a message: in backticks unless it has its own, or is a
+/// phrase (`the `if`'s test`).
+fn in_ticks(origin: &str) -> String {
+    if origin.contains(['`', ' ']) {
+        origin.to_string()
+    } else {
+        format!("`{origin}`")
+    }
+}
+
+/// Leaves out the fact `origin`, or gives `error` where that isn't tried.
+fn leave_out(
+    cx: &Ctx,
+    span: Span,
+    origin: &str,
+    error: Diagnostic,
+    left_out: &mut Vec<String>,
+) -> Result<()> {
+    let total = crate::known_arms::steps(cx.e);
+    if (cx.e.decl.further).allowed_alone(span, total, 0).is_none() {
+        return Err(error.with_note(format!("the number is in {}", in_ticks(origin))));
+    }
+    if !left_out.iter().any(|name| name == origin) {
+        left_out.push(origin.to_string());
+    }
+    Ok(())
+}
+
+/// [`quote_fact`], with `fact` left out if a number in it is too large.
+fn quote_or_leave_out(
+    cx: &mut Ctx,
+    lib: &Lib,
+    quoter: &mut Quoter,
+    fact: &Fact,
+    span: Span,
+    left_out: &mut Vec<String>,
+) -> Result<Option<Sides>> {
+    lib.too_large.set(false);
+    match quote_fact(cx, lib, quoter, fact, span) {
+        Err(e) if lib.too_large.get() => {
+            leave_out(cx, span, &fact.origin, e, left_out)?;
+            Ok(None)
+        }
+        quoted => quoted,
+    }
+}
+
+/// [`linear_once`], with the names of the facts it left out in `left_out`.
+#[allow(clippy::too_many_arguments)]
+fn linear(
+    cx: &mut Ctx,
+    lib: &Lib,
+    goal: &Goal,
+    expected: &Value,
+    span: Span,
+    reader: Reader,
+    sizes: &mut Vec<(DefId, Vec<Value>)>,
+    left_out: &mut Vec<String>,
 ) -> Result<Term> {
     let mut quoter = Quoter::default();
     let unknown = |what: &str| {
@@ -258,7 +345,7 @@ pub(super) fn linear_once(
     };
     let mut quoted: Vec<Quoted> = Vec::new();
     for fact in reader.facts {
-        if let Some(sides) = quote_fact(cx, lib, &mut quoter, &fact, span)? {
+        if let Some(sides) = quote_or_leave_out(cx, lib, &mut quoter, &fact, span, left_out)? {
             quoted.push(Quoted {
                 fact,
                 t: None,
@@ -306,7 +393,7 @@ pub(super) fn linear_once(
             break;
         };
         for fact in facts {
-            if let Some(sides) = quote_fact(cx, lib, &mut quoter, &fact, span)? {
+            if let Some(sides) = quote_or_leave_out(cx, lib, &mut quoter, &fact, span, left_out)? {
                 quoted.push(Quoted {
                     fact,
                     t: None,
@@ -402,6 +489,15 @@ pub(super) fn linear_once(
             "a number in the goal or a fact is too large for the search",
         )
     };
+    let mut fitting = Vec::with_capacity(quoted.len());
+    for q in quoted {
+        if q.rows(n).is_some() && q.cases(n).is_some() {
+            fitting.push(q);
+        } else {
+            leave_out(cx, span, &q.fact.origin, too_large(), left_out)?;
+        }
+    }
+    let mut quoted = fitting;
     // The facts' rows, flattened, and which fact each comes from.
     let mut rows: Vec<(Source, Row)> = Vec::new();
     let mut fact_of_row: Vec<(usize, usize)> = Vec::new();
@@ -470,7 +566,7 @@ pub(super) fn linear_once(
             search::refute_counted(problem, limits.settling(), &std::cell::Cell::new(0))
         };
         let mut refuted = refuted;
-        let mut left_out = Vec::new();
+        let mut arms_left_out = Vec::new();
         if rational && !quoter.divisions.is_empty() {
             refuted = again(&problem).or(refuted);
         }
@@ -515,7 +611,7 @@ pub(super) fn linear_once(
                             long_match: true,
                             ..lib.met.get()
                         });
-                        left_out = quoted.split_off(stated);
+                        arms_left_out = quoted.split_off(stated);
                     }
                     // Proved, or a model that agrees with the arms' facts.
                     better => refuted = better,
@@ -547,7 +643,7 @@ pub(super) fn linear_once(
                     &shown,
                     what,
                     &quoted,
-                    &left_out,
+                    &arms_left_out,
                     &quoter,
                     &reader.skipped,
                     &reader.waiting,

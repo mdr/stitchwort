@@ -388,6 +388,14 @@ impl crate::queue::ErrorFrame for HelperFrame {
 }
 
 fn helper_error(of: Of, e: Diagnostic, earlier: &[String], later: &[String]) -> Diagnostic {
+    let unknown =
+        (e.unknown_name_data()).filter(|_| e.kind == stitchwort_syntax::Kind::UnknownName);
+    if let Some(x) = (later.iter()).find(|x| unknown == Some(x.as_str())) {
+        let of = of.noun();
+        return e.with_note(format!(
+            "`{x}` is a later {of}: a default may use only the {of}s before it"
+        ));
+    }
     match e.code {
         // The usual note, to add the ability (or `Partial`) to the function's type,
         // doesn't apply: a default has no type to add it to.
@@ -405,16 +413,6 @@ fn helper_error(of: Of, e: Diagnostic, earlier: &[String], later: &[String]) -> 
                  call that leaves the parameter out"
             }
         }),
-        "E-UNKNOWN-NAME" => match later
-            .iter()
-            .find(|x| e.unknown_name_data() == Some(x.as_str()))
-        {
-            Some(x) => e.with_note(format!(
-                "`{x}` is a later {0}: a default may use only the {0}s before it",
-                of.noun()
-            )),
-            None => e,
-        },
         "E-REFL" | "E-TYPE-MISMATCH" if !earlier.is_empty() => {
             let quoted: Vec<String> = earlier.iter().map(|x| format!("`{x}`")).collect();
             e.with_note(match of {

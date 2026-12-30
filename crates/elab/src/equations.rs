@@ -1487,6 +1487,7 @@ impl BranchLib {
     /// `c` as an operand of a conjunction: a decided proposition's `Bool`,
     /// a conjunction, or any other `Bool` `c` as `c = True`.
     fn operand(&self, g: &Ev, c: &Term) -> R<Option<Operand>> {
+        g.machine.budget.nesting("equation compiler")?;
         let c = &operands_in_place(g, c)?;
         if let Some((p, d)) = self.decided(c) {
             return Ok(Some(Operand {
@@ -7782,6 +7783,7 @@ impl<'a> Walk<'a> {
 
     /// A term here with every refined variable replaced by what it is.
     fn refine(&self, t: &Term) -> R<Term> {
+        self.g().machine.budget.nesting("equation compiler")?;
         let depth = self.depth();
         let pvals = &self.pvals;
         let any_refined = (0..depth).any(|l| !matches!(&pvals[l], PV::Var(m) if *m == l));

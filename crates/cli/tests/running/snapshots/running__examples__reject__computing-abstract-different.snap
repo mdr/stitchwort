@@ -1,0 +1,44 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+   ╭─[ reject/computing-abstract-different.sw:7:50 ]
+   │
+ 7 │ theorem computed: [1, 2].toBag = [2, 2].toBag := byComputing
+   │                                                  ─────┬─────  
+   │                                                       ╰─────── `[1, 2].toBag` and `[2, 2].toBag` aren't equal
+   │ 
+   │ Note 1: this statement is false:
+   │         `[1, 2].toBag = [2, 2].toBag` is false:
+   │           left:  { counts = Map.fromList [(1, 1), (2, 1)], positive = … }
+   │           right: { counts = Map.fromList [(2, 2)], positive = … }
+   │           first difference at .counts: Map.fromList [(1, 1), (2, 1)] vs Map.fromList [(2, 2)]
+   │         the search ran the real code, but `Bag.fromList` is opaque, so a proof can't use its body unless the theorem says `unfolding Bag.fromList`
+   │ 
+   │ Note 2: computing both sides gives `Bag.fromList [1, 2]` and `Bag.fromList [2, 2]`
+   │ 
+   │ Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
+   │ 
+   │ Note 4: `Bag.fromList` is a function of the abstract type `Bag`. Outside `Std.Bag` it computes only on values with no variables in them
+   │ 
+   │ Note 5: there's no lemma about this yet: add it in `Std.Bag`, stated with `Bag`'s functions only
+───╯
+[E-AUTO-FALSE] Error: `[1, 2].toBag = [2, 2].toBag` is false, so `byDecision` can't be called
+   ╭─[ reject/computing-abstract-different.sw:9:49 ]
+   │
+ 9 │ theorem decided: [1, 2].toBag = [2, 2].toBag := byDecision
+   │                                                 ─────┬────  
+   │                                                      ╰────── this needs a proof that can't exist
+   │ 
+   │ Note 1: this statement is false:
+   │         `[1, 2].toBag = [2, 2].toBag` is false:
+   │           left:  { counts = Map.fromList [(1, 1), (2, 1)], positive = … }
+   │           right: { counts = Map.fromList [(2, 2)], positive = … }
+   │           first difference at .counts: Map.fromList [(1, 1), (2, 1)] vs Map.fromList [(2, 2)]
+   │         the search ran the real code, but `Bag.fromList` is opaque, so a proof can't use its body unless the theorem says `unfolding Bag.fromList`
+   │ 
+   │ Note 2: `[1, 2].toBag` is `{ counts = Map.fromList [(1, 1), (2, 1)], positive = Bag.positiveInsertWith (Map.fromList [(1, …`
+   │ 
+   │ Note 3: `[2, 2].toBag` is `{ counts = Map.fromList [(2, 2)], positive = Bag.positiveInsertWith (Map.fromList [(2, …`
+───╯

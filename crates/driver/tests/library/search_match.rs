@@ -121,7 +121,7 @@ fn a_pattern_that_is_a_hole_or_doesnt_elaborate_is_refused() {
     assert_eq!(search("?x").err().as_deref(), Some("E-SEARCH-PATTERN"));
     assert_eq!(
         search("f _ _ = List.nope").err().as_deref(),
-        Some("E-UNKNOWN-NAME")
+        Some("E-UNKNOWN-FIELD")
     );
     assert_eq!(search("f _, g _").err().as_deref(), Some("E-SEARCH-QUERY"));
 }
