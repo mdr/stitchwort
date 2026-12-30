@@ -100090,7 +100090,7 @@
     {
       "id": 9206,
       "title": "mismatch_note in new_types.rs still compares printed types in two places",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100108,7 +100108,7 @@
     {
       "id": 9207,
       "title": "Searches for a message that keep only a Snapshot can still overwrite the clash that decides on wider types (function_ability_help, sibling_note, at_argument_note, rigid_notes and others): one shared wrapper that puts row_joins back",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100264,7 +100264,7 @@
     {
       "id": 9216,
       "title": "E-NOT-EMPTY says an equation that can't hold has values (n = Succ n, xs = [n, ..xs])",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100298,7 +100298,7 @@
     {
       "id": 9218,
       "title": "E-NOT-EMPTY prints a float index as Float.ofBits (Float.Model.addBits ...)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
