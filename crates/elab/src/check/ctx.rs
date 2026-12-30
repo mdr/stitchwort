@@ -1603,6 +1603,28 @@ impl<'e> Ctx<'e> {
         }
     }
 
+    /// `value` shown ([`Ctx::show`]) with each call of a `decreasing`
+    /// definition's step as the definition's body, and the value with them so
+    /// if it has any ([`crate::check::steps_as_bodies`]). It is read back once
+    /// for both: reading it computes the calls in it, and a failed proof may
+    /// be tried, and its error made, many times.
+    pub(crate) fn show_opened(&self, value: &Value) -> (String, Option<Value>) {
+        let (g, level) = (self.g(), self.level());
+        // A proof taken out of the goal is put back in the value, not in what
+        // it is read back as.
+        if !self.taken_proofs_in_scope().is_empty() {
+            let opened = crate::check::steps_as_bodies(&g, level, value);
+            return (self.show(opened.as_ref().unwrap_or(value)), opened);
+        }
+        let Ok(term) = pretty::shown(&g, level, value) else {
+            return ("…".into(), None);
+        };
+        match crate::check::steps_as_bodies_of(&g, level, &term) {
+            Some(opened) => (self.show(&opened), Some(opened)),
+            None => (self.show_term(&term), None),
+        }
+    }
+
     /// [`Ctx::show`], with `Bool` facts `e = True` written in full rather
     /// than as the proposition `e` (SW-7179).
     pub fn show_full_bool(&self, value: &Value) -> String {
