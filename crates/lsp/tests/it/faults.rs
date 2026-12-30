@@ -627,22 +627,36 @@ fn a_projects_budget_runs_out_and_another_project_goes_on() {
             let message = shown["params"]["diagnostics"][0]["message"]
                 .as_str()
                 .unwrap();
-            assert!(message.contains("reload the window"), "{message}");
+            assert!(
+                message.contains("edits no longer try again: restart the server"),
+                "{message}"
+            );
         }
     }
     let pop_ups = s.pop_ups();
     let stopped = |p: &&String| p.contains("stopped checking proj");
     assert_eq!(pop_ups.iter().filter(stopped).count(), 2, "{pop_ups:?}");
     assert!(
-        pop_ups.iter().any(|p| p.contains("Restart the server")),
+        pop_ups
+            .iter()
+            .any(|p| p.contains("Edits no longer try again: restart the server")),
         "{pop_ups:?}"
     );
     assert!(!pop_ups.iter().any(|p| p.contains("checking after")));
-    // Even with the fault gone, an edit doesn't bring the project back.
+    // Even with the fault gone, an edit doesn't bring the project back, and
+    // what is shown says so (SW-9213).
     *faults.checker_panic.lock().unwrap() = None;
     s.change(URI, 6, &format!("{TEXT}-- edit 6\n"));
     let shown = s.diagnostics(URI, |p| p["version"] == 6);
     assert!(internal_error(&shown["params"]), "{shown}");
+    let message = shown["params"]["diagnostics"][0]["message"]
+        .as_str()
+        .unwrap();
+    assert!(
+        message.contains("edits no longer try again: restart the server"),
+        "{message}"
+    );
+    assert!(!message.contains("to try again"), "{message}");
     // Another project still publishes diagnostics.
     s.open(OTHER, OTHER_TEXT);
     s.diagnostics(OTHER, |p| !internal_error(p));
@@ -914,7 +928,10 @@ fn retire(s: &Server, uri: &str, text: &str, key: &str) {
     let message = shown["params"]["diagnostics"][0]["message"]
         .as_str()
         .unwrap();
-    assert!(message.contains("reload the window"), "{key}: {message}");
+    assert!(
+        message.contains("edits no longer try again: restart the server"),
+        "{key}: {message}"
+    );
 }
 
 /// SW-2118 (SW-2116 R4): the panic that retires a project is not charged to
@@ -953,7 +970,14 @@ fn a_quarantine_is_told_once_however_many_edits_retry_it() {
     let told: Vec<_> = pop_ups.iter().filter(stopped).collect();
     assert_eq!(told.len(), 2, "{pop_ups:?}");
     assert!(told[0].contains("Edit one of its files"), "{told:?}");
-    assert!(told[1].contains("Restart the server"), "{told:?}");
+    assert!(
+        told[0].contains("if that keeps failing, restart the server"),
+        "{told:?}"
+    );
+    assert!(
+        told[1].contains("Edits no longer try again: restart the server"),
+        "{told:?}"
+    );
     s.stop();
 }
 

@@ -61,10 +61,9 @@ impl Source {
 ///   checked from source in every one of the many sessions here
 ///   (docs/testing.md, "The test std cache"): the differential is of the
 ///   program's check;
-/// - no counterexample search runs when a theorem fails, but for the
-///   examples about it ([`searches`]): a search is much of the time of a
-///   rejected example, and what rewinding must restore of one is the same
-///   in all of them.
+/// - no counterexample search runs when a theorem fails, but for some of
+///   the examples ([`searches`]): a search is much of the time of a
+///   rejected example.
 ///
 /// The all tier checks the library and searches in every session.
 fn session(source: &Source) -> Session {
@@ -75,10 +74,28 @@ fn session(source: &Source) -> Session {
 }
 
 /// Whether the counterexample search runs when a theorem of `source` fails:
-/// always in the all tier, and in the others for the examples named for it.
+/// always in the all tier, and in the others for the examples about it
+/// ([`about_searches`]) and those with open goals, whose theorems are open,
+/// wait for a goal or are wrong, and call definitions of every kind. A
+/// search elaborates the statement again after the theorem's own check, so
+/// what it leaves behind differs with the statement (SW-9211).
 fn searches(source: &Source) -> bool {
     stitchwort_driver::driver::tier() == stitchwort_driver::driver::Tier::All
-        || source.name().contains("counterexample")
+        || about_searches(source)
+        || has_goals(source)
+}
+
+/// Whether `source` is one of the examples named for the search.
+fn about_searches(source: &Source) -> bool {
+    source.name().contains("counterexample")
+}
+
+/// Whether `source` is an example with open goals, file or project.
+fn has_goals(source: &Source) -> bool {
+    match source {
+        Source::File(name, _) => name.starts_with("goals/"),
+        Source::Project(_, path) => path.parent().is_some_and(|dir| dir.ends_with("goals")),
+    }
 }
 
 /// What a session holds before anything is checked in it ([`outcome`]):
@@ -188,12 +205,21 @@ pub(crate) fn fresh(source: &Source) -> Checked {
 }
 
 /// Check, rewind to the mark before the check, check again. The rewound
-/// session must also be the fresh session again.
+/// session must also be the fresh session again, and a check must leave
+/// one that can be marked, as a project's session is after each namespace.
 fn check_rewind_check(source: &Source, fresh: &Checked) {
     let mut s = session(source);
     let before = pristine();
     let mark = s.mark();
     let _ = check(&mut s, source);
+    // A mark panics if the check left something of a declaration's. After
+    // the first check only: a rewind keeps what the searches found, so the
+    // later ones search for nothing.
+    let after = catch_unwind(AssertUnwindSafe(|| s.mark()));
+    let Ok(after) = after else {
+        panic!("{}: no mark can be made after the check", source.name());
+    };
+    s.release(after);
     s.rewind(&mark);
     assert_same(
         source,
@@ -389,12 +415,39 @@ const TIMES_OF_THE_CORES: [&str; 3] = [
     "accept/time-bykey-lambda.sw",
 ];
 
+/// Theorems about calls with arguments that wait for a goal, which no example
+/// has: a false one and one that holds. In files of their own, since a
+/// component empties what the one before it left.
+fn waiting() -> Vec<Source> {
+    let source = |name: &str, theorem: &str| {
+        Source::File(
+            format!("goals/{name}"),
+            format!(
+                "type Count = | Zero | Next (count: Count)\n\n\
+                 def count: Nat → Count\n  | 0 => Zero\n  | Succ n => Next (count n)\n\n\
+                 def held (n: Nat): Nat := ?\n\n\
+                 {theorem}\n"
+            ),
+        )
+    };
+    vec![
+        source(
+            "theorem-that-waits.sw",
+            "theorem waits: count (held 1) = count 2 := byComputing",
+        ),
+        source(
+            "theorem-that-waits-for-any.sw",
+            "theorem waits (n: Nat): count (held n) = count n := byComputing",
+        ),
+    ]
+}
+
 /// Every example: files and projects, accepted and rejected. Outside the
 /// all tier, a fixed sample chosen by name ([`tier_sample_by`]: in the
 /// broad tier about every eighth file and every fourth project), and every
 /// one with open goals
 /// (`goals/`, few; their tables are new), every one about counterexample
-/// searches ([`searches`]) and the ones of [`TIMES_OF_THE_CORES`].
+/// searches ([`about_searches`]) and the ones of [`TIMES_OF_THE_CORES`].
 /// `EXAMPLES=a,b` takes instead every one whose name (`accept/method-cost.sw`,
 /// or a project's folder) contains one of its parts.
 pub(crate) fn examples() -> Vec<Source> {
@@ -406,6 +459,7 @@ pub(crate) fn examples() -> Vec<Source> {
     projects.extend(example_projects("reject"));
     let mut goals = example_files("goals");
     goals.extend(example_projects("goals"));
+    goals.extend(waiting());
     assert!(!files.is_empty() && !projects.is_empty() && !goals.is_empty());
     if let Some(only) = std::env::var("EXAMPLES").ok().filter(|e| !e.is_empty()) {
         let wanted = |s: &Source| only.split(',').any(|part| s.name().contains(part.trim()));
@@ -423,7 +477,7 @@ pub(crate) fn examples() -> Vec<Source> {
         "an example that is always taken is gone: {TIMES_OF_THE_CORES:?}"
     );
     let (always, files): (Vec<_>, Vec<_>) =
-        (files.into_iter()).partition(|s| searches(s) || of_the_cores(s));
+        (files.into_iter()).partition(|s| about_searches(s) || of_the_cores(s));
     let mut sources = tier_sample_by(files, 8, Source::name);
     sources.extend(tier_sample_by(projects, 4, Source::name));
     sources.extend(always);
