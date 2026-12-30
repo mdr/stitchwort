@@ -16,5 +16,5 @@ expression: output
     │     
     │     Note 1: a `match` inside an expression is made into a definition of its own, and a definition's type can only mention finished ones
     │     
-    │     Note 2: `weight` calls `total`, so it's defined together with `total` and doesn't compute while `total` is checked; a fact about it needs `total` finished: state it as a top-level theorem about `total.weight`
+    │     Note 2: `weight` uses `m`, whose value calls `total`, so it's defined together with `total` and doesn't compute while `total` is checked; a fact about it needs `total` finished: state it as a top-level theorem about `total.weight`
 ────╯

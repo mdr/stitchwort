@@ -5332,7 +5332,13 @@ impl Elaborator {
                 Ok(_) | Err(_) if sealed_alone(self) => {}
                 Ok(p) => {
                     let mut waiting = p.waiting;
-                    waiting.append(&mut self.decl.locals_waiting);
+                    waiting.extend(self.decl.locals_waiting.drain(..).map(|(name, called)| {
+                        local::LocalWaits {
+                            name,
+                            called,
+                            through: None,
+                        }
+                    }));
                     let d = local::unfinished(d, &waiting, owner);
                     return Err(lift::draft_note(d, p.left, owner));
                 }
