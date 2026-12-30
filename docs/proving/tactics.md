@@ -7,6 +7,9 @@ Import what you use: std's theorems live in namespaces that need an import
 
 - **`byComputing`** proves `a = b` only when both sides compute to the same value,
   and a goal that computes to `Unit` (an arm of a `Prop`-valued definition).
+  Two closed `Bag`s, `Set`s or `Map`s, or values of another abstract type, that
+  were built differently are equal if their type's `==` says so
+  (`[1, 2].toBag = [2, 1].toBag`).
   `+` computes when either side is a number or a `Succ`: `1 + c` and `c + 1`
   both compute to `Succ c`, and `m + n` with both unknown stays. A goal stuck on a variable
   needs a `match`, `cases` or a lemma.

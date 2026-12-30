@@ -17,8 +17,9 @@ use std::rc::Rc;
 use stitchwort_core::budget::ResourceError;
 use stitchwort_core::collections::HashSet;
 use stitchwort_core::globals::State;
+use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{conv, eval, force, quote_as_written, quote_at_most};
-use stitchwort_core::{DataId, DefId, Ev, QuotForm, Sort, Term, Value};
+use stitchwort_core::{DataId, DefId, Ev, Icit, QuotForm, Sort, Term, Value};
 use stitchwort_syntax::ast::Decl;
 use stitchwort_syntax::{Diagnostic, Span};
 
@@ -895,12 +896,14 @@ pub(crate) enum ClosedSealed {
 /// ([`first_order`]), is proved by a generated helper that unfolds every
 /// sealed definition the two sides reach. `None` if it isn't such an equation, or they differ even so.
 /// Elsewhere sealed definitions stay stuck, so a proof about a variable
-/// uses the home's lemmas.
+/// uses the home's lemmas. `differ` is set where they are different data
+/// ([`closed_sealed_decided`]).
 pub(crate) fn closed_sealed_refl(
     cx: &mut Ctx,
     a: &Value,
     b: &Value,
     expected: &Value,
+    differ: &mut bool,
 ) -> Result<Option<Term>> {
     if cx.e.tables.abstract_homes_all().is_empty() {
         return Ok(None);
@@ -913,8 +916,52 @@ pub(crate) fn closed_sealed_refl(
     }
     match closed_sealed(cx, &[a, b], None)? {
         Some(ClosedSealed::Same(set)) => crate::lift::draft_unfolding(cx, expected, set).map(Some),
-        _ => Ok(None),
+        Some(ClosedSealed::Differ(..)) => {
+            *differ = true;
+            Ok(None)
+        }
+        None => Ok(None),
     }
+}
+
+/// `a = b` for closed values of a type sealed here that were built differently,
+/// `[1, 2].toBag = [2, 1].toBag`: the two are not the same data, which says
+/// nothing of whether they are equal, since the type's own equality may be
+/// proved from less (a `Bag`'s from the counts, not from how the map of them is
+/// laid out). So by the type's decision: `goal`'s, whose test must compute to
+/// `True` with the sealed definitions unfolded ([`closed_sealed_refl`]). `None`
+/// if it doesn't, or `decision` finds none (SW-5569).
+pub(crate) fn closed_sealed_decided(
+    cx: &mut Ctx,
+    goal: &Value,
+    decision: impl FnOnce(&mut Ctx) -> Result<Option<Term>>,
+) -> Result<Option<Term>> {
+    crate::undo::transaction(cx, |cx| {
+        let Some(decision) = decision(cx)? else {
+            return Ok(None);
+        };
+        let goal_term = cx.quote_folded(goal)?;
+        let field = |cx: &Ctx, i: usize| -> Result<Term> {
+            let projection = crate::check::decidable_field(cx, i)?;
+            Ok(Term::app(
+                Term::app_icit(Term::Def(projection), goal_term.clone(), Icit::Implicit),
+                decision.clone(),
+            ))
+        };
+        let (bool, yes) = crate::check::builtin_ctor(cx, Builtin::True)?;
+        let ty = cx.eval(&Term::data(bool, Vec::new()))?;
+        let holds = cx.eval(&field(cx, 0)?)?;
+        let yes = cx.eval(&Term::Ctor(bool, yes, Vec::new()))?;
+        let test = Value::Eq(
+            Rc::new(ty).into(),
+            Rc::new(holds.clone()).into(),
+            Rc::new(yes.clone()).into(),
+        );
+        let Some(proof) = closed_sealed_refl(cx, &holds, &yes, &test, &mut false)? else {
+            return Ok(None);
+        };
+        Ok(Some(Term::app(field(cx, 1)?, proof)))
+    })
 }
 
 /// [`closed_sealed_refl`]'s computation, for `[auto]` too (SW-7697), which
