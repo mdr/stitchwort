@@ -688,6 +688,25 @@ pub(crate) fn transaction<T>(
     }
 }
 
+/// [`transaction`] with at most `READ_WORDS` words of big-number work
+/// ([`stitchwort_core::budget::READ_WORDS`]), which steps don't bound: for a
+/// way that is tried last, whose failure is told by the error that follows.
+/// Needing more is `Ok(None)`, everything undone.
+pub(crate) fn transaction_within_words<T>(
+    cx: &mut Ctx,
+    f: impl FnOnce(&mut Ctx) -> Result<Option<T>>,
+) -> Result<Option<T>> {
+    let snapshot = Snapshot::take(cx);
+    let words = stitchwort_core::budget::read_words();
+    let allowance = cx.g().machine.budget.start_words(words);
+    let done = transaction(cx, f);
+    if cx.g().machine.budget.end_words(allowance) {
+        snapshot.restore(cx);
+        return Ok(None);
+    }
+    done
+}
+
 /// Runs `f`, or if it fails (other than by running out of resources),
 /// undoes what it did and gives `None`.
 #[track_caller]

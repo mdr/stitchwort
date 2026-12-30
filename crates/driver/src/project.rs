@@ -237,7 +237,19 @@ impl Session {
                     let unknown: Vec<Diagnostic> = namespaces
                         .iter()
                         .filter(|r| !known.iter().any(|n| namespace_is_under(n, r)))
-                        .map(|n| unknown_namespace(project, n, &known, &analysis.file_namespaces))
+                        .map(|n| {
+                            let files = &analysis.file_namespaces;
+                            let error = unknown_namespace(project, n, &known, files);
+                            match only.last().filter(|_| may_be_a_theorem(n, analysis)) {
+                                Some(last) => error.with_note(format!(
+                                    "`--only` takes one name, and a name after it is a \
+                                     namespace to check: for several theorems, put commas \
+                                     between them (`--only {last},{n}`) or give each its own \
+                                     `--only`"
+                                )),
+                                None => error,
+                            }
+                        })
                         .collect();
                     if !unknown.is_empty() {
                         return Err(unknown);
@@ -1193,6 +1205,16 @@ fn only_takes_theorems_hint(name: &str, analysis: &Analysis) -> Option<String> {
         "`--only` takes theorem names; the namespace goes as a target, as in \
          `stitchwort check --only {theorem} {target}`"
     ))
+}
+
+/// Whether `name`, which is no namespace, may be meant as a theorem's: it is in
+/// a namespace of the project, or its last part begins as a declaration's does
+/// and a namespace's never does. Not where it names a file.
+fn may_be_a_theorem(name: &str, analysis: &Analysis) -> bool {
+    let last = name.rsplit('.').next().unwrap_or(name);
+    let small = last.starts_with(|c: char| c.is_lowercase() || c == '_');
+    (small || namespace_of(analysis, name).is_some())
+        && files_named(&analysis.file_namespaces, name).is_empty()
 }
 
 /// `E-NAMESPACE-UNKNOWN`: a command named a namespace the project doesn't

@@ -3071,15 +3071,16 @@ fn unsolved_placeholder(cx: &Ctx, meta: &Term) -> Result<bool> {
 /// Whether `v` has a projection that was stuck on a dictionary found since:
 /// read back, an interface's projection applied to a record literal or a
 /// dictionary's name (`Add.%add {…} x y`, `Add.%add Nat.instAdd x y`), which
-/// [`refresh`] computes.
+/// [`refresh`] computes. Where the read-back does more than `READ_WORDS`
+/// words of big-number work, it may have one: yes, unless no unknown was made,
+/// so that no dictionary has been found. A yes that is wrong costs one more
+/// comparison of the same two values, which failed; a wrong no would refuse
+/// what they prove (SW-9197).
 pub(crate) fn stuck_on_found(cx: &Ctx, v: &Value) -> Result<bool> {
-    let term = match cx.within_words(|| scanned(cx, v))? {
-        Some(term) => term,
-        // With no unknown made, no dictionary has been found.
-        None if cx.metas().metas.borrow().is_empty() => return Ok(false),
-        None => scanned(cx, v)?,
-    };
-    Ok(stuck_term(cx, &term))
+    Ok(match cx.within_words(|| scanned(cx, v))? {
+        Some(term) => stuck_term(cx, &term),
+        None => !cx.metas().metas.borrow().is_empty(),
+    })
 }
 
 fn stuck_term(cx: &Ctx, term: &Term) -> bool {

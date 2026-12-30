@@ -3382,7 +3382,8 @@ pub(super) fn rfl_against_equation(
 /// type's own decision (SW-5569). They are closed values of an abstract type
 /// (`sealed`, [`crate::abstract_types::closed_sealed_decided`]), `[1, 2].toBag =
 /// [2, 1].toBag`, or have a quotient in them, whose representatives may differ,
-/// `[1, 2].toSet = [2, 1].toSet`. `None` if the decision doesn't say yes.
+/// `[1, 2].toSet = [2, 1].toSet`. `None` if the decision doesn't say yes, or
+/// computes too large a number to say ([`crate::undo::transaction_within_words`]).
 #[inline(never)]
 fn refl_by_decision(
     cx: &mut Ctx,
@@ -3397,10 +3398,10 @@ fn refl_by_decision(
     if sealed {
         return crate::abstract_types::closed_sealed_decided(cx, expected, decide);
     }
-    if !has_quotient(&cx.g(), a)? || !has_quotient(&cx.g(), b)? {
-        return Ok(None);
-    }
-    crate::undo::transaction(cx, |cx| {
+    crate::undo::transaction_within_words(cx, |cx| {
+        if !has_quotient(&cx.g(), a)? || !has_quotient(&cx.g(), b)? {
+            return Ok(None);
+        }
         let Some(decision) = decide(cx)? else {
             return Ok(None);
         };

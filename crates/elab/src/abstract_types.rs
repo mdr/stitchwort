@@ -930,13 +930,14 @@ pub(crate) fn closed_sealed_refl(
 /// proved from less (a `Bag`'s from the counts, not from how the map of them is
 /// laid out). So by the type's decision: `goal`'s, whose test must compute to
 /// `True` with the sealed definitions unfolded ([`closed_sealed_refl`]). `None`
-/// if it doesn't, or `decision` finds none (SW-5569).
+/// if it doesn't, or `decision` finds none (SW-5569), or the test computes too
+/// large a number ([`crate::undo::transaction_within_words`]).
 pub(crate) fn closed_sealed_decided(
     cx: &mut Ctx,
     goal: &Value,
     decision: impl FnOnce(&mut Ctx) -> Result<Option<Term>>,
 ) -> Result<Option<Term>> {
-    crate::undo::transaction(cx, |cx| {
+    crate::undo::transaction_within_words(cx, |cx| {
         let Some(decision) = decision(cx)? else {
             return Ok(None);
         };

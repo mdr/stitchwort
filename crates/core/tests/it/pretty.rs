@@ -906,6 +906,8 @@ fn rat_text_agrees_with_std() {
         (false, 1, 3, "1/3"),
         (true, 1, 3, "-1/3"),
         (false, 22, 7, "22/7"),
+        // No rational's: it ends, though 0 has every factor (SW-9192).
+        (true, 1, 0, "-1/0"),
     ] {
         assert_eq!(
             pretty::rat_text(negative, &big(num), &big(den)),
