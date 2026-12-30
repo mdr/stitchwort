@@ -1,5 +1,5 @@
 {
-  "next": 9233,
+  "next": 9235,
   "tickets": [
     {
       "id": 47,
@@ -70371,7 +70371,7 @@
     {
       "id": 7527,
       "title": "A constant that does work, passed as an argument nobody reads, is dropped: the program can pass a step limit it used to stop at",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -70380,7 +70380,7 @@
       "epic": "performance",
       "body": "From SW-7513's review: main already drops a bare constant and any unread let. Decide the rule (constants are computed when first read) and test it.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -93009,7 +93009,7 @@
     {
       "id": 8813,
       "title": "The unifier doesn't say why a comparison failed (for good, or waiting on an unknown); solutions made by unify_solving_arguments and other fallbacks don't seem to be noted in Attempt::lossy, whose doc says such are",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93017,10 +93017,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8740, 27 Dec; the second is inferred from one probe.",
+      "body": "From SW-8740, 27 Dec; the second is inferred from one probe.\n\nAttempt::lossy's doc was wrong, not the code: it is only counted. The reason for a failed comparison is used in byComputing's error; the nested-laws retry (SW-8740) would need it too, but its rule refuses programs accepted today. Model result (four tickets): Opus, worked, 55 min (est. 110).",
       "created": "2026-12-27",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "29f8917eb4"
+      ]
     },
     {
       "id": 8814,
@@ -96522,7 +96524,7 @@
     {
       "id": 9005,
       "title": "(x => () => three x) = (x => () => three x) still fails byComputing: only a thunk that is the outermost lambda has one form",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96533,7 +96535,9 @@
       "body": "Found by SW-8998, 28 Dec, left by SW-8993. A mend changes terms that are accepted today.",
       "created": "2026-12-28",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "7dd4fcd4d5"
+      ]
     },
     {
       "id": 9006,
@@ -100158,7 +100162,7 @@
     {
       "id": 9209,
       "title": "The tests' interpreter of lowered code has no tail calls, so a loop of more than about 20,000 rounds can't be compared",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -100174,7 +100178,7 @@
     {
       "id": 9210,
       "title": "The sweeps of lowered code compare only the default lowering: a sampled run with STITCHWORT_DIRECT=0 would compare the Delay route on real programs",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -100528,7 +100532,7 @@
     {
       "id": 9230,
       "title": "Refs.uncached in crates/core/src/hash.rs may be unreachable: no hash test fills it. Find a case that does, or remove it",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -100544,7 +100548,7 @@
     {
       "id": 9231,
       "title": "Parsing 40 nested matches takes 138 to 144 KiB of the browser's stack (Lower::arm_parts, 672 B a level, and an iterator closure, 544 B): the next limit in Safari, at about 55 levels",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100555,12 +100559,14 @@
       "body": "Measured by SW-9226's lane, 30 Dec 2026, under WebKit's 192 KiB guard.\n\nLane lane/SW-9231 with SW-9232, SW-8813 and SW-9005, Opus, started 19:47 on 30 Dec 2026, est. 110 min.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "80a5bba7dc"
+      ]
     },
     {
       "id": 9232,
       "title": "dev/stack-wasm can't measure a loose file or a module already built, and docs/testing.md doesn't say how much larger native frames are than the browser's",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100569,6 +100575,40 @@
       ],
       "epic": "dev-loop-speed",
       "body": "From the lanes of SW-6822 and SW-9226, 30 Dec 2026: --no-build and a FILE would have saved both about 15 min. SW-9226's script: lane-9229/peak.py in the scratchpad, copied to keep-peak.py.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": [
+        "cf67985af9"
+      ]
+    },
+    {
+      "id": 9233,
+      "title": "In the browser 40 nested clause lambdas (match | …) take 420 KiB in the elaborator and 150 nested lambdas 288, over WebKit's guard of 192",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Measured by SW-9231's lane, 30 Dec 2026. As SW-9226 did for nested matches on calls.\n\nLane lane/SW-9233 with SW-9230, SW-9209, SW-9210 and SW-7527, Opus, started 20:44 on 30 Dec 2026, est. 120 min.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9234,
+      "title": "stack:wasm can't attribute frames that wasm-opt inlined (82 of 138 KiB unnamed), and --build-only fills the library cache for minutes without a word",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "From SW-9231's lane, 30 Dec 2026: a switch for wasm-opt's -ocimfs 0, and a line of progress. Also: LibraryIndex::build sets a floor of 97 KiB, it seems by a list pattern 92 deep in the library.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
       "commits": []
