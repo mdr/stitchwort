@@ -1,5 +1,5 @@
 {
-  "next": 9190,
+  "next": 9205,
   "tickets": [
     {
       "id": 47,
@@ -3934,7 +3934,7 @@
     {
       "id": 1663,
       "title": "Brace syntax error notes: mention the declaration style for | Some { name, .. } on Option Nat, the E-ARITY Label case, and Meeting { e | minutes = 4 } (bare E-CANNOT-INFER) (SW-1632)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -3945,8 +3945,10 @@
       "epic": "syntax-language",
       "body": "From SW-1632, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; not re-run. Overlaps SW-3674 (merged: braces after a constructor in a pattern are labelled), which covers the pattern half only.\n\nTriage (D3799, 2026-11-29): Brace-syntax notes still missing. Size S. Evidence: probe: `| Some { name, .. }` on Option Nat is E-NOT-A-RECORD with no declaration-style note (run)",
       "created": "2026-11-06",
-      "updated": "2026-11-29",
-      "commits": []
+      "updated": "2026-12-30",
+      "commits": [
+        "cfc2c0fc15"
+      ]
     },
     {
       "id": 1664,
@@ -11345,7 +11347,7 @@
     {
       "id": 2633,
       "title": "[Sonnet] Language server: a changed .sw file outside any project and not open isn't reloaded on didChangeWatchedFiles (projects' closed files are, SW-1980)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -11356,9 +11358,9 @@
         "sev:minor"
       ],
       "epic": "editor-playground",
-      "body": "From SW-1980's lane (10 Nov 2026). Low priority. Est. 20 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Changed non-open .sw outside a project not reloaded. Size S. Evidence: audit 22 Nov: still open\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Note: Overmind, at 10e6df74a. language server/playground",
+      "body": "From SW-1980's lane (10 Nov 2026). Low priority. Est. 20 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Changed non-open .sw outside a project not reloaded. Size S. Evidence: audit 22 Nov: still open\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Note: Overmind, at 10e6df74a. language server/playground\n\nNothing to change: a file outside a project can use only the library (E-FILE-MODE), so a closed one can't affect an open one.",
       "created": "2026-11-10",
-      "updated": "2026-11-29",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -19123,7 +19125,7 @@
     {
       "id": 3810,
       "title": "Float goals stay folded: a reject example showing a stuck x / y, Float.floor x and ofNat n (SW-3800) in a goal and a failed byComputing; widen the Arithmetic bullet of docs/syntax.md's Float section",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -19133,8 +19135,10 @@
       "epic": "floats",
       "body": "\n\nBacklog grooming 27 Nov 2026: SW-3800 closed as a duplicate of this card: Same work as SW-3810 (which says \"and ofNat n, SW-3800\"): an example of what a Float goal prints, kept folded, plus the docs line. Keep SW-3810, close 3800 into it. Either way the doc reference is stale: `docs/syntax.md:2777` is now the `cases` section; the Float text is in the `#### Float` section (about lines 2912-2940, \"Arithmetic\" bullet near 2932).\n\nBacklog grooming 27 Nov 2026: Replace \"widen docs/syntax.md:2777\" with \"widen the Arithmetic bullet of the Float section of docs/syntax.md (about line 2932)\". Absorbs SW-3800 (ofNat n / ofInt i goals unfolding into Float.Model, SW-3796 F4).\n\nTriage (D3799, 2026-11-29): still open Size S. Evidence: SW-3800 duplicate already folded in\n\nGrooming pass 2 (SW-5095, 2026-11-29): retitled to what is left (was: [Sonnet] Float goals stay folded: a reject example showing a stuck x / y and Float.floor x (and ofNat n, SW-3800) in a goal and a failed byComputing; widen docs/syntax.md:2777 beyond sums (SW-3804 F4)). stale doc line number Evidence: docs/syntax.md:2777 reference is stale; SW-3800 folded in",
       "created": "2026-11-17",
-      "updated": "2026-11-29",
-      "commits": []
+      "updated": "2026-12-30",
+      "commits": [
+        "b254f19ad9"
+      ]
     },
     {
       "id": 3811,
@@ -19188,7 +19192,7 @@
     {
       "id": 3814,
       "title": "[DeepSeek] crates/syntax: Tok::PipeGt's doc comment says 'x |> f a is f a x'; it is f x a (docs/syntax.md). Fix the comment (SW-3808 finding)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -19198,8 +19202,10 @@
       "epic": "syntax-language",
       "body": "\n\nAudit note (22 Nov): Audit 22 Nov: checked 22 Nov: crates/syntax/src/lexer.rs:68 still says `x |> f a` is `f a x`, and crates/syntax/src/ast.rs:137 says `f a b x`; docs/syntax.md (Pipe forward) says f x a. Fix both comments.\n\nBacklog grooming 27 Nov 2026: Still true, but the wrong comment is at crates/syntax/src/lexer.rs:68 (`x|> f a` is `f a x`); the audit's ast.rs:137 reference is not about pipes (that line now reads about bracketed applications). One-line fix at lexer.rs only.\n\nTriage (D3799, 2026-11-29): Doc comment still wrong. Size S. Evidence: crates/syntax/src/lexer.rs:68 `x |> f a` is `f a x`",
       "created": "2026-11-17",
-      "updated": "2026-11-29",
-      "commits": []
+      "updated": "2026-12-30",
+      "commits": [
+        "1aa37d46c6"
+      ]
     },
     {
       "id": 3815,
@@ -19747,7 +19753,7 @@
     {
       "id": 3874,
       "title": "[Sonnet] The elaborator folds closed constants (Float.Model.pow2 1074) inside type annotations into literals, so a rewrite with pow2 1074 = v * 2^53 silently finds nothing; J with an explicit motive works. Make rewrite see through the folding or warn; and algebra runs out of resources on identities with 30-digit constants (SW-3858 findings)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -19757,8 +19763,10 @@
       "epic": "proof-automation",
       "body": "Triage (D3799, 2026-11-29): Rewrite cannot see through folded closed constants Size M. Evidence: no commit mentions it",
       "created": "2026-11-17",
-      "updated": "2026-11-29",
-      "commits": []
+      "updated": "2026-12-30",
+      "commits": [
+        "1bc851af46"
+      ]
     },
     {
       "id": 3875,
@@ -20413,7 +20421,7 @@
     {
       "id": 4037,
       "title": "[Opus] stitchwort elaborator findings from SW-4023: importing a method name (import M (Lexeme.within)) says 'expected a name to import'; inside a namespace stop() resolved to Parse.stop rather than the Lexer's stop; after a generated match reduces, combinator lemmas' implicit p/j often can't be inferred (raw Call (L (%mark ())) against located ...). Repro each, fix or file",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -20423,10 +20431,12 @@
         "sev:minor"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): Three elaborator findings; item 3 overlaps SW-3579. Size M. Evidence: no commit; ticket says repro each\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. item 1 still live (message now carries a hint), items 2-3 unchecked: stays needs-repro Evidence: item 1 reproduced: project with `import Probe.Types (Lexeme.within)` gives [E-PARSE] expected a name to import, but found `Lexeme.within`, plus a Note suggesting `import Probe.Types.Lexeme (within)`; items 2 and 3 not reproduced here; item 3 overlaps SW-3579\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. item 1's error now has a note giving the right import form; items 2-3 not rebuilt",
+      "body": "Triage (D3799, 2026-11-29): Three elaborator findings; item 3 overlaps SW-3579. Size M. Evidence: no commit; ticket says repro each\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. item 1 still live (message now carries a hint), items 2-3 unchecked: stays needs-repro Evidence: item 1 reproduced: project with `import Probe.Types (Lexeme.within)` gives [E-PARSE] expected a name to import, but found `Lexeme.within`, plus a Note suggesting `import Probe.Types.Lexeme (within)`; items 2 and 3 not reproduced here; item 3 overlaps SW-3579\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. item 1's error now has a note giving the right import form; items 2-3 not rebuilt\n\n30 Dec 2026, SW-9181's lane: 1 has its note since November. 2 is the documented order (an import by name wins over (..)); a note in the mismatch that another stop is in scope would help. 3 not reproduced: nested Parse.givesThen under four generated matches checks with nothing written out.",
       "created": "2026-11-18",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "969d967aff"
+      ]
     },
     {
       "id": 4044,
@@ -20504,7 +20514,7 @@
     {
       "id": 4063,
       "title": "[Sonnet] crates/syntax: Comment.text's doc says 'without a trailing \\r'; now every trailing \\r is stripped (SW-4054); one-line doc fix",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -20514,8 +20524,10 @@
       "epic": "parser-proofs",
       "body": "Triage (D3799, 2026-11-29): One-line doc fix. Size S. Evidence: crates/syntax/src/lexer.rs:263 doc 'without a trailing \\r'; :641 strips every trailing \\r/space",
       "created": "2026-11-18",
-      "updated": "2026-11-29",
-      "commits": []
+      "updated": "2026-12-30",
+      "commits": [
+        "0f85ecf9d6"
+      ]
     },
     {
       "id": 4064,
@@ -21226,7 +21238,7 @@
     {
       "id": 4295,
       "title": "[Sonnet] stitchwort doc NAME in a big project (tools/fmt) ran over 2 min: it seems to check the whole project; make it load only what the name needs (SW-4261 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -21237,7 +21249,9 @@
       "body": "From SW-4261.\n\nTriage (D3799, 2026-11-29): doc NAME loads whole project. Size M. Evidence: none",
       "created": "2026-11-19",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "5e7449300c"
+      ]
     },
     {
       "id": 4296,
@@ -27150,7 +27164,7 @@
     {
       "id": 4999,
       "title": "Docs: how imports work inside a std file (core names are E-IMPORT-CLASH there; a dotted type's constructors need import Stream.Cells (Done, Cell)), a line in docs/testing.md or docs/syntax.md (SW-4997 friction)",
-      "status": "backlog",
+      "status": "review",
       "agent": "DeepSeek",
       "where": "",
       "labels": [
@@ -27160,8 +27174,10 @@
       "epic": "docs-tutorials",
       "body": "SW-4997 lost a minute to it.\n\nTriage (D3799, 2026-11-29): Imports inside std files. Size S. Evidence: docs/syntax.md:471 covers E-IMPORT-CLASH but not std files",
       "created": "2026-11-28",
-      "updated": "2026-11-29",
-      "commits": []
+      "updated": "2026-12-30",
+      "commits": [
+        "db05b81392"
+      ]
     },
     {
       "id": 5000,
@@ -29963,7 +29979,7 @@
     {
       "id": 5158,
       "title": "Make search::what_closes_a_goal sturdy against std growth: mask budget.matched/tried, the count in warnings[0], results[].line, rewrites[].line and total.*, as the _in_a_project variant does; keep asserting the top results; or search a fixed fixture",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -29974,7 +29990,9 @@
       "body": "SW-5153 recommendation, 29 Nov 2026: this snapshot broke twice today as std gained lemmas (SW-5128, SW-5153).\n\nRed again 29 Nov 2026 at 7eb638d6c: search::what_closes_a_goal_in_a_project '51 declarations match' -> 52 after SW-5157 added std lemmas. Re-record now, and do this ticket's masking so std growth stops breaking it.",
       "created": "2026-11-29",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "3e38af1d10"
+      ]
     },
     {
       "id": 5159,
@@ -30034,7 +30052,7 @@
     {
       "id": 5162,
       "title": "Recursion audit noise: capped walks (~15, plus within and js_to_string) get // Depth: comments and leave the allowlist; text-only false positives (check eval/quote/conv calling the free function, value drop, pretty defaulted) are recognised",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -30045,7 +30063,9 @@
       "body": "SW-5127 follow-up, 29 Nov 2026; probes and classification on SW-5127's note.",
       "created": "2026-11-29",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "8fccd4a086"
+      ]
     },
     {
       "id": 5163,
@@ -32045,7 +32065,7 @@
     {
       "id": 5271,
       "title": "docs/syntax.md 'Proofs about effectful code' says laws about computations that resume aren't supported yet, but Effect.AlwaysTree proved the Writer law in 4 lines (docs/proposals/emit/src/Probe/Seq.sw): update the section",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -32055,8 +32075,10 @@
       "epic": "std-library",
       "body": "From SW-5266 (Opus).",
       "created": "2026-11-30",
-      "updated": "2026-11-30",
-      "commits": []
+      "updated": "2026-12-30",
+      "commits": [
+        "496feffd7d"
+      ]
     },
     {
       "id": 5272,
@@ -34615,7 +34637,7 @@
     {
       "id": 5408,
       "title": "task snap:one builds every test target in the workspace (cargo test --no-run --workspace); make it build only the package and binary its filter names, and say in docs/testing.md how to re-record one hash snapshot",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -34626,7 +34648,9 @@
       "body": "From SW-5401 (1 Dec 2026): a lane used snap:one for the prelude snapshot as docs/testing.md suggests, which ran a workspace-wide build (forbidden for lanes), ~5 min of load.",
       "created": "2026-12-01",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "1dcc70d2d5"
+      ]
     },
     {
       "id": 5409,
@@ -36328,7 +36352,7 @@
     {
       "id": 5497,
       "title": "Docs: proving guide's --only loop (several theorems are --only A --only B or --only A,B; a second bare name is read as a namespace, E-NAMESPACE-UNKNOWN: say so, and consider a better message); vacuity witnesses must be closed with explicit arguments (one with a parameter or _ arguments isn't recognised by the audit: document, or make the audit accept it); syntax.md: an or-pattern across several columns is written one column at a time (| A | B, Zero | Succ _), whole rows are a parse error",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -36339,8 +36363,10 @@
       "epic": "docs-tutorials",
       "body": "From the AoC 2018 session's review of 2018 days 1-6 and 2026 days 1-2 (pushed through ab1791f75), relayed for Matt, 2 Dec 2026. Repros not re-verified: reproduce first. DeepSeek, docs checked by guide tests.\n",
       "created": "2026-12-02",
-      "updated": "2026-12-02",
-      "commits": []
+      "updated": "2026-12-30",
+      "commits": [
+        "19ce23aa61"
+      ]
     },
     {
       "id": 5498,
@@ -39343,15 +39369,17 @@
     {
       "id": 5671,
       "title": "Doc warning: a where that fixes a parameter hides a dependence (List.map.time ∈ O (n) where fTime := x => k has constants growing with k)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "docs-tutorials",
       "body": "From SW-5665: one of Guéneau's four pitfalls; holds under every definition.",
       "created": "2026-12-03",
-      "updated": "2026-12-03",
-      "commits": []
+      "updated": "2026-12-30",
+      "commits": [
+        "278a5bf057"
+      ]
     },
     {
       "id": 5672,
@@ -51077,7 +51105,7 @@
     {
       "id": 6437,
       "title": "A declaration that lists some implicits explicitly ([f: Type → Type]) stops auto-binding the others (a, b, c → E-UNKNOWN-NAME), and a listed-but-unused implicit is 'unsolved'; decide whether intended, then document in docs/syntax.md or give a clearer error (found by SW-6434)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -51087,8 +51115,10 @@
       "epic": "diagnostics",
       "body": "",
       "created": "2026-12-10",
-      "updated": "2026-12-10",
-      "commits": []
+      "updated": "2026-12-30",
+      "commits": [
+        "bb50c7b5a2"
+      ]
     },
     {
       "id": 6438,
@@ -58727,7 +58757,7 @@
     {
       "id": 6873,
       "title": "[Sonnet] Proving guide 'Behaviours lanes rediscover': x ∈ [y, ..ys] gives y = x (not x = y) in its first case (SW-6867); docs/syntax.md crib: Nat has no ^ (Nat.pow), 'test' is a keyword (SW-6866), Void.absurd (not .impossible) produces data (SW-6864); formatter layout of a long statement with a lambda breaks oddly (aStarBoundedExample) — file separately if real",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -58735,10 +58765,12 @@
         "impact:internal"
       ],
       "epic": "docs-tutorials",
-      "body": "",
+      "body": "Left: the formatter's layout of a long statement with a lambda (aStarBoundedExample) wasn't looked at.",
       "created": "2026-12-13",
-      "updated": "2026-12-13",
-      "commits": []
+      "updated": "2026-12-30",
+      "commits": [
+        "d08f629bfa"
+      ]
     },
     {
       "id": 6874,
@@ -74139,7 +74171,7 @@
     {
       "id": 7761,
       "title": "A row variable under a type's argument isn't solved: Step {Log} isn't taken where Step {Log | e} is wanted",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -74149,7 +74181,9 @@
       "body": "From SW-7733; open [e := {}] is the workaround. Also there: a field call on (open [e := {}]) isn't seen as performing.",
       "created": "2026-12-23",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "bf0c174a3d"
+      ]
     },
     {
       "id": 7762,
@@ -74702,7 +74736,7 @@
     {
       "id": 7795,
       "title": "audit of one std theorem by name takes over 110 s where check --no-cache of its file takes 10 s",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -74712,7 +74746,9 @@
       "body": "Finding 4 of SW-7763's lane.",
       "created": "2026-12-23",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "325ff20064"
+      ]
     },
     {
       "id": 7796,
@@ -74970,9 +75006,9 @@
         "kind:improvement",
         "impact:low"
       ],
-      "body": "SW-7782's finding.\n\nNot the cause of SW-9146: absBelowUnitsOf, infinityAbove, largestBelow and roundsToInfinity run out of depth while statements are matched, about 11 M steps a goal (29 Dec 2026).",
+      "body": "SW-7782's finding.\n\nNot the cause of SW-9146: absBelowUnitsOf, infinityAbove, largestBelow and roundsToInfinity run out of depth while statements are matched, about 11 M steps a goal (29 Dec 2026).\n\nLane SW-9174, 30 Dec 2026: left. folds_mul in crates/core keeps k * x folded only for a variable, not for an unknown the search has yet to fill, so the six float lemmas run out, twice each. The whole closing search takes 0.36 s and text output hides the failures.",
       "created": "2026-12-23",
-      "updated": "2026-12-29",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -76440,7 +76476,7 @@
     {
       "id": 7901,
       "title": "cases: taking a throwing call apart often runs to its 20 million steps before failing, splitting the call's continuation over and over",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -76450,7 +76486,9 @@
       "body": "From SW-7731's lane; on main too. Most of the 51 million steps of a failing proof there (examples/reject/cases-stuck-in-helper.sw).",
       "created": "2026-12-24",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "577af93941"
+      ]
     },
     {
       "id": 7902,
@@ -81566,7 +81604,7 @@
     {
       "id": 8195,
       "title": "Nested ifs inside call arguments take steeply longer with depth: 12 deep takes 7 s, 18 s where their functions' abilities differ",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -81576,8 +81614,10 @@
       "epic": "elaborator-kernel",
       "body": "6.7 s with every type written, before SW-8109. A dot call's receiver is also elaborated twice (as an argument, then by the dot form), which the retry trace doesn't show: a trace line in dot::call_or_block would. From SW-8109.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-30",
+      "commits": [
+        "292830e63a"
+      ]
     },
     {
       "id": 8196,
@@ -82880,7 +82920,7 @@
     {
       "id": 8270,
       "title": "Two calls are unfolded to records before they are compared: a lemma about table.set changes of check doesn't find of and check from a proof about move id …",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -82888,9 +82928,9 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8229, finding 2: so setKeyed takes the field and the test again.",
+      "body": "From SW-8229, finding 2: so setKeyed takes the field and the test again.\n\nAlready so since 7ce13e66f4 (SW-8486), and pinned.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -84724,9 +84764,9 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8345, whose table lists about twenty places, those that choose marked CHOOSES. A few at a time.",
+      "body": "From SW-8345, whose table lists about twenty places, those that choose marked CHOOSES. A few at a time.\n\nLane SW-9196, 30 Dec 2026: left. Four places ask whether an error's kind is Other (dot.rs:395, known_arms.rs:571, left_out.rs:41, effects.rs:3359), so giving a code a kind changes what they do; a fact on the diagnostic, as unknown_field is, would not.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -86887,7 +86927,7 @@
     {
       "id": 8494,
       "title": "Test caches still filled separately (goal-index-cache, lsp-check-cache, build, run, js, files); extract.rs and rt's clause_kinds load the whole library within the ordinary time limit",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -86895,10 +86935,12 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From SW-8484.",
+      "body": "From SW-8484.\n\nLeft: the caches run, build, files and run-js, which hold project entries too.",
       "created": "2026-12-25",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "d9fa476bf1"
+      ]
     },
     {
       "id": 8495,
@@ -87386,7 +87428,7 @@
     {
       "id": 8522,
       "title": "test:all and test:all:heavy pass the 16 GB memory limit on Speedwell and stop part-way",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87394,10 +87436,14 @@
         "impact:high"
       ],
       "epic": "test-infra",
-      "body": "Full run of 25-26 Dec (SW-8501, commit 3496afb0cd). test:all was stopped by dev/memguard after 2,503 of 5,315 tests at 17.23 GB: search_at_bench::stage_two_closes_std_goals_with_their_lemma alone held 8.98 GB, hash_stability::examples 3.99 GB, hash_stability::projects 2.78 GB. test:all:heavy was stopped after 12 of 64 at 16.18 GB, with three example sweeps and search_at_bench::stage_two_on_any_std_statement at once. Neither is a leak shown yet. Wanted: both finish as they are set up. Ways: a nextest group that runs the two search_at_bench tests alone; two heavy tests at once instead of four; and see why one search over std holds 9 GB (it was not so at the last full run on this Mac, 1 Dec: check). A stop should also leave a list of the tests not run, as a filter to go on with: scratch scripts did that this time.\n\nAlone, search_at_bench::stage_two_closes_std_goals_with_their_lemma still passes 16 GB (16.35 GB after 102 s, 26 Dec 02:48): in the all tier it takes every std theorem proved by one lemma, in one process, and std has grown. So a group of its own isn't enough: sample it, split it into parts each with a session of its own, or find what the session keeps between goals. test:all's other 5,314 tests ran in two parts: 24 failed.\n\nHeavy set, 06:29 on 26 Dec: stopped again, 17.72 GB, two tests at a time. conv_shortcut::every_rejected_example_gets_the_same_verdict_without_the_shortcut held 14.38 GB after 30 s with STITCHWORT_TEST_THREADS=5; examples_wide::emptying_the_caches_changes_nothing_for_the_examples 3.32 GB (cut off after 52 min, no difference so far).\n\nconv_shortcut::every_rejected_example_gets_the_same_verdict_without_the_shortcut needs more than 16 GB by itself: 17.92 GB after 38 s, with STITCHWORT_TEST_THREADS=1. So it grows with one example, or keeps what each leaves. search_at_bench::stage_two_on_any_std_statement: 16.02 GB alone after 441 s.\n\nLane lane/SW-8522 (W/SW-8665, Opus) with SW-5158, 5408, 5162, 8494, 7795, 4295, 9187, 9182; started 02:19 on 30 Dec 2026, expected 90 min.",
+      "body": "Full run of 25-26 Dec (SW-8501, commit 3496afb0cd). test:all was stopped by dev/memguard after 2,503 of 5,315 tests at 17.23 GB: search_at_bench::stage_two_closes_std_goals_with_their_lemma alone held 8.98 GB, hash_stability::examples 3.99 GB, hash_stability::projects 2.78 GB. test:all:heavy was stopped after 12 of 64 at 16.18 GB, with three example sweeps and search_at_bench::stage_two_on_any_std_statement at once. Neither is a leak shown yet. Wanted: both finish as they are set up. Ways: a nextest group that runs the two search_at_bench tests alone; two heavy tests at once instead of four; and see why one search over std holds 9 GB (it was not so at the last full run on this Mac, 1 Dec: check). A stop should also leave a list of the tests not run, as a filter to go on with: scratch scripts did that this time.\n\nAlone, search_at_bench::stage_two_closes_std_goals_with_their_lemma still passes 16 GB (16.35 GB after 102 s, 26 Dec 02:48): in the all tier it takes every std theorem proved by one lemma, in one process, and std has grown. So a group of its own isn't enough: sample it, split it into parts each with a session of its own, or find what the session keeps between goals. test:all's other 5,314 tests ran in two parts: 24 failed.\n\nHeavy set, 06:29 on 26 Dec: stopped again, 17.72 GB, two tests at a time. conv_shortcut::every_rejected_example_gets_the_same_verdict_without_the_shortcut held 14.38 GB after 30 s with STITCHWORT_TEST_THREADS=5; examples_wide::emptying_the_caches_changes_nothing_for_the_examples 3.32 GB (cut off after 52 min, no difference so far).\n\nconv_shortcut::every_rejected_example_gets_the_same_verdict_without_the_shortcut needs more than 16 GB by itself: 17.92 GB after 38 s, with STITCHWORT_TEST_THREADS=1. So it grows with one example, or keeps what each leaves. search_at_bench::stage_two_on_any_std_statement: 16.02 GB alone after 441 s.\n\nLane lane/SW-8522 (W/SW-8665, Opus) with SW-5158, 5408, 5162, 8494, 7795, 4295, 9187, 9182; started 02:19 on 30 Dec 2026, expected 90 min.\n\nModel result (the lane's nine tickets): Opus, worked, 109 min (est. 90). The two big tests were measured in slices, never whole: run conv_shortcut's and search_at_bench on Overmind.",
       "created": "2026-12-26",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "c0a8cd77af",
+        "0651a6fe34",
+        "b2254db03b"
+      ]
     },
     {
       "id": 8523,
@@ -93704,9 +93750,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8842, 27 Dec. library.rs says a program elaborates as if every file were loaded; these notes don't follow it. Either load a file while reporting an error (the Sql proof files took about 40 s cold), or keep statements in the name index.",
+      "body": "From SW-8842, 27 Dec. library.rs says a program elaborates as if every file were loaded; these notes don't follow it. Either load a file while reporting an error (the Sql proof files took about 40 s cold), or keep statements in the name index.\n\nLane SW-9195, 30 Dec 2026: left. A law is named only after it was checked in place, which needs its file (about 40 s cold for Sql). LibraryIndex::pending_signature gives an unloaded law's statement without growing the index, so a cheap version could say 'X may fit', unchecked: new wording, and a promise the note doesn't keep now.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -95392,7 +95438,7 @@
     {
       "id": 8946,
       "title": "known_arms: Decl's fields marked 'only a message reads it' are skipped by modes, but a kept lambda or receiver error is told: compare them too (written_expected first)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95402,8 +95448,10 @@
       "epic": "elaborator-kernel",
       "body": "From SW-8943, 28 Dec. No program shows a fault yet.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
-      "commits": []
+      "updated": "2026-12-30",
+      "commits": [
+        "c6ad439b1b"
+      ]
     },
     {
       "id": 8947,
@@ -95763,7 +95811,7 @@
     {
       "id": 8967,
       "title": "known_arms::leave_out counts nested work twice: 246 M steps left out where 160 M were taken, so the limits of further tries are too small",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95773,8 +95821,10 @@
       "epic": "elaborator-kernel",
       "body": "Found by SW-8957, 28 Dec, on cases-then-moved-loop-item-open.sw. The same cold and warm.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
-      "commits": []
+      "updated": "2026-12-30",
+      "commits": [
+        "5c628d6540"
+      ]
     },
     {
       "id": 8968,
@@ -95939,7 +95989,7 @@
     {
       "id": 8977,
       "title": "docs/syntax.md doesn't say that a \"\"\" text's line may not start with ${...} in column 0 (it ends the declaration; a ${x} there is accepted)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95949,8 +95999,10 @@
       "epic": "docs-tutorials",
       "body": "Found by SW-8973, 28 Dec. Accepting it instead would change the language: Matt's.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
-      "commits": []
+      "updated": "2026-12-30",
+      "commits": [
+        "b69e5e5e7f"
+      ]
     },
     {
       "id": 8978,
@@ -99200,7 +99252,7 @@
     {
       "id": 9159,
       "title": "undo::for_a_hint has 10 M steps for each call that no outer limit counts: other hints inside a failing check could multiply",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99211,7 +99263,10 @@
       "body": "Found by SW-8949's lane, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "6d36d87622",
+        "c5ee691843"
+      ]
     },
     {
       "id": 9160,
@@ -99462,7 +99517,7 @@
     {
       "id": 9174,
       "title": "Both formatters: other bracketed heads of a call still stand at 8 columns (an operator, a call, an annotation, a prefix: (a + (match n with …)) z)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99470,10 +99525,13 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Left by SW-9112, 29 Dec 2026.",
+      "body": "Left by SW-9112, 29 Dec 2026.\n\nLane lane/SW-9174 (W/batch-73, Opus) with SW-4037 (a note only), 8270, 3874, 8967, 8946, 7811, 5671; started 03:28 on 30 Dec 2026, expected 90 min.\n\nModel result (the lane's eight tickets): Opus, worked, 67 min (est. 90). Left: a long head with no clause in it, (aaaa + bbbb) z, still breaks at 8 columns; slice 1 covers it.",
       "created": "2026-12-29",
-      "updated": "2026-12-29",
-      "commits": []
+      "updated": "2026-12-30",
+      "commits": [
+        "cadeb7fc56",
+        "a169a298d3"
+      ]
     },
     {
       "id": 9175,
@@ -99562,7 +99620,7 @@
     {
       "id": 9180,
       "title": "When a law's left-out record is really wrong, the message says 'expected keep _c rows = after': it could name the record that the proof gives",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99573,12 +99631,14 @@
       "body": "Found by SW-8485, 30 Dec 2026.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "c85a217028"
+      ]
     },
     {
       "id": 9181,
       "title": "stitchwort test FILE tests the whole project, without a word, when the file's namespace line doesn't parse",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99586,15 +99646,17 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-9175's lane, 30 Dec 2026: another file's error then shows for this one.\n\n30 Dec 2026, SW-4524's lane: testing the whole project not reproduced. A file whose namespace line can't be read stops the project from loading, so no test runs; its error then shows for a healthy file too. A stitchwort.yaml that can't be read makes test FILE test the file on its own, without a word: saying so would help. Showing only the named file's errors is a small change.\n\nLane lane/SW-9181 (W/batch-73, Opus) with SW-9183, 4037, 7761, 9185, 9186, 9180, 7901, 9159; started 02:19 on 30 Dec 2026, expected 90 min.",
+      "body": "Found by SW-9175's lane, 30 Dec 2026: another file's error then shows for this one.\n\n30 Dec 2026, SW-4524's lane: testing the whole project not reproduced. A file whose namespace line can't be read stops the project from loading, so no test runs; its error then shows for a healthy file too. A stitchwort.yaml that can't be read makes test FILE test the file on its own, without a word: saying so would help. Showing only the named file's errors is a small change.\n\nLane lane/SW-9181 (W/batch-73, Opus) with SW-9183, 4037, 7761, 9185, 9186, 9180, 7901, 9159; started 02:19 on 30 Dec 2026, expected 90 min.\n\nModel result (the lane's nine tickets): Opus, worked, 67 min (est. 90).",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "daaaa97027"
+      ]
     },
     {
       "id": 9182,
       "title": "dev term FILE small refuses the short name and suggests Main.small; dev/run-cost says that the it binary must be rebuilt when only --lib is",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99605,12 +99667,14 @@
       "body": "Found by SW-9175's lane, 30 Dec 2026.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "5e5ea83076"
+      ]
     },
     {
       "id": 9183,
       "title": "Deriving T.ext fails with E-INTERNAL for a record with a field over f (f a)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99621,7 +99685,9 @@
       "body": "type Joiner (f: Type → Type): Type 1 = { flatten: ∀ [a: Type] => f (f a) → f a } is E-INTERNAL: deriving T.ext fails with E-UNSOLVED. Found by SW-4524's lane, 30 Dec 2026.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "1d8ddd87da"
+      ]
     },
     {
       "id": 9184,
@@ -99642,7 +99708,7 @@
     {
       "id": 9185,
       "title": "E-REFL and E-ARITHMETIC print numbers of hundreds of digits in full",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99653,12 +99719,14 @@
       "body": "Found by SW-4524's lane, 30 Dec 2026 (Nat.pow 2 2098).",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "8bc3cf708d"
+      ]
     },
     {
       "id": 9186,
       "title": "check --expand-facts writes brackets that aren't needed: ((law n).backward) have",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99669,12 +99737,14 @@
       "body": "Found by SW-4524's lane, 30 Dec 2026.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "316469a145"
+      ]
     },
     {
       "id": 9187,
       "title": "A task that builds the release compiler and then copies it and its std to a named folder",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -99682,7 +99752,7 @@
         "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "SW-4524's lane copied the binary before the build had ended and tested the old one (30 Dec 2026).",
+      "body": "SW-4524's lane copied the binary before the build had ended and tested the old one (30 Dec 2026).\n\nAlready there: task build:as -- FOLDER (docs/workflow.md).",
       "created": "2026-12-30",
       "updated": "2026-12-30",
       "commits": []
@@ -99690,7 +99760,7 @@
     {
       "id": 9188,
       "title": "A tuple type or parameter with 100,000 components overflows the stack in the derived Expr::clone",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99701,7 +99771,9 @@
       "body": "Found by SW-8236, 30 Dec 2026. 40,000 components give E-RESOURCE. No guard can go in a derived clone.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "0903e4e719"
+      ]
     },
     {
       "id": 9189,
@@ -99715,6 +99787,260 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Found by SW-8236's probes, 30 Dec 2026. The calls: check::infer::spine and copies of Expr lists. Also quadratic: triple-quoted texts nested in an interpolation, 2.2 s at 4,000. quot looks exponential on chains of types, since seen is removed after each (read, not measured).",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9190,
+      "title": "Writing the error of a wrong claim about a huge call computes the call: huge_call::a_wrong_claim_about_a_huge_call fails",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-8522's lane, 30 Dec 2026: fails at 79d7962e5a (batch 128, in main since 02:54), perhaps earlier. theorem wrong ∀ (n: Nat) (h: past 40 3 n = 3): past 40 3 n = 4 := byComputing | h must be E-REFL / E-TYPE-MISMATCH without computing past 40 3 n (3^(2^40)). Look at what batches 127 and 128 added to those messages: which captured value differs, steps_as_bodies, explain_header_row, refl_by_decision.\n\nLane lane/SW-9190 (W/SW-8665, Opus) with SW-2633, 6437, 1663, 3810, 5271, 5497, 4999, 6873, 8977, 3814, 4063; started 04:10 on 30 Dec 2026, expected 90 min.\n\nModel result (the lane's twelve tickets): Opus, worked, 49 min (est. 90). Each read of the call was bounded, but the error read it 16 times; probably since af03c02a4a (SW-8690), inferred from kept binaries.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": [
+        "4abac9deb2"
+      ]
+    },
+    {
+      "id": 9191,
+      "title": "examples/reject/sql-only-reads-writes.sw takes about 60 s to check, nearly all in Main.renameReads",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-8522's lane, 30 Dec 2026.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9192,
+      "title": "A search on Std.Rat.invInv's goal runs over 90 s where its limit on work is meant to be about 10",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "proof-search",
+      "body": "Found by SW-8522's lane, 30 Dec 2026 (search_at_bench).\n\nAn endless loop in crates/core's printer, not uncounted work: printing only, reviewed by the orchestrator. Such a Rat prints as its record, since 1/0 would be read back as Rat.zero by the search.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": [
+        "fae837ee34"
+      ]
+    },
+    {
+      "id": 9193,
+      "title": "The kernel's folds_mul keeps a product folded only for a variable: not for an unknown, nor for a sum with a large number as first factor",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-9174's lane, 30 Dec 2026. It would settle SW-7811 and the rest of SW-3874: (x + 1000000) * y = x * y + y * 1000000 can't be stated without running out. crates/core: needs a kernel review and docs/core.md.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9194,
+      "title": "arithmetic on (x + 1000000) * y ≤ (y + 1000000) * y runs over 60 s without an answer",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "Found by SW-9174's lane, 30 Dec 2026. Its file held two theorems, not tried apart. Probably the same product computed by its first factor.\n\nTrue statements with a sum of tens of thousands now check in a few seconds where they had no answer: a cost mended, not a rule widened (orchestrator's call).",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": [
+        "ee90935149"
+      ]
+    },
+    {
+      "id": 9195,
+      "title": "Formatter: a lambda that fits on its line is broken when it is an argument in a call's bracketed head",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "Since SW-9174. aoc/src/Aoc/Year2024/Day22/Proofs/Keys.sw, totalsIn: (buyers.foldLeft totals (totals buyer => …)).get key fitted on one line and is now broken after the arrow. Both formatters.\n\nLane lane/SW-9195 (W/batch-73, Opus) with SW-9194, 9188, 8195, 8854; started 04:36 on 30 Dec 2026, expected 80 min, stops at 06:15.\n\nModel result (the lane's five tickets): Opus, worked, 90 min (est. 80).",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": [
+        "a38e9a14bc"
+      ]
+    },
+    {
+      "id": 9196,
+      "title": "byComputing asks a type's own equality with no limit on big numbers: [past 40 3 n].toSet = [4].toSet ran 6 s, now over 60",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-9190's lane, 30 Dec 2026; since SW-5569 (1d25347d2d, in main): refl_by_decision, then decide_eq and an unbounded quote_folded. past squares at each of 40 levels (huge_call.rs).\n\nLane lane/SW-9196 (W/SW-8665, Opus) with SW-9197, 9198, 9192, 8374; started 05:00 on 30 Dec 2026, expected 65 min, stops at 06:15.\n\nModel result (the lane's five tickets): Opus, worked, 71 min (est. 65).",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": [
+        "ea2d538d7b"
+      ]
+    },
+    {
+      "id": 9197,
+      "title": "Passing h: past 40 3 n = 4 to a lemma with an implicit k runs over 40 s: stuck_on_found reads both sides with no limit on big numbers",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-9190's lane, 30 Dec 2026; the same with batch 104's compiler. theorem use ∀ [k: Nat] (h: k = 3): k = 3 := h, theorem t ∀ (n: Nat) (h: past 40 3 n = 4): past 40 3 n = 3 := use h.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": [
+        "c739869324"
+      ]
+    },
+    {
+      "id": 9198,
+      "title": "check --only A B reads B as a namespace: its E-NAMESPACE-UNKNOWN could say to put a comma or a second --only",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-5497, 30 Dec 2026; the proving guide says it since.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": [
+        "54e8ac348c"
+      ]
+    },
+    {
+      "id": 9199,
+      "title": "A tuple pattern of 20,000 components takes over 4.4 GB within a second",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-9195's lane, 30 Dec 2026.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9200,
+      "title": "stitchwort fmt takes over 40 s on a tuple type of 1,000 components",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "Found by SW-9195's lane, 30 Dec 2026; the same before its work.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9201,
+      "title": "x applied to itself 100,000 times, and .succ chained 30,000 times, run over 15 s without an answer",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-9195's lane, 30 Dec 2026. See SW-9189 on long inputs.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9202,
+      "title": "Lane tools: a task that formats the repository but its deliberately unformatted files, an exact match for example:run NAME, and a line while test:hashes checks the library",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Friction of SW-9195's lane, 30 Dec 2026 (3, 2 and 5 minutes).",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9203,
+      "title": "auto and byDecision on [past 40 3 n].toSet = [4].toSet run over 40 s: the decision computes the huge call with no limit",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "Found by SW-9196's lane, 30 Dec 2026; batch 104's compiler ran past 30 s too. So does byComputing on the closed [squares 40 3].toBag = [4].toBag.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9204,
+      "title": "new_types.rs:269 picks a conversion by comparing printed types",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-9196's lane, 30 Dec 2026.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
       "commits": []
