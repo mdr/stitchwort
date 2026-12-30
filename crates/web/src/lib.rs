@@ -181,10 +181,11 @@ pub fn check(source: &str) -> String {
             let (goals, others) = split_goals(session.warnings.clone());
             let (hints, warnings) = split_hints(others);
             format!(
-                r#"{{"ok":true{}{}{}}}"#,
+                r#"{{"ok":true{}{}{}{}}}"#,
                 warnings_field(&session, &warnings),
                 hints_field(&session, &hints),
-                goals_field(&session, &goals)
+                goals_field(&session, &goals),
+                reliance_field(&session)
             )
         }
         Err(failed) => failed,
@@ -889,11 +890,12 @@ fn load_keeping(source: &str) -> (Session, Result<(), String>) {
                 .partition(|d| matches!(d.severity, Severity::Warning | Severity::Hint));
             let (hints, warnings) = split_hints(warnings);
             Err(format!(
-                r#"{{"ok":false,"errors":{}{}{}{}}}"#,
+                r#"{{"ok":false,"errors":{}{}{}{}{}}}"#,
                 json_string(&rendered(&session, &errors)),
                 warnings_field(&session, &warnings),
                 hints_field(&session, &hints),
-                goals_field(&session, &goals)
+                goals_field(&session, &goals),
+                reliance_field(&session)
             ))
         }
     };
@@ -949,6 +951,24 @@ pub(crate) fn goals_field(session: &Session, goals: &[Diagnostic]) -> String {
         .map(|g| json_string(&render(&session.sources, g, false)))
         .collect();
     format!(r#","goals":[{}]"#, each.join(","))
+}
+
+/// `,"reliance":["…",…]`, the lines `check` ends with for what relies on
+/// open goals and what can't be checked until one is filled, or nothing if
+/// there is neither.
+pub(crate) fn reliance_field(session: &Session) -> String {
+    let (blocked, relying): (Vec<_>, Vec<_>) = (session.goal_marks(|_| true, str::to_string))
+        .into_iter()
+        .partition(|mark| mark.waits.is_some());
+    let blocked: Vec<(String, String)> = (blocked.into_iter())
+        .filter_map(|mark| Some((mark.name, mark.waits?)))
+        .collect();
+    let lines = stitchwort_driver::reliance::summary_lines(relying.len(), &blocked, "");
+    if lines.is_empty() {
+        return String::new();
+    }
+    let each: Vec<String> = lines.iter().map(|line| json_string(line)).collect();
+    format!(r#","reliance":[{}]"#, each.join(","))
 }
 
 fn rendered(session: &Session, errors: &[Diagnostic]) -> String {
@@ -1293,6 +1313,15 @@ mod tests {
             "{checked}"
         );
         assert!(!checked.contains("warnings"), "{checked}");
+        // What relies on a goal is said beside them, and only then.
+        assert!(!checked.contains("reliance"), "{checked}");
+        let relied = check(&format!("{source}\ntheorem u : two = 2 := t\n"));
+        assert!(
+            relied.contains(
+                r#""reliance":["1 declaration relies on open goals, checked assuming they hold"]"#
+            ),
+            "{relied}"
+        );
         // With an error too, the goals still come out apart from it.
         let failed = check(&format!("{source}def bad : Nat := byComputing\n"));
         assert!(failed.contains(r#","goals":["[GOAL]"#), "{failed}");

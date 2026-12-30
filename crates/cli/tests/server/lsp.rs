@@ -2599,6 +2599,176 @@ fn an_open_goal_is_an_information_diagnostic() {
     client.shutdown();
 }
 
+/// The marks for reliance on open goals (SW-2807): the diagnostics without a
+/// code, each its severity, the line it is on and its message.
+fn goal_marks(diagnostics: &[Value]) -> Vec<(i64, u64, String)> {
+    (diagnostics.iter())
+        .filter(|d| d["code"].is_null())
+        .map(|d| {
+            (
+                d["severity"].as_i64().unwrap(),
+                d["range"]["start"]["line"].as_u64().unwrap(),
+                d["message"].as_str().unwrap().to_string(),
+            )
+        })
+        .collect()
+}
+
+/// The first line of the Goals panel, from the answer to
+/// `stitchwort/goalAt`: its text, and the places it links to.
+fn panel_line(client: &mut Client, uri: &str, line: u32, character: u32) -> (String, Vec<Value>) {
+    let answer = client.at("stitchwort/goalAt", uri, line, character);
+    let pieces = answer["reliance"].as_array().cloned().unwrap_or_default();
+    let text = (pieces.iter())
+        .map(|p| p["text"].as_str().unwrap())
+        .collect();
+    let links = pieces.into_iter().filter(|p| !p["uri"].is_null()).collect();
+    (text, links)
+}
+
+/// A declaration that relies on a goal of its file has a hint on its name,
+/// and one that waits for a goal information; both go when it is filled.
+#[test]
+fn what_relies_on_a_goal_is_marked_until_it_is_filled() {
+    let dir = temp_dir("goal-marks");
+    let file = dir.join("marks.sw");
+    let text = "theorem same (n: Nat): 0 + n = n := ?\n\n\
+                def half (n: Nat): Nat := ?\n\n\
+                theorem uses (n: Nat): 0 + n = n := same n\n\n\
+                theorem halfOne: half 1 = 0 := byComputing\n\n\
+                def free: Nat := 1\n\n\
+                test \"a \\\"half\\\"\" := half 2 = 1\n";
+    std::fs::write(&file, text).unwrap();
+    let uri = uri(&file);
+    let mut client = Client::start();
+    client.open(&uri, text);
+    let found = client.diagnostics(&uri, 1);
+    let relies = "relies on an open goal: `same`'s (marks.sw:1:37)";
+    let waits = "can't be checked until `half`'s goal (marks.sw:3:27) is filled";
+    let tested = "relies on an open goal: `half`'s (marks.sw:3:27)";
+    assert_eq!(
+        goal_marks(&found),
+        [
+            (4, 4, relies.to_string()),
+            (3, 6, waits.to_string()),
+            (4, 10, tested.to_string())
+        ],
+        "{found:?}"
+    );
+    // A test isn't in the outline: its mark is on `test "…"`.
+    let test = found.iter().find(|d| d["message"] == tested).unwrap();
+    assert_eq!(test["range"]["end"], json!({"line": 10, "character": 17}));
+    assert_eq!(panel_line(&mut client, &uri, 10, 22).0, tested);
+    assert_eq!(goals(&found).len(), 2, "{found:?}");
+    let mark = found.iter().find(|d| d["message"] == relies).unwrap();
+    assert_eq!(
+        mark["range"],
+        json!({"start": {"line": 4, "character": 8}, "end": {"line": 4, "character": 12}})
+    );
+
+    // On the name, hover says the same; on a use of another it doesn't.
+    let hover = client.at("textDocument/hover", &uri, 4, 9);
+    let shown = hover["contents"]["value"].as_str().unwrap();
+    assert!(
+        shown.starts_with("```stitchwort\ntheorem uses") && shown.ends_with(relies),
+        "{shown}"
+    );
+    let hover = client.at("textDocument/hover", &uri, 4, 37);
+    assert!(!hover.to_string().contains("relies on"), "{hover}");
+
+    // The panel's line, anywhere in the declaration, with the place a link.
+    let (line, links) = panel_line(&mut client, &uri, 4, 37);
+    assert_eq!(line, relies);
+    assert_eq!(links.len(), 1, "{links:?}");
+    assert_eq!(links[0]["text"], "marks.sw:1:37");
+    assert_eq!(links[0]["uri"], json!(uri));
+    assert_eq!(
+        links[0]["range"]["start"],
+        json!({"line": 0, "character": 36})
+    );
+    assert_eq!(panel_line(&mut client, &uri, 6, 10).0, waits);
+    assert_eq!(
+        client.at("stitchwort/goalAt", &uri, 8, 5),
+        Value::Null,
+        "nothing for a declaration that relies on no goal"
+    );
+    let on_the_goal = client.at("stitchwort/goalAt", &uri, 0, 36);
+    assert!(on_the_goal["reliance"].is_null(), "{on_the_goal}");
+
+    // `check`'s lines, which the playground prints.
+    let lines = client.request("stitchwort/reliance", json!({ "uris": [uri] }));
+    assert_eq!(
+        lines["lines"],
+        json!([
+            "2 declarations rely on open goals, checked assuming they hold",
+            "1 declaration can't be checked until a goal is filled (not checked at all):",
+            "  Main.halfOne  needs `half`'s goal (marks.sw:3:27)"
+        ])
+    );
+
+    // One filled, then the other.
+    let filled = text.replace("0 + n = n := ?", "0 + n = n := byComputing");
+    client.change(&uri, 2, &filled);
+    let found = client.diagnostics(&uri, 2);
+    assert_eq!(
+        goal_marks(&found),
+        [(3, 6, waits.to_string()), (4, 10, tested.to_string())],
+        "{found:?}"
+    );
+    client.change(&uri, 3, &filled.replace("Nat := ?", "Nat := 0"));
+    let found = client.diagnostics(&uri, 3);
+    assert!(found.is_empty(), "{found:?}");
+    let hover = client.at("textDocument/hover", &uri, 4, 9);
+    assert!(!hover.to_string().contains("relies on"), "{hover}");
+    client.shutdown();
+}
+
+/// The same across files: the mark names the goal's file as `check` does,
+/// the panel's link goes there, and filling the goal takes the mark off the
+/// other file.
+#[test]
+fn what_relies_on_another_file_s_goal_is_marked() {
+    let dir = temp_dir("goal-marks-project");
+    use_shared_cache(&dir);
+    let write = |path: &str, text: &str| {
+        let file = dir.join(path);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, text).unwrap();
+    };
+    write("stitchwort.yaml", "sources: [src]\n");
+    let base = "namespace Shop.Base\n\ntheorem same (n: Nat): 0 + n = n := ?\n";
+    write("src/Base.sw", base);
+    let user = "namespace Shop.Use\nimport Shop.Base (same)\n\n\
+                theorem uses (n: Nat): 0 + n = n := same n\n\n\
+                theorem both (n: Nat): 0 + n = n ∧ n = n := (uses n, ?)\n";
+    write("src/Use.sw", user);
+    let (base_uri, user_uri) = (uri(&dir.join("src/Base.sw")), uri(&dir.join("src/Use.sw")));
+    let mut client = Client::start();
+    client.open(&user_uri, user);
+    client.open(&base_uri, base);
+    let found = client.diagnostics(&user_uri, 1);
+    let project = dir.file_name().unwrap().to_string_lossy().into_owned();
+    let relies = format!("relies on an open goal: `same`'s ({project}/src/Base.sw:3:37)");
+    // Its own goal isn't in the mark of `both`: the `?` says it.
+    assert_eq!(
+        goal_marks(&found),
+        [(4, 3, relies.clone()), (4, 5, relies.clone())],
+        "{found:?}"
+    );
+    let (line, links) = panel_line(&mut client, &user_uri, 3, 36);
+    assert_eq!(line, relies);
+    assert_eq!(links[0]["uri"], json!(base_uri));
+    let own = client.at("stitchwort/goalAt", &user_uri, 5, 20);
+    assert_eq!(own["goal"], "n = n", "{own}");
+    assert!(own["reliance"].is_array(), "{own}");
+
+    client.change(&base_uri, 2, &base.replace('?', "byComputing"));
+    let found = client.diagnostics(&user_uri, 1);
+    assert_eq!(goal_marks(&found), [], "{found:?}");
+    assert_eq!(goals(&found).len(), 1, "{found:?}");
+    client.shutdown();
+}
+
 #[test]
 fn goals_stay_while_their_declaration_does_not_parse() {
     let dir = temp_dir("goal-unparsable");

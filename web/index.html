@@ -425,6 +425,8 @@
   .goalpanel[hidden] { display: none; }
   .goalpanel .owner, .goalpanel .none { color: var(--muted); font-family: var(--sans, inherit); font-size: 0.8rem; }
   .goalpanel .row { white-space: pre-wrap; }
+  .goalpanel .reliance { white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 6px; }
+  .goalpanel .reliance button.jump { padding: 0 4px; color: var(--goal); }
   .goalpanel .row b { font-weight: 600; }
   .goalpanel .row i { font-style: normal; color: var(--muted); }
   .goalpanel .added { color: var(--leaf); }
@@ -2500,7 +2502,7 @@ export def area: Shape -> Nat
       }
       views.push(group);
     }
-    views.push(...goalsView(answer.goals, answer.diagnostics, { collapsed: true }));
+    views.push(...goalsView(answer.goals, answer.diagnostics, { collapsed: true }), ...relianceView(answer.reliance));
     return [...views, ...warningsView(answer.warnings)];
   }
 
@@ -3099,6 +3101,11 @@ export def area: Shape -> Nat
     ];
   }
 
+  /** What relies on the open goals, and what can't be checked until one is filled: the lines `stitchwort check` prints. */
+  function relianceView(lines = []) {
+    return lines.length ? [el("pre", { className: "reliance" }, lines.join("\n"))] : [];
+  }
+
   function warningsView(warnings = []) {
     return warnings.length ? [el("h2", {}, "Warnings"), el("pre", { className: "warnings" }, warnings.join(""))] : [];
   }
@@ -3130,7 +3137,8 @@ export def area: Shape -> Nat
       const path = found === "stitchwort.yaml" ? undefined : found;
       for (const d of source.diagnosticsOf(found === null ? SINGLE_URI : projectUri(found)) ?? []) {
         // 4 is a hint (a lint's suggestion): neither an error nor a warning.
-        const severity = d.severity === 2 ? "warning" : d.severity === 3 ? "goal" : d.severity === 4 ? "hint" : "error";
+        // 3 without a goal's code: a declaration that waits for one, told in `reliance`.
+        const severity = d.severity === 2 ? "warning" : d.severity === 3 ? (d.code === "GOAL" ? "goal" : "waiting") : d.severity === 4 ? "hint" : "error";
         const text = d.code ? `[${d.code}] ${d.message}` : d.message;
         const place = { file: path ?? undefined, line: d.range.start.line + 1, column: d.range.start.character + 1,
                         endLine: d.range.end.line, endColumn: d.range.end.character };
@@ -3141,8 +3149,10 @@ export def area: Shape -> Nat
         else if (severity === "goal") goals.push(d.message);
       }
     }
+    const reliance = goals.length ? await source.relianceOf(paths.filter((p) => p !== "stitchwort.yaml")
+      .map((p) => (p === null ? SINGLE_URI : projectUri(p)))) : [];
     return { ok: errors.length === 0, errors: errors.join("\n"), warnings: warnings.length ? warnings : undefined,
-             goals: goals.length ? goals : undefined, diagnostics };
+             goals: goals.length ? goals : undefined, reliance, diagnostics };
   }
 
   /** Each render has a number; a newer one supersedes it. */
@@ -3196,7 +3206,7 @@ export def area: Shape -> Nat
       if (project) return projectErrorsView(answer);
       if (!answer.ok) {
         return [...errorsView(answer.errors, answer.warnings, answer.diagnostics),
-                ...goalsView(answer.goals, answer.diagnostics, { collapsed: true })];
+                ...goalsView(answer.goals, answer.diagnostics, { collapsed: true }), ...relianceView(answer.reliance)];
       }
       return [...goalsView(answer.goals, answer.diagnostics), ...errorsView(answer.errors, answer.warnings)];
     };
@@ -3213,9 +3223,10 @@ export def area: Shape -> Nat
         const open = checked.goals?.length ?? 0;
         output.append(
           el("p", {}, open
-            ? `No errors, but ${open === 1 ? "1 goal is" : open + " goals are"} open: the declarations with ${open === 1 ? "it" : "them"}, and anything that uses them, aren’t finished, so the kernel hasn’t checked them.`
+            ? `No errors, but ${open === 1 ? "1 goal is" : open + " goals are"} open. What uses ${open === 1 ? "it" : "them"} is checked assuming ${open === 1 ? "it holds" : "they hold"}, unless it’s listed below.`
             : "Every definition type-checks, every recursive function terminates, and every proof holds. The kernel re-checked them all."),
           el("p", { className: "hint" }, "Edit the source to see errors as you type. The Tests, Evaluate, JavaScript and Run tabs use the same program."),
+          ...relianceView(checked.reliance),
           ...goalsView(checked.goals, checked.diagnostics),
           ...warningsView(checked.warnings));
       } else {
@@ -3695,6 +3706,19 @@ export def area: Shape -> Nat
     el("div", { className: "target" }, `⊢ ${answer.goal}`),
     ...computesRow(answer.goalComputed),
   ];
+  // The pieces of the line that says what the declaration relies on, its places as links.
+  const relianceRow = (pieces) => !pieces?.length ? [] : [el("div", { className: "reliance" }, ...pieces.map(({ text, uri, range }) => {
+    const file = project?.manifest.files.find((path) => projectUri(path) === uri);
+    if (!uri || (!file && uri !== SINGLE_URI)) return text;
+    const jump = el("button", { type: "button", className: "jump" }, text);
+    jump.addEventListener("click", () => {
+      if (file) return goTo(file, range.start.line + 1, range.start.character + 1);
+      const at = source.offset(range.start.line, range.start.character);
+      source.focus();
+      source.reveal(at, at);
+    });
+    return jump;
+  }))];
   // The facts without a name (`_: p n`), each a line the server wrote.
   const factRows = (facts) => (facts ?? []).map((fact) => el("div", { className: "row" }, fact));
   // What the server says of the names it leaves out, under the goal.
@@ -3739,7 +3763,9 @@ export def area: Shape -> Nat
     if (hide) { lastGoal = null; goalPanel.hidden = true; return; }
     if (result) {
       // On a `?` its goal; else the expression's context; else the nearest `?` of the declaration.
-      const rows = result.here || !result.context ? goalRows(result.goal) : contextRows(result.context);
+      // Before it, what the declaration relies on; `goal` may have only that.
+      const shown = result.here || !result.context ? (result.goal.range ? goalRows(result.goal) : []) : contextRows(result.context);
+      const rows = [...relianceRow(result.goal?.reliance), ...shown];
       lastGoal = rows;
       goalPanel.replaceChildren(...rows);
       goalPanel.hidden = false;

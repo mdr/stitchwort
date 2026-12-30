@@ -33,7 +33,7 @@ use stitchwort_core::budget::Instant;
 pub use stitchwort_elab::ScopeName;
 use stitchwort_elab::project::{FileSketch, IncludeFiles, NamespaceSyntax, SourceUnit};
 use stitchwort_syntax::{
-    Diagnostic, GoalData, Limit, MissingCases, Severity, SourceMap, Span, SuggestedImport,
+    Diagnostic, FileId, GoalData, Limit, MissingCases, Severity, SourceMap, Span, SuggestedImport,
     parse_module_recovering, parse_namespace_line,
 };
 
@@ -163,6 +163,25 @@ pub struct LiveDiagnostic {
     pub missing: Option<MissingCases>,
 }
 
+/// What is said on the name of a declaration that relies on another's open
+/// goal, or can't be checked until one is filled
+/// ([`crate::reliance::GoalMark`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LiveGoalMark {
+    /// The declaration's full name.
+    pub name: String,
+    /// Where its name is written (of a test, `test "…"`).
+    pub range: Range,
+    /// The whole declaration.
+    pub full_range: Range,
+    /// "relies on an open goal: `addComm`'s (src/a.sw:3:46)".
+    pub line: String,
+    /// For one that waits: "needs `half`'s goal (src/a.sw:5:27)".
+    pub waits: Option<String>,
+    /// The places `line` gives, as it writes them, and where each is.
+    pub places: Vec<(String, Loc)>,
+}
+
 /// Everything known about one file.
 #[derive(Clone, Debug, Default)]
 pub struct FileAnswers {
@@ -181,6 +200,10 @@ pub struct FileAnswers {
     pub read_as_lists: Vec<Range>,
     pub outline: Vec<OutlineItem>,
     pub diagnostics: Vec<LiveDiagnostic>,
+    /// Its declarations that rely on or wait for open goals. Not among
+    /// `diagnostics`, whose other readers (a rename, a fix tried) look there
+    /// for problems.
+    pub goal_marks: Vec<LiveGoalMark>,
     /// The names the file can write unqualified, its own first (empty
     /// for a file whose namespace was last checked as a dependency, not
     /// as the file being edited).
@@ -520,6 +543,100 @@ fn answers_from_with<'t>(
         }
     }
     out
+}
+
+/// Where the name of the test written at `start` of `text` ends, after its
+/// closing quote.
+fn test_name_end(text: &str, start: usize) -> Option<usize> {
+    let open = start + text.get(start..)?.find('"')? + 1;
+    let mut escaped = false;
+    for (at, c) in text[open..].char_indices() {
+        match c {
+            '"' if !escaped => return Some(open + at + 1),
+            _ => escaped = c == '\\' && !escaped,
+        }
+    }
+    None
+}
+
+/// Adds to the program files of `answers` (their names in the session start
+/// with `root`) what relies on or waits for open goals in each. `shown` is
+/// what to call a file.
+fn mark_goals(
+    session: &Session,
+    root: &str,
+    answers: &mut Answers,
+    shown: impl Fn(&str) -> String,
+) {
+    let path_of = |file: FileId| session.sources.get(file).name.strip_prefix(root);
+    let answered: BTreeSet<&str> = (answers.keys())
+        .filter_map(|place| match place {
+            Place::Program(path) => Some(path.as_str()),
+            Place::Library(_) => None,
+        })
+        .collect();
+    let marks = session.goal_marks(
+        |file| path_of(file).is_some_and(|path| answered.contains(path)),
+        shown,
+    );
+    if marks.is_empty() {
+        return;
+    }
+    let live = |mark: &crate::reliance::GoalMark, range: Range, full_range: Range| LiveGoalMark {
+        name: mark.name.clone(),
+        range,
+        full_range,
+        line: mark.line.clone(),
+        waits: mark.waits.clone(),
+        places: (mark.goals.iter())
+            .filter_map(|(goal, span)| {
+                let text = &session.sources.get(span.file).text;
+                let loc = Loc {
+                    place: Place::Program(path_of(span.file)?.to_string()),
+                    range: lsp_range(text, span.start as usize, span.end as usize),
+                };
+                Some((goal.place(), loc))
+            })
+            .collect(),
+    };
+    let mut marks: BTreeMap<&str, &crate::reliance::GoalMark> =
+        marks.iter().map(|m| (m.name.as_str(), m)).collect();
+    for (place, file) in answers.iter_mut() {
+        if !matches!(place, Place::Program(_)) {
+            continue;
+        }
+        for item in &file.outline {
+            let Some(mark) = marks.remove(item.name.as_str()) else {
+                continue;
+            };
+            file.goal_marks
+                .push(live(mark, item.range, item.full_range));
+        }
+    }
+    // The outline leaves tests out.
+    if marks.is_empty() {
+        return;
+    }
+    for def in session.elab.ev().env.defs() {
+        let span = def.span();
+        if !def.path().contains("test \"") {
+            continue;
+        }
+        let Some(mark) = marks.remove(&**def.path()) else {
+            continue;
+        };
+        let place = path_of(span.file).map(|path| Place::Program(path.to_string()));
+        let Some(file) = place.and_then(|place| answers.get_mut(&place)) else {
+            continue;
+        };
+        let text = &session.sources.get(span.file).text;
+        let (start, end) = (span.start as usize, span.end as usize);
+        file.goal_marks.push(live(
+            mark,
+            lsp_range(text, start, test_name_end(text, start).unwrap_or(end)),
+            lsp_range(text, start, end),
+        ));
+    }
 }
 
 /// An error met in the middle of a step, for an editor: the path of its
@@ -1842,12 +1959,16 @@ impl LiveProject {
             None => (0..self.steps.len()).collect(),
         };
         loop {
-            let (answers, outside) = self.answers_of(&chosen, since.is_some());
+            let (mut answers, outside) = self.answers_of(&chosen, since.is_some());
             let more: Vec<usize> = (0..self.steps.len())
                 .filter(|k| !chosen.contains(k))
                 .filter(|k| (self.steps[*k].files.iter()).any(|(p, _)| outside.contains(p)))
                 .collect();
             if more.is_empty() {
+                let began = Instant::now();
+                let root = format!("{}/", self.project);
+                mark_goals(&self.session, &root, &mut answers, str::to_string);
+                phases::add("answers: goals relied on", began.elapsed());
                 return answers;
             }
             chosen.extend(more);
@@ -1895,14 +2016,12 @@ impl LiveProject {
         let library = !self.library_answered && !within;
         let began = Instant::now();
         let is_wanted = |name: &str| name.strip_prefix(&root).is_some_and(|p| wanted.contains(p));
-        let ids: stitchwort_core::collections::HashSet<stitchwort_syntax::FileId> =
-            (self.session.sources.iter())
-                .filter(|(_, file)| is_wanted(&file.name))
-                .map(|(id, _)| id)
-                .collect();
-        let in_files = |file: stitchwort_syntax::FileId| ids.contains(&file);
-        let in_files: Option<&dyn Fn(stitchwort_syntax::FileId) -> bool> =
-            within.then_some(&in_files);
+        let ids: stitchwort_core::collections::HashSet<FileId> = (self.session.sources.iter())
+            .filter(|(_, file)| is_wanted(&file.name))
+            .map(|(id, _)| id)
+            .collect();
+        let in_files = |file: FileId| ids.contains(&file);
+        let in_files: Option<&dyn Fn(FileId) -> bool> = within.then_some(&in_files);
         let mut index = index_data_within(&self.session, &root, &diagnostics, library, in_files);
         phases::add("answers: index", began.elapsed());
         self.library_answered |= library;
@@ -2598,6 +2717,11 @@ impl LiveFile {
         if let Some(file) = answers.get_mut(&Place::Program(self.name.clone())) {
             file.names = self.names.clone();
         }
+        // The file's name is its whole path; as `check` is given it, it is
+        // seldom more than the last part.
+        mark_goals(&self.session, "", &mut answers, |name| {
+            name.rsplit('/').next().unwrap_or(name).to_string()
+        });
         answers
     }
 }

@@ -16,7 +16,7 @@ use stitchwort_syntax::Severity;
 
 use crate::completion::{self, Parameter};
 use crate::driver::Session;
-use crate::live::{FileAnswers, LiveRef, Place, ScopeName};
+use crate::live::{FileAnswers, LiveGoalMark, LiveRef, Loc, Place, ScopeName};
 use crate::nav::Range;
 use crate::project::Files;
 use crate::search_at::{
@@ -292,6 +292,36 @@ pub fn goal_at<'g>(
     })
 }
 
+/// What the declaration at the position relies on or waits for, if it does:
+/// the mark on its name.
+pub fn goal_mark_at(file: &FileAnswers, line: u32, character: u32) -> Option<&LiveGoalMark> {
+    let within = |r: Range, p: (u32, u32)| (r[0], r[1]) <= p && p <= (r[2], r[3]);
+    (file.goal_marks.iter()).find(|m| within(m.full_range, (line, character)))
+}
+
+/// `mark`'s line in pieces, in order: text, and each place in it with where
+/// it leads, for a link.
+pub fn linked(mark: &LiveGoalMark) -> Vec<(&str, Option<&Loc>)> {
+    let mut pieces = Vec::new();
+    let mut rest = mark.line.as_str();
+    while let Some((at, written, loc)) = (mark.places.iter())
+        .filter_map(|(written, loc)| {
+            // With its brackets: `a.sw:3:4` is also the start of `a.sw:3:46`.
+            let at = rest.find(&format!("({written})"))? + 1;
+            Some((at, written, loc))
+        })
+        .min_by_key(|(at, ..)| *at)
+    {
+        pieces.push((&rest[..at], None));
+        pieces.push((&rest[at..at + written.len()], Some(loc)));
+        rest = &rest[at + written.len()..];
+    }
+    if !rest.is_empty() {
+        pieces.push((rest, None));
+    }
+    pieces
+}
+
 // ---- hover --------------------------------------------------------------
 
 /// What to show over a position.
@@ -383,11 +413,26 @@ pub fn hover_at(
     if let Some(found) = selection.and_then(|s| selection_hover(file, place, text, s)) {
         return Some(found);
     }
+    let mark = (file.goal_marks.iter()).find(|m| {
+        let r = m.range;
+        (r[0], r[1]) <= (line, character) && (line, character) < (r[2], r[3])
+    });
     if let Some(r) = reference_at(file, place, line, character) {
         if let Some(shown) = alternatives_hover(file, &r, text) {
             return Some(shown);
         }
-        return Some(hover_of(&r));
+        let mut shown = hover_of(&r);
+        if let Some(mark) = mark {
+            shown.markdown.push_str(&format!("\n\n{}", mark.line));
+        }
+        return Some(shown);
+    }
+    // A name the index has no reference for (a test's).
+    if let Some(mark) = mark {
+        return Some(Hover {
+            range: mark.range,
+            markdown: mark.line.clone(),
+        });
     }
     // A proof tactic's keyword: a hint of what it does.
     if let Some(shown) = text.and_then(|t| crate::tactic_hover::hover_for(t, line, character)) {
