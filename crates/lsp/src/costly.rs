@@ -1,5 +1,6 @@
 //! The code actions whose edit takes one or more checks of the file: the
-//! splits away from a `?`, and "Expand rewrite repeatedly".
+//! splits away from a `?`, those at a `?` where a hypothesis may rule out
+//! cases, and "Expand rewrite repeatedly".
 //!
 //! For a client that applies edits the server sends
 //! (`workspace/applyEdit`), such an action is offered by what is known
@@ -37,6 +38,8 @@ pub(super) enum Costly {
     Split(arms::Split),
     /// Splitting a parameter of a definition whose body isn't a `?`.
     SplitBody(split::Body),
+    /// Splitting a variable at a `?`.
+    SplitHole(split::Hole),
     /// Replacing the `rewrite repeatedly` at this byte with the `rewrite`
     /// steps it made.
     Expand(usize),
@@ -68,6 +71,7 @@ impl Costly {
         match self {
             Costly::Split(split) => format!("Split `{}` into its cases", split.name),
             Costly::SplitBody(body) => format!("Split on `{}`", body.name),
+            Costly::SplitHole(hole) => format!("Split on `{}`", hole.name),
             Costly::Expand(_) => "Expand rewrite repeatedly".to_string(),
         }
     }
@@ -77,6 +81,7 @@ impl Costly {
         match self {
             Costly::Split(split) => Some(&split.name),
             Costly::SplitBody(body) => Some(&body.name),
+            Costly::SplitHole(hole) => Some(&hole.name),
             Costly::Expand(_) => None,
         }
     }
@@ -105,22 +110,31 @@ impl Costly {
                 let found = with_context(
                     server,
                     source,
-                    target,
+                    target.clone(),
                     line,
                     character,
-                    cancel,
+                    cancel.clone(),
                     |session, context| {
                         let context = context.ok_or(Refused::Unreached)?;
-                        (session.split_patterns(&context, &split.name)).ok_or(Refused::NoCases)
+                        let patterns = (session.split_patterns(&context, &split.name))
+                            .ok_or(Refused::NoCases)?;
+                        let mentioned =
+                            split::is_mentioned(&split.name, &context.locals, &context.facts);
+                        Ok((patterns, mentioned))
                     },
                 );
                 found
                     .unwrap_or(Err(Refused::Unreached))
-                    .and_then(|patterns| {
-                        arms::split_arm(&text, split, &patterns).ok_or(Refused::Unclear)
+                    .and_then(|(patterns, mentioned)| {
+                        match mentioned {
+                            true => split::split_unused(
+                                server, source, &target, split, &patterns, &cancel,
+                            ),
+                            false => arms::split_arm(&text, split, &patterns).map(|e| vec![e]),
+                        }
+                        .ok_or(Refused::Unclear)
                     })
-                    .map(|edit| {
-                        let edits = [edit];
+                    .map(|edits| {
                         with_cursor(action(&edits), uri, &text, &edits)
                     })
                     .map_err(|why| why.message(&split.name))
@@ -130,6 +144,9 @@ impl Costly {
                     .map(|edits| action(&edits))
                     .map_err(|why| why.message(&body.name))
             }
+            Costly::SplitHole(hole) => split::split_hole(server, source, &target, hole, &cancel)
+                .map(|edits| with_cursor(action(&edits), uri, &target.text, &edits))
+                .ok_or_else(|| Refused::Unclear.message(&hole.name)),
             Costly::Expand(at) => match expand_edit(server, source, target, *at, cancel) {
                 Some(Ok(edit)) => Ok(action(&[edit])),
                 Some(Err(why)) => Err(format!("Can't expand this `rewrite repeatedly`: {why}")),
