@@ -68,6 +68,7 @@ use wasm::FileUrl as _;
 
 mod arms;
 pub mod complete;
+mod costly;
 mod held;
 mod lens;
 mod lint_fix;
@@ -75,6 +76,7 @@ mod rename;
 mod source;
 mod split;
 mod type_search;
+use costly::Costly;
 use source::sources_hold;
 pub use source::{Disk, Memory, MemoryProject, ProjectFiles, Source};
 
@@ -205,6 +207,9 @@ pub struct Options {
     /// (`workspace/applyEdit`): a lint's fix with a trial is applied that
     /// way once the trial passes. Set by `initialize`.
     pub apply_edit: bool,
+    /// The client can put the cursor in a document (`window/showDocument`).
+    /// Set by `initialize`.
+    pub show_document: bool,
     /// The members found after the last `.` completed, with the text they
     /// were found from ([`members_at`]), so that the request after the
     /// first letter typed, which asks again, doesn't check the file again.
@@ -725,6 +730,7 @@ impl Options {
             refresh_hints: false,
             offer_buttons: false,
             apply_edit: false,
+            show_document: false,
             members: Arc::default(),
             faults: Arc::default(),
             fills: Arc::default(),
@@ -774,7 +780,7 @@ pub fn capabilities() -> serde_json::Value {
         "documentRangeFormattingProvider": true,
         "codeActionProvider": { "codeActionKinds": ["quickfix", "refactor.rewrite", FIX_ALL_KIND] },
         "renameProvider": { "prepareProvider": true },
-        "executeCommandProvider": { "commands": [rename::RENAME_ANYWAY, lint_fix::LINT_FIX, SEARCH_PROOF, SELECT_RANGE] }
+        "executeCommandProvider": { "commands": [rename::RENAME_ANYWAY, lint_fix::LINT_FIX, SEARCH_PROOF, SELECT_RANGE, costly::WORK_OUT] }
     })
 }
 
@@ -817,6 +823,7 @@ fn initialize(params: &serde_json::Value, options: &mut Options) -> (serde_json:
     );
     options.offer_buttons = params.pointer("/capabilities/window/showMessage").is_some();
     options.apply_edit = supports("/capabilities/workspace/applyEdit");
+    options.show_document = supports("/capabilities/window/showDocument/support");
     let document_changes = params
         .pointer("/capabilities/workspace/workspaceEdit/documentChanges")
         .and_then(serde_json::Value::as_bool)
@@ -944,6 +951,8 @@ pub fn serve_from(
         to_searches,
         opening: options.opening.clone(),
         document_changes,
+        apply_edit: options.apply_edit,
+        show_document: options.show_document,
         faults: options.faults.clone(),
         notices,
         settings: options.settings.clone(),
@@ -1172,19 +1181,19 @@ enum SearchKind {
     },
     /// The context at a position ([`Main::context_at`]).
     ContextAt { line: u32, character: u32 },
-    /// Splitting the variable of an arm into its type's constructors
-    /// ([`Main::code_action`]), after the quick fixes `fixes` already found.
-    Split {
-        split: arms::Split,
+    /// The code action `action` with its edit, if it comes to one, after the
+    /// quick fixes `fixes` already found: for a client that can't have it
+    /// worked out once it is picked.
+    WorkedOut {
+        action: Costly,
         versioned: Option<i32>,
         fixes: serde_json::Value,
     },
-    /// Splitting a parameter of a definition whose body isn't a `?`
-    /// ([`split::split_body`]), after the quick fixes `fixes`.
-    SplitBody {
-        body: split::Body,
+    /// The code action picked ([`costly::WORK_OUT`]): the action with its
+    /// edit, or `{why}`, what the user is told instead.
+    Picked {
+        action: Costly,
         versioned: Option<i32>,
-        fixes: serde_json::Value,
     },
     /// Splitting a variable at the `?` at `hole`: just `only` when set,
     /// else every variable ([`hole_splits`]), after the quick fixes
@@ -1200,14 +1209,6 @@ enum SearchKind {
     /// What can follow the `.` at byte `dot`, after `wanted` bytes of a
     /// name typed ([`Main::member_completion`]).
     Members { dot: usize, wanted: usize },
-    /// Replacing the `rewrite repeatedly` at byte `at` with the `rewrite`
-    /// steps it made ([`expand_action`]), after the quick fixes `fixes`
-    /// already found.
-    Expand {
-        at: usize,
-        versioned: Option<i32>,
-        fixes: serde_json::Value,
-    },
     /// A search by type from the document (`stitchwort/search`): `query` in
     /// `stitchwort search`'s syntax, at most `limit` results.
     Types {
@@ -1243,10 +1244,9 @@ impl Search {
         match self.kind {
             SearchKind::ContextAt { .. }
             | SearchKind::Members { .. }
-            | SearchKind::Split { .. }
-            | SearchKind::SplitBody { .. }
-            | SearchKind::SplitHole { .. }
-            | SearchKind::Expand { .. } => growing == Some(false),
+            | SearchKind::WorkedOut { .. }
+            | SearchKind::Picked { .. }
+            | SearchKind::SplitHole { .. } => growing == Some(false),
             SearchKind::Proofs { .. } | SearchKind::Types { .. } => growing.is_some(),
         }
     }
@@ -1324,56 +1324,16 @@ impl Search {
             SearchKind::ContextAt { line, character } => {
                 context_at(server, source, target, line, character, cancel)
             }
-            SearchKind::Split {
-                split,
+            SearchKind::Picked { action, versioned } => action
+                .work_out(server, source, target, &uri, versioned, cancel)
+                .unwrap_or_else(|why| serde_json::json!({ "why": why })),
+            SearchKind::WorkedOut {
+                action,
                 versioned,
                 fixes,
             } => {
                 let mut actions = fixes.as_array().cloned().unwrap_or_default();
-                let title = format!("Split `{}` into its cases", split.name);
-                if split.used {
-                    if let Some(edits) = split::split_arm(server, source, &target, &split, &cancel)
-                    {
-                        actions.push(split_action(&title, &uri, versioned, &edits));
-                    }
-                } else {
-                    let text = target.text.clone();
-                    let patterns = with_context(
-                        server,
-                        source,
-                        target,
-                        split.body.0,
-                        split.body.1,
-                        cancel,
-                        |session, context| session.split_patterns(&context?, &split.name),
-                    )
-                    .flatten();
-                    if let Some(edit) = patterns.and_then(|p| arms::split_arm(&text, &split, &p)) {
-                        let edits = [edit];
-                        actions.push(with_cursor(
-                            split_action(&title, &uri, versioned, &edits),
-                            &uri,
-                            &text,
-                            &edits,
-                        ));
-                    }
-                }
-                if actions.is_empty() {
-                    serde_json::Value::Null
-                } else {
-                    serde_json::Value::Array(actions)
-                }
-            }
-            SearchKind::SplitBody {
-                body,
-                versioned,
-                fixes,
-            } => {
-                let mut actions = fixes.as_array().cloned().unwrap_or_default();
-                if let Some(edits) = split::split_body(server, source, &target, &body, &cancel) {
-                    let title = format!("Split on `{}`", body.name);
-                    actions.push(split_action(&title, &uri, versioned, &edits));
-                }
+                actions.extend(action.work_out(server, source, target, &uri, versioned, cancel));
                 if actions.is_empty() {
                     serde_json::Value::Null
                 } else {
@@ -1382,21 +1342,6 @@ impl Search {
             }
             SearchKind::Members { dot, wanted } => {
                 members_at(server, source, target, dot, wanted, cancel)
-            }
-            SearchKind::Expand {
-                at,
-                versioned,
-                fixes,
-            } => {
-                let mut actions = fixes.as_array().cloned().unwrap_or_default();
-                actions.extend(expand_action(
-                    server, source, target, at, &uri, versioned, cancel,
-                ));
-                if actions.is_empty() {
-                    serde_json::Value::Null
-                } else {
-                    serde_json::Value::Array(actions)
-                }
             }
             SearchKind::Types {
                 query,
@@ -1451,19 +1396,17 @@ fn expand_target(text: &str, cursor: Position) -> Option<usize> {
     found
 }
 
-/// The "Expand rewrite repeatedly" action for the call at byte `at`: its
+/// The edit of "Expand rewrite repeatedly" for the call at byte `at`: its
 /// file is checked afresh with the steps recorded, and the call replaced by
-/// the `rewrite` steps it made (SW-3642). Nothing when the call isn't
-/// reached or can't be one chain.
-fn expand_action(
+/// the `rewrite` steps it made (SW-3642). An error says why the steps can't
+/// be one chain; `None` when the call isn't reached.
+fn expand_edit(
     server: &Options,
     source: &dyn Source,
     target: SearchTarget,
     at: usize,
-    uri: &Url,
-    versioned: Option<i32>,
     cancel: Arc<AtomicBool>,
-) -> Vec<serde_json::Value> {
+) -> Option<Result<lsp_types::TextEdit, String>> {
     let text = target.text.clone();
     let found = match target.project {
         Some((root, relative, open)) => {
@@ -1491,21 +1434,15 @@ fn expand_action(
             found
         }
     };
-    let Some(Ok((range, new_text))) = found else {
-        return Vec::new();
-    };
-    let edits = [lsp_types::TextEdit::new(
-        lsp_types::Range::new(
-            position_at(&text, range.start),
-            position_at(&text, range.end),
-        ),
-        new_text,
-    )];
-    vec![serde_json::json!({
-        "title": "Expand rewrite repeatedly",
-        "kind": "refactor.rewrite",
-        "edit": workspace_edit(uri, versioned, &edits),
-    })]
+    Some(found?.map(|(range, new_text)| {
+        lsp_types::TextEdit::new(
+            lsp_types::Range::new(
+                position_at(&text, range.start),
+                position_at(&text, range.end),
+            ),
+            new_text,
+        )
+    }))
 }
 
 /// Runs proof searches handed out by [`Inline::take_searches`]: the
@@ -1566,7 +1503,21 @@ struct PendingSearch {
 
 impl PendingSearch {
     fn answer(&self, sender: &Sender<Message>, response: Response) {
+        self.answer_after(sender, Vec::new, response);
+    }
+
+    /// [`PendingSearch::answer`], with the messages of `first` sent before
+    /// it, and not at all if it was answered already.
+    fn answer_after(
+        &self,
+        sender: &Sender<Message>,
+        first: impl FnOnce() -> Vec<Message>,
+        response: Response,
+    ) {
         if !self.answered.swap(true, Ordering::SeqCst) {
+            for message in first() {
+                let _ = sender.send(message);
+            }
             let _ = sender.send(response.into());
             if let Some(token) = &self.progress {
                 let _ = sender.send(progress_message(token, serde_json::json!({"kind": "end"})));
@@ -1592,6 +1543,10 @@ struct Searches {
     /// The searches a worker took that have to wait ([`Search::waits`]),
     /// oldest first, so that those behind them don't.
     aside: Mutex<VecDeque<SearchJob>>,
+    /// The edits of picked actions sent to the client and not answered yet
+    /// ([`costly::send`]): `{uri, range}` of the `?` the cursor then goes to,
+    /// or null.
+    edits_sent: Mutex<HashMap<lsp_server::RequestId, serde_json::Value>>,
     state: Mutex<SearchState>,
     running: std::sync::atomic::AtomicUsize,
     /// The restarts the search workers share ([`Budget`]).
@@ -2043,7 +1998,12 @@ fn searched(
     } else {
         serde_json::Value::Null
     };
-    pending.answer(sender, Response::new_ok(id.clone(), result));
+    if pending.kind == costly::PICKED {
+        let done = Response::new_ok(id.clone(), serde_json::Value::Null);
+        pending.answer_after(sender, || costly::send(id, &result, searches), done);
+    } else {
+        pending.answer(sender, Response::new_ok(id.clone(), result));
+    }
     lock(&searches.pending).remove(id);
 }
 
@@ -2071,6 +2031,10 @@ struct Main {
     opening: Arc<Mutex<BTreeMap<PathBuf, usize>>>,
     /// Whether the client applies versioned `documentChanges` edits.
     document_changes: bool,
+    /// [`Options::apply_edit`].
+    apply_edit: bool,
+    /// [`Options::show_document`].
+    show_document: bool,
     faults: Arc<Faults>,
     notices: Arc<Notices>,
     settings: Arc<Settings>,
@@ -2236,6 +2200,8 @@ impl Main {
                 self.lint_fix_request(request);
             } else if command == Some(SEARCH_PROOF) {
                 self.search_proof(request);
+            } else if command == Some(costly::WORK_OUT) {
+                self.work_out_request(request);
             } else if command == Some(SELECT_RANGE) {
                 // The client moves the cursor itself; there is nothing to do here.
                 let _ = (self.connection.sender)
@@ -2341,22 +2307,47 @@ impl Main {
             goal.filter(|_| searching),
             self.search_target(&uri).filter(|_| searching),
         ) else {
-            // Each action below takes a check of the file or several. A
-            // client asks by itself wherever the cursor rests, to show that
-            // there are actions: that gets the fixes already found, and the
-            // user's asking, or a client that doesn't say, gets the rest.
+            // What is below takes a check of the file or several, or is there
+            // for nearly every variable. A client asks by itself wherever the
+            // cursor rests, to show that there are actions: that gets what
+            // was found already, and the user's asking, or a client that
+            // doesn't say, gets the rest.
             let asked = p.context.trigger_kind != Some(CodeActionTriggerKind::AUTOMATIC);
-            let searching = searching && asked;
-            let header = {
+            let at = p.range.start;
+            let (header, costly) = {
                 let texts = self.texts.borrow();
-                let at = p.range.start;
-                (texts.get(&uri)).and_then(|t| arms::header_hole(t, at.line, at.character))
+                let text = texts.get(&uri).filter(|_| searching && asked);
+                let header = text.and_then(|t| arms::header_hole(t, at.line, at.character));
+                let costly = (text.filter(|_| header.is_none())).and_then(|t| Costly::at(t, at));
+                (header, costly)
             };
-            if let (Some((hole, name)), Some(target), true) =
-                (header, self.search_target(&uri), searching)
-            {
-                let document_changes = self.document_changes;
-                let fixes = fixes.clone();
+            let with_fixes = |more: Vec<serde_json::Value>| {
+                let mut all = fixes.as_array().cloned().unwrap_or_default();
+                all.extend(more);
+                match all.is_empty() {
+                    true => serde_json::Value::Null,
+                    false => serde_json::Value::Array(all),
+                }
+            };
+            let answer = |answer: serde_json::Value| {
+                let _ = (self.connection.sender).send(Response::new_ok(id.clone(), answer).into());
+            };
+            // The `?` of the header's declaration, if the last check
+            // published it where it is now.
+            let published = header.as_ref().and_then(|(hole, name)| {
+                let nav = self.nav.read().unwrap_or_else(|e| e.into_inner());
+                let goal = (nav.goals.get(&uri)?.iter()).find(|g| {
+                    range(g.range).start == *hole && range(g.range).end.line == hole.line
+                })?;
+                Some((goal.clone(), name.clone()))
+            });
+            if let Some((goal, name)) = published {
+                answer(with_fixes(self.goal_splits(&uri, &goal, Some(&name))));
+                return;
+            }
+            let target = self.search_target(&uri);
+            let document_changes = self.document_changes;
+            if let (Some((hole, name)), Some(target)) = (header, target.clone()) {
                 self.queue_search(id, &uri.clone(), "codeAction", move |version| Search {
                     uri,
                     target,
@@ -2371,68 +2362,25 @@ impl Main {
                 });
                 return;
             }
-            let body = {
-                let texts = self.texts.borrow();
-                let at = p.range.start;
-                (texts.get(&uri)).and_then(|t| split::parameter_body(t, at.line, at.character))
-            };
-            if let (Some(body), Some(target), true) = (body, self.search_target(&uri), searching) {
-                let document_changes = self.document_changes;
+            if let (Some(action), Some(target)) = (costly, target) {
+                if self.apply_edit {
+                    let offered = self.offer(&uri, at, action);
+                    answer(with_fixes(offered.into_iter().collect()));
+                    return;
+                }
                 self.queue_search(id, &uri.clone(), "codeAction", move |version| Search {
                     uri,
                     target,
                     time_ms: None,
-                    kind: SearchKind::SplitBody {
-                        body,
+                    kind: SearchKind::WorkedOut {
+                        action,
                         versioned: document_changes.then_some(version),
                         fixes,
                     },
                 });
                 return;
             }
-            let expand = {
-                let texts = self.texts.borrow();
-                let at = p.range.start;
-                (texts.get(&uri)).and_then(|t| expand_target(t, at))
-            };
-            if let (Some(at), Some(target), true) = (expand, self.search_target(&uri), searching) {
-                let document_changes = self.document_changes;
-                self.queue_search(id, &uri.clone(), "codeAction", move |version| Search {
-                    uri,
-                    target,
-                    time_ms: None,
-                    kind: SearchKind::Expand {
-                        at,
-                        versioned: document_changes.then_some(version),
-                        fixes,
-                    },
-                });
-                return;
-            }
-            let split = {
-                let texts = self.texts.borrow();
-                let at = p.range.start;
-                (texts.get(&uri)).and_then(|t| arms::split_target(t, at.line, at.character))
-            };
-            if let (Some(split), Some(target), true) = (split, self.search_target(&uri), searching)
-            {
-                let document_changes = self.document_changes;
-                self.queue_search(id, &uri.clone(), "codeAction", move |version| Search {
-                    uri,
-                    target,
-                    time_ms: None,
-                    kind: SearchKind::Split {
-                        split,
-                        versioned: document_changes.then_some(version),
-                        fixes,
-                    },
-                });
-                return;
-            }
-            let _ = self
-                .connection
-                .sender
-                .send(Response::new_ok(id, fixes).into());
+            answer(fixes.clone());
             return;
         };
         let range = range(goal.range);
@@ -2457,29 +2405,8 @@ impl Main {
         // variable's constructor patterns are already in its context, so
         // the list needs no search session and answers at once. Only the
         // search for a proof is slow, and it waits to be picked.
-        let version = self.searches.version(&uri);
-        let versioned = self.document_changes.then_some(version).flatten();
         let mut actions = fixes.as_array().cloned().unwrap_or_default();
-        {
-            let texts = self.texts.borrow();
-            if let Some(text) = texts.get(&uri) {
-                for (name, patterns) in pos::splittable_locals(&goal.context) {
-                    let Some(edits) = arms::split_hole(text, range.start, &name, &patterns) else {
-                        continue;
-                    };
-                    actions.push(with_cursor(
-                        serde_json::json!({
-                            "title": format!("Split on `{name}`"),
-                            "kind": "refactor.rewrite",
-                            "edit": workspace_edit(&uri, versioned, &edits),
-                        }),
-                        &uri,
-                        text,
-                        &edits,
-                    ));
-                }
-            }
-        }
+        actions.extend(self.goal_splits(&uri, &goal, None));
         actions.extend(search);
         let answer = if actions.is_empty() {
             serde_json::Value::Null
@@ -2490,6 +2417,32 @@ impl Main {
             .connection
             .sender
             .send(Response::new_ok(id, answer).into());
+    }
+
+    /// The "Split on `x`" actions for the published `goal` of `uri`: for each
+    /// variable in its context, or just `only`.
+    fn goal_splits(
+        &self,
+        uri: &Url,
+        goal: &pos::Goal,
+        only: Option<&str>,
+    ) -> Vec<serde_json::Value> {
+        let version = self.searches.version(uri);
+        let versioned = self.document_changes.then_some(version).flatten();
+        let hole = range(goal.range).start;
+        let texts = self.texts.borrow();
+        let Some(text) = texts.get(uri) else {
+            return Vec::new();
+        };
+        (pos::splittable_locals(&goal.context).into_iter())
+            .filter(|(name, _)| only.is_none_or(|o| o == name))
+            .filter_map(|(name, patterns)| {
+                let edits = arms::split_hole(text, hole, &name, &patterns)?;
+                let title = format!("Split on `{name}`");
+                let action = split_action(&title, uri, versioned, &edits);
+                Some(with_cursor(action, uri, text, &edits))
+            })
+            .collect()
     }
 
     /// `workspace/executeCommand` of [`SEARCH_PROOF`], with the document's
@@ -2925,7 +2878,12 @@ impl Main {
         }
         // The proof search is the slow one (seconds, more the first time in
         // a browser): the client shows it as progress while it runs.
-        let progress = (kind == "searchProof" && self.work_done_progress).then(|| {
+        let doing = match kind {
+            "searchProof" => Some("Searching for a proof"),
+            costly::PICKED => Some("Working out the edit"),
+            _ => None,
+        };
+        let progress = doing.filter(|_| self.work_done_progress).map(|_| {
             format!(
                 "stitchwort-search-{}",
                 self.refreshes.fetch_add(1, Ordering::Relaxed) + 1
@@ -2940,7 +2898,7 @@ impl Main {
             let _ = self.connection.sender.send(create.into());
             let begin = serde_json::json!({
                 "kind": "begin",
-                "title": "Searching for a proof",
+                "title": doing,
                 "cancellable": false,
             });
             let _ = self.connection.sender.send(progress_message(token, begin));
@@ -3003,8 +2961,11 @@ impl Main {
     }
 
     /// The client's response to a request of the server's: only the one that
-    /// offers "rename anyway" matters.
+    /// offers "rename anyway" and those to a picked action's edit matter.
     fn replied(&self, response: Response) {
+        if self.edit_answered(&response.id, response.result.as_ref()) {
+            return;
+        }
         let job = rename::RenameJob::Reply {
             id: response.id,
             result: response.result,
@@ -6623,6 +6584,8 @@ impl Inline {
             to_searches,
             opening: options.opening.clone(),
             document_changes: false,
+            apply_edit: false,
+            show_document: false,
             faults: options.faults.clone(),
             notices,
             settings: options.settings.clone(),
@@ -6734,6 +6697,8 @@ impl Inline {
                 request::Initialize::METHOD => {
                     let (reply, document_changes) = initialize(&request.params, &mut self.options);
                     self.main.document_changes = document_changes;
+                    self.main.apply_edit = self.options.apply_edit;
+                    self.main.show_document = self.options.show_document;
                     self.main.work_done_progress = self.options.work_done_progress;
                     self.options.progress_to = (self.options.work_done_progress)
                         .then(|| self.main.connection.sender.clone());

@@ -8,7 +8,7 @@
 //! doesn't check, as with `[].length`, whose element type is lost, the arm
 //! stays and its right-hand side becomes a `match` on the variable, which
 //! keeps the name. That is also what a parameter's split writes. An edit is
-//! offered only once the edited file is found to check as well as before.
+//! made only once the edited file is found to check as well as before.
 
 use std::collections::BTreeSet;
 use std::ops::Range;
@@ -18,6 +18,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use lsp_types::TextEdit;
 use stitchwort_driver::at::FileCheck;
 use stitchwort_driver::fixes::declaration_lines;
+use stitchwort_driver::live::ScopeName;
 use stitchwort_syntax::{Severity, SourceMap, Tok, Token, lex_recovering};
 
 use super::arms::{self, Bound, Split, arm_extent, bound, indent_of, is_word, push_spread};
@@ -27,6 +28,128 @@ use super::{Options, SearchTarget, position_at};
 /// The most lines a split may add: the code is copied into each arm, and
 /// more of it than fits a screen is no help.
 const MOST_ADDED_LINES: usize = 40;
+
+/// Why a variable isn't split.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Refused {
+    /// The checker never gets to the code after the variable.
+    Unreached,
+    /// Its type has no constructors to split into, or has indices.
+    NoCases,
+    /// Earlier arms have all of its cases.
+    NoCasesLeft,
+    /// An error of this code that the file hadn't.
+    NewError(&'static str),
+    /// This many lines more.
+    TooLong(usize),
+    /// A text in the code goes over a line break, which indenting the code
+    /// would change.
+    TextOverLines,
+    /// The code doesn't have the form that a split needs.
+    Unclear,
+    Stopped,
+}
+
+impl Refused {
+    /// What the user who picked the split of `name` is told.
+    pub fn message(self, name: &str) -> String {
+        match self {
+            Refused::Unreached => {
+                format!("Can't split `{name}`: the check of the file doesn't get to it")
+            }
+            Refused::NoCases => format!(
+                "Can't split `{name}`: its type isn't a data type with constructors, or it has indices"
+            ),
+            Refused::NoCasesLeft => {
+                format!("Can't split `{name}`: the arms before it have all of its cases")
+            }
+            Refused::NewError(code) => {
+                format!("Splitting `{name}` here gives a new error: {code}")
+            }
+            Refused::TooLong(added) => format!(
+                "Splitting `{name}` here would add {added} lines, and a split adds at most {MOST_ADDED_LINES}"
+            ),
+            Refused::TextOverLines => format!(
+                "Can't split `{name}`: the code after it has a text over several lines, which indenting would change"
+            ),
+            Refused::Unclear => format!("Can't split `{name}` in this code"),
+            Refused::Stopped => format!("Splitting `{name}` was stopped"),
+        }
+    }
+}
+
+/// Whether a variable whose type is printed as `ty` is known to have no use
+/// for a split: a function, a proposition, a type variable's value, an indexed
+/// type, or a number or character that is one constructor around its code.
+/// `names` are those the file can write, for the constructors of the type. A
+/// type not known there may have cases.
+pub(super) fn surely_unsplit(ty: &str, names: &[ScopeName]) -> bool {
+    const ONE_NUMBER: [&str; 5] = ["Char", "Float", "SafeInt", "SafeNat", "Byte"];
+    let ty = ty.trim();
+    let words = top_words(ty);
+    let Some(&head) = words.first() else {
+        return false;
+    };
+    if words.len() == 1 && ty.starts_with('(') && ty.ends_with(')') {
+        let inner = &ty[1..ty.len() - 1];
+        let pair = top_words(inner).iter().any(|w| w.ends_with(','));
+        return !pair && surely_unsplit(inner, names);
+    }
+    // An operator (`→`, `=`, `∧`) or an ability row.
+    let starts = |w: &&str| w.starts_with(|c: char| is_word(c) || "([".contains(c));
+    if !words.iter().all(starts) {
+        return true;
+    }
+    let last = |name: &str| name.rsplit('.').next().unwrap_or(name).to_string();
+    let short = last(head);
+    let in_scope = || names.iter().filter(|n| n.import.is_none());
+    // The library's, not a type of the program's own with that name.
+    let one_number = ONE_NUMBER.contains(&head.strip_prefix("Std.").unwrap_or(head))
+        && !in_scope().any(|n| n.name == head && (n.own || n.key != n.name));
+    if short.starts_with(char::is_lowercase) || matches!(head, "Type" | "Prop") || one_number {
+        return true;
+    }
+    let is_prop = |n: &ScopeName| {
+        n.name == head
+            && matches!(n.kind, "data" | "record")
+            && (n.ty.as_deref()).is_some_and(|t| top_words(t).last() == Some(&"Prop"))
+    };
+    // A constructor of a type without indices makes `T a b`, of variables
+    // that are its parameters, each once.
+    let has_index = |n: &ScopeName| {
+        let Some(made) = n.ty.as_deref().filter(|_| n.kind == "ctor") else {
+            return false;
+        };
+        let made = top_words(made);
+        let from = (made.iter()).rposition(|w| matches!(*w, "→" | "->" | "=>"));
+        let result = &made[from.map_or(0, |i| i + 1)..];
+        let Some((of, arguments)) = result.split_first() else {
+            return false;
+        };
+        let written = || arguments.iter().filter(|a| !a.starts_with('['));
+        let distinct: BTreeSet<&&str> = written().collect();
+        last(of) == short
+            && (distinct.len() != written().count()
+                || written().any(|a| !a.starts_with(char::is_lowercase)))
+    };
+    in_scope().any(|n| is_prop(n) || has_index(n))
+}
+
+/// The words of `text` outside brackets, each with the brackets that belong
+/// to it.
+fn top_words(text: &str) -> Vec<&str> {
+    let mut depth = 0i32;
+    text.split(|c: char| {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth -= 1,
+            _ => {}
+        }
+        depth == 0 && c == ' '
+    })
+    .filter(|w| !w.is_empty())
+    .collect()
+}
 
 /// The code after the `:=` of a definition, for a split on the parameter
 /// `name` of its header.
@@ -131,6 +254,26 @@ fn matches_on(code: &[Token], name: &str) -> bool {
     false
 }
 
+/// The bytes of the right-hand side of `split`'s arm, from just after its
+/// `=>`; `None` if it is a `match` on the variable already.
+fn arm_code(text: &str, split: &Split, tokens: &[Token]) -> Option<Range<usize>> {
+    let lines: Vec<&str> = text.lines().collect();
+    let starts = starts_of(text);
+    let first = split.line as usize;
+    let (last, _) = arm_extent(&lines, first);
+    let code = starts[first] + lines[first].find("=>")? + 2..starts[last] + lines[last].len();
+    let after: Vec<Token> = (tokens.iter())
+        .filter(|t| code.contains(&(t.span.start as usize)))
+        .cloned()
+        .collect();
+    (!matches_on(&after, &split.name)).then_some(code)
+}
+
+/// Whether the arm of `split` has something for the split to do.
+pub(super) fn is_open(text: &str, split: &Split) -> bool {
+    !split.used || arm_code(text, split, &tokens_of(text)).is_some()
+}
+
 /// The edits that split the variable of an arm that its guard or its
 /// right-hand side uses.
 pub(super) fn split_arm(
@@ -139,23 +282,13 @@ pub(super) fn split_arm(
     target: &SearchTarget,
     split: &Split,
     cancel: &Arc<AtomicBool>,
-) -> Option<Vec<TextEdit>> {
+) -> Result<Vec<TextEdit>, Refused> {
     let text = target.text.as_str();
-    let lines: Vec<&str> = text.lines().collect();
-    let starts = starts_of(text);
     let first = split.line as usize;
-    let (last, _) = arm_extent(&lines, first);
-    let arrow = starts[first] + lines[first].find("=>")? + 2;
-    let end = starts[last] + lines[last].len();
     let tokens = tokens_of(text);
-    let after: Vec<Token> = (tokens.iter())
-        .filter(|t| (arrow..end).contains(&(t.span.start as usize)))
-        .cloned()
-        .collect();
-    if matches_on(&after, &split.name) {
-        return None;
-    }
-    let before = super::check_file(server, source, target, None, Some(split.body), cancel)?;
+    let code = arm_code(text, split, &tokens).ok_or(Refused::Unclear)?;
+    let before = super::check_file(server, source, target, None, Some(split.body), cancel)
+        .ok_or(Refused::Unreached)?;
     let patterns = patterns_of(&before, &split.name)?;
     let trial = Trial {
         server,
@@ -165,12 +298,16 @@ pub(super) fn split_arm(
         line: first,
         cancel,
     };
-    let copies = |patterns: &[String]| copied_arms(text, split, patterns, &before, &tokens);
-    let nested =
-        |patterns: &[String]| with_match(text, &(arrow..end), &split.name, patterns, &tokens);
-    trial
-        .run(&patterns, &copies)
-        .or_else(|| trial.run(&patterns, &nested))
+    let copies = |patterns: &[String]| {
+        copied_arms(text, split, patterns, &before, &tokens).ok_or(Refused::Unclear)
+    };
+    let nested = |patterns: &[String]| with_match(text, &code, &split.name, patterns, &tokens);
+    trial.run(&patterns, &copies).or_else(|why| {
+        trial.run(&patterns, &nested).map_err(|then| match then {
+            Refused::TextOverLines if why != Refused::Unclear => why,
+            then => then,
+        })
+    })
 }
 
 /// The edits that make the body of a definition a `match` on its parameter.
@@ -180,9 +317,10 @@ pub(super) fn split_body(
     target: &SearchTarget,
     body: &Body,
     cancel: &Arc<AtomicBool>,
-) -> Option<Vec<TextEdit>> {
+) -> Result<Vec<TextEdit>, Refused> {
     let text = target.text.as_str();
-    let before = super::check_file(server, source, target, None, Some(body.start), cancel)?;
+    let before = super::check_file(server, source, target, None, Some(body.start), cancel)
+        .ok_or(Refused::Unreached)?;
     let patterns = patterns_of(&before, &body.name)?;
     let tokens = tokens_of(text);
     let trial = Trial {
@@ -198,12 +336,10 @@ pub(super) fn split_body(
     })
 }
 
-fn patterns_of(check: &FileCheck, name: &str) -> Option<Vec<String>> {
-    let context = check.context.as_ref()?;
-    (context.locals.iter().rev())
-        .find(|l| l.name == name)?
-        .splits
-        .clone()
+fn patterns_of(check: &FileCheck, name: &str) -> Result<Vec<String>, Refused> {
+    let context = check.context.as_ref().ok_or(Refused::Unreached)?;
+    let local = (context.locals.iter().rev()).find(|l| l.name == name);
+    (local.ok_or(Refused::Unreached)?.splits.clone()).ok_or(Refused::NoCases)
 }
 
 struct Trial<'a> {
@@ -224,16 +360,19 @@ impl Trial<'_> {
     fn run(
         &self,
         patterns: &[String],
-        make: &dyn Fn(&[String]) -> Option<Attempt>,
-    ) -> Option<Vec<TextEdit>> {
+        make: &dyn Fn(&[String]) -> Result<Attempt, Refused>,
+    ) -> Result<Vec<TextEdit>, Refused> {
         let text = self.target.text.as_str();
         let mut patterns = patterns.to_vec();
         loop {
             let attempt = make(&patterns)?;
             let lines = |t: &str| t.lines().count();
             let added = lines(&attempt.text).saturating_sub(lines(text));
-            if added > MOST_ADDED_LINES || self.cancel.load(Ordering::Relaxed) {
-                return None;
+            if added > MOST_ADDED_LINES {
+                return Err(Refused::TooLong(added));
+            }
+            if self.cancel.load(Ordering::Relaxed) {
+                return Err(Refused::Stopped);
             }
             let after = super::check_file(
                 self.server,
@@ -242,9 +381,13 @@ impl Trial<'_> {
                 Some(&attempt.text),
                 None,
                 self.cancel,
-            )?;
-            if self.cancel.load(Ordering::Relaxed) || !self.no_worse(&after, added) {
-                return None;
+            )
+            .ok_or(Refused::Unreached)?;
+            if self.cancel.load(Ordering::Relaxed) {
+                return Err(Refused::Stopped);
+            }
+            if let Some(code) = self.new_error(&after, added) {
+                return Err(Refused::NewError(code));
             }
             let idle = |line: usize| {
                 (after.found.iter())
@@ -256,20 +399,20 @@ impl Trial<'_> {
                 .map(|(pattern, _)| pattern.clone())
                 .collect();
             if kept.len() == patterns.len() {
-                return arms::edits_between(text, &attempt.text, self.line);
+                return arms::edits_between(text, &attempt.text, self.line).ok_or(Refused::Unclear);
             }
             if kept.is_empty() {
-                return None;
+                return Err(Refused::NoCasesLeft);
             }
             patterns = kept;
         }
     }
 
-    /// Whether `after`, with `added` lines more in the declaration, has no
-    /// error of a kind that the declaration hadn't before, and no more
-    /// errors elsewhere. One the declaration had may be there more often:
-    /// the code it is in was copied.
-    fn no_worse(&self, after: &FileCheck, added: usize) -> bool {
+    /// The code of an error that `after`, with `added` lines more in the
+    /// declaration, has and the file hadn't: one of a kind new to the
+    /// declaration, or one more elsewhere. One the declaration had may be
+    /// there more often: the code it is in was copied.
+    fn new_error(&self, after: &FileCheck, added: usize) -> Option<&'static str> {
         let lines: Vec<&str> = self.target.text.lines().collect();
         let (from, to) = declaration_lines(&lines, self.line);
         let codes = |check: &FileCheck, to: usize, inside: bool| -> Vec<&'static str> {
@@ -283,10 +426,12 @@ impl Trial<'_> {
         let elsewhere = codes(self.before, to, false);
         let elsewhere_now = codes(after, to + added, false);
         let count = |all: &[&str], code: &str| all.iter().filter(|c| **c == code).count();
-        codes(after, to + added, true)
-            .iter()
-            .all(|c| had.contains(c))
-            && (elsewhere_now.iter()).all(|c| count(&elsewhere_now, c) <= count(&elsewhere, c))
+        (codes(after, to + added, true).into_iter())
+            .find(|c| !had.contains(c))
+            .or_else(|| {
+                (elsewhere_now.iter().copied())
+                    .find(|c| count(&elsewhere_now, c) > count(&elsewhere, c))
+            })
     }
 }
 
@@ -475,16 +620,14 @@ fn stands_alone(text: &str, tokens: &[Token], i: usize) -> bool {
 }
 
 /// `text` with the code at `code` (from just after a `:=` or a `=>`) made a
-/// `match` on `name`, with the code in an arm for each of `patterns`. `None`
-/// if a text in the code goes over a line break, which the new indentation
-/// would change.
+/// `match` on `name`, with the code in an arm for each of `patterns`.
 fn with_match(
     text: &str,
     code: &Range<usize>,
     name: &str,
     patterns: &[String],
     tokens: &[Token],
-) -> Option<Attempt> {
+) -> Result<Attempt, Refused> {
     let breaks = |t: &Token| {
         code.contains(&(t.span.start as usize))
             && matches!(
@@ -494,7 +637,7 @@ fn with_match(
             && text[t.span.range()].contains('\n')
     };
     if tokens.iter().any(breaks) {
-        return None;
+        return Err(Refused::TextOverLines);
     }
     let line_start = text[..code.start].rfind('\n').map_or(0, |n| n + 1);
     let base = indent_of(&text[line_start..code.start]);
@@ -511,10 +654,11 @@ fn with_match(
             head.push(' ');
             head.push_str(note);
         }
-        from = (others?.lines())
+        from = (others.unwrap_or_default().lines())
             .filter(|l| !l.trim().is_empty())
             .map(indent_of)
-            .min()?;
+            .min()
+            .ok_or(Refused::Unclear)?;
     } else {
         body.push((0, note));
     }
@@ -553,5 +697,5 @@ fn with_match(
         }
     }
     out.push_str(&text[code.end..]);
-    Some(Attempt { text: out, arms })
+    Ok(Attempt { text: out, arms })
 }
