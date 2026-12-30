@@ -2040,7 +2040,9 @@ fn discharge(
         if by_hypothesis(cx, &value, &ty, equation.rule_metas, remaining)? {
             continue;
         }
-        if let Some(proof) = crate::omega::prove_rule_premise(cx, &ty, rule.span, false)? {
+        // `rewrite repeatedly` skips a rule whose premise isn't proved.
+        let chains = !cx.failure_skips_rule;
+        if let Some(proof) = crate::omega::prove_rule_premise(cx, &ty, rule.span, false, chains)? {
             let proof = cx.eval(&proof)?;
             if cx.unify(&value, &proof)? {
                 continue;
@@ -2082,7 +2084,7 @@ fn premise_from_arms(cx: &mut Ctx, ty: &Value, at: Span) -> Result<Option<Term>>
     let snapshot = Snapshot::take(cx);
     let before = cx.g().machine.budget.total_work();
     let tried = crate::omega::within_try(cx, crate::omega::try_limits(steps), |cx| {
-        crate::omega::prove_rule_premise(cx, ty, at, true)
+        crate::omega::prove_rule_premise(cx, ty, at, true, false)
     });
     let took = cx.g().machine.budget.total_work() - before;
     let found = matches!(tried, Some(Ok(Some(_))));

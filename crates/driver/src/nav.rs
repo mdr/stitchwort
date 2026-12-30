@@ -56,6 +56,10 @@ pub struct Index {
     /// `files`), range, and the type as printed. The last is the type with
     /// an outermost `Not` written as `p → Void`, when it has one.
     pub exprs: Vec<(usize, Range, String, Option<String>)>,
+    /// The comprehension sources of the program's files that aren't lists
+    /// and were read through their type's `ToList` instance: file and range,
+    /// and again with the parentheses around it.
+    pub read_as_lists: Vec<(usize, Range)>,
     pub diagnostics: Vec<IndexDiagnostic>,
     /// With [`index_data_within`]'s `within`: the program's files outside
     /// it whose answers a reference in it adds to (a use of a generated
@@ -796,6 +800,21 @@ pub fn index_data_within(
             }
         }
     }
+    let mut read_as_lists = Vec::new();
+    for span in &index.read_as_lists {
+        if user(span.file) {
+            let file = file_of(*span, &mut files);
+            let parens = parens
+                .entry(span.file)
+                .or_insert_with(|| Parens::of(span.file, &sources.get(span.file).text));
+            let inner = parens.around(*span, false);
+            let outer = parens.around(*span, true);
+            read_as_lists.push((file, range(&mut lines, sources, inner, None)));
+            if outer != inner {
+                read_as_lists.push((file, range(&mut lines, sources, outer, None)));
+            }
+        }
+    }
     // Each `${…}`: the parser builds it from pieces that don't cover it.
     let mut with_text: Vec<FileId> = Vec::new();
     for (span, _, _) in &index.exprs {
@@ -892,6 +911,7 @@ pub fn index_data_within(
         refs,
         operators,
         exprs,
+        read_as_lists,
         diagnostics: diags,
         outside: outside.into_iter().collect(),
     }

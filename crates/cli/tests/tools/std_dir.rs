@@ -344,6 +344,60 @@ fn a_library_file_that_does_not_parse_is_named_to_the_program_that_uses_it() {
     }
 }
 
+/// A program that needs a library file that doesn't parse is told its own
+/// mistakes beside the file's syntax error, which is told once, but not what
+/// only follows from the file's: `five` and what uses it (SW-8447).
+#[test]
+fn a_program_s_own_mistakes_are_told_beside_a_library_file_that_does_not_parse() {
+    let scratch = scratch_dir("std-unparsed-beside");
+    let std = scratch.join("std");
+    copy_tree(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std"),
+        &std,
+    );
+    let file = std.join("List/Slice.sw");
+    let whole = std::fs::read_to_string(&file).unwrap();
+    let header = "def List.slice (xs: List a) ";
+    assert!(
+        whole.contains(header),
+        "the function is in another file now"
+    );
+    std::fs::write(&file, whole.replace(header, &format!("{header}) "))).unwrap();
+    let program = scratch.join("program.sw");
+    std::fs::write(
+        &program,
+        "import Std (List, Nat)
+
+def one: Nat := \"text\"
+def three: Nat := unknownName
+theorem five ∀ (xs: List Nat): (xs.slice 0 2).length ≤ 2 := List.lengthSliceMin xs 0 2
+theorem after ∀ (xs: List Nat): (xs.slice 0 2).length ≤ 2 := five xs
+theorem six ∀ (n: Nat): n < n := arithmetic
+",
+    )
+    .unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+        .args(["check", "--cache-dir"])
+        .arg(scratch.join("cache"))
+        .arg(&program)
+        .env("STITCHWORT_STD_DIR", &std)
+        .stdin(Stdio::null())
+        .output()
+        .expect("run stitchwort");
+    let told = String::from_utf8_lossy(&output.stderr).to_string();
+    assert_eq!(output.status.code(), Some(1), "{told}");
+    assert_eq!(told.matches("[E-PARSE]").count(), 1, "{told}");
+    for own in ["program.sw:3:", "program.sw:4:", "program.sw:7:"] {
+        assert!(told.contains(own), "{own}\n{told}");
+    }
+    for follows in ["program.sw:5:", "program.sw:6:"] {
+        assert!(!told.contains(follows), "{follows}\n{told}");
+    }
+    // What in the library waits for it is not the program's to mend (SW-9168).
+    assert!(!told.contains("lengthSliceMin needs"), "{told}");
+    assert!(!told.contains("can't be checked until"), "{told}");
+}
+
 /// A library file with errors is told of by every check of something that
 /// builds on it (SW-8827): of a file that imports a name from it and doesn't
 /// use it, for which nothing loads the library file, alone or in a project

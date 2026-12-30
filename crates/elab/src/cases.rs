@@ -2011,6 +2011,7 @@ fn attempt_plain(
     let before = crate::known_arms::taken(cx.e);
     let whole_left = cx.e.decl.known_arms.whole_left();
     let lines = cx.e.decl.case_lines.borrow().len();
+    let noted = cx.e.decl.further.begin_leaves();
     let result = attempt_once(
         cx,
         &[],
@@ -2020,6 +2021,7 @@ fn attempt_plain(
         asked.way,
         (&out_of_cases, &split_or, &wants),
     );
+    let more_alone = cx.e.decl.further.end_leaves(noted);
     let steps = crate::known_arms::taken(cx.e) - before;
     let marks = marks.put_back(cx.e);
     let error = match result {
@@ -2044,7 +2046,7 @@ fn attempt_plain(
     };
     let short = asked.way.pooled() && whole_left < asked.way.steps() && left == 0;
     if steps >= cases_failed::WORTH_KEEPING && !short {
-        cases_failed::keep(cx, asked, expected, found.clone(), lines);
+        cases_failed::keep(cx, asked, expected, found.clone(), lines, more_alone);
     }
     Ok(Err(Box::new(found)))
 }

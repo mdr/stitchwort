@@ -540,6 +540,48 @@ pub(super) fn computed(
     Ok((nodes as u64 <= most).then_some(written))
 }
 
+/// [`computed`] where that is too large, or finds nothing: of the goal and
+/// the hypotheses as they are written, with the calls on the path to a
+/// scrutinee opened if none is shown. The hash of the very value that is split
+/// is such a goal (SW-8568): no part of what it computes to can be left out, and
+/// it needn't be computed. A copy may be missed, which a case that needs it is
+/// left open for.
+///
+/// Another goal for the cases, so only where the definition fails without
+/// ([`crate::further::Checks::allowed_alone`]).
+pub(super) fn opened(
+    cx: &mut Ctx,
+    exprs: &[Scrut],
+    goal: &Value,
+    base: usize,
+    skip: Option<Skip>,
+    span: stitchwort_syntax::Span,
+) -> Result<Option<Written>> {
+    let total = crate::known_arms::steps(cx.e);
+    let most = opened_budget(cx);
+    let Some(mut left) = (cx.e.decl.further).allowed_alone(span, total, most) else {
+        return Ok(None);
+    };
+    let before = cx.g().machine.budget.total_work();
+    let mut found = None;
+    for reading in [Reading::Folded, Reading::OnPath] {
+        let tried = hidden_copies::tried(cx, &mut left, |cx| {
+            search(cx, exprs, None, goal, base, skip, reading)
+        })?;
+        if let Some(Ok(mut written)) = tried {
+            written.outcome = Outcome::Unconfirmed;
+            found = Some(written);
+            break;
+        }
+    }
+    let took = cx.g().machine.budget.total_work() - before;
+    (cx.e.decl.further).tried(span, found.is_some(), took);
+    if found.is_none() && left == 0 {
+        cx.e.decl.further.ran_out();
+    }
+    Ok(found)
+}
+
 /// `f`, within [`search_budget`] and undone, as [`hidden_copies::tried`].
 fn attempt<'e, T>(
     cx: &mut Ctx<'e>,

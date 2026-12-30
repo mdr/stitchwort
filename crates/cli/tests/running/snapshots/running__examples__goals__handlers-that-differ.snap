@@ -1,0 +1,57 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[GOAL] Goal: in `apart`
+    ╭─[ goals/handlers-that-differ.sw:29:45 ]
+    │
+ 29 │   match even: start % 2 == 0 with | True => ?
+    │                                             ┬  
+    │                                             ╰── start: Nat
+    │                                                 k: Nat
+    │                                                 rest: () → {Fail, Clock} Nat
+    │                                                 answered: (handle (handle let first := if True then start / 2 else Fail.fail "odd"; let x := rest (); first + x with …) with …) = Ok k
+    │                                                   computes to (handle (handle let x := rest (); start / 2 + x with …) with …) = Ok k
+    │                                                 even: start % 2 == 0
+    │                                                 ⊢ (handle (handle let first := if True then start / 2 else Fail.fail "odd"; let x := rest (); first + x with …) with …) = Ok k
+    │                                                   computes to (handle (handle let x := rest (); start / 2 + x with …) with …) = Ok k
+    │ 
+    │ Note 1: 1 earlier hypothesis hidden by a later one of the same name (as a `match` or `rewrite … at` binds) isn't listed, as nothing shown mentions it
+    │ 
+    │ Note 2: `(handle c with …)` is a handler that has started on the computation `c`: its clauses aren't shown, and what remains is what `c` does next
+    │ 
+    │ Note 3: a handler in `answered` and one in the goal are shown alike and differ in their clauses: `resume 3` in the first, `resume 4` in the second
+────╯
+[GOAL] Goal: in `inGoal`
+    ╭─[ goals/handlers-that-differ.sw:36:15 ]
+    │
+ 36 │     | True => ?
+    │               ┬  
+    │               ╰── start: Nat
+    │                   rest: () → {Fail, Clock} Nat
+    │                   even: start % 2 == 0
+    │                   ⊢ (handle (handle let first := if True then start / 2 else let y := Fail.stop "odd"; y.absurd; let x := rest (); first + x with …) with …) = (handle (handle let first := if True then start / 2 else let y := Fail.stop "odd"; y.absurd; let x := rest (); first + x with …) with …)
+    │                     computes to (handle (handle let x := rest (); start / 2 + x with …) with …) = (handle (handle let x := rest (); start / 2 + x with …) with …)
+    │ 
+    │ Note 1: `(handle c with …)` is a handler that has started on the computation `c`: its clauses aren't shown, and what remains is what `c` does next
+    │ 
+    │ Note 2: two handlers in the goal are shown alike and differ in their clauses: `resume 3` in the first, `resume 4` in the second
+────╯
+[GOAL] Goal: in `alike`
+    ╭─[ goals/handlers-that-differ.sw:43:45 ]
+    │
+ 43 │   match even: start % 2 == 0 with | True => ?
+    │                                             ┬  
+    │                                             ╰── start: Nat
+    │                                                 k: Nat
+    │                                                 rest: () → {Fail, Clock} Nat
+    │                                                 answered: (handle (handle let first := if True then start / 2 else Fail.fail "odd"; let x := rest (); first + x with …) with …) = Ok k
+    │                                                   computes to (handle (handle let x := rest (); start / 2 + x with …) with …) = Ok k
+    │                                                 even: start % 2 == 0
+    │                                                 ⊢ (handle (handle let first := if True then start / 2 else Fail.fail "odd"; let x := rest (); first + x with …) with …) = Ok k
+    │                                                   computes to (handle (handle let x := rest (); start / 2 + x with …) with …) = Ok k
+    │ 
+    │ Note 1: 1 earlier hypothesis hidden by a later one of the same name (as a `match` or `rewrite … at` binds) isn't listed, as nothing shown mentions it
+    │ 
+    │ Note 2: `(handle c with …)` is a handler that has started on the computation `c`: its clauses aren't shown, and what remains is what `c` does next
+────╯

@@ -19,6 +19,10 @@
 #[cfg(test)]
 use stitchwort_test_alloc as _;
 
+#[cfg(test)]
+#[path = "../../driver/tests/support/temp_folder.rs"]
+mod temp_folder;
+
 /// A hash of this crate's source: part of what code kept between builds is
 /// kept under (`code_cache`, `clang`), with what the driver's fingerprint
 /// covers.

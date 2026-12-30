@@ -1,0 +1,21 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/match-carries-another-variable-in-a-fact.sw:14:23 ]
+    │
+  9 │ ╭─▶   match xs.get (searched - searched) with
+    ┆ ┆   
+ 11 │ ├─▶     | Some blank => blank
+    │ │                               
+    │ ╰─────────────────────────────── this `match`
+    │ 
+ 14 │       rewrite h at k then k
+    │                           ┬  
+    │                           ╰── expected `look b xs = 3`, but this has type `(match xs.get (b - b) with …) = 3`
+    │     
+    │     Note 1: the two `match`es are shown alike, but a `match` is also given what its arms may use, which isn't shown: `searched` is `b` in one and `a` in the other. Split what it tests, `xs.get (b - b)`, with a `match` of the proof's own, and each arm computes
+    │     
+    │     Note 2: `(match …)` is the `match` marked "this `match`" above, inside `look`: source has no name for it. To state a lemma about it, make it a local `def` there and write `look.name` (docs/syntax.md, "Proving things about a definition with an inner `match`", which also says when the same `match` written again is equal to it)
+────╯

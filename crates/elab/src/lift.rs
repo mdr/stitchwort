@@ -332,6 +332,12 @@ pub(crate) struct Preadmitted {
     /// check left for their lifting ([`Draft::motive_later`]) met a lifted
     /// proof, which isn't declared yet.
     pub unstood: Vec<Span>,
+    /// A computation through sealed definitions that the last attempt left,
+    /// having nothing else to admit.
+    pub sealed_left: Option<Span>,
+    /// Whether such a computation is admitted alone: only once the body is
+    /// refused without, where a `match` is on what it is in (SW-8962).
+    pub sealed_alone: bool,
     /// Whether such proofs stand for themselves in those checks, as they do
     /// at the end of the body ([`Elaborator::motives_with_proofs`]). Only
     /// once the body is refused without (SW-8961).
@@ -434,6 +440,8 @@ impl Preadmitted {
             && !self.deferred.get()
             && !self.declining
             && self.unstood.is_empty()
+            && self.sealed_left.is_none()
+            && !self.sealed_alone
             && !self.stand
             && self.marks.is_clear()
             && self.kept.is_none()
@@ -449,6 +457,8 @@ impl Preadmitted {
         self.deferred.set(false);
         self.declining = false;
         self.unstood.clear();
+        self.sealed_left = None;
+        self.sealed_alone = false;
         self.stand = false;
         self.marks = MarkRetries::default();
         self.kept = None;
@@ -2366,12 +2376,10 @@ impl Elaborator {
                 }
                 match &d.local {
                     Some(local) => {
-                        // One with facts is lifted afresh on each attempt
-                        // (never admitted early): an earlier attempt's,
-                        // admitted then, is replaced.
-                        if facts.contains_key(&i) {
-                            (self.decl.local_helpers).retain(|(key, _, _)| *key != local.key);
-                        }
+                        // One lifted again, by a later attempt that didn't
+                        // find it admitted early (never one with facts, nor
+                        // one of a batch that failed), replaces the earlier.
+                        (self.decl.local_helpers).retain(|(key, _, _)| *key != local.key);
                         self.decl
                             .local_helpers
                             .push((local.key.clone(), id, local.whole));
@@ -4673,6 +4681,12 @@ mod tests {
         assert!(!p.is_clear());
         p.clear();
         p.declining = true;
+        assert!(!p.is_clear());
+        p.clear();
+        p.sealed_left = Some(Span::NOWHERE);
+        assert!(!p.is_clear());
+        p.clear();
+        p.sealed_alone = true;
         assert!(!p.is_clear());
         p.clear();
         p.marks.taken.insert("f.go".into());

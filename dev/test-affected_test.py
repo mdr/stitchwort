@@ -140,6 +140,10 @@ class Mapping(unittest.TestCase):
         ("crates/lsp/src/lib.rs", {"lsp::hover"}, {"lsp::heavy_one"}),
         ("crates/syntax/src/lexer.rs", {"parses", "lsp::hover"}, {"aoc_answers::year2021_day01"}),
         ("crates/cli/tests/running/snapshots/running__examples__reject__abort.snap", {"examples::rejected_examples_fail_for_the_expected_reason"}, {"lsp::hover"}),
+        ("crates/driver/tests/library/snapshots/library__hash_stability__extract-append.snap",
+         {"hash_stability::examples", "extract::generated_code_is_stable"}, {"lsp::hover"}),
+        ("crates/driver/tests/library/snapshots/library__hash_stability__abort.snap",
+         {"hash_stability::examples"}, {"extract::generated_code_is_stable"}),
         ("examples/accept/abort.sw", {"examples::accepted_examples_check", "hash_stability::examples", "fmt::the_repository_sources_are_formatted"}, {"lsp::hover"}),
     ]
 

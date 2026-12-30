@@ -411,3 +411,100 @@ fn a_used_namespaces_sealed_definition_changed_checks_the_theorems_that_unfold_i
         assert_verifies(&project.dir, &project.cache);
     }
 }
+
+/// The definitions' records replayed and the definitions elaborated, the
+/// abstract type counting as one of them, after `edit`.
+fn definitions(project: &Edited, path: &str, text: &str) -> (usize, usize) {
+    write_file(&project.dir, path, text);
+    let warm = checked(&project.dir, &project.cache);
+    assert_eq!((warm.refused, warm.shadow_differ), (0, 0), "{warm:?}");
+    assert_verifies(&project.dir, &project.cache);
+    (warm.def_hits, warm.def_misses)
+}
+
+/// The abstract type and its [`SEALED`] definitions.
+const DEFINITIONS: usize = 5;
+
+/// An abstract type is replayed after an edit elsewhere in its namespace, as
+/// any type is: its own row in the table of homes isn't on its read list
+/// (SW-9124). An abstract type declared after it changes nothing for it, only
+/// for what comes after both.
+#[test]
+fn an_abstract_type_is_replayed_after_an_edit_elsewhere() {
+    let before = home(SEALED, THEOREMS);
+    let gate = "abstract type Gate = { open: Bool }\n\n";
+    let cases: [(&str, String, (usize, usize)); 2] = [
+        (
+            "a definition edited",
+            with(&before, "+ 7", "+ 8"),
+            (2, DEFINITIONS - 2),
+        ),
+        (
+            "an abstract type added after it",
+            with(
+                &before,
+                "def Floor.empty",
+                &format!("{gate}def Floor.empty"),
+            ),
+            (1, DEFINITIONS),
+        ),
+    ];
+    for (k, (what, after, expected)) in cases.iter().enumerate() {
+        let project = Edited::new(&format!("type-{k}"), &[("src/P.sw", &before)], N);
+        let found = definitions(&project, "src/P.sw", after);
+        assert_eq!(found, *expected, "{what}");
+        assert!(accepted(&project.dir), "{what}");
+    }
+}
+
+/// An abstract type is checked again when its representation changes, when it
+/// is made abstract, and when a home from before it does: another type of its
+/// namespace, or one of a namespace that it uses.
+#[test]
+fn an_abstract_type_is_checked_again_when_it_or_a_home_before_it_changes() {
+    let q = "namespace Q\n\ntype Gate = { open: Bool }\n\n\
+         def Gate.shut (gate: Gate): Bool := !gate.open\n";
+    let p = with(
+        &home(SEALED, THEOREMS),
+        "namespace P\n",
+        "namespace P\n\nimport Q (Gate)\nimport Std (Bool)\n",
+    );
+    let gate = "abstract type Door = { open: Bool }\n\n";
+    let cases = [
+        (
+            "its representation changed",
+            "src/P.sw",
+            with(&p, "{ taken: Nat }", "{ taken: Nat, left: Nat }"),
+            (0, DEFINITIONS),
+            false,
+        ),
+        (
+            "no longer abstract",
+            "src/P.sw",
+            with(&p, "abstract type", "type"),
+            (0, DEFINITIONS),
+            true,
+        ),
+        (
+            "an abstract type before it",
+            "src/P.sw",
+            with(&p, "abstract type", &format!("{gate}abstract type")),
+            (0, DEFINITIONS + 1),
+            true,
+        ),
+        (
+            "a used type made abstract",
+            "src/Q.sw",
+            with(q, "type Gate", "abstract type Gate"),
+            (0, DEFINITIONS + 2),
+            true,
+        ),
+    ];
+    for (k, (what, path, after, expected, holds)) in cases.iter().enumerate() {
+        let files = [("src/P.sw", &p[..]), ("src/Q.sw", q)];
+        let project = Edited::new(&format!("homes-{k}"), &files, N);
+        let found = definitions(&project, path, after);
+        assert_eq!(found, *expected, "{what}");
+        assert_eq!(accepted(&project.dir), *holds, "{what}");
+    }
+}

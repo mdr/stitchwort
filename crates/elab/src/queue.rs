@@ -214,6 +214,12 @@ pub(crate) trait Check {
         None
     }
 
+    /// Whether it may look for a proof when it is resumed, among the facts of
+    /// where it was queued: a record update, whose fields are checked then.
+    fn may_want_facts(&self) -> bool {
+        false
+    }
+
     /// Whether it waits to look a field or function up on a value of the
     /// type it needs: a dot call.
     fn looks_up(&self) -> bool {
@@ -962,6 +968,13 @@ pub(crate) fn with_default(cx: &Ctx) -> Result<Vec<usize>> {
 pub(crate) fn waiting_since(cx: &Ctx, before: usize) -> bool {
     let q = &cx.e.attempt.queue;
     (before..q.len()).any(|i| !matches!(q.state(i), State::Done))
+}
+
+/// Whether an item queued since the queue had `before` items still waits, that
+/// may look for a proof once resumed ([`Check::may_want_facts`]).
+pub(crate) fn may_want_facts_since(cx: &Ctx, before: usize) -> bool {
+    let q = &cx.e.attempt.queue;
+    (before..q.len()).any(|i| q.waiting(i).is_some() && q.check(i).may_want_facts())
 }
 
 /// The unknowns the number literals queued since the queue had `before`
@@ -2262,6 +2275,30 @@ impl Elaborator {
             return Ok((term, cx.eval(&cx.quote_folded(&ty)?)?));
         }
         Ok((term, ty))
+    }
+
+    /// The error of a check that waited, can go on now and fails, for the
+    /// message of a proof that failed before the queue came to it: in
+    /// `(byComputing: size size = size b)` only `size b` says that `size`
+    /// takes a `Box`, so `size size` is found wrong after `byComputing` has
+    /// failed on it (SW-5207). Undone, and with steps of its own.
+    #[cold]
+    pub(crate) fn error_of_waiting(cx: &mut Ctx) -> Option<Diagnostic> {
+        let queue = &cx.e.attempt.queue;
+        let running = |i| matches!(queue.state(i), State::Running);
+        if !queue.any_waiting() || (0..queue.len()).any(running) {
+            return None;
+        }
+        let failed = crate::undo::for_a_hint(cx, |cx| {
+            let snapshot = crate::undo::Snapshot::take(cx);
+            let resumed = cx.e.resume_from(0);
+            snapshot.restore(cx);
+            match resumed {
+                Err(e) if !crate::undo::fatal(&e) => Ok(Some(e)),
+                _ => Ok(None),
+            }
+        });
+        failed.ok().flatten().flatten()
     }
 
     /// The error of the first check of a settled search pattern that still

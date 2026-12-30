@@ -16,7 +16,7 @@ expression: output
    │         `Span.read low high = None` is false at those values:
    │           left:  Some { low = 0, high = 0, ok = … }
    │           right: None
-   │           first difference at the top: Some { low = 0, high = 0, ok = … } vs None (different constructors: Some and None)
+   │           first difference: Some { low = 0, high = 0, ok = … } vs None (different constructors: Some and None)
    │ 
    │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
    │ 

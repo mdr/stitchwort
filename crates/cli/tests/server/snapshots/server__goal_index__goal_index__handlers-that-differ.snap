@@ -1,0 +1,166 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: json
+---
+[
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "start",
+          "type": "Nat"
+        },
+        {
+          "name": "k",
+          "type": "Nat"
+        },
+        {
+          "name": "rest",
+          "type": "() → {Fail, Clock} Nat"
+        },
+        {
+          "name": "answered",
+          "type": "(handle (handle let first := if True then start / 2 else Fail.fail \"odd\"; let x := rest (); first + x with …) with …) = Ok k",
+          "typeComputed": "(handle (handle let x := rest (); start / 2 + x with …) with …) = Ok k"
+        },
+        {
+          "name": "even",
+          "type": "start % 2 == 0"
+        }
+      ],
+      "target": "(handle (handle let first := if True then start / 2 else Fail.fail \"odd\"; let x := rest (); first + x with …) with …) = Ok k",
+      "targetComputed": "(handle (handle let x := rest (); start / 2 + x with …) with …) = Ok k"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "start: Nat\nk: Nat\nrest: () → {Fail, Clock} Nat\nanswered: (handle (handle let first := if True then start / 2 else Fail.fail \"odd\"; let x := rest (); first + x with …) with …) = Ok k\n  computes to (handle (handle let x := rest (); start / 2 + x with …) with …) = Ok k\neven: start % 2 == 0\n⊢ (handle (handle let first := if True then start / 2 else Fail.fail \"odd\"; let x := rest (); first + x with …) with …) = Ok k\n  computes to (handle (handle let x := rest (); start / 2 + x with …) with …) = Ok k",
+        "range": [
+          28,
+          44,
+          28,
+          45
+        ]
+      }
+    ],
+    "message": "in `apart`",
+    "notes": [
+      "1 earlier hypothesis hidden by a later one of the same name (as a `match` or `rewrite … at` binds) isn't listed, as nothing shown mentions it",
+      "`(handle c with …)` is a handler that has started on the computation `c`: its clauses aren't shown, and what remains is what `c` does next",
+      "a handler in `answered` and one in the goal are shown alike and differ in their clauses: `resume 3` in the first, `resume 4` in the second"
+    ],
+    "range": [
+      28,
+      44,
+      28,
+      45
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "start",
+          "type": "Nat"
+        },
+        {
+          "name": "rest",
+          "type": "() → {Fail, Clock} Nat"
+        },
+        {
+          "name": "even",
+          "type": "start % 2 == 0"
+        }
+      ],
+      "target": "(handle (handle let first := if True then start / 2 else let y := Fail.stop \"odd\"; y.absurd; let x := rest (); first + x with …) with …) = (handle (handle let first := if True then start / 2 else let y := Fail.stop \"odd\"; y.absurd; let x := rest (); first + x with …) with …)",
+      "targetComputed": "(handle (handle let x := rest (); start / 2 + x with …) with …) = (handle (handle let x := rest (); start / 2 + x with …) with …)"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "start: Nat\nrest: () → {Fail, Clock} Nat\neven: start % 2 == 0\n⊢ (handle (handle let first := if True then start / 2 else let y := Fail.stop \"odd\"; y.absurd; let x := rest (); first + x with …) with …) = (handle (handle let first := if True then start / 2 else let y := Fail.stop \"odd\"; y.absurd; let x := rest (); first + x with …) with …)\n  computes to (handle (handle let x := rest (); start / 2 + x with …) with …) = (handle (handle let x := rest (); start / 2 + x with …) with …)",
+        "range": [
+          35,
+          14,
+          35,
+          15
+        ]
+      }
+    ],
+    "message": "in `inGoal`",
+    "notes": [
+      "`(handle c with …)` is a handler that has started on the computation `c`: its clauses aren't shown, and what remains is what `c` does next",
+      "two handlers in the goal are shown alike and differ in their clauses: `resume 3` in the first, `resume 4` in the second"
+    ],
+    "range": [
+      35,
+      14,
+      35,
+      15
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "start",
+          "type": "Nat"
+        },
+        {
+          "name": "k",
+          "type": "Nat"
+        },
+        {
+          "name": "rest",
+          "type": "() → {Fail, Clock} Nat"
+        },
+        {
+          "name": "answered",
+          "type": "(handle (handle let first := if True then start / 2 else Fail.fail \"odd\"; let x := rest (); first + x with …) with …) = Ok k",
+          "typeComputed": "(handle (handle let x := rest (); start / 2 + x with …) with …) = Ok k"
+        },
+        {
+          "name": "even",
+          "type": "start % 2 == 0"
+        }
+      ],
+      "target": "(handle (handle let first := if True then start / 2 else Fail.fail \"odd\"; let x := rest (); first + x with …) with …) = Ok k",
+      "targetComputed": "(handle (handle let x := rest (); start / 2 + x with …) with …) = Ok k"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "start: Nat\nk: Nat\nrest: () → {Fail, Clock} Nat\nanswered: (handle (handle let first := if True then start / 2 else Fail.fail \"odd\"; let x := rest (); first + x with …) with …) = Ok k\n  computes to (handle (handle let x := rest (); start / 2 + x with …) with …) = Ok k\neven: start % 2 == 0\n⊢ (handle (handle let first := if True then start / 2 else Fail.fail \"odd\"; let x := rest (); first + x with …) with …) = Ok k\n  computes to (handle (handle let x := rest (); start / 2 + x with …) with …) = Ok k",
+        "range": [
+          42,
+          44,
+          42,
+          45
+        ]
+      }
+    ],
+    "message": "in `alike`",
+    "notes": [
+      "1 earlier hypothesis hidden by a later one of the same name (as a `match` or `rewrite … at` binds) isn't listed, as nothing shown mentions it",
+      "`(handle c with …)` is a handler that has started on the computation `c`: its clauses aren't shown, and what remains is what `c` does next"
+    ],
+    "range": [
+      42,
+      44,
+      42,
+      45
+    ],
+    "severity": "goal"
+  }
+]

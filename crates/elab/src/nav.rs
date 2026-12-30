@@ -25,7 +25,7 @@ use crate::check::Ctx;
 use crate::equations::is_generated_name;
 use crate::library::PendingKind;
 use crate::scope::Resolved;
-use crate::state::{Logged, Logs};
+use crate::state::{Logged, LoggedSet, Logs};
 use crate::{Elaborator, Global};
 
 /// What the elaborator noted, and the walk found.
@@ -80,6 +80,9 @@ pub(crate) struct Recorder {
     /// by the head's span: the defaults it used; and on a term a test fact
     /// was built from, what it built (`build.rs`).
     pub(crate) call_defaults: Logged<Span, String>,
+    /// The comprehension sources that aren't lists, each read through its
+    /// type's `ToList` instance: the hover on the comprehension shows it.
+    pub(crate) read_as_lists: LoggedSet<Span>,
     /// The function an operator stands for, by the span of the whole
     /// operation (`a % b`): the operator's own token isn't in the syntax
     /// tree, so the language server finds it in the text.
@@ -120,6 +123,7 @@ impl Recorder {
             + self.expr_types.len()
             + self.expr_unfolded.len()
             + self.call_defaults.len()
+            + self.read_as_lists.len()
             + self.local_types.len()
             + self.local_unfolded.len()
             + self.field_spans.len()
@@ -194,6 +198,11 @@ impl Recorder {
                 .iter()
                 .map(|(at, used)| format!("nav defaults {} {used:?}", span(*at))),
         );
+        lines.extend(
+            self.read_as_lists
+                .iter()
+                .map(|(at, ())| format!("nav read-as-list {}", span(*at))),
+        );
         lines.push(format!("nav pending {}", self.pending.len()));
         lines.sort();
         for line in lines {
@@ -237,6 +246,7 @@ pub(crate) struct Positions {
     expr_types: usize,
     expr_unfolded: usize,
     call_defaults: usize,
+    read_as_lists: usize,
     operators: usize,
     texts: usize,
 }
@@ -274,7 +284,7 @@ impl Recorder {
     }
 
     /// The logged maps, with what each does in [`Logs`]'s methods.
-    fn logged(&mut self) -> [&mut dyn Logs<Positions = usize>; 9] {
+    fn logged(&mut self) -> [&mut dyn Logs<Positions = usize>; 10] {
         let Recorder {
             refs,
             local_types,
@@ -283,6 +293,7 @@ impl Recorder {
             expr_types,
             expr_unfolded,
             call_defaults,
+            read_as_lists,
             operators,
             texts,
             // Lists, cut back by `rewind`, or put back from the mark.
@@ -304,6 +315,7 @@ impl Recorder {
             expr_types,
             expr_unfolded,
             call_defaults,
+            read_as_lists,
             operators,
             texts,
         ]
@@ -326,6 +338,7 @@ impl Logs for Recorder {
             expr_types: self.expr_types.position(),
             expr_unfolded: self.expr_unfolded.position(),
             call_defaults: self.call_defaults.position(),
+            read_as_lists: self.read_as_lists.position(),
             operators: self.operators.position(),
             texts: self.texts.position(),
         }
@@ -340,10 +353,11 @@ impl Logs for Recorder {
             expr_types,
             expr_unfolded,
             call_defaults,
+            read_as_lists,
             operators,
             texts,
         } = at;
-        let [a, b, c, d, e, f, g, h, i] = self.logged();
+        let [a, b, c, d, e, f, g, h, i, j] = self.logged();
         a.undo_to(refs)
             + b.undo_to(local_types)
             + c.undo_to(local_unfolded)
@@ -351,8 +365,9 @@ impl Logs for Recorder {
             + e.undo_to(expr_types)
             + f.undo_to(expr_unfolded)
             + g.undo_to(call_defaults)
-            + h.undo_to(operators)
-            + i.undo_to(texts)
+            + h.undo_to(read_as_lists)
+            + i.undo_to(operators)
+            + j.undo_to(texts)
     }
 
     fn set_generation(&mut self, g: Option<u32>) {
@@ -367,6 +382,7 @@ impl Logs for Recorder {
             + self.expr_types.entries()
             + self.expr_unfolded.entries()
             + self.call_defaults.entries()
+            + self.read_as_lists.entries()
             + self.operators.entries()
             + self.texts.entries()
     }
@@ -379,6 +395,7 @@ impl Logs for Recorder {
             + self.expr_types.bytes()
             + self.expr_unfolded.bytes()
             + self.call_defaults.bytes()
+            + self.read_as_lists.bytes()
             + self.operators.bytes()
             + self.texts.bytes()
     }
@@ -391,6 +408,7 @@ impl Logs for Recorder {
             + self.expr_types.distinct_keys()
             + self.expr_unfolded.distinct_keys()
             + self.call_defaults.distinct_keys()
+            + self.read_as_lists.distinct_keys()
             + self.operators.distinct_keys()
             + self.texts.distinct_keys()
     }
@@ -486,6 +504,9 @@ pub struct NavIndex {
     /// operation) was elaborated to, as a reference whose span is the
     /// operation's, not the operator's.
     pub operators: Vec<NavRef>,
+    /// The comprehension sources read through a `ToList` instance, sorted
+    /// by position.
+    pub read_as_lists: Vec<Span>,
 }
 
 pub struct NavSymbol {
@@ -758,6 +779,17 @@ impl Elaborator {
             let mut nav = nav.borrow_mut();
             if nav.generated == 0 {
                 nav.call_defaults.insert(at, used);
+            }
+        }
+    }
+
+    /// The comprehension source written at `at` was read as a list through
+    /// its type's `ToList` instance.
+    pub(crate) fn note_read_as_list(&self, at: Span) {
+        if let Some(nav) = &self.present.nav {
+            let mut nav = nav.borrow_mut();
+            if nav.generated == 0 {
+                nav.read_as_lists.add(at);
             }
         }
     }
@@ -1254,6 +1286,7 @@ impl Elaborator {
                 refs: Vec::new(),
                 exprs: Vec::new(),
                 operators: Vec::new(),
+                read_as_lists: Vec::new(),
             };
         };
         let nav = nav.borrow();
@@ -1740,11 +1773,17 @@ impl Elaborator {
             .map(|(at, ty)| (*at, ty.clone(), nav.expr_unfolded.get(at).cloned()))
             .collect();
         exprs.sort_by_key(|(at, _, _)| (at.file.index(), at.start, at.end));
+        let mut read_as_lists: Vec<Span> = (nav.read_as_lists.iter())
+            .map(|(at, ())| *at)
+            .filter(|at| files_in(at.file))
+            .collect();
+        read_as_lists.sort_by_key(|at| (at.file.index(), at.start, at.end));
         NavIndex {
             symbols,
             refs,
             exprs,
             operators,
+            read_as_lists,
         }
     }
 

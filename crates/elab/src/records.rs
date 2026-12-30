@@ -108,8 +108,18 @@ impl Elaborator {
                 .collect();
             self.after_interface(d, projections)?;
         }
-        // A `new` type's order is stated with its `ext` (`derive_ord.rs`).
         let new_type = self.kernel.data(d).new_type();
+        // The order of a type with one data field is stated with its `ext`
+        // (`derive_ord.rs`).
+        let one_data_field = || {
+            let g = self.kernel.ev();
+            let fields = self.kernel.data(d).ctors()[0].fields.len();
+            (0..fields)
+                .filter(|&i| !is_proof_field(&g, d, 0, i))
+                .count()
+                == 1
+        };
+        let ext_first = new_type || !interface && one_data_field();
         if self.is_abstract(d) {
             return self.unnoted(|e| {
                 e.no_derived_instances(d);
@@ -121,7 +131,7 @@ impl Elaborator {
             });
         }
         self.unnoted(|e| {
-            if new_type {
+            if ext_first {
                 e.derived(d, "its `ext`", None, |e| e.derive_record_ext(d))?;
             }
             e.derived(d, "`==`", Some(Derivation::Eq), |e| e.derive_data_eq(d))?;
@@ -135,7 +145,9 @@ impl Elaborator {
                 e.derived(d, "its isomorphism", None, |e| e.derive_iso(d))?;
             }
             if !interface && !new_type {
-                e.derived(d, "its `ext`", None, |e| e.derive_record_ext(d))?;
+                if !ext_first {
+                    e.derived(d, "its `ext`", None, |e| e.derive_record_ext(d))?;
+                }
                 e.derived(d, "its decision procedure", None, |e| {
                     e.derive_record_decidable(d)
                 })?;
@@ -1317,10 +1329,54 @@ fn with_field_names_and_proofs(cx: &Ctx, fields: &[(ast::Name, Expr)]) -> Vec<St
 /// picks the one record type in scope with exactly its fields, with its
 /// parameters to be inferred.
 pub(crate) fn infer_literal(cx: &mut Ctx, fields: &[(ast::Name, Expr)]) -> Result<(Term, Value)> {
+    let candidates = with_field_names(cx, fields);
+    if let Some(d) = open_row_by_names(cx, &candidates) {
+        let params = crate::check::fresh_params(cx, d)?;
+        let ty = Value::Data(d, params.clone().into());
+        let term = open_row_literal(cx, d, &params, fields)?;
+        return Ok((crate::check::annotate(cx, term, &ty)?, ty));
+    }
     let meta = cx.fresh_meta();
     let ty = cx.eval(&meta)?;
-    let term = queue_literal(cx, fields, &ty)?;
+    let term = queue_literal(cx, fields, &ty, &candidates)?;
     Ok((term, ty))
+}
+
+/// A record literal read at the type that [`open_row_by_names`] gave.
+fn open_row_literal(
+    cx: &mut Ctx,
+    d: DataId,
+    params: &[Value],
+    fields: &[(ast::Name, Expr)],
+) -> Result<Term> {
+    let steps = crate::known_arms::steps(cx.e);
+    let at = cx.span;
+    let term = literal(cx, d, params, fields);
+    let took = crate::known_arms::steps(cx.e) - steps;
+    cx.e.decl.further.tried(at, term.is_ok(), took);
+    term
+}
+
+/// The one of `candidates`, the record types with a literal's fields, if it has a row
+/// among its parameters and the literal is to be read at it at once, as if
+/// `T _` were written: `let h := { get = small }` for `Host (r: Effects)`, or
+/// the same as an item of a list.
+///
+/// One that waits has its row settled by how it is used, and `use h`, run while
+/// nothing says what `h` performs, is taken to perform nothing (SW-8227). A
+/// later use may say another type, so only where the definition doesn't check
+/// otherwise ([`crate::further`]).
+fn open_row_by_names(cx: &Ctx, candidates: &[(DataId, String)]) -> Option<DataId> {
+    let [(d, _)] = *candidates else {
+        return None;
+    };
+    let g = cx.g();
+    let row = (g.data(d).params().iter()).any(|(_, ty)| {
+        matches!(ty.strip_loc(), Term::Data(row, _) if g.env.registry().is_data(Builtin::Row, *row))
+    });
+    let steps = crate::known_arms::steps(cx.e);
+    let further = &cx.e.decl.further;
+    (row && further.allowed_alone(cx.span, steps, u64::MAX).is_some()).then_some(d)
 }
 
 /// K1: a record literal whose type `expected` has an unknown at its head.
@@ -1430,8 +1486,12 @@ const ANNOTATE: &str = "add a type annotation, as in `({ x = 0, y = 0 }: Point)`
 /// placeholder standing for it. If it is still waiting at the end, with no
 /// record type its field names pick, it is reported with the error the
 /// field-name rule gives.
-fn queue_literal(cx: &mut Ctx, fields: &[(ast::Name, Expr)], expected: &Value) -> Result<Term> {
-    let candidates = with_field_names(cx, fields);
+fn queue_literal(
+    cx: &mut Ctx,
+    fields: &[(ast::Name, Expr)],
+    expected: &Value,
+    candidates: &[(DataId, String)],
+) -> Result<Term> {
     let mut unknown = false;
     let mut error = cx
         .error(
@@ -1515,7 +1575,15 @@ pub(crate) fn check_record(
             if let Value::Neutral(stitchwort_core::value::Head::Meta(_), _) =
                 force(&cx.g(), expected.clone())?
             {
-                return queue_literal(cx, fields, expected);
+                let candidates = with_field_names(cx, fields);
+                if let Some(d) = open_row_by_names(cx, &candidates) {
+                    let params = crate::check::fresh_params(cx, d)?;
+                    let ty = Value::Data(d, params.clone().into());
+                    if crate::undo::unify(cx, expected, &ty)? {
+                        return open_row_literal(cx, d, &params, fields);
+                    }
+                }
+                return queue_literal(cx, fields, expected, &candidates);
             }
             let (d, params) = record_type(cx, expected, "this record literal")?;
             literal(cx, d, &params, fields)
@@ -1580,6 +1648,10 @@ impl crate::queue::Check for Update {
             update(cx, self.base.clone(), &self.ty, None, &self.fields)?
         };
         Ok(crate::queue::Resumed::Done(term))
+    }
+
+    fn may_want_facts(&self) -> bool {
+        true
     }
 }
 
@@ -1975,7 +2047,8 @@ pub(crate) fn find_left_out_proof(
 /// `{ base | f = e, … }`, where `base : ty`: a new record with the given
 /// fields replaced and the others projected from `base`, which is evaluated
 /// once. A later field whose type mentions a replaced one must be replaced
-/// too (DESIGN.md §9). The new record has `ty`'s parameters, or `result`
+/// too (DESIGN.md §9), but for a proof field, which is looked for as one left
+/// out of a literal is. The new record has `ty`'s parameters, or `result`
 /// (those only replaced fields mention may differ from the base's).
 fn update(
     cx: &mut Ctx,
@@ -1997,27 +2070,25 @@ fn update(
     fields.iter().for_each(|(n, _)| cx.e.note_field(d, n));
     let data = g.data(d);
     let ctor = &data.ctors()[0];
-    let replaced = |f: &str| fields.iter().any(|(n, _)| n.text == f);
+    // The fields the new record doesn't have from `base`.
+    let mut new: Vec<bool> = (ctor.fields.iter())
+        .map(|(f, _)| fields.iter().any(|(n, _)| *n.text == **f))
+        .collect();
+    // For each proof field to be looked for, the new one its type mentions.
+    let mut looked: Vec<Option<String>> = vec![None; new.len()];
     for (j, (field, field_ty)) in ctor.fields.iter().enumerate() {
-        if replaced(field) {
+        if new[j] {
             continue;
         }
-        if let Some((dep, _)) = ctor.fields[..j]
-            .iter()
-            .enumerate()
-            .find(|(i, (f, _))| replaced(f) && field_ty.mentions(j - 1 - i))
-            .map(|(_, f)| f)
-        {
-            return Err(cx
-                .error(
-                    "E-RECORD-UPDATE",
-                    format!("updating `{dep}` needs `{field}` updated too"),
-                    format!("the type of `{field}` mentions `{dep}`"),
-                )
-                .with_note(format!(
-                    "give a new `{field}` for the new `{dep}`: `{{ … | {dep} = …, {field} = … }}`"
-                )));
+        let Some(i) = (0..j).find(|i| new[*i] && field_ty.mentions(j - 1 - i)) else {
+            continue;
+        };
+        let dep = &ctor.fields[i].0;
+        if !is_proof_field(&g, d, 0, j) {
+            return Err(needs_updating(cx, dep, field));
         }
+        new[j] = true;
+        looked[j] = Some(dep.to_string());
     }
     // A base that isn't a variable is bound to one first, so it's evaluated
     // once, rather than once per field taken from it. The binding is a
@@ -2045,7 +2116,16 @@ fn update(
         Some(_) => Term::Var(0),
         None => base.clone(),
     };
-    let result = update_fields(cx, d, &params, &new_params, &uses, &base_term, fields);
+    let result = update_fields(
+        cx,
+        d,
+        &params,
+        &new_params,
+        &uses,
+        &base_term,
+        fields,
+        &looked,
+    );
     cx.reset(mark);
     let body = result?;
     match bound {
@@ -2056,6 +2136,35 @@ fn update(
         )),
         None => Ok(body),
     }
+}
+
+/// The error for a record update that replaces the field `dep` and not `field`,
+/// whose type mentions it.
+fn needs_updating(cx: &Ctx, dep: &str, field: &str) -> Diagnostic {
+    cx.error(
+        "E-RECORD-UPDATE",
+        format!("updating `{dep}` needs `{field}` updated too"),
+        format!("the type of `{field}` mentions `{dep}`"),
+    )
+    .with_note(format!(
+        "give a new `{field}` for the new `{dep}`: `{{ … | {dep} = …, {field} = … }}`"
+    ))
+}
+
+/// The proof of the field `field` of a record update, of type `ty`, which
+/// mentions the replaced `dep`: found as one left out of a literal is.
+fn updated_proof(cx: &mut Ctx, d: DataId, dep: &str, field: &str, ty: &Value) -> Result<Term> {
+    find_left_out_proof(cx, (d, 0), field, ty).map_err(|e| {
+        if crate::undo::fatal(&e) || !crate::check::wants_test_fact(&e) {
+            return e;
+        }
+        let shown = cx.show(ty);
+        needs_updating(cx, dep, field)
+            .with_note(format!(
+                "a proof field is looked for among the facts here, and `{shown}` isn't one of them"
+            ))
+            .with_kind(Kind::StuckGoal)
+    })
 }
 
 /// A replaced field of a record update, as an error frame (D2091): if the
@@ -2078,7 +2187,9 @@ impl crate::queue::ErrorFrame for PinnedFrame {
     }
 }
 
-/// The fields of an update, in the context where `base` is a variable.
+/// The fields of an update, in the context where `base` is a variable. Those
+/// `looked` for are proofs that mention the replaced field given there.
+#[allow(clippy::too_many_arguments)]
 fn update_fields(
     cx: &mut Ctx,
     d: DataId,
@@ -2087,6 +2198,7 @@ fn update_fields(
     uses: &[ParamUse],
     base: &Term,
     fields: &[(ast::Name, Expr)],
+    looked: &[Option<String>],
 ) -> Result<Term> {
     let g = cx.g();
     let data = g.data(d);
@@ -2115,6 +2227,7 @@ fn update_fields(
                     PinnedFrame { pinned }
                 },
             )?,
+            None if let Some(dep) = &looked[i] => updated_proof(cx, d, dep, field, &ty)?,
             None => {
                 let Some(proj) = cx.e.tables.records.get(&d).and_then(|r| r.projections[i]) else {
                     return Err(cx.error(

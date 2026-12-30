@@ -254,18 +254,19 @@ def dynamic_rules(path):
     if m := re.fullmatch(r"crates/(\w+)/tests/common/.*", path):
         out.append({"id": "test-common", "rank": 1, "why": "shared test code is used by the crate's tests",
                     "select": [{"package": m.group(1)}]})
-    name = folder = None
+    name, folder, js = None, None, False
     if m := re.fullmatch(r"examples/projects/(\w+)/([^/]+)/.*", path):
         name, folder = m.group(2), m.group(1)
     elif m := re.fullmatch(r"examples/(\w+)/([^/]+)\.sw", path):
         name, folder = m.group(2), m.group(1)
     elif m := re.fullmatch(r"crates/cli/tests/running/snapshots/running__examples__(\w+)__(.+)\.snap", path):
         name, folder = m.group(2), m.group(1)
-    elif m := re.fullmatch(r"crates/driver/tests/library/snapshots/library__hash_stability__(.+)\.snap", path):
-        name, folder = m.group(1), "hash"
+    elif m := re.fullmatch(r"crates/driver/tests/library/snapshots/library__hash_stability__(extract-)?(.+)\.snap", path):
+        # `extract-NAME` is examples/extract/NAME.sw, whose JavaScript moves with its hashes.
+        name, folder, js = m.group(2), "hash", bool(m.group(1))
     if name:
         extra = []
-        if folder == "extract":
+        if folder == "extract" or js:
             extra.append({"package": "cli", "binary": "extraction", "test": "^extract::generated_code_is_stable$"})
         if folder == "hash":
             extra.append({"package": "driver", "binary": "library", "test": "^hash_stability::(examples|projects)$"})

@@ -198,7 +198,7 @@ Details and examples: [behaviours.md](proving/behaviours.md).
 - There are no named holes: `?name` is an error. Blocks go by indentation,
   without braces.
 - Two sides that print the same may differ in a variable that a `match`
-  carries along: split what the `match` tests.
+  carries along, which the error's note names: split what the `match` tests.
 
 ### Cost bounds through a `{Fail}` computation
 

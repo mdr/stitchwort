@@ -238,6 +238,7 @@ fn entries<'a>(
 
 #[cfg(test)]
 mod tests {
+    use crate::temp_folder::TempFolder;
     use std::path::{Path, PathBuf};
 
     fn root() -> PathBuf {
@@ -272,11 +273,11 @@ mod tests {
     #[test]
     fn the_fingerprint_hashes_the_dev_features_sources() {
         let dir = fake_workspace();
-        let crates = super::check_crates(dir.path());
+        let crates = super::check_crates(&dir);
         assert!(crates.contains(&"crates/dev-features".to_string()));
         let files: Vec<_> = crates
             .iter()
-            .flat_map(|c| super::source_files(dir.path(), c))
+            .flat_map(|c| super::source_files(&dir, c))
             .collect();
         assert!(files.contains(&PathBuf::from("crates/dev-features/src/lib.rs")));
         assert!(files.contains(&PathBuf::from("crates/dev-features/Cargo.toml")));
@@ -326,10 +327,10 @@ mod tests {
     /// A workspace of the shape that matters: `core` and `rt` (which depend
     /// on `syntax` and `core`), `elab` (which they don't depend on), and the
     /// driver's test runner.
-    fn fake_workspace() -> Scratch {
-        let dir = Scratch::new();
+    fn fake_workspace() -> TempFolder {
+        let dir = TempFolder::new("sw-evalfp");
         let write = |path: &str, text: &str| {
-            let path = dir.path().join(path);
+            let path = dir.join(path);
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(path, text).unwrap();
         };
@@ -370,40 +371,16 @@ mod tests {
         dir
     }
 
-    /// A fresh directory, removed when dropped.
-    struct Scratch(PathBuf);
-
-    impl Scratch {
-        fn new() -> Self {
-            static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-            let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            let dir = std::env::temp_dir().join(format!("sw-evalfp-{}-{n}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&dir);
-            std::fs::create_dir_all(&dir).unwrap();
-            Scratch(dir)
-        }
-
-        fn path(&self) -> &Path {
-            &self.0
-        }
-    }
-
-    impl Drop for Scratch {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.0);
-        }
-    }
-
     /// Whether appending a line to `file` of the fake workspace changes the
     /// evaluation fingerprint.
     fn changes_the_fingerprint(file: &str) -> bool {
         let dir = fake_workspace();
-        let before = super::evaluation_fingerprint(dir.path(), "rustc", "t");
-        let path = dir.path().join(file);
+        let before = super::evaluation_fingerprint(&dir, "rustc", "t");
+        let path = dir.join(file);
         let mut text = std::fs::read_to_string(&path).unwrap();
         text.push_str("\n# edited\n");
         std::fs::write(path, text).unwrap();
-        before != super::evaluation_fingerprint(dir.path(), "rustc", "t")
+        before != super::evaluation_fingerprint(&dir, "rustc", "t")
     }
 
     /// The test cache's key stands for the Rust that evaluates a term: a
@@ -436,7 +413,7 @@ mod tests {
     #[test]
     fn the_evaluation_fingerprint_has_the_toolchain_and_target() {
         let dir = fake_workspace();
-        let at = |rustc, target| super::evaluation_fingerprint(dir.path(), rustc, target);
+        let at = |rustc, target| super::evaluation_fingerprint(&dir, rustc, target);
         assert_ne!(at("rustc 1", "t"), at("rustc 2", "t"));
         assert_ne!(at("rustc 1", "t"), at("rustc 1", "u"));
     }

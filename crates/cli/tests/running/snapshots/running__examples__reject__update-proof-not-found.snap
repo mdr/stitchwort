@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-RECORD-UPDATE] Error: updating `n` needs `ok` updated too
+   ╭─[ reject/update-proof-not-found.sw:8:57 ]
+   │
+ 8 │ def update (low: Low) (k: Nat) (h: k ≤ low.top): Low := { low | n = k }
+   │                                                         ───────┬───────  
+   │                                                                ╰───────── the type of `ok` mentions `n`
+   │ 
+   │ Note 1: give a new `ok` for the new `n`: `{ … | n = …, ok = … }`
+   │ 
+   │ Note 2: a proof field is looked for among the facts here, and `k < low.top` isn't one of them
+───╯

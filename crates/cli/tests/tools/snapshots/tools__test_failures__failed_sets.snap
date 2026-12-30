@@ -29,5 +29,5 @@ expression: shown
   ✗ a map in an option  ran  (`==` is False)
       left:  Some (Map.fromList [(1, 2)])
       right: None
-      first difference at the top: Some (Map.fromList [(1, 2)]) vs None (different constructors: Some and None)
+      first difference: Some (Map.fromList [(1, 2)]) vs None (different constructors: Some and None)
 8 test(s): 0 passed, 8 failed (0 from the cache)

@@ -207,6 +207,7 @@ mod search_cap;
 mod set_operators;
 mod shared;
 pub mod shown;
+mod shown_apart;
 mod signature_types;
 mod silent;
 mod size_measure;
@@ -496,6 +497,8 @@ pub struct FailedDecl {
     pub held_back: Option<HeldBack>,
     /// The error is in this declaration, not in what it uses.
     pub own: bool,
+    /// It is the core's or the library's.
+    pub library: bool,
     /// A `check` left out its error because its namespace uses one with a
     /// syntax error (SW-3501), so the summary doesn't count it.
     pub hidden: bool,
@@ -3111,6 +3114,9 @@ impl Elaborator {
         else {
             unreachable!()
         };
+        if ability.text == scope::STD && !self.unit.loading_prelude {
+            return Err(derive::named_std("an ability", ability.span));
+        }
         let ability_key = self.check_new_name(ability)?;
         let n = |text: String| ast::Name { text, span: *span };
         let var = |text: &str| Expr::Var(n(text.to_string()));
@@ -5241,7 +5247,11 @@ impl Elaborator {
                     true => preadmitted.proofs.len(),
                     false => 0,
                 };
-                preadmitted.len() + proofs
+                let sealed = match preadmitted.sealed_alone {
+                    true => preadmitted.sealed.len(),
+                    false => 0,
+                };
+                preadmitted.len() + proofs + sealed
             };
             let before = admitted(self);
             let unfinished = d.kind.is_unfinished();
@@ -5281,6 +5291,22 @@ impl Elaborator {
                 stood.set(Some(at));
                 true
             };
+            // Nor was anything but a computation through sealed definitions
+            // that a `match` is on: it is admitted alone (SW-8962), where
+            // nothing else is left to try.
+            let sealed_alone = |e: &Self| {
+                let left = e.decl.preadmitted.borrow().sealed_left;
+                let Some(at) = left.filter(|_| unfinished) else {
+                    return false;
+                };
+                let steps = known_arms::steps(e);
+                if (e.decl.further.allowed_alone(at, steps, u64::MAX)).is_none() {
+                    return false;
+                }
+                e.decl.preadmitted.borrow_mut().sealed_alone = true;
+                stood.set(Some(at));
+                true
+            };
             let preadmitted = self.preadmit(key);
             if matches!(&preadmitted, Ok(p) if p.admitted) {
                 self.keep_declared();
@@ -5295,6 +5321,7 @@ impl Elaborator {
                 Ok(_) | Err(_) if declining(self) => {}
                 Ok(_) | Err(_) if marks(self) => {}
                 Ok(_) | Err(_) if standing(self) => {}
+                Ok(_) | Err(_) if sealed_alone(self) => {}
                 Ok(p) => {
                     let mut waiting = p.waiting;
                     waiting.append(&mut self.decl.locals_waiting);
@@ -8999,9 +9026,41 @@ impl Elaborator {
                 .and_then(|d| {
                     self.ambiguous_in_pattern(ctor, span, d)
                         .or_else(|| self.internal_in_pattern(ctor, span, d))
+                        .or_else(|| self.unimported_in_pattern(ctor, &error, d))
                 })
                 .unwrap_or(error)
         })
+    }
+
+    /// `error`, that nothing here is named `ctor`, for a pattern on a value of
+    /// type `matched` that has a constructor of that name: only that one can
+    /// have been meant, whatever else the library has of the name.
+    fn unimported_in_pattern(
+        &self,
+        ctor: &str,
+        error: &Diagnostic,
+        matched: DataId,
+    ) -> Option<Diagnostic> {
+        let data = self.kernel.data(matched);
+        if error.kind != Kind::UnknownName
+            || error.unknown_name_data() != Some(ctor)
+            || !data.ctors().iter().any(|c| &*c.name == ctor)
+        {
+            return None;
+        }
+        let path = data.path().to_string();
+        let mut error = error.clone();
+        error.notes.clear();
+        Some(
+            error
+                .with_note(format!(
+                    "it is a constructor of `{}`, the type of the value matched: write `{}` in \
+                     full, or `import {path} ({ctor})`",
+                    scope::display(&path),
+                    scope::display(&format!("{path}.{ctor}")),
+                ))
+                .with_import(path, ctor),
+        )
     }
 
     /// The error for a pattern `ctor` on a value of type `matched`, where the

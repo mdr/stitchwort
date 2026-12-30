@@ -160,7 +160,8 @@ patch folder here, not from upstream docs. Costs and the limits' reasons:
 - `dev/hooks/cargo-check-merge`: `cargo check --all-targets -p CRATE...` (so
   the tests compile too, 6 s more for the elaborator, SW-8928) for the crates under
   `crates/` whose `.rs` files a merge changes (the index against `HEAD`), with
-  the flake's toolchain, capped at 90 s (let through with a warning). Two hooks
+  the flake's toolchain, for at most 90 s and 30 more for each crate (then let
+  through with a warning; SW-8954). Two hooks
   run it, because git runs `pre-merge-commit` only for a merge without
   conflicts and `pre-commit` for one that had them (the second does nothing
   unless `MERGE_HEAD` exists, so ordinary commits aren't checked). The
@@ -1039,6 +1040,31 @@ lanes' friction notes (about 180 entries, over 280 stated minutes).
 17. **Check the brief's syntax against the crib** at the top of
     [syntax.md](syntax.md): `unfolding` goes after the statement's type, and
     `data` and `record` don't exist (`type T = | A | B`, `type T = { x: Nat }`).
+
+### Commands for a lane that builds
+
+Each task's summary (`task --summary NAME`) has the details.
+
+- `task test:warm`, once after a build that changed the compiler or the
+  library, before a test that loads the whole library: it fills the library
+  caches that the tests share, with no time limit. The first such test would
+  otherwise fill them within its own limit (SW-9165). From empty it takes
+  minutes: run it in the background.
+
+- `task build:as -- FOLDER` for a compiler that you keep, to run or to compare:
+  it builds, and copies the compiler, its runtime library and std to FOLDER
+  only when the build has ended well. `--old PATH` names the one it should
+  differ from: two lanes tested an old compiler as their new one in a day
+  (SW-9161).
+
+- `task stage:hunks -- FILE` numbers the unstaged changes to a file, and `task
+  stage:hunks -- FILE 2 5-7` stages those: for a commit for each ticket when
+  one build had several. Then `git commit -F MESSAGE` without naming the file,
+  which would commit all of it (SW-9169).
+
+- `task outputs:compare -- BASE=STD NEW=STD PATH...` shows which files two
+  compilers say different things of, as `task steps:compare` does for steps
+  (SW-8986). PATH may be a folder of examples.
 
 ### Lane count and load
 

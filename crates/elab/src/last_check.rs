@@ -45,7 +45,10 @@
 //! - a call whose row isn't known yet but for its lambda, `box.with (n => small
 //!   n)`, is one that performs, so it is run before it is given what follows it
 //!   (SW-9128). In an earlier check such a call is taken for one that performs
-//!   nothing, which most are;
+//!   nothing, which most are. So is what a lambda or section gives with the
+//!   arguments after its parameters, `(b => b.checked) box 4` (SW-9143);
+//! - a method section applied where it is written takes its receiver first, as
+//!   the lambda it stands for does (SW-9143);
 //! - a tuple pattern on a proof whose proposition isn't known fails, also where
 //!   that unknown is one that pruning made ([`LastCheck::takes_pruned`]), and
 //!   its lambda waits. In an earlier check it is taken for a pair, which no

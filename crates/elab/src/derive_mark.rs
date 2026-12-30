@@ -502,6 +502,14 @@ impl Elaborator {
             for (k, field) in ctor.fields.iter().enumerate() {
                 let find = |name: &str| field.attrs.iter().find(|a| a.name.text == name);
                 let (with_codec, either) = (find(mark.with_codec), find(mark.either));
+                let mut forms = (field.attrs.iter()).filter(|a| mark.chooses_codec(&a.name.text));
+                if with_codec.is_none()
+                    && member.fields[c][k] != FieldKind::Proof
+                    && let (Some(first), Some(second)) = (forms.next(), forms.next())
+                {
+                    errors.push(two_forms(marked, field, first, second));
+                    continue;
+                }
                 let Some(first) = with_codec.or(either) else {
                     continue;
                 };
@@ -1239,6 +1247,31 @@ fn marks_unused(member: &Member, group: &[Member]) -> Vec<Diagnostic> {
         }
     }
     hints
+}
+
+/// The error for `field`, whose numbers `first` and `second` both say how to
+/// write.
+fn two_forms(
+    marked: &Marked,
+    field: &ast::Binder,
+    first: &ast::Attribute,
+    second: &ast::Attribute,
+) -> Diagnostic {
+    let (first_name, second_name) = (&first.name.text, &second.name.text);
+    Diagnostic::error(
+        "E-MARK-FIELD",
+        format!(
+            "`{second_name}` can't be used on `{}`: `{first_name}` says how its numbers are \
+             written already",
+            marked.field_shown(field)
+        ),
+    )
+    .with_label(second.span, "here")
+    .with_label(first.span, "says it first")
+    .with_note(format!(
+        "a number is written in one form: choose one of the two, `{first_name}` or \
+         `{second_name}`, and remove the other"
+    ))
 }
 
 /// The hint for the attribute of `field` that gives a codec which the

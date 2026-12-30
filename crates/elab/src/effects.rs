@@ -200,6 +200,16 @@ impl RowAround {
         self.abilities.contains(&ability)
             || (self.tail.as_ref()).is_some_and(|tail| is_unknown(cx, tail).unwrap_or(true))
     }
+
+    /// Whether the ability that `e` refuses is allowed here ([`Self::allows`]).
+    pub(crate) fn allows_refused(&self, cx: &Ctx, e: &Diagnostic) -> bool {
+        let abilities = &cx.e.tables.abilities;
+        e.refused_ability().is_some_and(|refused| {
+            abilities.iter().enumerate().any(|(ability, info)| {
+                info.order.path == refused.ability && self.allows(cx, ability)
+            })
+        })
+    }
 }
 
 impl Row {
@@ -4803,21 +4813,35 @@ fn passed_args(cx: &Ctx, head: &Expr, args: &[&Expr], extra: usize) -> Result<Ve
 /// the type of the parameter each argument, then each value piped in, goes
 /// to, if known. `None` when the head's type can't be found without
 /// elaborating it.
+///
+/// A parameter with a default takes only the argument that names it.
 fn call_param_types(
     cx: &Ctx,
     head: &Expr,
     args: &[&Expr],
     extra: usize,
 ) -> Result<Option<Vec<Option<Value>>>> {
-    let Some(call) = call_slots(cx, head)? else {
+    let Some(mut call) = call_slots(cx, head)? else {
         return Ok(None);
     };
-    Ok(Some(
-        param_types(&call.slots, args, extra, call.taken)
-            .into_iter()
-            .map(|slot| slot.map(|s| s.ty.clone()))
-            .collect(),
-    ))
+    mark_defaulted(cx, head, &mut call.slots)?;
+    let types = param_types(&call.slots, args, extra, call.taken).into_iter();
+    Ok(Some(types.map(|slot| slot.map(|s| s.ty.clone())).collect()))
+}
+
+/// Marks those of `slots`, the parameters of `head`, that have a default: a call
+/// fills one only by its name.
+fn mark_defaulted(cx: &Ctx, head: &Expr, slots: &mut [ParamSlot]) -> Result<()> {
+    let defaults = match head {
+        Expr::Var(name) => crate::defaults::of_name(cx, &name.text),
+        Expr::Field(recv, field, _) => crate::dot::target_place(cx, recv, field)?
+            .and_then(|(f, _)| crate::defaults::of_head(cx, &Term::Def(f))),
+        _ => None,
+    };
+    for (slot, defaulted) in (slots.iter_mut()).zip(defaults.iter().flat_map(|d| &d.defaulted)) {
+        slot.by_name = *defaulted;
+    }
+    Ok(())
 }
 
 /// The parameters of a call's head.
@@ -4884,8 +4908,7 @@ struct ParamType {
     binders: Vec<Name>,
 }
 
-/// [`call_param_types`], each type with its scope, and a parameter with a
-/// default taken only by an argument that names it, as a call takes it.
+/// [`call_param_types`], each type with its scope.
 fn call_param_types_at(
     cx: &Ctx,
     head: &Expr,
@@ -4895,16 +4918,7 @@ fn call_param_types_at(
     let Some(mut call) = call_slots(cx, head)? else {
         return Ok(None);
     };
-    let defaults = match head {
-        Expr::Var(name) => crate::defaults::of_name(cx, &name.text),
-        Expr::Field(recv, field, _) => crate::dot::target_place(cx, recv, field)?
-            .and_then(|(f, _)| crate::defaults::of_head(cx, &Term::Def(f))),
-        _ => None,
-    };
-    for (slot, defaulted) in (call.slots.iter_mut()).zip(defaults.iter().flat_map(|d| &d.defaulted))
-    {
-        slot.by_name = *defaulted;
-    }
+    mark_defaulted(cx, head, &mut call.slots)?;
     let names: Vec<Name> = (call.outer.iter())
         .chain(call.slots.iter().map(|s| &s.name))
         .cloned()
@@ -5597,7 +5611,7 @@ fn call_performs(cx: &Ctx, expr: &Expr, extra: usize, live: bool) -> Result<bool
             (may_perform(cx, recv)? && !receiver_passed(cx, recv, field)?)
                 || dot_performs(cx, recv, field, &args, extra)?
         }
-        other => match lambda_performs(cx, other, &args, extra, live)? {
+        other => match lambda_performs(cx, other, &args, extra, 0, live)? {
             // A lambda called in place, `(x => parse x) t`, runs its body.
             Some(performs) => performs,
             None => match bracketed_call(cx, other, &args, extra)? {
@@ -5606,7 +5620,7 @@ fn call_performs(cx: &Ctx, expr: &Expr, extra: usize, live: bool) -> Result<bool
                 // one argument (SW-5448).
                 // Depth: each call goes one pair of written brackets in, so
                 // the parser's nesting limit bounds it.
-                Some(call) => match lambda_stages(cx, call, live)? {
+                Some(call) => match lambda_stages(cx, call, explicit, live)? {
                     Some(performs) => performs || unjudged(cx),
                     None => call_performs(cx, call, explicit, live)?,
                 },
@@ -5643,13 +5657,14 @@ fn runs_in_brackets<'e>(cx: &Ctx, head: &'e Expr) -> Result<Option<&'e Expr>> {
 /// Whether `call`, in the brackets of a call's head, is of a lambda or a method
 /// section in place that performs before it gives the function applied:
 /// `(b => b.checked) box` in `((b => b.checked) box) 3`, where `Box.checked` is
-/// `Box → {Fail} (Nat → Nat)` (SW-9136). Only in the declaration's last check, so
+/// `Box → {Fail} (Nat → Nat)` (SW-9136), or once it is given the `after`
+/// arguments after the brackets ([`given_the_rest`]). Only in the declaration's last check, so
 /// what is accepted without keeps its term. `None` before, for any other call,
 /// and if its arguments don't reach the body: [`call_performs`] judges it with
 /// the arguments of both brackets, and then the types of the inner ones aren't
 /// looked at. Never both ways in one check: [`crate::performs_memo`] has one
 /// answer for the body, whatever is known of the parameters.
-fn lambda_stages(cx: &Ctx, call: &Expr, live: bool) -> Result<Option<bool>> {
+fn lambda_stages(cx: &Ctx, call: &Expr, after: usize, live: bool) -> Result<Option<bool>> {
     let mut args = Vec::new();
     let mut head = call;
     while let Expr::App(f, a) = head {
@@ -5669,7 +5684,7 @@ fn lambda_stages(cx: &Ctx, call: &Expr, live: bool) -> Result<Option<bool>> {
         return Ok(None);
     }
     args.reverse();
-    lambda_performs(cx, head, &args, 0, live)
+    lambda_performs(cx, head, &args, 0, after, live)
 }
 
 /// What `judge` says of the call at `at`, whose callbacks may turn out pure: a
@@ -5794,13 +5809,39 @@ fn body_performs(cx: &Ctx, body: &Expr, live: bool) -> Result<bool> {
     }
 }
 
+/// Whether `body`, of the lambda or section at `at` called in place, performs
+/// given `rest` more arguments than the lambda has parameters: `b.checked` in
+/// `(b => b.checked) box 4`, where `Box.checked` is `Box → Nat → {Fail} Nat`
+/// (SW-9143). Only in the declaration's last check ([`crate::last_check`]), so
+/// what is accepted without keeps its term.
+fn given_the_rest(cx: &Ctx, at: Span, body: &Expr, rest: usize, live: bool) -> Result<bool> {
+    let mut body = body;
+    while let Expr::Bracketed(inner, _) = body {
+        body = inner;
+    }
+    // Depth: `body` is a part of the call that `call_performs` asks about.
+    if rest == 0
+        || !matches!(body, Expr::Var(_) | Expr::App(..) | Expr::Field(..))
+        || !call_performs(cx, body, rest, live)?
+    {
+        return Ok(false);
+    }
+    let last_check = &cx.e.decl.last_check;
+    if !last_check.arguments_first() {
+        last_check.note_lambda(at);
+    }
+    Ok(last_check.arguments_first())
+}
+
 /// Whether `head`, a lambda, performs given `args` and `extra` more explicit
-/// arguments; `None` if it isn't one, or they don't reach its body.
+/// arguments, then `after` more in the brackets around; `None` if it isn't one,
+/// or `args` and `extra` don't reach its body.
 fn lambda_performs(
     cx: &Ctx,
     head: &Expr,
     args: &[&Expr],
     extra: usize,
+    after: usize,
     live: bool,
 ) -> Result<Option<bool>> {
     let explicit = extra
@@ -5808,7 +5849,7 @@ fn lambda_performs(
             .filter(|a| !matches!(a, Expr::NamedArg(.., Bracket::Square)))
             .count();
     let Some((params, body)) = lambda_reached(head, explicit) else {
-        return section_performs(cx, head, args, extra, live);
+        return section_performs(cx, head, args, extra, after, live);
     };
     let in_order = extra == 0 && !args.iter().any(|a| matches!(a, Expr::NamedArg(..)));
     let mut bindings = Vec::with_capacity(params.len());
@@ -5824,8 +5865,11 @@ fn lambda_performs(
         bound_names::push(cx, &name.text, known, ty)?;
     }
     // Arguments left over go to what the body returns.
+    let rest = explicit - params.len();
     Ok(Some(
-        body_performs(cx, body, live)? || (params.len() < explicit && unjudged(cx)),
+        body_performs(cx, body, live)?
+            || given_the_rest(cx, head.span(), body, rest + after, live)?
+            || (rest > 0 && unjudged(cx)),
     ))
 }
 
@@ -5838,6 +5882,7 @@ fn section_performs(
     head: &Expr,
     args: &[&Expr],
     extra: usize,
+    after: usize,
     live: bool,
 ) -> Result<Option<bool>> {
     let mut section = head;
@@ -5858,7 +5903,15 @@ fn section_performs(
     let _names = bound_names::Mark::new();
     bound_names::push(cx, &names[0].text, Known::Unknown, ty)?;
     let performs = bare_rows_last(cx, section.span(), || body_performs(cx, body, live))?;
-    Ok(Some(performs || (args.len() > 1 && unjudged(cx))))
+    let rest = (args.iter())
+        .filter(|a| !matches!(a, Expr::NamedArg(.., Bracket::Square)))
+        .count()
+        - 1;
+    Ok(Some(
+        performs
+            || given_the_rest(cx, section.span(), body, rest + after, live)?
+            || (args.len() > 1 && unjudged(cx)),
+    ))
 }
 
 /// Whether the body of `lambda` performs, by what is known of its
@@ -6324,13 +6377,15 @@ fn bound_performs(cx: &Ctx, bound: bound_names::Bound, explicit: usize) -> Resul
         // Applied to these arguments.
         Known::Value(value) => {
             return bound_names::verdict(cx, bound.at, explicit, || {
-                Ok(match lambda_performs(cx, &value, &[], explicit, false)? {
-                    Some(performs) => performs,
-                    None if matches!(value, Expr::App(..)) => {
-                        call_performs(cx, &value, explicit, false)?
-                    }
-                    None => false,
-                })
+                Ok(
+                    match lambda_performs(cx, &value, &[], explicit, 0, false)? {
+                        Some(performs) => performs,
+                        None if matches!(value, Expr::App(..)) => {
+                            call_performs(cx, &value, explicit, false)?
+                        }
+                        None => false,
+                    },
+                )
             });
         }
         Known::Name(_) | Known::Result | Known::Unknown => bound.ty,
@@ -6931,6 +6986,56 @@ fn let_runs_note(value: &Expr, e: Diagnostic) -> Diagnostic {
     ))
 }
 
+/// `value`, a call that performs, bound by a `let` of type `ty`: run, or, where
+/// `ty` is a computation's and what the call gives isn't one, passed as it is,
+/// unrun, as to a parameter of that type (SW-9157). The second only where the
+/// definition doesn't check otherwise ([`crate::further`]). Whether it runs.
+#[inline(never)]
+fn run_or_pass(cx: &mut Ctx, value: &Expr, row: &Row, ty: &Value) -> Result<(Term, bool)> {
+    if !is_comp_type(cx, ty)? {
+        return Ok((comp_check(cx, value, row, ty)?, true));
+    }
+    let before = crate::undo::Snapshot::take(cx);
+    let refused = match comp_check(cx, value, row, ty) {
+        Err(e) if !crate::undo::fatal(&e) => e,
+        done => return Ok((done?, true)),
+    };
+    let start = crate::known_arms::steps(cx.e);
+    let Some(mut allowed) = (cx.e.decl.further).allowed_alone(value.span(), start, u64::MAX) else {
+        return Err(refused);
+    };
+    before.restore(cx);
+    let g = cx.g();
+    let mut unfit = None;
+    let passed = g.machine.budget.limited(&mut allowed, || {
+        crate::undo::attempt(cx, |cx| {
+            check(cx, value, ty).inspect_err(|e| unfit = Some(e.clone()))
+        })
+    });
+    if let Ok(None) = passed {
+        crate::undo::recovered(cx);
+        cx.e.decl.further.ran_out();
+    }
+    let passed = passed?.flatten();
+    let took = crate::known_arms::steps(cx.e) - start;
+    (cx.e.decl.further).tried(value.span(), passed.is_some(), took);
+    match (passed, unfit) {
+        (Some(term), _) => Ok((term, false)),
+        (None, unfit) => Err(match unfit.as_ref().and_then(|e| e.refused_ability()) {
+            Some(performed) => {
+                (cx.e.decl.further).says_more(value.span());
+                refused.with_note(format!(
+                    "`{}` is a computation's type, so the `let` would keep the call unrun, but the \
+                     call may perform `{}`, which that type doesn't have",
+                    cx.show(ty),
+                    performed.name
+                ))
+            }
+            None => refused,
+        }),
+    }
+}
+
 /// The value of `let name: ann := value`, with `body` below it, in a
 /// computation in `row`. Out of line, as the rest of the block stands on its
 /// caller's frame.
@@ -6965,7 +7070,10 @@ fn let_value(
                     let (term, ran) = check_typed_let(cx, value, row, &ty)?;
                     (term, ty, ran)
                 }
-                Plain::Fails => (comp_check(cx, value, row, &ty)?, ty, true),
+                Plain::Fails => {
+                    let (term, ran) = run_or_pass(cx, value, row, &ty)?;
+                    (term, ty, ran)
+                }
             }
         }
         // A value that performs nothing once its callbacks are

@@ -923,13 +923,18 @@ impl Elaborator {
         let (iface_owner, head_owner) = (owner_of(interface), owner_of(head));
         if here != iface_owner && here != head_owner {
             let head_name = g.data(head).name().clone();
+            let owners = if iface_owner == head_owner {
+                format!("`{iface_owner}` (which owns `{iface_name}` and `{head_name}`)")
+            } else {
+                format!(
+                    "`{iface_owner}` (which owns `{iface_name}`) or `{head_owner}` (which owns \
+                     `{head_name}`)"
+                )
+            };
             let mut d = error(
                 "E-INSTANCE-ORPHAN",
                 span,
-                format!(
-                    "`{goal}` must be declared in `{iface_owner}` (which owns `{iface_name}`) or \
-                     `{head_owner}` (which owns `{head_name}`)"
-                ),
+                format!("`{goal}` must be declared in {owners}"),
             )
             .with_note(format!(
                 "this is `{here}`; a named alternative (a `def` of type `{goal}`) can be declared \

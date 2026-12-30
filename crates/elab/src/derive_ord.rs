@@ -221,23 +221,10 @@ impl Elaborator {
                 return Ok(());
             }
         };
-        // A `new` type's order is stated with its `ext`, which a library
-        // file's doesn't have (`derive_ext.rs`): that one gets a record's.
-        // So does one that holds itself, whose value's order would need
-        // this one, and one defined together with other types, whose orders
-        // call its `%compare`; and one over a proposition, whose proofs have
-        // no order.
-        let data = self.kernel.data(d);
-        let holds_itself = (data.ctors().iter())
-            .flat_map(|ctor| &ctor.fields)
-            .any(|(_, ty)| crate::derive::mentions_group(ty, &group));
-        if data.new_type()
-            && group.len() == 1
-            && !holds_itself
-            && plan.fields[0][0][0] != Field::Proof
-            && self.has_member(d, "ext")
+        if let Some(field) = self.one_field_order(d, &plan, &group)
+            && self.derive_field_ord(d, &plan, field)?
         {
-            return self.derive_new_type_ord(d, &plan);
+            return Ok(());
         }
         // The helpers `DecEq` declares, in case it didn't (its module wrote
         // its own instance).
@@ -283,8 +270,38 @@ impl Elaborator {
         Ok(())
     }
 
-    /// A `new` type's order, stated through its field
-    /// (docs/proposals/microtypes-2.md §4 (a)):
+    /// The data field that the order of `d` is stated through
+    /// ([`Self::derive_field_ord`]): the only one of a `new` type or of a record.
+    ///
+    /// The order is stated with the type's `ext`, which a library file's
+    /// doesn't have (`derive_ext.rs`): that one gets the lexicographic order.
+    /// So does one that holds itself, whose value's order would need this one,
+    /// and one defined together with other types, whose orders call its
+    /// `%compare`; and one over a proposition, whose proofs have no order. A
+    /// module's own `T.ext` may say anything, and a field called `ext` takes
+    /// the name.
+    fn one_field_order(&self, d: DataId, plan: &Plan, group: &[DataId]) -> Option<usize> {
+        let data = self.kernel.data(d);
+        let [ctor] = data.ctors() else {
+            return None;
+        };
+        let holds_itself =
+            (ctor.fields.iter()).any(|(_, ty)| crate::derive::mentions_group(ty, group));
+        if !data.record() || group.len() != 1 || holds_itself || !self.has_member(d, "ext") {
+            return None;
+        }
+        let mut data_fields = (plan.fields[0][0].iter().enumerate())
+            .filter(|(_, field)| **field != Field::Proof)
+            .map(|(k, _)| k);
+        let (Some(field), None) = (data_fields.next(), data_fields.next()) else {
+            return None;
+        };
+        let own_ext = &*ctor.fields[field].0 == "ext" || self.declares_ext();
+        (data.new_type() || !own_ext).then_some(field)
+    }
+
+    /// The order of a type with one data field, stated through that field
+    /// (docs/proposals/microtypes-2.md §4 (a); SW-5311 for records):
     ///
     /// ```text
     /// instance T.%instOrd : [%p0 : _] -> [auto ord: Ord %p0] -> Std.Ord (T %p0) :=
@@ -294,7 +311,9 @@ impl Elaborator {
     /// so `a < b` is `a.value < b.value` and `a <= b` is `a.value <= b.value`
     /// by unfolding, not a `T.%compare a b = Less` that only `T`'s laws say
     /// anything about, as the lexicographic order of other records is.
-    fn derive_new_type_ord(&mut self, d: DataId, plan: &Plan) -> Result<()> {
+    ///
+    /// `false` where a record's doesn't check, which then has that order.
+    fn derive_field_ord(&mut self, d: DataId, plan: &Plan, field: usize) -> Result<bool> {
         let data = self.kernel.data(d);
         let s = Src { span: data.span() };
         let (_, ty_name, this) = self.member_shape(&s, &plan.members[0]);
@@ -303,7 +322,7 @@ impl Elaborator {
         let body = s.app(
             s.var("Std.Ord.byKey"),
             vec![
-                s.var(&format!("{ty_name}.value")),
+                s.var(&format!("{ty_name}.{}", data.ctors()[0].fields[field].0)),
                 s.var(&format!("{ty_name}.ext")),
             ],
         );
@@ -315,14 +334,15 @@ impl Elaborator {
         let result = self.definitions(&[definition]);
         self.clear_metas();
         match result {
-            Ok(()) => Ok(()),
+            Ok(()) => Ok(true),
             Err(e) if crate::undo::fatal(&e) => Err(e),
+            Err(_) if !self.kernel.data(d).new_type() => Ok(false),
             Err(e) => {
                 // Only `d` is refused: no other instance of the group is
                 // waiting on this definition.
                 let why = self.generated_failure("`Ord`", d, &"(source not kept)", &e)?;
                 self.tables.no_ord.insert(&self.session.owners, d, why);
-                Ok(())
+                Ok(true)
             }
         }
     }

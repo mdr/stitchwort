@@ -26,6 +26,9 @@ pub(super) struct Lib {
     /// ([`search::Limits::chains`]): the second try of `arithmetic` as
     /// written, after one whose search ran out of depth.
     pub(super) chains: std::cell::Cell<bool>,
+    /// Whether a failed try for another tactic may be followed by one with
+    /// chains free ([`super::chains_further`]).
+    pub(super) chains_further: bool,
     /// Set when a search runs out of depth for its case splits.
     pub(super) too_deep: std::cell::Cell<bool>,
     /// Set when a number over [`MUL_LEFT_LIMIT`] times something was read.
@@ -702,6 +705,7 @@ impl Lib {
         Ok(Lib {
             record_fields: std::cell::Cell::new(false),
             chains: std::cell::Cell::new(false),
+            chains_further: false,
             too_deep: std::cell::Cell::new(false),
             cut_short: std::cell::Cell::new(false),
             large_met: std::cell::Cell::new(false),

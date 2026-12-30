@@ -1,0 +1,21 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+   ╭─[ reject/match-on-sealed-false.sw:8:42 ]
+   │
+ 8 │ def before (n: Nat): Nat := match keep n byComputing with
+   │                                          ─────┬─────  
+   │                                               ╰─────── `[7, 8].toBag.take 7` and `Bag.empty` aren't equal
+   │ 
+   │ Note 1: computing the left side gives `(Bag.fromList [7, 8]).take 7`
+   │ 
+   │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
+   │ 
+   │ Note 3: `Bag.take`, `Bag.fromList` and `Bag.empty` are functions of the abstract type `Bag`. Outside `Std.Bag` they compute only on values with no variables in them
+   │ 
+   │ Note 4: lemmas about `Bag.take`, `Bag.fromList` and `Bag.empty`: `Bag.countEmpty`, `Bag.countTake`, `Bag.countTakeOther`, `Bag.takeAbsent`, `Bag.addTake`, `Bag.takeAdd`, `Bag.toBagNil`, `Bag.singletonAdd`, `Bag.sizeTake`, `Bag.sizeTakeLess`, `Bag.mostCommonNone`, `Bag.sizeTakeMostCommon`, `Bag.mostCommonAllNil`
+   │ 
+   │ Note 5: if none says what you need, a lemma is missing: add it in `Std.Bag`, stated with `Bag`'s functions only
+───╯

@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-STD-NAMESPACE] Error: a type can't be named `Std`: `Std` is the standard library's namespace, which a program can't add to
+   ╭─[ reject/type-named-std.sw:6:1 ]
+   │
+ 6 │ type Std = { size: Nat, name: Text }
+   │ ──────────────────┬─────────────────  
+   │                   ╰─────────────────── `Std` always means the standard library
+   │ 
+   │ Note: choose another name for the type
+───╯

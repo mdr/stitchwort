@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/match-of-functions-wrong-arm.sw:11:22 ]
+    │
+ 11 │     | False => (k => "no"))
+    │                      ──┬─  
+    │                        ╰─── expected `_b`, but this has type `Text`
+    │ 
+    │ Note: `_b` is `List.map`'s implicit `b`, not worked out; give it with `[b := …]`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/match-of-functions-wrong-arm.sw:15:21 ]
+    │
+ 15 │     | True => (k => "no")
+    │                     ──┬─  
+    │                       ╰─── expected `_b`, but this has type `Text`
+    │ 
+    │ Note: `_b` is `List.map`'s implicit `b`, not worked out; give it with `[b := …]`
+────╯

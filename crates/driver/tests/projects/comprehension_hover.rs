@@ -91,12 +91,13 @@ fn the_accepted_examples_expand_to_the_same_terms() {
 }
 
 /// A source that isn't a list is shown read through its `toList`, a name or
-/// any other expression (SW-5654).
+/// any other expression (SW-5654), of the program's own container types too;
+/// one whose type only stands for a list is shown as written (SW-9132).
 #[test]
 fn a_container_is_read_through_its_to_list() {
     const TEXT: &str = "namespace Demo
 
-import Std (List, Map, Nat, NonEmptyList, Text)
+import Std (List, Map, Nat, NonEmptyList, Text, ToList)
 
 type Rota = { names: NonEmptyList Nat }
 
@@ -105,6 +106,16 @@ def a (xs: NonEmptyList Nat) (ys: List Nat): List Nat := [for x in xs, y in ys =
 def b (rota: Rota) (ages: Map Text Nat): List Nat := [for x in rota.names, (_, n) in ages => x + n]
 
 def c (xs: NonEmptyList Nat): List Nat := [for n in xs.reverse => n]
+
+type Shelf = { books: List Nat }
+
+instance Shelf.instToList: ToList Shelf Nat := { toList = .books }
+
+type Row = List Nat
+
+def d (shelf: Shelf) (row: Row): List Nat := [for x in shelf, y in row => x + y]
+
+def e (make: Nat -> Shelf): List Nat := [for x in (make 1) => x]
 ";
     with_stack(STACK, || {
         let mut session = Session::editor_for_stack(STACK);
@@ -131,6 +142,11 @@ def c (xs: NonEmptyList Nat): List Nat := [for n in xs.reverse => n]
                 "Std.List.map (ages.toList) (",
             ],
             ["Std.List.map ((xs.reverse).toList) (n", ""],
+            [
+                "Std.List.flatMap (shelf.toList) (x",
+                "Std.List.map (row) (y",
+            ],
+            ["Std.List.map (((make 1)).toList) (x", ""],
         ]) {
             assert!(calls.iter().all(|call| hover.contains(call)), "{hover}");
         }

@@ -157,7 +157,7 @@ Main.Order.%json%shape 94e7fce071fd27ee12183a1570bfec82e7c0b02f0959e949352162966
 Main.Order.%json%from 21c6666741ef8b71ec51422cadb9afe137565e045c578af29b07e7776990692c
 Main.Order.%instJson 94c2ba27ff16156eedf792aeeb04a8e3b001b0f0b2c3831af6775304edee52a2
 Main.Order.first c439c2f1debce3dc39e331def7165d1c7328e7088872b4acc80b7a2c51215c5a
-Main.test "each is written in its type's form, and read in either where it says so" 05c37744d86732365f7ecedf046af7643524e14c834a9394caca5add3df6c558
+Main.test "each is written in its type's form, and read in either where it says so" bbae65b910bc9f168c72192612d1ea9340bb15af3e1a401440d959abb5d7ac22
 Main.test "the form" 6fd4d42010d3fe939dbd224fd4787bc0ee93686a938195ddbe9e594c74913440
 Main.OrderId.faithful 2f5a2f7b37804b7e514876877e207bc95682c95d59f40a0af9c6826bc15a72ff
 Main.OrderId.faithful.%match1 901602bce4564705ad7c2d90fb9c5b664d99dd03dd3a2fa7aa0cf7fccbe497d2

@@ -1059,7 +1059,7 @@ impl Elaborator {
         // which for a type named `Std` is the library's: the refusal is of
         // the type's name, not a fault in the generated source.
         if e.code == "E-STD-NAMESPACE" && crate::scope::short(data.name()) == crate::scope::STD {
-            return Err(type_named_std(data.span()));
+            return Err(named_std("a type", data.span()));
         }
         Err(generated_failure_diagnostic(
             what,
@@ -3322,16 +3322,19 @@ fn generated_failure_diagnostic(
     ))
 }
 
-/// The error for a type named `Std`, whose derived declarations (`Std.==`)
-/// would be in the library's namespace.
-fn type_named_std(span: stitchwort_syntax::Span) -> Diagnostic {
+/// The error for `what`, a type or an ability, named `Std`: the declarations
+/// made for it (`Std.==`) would be in the library's namespace.
+pub(crate) fn named_std(what: &str, span: stitchwort_syntax::Span) -> Diagnostic {
+    let kind = what.rsplit(' ').next().unwrap_or(what);
     Diagnostic::error(
         "E-STD-NAMESPACE",
-        "a type can't be named `Std`: `Std` is the standard library's namespace, which a program \
-         can't add to",
+        format!(
+            "{what} can't be named `Std`: `Std` is the standard library's namespace, which a \
+             program can't add to"
+        ),
     )
     .with_label(span, "`Std` always means the standard library")
-    .with_note("choose another name for the type")
+    .with_note(format!("choose another name for the {kind}"))
 }
 
 /// What `STITCHWORT_TRACE_DERIVE` prints for a failed derivation.

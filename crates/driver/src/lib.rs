@@ -4,6 +4,10 @@
 #[cfg(test)]
 use stitchwort_test_alloc as _;
 
+#[cfg(test)]
+#[path = "../tests/support/temp_folder.rs"]
+mod temp_folder;
+
 pub mod at;
 pub mod audit;
 pub mod axioms;

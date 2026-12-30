@@ -888,19 +888,21 @@ def appFrom (id keep: Nat) (between betweenFront: Bool) (headDoc: Doc) (front: L
     let options := [Flatten all] ++ optionList hugged ++ [Doc.concat [frontDoc, restDoc]]
     { doc = Choice options, hug = hugged }
 
---| A `match`, lambda or block in brackets, however many, or a field or method of one (`(match x with …).f`).
+--| A `match`, lambda, quantifier, block, `calc` or proof with a `then` (`rewrite`, `cases`, `byWalking`) in brackets,
+--| however many, or a field or method of one (`(match x with …).f`).
 def Expr.isBracketedClauses: Expr → Bool
   | Paren _ inner _ =>
     match inner with
-      | Match _ _ _ _ | Binding BindsLambda _ _ _ _ | Block _ _ _ => True
+      | Match _ _ _ _ | Binding _ _ _ _ _ | Block _ _ _ | Rewrite _ _ _ _ | Calc _ _ _ | Cases _ _ _ | Walk _ _ _ =>
+        True
       | Paren _ _ _ => inner.isBracketedClauses
       | _ => False
   | FieldAccess (Some target) _ _ => target.isBracketedClauses
   | _ => False
 
 --| `appFrom`, but arguments that fill lines do so beside the function rather than with it, so its own lines aren't
---| indented as theirs are: the arms of `(match x with …) n`, the body of `(x => …) n` and the lines of a block in
---| brackets stay at 2 from the bracket's line.
+--| indented as theirs are: the arms of `(match x with …) n`, the body of `(x => …) n` or of `(rewrite h then …) n`,
+--| the steps of a `calc` and the lines of a block in brackets stay at 2 from the bracket's line.
 def appBeside (id keep: Nat) (between betweenFront: Bool) (headDoc: Doc) (front: List Doc)
     (lastDoc: Doc) (hug: Option Doc):
     Applied :=

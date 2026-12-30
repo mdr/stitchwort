@@ -463,6 +463,7 @@ mod tests {
     use std::time::Duration;
 
     use crate::check_cache::CheckCache;
+    use crate::temp_folder::TempFolder;
 
     const STACK: usize = 256 << 20;
 
@@ -482,7 +483,7 @@ mod tests {
     fn the_background_leaves_every_file_in_the_cache() {
         let test = std::thread::Builder::new().stack_size(STACK);
         let test = test.spawn(|| {
-            let (dir, help) = in_a_new_folder("background");
+            let (_dir, help) = in_a_new_folder("background");
             let files = 4;
             let fill = BackgroundFill::start(files, &help);
             while !fill.over() {
@@ -495,7 +496,6 @@ mod tests {
                 assert!(session.elab.load_library_number(file).is_ok(), "{file}");
             }
             assert_eq!(session.elab.check_cache_stats().misses, 0);
-            let _ = std::fs::remove_dir_all(&dir);
         });
         assert!(test.expect("a thread").join().is_ok());
     }
@@ -505,7 +505,7 @@ mod tests {
     /// checked the file too, and any file may take that on a busy machine).
     #[test]
     fn no_file_is_checked_twice() {
-        let (dir, help) = in_a_new_folder("once");
+        let (_dir, help) = in_a_new_folder("once");
         let shared = Arc::new(Shared {
             claims: Arc::new(Claims::new(Duration::from_millis(1))),
             ..Shared::new(6)
@@ -528,7 +528,6 @@ mod tests {
         });
         assert_eq!(shared.claims.gave_up(), 0);
         assert_eq!(checked, shared.ready().len());
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Every file is taken once, after those it needs, and the longest chain
@@ -615,10 +614,9 @@ mod tests {
             (session, store)
         };
         let limit = |stack| stitchwort_core::Limits::for_stack(stack).stack;
-        let (served, itself) = (dir.with_extension("served"), dir.with_extension("itself"));
+        let (served, itself) = (dir.join("served"), dir.join("itself"));
         // The same salt, or no two entries would be the same.
         for folder in [&served, &itself] {
-            let _ = std::fs::remove_dir_all(folder);
             std::fs::create_dir_all(folder.join("check")).expect("a folder");
             std::fs::copy(dir.join("check/header"), folder.join("check/header")).expect("a copy");
         }
@@ -643,9 +641,6 @@ mod tests {
             }
         });
         assert!(entries(&served) == entries(&itself), "an entry differs");
-        for folder in [&dir, &served, &itself] {
-            let _ = std::fs::remove_dir_all(folder);
-        }
     }
 
     /// A session of a small stack that loads only what it uses takes its
@@ -690,7 +685,6 @@ mod tests {
             !TestCacheTurn::is_full(&own),
             "it has two files of them all"
         );
-        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// A driver test that loads the whole library waits, after a compiler
@@ -757,10 +751,8 @@ mod tests {
     }
 
     /// Two workers on a check cache in a new folder.
-    fn in_a_new_folder(name: &str) -> (std::path::PathBuf, Help) {
-        let dir =
-            std::env::temp_dir().join(format!("stitchwort-fill-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+    fn in_a_new_folder(name: &str) -> (TempFolder, Help) {
+        let dir = TempFolder::new(&format!("stitchwort-fill-{name}"));
         let cache = dir.clone();
         let help = Help {
             workers: 2,
@@ -774,7 +766,7 @@ mod tests {
     }
 
     fn loads_twice() {
-        let (dir, help) = in_a_new_folder("twice");
+        let (_dir, help) = in_a_new_folder("twice");
         let started = |help: &Help| {
             let mut session = (help.make_session)();
             let fill = LibraryFill::new(&mut session, help.clone());
@@ -785,6 +777,5 @@ mod tests {
         };
         assert!(started(&help));
         assert!(!started(&help));
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }

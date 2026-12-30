@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""Build this checkout's compiler, and copy it to a folder once the build has
+ended well (`task build:as`).
+
+  dev/build-as [--old PATH]... FOLDER
+
+FOLDER, a new one, gets the compiler (`stitchwort`), the runtime library that
+`build --native` needs beside it, and the standard library as it is now (`std`),
+so it can be given to `task steps:compare` and the like. Nothing is copied when
+the build fails, or when a source was edited while it ran. A FOLDER that is there
+is refused: macOS kills a program whose file is written over.
+
+It then says which other compiler this one is a copy of, byte for byte: the
+ones in the folders beside FOLDER, and each --old (a compiler, or its folder),
+which should differ. Two with the same bytes compare as no change at all.
+
+Exit code: 0; 1 if the build failed or a source changed; 2 if FOLDER is there or
+an --old isn't; 4 if the new compiler is the same as an --old (the copy stays).
+"""
+
+import argparse
+import filecmp
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import built  # noqa: E402
+import lanes  # noqa: E402
+
+FILES = ["stitchwort", "libstitchwort_standalone.a"]
+
+
+def end(why, code):
+    print(f"build-as: {why}", file=sys.stderr)
+    sys.exit(code)
+
+
+def main():
+    parser = argparse.ArgumentParser(usage=__doc__)
+    parser.add_argument("--old", type=Path, action="append", default=[])
+    parser.add_argument("folder", type=Path)
+    args = parser.parse_args()
+    folder = args.folder.resolve()
+    if folder.exists():
+        end(f"{folder} is there already: choose a new name", 2)
+    old = [(path / FILES[0] if path.is_dir() else path).resolve() for path in args.old]
+    for path in old:
+        if not path.is_file():
+            end(f"no compiler at {path}", 2)
+
+    if subprocess.run(lanes.COMPILER_BUILD, cwd=lanes.ROOT).returncode:
+        end("the build failed: nothing was copied", 1)
+    release = lanes.release_dir(lanes.ROOT)
+    newer, _ = built.code_only(built.newer_sources(release / FILES[0], "stitchwort-cli", dev=False))
+    if newer:
+        end(f"edited since the build began: {built.named(newer)}: nothing was copied", 1)
+
+    making = folder.with_name(f"{folder.name}.making-{os.getpid()}")
+    making.mkdir(parents=True)
+    try:
+        for name in FILES:
+            lanes.copy((release / name).resolve(), making / name)
+        lanes.copy(lanes.ROOT / lanes.STD, making / "std")
+        making.rename(folder)
+    finally:
+        shutil.rmtree(making, ignore_errors=True)
+    new = folder / FILES[0]
+    print(new)
+
+    beside = [path.resolve() for path in sorted(folder.parent.glob(f"*/{FILES[0]}"))]
+    same = [path for path in dict.fromkeys(old + beside)
+            if path != new and path.is_file() and filecmp.cmp(path, new, shallow=False)]
+    for path in same:
+        print(f"SAME as {path}: no source of the compiler changed between them")
+    if set(same) & set(old):
+        sys.exit(4)
+
+
+if __name__ == "__main__":
+    main()

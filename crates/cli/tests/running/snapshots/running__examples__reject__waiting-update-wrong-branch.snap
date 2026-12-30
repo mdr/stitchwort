@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `1 ≤ k`
+   ╭─[ reject/waiting-update-wrong-branch.sw:9:59 ]
+   │
+ 9 │   if k == 0 then State.put { position | n = k, positive = arithmetic } else ())
+   │                                                           ─────┬────  
+   │                                                                ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+   │ 
+   │ Note 1: facts: `k = 0` (the `if`'s test), `1 ≤ position.n` (position.positive)
+   │ 
+   │ Note 2: atoms: `k`, `position.n`
+   │ 
+   │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): k = 0, position.n = 1
+───╯

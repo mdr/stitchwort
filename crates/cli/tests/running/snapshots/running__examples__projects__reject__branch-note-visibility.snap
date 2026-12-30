@@ -22,7 +22,7 @@ expression: output
       │             `List.maxUniqueByResult state = Some state.fst` is false at those values:
       │               left:  None
       │               right: Some 0
-      │               first difference at the top: None vs Some 0 (different constructors: None and Some)
+      │               first difference: None vs Some 0 (different constructors: None and Some)
       │     
       │     Note 2: computing the left side gives `(match state.snd with …)`
       │     

@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ABILITY] Error: this may perform `Fail`, which isn't allowed here
+    ╭─[ reject/match-of-functions-both-wrong.sw:10:21 ]
+    │
+ 10 │     | True => (k => small k)
+    │                     ───┬───  
+    │                        ╰───── `Fail` isn't in the abilities of the enclosing function or handler
+    │ 
+    │ Note 1: add `Fail` to the function's type (`-> {Fail …} …`), or handle it
+    │ 
+    │ Note 2: to handle `Fail`, give what performs it to a handler: `Fail.toResult (() => …)`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/match-of-functions-both-wrong.sw:11:22 ]
+    │
+ 11 │     | False => (k => "no"))
+    │                      ──┬─  
+    │                        ╰─── expected `Nat`, but this has type `Text`
+────╯

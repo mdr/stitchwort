@@ -15,8 +15,9 @@ scratch file on 19 Nov 2026).
   Two calls of that `match` that differ only in a variable its arms never
   use then don't compute equal while its test is unknown, and the error
   shows two sides that print the same (`(match xs.get (b - b) with …)` and
-  `(match xs.get (b - b) with …)` aren't equal). Split the test first; each
-  arm then computes:
+  `(match xs.get (b - b) with …)` aren't equal), with a note that names the
+  variable, "`searched` is `a` in one and `b` in the other" (SW-7837). Split
+  the test first; each arm then computes:
 
   ```
   def code (n: Nat) [auto final: 200 ≤ n]: Nat := n

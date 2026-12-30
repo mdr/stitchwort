@@ -676,7 +676,7 @@ pub(crate) fn check_match(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Ter
 fn check_match_apart(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term> {
     let first = match apart_from_matched(cx, expr, goal)? {
         Apart::Checked(term) => return Ok(term),
-        Apart::Unchanged => return check_match_retried(cx, expr, goal),
+        Apart::Unchanged => return function_apart(cx, expr, goal),
         Apart::Failed(first) => first,
         Apart::FailedElsewhere(first) => return Err(*first),
     };
@@ -809,24 +809,9 @@ fn apart_from_matched(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Apart> 
     let snapshot = crate::undo::Snapshot::take(cx);
     let written = cx.written_goal.clone();
     let reported = cx.e.attempt.branch_errors.borrow().len();
-    let mut apart = Vec::new();
-    let mut narrowed = true;
-    for unknown in &found {
-        let mut ty = Term::Meta(cx.metas().new_meta(cx.span));
-        for (level, value) in cx.env.iter().enumerate() {
-            if is_var(value, level) && !matched.contains(&level) {
-                ty = Term::app(ty, Term::Var(cx.level() - 1 - level));
-            }
-        }
-        let fresh = cx.eval(&ty)?;
-        if !crate::undo::unify(cx, unknown, &fresh)? {
-            narrowed = false;
-            break;
-        }
-        apart.push(fresh);
-    }
+    let narrowed = kept_apart(cx, &found, &matched)?;
     let mut looked_at = true;
-    let first = if narrowed {
+    let first = if let Some(apart) = &narrowed {
         // What the goal holds now: narrowing may have solved the fresh unknown
         // by yet another one.
         let mut held = Vec::new();
@@ -836,7 +821,7 @@ fn apart_from_matched(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Apart> 
             }
         }
         let mut all = true;
-        for fresh in &apart {
+        for fresh in apart {
             if let Value::Neutral(Head::Meta(m), _) =
                 stitchwort_core::value::force(&cx.g(), fresh.clone())?
             {
@@ -858,7 +843,7 @@ fn apart_from_matched(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Apart> 
     if let Some(Ok(term)) = &first {
         let g = cx.g();
         let mut settled = true;
-        for fresh in &apart {
+        for fresh in narrowed.iter().flatten() {
             settled &= !matches!(
                 stitchwort_core::value::force(&g, fresh.clone())?,
                 Value::Neutral(Head::Meta(_), _)
@@ -881,6 +866,144 @@ fn apart_from_matched(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Apart> 
         }
         _ => Apart::Unchanged,
     })
+}
+
+/// Solves each of `unknowns` by one that doesn't depend on the variables
+/// `matched`: those, or `None` if one can't be.
+fn kept_apart(cx: &mut Ctx, unknowns: &[Value], matched: &[usize]) -> Result<Option<Vec<Value>>> {
+    let mut apart = Vec::new();
+    for unknown in unknowns {
+        let mut ty = Term::Meta(cx.metas().new_meta(cx.span));
+        for (level, value) in cx.env.iter().enumerate() {
+            if is_var(value, level) && !matched.contains(&level) {
+                ty = Term::app(ty, Term::Var(cx.level() - 1 - level));
+            }
+        }
+        let fresh = cx.eval(&ty)?;
+        if !crate::undo::unify(cx, unknown, &fresh)? {
+            return Ok(None);
+        }
+        apart.push(fresh);
+    }
+    Ok(Some(apart))
+}
+
+/// A `match` against `goal`, and where that is the type of a function, not a
+/// proof, with an unknown applied to a variable matched on, against it with
+/// the unknown not depending on that, as [`apart_from_matched`] has it: the
+/// abilities `?e b` of `apply (match b with …)`, for `apply (f: Nat → {e}
+/// Nat)`, which no arm could say (SW-8227). Only where the definition doesn't
+/// check otherwise ([`crate::further`]).
+fn function_apart(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term> {
+    let (matched, unknowns) = function_unknowns(cx, expr, goal)?;
+    if unknowns.is_empty() {
+        return check_match_retried(cx, expr, goal);
+    }
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let written = cx.written_goal.clone();
+    let reported = cx.e.attempt.branch_errors.borrow().len();
+    let first = match check_match_retried(cx, expr, goal) {
+        Err(e) if !crate::undo::fatal(&e) => e,
+        checked => return checked,
+    };
+    let steps = crate::known_arms::steps(cx.e);
+    if (cx
+        .e
+        .decl
+        .further
+        .allowed_alone(expr.span(), steps, u64::MAX))
+    .is_none()
+    {
+        return Err(first);
+    }
+    let others = cx.e.attempt.branch_errors.borrow_mut().split_off(reported);
+    snapshot.restore(cx);
+    cx.written_goal = written;
+    let apart = kept_apart(cx, &unknowns, &matched)?.is_some();
+    let again = match apart {
+        true => check_match_retried(cx, expr, goal),
+        false => Err(first.clone()),
+    };
+    let took = crate::known_arms::steps(cx.e) - steps;
+    (cx.e.decl.further).tried(expr.span(), again.is_ok(), took);
+    again.map_err(|e| {
+        if crate::undo::fatal(&e) {
+            return e;
+        }
+        let mut errors = cx.e.attempt.branch_errors.borrow_mut();
+        if apart && !crate::undo::stops_arms(&e) {
+            let again = std::iter::once(&e).chain(&errors[reported..]);
+            let still: Vec<stitchwort_syntax::Span> = (again.filter(|e| e.kind == Kind::Ability))
+                .filter_map(Diagnostic::primary_span)
+                .collect();
+            // Those that the abilities around allow (`Ctx::row_around`): with none
+            // of them, what performs one is wrong wherever the unknown stands.
+            let may = (std::iter::once(&first).chain(&others))
+                .filter(|e| {
+                    e.kind == Kind::Ability
+                        && (cx.row_around.as_ref()).is_some_and(|row| row.allows_refused(cx, e))
+                })
+                .filter_map(Diagnostic::primary_span)
+                .filter(|at| !still.contains(at));
+            cx.e.decl.further.may_perform_there(may);
+        }
+        errors.truncate(reported);
+        errors.extend(others);
+        first
+    })
+}
+
+/// The variables that `expr` and the `match`es in its arms match on, and the unknowns in `goal`, a
+/// function's type and not a proposition, that are applied to one of them.
+fn function_unknowns(cx: &Ctx, expr: &Expr, goal: &Value) -> Result<(Vec<usize>, Vec<Value>)> {
+    let g = cx.g();
+    let none = (Vec::new(), Vec::new());
+    if !matches!(
+        stitchwort_core::value::force(&g, goal.clone())?,
+        Value::Pi(..)
+    ) {
+        return Ok(none);
+    }
+    // With what a `match` that is an arm of it matches on, and so on down: the
+    // unknowns of the function's type may be applied to that too.
+    let mut matched = Vec::new();
+    let mut pending = vec![expr];
+    while let Some(expr) = pending.pop() {
+        let (scrutinees, alts, ..) = parts(expr);
+        for level in scrutinees.iter().filter_map(|s| variable(cx, s)) {
+            if !matched.contains(&level) {
+                matched.push(level);
+            }
+        }
+        let bodies = alts.iter().filter_map(|alt| alt.body.as_ref());
+        pending.extend(bodies.filter(|body| matches!(body, Expr::Match { .. })));
+    }
+    if matched.is_empty() || crate::rewrite::is_proof_type(cx, goal)? {
+        return Ok(none);
+    }
+    let goal = crate::interfaces::scanned(cx, goal)?;
+    let mut found: Vec<(usize, Value)> = Vec::new();
+    for (term, binders) in goal.subterms() {
+        let (Term::Meta(m), args) = term.spine() else {
+            continue;
+        };
+        // Each argument a variable from around the function's type.
+        let around: Option<Vec<usize>> = (args.iter())
+            .map(|arg| match arg.strip_loc() {
+                Term::Var(i) => i.checked_sub(binders),
+                _ => None,
+            })
+            .collect();
+        let Some(around) = around else { continue };
+        let on_matched =
+            (around.iter()).any(|i| matched.iter().any(|level| cx.level() - 1 - level == *i));
+        if !on_matched || found.iter().any(|(other, _)| other == m) {
+            continue;
+        }
+        let unknown = (around.into_iter()).fold(Term::Meta(*m), |f, i| Term::app(f, Term::Var(i)));
+        found.push((*m, cx.eval(&unknown)?));
+    }
+    Ok((matched, found.into_iter().map(|(_, v)| v).collect()))
 }
 
 fn check_match_once(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term> {
@@ -4824,9 +4947,10 @@ fn bind_unconfirmed(
 /// [`generalised_split`] in a case whose goal and hypotheses are too large to
 /// read back unfolded: of what they compute to but for the calls that can't
 /// hold the scrutinee ([`as_written::computed`]), as a written `match` there
-/// is made ([`unconfirmed_now`]), if that has at most `most` nodes. `None`,
-/// before any alternative is checked, where that can't be done. A copy of the
-/// scrutinee can't be missed, so there is nothing to warn of (SW-8535).
+/// is made ([`unconfirmed_now`]), if that has at most `most` nodes. A copy of the
+/// scrutinee can't be missed, so there is nothing to warn of (SW-8535). Else, in
+/// a further try, as they are written ([`as_written::opened`]). `None`,
+/// before any alternative is checked, where neither can be done.
 ///
 /// Nested splits stand on this frame too, as on [`generalised_split`]'s.
 #[inline(never)]
@@ -4882,8 +5006,13 @@ fn large_split_ready(
     let mark = cx.mark();
     let ready = (|| {
         let exprs = one_scrutinee(cx, term, ty, span, name, true)?;
-        let Some(written) = as_written::computed(cx, &exprs, goal, base, Some(skip), most)? else {
-            return Ok(None);
+        let computed = as_written::computed(cx, &exprs, goal, base, Some(skip), most)?;
+        let written = match computed {
+            Some(written) => written,
+            None => match as_written::opened(cx, &exprs, goal, base, Some(skip), span)? {
+                Some(written) => written,
+                None => return Ok(None),
+            },
         };
         let bound = bind_unconfirmed(cx, &exprs, &written, base, span)?;
         crate::undo::recovered(cx);

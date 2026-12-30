@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ABILITY] Error: this may perform `Fail`, which isn't allowed here
+    ╭─[ reject/let-record-of-functions-pure-place.sw:14:3 ]
+    │
+ 14 │   use h n
+    │   ───┬───  
+    │      ╰───── `Fail` isn't in the abilities of the enclosing function or handler
+    │ 
+    │ Note 1: add `Fail` to the function's type (`-> {Fail …} …`), or handle it
+    │ 
+    │ Note 2: to handle `Fail`, give what performs it to a handler: `Fail.toResult (() => …)`
+────╯
