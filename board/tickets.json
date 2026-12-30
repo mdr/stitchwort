@@ -1,5 +1,5 @@
 {
-  "next": 9211,
+  "next": 9212,
   "tickets": [
     {
       "id": 47,
@@ -100155,6 +100155,22 @@
       ],
       "epic": "test-infra",
       "body": "Found by SW-8222, 30 Dec 2026. Now only 12 small tests are sure to use it.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9211,
+      "title": "The language server's checker crashes on a project with a proof that is wholly ? about a call with arguments: Decl::arguments_at isn't empty at a mark",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "editor-playground",
+      "body": "Found by SW-2807's lane, 30 Dec 2026, on sf/: with Lists/NatList.sw open the editor shows only 'internal error while checking sf', and gives up after 6 panics; with only Basics.sw open every second edit checks everything again. Decl::arguments_at came in with b8dde54a48 (SW-8635, 26 Dec), so main has had it since then (inferred). Small program: two files, A.sw with theorem t (n: Nat): ofNat n = ofNat 2 := ? where ofNat is a recursive definition. Being fixed on lane/SW-2807.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
       "commits": []
