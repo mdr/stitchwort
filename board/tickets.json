@@ -1,5 +1,5 @@
 {
-  "next": 9243,
+  "next": 9244,
   "tickets": [
     {
       "id": 47,
@@ -13263,7 +13263,7 @@
     {
       "id": 2859,
       "title": "Waiting on goals, follow-ups (SW-2855): audit gives no entry to a declaration whose signature waits (no kernel definition; record whether it's a theorem in ItemInfo or waiting_names); the per-use goals list is thread-local (USED_UNFINISHED), so an undone attempt's entries can name an extra goal: thread an accumulator through kernel::define_group's callers; stale waiting_names entries when a namespace disappears in an editor session; effects.rs/reify.rs lookups still say 'has errors' for a waiting name; repl/eval of an unfinished name should name the goal like run's main_call (SW-2858)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -18088,7 +18088,7 @@
     {
       "id": 3656,
       "title": "[Sonnet] Split code action: also leave out arms ruled out by other hypotheses (h: f x = C, Bool facts) beyond the direct x = C that SW-3645 handles; and the web-guide warning pin test takes >600 s in a debug build: make it cheaper (check the pages once, cached, or in release only)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -81648,7 +81648,7 @@
     {
       "id": 8196,
       "title": "audit's counterexample search tries an instance that doesn't exist for a two-parameter interface (Sql.Extremal Nat Nat)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -81658,7 +81658,7 @@
       "epic": "diagnostics",
       "body": "It says so and moves on, so Sql.Expr.leastSound and greatestSound are proved but not searched. From SW-8148.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -81770,7 +81770,7 @@
     {
       "id": 8203,
       "title": "test:examples:mentioning without UPDATE=1 lets an exported INSTA_UPDATE=always record; other env: variables in the Taskfile (STITCHWORT_TIER, STITCHWORT_GUIDE_UPDATE, NAME, EXAMPLES) lose to exported ones too",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -81780,7 +81780,7 @@
       "epic": "test-infra",
       "body": "From SW-8110.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -82030,7 +82030,7 @@
     {
       "id": 8218,
       "title": "The cases trace says 'not closed' for cases closed by a decision procedure or an applied implication",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -82040,7 +82040,7 @@
       "epic": "proof-automation",
       "body": "From SW-8091.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -82064,7 +82064,7 @@
     {
       "id": 8220,
       "title": "A failed arithmetic says xs.sum and xs.foldLeft 1 Add.add 'differ only in 0 and 1' though the 0 is no longer shown; search with ++ between unknowns doesn't try Bytes",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -82074,7 +82074,7 @@
       "epic": "diagnostics",
       "body": "From SW-7947.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -100064,7 +100064,7 @@
     {
       "id": 9203,
       "title": "auto and byDecision on [past 40 3 n].toSet = [4].toSet run over 40 s: the decision computes the huge call with no limit",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -100072,7 +100072,7 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "Found by SW-9196's lane, 30 Dec 2026; batch 104's compiler ran past 30 s too. So does byComputing on the closed [squares 40 3].toBag = [4].toBag.",
+      "body": "Found by SW-9196's lane, 30 Dec 2026; batch 104's compiler ran past 30 s too. So does byComputing on the closed [squares 40 3].toBag = [4].toBag.\n\nLane lane/SW-9203 (on lane/SW-3656) with SW-8196, SW-8218, SW-8220 and SW-8203, Opus, started 23:56 on 30 Dec 2026, est. 100 min.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
       "commits": []
@@ -100684,7 +100684,7 @@
     {
       "id": 9238,
       "title": "check::fail_admitted forgets no hashes: a definition's hash, and those of what mentions it, made before it is failed stay in the caches",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100692,7 +100692,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From the Fable review of SW-9230, 30 Dec 2026, reproduced with a core test: def_hash of f and of user := f are still Some after fail_admitted(f), and a later user of user gets one too. Nothing in the elaborator hashes in that window today (decreasing.rs, from the wrapper's admission to the Err arm), and such hashes are of the real content, so this is latent. Mend: fail_admitted drops hashes, proofless and interfaces for ids from f on, with that test. In the same go: float_primitive_hash should heed read_none; the module doc's 'A final declaration can:' says what it can do (depend on one that isn't); a test with a group, a data type and an opaque definition after the failed one. crates/core: needs a review.",
+      "body": "From the Fable review of SW-9230, 30 Dec 2026, reproduced with a core test: def_hash of f and of user := f are still Some after fail_admitted(f), and a later user of user gets one too. Nothing in the elaborator hashes in that window today (decreasing.rs, from the wrapper's admission to the Err arm), and such hashes are of the real content, so this is latent. Mend: fail_admitted drops hashes, proofless and interfaces for ids from f on, with that test. In the same go: float_primitive_hash should heed read_none; the module doc's 'A final declaration can:' says what it can do (depend on one that isn't); a test with a group, a data type and an opaque definition after the failed one. crates/core: needs a review.\n\nFable's review, 30 Dec 2026: merge as is. Two gaps at the kernel's own interface that the elaborator can't reach: a ticket of its own.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
       "commits": []
@@ -100757,6 +100757,22 @@
       ],
       "epic": "effects-native",
       "body": "Found by SW-9237's lane, 30 Dec 2026; fails at d0c4918695 too. Suspect 54e34f6c23 (SW-5311: a record with one data field has that field's order by computing), which re-recorded the snapshot. Decide whether the generated code got worse (a closure where there was the field's own function) or the test is out of date. Its last expected line also needs $Std$dText$dinstOrd() since SW-9237.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9243,
+      "title": "fail_admitted, two gaps nothing reaches: an older definition that was pending when the failed one was admitted keeps its hash, and a stated theorem that is failed keeps its own",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From the Fable review of SW-9238, 30 Dec 2026, both reproduced with a core test. (1) declare early; define f := 1; define_def(early, f); hash early; fail_admitted(f): def_hash(early) is still Some. check.rs's comment 'Only its group's definitions can mention it and be older' is the caller's promise, not the kernel's: say so, or forget those too. (2) admit_trusted_stated, seed its hash, fail_admitted: all three hashes are still Some (caches.rs, recorded; hash.rs, the stated branch before the state check): assert it isn't stated. Reasoned only: caches.proof_positions keeps f's entry, so the proofless hash of what calls a failed theorem depends on whether positions were asked before. crates/core: needs a review.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
       "commits": []
