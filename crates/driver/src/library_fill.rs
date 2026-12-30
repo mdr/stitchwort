@@ -687,7 +687,7 @@ mod tests {
         );
     }
 
-    /// A driver test that loads the whole library waits, after a compiler
+    /// A test that loads the whole library waits, after a compiler
     /// change, for whichever test checks it, and nextest's default limit is
     /// about as long as that takes on a busy machine. So each module with
     /// such a test is named in an override of `.config/nextest.toml` that
@@ -700,11 +700,13 @@ mod tests {
         // The filters of the overrides with the longer limit.
         let filters: Vec<&str> = (settings.split("\n[[profile.default.overrides]]\n").skip(1))
             .filter(|block| {
-                let limit = block.split("\n\n").next().and_then(|own| {
-                    let (_, limit) = own.split_once("terminate-after = ")?;
-                    limit.split_once(' ')?.0.parse::<u32>().ok()
+                let seconds = block.split("\n\n").next().and_then(|own| {
+                    let (_, limit) = own.split_once("period = \"")?;
+                    let (period, limit) = limit.split_once("s\", terminate-after = ")?;
+                    let (periods, _) = limit.split_once(' ')?;
+                    Some(period.parse::<u32>().ok()? * periods.parse::<u32>().ok()?)
                 });
-                limit.is_some_and(|periods| periods >= 30)
+                seconds.is_some_and(|seconds| seconds >= 30 * 60)
             })
             .filter_map(|block| block.split("\nslow-timeout").next())
             .collect();
@@ -716,8 +718,15 @@ mod tests {
                 .any(|tests| tests.split(word).any(|name| name == module))
         };
         let mut missing = BTreeSet::new();
-        for binary in ["elaboration", "library", "projects", "proofs"] {
-            let root = driver.join("tests").join(binary);
+        for (package, binary) in [
+            ("driver", "elaboration"),
+            ("driver", "library"),
+            ("driver", "projects"),
+            ("driver", "proofs"),
+            ("cli", "extraction"),
+            ("rt", "it"),
+        ] {
+            let root = driver.join("..").join(package).join("tests").join(binary);
             let mut folders = vec![root.clone()];
             while let Some(folder) = folders.pop() {
                 for entry in std::fs::read_dir(folder).expect("the tests").flatten() {
@@ -739,14 +748,14 @@ mod tests {
                     let module = module.iter().next().expect("a name").to_string_lossy();
                     let module = module.trim_end_matches(".rs");
                     if loads && !named(binary, module) {
-                        missing.insert(format!("{binary}: {module}"));
+                        missing.insert(format!("{package} {binary}: {module}"));
                     }
                 }
             }
         }
         assert!(
             missing.is_empty(),
-            "in no override of .config/nextest.toml with `terminate-after = 30`: {missing:?}"
+            "in no override of .config/nextest.toml that gives thirty minutes: {missing:?}"
         );
     }
 
