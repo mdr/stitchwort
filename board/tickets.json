@@ -1,5 +1,5 @@
 {
-  "next": 9199,
+  "next": 9203,
   "tickets": [
     {
       "id": 47,
@@ -81604,7 +81604,7 @@
     {
       "id": 8195,
       "title": "Nested ifs inside call arguments take steeply longer with depth: 12 deep takes 7 s, 18 s where their functions' abilities differ",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -81615,7 +81615,9 @@
       "body": "6.7 s with every type written, before SW-8109. A dot call's receiver is also elaborated twice (as an argument, then by the dot form), which the retry trace doesn't show: a trace line in dot::call_or_block would. From SW-8109.",
       "created": "2026-12-24",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "292830e63a"
+      ]
     },
     {
       "id": 8196,
@@ -93740,7 +93742,7 @@
     {
       "id": 8854,
       "title": "The notes that name a law can't name one whose library file isn't loaded: byAName loses its note unless something in the file uses that law",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -93748,7 +93750,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8842, 27 Dec. library.rs says a program elaborates as if every file were loaded; these notes don't follow it. Either load a file while reporting an error (the Sql proof files took about 40 s cold), or keep statements in the name index.",
+      "body": "From SW-8842, 27 Dec. library.rs says a program elaborates as if every file were loaded; these notes don't follow it. Either load a file while reporting an error (the Sql proof files took about 40 s cold), or keep statements in the name index.\n\nLane SW-9195, 30 Dec 2026: left. A law is named only after it was checked in place, which needs its file (about 40 s cold for Sql). LibraryIndex::pending_signature gives an unloaded law's statement without growing the index, so a cheap version could say 'X may fit', unchecked: new wording, and a promise the note doesn't keep now.",
       "created": "2026-12-27",
       "updated": "2026-12-30",
       "commits": []
@@ -99758,7 +99760,7 @@
     {
       "id": 9188,
       "title": "A tuple type or parameter with 100,000 components overflows the stack in the derived Expr::clone",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99769,7 +99771,9 @@
       "body": "Found by SW-8236, 30 Dec 2026. 40,000 components give E-RESOURCE. No guard can go in a derived clone.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "0903e4e719"
+      ]
     },
     {
       "id": 9189,
@@ -99856,7 +99860,7 @@
     {
       "id": 9194,
       "title": "arithmetic on (x + 1000000) * y ≤ (y + 1000000) * y runs over 60 s without an answer",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99864,15 +99868,17 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "Found by SW-9174's lane, 30 Dec 2026. Its file held two theorems, not tried apart. Probably the same product computed by its first factor.",
+      "body": "Found by SW-9174's lane, 30 Dec 2026. Its file held two theorems, not tried apart. Probably the same product computed by its first factor.\n\nTrue statements with a sum of tens of thousands now check in a few seconds where they had no answer: a cost mended, not a rule widened (orchestrator's call).",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "ee90935149"
+      ]
     },
     {
       "id": 9195,
       "title": "Formatter: a lambda that fits on its line is broken when it is an argument in a call's bracketed head",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99880,10 +99886,12 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Since SW-9174. aoc/src/Aoc/Year2024/Day22/Proofs/Keys.sw, totalsIn: (buyers.foldLeft totals (totals buyer => …)).get key fitted on one line and is now broken after the arrow. Both formatters.\n\nLane lane/SW-9195 (W/batch-73, Opus) with SW-9194, 9188, 8195, 8854; started 04:36 on 30 Dec 2026, expected 80 min, stops at 06:15.",
+      "body": "Since SW-9174. aoc/src/Aoc/Year2024/Day22/Proofs/Keys.sw, totalsIn: (buyers.foldLeft totals (totals buyer => …)).get key fitted on one line and is now broken after the arrow. Both formatters.\n\nLane lane/SW-9195 (W/batch-73, Opus) with SW-9194, 9188, 8195, 8854; started 04:36 on 30 Dec 2026, expected 80 min, stops at 06:15.\n\nModel result (the lane's five tickets): Opus, worked, 90 min (est. 80).",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "a38e9a14bc"
+      ]
     },
     {
       "id": 9196,
@@ -99929,6 +99937,70 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-5497, 30 Dec 2026; the proving guide says it since.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9199,
+      "title": "A tuple pattern of 20,000 components takes over 4.4 GB within a second",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-9195's lane, 30 Dec 2026.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9200,
+      "title": "stitchwort fmt takes over 40 s on a tuple type of 1,000 components",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "Found by SW-9195's lane, 30 Dec 2026; the same before its work.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9201,
+      "title": "x applied to itself 100,000 times, and .succ chained 30,000 times, run over 15 s without an answer",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-9195's lane, 30 Dec 2026. See SW-9189 on long inputs.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9202,
+      "title": "Lane tools: a task that formats the repository but its deliberately unformatted files, an exact match for example:run NAME, and a line while test:hashes checks the library",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Friction of SW-9195's lane, 30 Dec 2026 (3, 2 and 5 minutes).",
       "created": "2026-12-30",
       "updated": "2026-12-30",
       "commits": []
