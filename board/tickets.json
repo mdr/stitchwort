@@ -93009,7 +93009,7 @@
     {
       "id": 8813,
       "title": "The unifier doesn't say why a comparison failed (for good, or waiting on an unknown); solutions made by unify_solving_arguments and other fallbacks don't seem to be noted in Attempt::lossy, whose doc says such are",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96524,7 +96524,7 @@
     {
       "id": 9005,
       "title": "(x => () => three x) = (x => () => three x) still fails byComputing: only a thunk that is the outermost lambda has one form",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100548,7 +100548,7 @@
     {
       "id": 9231,
       "title": "Parsing 40 nested matches takes 138 to 144 KiB of the browser's stack (Lower::arm_parts, 672 B a level, and an iterator closure, 544 B): the next limit in Safari, at about 55 levels",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100566,7 +100566,7 @@
     {
       "id": 9232,
       "title": "dev/stack-wasm can't measure a loose file or a module already built, and docs/testing.md doesn't say how much larger native frames are than the browser's",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
