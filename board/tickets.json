@@ -1,5 +1,5 @@
 {
-  "next": 9238,
+  "next": 9239,
   "tickets": [
     {
       "id": 47,
@@ -70381,7 +70381,9 @@
       "body": "From SW-7513's review: main already drops a bare constant and any unread let. Decide the rule (constants are computed when first read) and test it.",
       "created": "2026-12-23",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "d0c4918695"
+      ]
     },
     {
       "id": 7528,
@@ -100173,7 +100175,9 @@
       "body": "Found by SW-8222, 30 Dec 2026. It may cover some of the four library tests still skipped.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "2ca9695f0b"
+      ]
     },
     {
       "id": 9210,
@@ -100189,7 +100193,9 @@
       "body": "Found by SW-8222, 30 Dec 2026. Now only 12 small tests are sure to use it.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "2f5965a3f7"
+      ]
     },
     {
       "id": 9211,
@@ -100540,10 +100546,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-9224's lane, 30 Dec 2026: only a reference to a declaration that isn't final would fill it. Also: the doc comment 'With STITCHWORT_CACHE_DEBUG set, says why' in crates/elab/src/cache/mod.rs stands over keep_rechecked, the wrong function.\n\nIn review by Fable (crates/core) since 22:06 on 30 Dec 2026.",
+      "body": "Found by SW-9224's lane, 30 Dec 2026: only a reference to a declaration that isn't final would fill it. Also: the doc comment 'With STITCHWORT_CACHE_DEBUG set, says why' in crates/elab/src/cache/mod.rs stands over keep_rechecked, the wrong function.\n\nIn review by Fable (crates/core) since 22:06 on 30 Dec 2026.\n\nFable's review, 30 Dec 2026: merge as is; no sound declaration loses a hash. Follow-up filed for hashes made before a definition is failed.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "833366de4b"
+      ]
     },
     {
       "id": 9231,
@@ -100592,10 +100600,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Measured by SW-9231's lane, 30 Dec 2026. As SW-9226 did for nested matches on calls.\n\nLane lane/SW-9233 with SW-9230, SW-9209, SW-9210 and SW-7527, Opus, started 20:44 on 30 Dec 2026, est. 120 min.",
+      "body": "Measured by SW-9231's lane, 30 Dec 2026. As SW-9226 did for nested matches on calls.\n\nLane lane/SW-9233 with SW-9230, SW-9209, SW-9210 and SW-7527, Opus, started 20:44 on 30 Dec 2026, est. 120 min.\n\nModel result (five tickets): Opus, worked, 80 min (est. 120).",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "5db04bf8ab"
+      ]
     },
     {
       "id": 9234,
@@ -100657,6 +100667,22 @@
       ],
       "epic": "effects-native",
       "body": "From SW-7527, 30 Dec 2026: the rule is in docs/syntax.md, with JavaScript as an exception. Orchestrator's call: make it follow the rule. --reference stays as it is.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9238,
+      "title": "check::fail_admitted forgets no hashes: a definition's hash, and those of what mentions it, made before it is failed stay in the caches",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From the Fable review of SW-9230, 30 Dec 2026, reproduced with a core test: def_hash of f and of user := f are still Some after fail_admitted(f), and a later user of user gets one too. Nothing in the elaborator hashes in that window today (decreasing.rs, from the wrapper's admission to the Err arm), and such hashes are of the real content, so this is latent. Mend: fail_admitted drops hashes, proofless and interfaces for ids from f on, with that test. In the same go: float_primitive_hash should heed read_none; the module doc's 'A final declaration can:' says what it can do (depend on one that isn't); a test with a group, a data type and an opaque definition after the failed one. crates/core: needs a review.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
       "commits": []
