@@ -9,7 +9,9 @@ descended from it, but for the compiler and linker (rustc and the like, when
 cargo builds before testing; see BUILD_TOOLS). When the sum passes the cap it prints the cap, the total
 and the five biggest processes with their command lines (a nextest child's
 names its test), sends SIGTERM to the tree, then SIGKILL two seconds later,
-and exits 137.
+and exits 137. A killed `cargo nextest run` whose profile writes a JUnit
+report also leaves the tests it hadn't got to as a filter to go on with (see
+`left_of`).
 
 The cap is --cap-gb (the tier's default), lowered to three quarters of the
 machine's memory where it is more (see fit_machine), unless
@@ -31,11 +33,14 @@ measuring and killing for one command (`task cap`).
 
 import ctypes
 import ctypes.util
+import json
 import os
+import re
 import signal
 import subprocess
 import sys
 import time
+from xml.etree import ElementTree
 
 POLL_SECONDS = 0.5
 GRACE_SECONDS = 2.0
@@ -290,6 +295,110 @@ def kill_tree(child):
     child.wait()
 
 
+# ------------------------------------------------------ the tests not run
+
+# Options of `cargo nextest run` that `cargo nextest list` takes too: they
+# choose the build and the tests. The value says whether a word follows.
+LIST_OPTIONS = {
+    "--release": False, "--workspace": False, "--all": False, "--lib": False, "--bins": False,
+    "--tests": False, "--ignore-default-filter": False, "--offline": False, "--locked": False,
+    "-p": True, "--package": True, "--exclude": True, "--test": True, "--bin": True,
+    "--profile": True, "-P": True, "--cargo-profile": True, "-E": True, "--filterset": True,
+    "--filter-expr": True, "--run-ignored": True, "--features": True, "--config-file": True,
+    "--target-dir": True,
+}
+
+
+def nextest_list(command):
+    """The `cargo nextest list` command for the tests of the `cargo nextest
+    run` that `command` is, and its profile; None if it isn't one, or has
+    names after `--`, which are the test binary's own."""
+    if command[:3] != ["cargo", "nextest", "run"] or "--" in command or "--no-run" in command:
+        return None
+    listed, profile = ["cargo", "nextest", "list", "--message-format", "json"], "default"
+    words = iter(command[3:])
+    for word in words:
+        name, equals, value = word.partition("=")
+        if not word.startswith("-"):
+            listed.append(word)  # a test's name
+        elif name in LIST_OPTIONS:
+            listed.append(word)
+            if LIST_OPTIONS[name] and not equals:
+                value = next(words, "")
+                listed.append(value)
+            if name in ("--profile", "-P"):
+                profile = value
+        elif not equals and name in ("--test-threads", "-j", "--retries", "--max-fail", "--no-tests"):
+            next(words, None)
+    return listed, profile
+
+
+def finished(junit):
+    """({(binary id, test)} that ended by themselves, those that the kill
+    ended), by a JUnit report's text."""
+    done, killed = set(), set()
+    for suite in ElementTree.fromstring(junit).iter("testsuite"):
+        for case in suite.iter("testcase"):
+            ends = [e for e in case if e.tag in ("failure", "error")]
+            said = " ".join(f"{e.get('type', '')} {e.get('message', '')} {e.text or ''}" for e in ends)
+            stopped = re.search(r"SIG(TERM|KILL)|signal:? (15|9)\b", said)
+            (killed if stopped else done).add((suite.get("name"), case.get("name")))
+    return done, killed
+
+
+def filter_of(tests):
+    """A nextest filter for `tests`, {(binary id, name)}."""
+    by_binary = {}
+    for binary, name in sorted(tests):
+        by_binary.setdefault(binary, []).append(name)
+    return "\n| ".join(
+        f"(binary_id(={binary}) & (" + " | ".join(f"test(={name})" for name in names) + "))"
+        for binary, names in by_binary.items()
+    )
+
+
+def left_of(command, started):
+    """What to say of the tests that a killed `cargo nextest run` hadn't got
+    to, after writing them as a filter to `not-run.txt` beside its report:
+    [line]. Empty if `command` isn't such a run, or nextest wrote no report
+    since `started`. The tests that were running are named apart: one of them
+    is what grew."""
+    found = nextest_list(command)
+    if found is None:
+        return []
+    listed, profile = found
+    folder = os.path.join(os.environ.get("CARGO_TARGET_DIR", "target"), "nextest", profile)
+    junit = os.path.join(folder, "junit.xml")
+    try:
+        if os.path.getmtime(junit) < started:
+            return []
+        with open(junit) as f:
+            done, killed = finished(f.read())
+        out = subprocess.run(listed, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=120)
+        suites = json.loads(out.stdout)["rust-suites"]
+    except (OSError, ValueError, KeyError, ElementTree.ParseError, subprocess.TimeoutExpired) as e:
+        return [f"The tests not run couldn't be listed: {type(e).__name__}: {e}"]
+    chosen = {
+        (binary, name)
+        for binary, suite in suites.items()
+        for name, case in suite["testcases"].items()
+        if case["filter-match"]["status"] == "matches"
+    }
+    running, left = chosen & killed, chosen - done - killed
+    lines = [f"{len(chosen & done)} of {len(chosen)} tests ended."]
+    if running:
+        lines.append("Running when it was killed, to run one at a time:")
+        lines += [f"  {binary} {name}" for binary, name in sorted(running)]
+    if left:
+        path = os.path.join(folder, "not-run.txt")
+        with open(path, "w") as f:
+            f.write(filter_of(left) + "\n")
+        profile_word = "" if profile == "default" else f" --profile {profile}"
+        lines.append(f"{len(left)} hadn't started. To go on with them:")
+        lines.append(f'  WORKSPACE=1 task test:one --{profile_word} -E "$(cat {path})"')
+    return lines
+
+
 # ---------------------------------------------------------------------- main
 
 
@@ -355,6 +464,7 @@ def main():
     cap = cap_gb * GB
     # Its own process group, so the whole tree can be signalled at once.
     # Ctrl-C at the terminal reaches the group too: we forward it.
+    started = time.time()
     child = subprocess.Popen(command, start_new_session=True)
 
     def forward(sig, _frame):
@@ -378,6 +488,9 @@ def main():
             )
             kill_tree(child)
             write_peak(peak)
+            left = left_of(command, started)
+            if left:
+                say(*left)
             sys.exit(137)
         time.sleep(POLL_SECONDS)
     write_peak(peak)

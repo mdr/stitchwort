@@ -67,12 +67,54 @@ fn examples() -> Vec<(String, String)> {
     found
 }
 
-/// The outcome of checking `text`, prelude included, with the shortcut on or
-/// off: every diagnostic, in full. The switch is per thread, so examples can
-/// be checked side by side (`par_map`).
-fn verdict(name: &str, text: &str, shortcuts: bool) -> String {
-    set_shortcuts_disabled(!shortcuts);
+/// Library files with a proof that only ends in reasonable memory because of a
+/// shortcut: they are checked with it, and every other file that an example
+/// loads, those they need among them, without it.
+///
+/// `Nat/Bits.sw`: `Nat.bitLengthEqSlow` compares two calls of
+/// `Nat.bitLengthSquaring 64 n 1 2 []`. They are identical, so the shortcut
+/// answers at once; without it the comparison goes down the branches, which
+/// square `power` at each of 64 levels, to 2^(2^37) after 37 of them: 17 GB for
+/// that one number, for every example that uses a map (SW-8522).
+///
+/// To find the next one, when this test takes gigabytes: run it alone with
+/// `STITCHWORT_TEST_THREADS=1 STITCHWORT_RETRY_METRICS=trace` and an `EXAMPLES`
+/// under `task cap`; the last library line printed is just before it.
+const LIBRARY_NEEDS_THE_SHORTCUT: &[&str] = &["Nat/Bits.sw"];
+
+/// The outcome of checking `text`, prelude included, with the shortcut on:
+/// every diagnostic, in full; and the library files it loaded.
+fn verdict_with(name: &str, text: &str) -> (String, Vec<String>) {
     let mut session = Session::for_stack(STACK);
+    let result = session.load(name, text).map(|_| ());
+    (format!("{result:?}"), session.elab.loaded_library_files())
+}
+
+/// [`verdict_with`] with the shortcut off, but for
+/// [`LIBRARY_NEEDS_THE_SHORTCUT`], given the library files that the example
+/// loads. The switch is per thread, so examples can be checked side by side
+/// (`par_map`).
+fn verdict_without(name: &str, text: &str, library: &[String]) -> String {
+    set_shortcuts_disabled(true);
+    let mut session = Session::for_stack(STACK);
+    for file in LIBRARY_NEEDS_THE_SHORTCUT {
+        if !library.iter().any(|loaded| loaded == file) {
+            continue;
+        }
+        let needs = session.elab.library_file_needs();
+        let needs = needs.get(*file).expect("a library file");
+        // The core is always loaded, and isn't a file to ask for.
+        let needs: Vec<String> = (needs.iter())
+            .filter(|need| session.elab.library_files_named(need).is_ok())
+            .cloned()
+            .collect();
+        let checked = session.elab.check_library_targets(&needs);
+        assert!(checked.is_ok(), "{name}: {checked:?}");
+        set_shortcuts_disabled(false);
+        let checked = session.elab.check_library_targets(&[file.to_string()]);
+        set_shortcuts_disabled(true);
+        assert!(checked.is_ok(), "{name}: {checked:?}");
+    }
     let result = session.load(name, text).map(|_| ());
     set_shortcuts_disabled(false);
     format!("{result:?}")
@@ -127,9 +169,9 @@ fn every_rejected_example_gets_the_same_verdict_without_the_shortcut() {
         };
         let verdicts = par_map(STACK, &examples, |(name, text)| {
             let started = Instant::now();
-            let with = verdict(name, text, true);
+            let (with, library) = verdict_with(name, text);
             let with_took = started.elapsed();
-            let without = verdict(name, text, false);
+            let without = verdict_without(name, text, &library);
             let without_took = started.elapsed() - with_took;
             // A slow example is where the sweep's time goes: named, so that
             // a run near its cap says which.
@@ -139,9 +181,21 @@ fn every_rejected_example_gets_the_same_verdict_without_the_shortcut() {
                 );
             }
             assert_eq!(with, without, "{name}: the verdict depends on the shortcut");
-            with.starts_with("Err")
+            let exempt = LIBRARY_NEEDS_THE_SHORTCUT
+                .iter()
+                .any(|file| library.iter().any(|loaded| loaded == file));
+            (with.starts_with("Err"), exempt)
         });
-        let rejected = verdicts.iter().filter(|rejected| **rejected).count();
+        let rejected = verdicts.iter().filter(|(rejected, _)| *rejected).count();
+        let exempt = verdicts.iter().filter(|(_, exempt)| *exempt).count();
+        eprintln!(
+            "conv_shortcut: {} examples compared; {exempt} of them load {}, checked with the \
+             shortcut; {} left out: {}",
+            verdicts.len(),
+            LIBRARY_NEEDS_THE_SHORTCUT.join(", "),
+            NEEDS_THE_SHORTCUT.len(),
+            NEEDS_THE_SHORTCUT.join(", "),
+        );
         assert!(
             filtered || rejected > 200 * examples.len() / all,
             "only {rejected} rejections compared"
