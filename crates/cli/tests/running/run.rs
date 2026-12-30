@@ -220,6 +220,56 @@ fn dump_ir_raw_prints_the_named_definition_before_optimising() {
     assert!(!errors.contains("entry"), "{errors}");
 }
 
+/// `STITCHWORT_DIRECT_RESIDUALS=1` says of a handler that stays in the code as
+/// written, but that the direct code reads itself, that it does: `deep`'s catch
+/// is a `match` where it runs (SW-7634).
+#[test]
+fn a_catch_that_direct_code_reads_is_said_to_be_read() {
+    let path = source_file(
+        "direct-residuals.sw",
+        r#"import Std (Fail, IO, Nat, State)
+
+def down: Nat → {State Nat, Fail} Nat
+  | Zero => Fail.fail "bottom ${State.get ()}"
+  | Succ m =>
+    State.modify (n => n + 1)
+    down m + 1
+
+def deep (n: Nat): Nat :=
+  let (s, r) := State.run 0 (() => Fail.toResult (() => down n))
+  match r with
+    | Ok k => k
+    | Err _ => s
+
+def main(): {IO} () := IO.print "${deep (IO.args().length + 3)}"
+"#,
+    );
+    let mut command = common::cli("run");
+    command
+        .args(["--cache-dir", CACHE, "--machine"])
+        .arg(&path)
+        .env("STITCHWORT_DIRECT_RESIDUALS", "1")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let output = spawn(&mut command)
+        .wait_with_output()
+        .expect("run stitchwort");
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "3\n");
+    let errors = stderr(&output);
+    let said: Vec<&str> = (errors.lines())
+        .filter(|line| line.starts_with("handler left in Main.deep"))
+        .collect();
+    assert!(!said.is_empty(), "{errors}");
+    for line in said {
+        assert!(
+            line.contains("not in direct code, which reads it"),
+            "{errors}"
+        );
+    }
+}
+
 #[test]
 fn the_example_session() {
     assert_eq!(
