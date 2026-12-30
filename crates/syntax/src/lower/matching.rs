@@ -12,18 +12,22 @@ use super::{Lower, Lowering, Unsupported};
 
 impl<'f> Lower<'f> {
     /// `match e, h: f with | p, q => body | …`
+    ///
+    /// Nested `match`es stand on this frame and [`Self::alt`]'s. So the arms
+    /// are read by a loop, not an iterator, whose own frames would each hold
+    /// an arm, and are pushed where they stay: a level took 3.3 KiB of the
+    /// browser's stack otherwise (SW-9231).
     #[inline(never)]
     pub(super) fn match_expr(&self, node: Node<'f>) -> Lowering<Expr> {
-        let scrutinees = node
-            .child_nodes()
-            .filter(|child| child.kind() == NodeKind::Scrutinee)
-            .map(|scrutinee| self.scrutinee(scrutinee))
-            .collect::<Lowering<Vec<_>>>()?;
-        let alts = node
-            .child_nodes()
-            .filter(|child| child.kind() == NodeKind::Arm)
-            .map(|arm| self.alt(arm))
-            .collect::<Lowering<Vec<_>>>()?;
+        let mut scrutinees = Vec::new();
+        let mut alts = Vec::new();
+        for child in node.child_nodes() {
+            match child.kind() {
+                NodeKind::Scrutinee => self.scrutinee(child, &mut scrutinees)?,
+                NodeKind::Arm => self.alt(child, &mut alts)?,
+                _ => {}
+            }
+        }
         Ok(Expr::Match {
             scrutinees,
             alts,
@@ -32,45 +36,50 @@ impl<'f> Lower<'f> {
         })
     }
 
-    /// `e`, or `h: e` naming its equation.
-    fn scrutinee(&self, node: Node<'f>) -> Lowering<Scrutinee> {
+    /// `e`, or `h: e` naming its equation, pushed to `scrutinees`.
+    #[inline(never)]
+    fn scrutinee(&self, node: Node<'f>, scrutinees: &mut Vec<Scrutinee>) -> Lowering<()> {
         let kind = NodeKind::Scrutinee;
-        if node.leaf(&Tok::Colon).is_some() {
+        let (name, expr) = if node.leaf(&Tok::Colon).is_some() {
             let label = node.own_leaves().next().and_then(name);
             let expr = required(node.after(&Tok::Colon), kind, "its expression")?;
-            return Ok(Scrutinee {
-                name: Some(required(label, kind, "its name")?),
-                expr: self.expr(expr)?,
-            });
-        }
-        let mut parts = node.children();
-        match (parts.next(), parts.next()) {
-            (Some(expr), None) => Ok(Scrutinee {
-                name: None,
-                expr: self.expr(expr)?,
-            }),
-            _ => Err(Unsupported::Missing(kind, "one expression")),
-        }
+            (Some(required(label, kind, "its name")?), expr)
+        } else {
+            let mut parts = node.children();
+            match (parts.next(), parts.next()) {
+                (Some(expr), None) => (None, expr),
+                _ => return Err(Unsupported::Missing(kind, "one expression")),
+            }
+        };
+        let expr = self.expr(expr)?;
+        scrutinees.push(Scrutinee { name, expr });
+        Ok(())
     }
 
-    /// An alternative of a `match`, spanning its `|` to its end.
-    fn alt(&self, arm: Node<'f>) -> Lowering<Alt> {
-        let (patterns, guard, body) = self.arm_parts(arm)?;
-        no_guard_without_body(guard.as_ref(), body.as_ref())?;
-        Ok(Alt {
-            patterns,
-            guard,
-            body,
-            span: whole(arm)?,
-        })
+    /// An alternative of a `match`, spanning its `|` to its end, pushed to
+    /// `alts`.
+    #[inline(never)]
+    fn alt(&self, arm: Node<'f>, alts: &mut Vec<Alt>) -> Lowering<()> {
+        self.match_arm(arm, alts)?;
+        finish_alt(arm, alts)
     }
 
-    /// `| p, q if c => body`: its patterns, its condition, and its body,
-    /// which an arm with an absurd pattern `()` may leave out.
-    pub(crate) fn arm_parts(
-        &self,
-        arm: Node<'f>,
-    ) -> Lowering<(Vec<Pattern>, Option<Guard>, Option<Expr>)> {
+    /// `| p, q if c => body` pushed to `alts`: its patterns, its condition,
+    /// and its body, which an arm with an absurd pattern `()` may leave out.
+    /// Its span is the caller's to set.
+    #[inline(always)]
+    pub(super) fn match_arm(&self, arm: Node<'f>, alts: &mut Vec<Alt>) -> Lowering<()> {
+        if let Some(body) = self.before_body(arm, alts)? {
+            let body = self.expr(body)?;
+            last(alts).body = Some(body);
+        }
+        after_body(last(alts))
+    }
+
+    /// [`Self::match_arm`]'s patterns and condition, pushed to `alts`; its body is
+    /// given, to be lowered.
+    #[inline(never)]
+    fn before_body(&self, arm: Node<'f>, alts: &mut Vec<Alt>) -> Lowering<Option<Element<'f>>> {
         let kind = NodeKind::Arm;
         let mut patterns = Vec::new();
         let (mut guard, mut body) = (None, None);
@@ -80,8 +89,7 @@ impl<'f> Lower<'f> {
             match part {
                 Element::Leaf(leaf) if *leaf.tok() == Tok::Comma => {}
                 Element::Leaf(leaf) if *leaf.tok() == Tok::FatArrow => {
-                    let rhs = required(parts.next(), kind, "its body")?;
-                    body = Some(self.expr(rhs)?);
+                    body = Some(required(parts.next(), kind, "its body")?);
                     break;
                 }
                 Element::Node(node) if node.kind() == NodeKind::Guard => {
@@ -90,8 +98,13 @@ impl<'f> Lower<'f> {
                 pattern => patterns.push(self.pattern(pattern)?),
             }
         }
-        let guard = equate_repeats(&mut patterns, guard, body.is_none())?;
-        Ok((patterns, guard, body))
+        alts.push(Alt {
+            patterns,
+            guard,
+            body: None,
+            span: Span::NOWHERE,
+        });
+        Ok(body)
     }
 
     /// `handle e with | return x => … | op p, k => …`
@@ -118,11 +131,15 @@ impl<'f> Lower<'f> {
     }
 
     /// The handler clauses of a `handle` or `match reify`.
+    #[inline(never)]
     fn clauses(&self, node: Node<'f>) -> Lowering<Vec<Clause>> {
-        node.child_nodes()
-            .filter(|child| child.kind() == NodeKind::HandlerClause)
-            .map(|clause| self.clause(clause))
-            .collect()
+        let mut clauses = Vec::new();
+        for child in node.child_nodes() {
+            if child.kind() == NodeKind::HandlerClause {
+                clauses.push(self.clause(child)?);
+            }
+        }
+        Ok(clauses)
     }
 
     /// `| return x => body`, `| return _ => body` or `| op p, k => body`.
@@ -210,6 +227,29 @@ impl<'f> Lower<'f> {
             })
             .collect())
     }
+}
+
+/// The alternative being read, the last of `alts`.
+pub(super) fn last(alts: &mut [Alt]) -> &mut Alt {
+    alts.last_mut().expect("an alternative was pushed")
+}
+
+/// [`Lower::match_arm`] once its body is lowered, or it has none.
+#[inline(never)]
+fn after_body(alt: &mut Alt) -> Lowering<()> {
+    let guard = alt.guard.take();
+    alt.guard = equate_repeats(&mut alt.patterns, guard, alt.body.is_none())?;
+    Ok(())
+}
+
+/// What is left of a `match`'s alternative, the last of `alts`, once its
+/// parts are read.
+#[inline(never)]
+fn finish_alt(arm: Node<'_>, alts: &mut [Alt]) -> Lowering<()> {
+    let alt = last(alts);
+    no_guard_without_body(alt.guard.as_ref(), alt.body.as_ref())?;
+    alt.span = whole(arm)?;
+    Ok(())
 }
 
 /// A name, or `_`.

@@ -7,7 +7,9 @@ expression: output
    │
  6 │ def toZero (x: Nat) (f: (d: Nat) → x + d = 0 → Nat): Nat := f _ byComputing
    │                                                                 ─────┬─────  
-   │                                                                      ╰─────── `x + _d` and `0` aren't equal
+   │                                                                      ╰─────── can't tell whether `x + _d` and `0` are equal
    │ 
-   │ Note: `byComputing` proves `a = b` only when both sides compute to the same value
+   │ Note 1: `byComputing` proves `a = b` only when both sides compute to the same value
+   │ 
+   │ Note 2: `_d` is this call's `_` for `d`, not worked out
 ───╯

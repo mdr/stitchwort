@@ -816,14 +816,6 @@ pub(super) fn infer_hole(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
 pub(super) fn infer_curried_lambda(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
     let (names, _) = curried_lambda(expr);
     let names: Vec<Name> = names.iter().map(|name| name.text.as_str().into()).collect();
-    // `() => e`: its parameter is a `()`, and the type of `e` is that of the
-    // plain lambda's body, not one that may depend on the parameter, for which
-    // the `match` on it would be kept (`matching::unit_parameter`): the same
-    // thunk where a type is expected is the plain lambda (SW-8993).
-    if crate::reify::lambda_body(expr).is_some() {
-        let unit = Value::Data(builtin_data(cx, Builtin::UnitType)?, Vec::new().into());
-        return infer_lambda_given(cx, expr, &names, &[unit]);
-    }
     infer_lambda(cx, expr, &names)
 }
 
@@ -1625,7 +1617,29 @@ pub(super) fn infer_other_global_app(
 /// `(x1: ?a1) -> … -> (xn: ?an) -> ?b`, with each type a fresh
 /// metavariable, for parameters named `names`.
 pub(super) fn fresh_function_type(cx: &mut Ctx, names: &[Name]) -> Result<Term> {
-    fresh_function_type_in(cx, names, None)
+    fresh_function_type_in(cx, names, LastParameter::Unknown, None)
+}
+
+/// What is known of the last parameter of a lambda whose type is inferred.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum LastParameter {
+    /// It has a name or a pattern, which its type is worked out from.
+    Unknown,
+    /// It is written `()`: `() => e`, `x () => e`, `x => () => e`. So its type
+    /// is `()`, and that of `e` is the plain lambda's body's, not one that may
+    /// depend on the parameter, for which the `match` on it would be kept
+    /// (`matching::unit_parameter`): the same thunk where a type is expected
+    /// is the plain lambda (SW-8993, SW-9005).
+    Unit,
+}
+
+/// Whether the last parameter of `lambda` and the lambdas that are directly
+/// its body ([`curried_lambda`]) is a `()`, and the only one that is a pattern.
+fn ends_in_thunk(lambda: &Expr) -> bool {
+    let (names, body) = curried_lambda(lambda);
+    names
+        .last()
+        .is_some_and(|last| crate::reify::thunk_body(last, body).is_some())
 }
 
 /// Whether `body`, the body of a lambda with parameters `names`, is to be
@@ -1660,10 +1674,11 @@ fn lambda_body_runs(cx: &mut Ctx, names: &[Name], given: &[Value], body: &Expr) 
 }
 
 /// [`fresh_function_type`], whose result is a computation in `row`, if
-/// given ([`inferred_comp`]).
+/// given ([`inferred_comp`]), with what is known of the last parameter.
 pub(super) fn fresh_function_type_in(
     cx: &mut Ctx,
     names: &[Name],
+    last: LastParameter,
     row: Option<&InferredRow>,
 ) -> Result<Term> {
     let Some((name, rest)) = names.split_first() else {
@@ -1673,6 +1688,16 @@ pub(super) fn fresh_function_type_in(
             None => Ok(result),
         };
     };
+    if rest.is_empty() && last == LastParameter::Unit {
+        let result = fresh_function_type_in(cx, rest, last, row)?;
+        return Ok(Term::Pi(
+            name.clone(),
+            Icit::Explicit,
+            Rc::new(Term::Data(builtin_data(cx, Builtin::UnitType)?, Vec::new())),
+            Rc::new(result.shift(&cx.g(), 1, 0)?),
+            ProofMark::Unknown,
+        ));
+    }
     let dom = cx.fresh_meta();
     note_param_origin(cx, &dom, name, untyped_origin(name));
     let mark = cx.mark();
@@ -1686,7 +1711,7 @@ pub(super) fn fresh_function_type_in(
             .insert(m, crate::state::UntypedParameter::named(name));
     }
     cx.bind_hidden(name.clone(), dom_value);
-    let cod = fresh_function_type_in(cx, rest, row);
+    let cod = fresh_function_type_in(cx, rest, last, row);
     cx.reset(mark);
     Ok(Term::Pi(
         name.clone(),
@@ -1865,7 +1890,11 @@ fn infer_lambda_in(
         Expr::Lam(..) => lambda_body_runs(cx, names, given, curried_lambda(lambda).1)?,
         _ => false,
     };
-    let fresh = fresh_function_type_in(cx, &names[given.len()..], performs.then_some(row))?;
+    let last = match ends_in_thunk(lambda) {
+        true => LastParameter::Unit,
+        false => LastParameter::Unknown,
+    };
+    let fresh = fresh_function_type_in(cx, &names[given.len()..], last, performs.then_some(row))?;
     let g = cx.g();
     let mut written = match given.len() {
         0 => fresh,

@@ -1,12 +1,23 @@
 #!/usr/bin/env python3
 """What the browser's own stack must hold to check a namespace (SW-4869).
 
-    task stack:wasm -- [--root DIR] [--dir aoc] [--top N] [--tsv FILE] [--peak-only] NAMESPACE...
+    task stack:wasm -- [--root DIR] [--dir aoc] [--top N] [--tsv FILE] [--peak-only]
+                          [--no-build [--stale]] NAMESPACE|FILE.sw...
     task stack:wasm -- [--root DIR] [--dir aoc] --all
+    task stack:wasm -- [--root DIR] --build-only
 
 --root is the worktree or clone to measure: its sources are built into its
 target/stack-wasm, and its dev/stack-wasm.mjs runs the checks. It defaults to
 the current directory, so run the task from the worktree you mean.
+
+An argument that ends in .sw is a file on its own, checked as a project of
+that one file (in the namespace Loose, unless it says another).
+
+--no-build measures the module that is there, without cargo, and says when it
+was built. It refuses one older than a source of the compiler or a library
+file, unless --stale is given too, which measures it with the library it was
+built with. --build-only builds the module, the library cache and the frame
+table, and stops.
 
 Checks each namespace as the playground's language server does (navigation on,
 the library replayed from a check cache, no stack guard), in the shipped
@@ -82,8 +93,15 @@ def build():
     sources = [built, os.path.join(ROOT, "web", "build.sh")]
     stamp = os.path.join(SITE, "stamp")
     os.makedirs(SITE, exist_ok=True)
-    if os.path.exists(stamp) and os.path.getmtime(stamp) >= max(map(os.path.getmtime, sources)):
-        return
+    if not (os.path.exists(stamp)
+            and os.path.getmtime(stamp) >= max(map(os.path.getmtime, sources))):
+        bind(built)
+        open(stamp, "w").close()
+    bundle_library()
+
+
+def bind(built):
+    """The module in SITE, from cargo's: bound, and made small as the page's is."""
     for f in (CACHE, FRAMES):
         if os.path.exists(f):
             os.remove(f)
@@ -97,9 +115,74 @@ def build():
     run(["wasm-opt", "-Oz", "-g", "--enable-bulk-memory", "--enable-nontrapping-float-to-int",
          os.path.join(raw, "stitchwort_web_bg.wasm"), "-o", WASM])
     shutil.rmtree(raw)
+
+
+def bundle_library():
+    """The library's files in SITE. The module doesn't hold them, so an edit of
+    one is seen here; its cache goes if they changed."""
+    path = os.path.join(SITE, "std.bundle")
+    before = open(path, "rb").read() if os.path.exists(path) else None
     run(["web/bundle-std.sh", ".", SITE], stdout=subprocess.DEVNULL)
+    if open(path, "rb").read() != before and os.path.exists(CACHE):
+        os.remove(CACHE)
+
+
+def bundle_projects():
+    """The projects' files in SITE, for a namespace of one: half a minute on a
+    busy machine, which a file on its own doesn't need."""
     run(["web/bundle-projects.sh", ".", SITE], stdout=subprocess.DEVNULL)
-    open(stamp, "w").close()
+
+
+def newer_sources(built_at):
+    """The sources of the module and the library changed after `built_at`, the
+    latest first: those cargo's dependency file lists, web/build.sh, and the
+    library's files, which the module doesn't hold but was built beside."""
+    listed = os.path.join(WORK, "wasm32-unknown-unknown", "release", "stitchwort_web.d")
+    paths = {os.path.join(ROOT, "web", "build.sh")}
+    if os.path.exists(listed):
+        text = open(listed).read().partition(": ")[2]
+        paths |= {p.replace("\\ ", " ") for p in re.split(r"(?<!\\)\s+", text) if p}
+    std = os.path.join(ROOT, "crates", "elab", "src", "std")
+    paths |= {os.path.join(d, f) for d, _, files in os.walk(std) for f in files
+              if f.endswith(".sw") or f == "order.txt"}
+    dated = [(os.path.getmtime(p), os.path.relpath(p, ROOT)) for p in paths if os.path.exists(p)]
+    return [p for at, p in sorted(dated, reverse=True) if at > built_at]
+
+
+def use_built(stale):
+    """The module that is there, for --no-build, or an exit that says why not."""
+    if not os.path.exists(WASM):
+        sys.exit(f"stack-wasm: no module in {SITE}: run without --no-build (or with --build-only) first")
+    built_at = os.path.getmtime(WASM)
+    minutes = round((time.time() - built_at) / 60)
+    age = f"{minutes} min" if minutes < 120 else f"{minutes // 60} h"
+    newer = newer_sources(built_at)
+    since = (f"; {len(newer)} of its sources changed since, the latest {newer[0]}" if newer
+             else "; no source changed since")
+    print(f"module: built {time.strftime('%d %b %H:%M', time.localtime(built_at))} ({age} ago){since}",
+          flush=True)
+    if newer and not stale:
+        sys.exit("stack-wasm: the module is older than its sources: run without --no-build, "
+                 "or add --stale to measure it as it is")
+
+
+def loose(path):
+    """The file at `path` as a project of its own in SITE: (project, namespace)."""
+    text = open(path).read()
+    said = re.search(r"^namespace\s+([A-Z][\w.]*)", text, re.M)
+    ns = said.group(1) if said else "Loose"
+    if not said:
+        text = "namespace Loose\n\n" + text
+    project = "loose"
+    base = os.path.join(SITE, "projects", project)
+    shutil.rmtree(base, ignore_errors=True)
+    file = os.path.join("src", ns.replace(".", "/") + ".sw")
+    os.makedirs(os.path.dirname(os.path.join(base, file)))
+    with open(os.path.join(base, file), "w") as f:
+        f.write(text)
+    with open(os.path.join(base, "manifest.json"), "w") as f:
+        json.dump({"name": project, "title": project, "files": [file], "data": [], "days": []}, f)
+    return project, ns
 
 
 def node(flags, args, trace=None, peak=None):
@@ -290,26 +373,47 @@ def main():
     ap.add_argument("--tsv", help="one row per namespace (default: target/stack-wasm/report.tsv)")
     ap.add_argument("--peak-only", action="store_true",
                     help="only the linear-stack peak: skip the engine-stack bisections (one check a namespace)")
-    ap.add_argument("namespaces", nargs="*")
+    ap.add_argument("--no-build", action="store_true",
+                    help="measure the module that is there; refused if a source is newer")
+    ap.add_argument("--stale", action="store_true", help="with --no-build: measure it even so")
+    ap.add_argument("--build-only", action="store_true",
+                    help="build the module, the library cache and the frame table, and stop")
+    ap.add_argument("namespaces", nargs="*", metavar="NAMESPACE|FILE.sw")
     a = ap.parse_args()
-    if not a.namespaces and not a.all:
-        ap.error("name a namespace, or --all")
+    if a.build_only and (a.no_build or a.namespaces or a.all):
+        ap.error("--build-only takes no --no-build, namespace, file or --all")
+    if a.stale and not a.no_build:
+        ap.error("--stale goes with --no-build")
+    if not a.namespaces and not a.all and not a.build_only:
+        ap.error("name a namespace or a .sw file, or --all")
+    for file in a.namespaces:
+        if file.endswith(".sw") and not os.path.isfile(file):
+            ap.error(f"{file}: no such file")
     use_root(a.root)
     if not os.path.exists(RUNNER):
         ap.error(f"--root {a.root}: no dev/stack-wasm.mjs there (is it a worktree or clone of the repo?)")
     a.tsv = a.tsv or os.path.join(WORK, "report.tsv")
-    build()
+    if a.no_build:
+        use_built(a.stale)
+    else:
+        build()
     library_cache()
     table = frames()
     if table is None:
         print("stack-wasm: wasm-objdump not found (wabt: the dev shell, or `nix shell nixpkgs#wabt`): "
               "no frame lists", file=sys.stderr)
+    if a.build_only:
+        print(f"built: {WASM}")
+        return
+    if a.all or not all(ns.endswith(".sw") for ns in a.namespaces):
+        bundle_projects()
     todo = a.namespaces or namespaces(a.dir)
     os.makedirs(os.path.dirname(a.tsv), exist_ok=True)
     tsv = open(a.tsv, "w")
     print("namespace\tresult\twasm_kib\tengine_kb\tengine_liftoff_kb\tseconds", file=tsv, flush=True)
     for n, ns in enumerate(todo, 1):
         started = time.time()
+        project, target = loose(ns) if ns.endswith(".sw") else (a.dir, ns)
         print(f"[{n}/{len(todo)}] {ns}: started {time.strftime('%H:%M:%S')}", flush=True)
         result, wasm = "ok", None
         figures, details = {}, []
@@ -318,7 +422,7 @@ def main():
             os.remove(peak)
         for tier, flags in TIERS:
             if a.peak_only:
-                first = node([f"--stack-size={LIMIT_KB}", *flags], ["check", CACHE, a.dir, ns], peak=peak)
+                first = node([f"--stack-size={LIMIT_KB}", *flags], ["check", CACHE, project, target], peak=peak)
                 wasm = first["reachedKiB"]
                 if os.path.exists(peak):
                     details += peak_report(peak, table, a.top, a.frames)
@@ -327,7 +431,7 @@ def main():
                     if first["kind"] == "error":
                         details.append(f"    {first['detail']}")
                 break
-            hi, lo, first = need(a.dir, ns, flags, peak if tier == "default" else None)
+            hi, lo, first = need(project, target, flags, peak if tier == "default" else None)
             if wasm is None:
                 wasm = first["reachedKiB"]
                 if os.path.exists(peak):
@@ -343,7 +447,7 @@ def main():
                 trace = os.path.join(WORK, f"trace-{tier}.tsv")
                 if os.path.exists(trace):
                     os.remove(trace)
-                node([f"--stack-size={lo}", *flags], ["check", CACHE, a.dir, ns], trace=trace)
+                node([f"--stack-size={lo}", *flags], ["check", CACHE, project, target], trace=trace)
                 if os.path.exists(trace):
                     details.append(f"  {tier} tier, just under {hi} KB (overflow at {lo}):")
                     details += top_frames(trace, table, a.top)

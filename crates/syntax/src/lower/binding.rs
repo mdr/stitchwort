@@ -476,10 +476,13 @@ impl<'f> Lower<'f> {
     /// the last ([`lines`]).
     #[inline(never)]
     pub(super) fn block(&self, node: Node<'f>) -> Lowering<Expr> {
-        let mut stmts = node
-            .children()
-            .map(|line| self.statement(line))
-            .collect::<Lowering<Vec<_>>>()?;
+        // A loop, not an iterator, and each line pushed where it stays: a
+        // `match` in a block's last line, itself in an arm's block, and so
+        // on, stands on these frames a level (SW-9231).
+        let mut stmts = Vec::new();
+        for line in node.children() {
+            self.statement(line, &mut stmts)?;
+        }
         let rest = match stmts.pop() {
             Some(Stmt::Expr(rest)) => rest,
             _ => return Err(Unsupported::Missing(NodeKind::Block, "an expression last")),
@@ -487,17 +490,30 @@ impl<'f> Lower<'f> {
         Ok(lines(stmts, rest))
     }
 
-    /// One line of a block.
-    fn statement(&self, line: Element<'f>) -> Lowering<Stmt> {
-        match line {
-            Element::Node(node) if node.kind() == NodeKind::Let => self.let_line(node),
-            Element::Node(node) if matches!(node.kind(), NodeKind::Def | NodeKind::Theorem) => {
-                self.local_def(node)
-            }
-            Element::Node(node) if node.kind() == NodeKind::IfLine => self.if_line(node),
-            Element::Node(node) if node.kind() == NodeKind::LetElse => self.let_else(node),
-            line => Ok(Stmt::Expr(self.expr(line)?)),
+    /// One line of a block, pushed to `stmts`.
+    #[inline(never)]
+    fn statement(&self, line: Element<'f>, stmts: &mut Vec<Stmt>) -> Lowering<()> {
+        use NodeKind::{Def, IfLine, Let, LetElse, Theorem};
+        if let Element::Node(node) = line
+            && matches!(node.kind(), Let | Def | Theorem | IfLine | LetElse)
+        {
+            return self.not_an_expression(node, stmts);
         }
+        let expr = self.expr(line)?;
+        stmts.push(Stmt::Expr(expr));
+        Ok(())
+    }
+
+    /// [`Self::statement`] for a line that is no expression.
+    #[inline(never)]
+    fn not_an_expression(&self, node: Node<'f>, stmts: &mut Vec<Stmt>) -> Lowering<()> {
+        stmts.push(match node.kind() {
+            NodeKind::Let => self.let_line(node)?,
+            NodeKind::IfLine => self.if_line(node)?,
+            NodeKind::LetElse => self.let_else(node)?,
+            _ => self.local_def(node)?,
+        });
+        Ok(())
     }
 
     /// A local `def` or `theorem`: a definition as at top level, which
@@ -911,10 +927,11 @@ impl<'f> Lower<'f> {
         };
         let start = first.span();
         let keyword = start.to(last.span());
-        let alts = node
-            .child_nodes()
-            .map(|arm| self.clause_arm(arm, kind))
-            .collect::<Lowering<Vec<_>>>()?;
+        // A loop, as in `match_expr`.
+        let mut alts = Vec::new();
+        for arm in node.child_nodes() {
+            self.clause_arm(arm, kind, &mut alts)?;
+        }
         if alts.is_empty() {
             return Err(Unsupported::Missing(ckind, "an alternative"));
         }
@@ -924,36 +941,46 @@ impl<'f> Lower<'f> {
 
     /// `| p, q if c => e`, an alternative of a clause lambda of kind `kind`:
     /// its body wrapped in `Some` for `match some`, `True` if a `matches`
-    /// alternative leaves it out, none for an absurd one.
-    fn clause_arm(&self, arm: Node<'f>, kind: MatchKind) -> Lowering<Alt> {
-        let akind = NodeKind::Arm;
-        if arm.kind() != akind {
-            return Err(Unsupported::Missing(
-                NodeKind::ClauseLambda,
-                "an alternative",
-            ));
-        }
-        let bar = match arm.children().next() {
-            Some(Element::Leaf(leaf)) if *leaf.tok() == Tok::Pipe => leaf.span(),
-            _ => return Err(Unsupported::Missing(akind, "`|`")),
-        };
-        let (patterns, guard, body) = self.arm_parts(arm)?;
-        if kind != MatchKind::ClauseMatches {
-            super::matching::no_guard_without_body(guard.as_ref(), body.as_ref())?;
-        }
-        let body = match (kind, body) {
-            (MatchKind::ClauseMatches, None) => Some(clause_true(bar)),
-            (MatchKind::ClauseSome, Some(body)) => Some(clause_some(body, bar)),
-            (_, body) => body,
-        };
-        let end = required(last_token(arm), akind, "tokens")?;
-        Ok(Alt {
-            span: bar.to(end),
-            patterns,
-            guard,
-            body,
-        })
+    /// alternative leaves it out, none for an absurd one. Pushed to `alts`.
+    #[inline(never)]
+    fn clause_arm(&self, arm: Node<'f>, kind: MatchKind, alts: &mut Vec<Alt>) -> Lowering<()> {
+        let bar = clause_bar(arm)?;
+        self.match_arm(arm, alts)?;
+        finish_clause_arm(arm, kind, bar, alts)
     }
+}
+
+/// The `|` of a clause lambda's alternative.
+#[inline(never)]
+fn clause_bar(arm: Node<'_>) -> Lowering<Span> {
+    if arm.kind() != NodeKind::Arm {
+        return Err(Unsupported::Missing(
+            NodeKind::ClauseLambda,
+            "an alternative",
+        ));
+    }
+    match arm.children().next() {
+        Some(Element::Leaf(leaf)) if *leaf.tok() == Tok::Pipe => Ok(leaf.span()),
+        _ => Err(Unsupported::Missing(NodeKind::Arm, "`|`")),
+    }
+}
+
+/// What is left of a clause lambda's alternative, the last of `alts`, once its
+/// parts are read.
+#[inline(never)]
+fn finish_clause_arm(arm: Node<'_>, kind: MatchKind, bar: Span, alts: &mut [Alt]) -> Lowering<()> {
+    let alt = super::matching::last(alts);
+    if kind != MatchKind::ClauseMatches {
+        super::matching::no_guard_without_body(alt.guard.as_ref(), alt.body.as_ref())?;
+    }
+    alt.body = match (kind, alt.body.take()) {
+        (MatchKind::ClauseMatches, None) => Some(clause_true(bar)),
+        (MatchKind::ClauseSome, Some(body)) => Some(clause_some(body, bar)),
+        (_, body) => body,
+    };
+    let end = required(last_token(arm), NodeKind::Arm, "tokens")?;
+    alt.span = bar.to(end);
+    Ok(())
 }
 
 /// `E-PATTERN-REPEAT` if a lambda's parameters, names and patterns
