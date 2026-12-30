@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Print the one test binary `task test:one` can build for a nextest filter.
+"""Print cargo's option for the one target `task test:one` can build for a
+nextest filter: `--test NAME`, or `--lib`.
 
 Usage: dev/test-one-bin [--] [the nextest arguments after `--`]
 
 When the arguments contain exactly one filterset with exactly one plain
-`package(NAME)` and exactly one plain `binary(NAME)`, prints NAME; otherwise
-prints nothing. `task test:one` then passes `--test NAME`, so it builds only
-that binary instead of every test binary of the package (SW-4717). An explicit
-BIN in the task wins; this is only asked when BIN is empty. A library unit test
-filter (`package(x) & test(...)`, no `binary(...)`) prints nothing, as before.
+`package(NAME)` and exactly one plain `binary(NAME)`, prints `--test NAME`, so
+the task builds only that binary instead of every test binary of the package
+(SW-4717). For a crate's own unit tests, `package(NAME) & kind(lib)`, with more
+after a further `&` or not, it is `--lib` (SW-7812). Otherwise it
+prints nothing. An explicit BIN in the task wins; this is only asked when BIN is
+empty.
 
 A plain name has no nextest matcher prefix (`=`, `~`, `#` or `/`) and no glob
 characters, since `--test` takes a cargo target name.
@@ -20,6 +22,7 @@ import sys
 # A nextest name that names one target rather than a matcher or a pattern.
 PLAIN = re.compile(r"^[A-Za-z0-9_.-]+$")
 IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+TEST = re.compile(r"test\((/(\\.|[^/\\])*/|[^()]*)\)")
 
 
 def tokenize(src):
@@ -78,6 +81,21 @@ def tokenize(src):
     return out
 
 
+def conjuncts(src):
+    """The parts that all have to hold, or None if `src` isn't such a list."""
+    src = TEST.sub("test", src)
+    parts, depth, start = [], 0, 0
+    for i, c in enumerate(src):
+        depth += (c == "(") - (c == ")")
+        if depth == 0 and c in "|+-!" and not src[i - 1 : i].isalnum():
+            return None
+        if depth == 0 and c == "&":
+            parts.append(src[start:i].strip())
+            start = i + 1
+    parts.append(src[start:].strip())
+    return None if any(re.search(r"\b(and|or|not)\b", p) for p in parts) else parts
+
+
 def filtersets(args):
     """The values of `-E`/`--filterset` in nextest arguments."""
     filters = []
@@ -97,7 +115,8 @@ def filtersets(args):
 
 
 def pick(args):
-    """The binary to build, or None to keep the package's whole selection."""
+    """The options for the target to build, or None to keep the package's whole
+    selection."""
     filters = filtersets(args)
     # Several filtersets are a union, so one of them naming one binary does
     # not mean the others cannot reach another package's tests.
@@ -106,21 +125,23 @@ def pick(args):
     predicates = tokenize(filters[0])
     binaries = [arg.strip() for name, arg in predicates if name == "binary"]
     packages = [arg.strip() for name, arg in predicates if name == "package"]
-    if len(binaries) != 1 or len(packages) != 1:
+    if len(packages) != 1 or not PLAIN.match(packages[0]):
         return None
-    binary, package = binaries[0], packages[0]
-    if not PLAIN.match(binary) or not PLAIN.match(package):
+    all_hold = conjuncts(filters[0]) or []
+    if "kind(lib)" in all_hold and f"package({packages[0]})" in all_hold:
+        return ["--lib"]
+    if len(binaries) != 1 or not PLAIN.match(binaries[0]):
         return None
-    return binary
+    return ["--test", binaries[0]]
 
 
 def main():
     args = sys.argv[1:]
     if args[:1] == ["--"]:
         args = args[1:]
-    binary = pick(args)
-    if binary:
-        print(binary)
+    options = pick(args)
+    if options:
+        print(*options)
 
 
 if __name__ == "__main__":

@@ -233,9 +233,10 @@ tasks:
       builds only that binary, as if `BIN=projects` were given (SW-4717).
       BIN picks one explicitly; it must name a package the filter names,
       since `--test` fails in a package without that binary (SW-4705).
-      A library unit test filter (`package(x) & test(...)`, no `binary`) still
-      builds all the package's test binaries. DRY=1 prints the command instead
-      of running it.
+      For a crate's own unit tests, `package(x) & kind(lib) & test(...)`
+      builds only those (SW-7812); without `kind(lib)` or `binary(...)`, all
+      the package's test binaries. DRY=1 prints the command instead of running
+      it.
       First it says on standard error what the run will cost, as far as that
       is known without building (dev/run-cost): what has to be built and why,
       how many tests run and how long they took when last timed, and whether
@@ -263,11 +264,11 @@ tasks:
         bin='{{.BIN}}'
         if [ -z "$bin" ]; then
           bin=$('{{.ROOT_DIR}}/dev/test-one-bin' -- {{.CLI_ARGS}})
+        else
+          bin="--test $bin"
         fi
-        set -- {{.CLI_ARGS}}
-        if [ -n "$bin" ]; then
-          set -- --test "$bin" "$@"
-        fi
+        # `--test NAME` or `--lib`: words with no spaces of their own.
+        set -- $bin {{.CLI_ARGS}}
         scope=$('{{.SCOPE}}' -- "$@")
         '{{.ROOT_DIR}}/dev/run-cost' $scope -- "$@"
         if [ -n '{{.DRY}}' ]; then
