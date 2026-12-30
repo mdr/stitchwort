@@ -1,5 +1,5 @@
 {
-  "next": 9196,
+  "next": 9199,
   "tickets": [
     {
       "id": 47,
@@ -3934,7 +3934,7 @@
     {
       "id": 1663,
       "title": "Brace syntax error notes: mention the declaration style for | Some { name, .. } on Option Nat, the E-ARITY Label case, and Meeting { e | minutes = 4 } (bare E-CANNOT-INFER) (SW-1632)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -3946,7 +3946,9 @@
       "body": "From SW-1632, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; not re-run. Overlaps SW-3674 (merged: braces after a constructor in a pattern are labelled), which covers the pattern half only.\n\nTriage (D3799, 2026-11-29): Brace-syntax notes still missing. Size S. Evidence: probe: `| Some { name, .. }` on Option Nat is E-NOT-A-RECORD with no declaration-style note (run)",
       "created": "2026-11-06",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "cfc2c0fc15"
+      ]
     },
     {
       "id": 1664,
@@ -11345,7 +11347,7 @@
     {
       "id": 2633,
       "title": "[Sonnet] Language server: a changed .sw file outside any project and not open isn't reloaded on didChangeWatchedFiles (projects' closed files are, SW-1980)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -11356,7 +11358,7 @@
         "sev:minor"
       ],
       "epic": "editor-playground",
-      "body": "From SW-1980's lane (10 Nov 2026). Low priority. Est. 20 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Changed non-open .sw outside a project not reloaded. Size S. Evidence: audit 22 Nov: still open\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Note: Overmind, at 10e6df74a. language server/playground",
+      "body": "From SW-1980's lane (10 Nov 2026). Low priority. Est. 20 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Changed non-open .sw outside a project not reloaded. Size S. Evidence: audit 22 Nov: still open\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Note: Overmind, at 10e6df74a. language server/playground\n\nNothing to change: a file outside a project can use only the library (E-FILE-MODE), so a closed one can't affect an open one.",
       "created": "2026-11-10",
       "updated": "2026-12-30",
       "commits": []
@@ -19123,7 +19125,7 @@
     {
       "id": 3810,
       "title": "Float goals stay folded: a reject example showing a stuck x / y, Float.floor x and ofNat n (SW-3800) in a goal and a failed byComputing; widen the Arithmetic bullet of docs/syntax.md's Float section",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -19134,7 +19136,9 @@
       "body": "\n\nBacklog grooming 27 Nov 2026: SW-3800 closed as a duplicate of this card: Same work as SW-3810 (which says \"and ofNat n, SW-3800\"): an example of what a Float goal prints, kept folded, plus the docs line. Keep SW-3810, close 3800 into it. Either way the doc reference is stale: `docs/syntax.md:2777` is now the `cases` section; the Float text is in the `#### Float` section (about lines 2912-2940, \"Arithmetic\" bullet near 2932).\n\nBacklog grooming 27 Nov 2026: Replace \"widen docs/syntax.md:2777\" with \"widen the Arithmetic bullet of the Float section of docs/syntax.md (about line 2932)\". Absorbs SW-3800 (ofNat n / ofInt i goals unfolding into Float.Model, SW-3796 F4).\n\nTriage (D3799, 2026-11-29): still open Size S. Evidence: SW-3800 duplicate already folded in\n\nGrooming pass 2 (SW-5095, 2026-11-29): retitled to what is left (was: [Sonnet] Float goals stay folded: a reject example showing a stuck x / y and Float.floor x (and ofNat n, SW-3800) in a goal and a failed byComputing; widen docs/syntax.md:2777 beyond sums (SW-3804 F4)). stale doc line number Evidence: docs/syntax.md:2777 reference is stale; SW-3800 folded in",
       "created": "2026-11-17",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "b254f19ad9"
+      ]
     },
     {
       "id": 3811,
@@ -19188,7 +19192,7 @@
     {
       "id": 3814,
       "title": "[DeepSeek] crates/syntax: Tok::PipeGt's doc comment says 'x |> f a is f a x'; it is f x a (docs/syntax.md). Fix the comment (SW-3808 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -19199,7 +19203,9 @@
       "body": "\n\nAudit note (22 Nov): Audit 22 Nov: checked 22 Nov: crates/syntax/src/lexer.rs:68 still says `x |> f a` is `f a x`, and crates/syntax/src/ast.rs:137 says `f a b x`; docs/syntax.md (Pipe forward) says f x a. Fix both comments.\n\nBacklog grooming 27 Nov 2026: Still true, but the wrong comment is at crates/syntax/src/lexer.rs:68 (`x|> f a` is `f a x`); the audit's ast.rs:137 reference is not about pipes (that line now reads about bracketed applications). One-line fix at lexer.rs only.\n\nTriage (D3799, 2026-11-29): Doc comment still wrong. Size S. Evidence: crates/syntax/src/lexer.rs:68 `x |> f a` is `f a x`",
       "created": "2026-11-17",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "1aa37d46c6"
+      ]
     },
     {
       "id": 3815,
@@ -20508,7 +20514,7 @@
     {
       "id": 4063,
       "title": "[Sonnet] crates/syntax: Comment.text's doc says 'without a trailing \\r'; now every trailing \\r is stripped (SW-4054); one-line doc fix",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -20519,7 +20525,9 @@
       "body": "Triage (D3799, 2026-11-29): One-line doc fix. Size S. Evidence: crates/syntax/src/lexer.rs:263 doc 'without a trailing \\r'; :641 strips every trailing \\r/space",
       "created": "2026-11-18",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "0f85ecf9d6"
+      ]
     },
     {
       "id": 4064,
@@ -27156,7 +27164,7 @@
     {
       "id": 4999,
       "title": "Docs: how imports work inside a std file (core names are E-IMPORT-CLASH there; a dotted type's constructors need import Stream.Cells (Done, Cell)), a line in docs/testing.md or docs/syntax.md (SW-4997 friction)",
-      "status": "doing",
+      "status": "review",
       "agent": "DeepSeek",
       "where": "",
       "labels": [
@@ -27167,7 +27175,9 @@
       "body": "SW-4997 lost a minute to it.\n\nTriage (D3799, 2026-11-29): Imports inside std files. Size S. Evidence: docs/syntax.md:471 covers E-IMPORT-CLASH but not std files",
       "created": "2026-11-28",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "db05b81392"
+      ]
     },
     {
       "id": 5000,
@@ -32055,7 +32065,7 @@
     {
       "id": 5271,
       "title": "docs/syntax.md 'Proofs about effectful code' says laws about computations that resume aren't supported yet, but Effect.AlwaysTree proved the Writer law in 4 lines (docs/proposals/emit/src/Probe/Seq.sw): update the section",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -32066,7 +32076,9 @@
       "body": "From SW-5266 (Opus).",
       "created": "2026-11-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "496feffd7d"
+      ]
     },
     {
       "id": 5272,
@@ -36340,7 +36352,7 @@
     {
       "id": 5497,
       "title": "Docs: proving guide's --only loop (several theorems are --only A --only B or --only A,B; a second bare name is read as a namespace, E-NAMESPACE-UNKNOWN: say so, and consider a better message); vacuity witnesses must be closed with explicit arguments (one with a parameter or _ arguments isn't recognised by the audit: document, or make the audit accept it); syntax.md: an or-pattern across several columns is written one column at a time (| A | B, Zero | Succ _), whole rows are a parse error",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -36352,7 +36364,9 @@
       "body": "From the AoC 2018 session's review of 2018 days 1-6 and 2026 days 1-2 (pushed through ab1791f75), relayed for Matt, 2 Dec 2026. Repros not re-verified: reproduce first. DeepSeek, docs checked by guide tests.\n",
       "created": "2026-12-02",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "19ce23aa61"
+      ]
     },
     {
       "id": 5498,
@@ -51091,7 +51105,7 @@
     {
       "id": 6437,
       "title": "A declaration that lists some implicits explicitly ([f: Type → Type]) stops auto-binding the others (a, b, c → E-UNKNOWN-NAME), and a listed-but-unused implicit is 'unsolved'; decide whether intended, then document in docs/syntax.md or give a clearer error (found by SW-6434)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -51102,7 +51116,9 @@
       "body": "",
       "created": "2026-12-10",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "bb50c7b5a2"
+      ]
     },
     {
       "id": 6438,
@@ -58741,7 +58757,7 @@
     {
       "id": 6873,
       "title": "[Sonnet] Proving guide 'Behaviours lanes rediscover': x ∈ [y, ..ys] gives y = x (not x = y) in its first case (SW-6867); docs/syntax.md crib: Nat has no ^ (Nat.pow), 'test' is a keyword (SW-6866), Void.absurd (not .impossible) produces data (SW-6864); formatter layout of a long statement with a lambda breaks oddly (aStarBoundedExample) — file separately if real",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -58749,10 +58765,12 @@
         "impact:internal"
       ],
       "epic": "docs-tutorials",
-      "body": "",
+      "body": "Left: the formatter's layout of a long statement with a lambda (aStarBoundedExample) wasn't looked at.",
       "created": "2026-12-13",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "d08f629bfa"
+      ]
     },
     {
       "id": 6874,
@@ -84736,7 +84754,7 @@
     {
       "id": 8374,
       "title": "Codes that pick what is tried next become kinds: goals::UNFINISHED (the most frequent), E-MATCH-MOTIVE, E-REWRITE-MOTIVE, E-REWRITE-NOTHING, E-TYPE-MISMATCH in numbers.rs",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -84746,7 +84764,7 @@
       "epic": "elaborator-kernel",
       "body": "From SW-8345, whose table lists about twenty places, those that choose marked CHOOSES. A few at a time.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -95969,7 +95987,7 @@
     {
       "id": 8977,
       "title": "docs/syntax.md doesn't say that a \"\"\" text's line may not start with ${...} in column 0 (it ends the declaration; a ${x} there is accepted)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95980,7 +95998,9 @@
       "body": "Found by SW-8973, 28 Dec. Accepting it instead would change the language: Matt's.",
       "created": "2026-12-28",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "b69e5e5e7f"
+      ]
     },
     {
       "id": 8978,
@@ -99770,7 +99790,7 @@
     {
       "id": 9190,
       "title": "Writing the error of a wrong claim about a huge call computes the call: huge_call::a_wrong_claim_about_a_huge_call fails",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99778,10 +99798,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-8522's lane, 30 Dec 2026: fails at 79d7962e5a (batch 128, in main since 02:54), perhaps earlier. theorem wrong ∀ (n: Nat) (h: past 40 3 n = 3): past 40 3 n = 4 := byComputing | h must be E-REFL / E-TYPE-MISMATCH without computing past 40 3 n (3^(2^40)). Look at what batches 127 and 128 added to those messages: which captured value differs, steps_as_bodies, explain_header_row, refl_by_decision.\n\nLane lane/SW-9190 (W/SW-8665, Opus) with SW-2633, 6437, 1663, 3810, 5271, 5497, 4999, 6873, 8977, 3814, 4063; started 04:10 on 30 Dec 2026, expected 90 min.",
+      "body": "Found by SW-8522's lane, 30 Dec 2026: fails at 79d7962e5a (batch 128, in main since 02:54), perhaps earlier. theorem wrong ∀ (n: Nat) (h: past 40 3 n = 3): past 40 3 n = 4 := byComputing | h must be E-REFL / E-TYPE-MISMATCH without computing past 40 3 n (3^(2^40)). Look at what batches 127 and 128 added to those messages: which captured value differs, steps_as_bodies, explain_header_row, refl_by_decision.\n\nLane lane/SW-9190 (W/SW-8665, Opus) with SW-2633, 6437, 1663, 3810, 5271, 5497, 4999, 6873, 8977, 3814, 4063; started 04:10 on 30 Dec 2026, expected 90 min.\n\nModel result (the lane's twelve tickets): Opus, worked, 49 min (est. 90). Each read of the call was bounded, but the error read it 16 times; probably since af03c02a4a (SW-8690), inferred from kept binaries.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "4abac9deb2"
+      ]
     },
     {
       "id": 9191,
@@ -99802,7 +99824,7 @@
     {
       "id": 9192,
       "title": "A search on Std.Rat.invInv's goal runs over 90 s where its limit on work is meant to be about 10",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -99859,6 +99881,54 @@
       ],
       "epic": "syntax-language",
       "body": "Since SW-9174. aoc/src/Aoc/Year2024/Day22/Proofs/Keys.sw, totalsIn: (buyers.foldLeft totals (totals buyer => …)).get key fitted on one line and is now broken after the arrow. Both formatters.\n\nLane lane/SW-9195 (W/batch-73, Opus) with SW-9194, 9188, 8195, 8854; started 04:36 on 30 Dec 2026, expected 80 min, stops at 06:15.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9196,
+      "title": "byComputing asks a type's own equality with no limit on big numbers: [past 40 3 n].toSet = [4].toSet ran 6 s, now over 60",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-9190's lane, 30 Dec 2026; since SW-5569 (1d25347d2d, in main): refl_by_decision, then decide_eq and an unbounded quote_folded. past squares at each of 40 levels (huge_call.rs).\n\nLane lane/SW-9196 (W/SW-8665, Opus) with SW-9197, 9198, 9192, 8374; started 05:00 on 30 Dec 2026, expected 65 min, stops at 06:15.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9197,
+      "title": "Passing h: past 40 3 n = 4 to a lemma with an implicit k runs over 40 s: stuck_on_found reads both sides with no limit on big numbers",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-9190's lane, 30 Dec 2026; the same with batch 104's compiler. theorem use ∀ [k: Nat] (h: k = 3): k = 3 := h, theorem t ∀ (n: Nat) (h: past 40 3 n = 4): past 40 3 n = 3 := use h.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9198,
+      "title": "check --only A B reads B as a namespace: its E-NAMESPACE-UNKNOWN could say to put a comma or a second --only",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-5497, 30 Dec 2026; the proving guide says it since.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
       "commits": []
