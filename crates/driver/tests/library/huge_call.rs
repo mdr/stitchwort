@@ -108,6 +108,23 @@ fn a_wrong_claim_about_a_huge_call() {
     }
 }
 
+/// `byComputing` on containers built from the call goes by the type's own
+/// equality last, which computes the call to compare the items: it gives that
+/// up, and the ordinary error follows (SW-9196).
+#[test]
+fn a_wrong_claim_about_a_container_of_a_huge_call() {
+    with_session(STACK, Session::for_stack, move |session| {
+        let text = format!(
+            "{PAST}import Std (List, Set)
+
+theorem wrong ∀ (n: Nat): [past 40 3 n].toSet = [4].toSet := byComputing\n"
+        );
+        let loaded = counted(session, |s| s.load("wrong.sw", &text).map(|_| ()));
+        let errors = loaded.expect_err("it is wrong");
+        assert!(errors.iter().any(|d| d.code == "E-REFL"), "{errors:?}");
+    });
+}
+
 /// A proof `search --at` tries is given up rather than computing the call:
 /// `algebra` reads both sides unfolded.
 #[test]
