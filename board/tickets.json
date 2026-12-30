@@ -1,5 +1,5 @@
 {
-  "next": 9188,
+  "next": 9190,
   "tickets": [
     {
       "id": 47,
@@ -73993,14 +73993,14 @@
     {
       "id": 7753,
       "title": "A Text longer than the runtime can hold relies on the step charge failing: refuse it directly, as Bytes does since SW-7722",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
-      "body": "From SW-7722 (its F5).",
+      "body": "From SW-7722 (its F5).\n\nAlready so since e3302caa8f and 439957c75d: Text.repeat and Text.join give E-RESOURCE naming the text's length (probed 30 Dec 2026).",
       "created": "2026-12-23",
       "updated": "2026-12-30",
       "commits": []
@@ -79485,7 +79485,7 @@
     {
       "id": 8077,
       "title": "The unifier trace prints … for a side holding a variable outside its scope: print its head, or mark the variable",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -79496,7 +79496,9 @@
       "body": "Found by SW-8068.",
       "created": "2026-12-24",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "7694d5b87e"
+      ]
     },
     {
       "id": 8078,
@@ -82276,7 +82278,7 @@
     {
       "id": 8236,
       "title": "The recursion test misses functions that call each other, and its allowlist hides walks with no guard",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -82284,10 +82286,13 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "read_int and int_op in ring.rs, which call each other, went unnoticed; quote_int was on the allowlist and overflowed. From SW-8211.",
+      "body": "read_int and int_op in ring.rs, which call each other, went unnoticed; quote_int was on the allowlist and overflowed. From SW-8211.\n\nLeft: groups through two files aren't found; 38 files' groups (269 functions) are listed by name in GROUPED (crates/core/tests/it/recursion.rs), a list meant to shrink. 231 probes at depth 100,000 overflowed nowhere in them.",
       "created": "2026-12-24",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "980d7d0ec1",
+        "1ce4ea7581"
+      ]
     },
     {
       "id": 8237,
@@ -89144,7 +89149,7 @@
     {
       "id": 8615,
       "title": "Array.empty has no time function, so nothing that uses it has one",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89155,7 +89160,9 @@
       "body": "From SW-8590; the same in batch 72.",
       "created": "2026-12-26",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "9d457b16e5"
+      ]
     },
     {
       "id": 8616,
@@ -89228,7 +89235,7 @@
     {
       "id": 8620,
       "title": "dev verdicts FILE NAME: print a definition's f.time, its copy verdicts and the machine's copies side by side",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89239,7 +89246,9 @@
       "body": "From the review of SW-8590: a lifted helper's body can't be seen as the analysis and the runtime read it, and there is no ready way to compare f.time with the machine. copy_model.rs holds the logic.",
       "created": "2026-12-26",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "cf7e9756cc"
+      ]
     },
     {
       "id": 8621,
@@ -95685,7 +95694,7 @@
     {
       "id": 8963,
       "title": "let a := match f xs k with …, where f is the owner, keeps every other local definition out of early admission",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95696,7 +95705,9 @@
       "body": "Left by SW-7329, 28 Dec: docs/reviews/SW-7329-probes/let-calling-the-owner.sw.txt.",
       "created": "2026-12-28",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "a388488440"
+      ]
     },
     {
       "id": 8964,
@@ -96662,7 +96673,7 @@
     {
       "id": 9018,
       "title": "NoSuchTool.nothing has another code (E-UNKNOWN-NAME) than r.nothing (E-UNKNOWN-FIELD)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96670,11 +96681,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-9014, 28 Dec. The second needs whatever decides from E-UNKNOWN-NAME changed first.\n\nSW-8815's lane, 28 Dec: IO can be handled (IO.simulate, or a handler with a clause for each operation), so the message isn't wrong, only unhelpful.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md\n\nFirst part done on batch-116 (e987efffca): the message names the library's handler, found by its type. Not for abilities that also have a real-machine handler (Clock, Net). Left: one code for NoSuchTool.nothing and r.nothing.\n\nIn lane/SW-8949 (mistakes hidden by an earlier one, and unclear messages), started 29 Dec 2026, est. 90 min for the set.\n\nLeft by SW-8949's lane (over 25 min). These decide by E-UNKNOWN-NAME: scope.rs 3332, if_line.rs 165, cost.rs 319 and 543, defaults.rs 408, rewrite.rs 307, check/infer.rs 1277, check/apply.rs 79; by E-UNKNOWN-FIELD: dot.rs 723 to 744. NoSuchTool.nothing n and Nat.nothing n give the first, n.nothing the second.\n\nLane lane/SW-9018 (W/SW-8665, Opus) with SW-8236, 9163, 7753, 8963, 8615, 8077, 8620; started 00:18 on 30 Dec 2026, expected 90 min.",
+      "body": "Found by SW-9014, 28 Dec. The second needs whatever decides from E-UNKNOWN-NAME changed first.\n\nSW-8815's lane, 28 Dec: IO can be handled (IO.simulate, or a handler with a clause for each operation), so the message isn't wrong, only unhelpful.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md\n\nFirst part done on batch-116 (e987efffca): the message names the library's handler, found by its type. Not for abilities that also have a real-machine handler (Clock, Net). Left: one code for NoSuchTool.nothing and r.nothing.\n\nIn lane/SW-8949 (mistakes hidden by an earlier one, and unclear messages), started 29 Dec 2026, est. 90 min for the set.\n\nLeft by SW-8949's lane (over 25 min). These decide by E-UNKNOWN-NAME: scope.rs 3332, if_line.rs 165, cost.rs 319 and 543, defaults.rs 408, rewrite.rs 307, check/infer.rs 1277, check/apply.rs 79; by E-UNKNOWN-FIELD: dot.rs 723 to 744. NoSuchTool.nothing n and Nat.nothing n give the first, n.nothing the second.\n\nLane lane/SW-9018 (W/SW-8665, Opus) with SW-8236, 9163, 7753, 8963, 8615, 8077, 8620; started 00:18 on 30 Dec 2026, expected 90 min.\n\nModel result (the lane's eight tickets): Opus, worked, 116 min (est. 90).",
       "created": "2026-12-28",
       "updated": "2026-12-30",
       "commits": [
-        "e987efffca"
+        "e987efffca",
+        "4f2061e655"
       ]
     },
     {
@@ -99253,7 +99265,7 @@
     {
       "id": 9163,
       "title": "run --reference gives E-RESOURCE on = of two lists of a million",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -99261,7 +99273,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-7625's lane, 29 Dec 2026: if List.replicate 1000000 7 = List.replicate 1000000 7 then …, in main and in a function. The other ways of running it work.",
+      "body": "Found by SW-7625's lane, 29 Dec 2026: if List.replicate 1000000 7 = List.replicate 1000000 7 then …, in main and in a function. The other ways of running it work.\n\nLeft by SW-9018's lane, 30 Dec 2026: List.decEq isn't tail recursive, so 1,000,000 elements meet the reference machine's limit of 2,000,000 frames, about 1 KB each; run --help documents the limit. A fix is a tail-recursive decEq or smaller frames.",
       "created": "2026-12-29",
       "updated": "2026-12-30",
       "commits": []
@@ -99670,6 +99682,38 @@
       ],
       "epic": "dev-loop-speed",
       "body": "SW-4524's lane copied the binary before the build had ended and tested the old one (30 Dec 2026).",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9188,
+      "title": "A tuple type or parameter with 100,000 components overflows the stack in the derived Expr::clone",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-8236, 30 Dec 2026. 40,000 components give E-RESOURCE. No guard can go in a derived clone.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9189,
+      "title": "Long inputs cost too much: g()() chains 9 s at 40,000 calls; at 4,000 long && and else-if chains, enums with a match and nested exists pass 2.5 GB; chains of !, pipes, Some and records take over 40 s",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-8236's probes, 30 Dec 2026. The calls: check::infer::spine and copies of Expr lists. Also quadratic: triple-quoted texts nested in an interpolation, 2.2 s at 4,000. quot looks exponential on chains of types, since seen is removed after each (read, not measured).",
       "created": "2026-12-30",
       "updated": "2026-12-30",
       "commits": []
