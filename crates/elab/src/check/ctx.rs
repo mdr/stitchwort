@@ -1754,6 +1754,22 @@ impl<'e> Ctx<'e> {
         pretty::computed_for_message_in(&self.g(), self.e, &self.shown_names(false), term)
     }
 
+    /// `shown`, or if that is a number cut off, all the digits of it: `read` is
+    /// its value read back.
+    pub(crate) fn number_in_full(
+        &self,
+        shown: String,
+        read: impl FnOnce() -> Option<Term>,
+    ) -> String {
+        if !crate::shown::is_number(&shown, true) {
+            return shown;
+        }
+        match read() {
+            Some(term) => pretty::term_in(&self.g(), self.e, &self.shown_names(false), &term),
+            None => shown,
+        }
+    }
+
     /// `d`, an error that an automatic argument of the call
     /// [`Ctx::auto_call`] can't be settled, with the note that the called
     /// definition's `@[auto.help]` gives, if it has one.

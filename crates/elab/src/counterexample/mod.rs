@@ -2003,7 +2003,7 @@ impl Elaborator {
         if let Ok(t) = eval(g, &[], term).and_then(|v| quote_internal(g, 0, &v))
             && is_data(&t)
         {
-            return shown::cut(&stitchwort_core::pretty::term_in(g, self, &[], &t));
+            return cut(stitchwort_core::pretty::term_in(g, self, &[], &t));
         }
         let _erasing = g.machine.erasure.running();
         self.shown_value(eval(g, &[], term).ok()).0
@@ -2017,7 +2017,7 @@ impl Elaborator {
         };
         match quote_internal(g, 0, &value) {
             Ok(t) => (
-                shown::cut(&stitchwort_core::pretty::term_in(g, self, &[], &t)),
+                cut(stitchwort_core::pretty::term_in(g, self, &[], &t)),
                 Some(t),
             ),
             Err(_) => ("… (too large to show)".to_string(), None),
@@ -2123,7 +2123,7 @@ impl Elaborator {
                 {
                     let _op = g.machine.budget.operation(limits);
                     return (
-                        shown::cut(&stitchwort_core::pretty::term_in(g, self, &[], &t)),
+                        cut(stitchwort_core::pretty::term_in(g, self, &[], &t)),
                         Some(t),
                     );
                 }
@@ -2133,6 +2133,8 @@ impl Elaborator {
             };
             let (left, left_term) = side(left);
             let (right, right_term) = side(right);
+            let (mut left, mut right) = (left, right);
+            shown::numbers_apart(&mut [&mut left, &mut right]);
             // A list of texts too long for the line, one text to a line
             // under its side's label.
             let mut listed = |shown: String, term: &Option<Term>| {
@@ -2161,6 +2163,15 @@ impl Elaborator {
             }
         }
         (text, listed_side)
+    }
+}
+
+/// `text`, cut to the length a value is shown at, unless it is a number: that is
+/// shortened with the others of its message ([`shown::numbers_apart`]).
+fn cut(text: String) -> String {
+    match shown::is_number(&text, false) {
+        true => text,
+        false => shown::cut(&text),
     }
 }
 
