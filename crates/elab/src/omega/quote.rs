@@ -23,8 +23,10 @@ impl Quoter {
         // What comes after the part in hand, innermost last.
         let mut after = Vec::new();
         let mut value = value.clone();
+        // How many of the sums to come are known to be no product.
+        let mut sums = 0;
         loop {
-            match self.quote_step(cx, lib, &value, span)? {
+            match self.quote_step(cx, lib, &value, span, &mut sums)? {
                 QuoteStep::Done(t) => {
                     parts.extend(t.0);
                     break;
@@ -40,13 +42,15 @@ impl Quoter {
         Ok(Ok(NTerm(parts)))
     }
 
-    /// One level of [`Quoter::quote`].
+    /// One level of [`Quoter::quote`]. `sums` says that `value` and the right
+    /// operands in it, that many in all, are sums and no computed product.
     pub(super) fn quote_step(
         &mut self,
         cx: &mut Ctx,
         lib: &Lib,
         value: &Value,
         span: Span,
+        sums: &mut u32,
     ) -> Result<QuoteStep> {
         let g = cx.g();
         let value = force(&g, value.clone())?;
@@ -61,7 +65,17 @@ impl Quoter {
         if let Value::Neutral(Head::Meta(_), _) = base {
             return Ok(QuoteStep::Unknown);
         }
-        if let Some((k, t)) = self.mul_left(cx, lib, &base)? {
+        // Where `t + (t + … + u)` isn't a product because of its `u`, no sum
+        // in it is one: counting the copies again for each is quadratic in
+        // them (`(x + 10000) * y`, SW-9194).
+        let copies = match *sums {
+            0 => self.copies(cx, lib, &base)?,
+            _ => Copies::Sums(*sums),
+        };
+        if let Copies::Sums(n) = copies {
+            *sums = n.saturating_sub(1);
+        }
+        if let Copies::Product(k, t) = copies {
             let limit = BigUint::from(MUL_LEFT_LIMIT);
             lib.large_met.set(lib.large_met.get() || k > limit);
             // Past the limit, a computed `t + (t + …)` has its copies past
@@ -485,26 +499,34 @@ impl Quoter {
         Ok(Some((n, rest)))
     }
 
-    /// `k * t`: left folded as the call when `t` is a variable
-    /// (`native::folds_mul`), and otherwise as it computes,
-    /// `t + (t + … + t)` with `k >= 2` copies (the innermost `t + 0` is `t`:
-    /// `+` computes on its second argument too, `nat_add.rs`).
+    /// The product that [`Quoter::copies`] finds.
     pub(super) fn mul_left(
         &self,
         cx: &Ctx,
         lib: &Lib,
         value: &Value,
     ) -> Result<Option<(BigUint, Value)>> {
+        Ok(match self.copies(cx, lib, value)? {
+            Copies::Product(k, t) => Some((k, t)),
+            Copies::Sums(_) => None,
+        })
+    }
+
+    /// `k * t`: left folded as the call when `t` is a variable
+    /// (`native::folds_mul`), and otherwise as it computes,
+    /// `t + (t + … + t)` with `k >= 2` copies (the innermost `t + 0` is `t`:
+    /// `+` computes on its second argument too, `nat_add.rs`).
+    fn copies(&self, cx: &Ctx, lib: &Lib, value: &Value) -> Result<Copies> {
         let g = cx.g();
         if let Some([k, t]) = call_args(value, lib.mul).as_deref()
             && let Value::Nat(k) = k
             && stitchwort_core::value::is_folded(&g, value)
         {
-            return Ok(Some(((**k).clone(), t.clone())));
+            return Ok(Copies::Product((**k).clone(), t.clone()));
         }
         let args = call_args(value, lib.add);
         let Some([t, _]) = args.as_deref() else {
-            return Ok(None);
+            return Ok(Copies::Sums(0));
         };
         let t = t.clone();
         // The copies of `t` are the same value, so they read back the same
@@ -560,6 +582,10 @@ impl Quoter {
             let t_term = t_unfolded.get().expect("set above");
             Ok(crate::matching::same(&cx.quote_or_written(x)?, t_term))
         };
+        let product = |count: u32, t| match count {
+            0 | 1 => Copies::Sums(count),
+            _ => Copies::Product(BigUint::from(count), t),
+        };
         let mut count: u32 = 0;
         let mut current = value.clone();
         loop {
@@ -576,9 +602,9 @@ impl Quoter {
                     // one more `+`, whose first part is `a`, not `t`.
                     if count >= 1 && same_as_t(&current_forced)? {
                         count = count.saturating_add(1);
-                        return Ok(Some((BigUint::from(count), t)));
+                        return Ok(Copies::Product(BigUint::from(count), t));
                     }
-                    return Ok(None);
+                    return Ok(Copies::Sums(count));
                 }
                 _ => {
                     let (k, base) = stitchwort_core::native::view(&g, &current_forced)?;
@@ -587,9 +613,12 @@ impl Quoter {
                     // computes on its second argument too (`nat_add.rs`).
                     if !zero && same_as_t(&current_forced)? {
                         count = count.saturating_add(1);
-                        return Ok((count >= 2).then_some((BigUint::from(count), t)));
+                        return Ok(product(count, t));
                     }
-                    return Ok((zero && count >= 2).then_some((BigUint::from(count), t)));
+                    return Ok(match zero {
+                        true => product(count, t),
+                        false => Copies::Sums(count),
+                    });
                 }
             }
         }
