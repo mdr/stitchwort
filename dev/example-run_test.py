@@ -97,6 +97,19 @@ class ExampleRun(unittest.TestCase):
         self.assertEqual(RUN.matching(name, ["soundness"]), ([], [name]))
         self.assertEqual(RUN.matching(""), ([], []))
 
+    def test_an_exact_name_is_the_whole_one_with_or_without_its_ending(self):
+        # `abilities-edge` has it in its name.
+        name = "abilities"
+        self.assertGreater(len(RUN.matching(name)[0]), 1)
+        for named in (name, f"{name}.sw"):
+            chosen, unknown = RUN.matching(named, exact=True)
+            self.assertEqual(({e.path.stem for e in chosen}, unknown), ({name}, []))
+        self.assertEqual(RUN.matching(name[:-1], exact=True), ([], [name[:-1]]))
+        said = io.StringIO()
+        with contextlib.redirect_stderr(said):
+            RUN.verdict(1, 1, ["gone"], exact=True)
+        self.assertIn("no example is named `gone`", said.getvalue())
+
     def test_what_the_cap_prints_is_no_output_of_the_compiler(self):
         [example, *_], _ = RUN.matching("", ["reject"])
         compiler = self.compiler("printf 'said\\n' >&2; exit 3", (500, 20))

@@ -28,10 +28,9 @@ pub fn shape(module: &Module) -> String {
             *arm = None;
         }
     }
-    let hidden = HIDE_SPANS.with(|h| h.replace(true));
-    let text = format!("{module:#?}");
-    HIDE_SPANS.with(|h| h.set(hidden));
-    renumber_chains(&text)
+    // Not `{:#?}`: that indents each line by its depth, and a tuple is as deep
+    // as it is long, so a type of 1,000 components took 40 s to print.
+    value_shape(&module)
 }
 
 /// `value` (a declaration, its equations, a file's imports) printed
@@ -95,5 +94,22 @@ pub fn parse_shape(text: &str) -> Result<String, String> {
             .map(|d| format!("{}: {}", d.code, d.message))
             .collect::<Vec<_>>()
             .join("\n")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A tuple nests as deep as it is long: the text of its type once grew with
+    /// the square of its length, and the time to print it faster (SW-9200).
+    #[test]
+    fn a_long_tuple_s_shape_grows_with_its_length() {
+        let length = |components: usize| {
+            let text = format!("def f (x: ({}Nat)): Nat := 0\n", "Nat, ".repeat(components));
+            parse_shape(&text).unwrap().len()
+        };
+        let (short, long) = (length(100), length(400));
+        assert!(long < 5 * short, "{short} then {long}");
     }
 }

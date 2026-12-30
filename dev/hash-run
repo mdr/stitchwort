@@ -30,6 +30,9 @@ moved by it.
 
 An option given as '' is one left out.
 
+The compiler's notes are printed as they come, on standard error: it says so
+when it checks the library first, which takes minutes, and how far it is.
+
 What it lacks of docs/ is no matter. A name that matches no example is told on
 standard output too, last, with how the others came out.
 
@@ -92,15 +95,21 @@ def ask(compiler, std_dir, how, targets, cache_dir):
         "STITCHWORT_STD_DIR": str(std_dir),
     }
     cache = ["--cache-dir", str(cache_dir)] if cache_dir else []
-    ran = subprocess.run(
+    lines = []
+    with subprocess.Popen(
         [str(compiler), "dev", "hashes", how, *cache, *targets],
         cwd=ROOT, env=env, text=True, encoding="utf-8",
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-    )
-    if "unrecognized subcommand 'hashes'" in ran.stdout:
+    ) as ran:
+        for line in ran.stdout:
+            if line.startswith("note: "):
+                print(line, end="", file=sys.stderr, flush=True)
+            else:
+                lines.append(line.rstrip("\n"))
+    if any("unrecognized subcommand 'hashes'" in line for line in lines):
         refuse(f"{compiler} has no `dev hashes`: it is from before SW-8743", 2)
     said, target = {}, None
-    for line in ran.stdout.splitlines():
+    for line in lines:
         head = next((t for t in targets
                      if line.startswith((f"{t}: ", f"error: {t}: "))), None)
         target = head or target

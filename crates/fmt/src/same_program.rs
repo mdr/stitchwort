@@ -164,7 +164,7 @@ fn print(tree: &Tree<'_>, depth: usize, out: &mut String) {
 
 const PUNCTUATION: &[u8] = b"{}()[],:";
 
-/// Reads a `{:#?}` dump: heads and field names are atoms, items are
+/// Reads a `{:?}` or `{:#?}` dump: heads and field names are atoms, items are
 /// separated by commas, and texts and characters are read with their
 /// escapes, so brackets inside them are not structure.
 fn parse(text: &str) -> Result<Tree<'_>, String> {

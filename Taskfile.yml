@@ -347,14 +347,16 @@ tasks:
         INSTA_UPDATE={{if eq .UPDATE "1"}}always{{else}}no{{end}} {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release -p stitchwort-cli -E 'binary(running) & test(/examples::(accepted|goal|rejected|soundness)/)'
 
   example:run:
-    desc: 'Check named examples and their snapshots with a compiler that is already built, in seconds (task example:run NAME=test-hole; UPDATE=1 records; COMPILER=PATH)'
+    desc: 'Check named examples and their snapshots with a compiler that is already built, in seconds (task example:run NAME=test-hole; EXACT=1 takes NAME as the whole name; UPDATE=1 records; COMPILER=PATH)'
     summary: |
       What `test:example` checks, without building the test binary
       (dev/example-run): each example or project of examples/ whose name
       contains NAME (or a part of a comma-separated list) is checked, its
       tests are run, and what the compiler prints is compared with its
       snapshot, showing the difference. UPDATE=1 records a changed or missing
-      snapshot as the test would.
+      snapshot as the test would. With EXACT=1 each name is the whole one, with
+      or without its `.sw`: NAME=list is then not every example with `list` in
+      its name.
 
       COMPILER is the compiler to use (default: this checkout's, refused if
       it is older than its sources), STD_DIR the library (default: this
@@ -364,7 +366,7 @@ tasks:
       vars: [NAME]
     cmds:
       - |
-        python3 dev/example-run {{if eq .UPDATE "1"}}--update{{end}} {{if .COMPILER}}--compiler '{{.COMPILER}}'{{end}} {{if .STD_DIR}}--std-dir '{{.STD_DIR}}'{{end}} '{{.NAME}}'
+        python3 dev/example-run {{if eq .EXACT "1"}}--exact{{end}} {{if eq .UPDATE "1"}}--update{{end}} {{if .COMPILER}}--compiler '{{.COMPILER}}'{{end}} {{if .STD_DIR}}--std-dir '{{.STD_DIR}}'{{end}} '{{.NAME}}'
 
   examples:alone:
     silent: true
@@ -1207,7 +1209,9 @@ tasks:
 
       Named examples are never sampled out. Only the library files they use
       are loaded, from a cache where it has them, so an example takes seconds
-      (docs/testing.md, "The test std cache"); SOURCE=1 checks the whole
+      (docs/testing.md, "The test std cache"). With a new compiler or an
+      edited library those files are checked first, which can take minutes: a
+      line says so after 3 seconds, and then how far it is. SOURCE=1 checks the whole
       library from source first, as the all tier does, which takes minutes
       and gives the same hashes. INSTA_UPDATE=no makes a changed
       hash fail the test and writes no `.snap.new`, so a lane can check its
@@ -1647,6 +1651,21 @@ tasks:
     deps: [build]
     cmds:
       - '{{.SW}} fmt {{.CLI_ARGS}}'
+
+  fmt:repo:
+    desc: 'Format every tracked .sw file but those left unformatted on purpose, with a compiler already built (task fmt:repo; CHECK=1 only lists them; COMPILER=PATH)'
+    summary: |
+      What makes `fmt::the_repository_sources_are_formatted` pass: formats the
+      .sw files that git tracks and prints the ones it changed (dev/fmt-repo).
+      Those in `DELIBERATELY_UNFORMATTED` (crates/fmt/src/lib.rs) are left as
+      they are: the test reads that list, and so does the compiler.
+
+      It builds nothing. COMPILER is the compiler to use (default: this
+      checkout's, refused if it is older than its sources). CHECK=1 changes
+      nothing and fails if a file isn't formatted.
+    cmds:
+      - |
+        python3 dev/fmt-repo {{if eq .CHECK "1"}}--check{{end}} {{if .COMPILER}}--compiler '{{.COMPILER}}'{{end}}
 
   fmt:unspell:
     desc: 'Delete the unneeded spelled arguments ([p := …], [alike := …], …) in a tools/fmt .sw file, keeping those that check (task fmt:unspell -- FILE)'

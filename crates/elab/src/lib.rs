@@ -7258,7 +7258,7 @@ impl Elaborator {
         span: Span,
     ) -> Result<Tree<'a>> {
         self.decl.guard_nodes.set(0);
-        let tree = self.compile(rows, cx.level(), columns, types, span);
+        let tree = self.compile(rows.into(), cx.level(), columns.into(), types.into(), span);
         self.decl.guard_nodes.set(0);
         let mut tree = tree?;
         self.annotate(&mut tree, &columns[skip..]);
@@ -7356,10 +7356,10 @@ impl Elaborator {
     /// variables in scope.
     fn compile<'a>(
         &self,
-        rows: &[Row<'a>],
+        rows: Cow<'_, [Row<'a>]>,
         depth: usize,
-        columns: &[usize],
-        types: &[Option<Value>],
+        columns: Cow<'_, [usize]>,
+        types: Cow<'_, [Option<Value>]>,
         span: Span,
     ) -> Result<Tree<'a>> {
         self.kernel.machine.budget.nesting(check::PASS)?;
@@ -7367,7 +7367,13 @@ impl Elaborator {
             .iter()
             .any(|row| row.pats.iter().any(|p| matches!(**p, Pattern::Or(..))))
         {
-            return self.compile(&expand_or_patterns(rows), depth, columns, types, span);
+            return self.compile(
+                expand_or_patterns(&rows).into(),
+                depth,
+                columns,
+                types,
+                span,
+            );
         }
         // A column of text patterns alone leaves out every other text. Its
         // characters are split as any others are, and the cases they leave
@@ -7389,11 +7395,11 @@ impl Elaborator {
                     _ => None,
                 })
                 .collect();
-            literals.map(|l| (j, l))
+            literals.map(|l| (types[j].clone(), columns[j], l))
         });
         let mut tree = self.compile_rows(rows, depth, columns, types, span)?;
-        if let Some((j, literals)) = texts {
-            let (what, one) = match self.text_kind(types[j].as_ref())? {
+        if let Some((ty, level, literals)) = texts {
+            let (what, one) = match self.text_kind(ty.as_ref())? {
                 TextKind::Chars => ("character lists", "character list"),
                 _ => ("texts", "text"),
             };
@@ -7409,7 +7415,7 @@ impl Elaborator {
                 list_numbers(shown.into_iter(), count)
             );
             let spans: Vec<Span> = literals.iter().map(|(_, at)| *at).collect();
-            mark_text_gaps(&mut tree, &spans, &words, one, columns[j]);
+            mark_text_gaps(&mut tree, &spans, &words, one, level);
         }
         Ok(tree)
     }
@@ -7417,10 +7423,10 @@ impl Elaborator {
     /// [`Self::compile`], once or-patterns are expanded.
     fn compile_rows<'a>(
         &self,
-        rows: &[Row<'a>],
+        mut rows: Cow<'_, [Row<'a>]>,
         depth: usize,
-        columns: &[usize],
-        types: &[Option<Value>],
+        mut columns: Cow<'_, [usize]>,
+        mut types: Cow<'_, [Option<Value>]>,
         span: Span,
     ) -> Result<Tree<'a>> {
         let first = &rows[0];
@@ -7446,7 +7452,7 @@ impl Elaborator {
                         row
                     })
                     .collect();
-                return self.compile(&rows, depth, columns, types, span);
+                return self.compile(rows.into(), depth, columns, types, span);
             }
             // The row's constructor patterns are matched first: in
             // `| Rock, ()`, the `()` is about the type its column has once
@@ -7476,7 +7482,7 @@ impl Elaborator {
         // its condition fails, in the `else` of an `if`, where the kernel
         // allows no `case`. So they are split first, above the condition.
         // Rows after the first one that cannot fail are dead.
-        'rows: for row in rows {
+        'rows: for row in rows.iter() {
             for (j, pattern) in row.pats.iter().enumerate() {
                 // A `()` nested in a later row is the unit pattern too when
                 // what it matches is the unit type (as for the first row).
@@ -7497,7 +7503,7 @@ impl Elaborator {
                             row
                         })
                         .collect();
-                    return self.compile(&rows, depth, columns, types, span);
+                    return self.compile(rows.into(), depth, columns, types, span);
                 }
                 // A column of numbers (with variables and `_`) is compared with
                 // numbers. One with a `Zero` or `Succ` pattern is split into
@@ -7515,12 +7521,12 @@ impl Elaborator {
                         NumberKind::Int | NumberKind::Fin | NumberKind::Byte
                     )
                 {
-                    return self.compile_numbers(rows, depth, columns, types, j, span);
+                    return self.compile_numbers(&rows, depth, &columns, &types, j, span);
                 }
                 // So is a column of numbers on a `Fin`, but as `FZero` and
                 // `FSucc` cases in the end (`FinNumbers`).
-                if matches!(**pattern, Pattern::Num(..)) && self.is_fin_numbers(rows, types, j)? {
-                    return self.compile_fin_numbers(rows, depth, columns, types, j, span);
+                if matches!(**pattern, Pattern::Num(..)) && self.is_fin_numbers(&rows, &types, j)? {
+                    return self.compile_fin_numbers(&rows, depth, &columns, &types, j, span);
                 }
                 if let Some(ctor) = self.pattern_ctor(pattern, types[j].as_ref())? {
                     let tuple = matches!(**pattern, Pattern::Tuple(..));
@@ -7538,7 +7544,7 @@ impl Elaborator {
             let mut texts = first.texts.clone();
             let mut binders = first.binders.clone();
             let navigating = self.present.nav.is_some();
-            for (pattern, level) in first.pats.iter().zip(columns) {
+            for (pattern, level) in first.pats.iter().zip(columns.iter()) {
                 if let Some(x) = pattern_var(pattern) {
                     aliases.push((&x.text, *level));
                     if navigating {
@@ -7564,7 +7570,7 @@ impl Elaborator {
             let Some(guard) = first.guard else {
                 return Ok(leaf);
             };
-            return self.compile_guard(guard, leaf, rows, depth, columns, types, span);
+            return self.compile_guard(guard, leaf, &rows, depth, &columns, &types, span);
         };
 
         // The split is a tuple one only if every row that splits this column
@@ -7574,7 +7580,7 @@ impl Elaborator {
         let (d, tuple) = {
             let mut d = d;
             let mut tuple = tuple;
-            for row in rows {
+            for row in rows.iter() {
                 let pattern = &row.pats[j];
                 if matches!(**pattern, Pattern::Tuple(..)) {
                     continue;
@@ -7591,7 +7597,7 @@ impl Elaborator {
         let level = columns[j];
         let data = self.kernel.data(d);
         if Some(d) == self.kernel.env.registry().data(Builtin::Int) {
-            self.int_coverage(rows, j, types[j].as_ref(), span)?;
+            self.int_coverage(&rows, j, types[j].as_ref(), span)?;
         }
         let mut branches = Vec::new();
         // Each row's pattern in column `j` is resolved once, as the first
@@ -7665,7 +7671,7 @@ impl Elaborator {
                                 Some(k) => self.with_hides_note(mismatch, d2, (d, k)),
                                 // Or the rows above meant this type, and one
                                 // of their names is the other's.
-                                None => match self.hiding_above(rows, i, j, d, d2, &types[j])? {
+                                None => match self.hiding_above(&rows, i, j, d, d2, &types[j])? {
                                     Some(k) => self.with_hides_note(mismatch, d, (d2, k)),
                                     None => mismatch,
                                 },
@@ -7785,11 +7791,19 @@ impl Elaborator {
                 ));
                 continue;
             }
+            if c + 1 == data.ctors().len() {
+                // Nothing else reads these. A tuple is a pair in a pair, and
+                // each level's rows have a column for every component before
+                // it: kept to the end, those of 8,000 components would take 5 GB.
+                rows = Cow::Borrowed(&[]);
+                columns = Cow::Borrowed(&[]);
+                types = Cow::Borrowed(&[]);
+            }
             let body = self.compile(
-                &branch_rows,
+                branch_rows.into(),
                 depth + k,
-                &branch_columns,
-                &branch_types,
+                branch_columns.into(),
+                branch_types.into(),
                 span,
             )?;
             branches.push((names, body));
@@ -7840,7 +7854,13 @@ impl Elaborator {
             ));
         }
         let otherwise = if rows.len() > 1 {
-            let tree = self.compile(&rows[1..], depth + 1, columns, types, span)?;
+            let tree = self.compile(
+                (&rows[1..]).into(),
+                depth + 1,
+                columns.into(),
+                types.into(),
+                span,
+            )?;
             if !is_flat(&tree) {
                 // `()` where the type has values: the error it is without
                 // the guard.
@@ -8012,7 +8032,7 @@ impl Elaborator {
                     row
                 })
                 .collect();
-            let tree = self.compile(&arm_rows, depth, columns, types, span)?;
+            let tree = self.compile(arm_rows.into(), depth, columns.into(), types.into(), span)?;
             arms.push((key.clone(), tree));
         }
         let default = match default_missing {
@@ -8029,7 +8049,13 @@ impl Elaborator {
                         row
                     })
                     .collect();
-                self.compile(&default_rows, depth, columns, types, span)?
+                self.compile(
+                    default_rows.into(),
+                    depth,
+                    columns.into(),
+                    types.into(),
+                    span,
+                )?
             }
         };
         Ok(Tree::NumCase {
@@ -8132,10 +8158,10 @@ impl Elaborator {
                 })
                 .collect();
             self.compile(
-                &branch_rows,
+                branch_rows.into(),
                 depth + fields,
-                &branch_columns(fields),
-                &branch_types,
+                branch_columns(fields).into(),
+                branch_types.into(),
                 span,
             )
         };
