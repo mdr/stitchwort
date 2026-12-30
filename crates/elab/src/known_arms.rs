@@ -1361,10 +1361,6 @@ pub(crate) struct Modes {
     guard_refined: Vec<Span>,
     guards: (Vec<(usize, usize)>, Vec<usize>),
     fn_depth: Option<usize>,
-    /// The definition that the type around is written with, which a message
-    /// shows for what it stands for ([`Decl::written_expected`]). Not what it
-    /// is given: reading that back takes steps each time.
-    written_with: Option<stitchwort_core::DefId>,
 }
 
 /// `None` in the declarations whose bodies keep more state than is compared
@@ -1406,7 +1402,6 @@ pub(crate) fn modes(cx: &Ctx) -> Option<Modes> {
         errors_only,
         coverage_only,
         only_tested,
-        written_expected,
         // Which check this is, since a tactic that fails in the first may
         // find a proof in the second. An attempt at a body starts with no
         // arms known, so its second check does; but those in a statement are
@@ -1447,8 +1442,7 @@ pub(crate) fn modes(cx: &Ctx) -> Option<Modes> {
         // The same all through an attempt at a body.
         outer_rows: _,
         settle_off: _,
-        // Only the message of the whole body reads it, with what the arm's
-        // first check added.
+        // Only a message reads it.
         let_rows: _,
         row_joins: _,
         preadmitted: _,
@@ -1475,7 +1469,7 @@ pub(crate) fn modes(cx: &Ctx) -> Option<Modes> {
         cases_followed: _,
         // Likewise, of what is only noted.
         last_check: _,
-        // Only what words the whole body's error reads it, likewise.
+        // Only a message reads it.
         said_where: _,
         both_branches: _,
         case_lines: _,
@@ -1504,6 +1498,7 @@ pub(crate) fn modes(cx: &Ctx) -> Option<Modes> {
         laws_first: _,
         // For messages, warnings, the editor and what is made once the
         // declaration has checked.
+        written_expected: _,
         sides_capture: _,
         arm_reach: _,
         step_lines: _,
@@ -1583,10 +1578,6 @@ pub(crate) fn modes(cx: &Ctx) -> Option<Modes> {
         guard_refined: guard_refined.borrow().clone(),
         guards: (cx.guard_copies.to_vec(), cx.guard_splits.to_vec()),
         fn_depth: cx.fn_depth,
-        written_with: match &*written_expected.borrow() {
-            Some(Value::Call(id, ..)) => Some(*id),
-            _ => None,
-        },
     })
 }
 
