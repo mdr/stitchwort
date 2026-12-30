@@ -994,6 +994,9 @@ impl Elaborator {
         // pass over its own bodies, already zonked out of what it
         // admitted: no later component's terms mention them.
         self.clear_metas();
+        // What the parts of its end that elaborate noted, such as the search
+        // for a counterexample.
+        self.decl.reset();
     }
 
     /// Notes the errors of `diagnostics` from `before` on, for a check that is

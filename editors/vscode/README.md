@@ -22,6 +22,10 @@ Syntax colouring for `.sw` files, and a thin client for the language server
   `List.length`) its type colour; constructors, fields and locals their own.
   `docs/proposals/vscode-colours.md` has the table for each default theme.
 - `?` goal holes are highlighted; the language server shows each hole's goal on hover, in the diagnostic, and in the Goals panel.
+- **What relies on a goal** is marked on its name: a hint (faint dots, not in
+  Problems) on a declaration checked assuming another's goal holds, an
+  information diagnostic on one that can't be checked until a goal is filled.
+  Hover on the name says which goal, and where.
 - **Typing symbols:** `\` and a name offers the symbol (`\subseteq` ⊆, `\supseteq` ⊇, `\cup` ∪, `\cap` ∩, `\in` ∈, `\forall` ∀, `\exists` ∃, `\to` →, `\and`, `\or`, `\neg`, `\le`, `\ge`, `\ne`, `\iff`, `\notin`); accepting it replaces the backslash and name (`unicodeInput.js`). The playground does the same, and also on Space or Tab right after a full name (`\cup` then Space types `∪ `; Tab types `∪`); the table is `unicodeSymbols.json`, shared by both.
 - **From the server**, through the standard protocol: diagnostics as you type,
   go to definition, find references, hover, the outline, completion (locals,
@@ -68,7 +72,10 @@ Syntax colouring for `.sw` files, and a thin client for the language server
   (a comment, a blank line) it shows the declaration's nearest `?` if it has
   one, else the last answer, dimmed. `?` goals are what the server already
   published as the blue diagnostics, so they also stay through an edit that
-  doesn't parse. Not yet: Next/Previous Step commands, and highlighting the
+  doesn't parse. In a declaration that relies on another's open goal, or can't
+  be checked until one is filled, the panel starts with a line saying so
+  (`goalAt`'s `reliance`), and the goal's place in it is a link. Not yet:
+  Next/Previous Step commands, and highlighting the
   part of a goal a step changed.
 - **Run icons** (SW-1121, D2513). The server offers code lenses
   (`textDocument/codeLens`, `crates/lsp/src/lens.rs`) in every `.sw` file, a
