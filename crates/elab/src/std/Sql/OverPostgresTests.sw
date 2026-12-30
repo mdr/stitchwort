@@ -293,8 +293,8 @@ test "Sql.overPostgres: `busy` isn't said when the last try lost the connection,
     -- Lost, and no connection to be had: then at a `Begin`, with the connection already gone.
     ∧ how 2 [hangsUp] == ("failed", [])
     ∧ (Sql.Tests.talks 2 [hangsUp] (() =>
-          let _ := Sql.Tests.trying Sql.Tests.bookingOrBusy
-          Sql.Tests.trying Sql.Tests.bookingOrBusy)).fst.startsWith "failed: can't reach the database"
+      let _ := Sql.Tests.trying Sql.Tests.bookingOrBusy
+      Sql.Tests.trying Sql.Tests.bookingOrBusy)).fst.startsWith "failed: can't reach the database"
     ∧ how 2 [
       [
         Postgres.Tests.hears Postgres.Tests.begin [
@@ -1285,8 +1285,8 @@ def Sql.Tests.loans: Sql.Table Sql.Tests.Shelf Sql.Tests.Loan :=
 --| their values, in one write, and says `says`.
 def Sql.Tests.asked (before: List Text) (steps: List Sql.Step) (says: List Bytes): Net.Exchange := {
   hears = (Postgres.Exchange.write
-        (before.map (text => (text, []))
-          ++ steps.map (step => (step.statement.query.text, step.statement.query.values)))).getOr Bytes.empty,
+    (before.map (text => (text, []))
+      ++ steps.map (step => (step.statement.query.text, step.statement.query.values)))).getOr Bytes.empty,
   does = [Net.Step.Says (Bytes.concat says)]
 }
 

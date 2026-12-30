@@ -39,8 +39,8 @@ def performsNothing: Nat := (quieted loud).run ()
 
 def performsTheRest(): {Tell} Nat :=
   (quieted (() =>
-        Tell.tell "a"
-        loud())).run ()
+    Tell.tell "a"
+    loud())).run ()
 
 test "the field performs the row" := Log.quiet called == 2
 

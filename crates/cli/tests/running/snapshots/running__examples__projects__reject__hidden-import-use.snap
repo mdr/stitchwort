@@ -1,0 +1,45 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ hidden-import-use/src/app.sw:7:28 ]
+   │
+ 7 │ def onItsOwn: Nat → Nat := stop
+   │                            ──┬─  
+   │                              ╰─── expected `Nat → Nat`, but this has type `Nat → Text`
+   │ 
+   │ Note: `stop` here means `Reader.stop`, which hides `Lexer.stop` (from an `import … (..)`); write the full name for the other
+───╯
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ hidden-import-use/src/app.sw:9:29 ]
+   │
+ 9 │ def called (n: Nat): Nat := stop n
+   │                             ───┬──  
+   │                                ╰──── expected `Nat`, but this has type `Text`
+   │ 
+   │ Note: `stop` here means `Reader.stop`, which hides `Lexer.stop` (from an `import … (..)`); write the full name for the other
+───╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ hidden-import-use/src/app.sw:12:35 ]
+    │
+ 12 │ def nested (n: Nat): Nat := stop (stop n)
+    │                                   ───┬──  
+    │                                      ╰──── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note: `stop` here means `Reader.stop`, which hides `Lexer.stop` (from an `import … (..)`); write the full name for the other
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ hidden-import-use/src/app.sw:15:28 ]
+    │
+ 15 │ def neither: Nat → Bool := stop
+    │                            ──┬─  
+    │                              ╰─── expected `Nat → Bool`, but this has type `Nat → Text`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ hidden-import-use/src/app.sw:18:29 ]
+    │
+ 18 │ def inFull (n: Nat): Nat := Reader.stop n
+    │                             ──────┬──────  
+    │                                   ╰──────── expected `Nat`, but this has type `Text`
+────╯

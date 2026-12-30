@@ -467,16 +467,16 @@ theorem colonNotedHangs ∀ (kinds: Text → Tok) (word: Word) (around: Around) 
   let (notComment, solid, closer, comma) := facts.token
   hangsBy (place trace next (ended, folded, clear) after =>
     (notedStepHangs kinds word around key indent before HangState.initial topFrom facts above byComputing
-          (column room =>
-            stepColon kinds HangState.initial word.text
-              (Some column)
-              (tokenCode word.text (Some column) notComment solid)
-              colon
-              byComputing
-              room)
-          (column => arithmetic)) place _ trace next byComputing
-        (ended, folded)
-        (hangsAfter after))
+      (column room =>
+        stepColon kinds HangState.initial word.text
+          (Some column)
+          (tokenCode word.text (Some column) notComment solid)
+          colon
+          byComputing
+          room)
+      (column => arithmetic)) place _ trace next byComputing
+      (ended, folded)
+      (hangsAfter after))
 
 --| The `:=` with own-line comments above it, after the type: they sit above it, and the body then starts.
 theorem assignNotedHangs ∀ (kinds: Text → Tok) (word: Word) (around: Around) (key indent: Nat) (before: Bool)
@@ -487,23 +487,23 @@ theorem assignNotedHangs ∀ (kinds: Text → Tok) (word: Word) (around: Around)
   let (notComment, solid, closer, comma) := facts.token
   hangsBy (place trace next (top, ended, folded) after =>
     (notedStepHangs kinds word around key indent before
+      (topState top)
+      topFrom
+      facts
+      above
+      byComputing
+      (column room =>
+        stepAssign kinds
           (topState top)
-          topFrom
-          facts
-          above
+          word.text
+          (Some column)
+          (tokenCode word.text (Some column) notComment solid)
+          assign
           byComputing
-          (column room =>
-            stepAssign kinds
-              (topState top)
-              word.text
-              (Some column)
-              (tokenCode word.text (Some column) notComment solid)
-              assign
-              byComputing
-              (_ => byComputing))
-          (column => arithmetic)) place _ trace next byComputing
-        (ended, folded)
-        (hangsAfter after))
+          (_ => byComputing))
+      (column => arithmetic)) place _ trace next byComputing
+      (ended, folded)
+      (hangsAfter after))
 
 --| The `:` after the head, with or without own-line comments above it.
 theorem colonAnyHangs ∀ (kinds: Text → Tok) (word: Word) (around: Around) (key indent: Nat) (before: Bool)

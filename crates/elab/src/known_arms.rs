@@ -213,28 +213,20 @@ fn counted(all: u64) -> u64 {
 /// an error, which may be caught, so it mustn't raise a limit set by them. Nor
 /// does it leave a note for a second check ([`crate::further`]).
 pub(crate) fn uncounted<'e, T>(cx: &mut Ctx<'e>, f: impl FnOnce(&mut Ctx<'e>) -> T) -> T {
-    let before = cx.e.kernel.machine.budget.total_work();
+    let before = taken(cx.e);
     let noted = cx.e.decl.further.noted_so_far();
     let out = f(cx);
     cx.e.decl.further.put_back(noted);
-    leave_out(cx.e, before);
+    leave_out_since(cx.e, before);
     out
 }
 
 /// [`uncounted`], for a note worded with nothing but a look at the context.
 pub(crate) fn uncounted_note<T>(e: &crate::Elaborator, f: impl FnOnce() -> T) -> T {
-    let before = e.kernel.machine.budget.total_work();
+    let before = taken(e);
     let out = f();
-    leave_out(e, before);
+    leave_out_since(e, before);
     out
-}
-
-/// Leaves out of [`taken`] and [`steps`] what was taken since the budget's
-/// own count was `before`.
-pub(crate) fn leave_out(e: &crate::Elaborator, before: u64) {
-    let own = e.kernel.machine.budget.total_work() - before;
-    let noted = &e.decl.known_arms.noted;
-    noted.set(noted.get().saturating_add(own));
 }
 
 /// The evaluation steps taken so far, from where [`taken`] counts, those of
@@ -254,8 +246,8 @@ pub(crate) fn count_again(e: &crate::Elaborator, since: u64) {
     saved.set(saved.get().saturating_add(took));
 }
 
-/// Leaves out all that was taken since [`taken`] was `before`, some of it left
-/// out already perhaps.
+/// Leaves out of [`taken`] and [`steps`] all that was taken since [`taken`] was
+/// `before`. What work inside it left out already is left out once.
 pub(crate) fn leave_out_since(e: &crate::Elaborator, before: u64) {
     let all = counted(e.kernel.machine.budget.total_work());
     let noted = &e.decl.known_arms.noted;
@@ -1369,6 +1361,10 @@ pub(crate) struct Modes {
     guard_refined: Vec<Span>,
     guards: (Vec<(usize, usize)>, Vec<usize>),
     fn_depth: Option<usize>,
+    /// The definition that the type around is written with, which a message
+    /// shows for what it stands for ([`Decl::written_expected`]). Not what it
+    /// is given: reading that back takes steps each time.
+    written_with: Option<stitchwort_core::DefId>,
 }
 
 /// `None` in the declarations whose bodies keep more state than is compared
@@ -1410,6 +1406,7 @@ pub(crate) fn modes(cx: &Ctx) -> Option<Modes> {
         errors_only,
         coverage_only,
         only_tested,
+        written_expected,
         // Which check this is, since a tactic that fails in the first may
         // find a proof in the second. An attempt at a body starts with no
         // arms known, so its second check does; but those in a statement are
@@ -1450,7 +1447,8 @@ pub(crate) fn modes(cx: &Ctx) -> Option<Modes> {
         // The same all through an attempt at a body.
         outer_rows: _,
         settle_off: _,
-        // Only a message reads it.
+        // Only the message of the whole body reads it, with what the arm's
+        // first check added.
         let_rows: _,
         row_joins: _,
         preadmitted: _,
@@ -1477,7 +1475,7 @@ pub(crate) fn modes(cx: &Ctx) -> Option<Modes> {
         cases_followed: _,
         // Likewise, of what is only noted.
         last_check: _,
-        // Only a message reads it.
+        // Only what words the whole body's error reads it, likewise.
         said_where: _,
         both_branches: _,
         case_lines: _,
@@ -1506,7 +1504,6 @@ pub(crate) fn modes(cx: &Ctx) -> Option<Modes> {
         laws_first: _,
         // For messages, warnings, the editor and what is made once the
         // declaration has checked.
-        written_expected: _,
         sides_capture: _,
         arm_reach: _,
         step_lines: _,
@@ -1586,6 +1583,10 @@ pub(crate) fn modes(cx: &Ctx) -> Option<Modes> {
         guard_refined: guard_refined.borrow().clone(),
         guards: (cx.guard_copies.to_vec(), cx.guard_splits.to_vec()),
         fn_depth: cx.fn_depth,
+        written_with: match &*written_expected.borrow() {
+            Some(Value::Call(id, ..)) => Some(*id),
+            _ => None,
+        },
     })
 }
 
@@ -1638,15 +1639,32 @@ mod tests {
             };
             taking(before);
             let _outer = budget.operation(stitchwort_core::Limits::default());
-            let began = budget.total_work();
+            let began = taken(&e);
             budget.spend(5_000).unwrap();
-            leave_out(&e, began);
+            leave_out_since(&e, began);
             let _inner = budget.operation(stitchwort_core::Limits::default());
             let from = steps(&e);
             budget.spend(100).unwrap();
             steps(&e) - from
         };
         assert_eq!((counted(0), counted(1_000_000)), (100, 100));
+    }
+
+    /// SW-8967: work left out inside other work left out is so once, and what is
+    /// taken after both counts whole.
+    #[test]
+    fn nested_work_is_left_out_once() {
+        let e = crate::Elaborator::test_elaborator();
+        let mut cx = Ctx::new(&e, span());
+        let budget = &e.kernel.machine.budget;
+        let _operation = budget.operation(stitchwort_core::Limits::default());
+        let from = steps(&e);
+        uncounted(&mut cx, |_| {
+            budget.spend(1_000).unwrap();
+            uncounted_note(&e, || budget.spend(5_000)).unwrap();
+        });
+        budget.spend(7_000).unwrap();
+        assert_eq!(steps(&e) - from, 7_000);
     }
 
     fn span() -> Span {

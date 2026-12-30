@@ -1491,6 +1491,13 @@ impl Elaborator {
         Some(format!("it ran out while {}", unfolding(name)?))
     }
 
+    /// Whether `definition` is the sum or the product of `Nat`s.
+    fn adds_or_multiplies(&self, definition: DefId) -> bool {
+        use stitchwort_core::native::Native;
+        let native = self.kernel.env.builtins().native(definition);
+        matches!(native, Some(Native::Add | Native::Mul))
+    }
+
     /// Names the declaration(s) of `component`, so a check that ran out of
     /// resources says where, whatever it ran out of (SW-843).
     fn while_checking_note(&self, component: &[usize]) -> String {
@@ -4537,6 +4544,11 @@ impl Elaborator {
                         notes.extend(crate::unrolled_literal::note(&countdown, theorem, |i| {
                             Some(self.kernel.env.defs().get(i)?.name().to_string())
                         }));
+                        if d.kind == ErrorKind::Resource(Limit::Depth)
+                            && ran_out_in.is_some_and(|i| self.adds_or_multiplies(DefId(i)))
+                        {
+                            notes.extend(crate::unrolled_literal::sum_multiplied_note(theorem));
+                        }
                     }
                     // Where, before any advice the error came with.
                     let at = usize::from(d.notes.first().is_some_and(|n| n == NO_ANSWER));

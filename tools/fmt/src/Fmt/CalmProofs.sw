@@ -1350,31 +1350,37 @@ theorem takeWithin ∀ (items: List Expr) (count: Nat)
     | [first, ..rest], Zero => byComputing
     | [first, ..rest], Succ less => Bool.andIntro (Bool.andLeft within) (takeWithin rest less (Bool.andRight within))
 
+--| Slice 1 has no `match`, lambda or other clauses (`Expr.laysClauses`) anywhere in an expression.
+theorem laysNoClauses ∀ (expr: Expr) (within: expr.within1 = True): expr.laysClauses = False := match expr with
+  | Match _ _ _ _ | Binding _ _ _ _ _ | Block _ _ _ | Rewrite _ _ _ _ | Calc _ _ _ | Cases _ _ _ | Walk _ _ _ => cases
+  | Annotation _ _ _ _ _ | FieldAccess _ _ _ => cases
+  | Paren _ inner _ => laysNoClauses inner within
+  | Prefix _ operand => laysNoClauses operand (Bool.andLeft within)
+  | Infix kind left _ right =>
+    match kind with
+      | InfixBinary | InfixArrow =>
+        rewrite laysNoClauses left (Bool.andLeft within), laysNoClauses right (Bool.andLeft (Bool.andRight within))
+  | App head arguments =>
+    rewrite laysNoClauses head (Bool.andLeft within), noneLaysClauses arguments (Bool.andRight within)
+  | _ => byComputing
+
+theorem noneLaysClauses ∀ (items: List Expr) (within: allWithin1 items = True): anyLaysClauses items = False :=
+  match items with
+    | [] => byComputing
+    | [first, ..rest] => rewrite laysNoClauses first (Bool.andLeft within), noneLaysClauses rest (Bool.andRight within)
+
 --| A call's function is nothing in brackets that is laid out on its own (`Expr.isBracketedClauses`), which slice 1
 --| doesn't have.
 theorem notBracketedClauses ∀ (head: Expr) (within: head.within1 = True): head.isBracketedClauses = False :=
   match head with
-    | Paren _ inner _ =>
-      match inner with
-        | Match _ _ _ _ | Binding _ _ _ _ _ | Block _ _ _ | Rewrite _ _ _ _ | Calc _ _ _ | Cases _ _ _ | Walk _ _ _ =>
-          cases
-        | Paren _ _ _ => notBracketedClauses inner within
-        | _ => byComputing
-    | FieldAccess _ _ _ => cases
+    | Paren _ inner _ => laysNoClauses inner within
+    | Annotation _ _ _ _ _ | FieldAccess _ _ _ => cases
     | _ => byComputing
 
 theorem bracketedClausesCalm ∀ (head: Expr) (item: Bool)
     (within: head.within1 = True):
     (head.calm item).isBracketedClauses = False :=
-  match head with
-    | Paren _ inner _ =>
-      match inner with
-        | Match _ _ _ _ | Binding _ _ _ _ _ | Block _ _ _ | Rewrite _ _ _ _ | Calc _ _ _ | Cases _ _ _ | Walk _ _ _ =>
-          cases
-        | Paren _ _ _ => bracketedClausesCalm inner False within
-        | _ => byComputing
-    | FieldAccess _ _ _ => cases
-    | _ => byComputing
+  notBracketedClauses (head.calm item) (withinCalm head item within)
 
 --| A call's document is the same for the calm head and arguments.
 --|

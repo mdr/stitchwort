@@ -4,8 +4,8 @@
 //! call it is. The evaluator notes which definition counts down, and from what
 //! ([`Countdown`]); the program's text says where the number is written.
 
-use stitchwort_core::budget::Countdown;
-use stitchwort_syntax::{Span, literals_of, recorded_sources};
+use stitchwort_core::budget::{COUNTDOWN_OVER, Countdown};
+use stitchwort_syntax::{Span, Tok, lex_recovering, literals_of, recorded_sources};
 
 /// How many places the note names.
 const PLACES: usize = 2;
@@ -41,6 +41,67 @@ pub(crate) fn note(
     ))
 }
 
+/// The note for the theorem declared at `theorem`, which ran out while a
+/// product or a sum of `Nat`s was unfolded, if it writes a product whose first
+/// factor is a sum with a number over [`COUNTDOWN_OVER`] in it: of
+/// `(x + 1000000) * y`, a million `y`s are added one at a time, where
+/// `y * (x + 1000000)` waits for `y` (SW-3874).
+pub(crate) fn sum_multiplied_note(theorem: Span) -> Option<String> {
+    let sources = recorded_sources();
+    let text = &sources.file(theorem.file)?.text;
+    let sum = sum_multiplied(theorem, text)?;
+    let shown = text.get(sum.start as usize..sum.end as usize)?;
+    let shown = shown.split_whitespace().collect::<Vec<_>>().join(" ");
+    let place = sources.place(sum)?;
+    Some(format!(
+        "a product of `Nat`s is computed by its first factor, so that of `{shown}`, written at \
+         {place}, takes as many steps as the number in it says; with the sum second, \
+         `… * {shown}`, it stays as it is written"
+    ))
+}
+
+/// The first sum in brackets, with a number over [`COUNTDOWN_OVER`] as a term of
+/// it, that is multiplied by something: the brackets and what is in them.
+fn sum_multiplied(theorem: Span, text: &str) -> Option<Span> {
+    let tokens = lex_recovering(theorem.file, text).tokens;
+    // Of each bracket open: where it starts, and whether a `+` and a large
+    // number stand in it, not in one inside it.
+    let mut open: Vec<(u32, bool, bool)> = Vec::new();
+    let within = |span: &Span| theorem.start <= span.start && span.end <= theorem.end;
+    for (i, token) in tokens.iter().enumerate() {
+        if !within(&token.span) {
+            continue;
+        }
+        match &token.tok {
+            Tok::LParen | Tok::LBracket | Tok::LBrace => {
+                open.push((token.span.start, false, false))
+            }
+            Tok::RParen | Tok::RBracket | Tok::RBrace => {
+                let (start, plus, large) = open.pop()?;
+                let multiplied = tokens.get(i + 1).is_some_and(|next| next.tok == Tok::Star);
+                if plus && large && multiplied && token.tok == Tok::RParen {
+                    return Some(Span {
+                        start,
+                        ..token.span
+                    });
+                }
+            }
+            Tok::Plus => {
+                if let Some((_, plus, _)) = open.last_mut() {
+                    *plus = true;
+                }
+            }
+            Tok::Num(n) if *n > COUNTDOWN_OVER.into() => {
+                if let Some((_, _, large)) = open.last_mut() {
+                    *large = true;
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
 /// Where the program writes `number`: in the theorem declared at `theorem`,
 /// or else anywhere outside the library, that theorem's file first.
 fn written_at(number: u64, theorem: Span) -> Vec<String> {
@@ -72,6 +133,29 @@ mod tests {
     use stitchwort_syntax::SourceMap;
 
     use super::*;
+
+    #[test]
+    fn a_sum_with_a_large_number_is_found_where_it_is_the_first_factor() {
+        let found = |text: &str| {
+            let file = SourceMap::new().add("a.sw", text);
+            let all = Span {
+                file,
+                start: 0,
+                end: text.len() as u32,
+            };
+            sum_multiplied(all, text).map(|at| text[at.start as usize..at.end as usize].to_string())
+        };
+        let sum = Some("(x + 1000)".to_string());
+        assert_eq!(found("theorem t: (y + 1) * (x + 1000) * y = y := h\n"), sum);
+        assert_eq!(
+            found("theorem t: f (1000, (x + 7) * y) + 1000 = y := h\n"),
+            None
+        );
+        assert_eq!(
+            found("theorem t: y * (x + 1000) = f (1000 * x) * y := h\n"),
+            None
+        );
+    }
 
     #[test]
     fn the_number_is_found_where_the_program_writes_it() {

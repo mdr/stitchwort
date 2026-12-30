@@ -92,14 +92,14 @@ theorem spacedHangs ∀ [kinds: Text → Tok] [first: Doc] (rest: List Doc) [ind
       let pre := Entered indent column False state entry (wordStart indent entry)
       rewrite joinedWithIs (Doc.text " ") first rest then
         (hangsConcat
-              (hangsCons
-                (rest.concatMap (doc => [Doc.text " ", doc]))
-                (hangsPost (head state entry) (place hang (ended, folded) => (ended, folded, bound)))
-                (spacedRest kinds rest indent opened middle trails
-                  (openedQuietStart state (wordStart indent entry))
-                  (openedUnglued state (wordStart indent entry))
-                  parts))) place _ trace next byComputing entered
-            (hangsAfter (left later (ended, folded, _) => after left later (ended, folded))))
+          (hangsCons
+            (rest.concatMap (doc => [Doc.text " ", doc]))
+            (hangsPost (head state entry) (place hang (ended, folded) => (ended, folded, bound)))
+            (spacedRest kinds rest indent opened middle trails
+              (openedQuietStart state (wordStart indent entry))
+              (openedUnglued state (wordStart indent entry))
+              parts))) place _ trace next byComputing entered
+          (hangsAfter (left later (ended, folded, _) => after left later (ended, folded))))
 
 -- A call's arguments, each an element laid at `inset`, the fold as after the call's first word.
 

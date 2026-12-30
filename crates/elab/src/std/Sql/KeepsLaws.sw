@@ -313,17 +313,16 @@ test "Sql.pieces: one operation is one piece, and so is one transaction, with ot
     ∧ ((Sql.pieces Kept (() => Fail.toResult (() => Throw.toResult Sql.Example.nested))) []).alone
       == ([[{ a = 3, b = None }, { a = 1, b = None }]], Some (Ok (Ok (Err "no"))))
     ∧ ((Sql.pieces Kept (() =>
-          Fail.toResult (() =>
-            Throw.toResult (() => Sql.Example.saveThenRefuse (Sql.Example.table.insert { a = 1, b = None })))))
-        []).alone
+      Fail.toResult (() =>
+        Throw.toResult (() => Sql.Example.saveThenRefuse (Sql.Example.table.insert { a = 1, b = None }))))) []).alone
       == ([[]], Some (Ok (Err "no")))
 
 test "Sql.pieces: two operations are two pieces, and so are an operation and a transaction" :=
   ((Sql.pieces Kept (() => Fail.toResult Sql.Example.addTwo)) []).alone.fst.map .length == [1, 2]
     ∧ ((Sql.pieces Kept (() =>
-              Fail.toResult (() =>
-                Sql.Example.add 7
-                Throw.toResult Sql.Example.nested))) []).alone.fst.map .length
+      Fail.toResult (() =>
+        Sql.Example.add 7
+        Throw.toResult Sql.Example.nested))) []).alone.fst.map .length
       == [1, 3]
 
 test "Sql.pieces: with nobody else about, a program comes to what it does on the model" :=

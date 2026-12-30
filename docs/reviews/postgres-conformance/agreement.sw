@@ -2938,7 +2938,7 @@ def Run.pages (run: Run) (round seed count: Nat): {Net, Clock, IO} Run :=
       ofEach (parcelPageKinds depot) round count .tells (number => "generated page ${number}") |> .map ofKind,
       diary,
       (ofEach (visitPageKinds diary) round count .tells (number => "generated page ${number}")
-            ++ ofEach (calendarKinds diary) round count .tells (number => "generated ${number}")).map ofKind
+        ++ ofEach (calendarKinds diary) round count .tells (number => "generated ${number}")).map ofKind
     ))
   let done := run.fill depot |> .readAll ofParcels |> .fillDiary diary |> .readAll ofVisits
   if done.differences != run.differences then IO.print "  the pages of seed ${seed}: ${depot}, ${diary}"

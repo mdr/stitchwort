@@ -418,8 +418,8 @@ theorem Parse.pickBySplit ∀ (word: a → Text) (value: a) (rest: List Char) (v
       rewrite same then Witness [] (Witness (more.map (v => (word v, v))) (Both byComputing byComputing))
     | [first, ..more], Inr inMore =>
       match (Bool.andReads
-            ((more.map word).all (other => Parse.wordsApart (word first) other))
-            (Parse.prefixFree (more.map word))).forward apart with
+        ((more.map word).all (other => Parse.wordsApart (word first) other))
+        (Parse.prefixFree (more.map word))).forward apart with
         | Both headApart moreApart =>
           let firstApart: Parse.wordsApart (word first) (word value) = True :=
             (List.allReads (more.map word) (other => Parse.wordsApart (word first) other)).forward headApart

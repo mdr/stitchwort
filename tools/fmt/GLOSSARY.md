@@ -323,8 +323,8 @@ if it starts one. `hangs` over the leaves equals a fold over the trace (`Tracks`
 the lexer proofs' layout fold `Laid.lay` over the same pieces. **Defined:** `hearAll` (Fmt/HearProofs.sw:96), `Hears` (Fmt/HearProofs.sw:106).
 
 **Laid, Piece.** The lexer proofs' model of printed text: a `Piece` is a gap, a break, a remark (comment) or a
-code token; `Laid` is the state of the layout folded over pieces. **Defined:** `Piece` (Syntax/LexProofs.sw:438),
-`Laid` (Syntax/LexProofs.sw:474), `laidOf` (Fmt/PrintHangProofs.sw:146).
+code token; `Laid` is the state of the layout folded over pieces. **Defined:** `Piece` (Syntax/LexProofs.sw:437),
+`Laid` (Syntax/LexProofs.sw:473), `laidOf` (Fmt/PrintHangProofs.sw:146).
 
 ## What the printed text says
 

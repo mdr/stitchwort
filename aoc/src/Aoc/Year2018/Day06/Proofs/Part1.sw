@@ -149,7 +149,7 @@ theorem edgeOwnerInfinite ∀ (coordinates: NonEmptyList Location)
     let (far, between, away) := boxOutward (Box.around coordinates) edge onEdge steps
     let farOwned :=
       (ownsThrough coordinates.toList owner far edge (c member =>
-            between c (boxAroundContains coordinates c member))).backward owns
+        between c (boxAroundContains coordinates c member))).backward owns
     (
       far,
       farOwned,

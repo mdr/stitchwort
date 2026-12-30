@@ -1219,7 +1219,9 @@ pub(super) fn infer_app_with(
             let head = (Term::Def(*id), crate::kernel::def_ty(&cx.g(), *id)?);
             apply_named_head(cx, head, args, fill, name.span).map_err(|e| {
                 match cx.e.hidden_by(&name.text) {
-                    Some(note) if e.code == "E-TYPE-MISMATCH" => e.with_note(note),
+                    Some(note) if e.code == "E-TYPE-MISMATCH" && !e.notes.contains(&note) => {
+                        e.with_note(note)
+                    }
                     _ => e,
                 }
             })

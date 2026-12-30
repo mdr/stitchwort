@@ -1062,10 +1062,10 @@ test "Http: a response is dated once, and one that has a date keeps it" :=
 test "Http.refuse: headers with values known only at run time, and none that would break its line" :=
   let refused := (seconds: Text) =>
     (Http.answer
-          (_ =>
-            Http.refuse Http.Status.tooManyRequests "too_often" "wait"
-              (headers := [("Retry-After", seconds), ("x-limit", "5")]))
-          (Http.Test.get "/")).headers.entries.drop 1
+      (_ =>
+        Http.refuse Http.Status.tooManyRequests "too_often" "wait"
+          (headers := [("Retry-After", seconds), ("x-limit", "5")]))
+      (Http.Test.get "/")).headers.entries.drop 1
       |> .map (header => (header.name, header.value))
   refused "7" == [("retry-after", "7"), ("x-limit", "5")] ∧ refused "7\r\nx: y" == [("x-limit", "5")]
 
