@@ -783,18 +783,19 @@ fn proofs_as_written_term(
 pub(crate) fn steps_as_bodies(g: &Ev, level: usize, value: &Value) -> Option<Value> {
     step_display(g, || {
         let term = stitchwort_core::value::quote_shown_within_words(g, level, value)?;
-        let term = with_step_bodies(g, level, &term)?;
-        let env: Vec<Value> = (0..level).map(Value::var_unmarked).collect();
-        stitchwort_core::value::eval(g, &env, &term).ok()
+        value_with_step_bodies(g, level, &term)
     })
 }
 
-/// [`steps_as_bodies`] for a term already read back.
+/// [`steps_as_bodies`] for a value that has been read back as `term`.
+pub(crate) fn steps_as_bodies_of(g: &Ev, level: usize, term: &Term) -> Option<Value> {
+    step_display(g, || value_with_step_bodies(g, level, term))
+}
+
+/// [`steps_as_bodies`] for a term already read back, as a term.
 pub(crate) fn steps_as_bodies_term(g: &Ev, level: usize, term: &Term) -> Option<Term> {
     step_display(g, || {
-        let term = with_step_bodies(g, level, term)?;
-        let env: Vec<Value> = (0..level).map(Value::var_unmarked).collect();
-        let value = stitchwort_core::value::eval(g, &env, &term).ok()?;
+        let value = value_with_step_bodies(g, level, term)?;
         stitchwort_core::value::quote_shown_within_words(g, level, &value)
     })
 }
@@ -817,6 +818,13 @@ fn step_display<T>(g: &Ev, f: impl FnOnce() -> Option<T>) -> Option<T> {
         });
         shown.ok().flatten().flatten()
     })
+}
+
+/// [`with_step_bodies`], as a value.
+fn value_with_step_bodies(g: &Ev, level: usize, term: &Term) -> Option<Value> {
+    let term = with_step_bodies(g, level, term)?;
+    let env: Vec<Value> = (0..level).map(Value::var_unmarked).collect();
+    stitchwort_core::value::eval(g, &env, &term).ok()
 }
 
 /// `term` with the body of each `decreasing` definition's step in place of its

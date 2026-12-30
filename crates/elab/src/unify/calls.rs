@@ -26,6 +26,20 @@ pub(crate) struct CallMemo {
     /// hashed where there are none.
     last: ShapeMemo<LastKey>,
     last_at: HashMap<LastKey, usize>,
+    /// The first calls met whose arguments differ in a large number.
+    apart: Option<NumbersApart>,
+}
+
+/// Two calls of one definition with a number for the same argument that
+/// isn't the same in both, `s.drop (n + 1000)` and `s.drop (n + 1001)`: for
+/// the message of a comparison that ran out unfolding them. Nothing that is
+/// decided depends on it.
+#[derive(Clone)]
+pub(crate) struct NumbersApart {
+    pub(crate) definition: DefId,
+    pub(crate) numbers: [Rc<BigUint>; 2],
+    /// Whether they are added to something, the same in both, `n + 1000`.
+    pub(crate) added: bool,
 }
 
 /// What a [`LastPair`] is filed under besides its shapes: level, what had
@@ -39,6 +53,18 @@ const WORTH_FILING: u64 = if cfg!(test) { 0 } else { 20_000 };
 
 /// How long a work list is looked through for other pairs ([`last_pair`]).
 const LAST_LOOK: usize = 64;
+
+/// Keeps what the outermost comparison noted of numbers that differ, now
+/// that it has run out, for the declaration's error
+/// ([`crate::state::Attempt::numbers_apart`]).
+#[cold]
+#[inline(never)]
+pub(super) fn keep_numbers_apart(g: &Unifier<'_>) {
+    let memo = g.attempt.call_memo.borrow();
+    if let Some(apart) = memo.as_ref().and_then(|memo| memo.apart.clone()) {
+        *g.attempt.numbers_apart.borrow_mut() = Some(apart);
+    }
+}
 
 #[cfg(test)]
 impl CallMemo {
@@ -957,7 +983,7 @@ pub(super) fn same_calls(
     b: &Value,
     work: &mut Vec<Task>,
 ) -> Result<Option<bool>> {
-    let (Value::Call(_, s1, _), Value::Call(_, s2, _)) = (a, b) else {
+    let (Value::Call(id, s1, _), Value::Call(_, s2, _)) = (a, b) else {
         unreachable!("two calls of one definition");
     };
     if alike_calls(g, a, b) {
@@ -970,7 +996,10 @@ pub(super) fn same_calls(
     let watched = match same_arguments_solving_nothing(g, level, s1, s2)? {
         Arguments::Same => return Ok(Some(true)),
         Arguments::Solving(watched) => Some(watched),
-        Arguments::Different => None,
+        Arguments::Different => {
+            note_numbers_apart(g, *id, s1, s2);
+            None
+        }
     };
     // Calls of one definition, one written with an unknown for each
     // argument (`f _ _`) and its unfolding stuck on them: the most general
@@ -1038,6 +1067,61 @@ pub(super) fn same_calls(
         work.push(Task::Fill(level, s1.clone(), s2.clone(), watched));
     }
     Ok(None)
+}
+
+/// Notes calls of `id` applied to `s1` and `s2`, found different, if a large
+/// number is what differs in one of the arguments ([`NumbersApart`]).
+#[inline(never)]
+fn note_numbers_apart(g: &Unifier<'_>, id: DefId, s1: &[Elim], s2: &[Elim]) {
+    let mut memo = g.attempt.call_memo.borrow_mut();
+    let Some(apart) = memo.as_mut().map(|memo| &mut memo.apart) else {
+        return;
+    };
+    if apart.is_none() {
+        *apart = (s1.iter().zip(s2)).find_map(|pair| match pair {
+            (Elim::App(x, _), Elim::App(y, _)) => numbers_apart(g, id, x, y),
+            _ => None,
+        });
+    }
+}
+
+/// [`note_numbers_apart`] for one argument of the two calls.
+fn numbers_apart(g: &Unifier<'_>, id: DefId, x: &Value, y: &Value) -> Option<NumbersApart> {
+    let ((m, a), (n, b)) = (number_in(g, x)?, number_in(g, y)?);
+    let added = match (a, b) {
+        (None, None) => false,
+        (Some(a), Some(b)) if stitchwort_core::value::same_value(&a, &b) => true,
+        _ => return None,
+    };
+    let large = |n: &BigUint| *n > stitchwort_core::budget::COUNTDOWN_OVER.into();
+    (m != n && large(&m) && large(&n)).then_some(NumbersApart {
+        definition: id,
+        numbers: [m, n],
+        added,
+    })
+}
+
+/// The number that `value` is, or that is added in it and to what, as far as
+/// that can be read without computing.
+fn number_in(g: &Unifier<'_>, value: &Value) -> Option<(Rc<BigUint>, Option<Value>)> {
+    let field = match value {
+        Value::Call(..) => written_field(g, value).ok()?,
+        _ => None,
+    };
+    match field.as_ref().unwrap_or(value) {
+        Value::Nat(n) => Some((n.clone(), None)),
+        Value::NatAdd(n, rest) => Some((n.clone(), Some((**rest).clone()))),
+        Value::Call(id, spine, _) if g.env.builtins().native(*id) == Some(native::Native::Add) => {
+            match &spine[..] {
+                [Elim::App(rest, _), Elim::App(Value::Nat(n), _)]
+                | [Elim::App(Value::Nat(n), _), Elim::App(rest, _)] => {
+                    Some((n.clone(), Some(rest.clone())))
+                }
+                _ => None,
+            }
+        }
+        _ => None,
+    }
 }
 
 /// Whether `a` and `b` take a field out of a record, one of them out of a

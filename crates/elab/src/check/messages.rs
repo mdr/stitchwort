@@ -2164,18 +2164,15 @@ pub(crate) fn refl_error(cx: &Ctx, a: &Value, b: &Value) -> Diagnostic {
 
 /// [`refl_error`]'s words.
 fn sides_not_equal(cx: &Ctx, a: &Value, b: &Value) -> Diagnostic {
-    let opened = [a, b].map(|side| crate::check::steps_as_bodies(&cx.g(), cx.level(), side));
+    let [(shown_a, opened_a), (shown_b, opened_b)] = [a, b].map(|side| cx.show_opened(side));
     let (a, b) = (
-        opened[0].as_ref().unwrap_or(a),
-        opened[1].as_ref().unwrap_or(b),
+        opened_a.as_ref().unwrap_or(a),
+        opened_b.as_ref().unwrap_or(b),
     );
     // A number is written in full here, and shortened beside the other once the
     // error is made ([`crate::shown::error_numbers_apart`]).
-    let shown = |side: &Value| {
-        let shown = cx.show(side);
-        cx.number_in_full(shown, || cx.read_unfolded(side))
-    };
-    let (shown_a, shown_b) = (shown(a), shown(b));
+    let shown_a = cx.number_in_full(shown_a, || cx.read_unfolded(a));
+    let shown_b = cx.number_in_full(shown_b, || cx.read_unfolded(b));
     let sides = [NoteSide::new(a), NoteSide::new(b)];
     // What the sides compute to: their normal forms, calls unfolded.
     let mut decision_test = false;
