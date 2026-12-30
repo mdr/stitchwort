@@ -70371,7 +70371,7 @@
     {
       "id": 7527,
       "title": "A constant that does work, passed as an argument nobody reads, is dropped: the program can pass a step limit it used to stop at",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100164,7 +100164,7 @@
     {
       "id": 9209,
       "title": "The tests' interpreter of lowered code has no tail calls, so a loop of more than about 20,000 rounds can't be compared",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100182,7 +100182,7 @@
     {
       "id": 9210,
       "title": "The sweeps of lowered code compare only the default lowering: a sampled run with STITCHWORT_DIRECT=0 would compare the Delay route on real programs",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100538,7 +100538,7 @@
     {
       "id": 9230,
       "title": "Refs.uncached in crates/core/src/hash.rs may be unreachable: no hash test fills it. Find a case that does, or remove it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100592,7 +100592,7 @@
     {
       "id": 9233,
       "title": "In the browser 40 nested clause lambdas (match | …) take 420 KiB in the elaborator and 150 nested lambdas 288, over WebKit's guard of 192",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
