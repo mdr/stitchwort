@@ -12,7 +12,7 @@
 use std::time::Duration;
 
 use serde::Serialize;
-use stitchwort_syntax::Severity;
+use stitchwort_syntax::{DEFAULT_STACK, Severity, SourceMap, parse_module_recovering};
 
 use crate::completion::{self, Parameter};
 use crate::driver::Session;
@@ -422,6 +422,9 @@ pub fn hover_at(
             return Some(shown);
         }
         let mut shown = hover_of(&r);
+        if let Some(compared) = text.and_then(|t| repeat_line(&r, place, t)) {
+            shown.markdown.push_str(&format!("\n\n{compared}"));
+        }
         if let Some(mark) = mark {
             shown.markdown.push_str(&format!("\n\n{}", mark.line));
         }
@@ -492,6 +495,34 @@ pub fn hover_at(
         range: goal.range,
         markdown,
     })
+}
+
+/// For a name written again in an arm's patterns, what that does
+/// (docs/proposals/equality-patterns.md §4.1): "compared with `a` (column
+/// 9): this arm matches only when they are equal". `r` is the reference
+/// there, a use of the first; the text says which uses are in a pattern.
+fn repeat_line(r: &LiveRef, place: &Place, text: &str) -> Option<String> {
+    if r.kind != "local" || r.binding || r.range == r.target.range || r.target.place != *place {
+        return None;
+    }
+    let mut sources = SourceMap::new();
+    let id = sources.add("hover", "");
+    let (module, _) = parse_module_recovering(id, text, DEFAULT_STACK);
+    let start = offset_at(text, r.range[0], r.range[1]);
+    let (first, _) = (stitchwort_elab::lint_guard_repeat::repeated_names(&module).into_iter())
+        .find(|(_, later)| later.start as usize == start)?;
+    let before = text.get(..first.start as usize)?;
+    let line = before.matches('\n').count() as u32;
+    let column = before.rsplit('\n').next()?.chars().count() + 1;
+    let at = if line == r.range[0] {
+        format!("column {column}")
+    } else {
+        format!("line {}, column {column}", line + 1)
+    };
+    let name = r.name.rsplit('.').next().unwrap_or(&r.name);
+    Some(format!(
+        "compared with `{name}` ({at}): this arm matches only when they are equal"
+    ))
 }
 
 /// The hover of a name an or-pattern binds in each alternative, when its
