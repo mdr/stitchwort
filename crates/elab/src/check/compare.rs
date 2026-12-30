@@ -670,17 +670,36 @@ pub(super) fn infer_expecting(
     named: &Value,
     hold_lambdas: bool,
 ) -> Result<(Term, Value)> {
+    let Some(outer) = expecting(cx, expr, expected, named, hold_lambdas)? else {
+        return infer(cx, expr);
+    };
+    let result = infer(cx, expr);
+    expected_before(cx, outer);
+    result
+}
+
+/// Notes what is expected of the call `expr`, for [`infer_expecting`], where
+/// that is of use, and gives what was noted before. Out of line, as is
+/// [`expected_before`]: nested calls stand on the frame between them.
+#[inline(never)]
+fn expecting(
+    cx: &mut Ctx,
+    expr: &Expr,
+    expected: &Value,
+    named: &Value,
+    hold_lambdas: bool,
+) -> Result<Option<Box<Option<AppExpected>>>> {
     let key = match spine(expr).1.last() {
         Some(Arg::Explicit(last) | Arg::NamedExplicit(_, last)) => {
             std::ptr::from_ref(*last) as usize
         }
-        _ => return infer(cx, expr),
+        _ => return Ok(None),
     };
     if matches!(
         force(&cx.g(), expected.clone())?,
         Value::Neutral(Head::Meta(_), _)
     ) {
-        return infer(cx, expr);
+        return Ok(None);
     }
     // Keyed by address, which is safe because `expr` is borrowed for as
     // long as the key is set: no other syntax can be at that address
@@ -691,9 +710,14 @@ pub(super) fn infer_expecting(
         named: named.clone(),
         hold_lambdas,
     }));
-    let result = infer(cx, expr);
-    *cx.e.decl.app_expected.borrow_mut() = outer;
-    result
+    Ok(Some(Box::new(outer)))
+}
+
+/// What was noted before [`expecting`], noted again.
+#[allow(clippy::boxed_local)]
+#[inline(never)]
+fn expected_before(cx: &mut Ctx, outer: Box<Option<AppExpected>>) {
+    *cx.e.decl.app_expected.borrow_mut() = *outer;
 }
 
 /// Whether what `found`, a proposition that is a function once its name is

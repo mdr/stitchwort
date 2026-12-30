@@ -155,7 +155,7 @@ impl Interp<'_> {
                 Delay::Resume { rest, y } => return self.apply(rest.clone(), vec![y.clone()]),
                 Delay::Map(m, of) => {
                     let c = self.run_delay(of)?;
-                    return self.effect(EffectOp::Translate, vec![m.clone(), c]);
+                    return self.finish(self.effect(EffectOp::Translate, vec![m.clone(), c])?);
                 }
                 Delay::Pfix(f, x) => {
                     let body = self.apply(f.clone(), vec![x.clone()])?;

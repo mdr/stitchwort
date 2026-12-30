@@ -2328,8 +2328,14 @@ the runtimes charge (D3873):
   `match`, such as `Nat.decLessThan`) is compiled away. A decision procedure
   with a `match` (`Bool.decEq`) is a call.
 - A constant (a definition with no parameters) is computed once, when the
-  program first needs it, and kept: a use of one costs nothing, and
-  computing it is outside every `f.time`.
+  program first reads it, and kept: a use of one costs nothing, and
+  computing it is outside every `f.time`. So one that is never read costs
+  nothing, and uses none of the step limit. Handing a constant to a function
+  reads it, unless the compiler sees that the function has no use for it.
+  Two ways of running find the same values at another cost: generated
+  JavaScript computes the constants its code mentions as the module loads,
+  and `--reference` computes a constant at each read, and every argument
+  before the call.
 - A `decreasing` definition counts one call per step, as it runs; the
   measure costs nothing.
 

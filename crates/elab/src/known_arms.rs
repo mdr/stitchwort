@@ -543,17 +543,29 @@ pub(crate) fn failing_once<'e, T>(
     {
         return Err(e);
     }
-    let snapshot = Box::new(crate::undo::Snapshot::take(cx));
-    let began = Box::new(began(cx));
-    let rows = Box::new(crate::effects::noted_of_rows(cx.e));
+    let start = OnceStart::take(cx);
     match f(cx) {
-        Err(e) => Err(keep_once(
-            cx,
-            (at, expr, goal),
-            e,
-            (snapshot, &began, &rows),
-        )),
+        Err(e) => Err(keep_once(cx, (at, expr, goal), e, start)),
         ok => ok,
+    }
+}
+
+/// Where [`failing_once`] began, on the heap: nested lambdas stand on its
+/// frame.
+struct OnceStart {
+    snapshot: crate::undo::Snapshot,
+    began: Began,
+    rows: RowNotes,
+}
+
+impl OnceStart {
+    #[inline(never)]
+    fn take(cx: &Ctx) -> Box<OnceStart> {
+        Box::new(OnceStart {
+            snapshot: crate::undo::Snapshot::take(cx),
+            began: began(cx),
+            rows: crate::effects::noted_of_rows(cx.e),
+        })
     }
 }
 
@@ -564,8 +576,13 @@ fn keep_once(
     cx: &mut Ctx,
     (at, expr, goal): (At, &Expr, &Value),
     error: Diagnostic,
-    (snapshot, began, rows): (Box<crate::undo::Snapshot>, &Began, &RowNotes),
+    start: Box<OnceStart>,
 ) -> Diagnostic {
+    let OnceStart {
+        snapshot,
+        began,
+        rows,
+    } = *start;
     // One that a run may mend is another's there, and one of an ability is of
     // the row around too, which isn't compared.
     if error.kind != Kind::Other
@@ -580,7 +597,7 @@ fn keep_once(
         return error;
     }
     let gave = Gave::Error(error.clone());
-    let Some(ended) = ended(cx, (at, Of::Once), &gave, began) else {
+    let Some(ended) = ended(cx, (at, Of::Once), &gave, &began) else {
         return error;
     };
     let left = snapshot.left_for_editor(cx);
@@ -589,8 +606,8 @@ fn keep_once(
         cx.e.note_left(left);
     }
     // A body is checked again for these, which another check might add to.
-    if crate::effects::noted_of_rows(cx.e) == *rows {
-        keep_ended(cx, (at, Of::Once), expr, goal, gave, (began, ended, left));
+    if crate::effects::noted_of_rows(cx.e) == rows {
+        keep_ended(cx, (at, Of::Once), expr, goal, gave, (&began, ended, left));
     } else {
         crate::retries::note_arm("not kept: it noted something of a row", at.1);
     }

@@ -220,17 +220,21 @@ pub(crate) fn unrefined_note(
     ))
 }
 
-/// `value |> f`.
+/// `value |> f`. Lambdas piped into nest here, so all else is out of line
+/// (SW-9233).
 pub(crate) fn infer_pipe(cx: &mut Ctx, value: &Expr, f: &Expr) -> Result<(Term, Value)> {
-    let rewritten = crate::records::brace_arguments(cx, f)?;
-    let f = rewritten.as_ref().unwrap_or(f);
-    let (head, mut args) = crate::check::spine(f);
-    // A number literal takes its type from where it's used: `5 |> f` is
-    // `f 5`, whatever number type `f` takes.
-    if crate::numbers::any_literal(value) && !matches!(f, Expr::Lam(..) | Expr::TypedLam(..)) {
-        args.insert(0, Arg::Explicit(value));
-        return infer_app(cx, head, &args);
+    match f {
+        Expr::Lam(..) | Expr::TypedLam(..) => {
+            let piped = piped_value(cx, value, f)?;
+            lambda(cx, f, piped)
+        }
+        _ => infer_piped_call(cx, value, f),
     }
+}
+
+/// The value piped into `f`, elaborated.
+#[inline(never)]
+fn piped_value(cx: &mut Ctx, value: &Expr, f: &Expr) -> Result<Box<Piped>> {
     // A computation piped into a parameter of computation type is passed,
     // not run (stage 0 of docs/proposals/effect-polymorphism.md).
     let (term, ty) = if crate::effects::piped_passed(cx, f)? {
@@ -239,15 +243,27 @@ pub(crate) fn infer_pipe(cx: &mut Ctx, value: &Expr, f: &Expr) -> Result<(Term, 
         infer(cx, value)?
     };
     let (term, ty) = insert(cx, term, ty)?;
-    let mut piped = Piped {
+    Ok(Box::new(Piped {
         term,
         ty,
         span: f.span(),
         origin: crate::check::PipeOrigin::Pipe,
-    };
-    if let Expr::Lam(..) | Expr::TypedLam(..) = f {
-        return lambda(cx, f, piped);
+    }))
+}
+
+/// [`infer_pipe`] of an `f` that isn't a lambda.
+#[inline(never)]
+fn infer_piped_call(cx: &mut Ctx, value: &Expr, f: &Expr) -> Result<(Term, Value)> {
+    let rewritten = crate::records::brace_arguments(cx, f)?;
+    let f = rewritten.as_ref().unwrap_or(f);
+    let (head, mut args) = crate::check::spine(f);
+    // A number literal takes its type from where it's used: `5 |> f` is
+    // `f 5`, whatever number type `f` takes.
+    if crate::numbers::any_literal(value) {
+        args.insert(0, Arg::Explicit(value));
+        return infer_app(cx, head, &args);
     }
+    let mut piped = piped_value(cx, value, f)?;
     // An explicit argument: as `f value` would elaborate it.
     piped.term = crate::check::without_inferred_annotation(value, piped.term);
     if let Some(known) = known_head(cx, head) {
@@ -299,8 +315,16 @@ pub(crate) fn infer_pipe(cx: &mut Ctx, value: &Expr, f: &Expr) -> Result<(Term, 
 
 /// `x |> y => body`: the lambda is checked as a function from `x`'s type,
 /// and applied to `x`.
-fn lambda(cx: &mut Ctx, f: &Expr, piped: Piped) -> Result<(Term, Value)> {
-    let g = cx.g();
+fn lambda(cx: &mut Ctx, f: &Expr, piped: Box<Piped>) -> Result<(Term, Value)> {
+    let pi = function_of(cx, f, &piped);
+    let lam = check(cx, f, &pi)?;
+    applied(cx, (lam, pi), piped)
+}
+
+/// The type a lambda `f` that `piped` is piped into is checked against: its
+/// result is unknown.
+#[inline(never)]
+fn function_of(cx: &mut Ctx, f: &Expr, piped: &Piped) -> Value {
     let name: Name = match f {
         Expr::Lam(names, _, _) => names[0].text.as_str().into(),
         Expr::TypedLam(name, ..) => name.text.as_str().into(),
@@ -314,15 +338,23 @@ fn lambda(cx: &mut Ctx, f: &Expr, piped: Piped) -> Result<(Term, Value)> {
         env: cx.env.as_slice().into(),
         body: Rc::new(cod),
     };
-    let pi = Value::Pi(
+    Value::Pi(
         name,
         Icit::Explicit,
         Rc::new(piped.ty.clone()).into(),
-        cod.clone(),
+        cod,
         ProofMark::Unknown,
-    );
-    let lam = check(cx, f, &pi)?;
-    let ty = cod.apply(&g, cx.eval(&piped.term)?)?;
+    )
+}
+
+/// `lam`, of type `pi` ([`function_of`]), applied to `piped`.
+#[allow(clippy::boxed_local)]
+#[inline(never)]
+fn applied(cx: &mut Ctx, (lam, pi): (Term, Value), piped: Box<Piped>) -> Result<(Term, Value)> {
+    let Value::Pi(_, _, _, cod, _) = &pi else {
+        unreachable!("a function type")
+    };
+    let ty = cod.apply(&cx.g(), cx.eval(&piped.term)?)?;
     // Annotated for the kernel, which doesn't infer a lambda's type.
     let ann = Term::Ann(Rc::new(lam), Rc::new(cx.quote_or_written(&pi)?));
     Ok((Term::app(ann, piped.term), ty))

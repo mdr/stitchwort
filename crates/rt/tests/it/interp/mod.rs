@@ -1,7 +1,8 @@
 //! A tiny reference interpreter for the IR, to test lowering by running what
 //! it makes: a tree walker on the Rust stack, with eval/apply for calls of
-//! function values. Partial code is run by [`delay`]. Not the stage 2
-//! machine, and not part of the crate's interface.
+//! function values. A call in tail position takes its caller's place
+//! ([`Next`]), so a loop doesn't nest. Partial code is run by [`delay`]. Not
+//! the stage 2 machine, and not part of the crate's interface.
 
 mod bytes;
 mod delay;
@@ -15,7 +16,7 @@ use stitchwort_core::native::Native;
 use stitchwort_rt::Program;
 use stitchwort_rt::direct::handlers::{ENTRY, NO_ENTRY};
 use stitchwort_rt::effect::EffectOp;
-use stitchwort_rt::ir::{Expr, GlobalId, GlobalKind, HoleOp, Lit, MatchKind, PrimOp};
+use stitchwort_rt::ir::{Body, Expr, GlobalId, GlobalKind, HoleOp, Lit, MatchKind, PrimOp};
 use stitchwort_rt::natives::{ArrayNative, FloatPrim, IntNative, TextNative};
 
 #[derive(Clone, Debug)]
@@ -148,20 +149,47 @@ pub struct Interp<'p> {
     depth: Cell<usize>,
     /// How many recursive calls of partial code this test has made.
     ticks: Cell<usize>,
+    /// How many calls in tail position this test has made.
+    tail_calls: Cell<usize>,
     /// How many times `directEntry` found a twin.
     entries: Cell<usize>,
 }
 
-/// The deepest nesting of `eval`s and `run_delay`s the walker attempts. It has no tail
-/// calls, so a loop over a big input (day 8's real input is 500000 pairs)
-/// nests as deep as it iterates; past this it gives up with `unsupported`,
-/// as for any program it doesn't run, rather than overflow the thread's
-/// stack. The machine runs those programs (`aoc_answers`).
+/// The deepest nesting of `eval`s and `run_delay`s the walker attempts. A
+/// recursion with work left after each call nests as deep as it goes; past
+/// this it is given up with `unsupported`, as for any program the walker
+/// doesn't run, rather than overflow the thread's stack. The machine runs
+/// those programs (`aoc_answers`).
 const MAX_DEPTH: usize = 100_000;
 
-struct Frame<'a> {
+/// The most calls in tail position that one test may make. A loop that never
+/// ends keeps nothing pending, so [`MAX_DEPTH`] doesn't stop it. Far more
+/// than any test needs, and reached in seconds.
+const MAX_TAIL_CALLS: usize = 20_000_000;
+
+struct Frame {
     slots: Vec<Option<V>>,
-    captured: &'a [V],
+    captured: Rc<[V]>,
+}
+
+impl Frame {
+    /// The frame of `body`, whose first slots hold `args`.
+    fn new(body: &Body, args: Vec<V>, captured: Rc<[V]>) -> Frame {
+        let mut slots = vec![None; body.frame as usize];
+        for (slot, arg) in slots.iter_mut().zip(args) {
+            *slot = Some(arg);
+        }
+        Frame { slots, captured }
+    }
+}
+
+/// What is left of an expression or a call once all but its last call is
+/// done.
+enum Next<'p> {
+    Value(V),
+    /// The call of a body, in its frame: run by whoever is given this, so
+    /// that nothing of the caller is left on the stack.
+    Enter(Frame, &'p Expr),
 }
 
 impl<'p> Interp<'p> {
@@ -171,6 +199,7 @@ impl<'p> Interp<'p> {
             constants: RefCell::new(HashMap::default()),
             depth: Cell::new(0),
             ticks: Cell::new(0),
+            tail_calls: Cell::new(0),
             entries: Cell::new(0),
         }
     }
@@ -184,6 +213,7 @@ impl<'p> Interp<'p> {
     /// computation, its result.
     pub fn test(&self, g: GlobalId) -> R<V> {
         self.ticks.set(0);
+        self.tail_calls.set(0);
         match self.global(g)? {
             V::Delay(d) => match self.run_delay(&d)? {
                 V::Ctor(t, f) if t == self.p.shapes.done => Ok(f[0].clone()),
@@ -201,10 +231,7 @@ impl<'p> Interp<'p> {
                 if let Some(v) = self.constants.borrow().get(&g.0) {
                     return Ok(v.clone());
                 }
-                let mut frame = Frame {
-                    slots: vec![None; body.frame as usize],
-                    captured: &[],
-                };
+                let mut frame = Frame::new(body, Vec::new(), Rc::new([]));
                 let v = self.eval(&mut frame, &body.expr)?;
                 self.constants.borrow_mut().insert(g.0, v.clone());
                 Ok(v)
@@ -213,19 +240,11 @@ impl<'p> Interp<'p> {
         }
     }
 
-    fn call(&self, g: GlobalId, args: Vec<V>) -> R<V> {
+    fn call(&self, g: GlobalId, args: Vec<V>) -> R<Next<'p>> {
         let global = &self.p.globals[g.0 as usize];
         match &global.kind {
             GlobalKind::Function { body, .. } => {
-                let mut slots = vec![None; body.frame as usize];
-                for (slot, arg) in slots.iter_mut().zip(args) {
-                    *slot = Some(arg);
-                }
-                let mut frame = Frame {
-                    slots,
-                    captured: &[],
-                };
-                self.eval(&mut frame, &body.expr)
+                Ok(Next::Enter(Frame::new(body, args, Rc::new([])), &body.expr))
             }
             GlobalKind::Native(op) => self.prim(*op, args),
             GlobalKind::Constant { .. } => Err("called a constant".into()),
@@ -233,8 +252,12 @@ impl<'p> Interp<'p> {
     }
 
     /// Applies a function value to arguments (eval/apply).
-    pub fn apply(&self, f: V, mut args: Vec<V>) -> R<V> {
-        let mut f = f;
+    pub fn apply(&self, f: V, args: Vec<V>) -> R<V> {
+        self.finish(self.apply_next(f, args)?)
+    }
+
+    /// [`Self::apply`] up to its last call.
+    fn apply_next(&self, mut f: V, mut args: Vec<V>) -> R<Next<'p>> {
         while !args.is_empty() {
             let V::Fun(fun) = f else {
                 return Err(format!("applied a non-function {f:?}"));
@@ -251,11 +274,11 @@ impl<'p> Interp<'p> {
                     Fun::DoneK | Fun::Eff(_) => Vec::new(),
                 };
                 all.extend(args);
-                return Ok(V::Fun(Rc::new(match &*fun {
+                return Ok(Next::Value(V::Fun(Rc::new(match &*fun {
                     Fun::Closure(l, c, _) => Fun::Closure(*l, c.clone(), all),
                     Fun::Pap(g, _) => Fun::Pap(*g, all),
                     Fun::DoneK | Fun::Eff(_) => unreachable!(),
-                })));
+                }))));
             }
             let rest = args.split_off(need);
             let mut all = match &*fun {
@@ -263,31 +286,57 @@ impl<'p> Interp<'p> {
                 Fun::DoneK | Fun::Eff(_) => Vec::new(),
             };
             all.extend(args);
-            f = match &*fun {
+            let next = match &*fun {
                 Fun::Closure(l, captured, _) => {
-                    let lambda = &self.p.lambdas[*l as usize];
-                    let mut slots = vec![None; lambda.body.frame as usize];
-                    for (slot, arg) in slots.iter_mut().zip(all) {
-                        *slot = Some(arg);
-                    }
-                    let mut frame = Frame { slots, captured };
-                    self.eval(&mut frame, &lambda.body.expr)?
+                    let body = &self.p.lambdas[*l as usize].body;
+                    Next::Enter(Frame::new(body, all, captured.clone()), &body.expr)
                 }
                 Fun::Pap(g, _) => self.call(*g, all)?,
-                Fun::DoneK => ctor(0, all),
+                Fun::DoneK => Next::Value(ctor(0, all)),
                 Fun::Eff(k) => self.resume(k, all.pop().expect("one argument"))?,
             };
+            if rest.is_empty() {
+                return Ok(next);
+            }
+            f = self.finish(next)?;
             args = rest;
         }
-        Ok(f)
+        Ok(Next::Value(f))
     }
 
-    fn evals(&self, frame: &mut Frame, exprs: &[Expr]) -> R<Vec<V>> {
+    fn evals(&self, frame: &mut Frame, exprs: &'p [Expr]) -> R<Vec<V>> {
         exprs.iter().map(|e| self.eval(frame, e)).collect()
     }
 
-    fn eval(&self, frame: &mut Frame, expr: &Expr) -> R<V> {
-        self.deeper(|| self.eval_inner(frame, expr))
+    fn eval(&self, frame: &mut Frame, expr: &'p Expr) -> R<V> {
+        self.deeper(|| self.run(self.step(frame, expr)?))
+    }
+
+    /// The value of `next`, whose caller is waiting for it.
+    fn finish(&self, next: Next<'p>) -> R<V> {
+        match next {
+            Next::Value(v) => Ok(v),
+            next => self.deeper(|| self.run(next)),
+        }
+    }
+
+    /// `next`, and each call that takes the last one's place, given up past
+    /// [`MAX_TAIL_CALLS`].
+    fn run(&self, mut next: Next<'p>) -> R<V> {
+        loop {
+            let (mut frame, body) = match next {
+                Next::Value(v) => return Ok(v),
+                Next::Enter(frame, body) => (frame, body),
+            };
+            let calls = self.tail_calls.get() + 1;
+            if calls > MAX_TAIL_CALLS {
+                return Err(format!(
+                    "unsupported: still running after {MAX_TAIL_CALLS} calls"
+                ));
+            }
+            self.tail_calls.set(calls);
+            next = self.step(&mut frame, body)?;
+        }
     }
 
     /// `run`, one level deeper, given up past [`MAX_DEPTH`].
@@ -308,101 +357,110 @@ impl<'p> Interp<'p> {
         result
     }
 
-    fn eval_inner(&self, frame: &mut Frame, expr: &Expr) -> R<V> {
-        Ok(match expr {
-            Expr::Local(s) => frame.slots[*s as usize]
-                .clone()
-                .ok_or_else(|| format!("v{s} is empty"))?,
-            Expr::Captured(i) => frame.captured[*i as usize].clone(),
-            Expr::Global(g) => self.global(*g)?,
-            Expr::Erased => V::Erased,
-            Expr::Lit(lit) => match lit {
-                Lit::Nat(n) => V::Nat(n.clone()),
-                Lit::Int(n) => V::Int(n.clone()),
-                Lit::Text(t) => V::Text(t.clone()),
-                Lit::Chars(t) => chars(t),
-                Lit::Float(bits) => V::Float(*bits),
-            },
-            Expr::DoneK => V::Fun(Rc::new(Fun::DoneK)),
-            Expr::Call(g, args) => {
-                let args = self.evals(frame, args)?;
-                self.call(*g, args)?
-            }
-            Expr::Prim(op, args) => {
-                let args = self.evals(frame, args)?;
-                self.prim(*op, args)?
-            }
-            Expr::PartialApp(g, args) => {
-                let args = self.evals(frame, args)?;
-                V::Fun(Rc::new(Fun::Pap(*g, args)))
-            }
-            Expr::Apply(f, args) => {
-                let f = self.eval(frame, f)?;
-                let args = self.evals(frame, args)?;
-                self.apply(f, args)?
-            }
-            Expr::Closure(l, captures) => {
-                let captured = self.evals(frame, captures)?;
-                V::Fun(Rc::new(Fun::Closure(l.0, captured.into(), Vec::new())))
-            }
-            Expr::Ctor(_, c, fields) => {
-                let fields = self.evals(frame, fields)?;
-                ctor(*c, fields)
-            }
-            Expr::Let(slot, value, body) => {
-                let v = self.eval(frame, value)?;
-                frame.slots[*slot as usize] = Some(v);
-                self.eval(frame, body)?
-            }
-            Expr::If(cond, then, otherwise) => match self.eval(frame, cond)? {
-                V::Ctor(TRUE, _) => self.eval(frame, then)?,
-                V::Ctor(FALSE, _) => self.eval(frame, otherwise)?,
-                other => return Err(format!("if on {other:?}")),
-            },
-            Expr::NumSwitch(scrutinee, arms, default) => {
-                let V::Nat(n) = self.eval(frame, scrutinee)? else {
-                    return Err("switch on a non-number".into());
-                };
-                match arms.iter().find(|(k, _)| *k == n) {
-                    Some((_, body)) => self.eval(frame, body)?,
-                    None => self.eval(frame, default)?,
+    /// `expr` in `frame`, up to the call in tail position.
+    fn step(&self, frame: &mut Frame, mut expr: &'p Expr) -> R<Next<'p>> {
+        let value = loop {
+            // Each arm gives the value, or what is left in tail position.
+            expr = match expr {
+                Expr::Let(slot, value, body) => {
+                    let v = self.eval(frame, value)?;
+                    frame.slots[*slot as usize] = Some(v);
+                    body
                 }
-            }
-            Expr::Match(scrutinee, kind, arms) => {
-                let v = self.eval(frame, scrutinee)?;
-                let (c, fields): (usize, Vec<V>) = match (kind, v) {
-                    (MatchKind::Data(_), V::Ctor(c, fields)) => (c as usize, fields.to_vec()),
-                    (MatchKind::Nat, V::Nat(n)) => {
-                        if n == BigUint::ZERO {
-                            (0, vec![])
-                        } else {
-                            (1, vec![V::Nat(n - 1u32)])
-                        }
+                Expr::If(cond, then, otherwise) => match self.eval(frame, cond)? {
+                    V::Ctor(TRUE, _) => then,
+                    V::Ctor(FALSE, _) => otherwise,
+                    other => return Err(format!("if on {other:?}")),
+                },
+                Expr::NumSwitch(scrutinee, arms, default) => {
+                    let V::Nat(n) = self.eval(frame, scrutinee)? else {
+                        return Err("switch on a non-number".into());
+                    };
+                    match arms.iter().find(|(k, _)| *k == n) {
+                        Some((_, body)) => body,
+                        None => default,
                     }
-                    (MatchKind::Int, V::Int(n)) => {
-                        if n.sign() == Sign::Minus {
-                            let m: BigInt = -n - 1;
-                            (1, vec![V::Nat(m.to_biguint().expect("not negative"))])
-                        } else {
-                            (0, vec![V::Nat(n.to_biguint().expect("not negative"))])
-                        }
-                    }
-                    (MatchKind::Text, V::Text(t)) => (0, vec![chars(&t)]),
-                    (kind, v) => return Err(format!("{kind:?} match on {v:?}")),
-                };
-                let arm = &arms[c];
-                for (i, slot) in &arm.fields {
-                    frame.slots[*slot as usize] = Some(fields[*i as usize].clone());
                 }
-                self.eval(frame, &arm.body)?
-            }
-            Expr::Unreachable => return Err("reached unreachable".into()),
-        })
+                Expr::Match(scrutinee, kind, arms) => {
+                    let v = self.eval(frame, scrutinee)?;
+                    let (c, fields): (usize, Vec<V>) = match (kind, v) {
+                        (MatchKind::Data(_), V::Ctor(c, fields)) => (c as usize, fields.to_vec()),
+                        (MatchKind::Nat, V::Nat(n)) => {
+                            if n == BigUint::ZERO {
+                                (0, vec![])
+                            } else {
+                                (1, vec![V::Nat(n - 1u32)])
+                            }
+                        }
+                        (MatchKind::Int, V::Int(n)) => {
+                            if n.sign() == Sign::Minus {
+                                let m: BigInt = -n - 1;
+                                (1, vec![V::Nat(m.to_biguint().expect("not negative"))])
+                            } else {
+                                (0, vec![V::Nat(n.to_biguint().expect("not negative"))])
+                            }
+                        }
+                        (MatchKind::Text, V::Text(t)) => (0, vec![chars(&t)]),
+                        (kind, v) => return Err(format!("{kind:?} match on {v:?}")),
+                    };
+                    let arm = &arms[c];
+                    for (i, slot) in &arm.fields {
+                        frame.slots[*slot as usize] = Some(fields[*i as usize].clone());
+                    }
+                    &arm.body
+                }
+                Expr::Call(g, args) => {
+                    let args = self.evals(frame, args)?;
+                    return self.call(*g, args);
+                }
+                Expr::Apply(f, args) => {
+                    let f = self.eval(frame, f)?;
+                    let args = self.evals(frame, args)?;
+                    return self.apply_next(f, args);
+                }
+                Expr::Local(s) => {
+                    break frame.slots[*s as usize]
+                        .clone()
+                        .ok_or_else(|| format!("v{s} is empty"))?;
+                }
+                Expr::Captured(i) => break frame.captured[*i as usize].clone(),
+                Expr::Global(g) => break self.global(*g)?,
+                Expr::Erased => break V::Erased,
+                Expr::Lit(lit) => {
+                    break match lit {
+                        Lit::Nat(n) => V::Nat(n.clone()),
+                        Lit::Int(n) => V::Int(n.clone()),
+                        Lit::Text(t) => V::Text(t.clone()),
+                        Lit::Chars(t) => chars(t),
+                        Lit::Float(bits) => V::Float(*bits),
+                    };
+                }
+                Expr::DoneK => break V::Fun(Rc::new(Fun::DoneK)),
+                Expr::Prim(op, args) => {
+                    let args = self.evals(frame, args)?;
+                    return self.prim(*op, args);
+                }
+                Expr::PartialApp(g, args) => {
+                    let args = self.evals(frame, args)?;
+                    break V::Fun(Rc::new(Fun::Pap(*g, args)));
+                }
+                Expr::Closure(l, captures) => {
+                    let captured = self.evals(frame, captures)?;
+                    break V::Fun(Rc::new(Fun::Closure(l.0, captured.into(), Vec::new())));
+                }
+                Expr::Ctor(_, c, fields) => {
+                    let fields = self.evals(frame, fields)?;
+                    break ctor(*c, fields);
+                }
+                Expr::Unreachable => return Err("reached unreachable".into()),
+            };
+        };
+        Ok(Next::Value(value))
     }
 
     /// The effect runtime's natives, by the library's equations
-    /// (`core/Effect.sw`).
-    fn effect(&self, op: EffectOp, args: Vec<V>) -> R<V> {
+    /// (`core/Effect.sw`), up to the last call.
+    fn effect(&self, op: EffectOp, args: Vec<V>) -> R<Next<'p>> {
         let s = &self.p.shapes;
         let mut args = args.into_iter();
         if matches!(op, EffectOp::FoldIn | EffectOp::FoldForwarding) {
@@ -416,17 +474,16 @@ impl<'p> Interp<'p> {
             .map(|(_, a)| a);
         let mut arg = || args.next().ok_or("too few arguments");
         let fun = |k: EffK| V::Fun(Rc::new(Fun::Eff(k)));
+        let value = |v: V| Ok(Next::Value(v));
         match op {
             EffectOp::Bind => {
                 let (c, k) = (arg()?, arg()?);
                 match c {
-                    V::Ctor(t, f) if t == s.done => self.apply(k, vec![f[0].clone()]),
+                    V::Ctor(t, f) if t == s.done => self.apply_next(k, vec![f[0].clone()]),
                     V::Ctor(t, f) if t == s.call => {
                         let rest = f[1].clone();
-                        Ok(ctor(
-                            s.call,
-                            vec![f[0].clone(), fun(EffK::Bind { rest, k })],
-                        ))
+                        let rest = fun(EffK::Bind { rest, k });
+                        value(ctor(s.call, vec![f[0].clone(), rest]))
                     }
                     other => Err(format!("bind of {other:?}")),
                 }
@@ -434,7 +491,7 @@ impl<'p> Interp<'p> {
             EffectOp::Fold | EffectOp::FoldLazy | EffectOp::FoldIn | EffectOp::FoldForwarding => {
                 let (done, call, c) = (arg()?, arg()?, arg()?);
                 match c {
-                    V::Ctor(t, f) if t == s.done => self.apply(done, vec![f[0].clone()]),
+                    V::Ctor(t, f) if t == s.done => self.apply_next(done, vec![f[0].clone()]),
                     V::Ctor(t, f) if t == s.call => {
                         let rest = f[1].clone();
                         let k = fun(EffK::Fold {
@@ -442,7 +499,7 @@ impl<'p> Interp<'p> {
                             call: call.clone(),
                             rest,
                         });
-                        self.apply(call, vec![f[0].clone(), k])
+                        self.apply_next(call, vec![f[0].clone(), k])
                     }
                     other => Err(format!("foldComp of {other:?}")),
                 }
@@ -450,7 +507,7 @@ impl<'p> Interp<'p> {
             EffectOp::Translate => {
                 let (m, c) = (arg()?, arg()?);
                 match c {
-                    V::Ctor(t, _) if t == s.done => Ok(c),
+                    V::Ctor(t, _) if t == s.done => value(c),
                     V::Ctor(t, f) if t == s.call => {
                         let V::Ctor(_, sig) = &m else {
                             return Err("a SigMap that isn't a constructor".into());
@@ -458,10 +515,8 @@ impl<'p> Interp<'p> {
                         let o = f[0].clone();
                         let injected = self.apply(sig[0].clone(), vec![o.clone()])?;
                         let rest = f[1].clone();
-                        Ok(ctor(
-                            s.call,
-                            vec![injected, fun(EffK::Translate { m, o, rest })],
-                        ))
+                        let rest = fun(EffK::Translate { m, o, rest });
+                        value(ctor(s.call, vec![injected, rest]))
                     }
                     other => Err(format!("translate of {other:?}")),
                 }
@@ -475,10 +530,10 @@ impl<'p> Interp<'p> {
                     comp,
                     c,
                 });
-                Ok(if comp { ctor(s.done, vec![f]) } else { f })
+                value(if comp { ctor(s.done, vec![f]) } else { f })
             }
             EffectOp::RunPure => match arg()? {
-                V::Ctor(t, f) if t == s.done => Ok(f[0].clone()),
+                V::Ctor(t, f) if t == s.done => value(f[0].clone()),
                 other => Err(format!("runPure of {other:?}")),
             },
         }
@@ -487,13 +542,13 @@ impl<'p> Interp<'p> {
     /// A state-passing handler run from `c` with state `s`: a clause's jump
     /// goes on with the rest from its value and state; anything else it
     /// gives is the result.
-    fn state_loop(&self, done: &V, call: &V, comp: bool, mut c: V, mut s: V) -> R<V> {
+    fn state_loop(&self, done: &V, call: &V, comp: bool, mut c: V, mut s: V) -> R<Next<'p>> {
         let shapes = &self.p.shapes;
         loop {
             match c {
                 V::Ctor(t, f) if t == shapes.done => {
                     let f = self.apply(done.clone(), vec![f[0].clone()])?;
-                    return self.apply(f, vec![s]);
+                    return self.apply_next(f, vec![s]);
                 }
                 V::Ctor(t, f) if t == shapes.call => {
                     let rest = f[1].clone();
@@ -505,9 +560,11 @@ impl<'p> Interp<'p> {
                     })));
                     let jump = V::Fun(Rc::new(Fun::Eff(EffK::Jump)));
                     let r = self.apply(call.clone(), vec![f[0].clone(), k, jump, s])?;
-                    let V::Fun(g) = &r else { return Ok(r) };
+                    let V::Fun(g) = &r else {
+                        return Ok(Next::Value(r));
+                    };
                     let Fun::Eff(EffK::Jumped(y, s2)) = &**g else {
-                        return Ok(r);
+                        return Ok(Next::Value(r));
                     };
                     c = self.apply(rest, vec![y.clone()])?;
                     s = s2.clone();
@@ -517,7 +574,10 @@ impl<'p> Interp<'p> {
         }
     }
 
-    fn resume(&self, k: &EffK, y: V) -> R<V> {
+    /// Continuation `k` applied to `y`, up to the last call.
+    fn resume(&self, k: &EffK, y: V) -> R<Next<'p>> {
+        let value = |v: V| Ok(Next::Value(v));
+        let fun = |k: EffK| V::Fun(Rc::new(Fun::Eff(k)));
         match k {
             EffK::Bind { rest, k } => {
                 let c = self.apply(rest.clone(), vec![y])?;
@@ -540,24 +600,24 @@ impl<'p> Interp<'p> {
                 rest,
             } => {
                 let c = self.apply(rest.clone(), vec![y])?;
-                let f = V::Fun(Rc::new(Fun::Eff(EffK::StateRun {
+                let f = fun(EffK::StateRun {
                     done: done.clone(),
                     call: call.clone(),
                     comp: *comp,
                     c,
-                })));
-                Ok(if *comp {
+                });
+                value(if *comp {
                     ctor(self.p.shapes.done, vec![f])
                 } else {
                     f
                 })
             }
-            EffK::Jump => Ok(V::Fun(Rc::new(Fun::Eff(EffK::JumpWith(y))))),
-            EffK::JumpWith(v) => Ok(V::Fun(Rc::new(Fun::Eff(EffK::Jumped(v.clone(), y))))),
+            EffK::Jump => value(fun(EffK::JumpWith(y))),
+            EffK::JumpWith(v) => value(fun(EffK::Jumped(v.clone(), y))),
             EffK::Jumped(..) => Err("applied a jump".into()),
-            EffK::Delayed { around, rest } => Ok(around.resume(rest, y)),
+            EffK::Delayed { around, rest } => value(around.resume(rest, y)),
             EffK::Run { k } => match self.apply(k.clone(), vec![y])? {
-                V::Delay(d) => self.run_delay(&d),
+                V::Delay(d) => value(self.run_delay(&d)?),
                 other => Err(format!("ran {other:?} as a Delay")),
             },
             EffK::Translate { m, o, rest } => {
@@ -571,7 +631,15 @@ impl<'p> Interp<'p> {
         }
     }
 
-    fn prim(&self, op: PrimOp, args: Vec<V>) -> R<V> {
+    /// Primitive `op`, up to its last call.
+    fn prim(&self, op: PrimOp, args: Vec<V>) -> R<Next<'p>> {
+        match op {
+            PrimOp::Effect(op) => self.effect(op, args),
+            op => self.native(op, args).map(Next::Value),
+        }
+    }
+
+    fn native(&self, op: PrimOp, args: Vec<V>) -> R<V> {
         let nat = |v: &V| match v {
             V::Nat(n) => Ok(n.clone()),
             other => Err(format!("{op:?}: expected a Nat, got {other:?}")),
@@ -836,7 +904,7 @@ impl<'p> Interp<'p> {
                 }
                 entry
             }
-            PrimOp::Effect(op) => return self.effect(op, args),
+            PrimOp::Effect(_) => unreachable!("run by `prim`"),
             PrimOp::Hole(op) => hole(op, &args)?,
             PrimOp::Array(a) => array(op, a, &args)?,
             // On the bits, written apart from the runtime's (which works on

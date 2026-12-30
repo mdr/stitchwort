@@ -212,14 +212,14 @@ pub(crate) fn spine(expr: &Expr) -> (&Expr, Vec<Arg<'_>>) {
     (head, args)
 }
 
+/// A call to finish, and the arguments after it ([`finished_call`]).
+type FinishedCall<'a> = (&'a Expr, Vec<Arg<'a>>);
+
 /// `(f a) b`, where `f` has parameter defaults: the bracketed call, to be
 /// finished (its defaults filled) before it's applied to the arguments
 /// after it (docs/proposals/signature-defaults.md §6.3). For a method called
 /// by a dot, `(x.f a) b`, only where [`crate::dot::finishes`] says so.
-pub(super) fn finished_call<'a>(
-    cx: &Ctx,
-    expr: &'a Expr,
-) -> Result<Option<(&'a Expr, Vec<Arg<'a>>)>> {
+pub(super) fn finished_call<'a>(cx: &Ctx, expr: &'a Expr) -> Result<Option<Box<FinishedCall<'a>>>> {
     let mut args = Vec::new();
     let mut head = expr;
     while let Expr::App(f, a) = head {
@@ -235,7 +235,7 @@ pub(super) fn finished_call<'a>(
         Expr::Field(..) => crate::dot::finishes(cx, call, &args)?,
         _ => false,
     };
-    Ok(finished.then_some((&**call, args)))
+    Ok(finished.then(|| Box::new((&**call, args))))
 }
 
 /// The left side of `x |> f`, elaborated, as `f`'s first argument.
@@ -281,11 +281,18 @@ pub fn infer(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
     let _memo = crate::performs_memo::scope(cx.e, expr);
     let span = expr.span();
     with_span(cx, span, |cx| {
-        let (term, ty) = infer_inner(cx, expr)?;
-        cx.e.note_expr(cx, span, &ty, false);
-        note_map_call(cx, expr, &ty);
-        Ok((Term::Loc(span, Rc::new(term)), ty))
+        let found = infer_inner(cx, expr)?;
+        Ok(located(cx, expr, span, found))
     })
+}
+
+/// What [`infer`] gives of `expr`, at `span`, which was inferred as `term`, of
+/// type `ty`: out of line, as nested expressions stand on its frame.
+#[inline(never)]
+fn located(cx: &mut Ctx, expr: &Expr, span: Span, (term, ty): (Term, Value)) -> (Term, Value) {
+    cx.e.note_expr(cx, span, &ty, false);
+    note_map_call(cx, expr, &ty);
+    (Term::Loc(span, Rc::new(term)), ty)
 }
 
 /// [`infer`] for an expression whose own value is a computation that goes
@@ -309,16 +316,15 @@ pub(super) fn infer_inner(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
     // The pieces are elaborated under the whole literal's span, so errors
     // point at all of it; the pieces' own span is still noted.
     if let Expr::Interpolated(text, _) = expr {
-        let (term, ty) = infer_inner(cx, text)?;
-        cx.e.note_expr(cx, text.span(), &ty, false);
-        return Ok((term, ty));
+        return infer_interpolated(cx, text);
     }
     // Nested calls and lambdas stand on this frame at every level, so the
-    // rarer readings are out of line (SW-8575).
+    // rarer readings are out of line (SW-8575), and so is what follows the
+    // value (SW-9233).
     if let Expr::App(..) = expr
-        && let Some(found) = infer_named_fields(cx, expr)?
+        && let Some(call) = named_fields(cx, expr)?
     {
-        return Ok(found);
+        return infer_named_fields(cx, call);
     }
     // Code that performs operations, in a pure context: it may only perform
     // what it handles itself.
@@ -332,27 +338,58 @@ pub(super) fn infer_inner(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
     // `pure_first` settles it for `ks.map f`. Left unknown, a `let` bound to
     // it would be a computation, and each use `runPure` of it, which a proof
     // can't see through (SW-5169).
-    let (term, ty) = infer_value(cx, expr)?;
-    match effects::unknown_bare_value(cx, &ty)? {
-        Some(value) => {
-            effects::settle_empty(cx, &ty)?;
-            Ok((term, value))
-        }
-        None => Ok((term, ty)),
-    }
+    let mut found = infer_value(cx, expr)?;
+    in_empty_row(cx, &mut found)?;
+    Ok(found)
 }
 
-/// [`infer_inner`] of an application that gives a constructor's fields by
-/// name, or arguments in braces: `None` for any other.
+/// [`infer_inner`] of an interpolated text's pieces, `text`.
 #[inline(never)]
-fn infer_named_fields(cx: &mut Ctx, expr: &Expr) -> Result<Option<(Term, Value)>> {
+fn infer_interpolated(cx: &mut Ctx, text: &Expr) -> Result<(Term, Value)> {
+    let (term, ty) = infer_inner(cx, text)?;
+    cx.e.note_expr(cx, text.span(), &ty, false);
+    Ok((term, ty))
+}
+
+/// Puts the type of `found` in a pure context: a row nothing has settled is
+/// the empty one.
+#[inline(never)]
+fn in_empty_row(cx: &mut Ctx, found: &mut (Term, Value)) -> Result<()> {
+    if let Some(value) = effects::unknown_bare_value(cx, &found.1)? {
+        effects::settle_empty(cx, &found.1)?;
+        found.1 = value;
+    }
+    Ok(())
+}
+
+/// An application that gives a constructor's fields by name, or arguments in
+/// braces.
+enum NamedFields {
+    /// As it is without the braces.
+    Rewritten(Expr),
+    Ctor(records::NamedCall),
+}
+
+/// `expr` as an application of [`NamedFields`], if it is one.
+#[inline(never)]
+fn named_fields(cx: &mut Ctx, expr: &Expr) -> Result<Option<Box<NamedFields>>> {
     if let Some(rewritten) = records::brace_arguments(cx, expr)? {
-        return infer_inner(cx, &rewritten).map(Some);
+        return Ok(Some(Box::new(NamedFields::Rewritten(rewritten))));
     }
-    if let Some((d, c, fields)) = records::named_ctor_call(cx, expr)? {
-        return crate::defaults::ctor_with_defaults(cx, d, c, &fields, None).map(Some);
+    let named = records::named_ctor_call(cx, expr)?;
+    Ok(named.map(|call| Box::new(NamedFields::Ctor(call))))
+}
+
+/// [`infer_inner`] of a `call` that [`named_fields`] gave.
+#[allow(clippy::boxed_local)]
+#[inline(never)]
+fn infer_named_fields(cx: &mut Ctx, call: Box<NamedFields>) -> Result<(Term, Value)> {
+    match *call {
+        NamedFields::Rewritten(call) => infer_inner(cx, &call),
+        NamedFields::Ctor((d, c, fields)) => {
+            crate::defaults::ctor_with_defaults(cx, d, c, &fields, None)
+        }
     }
-    Ok(None)
 }
 
 /// [`infer_inner`] of code that performs operations.
@@ -542,11 +579,36 @@ pub(crate) fn finds_result(plain: &Diagnostic, run: &Diagnostic) -> bool {
 /// A nested application or lambda recurses through here at every level,
 /// so the arms with bodies of their own are out of line: this frame was
 /// 2.6 KiB, sized for every arm, on each level of 2021 day 6's proofs
-/// (SW-3180).
+/// (SW-3180). Those that nest most are matched here, and any other in
+/// [`infer_form`], whose frame is bigger (SW-9233).
 pub(crate) fn infer_value(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
     if let Some(logic) = crate::logic::classify(cx, expr) {
         return crate::logic::infer(cx, logic);
     }
+    match expr {
+        Expr::Var(_) | Expr::App(..) => infer_call(cx, expr),
+        Expr::Bracketed(call, _) => infer(cx, call),
+        Expr::Pipe(value, f) => {
+            let found = crate::pipe::infer_pipe(cx, value, f)?;
+            note_piped(cx, expr, &found.0);
+            Ok(found)
+        }
+        Expr::Arrow(a, b) => infer_arrow(cx, a, b),
+        _ => infer_form(cx, expr),
+    }
+}
+
+/// Notes what the pipe `expr`, elaborated as `term`, calls.
+#[inline(never)]
+fn note_piped(cx: &mut Ctx, expr: &Expr, term: &Term) {
+    if let (Term::Def(id), _) = term.spine() {
+        cx.e.note_operator(expr.span(), *id);
+    }
+}
+
+/// [`infer_value`] of the forms that nest less.
+#[inline(never)]
+fn infer_form(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
     match expr {
         Expr::Unit(_) => infer_unit(cx),
         Expr::Tuple(a, b, _) => infer_tuple(cx, a, b),
@@ -572,18 +634,12 @@ pub(crate) fn infer_value(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
         Expr::Seq(..) | Expr::Handle { .. } => {
             unreachable!("these may perform operations, so they're handled above")
         }
-        Expr::Var(_) | Expr::App(..) => infer_call(cx, expr),
-        Expr::Bracketed(call, _) => infer(cx, call),
+        Expr::Var(_) | Expr::App(..) | Expr::Bracketed(..) | Expr::Pipe(..) | Expr::Arrow(..) => {
+            unreachable!("matched in `infer_value`")
+        }
         Expr::Interpolated(text, _) => {
             let (term, ty) = infer_value(cx, text)?;
             cx.e.note_expr(cx, text.span(), &ty, false);
-            Ok((term, ty))
-        }
-        Expr::Pipe(value, f) => {
-            let (term, ty) = crate::pipe::infer_pipe(cx, value, f)?;
-            if let (Term::Def(id), _) = term.spine() {
-                cx.e.note_operator(expr.span(), *id);
-            }
             Ok((term, ty))
         }
         Expr::NamedArg(..) | Expr::Spread(..) => Err(out_of_place(cx, expr)),
@@ -608,7 +664,6 @@ pub(crate) fn infer_value(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
             cx.in_lambda(|cx| infer_typed_lambda(cx, name, *mode, ann, body, expr.span()))
         }
         Expr::Pi { .. } => infer_pi(cx, expr),
-        Expr::Arrow(a, b) => infer_arrow(cx, a, b),
         // `x in c`: a proposition, by the type of `c`.
         Expr::Binary(BinOp::In, a, b, op) => crate::membership::infer_member(cx, *op, a, b),
         Expr::Binary(BinOp::Subset, a, b, op) => crate::subset::infer_subset(cx, *op, a, b),
@@ -660,9 +715,8 @@ fn infer_ctor_update(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
 
 /// [`infer_value`] of a name or an application.
 pub(crate) fn infer_call(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
-    if let Some((call, args)) = finished_call(cx, expr)? {
-        let head = infer(cx, call)?;
-        return apply_args(cx, head, &args);
+    if let Some(finished) = finished_call(cx, expr)? {
+        return infer_finished_call(cx, finished);
     }
     let (head, args) = spine(expr);
     let mark = cx.mark();
@@ -674,6 +728,16 @@ pub(crate) fn infer_call(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
         }
         result => result,
     }
+}
+
+/// [`infer_call`] of a `call` with parameter defaults, finished and then
+/// applied to `args` ([`finished_call`]).
+#[allow(clippy::boxed_local)]
+#[inline(never)]
+fn infer_finished_call(cx: &mut Ctx, finished: Box<FinishedCall>) -> Result<(Term, Value)> {
+    let (call, args) = *finished;
+    let head = infer(cx, call)?;
+    apply_args(cx, head, &args)
 }
 
 /// [`infer_value`] of an effect type.
@@ -1172,12 +1236,16 @@ pub(super) fn infer_app_with(
     args: &[Arg],
     fill: bool,
 ) -> Result<(Term, Value)> {
-    if let Expr::Field(recv, field, id) = head {
-        return crate::dot::infer_call(cx, recv, field, id, args);
+    match head {
+        Expr::Field(recv, field, id) => crate::dot::infer_call(cx, recv, field, id, args),
+        Expr::Var(name) => infer_name_app(cx, name, args, fill),
+        _ => infer_unnamed_head_app(cx, head, args),
     }
-    let Expr::Var(name) = head else {
-        return infer_unnamed_head_app(cx, head, args);
-    };
+}
+
+/// [`infer_app_with`] of a name.
+#[inline(never)]
+fn infer_name_app(cx: &mut Ctx, name: &AstName, args: &[Arg], fill: bool) -> Result<(Term, Value)> {
     if let Some(head) = cx.local(&name.text)? {
         cx.note_local_use(name, &head.1);
         return apply_named_head(cx, head, args, fill, name.span);
@@ -1248,13 +1316,23 @@ fn new_type_app(cx: &mut Ctx, name: &AstName, d: DataId, args: &[Arg]) -> Result
     }
 }
 
-/// [`infer_app_with`] of a head that isn't a name.
-#[inline(never)]
+/// [`infer_app_with`] of a head that isn't a name. Lambdas called in place
+/// nest here, so any other head is out of line (SW-9233).
 pub(super) fn infer_unnamed_head_app(
     cx: &mut Ctx,
     head: &Expr,
     args: &[Arg],
 ) -> Result<(Term, Value)> {
+    if let Some((done, _)) = in_place_lambda(cx, head, args)? {
+        return Ok(done);
+    }
+    apply_unnamed_head(cx, head, args)
+}
+
+/// [`infer_unnamed_head_app`] once `head` isn't a lambda whose arguments are
+/// elaborated first.
+#[inline(never)]
+fn apply_unnamed_head(cx: &mut Ctx, head: &Expr, args: &[Arg]) -> Result<(Term, Value)> {
     // `?hole` reads as the hole `?` applied to `hole`, so the error is
     // about an unknown name at `hole`; note that a proof's hole has no
     // name of its own (SW-4274).
@@ -1292,10 +1370,7 @@ pub(super) fn infer_unnamed_head_app(
             let ty = crate::numbers::decimal_default(cx)?;
             (crate::numbers::check_decimal(cx, text, false, &ty)?, ty)
         }
-        _ => match in_place_lambda(cx, head, args)? {
-            Some(done) => return Ok(done),
-            None => infer(cx, head)?,
-        },
+        _ => infer(cx, head)?,
     };
     match apply_args(cx, head, args) {
         Err(e)
@@ -1336,17 +1411,16 @@ fn row_as_record(span: Span) -> Diagnostic {
 /// fails, it is checked once more with the arguments of any other form taken
 /// first too ([`crate::last_check`]), and a method section's: alone,
 /// `.with (n => small n)` can't say what its callback may perform (SW-9143).
+/// With how many of `args` were taken: all of them.
 #[inline(never)]
 pub(super) fn in_place_lambda(
     cx: &mut Ctx,
     head: &Expr,
     args: &[Arg],
-) -> Result<Option<(Term, Value)>> {
+) -> Result<Option<((Term, Value), usize)>> {
     let last = cx.e.decl.last_check.arguments_first();
     match untyped_lambda(head).filter(|lambda| last || lambda.section_name().is_none()) {
-        Some(lambda) => {
-            Ok(lambda_given_arguments(cx, lambda, args, false)?.map(|(found, _)| found))
-        }
+        Some(lambda) => lambda_given_arguments(cx, lambda, args, false),
         None => Ok(None),
     }
 }
@@ -1387,15 +1461,51 @@ fn untyped_lambda(head: &Expr) -> Option<&Expr> {
 
 /// [`in_place_lambda`] of `lambda`. If it fails that is the error, and not
 /// `None`, where an argument is only taken in the last check, or `once`.
+///
+/// Lambdas called in place in one another's bodies stand on this frame, so
+/// all but the check of the lambda is out of line (SW-9233).
 fn lambda_given_arguments(
     cx: &mut Ctx,
     lambda: &Expr,
     args: &[Arg],
     once: bool,
 ) -> Result<Option<((Term, Value), usize)>> {
+    let Some(leading) = leading_arguments(cx, lambda, args, once)? else {
+        return Ok(None);
+    };
+    if leading.others {
+        // Alone it was refused in the check before.
+        return given_leading(cx, lambda, args, &leading, once).map(Some);
+    }
+    let mut failed = None;
+    let done = crate::undo::attempt_nested(cx, |cx| {
+        given_leading(cx, lambda, args, &leading, once)
+            .inspect_err(|error| failed = Some(error.clone()))
+    });
+    if let Some(error) = failed {
+        let last = leading.values.last().expect("one at least");
+        (cx.e.decl.last_check).note_given(lambda.span().to(last.span()), &error);
+    }
+    done
+}
+
+/// The arguments that [`lambda_given_arguments`] elaborates before the lambda.
+struct Leading<'a> {
+    /// One at least.
+    values: Vec<&'a Expr>,
+    /// Whether one is among them that is only taken in the last check.
+    others: bool,
+}
+
+#[inline(never)]
+fn leading_arguments<'a>(
+    cx: &mut Ctx,
+    lambda: &Expr,
+    args: &[Arg<'a>],
+    once: bool,
+) -> Result<Option<Leading<'a>>> {
     let (names, _) = curried_lambda(lambda);
     let mut values = Vec::new();
-    // Whether an argument is among them that is only taken in the last check.
     let mut others = once;
     for arg in args.iter().take(names.len()) {
         match arg {
@@ -1417,47 +1527,70 @@ fn lambda_given_arguments(
             _ => break,
         }
     }
-    if values.is_empty() {
-        return Ok(None);
+    Ok((!values.is_empty()).then_some(Leading { values, others }))
+}
+
+/// `lambda` applied to `args`, those of `leading` elaborated before it, and
+/// how many of `args` were taken.
+fn given_leading(
+    cx: &mut Ctx,
+    lambda: &Expr,
+    args: &[Arg],
+    leading: &Leading,
+    once: bool,
+) -> Result<((Term, Value), usize)> {
+    let (terms, types) = infer_leading(cx, &leading.values)?;
+    let names = curried_names(lambda);
+    let lambda = infer_lambda_given(cx, lambda, &names, &types)?;
+    apply_to_leading(cx, lambda, terms, args, once)
+}
+
+/// `values`, inferred: the terms, and their types.
+#[inline(never)]
+fn infer_leading(cx: &mut Ctx, values: &[&Expr]) -> Result<(Vec<Term>, Vec<Value>)> {
+    let mut terms = Vec::new();
+    let mut types = Vec::new();
+    for value in values {
+        let (term, ty) = infer(cx, value)?;
+        let (term, ty) = insert(cx, term, ty)?;
+        terms.push(term);
+        types.push(ty);
     }
-    let given = |cx: &mut Ctx| {
-        let mut terms = Vec::new();
-        let mut types = Vec::new();
-        for value in &values {
-            let (term, ty) = infer(cx, value)?;
-            let (term, ty) = insert(cx, term, ty)?;
-            terms.push(term);
-            types.push(ty);
-        }
-        let names: Vec<Name> = names.iter().map(|name| name.text.as_str().into()).collect();
-        let (mut term, mut ty) = infer_lambda_given(cx, lambda, &names, &types)?;
-        let g = cx.g();
-        for arg in terms {
-            let Value::Pi(_, _, _, cod, _) = force(&g, ty)? else {
-                unreachable!("the lambda's type has a parameter for each argument")
-            };
-            ty = cod.apply(&g, cx.eval(&arg)?)?;
-            term = Term::App(Rc::new(term), Rc::new(arg), Icit::Explicit);
-        }
-        match &args[values.len()..] {
-            [] => Ok(((term, ty), args.len())),
-            _ if once && effects::is_comp_type(cx, &ty)? => Ok(((term, ty), values.len())),
-            rest => Ok((apply_args(cx, (term, ty), rest)?, args.len())),
-        }
-    };
-    if others {
-        // Alone it was refused in the check before.
-        return given(cx).map(Some);
+    Ok((terms, types))
+}
+
+/// The names of [`curried_lambda`]'s parameters.
+#[inline(never)]
+fn curried_names(lambda: &Expr) -> Vec<Name> {
+    let (names, _) = curried_lambda(lambda);
+    names.iter().map(|name| name.text.as_str().into()).collect()
+}
+
+/// `term`, a lambda of type `ty`, applied to `leading`, the first of `args`
+/// elaborated, and to the rest, but not where `once` and its body performs
+/// before those.
+#[inline(never)]
+fn apply_to_leading(
+    cx: &mut Ctx,
+    (mut term, mut ty): (Term, Value),
+    leading: Vec<Term>,
+    args: &[Arg],
+    once: bool,
+) -> Result<((Term, Value), usize)> {
+    let g = cx.g();
+    let taken = leading.len();
+    for arg in leading {
+        let Value::Pi(_, _, _, cod, _) = force(&g, ty)? else {
+            unreachable!("the lambda's type has a parameter for each argument")
+        };
+        ty = cod.apply(&g, cx.eval(&arg)?)?;
+        term = Term::App(Rc::new(term), Rc::new(arg), Icit::Explicit);
     }
-    let mut failed = None;
-    let done = crate::undo::attempt(cx, |cx| {
-        given(cx).inspect_err(|error| failed = Some(error.clone()))
-    });
-    if let Some(error) = failed {
-        let last = values.last().expect("one at least");
-        (cx.e.decl.last_check).note_given(lambda.span().to(last.span()), &error);
+    match &args[taken..] {
+        [] => Ok(((term, ty), args.len())),
+        _ if once && effects::is_comp_type(cx, &ty)? => Ok(((term, ty), taken)),
+        rest => Ok((apply_args(cx, (term, ty), rest)?, args.len())),
     }
-    done
 }
 
 /// [`infer_app_with`] of a name that isn't a variable, before it's looked
@@ -1785,40 +1918,104 @@ fn with_own_row<T>(
     at: Span,
     mut check: impl FnMut(&mut Ctx, &InferredRow) -> Result<T>,
 ) -> Result<T> {
-    let mut needs = effects::RowNeeds::default();
-    let mut fired: Option<crate::retries::Fired> = None;
+    // What a nested lambda stands on is this frame, so what is kept for
+    // another check is boxed, and before and after are out of line (SW-9233).
+    let mut own = OwnRow::new();
     loop {
-        let snapshot = crate::undo::Snapshot::take(cx);
-        let around = effects::begin_lambda_row(cx);
-        let row = inferred_row_with(cx, &needs)?;
-        let result = check(cx, &row);
-        if let Some(fired) = fired.take() {
-            fired.outcome(&result);
-        }
+        own.begin(cx)?;
+        let result = check(cx, own.row());
+        own.checked(&result);
         match result {
-            Err(e) if !crate::undo::fatal(&e) && needs.learn(cx, &row.row.1)? => {
-                effects::end_lambda_row(cx, around);
-                fired = Some(crate::retries::fire(
-                    crate::retries::Site::LambdaRow,
-                    Some(at),
-                    &e,
-                ));
-                snapshot.restore(cx);
-            }
+            Err(e) => own.failed(cx, at, e)?,
             Ok(found) => {
-                let divergence = row.divergence.as_ref().map(|(_, value)| value);
-                effects::note_partial_lambda(cx, at, &needs, divergence)?;
-                effects::end_lambda_row(cx, around);
-                if needs.partial() {
-                    effects::close_partial_row(cx, &row.row.1)?;
-                }
+                own.done(cx, at)?;
                 return Ok(found);
             }
-            Err(e) => {
-                effects::end_lambda_row(cx, around);
-                return Err(e);
-            }
         }
+    }
+}
+
+/// What [`with_own_row`] knows of its lambda's row, and of the check it is
+/// making.
+struct OwnRow {
+    needs: effects::RowNeeds,
+    /// The check before failed, and this one is for what it said.
+    fired: Option<crate::retries::Fired>,
+    check: Option<OwnRowCheck>,
+}
+
+/// One check of [`with_own_row`]: where it began, and the row it is in.
+struct OwnRowCheck {
+    snapshot: crate::undo::Snapshot,
+    around: Option<Span>,
+    row: InferredRow,
+}
+
+impl OwnRow {
+    #[inline(never)]
+    fn new() -> Box<OwnRow> {
+        Box::new(OwnRow {
+            needs: effects::RowNeeds::default(),
+            fired: None,
+            check: None,
+        })
+    }
+
+    #[inline(never)]
+    fn begin(&mut self, cx: &mut Ctx) -> Result<()> {
+        let snapshot = crate::undo::Snapshot::take(cx);
+        let around = effects::begin_lambda_row(cx);
+        let row = inferred_row_with(cx, &self.needs)?;
+        self.check = Some(OwnRowCheck {
+            snapshot,
+            around,
+            row,
+        });
+        Ok(())
+    }
+
+    /// The row of the check begun.
+    fn row(&self) -> &InferredRow {
+        &self.check.as_ref().expect("a check begun").row
+    }
+
+    fn checked<T>(&mut self, result: &Result<T>) {
+        if let Some(fired) = self.fired.take() {
+            fired.outcome(result);
+        }
+    }
+
+    /// The check gave `e`: that is passed on, unless the row is now known to
+    /// need more, and then all is as it was before the check.
+    #[cold]
+    #[inline(never)]
+    fn failed(&mut self, cx: &mut Ctx, at: Span, e: Diagnostic) -> Result<()> {
+        let check = self.check.take().expect("a check begun");
+        if crate::undo::fatal(&e) || !self.needs.learn(cx, &check.row.row.1)? {
+            effects::end_lambda_row(cx, check.around);
+            return Err(e);
+        }
+        effects::end_lambda_row(cx, check.around);
+        self.fired = Some(crate::retries::fire(
+            crate::retries::Site::LambdaRow,
+            Some(at),
+            &e,
+        ));
+        check.snapshot.restore(cx);
+        Ok(())
+    }
+
+    #[inline(never)]
+    fn done(&mut self, cx: &mut Ctx, at: Span) -> Result<()> {
+        let check = self.check.take().expect("a check begun");
+        let row = check.row;
+        let divergence = row.divergence.as_ref().map(|(_, value)| value);
+        effects::note_partial_lambda(cx, at, &self.needs, divergence)?;
+        effects::end_lambda_row(cx, check.around);
+        if self.needs.partial() {
+            effects::close_partial_row(cx, &row.row.1)?;
+        }
+        Ok(())
     }
 }
 
@@ -1886,6 +2083,21 @@ fn infer_lambda_in(
     given: &[Value],
     row: &InferredRow,
 ) -> Result<(Term, Value)> {
+    let (ty, performs) = lambda_type_given(cx, lambda, names, given, row)?;
+    let term = check(cx, lambda, &ty)?;
+    annotated_lambda(cx, term, ty, performs.then_some(row))
+}
+
+/// The type that [`infer_lambda_in`] checks `lambda` against, and whether its
+/// result is a computation.
+#[inline(never)]
+fn lambda_type_given(
+    cx: &mut Ctx,
+    lambda: &Expr,
+    names: &[Name],
+    given: &[Value],
+    row: &InferredRow,
+) -> Result<(Value, bool)> {
     let performs = match lambda {
         Expr::Lam(..) => lambda_body_runs(cx, names, given, curried_lambda(lambda).1)?,
         _ => false,
@@ -1910,9 +2122,19 @@ fn infer_lambda_in(
             ProofMark::Unknown,
         );
     }
-    let ty = cx.eval(&written)?;
-    let term = check(cx, lambda, &ty)?;
-    if performs {
+    Ok((cx.eval(&written)?, performs))
+}
+
+/// `term`, a lambda checked against `ty` whose result is a computation in
+/// `row`, if any, as [`infer_lambda_in`] gives it.
+#[inline(never)]
+fn annotated_lambda(
+    cx: &mut Ctx,
+    term: Term,
+    ty: Value,
+    row: Option<&InferredRow>,
+) -> Result<(Term, Value)> {
+    if let Some(row) = row {
         settle_inferred_row(cx, row)?;
     }
     note_parameter_metas(cx, &ty)?;
@@ -2655,30 +2877,44 @@ pub(crate) fn check_type_defaulting(
     Ok((Term::Loc(span, Rc::new(term)), Sort::Prop))
 }
 
-/// [`check_type_defaulting`] of anything but `∧`, `∨` and `¬`.
+/// [`check_type_defaulting`] of anything but `∧`, `∨` and `¬`. The types
+/// inside `expr` stand on this frame, so all but inferring it is out of line
+/// (SW-9233).
 #[inline(never)]
 fn other_type(cx: &mut Ctx, expr: &Expr, default: Sort) -> Result<(Term, Sort)> {
     cx.g().machine.budget.nesting(crate::check::PASS)?;
+    let mut written = expr;
+    while let Expr::Bracketed(inner, _) = written {
+        written = inner;
+    }
+    if let Some(found) = type_by_form(cx, expr, written)? {
+        return Ok(found);
+    }
+    let start = TypeStart::take(cx, written);
+    let inferred = infer(cx, expr);
+    type_inferred(cx, (expr, written), start, inferred, default)
+}
+
+/// [`other_type`] where the form of `expr` (`written`, with any brackets
+/// taken off) says what it is, or that it is no type.
+#[inline(never)]
+fn type_by_form(cx: &mut Ctx, expr: &Expr, written: &Expr) -> Result<Option<(Term, Sort)>> {
     let span = expr.span();
     if let Expr::Unit(_) = expr {
-        return Ok((
+        return Ok(Some((
             Term::Data(builtin_data(cx, Builtin::UnitType)?, Vec::new()),
             Sort::Type(0),
-        ));
+        )));
     }
     // A tuple where a type is wanted is a type tuple, whatever its components
     // look like (a function's domain, for one).
     if let Expr::Tuple(a, b, _) = expr {
         let (term, _) = type_tuple(cx, a, b)?;
-        return Ok((term, Sort::Type(0)));
+        return Ok(Some((term, Sort::Type(0))));
     }
     // A numeral is never a type, whatever its own type turns out to be:
     // decided by its syntax, not by the literal waiting for its type and
     // then meeting `Type` (stage 7, D2126).
-    let mut written = expr;
-    while let Expr::Bracketed(inner, _) = written {
-        written = inner;
-    }
     if let Expr::Num(..) = written {
         let nat = Value::Data(nat(cx)?, Vec::new().into());
         return Err(not_a_type(cx, span, &nat));
@@ -2687,14 +2923,53 @@ fn other_type(cx: &mut Ctx, expr: &Expr, default: Sort) -> Result<(Term, Sort)> 
         return Err(not_a_type(cx, span, &crate::numbers::decimal_default(cx)?));
     }
     if let Some((name, value, body)) = expr.as_chain_let() {
-        return crate::chain::check_type(cx, name, value, body);
+        return crate::chain::check_type(cx, name, value, body).map(Some);
     }
-    let marked = type_names(written, &mut cx.e.decl.type_names.borrow_mut());
-    let states = crate::logic::branching_statement(cx, written);
-    // A `let` has no first arm for the rest to follow.
-    let has_arms = !matches!(written, Expr::Let { .. });
-    let before = (states.filter(|_| has_arms)).map(|_| crate::undo::Snapshot::take(cx));
-    let mut inferred = infer(cx, expr);
+    Ok(None)
+}
+
+/// What [`other_type`] keeps while `expr` is inferred.
+struct TypeStart {
+    /// How many names of types were noted.
+    marked: usize,
+    /// The construct that `expr` is, where it states something by cases.
+    states: Option<&'static str>,
+    /// Where it began, if it has arms.
+    before: Option<crate::undo::Snapshot>,
+}
+
+impl TypeStart {
+    #[inline(never)]
+    fn take(cx: &mut Ctx, written: &Expr) -> Box<TypeStart> {
+        let marked = type_names(written, &mut cx.e.decl.type_names.borrow_mut());
+        let states = crate::logic::branching_statement(cx, written);
+        // A `let` has no first arm for the rest to follow.
+        let has_arms = !matches!(written, Expr::Let { .. });
+        let before = (states.filter(|_| has_arms)).map(|_| crate::undo::Snapshot::take(cx));
+        Box::new(TypeStart {
+            marked,
+            states,
+            before,
+        })
+    }
+}
+
+/// [`other_type`] once `expr` gave `inferred`.
+#[allow(clippy::boxed_local)]
+#[inline(never)]
+fn type_inferred(
+    cx: &mut Ctx,
+    (expr, written): (&Expr, &Expr),
+    start: Box<TypeStart>,
+    mut inferred: Result<(Term, Value)>,
+    default: Sort,
+) -> Result<(Term, Sort)> {
+    let span = expr.span();
+    let TypeStart {
+        marked,
+        states,
+        before,
+    } = *start;
     // An arm that nothing decides (`∀ (j: Nat) => …`) after one that made
     // the `match` a `Bool`: the arms are propositions then.
     if let (Err(e), Some(before)) = (&inferred, before)
