@@ -1,5 +1,5 @@
 {
-  "next": 9231,
+  "next": 9233,
   "tickets": [
     {
       "id": 47,
@@ -93009,7 +93009,7 @@
     {
       "id": 8813,
       "title": "The unifier doesn't say why a comparison failed (for good, or waiting on an unknown); solutions made by unify_solving_arguments and other fallbacks don't seem to be noted in Attempt::lossy, whose doc says such are",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93019,7 +93019,7 @@
       "epic": "elaborator-kernel",
       "body": "From SW-8740, 27 Dec; the second is inferred from one probe.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -96159,7 +96159,7 @@
     {
       "id": 8985,
       "title": "A wrong numeral under Stream.drop (one too many) is refused only by running out of steps, after about 10 s",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96167,10 +96167,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-6480, 28 Dec; the same before its mend. See the ticket on a definition against its own body.",
+      "body": "Found by SW-6480, 28 Dec; the same before its mend. See the ticket on a definition against its own body.\n\nThe refusal still comes from running out (about 1.7 s, not 10): a function may ignore the number that differs, so 'they differ' can't be answered early. The error now names both numbers.",
       "created": "2026-12-28",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "203a56ec90"
+      ]
     },
     {
       "id": 8986,
@@ -96520,7 +96522,7 @@
     {
       "id": 9005,
       "title": "(x => () => three x) = (x => () => three x) still fails byComputing: only a thunk that is the outermost lambda has one form",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96530,7 +96532,7 @@
       "epic": "elaborator-kernel",
       "body": "Found by SW-8998, 28 Dec, left by SW-8993. A mend changes terms that are accepted today.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -100454,7 +100456,7 @@
     {
       "id": 9226,
       "title": "In the browser a chain of about 40 matches on calls runs out of stack in the elaborator (matching::lifted, about 7 KiB a level)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100465,7 +100467,9 @@
       "body": "Measured by SW-6822's lane, 30 Dec 2026, under WebKit's 192 KiB guard: a clean error, now the nearest limit of this kind.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "7747023a9f"
+      ]
     },
     {
       "id": 9227,
@@ -100506,7 +100510,7 @@
     {
       "id": 9229,
       "title": "rewrite::a_call_is_not_elaborated_again_for_what_a_lambda_cannot_say fails in main: 6,734,597 steps against a limit of 6.5 million (5.9 million on 28 Dec)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100514,10 +100518,12 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "Found by the check of 30 Dec 2026, 18:00; the same count at ff6fd767fc, so it came in between 940fcd93ba (28 Dec 19:32) and there. Which set isn't known. Find the change that added about 0.8 million steps before touching the limit: a failing call may be elaborated again once more, or a search for a message may be counted. check --timings tells steps taken aside apart. The program is FAILS_UNDER_LAWS in crates/driver/tests/proofs/rewrite.rs.\n\nLane lane/SW-9229 with SW-8985 and SW-9226, Opus, started 18:50 on 30 Dec 2026, est. 110 min.",
+      "body": "Found by the check of 30 Dec 2026, 18:00; the same count at ff6fd767fc, so it came in between 940fcd93ba (28 Dec 19:32) and there. Which set isn't known. Find the change that added about 0.8 million steps before touching the limit: a failing call may be elaborated again once more, or a search for a message may be counted. check --timings tells steps taken aside apart. The program is FAILS_UNDER_LAWS in crates/driver/tests/proofs/rewrite.rs.\n\nLane lane/SW-9229 with SW-8985 and SW-9226, Opus, started 18:50 on 30 Dec 2026, est. 110 min.\n\nCause: d987319028 (SW-4276) made the message of a failed byComputing read each side back twice; about 10,000 steps a failed try, 81 tries here. Model result (three tickets): Opus, worked, 55 min (est. 110).",
       "created": "2026-12-30",
       "updated": "2026-12-30",
-      "commits": []
+      "commits": [
+        "eb635e8204"
+      ]
     },
     {
       "id": 9230,
@@ -100531,6 +100537,38 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Found by SW-9224's lane, 30 Dec 2026: only a reference to a declaration that isn't final would fill it. Also: the doc comment 'With STITCHWORT_CACHE_DEBUG set, says why' in crates/elab/src/cache/mod.rs stands over keep_rechecked, the wrong function.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9231,
+      "title": "Parsing 40 nested matches takes 138 to 144 KiB of the browser's stack (Lower::arm_parts, 672 B a level, and an iterator closure, 544 B): the next limit in Safari, at about 55 levels",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "Measured by SW-9226's lane, 30 Dec 2026, under WebKit's 192 KiB guard.\n\nLane lane/SW-9231 with SW-9232, SW-8813 and SW-9005, Opus, started 19:47 on 30 Dec 2026, est. 110 min.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9232,
+      "title": "dev/stack-wasm can't measure a loose file or a module already built, and docs/testing.md doesn't say how much larger native frames are than the browser's",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "From the lanes of SW-6822 and SW-9226, 30 Dec 2026: --no-build and a FILE would have saved both about 15 min. SW-9226's script: lane-9229/peak.py in the scratchpad, copied to keep-peak.py.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
       "commits": []
