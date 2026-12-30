@@ -66921,7 +66921,7 @@
     {
       "id": 7330,
       "title": "[Sonnet] Early admission stage 3 (SW-7327): note on E-LOCAL-DEFINITION naming the let that kept a local definition out; fix the wrong E-MATCH-MOTIVE ('no definition to lift it into') for a frozen metavariable in a definition's body (let k := keep 3 byComputing before SW-7316's example)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -70711,7 +70711,7 @@
     {
       "id": 7550,
       "title": "Printing an open goal runs inside the equation probe (flush_goals under probe_row_in): a costly print may use up the probe's steps, so whether equations are generated could depend on printing",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -72071,7 +72071,7 @@
     {
       "id": 7634,
       "title": "STITCHWORT_DIRECT_RESIDUALS says a handler is left in for a catch that compiled code reads directly",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94443,7 +94443,7 @@
     {
       "id": 8890,
       "title": "row_joins: a search for a message can overwrite the note of a clash that decides whether a body is checked once more with wider types",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -99960,7 +99960,7 @@
     {
       "id": 9199,
       "title": "A tuple pattern of 20,000 components takes over 4.4 GB within a second",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -99978,7 +99978,7 @@
     {
       "id": 9200,
       "title": "stitchwort fmt takes over 40 s on a tuple type of 1,000 components",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100012,7 +100012,7 @@
     {
       "id": 9202,
       "title": "Lane tools: a task that formats the repository but its deliberately unformatted files, an exact match for example:run NAME, and a line while test:hashes checks the library",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100046,7 +100046,7 @@
     {
       "id": 9204,
       "title": "new_types.rs:269 picks a conversion by comparing printed types",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
