@@ -44,7 +44,7 @@ What is slow on a full cache too, and why: leave these out of a lane's filter un
 | `stitchwort-driver` `library`: `std_library::the_library_warnings_names_and_builtins_are_as_stated` | 180 s | checks the library from source: a cached entry has no warnings |
 | `hash_stability::prelude`, `builtins::the_library_hashes_as_in_the_release_build` | about 200 s each | the hashes of the library checked from source |
 | `library`: `search_at_bench::stage_two_closes_std_goals_with_their_lemma`, `search_bench::every_conclusion_finds_its_theorem` | 1 to 2 min | searches for hundreds of the library's theorems |
-| `stitchwort-rt` `it`: `lower::the_library_lowers_and_its_tests_agree`, and `lower::the_library_rebuilds_its_determined_fields`, which does the same again | 590 s for the first | checks the library with its tests, which is never cached, and runs them |
+| `stitchwort-rt` `it`: `lower::the_library_lowers_and_its_tests_agree`, and `lower::the_library_rebuilds_its_determined_fields`, which does the same again | 590 s for the first | checks the library with its tests, which is never cached, and runs them. `LIBRARY_TESTS=Net/Net.sw,Http/Serve.sw` runs the first on those files' tests only, in seconds |
 | `stitchwort-cli` `server`: `check_cache::the_index_is_the_same_from_the_cache_for_the_example_projects` | 2 to 3 min | compares the index of a sample of the example projects made with no cache, writing one and reading it |
 | `running`: `examples::(accepted_examples_check\|rejected_examples_fail_for_the_expected_reason)` | minutes | sweeps: name an example with `EXAMPLES=` |
 
