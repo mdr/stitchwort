@@ -690,6 +690,9 @@ impl Elaborator {
         let mut pending: Vec<Option<String>> = Vec::new();
         let mut refers: Vec<Vec<usize>> = Vec::new();
         let mut in_lets: Vec<Vec<usize>> = Vec::new();
+        // What a call of each passes beside its captures: a `match`'s own
+        // helper may be finished where what it matches on isn't.
+        let mut passed: Vec<Mentions> = Vec::new();
         // The body's own `match`es: not in a local definition, its type
         // included (elaborated before the definition's name is its owner).
         let mut top = Vec::new();
@@ -720,46 +723,22 @@ impl Elaborator {
             if self.wants_facts(d) {
                 ok = false;
             }
-            let mut waits = None;
-            let mut calls = Vec::new();
             // As the helper will have them: a `let` it uses is re-created in
             // it, so it needs what that `let`'s value calls (a lifted proof,
             // as in `xs.getLt 0`) as much as what it calls itself.
-            let lifted = self.as_lifted(d, &frozen).and_then(|terms| {
-                let mut terms = Vec::from(terms);
-                // Its call passes what it matches on, which may hold a lifted
-                // proof too.
-                if stand {
-                    for t in &d.extra {
-                        terms.push(self.zonk_keeping(t, d.base, &frozen)?);
-                    }
-                }
-                Ok(terms)
-            });
-            match lifted {
-                Ok(terms) => {
-                    for t in &terms {
-                        for (sub, _) in t.subterms() {
-                            match sub {
-                                Term::Meta(m) => match index.get(m) {
-                                    Some(&j) => calls.push(j),
-                                    None => ok = false,
-                                },
-                                Term::Def(id)
-                                    if self.kernel.def(*id).state()
-                                        != stitchwort_core::globals::State::Final =>
-                                {
-                                    ok = false;
-                                    waits.get_or_insert_with(|| self.name_waited_for(*id, owner));
-                                }
-                                _ => {}
-                            }
-                        }
-                    }
-                }
-                Err(d) if crate::undo::fatal(&d) => return Err(d),
-                Err(_) => ok = false,
+            let lifted = self.as_lifted(d, &frozen).map(Vec::from);
+            let mut mentions = self.mentions(lifted, &index, owner)?;
+            let extra = (d.extra.iter())
+                .map(|t| self.zonk_keeping(t, d.base, &frozen))
+                .collect();
+            let extra = self.mentions(extra, &index, owner)?;
+            // Its call passes what it matches on, which may hold a lifted
+            // proof too.
+            if stand {
+                mentions.add(&extra);
             }
+            ok &= !mentions.unfinished;
+            passed.push(extra);
             // The `match`es in the values of the `let`s in its context: its
             // terms are worked out with those `let`s (folded back into them,
             // `Elaborator::around`), so one left unfinished keeps it out
@@ -792,8 +771,8 @@ impl Elaborator {
                 }
             }
             candidate.push(ok);
-            pending.push(waits);
-            refers.push(calls);
+            pending.push(mentions.waits);
+            refers.push(mentions.drafts);
             in_lets.push(seen);
         }
         self.decl.arounds.borrow_mut().clear();
@@ -808,8 +787,9 @@ impl Elaborator {
                 if !candidate[i] {
                     continue;
                 }
+                let waited = |&j: &usize| pending[j].as_ref().or(passed[j].waits.as_ref()).cloned();
                 if pending[i].is_none()
-                    && let Some(called) = refers[i].iter().find_map(|&j| pending[j].clone())
+                    && let Some(called) = refers[i].iter().find_map(waited)
                 {
                     pending[i] = Some(called);
                     changed = true;
@@ -817,6 +797,12 @@ impl Elaborator {
                 // A `match` in a `let`'s value that waits for the owner is
                 // never worked out with it; one left unfinished is.
                 let calls_out = refers[i].iter().any(|&j| !candidate[j])
+                    // A call of a finished `match` on what isn't
+                    // (`let a := match f x with …` in `f`): the caller's
+                    // terms have what it passes.
+                    || refers[i].iter().any(|&j| {
+                        passed[j].unfinished || passed[j].drafts.iter().any(|&k| !candidate[k])
+                    })
                     || in_lets[i]
                         .iter()
                         .any(|&j| !candidate[j] && pending[j].is_none());
@@ -1012,6 +998,41 @@ impl Elaborator {
         })
     }
 
+    /// What `terms`, which `index` gives the drafts of, mention that isn't
+    /// finished; terms that couldn't be worked out aren't.
+    fn mentions(
+        &self,
+        terms: Result<Vec<Term>>,
+        index: &stitchwort_core::collections::HashMap<usize, usize>,
+        owner: &str,
+    ) -> Result<Mentions> {
+        let mut found = Mentions::default();
+        let terms = match terms {
+            Ok(terms) => terms,
+            Err(d) if crate::undo::fatal(&d) => return Err(d),
+            Err(_) => {
+                found.unfinished = true;
+                return Ok(found);
+            }
+        };
+        for (sub, _) in terms.iter().flat_map(Term::subterms) {
+            match sub {
+                Term::Meta(m) => match index.get(m) {
+                    Some(&j) => found.drafts.push(j),
+                    None => found.unfinished = true,
+                },
+                Term::Def(id)
+                    if self.kernel.def(*id).state() != stitchwort_core::globals::State::Final =>
+                {
+                    found.unfinished = true;
+                    (found.waits).get_or_insert_with(|| self.name_waited_for(*id, owner));
+                }
+                _ => {}
+            }
+        }
+        Ok(found)
+    }
+
     /// Definition `id`, still being checked with the one whose key is
     /// `owner`, as this module writes it: for a helper or a local
     /// definition, the one it is in.
@@ -1020,6 +1041,25 @@ impl Elaborator {
         let name = name.split_once(".%").map_or(name, |(around, _)| around);
         let inside = name.starts_with(&format!("{owner}."));
         self.relative_to_root(if inside { owner } else { name })
+    }
+}
+
+/// What terms of a draft mention ([`Elaborator::mentions`]).
+#[derive(Default)]
+struct Mentions {
+    /// The drafts of the same attempt, by index.
+    drafts: Vec<usize>,
+    /// The first definition still being checked, by name.
+    waits: Option<String>,
+    /// Whether there is such a definition, or an unknown that is no draft's.
+    unfinished: bool,
+}
+
+impl Mentions {
+    fn add(&mut self, other: &Mentions) {
+        self.drafts.extend(&other.drafts);
+        self.waits = self.waits.take().or_else(|| other.waits.clone());
+        self.unfinished |= other.unfinished;
     }
 }
 
