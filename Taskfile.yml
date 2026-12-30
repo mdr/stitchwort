@@ -2225,7 +2225,8 @@ tasks:
     summary: |
       dev/steps-compare: prints each declaration that moved with both numbers
       and the change, and the totals; fails if one moved by more than PERCENT
-      (0: at all). A compiler's library is STD, or the folder `std` beside
+      (0: at all). BASE and NEW are each a compiler or the folder that
+      `task build:as` made; its library is STD, or the folder `std` beside
       it. `dev/steps-compare` itself exits 1 for that and 2 for a file it
       couldn't compare (task turns any failure into 201).
     cmds:
@@ -2237,8 +2238,9 @@ tasks:
     desc: 'The files that two compilers say different things of, as a diff (usage: task outputs:compare -- [--command check|test|run] BASE[=STD] NEW[=STD] PATH...)'
     summary: |
       dev/outputs-compare: PATH is a .sw file, a project's folder, or a folder
-      of .sw files (examples/reject). Times, the notes on the library's
-      progress and the compilers' own folders don't count. Each command runs
+      of .sw files (examples/reject). BASE and NEW are as for steps:compare.
+      Times, the notes that come by the clock and the compilers' own folders
+      don't count. Each command runs
       under a memory and a time limit. `dev/outputs-compare` itself exits 1 if
       some differ and 2 if a command was stopped (task turns any failure into
       201).

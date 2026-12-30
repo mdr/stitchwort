@@ -1069,7 +1069,8 @@ Each task's summary (`task --summary NAME`) has the details.
 
 - `task outputs:compare -- BASE=STD NEW=STD PATH...` shows which files two
   compilers say different things of, as `task steps:compare` does for steps
-  (SW-8986). PATH may be a folder of examples.
+  (SW-8986). PATH may be a folder of examples. BASE and NEW may be the folders
+  that `task build:as` made, without `=STD`.
 
 ### Lane count and load
 
