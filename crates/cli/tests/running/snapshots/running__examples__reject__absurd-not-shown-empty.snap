@@ -27,7 +27,7 @@ expression: output
     │     ─┬  
     │      ╰── can't tell that `b = b.not` has no values, so this argument can't be `()`
     │ 
-    │ Note: `()` matches an equation only where computing shows that its sides are made by different constructors
+    │ Note: `()` matches an equation only where computing shows that its sides are made by different constructors, or are different literals
 ────╯
 [E-NOT-EMPTY] Error: can't tell that `n = m` has no values, so this argument can't be `()`
     ╭─[ reject/absurd-not-shown-empty.sw:24:5 ]
@@ -42,7 +42,7 @@ expression: output
     │         `n = m` holds
     │         `Void` is false
     │ 
-    │ Note 2: `()` matches an equation only where computing shows that its sides are made by different constructors
+    │ Note 2: `()` matches an equation only where computing shows that its sides are made by different constructors, or are different literals
 ────╯
 [E-NOT-EMPTY] Error: `n = n` has values, so this argument can't be `()`
     ╭─[ reject/absurd-not-shown-empty.sw:27:5 ]

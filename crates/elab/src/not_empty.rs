@@ -78,7 +78,7 @@ pub(crate) fn refused(cx: &mut Ctx, level: usize, span: Span, goal: &Value) -> R
         }
         _ => {
             "`()` matches an equation only where computing shows that its sides are made by \
-             different constructors"
+             different constructors, or are different literals"
         }
     }))
 }
