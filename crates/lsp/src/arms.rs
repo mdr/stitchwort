@@ -14,9 +14,95 @@ pub struct Split {
     pub columns: (u32, u32),
     /// The start of the arm's right-hand side.
     pub body: (u32, u32),
+    /// Whether the arm names it anywhere else: in its guard or right-hand
+    /// side, so splitting it takes [`super::split`]'s care.
+    pub used: bool,
 }
 
-fn is_word(c: char) -> bool {
+/// A constructor's pattern with its fields as variables.
+#[derive(Clone, Debug)]
+pub(crate) struct Bound {
+    pub text: String,
+    /// For a record or a pair, each field's name and its variable.
+    pub parts: Vec<(String, String)>,
+}
+
+impl Bound {
+    /// The pattern as it is written after `before` in an arm: in brackets
+    /// as a constructor's argument.
+    pub fn pattern_after(&self, before: &str) -> String {
+        let before = before.trim_end();
+        let whole = before.ends_with(['|', ',', '[', '('])
+            || !self.text.contains(' ')
+            || self.text.starts_with(['[', '(']);
+        if whole {
+            self.text.clone()
+        } else {
+            format!("({})", self.text)
+        }
+    }
+}
+
+/// `pattern` (of `MissingCases::fills`' form) with its holes made variables,
+/// each new to `used`. A record, whose constructor has no name to write
+/// (`%mk`), is `{ name, age }`, or `{ name = name1, age }` where `name` is
+/// taken.
+pub(crate) fn bound(pattern: &str, used: &mut Vec<String>) -> Bound {
+    let mut words = pattern.split(' ');
+    let record = words.next().is_some_and(|w| w.ends_with("%mk"));
+    if !record && pattern != "(_, _)" {
+        return Bound {
+            text: bind(pattern, used),
+            parts: Vec::new(),
+        };
+    }
+    if !record {
+        let parts = ["fst", "snd"].map(|label| (label.to_string(), bind("_", used)));
+        return Bound {
+            text: format!("({}, {})", parts[0].1, parts[1].1),
+            parts: parts.to_vec(),
+        };
+    }
+    let parts: Vec<(String, String)> = words
+        .map(|hole| {
+            let label = hole.trim_matches(['‹', '›']).to_string();
+            (label, bind(hole, used))
+        })
+        .collect();
+    let fields: Vec<String> = (parts.iter())
+        .map(|(label, variable)| match label == variable {
+            true => label.clone(),
+            false => format!("{label} = {variable}"),
+        })
+        .collect();
+    Bound {
+        text: format!("{{ {} }}", fields.join(", ")),
+        parts,
+    }
+}
+
+/// Adds `piece` to `out`, with `rest` to come after it. The items of a list
+/// after a `..` go into the list around it: `[x, ..rest]` with `[y, ..xs]`
+/// for `rest` is `[x, y, ..xs]`, and with `[]` it is `[x]`.
+pub(crate) fn push_spread(out: &mut String, piece: &str, rest: &str) {
+    let items = piece.strip_prefix('[').and_then(|p| p.strip_suffix(']'));
+    let (Some(items), Some(before)) = (items, out.strip_suffix("..")) else {
+        out.push_str(piece);
+        return;
+    };
+    if !items.is_empty() {
+        out.truncate(before.len());
+        out.push_str(items);
+    } else if let Some(before) = before.trim_end().strip_suffix(',') {
+        out.truncate(before.len());
+    } else if before.ends_with('[') && rest.starts_with(']') {
+        out.truncate(before.len());
+    } else {
+        out.push_str(piece);
+    }
+}
+
+pub(crate) fn is_word(c: char) -> bool {
     c.is_alphanumeric() || c == '_' || c == '\''
 }
 
@@ -34,8 +120,7 @@ fn char_at(line: &str, character: u32) -> usize {
 }
 
 /// The variable of an arm's patterns at `(line, character)`, if the cursor
-/// is on one: a lowercase name between the arm's `|` and its `=>`, where
-/// the right-hand side doesn't use it (it is gone once the arm splits).
+/// is on one: a lowercase name between the arm's `|` and its `=>`.
 pub fn split_target(text: &str, line: u32, character: u32) -> Option<Split> {
     let lines: Vec<&str> = text.lines().collect();
     let l = *lines.get(line as usize)?;
@@ -83,21 +168,24 @@ pub fn split_target(text: &str, line: u32, character: u32) -> Option<Split> {
         body_text.push(' ');
         body_text.push_str(l);
     }
-    let uses = body_text.split(|c: char| !is_word(c)).any(|w| w == name);
-    if uses {
-        return None;
-    }
+    let head: String = (chars[bar..start].iter())
+        .chain([&' '])
+        .chain(&chars[end..arrow])
+        .collect();
+    let names = |code: &str| code.split(|c: char| !is_word(c)).any(|w| w == name);
+    let used = names(&head) || names(&body_text);
     Some(Split {
         name,
         line,
         columns: (u32::try_from(start).ok()?, u32::try_from(end).ok()?),
         body,
+        used,
     })
 }
 
 /// The last line of the arm that starts at line `first`, and the column of
 /// its `|`.
-fn arm_extent(lines: &[&str], first: usize) -> (usize, usize) {
+pub(crate) fn arm_extent(lines: &[&str], first: usize) -> (usize, usize) {
     let column = lines[first].len() - lines[first].trim_start().len();
     let mut end = first;
     for (i, line) in lines.iter().enumerate().skip(first + 1) {
@@ -126,19 +214,15 @@ pub fn split_arm(text: &str, split: &Split, patterns: &[String]) -> Option<TextE
     let (from, to) = (split.columns.0 as usize, split.columns.1 as usize);
     let before: String = head[..from].iter().collect();
     let after: String = head[to..].iter().collect();
-    let argument = !(before.trim_end().ends_with('|') || before.trim_end().ends_with(','));
     let mut used = names_in_declaration(&lines, first);
     used.retain(|u| *u != split.name);
     let mut out = Vec::new();
     for pattern in patterns {
         let mut names = used.clone();
-        let bound = bind(pattern, &mut names);
-        let bound = if argument && bound.contains(' ') && !bound.starts_with(['[', '(']) {
-            format!("({bound})")
-        } else {
-            bound
-        };
-        out.push(format!("{before}{bound}{after}"));
+        let bound = bound(pattern, &mut names).pattern_after(&before);
+        let mut arm = before.clone();
+        push_spread(&mut arm, &bound, &after);
+        out.push(arm + &after);
         out.extend(lines[first + 1..=end].iter().map(|l| l.to_string()));
     }
     let start = Position::new(split.line, 0);
@@ -166,15 +250,14 @@ fn column_of(line: &str, at: usize) -> Option<u32> {
     u32::try_from(line[..at].encode_utf16().count()).ok()
 }
 
-fn indent_of(line: &str) -> usize {
+pub(crate) fn indent_of(line: &str) -> usize {
     line.len() - line.trim_start().len()
 }
 
-/// The `?` that a cursor on a parameter's name in a declaration's header
-/// stands for, when the declaration's body is that one `?`, and the name.
-pub fn header_hole(text: &str, line: u32, character: u32) -> Option<(Position, String)> {
-    let lines: Vec<&str> = text.lines().collect();
-    let cursor = *lines.get(line as usize)?;
+/// The name that the cursor is on, where it is written as a binder is, before
+/// a colon with nothing but names between them.
+pub(crate) fn binder_name(text: &str, line: u32, character: u32) -> Option<String> {
+    let cursor = text.lines().nth(line as usize)?;
     let at = byte_at(cursor, character)?;
     let is_word_at = |i: usize| cursor[i..].chars().next().is_some_and(is_word);
     let mut start = at;
@@ -197,9 +280,15 @@ pub fn header_hole(text: &str, line: u32, character: u32) -> Option<(Position, S
         && !after
             .trim_start_matches(|c: char| is_word(c) || c == ' ')
             .starts_with(":=");
-    if !binder || !name.starts_with(|c: char| c.is_lowercase()) {
-        return None;
-    }
+    (binder && name.starts_with(|c: char| c.is_lowercase())).then_some(name)
+}
+
+/// The `?` that a cursor on a parameter's name in a declaration's header
+/// stands for, when the declaration's body is that one `?`, and the name.
+pub fn header_hole(text: &str, line: u32, character: u32) -> Option<(Position, String)> {
+    let name = binder_name(text, line, character)?;
+    let lines: Vec<&str> = text.lines().collect();
+    let at = byte_at(lines[line as usize], character)?;
     let first = (0..=line as usize)
         .rev()
         .find(|&i| indent_of(lines[i]) == 0 && !lines[i].trim().is_empty())?;
@@ -280,7 +369,7 @@ pub fn split_hole(
             edits.push(format!(
                 "{}| {prefix}{} => ?",
                 " ".repeat(indent),
-                bind(pattern, &mut names)
+                bound(pattern, &mut names).text
             ));
         }
     };
@@ -379,6 +468,7 @@ fn expand_arm(lines: &[&str], hl: usize, name: &str, patterns: &[String]) -> Opt
         line: u32::try_from(hl).ok()?,
         columns,
         body: (0, 0),
+        used: false,
     };
     let text = lines.join("\n");
     split_arm(&text, &split, patterns)
@@ -457,6 +547,45 @@ fn extend_match(
     Some(edits)
 }
 
+/// The edit that makes `text` into `edited`, which differs from it in the
+/// declaration that has line `line` only, with that declaration as the
+/// formatter prints it. It replaces only the lines that differ.
+pub(crate) fn edits_between(text: &str, edited: &str, line: usize) -> Option<Vec<TextEdit>> {
+    let formatted = stitchwort_fmt::format(edited).ok();
+    let starts = stitchwort_driver::fixes::line_starts(text);
+    let start = *starts.get(line)?;
+    let declaration = || {
+        let formatted = formatted.as_deref()?;
+        let (old, new) = (super::decl_regions(text)?, super::decl_regions(formatted)?);
+        let i = old
+            .iter()
+            .position(|d| d.start <= start && start <= d.end)?;
+        (old.len() == new.len()).then(|| (old[i].clone(), &formatted[new[i].clone()]))
+    };
+    // A file with a syntax error elsewhere isn't formatted.
+    let (old, new) = match declaration() {
+        Some(found) => found,
+        None => (0..text.len(), edited),
+    };
+    let was: Vec<&str> = text[old.clone()].split('\n').collect();
+    let now: Vec<&str> = new.split('\n').collect();
+    let most = was.len().min(now.len()) - 1;
+    let same =
+        |pairs: &mut dyn Iterator<Item = (&&str, &&str)>| pairs.take_while(|(a, b)| a == b).count();
+    let before = same(&mut was.iter().zip(&now)).min(most);
+    let after = same(&mut was.iter().rev().zip(now.iter().rev())).min(most - before);
+    let from = old.start + was[..before].iter().map(|l| l.len() + 1).sum::<usize>();
+    let to = old.end
+        - was[was.len() - after..]
+            .iter()
+            .map(|l| l.len() + 1)
+            .sum::<usize>();
+    Some(vec![TextEdit::new(
+        Range::new(super::position_at(text, from), super::position_at(text, to)),
+        now[before..now.len() - after].join("\n"),
+    )])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -477,9 +606,26 @@ mod tests {
     }
 
     #[test]
-    fn a_variable_the_body_uses_is_not_split() {
-        assert!(split_target("def f: Nat -> Nat\n  | n => n\n", 1, 4).is_none());
+    fn a_variable_the_arm_names_again_is_marked_as_used() {
+        let used = |text| split_target(text, 1, 4).unwrap().used;
+        assert!(used("def f: Nat -> Nat\n  | n => n\n"));
+        assert!(used("def f: Nat -> Nat\n  | n if n > 2 => 0\n"));
+        assert!(!used("def f: Nat -> Nat\n  | n => 0\n"));
         assert!(split_target("def f: Nat -> Nat\n  | Succ n => 0\n", 1, 2).is_none());
+    }
+
+    #[test]
+    fn a_split_rest_of_a_list_joins_the_list() {
+        let joined = |before: &str, piece: &str, rest: &str| {
+            let mut out = before.to_string();
+            push_spread(&mut out, piece, rest);
+            out + rest
+        };
+        assert_eq!(joined("[x, ..", "[]", "]"), "[x]");
+        assert_eq!(joined("[x, ..", "[y, ..xs]", "]"), "[x, y, ..xs]");
+        assert_eq!(joined("[..", "[]", "]"), "[]");
+        assert_eq!(joined("[..", "[]", ", 1]"), "[..[], 1]");
+        assert_eq!(joined("f ", "[]", ""), "f []");
     }
 
     #[test]

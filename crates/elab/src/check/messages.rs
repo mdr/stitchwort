@@ -504,6 +504,27 @@ impl<'e> Ctx<'e> {
         }
     }
 
+    /// `ty`, shown as `shown`, as it is written, where it is an indexed type
+    /// with an index that is longer once computed: `IsF (0.25 + 0.25)`, not
+    /// `IsF (Float.ofBits (Float.Model.addBits …))`, which no program says. A
+    /// number it computes to says more than how it is written.
+    fn index_as_written(&self, ty: &Value, shown: &str) -> Option<String> {
+        let g = self.g();
+        let Value::Data(d, args) = force(&g, ty.clone()).ok()? else {
+            return None;
+        };
+        let indices = g.data(d).indices().len();
+        let number = |index: &Value| {
+            matches!(
+                force(&g, index.clone()),
+                Ok(Value::Nat(..) | Value::NatAdd(..))
+            )
+        };
+        let worth = args.iter().rev().take(indices).any(|index| !number(index));
+        let written = worth.then(|| self.show_as_written(ty))?;
+        (written.chars().count() < shown.chars().count()).then_some(written)
+    }
+
     pub(super) fn mismatch_worded(
         &self,
         term: Option<&Term>,
@@ -513,6 +534,11 @@ impl<'e> Ctx<'e> {
         crate::trace::mismatch(self, expected, found);
         let mut expected_shown = self.show_expected(expected);
         let mut found_shown = self.show(found);
+        if let Some(written) = self.index_as_written(found, &found_shown)
+            && written != expected_shown
+        {
+            found_shown = written;
+        }
         // `e = True` and its short form `e` are the same proposition, but a
         // mismatch compares them: when both sides are `Bool` facts `e = True`
         // and exactly one is written as the bare test `e` while the other is

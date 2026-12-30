@@ -33,6 +33,8 @@ struct Session {
     diagnostics: Vec<Value>,
     /// The methods of the requests the server made of the client.
     asked: Vec<String>,
+    /// The other messages the server sent, whole.
+    sent: Vec<Value>,
     /// Runs the searches, keeping what it found for the next ones, as the
     /// playground's second worker does.
     searcher: Arc<stitchwort_lsp::Searcher>,
@@ -88,6 +90,7 @@ impl Session {
             next_id: 1,
             diagnostics: Vec::new(),
             asked: Vec::new(),
+            sent: Vec::new(),
             searcher: Arc::new(stitchwort_lsp::Searcher::new(
                 Options::new(STACK),
                 memory.clone(),
@@ -125,6 +128,63 @@ impl Session {
         if m["method"] == "textDocument/publishDiagnostics" && m["params"]["uri"] == URI {
             self.diagnostics = m["params"]["diagnostics"].as_array().unwrap().clone();
         }
+        self.sent.push(m);
+    }
+
+    /// Takes the messages of `method` that the server sent.
+    fn take_sent(&mut self, method: &str) -> Vec<Value> {
+        let (taken, rest) = std::mem::take(&mut self.sent)
+            .into_iter()
+            .partition(|m| m["method"] == method);
+        self.sent = rest;
+        taken
+    }
+
+    /// Opens `text` for a client that applies the server's edits and puts
+    /// the cursor where it says, as VS Code does.
+    fn open_applying(text: &str) -> Session {
+        Session::open_with(
+            text,
+            json!({"window": {"showDocument": {"support": true}},
+                   "workspace": {"applyEdit": true,
+                                 "workspaceEdit": {"documentChanges": true}}}),
+        )
+    }
+
+    /// Picks `action`, as listed for a client of [`Session::open_applying`]:
+    /// the action with the edit the server had the client apply and the
+    /// command that selects its new `?`, or the message shown instead.
+    fn pick(&mut self, action: &Value) -> Result<Value, String> {
+        if action["command"]["command"] != "stitchwort.workOutAction" {
+            return Ok(action.clone());
+        }
+        assert!(action["edit"].is_null(), "{action}");
+        let answer = self.request_any(
+            "workspace/executeCommand",
+            json!({"command": action["command"]["command"],
+                   "arguments": action["command"]["arguments"]}),
+        );
+        assert!(answer.is_null(), "{answer}");
+        let edits = self.take_sent("workspace/applyEdit");
+        let mut messages = self.take_sent("window/showMessage");
+        let [edit] = edits.as_slice() else {
+            assert_eq!((edits.len(), messages.len()), (0, 1), "{messages:?}");
+            let message = messages.remove(0)["params"]["message"].take();
+            return Err(message.as_str().unwrap().to_string());
+        };
+        assert!(messages.is_empty(), "{messages:?}");
+        let reply = json!({"jsonrpc": "2.0", "id": edit["id"], "result": {"applied": true}});
+        for m in self.server.receive(&reply.to_string()) {
+            self.note(serde_json::from_str(&m).unwrap());
+        }
+        let mut done = json!({"title": action["title"], "edit": edit["params"]["edit"]});
+        if let [show] = self.take_sent("window/showDocument").as_slice() {
+            assert_eq!(show["params"]["takeFocus"], true, "{show}");
+            done["command"] = json!({"command": "stitchwort.selectRange",
+                "arguments": [{"uri": show["params"]["uri"],
+                               "range": show["params"]["selection"]}]});
+        }
+        Ok(done)
     }
 
     fn notify(&mut self, method: &str, params: Value) {
@@ -1982,7 +2042,9 @@ fn split_at(
         .filter(|t| t.starts_with("Split"))
         .map(str::to_string)
         .collect();
-    let applied = actions.iter().find(|a| a["title"] == title).map(|a| {
+    let action = actions.iter().find(|a| a["title"] == title);
+    let applied = action.and_then(|a| s.pick(a).ok()).map(|a| {
+        let a = &a;
         let mut edits = a["edit"]["documentChanges"][0]["edits"]
             .as_array()
             .unwrap()
@@ -1990,11 +2052,10 @@ fn split_at(
         let offset = |p: &Value| -> usize {
             let line = p["line"].as_u64().unwrap() as usize;
             let character = p["character"].as_u64().unwrap() as usize;
-            text.split_inclusive('\n')
-                .take(line)
-                .map(str::len)
-                .sum::<usize>()
-                + character
+            let start: usize = text.split_inclusive('\n').take(line).map(str::len).sum();
+            let units = text[start..].encode_utf16().take(character);
+            let before: String = char::decode_utf16(units).map(Result::unwrap).collect();
+            start + before.len()
         };
         edits.sort_by_key(|e| std::cmp::Reverse(offset(&e["range"]["start"])));
         let mut out = text.to_string();
@@ -2004,7 +2065,12 @@ fn split_at(
                 e["newText"].as_str().unwrap(),
             );
         }
-        assert_cursor_on_new_hole(a, &out);
+        // A split that keeps the code has no new `?` to go to.
+        if !a["command"].is_null() {
+            assert_cursor_on_new_hole(a, &out);
+        } else {
+            assert!(!out.contains("=> ?"), "no cursor: {a}");
+        }
         out
     });
     (titles, applied)
@@ -2246,6 +2312,386 @@ fn a_goal_splits_a_variable_inside_a_constructor_pattern_in_place() {
     });
 }
 
+/// The program after the split offered at the `@` of `marked` (left out of
+/// the program), which must check with no error; `None` if none is offered.
+fn split_at_mark(s: &mut Session, version: i32, marked: &str, title: &str) -> Option<String> {
+    let text = format!("namespace Demo\n\n{marked}");
+    let offset = text.find('@').unwrap();
+    let text = text.replacen('@', "", 1);
+    let line = text[..offset].matches('\n').count() as u32;
+    let before = &text[text[..offset].rfind('\n').unwrap() + 1..offset];
+    let column = before.encode_utf16().count() as u32;
+    let (titles, applied) = split_at(s, version, &text, (line, column), title);
+    let applied = applied?;
+    assert_eq!(titles, [title]);
+    s.change(version + 1, &applied);
+    assert!(errors(s).is_empty(), "{applied}\n{:?}", s.diagnostics);
+    Some(applied["namespace Demo\n\n".len()..].to_string())
+}
+
+/// Splits at the `@` of each program: `(title, program, end of the result)`.
+fn assert_splits(cases: &[(&str, &str, &str)]) {
+    let mut s = Session::open_applying("namespace Demo\n");
+    for (i, (title, marked, wanted)) in cases.iter().enumerate() {
+        let found = split_at_mark(&mut s, 2 + 2 * i as i32, marked, title);
+        let found = found.unwrap_or_else(|| panic!("no split of\n{marked}"));
+        assert!(found.ends_with(wanted), "{found}");
+    }
+}
+
+#[test]
+fn a_variable_its_arm_uses_splits_with_the_pattern_in_place_of_each_use() {
+    big_stack(|| {
+        assert_splits(&[
+            (
+                "Split `o` into its cases",
+                "def orZero (o: Option Nat): Nat := match o with\n  | None => 0\n  | Some n => n\n\ndef f: Option (Option Nat) -> Nat\n  | Some @o => orZero o + 1\n  | None => 0\n",
+                "  | Some None => orZero None + 1\n  | Some (Some value) => orZero (Some value) + 1\n  | None => 0\n",
+            ),
+            // `Zero` has an arm already.
+            (
+                "Split `m` into its cases",
+                "def f (n: Nat): Nat := match n with\n  | 0 => 1\n  | @m => m * 2\n",
+                "  | 0 => 1\n  | Succ n1 => Succ n1 * 2\n",
+            ),
+            (
+                "Split `s` into its cases",
+                "type Shape = | Circle (radius: Nat) | Rect (width: Nat) (height: Nat)\n\ndef area (s: Shape): Nat := match s with\n  | Circle r => r\n  | Rect w h => w * h\n\ndef total: List Shape -> Nat\n  | [] => 0\n  | [@s, ..rest] =>\n    let a := area s\n    a + total rest\n",
+                "  | [] => 0\n  | [Circle radius, ..rest] =>\n    let a := area (Circle radius)\n    a + total rest\n  | [Rect width height, ..rest] =>\n    let a := area (Rect width height)\n    a + total rest\n",
+            ),
+            (
+                "Split `rest` into its cases",
+                "def total: List Nat -> Nat\n  | [] => 0\n  | [x, ..@rest] => x + total rest\n",
+                "  | [] => 0\n  | [x] => x + total []\n  | [x, y, ..xs] => x + total [y, ..xs]\n",
+            ),
+            // The guard's use too.
+            (
+                "Split `n` into its cases",
+                "def f (o: Option Nat): Nat := match o with\n  | Some @n if n > 3 => n\n  | _ => 0\n",
+                "  | Some Zero if Zero > 3 => Zero\n  | Some (Succ n) if Succ n > 3 => Succ n\n  | _ => 0\n",
+            ),
+            // A lambda's own `n` stays.
+            (
+                "Split `n` into its cases",
+                "def f: Option Nat -> List Nat\n  | None => []\n  | Some @n => [1, 2].map (n => n + 1) ++ [n]\n",
+                "  | Some Zero => [1, 2].map (n => n + 1) ++ [Zero]\n  | Some (Succ n) => [1, 2].map (n => n + 1) ++ [Succ n]\n",
+            ),
+        ]);
+    });
+}
+
+#[test]
+fn a_record_or_a_pair_its_arm_uses_splits_into_its_fields() {
+    big_stack(|| {
+        assert_splits(&[
+            (
+                "Split `p` into its cases",
+                "type Person = { name: Text, age: Nat }\n\ndef f: Option Person -> Nat\n  | None => 0\n  | Some @p => p.age + p.name.length\n",
+                "  | None => 0\n  | Some ({ name, age }) => age + name.length\n",
+            ),
+            (
+                "Split `p` into its cases",
+                "def f: (Nat, Bool) -> Nat\n  | @p => if p.snd then p.fst else 0\n",
+                "  | (x, y) => if y then x else 0\n",
+            ),
+            // A field and a variable at once.
+            (
+                "Split `n` into its cases",
+                "type Box = { n: Nat }\n\ndef f (o: Option Nat): Box := match o with\n  | None => { n = 0 }\n  | Some @n => { n }\n",
+                "  | Some Zero => { n = Zero }\n  | Some (Succ n) => { n = Succ n }\n",
+            ),
+        ]);
+    });
+}
+
+#[test]
+fn a_split_keeps_the_name_where_the_pattern_would_not_check() {
+    big_stack(|| {
+        // `[].length` doesn't say of what the list is.
+        assert_splits(&[(
+            "Split `xs` into its cases",
+            "def f: List Nat -> Nat\n  | @xs => xs.length\n",
+            "  | xs =>\n    match xs with\n      | [] => xs.length\n      | [x, ..xs1] => xs.length\n",
+        )]);
+    });
+}
+
+#[test]
+fn a_split_in_a_proof_keeps_the_proof_in_each_case() {
+    big_stack(|| {
+        // `byComputing` proves each case, not the whole.
+        assert_splits(&[
+            (
+                "Split `b` into its cases",
+                "theorem twice: (b: Bool) -> not (not b) = b\n  | @b => byComputing\n",
+                "  | False => byComputing\n  | True => byComputing\n",
+            ),
+            (
+                "Split on `b`",
+                "theorem twice ∀ (@b: Bool): not (not b) = b := byComputing\n",
+                ":= match b with\n  | False => byComputing\n  | True => byComputing\n",
+            ),
+        ]);
+    });
+}
+
+/// The actions that need a check of the file wait for the user to ask: a
+/// client's own request, wherever the cursor rests, gets the fixes found.
+#[test]
+fn a_resting_cursor_gets_the_quick_fixes_and_no_split() {
+    big_stack(|| {
+        let text = "namespace Demo\n\n\
+                    def used (o: Option Nat) (more: Nat): Nat := match o with\n\
+                    \x20 | None => more\n\
+                    \x20 | Some held => held + (Rat.zero + more)\n\n\
+                    def unused (o: Option Nat): Nat := match o with\n\
+                    \x20 | None => 0\n\
+                    \x20 | Some idle => 3\n\n\
+                    def hole (b: Bool): Nat := ?\n";
+        let mut s = Session::open(text);
+        let all = s.diagnostics.clone();
+        let mut titles = |at: &str, trigger: Value| -> Vec<String> {
+            let offset = text.find(at).unwrap();
+            let line = text[..offset].matches('\n').count();
+            let character = offset - text[..offset].rfind('\n').unwrap() - 1;
+            let at = json!({"line": line, "character": character});
+            let near: Vec<&Value> = (all.iter())
+                .filter(|d| d["range"]["start"]["line"] == line)
+                .collect();
+            let mut context = json!({"diagnostics": near});
+            if !trigger.is_null() {
+                context["triggerKind"] = trigger;
+            }
+            let actions = s.request_any(
+                "textDocument/codeAction",
+                json!({"textDocument": {"uri": URI}, "range": {"start": at, "end": at},
+                       "context": context}),
+            );
+            let actions = actions.as_array().cloned().unwrap_or_default();
+            (actions.iter())
+                .map(|a| a["title"].as_str().unwrap().to_string())
+                .collect()
+        };
+        let fix = "Add `import Std (Rat)`";
+        for (at, split, fixes) in [
+            ("held =>", "Split `held` into its cases", vec![fix]),
+            ("more: Nat", "Split on `more`", vec![]),
+            (
+                "idle =>",
+                "Split `idle` into its cases",
+                vec!["Write `_`", "Allow `unused-pattern` on `unused`"],
+            ),
+            ("b: Bool", "Split on `b`", vec![]),
+        ] {
+            assert_eq!(titles(at, json!(2)), fixes, "{at}");
+            let asked: Vec<&str> = fixes.iter().copied().chain([split]).collect();
+            assert_eq!(titles(at, json!(1)), asked, "{at}");
+            assert_eq!(titles(at, Value::Null), asked, "{at}");
+        }
+    });
+}
+
+#[test]
+fn a_parameter_splits_with_the_body_in_each_case() {
+    big_stack(|| {
+        assert_splits(&[
+            (
+                "Split on `b`",
+                "def f (@b: Bool) (n: Nat): Nat := if b then n else 0\n",
+                "def f (b: Bool) (n: Nat): Nat := match b with\n  | False => if b then n else 0\n  | True => if b then n else 0\n",
+            ),
+            (
+                "Split on `n`",
+                "def f (b: Bool) (@n: Nat): Nat :=\n  let d := n + n\n  match b with\n    | True => d\n    | False => n\n",
+                ":= match n with\n  | Zero =>\n    let d := n + n\n    match b with\n      | True => d\n      | False => n\n  | Succ n1 =>\n    let d := n + n\n    match b with\n      | True => d\n      | False => n\n",
+            ),
+            // The hypothesis leaves one case.
+            (
+                "Split on `n`",
+                "def f (@n: Nat) (h: n = 3): Nat := n\n",
+                ":= match n with | Succ n1 => n\n",
+            ),
+        ]);
+    });
+}
+
+#[test]
+fn a_split_that_would_not_help_is_not_offered() {
+    big_stack(|| {
+        let mut s = Session::open("namespace Demo\n");
+        let long = format!(
+            "def f (@b: Bool): Nat :=\n{}  if b then 1 else 0\n",
+            (0..40)
+                .map(|i| format!("  let x{i} := {i}\n"))
+                .collect::<String>()
+        );
+        let cases = [
+            // Its cases are there already.
+            (
+                "Split on `b`",
+                "def f (@b: Bool): Nat := match b with\n  | True => 1\n  | False => 0\n",
+            ),
+            (
+                "Split `o` into its cases",
+                "def f: Option Nat -> Nat\n  | @o => match o with\n    | None => 0\n    | Some n => n\n",
+            ),
+            // `g` relies on `f n 1` computing to `n + 1`.
+            (
+                "Split on `n`",
+                "def f (@n: Nat) (m: Nat): Nat := n + m\n\ntheorem g ∀ (n: Nat): f n 1 = n + 1 := byComputing\n",
+            ),
+            // No constructors.
+            ("Split on `g`", "def f (@g: Nat -> Nat): Nat := g 1\n"),
+            // New indentation would change the text.
+            (
+                "Split on `b`",
+                "def f (@b: Bool): Text := \"\"\"\n  one\n  two\n  \"\"\"\n",
+            ),
+            ("Split on `b`", long.as_str()),
+        ];
+        for (i, (title, marked)) in cases.into_iter().enumerate() {
+            let found = split_at_mark(&mut s, 2 + 2 * i as i32, marked, title);
+            assert_eq!(found, None, "{marked}");
+        }
+    });
+}
+
+/// The action listed as `title` at the `@` of `marked` (left out of the
+/// program), the program being opened in `s` as `version`.
+fn listed_at_mark(s: &mut Session, version: i32, marked: &str, title: &str) -> Option<Value> {
+    let marked = format!("namespace Demo\n\n{marked}");
+    let (before, after) = marked.split_once('@').unwrap();
+    s.change(version, &format!("{before}{after}"));
+    let (lines, column) = before.rsplit_once('\n').unwrap();
+    let at = json!({"line": lines.matches('\n').count() + 1,
+                    "character": column.encode_utf16().count()});
+    let actions = s.request_any(
+        "textDocument/codeAction",
+        json!({"textDocument": {"uri": URI}, "range": {"start": at, "end": at},
+               "context": {"diagnostics": [], "triggerKind": 1}}),
+    );
+    (actions.as_array().into_iter().flatten())
+        .find(|a| a["title"] == title)
+        .cloned()
+}
+
+#[test]
+fn a_picked_split_that_does_not_work_out_says_why() {
+    big_stack(|| {
+        let long = (0..40)
+            .map(|i| format!("  let x{i} := {i}\n"))
+            .collect::<String>();
+        let long = format!("def f (@b: Bool): Nat :=\n{long}  if b then 1 else 0\n");
+        let cases = [
+            (
+                "Split on `n`",
+                "def f (@n: Nat) (m: Nat): Nat := n + m\n\ntheorem g ∀ (n: Nat): f n 1 = n + 1 := byComputing\n",
+                "Splitting `n` here gives a new error: E-",
+            ),
+            (
+                "Split on `b`",
+                long.as_str(),
+                "Splitting `b` here would add 43 lines, and a split adds at most 40",
+            ),
+            (
+                "Split on `b`",
+                "def f (@b: Bool): Text := \"\"\"\n  one\n  two\n  \"\"\"\n",
+                "Can't split `b`: the code after it has a text over several lines",
+            ),
+        ];
+        let mut s = Session::open_applying("namespace Demo\n");
+        for (version, (title, marked, why)) in (2..).zip(cases) {
+            let action = listed_at_mark(&mut s, version, marked, title).expect(marked);
+            let said = s.pick(&action).expect_err(marked);
+            assert!(said.starts_with(why), "{said}");
+        }
+    });
+}
+
+/// What the last check found of a variable's type is enough to know that a
+/// split has no use, so the menu doesn't list it.
+#[test]
+fn a_split_of_a_variable_known_to_have_no_cases_is_not_listed() {
+    big_stack(|| {
+        let types = "type Vec (a: Type): Nat -> Type =\n  | VNil: Vec a 0\n  | VCons (x: a) (xs: Vec a n): Vec a (Succ n)\n\ntype Small (n: Nat): Prop =\n  | Under (small: n < 9)\n\ntype Tree (a: Type) = | Leaf | Node (left: Tree a) (value: a) (right: Tree a)\n\ntype Byte = | Low | High\n\n";
+        let mut s = Session::open_applying("namespace Demo\n");
+        for (i, (ty, listed)) in [
+            ("Nat -> Nat", false),
+            ("Vec Nat 3", false),
+            ("Small 0", false),
+            ("Std.Float", false),
+            ("Char", false),
+            ("1 = 1", false),
+            ("a", false),
+            // The program's own, not the library's.
+            ("Byte", true),
+            ("Tree Nat", true),
+            ("Tree (Nat -> Nat)", true),
+            ("Nat", true),
+            ("(Nat, Bool)", true),
+            ("List (Option a)", true),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let program = format!("{types}def f [a: Type] (@x: {ty}) (y: Nat): Nat := y\n");
+            let found = listed_at_mark(&mut s, 2 + i as i32, &program, "Split on `x`");
+            assert!(errors(&s).is_empty(), "{ty}: {:?}", s.diagnostics);
+            assert_eq!(found.is_some(), listed, "{ty}");
+        }
+    });
+}
+
+/// The edit of a picked action is for the text it was listed for.
+#[test]
+fn an_edit_of_the_file_stops_a_picked_split() {
+    big_stack(|| {
+        let program = "def f (@b: Bool) (n: Nat): Nat := if b then n else 0\n";
+        let mut s = Session::open_applying("namespace Demo\n");
+        let action = listed_at_mark(&mut s, 2, program, "Split on `b`").expect("listed");
+        let id = s.next_id;
+        s.next_id += 1;
+        let pick = json!({"jsonrpc": "2.0", "id": id, "method": "workspace/executeCommand",
+            "params": {"command": action["command"]["command"],
+                       "arguments": action["command"]["arguments"]}});
+        assert!(s.server.receive(&pick.to_string()).is_empty());
+        let jobs = s.server.take_searches();
+        let job: Value = serde_json::from_str(&jobs[0]).unwrap();
+        s.sent.clear();
+        s.change(3, "namespace Demo\n\ndef g: Nat := 1\n");
+        let result = s.searcher.clone().run(&job["search"].to_string());
+        for m in s.server.searched(&job["id"].to_string(), &result) {
+            s.note(serde_json::from_str(&m).unwrap());
+        }
+        assert!(
+            s.sent
+                .iter()
+                .any(|m| m["id"] == id && m["result"].is_null())
+        );
+        assert!(s.take_sent("workspace/applyEdit").is_empty());
+        assert!(s.take_sent("window/showMessage").is_empty());
+        // Picked from a list made before the edit.
+        let said = s.pick(&action).expect_err("the file has changed");
+        assert!(said.starts_with("The file has changed"), "{said}");
+    });
+}
+
+/// A new `?` has the cursor once the client has applied the edit.
+#[test]
+fn a_picked_split_of_an_unused_variable_selects_its_first_hole() {
+    big_stack(|| {
+        let program = "def f: Option (Option Nat) -> Nat\n  | Some @o => ?\n  | None => 0\n";
+        let mut s = Session::open_applying("namespace Demo\n");
+        let action =
+            listed_at_mark(&mut s, 2, program, "Split `o` into its cases").expect("listed");
+        let done = s.pick(&action).expect("an edit");
+        let new_text = &done["edit"]["documentChanges"][0]["edits"][0]["newText"];
+        assert_eq!(new_text, "  | Some None => ?\n  | Some (Some value) => ?");
+        let selected = &done["command"]["arguments"][0]["range"];
+        assert_eq!(selected["start"], json!({"line": 3, "character": 17}));
+    });
+}
+
 #[test]
 fn the_outline_asked_as_the_file_opens_is_not_empty() {
     big_stack(|| {
@@ -2262,6 +2708,7 @@ fn the_outline_asked_as_the_file_opens_is_not_empty() {
             next_id: 1,
             diagnostics: Vec::new(),
             asked: Vec::new(),
+            sent: Vec::new(),
             searcher: Arc::new(stitchwort_lsp::Searcher::new(
                 Options::new(STACK),
                 memory.clone(),
@@ -2699,6 +3146,16 @@ fn a_rewrite_repeatedly_call_expands_into_its_steps() {
         };
         let on_call = text.lines().nth(6).unwrap().find("repeatedly").unwrap() as u32;
         let action = expand(&mut s, 6, on_call).expect("an action on the call");
+        // A client that applies the server's edits has it worked out once
+        // it is picked, and gets the same.
+        let mut applying = Session::open_applying(text);
+        let listed = expand(&mut applying, 6, on_call).expect("listed");
+        assert_eq!(listed["command"]["command"], "stitchwort.workOutAction");
+        let picked = applying.pick(&listed).expect("an edit");
+        assert_eq!(
+            picked["edit"]["documentChanges"][0]["edits"],
+            action["edit"]["documentChanges"][0]["edits"]
+        );
         let edit = &action["edit"]["documentChanges"][0]["edits"][0];
         let new_text = edit["newText"].as_str().unwrap();
         assert!(

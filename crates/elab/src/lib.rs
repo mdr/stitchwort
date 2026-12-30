@@ -10958,8 +10958,12 @@ fn check_absurd(cx: &mut Ctx, level: usize, span: Span, goal: &Value) -> Result<
     if let Some(term) = families::empty_case(cx, level, Some(span))? {
         return Ok(Term::Loc(span, Rc::new(term)));
     }
-    // An equation of two different constructors has no proofs.
+    // An equation of two different constructors has no proofs, nor has one of
+    // two different literals, which may differ only deep inside.
     if let Some(term) = cases::refute_equation(cx, level, goal)? {
+        return Ok(Term::Loc(span, Rc::new(term)));
+    }
+    if let Some(term) = literal_facts::refute(cx, level, goal)? {
         return Ok(Term::Loc(span, Rc::new(term)));
     }
     if let Some(term) = empty_data_case(cx, level)? {

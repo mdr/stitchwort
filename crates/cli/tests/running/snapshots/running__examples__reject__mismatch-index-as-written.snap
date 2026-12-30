@@ -1,0 +1,25 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mismatch-index-as-written.sw:11:49 ]
+    │
+ 11 │ def floatSum (x: AtFloat (0.25 + 0.25)): Nat := x
+    │                                                 ┬  
+    │                                                 ╰── expected `Nat`, but this has type `AtFloat (0.25 + 0.25)`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mismatch-index-as-written.sw:13:60 ]
+    │
+ 13 │ def otherFloat (x: AtFloat (0.25 + 0.25)): AtFloat 0.75 := x
+    │                                                            ┬  
+    │                                                            ╰── expected `AtFloat 0.75`, but this has type `AtFloat (0.25 + 0.25)`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mismatch-index-as-written.sw:15:40 ]
+    │
+ 15 │ def natSum (x: AtNat (1 + 1)): Text := x
+    │                                        ┬  
+    │                                        ╰── expected `Text`, but this has type `AtNat 2`
+────╯

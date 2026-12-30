@@ -3,7 +3,7 @@
 -- error says that there are some only where there surely are, and names the
 -- proof of an equation that can't hold (SW-9216). Each such proof is in
 -- accept/absurd-by-proof.sw.
-import Std (Float, List, Nat, Text, Void)
+import Std (Bool, Float, List, Nat, Void)
 
 type Sealed = | Seal (never: Void)
 
@@ -17,7 +17,7 @@ theorem ownSuccessor ∀ (n: Nat): n = Succ n → Void
 theorem ownTail ∀ (n: Nat) (xs: List Nat): xs = [n, ..xs] → Void
   | ()
 
-theorem differentTexts: "a" = "b" → Void
+theorem ownOpposite ∀ (b: Bool): b = not b → Void
   | ()
 
 theorem anyTwo ∀ (n m: Nat): n = m → Void

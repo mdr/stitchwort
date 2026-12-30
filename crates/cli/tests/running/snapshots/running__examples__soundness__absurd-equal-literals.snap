@@ -1,0 +1,137 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-NOT-EMPTY] Error: `"ab" = "ab"` has values, so this argument can't be `()`
+   ╭─[ soundness/absurd-equal-literals.sw:8:5 ]
+   │
+ 8 │   | ()
+   │     ─┬  
+   │      ╰── `"ab" = "ab"` has values, so this argument can't be `()`
+   │ 
+   │ Note: this statement is false:
+   │       `"ab" = "ab"` holds
+   │       `Void` is false
+───╯
+[E-NOT-EMPTY] Error: `"a" ++ "b" = "ab"` has values, so this argument can't be `()`
+    ╭─[ soundness/absurd-equal-literals.sw:11:5 ]
+    │
+ 11 │   | ()
+    │     ─┬  
+    │      ╰── `"a" ++ "b" = "ab"` has values, so this argument can't be `()`
+    │ 
+    │ Note: this statement is false:
+    │       `"a" ++ "b" = "ab"` holds
+    │       `Void` is false
+────╯
+[E-NOT-EMPTY] Error: `"ab" = "ab"` has values, so this argument can't be `()`
+    ╭─[ soundness/absurd-equal-literals.sw:14:5 ]
+    │
+ 14 │   | ()
+    │     ─┬  
+    │      ╰── `"ab" = "ab"` has values, so this argument can't be `()`
+    │ 
+    │ Note: this statement is false:
+    │       `"ab" = "ab"` holds
+    │       `Void` is false
+────╯
+[E-NOT-EMPTY] Error: `'あ' = 'あ'` has values, so this argument can't be `()`
+    ╭─[ soundness/absurd-equal-literals.sw:17:5 ]
+    │
+ 17 │   | ()
+    │     ─┬  
+    │      ╰── `'あ' = 'あ'` has values, so this argument can't be `()`
+    │ 
+    │ Note: this statement is false:
+    │       `'あ' = 'あ'` holds
+    │       `Void` is false
+────╯
+[E-NOT-EMPTY] Error: `1000 = 1000` has values, so this argument can't be `()`
+    ╭─[ soundness/absurd-equal-literals.sw:20:5 ]
+    │
+ 20 │   | ()
+    │     ─┬  
+    │      ╰── `1000 = 1000` has values, so this argument can't be `()`
+    │ 
+    │ Note: this statement is false:
+    │       `1000 = 1000` holds
+    │       `Void` is false
+────╯
+[E-NOT-EMPTY] Error: `1000 = 1000` has values, so this argument can't be `()`
+    ╭─[ soundness/absurd-equal-literals.sw:23:5 ]
+    │
+ 23 │   | ()
+    │     ─┬  
+    │      ╰── `1000 = 1000` has values, so this argument can't be `()`
+    │ 
+    │ Note: this statement is false:
+    │       `400 + 600 = 1000` holds
+    │       `Void` is false
+────╯
+[E-NOT-EMPTY] Error: `["a", "b"] = ["a", "b"]` has values, so this argument can't be `()`
+    ╭─[ soundness/absurd-equal-literals.sw:26:5 ]
+    │
+ 26 │   | ()
+    │     ─┬  
+    │      ╰── `["a", "b"] = ["a", "b"]` has values, so this argument can't be `()`
+    │ 
+    │ Note: this statement is false:
+    │       `["a", "b"] = ["a", "b"]` holds
+    │       `Void` is false
+────╯
+[E-NOT-EMPTY] Error: can't tell that `t = "ab"` has no values, so this argument can't be `()`
+    ╭─[ soundness/absurd-equal-literals.sw:29:5 ]
+    │
+ 29 │   | ()
+    │     ─┬  
+    │      ╰── can't tell that `t = "ab"` has no values, so this argument can't be `()`
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           t = "ab"
+    │         `t = "ab"` holds
+    │         `Void` is false
+    │ 
+    │ Note 2: `()` matches an equation only where computing shows that its sides are made by different constructors
+────╯
+[E-NOT-EMPTY] Error: can't tell that `c = 'あ'` has no values, so this argument can't be `()`
+    ╭─[ soundness/absurd-equal-literals.sw:32:5 ]
+    │
+ 32 │   | ()
+    │     ─┬  
+    │      ╰── can't tell that `c = 'あ'` has no values, so this argument can't be `()`
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           c = 'あ'
+    │         `c = 'あ'` holds
+    │         `Void` is false
+    │ 
+    │ Note 2: `()` matches an equation only where computing shows that its sides are made by different constructors
+────╯
+[E-NOT-EMPTY] Error: can't tell that `Some n = Some 1000` has no values, so this argument can't be `()`
+    ╭─[ soundness/absurd-equal-literals.sw:35:5 ]
+    │
+ 35 │   | ()
+    │     ─┬  
+    │      ╰── can't tell that `Some n = Some 1000` has no values, so this argument can't be `()`
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           n = 1000
+    │         `Some n = Some 1000` holds
+    │         `Void` is false
+    │ 
+    │ Note 2: `()` matches an equation only where computing shows that its sides are made by different constructors
+────╯
+[E-NOT-EMPTY] Error: can't tell that `["a", t] = ["a", "b"]` has no values, so this argument can't be `()`
+    ╭─[ soundness/absurd-equal-literals.sw:38:5 ]
+    │
+ 38 │   | ()
+    │     ─┬  
+    │      ╰── can't tell that `["a", t] = ["a", "b"]` has no values, so this argument can't be `()`
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           t = "b"
+    │         `["a", t] = ["a", "b"]` holds
+    │         `Void` is false
+    │ 
+    │ Note 2: `()` matches an equation only where computing shows that its sides are made by different constructors
+────╯
