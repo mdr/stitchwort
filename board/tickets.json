@@ -40025,16 +40025,16 @@
     {
       "id": 5718,
       "title": "Soundness corpus: add the audit's new angles with accepted neighbours (probes a01, a02, a04, a05, h01, q01, t01)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
       "epic": "audit-fuzzing",
-      "body": "From SW-5687 kernel audit (docs/reviews/SW-5687-kernel-audit-dec.md; probes in docs/reviews/SW-5687-probes/). DeepSeek, 30 min.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
+      "body": "From SW-5687 kernel audit (docs/reviews/SW-5687-kernel-audit-dec.md; probes in docs/reviews/SW-5687-probes/). DeepSeek, 30 min.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\nLane lane/SW-9214 (W/SW-8665, Opus) with SW-9214, 9215; started 11:30 on 30 Dec 2026, expected 75 min.",
       "created": "2026-12-03",
-      "updated": "2026-12-28",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -100222,7 +100222,7 @@
     {
       "id": 9214,
       "title": "In the editor, a declaration that relies only on one with an error gets no mark",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -100238,7 +100238,7 @@
     {
       "id": 9215,
       "title": "search_pattern, open_goal and open_goal_at leave the declaration's state (Decl) filled: reset it as glued does",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
