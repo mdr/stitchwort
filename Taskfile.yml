@@ -766,9 +766,9 @@ tasks:
       - node --test "editors/vscode/test/*.test.js"
 
   test:colour:
-    desc: The playground tokenizer's colouring tests (node --test; no browser)
+    desc: The playground page's unit tests, its tokenizer's colours and its links with a line (node --test; no browser)
     cmds:
-      - node --test web/tests/colour.test.mjs
+      - node --test web/tests/colour.test.mjs web/tests/line-links.test.mjs
 
   test:postgres:
     desc: "Std.Sql against a real PostgreSQL: each statement's answer compared with the model's (about a minute and a half; SEED=1 COUNT=40)"

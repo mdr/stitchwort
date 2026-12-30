@@ -2924,7 +2924,9 @@ export def area: Shape -> Nat
     }
     await loadExample(id);
     const link = lineLinkOf(hash);
-    if (link && projectOfId(id)) showLinkedLine(id, link.path, link.line);
+    // A load that failed, or that another overtook, leaves something else open.
+    const open = project && !loadingProject && `${project.name}:${project.day}` === id;
+    if (link && open) showLinkedLine(id, link.path, link.line);
   }
 
   /** Adds the project's days to the Example dropdown: one group per year
