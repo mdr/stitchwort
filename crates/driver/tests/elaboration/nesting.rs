@@ -1596,6 +1596,33 @@ fn nested_piped_clause_lambdas_under_webkits_guard() {
     });
 }
 
+/// `((step a0).map (match | 0 => 0 | Succ a1 => …)).getOr 0`, `n` clause
+/// lambdas deep, each a callback of the call that the one before it gives.
+fn nested_callbacks_program(n: usize) -> String {
+    let mut body = "0".to_string();
+    for i in (0..n).rev() {
+        let after = i + 1;
+        body = format!("((step a{i}).map (match | 0 => {i} | Succ a{after} => {body})).getOr 0");
+    }
+    format!(
+        "import Std (Nat, Option)\n\n\
+         def step (n: Nat): Option Nat := if n == 0 then None else Some (n - 1)\n\n\
+         def chain (a0: Nat): Nat := {body}\n"
+    )
+}
+
+/// Nested callbacks of calls under WebKit's guard of 192 KiB (SW-9235): 8
+/// needed 307 KiB, and need 175. Each level stands on the frames that find the
+/// callee of a call, run its receiver, and check the callback's `match` as a
+/// computation, so 7 is where the test keeps a tenth of the guard spare.
+#[test]
+fn nested_callbacks_of_calls_under_webkits_guard() {
+    isolated("nested_callbacks_of_calls_under_webkits_guard", || {
+        let program = nested_callbacks_program(7);
+        assert_eq!(error_under_webkits_guard(&program), None);
+    });
+}
+
 /// Nested lambdas and the function type they are checked against, under
 /// WebKit's guard of 192 KiB (SW-9233): 80 needed 266 KiB. It is the type
 /// that takes the most.

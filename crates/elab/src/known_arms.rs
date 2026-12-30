@@ -662,12 +662,10 @@ pub(crate) fn not_plain_once<'e, T>(
     if around == 0 {
         return f(cx).map(Ok);
     }
-    let snapshot = Box::new(crate::undo::Snapshot::take(cx));
-    let began = Box::new(began(cx));
-    let rows = Box::new(crate::effects::noted_of_rows(cx.e));
+    let start = OnceStart::take(cx);
     let found = f(cx)?;
     if let Some(how) = how(&found) {
-        keep_not_plain(cx, (at, expr, goal), how, (&snapshot, &began, &rows));
+        keep_not_plain(cx, (at, expr, goal), how, &start);
     }
     Ok(Ok(found))
 }
@@ -679,8 +677,13 @@ fn keep_not_plain(
     cx: &Ctx,
     (at, expr, goal): (At, &Expr, &Value),
     how: NotPlain,
-    (snapshot, began, rows): (&crate::undo::Snapshot, &Began, &RowNotes),
+    start: &OnceStart,
 ) {
+    let OnceStart {
+        snapshot,
+        began,
+        rows,
+    } = start;
     if !snapshot.left_only_warnings(cx)
         || !snapshot.warned_nothing(cx)
         || crate::effects::noted_of_rows(cx.e) != *rows

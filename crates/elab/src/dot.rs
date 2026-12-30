@@ -3168,6 +3168,18 @@ pub(crate) fn receiver_not_first(cx: &Ctx, f: DefId, span: Span) -> Result<Optio
 /// A function and the arguments it is applied to.
 type PrefixForm<'a> = ((Term, Value), Vec<Arg<'a>>);
 
+/// [`prefix_form`] on the heap, for a frame that nested calls stand on.
+#[inline(never)]
+pub(crate) fn boxed_prefix_form<'a>(
+    cx: &mut Ctx,
+    recv: &'a Expr,
+    field: &AstName,
+    id: &NodeId,
+    args: &[Arg<'a>],
+) -> Result<Option<Box<PrefixForm<'a>>>> {
+    Ok(prefix_form(cx, recv, field, id, args)?.map(Box::new))
+}
+
 /// `recv.field args` checked against an expected type (SW-129): the call as
 /// the prefix form `T.field recv a…`, so it's elaborated exactly as that
 /// is, with the result compared with the expected type before `recv` is
@@ -4232,32 +4244,60 @@ fn call_or_block(
     id: &NodeId,
     args: &[Arg],
 ) -> Result<Dotted> {
-    let key = call_key(id);
-    if let Some(first) = known_failure(cx, key) {
-        let fails = FailedReceiver::known(cx, key);
-        return as_dot_notation(cx, recv, field, args, first, fails);
+    // The arguments' checks stand on this frame, so the other ways are out of
+    // line.
+    if let Some(done) = known_to_fail(cx, recv, field, id, args) {
+        return done;
     }
     let Some((head, full)) = prefix_form(cx, recv, field, id, args)? else {
-        let fails = FailedReceiver::known(cx, key);
+        let fails = FailedReceiver::known(cx, call_key(id));
         return dot_or_block_knowing(cx, recv, field, args, fails);
     };
     // A recursive call of a definition with `decreasing` (its stand-in, a
     // variable) is wrong as its prefix form is: dot notation can't say more.
     let recursive = matches!(head.0, Term::Var(_));
-    let snapshot = crate::undo::Snapshot::take(cx);
+    let snapshot = crate::undo::Snapshot::boxed(cx);
     match crate::check::apply_args(cx, head, &full) {
-        Err(e) if !crate::undo::fatal(&e) && !recursive => {
-            let e = e.with_beside(snapshot.others(cx));
-            mark_failed(cx, key, Some(e.clone()));
-            let said = snapshot.restore_saying(cx);
-            let done = as_dot_notation(cx, recv, field, args, Some(e), None);
-            if done.is_err() {
-                said.again(cx);
-            }
-            done
-        }
-        result => result.map(|(term, ty)| Dotted::Done(term, ty)),
+        Ok((term, ty)) => Ok(Dotted::Done(term, ty)),
+        Err(e) if crate::undo::fatal(&e) || recursive => Err(e),
+        Err(e) => prefix_form_failed(cx, (recv, field, id), args, snapshot, e),
     }
+}
+
+/// [`call_or_block`] of a call whose prefix form is known to fail.
+#[inline(never)]
+fn known_to_fail(
+    cx: &mut Ctx,
+    recv: &Expr,
+    field: &AstName,
+    id: &NodeId,
+    args: &[Arg],
+) -> Option<Result<Dotted>> {
+    let key = call_key(id);
+    let first = known_failure(cx, key)?;
+    let fails = FailedReceiver::known(cx, key);
+    Some(as_dot_notation(cx, recv, field, args, first, fails))
+}
+
+/// [`call_or_block`] where the prefix form failed with `e`.
+#[allow(clippy::boxed_local)]
+#[cold]
+#[inline(never)]
+fn prefix_form_failed(
+    cx: &mut Ctx,
+    (recv, field, id): (&Expr, &AstName, &NodeId),
+    args: &[Arg],
+    snapshot: Box<crate::undo::Snapshot>,
+    e: Diagnostic,
+) -> Result<Dotted> {
+    let e = e.with_beside(snapshot.others(cx));
+    mark_failed(cx, call_key(id), Some(e.clone()));
+    let said = snapshot.restore_saying(cx);
+    let done = as_dot_notation(cx, recv, field, args, Some(e), None);
+    if done.is_err() {
+        said.again(cx);
+    }
+    done
 }
 
 /// [`dot_or_block`] of a call whose prefix form failed with `first`. The call
