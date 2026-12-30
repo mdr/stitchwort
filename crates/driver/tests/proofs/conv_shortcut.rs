@@ -13,7 +13,8 @@
 //! shortcuts answer "equal" (`CallMemo`'s remembered "different" is the
 //! answer comparing the pair again gives), so the risk is a program wrongly
 //! accepted: every rejected example (the soundness suite included) must get
-//! exactly the same diagnostics with the shortcut turned off. Accepted
+//! exactly the same diagnostics with the shortcut turned off, and the library
+//! files that they load must check without it, each once. Accepted
 //! examples are left out to keep the gate fast (D74, 20 Oct 2026): the
 //! shortcut can't turn an acceptance into a rejection.
 //!
@@ -21,6 +22,7 @@
 //! (`CONV_SHORTCUT_SEED`); `EXAMPLES=name` compares just the examples named
 //! (SW-3660: the whole broad sample had grown past 800 s).
 
+use std::collections::BTreeSet;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -68,56 +70,77 @@ fn examples() -> Vec<(String, String)> {
 }
 
 /// Library files with a proof that only ends in reasonable memory because of a
-/// shortcut: they are checked with it, and every other file that an example
-/// loads, those they need among them, without it.
+/// shortcut, left out of [`library_checks_without`].
 ///
 /// `Nat/Bits.sw`: `Nat.bitLengthEqSlow` compares two calls of
 /// `Nat.bitLengthSquaring 64 n 1 2 []`. They are identical, so the shortcut
 /// answers at once; without it the comparison goes down the branches, which
 /// square `power` at each of 64 levels, to 2^(2^37) after 37 of them: 17 GB for
-/// that one number, for every example that uses a map (SW-8522).
+/// that one number (SW-8522).
 ///
 /// To find the next one, when this test takes gigabytes: run it alone with
-/// `STITCHWORT_TEST_THREADS=1 STITCHWORT_RETRY_METRICS=trace` and an `EXAMPLES`
-/// under `task cap`; the last library line printed is just before it.
+/// `STITCHWORT_TEST_THREADS=1` and an `EXAMPLES` under `task cap`; the last
+/// library file printed as begun is the one.
 const LIBRARY_NEEDS_THE_SHORTCUT: &[&str] = &["Nat/Bits.sw"];
 
-/// The outcome of checking `text`, prelude included, with the shortcut on:
-/// every diagnostic, in full; and the library files it loaded.
+/// The outcome of checking `text` with the shortcut on: every diagnostic, in
+/// full; and the library files it loaded, from the test std cache.
 fn verdict_with(name: &str, text: &str) -> (String, Vec<String>) {
     let mut session = Session::for_stack(STACK);
+    session.use_test_std_cache_in_every_tier();
     let result = session.load(name, text).map(|_| ());
     (format!("{result:?}"), session.elab.loaded_library_files())
 }
 
-/// [`verdict_with`] with the shortcut off, but for
-/// [`LIBRARY_NEEDS_THE_SHORTCUT`], given the library files that the example
-/// loads. The switch is per thread, so examples can be checked side by side
-/// (`par_map`).
+/// [`verdict_with`] with the shortcut off for `text`, given the library files
+/// that it loads. Those come from the cache here too: they are checked
+/// without the shortcut once for all the examples
+/// ([`library_checks_without`]), where checking them for each took 7 minutes
+/// of one that uses `Std.Http`. The switch is per thread, so examples can be
+/// checked side by side (`par_map`).
 fn verdict_without(name: &str, text: &str, library: &[String]) -> String {
-    set_shortcuts_disabled(true);
     let mut session = Session::for_stack(STACK);
-    for file in LIBRARY_NEEDS_THE_SHORTCUT {
-        if !library.iter().any(|loaded| loaded == file) {
-            continue;
-        }
-        let needs = session.elab.library_file_needs();
-        let needs = needs.get(*file).expect("a library file");
-        // The core is always loaded, and isn't a file to ask for.
-        let needs: Vec<String> = (needs.iter())
-            .filter(|need| session.elab.library_files_named(need).is_ok())
-            .cloned()
-            .collect();
-        let checked = session.elab.check_library_targets(&needs);
-        assert!(checked.is_ok(), "{name}: {checked:?}");
-        set_shortcuts_disabled(false);
-        let checked = session.elab.check_library_targets(&[file.to_string()]);
-        set_shortcuts_disabled(true);
-        assert!(checked.is_ok(), "{name}: {checked:?}");
-    }
+    session.use_test_std_cache_in_every_tier();
+    let loaded = session.elab.check_library_targets(library);
+    assert!(loaded.is_ok(), "{name}: {loaded:?}");
+    session.elab.clear_check_cache();
+    set_shortcuts_disabled(true);
     let result = session.load(name, text).map(|_| ());
     set_shortcuts_disabled(false);
+    assert_eq!(
+        session.elab.loaded_library_files().len(),
+        library.len(),
+        "{name}: it loads other library files without the shortcut"
+    );
     format!("{result:?}")
+}
+
+/// Checks library file `file` from source with the shortcut off, those that it
+/// needs coming from the cache.
+fn library_checks_without(file: &str) {
+    let started = Instant::now();
+    let mut session = Session::for_stack(STACK);
+    session.use_test_std_cache_in_every_tier();
+    let needs = session.elab.library_file_needs();
+    // The core is always loaded, and isn't a file to ask for.
+    let needs: Vec<String> = (needs[file].iter())
+        .filter(|need| session.elab.library_files_named(need).is_ok())
+        .cloned()
+        .collect();
+    let loaded = session.elab.check_library_targets(&needs);
+    assert!(loaded.is_ok(), "{file}: {loaded:?}");
+    session.elab.clear_check_cache();
+    eprintln!("std/{file}: begun");
+    set_shortcuts_disabled(true);
+    let checked = session.elab.check_library_targets(&[file.to_string()]);
+    set_shortcuts_disabled(false);
+    assert!(
+        checked.is_ok(),
+        "std/{file} needs the shortcut: {checked:?}"
+    );
+    if started.elapsed() > SLOW {
+        eprintln!("slow: std/{file}: {:.1?} without", started.elapsed());
+    }
 }
 
 /// How many examples a sweep in the broad tier skips between two it
@@ -181,20 +204,24 @@ fn every_rejected_example_gets_the_same_verdict_without_the_shortcut() {
                 );
             }
             assert_eq!(with, without, "{name}: the verdict depends on the shortcut");
-            let exempt = LIBRARY_NEEDS_THE_SHORTCUT
-                .iter()
-                .any(|file| library.iter().any(|loaded| loaded == file));
-            (with.starts_with("Err"), exempt)
+            (with.starts_with("Err"), library)
         });
         let rejected = verdicts.iter().filter(|(rejected, _)| *rejected).count();
-        let exempt = verdicts.iter().filter(|(_, exempt)| *exempt).count();
+        let library: BTreeSet<&str> = (verdicts.iter())
+            .flat_map(|(_, library)| library.iter().map(String::as_str))
+            .collect();
+        let (exempt, library): (Vec<&str>, Vec<&str>) =
+            (library.into_iter()).partition(|file| LIBRARY_NEEDS_THE_SHORTCUT.contains(file));
+        par_map(STACK, &library, |file| library_checks_without(file));
         eprintln!(
-            "conv_shortcut: {} examples compared; {exempt} of them load {}, checked with the \
-             shortcut; {} left out: {}",
+            "conv_shortcut: {} examples compared, {} left out ({}); {} library files checked \
+             without the shortcut, {} left out ({})",
             verdicts.len(),
-            LIBRARY_NEEDS_THE_SHORTCUT.join(", "),
             NEEDS_THE_SHORTCUT.len(),
             NEEDS_THE_SHORTCUT.join(", "),
+            library.len(),
+            exempt.len(),
+            exempt.join(", "),
         );
         assert!(
             filtered || rejected > 200 * examples.len() / all,
