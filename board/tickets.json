@@ -1,5 +1,5 @@
 {
-  "next": 9235,
+  "next": 9238,
   "tickets": [
     {
       "id": 47,
@@ -70371,7 +70371,7 @@
     {
       "id": 7527,
       "title": "A constant that does work, passed as an argument nobody reads, is dropped: the program can pass a step limit it used to stop at",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99642,7 +99642,7 @@
     {
       "id": 9179,
       "title": "W-ARRAY-COPY and the time charge: let next := game.cells.getOr 1 0 + 1; { game | cells = game.cells.set 1 next } is warned of and charged with 0 copies",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -100162,7 +100162,7 @@
     {
       "id": 9209,
       "title": "The tests' interpreter of lowered code has no tail calls, so a loop of more than about 20,000 rounds can't be compared",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100178,7 +100178,7 @@
     {
       "id": 9210,
       "title": "The sweeps of lowered code compare only the default lowering: a sampled run with STITCHWORT_DIRECT=0 would compare the Delay route on real programs",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100532,7 +100532,7 @@
     {
       "id": 9230,
       "title": "Refs.uncached in crates/core/src/hash.rs may be unreachable: no hash test fills it. Find a case that does, or remove it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100540,7 +100540,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-9224's lane, 30 Dec 2026: only a reference to a declaration that isn't final would fill it. Also: the doc comment 'With STITCHWORT_CACHE_DEBUG set, says why' in crates/elab/src/cache/mod.rs stands over keep_rechecked, the wrong function.",
+      "body": "Found by SW-9224's lane, 30 Dec 2026: only a reference to a declaration that isn't final would fill it. Also: the doc comment 'With STITCHWORT_CACHE_DEBUG set, says why' in crates/elab/src/cache/mod.rs stands over keep_rechecked, the wrong function.\n\nIn review by Fable (crates/core) since 22:06 on 30 Dec 2026.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
       "commits": []
@@ -100584,7 +100584,7 @@
     {
       "id": 9233,
       "title": "In the browser 40 nested clause lambdas (match | …) take 420 KiB in the elaborator and 150 nested lambdas 288, over WebKit's guard of 192",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100600,7 +100600,7 @@
     {
       "id": 9234,
       "title": "stack:wasm can't attribute frames that wasm-opt inlined (82 of 138 KiB unnamed), and --build-only fills the library cache for minutes without a word",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -100609,6 +100609,54 @@
       ],
       "epic": "dev-loop-speed",
       "body": "From SW-9231's lane, 30 Dec 2026: a switch for wasm-opt's -ocimfs 0, and a line of progress. Also: LibraryIndex::build sets a floor of 97 KiB, it seems by a list pattern 92 deep in the library.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9235,
+      "title": "In the browser lambdas passed to a method, (step a).map (match …) nested 40 deep, take 702 KiB of stack in the elaborator, over WebKit's guard of 192",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-9233's lane, 30 Dec 2026 (778 before it). Large frames: comp_app_at 2400 bytes, comp_check_in_unhinted (two of 1696), comp_call 1152.\n\nLane lane/SW-9235 (on lane/SW-9233) with SW-9236, SW-9234, SW-9237 and SW-9179, Opus, started 22:06 on 30 Dec 2026, est. 120 min.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9236,
+      "title": "nesting::nested_calls_of_one_definition_unify_under_the_playground_guard needs 326 KiB of 320 when the driver is built alone, and passes when it is built with the other packages",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Seen by SW-9233's lane, 30 Dec 2026: -p stitchwort-driver fails, before and after its change; the short check's build (-p driver, cli, elab, core, syntax, fmt) passes at fb42da6d99. When SW-3172 measured it, 100 levels passed and 88 are tested, so the comparison's frames have grown by about a sixth.",
+      "created": "2026-12-30",
+      "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9237,
+      "title": "Generated JavaScript computes the constants its code mentions as the module loads; compute each when it is first read, as the machine and native code do",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "effects-native",
+      "body": "From SW-7527, 30 Dec 2026: the rule is in docs/syntax.md, with JavaScript as an exception. Orchestrator's call: make it follow the rule. --reference stays as it is.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
       "commits": []
