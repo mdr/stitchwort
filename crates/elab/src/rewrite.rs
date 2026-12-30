@@ -4829,6 +4829,7 @@ fn checks_against(
 /// them (by the kernel, in the goal's context), or an application of one of
 /// those to arguments, each checked against the function's argument type.
 fn infers(cx: &mut Ctx, kcx: &mut kernel::Ctx, goal: usize, term: &Term) -> Result<Option<Value>> {
+    cx.g().machine.budget.nesting(crate::check::PASS)?;
     let term = term.strip_loc();
     let inner = cx.level() - goal;
     if !mentions_bound(term, inner) {

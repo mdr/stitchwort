@@ -790,6 +790,7 @@ pub(crate) fn brace_arguments(cx: &Ctx, expr: &Expr) -> Result<Option<Expr>> {
     let Expr::App(f, a) = expr else {
         return Ok(None);
     };
+    cx.g().machine.budget.nesting("elaborator")?;
     let f2 = brace_arguments(cx, f)?;
     let arg = match &**a {
         Expr::CtorFields {

@@ -448,6 +448,12 @@ impl Walk<'_, '_, '_, '_> {
     /// `term`, under `under` binders of the target, walked: its occurrences
     /// marked ([`OCCURRENCE`]), the calls on the path to one unfolded.
     fn walk(&self, term: &Term, under: usize) -> Result<Term> {
+        self.cx
+            .borrow()
+            .g()
+            .machine
+            .budget
+            .nesting(crate::check::PASS)?;
         let g = self.cx.borrow().g();
         let level = self.level;
         let walked = replace_with_under(

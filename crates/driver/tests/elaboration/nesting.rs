@@ -569,6 +569,23 @@ fn nested_functions_and_function_types() {
     });
 }
 
+/// `g()()…`: the parser loops, building a call as deep as the chain is long.
+/// Refused for its name, or run out, but never a crash.
+#[test]
+fn long_chains_of_calls() {
+    isolated("long_chains_of_calls", || {
+        let mut session = Session::new();
+        for n in [1_000, 20_000] {
+            let text = format!("def p{n} : Nat := g{}\n", "()".repeat(n));
+            let code = first_error(&mut session, &format!("p{n}.sw"), &text);
+            assert!(
+                matches!(code, Some("E-RESOURCE" | "E-UNKNOWN-NAME")),
+                "{n}: {code:?}"
+            );
+        }
+    });
+}
+
 /// `++` is right-associative: the parser recurses for each one.
 #[test]
 fn long_appends() {

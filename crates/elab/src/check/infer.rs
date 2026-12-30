@@ -2619,6 +2619,7 @@ pub(crate) fn check_type_defaulting(
 /// [`check_type_defaulting`] of anything but `∧`, `∨` and `¬`.
 #[inline(never)]
 fn other_type(cx: &mut Ctx, expr: &Expr, default: Sort) -> Result<(Term, Sort)> {
+    cx.g().machine.budget.nesting(crate::check::PASS)?;
     let span = expr.span();
     if let Expr::Unit(_) = expr {
         return Ok((

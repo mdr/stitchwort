@@ -592,6 +592,8 @@ fn take_shown(cx: &Ctx, env: &mut [Value], leaf: &[Value], shown: &[Value]) {
 /// Where `arm`'s splits start for the display: its tree's starting state,
 /// with what still equals the enclosing arm's leaf (what that arm's body
 /// left alone before this `match`) as the enclosing arm is written.
+///
+/// Depth: at most the arms around `arm`, which are written inside one another.
 fn shown_start(cx: &Ctx, arm: &Arm, equations: &[usize]) -> State {
     let mut start = root_state(&arm.path);
     let Some((leaf, shown)) =

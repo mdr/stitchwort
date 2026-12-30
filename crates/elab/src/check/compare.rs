@@ -456,6 +456,8 @@ pub(super) fn note_rescued(cx: &Ctx) {
 }
 
 /// `value |> f` checked as the call it is ([`fallback_named`]).
+///
+/// Depth: one. The call that [`crate::pipe::as_call`] gives isn't a pipe.
 #[inline(never)]
 pub(super) fn fallback_pipe(
     cx: &mut Ctx,
@@ -496,6 +498,9 @@ pub(super) fn fallback_inferred(
 /// told its application something, so if this fails after a lambda was put
 /// off, the application is elaborated once more, holding at every level.
 /// That second outcome stands. One more try however many are nested.
+///
+/// Depth: one. [`fallback_inferred`] calls this only while no lambda waits is
+/// set, and it is until this returns.
 #[inline(never)]
 fn waiting_for_the_outermost(
     cx: &mut Ctx,

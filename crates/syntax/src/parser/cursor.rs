@@ -203,8 +203,8 @@ impl<'t> Parser<'t> {
         self.expect(tok, what)
     }
 
-    /// Called by each function the parser recurses through (`expr`,
-    /// `append_expr` and `pattern`), before going deeper.
+    /// Called by a function in each ring the parser recurses through (`expr`,
+    /// `pattern`, a constructor's braces, …), before going deeper.
     pub(super) fn deeper(&self) -> Result<()> {
         if self.stack.exceeded() {
             return Err(nested_too_deeply(self.here()).into());
