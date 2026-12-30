@@ -165,6 +165,13 @@ def main():
     parser.add_argument("names", nargs="?", default="")
     args = parser.parse_args()
 
+    # `exists-in-prelude.sw` has the word in its name, so the library's own
+    # snapshot would be left out without a word (SW-5102).
+    if "prelude" in (part.strip() for part in args.names.split(",")):
+        refuse("NAME is part of an example's name, and `prelude` isn't one: the library's own "
+               "snapshot is recorded by `task snap:hashes PRELUDE=1` and compared by "
+               "`dev/hash-run --prelude`. Nothing was checked; the example is "
+               "NAME=exists-in-prelude", 2)
     if args.moved and not args.base:
         refuse("--moved compares with a compiler from before your change: name it (BASE=PATH)", 2)
     everything = args.moved and not args.names and not args.prelude

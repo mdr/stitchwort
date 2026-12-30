@@ -1,8 +1,8 @@
 -- expect-error: E-REFL
 -- Rewriting with a `decreasing` definition's `unfold` leaves its `%step`
--- helper in the goal. It takes the recursive function as an argument, so it
--- isn't simply the definition's name or its body: showing that would mean
--- unfolding it with the argument in place (SW-4274).
+-- helper in the goal, which takes the recursive function as an argument: an
+-- error shows the definition's body, with the function in its place (SW-4274,
+-- SW-4276).
 
 import Std (Nat)
 

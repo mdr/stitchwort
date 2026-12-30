@@ -176,6 +176,7 @@ premises are facts, an `∃` taken apart, an equation with a variable side.
 | A part of a hypothesis, through `∧`, `(a && b) = True` or a record of proofs | `byFacts` | `Bool.andLeft (Bool.andRight h)`, `h.right.left` |
 | An implication or a local `∀` fact applied to what you hold | `byFacts` | `step 3 a b`, `k (g (f x))` |
 | A lemma whose premises are parts of facts | `byFacts [lemma]` | `lemma x y h.left h.right.read.left` |
+| One side of what a lemma or an implication concludes as an `∧`, an `↔` or a record of proofs | `byFacts [lemma]` | `(lemma x h).left` |
 | A conjunction whose parts are such things | `byFacts` | a tuple of `Both`s |
 | An `∃` from an `∃` fact | `byFacts` | `match h with \| Witness n p => Witness n p.right` |
 

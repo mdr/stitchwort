@@ -3343,6 +3343,7 @@ pub(super) fn rfl_against_equation(
     expected: &Value,
 ) -> Result<Term> {
     cx.e.note_builtin(name);
+    let mut differ = false;
     if same_unglued(cx, a, b)?
         || crate::undo::unify(cx, a, b)?
         || crate::lift::await_helpers(cx, a, b, crate::lift::Failure::Refl)?
@@ -3350,9 +3351,13 @@ pub(super) fn rfl_against_equation(
         || crate::queue::compare_waiting(cx, a, b, crate::queue::Failure::Refl)?
     {
         Ok(Term::Refl)
-    } else if let Some(term) = crate::abstract_types::closed_sealed_refl(cx, a, b, expected)? {
+    } else if let Some(term) =
+        crate::abstract_types::closed_sealed_refl(cx, a, b, expected, &mut differ)?
+    {
         Ok(term)
     } else if let Some(term) = refl_refined_again(cx, expected)? {
+        Ok(term)
+    } else if let Some(term) = refl_by_decision(cx, (a, b), expected, differ)? {
         Ok(term)
     } else if cx.e.only_tested() {
         Err(Diagnostic::error(
@@ -3370,6 +3375,61 @@ pub(super) fn rfl_against_equation(
             None => error,
         })
     }
+}
+
+/// `byComputing` after it failed on `expected`, the equation `a = b`, where its
+/// sides being different data says nothing of whether they are equal: by the
+/// type's own decision (SW-5569). They are closed values of an abstract type
+/// (`sealed`, [`crate::abstract_types::closed_sealed_decided`]), `[1, 2].toBag =
+/// [2, 1].toBag`, or have a quotient in them, whose representatives may differ,
+/// `[1, 2].toSet = [2, 1].toSet`. `None` if the decision doesn't say yes.
+#[inline(never)]
+fn refl_by_decision(
+    cx: &mut Ctx,
+    (a, b): (&Value, &Value),
+    expected: &Value,
+    sealed: bool,
+) -> Result<Option<Term>> {
+    let decide = |cx: &mut Ctx| match crate::auto::decide(cx, expected, 0) {
+        Err(e) if !crate::undo::fatal(&e) => Ok(None),
+        decision => decision.map(Some),
+    };
+    if sealed {
+        return crate::abstract_types::closed_sealed_decided(cx, expected, decide);
+    }
+    if !has_quotient(&cx.g(), a)? || !has_quotient(&cx.g(), b)? {
+        return Ok(None);
+    }
+    crate::undo::transaction(cx, |cx| {
+        let Some(decision) = decide(cx)? else {
+            return Ok(None);
+        };
+        match crate::auto::verdict(cx, &decision)? {
+            Some(true) => crate::auto::from_yes(cx, expected, decision).map(Some),
+            _ => Ok(None),
+        }
+    })
+}
+
+/// How many parts of a value [`has_quotient`] looks at.
+const QUOTIENT_PARTS: usize = 64;
+
+/// Whether `value` is a value of a quotient, or data with one in its fields.
+fn has_quotient(g: &Ev, value: &Value) -> Result<bool> {
+    let mut parts = vec![value.clone()];
+    for _ in 0..QUOTIENT_PARTS {
+        let Some(part) = parts.pop() else {
+            return Ok(false);
+        };
+        let part = force(g, part)?;
+        if stitchwort_core::value::quot_mk_rep(&part).is_some() {
+            return Ok(true);
+        }
+        if let Value::Ctor(_, _, fields) = part {
+            parts.extend(fields.iter().cloned());
+        }
+    }
+    Ok(false)
 }
 
 /// `byComputing` after it failed on `a = b`, in an arm of a `match` whose

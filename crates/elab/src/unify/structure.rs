@@ -1146,6 +1146,50 @@ pub(super) fn by_instance(
     Ok(false)
 }
 
+/// `a` against `b`, one of them `?f t` and the other `D arg`, where `D` takes
+/// that one argument and no other: `?f` is `x => D x`, and `t` is `arg`, whatever
+/// is waiting to be solved. `Option (Option Nat)` against `?f (?f ?a)`, for
+/// `join: f (f a) → f a` (SW-5313). A type of two arguments, `Result Nat Text`,
+/// could be read as `?f ?a` over either, so it isn't; nor is `D` where its
+/// parameter isn't of the type `?f` takes (`Fin 3`, for `?f: Type → Type`). `?f`
+/// could also ignore what it is given, so a caller asks this last. Nor where an
+/// interface is asked of `?f`, whose instances say what it may be
+/// ([`by_instance`]).
+pub(crate) fn unify_container(g: &Unifier<'_>, level: usize, a: &Value, b: &Value) -> Result<bool> {
+    let (a, b) = (force(g, a.clone())?, force(g, b.clone())?);
+    let ((Value::Neutral(Head::Meta(m), spine), Value::Data(d, args))
+    | (Value::Data(d, args), Value::Neutral(Head::Meta(m), spine))) = (&a, &b)
+    else {
+        return Ok(false);
+    };
+    let (Some((Elim::App(t, Icit::Explicit), scope)), [arg]) = (spine.split_last(), &args[..])
+    else {
+        return Ok(false);
+    };
+    let [(_, param)] = g.env.data(*d).params() else {
+        return Ok(false);
+    };
+    // What an interface is asked of is worked out by its instances alone.
+    let asked = crate::interfaces::former_obligations(g, &g.attempt.obligations.borrow(), *m)?;
+    if frozen(g, *m) || !asked.is_empty() {
+        return Ok(false);
+    }
+    let param = eval(g, &[], param)?;
+    let left = Value::Neutral(Head::Meta(*m), scope.to_vec().into());
+    let Some(Known::Type(taken)) = arg_type(g, t, &left, Icit::Explicit)? else {
+        return Ok(false);
+    };
+    if !unify(g, level, &taken, &param)? {
+        return Ok(false);
+    }
+    let fresh = Value::var_unmarked(level);
+    let opened: Vec<Elim> = (scope.iter().cloned())
+        .chain([Elim::App(fresh.clone(), Icit::Explicit)])
+        .collect();
+    let applied = Value::Data(*d, vec![fresh].into());
+    Ok(solve(g, level + 1, *m, &opened, &applied)? && unify(g, level, t, arg)?)
+}
+
 /// For [`by_instance`]: the argument of `d` that every interface in `asked`
 /// leaves open, where each has an instance for `d` and all agree, and `?f`
 /// is applied to the `scope` variables it was made with and one argument

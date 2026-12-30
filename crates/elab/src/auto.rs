@@ -1070,7 +1070,7 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
         Ok(decision) => decision,
         // No decision for a call of a sealed `def … : Prop` of an abstract
         // type's home, which computes to an equation only inside it.
-        Err(e) if !crate::undo::fatal(&e) => match closed_sealed(cx, &goal, &written)? {
+        Err(e) if !crate::undo::fatal(&e) => match closed_sealed(cx, &goal, &written, None)? {
             Some(settled) => return settled,
             None if e.kind == Kind::NoInstance => {
                 if let Some(proof) = same_propositions(cx, &goal)? {
@@ -1087,7 +1087,7 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
         Some(true) => from_yes(cx, &goal, decision),
         Some(false) => Err(false_goal(cx, &goal, &written, None)?),
         _ => {
-            if let Some(settled) = closed_sealed(cx, &goal, &written)? {
+            if let Some(settled) = closed_sealed(cx, &goal, &written, Some(&decision))? {
                 return settled;
             }
             // A goal decided false as written is still left to the steps
@@ -2096,14 +2096,26 @@ fn texts_listed(cx: &Ctx, side: &Value) -> Option<String> {
 /// abstract-types.md §6a rule 3): a closed goal that computes, with the
 /// sealed definitions unfolded, to an equation of first-order data. Equal
 /// sides give the proof, a helper theorem that unfolds them, which the
-/// kernel checks; different ones the goal's `E-AUTO-FALSE`. `None` for any
+/// kernel checks; different ones the goal's `E-AUTO-FALSE`, unless `decision`
+/// says that they are equal all the same
+/// ([`crate::abstract_types::closed_sealed_decided`]). `None` for any
 /// other goal, one with a variable in it above all, which stays stuck.
-fn closed_sealed(cx: &mut Ctx, goal: &Value, written: &Value) -> Result<Option<Result<Term>>> {
+fn closed_sealed(
+    cx: &mut Ctx,
+    goal: &Value,
+    written: &Value,
+    decision: Option<&Term>,
+) -> Result<Option<Result<Term>>> {
     use crate::abstract_types::ClosedSealed;
     Ok(match crate::abstract_types::closed_sealed_goal(cx, goal)? {
         None => None,
         Some(ClosedSealed::Same(set)) => Some(crate::lift::draft_unfolding(cx, goal, set)),
         Some(ClosedSealed::Differ(a, b)) => {
+            let equal =
+                crate::abstract_types::closed_sealed_decided(cx, goal, |_| Ok(decision.cloned()))?;
+            if let Some(proof) = equal {
+                return Ok(Some(Ok(proof)));
+            }
             Some(Err(false_goal(cx, goal, written, Some((&a, &b)))?))
         }
     })

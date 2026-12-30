@@ -1,0 +1,44 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[GOAL] Goal: in `bySplit`
+    ╭─[ goals/handler-after-split.sw:17:21 ]
+    │
+ 17 │         | Some x => ?
+    │                     ┬  
+    │                     ╰── m: Map Nat Nat
+    │                         k: Nat
+    │                         rest: List Nat
+    │                         ih: Abort.toOption (_ => total m rest) = Some ((Abort.toOption (_ => total m rest)).getOrElse 0)
+    │                         x: Nat
+    │                         found: m.get k = Some x
+    │                         ⊢ Abort.toOption (_ => let x1 := Abort.need (Some x); let x2 := total m rest; x1 + x2) = Some ((Abort.toOption (_ => let x1 := Abort.need (Some x); let x2 := total m rest; x1 + x2)).getOrElse 0)
+    │                           computes to Abort.toOption (_ => let x1 := total m rest; x + x1) = Some ((Abort.toOption (_ => let x1 := total m rest; x + x1)).getOrElse 0)
+────╯
+[GOAL] Goal: in `bySplit`
+    ╭─[ goals/handler-after-split.sw:18:19 ]
+    │
+ 18 │         | None => ?
+    │                   ┬  
+    │                   ╰── m: Map Nat Nat
+    │                       k: Nat
+    │                       rest: List Nat
+    │                       ih: Abort.toOption (_ => total m rest) = Some ((Abort.toOption (_ => total m rest)).getOrElse 0)
+    │                       found: m.get k = None
+    │                       ⊢ Abort.toOption (_ => let x := Abort.need None; let x1 := total m rest; x + x1) = Some ((Abort.toOption (_ => let x := Abort.need None; let x1 := total m rest; x + x1)).getOrElse 0)
+    │                         computes to Abort.toOption (_ => let y := Abort.stop (); let x := total m rest; y.absurd + x) = Some ((Abort.toOption (_ => let y := Abort.stop (); let x := total m rest; y.absurd + x)).getOrElse 0)
+────╯
+[GOAL] Goal: in `byRewrite`
+    ╭─[ goals/handler-after-split.sw:24:22 ]
+    │
+ 24 │   rewrite found then ?
+    │                      ┬  
+    │                      ╰── m: Map Nat Nat
+    │                          k: Nat
+    │                          rest: List Nat
+    │                          found: m.get k = Some 1
+    │                          ih: Abort.toOption (_ => total m rest) = Some 0
+    │                          ⊢ Abort.toOption (_ => let x := Abort.need (Some 1); let x1 := total m rest; x + x1) = Some 1
+    │                            computes to Abort.toOption (_ => total m rest + 1) = Some 1
+────╯
