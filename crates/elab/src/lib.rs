@@ -10969,12 +10969,14 @@ fn check_absurd(cx: &mut Ctx, level: usize, span: Span, goal: &Value) -> Result<
     if let Some(term) = empty_data_case(cx, level)? {
         return Ok(Term::Loc(span, Rc::new(term)));
     }
+    // As written, as a number of an index may compute to a call of a function
+    // that no program names.
     Err(error(
         "E-NOT-EMPTY",
         span,
         format!(
             "`{}` has values, so this argument can't be `()`",
-            cx.show(&force(&cx.g(), cx.types[level].clone())?)
+            cx.show_as_written(&force(&cx.g(), cx.types[level].clone())?)
         ),
     ))
 }

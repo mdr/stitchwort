@@ -30,19 +30,19 @@ expression: output
     │     ─┬  
     │      ╰── `IsT "ab"` has values, so this argument can't be `()`
 ────╯
-[E-NOT-EMPTY] Error: `IsF (Float.ofBits (Float.Model.sqrtBits 4598175219545276416))` has values, so this argument can't be `()`
+[E-NOT-EMPTY] Error: `IsF (Float.sqrt 0.25)` has values, so this argument can't be `()`
     ╭─[ soundness/index-literal-computed.sw:29:5 ]
     │
  29 │   | ()
     │     ─┬  
-    │      ╰── `IsF (Float.ofBits (Float.Model.sqrtBits 4598175219545276416))` has values, so this argument can't be `()`
+    │      ╰── `IsF (Float.sqrt 0.25)` has values, so this argument can't be `()`
 ────╯
-[E-NOT-EMPTY] Error: `IsF (Float.ofBits (Float.Model.addBits 4598175219545276416 4598175219545276416))` has values, so this argument can't be `()`
+[E-NOT-EMPTY] Error: `IsF (0.25 + 0.25)` has values, so this argument can't be `()`
     ╭─[ soundness/index-literal-computed.sw:32:5 ]
     │
  32 │   | ()
     │     ─┬  
-    │      ╰── `IsF (Float.ofBits (Float.Model.addBits 4598175219545276416 4598175219545276416))` has values, so this argument can't be `()`
+    │      ╰── `IsF (0.25 + 0.25)` has values, so this argument can't be `()`
 ────╯
 [E-NOT-EMPTY] Error: `IsP (1, "x")` has values, so this argument can't be `()`
     ╭─[ soundness/index-literal-computed.sw:35:5 ]
