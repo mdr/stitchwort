@@ -222,7 +222,7 @@ def tree(root):
 # The compiler and linker, when the command builds before it tests: their
 # memory is cargo's business (CARGO_BUILD_JOBS), not the tests', so it isn't
 # counted against the cap. Everything else is, the doctests (rustdoc) too.
-BUILD_TOOLS = {"rustc", "clippy-driver", "cc", "c++", "clang", "clang++", "ld", "ld64", "ld.lld", "collect2"}
+BUILD_TOOLS = {"rustc", "clippy-driver", "cc", "c++", "clang", "clang++", "ld", "ld64", "ld64.lld", "ld.lld", "collect2"}
 
 
 def is_build_tool(command):
@@ -369,9 +369,9 @@ def left_of(command, started):
     listed, profile = found
     folder = os.path.join(os.environ.get("CARGO_TARGET_DIR", "target"), "nextest", profile)
     junit = os.path.join(folder, "junit.xml")
+    if not os.path.exists(junit) or os.path.getmtime(junit) < started:
+        return []
     try:
-        if os.path.getmtime(junit) < started:
-            return []
         with open(junit) as f:
             done, killed = finished(f.read())
         out = subprocess.run(listed, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=120)

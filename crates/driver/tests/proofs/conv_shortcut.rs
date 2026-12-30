@@ -43,9 +43,14 @@ const SLOW: Duration = Duration::from_secs(20);
 /// closures holding large shared values: the same-closure shortcut compares
 /// each shared part once, and without it the walk runs out of steps first
 /// (SW-2730, SW-2995).
+/// `sql-row-wrong-value.sw` gets the same errors, but the note on the fields in
+/// which two records of 21 differ is looked for within a count of steps
+/// (`record_difference.rs`), which doesn't reach the field without the
+/// shortcut (SW-8522).
 const NEEDS_THE_SHORTCUT: &[&str] = &[
     "reject/parser-count-differs-from-lemma-with-unknown.sw",
     "reject/as-written-unconfirmed-other-rounds.sw",
+    "reject/sql-row-wrong-value.sw",
 ];
 
 fn examples() -> Vec<(String, String)> {
