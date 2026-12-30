@@ -20,12 +20,12 @@ expression: output
     │ 
     │ Note: one side is the other with items added, so `arithmetic` proves this case from the lengths: name the argument and give the proof, as in `| h => arithmetic [Std.Eq.cong .length h]`
 ────╯
-[E-NOT-EMPTY] Error: can't tell that `"a" = "b"` has no values, so this argument can't be `()`
+[E-NOT-EMPTY] Error: can't tell that `b = b.not` has no values, so this argument can't be `()`
     ╭─[ reject/absurd-not-shown-empty.sw:21:5 ]
     │
  21 │   | ()
     │     ─┬  
-    │      ╰── can't tell that `"a" = "b"` has no values, so this argument can't be `()`
+    │      ╰── can't tell that `b = b.not` has no values, so this argument can't be `()`
     │ 
     │ Note: `()` matches an equation only where computing shows that its sides are made by different constructors
 ────╯

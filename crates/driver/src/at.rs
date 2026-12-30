@@ -898,6 +898,47 @@ impl Session {
 
 // ---- context -----------------------------------------------------------
 
+/// A project's file loaded with a probe: its text, the project's namespaces,
+/// its id, and what checking its namespace found.
+type ProbedFile = (
+    String,
+    Vec<String>,
+    stitchwort_syntax::FileId,
+    Vec<stitchwort_syntax::Diagnostic>,
+);
+
+/// What checking a file finds ([`Session::check_file_at_text`]): enough to
+/// write an edit of its variables, and to compare the file with what an edit
+/// makes of it.
+#[derive(Clone, Debug)]
+pub struct FileCheck {
+    /// The context at the position asked, if checking got there.
+    pub context: Option<Context>,
+    /// The errors, warnings and hints.
+    pub found: Vec<FoundAt>,
+    /// Each place in the file that names a local variable.
+    pub locals: Vec<LocalUse>,
+}
+
+/// One of the diagnostics of a [`FileCheck`].
+#[derive(Clone, Debug)]
+pub struct FoundAt {
+    pub severity: Severity,
+    pub code: &'static str,
+    /// Its line in the file; `None` for one of another file.
+    pub line: Option<u32>,
+}
+
+/// A place that names a local variable, in bytes of the file's text.
+#[derive(Clone, Debug)]
+pub struct LocalUse {
+    /// Where the variable is bound.
+    pub binder: std::ops::Range<usize>,
+    pub at: std::ops::Range<usize>,
+    /// A record's field and the variable at once, `{ name }`.
+    pub pun: bool,
+}
+
 /// What is known at a cursor: the type of the smallest expression there,
 /// and the names in scope; or, on a step of a proof, the goal after it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -1274,10 +1315,76 @@ impl Session {
         line: u32,
         character: u32,
     ) -> Option<Context> {
-        let (text, _, _) = self.probe_project(project, files, path, cache, |e, file, text| {
+        let (text, ..) = self.probe_project(project, files, path, cache, |e, file, text| {
             e.probe_context(file, offset_at(text, line, character) as u32);
         })?;
         self.probed(&text)
+    }
+
+    /// What checking `text`, a file on its own named `name`, finds, loaded
+    /// into this session (a fresh one), with the context at the line and
+    /// column `at`.
+    pub fn check_file_at_text(
+        &mut self,
+        name: &str,
+        text: &str,
+        at: Option<(u32, u32)>,
+    ) -> FileCheck {
+        self.ensure_navigation();
+        let file = self.sources.next_id();
+        if let Some((line, character)) = at {
+            (self.elab).probe_context(file, offset_at(text, line, character) as u32);
+        }
+        let warned = self.warnings.len();
+        let found = match self.load(name, text) {
+            Ok(_) => self.warnings.split_off(warned),
+            Err(found) => found,
+        };
+        self.file_check(file, text, &found)
+    }
+
+    /// [`Session::check_file_at_text`] for a file of a project, read as
+    /// [`Session::context_at_project`] reads one: what it finds is told of
+    /// the file's namespace. `None` if the project doesn't load that far.
+    pub fn check_file_at_project(
+        &mut self,
+        project: &str,
+        files: &dyn Files,
+        path: &str,
+        cache: Option<&std::path::Path>,
+        at: Option<(u32, u32)>,
+    ) -> Option<FileCheck> {
+        let (text, _, file, found) =
+            self.probe_project(project, files, path, cache, |e, file, text| match at {
+                Some((line, character)) => {
+                    e.probe_context(file, offset_at(text, line, character) as u32)
+                }
+                None => e.check_afresh(file),
+            })?;
+        Some(self.file_check(file, &text, &found))
+    }
+
+    fn file_check(
+        &self,
+        file: stitchwort_syntax::FileId,
+        text: &str,
+        found: &[stitchwort_syntax::Diagnostic],
+    ) -> FileCheck {
+        let found = (found.iter())
+            .map(|d| {
+                let at = d.labels.first().map(|l| l.span).filter(|s| s.file == file);
+                FoundAt {
+                    severity: d.severity,
+                    code: d.code,
+                    line: at.map(|s| position_at(text, s.start as usize).0),
+                }
+            })
+            .collect();
+        FileCheck {
+            context: self.probed(text),
+            found,
+            locals: crate::nav::locals_of(self, file),
+        }
     }
 
     /// What can be written after the `.` at byte `dot` of `text`, a file
@@ -1313,7 +1420,7 @@ impl Session {
         cache: Option<&std::path::Path>,
         dot: usize,
     ) -> Option<Vec<ScopeName>> {
-        let (text, namespaces, _) =
+        let (text, namespaces, ..) =
             self.probe_project(project, files, path, cache, |e, file, _| {
                 e.probe_members(file, (dot + 1) as u32);
             })?;
@@ -1391,7 +1498,7 @@ impl Session {
 
     /// Loads what the namespace of the project's file `path` uses, and that
     /// namespace with the probe `probe` sets (given the file's id and
-    /// text): its text, if it got that far.
+    /// text), if it got that far.
     fn probe_project(
         &mut self,
         project: &str,
@@ -1399,7 +1506,7 @@ impl Session {
         path: &str,
         cache: Option<&std::path::Path>,
         probe: impl FnOnce(&stitchwort_elab::Elaborator, stitchwort_syntax::FileId, &str),
-    ) -> Option<(String, Vec<String>, stitchwort_syntax::FileId)> {
+    ) -> Option<ProbedFile> {
         if let Some(dir) = cache {
             self.use_check_cache(dir);
         }
@@ -1426,11 +1533,12 @@ impl Session {
         // The probe goes in just before the file's namespace is checked,
         // which the file id keys.
         probe(&self.elab, file_id, &text);
-        self.load_for_probe(project, &analysis, &ns).ok()?;
+        let loaded = self.load_for_probe(project, &analysis, &ns).ok()?;
         Some((
             text,
             analysis.namespaces.iter().map(|n| n.name.clone()).collect(),
             file_id,
+            loaded.diagnostics,
         ))
     }
 
@@ -1469,7 +1577,7 @@ impl Session {
             e.check_afresh(file)
         });
         let found = self.elab.take_expansions();
-        let (text, _, file) = loaded?;
+        let (text, _, file, _) = loaded?;
         stitchwort_elab::expand_call(&text, file, &found, at)
     }
 }

@@ -17,6 +17,10 @@
 //! that is, when `x` is marked apart from `lit`. The motive is evaluated
 //! here first, so a goal the marks don't support gives no proof and `auto`
 //! goes on to its other steps.
+//!
+//! The same proof refutes an equation of two literals, `"a" = "b"`, for the
+//! absurd pattern `()` ([`refute`]): one computes the motive for the other to
+//! `Unit` by its own value, with no marks.
 
 use std::rc::Rc;
 use stitchwort_core::ProofMark;
@@ -41,6 +45,55 @@ struct Marked {
     lit_on_right: bool,
     /// The motive's tree, in the context `.., h, y, q`: `y` is variable 1.
     tree: Term,
+}
+
+/// The most numbers, characters and constructors in a literal that [`refute`]
+/// takes apart: the proof has a branch for each.
+const REFUTED_LITERAL: usize = 500;
+
+/// A proof of `goal` from the variable at `level`, where its type equates a
+/// literal (a number, a character, a text, or constructors of them) and
+/// something that computes to a different one.
+pub(crate) fn refute(cx: &mut Ctx, level: usize, goal: &Value) -> Result<Option<Term>> {
+    let g = cx.g();
+    let equation = force(&g, cx.types[level].clone())?;
+    let Value::Eq(ty, left, right) = &equation else {
+        return Ok(None);
+    };
+    let (left, right) = (force(&g, (**left).clone())?, force(&g, (**right).clone())?);
+    let (x, lit, lit_on_right) = if small_literal(&right) {
+        (left, right, true)
+    } else if small_literal(&left) {
+        (right, left, false)
+    } else {
+        return Ok(None);
+    };
+    if differs(cx, &x, &lit)? != Some(true) {
+        return Ok(None);
+    }
+    let Some(tree) = tree(cx, vec![(1, lit.clone())])? else {
+        return Ok(None);
+    };
+    let marked = Marked {
+        equation: equation.clone(),
+        ty: (**ty).clone(),
+        x,
+        lit,
+        lit_on_right,
+        tree,
+    };
+    let differ = proof_of(cx, marked)?;
+    let void = builtin_data(cx, Builtin::Void)?;
+    let refuted = Term::Pi(
+        "h".into(),
+        Icit::Explicit,
+        Rc::new(cx.quote_folded(&equation)?),
+        Rc::new(Term::data(void, Vec::new())),
+        ProofMark::Unknown,
+    );
+    let differ = Term::Ann(Rc::new(differ), Rc::new(refuted));
+    let h = Term::Var(cx.level() - 1 - level);
+    crate::cases::absurd(cx, Term::app(differ, h), goal).map(Some)
 }
 
 /// Whether [`prove`] has a proof of `goal`. It only reads: nothing is noted or
@@ -91,17 +144,22 @@ fn marked(cx: &Ctx, goal: &Value) -> Result<Option<Marked>> {
 
 /// A proof of `x ≠ lit` (or `lit ≠ x`) from what `x`'s marks say, or `None`.
 pub(crate) fn prove(cx: &mut Ctx, goal: &Value) -> Result<Option<Term>> {
-    let Some(Marked {
+    match marked(cx, goal)? {
+        Some(found) => proof_of(cx, found).map(Some),
+        None => Ok(None),
+    }
+}
+
+/// The proof that `found`'s two sides differ, a function of the equation.
+fn proof_of(cx: &mut Ctx, found: Marked) -> Result<Term> {
+    let Marked {
         equation,
         ty,
         x,
         lit,
         lit_on_right,
         tree,
-    }) = marked(cx, goal)?
-    else {
-        return Ok(None);
-    };
+    } = found;
     let g = cx.g();
     let mark = cx.mark();
     cx.bind_hidden("h".into(), equation);
@@ -170,12 +228,35 @@ pub(crate) fn prove(cx: &mut Ctx, goal: &Value) -> Result<Option<Term>> {
         Rc::new(h),
         ProofMark::Unknown,
     );
-    Ok(Some(Term::Lam(
+    Ok(Term::Lam(
         "h".into(),
         Icit::Explicit,
         Rc::new(transport),
         ProofMark::Unknown,
-    )))
+    ))
+}
+
+/// Whether `value` is a [`closed_literal`] of at most [`REFUTED_LITERAL`]
+/// parts, a part shared counted each time it is met: [`tree`] writes it out.
+fn small_literal(value: &Value) -> bool {
+    let mut left = REFUTED_LITERAL;
+    let mut pending = vec![value];
+    while let Some(value) = pending.pop() {
+        let parts = match value {
+            Value::Nat(_) | Value::Refl => 1,
+            Value::Chars(chars) => chars.len(),
+            Value::Ctor(_, _, fields) => {
+                pending.extend(fields.iter());
+                1
+            }
+            _ => return false,
+        };
+        match left.checked_sub(parts) {
+            Some(rest) => left = rest,
+            None => return false,
+        }
+    }
+    true
 }
 
 /// A value built only from numbers, characters, texts and constructors
