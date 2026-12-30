@@ -1264,10 +1264,15 @@ impl<'e> Ctx<'e> {
     /// an unknown could mend. Solves nothing: what the comparison solved is
     /// taken back.
     pub(super) fn differ_beyond_unknowns(&self, expected: &Value, found: &Value) -> bool {
+        self.clash_beyond_unknowns(expected, found).unwrap_or(false)
+    }
+
+    /// [`Self::differ_beyond_unknowns`], or the error that ended the comparison.
+    fn clash_beyond_unknowns(&self, expected: &Value, found: &Value) -> Result<bool> {
         let mark = self.e.attempt.mark();
         let clash = crate::unify::unify_what_agrees(&self.u(), self.level(), expected, found);
         self.e.restore_attempt(mark);
-        clash.is_ok_and(|c| c.any)
+        Ok(clash?.any)
     }
 
     /// Whether `expected` and `found` are built from different type formers
@@ -1563,10 +1568,22 @@ impl<'e> Ctx<'e> {
     /// for, so that the message doesn't leave `_name` unexplained.
     pub(super) fn unknown_notes(
         &self,
-        mut d: Diagnostic,
+        d: Diagnostic,
         shown: &[&str],
         values: &[&Value],
     ) -> Diagnostic {
+        let (d, any) = self.unknowns_explained(d, shown, values);
+        if any { d.with_unknown_shown() } else { d }
+    }
+
+    /// [`Self::unknown_notes`], and whether `shown` names an unknown, which the
+    /// error isn't marked with.
+    fn unknowns_explained(
+        &self,
+        mut d: Diagnostic,
+        shown: &[&str],
+        values: &[&Value],
+    ) -> (Diagnostic, bool) {
         let mut seen = Vec::new();
         let mut present: Vec<(usize, String)> = Vec::new();
         let mut clashes = None;
@@ -1659,9 +1676,6 @@ impl<'e> Ctx<'e> {
                 }
             }
         }
-        if !seen.is_empty() {
-            d = d.with_unknown_shown();
-        }
         // Two unknowns with the same origin (the `a` of two `List`s) have
         // the same note, so a label says where each was made.
         for (m, name, origin) in &noted {
@@ -1693,7 +1707,7 @@ impl<'e> Ctx<'e> {
                 *n = relabel_unknowns(n, &relabels);
             }
         }
-        d
+        (d, !seen.is_empty())
     }
 
     /// SW-832: a side that is a definition kept folded in the message (an
@@ -2224,7 +2238,14 @@ fn sides_not_equal(cx: &Ctx, a: &Value, b: &Value) -> Diagnostic {
     if let Some(form) = &form {
         (side_a, side_b) = form.shown.clone();
     }
-    let label = format!("`{side_a}` and `{side_b}` aren't equal");
+    let undecided = cx.shows_unknown(&[&side_a, &side_b], &[a, b])
+        && within_read_work(&cx.g(), || cx.clash_beyond_unknowns(a, b))
+            .is_ok_and(|differ| differ == Some(false));
+    // Sides that differ only where one waits for an unknown may yet be equal.
+    let label = match undecided {
+        true => format!("can't tell whether `{side_a}` and `{side_b}` are equal"),
+        false => format!("`{side_a}` and `{side_b}` aren't equal"),
+    };
     let computed = computed(&side_a, &side_b);
     // Both sides print the same, and differ only in what the compiler fills
     // in (`Int.modNat x 3 [ok := p]` with two different proofs `p`).
@@ -2347,7 +2368,11 @@ fn sides_not_equal(cx: &Ctx, a: &Value, b: &Value) -> Diagnostic {
         Some(note) => error.with_note(note),
         None => error,
     };
-    cx.with_opaque_notes_in(error, &sides)
+    let error = cx.with_opaque_notes_in(error, &sides);
+    // Last, since it may rename an unknown in all that is said. The error isn't
+    // marked as showing one ([`Diagnostic::shows_unknown`]), by which it is
+    // chosen what is checked again and which of two errors is reported.
+    cx.unknowns_explained(error, &[&side_a, &side_b], &[a, b]).0
 }
 
 /// Two sides of a mismatch with functions written in one form

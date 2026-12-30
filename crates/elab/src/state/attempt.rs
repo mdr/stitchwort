@@ -250,7 +250,11 @@ pub(crate) struct Attempt {
     /// on an unknown by their arguments (`unify::unify_step`): each
     /// metavariable and its place in `MetaStore::meta_trail`. Equal arguments
     /// are enough for equal calls, not needed for them, so for a definition
-    /// that isn't injective such a solution is one of several. Only counted
+    /// that isn't injective such a solution is one of several. Not all that
+    /// are: a comparison that solves from arguments throughout
+    /// (`unify::unify_solving_arguments` and what is built on it) and the
+    /// fallbacks (`unify::fill_arguments`) note none. So this can't say that a
+    /// solution is the only one. Only counted
     /// (`unify::solved_lossily`, for `queue.rs`), never acted on. Cut at the
     /// trail's length when solutions are taken back; not emptied by a
     /// rewind (the next declaration's [`Attempt::reset`] empties it).

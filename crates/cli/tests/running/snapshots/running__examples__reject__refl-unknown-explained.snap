@@ -1,0 +1,26 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/refl-unknown-explained.sw:15:26 ]
+    │
+ 15 │ def waits: Nat := held 3 byComputing
+    │                          ─────┬─────  
+    │                               ╰─────── can't tell whether `pick _b 3` and `3` are equal
+    │ 
+    │ Note 1: `byComputing` proves `a = b` only when both sides compute to the same value
+    │ 
+    │ Note 2: `_b` is `held`'s implicit `b`, not worked out; give it with `[b := …]`
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/refl-unknown-explained.sw:19:34 ]
+    │
+ 19 │ def differs: Nat := heldBeside 3 byComputing
+    │                                  ─────┬─────  
+    │                                       ╰─────── `(pick _b 3, 3)` and `(3, 1)` aren't equal
+    │ 
+    │ Note 1: (see the note above: "`byComputing` proves `a =…")
+    │ 
+    │ Note 2: `_b` is `heldBeside`'s implicit `b`, not worked out
+────╯
