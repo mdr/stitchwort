@@ -170,6 +170,28 @@ pub(crate) fn late_retried<'e, T>(
         let first = g.machine.budget.tentative(|| once(cx));
         (first, LATE.get() == Late::Used)
     };
+    match first {
+        Ok(Some(done)) => Ok(done),
+        first => late_again(cx, once, retrying, start, used, first),
+    }
+}
+
+/// Where a `match` or `rewrite` began: `Ctx::written_goal` beside the rest.
+type Start = (crate::undo::Snapshot, Option<Term>);
+
+/// [`late_retried`] once `once` hasn't given a result: out of line, as
+/// nested `match`es stand on its frame.
+#[allow(clippy::boxed_local)]
+#[inline(never)]
+fn late_again<'e, T>(
+    cx: &mut Ctx<'e>,
+    mut once: impl FnMut(&mut Ctx<'e>) -> Result<T>,
+    retrying: impl FnOnce(),
+    start: Box<Start>,
+    used: bool,
+    first: Result<Option<T>>,
+) -> Result<T> {
+    let g = cx.g();
     let failed = match first {
         Ok(Some(done)) => return Ok(done),
         Ok(None) => None,
@@ -266,22 +288,36 @@ pub(crate) fn retried<T>(
     if !enabled() {
         return once(cx);
     }
-    let snapshot = crate::undo::Snapshot::take(cx);
-    let written = cx.written_goal.clone();
+    let start = Box::new((crate::undo::Snapshot::take(cx), cx.written_goal.clone()));
     let before = kept();
     let first = undone_if_failed(cx, Fate::UndoneIfUnfolded(before), &mut once);
     match first {
         Err(e) if !crate::undo::fatal(&e) && kept() > before => {
-            snapshot.restore(cx);
-            cx.written_goal = written;
-            retrying();
-            let _noted = crate::progress::retrying(cx.e, &e);
-            let fired = crate::retries::fire(crate::retries::Site::UnfoldPath, None, &e);
-            let result = without(|| once(cx));
-            fired.finish(result)
+            again_without(cx, once, retrying, start, e)
         }
         done => done,
     }
+}
+
+/// [`retried`]'s second attempt, after the first failed with `e`: out of
+/// line, as nested `match`es stand on its frame.
+#[allow(clippy::boxed_local)]
+#[inline(never)]
+fn again_without<T>(
+    cx: &mut Ctx,
+    mut once: impl FnMut(&mut Ctx) -> Result<T>,
+    retrying: impl FnOnce(),
+    start: Box<Start>,
+    e: stitchwort_syntax::Diagnostic,
+) -> Result<T> {
+    let (snapshot, written) = *start;
+    snapshot.restore(cx);
+    cx.written_goal = written;
+    retrying();
+    let _noted = crate::progress::retrying(cx.e, &e);
+    let fired = crate::retries::fire(crate::retries::Site::UnfoldPath, None, &e);
+    let result = without(|| once(cx));
+    fired.finish(result)
 }
 
 /// Whether a candidate, under the given number of binders of the target, is

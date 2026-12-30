@@ -1506,6 +1506,45 @@ fn nested_matches_under_webkits_guard() {
     });
 }
 
+/// `match step a0 with | None => 0 | Some a1 => (match step a1 with …)`, `n`
+/// matches deep: each on a call, so generalised, where
+/// [`nested_matches_program`]'s are on variables.
+fn nested_matches_on_calls_program(n: usize) -> String {
+    let mut body = "0".to_string();
+    for i in (0..n).rev() {
+        body = format!(
+            "(match step a{i} with | None => {i} | Some a{} => {body})",
+            i + 1
+        );
+    }
+    format!(
+        "import Std (Nat, Option)\n\n\
+         def step (n: Nat): Option Nat := if n == 0 then None else Some (n - 1)\n\n\
+         def chain (a0: Nat): Nat := {body}\n"
+    )
+}
+
+/// Nested matches on calls under WebKit's guard of 192 KiB (SW-9226): 20
+/// need 184 KiB natively, and 361 with what reads a scrutinee and what
+/// checks a failed `match` another way in the frames that the arms' matches
+/// stand on. In the playground, whose frames are smaller, 40 check.
+#[test]
+fn nested_matches_on_calls_under_webkits_guard() {
+    isolated("nested_matches_on_calls_under_webkits_guard", || {
+        let mut session = Session::new();
+        session.elab.options.limits = Limits {
+            stack: guard(192),
+            ..Limits::default()
+        };
+        let error = first_error(&mut session, "x.sw", &nested_matches_on_calls_program(16));
+        assert_eq!(
+            error, None,
+            "16 nested matches on calls no longer check under WebKit's guard: `task stack:wasm` \
+             shows the frames they stand on"
+        );
+    });
+}
+
 /// `cases` on a right-nested disjunction `m < j ∨ (m < j ∨ …)`, `n` deep,
 /// its leaves closed by `arithmetic` on `n < k ∨ n ≥ k`: the proof is `n`
 /// nested `match`es, each standing on `cases::node` and the split's

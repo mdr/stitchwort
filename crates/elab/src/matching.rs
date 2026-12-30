@@ -673,10 +673,26 @@ pub(crate) fn check_match(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Ter
         .map_err(|e| near::explained(cx, expr, goal, mark, e))
 }
 
+/// The usual way is alone on this frame, which nested `match`es stand on: the
+/// tries with the unknowns kept apart are out of line (SW-9226).
 fn check_match_apart(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term> {
-    let first = match apart_from_matched(cx, expr, goal)? {
+    match apart_from_matched(cx, expr, goal)? {
+        Apart::Unchanged => {}
+        apart => return after_apart(cx, expr, goal, apart),
+    }
+    match function_unknowns(cx, expr, goal)? {
+        None => check_match_retried(cx, expr, goal),
+        Some(found) => function_apart(cx, expr, goal, found),
+    }
+}
+
+/// [`check_match_apart`] once [`apart_from_matched`] has checked the `match`,
+/// or failed to.
+#[inline(never)]
+fn after_apart(cx: &mut Ctx, expr: &Expr, goal: &Value, apart: Apart) -> Result<Term> {
+    let first = match apart {
         Apart::Checked(term) => return Ok(term),
-        Apart::Unchanged => return function_apart(cx, expr, goal),
+        Apart::Unchanged => return check_match_retried(cx, expr, goal),
         Apart::Failed(first) => first,
         Apart::FailedElsewhere(first) => return Err(*first),
     };
@@ -783,6 +799,7 @@ fn unknowns_of_matched(
 /// of functions defined in each other checked the mistake twice (SW-8761).
 /// A look is any force, read-back or comparison that meets one, except those
 /// that only ask what form a type has (`Ctx::form`) and [`unit_parameter`]'s.
+#[inline(never)]
 fn apart_from_matched(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Apart> {
     let (scrutinees, _, _, _) = parts(expr);
     let matched: Vec<usize> = scrutinees.iter().filter_map(|s| variable(cx, s)).collect();
@@ -888,17 +905,22 @@ fn kept_apart(cx: &mut Ctx, unknowns: &[Value], matched: &[usize]) -> Result<Opt
     Ok(Some(apart))
 }
 
-/// A `match` against `goal`, and where that is the type of a function, not a
-/// proof, with an unknown applied to a variable matched on, against it with
-/// the unknown not depending on that, as [`apart_from_matched`] has it: the
-/// abilities `?e b` of `apply (match b with …)`, for `apply (f: Nat → {e}
-/// Nat)`, which no arm could say (SW-8227). Only where the definition doesn't
-/// check otherwise ([`crate::further`]).
-fn function_apart(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term> {
-    let (matched, unknowns) = function_unknowns(cx, expr, goal)?;
-    if unknowns.is_empty() {
-        return check_match_retried(cx, expr, goal);
-    }
+/// A `match` against `goal`, the type of a function, not a proof, with
+/// unknowns applied to variables matched on (`found`), and where that fails,
+/// against it with the unknowns not depending on those, as
+/// [`apart_from_matched`] has it: the abilities `?e b` of
+/// `apply (match b with …)`, for `apply (f: Nat → {e} Nat)`, which no arm
+/// could say (SW-8227). Only where the definition doesn't check otherwise
+/// ([`crate::further`]).
+#[allow(clippy::boxed_local)]
+#[inline(never)]
+fn function_apart(
+    cx: &mut Ctx,
+    expr: &Expr,
+    goal: &Value,
+    found: Box<FunctionUnknowns>,
+) -> Result<Term> {
+    let FunctionUnknowns { matched, unknowns } = *found;
     let snapshot = crate::undo::Snapshot::take(cx);
     let written = cx.written_goal.clone();
     let reported = cx.e.attempt.branch_errors.borrow().len();
@@ -953,16 +975,25 @@ fn function_apart(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term> {
     })
 }
 
+/// What [`function_unknowns`] found.
+struct FunctionUnknowns {
+    /// The variables that the `match` and those in its arms match on.
+    matched: Vec<usize>,
+    /// The unknowns applied to one of them.
+    unknowns: Vec<Value>,
+}
+
 /// The variables that `expr` and the `match`es in its arms match on, and the unknowns in `goal`, a
-/// function's type and not a proposition, that are applied to one of them.
-fn function_unknowns(cx: &Ctx, expr: &Expr, goal: &Value) -> Result<(Vec<usize>, Vec<Value>)> {
+/// function's type and not a proposition, that are applied to one of them;
+/// `None` if none is.
+#[inline(never)]
+fn function_unknowns(cx: &Ctx, expr: &Expr, goal: &Value) -> Result<Option<Box<FunctionUnknowns>>> {
     let g = cx.g();
-    let none = (Vec::new(), Vec::new());
     if !matches!(
         stitchwort_core::value::force(&g, goal.clone())?,
         Value::Pi(..)
     ) {
-        return Ok(none);
+        return Ok(None);
     }
     // With what a `match` that is an arm of it matches on, and so on down: the
     // unknowns of the function's type may be applied to that too.
@@ -979,7 +1010,7 @@ fn function_unknowns(cx: &Ctx, expr: &Expr, goal: &Value) -> Result<(Vec<usize>,
         pending.extend(bodies.filter(|body| matches!(body, Expr::Match { .. })));
     }
     if matched.is_empty() || crate::rewrite::is_proof_type(cx, goal)? {
-        return Ok(none);
+        return Ok(None);
     }
     let goal = crate::interfaces::scanned(cx, goal)?;
     let mut found: Vec<(usize, Value)> = Vec::new();
@@ -1003,7 +1034,11 @@ fn function_unknowns(cx: &Ctx, expr: &Expr, goal: &Value) -> Result<(Vec<usize>,
         let unknown = (around.into_iter()).fold(Term::Meta(*m), |f, i| Term::app(f, Term::Var(i)));
         found.push((*m, cx.eval(&unknown)?));
     }
-    Ok((matched, found.into_iter().map(|(_, v)| v).collect()))
+    if found.is_empty() {
+        return Ok(None);
+    }
+    let unknowns = found.into_iter().map(|(_, v)| v).collect();
+    Ok(Some(Box::new(FunctionUnknowns { matched, unknowns })))
 }
 
 fn check_match_once(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term> {
@@ -1131,60 +1166,112 @@ fn check_match_as_match(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term>
     // statement has arms checked against it too (`Ctx::statement`).
     let arms = (cx.statement.as_ref()).is_some_and(|s| s.at == expr.span());
     let statement_arms = std::mem::replace(&mut cx.statement_arms, arms);
-    let before = crate::undo::Snapshot::take(cx);
-    let reported = (
-        cx.e.attempt.lambda_warnings.borrow().len(),
-        cx.e.attempt.branch_errors.borrow().len(),
-    );
+    let start = MatchStart::take(cx, mark, arms, statement_arms);
+    let result = lifted(cx, scrutinees, alts, span, kind, goal, base);
+    if let Err(e) = result {
+        return match_failed(cx, expr, goal, start, e);
+    }
+    cx.statement_arms = statement_arms;
+    cx.reset(mark);
+    result
+}
+
+/// Where [`check_match_as_match`] began, for another try: boxed, since nested
+/// `match`es stand on its frame.
+struct MatchStart {
+    base: usize,
+    mark: crate::check::Mark,
+    before: crate::undo::Snapshot,
+    /// How many warnings, and errors of other arms, there were.
+    reported: (usize, usize),
+    /// `Ctx::statement_arms` for this `match`'s arms, and as it was.
+    arms: bool,
+    statement_arms: bool,
+}
+
+impl MatchStart {
+    #[inline(never)]
+    fn take(
+        cx: &Ctx,
+        mark: crate::check::Mark,
+        arms: bool,
+        statement_arms: bool,
+    ) -> Box<MatchStart> {
+        Box::new(MatchStart {
+            base: cx.level(),
+            mark,
+            before: crate::undo::Snapshot::take(cx),
+            reported: (
+                cx.e.attempt.lambda_warnings.borrow().len(),
+                cx.e.attempt.branch_errors.borrow().len(),
+            ),
+            arms,
+            statement_arms,
+        })
+    }
+}
+
+/// [`check_match_as_match`] where [`lifted`] failed with `e`: the other ways
+/// of checking the `match`, and the context put back.
+#[allow(clippy::boxed_local)]
+#[inline(never)]
+fn match_failed(
+    cx: &mut Ctx,
+    expr: &Expr,
+    goal: &Value,
+    start: Box<MatchStart>,
+    e: Diagnostic,
+) -> Result<Term> {
+    let (scrutinees, alts, span, kind) = parts(expr);
+    let MatchStart {
+        base,
+        mark,
+        before,
+        reported,
+        arms,
+        statement_arms,
+    } = *start;
     // Whether an error is about this `match`, not one inside an alternative.
     let own = |e: &Diagnostic| e.primary_span() == Some(span);
-    let result = match lifted(cx, scrutinees, alts, span, kind, goal, base) {
-        Err(e) if e.kind == Kind::ScrutineesOverlap && own(&e) => {
-            match without_carried(cx, scrutinees, alts) {
-                Some((scrutinees, alts, carried)) => {
-                    before.restore(cx);
-                    cx.reset(mark);
-                    cx.statement_arms = arms;
-                    // The second attempt's own error is the one to read (a
-                    // wrong arm, a missing one), unless it is the same
-                    // refusal of this `match` again.
-                    let fired =
-                        crate::retries::fire(crate::retries::Site::MatchCarried, Some(span), &e);
-                    let second = lifted(cx, &scrutinees, &alts, span, kind, goal, base);
-                    fired.outcome(&second);
-                    match second {
-                        Err(again) if again.kind == Kind::ScrutineesOverlap && own(&again) => {
-                            Err(e)
-                        }
-                        // A missing case is worded by the columns checked:
-                        // say which the source has besides, and offer no
-                        // arm to paste, which would be a column short.
-                        Err(mut again)
-                            if own(&again)
-                                && again.detail.as_ref().is_some_and(|d| d.missing.is_some()) =>
-                        {
-                            again.detail_mut().missing = None;
-                            Err(again.with_note(format!(
-                                "this `match` was checked without {carried}, which it only carries \
-                                 along (generalising the other scrutinees refines it in each \
-                                 arm already): the arm to add has `_` there too"
-                            )))
-                        }
-                        second => second,
-                    }
-                }
-                None => Err(e),
-            }
+    if e.kind != Kind::ScrutineesOverlap || !own(&e) {
+        cx.statement_arms = statement_arms;
+        cx.reset(mark);
+        if laws_first::noted(cx, span) {
+            return laws_first::again_or(cx, expr, goal, before, reported, e);
         }
-        Err(e) => {
-            cx.statement_arms = statement_arms;
+        return one_by_one::nested_or(cx, expr, goal, before, reported, e);
+    }
+    let result = match without_carried(cx, scrutinees, alts) {
+        Some((scrutinees, alts, carried)) => {
+            before.restore(cx);
             cx.reset(mark);
-            if laws_first::noted(cx, span) {
-                return laws_first::again_or(cx, expr, goal, before, reported, e);
+            cx.statement_arms = arms;
+            // The second attempt's own error is the one to read (a
+            // wrong arm, a missing one), unless it is the same
+            // refusal of this `match` again.
+            let fired = crate::retries::fire(crate::retries::Site::MatchCarried, Some(span), &e);
+            let second = lifted(cx, &scrutinees, &alts, span, kind, goal, base);
+            fired.outcome(&second);
+            match second {
+                Err(again) if again.kind == Kind::ScrutineesOverlap && own(&again) => Err(e),
+                // A missing case is worded by the columns checked:
+                // say which the source has besides, and offer no
+                // arm to paste, which would be a column short.
+                Err(mut again)
+                    if own(&again)
+                        && again.detail.as_ref().is_some_and(|d| d.missing.is_some()) =>
+                {
+                    again.detail_mut().missing = None;
+                    Err(again.with_note(format!(
+                        "this `match` was checked without {carried}, which it only carries \
+                         along (generalising the other scrutinees refines it in each \
+                         arm already): the arm to add has `_` there too"
+                    )))
+                }
+                second => second,
             }
-            return one_by_one::nested_or(cx, expr, goal, before, reported, e);
         }
-        result => result,
+        None => Err(e),
     };
     cx.statement_arms = statement_arms;
     cx.reset(mark);
@@ -1388,6 +1475,9 @@ enum Column {
     Expr(usize),
 }
 
+/// A `match` on `scrutinees`, made into a helper. Nested `match`es stand on
+/// this frame, so its scrutinees are read out of line ([`read_columns`]), and
+/// so is what is checked when all are variables (SW-9226).
 fn lifted(
     cx: &mut Ctx,
     scrutinees: &[Scrutinee],
@@ -1397,12 +1487,35 @@ fn lifted(
     goal: &Value,
     base: usize,
 ) -> Result<Term> {
+    let read = read_columns(cx, scrutinees, alts, span, base)?;
+    if read.exprs.is_empty() {
+        return lifted_variables(cx, &read.columns, alts, span, kind, goal, base);
+    }
+    let Columns { columns, exprs } = *read;
+    generalised(cx, columns, exprs, alts, &[], span, kind, goal, base)
+}
+
+/// What [`read_columns`] read of a `match`'s scrutinees, boxed.
+struct Columns {
+    columns: Vec<Column>,
+    /// Those that are expressions, elaborated.
+    exprs: Vec<Scrut>,
+}
+
+/// [`lifted`]'s scrutinees: variables stay as they are; anything else is
+/// elaborated, to be generalised.
+#[inline(never)]
+fn read_columns(
+    cx: &mut Ctx,
+    scrutinees: &[Scrutinee],
+    alts: &[Alt],
+    span: stitchwort_syntax::Span,
+    base: usize,
+) -> Result<Box<Columns>> {
     let g = cx.g();
     // The scrutinees are elaborated outside the statement's tree: the flag
     // is off until they are, and on again for the arms.
     let statement_arms = std::mem::replace(&mut cx.statement_arms, false);
-    // The scrutinees: variables stay as they are; anything else is
-    // elaborated, to be generalised.
     let mut columns = Vec::new();
     let mut exprs: Vec<Scrut> = Vec::new();
     // Read only for an expression scrutinee with no name: it walks every arm.
@@ -1508,34 +1621,46 @@ fn lifted(
         });
     }
     cx.statement_arms = statement_arms;
-    if exprs.is_empty() {
-        let levels: Vec<usize> = columns
-            .iter()
-            .map(|c| match c {
-                Column::Var(Some(l), _) => *l,
-                _ => unreachable!(),
-            })
-            .collect();
-        let compiled = compile(cx, alts, &[], &levels, span, kind)?;
-        let body = in_alternatives(cx, kind, alts, &levels, |cx| {
-            let recheck = compiled.recheck(&levels, span, cx.level(), goal);
-            crate::families::warn_unreachable(cx, &recheck, |cx| {
-                check_tree_here(cx, &compiled.tree, goal)
-            })
-        })?;
-        let eqs = vec![None; levels.len()];
-        return lift::draft_with(
-            cx,
-            base,
-            Vec::new(),
-            body,
-            goal,
-            span,
-            false,
-            Some((levels, eqs)),
-        );
-    }
-    generalised(cx, columns, exprs, alts, &[], span, kind, goal, base)
+    Ok(Box::new(Columns { columns, exprs }))
+}
+
+/// [`lifted`] where every scrutinee is a variable: a case tree on them, with
+/// nothing to generalise.
+#[inline(never)]
+fn lifted_variables(
+    cx: &mut Ctx,
+    columns: &[Column],
+    alts: &[Alt],
+    span: stitchwort_syntax::Span,
+    kind: MatchKind,
+    goal: &Value,
+    base: usize,
+) -> Result<Term> {
+    let levels: Vec<usize> = columns
+        .iter()
+        .map(|c| match c {
+            Column::Var(Some(l), _) => *l,
+            _ => unreachable!(),
+        })
+        .collect();
+    let compiled = compile(cx, alts, &[], &levels, span, kind)?;
+    let body = in_alternatives(cx, kind, alts, &levels, |cx| {
+        let recheck = compiled.recheck(&levels, span, cx.level(), goal);
+        crate::families::warn_unreachable(cx, &recheck, |cx| {
+            check_tree_here(cx, &compiled.tree, goal)
+        })
+    })?;
+    let eqs = vec![None; levels.len()];
+    lift::draft_with(
+        cx,
+        base,
+        Vec::new(),
+        body,
+        goal,
+        span,
+        false,
+        Some((levels, eqs)),
+    )
 }
 
 /// The name of a `match`'s equation when the source doesn't name it and a
@@ -1785,7 +1910,7 @@ fn split_ready(
             base,
             alts,
             p,
-            bound: Some(Box::new(bound)),
+            bound: Some(bound),
             motive_later,
             refined_as_shown,
         })))
@@ -2935,7 +3060,7 @@ fn after_generalised(
 
 /// [`generalised_now`]'s alternatives for a `match` written in the source,
 /// retried with a hidden equation if they fail ([`with_hidden_equation`]).
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::boxed_local)]
 #[inline(never)]
 fn generalised_usual(
     cx: &mut Ctx,
@@ -2955,69 +3080,6 @@ fn generalised_usual(
         refined_as_shown,
     } = *binding;
     let not_found = std::mem::take(&mut p.not_found);
-    let chosen = p.chosen.take();
-    let p = &*p;
-    let at = exprs_span(&p.exprs, span);
-    let warn = move |cx: &mut Ctx, term: Result<Term>| {
-        if refined_as_shown && term.is_ok() {
-            warn_unconfirmed(cx, at);
-        }
-        if term.is_ok()
-            && let Some(chosen) = &chosen
-        {
-            chosen.warn_if_solved(cx)?;
-        }
-        term
-    };
-    let arms = |cx: &mut Ctx, exprs: &[Scrut], bound, motive_later, not_found| {
-        in_arms(
-            cx,
-            &p.columns,
-            exprs,
-            alts,
-            absurd,
-            span,
-            kind,
-            base,
-            Box::new(bound),
-            motive_later,
-            &p.targets.normals,
-            not_found,
-            false,
-        )
-    };
-    // Binds the scrutinees again, as they were bound above, for
-    // [`with_hidden_equation`]: the usual way's other two attempts (a
-    // `cases`' and a decision's) name every scrutinee, so never retry.
-    // Its last attempt, with the goal's proofs taken out, names none, so a
-    // motive that needed it needs it again here (SW-6910); tried only
-    // after the usual way fails, as in [`bind_usual`].
-    let rebind = |cx: &mut Ctx, exprs: &[Scrut]| -> Result<(Bound, bool)> {
-        let occurrences = p.targets.occurrences();
-        let needs_goal = std::cell::Cell::new(false);
-        let today = p.targets.today(&occurrences, &needs_goal);
-        let w = p.written.as_ref().filter(|_| as_written);
-        let before = crate::undo::Snapshot::take(cx);
-        crate::trace::match_pass("hidden equation");
-        let usual = (|| -> Result<(Bound, bool)> {
-            let bound = bind_generalised(cx, exprs, &today, w, base, None)?;
-            let later = w.is_none() && check_motive(cx, base, &bound, span)?;
-            Ok((bound, later))
-        })();
-        match usual {
-            Err(e) if e.did_not_apply == Some(DidNotApply::MatchMotive) && w.is_none() => {
-                before.restore(cx);
-                if let Some(bound) = with_proofs_taken(cx, exprs, &today, base, span)? {
-                    return Ok((bound, false));
-                }
-                match with_fields_taken(cx, exprs, &today, base, span)? {
-                    Some(bound) => Ok((bound, false)),
-                    None => Err(e),
-                }
-            }
-            other => other,
-        }
-    };
     let term = with_hidden_equation(
         cx,
         &p.exprs,
@@ -3025,15 +3087,69 @@ fn generalised_usual(
         before_bind,
         not_found,
         |cx, exprs, first, not_found| {
-            let (bound, later) = match first {
+            let (bound, motive_later) = match first {
                 Some(first) => first,
-                None => rebind(cx, exprs)?,
+                None => bound_again(cx, &p, exprs, as_written, base, span)?,
             };
-            arms(cx, exprs, bound, later, not_found)
+            in_arms(
+                cx,
+                &p.columns,
+                exprs,
+                alts,
+                absurd,
+                span,
+                kind,
+                base,
+                bound,
+                motive_later,
+                &p.targets.normals,
+                not_found,
+                false,
+            )
         },
         (bound, motive_later),
     );
-    warn(cx, term)
+    after_generalised(cx, &mut p, refined_as_shown, span, term)
+}
+
+/// Binds the scrutinees again, as [`generalised_bind`] bound them, for
+/// [`with_hidden_equation`]: the usual way's other two attempts (a `cases`'
+/// and a decision's) name every scrutinee, so never retry. Its last attempt,
+/// with the goal's proofs taken out, names none, so a motive that needed it
+/// needs it again here (SW-6910); tried only after the usual way fails, as in
+/// [`bind_usual`].
+#[inline(never)]
+fn bound_again(
+    cx: &mut Ctx,
+    p: &Prepared,
+    exprs: &[Scrut],
+    as_written: bool,
+    base: usize,
+    span: stitchwort_syntax::Span,
+) -> Result<(Box<Bound>, bool)> {
+    let occurrences = p.targets.occurrences();
+    let needs_goal = std::cell::Cell::new(false);
+    let today = p.targets.today(&occurrences, &needs_goal);
+    let w = p.written.as_ref().filter(|_| as_written);
+    let before = crate::undo::Snapshot::take(cx);
+    crate::trace::match_pass("hidden equation");
+    let usual = (|| -> Result<(Bound, bool)> {
+        let bound = bind_generalised(cx, exprs, &today, w, base, None)?;
+        let later = w.is_none() && check_motive(cx, base, &bound, span)?;
+        Ok((bound, later))
+    })();
+    let (bound, later) = match usual {
+        Err(e) if e.did_not_apply == Some(DidNotApply::MatchMotive) && w.is_none() => {
+            before.restore(cx);
+            let taken = match with_proofs_taken(cx, exprs, &today, base, span)? {
+                Some(bound) => Some(bound),
+                None => with_fields_taken(cx, exprs, &today, base, span)?,
+            };
+            (taken.ok_or(e)?, false)
+        }
+        other => other?,
+    };
+    Ok((Box::new(bound), later))
 }
 
 /// The `cases` trace's phase for reading the goal and the hypotheses back
@@ -3564,8 +3680,8 @@ pub(crate) fn fields_taken(cx: &Ctx, t: &Term) -> Result<Term> {
 /// How [`generalised_bind`] bound the scrutinees.
 struct Binding {
     /// The state before binding, for [`with_hidden_equation`]'s retry.
-    before_bind: crate::undo::Snapshot,
-    bound: Bound,
+    before_bind: Box<crate::undo::Snapshot>,
+    bound: Box<Bound>,
     motive_later: bool,
     /// Whether the generalisation as written was kept.
     as_written: bool,
@@ -3588,7 +3704,7 @@ fn generalised_bind(
     let occurrences = p.targets.occurrences();
     let needs_goal = std::cell::Cell::new(false);
     let today = p.targets.today(&occurrences, &needs_goal);
-    let before_bind = crate::undo::Snapshot::take(cx);
+    let before_bind = Box::new(crate::undo::Snapshot::take(cx));
     let snapshot = crate::undo::Snapshot::take(cx);
     let mut kept = None;
     if let Some(w) = &p.written {
@@ -3615,7 +3731,7 @@ fn generalised_bind(
     };
     Ok(Box::new(Binding {
         before_bind,
-        bound,
+        bound: Box::new(bound),
         motive_later,
         as_written,
         refined_as_shown,
@@ -4054,27 +4170,103 @@ fn with_hidden_equation(
     cx: &mut Ctx,
     exprs: &[Scrut],
     (base, normals, span, goal): (usize, &[Option<Term>], stitchwort_syntax::Span, &Term),
-    before: crate::undo::Snapshot,
+    before: Box<crate::undo::Snapshot>,
     not_found: Vec<(usize, Diagnostic)>,
-    arms: impl Fn(&mut Ctx, &[Scrut], Option<(Bound, bool)>, Vec<(usize, Diagnostic)>) -> Result<Term>,
-    bound: (Bound, bool),
+    arms: impl CheckArms,
+    bound: (Box<Bound>, bool),
 ) -> Result<Term> {
+    let tried = hidden_try(cx, exprs, (base, span, goal), before, not_found);
+    if tried.named_at_once {
+        return with_named(cx, exprs, tried, &arms);
+    }
+    let first = arms(cx, exprs, Some(bound), tried.not_found.clone());
+    after_first(cx, exprs, (base, normals, goal), tried, &arms, first)
+}
+
+/// Checks a `match`'s arms with its scrutinees as given, bound already or to
+/// be bound again, for [`with_hidden_equation`].
+trait CheckArms:
+    Fn(&mut Ctx, &[Scrut], Option<(Box<Bound>, bool)>, Vec<(usize, Diagnostic)>) -> Result<Term>
+{
+}
+
+impl<F> CheckArms for F where
+    F: Fn(&mut Ctx, &[Scrut], Option<(Box<Bound>, bool)>, Vec<(usize, Diagnostic)>) -> Result<Term>
+{
+}
+
+/// What [`with_hidden_equation`] keeps across its first check of the arms:
+/// boxed, and made and read out of line, since nested `match`es stand on its
+/// frame (SW-9226).
+struct HiddenTry {
+    before: Box<crate::undo::Snapshot>,
+    not_found: Vec<(usize, Diagnostic)>,
+    /// The scrutinees without a name.
+    unnamed: Vec<stitchwort_syntax::Span>,
+    /// The equations in scope.
+    scope: Vec<stitchwort_syntax::Span>,
+    /// The enclosing scrutinees with no equation in scope, whose equations
+    /// an `[auto]` argument made in the arms may want besides this one's.
+    missing: Vec<stitchwort_syntax::Span>,
+    memo_key: Option<(stitchwort_syntax::Span, stitchwort_syntax::Span)>,
+    /// What [`wanted_context`] read, where it was read already.
+    context: Option<Option<WantedContext>>,
+    here: Option<crate::undo::Snapshot>,
+    learnt: WantedEquation,
+    remembered: Option<AutoEquation>,
+    /// Whether the arms are known to need the equation.
+    named_at_once: bool,
+    obligations_before: HashSet<usize>,
+}
+
+/// The scrutinees among `unnamed` whose equations the arms wanted, taken off
+/// the declaration's list.
+fn take_wanted(cx: &Ctx, unnamed: &[stitchwort_syntax::Span]) -> Vec<stitchwort_syntax::Span> {
+    let mut wanted = cx.e.decl.equation_wanted.borrow_mut();
+    let ours = (wanted.iter().copied())
+        .filter(|w| unnamed.contains(w))
+        .collect();
+    wanted.retain(|w| !unnamed.contains(w));
+    ours
+}
+
+/// [`with_hidden_equation`] where the arms are known to need the equation.
+#[allow(clippy::boxed_local)]
+#[inline(never)]
+fn with_named(
+    cx: &mut Ctx,
+    exprs: &[Scrut],
+    tried: Box<HiddenTry>,
+    arms: &impl CheckArms,
+) -> Result<Term> {
+    let HiddenTry {
+        before,
+        not_found,
+        unnamed,
+        ..
+    } = *tried;
+    before.restore(cx);
+    let term = arms(cx, &named_scrutinees(exprs), None, not_found);
+    take_wanted(cx, &unnamed);
+    term
+}
+
+/// [`with_hidden_equation`] before its first check of the arms: what is
+/// remembered of this `match`.
+#[inline(never)]
+fn hidden_try(
+    cx: &mut Ctx,
+    exprs: &[Scrut],
+    (base, span, goal): (usize, stitchwort_syntax::Span, &Term),
+    before: Box<crate::undo::Snapshot>,
+    not_found: Vec<(usize, Diagnostic)>,
+) -> Box<HiddenTry> {
     let unnamed: Vec<stitchwort_syntax::Span> = (exprs.iter())
         .filter(|s| s.name.is_none())
         .map(|s| s.span)
         .collect();
-    let take_wanted = |cx: &Ctx| -> Vec<stitchwort_syntax::Span> {
-        let mut wanted = cx.e.decl.equation_wanted.borrow_mut();
-        let ours = (wanted.iter().copied())
-            .filter(|w| unnamed.contains(w))
-            .collect();
-        wanted.retain(|w| !unnamed.contains(w));
-        ours
-    };
     let key = unnamed.first().copied();
     let scope = equations_in_scope(cx);
-    // The enclosing scrutinees with no equation in scope, whose equations
-    // an `[auto]` argument made in the arms may want besides this one's.
     let missing: Vec<stitchwort_syntax::Span> = (cx.scrutinees.iter())
         .chain(&cx.unread_scrutinees)
         .filter(|s| s.4.is_none())
@@ -4114,15 +4306,51 @@ fn with_hidden_equation(
         trace_memo_lookup(&context, learnt_hit.as_ref(), remembered.as_ref());
     }
     let learnt = learnt_hit.unwrap_or_default();
-    if matches!(remembered, Some(AutoEquation::Kept)) || learnt.named.contains(&scope) {
-        before.restore(cx);
-        let term = arms(cx, &named_scrutinees(exprs), None, not_found);
-        take_wanted(cx);
-        return term;
-    }
-    let obligations_before = obligation_metas(cx);
-    let first = arms(cx, exprs, Some(bound), not_found.clone());
-    let wanted = take_wanted(cx);
+    let named_at_once =
+        matches!(remembered, Some(AutoEquation::Kept)) || learnt.named.contains(&scope);
+    Box::new(HiddenTry {
+        before,
+        not_found,
+        unnamed,
+        scope,
+        missing,
+        memo_key,
+        context,
+        here,
+        learnt,
+        remembered,
+        named_at_once,
+        obligations_before: obligation_metas(cx),
+    })
+}
+
+/// [`with_hidden_equation`] once the arms were checked without the equation,
+/// giving `first`: that, or the other ways of checking them.
+#[allow(clippy::boxed_local)]
+#[inline(never)]
+fn after_first(
+    cx: &mut Ctx,
+    exprs: &[Scrut],
+    (base, normals, goal): (usize, &[Option<Term>], &Term),
+    tried: Box<HiddenTry>,
+    arms: &impl CheckArms,
+    first: Result<Term>,
+) -> Result<Term> {
+    let HiddenTry {
+        before,
+        not_found,
+        unnamed,
+        scope,
+        missing,
+        memo_key,
+        context,
+        here,
+        learnt,
+        remembered,
+        named_at_once: _,
+        obligations_before,
+    } = *tried;
+    let wanted = take_wanted(cx, &unnamed);
     let retry_auto = match &remembered {
         None => true,
         Some(AutoEquation::Failed(wants)) => {
@@ -4130,7 +4358,7 @@ fn with_hidden_equation(
         }
         Some(AutoEquation::Kept) => false,
     };
-    let auto_wanted = match (&first, key) {
+    let auto_wanted = match (&first, memo_key) {
         (Ok(_), Some(_)) if retry_auto => {
             let at = (base, normals, &obligations_before);
             auto_wants_equation(cx, exprs, &unnamed, at, false)?.is_some()
@@ -4179,7 +4407,7 @@ fn with_hidden_equation(
         }
         retry.restore(cx);
         let term = arms(cx, exprs, None, not_found);
-        take_wanted(cx);
+        take_wanted(cx, &unnamed);
         return term;
     }
     match first {
@@ -4263,7 +4491,7 @@ fn with_hidden_equation(
                 .then(|| equation_wanted_note(cx, &cx.names, exprs, &wanted))
                 .flatten();
             let last = arms(cx, exprs, None, not_found);
-            take_wanted(cx);
+            take_wanted(cx, &unnamed);
             last.map_err(|e| with_wanted_note(note, e))
         }
         other => other,
