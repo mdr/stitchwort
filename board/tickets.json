@@ -73977,7 +73977,7 @@
     {
       "id": 7753,
       "title": "A Text longer than the runtime can hold relies on the step charge failing: refuse it directly, as Bytes does since SW-7722",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -73986,7 +73986,7 @@
       ],
       "body": "From SW-7722 (its F5).",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -79465,7 +79465,7 @@
     {
       "id": 8077,
       "title": "The unifier trace prints … for a side holding a variable outside its scope: print its head, or mark the variable",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -79475,7 +79475,7 @@
       "epic": "diagnostics",
       "body": "Found by SW-8068.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -82256,7 +82256,7 @@
     {
       "id": 8236,
       "title": "The recursion test misses functions that call each other, and its allowlist hides walks with no guard",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -82266,7 +82266,7 @@
       "epic": "test-infra",
       "body": "read_int and int_op in ring.rs, which call each other, went unnoticed; quote_int was on the allowlist and overflowed. From SW-8211.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -89122,7 +89122,7 @@
     {
       "id": 8615,
       "title": "Array.empty has no time function, so nothing that uses it has one",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -89132,7 +89132,7 @@
       "epic": "elaborator-kernel",
       "body": "From SW-8590; the same in batch 72.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -89206,7 +89206,7 @@
     {
       "id": 8620,
       "title": "dev verdicts FILE NAME: print a definition's f.time, its copy verdicts and the machine's copies side by side",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -89216,7 +89216,7 @@
       "epic": "test-infra",
       "body": "From the review of SW-8590: a lifted helper's body can't be seen as the analysis and the runtime read it, and there is no ready way to compare f.time with the machine. copy_model.rs holds the logic.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -95661,7 +95661,7 @@
     {
       "id": 8963,
       "title": "let a := match f xs k with …, where f is the owner, keeps every other local definition out of early admission",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -95671,7 +95671,7 @@
       "epic": "proof-automation",
       "body": "Left by SW-7329, 28 Dec: docs/reviews/SW-7329-probes/let-calling-the-owner.sw.txt.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -96636,7 +96636,7 @@
     {
       "id": 9018,
       "title": "NoSuchTool.nothing has another code (E-UNKNOWN-NAME) than r.nothing (E-UNKNOWN-FIELD)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96644,9 +96644,9 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-9014, 28 Dec. The second needs whatever decides from E-UNKNOWN-NAME changed first.\n\nSW-8815's lane, 28 Dec: IO can be handled (IO.simulate, or a handler with a clause for each operation), so the message isn't wrong, only unhelpful.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md\n\nFirst part done on batch-116 (e987efffca): the message names the library's handler, found by its type. Not for abilities that also have a real-machine handler (Clock, Net). Left: one code for NoSuchTool.nothing and r.nothing.\n\nIn lane/SW-8949 (mistakes hidden by an earlier one, and unclear messages), started 29 Dec 2026, est. 90 min for the set.\n\nLeft by SW-8949's lane (over 25 min). These decide by E-UNKNOWN-NAME: scope.rs 3332, if_line.rs 165, cost.rs 319 and 543, defaults.rs 408, rewrite.rs 307, check/infer.rs 1277, check/apply.rs 79; by E-UNKNOWN-FIELD: dot.rs 723 to 744. NoSuchTool.nothing n and Nat.nothing n give the first, n.nothing the second.",
+      "body": "Found by SW-9014, 28 Dec. The second needs whatever decides from E-UNKNOWN-NAME changed first.\n\nSW-8815's lane, 28 Dec: IO can be handled (IO.simulate, or a handler with a clause for each operation), so the message isn't wrong, only unhelpful.\n\nLooked at again 28 Dec 2026 (still true, or partly): place in the code, probe and size in docs/reviews/SW-9036-small-tickets.md\n\nFirst part done on batch-116 (e987efffca): the message names the library's handler, found by its type. Not for abilities that also have a real-machine handler (Clock, Net). Left: one code for NoSuchTool.nothing and r.nothing.\n\nIn lane/SW-8949 (mistakes hidden by an earlier one, and unclear messages), started 29 Dec 2026, est. 90 min for the set.\n\nLeft by SW-8949's lane (over 25 min). These decide by E-UNKNOWN-NAME: scope.rs 3332, if_line.rs 165, cost.rs 319 and 543, defaults.rs 408, rewrite.rs 307, check/infer.rs 1277, check/apply.rs 79; by E-UNKNOWN-FIELD: dot.rs 723 to 744. NoSuchTool.nothing n and Nat.nothing n give the first, n.nothing the second.\n\nLane lane/SW-9018 (W/SW-8665, Opus) with SW-8236, 9163, 7753, 8963, 8615, 8077, 8620; started 00:18 on 30 Dec 2026, expected 90 min.",
       "created": "2026-12-28",
-      "updated": "2026-12-29",
+      "updated": "2026-12-30",
       "commits": [
         "e987efffca"
       ]
@@ -99227,7 +99227,7 @@
     {
       "id": 9163,
       "title": "run --reference gives E-RESOURCE on = of two lists of a million",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -99237,7 +99237,7 @@
       "epic": "elaborator-kernel",
       "body": "Found by SW-7625's lane, 29 Dec 2026: if List.replicate 1000000 7 = List.replicate 1000000 7 then …, in main and in a function. The other ways of running it work.",
       "created": "2026-12-29",
-      "updated": "2026-12-29",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
