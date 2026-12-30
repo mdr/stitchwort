@@ -178,6 +178,8 @@ pub fn evaluation_fingerprint(root: &std::path::Path, rustc: &str, target: &str)
 /// The Rust sources under `dir`, recursively. Not the standard library's
 /// `.sw` files: they aren't compiled in, and the caches key on the library
 /// text a unit uses (the check cache) or on a test's hash (the test cache).
+///
+/// Depth: one frame for each folder inside another, no more than a path can name.
 fn collect(dir: &std::path::Path, files: &mut Vec<std::path::PathBuf>) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;

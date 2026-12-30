@@ -67,8 +67,6 @@ const ALLOWED: &[&str] = &[
     "crates/core/src/value.rs:field_type",
     "crates/core/src/value.rs:quick",
     "crates/driver/src/counterexample.rs:tree",
-    "crates/driver/src/fingerprint.rs:collect",
-    "crates/driver/src/project.rs:walk",
     "crates/driver/src/search.rs:ambiguities",
     "crates/driver/src/search.rs:append_chain",
     "crates/driver/src/search.rs:numeric_group",
@@ -233,7 +231,6 @@ const ALLOWED: &[&str] = &[
     "crates/elab/src/saturate.rs:spine_args",
     "crates/elab/src/search.rs:split_conjunction",
     "crates/elab/src/shown.rs:walk",
-    "crates/elab/src/std_dir.rs:collect",
     "crates/elab/src/unify/arguments.rs:eta_contract",
     "crates/elab/src/unify/calls.rs:blocked_within",
     "crates/elab/src/unify/calls.rs:stale_within",
@@ -515,10 +512,6 @@ const GROUPED: &[(&str, &[&str])] = &[
         &["behind_unread", "elaborate"],
     ),
     (
-        "crates/elab/src/lint_guard_repeat.rs",
-        &["guard_repeats", "guard_repeats_in_exprs"],
-    ),
-    (
         "crates/elab/src/matching/untouched.rs",
         &["closure", "spine", "value"],
     ),
@@ -597,10 +590,6 @@ const GROUPED: &[(&str, &[&str])] = &[
         ],
     ),
     (
-        "crates/elab/src/unify/structure.rs",
-        &["ctor_type", "type_within"],
-    ),
-    (
         "crates/elab/src/unify/zonk.rs",
         &[
             "zonk_call",
@@ -615,7 +604,6 @@ const GROUPED: &[(&str, &[&str])] = &[
         "crates/elab/src/walk/source.rs",
         &["code_lines", "then_lines"],
     ),
-    ("crates/syntax/src/lexer.rs", &["lex_from", "scan_block"]),
 ];
 
 fn is_ident_start(b: u8) -> bool {
