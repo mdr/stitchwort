@@ -1,0 +1,26 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/container-not-from-value.sw:10:47 ]
+    │
+ 10 │ def ofResult (r: Result Nat Text): Nat := one r
+    │                                               ┬  
+    │                                               ╰── expected `_f _a`, but this has type `Result Nat Text`
+    │ 
+    │ Note 1: `_f` is `one`'s implicit `f`, not worked out; give it with `[f := …]`
+    │ 
+    │ Note 2: `_a` is `one`'s implicit `a`, not worked out; give it with `[a := …]`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/container-not-from-value.sw:12:38 ]
+    │
+ 12 │ def ofBelow (b: Below 3): Nat := one b
+    │                                      ┬  
+    │                                      ╰── expected `_f _a`, but this has type `Below 3`
+    │ 
+    │ Note 1: `_f` is `one`'s implicit `f`, not worked out; give it with `[f := …]`
+    │ 
+    │ Note 2: `_a` is `one`'s implicit `a`, not worked out; give it with `[a := …]`
+────╯

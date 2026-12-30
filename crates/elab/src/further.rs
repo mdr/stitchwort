@@ -105,7 +105,9 @@
 //! the one expected, for an unknown record in it that a proof given to it says,
 //! which is checked first (`check/apply.rs`, `equations_first`, SW-8485), and
 //! `byFacts`, which applies a rule for one part of what it concludes
-//! ([`crate::facts`], SW-4524).
+//! ([`crate::facts`], SW-4524), and a value given for a parameter of type `f a`,
+//! with `f` unknown, says what `f` is by its type (`check/compare.rs`,
+//! `container_by_value`, SW-5313).
 //!
 //! **A call that can't be judged** before it is elaborated, as performing or
 //! not, is left to the second check too ([`Checks::unjudged`]): the first
