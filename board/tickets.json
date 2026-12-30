@@ -57849,7 +57849,7 @@
     {
       "id": 6822,
       "title": "[Opus] hash::def_hash_in / interface_hash_in recurse once per chained %match helper, 4.6 KiB a level in wasm: 40 nested cases need 197 KiB of linear stack, over WebKit's guard(192), and hashing doesn't check the guard (no clean error). Make the walk iterative or shallower; hashes must not change (verify all hash_stability). crates/core: Fable review after (SW-6814 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -57859,7 +57859,7 @@
       "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-13",
-      "updated": "2026-12-13",
+      "updated": "2026-12-30",
       "commits": []
     },
     {
@@ -100357,7 +100357,7 @@
     {
       "id": 9221,
       "title": "Publish which variables can be split, and into what, with the editor's last check: the menu reads it from printed types and a list of type names",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
