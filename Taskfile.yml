@@ -1111,7 +1111,7 @@ tasks:
 
   snap:hashes:
     deps: [quiet:gate]
-    desc: 'Update the hash-stability snapshots (NAME=part of an example file name, e.g. NAME=ranges-omega, or a comma-separated list; it takes example file names, e.g. float-times, not snapshot names, e.g. extract-float-times; PRELUDE=1 for the prelude snapshot alone; without either, all of hash_stability:: for std changes), then list them'
+    desc: 'Update the hash-stability snapshots (NAME=part of an example file name, e.g. NAME=ranges-omega, or a comma-separated list; it takes example file names, e.g. float-times, not snapshot names, e.g. extract-float-times; MOVED=1 BASE=PATH for those that another compiler makes otherwise; PRELUDE=1 for the prelude snapshot alone; without either, all of hash_stability:: for std changes), then list them'
     summary: |
       Records the new hashes into the `.snap` files and lists what changed.
       NAME is part of an example or project folder name: it takes example
@@ -1131,6 +1131,11 @@ tasks:
       `crates/driver/tests/library/snapshots/
       library__hash_stability__prelude.snap`: a std change usually adds to
       the prelude and should leave the rest of the snapshot alone.
+      MOVED=1 BASE=PATH records only the examples whose hashes differ from
+      those that PATH makes, a compiler from before your change (its library is
+      the folder `std` beside it, or BASE_STD=DIR), and names them on its last
+      line: of NAME, or of all examples without it (minutes). LIST=1 shows them
+      and records nothing. What was stale before your change stays so.
       To check without recording, run `task test:hashes` instead.
 
       TEST_BINARY=PATH runs the tests of a `library` test binary built in
@@ -1143,6 +1148,10 @@ tasks:
     cmds:
       - |
         export INSTA_UPDATE=always
+        if [ '{{.MOVED}}' = 1 ]; then
+          {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- python3 dev/hash-run --moved {{if ne .LIST "1"}}--update{{end}} '{{.NAME}}' --compiler '{{.COMPILER}}' --std-dir '{{.STD_DIR}}' --cache-dir '{{.CACHE_DIR}}' --base '{{.BASE}}' --base-std '{{.BASE_STD}}'
+          exit $?
+        fi
         if [ "${PRELUDE}" = "1" ]; then
           prelude='crates/driver/tests/library/snapshots/library__hash_stability__prelude.snap'
           if [ -z '{{.TEST_BINARY}}' ]; then

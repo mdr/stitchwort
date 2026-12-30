@@ -3,7 +3,7 @@
 is already built, with no test binary (`task test:hashes`, `snap:hashes`).
 
   dev/hash-run [--update] [--compiler PATH] [--std-dir DIR] [--cache-dir DIR]
-               [--base PATH [--base-std DIR]] (NAMES | --prelude)
+               [--base PATH [--base-std DIR] [--moved]] (NAMES | --prelude)
 
 NAMES is what the tests' EXAMPLES takes: parts of the names of files in
 examples/accept and examples/extract (with their `.sw`) or of project folders in
@@ -23,13 +23,19 @@ whose library is --base-std, or the folder `std` beside it. It is asked for the
 same examples, as they are now, to tell a snapshot that your change to the
 compiler or the library moved from one that was stale before it.
 
+--moved shows the examples whose hashes the two compilers don't agree on, and
+no others: of NAMES, or of all examples if there are no NAMES. With --update it
+records those, and leaves alone what was stale before your change and isn't
+moved by it.
+
 An option given as '' is one left out.
 
 What it lacks of docs/ is no matter. A name that matches no example is told on
 standard output too, last, with how the others came out.
 
 Exit code: 0 if every snapshot is as it should be, 1 if some aren't, 2 for a
-name that matches no example, or a compiler named that can't be used, and 3 if
+name that matches no example, or a compiler named that can't be used (with
+--moved: 1 if some moved and weren't recorded), and 3 if
 this checkout's can't: it isn't built, or a source is newer than it.
 """
 
@@ -52,8 +58,8 @@ def refuse(why, code):
 
 
 def matching(names):
-    """The examples with hashes whose names contain a part, from the root, and
-    the parts that no example's name contains."""
+    """The examples with hashes whose names contain a part, from the root (all,
+    if `names` is None), and the parts that no example's name contains."""
     folders = ROOT / "examples"
     hashed = [
         *sorted((folders / "accept").glob("*.sw")),
@@ -63,6 +69,8 @@ def matching(names):
     everything = {p.name for p in folders.glob("projects/*/*")} | {
         p.name for p in folders.rglob("*.sw") if "projects" not in p.relative_to(folders).parts
     }
+    if names is None:
+        return [str(p.relative_to(ROOT)) for p in hashed], []
     parts = [part.strip() for part in names.split(",") if part.strip()]
     chosen = [p for p in hashed if any(part in p.name for part in parts)]
     for part in parts:
@@ -129,6 +137,23 @@ def unmatched(unknown, targets, good):
     return f"hash-run: failed: no example's name contains {parts}{rest}"
 
 
+def record_moved(targets, before, now, write):
+    """Shows the examples that `before` and `now` have different lines for, and
+    records them by `write` if there is one. The exit code."""
+    moved = [t for t in targets if now[t] != before[t]]
+    for target in moved:
+        print(now[target])
+        if why := verdict(target, now[target], before[target]):
+            print(f"  {why}")
+    code = 1 if moved else 0
+    if moved and write:
+        said, code = write(moved)
+        print("\n".join(said[target] for target in moved))
+    print(f"hash-run: the compilers differ in {len(moved)} of {len(targets)}"
+          + (": " + ",".join(Path(t).name for t in moved) if moved else ""))
+    return code
+
+
 def main():
     parser = argparse.ArgumentParser(usage=__doc__)
     parser.add_argument("--update", action="store_true")
@@ -136,10 +161,14 @@ def main():
     for option in ("--compiler", "--std-dir", "--cache-dir", "--base", "--base-std"):
         parser.add_argument(option, type=path_or_none)
     parser.add_argument("--prelude", action="store_true")
+    parser.add_argument("--moved", action="store_true")
     parser.add_argument("names", nargs="?", default="")
     args = parser.parse_args()
 
-    targets, unknown = matching(args.names)
+    if args.moved and not args.base:
+        refuse("--moved compares with a compiler from before your change: name it (BASE=PATH)", 2)
+    everything = args.moved and not args.names and not args.prelude
+    targets, unknown = matching(None if everything else args.names)
     if args.prelude:
         targets.insert(0, "prelude")
     if not targets:
@@ -175,8 +204,15 @@ def main():
         # folder of its own: in one, each would take the other's entries away.
         before, _ = ask(args.base.resolve(), base_std.resolve(), "--compare", targets,
                         cache and cache / "base")
-    now, code = ask(path, (args.std_dir or ROOT / "crates/elab/src/std").resolve(),
-                    "--write" if args.update else "--compare", targets, cache)
+    std_dir = (args.std_dir or ROOT / "crates/elab/src/std").resolve()
+    if args.moved:
+        now, _ = ask(path, std_dir, "--compare", targets, cache)
+        write = args.update and (lambda moved: ask(path, std_dir, "--write", moved, cache))
+        code = record_moved(targets, before, now, write)
+        if unknown:
+            print(unmatched(unknown, len(targets), not code))
+        return 2 if unknown else (1 if code else 0)
+    now, code = ask(path, std_dir, "--write" if args.update else "--compare", targets, cache)
     for target in targets:
         print(now[target])
         if before and not args.update and (why := verdict(target, now[target], before[target])):
