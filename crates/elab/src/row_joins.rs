@@ -61,7 +61,7 @@ use crate::check::{Ctx, Result, quote_folded};
 use crate::effects::{self, Row};
 
 /// What a body's check keeps for this module.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) struct Joins {
     /// Whether the body is being checked again for a clash it noted.
     pub(crate) on: bool,
