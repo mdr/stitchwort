@@ -1132,6 +1132,7 @@ tasks:
       `crates/driver/tests/library/snapshots/
       library__hash_stability__prelude.snap`: a std change usually adds to
       the prelude and should leave the rest of the snapshot alone.
+      NAME=prelude is refused: NAME never names that snapshot.
       MOVED=1 BASE=PATH records only the examples whose hashes differ from
       those that PATH makes, a compiler from before your change (its library is
       the folder `std` beside it, or BASE_STD=DIR), and names them on its last

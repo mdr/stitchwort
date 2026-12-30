@@ -48,6 +48,14 @@ class HashRun(unittest.TestCase):
         self.assertEqual(ran.returncode, 2)
         self.assertIn("no example's name contains `no-such-example`", ran.stdout)
 
+    def test_the_library_s_own_snapshot_is_not_taken_for_an_example(self):
+        # `exists-in-prelude.sw` would match, and the prelude be left out.
+        for names in ("prelude", "bare-row-stages, prelude"):
+            ran = self.run_tool(names, *self.compiler())
+            self.assertEqual(ran.returncode, 2)
+            self.assertEqual(ran.stdout, "")
+            self.assertIn("PRELUDE=1", ran.stderr)
+
     def test_names_that_all_match_pass(self):
         ran = self.run_tool("bare-row-stages", *self.compiler())
         self.assertEqual((ran.returncode, ran.stderr), (0, ""))
