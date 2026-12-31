@@ -3963,8 +3963,8 @@ fn a_time_that_charges_no_copy_makes_none_on_the_machine() {
     // may be inlined into the other, which is then the one called, so they
     // are named `a|b` and one must be there). It lets go of the
     // record only if it reads it somewhere: one it only hands on to itself
-    // holds it through the call. The array passed twice is shared at the
-    // call, whatever the callee drops.
+    // holds it through the call, by the time's count: the machine may make no
+    // copy where the time charges one, as in three cases below.
     let recursive = [
         ("recNamedFresh 50", false, "recDrops"),
         ("recLiteralFresh 50", false, "recDrops"),
@@ -3975,9 +3975,12 @@ fn a_time_that_charges_no_copy_makes_none_on_the_machine() {
         // read, and nothing in the program calls `recIgnores` but itself.
         // An overcharge, and no longer a test of the call (SW-7897).
         ("recIgnoredFresh 50", false, "recIgnores"),
-        ("recHandedFresh 50", true, "recHandsOn"),
+        // The record, and in `recTwiceFresh` the array passed twice, is given
+        // up by the caller with the call, and by the callee's arm before it
+        // changes the array: overcharges too (SW-9254).
+        ("recHandedFresh 50", false, "recHandsOn"),
         ("recHandedLiteralFresh 50", true, "recHandsOn"),
-        ("recTwiceFresh 50", true, "recTwice"),
+        ("recTwiceFresh 50", false, "recTwice"),
         // A result built in a lifted `match` given both the array and a
         // record holding it: the record it returns is unshared once the
         // call has let go of the array; the control returns the array
