@@ -1,0 +1,26 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-ARRAY-COPY] Warning: this call of `setThenRead` copies the array it changes: it is used again afterwards
+    ╭─[ accept/array-copy-given-twice-kept.sw:11:43 ]
+    │
+ 11 │ def readsAfter (cells: Array Nat): Nat := setThenRead cells cells
+    │                                           ───────────┬──┬────────  
+    │                                                      ╰───────────── copies the whole array, O(size)
+    │                                                         │          
+    │                                                         ╰────────── used again here
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯
+[W-ARRAY-COPY] Warning: this call of `setSame` copies each array it changes in its argument: it is used again afterwards
+    ╭─[ accept/array-copy-given-twice-kept.sw:15:39 ]
+    │
+ 15 │ def keeps (cells: Array Nat): Nat := (setSame cells).size + cells.size
+    │                                       ──────┬──────         ──┬──  
+    │                                             ╰────────────────────── copies whole arrays, O(size) each
+    │                                                               │    
+    │                                                               ╰──── used again here
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯
