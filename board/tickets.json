@@ -1,5 +1,5 @@
 {
-  "next": 9272,
+  "next": 9273,
   "tickets": [
     {
       "id": 47,
@@ -101200,7 +101200,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by the random programs of SW-688, 31 Dec 2026: scratchpad lane-9263/programs/termination.sw. The function calls itself on m alone. Counted as known in crates/cli/tests/extraction/programs/mod.rs (KNOWN), whose entry goes with this; it matches any termination refusal of a generated function.\n\nLane lane/SW-9263 (on lane/SW-9258) with SW-9264, SW-9265 and SW-8865, then more random programs, Opus, started 06:08 on 31 Dec 2026, est. 110 min.\n\nModel result (four tickets and a crash found by fuzzing): Opus, worked, 107 min (est. 110). Its two commits in crates/core are being reviewed by Fable.",
+      "body": "Found by the random programs of SW-688, 31 Dec 2026: scratchpad lane-9263/programs/termination.sw. The function calls itself on m alone. Counted as known in crates/cli/tests/extraction/programs/mod.rs (KNOWN), whose entry goes with this; it matches any termination refusal of a generated function.\n\nLane lane/SW-9263 (on lane/SW-9258) with SW-9264, SW-9265 and SW-8865, then more random programs, Opus, started 06:08 on 31 Dec 2026, est. 110 min.\n\nModel result (four tickets and a crash found by fuzzing): Opus, worked, 107 min (est. 110). Its two commits in crates/core are being reviewed by Fable.\n\nReviewed by Fable, merge as it is: docs/reviews/SW-9263-termination.md. 28,000 random functions, 394 of them newly accepted, none loops.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
@@ -101331,6 +101331,22 @@
       ],
       "epic": "audit-fuzzing",
       "body": "From SW-9263's lane, 31 Dec 2026: 20 minutes lost to finding the slow program.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9272,
+      "title": "The unifier unfolds a huge number times an unknown sum k times and runs out: u0 _ against 2097152 * (n + 2)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From the review of SW-9265 (docs/reviews/SW-9263-termination.md), 31 Dec 2026: with the base still an unknown, the one-step rule doesn't fire.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
