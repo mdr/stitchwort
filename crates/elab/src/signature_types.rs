@@ -19,7 +19,9 @@
 //!
 //! **What isn't signed**, though it may be as sure (unmarked is always safe):
 //! - A dot call, an operator or a literal: which function it is depends on the
-//!   type of what it is on, which may differ.
+//!   type of what it is on, which may differ. Where a signature says that type
+//!   too, a dot call is looked through for a missing member
+//!   (`dot::signed_receiver`, SW-9297).
 //! - A variable whose type nobody wrote: a lambda's plain parameter, a
 //!   pattern's variable, a `let` of anything but a call as above.
 //! - A call with an argument given by name, or whose head isn't a name.
@@ -137,6 +139,32 @@ impl Signed {
         })
     }
 
+    /// The result of calling the definition `id` with `arguments` explicit
+    /// arguments.
+    pub(crate) fn call_of(id: DefId, arguments: usize) -> Signed {
+        Signed {
+            root: Root::Declared(id),
+            arguments,
+        }
+    }
+
+    /// [`Signed::data`], or the data type it has once run, and `true`, where it
+    /// may perform what a function given to it does and nothing else (`xs.map f`,
+    /// of type `{e} (List b)`).
+    pub(crate) fn data_or_result(&self, cx: &Ctx) -> Option<(DataId, bool)> {
+        if let Some(d) = self.data(cx) {
+            return Some((d, false));
+        }
+        self.aside_at(cx, |ty, level| {
+            let (row, result) = crate::effects::comp_parts_at(cx, level, &ty).ok()??;
+            let bare = row.labels.is_empty() && !row.partial && row.tail.is_some();
+            match cx.form(&result).ok()? {
+                Value::Data(d, _) if bare => Some((d, true)),
+                _ => None,
+            }
+        })
+    }
+
     /// The failed definition that its type is a call of, if it is one: by its
     /// stand-in ([`Elaborator::is_error_stand_in`]), which computes to nothing.
     ///
@@ -160,12 +188,21 @@ impl Signed {
     /// What `read` makes of its type: within a budget of its own, since it is
     /// asked about an error, and `None` past that.
     fn aside<T>(&self, cx: &Ctx, read: impl FnOnce(Value) -> Option<T>) -> Option<T> {
-        let _unnoted = cx.metas().unnoted();
-        (cx.g().machine.budget).aside(crate::assume::side_limits(), || read(self.ty(cx).ok()??))
+        self.aside_at(cx, |ty, _| read(ty))
     }
 
-    /// Its type, for whatever arguments.
-    fn ty(&self, cx: &Ctx) -> Result<Option<Value>> {
+    /// [`Signed::aside`], with how many variables its type is in the scope of.
+    fn aside_at<T>(&self, cx: &Ctx, read: impl FnOnce(Value, usize) -> Option<T>) -> Option<T> {
+        let _unnoted = cx.metas().unnoted();
+        (cx.g().machine.budget).aside(crate::assume::side_limits(), || {
+            let (ty, level) = self.ty(cx).ok()??;
+            read(ty, level)
+        })
+    }
+
+    /// Its type, for whatever arguments, and how many variables that is in the
+    /// scope of.
+    fn ty(&self, cx: &Ctx) -> Result<Option<(Value, usize)>> {
         let g = &cx.g();
         let (ty, level) = match &self.root {
             Root::Declared(id) => (g.def(*id).ty_value().clone(), 0),
@@ -184,7 +221,7 @@ impl Signed {
                 (call, level)
             }
         };
-        Ok(applied(cx, ty, level, self.arguments, |_, _| Ok(()))?.map(|(ty, _)| ty))
+        applied(cx, ty, level, self.arguments, |_, _| Ok(()))
     }
 }
 
@@ -219,7 +256,7 @@ fn applied(
 
 /// The head of a call, without brackets, and how many arguments it has:
 /// `None` if one of them is given by name.
-fn call(expr: &Expr) -> (&Expr, Option<usize>) {
+pub(crate) fn call(expr: &Expr) -> (&Expr, Option<usize>) {
     let mut head = expr;
     let mut arguments = Some(0);
     loop {
@@ -237,7 +274,7 @@ fn call(expr: &Expr) -> (&Expr, Option<usize>) {
 
 /// The declaration `name` names, if it is one, with nothing local in the way:
 /// neither of the whole name nor of its first part, whose field it is then.
-fn plain_name(cx: &Ctx, name: &str) -> Result<Option<Global>> {
+pub(crate) fn plain_name(cx: &Ctx, name: &str) -> Result<Option<Global>> {
     let first = name.split('.').next().unwrap_or(name);
     if cx.lookup(first).is_some() || cx.local(first)?.is_some() || cx.local(name)?.is_some() {
         return Ok(None);

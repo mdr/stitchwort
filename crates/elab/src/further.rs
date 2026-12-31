@@ -92,7 +92,8 @@
 //! above a last one (`premise_from_arms`, SW-8253), looks under other
 //! binders for a rule headed by a parameter (`rewrite_once`, SW-8354) and, in a
 //! goal too large to compute, for a rule's left side opened one step
-//! (`opened_a_step`, SW-9266). So do a
+//! (`opened_a_step`, SW-9266), and for a rule's `_`, in what the goal's calls
+//! open to (`rewrite/in_calls.rs`, SW-9298). So do a
 //! plain `if` with a record update in a branch that waits for its type, which is
 //! given the test's fact (`check/checking.rs`, `waiting_wants_fact`, SW-7984), a
 //! `let` of a computation's type, which is given a call unrun

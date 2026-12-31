@@ -70,6 +70,7 @@ use crate::matching::same;
 use crate::undo::{Snapshot, fatal};
 
 mod as_written;
+mod in_calls;
 mod repeatedly;
 pub use repeatedly::{Closer, ExpandedRule, Expansion, RuleSource, expand_call, expand_file};
 pub(crate) use repeatedly::{NO_RULES, RuleSet, UNUSED_RULE};
@@ -2777,6 +2778,28 @@ fn rewrite_once(
                     steps.clear();
                     snapshot.restore(cx);
                 }
+            }
+        }
+    }
+    if open
+        && repeated.is_none()
+        && !cx.failure_skips_rule
+        && !cx.in_rule_proof
+        && !crate::cases::left_to_last_try(cx)
+    {
+        let total = crate::known_arms::steps(cx.e);
+        let shown = in_calls::shown(cx, &equation.lhs, goal)?;
+        if !shown.is_empty()
+            && let Some(most) = (cx.e.decl.further).allowed_alone(rule.span, total, *remaining)
+        {
+            let mut left = most;
+            let state = (&current, &current_term);
+            let found = in_calls::solved_by(cx, rule, place, &shown, state, &mut left, stats);
+            let took = crate::known_arms::steps(cx.e).saturating_sub(total);
+            (cx.e.decl.further).tried(rule.span, matches!(found, Ok(Some(_))), took);
+            if let Some(step) = found? {
+                note_opened(cx, rule);
+                return Ok(vec![step]);
             }
         }
     }

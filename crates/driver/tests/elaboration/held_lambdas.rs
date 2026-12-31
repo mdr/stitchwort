@@ -82,3 +82,56 @@ fn a_slip_inside_a_held_lambda_is_not_rescued_by_the_ordinary_order() {
         "{lines:#?}"
     );
 }
+
+/// A law's proof whose type applies an unknown that only the goal says waits for
+/// it, so that a proof made of a step inside a step is checked once at each
+/// (SW-9292). Checked before the goal was looked at, each step took some seven
+/// times as many as the one inside it.
+#[test]
+fn a_chain_of_parser_steps_grows_with_its_length() {
+    let taken = std::thread::Builder::new()
+        .stack_size(STACK)
+        .spawn(parser_chains)
+        .unwrap()
+        .join();
+    let (one, three) = taken.unwrap();
+    println!("{one} steps for one pair, {three} for three");
+    assert!(
+        three < 10 * one,
+        "{one} steps for one pair, {three} for three"
+    );
+}
+
+/// The steps to check a proof of one pair of parser steps, and of three.
+fn parser_chains() -> (u64, u64) {
+    let mut session = Session::for_stack(STACK);
+    let mut steps = |ending: &str, pairs: usize| {
+        let names: Vec<String> = (0..pairs).map(|n| format!("x{n}")).collect();
+        let mut line = format!("def line{ending} (): {{Parse Char}} List Text :=\n");
+        let mut input = String::from("[]");
+        let mut proof = String::from("(Parse.runsOnDone byComputing byComputing)");
+        for name in &names {
+            line += &format!("  let {name} := one{ending}()\n  Parse.spaces()\n");
+            input = format!("(word ++ ([' '] ++ {input}))");
+            proof = format!("(Parse.runsOnThen (p _) (Parse.runsOnThen (s _) {proof}))");
+        }
+        line += &format!("  [{}]\n", names.join(", "));
+        let made = vec!["text"; pairs].join(", ");
+        let source = format!(
+            "import Std (Char, List, Parse, Text)\n\
+             def one{ending} (): {{Parse Char}} Text := Parse.takeWhile (!= ' ')\n\
+             {line}\
+             theorem runs{ending} ∀ (word: List Char) (text: Text)\n    \
+                 (p: ∀ (rest: List Char) => Parse.RunsOn one{ending} (word ++ rest) rest text)\n    \
+                 (s: ∀ (rest: List Char) => Parse.RunsOn Parse.spaces ([' '] ++ rest) rest ()):\n    \
+                 Parse.RunsOn line{ending} {input} [] [{made}] :=\n  {proof}\n"
+        );
+        let before = session.elab.kernel.machine.budget.total_work();
+        let loaded = session.load("test.sw", &source);
+        assert!(loaded.is_ok(), "{:#?}", loaded.err());
+        session.elab.kernel.machine.budget.total_work() - before
+    };
+    // The first checks what the program uses of the library.
+    steps("First", 1);
+    (steps("One", 1), steps("Three", 3))
+}

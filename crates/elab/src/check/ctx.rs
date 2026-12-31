@@ -988,6 +988,12 @@ impl<'e> Ctx<'e> {
         self.identity = fresh_identity();
     }
 
+    /// Whether a local method of any type is called `field`.
+    pub(crate) fn has_local_method(&self, field: &str) -> bool {
+        let mut methods = self.locals.iter().filter_map(|l| l.method.as_ref());
+        methods.any(|(_, method)| method == field)
+    }
+
     /// The local method `field` on the type whose namespace key is `ns`, if
     /// one is in scope: its term in the current context, and its type.
     pub(crate) fn local_method(&self, ns: &str, field: &str) -> Result<Option<(Term, Value)>> {
