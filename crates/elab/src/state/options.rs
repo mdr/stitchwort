@@ -148,13 +148,6 @@ pub struct Options {
     /// `Presentation::counterexample_log`. Off otherwise, since a kept
     /// session would grow it with every request (SW-1818).
     pub log_counterexamples: bool,
-    /// Searches stop at their count of inputs, never at their wall-time
-    /// limit: for the benchmarks, whose counts must be the same on every
-    /// run (a timed search tries as many inputs as the machine manages), and
-    /// for tests, whose snapshots would lose a counterexample note under
-    /// load. `Elaborator::new` starts it from
-    /// `STITCHWORT_UNTIMED_COUNTEREXAMPLES=1`.
-    pub untimed_counterexamples: bool,
     /// For tests that change the prelude: a pinned declaration
     /// (`stitchwort_core::pins`) that isn't the pinned one is bound without
     /// its native, and runs as written, instead of refusing the library.
@@ -174,17 +167,13 @@ impl Options {
     /// (docs/proposals/folded-calls.md) is on while elaborating, and
     /// `STITCHWORT_GLUE=0` turns it off, for comparison; building test
     /// facts is on unless `STITCHWORT_BUILD=0`; `STITCHWORT_NO_EQUATIONS`
-    /// and `STITCHWORT_DECIDE_BOTH` are `no_equations` and `decide_both`;
-    /// `STITCHWORT_UNTIMED_COUNTEREXAMPLES=1` (set for the workspace's
-    /// tests by `.cargo/config.toml`) is `untimed_counterexamples`.
+    /// and `STITCHWORT_DECIDE_BOTH` are `no_equations` and `decide_both`.
     pub(crate) fn from_env() -> Options {
         Options {
             glue: std::env::var("STITCHWORT_GLUE").map_or(true, |v| v != "0"),
             build: std::env::var("STITCHWORT_BUILD").map_or(true, |v| v != "0"),
             no_equations: env_flag("STITCHWORT_NO_EQUATIONS"),
             decide_both: env_flag("STITCHWORT_DECIDE_BOTH"),
-            untimed_counterexamples: std::env::var("STITCHWORT_UNTIMED_COUNTEREXAMPLES")
-                .is_ok_and(|v| v == "1"),
             ..Options::default()
         }
     }
@@ -246,7 +235,6 @@ impl Options {
             counterexample_runner: _,
             no_counterexamples: _,
             log_counterexamples: _,
-            untimed_counterexamples: _,
             // Only for a changed prelude, which is checked from source.
             #[cfg(feature = "test-bypass")]
                 stale_pins_fall_back: _,

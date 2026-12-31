@@ -57,6 +57,7 @@ use stitchwort_core::Value;
 use stitchwort_syntax::{Diagnostic, Kind, Limit, Span};
 
 use crate::Ctx;
+use crate::auto::Marks;
 use crate::check::{Mark, Result};
 use crate::state::AttemptMark;
 use crate::unify::ByUnknown;
@@ -732,15 +733,21 @@ pub(crate) fn transaction_within_words<T>(
 }
 
 /// Runs `f`, or if it fails (other than by running out of resources),
-/// undoes what it did and gives `None`.
+/// undoes what it did and gives `None`. The error is dropped, and with it what
+/// rendering it marked the declaration with ([`Marks`]): kept, a mistake
+/// elsewhere in a declaration that goes on another way would be reported as
+/// waiting for a goal, or for a declaration with errors, that only the dropped
+/// error showed (SW-8095).
 #[track_caller]
 pub(crate) fn attempt<T>(cx: &mut Ctx, f: impl FnOnce(&mut Ctx) -> Result<T>) -> Result<Option<T>> {
     let at = std::panic::Location::caller();
+    let marks = Marks::of(cx.e);
     transaction(cx, |cx| match f(cx) {
         Ok(found) => Ok(Some(found)),
         Err(e) if fatal(&e) => Err(e),
         Err(e) => {
             crate::trace::error_dropped_at(&e, "to go on another way", at);
+            marks.put_back(cx.e);
             Ok(None)
         }
     })
@@ -755,9 +762,10 @@ pub(crate) fn attempt_nested<T>(
 ) -> Result<Option<T>> {
     let at = std::panic::Location::caller();
     let snapshot = Snapshot::boxed(cx);
+    let marks = Marks::of(cx.e);
     match f(cx) {
         Ok(found) => Ok(Some(found)),
-        Err(e) => attempt_failed(cx, snapshot, e, at).map(|()| None),
+        Err(e) => attempt_failed(cx, (snapshot, marks), e, at).map(|()| None),
     }
 }
 
@@ -767,7 +775,7 @@ pub(crate) fn attempt_nested<T>(
 #[inline(never)]
 fn attempt_failed(
     cx: &mut Ctx,
-    snapshot: Box<Snapshot>,
+    (snapshot, marks): (Box<Snapshot>, Marks),
     e: Diagnostic,
     at: &'static std::panic::Location<'static>,
 ) -> Result<()> {
@@ -775,6 +783,7 @@ fn attempt_failed(
         return Err(e);
     }
     crate::trace::error_dropped_at(&e, "to go on another way", at);
+    marks.put_back(cx.e);
     snapshot.restore(cx);
     Ok(())
 }

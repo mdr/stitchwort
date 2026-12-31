@@ -9,7 +9,9 @@ use std::path::Path;
 
 use stitchwort_driver::counterexample::Verdict;
 use stitchwort_driver::driver::{Session, with_stack};
-use stitchwort_elab::counterexample::{Budget, MAX_INPUTS, Phase, RANDOM_SIZE, Runner, SearchLog};
+use stitchwort_elab::counterexample::{
+    Budget, MAX_INPUTS, ON_AUDIT, ON_REQUEST, Phase, RANDOM_SIZE, Runner, SearchLog,
+};
 
 const STACK: usize = 16 * 1024 * 1024;
 
@@ -149,6 +151,42 @@ theorem wrong ∀ [auto measured: Measured a b] [auto DecEq b] (x: a) (y: b):
     assert!(notes[0].contains("(with a := Nat, b := Int)"), "{notes:?}");
 }
 
+/// One type that has an instance is taken where `Nat` has none (SW-9250): of
+/// several, the first by name of those that have the statement's other
+/// instances too, whatever order they are declared in. A type with no values
+/// is none to try.
+#[test]
+fn a_statement_about_an_interface_without_nat_is_tried_at_a_type_that_has_it() {
+    let source = "\
+import Std (Nat, Void)
+
+type Shade = | Light | Dark
+type Azure = | Pale | Deep
+
+interface Coloured (a: Type) = { colour: a → Nat }
+interface Sized (a: Type) = { size: a → Nat }
+interface Hollow (a: Type) = { hollow: a → Nat }
+
+instance Shade.coloured: Coloured Shade := { colour = _ => 1 }
+instance Azure.coloured: Coloured Azure := { colour = _ => 3 }
+instance Shade.sized: Sized Shade := { size = _ => 5 }
+instance Void.hollow: Hollow Void := { hollow = _ => 7 }
+
+theorem one ∀ [auto coloured: Coloured a] (x: a): coloured.colour x = 4 := byComputing
+
+theorem both ∀ [auto coloured: Coloured a] [auto sized: Sized a] (x: a):
+    coloured.colour x = sized.size x := byComputing
+
+theorem empty ∀ [auto hollow: Hollow a] (x: a): hollow.hollow x = 0 := byComputing
+";
+    let (notes, log) = search_source("no-nat.sw", source.to_string(), true);
+    assert_eq!(found(&log[0]), ["x = Pale"], "{log:?}");
+    assert!(notes[0].contains("(with a := Azure)"), "{notes:?}");
+    assert_eq!(found(&log[1]), ["x = Light"], "{log:?}");
+    assert!(notes[1].contains("(with a := Shade)"), "{notes:?}");
+    assert!(log[2].out_of_scope.is_some(), "{log:?}");
+}
+
 #[test]
 fn a_hypothesis_never_true_gives_up_silently() {
     let (notes, log) = search("reject/counterexample-gave-up.sw", true);
@@ -222,6 +260,19 @@ fn running_out_of_steps_on_every_input_says_nothing() {
         log.out_of_steps > 0 && log.out_of_steps == log.tried,
         "{log:?}"
     );
+}
+
+/// What ends a long search is its steps, so it tries as many inputs on a busy
+/// machine as on an idle one (SW-8191).
+#[test]
+fn a_long_search_ends_at_its_steps() {
+    for fast in [true, false] {
+        let name = "goals/counterexample-out-of-steps.sw";
+        let [once, again] = [(); 2].map(|()| search(name, fast).1);
+        assert!(once[0].cut_short && !once[0].by_clock, "{once:?}");
+        assert_eq!(once[0].tried, again[0].tried, "{once:?} {again:?}");
+        assert!(once[0].tried < 20, "{once:?}");
+    }
 }
 
 // Stage 2 (§10): random inputs, shrinking, more types.
@@ -327,7 +378,7 @@ fn verdicts(name: &str) -> Vec<(String, bool, Verdict, String)> {
         let _ = session.load(&name, &text);
         let budget = Budget {
             inputs: 2000,
-            millis: 2000,
+            ..ON_AUDIT
         };
         session
             .search_theorems(budget, &|_| true)
@@ -389,7 +440,7 @@ theorem written (n: Nat): n = n := byComputing
         let _ = session.load("unfold.sw", source);
         let budget = Budget {
             inputs: 200,
-            millis: 1000,
+            ..ON_REQUEST
         };
         let names: Vec<String> = session
             .search_theorems(budget, &|_| true)

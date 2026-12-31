@@ -82,6 +82,7 @@ impl Budget {
     pub(super) fn of_an_instance(self) -> Budget {
         Budget {
             inputs: self.inputs.div_ceil(INSTANCES),
+            steps: self.steps.div_ceil(INSTANCES as u64),
             millis: self.millis.div_ceil(INSTANCES as u64),
         }
     }
@@ -423,7 +424,8 @@ impl SearchLog {
         self.held_size = self.held_size.max(other.held_size);
         self.tried_shape = self.tried_shape.max(other.tried_shape);
         self.held_shape = self.held_shape.max(other.held_shape);
-        self.timed_out |= other.timed_out;
+        self.cut_short |= other.cut_short;
+        self.by_clock |= other.by_clock;
         self.micros = match (self.micros, other.micros) {
             (Some(a), Some(b)) => Some(a.saturating_add(b)),
             _ => None,

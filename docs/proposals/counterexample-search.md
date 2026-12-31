@@ -760,9 +760,10 @@ enumerating, drawing at random, shrinking, showing). `check --counterexamples` i
 printed by `crates/cli/src/main.rs`.
 
 **Two phases (§5.1, §6.3).** A search has a `Budget`: on a failing proof (`ON_FAILURE`) 2,000
-inputs and 200 ms, as in stage 1; for `check --counterexamples` (`ON_REQUEST`) 10,000 inputs
-and 500 ms per theorem, or the time `--counterexample-budget` gives. Half the inputs are enumerated as in stage 1, in at most two fifths of the
-time; the rest are random, until four fifths of the time; shrinking has what's left. Random
+inputs and 10 million evaluation steps (SW-8191; it was a time, which a busy machine used up
+sooner); for `check --counterexamples` (`ON_REQUEST`) 10,000 inputs and as many steps per
+theorem, or the time `--counterexample-budget` gives. Half the inputs are enumerated as in stage
+1, in at most two fifths of the steps; the rest are random, until four fifths of them; shrinking has what's left. Random
 inputs are skipped when the enumeration made every input there is (only finitely many, and no
 `Char` or `Float` in them, whose random values go past what's enumerated), when the statement
 has no data parameters, or when too many inputs ran out of steps (stage 1's limits). The

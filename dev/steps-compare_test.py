@@ -64,10 +64,24 @@ class T(unittest.TestCase):
         self.assertEqual(done.stdout, "0 moved, 1 the same, 100 steps before and 100 after\n")
 
     def test_steps_taken_aside_are_shown_beside_the_change(self):
-        aside = "\nsteps aside          aside      the rest\nf   25   100\n"
-        base, new = self.compiler("base", [("f", 100)]), self.compiler("new", [("f", 125)], aside)
+        aside = "\nsteps aside          aside      the rest\nf   25   105\n"
+        base, new = self.compiler("base", [("f", 100)]), self.compiler("new", [("f", 130)], aside)
         row = self.compare(base, new).stdout.splitlines()[1]
-        self.assertEqual(row.split(), ["File:", "f", "100", "125", "+25.0%", "25"])
+        self.assertEqual(row.split(), ["File:", "f", "100", "130", "+30.0%", "25"])
+
+    def test_a_change_in_steps_taken_aside_alone_is_not_one_that_moved(self):
+        def aside(steps, rest):
+            return f"\nsteps aside          aside      the rest\nf   {steps}   {rest}\n"
+
+        base = self.compiler("base", [("f", 125)], aside(25, 100))
+        new = self.compiler("new", [("f", 400)], aside(300, 100))
+        done = self.compare(base, new)
+        self.assertEqual(done.returncode, 0, done.stdout)
+        lines = done.stdout.splitlines()
+        self.assertEqual(lines[1].split(), ["File:", "f", "125", "400", "aside", "only", "300"])
+        self.assertTrue(lines[3].startswith("0 moved, 1 aside only, 0 the same"), lines[3])
+        more = self.compiler("more", [("f", 401)], aside(300, 101))
+        self.assertEqual(self.compare(base, more).returncode, 1)
 
     def test_a_declaration_under_one_compiler_only_fails_at_any_share(self):
         base, new = self.compiler("base", [("f", 1)]), self.compiler("new", [("f", 1), ("g", 2)])

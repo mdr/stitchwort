@@ -1237,7 +1237,8 @@ enum Command {
         #[arg(long)]
         no_search: bool,
         /// The time each theorem's search may take, as `500ms` or `2s`
-        /// (default 2s, a backstop: up to 1500 inputs end a search first)
+        /// (by default the limit is evaluation steps, not time: about 2s of
+        /// them, after up to 1500 inputs)
         #[arg(long, value_name = "TIME", value_parser = parse_millis)]
         counterexample_budget: Option<u64>,
         /// Print a line for every theorem, not only those with findings
@@ -1781,7 +1782,8 @@ struct CounterexampleArgs {
     #[arg(long, requires = "counterexamples")]
     verbose: bool,
     /// With --counterexamples, the time each theorem's search may take, as
-    /// `500ms` or `2s` (default 500ms)
+    /// `500ms` or `2s` (by default the limit is evaluation steps, not time:
+    /// about 500ms of them)
     #[arg(
         long,
         value_name = "TIME",
@@ -4867,11 +4869,8 @@ fn search_counterexamples(
     ) -> Vec<stitchwort_cli::counterexample::TheoremSearch>,
 ) -> bool {
     use stitchwort_cli::counterexample::Verdict;
-    use stitchwort_elab::counterexample::{Budget, ON_REQUEST};
-    let budget = Budget {
-        millis: args.counterexample_budget.unwrap_or(ON_REQUEST.millis),
-        ..ON_REQUEST
-    };
+    use stitchwort_elab::counterexample::ON_REQUEST;
+    let budget = ON_REQUEST.for_time(args.counterexample_budget);
     let searches = search(budget);
     let verdicts: Vec<_> = searches.iter().map(|s| s.verdict()).collect();
     // Without --verbose: the counterexamples, and the theorems that checked
@@ -8288,11 +8287,8 @@ fn audit(
         return ExitCode::from(2);
     }
     let search = (!args.no_search).then(|| {
-        use stitchwort_elab::counterexample::{Budget, ON_AUDIT};
-        Budget {
-            millis: args.counterexample_budget.unwrap_or(ON_AUDIT.millis),
-            ..ON_AUDIT
-        }
+        use stitchwort_elab::counterexample::ON_AUDIT;
+        ON_AUDIT.for_time(args.counterexample_budget)
     });
     let files: Vec<&String> = targets.iter().filter(|t| is_file_target(t)).collect();
     if !files.is_empty() {

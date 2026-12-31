@@ -660,8 +660,6 @@ fn check(text: &str, cache: &CacheUse) -> Option<Report> {
         size: SIZE,
         ..Limits::for_stack(STACK)
     };
-    // A timed counterexample search can differ between two runs.
-    session.elab.options.untimed_counterexamples = true;
     match cache {
         CacheUse::SharedLibrary => session
             .elab

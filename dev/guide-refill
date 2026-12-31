@@ -170,7 +170,6 @@ class Compiler:
         self.env = dict(os.environ)
         # What cargo gives the test (.cargo/config.toml): without these a
         # message may lack its counterexample, or carry a note about the cache.
-        self.env["STITCHWORT_UNTIMED_COUNTEREXAMPLES"] = "1"
         self.env.setdefault("STITCHWORT_JOBS", "2")
         self.env.setdefault("STITCHWORT_LIBRARY_NOTE", "0")
         self.env["STITCHWORT_STD_DIR"] = std_dir

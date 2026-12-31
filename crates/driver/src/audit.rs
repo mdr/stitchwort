@@ -533,7 +533,7 @@ impl Session {
             return None;
         }
         let cases = log.tried - log.discarded;
-        let all = log.exhaustive && !log.timed_out && cases > 0;
+        let all = log.exhaustive && !log.cut_short && cases > 0;
         (all || cases >= ENOUGH_CASES).then_some((computation, cases))
     }
 

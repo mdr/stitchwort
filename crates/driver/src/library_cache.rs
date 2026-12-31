@@ -97,7 +97,6 @@ const HARMLESS: &[&str] = &[
     "STITCHWORT_THEME",
     "STITCHWORT_TIER",
     "STITCHWORT_TIMINGS",
-    "STITCHWORT_UNTIMED_COUNTEREXAMPLES",
 ];
 
 /// The part of a folder's name that keeps a development build's entries from

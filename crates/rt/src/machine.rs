@@ -302,6 +302,11 @@ impl<'p> Machine<'p> {
         self.st.steps = 0;
     }
 
+    /// The steps of the stretch so far.
+    pub fn steps(&self) -> u64 {
+        self.st.steps
+    }
+
     /// The value of the program's entry.
     pub fn entry(&mut self) -> Result<Value> {
         let code = self.image.entry_code;
