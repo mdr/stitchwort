@@ -26,6 +26,7 @@ use stitchwort_test_alloc as _;
 #[path = "../../driver/tests/support/temp_folder.rs"]
 mod temp_folder;
 
+use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
@@ -949,6 +950,7 @@ pub fn serve_from(
         cancel,
         to_checker,
         texts: Default::default(),
+        library_outline: Default::default(),
         formatter_bugs: Default::default(),
         searches,
         to_searches,
@@ -2056,6 +2058,10 @@ struct Main {
     to_checker: Sender<Edit>,
     /// The text of each open document, to trim a selection against.
     texts: std::cell::RefCell<HashMap<Url, String>>,
+    /// The text of the library file whose outline was asked for last, and
+    /// the outline: the editor asks for its symbols, folds and colours
+    /// together ([`Main::library_outline`]).
+    library_outline: std::cell::RefCell<Option<(String, Rc<[OutlineItem]>)>>,
     /// The versions the formatter-bug warning was shown for.
     formatter_bugs: std::cell::RefCell<FormatterBugsShown>,
     searches: Arc<Searches>,
@@ -3296,9 +3302,11 @@ impl Main {
         let file = ws.files.get(&place)?;
         let texts = self.texts.borrow();
         let text = texts.get(uri).map_or("", String::as_str);
+        let library = self.library_outline(uri);
+        let outline = library.as_deref().unwrap_or(&file.outline);
         let mut data = Vec::new();
         let (mut line, mut start) = (0, 0);
-        for m in pos_marks::semantic_marks(file, &place, text) {
+        for m in pos_marks::semantic_marks(file, outline, &place, text) {
             data.push(lsp_types::SemanticToken {
                 delta_line: m.line - line,
                 delta_start: if m.line == line {
@@ -3357,6 +3365,26 @@ impl Main {
             return Some(text);
         }
         self.source.read(&uri.to_file_path().ok()?)
+    }
+
+    /// The outline of the library file `uri`, read from its text, open or on
+    /// disk: the checker keeps none. `None` for any other document.
+    fn library_outline(&self, uri: &Url) -> Option<Rc<[OutlineItem]>> {
+        std_path(uri)?;
+        let texts = self.texts.borrow();
+        let text = match texts.get(uri) {
+            Some(text) => Cow::Borrowed(text.as_str()),
+            None => Cow::Owned(self.source.read(&uri.to_file_path().ok()?)?),
+        };
+        let mut last = self.library_outline.borrow_mut();
+        if let Some((of, outline)) = &*last
+            && **of == *text
+        {
+            return Some(outline.clone());
+        }
+        let outline: Rc<[OutlineItem]> = library_text::outline(&text).into();
+        *last = Some((text.into_owned(), outline.clone()));
+        Some(outline)
     }
 
     /// The answers to read for a request about the document `uri`, by
@@ -3579,11 +3607,14 @@ impl Main {
                     // Until the file's first check has finished, the outline
                     // comes from its text alone: the client asks once, as
                     // the file opens, and keeps the answer.
-                    let located = {
-                        let nav = self.nav_for(uri);
-                        locate(&nav, uri)
-                            .and_then(|(_, ws, p)| ws.files.get(&p))
-                            .map(|f| document_symbols(&f.outline))
+                    let located = match self.library_outline(uri) {
+                        Some(outline) => Some(document_symbols(&outline)),
+                        None => {
+                            let nav = self.nav_for(uri);
+                            locate(&nav, uri)
+                                .and_then(|(_, ws, p)| ws.files.get(&p))
+                                .map(|f| document_symbols(&f.outline))
+                        }
                     };
                     let outline = match located {
                         Some(symbols) => Some(symbols),
@@ -3599,7 +3630,9 @@ impl Main {
                 parse::<lsp_types::FoldingRangeParams>(&request).map(|p| {
                     let uri = &p.text_document.uri;
                     let text = self.text(uri);
-                    let ranges = {
+                    let ranges = if let Some(outline) = self.library_outline(uri) {
+                        folding_ranges(&outline, text.as_deref())
+                    } else {
                         let nav = self.nav_for(uri);
                         match locate(&nav, uri).and_then(|(_, ws, p)| ws.files.get(&p)) {
                             Some(f) => folding_ranges(&f.outline, text.as_deref()),
@@ -6696,6 +6729,7 @@ impl Inline {
             cancel,
             to_checker,
             texts: Default::default(),
+            library_outline: Default::default(),
             formatter_bugs: Default::default(),
             searches: Arc::default(),
             to_searches,

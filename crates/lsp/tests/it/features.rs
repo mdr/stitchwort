@@ -1110,6 +1110,93 @@ fn a_library_file_with_another_text_is_answered_from_that_text() {
     });
 }
 
+/// The library file `std` (`List/Toolkit.sw`) as the editor opens it: its URI
+/// and its text.
+fn library_file(std: &str) -> (String, String) {
+    let dir = stitchwort_elab::std_text().dir.as_deref();
+    let path = dir.expect("the library is read from a folder").join(std);
+    let text = std::fs::read_to_string(&path).unwrap();
+    (format!("file://{}", path.display()), text)
+}
+
+/// SW-9276: a library file has the outline of its open text, in the symbols,
+/// the folds and the colours of the declarations' names, whether or not that
+/// is the text the server read.
+#[test]
+fn a_library_file_has_the_outline_of_its_open_text() {
+    big_stack(|| {
+        let mut s = Session::open(
+            "namespace Demo\nimport Std (List)\n\ndef z: Option Nat := List.maximum [1]\n",
+        );
+        let (uri, read) = library_file("List/Toolkit.sw");
+        // Where `name` is declared: its symbol's range and its name's, whether
+        // a fold starts there, and whether its name is coloured there.
+        let declared = |s: &mut Session, name: &str| -> Option<(Value, Value, bool, bool)> {
+            let document = json!({"textDocument": {"uri": uri}});
+            let symbols = s.request("textDocument/documentSymbol", document.clone());
+            let symbol = (symbols.as_array()?.iter())
+                .find(|d| d["name"].as_str().is_some_and(|n| n.ends_with(name)))?
+                .clone();
+            let at = &symbol["selectionRange"]["start"];
+            let folds = s.request("textDocument/foldingRange", document.clone());
+            let folded = (folds.as_array()?.iter())
+                .any(|f| f["startLine"] == symbol["range"]["start"]["line"]);
+            let tokens = s.request("textDocument/semanticTokens/full", document);
+            let data: Vec<u64> = (tokens["data"].as_array()?.iter())
+                .filter_map(Value::as_u64)
+                .collect();
+            let (mut line, mut column) = (0, 0);
+            let coloured = data.chunks(5).any(|token| {
+                column = if token[0] == 0 { column } else { 0 } + token[1];
+                line += token[0];
+                at["line"] == line && at["character"] == column
+            });
+            Some((
+                symbol["range"].clone(),
+                symbol["selectionRange"].clone(),
+                folded,
+                coloured,
+            ))
+        };
+        s.notify(
+            "textDocument/didOpen",
+            json!({"textDocument": {"uri": uri, "languageId": "stitchwort", "version": 1, "text": read}}),
+        );
+        let (whole, name, folded, coloured) =
+            declared(&mut s, "maximumNat").expect("`maximumNat` is in the outline");
+        let (line, column) = common::start_of(&read, "theorem List.maximumNat", 0);
+        assert_eq!(name["start"]["line"], line, "{name}");
+        assert_eq!(
+            name["start"]["character"],
+            column + "theorem List.".len() as u64
+        );
+        assert!(
+            whole["end"]["line"].as_u64() > whole["start"]["line"].as_u64(),
+            "all the lines of the declaration: {whole}"
+        );
+        assert!(folded && coloured, "folded {folded}, coloured {coloured}");
+        assert!(declared(&mut s, "ownAddition").is_none());
+
+        // The open text has a declaration that the server's doesn't.
+        let more = read.replacen(
+            "theorem List.maximumNat",
+            "def List.ownAddition: Nat := 1\n\ntheorem List.maximumNat",
+            1,
+        );
+        s.notify(
+            "textDocument/didChange",
+            json!({"textDocument": {"uri": uri, "version": 2},
+                   "contentChanges": [{"text": more}]}),
+        );
+        let (_, own, _, coloured) =
+            declared(&mut s, "ownAddition").expect("the open text's outline");
+        assert_eq!(own["start"]["line"], line);
+        assert!(coloured);
+        let (_, name, ..) = declared(&mut s, "maximumNat").unwrap();
+        assert_eq!(name["start"]["line"], line + 2);
+    });
+}
+
 /// The hover at the first `needle` of `text`, which must elaborate: a
 /// source with errors can give no hover at all, which would pass for a
 /// hover that finds nothing.

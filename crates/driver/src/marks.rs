@@ -8,21 +8,35 @@
 
 use stitchwort_syntax::{SourceMap, Tok, lex_recovering};
 
-use crate::live::{FileAnswers, Place};
+use crate::live::{FileAnswers, OutlineItem, Place};
 use crate::nav::Range;
 
 /// Where each line of a text starts, to turn byte offsets into positions
 /// (lines and UTF-16 columns) without counting from the top each time.
-struct Lines<'a> {
+pub(crate) struct Lines<'a> {
     text: &'a str,
     starts: Vec<usize>,
 }
 
 impl<'a> Lines<'a> {
-    fn new(text: &'a str) -> Self {
+    pub(crate) fn new(text: &'a str) -> Self {
         let mut starts = vec![0];
         starts.extend(text.match_indices('\n').map(|(i, _)| i + 1));
         Lines { text, starts }
+    }
+
+    /// The range of the byte offsets `start` to `end`, each moved back into
+    /// the text and to a character's start where it isn't at one.
+    pub(crate) fn range(&self, start: usize, end: usize) -> Range {
+        let position = |offset: usize| {
+            let mut offset = offset.min(self.text.len());
+            while !self.text.is_char_boundary(offset) {
+                offset -= 1;
+            }
+            self.position(offset)
+        };
+        let ((l1, c1), (l2, c2)) = (position(start), position(end));
+        [l1, c1, l2, c2]
     }
 
     /// The byte offset of a position, or `None` past the end of its line.
@@ -189,8 +203,15 @@ fn qualifier_len(name: &str) -> Option<usize> {
 /// a meaning to (`repeatedly`, `at`, `<-`), which only the context can tell
 /// from a name or an operator. A name the file's references hold is
 /// coloured by what it refers to; a declaration's own name carries the
-/// `declaration` modifier, a library name `defaultLibrary`.
-pub fn semantic_marks(file: &FileAnswers, place: &Place, text: &str) -> Vec<Mark> {
+/// `declaration` modifier, a library name `defaultLibrary`. The declarations
+/// are `outline`'s: the file's own, or for a library file, whose answers
+/// have none, its text's.
+pub fn semantic_marks(
+    file: &FileAnswers,
+    outline: &[OutlineItem],
+    place: &Place,
+    text: &str,
+) -> Vec<Mark> {
     let lines = Lines::new(text);
     let namespace = TOKEN_TYPES.iter().position(|t| *t == "namespace");
     let mut marks = Vec::new();
@@ -243,7 +264,7 @@ pub fn semantic_marks(file: &FileAnswers, place: &Place, text: &str) -> Vec<Mark
             push(r.target.range, token_type(r.kind, false), DECLARATION);
         }
     }
-    for item in &file.outline {
+    for item in outline {
         push(
             item.range,
             token_type(item.kind, item.function),
