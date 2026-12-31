@@ -972,7 +972,11 @@ tasks:
       things, is made smaller (up to 40 s) and printed as a file to run.
       One whose check takes over LIMIT seconds (60) is named, set aside and
       listed on a line of its own at the end: it is no failure, and isn't
-      counted as agreeing. Builds only this test.
+      counted as agreeing. The run is stopped if it takes over 4 GB of
+      memory; STITCHWORT_MEM_CAP_GB=n sets another cap. The cases it was
+      running then are named in target/tmp/fuzz-runners-running.txt: run them
+      one by one with ONLY and the same SEED. Builds only this test, first,
+      under the cap that builds have.
     cmds:
       - |
         if [ -n '{{.CASES}}' ]; then export FUZZ_CASES='{{.CASES}}'; fi
@@ -980,7 +984,8 @@ tasks:
         if [ -n '{{.ONLY}}' ]; then export FUZZ_ONLY='{{.ONLY}}'; fi
         if [ -n '{{.LIMIT}}' ]; then export FUZZ_LIMIT='{{.LIMIT}}'; fi
         if [ -n '{{.DUMP}}' ]; then export FUZZ_DUMP='{{.DUMP}}'; fi
-        {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release -p stitchwort-cli --test extraction --no-capture {{.CLI_ARGS}} programs::
+        env -u STITCHWORT_MEM_CAP_GB {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release -p stitchwort-cli --test extraction --no-run || exit $?
+        {{.GUARD}} --cap-gb 4 -- cargo nextest run --release -p stitchwort-cli --test extraction --no-capture {{.CLI_ARGS}} programs::
 
   fuzz:soundness:
     desc: 'Soundness fuzzer, release, a few minutes (task fuzz:soundness MUTANTS=600 VOID=400 SEED=0x2 CORPUS=aoc,rogue)'
