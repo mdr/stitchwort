@@ -1202,3 +1202,41 @@ def allKept (a: Array Nat): Nat :=
 test "allKept charged 1" := allKept.time (mk size) / size == 1
 
 def runAllKept (n: Nat): Bool := allKept (mk n) == 2 * n
+
+-- A record read again, as a whole or through the array's own field, between
+-- the `match` that took the array out of it and the change: once the read is
+-- over it holds nothing. Read after the change, it holds the array (SW-9241).
+def matchReadAgain (a: Array Nat): Nat :=
+  let p := (a, 1)
+  match p with
+    | (cells, n) =>
+      let next := p.fst.getOr 1 0 + n
+      (cells.set 1 next).size
+
+test "matchReadAgain charged 0" := matchReadAgain.time (mk size) / size == 0
+
+def runMatchReadAgain (n: Nat): Bool := matchReadAgain (mk n) == n
+
+def pairSize (p: (Array Nat, Nat)): Nat := p.fst.size + p.snd
+
+def matchReadWhole (a: Array Nat): Nat :=
+  let p := (a, 1)
+  match p with
+    | (cells, n) =>
+      let next := pairSize p
+      (cells.set 1 next).size + n
+
+test "matchReadWhole charged 0" := matchReadWhole.time (mk size) / size == 0
+
+def runMatchReadWhole (n: Nat): Bool := matchReadWhole (mk n) == n + 1
+
+def matchReadAfter (a: Array Nat): Nat :=
+  let p := (a, 1)
+  match p with
+    | (cells, n) =>
+      let next := cells.set 1 n
+      next.size + p.fst.getOr 1 0
+
+test "matchReadAfter charged 1" := matchReadAfter.time (mk size) / size == 1
+
+def runMatchReadAfter (n: Nat): Bool := matchReadAfter (mk n) == n + (mk n).getOr 1 0

@@ -56,6 +56,10 @@
 //! the program's arguments, so that the optimiser can't see them. The
 //! answer is compared with the evaluator's too.
 //!
+//! **State.** A definition that performs operations has no time. [`state`]
+//! makes programs that change an array a `State` holds, and looks for a copy
+//! that the check doesn't warn of.
+//!
 //! **Known causes** ([`FAULTS`]) are mended (SW-8590), so any uncharged copy
 //! is new. For a compiler that has them, `FUZZ_KNOWN=all` sets them apart, by
 //! their mend and not by their look: a program is run again with one cause taken out of it and
@@ -70,13 +74,14 @@
 //!
 //! `FUZZ_CASES` and `FUZZ_SEED` (decimal or `0x…`) set another run, whose
 //! first case is `FUZZ_FROM`, `FUZZ_CHANGED` says how many of them are
-//! changed too,
+//! changed too, `FUZZ_STATES` how many programs with a `State` are made,
 //! `FUZZ_KNOWN=all` sets the known causes apart, for a compiler that has them,
 //! `FUZZ_ONLY=n` runs case `n` alone and prints it, and `FUZZ_DUMP=1`
 //! writes every program to `target/fuzz-copies/`, where finds are written
 //! too. `task fuzz:copies` passes them.
 
 mod generate;
+mod state;
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -1107,13 +1112,13 @@ fn a_panic_is_one_programs_outcome() {
 }
 
 /// The seed and the cases to run, `count` of them unless `variable` says
-/// otherwise.
-fn asked(variable: &str, count: usize) -> (u64, Vec<usize>) {
+/// otherwise. The one of `FUZZ_ONLY` is printed as `source` writes it.
+fn asked(variable: &str, count: usize, source: impl Fn(u64, usize) -> String) -> (u64, Vec<usize>) {
     let seed = env_number("FUZZ_SEED").unwrap_or(SEED);
     let count = env_number(variable).map_or(count, |n| n as usize);
     match env_number("FUZZ_ONLY").map(|n| n as usize) {
         Some(case) => {
-            eprintln!("{}", whole(&made(seed, case)));
+            eprintln!("{}", source(seed, case));
             (seed, vec![case])
         }
         None => {
@@ -1147,7 +1152,9 @@ struct Changed {
 /// or neither of the two is less than the machine's copies.
 #[test]
 fn a_change_that_means_nothing_keeps_the_time() {
-    let (seed, cases) = asked("FUZZ_CHANGED", CHANGED_CASES);
+    let (seed, cases) = asked("FUZZ_CHANGED", CHANGED_CASES, |seed, case| {
+        whole(&made(seed, case))
+    });
     // Where a change is made depends on the case alone.
     let at = |case: usize| seed ^ (case as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
     let started = Instant::now();
@@ -1237,7 +1244,7 @@ fn a_change_that_means_nothing_keeps_the_time() {
 
 #[test]
 fn no_copy_goes_uncharged() {
-    let (seed, cases) = asked("FUZZ_CASES", CASES);
+    let (seed, cases) = asked("FUZZ_CASES", CASES, |seed, case| whole(&made(seed, case)));
     let dump = std::env::var("FUZZ_DUMP").is_ok_and(|v| v == "1");
     let started = Instant::now();
     let tally = Mutex::new(Tally::default());

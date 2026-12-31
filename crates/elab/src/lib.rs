@@ -3089,7 +3089,7 @@ impl Elaborator {
     /// The data type that operation `op` of an ability answers with a value
     /// of, if its answer is of one: `res` and `op_data` are the ability's
     /// ([`effects::AbilityInfo`]), which has `params` parameters.
-    fn operation_answers(
+    pub(crate) fn operation_answers(
         &self,
         res: DefId,
         op_data: DataId,

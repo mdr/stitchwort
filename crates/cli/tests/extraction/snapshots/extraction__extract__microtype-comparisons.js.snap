@@ -1627,8 +1627,7 @@ const $Main$dCardId$dvalue = (v0) => {
 const $Main$dCardId$d$gsame = $Std$dText$ddecEq;
 const $Main$dCardId$d$gdecide = $Std$dText$ddecEq;
 const $Main$dCardId$d$ginstDecEq = $Std$dText$dinstDecEq;
-const $Main$dCardId$d$ginstOrd = () => $Main$dCardId$d$ginstOrd$v === UNREAD ? ($Main$dCardId$d$ginstOrd$v = (() => $Std$dOrd$dbyKey($Std$dText$dinstDecEq, $Std$dText$dinstOrd(), $Main$dCardId$dvalue))()) : $Main$dCardId$d$ginstOrd$v;
-let $Main$dCardId$d$ginstOrd$v = UNREAD;
+const $Main$dCardId$d$ginstOrd = $Std$dText$dinstOrd;
 const $Main$dCard$did = (v0) => {
   const v1 = v0.id;
   const v2 = v0.n;
@@ -1641,7 +1640,7 @@ const $Main$dCount$dvalue = (v0) => {
 const $Main$dCount$d$gsame = $Std$dNat$dequal;
 const $Main$dCount$d$gdecide = $Std$dNat$dequal;
 const $Main$dCount$d$ginstDecEq = $Std$dNat$dinstDecEq;
-const $Main$dCount$d$ginstOrd = () => $Main$dCount$d$ginstOrd$v === UNREAD ? ($Main$dCount$d$ginstOrd$v = (() => $Std$dOrd$dbyKey($Std$dNat$dinstDecEq, $Std$dNat$dinstOrd, $Main$dCount$dvalue))()) : $Main$dCount$d$ginstOrd$v;
+const $Main$dCount$d$ginstOrd = () => $Main$dCount$d$ginstOrd$v === UNREAD ? ($Main$dCount$d$ginstOrd$v = (() => $Std$dNat$dinstOrd)()) : $Main$dCount$d$ginstOrd$v;
 let $Main$dCount$d$ginstOrd$v = UNREAD;
 const $Main$dEmail$dvalue = (v0) => {
   const v1 = v0;
@@ -1650,18 +1649,17 @@ const $Main$dEmail$dvalue = (v0) => {
 const $Main$dEmail$d$gsame = $Std$dText$ddecEq;
 const $Main$dEmail$d$gdecide = $Std$dText$ddecEq;
 const $Main$dEmail$d$ginstDecEq = $Std$dText$dinstDecEq;
-const $Main$dEmail$d$ginstOrd = () => $Main$dEmail$d$ginstOrd$v === UNREAD ? ($Main$dEmail$d$ginstOrd$v = (() => $Std$dOrd$dbyKey($Std$dText$dinstDecEq, $Std$dText$dinstOrd(), $Main$dEmail$dvalue))()) : $Main$dEmail$d$ginstOrd$v;
-let $Main$dEmail$d$ginstOrd$v = UNREAD;
+const $Main$dEmail$d$ginstOrd = $Std$dText$dinstOrd;
 const $Main$dsame = $Std$dText$ddecEq;
-const $Main$dorder = (v0, v1) => $Std$dOrd$d$gcompare($Main$dCardId$d$ginstOrd())(v0)(v1);
+const $Main$dorder = $Std$dText$dcompare;
 const $Main$dunseen = (v0, v1) => $Std$dList$dfilter$e(v0, ((v2) => ({ tag: !(($Std$dList$dcontains($Std$dText$dinstDecEq, v1, $Main$dCard$did(v2))).tag === "True") ? "True" : "False" })));
-const $Main$dbyId = (v0) => $Std$dMap$dindexBy($Main$dCardId$d$ginstOrd(), v0, ((v1) => $Main$dCard$did(v1)));
-const $Main$ddistinctIds = (v0) => $Std$dList$dunique($Main$dCardId$d$ginstOrd(), v0);
+const $Main$dbyId = (v0) => $Std$dMap$dindexBy($Std$dText$dinstOrd(), v0, ((v1) => $Main$dCard$did(v1)));
+const $Main$ddistinctIds = (v0) => $Std$dList$dunique($Std$dText$dinstOrd(), v0);
 const $Main$dsameCount = $Std$dNat$dequal;
-const $Main$dorderCount = (v0, v1) => $Std$dOrd$d$gcompare($Main$dCount$d$ginstOrd())(v0)(v1);
+const $Main$dorderCount = $Std$dNat$dcompare;
 const $Main$ddistinctCounts = (v0) => $Std$dList$dunique($Main$dCount$d$ginstOrd(), v0);
 const $Main$dsameEmail = $Std$dText$ddecEq;
-const $Main$dorderEmail = (v0, v1) => $Std$dOrd$d$gcompare($Main$dEmail$d$ginstOrd())(v0)(v1);
+const $Main$dorderEmail = $Std$dText$dcompare;
 
 // A map that crosses is built and read by the library's own functions.
 const MAP_SHAPE = {

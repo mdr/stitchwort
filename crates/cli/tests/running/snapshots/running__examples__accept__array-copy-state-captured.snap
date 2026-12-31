@@ -1,0 +1,53 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-ARRAY-COPY] Warning: this `set` copies its array: a lambda captures it, and may read it after the change
+    ╭─[ accept/array-copy-state-captured.sw:16:42 ]
+    │
+ 15 │   let plus := (i: Nat) => i + old.turn
+    │                               ─┬─  
+    │                                ╰─── captured here
+ 16 │   State.modify (game => { game | cells = game.cells.set 1 (plus 2) })
+    │                                          ────────────┬───────────  
+    │                                                      ╰───────────── copies the whole array, O(size)
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯
+[W-ARRAY-COPY] Warning: this `set` copies its array: a lambda captures it, and may read it after the change
+    ╭─[ accept/array-copy-state-captured.sw:22:42 ]
+    │
+ 20 │   let plus := (i: Nat) => i + old.turn
+    │                               ─┬─  
+    │                                ╰─── captured here
+    │ 
+ 22 │   State.modify (game => { game | cells = game.cells.set 1 (applyTo twice 2) })
+    │                                          ────────────────┬────────────────  
+    │                                                          ╰────────────────── copies the whole array, O(size)
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯
+[W-ARRAY-COPY] Warning: this `set` copies its array: a lambda captures it, and may read it after the change
+    ╭─[ accept/array-copy-state-captured.sw:27:42 ]
+    │
+ 26 │   let tools: Tools := { plus = i => i + old.turn, name = 1 }
+    │                                         ─┬─  
+    │                                          ╰─── captured here
+ 27 │   State.modify (game => { game | cells = game.cells.set 1 (tools.plus 2) })
+    │                                          ───────────────┬──────────────  
+    │                                                         ╰──────────────── copies the whole array, O(size)
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯
+[W-ARRAY-COPY] Warning: this `set` copies its array: a lambda captures it, and may read it after the change
+    ╭─[ accept/array-copy-state-captured.sw:32:42 ]
+    │
+ 31 │   let plus := (i: Nat) => i + old.turn
+    │                               ─┬─  
+    │                                ╰─── captured here
+ 32 │   State.modify (game => { game | cells = game.cells.set 1 5 })
+    │                                          ─────────┬────────  
+    │                                                   ╰────────── copies the whole array, O(size)
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯

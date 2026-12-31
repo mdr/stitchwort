@@ -51,10 +51,9 @@ pub(crate) struct Gen<'g> {
     /// The prelude's `Decidable` type: a definition whose result is one
     /// decides a proposition ([`Gen::unfolds_decision`]).
     pub(crate) decidable: Option<DataId>,
-    /// `Ord.compare` and `Ord.fromCompare`: a comparison through an instance
-    /// the code names is a call of its `compare` ([`Gen::known_compare`]).
+    /// `Ord.compare`: a comparison through an instance the code names is a call
+    /// of its `compare` ([`Gen::known_compare`]).
     pub(crate) ord_compare: Option<DefId>,
-    pub(crate) ord_from_compare: Option<DefId>,
     /// `Nat.add`, whose calls in tail position a loop can add up as it goes
     /// ([`SelfCall::add`]), with the `bigint` representation of `Nat`.
     pub(crate) nat_add: Option<DefId>,
@@ -284,7 +283,6 @@ impl<'g> Gen<'g> {
             bool_not: g.env.registry().def(Builtin::BoolNot),
             decidable: g.env.registry().data(Builtin::Decidable),
             ord_compare: g.env.registry().def(Builtin::OrdCompare),
-            ord_from_compare: g.env.registry().def(Builtin::OrdFromCompare),
             nat_add: nat.and(g.env.registry().def(Builtin::Add)),
             list_append: g.env.registry().def(Builtin::Append),
             effect: effect::Effect::new(g, options.effect_counters),
@@ -725,13 +723,29 @@ impl<'g> Gen<'g> {
     ///   (`(v0, v1) => g(v0, v1)`, through `const`s that rename them); or
     /// - `f` is a constant whose right-hand side is `g`'s, or `g` itself.
     ///   Generated code is pure, and a module-level right-hand side refers
-    ///   only to module-level names, so the same text is the same value.
+    ///   only to module-level names, so the same text is the same value; or
+    /// - `f` is a record that puts `g`'s fields together again
+    ///   ([`Gen::rebuilt`]).
     ///
     /// Only a definition generated earlier is a `g`, so `const f = g;`
     /// never reads `g` before it's defined.
     pub(crate) fn share(&self, id: DefId, text: String) -> Fallible<String> {
         let name = self.own_name(id, false);
         let info = self.info(id)?;
+        if let Some(to) = self.rebuilt(id) {
+            let target = self.js_name(to, false);
+            if self.emitted.borrow().contains_key(&target) {
+                self.emitted.borrow_mut().insert(name.clone(), id);
+                let (from, to) = (info.convention, self.info(to)?.convention);
+                if from == to {
+                    self.aliases.borrow_mut().insert(id, target.clone());
+                    return Ok(format!("const {name} = {target};\n"));
+                }
+                if (from, to) == (Convention::Thunk, Convention::Value) {
+                    return Ok(format!("const {name} = () => {target};\n"));
+                }
+            }
+        }
         let rhs = text
             .strip_prefix(&format!("const {name} = "))
             .and_then(|rest| rest.strip_suffix(";\n"));
@@ -1425,6 +1439,191 @@ impl<'g> Gen<'g> {
                 .enumerate()
                 .all(|(i, a)| matches!(a.strip_loc(), Term::Var(ix) if *ix == lams - 1 - i));
         (forwards && *f != id).then_some(*f)
+    }
+
+    /// The record that the constant `id` is at run time, if `id` only takes
+    /// that one's fields apart and puts them together again. So the order of a
+    /// record with one field, `Ord.byKey CardId.value CardId.ext`, whose methods
+    /// are those of the field's order applied to `CardId.value x`, is `Text`'s
+    /// own order, `CardId.value` being nothing at run time (SW-5311).
+    ///
+    /// `id` is a full call of a definition that gives a record, each of whose
+    /// run-time fields is
+    ///
+    /// - the same field of one parameter, the record `g`, applied to the
+    ///   method's own parameters in order, each as it is or through a parameter
+    ///   whose argument gives its own back; or
+    /// - a parameter, whose argument is what `g` has in that field.
+    pub(crate) fn rebuilt(&self, id: DefId) -> Option<DefId> {
+        let def = self.g.def(id);
+        if def.arity() != 0 || self.is_native(id) {
+            return None;
+        }
+        let (head, args) = def.run_body()?.strip_loc().spine();
+        let Term::Def(maker) = head.strip_loc() else {
+            return None;
+        };
+        let (data, fields) = self.made_record(*maker, args.len())?;
+        let argument = |t: &Term, under: usize| match t.strip_loc() {
+            Term::Var(ix) => (args.len() + under).checked_sub(ix + 1).map(|k| args[k]),
+            _ => None,
+        };
+        let erased = &self.g.data(data).ctors()[0].field_erased;
+        let mut from = None;
+        let mut given = Vec::new();
+        for (k, field) in fields.iter().enumerate().filter(|(k, _)| !erased[*k]) {
+            let (n, body) = crate::expr::under_lambdas(field);
+            if n == 0
+                && let Some(value) = argument(body, 0)
+            {
+                given.push((k, value));
+                continue;
+            }
+            let (head, passed) = body.spine();
+            let (of, passed) = match head.strip_loc() {
+                Term::Proj(d, j, of) if (*d, *j) == (data, k) => (&**of, &passed[..]),
+                Term::Def(method) => {
+                    let arity = self.g.def(*method).arity();
+                    if passed.len() < arity || self.projects(*method)? != (data, k) {
+                        return None;
+                    }
+                    (passed[arity - 1], &passed[arity..])
+                }
+                _ => return None,
+            };
+            let Term::Def(of) = argument(of, n)?.strip_loc() else {
+                return None;
+            };
+            if *from.get_or_insert(*of) != *of || passed.len() != n {
+                return None;
+            }
+            for (i, x) in passed.iter().enumerate() {
+                let own = |t: &Term| matches!(t.strip_loc(), Term::Var(ix) if *ix == n - 1 - i);
+                let through = match x.strip_loc() {
+                    Term::App(key, x, _) => {
+                        own(x) && argument(key, n).is_some_and(|key| self.gives_back(key))
+                    }
+                    _ => false,
+                };
+                if !own(x) && !through {
+                    return None;
+                }
+            }
+        }
+        let from = from.filter(|from| *from != id && self.g.def(*from).arity() == 0)?;
+        let same = |(k, value): &(usize, &Term)| {
+            let held = self.stored_field(from, data, *k);
+            matches!((value.strip_loc(), held.as_deref().map(Term::strip_loc)),
+                (Term::Def(a), Some(Term::Def(b)))
+                    if self.js_name(*a, false) == self.js_name(*b, false))
+        };
+        given.iter().all(same).then_some(from)
+    }
+
+    /// The record that a call of `id` with `args` arguments gives, if it is a
+    /// full one and `id`'s body is one: its data type, and its fields under
+    /// `id`'s parameters.
+    fn made_record(&self, id: DefId, args: usize) -> Option<(DataId, &[Rc<Term>])> {
+        let def = self.g.def(id);
+        if def.arity() != args || self.is_native(id) {
+            return None;
+        }
+        let (n, body) = crate::expr::under_lambdas(def.run_body()?);
+        match body {
+            Term::Ctor(d, 0, fields)
+                if n == args && self.g.data(*d).record() && self.unboxed(*d).is_none() =>
+            {
+                Some((*d, fields))
+            }
+            _ => None,
+        }
+    }
+
+    /// Field `k` of the constant `id`, a record of data type `d`, where its body
+    /// says what that is: the record written out, or a call of a definition that
+    /// puts its argument there, as `Ord.fromCompare` does.
+    pub(crate) fn stored_field(&self, id: DefId, d: DataId, k: usize) -> Option<Rc<Term>> {
+        let def = self.g.def(id);
+        if def.arity() != 0 || self.is_native(id) {
+            return None;
+        }
+        let body = def.run_body()?.strip_loc();
+        if let Term::Ctor(d2, 0, fields) = body {
+            return (*d2 == d).then(|| fields[k].clone());
+        }
+        let (head, args) = body.spine();
+        let Term::Def(maker) = head.strip_loc() else {
+            return None;
+        };
+        let (d2, fields) = self.made_record(*maker, args.len())?;
+        match fields[k].strip_loc() {
+            Term::Var(ix) if d2 == d => {
+                let param = args.len().checked_sub(ix + 1)?;
+                Some(Rc::new(args[param].clone()))
+            }
+            _ => None,
+        }
+    }
+
+    /// The field that `id` reads out of its last parameter, if that is all it
+    /// does, by itself or by another such definition.
+    pub(crate) fn projects(&self, id: DefId) -> Option<(DataId, usize)> {
+        let mut id = id;
+        for _ in 0..8 {
+            let (n, body) = crate::expr::under_lambdas(self.g.def(id).run_body()?);
+            if n != self.g.def(id).arity() || self.is_native(id) {
+                return None;
+            }
+            match body {
+                Term::Proj(d, k, x) if matches!(x.strip_loc(), Term::Var(0)) => {
+                    return Some((*d, *k));
+                }
+                Term::Case(0, d, branches) if self.g.data(*d).record() => {
+                    let [branch] = &branches[..] else {
+                        return None;
+                    };
+                    let Term::Var(ix) = branch.body.as_ref()?.strip_loc() else {
+                        return None;
+                    };
+                    return Some((*d, branch.names.len().checked_sub(ix + 1)?));
+                }
+                _ => {
+                    let (head, args) = body.spine();
+                    let Term::Def(next) = head.strip_loc() else {
+                        return None;
+                    };
+                    let whole = args.len() == self.g.def(*next).arity();
+                    if !whole || !matches!(args.last()?.strip_loc(), Term::Var(0)) {
+                        return None;
+                    }
+                    id = *next;
+                }
+            }
+        }
+        None
+    }
+
+    /// Whether the function `t` gives its argument back at run time.
+    fn gives_back(&self, t: &Term) -> bool {
+        match t.strip_loc() {
+            Term::Def(id) => {
+                self.g.def(*id).arity() == 1
+                    && self
+                        .forwarder(*id)
+                        .is_some_and(|(f, args)| f == 0 && args.is_empty())
+            }
+            Term::Lam(_, _, body, _) => {
+                let mut body = body.strip_loc().clone();
+                for _ in 0..8 {
+                    let Some(next) = self.passed_through(&body) else {
+                        break;
+                    };
+                    body = next.strip_loc().clone();
+                }
+                matches!(body, Term::Var(0))
+            }
+            _ => false,
+        }
     }
 
     /// Whether a match on a value of data type `d` gives back, in each
