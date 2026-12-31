@@ -78,6 +78,55 @@ test "markTurn charged 0" := markTurn.time (game size) / size == 0
 
 def runMarkTurn (n: Nat): Bool := markTurn (game n) == 3
 
+-- array-copy-field-read-first.sw: the array is a field, and an item of it is
+-- read before the change, in a `let`, an argument or a condition.
+def fieldReadFirst (g: Game): Nat :=
+  let next := g.cells.getOr 1 0 + 1
+  ({ g | cells = g.cells.set 1 next }).cells.getOr 1 0
+
+test "fieldReadFirst charged 0" := fieldReadFirst.time (game size) / size == 0
+
+def runFieldReadFirst (n: Nat): Bool := fieldReadFirst (game n) == 1
+
+def fieldReadInArgument (g: Game): Nat := ({ g | cells = g.cells.set 1 (g.cells.getOr 1 0 + 1) }).cells.getOr 1 0
+
+test "fieldReadInArgument charged 0" := fieldReadInArgument.time (game size) / size == 0
+
+def runFieldReadInArgument (n: Nat): Bool := fieldReadInArgument (game n) == 1
+
+def fieldReadInCondition (g: Game): Nat :=
+  if g.cells.getOr 1 0 == 0 then ({ g | cells = g.cells.set 1 7 }).cells.getOr 1 0 else g.turn
+
+test "fieldReadInCondition charged 0" := fieldReadInCondition.time (game size) / size == 0
+
+def runFieldReadInCondition (n: Nat): Bool := fieldReadInCondition (game n) == 7
+
+def innerFieldRead (b: Boxed): Nat :=
+  let next := b.inner.left.getOr 1 0 + 1
+  ({ b | inner = { b.inner | left = b.inner.left.set 1 next } }).inner.left.getOr 1 0
+
+test "innerFieldRead charged 0" := innerFieldRead.time (boxed size) / size == 0
+
+def runInnerFieldRead (n: Nat): Bool := innerFieldRead (boxed n) == 1
+
+-- Read after the change, by the variable or through the record, it is held.
+def fieldReadAfter (g: Game): Nat :=
+  let changed := g.cells.set 1 5
+  changed.getOr 1 0 + g.cells.getOr 1 0
+
+test "fieldReadAfter charged 1" := fieldReadAfter.time (game size) / size == 1
+
+def runFieldReadAfter (n: Nat): Bool := fieldReadAfter (game n) == 5
+
+def recordReadAfter (g: Game): Nat :=
+  let next := g.cells.getOr 1 0 + 1
+  let changed := { g | cells = g.cells.set 1 next }
+  changed.cells.getOr 1 0 + g.cells.size
+
+test "recordReadAfter charged 1" := recordReadAfter.time (game size) / size == 1
+
+def runRecordReadAfter (n: Nat): Bool := recordReadAfter (game n) == n + 1
+
 -- array-copy-match-other-field.sw: the other field is read in the match.
 def matchOther (d: Duo): Nat := match d with | { left, right } => (left.push 1).size + right.size
 

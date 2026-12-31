@@ -758,9 +758,13 @@ define(info$Main$dLocated, [
   ["At", [["path", TEXT], ["x", CHAR], ["inside", list(CHAR)]]],
 ]);
 
-const $Std$dVoid$dabsurd = () => {
+// What stands for a constant not read yet.
+const UNREAD = Symbol("unread");
+
+const $Std$dVoid$dabsurd = () => $Std$dVoid$dabsurd$v === UNREAD ? ($Std$dVoid$dabsurd$v = (() => {
   throw new Error("unreachable");
-};
+})()) : $Std$dVoid$dabsurd$v;
+let $Std$dVoid$dabsurd$v = UNREAD;
 const $Std$dNat$dleq = (m, n) => ({ tag: m <= n ? "True" : "False" });
 const $Std$dPair$dfst = (v2) => {
   switch (v2.tag) {

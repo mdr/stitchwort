@@ -241,6 +241,7 @@ fn generate_inner(
         }
     }
     let wanted = runnable;
+    js.push_str(&codegen.unread(&wanted)?);
     let mut mapper = sourcemap::Mapper::new(&js);
     for id in dependency_order(&codegen, &wanted) {
         // Only an admitted definition has a body. The driver doesn't extract

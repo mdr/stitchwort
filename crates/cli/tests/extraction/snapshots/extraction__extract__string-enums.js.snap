@@ -770,6 +770,9 @@ define(info$Main$dFixed, [
   ["Two", []],
 ], false, [], true);
 
+// What stands for a constant not read yet.
+const UNREAD = Symbol("unread");
+
 const $Std$dNat$dadd = (m, n) => m + n;
 const $Std$dNat$dsub = (m, n) => (m >= n ? m - n : 0n);
 const $Std$dNat$dmul = (m, n) => m * n;
@@ -867,7 +870,8 @@ const $Std$dOrd$d$gcompare = (v1) => {
 };
 const $Std$dOrd$dcompare = $Std$dOrd$d$gcompare;
 const $Std$dOrd$dfromCompare = (v1, v2) => ({ eq: v1, compare: v2, decLessThan: ((v6) => ((v7) => $Std$dOrdering$ddecEq((v2)(v6)(v7), { tag: "Less" }))), decLessEq: ((v6) => ((v7) => ({ tag: !(($Std$dOrdering$ddecEq((v2)(v6)(v7), { tag: "Greater" })).tag === "True") ? "True" : "False" }))) });
-const $Std$dText$dinstOrd = $Std$dOrd$dfromCompare($Std$dText$dinstDecEq, ($Std$dText$dcompare$c ??= ($p0) => ($p1) => $Std$dText$dcompare($p0, $p1)));
+const $Std$dText$dinstOrd = () => $Std$dText$dinstOrd$v === UNREAD ? ($Std$dText$dinstOrd$v = (() => $Std$dOrd$dfromCompare($Std$dText$dinstDecEq, ($Std$dText$dcompare$c ??= ($p0) => ($p1) => $Std$dText$dcompare($p0, $p1))))()) : $Std$dText$dinstOrd$v;
+let $Std$dText$dinstOrd$v = UNREAD;
 const $Std$dList$dfoldLeft$e = (v4, v5, v6) => {
   let s4 = v4, s5 = v5, s6 = v6;
   for (;;) {
@@ -1366,8 +1370,8 @@ const $Main$dfixed = (v0) => v0;
 // A map that crosses is built and read by the library's own functions.
 const MAP_SHAPE = {
   pair: "MkPair", fst: "fst", snd: "snd",
-  fromList: (($s2) => (($p3) => $Std$dMap$dfromList($s2, $p3)))($Std$dText$dinstOrd),
-  toList: (($s2) => (($p3) => $Std$dMap$dRaw$dtoList($s2, $p3)))($Std$dText$dinstOrd),
+  get fromList() { return (($s2) => (($p3) => $Std$dMap$dfromList($s2, $p3)))($Std$dText$dinstOrd()); },
+  get toList() { return (($s2) => (($p3) => $Std$dMap$dRaw$dtoList($s2, $p3)))($Std$dText$dinstOrd()); },
 };
 
 function $$toggle(arg0) {

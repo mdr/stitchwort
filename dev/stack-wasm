@@ -2,9 +2,9 @@
 """What the browser's own stack must hold to check a namespace (SW-4869).
 
     task stack:wasm -- [--root DIR] [--dir aoc] [--top N] [--tsv FILE] [--peak-only]
-                          [--no-build [--stale]] NAMESPACE|FILE.sw...
-    task stack:wasm -- [--root DIR] [--dir aoc] --all
-    task stack:wasm -- [--root DIR] --build-only
+                          [--no-build [--stale]] [--no-inline] NAMESPACE|FILE.sw...
+    task stack:wasm -- [--root DIR] [--dir aoc] [--no-inline] --all
+    task stack:wasm -- [--root DIR] [--no-inline] --build-only
 
 --root is the worktree or clone to measure: its sources are built into its
 target/stack-wasm, and its dev/stack-wasm.mjs runs the checks. It defaults to
@@ -19,10 +19,18 @@ file, unless --stale is given too, which measures it with the library it was
 built with. --build-only builds the module, the library cache and the frame
 table, and stops.
 
+--no-inline measures another module, in which wasm-opt has inlined nothing: in
+the shipped one a function that it inlined has no frame of its own in the lists
+below, and its bytes are in no row. Use it to find which function takes the
+stack, and the ordinary module for how much. The two are kept apart (this one in
+target/stack-wasm/site-no-inline, its table and report beside it), and every
+line of a report of this one says so.
+
 Checks each namespace as the playground's language server does (navigation on,
 the library replayed from a check cache, no stack guard), in the shipped
-WebAssembly (web/build.sh's build: wasm-bindgen, `wasm-opt -Oz`), run in Node,
-which has Chrome's engine (V8), and prints a line per namespace:
+WebAssembly (web/build.sh's build: wasm-bindgen, and wasm-opt with the flags
+that script gives it), run in Node, which has Chrome's engine (V8), and prints
+a line per namespace:
 
   wasm KiB     the deepest the stack in linear memory got (what the page's
                guard counts, `stack::probe`);
@@ -51,26 +59,41 @@ target/stack-wasm/ (rebuilt when the sources change). docs/testing.md, "Stack".
 
 import argparse
 import collections
+import hashlib
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 
 ROOT = os.path.abspath(os.getcwd())
 WORK = os.path.join(ROOT, "target", "stack-wasm")
-SITE = os.path.join(WORK, "site")
-CACHE = os.path.join(SITE, "library.cache")
-FRAMES = os.path.join(WORK, "frames.tsv")
-WASM = os.path.join(SITE, "stitchwort_web_bg.wasm")
 RUNNER = os.path.join(ROOT, "dev", "stack-wasm.mjs")
 # Node's main thread has the shell's stack (8 MB); a bigger --stack-size crashes it.
 LIMIT_KB = 6000
 LOW_KB = 128
 STEP_KB = 8
+# How often to say that the library cache is still being filled.
+TOLD_EVERY_S = 30
 TIERS = [("default", []), ("liftoff", ["--liftoff-only"])]
+
+
+def use_module(no_inline):
+    """Name the files of the module to measure: the shipped one, or the one with
+    nothing inlined, which has a folder, a frame table and a report of its own."""
+    global SITE, CACHE, FRAMES, WASM, OF, NO_INLINE
+    NO_INLINE = no_inline
+    OF = "-no-inline" if no_inline else ""
+    SITE = os.path.join(WORK, "site" + OF)
+    CACHE = os.path.join(SITE, "library.cache")
+    FRAMES = os.path.join(WORK, f"frames{OF}.tsv")
+    WASM = os.path.join(SITE, "stitchwort_web_bg.wasm")
+
+
+use_module(False)
 
 
 def run(cmd, env=None, **kw):
@@ -93,16 +116,20 @@ def build():
     sources = [built, os.path.join(ROOT, "web", "build.sh")]
     stamp = os.path.join(SITE, "stamp")
     os.makedirs(SITE, exist_ok=True)
+    # The stamp holds the flags, so a module made with others is made again.
+    flags = " ".join(wasm_opt_flags())
     if not (os.path.exists(stamp)
-            and os.path.getmtime(stamp) >= max(map(os.path.getmtime, sources))):
+            and os.path.getmtime(stamp) >= max(map(os.path.getmtime, sources))
+            and open(stamp).read() == flags):
         bind(built)
-        open(stamp, "w").close()
+        with open(stamp, "w") as f:
+            f.write(flags)
     bundle_library()
 
 
 def bind(built):
     """The module in SITE, from cargo's: bound, and made small as the page's is."""
-    for f in (CACHE, FRAMES):
+    for f in (CACHE, FRAMES, made_from()):
         if os.path.exists(f):
             os.remove(f)
     raw = os.path.join(SITE, "raw")
@@ -112,9 +139,40 @@ def bind(built):
     snippets = os.path.join(SITE, "snippets")
     shutil.rmtree(snippets, ignore_errors=True)
     shutil.copytree(os.path.join(raw, "snippets"), snippets)
-    run(["wasm-opt", "-Oz", "-g", "--enable-bulk-memory", "--enable-nontrapping-float-to-int",
+    run(["wasm-opt", *wasm_opt_flags(),
          os.path.join(raw, "stitchwort_web_bg.wasm"), "-o", WASM])
     shutil.rmtree(raw)
+    with open(made_from(), "w") as f:
+        f.write(digest(built))
+
+
+NOTHING_INLINED = ["-ocimfs=0", "-aimfs=0", "-fimfs=0", "-pii=0"]
+
+
+def wasm_opt_flags():
+    """The flags that web/build.sh gives wasm-opt, so that the module measured
+    is the one that ships, and `-g`, which keeps the names; for --no-inline,
+    those that turn its inlining off too."""
+    path = os.path.join(ROOT, "web", "build.sh")
+    found = re.search(r"^wasm-opt ((?:-\S+\s+)+)", open(path).read().replace("\\\n", " "), re.M)
+    if not found:
+        sys.exit(f"stack-wasm: no `wasm-opt` line with flags in {path}")
+    flags = [*found.group(1).split(), "-g"]
+    if NO_INLINE:
+        # wasm-opt refuses a limit given twice.
+        limits = {f.partition("=")[0] for f in NOTHING_INLINED}
+        flags = [f for f in flags if f.partition("=")[0] not in limits] + NOTHING_INLINED
+    return flags
+
+
+def digest(path):
+    with open(path, "rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def made_from():
+    """The file that says which of cargo's modules SITE's was made from."""
+    return os.path.join(SITE, "made-from")
 
 
 def bundle_library():
@@ -201,11 +259,33 @@ def node(flags, args, trace=None, peak=None):
 
 
 def library_cache():
+    """The checked library in SITE: there, or the other module's if the two were
+    made from one build and the same library, or made now."""
     if os.path.exists(CACHE):
         return
+    beside = os.path.join(WORK, "site" if NO_INLINE else "site-no-inline")
+    same = all(
+        os.path.exists(os.path.join(d, f)) for d in (SITE, beside) for f in ("made-from", "std.bundle")
+    ) and all(
+        digest(os.path.join(SITE, f)) == digest(os.path.join(beside, f)) for f in ("made-from", "std.bundle")
+    )
+    if same and os.path.exists(os.path.join(beside, "library.cache")):
+        shutil.copy(os.path.join(beside, "library.cache"), CACHE)
+        return
+    started = time.time()
+    print("library cache: checking the standard library in the module (about 6 minutes)", flush=True)
+    done = threading.Event()
+
+    def tell():
+        while not done.wait(TOLD_EVERY_S):
+            print(f"library cache: {round(time.time() - started)} s so far", flush=True)
+
+    threading.Thread(target=tell, daemon=True).start()
     r = node([f"--stack-size={LIMIT_KB}"], ["cache", CACHE])
+    done.set()
     if r["kind"] != "cache":
         sys.exit(f"stack-wasm: building the library cache failed: {r}")
+    print(f"library cache: filled in {round(time.time() - started)} s", flush=True)
 
 
 def frames():
@@ -350,16 +430,14 @@ def namespaces(project):
     return sorted(out)
 
 
-def use_root(directory):
-    """Measure the worktree or clone at `directory` (default: here)."""
-    global ROOT, WORK, SITE, CACHE, FRAMES, WASM, RUNNER
+def use_root(directory, no_inline):
+    """Measure the worktree or clone at `directory` (default: here), and in it
+    the module that `use_module` says."""
+    global ROOT, WORK, RUNNER
     ROOT = os.path.abspath(directory)
     WORK = os.path.join(ROOT, "target", "stack-wasm")
-    SITE = os.path.join(WORK, "site")
-    CACHE = os.path.join(SITE, "library.cache")
-    FRAMES = os.path.join(WORK, "frames.tsv")
-    WASM = os.path.join(SITE, "stitchwort_web_bg.wasm")
     RUNNER = os.path.join(ROOT, "dev", "stack-wasm.mjs")
+    use_module(no_inline)
 
 
 def main():
@@ -378,6 +456,9 @@ def main():
     ap.add_argument("--stale", action="store_true", help="with --no-build: measure it even so")
     ap.add_argument("--build-only", action="store_true",
                     help="build the module, the library cache and the frame table, and stop")
+    ap.add_argument("--no-inline", action="store_true",
+                    help="measure a module in which wasm-opt inlined nothing, so that every frame\n"
+                         "has its function's name; not the one that ships")
     ap.add_argument("namespaces", nargs="*", metavar="NAMESPACE|FILE.sw")
     a = ap.parse_args()
     if a.build_only and (a.no_build or a.namespaces or a.all):
@@ -389,10 +470,11 @@ def main():
     for file in a.namespaces:
         if file.endswith(".sw") and not os.path.isfile(file):
             ap.error(f"{file}: no such file")
-    use_root(a.root)
+    use_root(a.root, a.no_inline)
     if not os.path.exists(RUNNER):
         ap.error(f"--root {a.root}: no dev/stack-wasm.mjs there (is it a worktree or clone of the repo?)")
-    a.tsv = a.tsv or os.path.join(WORK, "report.tsv")
+    note = " (nothing inlined: not the module that ships)" if NO_INLINE else ""
+    a.tsv = a.tsv or os.path.join(WORK, f"report{OF}.tsv")
     if a.no_build:
         use_built(a.stale)
     else:
@@ -403,7 +485,7 @@ def main():
         print("stack-wasm: wasm-objdump not found (wabt: the dev shell, or `nix shell nixpkgs#wabt`): "
               "no frame lists", file=sys.stderr)
     if a.build_only:
-        print(f"built: {WASM}")
+        print(f"built: {WASM}{note}")
         return
     if a.all or not all(ns.endswith(".sw") for ns in a.namespaces):
         bundle_projects()
@@ -417,7 +499,7 @@ def main():
         print(f"[{n}/{len(todo)}] {ns}: started {time.strftime('%H:%M:%S')}", flush=True)
         result, wasm = "ok", None
         figures, details = {}, []
-        peak = os.path.join(WORK, "peak.json")
+        peak = os.path.join(WORK, f"peak{OF}.json")
         if os.path.exists(peak):
             os.remove(peak)
         for tier, flags in TIERS:
@@ -444,7 +526,7 @@ def main():
                 break
             figures[tier] = str(hi)
             if table:
-                trace = os.path.join(WORK, f"trace-{tier}.tsv")
+                trace = os.path.join(WORK, f"trace{OF}-{tier}.tsv")
                 if os.path.exists(trace):
                     os.remove(trace)
                 node([f"--stack-size={lo}", *flags], ["check", CACHE, project, target], trace=trace)
@@ -453,7 +535,7 @@ def main():
                     details += top_frames(trace, table, a.top)
         secs = round(time.time() - started)
         line = (f"[{n}/{len(todo)}] {ns}: finished in {secs} s: {result}; wasm stack {wasm} KiB; engine stack "
-                f"{figures.get('default', '-')} KB (default tiers), {figures.get('liftoff', '-')} KB (liftoff only)")
+                f"{figures.get('default', '-')} KB (default tiers), {figures.get('liftoff', '-')} KB (liftoff only){note}")
         print(line, flush=True)
         for d in details:
             print(d, flush=True)
@@ -462,4 +544,5 @@ def main():
     print(f"TSV: {a.tsv}")
 
 
-main()
+if __name__ == "__main__":
+    main()

@@ -2613,6 +2613,30 @@ pub(crate) fn propagate_comp(
     args: &[Arg],
     expected: &Value,
 ) -> Result<Option<(Term, Value)>> {
+    // Out of line, and on the heap: the arguments' checks stand on this frame.
+    let Some(mut start) = propagation_of_comp(cx, head, args, expected)? else {
+        return Ok(None);
+    };
+    let applied = apply_args_with(cx, head.clone(), args, &mut start.supply);
+    propagated_comp(cx, applied, start)
+}
+
+/// Where [`propagate_comp`] began, with the value types compared.
+struct CompPropagation {
+    snapshot: crate::undo::Snapshot,
+    /// The implicit arguments that the comparison may have solved.
+    supply: Supply,
+}
+
+/// Compares the value type for [`propagate_comp`]; `None`, with nothing
+/// changed, where it doesn't apply.
+#[inline(never)]
+fn propagation_of_comp(
+    cx: &mut Ctx,
+    head: &(Term, Value),
+    args: &[Arg],
+    expected: &Value,
+) -> Result<Option<Box<CompPropagation>>> {
     if args.is_empty()
         || cx.e.decl.no_propagation.get() != 0
         || matches!(
@@ -2623,7 +2647,7 @@ pub(crate) fn propagate_comp(
         return Ok(None);
     }
     let snapshot = crate::undo::Snapshot::take(cx);
-    let Some((written, mut supply, ..)) = written_result(cx, &head.1, args, false)? else {
+    let Some((written, supply, ..)) = written_result(cx, &head.1, args, false)? else {
         snapshot.restore(cx);
         return Ok(None);
     };
@@ -2635,8 +2659,22 @@ pub(crate) fn propagate_comp(
         snapshot.restore(cx);
         return Ok(None);
     }
-    let result = (|| -> Result<(Term, Value)> {
-        let (term, found) = apply_args_with(cx, head.clone(), args, &mut supply)?;
+    Ok(Some(Box::new(CompPropagation { snapshot, supply })))
+}
+
+/// [`propagate_comp`]'s answer, from the application as elaborated.
+#[allow(clippy::boxed_local)]
+#[inline(never)]
+fn propagated_comp(
+    cx: &mut Ctx,
+    applied: Result<(Term, Value)>,
+    start: Box<CompPropagation>,
+) -> Result<Option<(Term, Value)>> {
+    let CompPropagation {
+        snapshot,
+        mut supply,
+    } = *start;
+    let result = applied.and_then(|(term, found)| {
         let (term, found) = insert_with(cx, term, found, &mut supply)?;
         if !supply.is_empty() {
             // The types as elaborated didn't line up with the walk's.
@@ -2646,7 +2684,7 @@ pub(crate) fn propagate_comp(
             ));
         }
         Ok((term, found))
-    })();
+    });
     match result {
         Ok(found) => Ok(Some(found)),
         Err(e) if crate::undo::fatal(&e) => Err(e),

@@ -36,9 +36,36 @@ pub(super) fn unify_step_rest(
     match forced_rules(g, level, (a, b), work)? {
         Forced::Answer(answer) => Ok(answer),
         Forced::Shapes(forced_a, forced_b) => {
+            // Calls stuck on calls nest as deep as they are written, so they
+            // don't stand on [`unify_shapes`]'s frame, the largest here.
+            if let (Value::Neutral(h1, s1), Value::Neutral(h2, s2)) = (&forced_a, &forced_b)
+                && h1 == h2
+                && !matches!(h1, Head::Meta(_))
+                && !(cast_at(s1).is_some() && cast_at(s2).is_some())
+            {
+                if push_field_types(g, level, (&forced_a, &forced_b), work)? {
+                    return Ok(true);
+                }
+                return same_heads(g, level, (&forced_a, &forced_b), (h1, s1, s2), work);
+            }
             unify_shapes(g, level, (a, b), (&forced_a, &forced_b), work)
         }
     }
+}
+
+/// Whether [`same_field_types`] has the pair to compare for `a` and `b`,
+/// which is then in `work`.
+#[inline(never)]
+fn push_field_types(
+    g: &Unifier<'_>,
+    level: usize,
+    (a, b): (&Value, &Value),
+    work: &mut Vec<Task>,
+) -> Result<bool> {
+    let records = same_field_types(g, level, a, b)?;
+    let found = records.is_some();
+    work.extend(records);
+    Ok(found)
 }
 
 /// [`unify_step_rest`]'s rules for `a` and `b` before they're forced: the
@@ -446,9 +473,9 @@ pub(super) fn unify_shapes(
                 None => false,
             }
         }
-        (Value::Neutral(h1, s1), Value::Neutral(h2, s2)) if h1 == h2 => {
-            same_heads(g, level, (a, b), (h1, s1, s2), work)?
-        }
+        // (Two neutral values with the same head never get here:
+        // [`unify_step_rest`] compares them.)
+        //
         // Two different definitions stuck on a `case`: by their case trees,
         // as in `conv` (`same_stuck_trees`). What that solves is kept only
         // if they're equal. Pairs of calls found equal are remembered for the
