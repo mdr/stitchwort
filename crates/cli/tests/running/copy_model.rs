@@ -82,6 +82,15 @@ const KNOWN_GAPS: &[(&str, usize, &str)] = &[
          caller that shares the list",
     ),
     ("allOnly", 0, "as `eachOnly`, matched out of the list"),
+    (
+        "ringHeld",
+        0,
+        "a record that holds the array is handed over beside it and never read: the machine lets \
+         go of it before the change, the model takes it as held through the calls",
+    ),
+    ("eightHeld", 0, "as `ringHeld`"),
+    ("twelveHeld", 0, "as `ringHeld`"),
+    ("nestedHeld", 0, "as `ringHeld`"),
 ];
 
 fn stitchwort(dir: &Path, args: &[&str]) -> (bool, String, String) {
