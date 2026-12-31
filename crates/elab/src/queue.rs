@@ -1540,8 +1540,42 @@ pub(crate) fn compare_waiting(
     if pending.is_empty() {
         return Ok(false);
     }
+    compare_waiting_on(cx, found, expected, failure, &pending)
+}
+
+/// [`compare_waiting`] for the unknowns in `shared`, though the queue may
+/// have nothing that settles them: each applied to other arguments in `found`
+/// than in `expected`, so that the two may be equal once it is solved. Only
+/// such pairs wait. If nothing solves them, the comparison is reported as the
+/// mismatch.
+pub(crate) fn compare_waiting_for(
+    cx: &mut Ctx,
+    found: &Value,
+    expected: &Value,
+    shared: &HashSet<usize>,
+) -> Result<bool> {
     let snapshot = crate::undo::Snapshot::take(cx);
-    match crate::unify::unify_waiting(&cx.u_typed(), cx.level(), found, expected, &pending)? {
+    let answer = crate::unify::unify_waiting(&cx.u_typed(), cx.level(), found, expected, shared)?;
+    snapshot.restore(cx);
+    if let Answer::Blocked(pairs) = answer {
+        for pair in &pairs {
+            if !crate::unify::same_unknown(&cx.g(), &pair.a, &pair.b)? {
+                return Ok(false);
+            }
+        }
+    }
+    compare_waiting_on(cx, found, expected, Failure::Mismatch, shared)
+}
+
+fn compare_waiting_on(
+    cx: &mut Ctx,
+    found: &Value,
+    expected: &Value,
+    failure: Failure,
+    pending: &HashSet<usize>,
+) -> Result<bool> {
+    let snapshot = crate::undo::Snapshot::take(cx);
+    match crate::unify::unify_waiting(&cx.u_typed(), cx.level(), found, expected, pending)? {
         Answer::Yes => Ok(true),
         Answer::No => {
             snapshot.restore(cx);
@@ -1555,7 +1589,7 @@ pub(crate) fn compare_waiting(
                 expected: expected.clone(),
                 failure,
             };
-            let blockers = comparison.blockers(cx, &pending)?;
+            let blockers = comparison.blockers(cx, pending)?;
             let Some(&first) = blockers.first() else {
                 snapshot.restore(cx);
                 return Ok(false);

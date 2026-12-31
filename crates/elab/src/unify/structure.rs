@@ -1173,6 +1173,55 @@ pub(super) fn by_instance(
     Ok(false)
 }
 
+/// The unknowns that `a` and `b` each apply to something, and `a` to something
+/// that `b` doesn't: `?r` in `Nat → ?r n` and `(x: Nat) → ?r x`. Two such
+/// applications may be equal though their arguments differ, once `?r` is
+/// known, as it may ignore them. None where either is large.
+pub(crate) fn applied_on_both_sides(
+    g: &Unifier<'_>,
+    level: usize,
+    a: &Value,
+    b: &Value,
+) -> Result<HashSet<usize>> {
+    let (Some(a), Some(b)) = (
+        quote_at_most(g, level, a, KNOWN_CAP)?,
+        quote_at_most(g, level, b, KNOWN_CAP)?,
+    ) else {
+        return Ok(HashSet::default());
+    };
+    let applied = |t: &Term| -> Vec<(usize, Vec<Term>, usize)> {
+        (t.subterms())
+            .filter_map(|(t, under)| {
+                let (Term::Meta(m), args) = t.spine() else {
+                    return None;
+                };
+                let args: Vec<Term> = args.into_iter().cloned().collect();
+                (!args.is_empty() && !frozen(g, *m)).then_some((*m, args, under))
+            })
+            .collect()
+    };
+    let there = applied(&b);
+    Ok((applied(&a).into_iter())
+        .filter(|(m, args, under)| {
+            let mut others = there.iter().filter(|(n, ..)| n == m).peekable();
+            let same = |at: &[Term]| {
+                at.len() == args.len()
+                    && (at.iter().zip(args)).all(|(x, y)| crate::matching::same(x, y))
+            };
+            others.peek().is_some() && others.all(|(_, at, below)| below != under || !same(at))
+        })
+        .map(|(m, ..)| m)
+        .collect())
+}
+
+/// Whether `a` and `b` are one unknown, applied.
+pub(crate) fn same_unknown(g: &Ev, a: &Value, b: &Value) -> Result<bool> {
+    Ok(matches!(
+        (force(g, a.clone())?, force(g, b.clone())?),
+        (Value::Neutral(Head::Meta(m), _), Value::Neutral(Head::Meta(n), _)) if m == n
+    ))
+}
+
 /// `a` against `b`, one of them `?f t` and the other `D arg`, where `D` takes
 /// that one argument and no other: `?f` is `x => D x`, and `t` is `arg`, whatever
 /// is waiting to be solved. `Option (Option Nat)` against `?f (?f ?a)`, for
