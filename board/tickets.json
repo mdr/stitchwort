@@ -1,5 +1,5 @@
 {
-  "next": 9279,
+  "next": 9280,
   "tickets": [
     {
       "id": 47,
@@ -101483,6 +101483,22 @@
       ],
       "epic": "dev-loop-speed",
       "body": "From SW-5236, 31 Dec 2026, from reading crates/driver/src/uses.rs (Writes): no program yet.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9279,
+      "title": "A local definition lifted twice leaves its first copy in the environment under the same name, so lowering every definition of examples/accept/local-def-beside-hole.sw fails: two globals are named Main.unnamed.upBy",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Overmind, 31 Dec 2026, on b3b2d941c0: lower::every_example_lowers_part_1_of_32. Since 347bad8ca7 (SW-8384, 29 Dec): lift.rs drops the earlier copy from local_helpers only. No effect on users found: run, run --js and build --native answer rightly, as main reaches one copy. Look for a program that reaches both (native code declares a symbol per name). The mend belongs in the elaborator: the copy of an attempt that is given up shouldn't stay, or should be unreachable and marked so; not a rename in the lowering.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
