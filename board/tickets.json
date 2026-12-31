@@ -1,5 +1,5 @@
 {
-  "next": 9273,
+  "next": 9274,
   "tickets": [
     {
       "id": 47,
@@ -19482,7 +19482,7 @@
     {
       "id": 3841,
       "title": "[Sonnet] check --counterexamples: reported none in 10,000 for a statement whose open-goal note printed a counterexample; counterexamples are cut with … even with --full-goals and check --index (SW-3825 findings 4, 5)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -19494,7 +19494,7 @@
       "epic": "proof-automation",
       "body": "Triage (D3799, 2026-11-29): check --counterexamples none found yet note printed one Size M. Evidence: SW-3825 findings 4,5\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `check --counterexamples --counterexample-budget 2s --full-goals repro/probes/SW-3841.sw` Saw: ✗ obviousFalse counterexample: n = 1; ✗ withHyp counterexample: n = 1000001; 2 false, 0 with none found; full values, no `…` Expected: counterexamples should not be missed while an open-goal note prints one, nor cut with … even with --full-goals Note: Reconstructed simple false statements found counterexamples and printed them in full; did not hit the SW-3825 reporting/cutting shape.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `check --counterexamples --counterexample-budget 8s --full-goals probes/SW-3841.sw` Saw: 5 theorems: lists up to 13 elements and nested lists printed in full, no '…'; list>60 and text>300 hypotheses: 'gave up (hypotheses true in no case)' (a search limit, not an inconsistent report) Expected: no 'none found' while note prints a counterexample; no … cut Note: Neither symptom seen; SW-3825's exact statement unknown",
       "created": "2026-11-17",
-      "updated": "2026-11-29",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -29434,7 +29434,7 @@
     {
       "id": 5129,
       "title": "A stack overflow while keys mode is on exits at once (exit 4) and leaves the terminal in keys mode; restore it from the signal handler with an async-signal-safe tcsetattr",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -29446,7 +29446,7 @@
       "epic": "effects-native",
       "body": "SW-5126 finding (29 Nov 2026): crates/host/src/stack.rs on_fault writes the message and _exits. Also: the Linux path of the handler isn't compiled or run anywhere; a Linux CI build should cover it.",
       "created": "2026-11-29",
-      "updated": "2026-11-29",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -35228,7 +35228,7 @@
     {
       "id": 5437,
       "title": "check --std passes a std file whose \"${(Left 3 …)}\" interpolation has an ambiguous constructor (E-AMBIGUOUS); only test --std reports it",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -35239,7 +35239,7 @@
       "epic": "diagnostics",
       "body": "From SW-5434 E1 (1 Dec 2026), Std.Key's Left vs Either.Left inside std.",
       "created": "2026-12-01",
-      "updated": "2026-12-01",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -36337,7 +36337,7 @@
     {
       "id": 5495,
       "title": "check --expand-facts --stdout printed an unrelated cases instead of the term byFacts found (2018 day 3 addCount's level-0 contradiction)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -36348,7 +36348,7 @@
       "epic": "proof-automation",
       "body": "From the AoC 2018 session's review of 2018 days 1-6 and 2026 days 1-2 (pushed through ab1791f75), relayed for Matt, 2 Dec 2026. Repros not re-verified: reproduce first. Sonnet.\n",
       "created": "2026-12-02",
-      "updated": "2026-12-02",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -36974,7 +36974,7 @@
     {
       "id": 5529,
       "title": "Eq.subst rejects a dependent-proof motive with 'expected cb' < 10, but this has type cb' < 10' (identical types printed), where the same motive works through J",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -36984,7 +36984,7 @@
       "epic": "diagnostics",
       "body": "From SW-5502, 2 Dec 2026; the probe is in its report (Bounded.same).",
       "created": "2026-12-02",
-      "updated": "2026-12-02",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -88490,7 +88490,7 @@
     {
       "id": 8574,
       "title": "rewrite with Date.civil facts runs out of resources, and cases on a goal with firstOfMonth runs out of its budget",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -88498,7 +88498,7 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8553; both had easy ways round. Reproduce first.\n\nBoth reproduce (30 Dec 2026), with short ways round: (date.sameFirstOfMonth other).backward (Both year month); and a match by hand on (of.get r).firstOfMonth == first with byComputing in both arms. Unconfirmed: the second goal lies between cases' limit of 1 million parts and the 2 million that a match may read; the limit stays, because of memory (SW-2576).",
+      "body": "From SW-8553; both had easy ways round. Reproduce first.\n\nBoth reproduce (30 Dec 2026), with short ways round: (date.sameFirstOfMonth other).backward (Both year month); and a match by hand on (of.get r).firstOfMonth == first with byComputing in both arms. Unconfirmed: the second goal lies between cases' limit of 1 million parts and the 2 million that a match may read; the limit stays, because of memory (SW-2576).\n\nThe first half checks now, in 0.7 s (likely since SW-9266); examples/accept/rewrite-date-month.sw keeps it so. The second half is a limit that stays.",
       "created": "2026-12-26",
       "updated": "2026-12-31",
       "commits": []
@@ -92917,7 +92917,7 @@
     {
       "id": 8806,
       "title": "A declaration that runs out of steps in a worker is checked again in full by the main thread, so the wait doubles (87 s, then 82 s)",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -92925,7 +92925,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8800, 27 Dec: SW-8789's onePart on batch 88's compiler.\n\nBy design: workers hand over cache entries only, a failed namespace has none, and step counts depend on what a session replayed (parallel-checking.md 9.4), so handing over the failure could change the messages. Design (SW-8807's lane): a worker drops a namespace once a declaration has a program error and has spent a set number of steps more on other ways (say 1,000 M). Saving not measured. The orchestrator's call: waits; SW-8809 may make it needless.\n\nMet again by SW-8809: a failing namespace is checked once by a worker and once for the report, which doubles the wait for every wrong project proof. Worth measuring the design here once batch 92 is in.",
+      "body": "From SW-8800, 27 Dec: SW-8789's onePart on batch 88's compiler.\n\nBy design: workers hand over cache entries only, a failed namespace has none, and step counts depend on what a session replayed (parallel-checking.md 9.4), so handing over the failure could change the messages. Design (SW-8807's lane): a worker drops a namespace once a declaration has a program error and has spent a set number of steps more on other ways (say 1,000 M). Saving not measured. The orchestrator's call: waits; SW-8809 may make it needless.\n\nMet again by SW-8809: a failing namespace is checked once by a worker and once for the report, which doubles the wait for every wrong project proof. Worth measuring the design here once batch 92 is in.\n\nMeasured 31 Dec 2026: with a proof that takes 12 s to fail beside one that takes 13 s to pass, 11.7 s of a run's 41.9 s with four jobs are the second check. Keeping workers off what will fail doesn't work: nobody knows it in advance. What would: a record of a failed declaration under the key of a passing one, whose messages are told again (not errors of running out, which can depend on what ran before); it would also make every later check of an unchanged wrong proof immediate. Needs a design note first.",
       "created": "2026-12-27",
       "updated": "2026-12-31",
       "commits": []
@@ -96429,7 +96429,7 @@
     {
       "id": 8997,
       "title": "StitchwortResourceError in exported JavaScript carries the engine's own text, where the interpreter and native code name the length",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101258,7 +101258,7 @@
     {
       "id": 9267,
       "title": "An ordinary check checks a failing namespace twice: once after another namespace was left out as unchanged, then again with everything loaded, so a wrong proof that takes 2 minutes to refuse takes 4",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101266,7 +101266,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8912's lane, 31 Dec 2026: check_in_order in crates/driver/src/project.rs gives up at the first error after a namespace was skipped, and checks the namespaces again. STITCHWORT_SKIP_UNNEEDED=0 avoids it. Program: scratchpad keep-8912/t14m. Beside it: SW-8806 (a worker's failure is checked again by the main thread).\n\nLane lane/SW-9267 (on lane/SW-9266) with SW-9268, SW-8806 (measured first), SW-8997 and SW-8574, Opus, started 07:49 on 31 Dec 2026, est. 100 min.",
+      "body": "From SW-8912's lane, 31 Dec 2026: check_in_order in crates/driver/src/project.rs gives up at the first error after a namespace was skipped, and checks the namespaces again. STITCHWORT_SKIP_UNNEEDED=0 avoids it. Program: scratchpad keep-8912/t14m. Beside it: SW-8806 (a worker's failure is checked again by the main thread).\n\nLane lane/SW-9267 (on lane/SW-9266) with SW-9268, SW-8806 (measured first), SW-8997 and SW-8574, Opus, started 07:49 on 31 Dec 2026, est. 100 min.\n\nA failing namespace is checked once (03a6ab18d7): 29 s to 12 s with a proof that takes 12 s to fail. The two messages that depended on what was loaded read the project's index now; 326 programs compared. Model result (five tickets): Opus, worked, 34 min (est. 100).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
@@ -101274,7 +101274,7 @@
     {
       "id": 9268,
       "title": "Three checked_further tests fail on main: arithmetic_bounds_a_quotient_only_where_nothing_else_was_left, arithmetic_in_a_field_s_type_reads_one_in_the_second_check, arithmetic_reads_a_type_of_one_number_in_the_second_check_only",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101347,6 +101347,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From the review of SW-9265 (docs/reviews/SW-9263-termination.md), 31 Dec 2026: with the base still an unknown, the one-step rule doesn't fire.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9273,
+      "title": "A one-line date proof takes 387 s: rewrite Date.civilFirstOfMonth for (Date.of y m d).firstOfMonth.day = 1, where a plain date takes 11 s",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-9267's lane, 31 Dec 2026. import Std (Date); theorem made ∀ (y: Int) (m d: Nat) (real: Date.isDay y m d = True): (Date.of y m d).firstOfMonth.day = 1 := rewrite Date.civilFirstOfMonth. Accepted after 5.2 billion steps: they go on the search over the computed goal, before it falls back to the goal as shown. With (date: Date) for Date.of y m d: 11.4 s.\n\nLane lane/SW-9273 (on lane/SW-9267) with SW-5495, SW-3841, SW-5129, SW-5437 and SW-5529, Opus, started 08:24 on 31 Dec 2026, est. 90 min.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
