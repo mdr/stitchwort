@@ -1,7 +1,8 @@
 //! `stitchwort uses`: which declarations of a project refer to a given one,
 //! read off the checked terms (statement, body, run body, validators), not
 //! off the text, so two namespaces defining the same short name are told
-//! apart.
+//! apart. The text only says whether a declaration wrote a clause lambda
+//! that is another's helper ([`Session::users_of`]).
 
 use std::collections::BTreeSet;
 
@@ -9,6 +10,7 @@ use serde::Serialize;
 use stitchwort_core::assumption::Decl;
 use stitchwort_core::collections::HashMap;
 use stitchwort_core::{DefId, Ev};
+use stitchwort_syntax::{FileId, SourceMap, decl_ranges, lex_recovering};
 
 use crate::audit::Generated;
 use crate::driver::Session;
@@ -80,7 +82,62 @@ impl Mentions {
     }
 }
 
+/// Which declarations write a name in their text, by its last part.
+struct Writes<'a> {
+    sources: &'a SourceMap,
+    short: &'a str,
+    /// The byte range of each declaration of a file read so far that does.
+    files: HashMap<FileId, Vec<std::ops::Range<usize>>>,
+}
+
+impl Writes<'_> {
+    /// Whether the declaration around byte `at` of `file` does.
+    fn around(&mut self, file: FileId, at: usize) -> bool {
+        let (sources, short) = (self.sources, self.short);
+        let writers = self.files.entry(file).or_insert_with(|| {
+            let text = &sources.get(file).text;
+            let tokens = lex_recovering(file, text).tokens;
+            let named = |word: &str| word.rsplit('.').next() == Some(short);
+            (decl_ranges(&tokens).unwrap_or_default().into_iter())
+                .filter_map(|declaration| {
+                    let tokens = tokens.get(declaration)?;
+                    let (first, last) = (tokens.first()?, tokens.last()?);
+                    (tokens.iter())
+                        .any(|t| text.get(t.span.range()).is_some_and(named))
+                        .then_some(first.span.start as usize..last.span.end as usize)
+                })
+                .collect()
+        });
+        writers.iter().any(|w| w.contains(&at))
+    }
+}
+
 impl Session {
+    /// Whether `id` mentions `target` through helpers lifted out of other
+    /// declarations: the call of one is all that is left of a clause lambda
+    /// that those declarations write too (SW-5213).
+    fn mentions_through_helpers(
+        &self,
+        g: &Ev,
+        mentions: &Mentions,
+        lifted: &BTreeSet<usize>,
+        id: DefId,
+        target: DefId,
+    ) -> bool {
+        let mut seen = BTreeSet::from([id]);
+        let mut pending = vec![id];
+        let mut hit = false;
+        while let Some(next) = pending.pop() {
+            mentions.of(g, next, &mut |used| {
+                hit |= used == target && next != id;
+                if lifted.contains(&used.0) && seen.insert(used) {
+                    pending.push(used);
+                }
+            });
+        }
+        hit
+    }
+
     /// The definitions of `namespaces` (project namespaces as loaded) whose
     /// full name is `name` or ends in `.name`, written in source.
     pub fn defs_named(&self, namespaces: &[String], name: &str) -> Vec<DefId> {
@@ -103,11 +160,21 @@ impl Session {
     }
 
     /// The declarations in `namespaces` whose checked terms mention
-    /// `target`, sorted by namespace and place.
+    /// `target`, sorted by namespace and place. A clause lambda written as
+    /// in a declaration before it is that one's helper, whose mentions are
+    /// this one's too if its text has the name: a proof about a function
+    /// mentions the function's helpers without having written them.
     pub fn users_of(&self, namespaces: &[String], target: DefId) -> Vec<User> {
         let g = self.elab.ev();
         let made = Generated::new(&g);
         let mentions = Mentions::new(self);
+        let lifted = self.elab.lifted_helpers();
+        let target_path = g.def(target).path().to_string();
+        let mut writes = Writes {
+            sources: &self.sources,
+            short: target_path.rsplit('.').next().unwrap_or_default(),
+            files: HashMap::default(),
+        };
         let mut seen = BTreeSet::new();
         let mut users = BTreeSet::new();
         for ns in namespaces {
@@ -129,7 +196,11 @@ impl Session {
                 mentions.of(&g, id, &mut |used| {
                     hit |= used == target;
                 });
-                if !hit {
+                let span = g.def(user).span();
+                if !hit
+                    && !(writes.around(span.file, span.start as usize)
+                        && self.mentions_through_helpers(&g, &mentions, &lifted, id, target))
+                {
                     continue;
                 }
                 // A helper of a type has no definition to be credited to.

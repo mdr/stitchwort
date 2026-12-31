@@ -171,6 +171,38 @@ fn dead_lists_a_pair_of_theorems_that_only_refer_to_each_other() {
 /// (its `n` has no mark there) and defined again with the marks kept
 /// (SW-7343): the kernel holds both `E.localDef.go`, and only the second is
 /// the one the scope names. `uses` doesn't list the abandoned one.
+/// SW-5236: `restated` writes `firstBig`'s clause lambda again, which makes it
+/// `firstBig`'s helper, and is a user of what the lambda calls all the same.
+/// `foundIn` mentions that helper too, by its proof, but writes no lambda.
+#[test]
+fn a_clause_lambda_written_again_uses_what_it_calls() {
+    let dir = TempFolder::new("stitchwort-uses-lambda");
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
+    std::fs::write(
+        dir.join("src/a.sw"),
+        "namespace A\n\nimport Std (List)\n\n\
+         def isBig2 (n: Nat): Bool := n > 2\n\n\
+         def firstBig (xs: List Nat): Option Nat := xs.find (match | p => isBig2 p)\n\n\
+         theorem restated ∀ (xs: List Nat) (none: firstBig xs = None)\n    \
+         : xs.find (match | p => isBig2 p) = None := none\n\n\
+         theorem foundIn ∀ (xs: List Nat) (x: Nat) (found: firstBig xs = Some x): x ∈ xs :=\n  \
+         let (_, member) := List.findSome xs _ x found\n  member\n",
+    )
+    .unwrap();
+    for _ in 0..2 {
+        let out = stitchwort_cached(&dir, &["uses", "A.isBig2"]);
+        let stdout = text(&out.stdout);
+        assert!(
+            stdout.contains("`A.isBig2` is used by 2:"),
+            "{stdout}{}",
+            text(&out.stderr)
+        );
+        assert!(stdout.contains("A.firstBig "), "{stdout}");
+        assert!(stdout.contains("A.restated "), "{stdout}");
+    }
+}
+
 #[test]
 fn an_abandoned_local_definition_is_not_listed_as_unused_or_dead() {
     let dir = TempFolder::new("stitchwort-uses-retry");
