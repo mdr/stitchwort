@@ -166,7 +166,7 @@ impl Main {
     pub(super) fn offer(&self, uri: &Url, at: Position, action: Costly) -> Option<Value> {
         let version = self.searches.version(uri)?;
         if let Some(name) = action.variable() {
-            let nav = self.nav.read().unwrap_or_else(|e| e.into_inner());
+            let nav = self.nav_for(uri);
             if let Some((_, ws, place)) = locate(&nav, uri)
                 && let Some(file) = ws.files.get(&place)
                 && let Some(known) = pos::reference_at(file, &place, at.line, at.character)

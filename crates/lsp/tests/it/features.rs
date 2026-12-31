@@ -978,6 +978,138 @@ fn hover_works_in_a_library_file_the_library_was_replayed() {
     });
 }
 
+/// SW-5372: a library file whose open text isn't the one the server read is
+/// answered from the open text. What the server knows of the lines the two
+/// share is where the open text has them, and nothing is said of the others
+/// by position; what is known by name still is. A jump into the file finds
+/// the declaration where it is now. With the server's text again, all is as
+/// before.
+#[test]
+fn a_library_file_with_another_text_is_answered_from_that_text() {
+    big_stack(|| {
+        let text =
+            "namespace Demo\nimport Std (List)\n\ndef z: List (Nat, Nat) := List.zip [1] [2]\n";
+        let mut s = Session::open(text);
+        let at_use = common::position_in(text, "zip", 0, 1);
+        let definition = |s: &mut Session| {
+            let found = s.request(
+                "textDocument/definition",
+                json!({"textDocument": {"uri": URI}, "position": at_use}),
+            );
+            (common::locations(&found)[0], found["uri"].clone())
+        };
+        let ((line, column), uri) = definition(&mut s);
+        let uri = uri.as_str().expect("a file").to_string();
+        let read = std::fs::read_to_string(uri.strip_prefix("file://").unwrap()).unwrap();
+        let hover = |s: &mut Session, line: u64, column: u64| {
+            let found = s.request(
+                "textDocument/hover",
+                json!({"textDocument": {"uri": uri},
+                       "position": {"line": line, "character": column}}),
+            );
+            found["contents"]["value"]
+                .as_str()
+                .unwrap_or_default()
+                .to_string()
+        };
+        // The places in the file that refer to what is at `position` of `from`.
+        let references = |s: &mut Session, from: &str, position: &Value| {
+            let found = s.request(
+                "textDocument/references",
+                json!({"textDocument": {"uri": from}, "position": position,
+                       "context": {"includeDeclaration": true}}),
+            );
+            let here =
+                (found.as_array().into_iter().flatten()).filter(|l| l["uri"] == uri.as_str());
+            common::locations(&here.cloned().collect::<Vec<_>>().into())
+        };
+        // The line of each name coloured, and its column, length and kind.
+        let colours = |s: &mut Session| -> Vec<(u64, Vec<u64>)> {
+            let tokens = s.request(
+                "textDocument/semanticTokens/full",
+                json!({"textDocument": {"uri": uri}}),
+            );
+            let data: Vec<u64> = (tokens["data"].as_array().unwrap().iter())
+                .map(|n| n.as_u64().unwrap())
+                .collect();
+            let (mut line, mut column) = (0, 0);
+            data.chunks(5)
+                .map(|token| {
+                    column = if token[0] == 0 { column } else { 0 } + token[1];
+                    line += token[0];
+                    (line, vec![column, token[2], token[3], token[4]])
+                })
+                .collect()
+        };
+        let change = |s: &mut Session, version: u32, text: &str| {
+            s.notify(
+                "textDocument/didChange",
+                json!({"textDocument": {"uri": uri, "version": version},
+                       "contentChanges": [{"text": text}]}),
+            );
+        };
+        s.notify(
+            "textDocument/didOpen",
+            json!({"textDocument": {"uri": uri, "languageId": "stitchwort", "version": 1, "text": read}}),
+        );
+        let coloured = colours(&mut s);
+        assert!(coloured.len() > 100);
+        let shown = hover(&mut s, line, column);
+        assert!(shown.contains("zip"), "{shown}");
+        let declared = json!({"line": line, "character": column});
+        let uses = references(&mut s, &uri, &declared);
+        assert!(uses.contains(&(line, column)), "{uses:?}");
+
+        // Two lines more at the top: everything is two lines down.
+        let top = format!("-- One line,\n-- and another.\n{read}");
+        change(&mut s, 2, &top);
+        let down = |places: &[(u64, u64)]| -> Vec<(u64, u64)> {
+            places.iter().map(|(l, c)| (l + 2, *c)).collect()
+        };
+        let coloured_down: Vec<_> = (coloured.iter())
+            .map(|(l, token)| (l + 2, token.clone()))
+            .collect();
+        assert_eq!(colours(&mut s), coloured_down);
+        assert_eq!(hover(&mut s, line + 2, column), shown);
+        assert_ne!(hover(&mut s, line, column), shown);
+        assert_eq!(definition(&mut s).0, (line + 2, column));
+        let declared_down = json!({"line": line + 2, "character": column});
+        assert_eq!(references(&mut s, &uri, &declared_down), down(&uses));
+        assert_eq!(references(&mut s, URI, &at_use), down(&uses));
+
+        // The call in `List.sum` edited: nothing is said of it by position,
+        // and its signature is found by name.
+        let call = "List.foldLeft xs Add.zero Add.add";
+        let (edited, start) = common::start_of(&read, call, 0);
+        assert!(edited < line);
+        let one = read.replacen(call, "xs |> List.foldLeft Add.zero Add.add", 1);
+        change(&mut s, 3, &one);
+        let others = |all: &[(u64, Vec<u64>)]| -> Vec<(u64, Vec<u64>)> {
+            all.iter().filter(|t| t.0 != edited).cloned().collect()
+        };
+        let now = colours(&mut s);
+        assert_eq!(others(&now), others(&coloured));
+        let in_call = now.iter().find(|t| t.0 == edited && t.1[0] >= start);
+        assert_eq!(in_call, None);
+        let at = common::position_in(&one, "Add.zero Add.add", 0, 0);
+        let argument = at["character"].as_u64().unwrap();
+        assert_eq!(hover(&mut s, edited, argument + 5), "");
+        let help = s.request(
+            "textDocument/signatureHelp",
+            json!({"textDocument": {"uri": uri}, "position": at}),
+        );
+        assert!(
+            (help["signatures"][0]["label"].as_str()).is_some_and(|l| l.contains("foldLeft")),
+            "{help}"
+        );
+        assert_eq!(hover(&mut s, line, column), shown);
+
+        change(&mut s, 4, &read);
+        assert_eq!(colours(&mut s), coloured);
+        assert_eq!(definition(&mut s).0, (line, column));
+    });
+}
+
 /// The hover at the first `needle` of `text`, which must elaborate: a
 /// source with errors can give no hover at all, which would pass for a
 /// hover that finds nothing.

@@ -196,12 +196,13 @@ impl Checker {
                     (format!("namespace Alone\n{}", file.text()), moved)
                 };
                 let files = BTreeMap::from([(ALONE.to_string(), text)]);
-                let session = super::with_lone_library(
+                let mut session = super::with_lone_library(
                     super::library_session(&self.options),
                     &self.options,
                     &*self.source,
                     path,
                 );
+                session.share_cancel_flag(self.cancel.flag());
                 let mut alone = LiveProject::new_loading_on_demand(session, "file", None, files);
                 alone.caller_clears_cancel();
                 loop {

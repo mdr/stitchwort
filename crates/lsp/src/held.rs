@@ -188,7 +188,7 @@ impl Checker {
             key: key.to_path_buf(),
             prefix,
             sender: self.sender.clone(),
-            cancel: self.cancel.clone(),
+            cancel: self.cancel.flag(),
             waiting: self.waiting.clone(),
             open: self.open.clone(),
             published: self.published.clone(),

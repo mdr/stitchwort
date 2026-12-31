@@ -51,6 +51,26 @@ fn timed<T>(
     declaration: Span,
     f: impl FnOnce(&mut Kernel) -> Result<T>,
 ) -> Result<T> {
+    timed_with(g, declaration, None, f)
+}
+
+/// [`timed`], of a call that declares a definition: its full name and type,
+/// which the kernel doesn't hold if it refuses them.
+fn timed_declaring<T>(
+    g: &mut Kernel,
+    declaration: Span,
+    declared: (&Name, &Term),
+    f: impl FnOnce(&mut Kernel) -> Result<T>,
+) -> Result<T> {
+    timed_with(g, declaration, Some(declared), f)
+}
+
+fn timed_with<T>(
+    g: &mut Kernel,
+    declaration: Span,
+    declared: Option<(&Name, &Term)>,
+    f: impl FnOnce(&mut Kernel) -> Result<T>,
+) -> Result<T> {
     let out = kernel_call(|| f(g));
     if let Err(d) = &out
         && (RECORDING.get() || debug_wanted())
@@ -65,7 +85,7 @@ fn timed<T>(
             location,
         };
         if debug_wanted() {
-            print_rejection(g, declaration, &rejection);
+            print_rejection(g, declaration, declared, &rejection);
         }
         if RECORDING.get() {
             REJECTIONS.with(|r| r.borrow_mut().push(rejection));
@@ -82,19 +102,22 @@ fn debug_wanted() -> bool {
 
 /// Under `STITCHWORT_KERNEL_DEBUG`, prints a kernel refusal to stderr as it
 /// happens, before the elaborator rewords or drops it: the declaration's
-/// name (when the kernel already holds it; a refused `declare` has none),
-/// the code, the message and the span (file id and byte range).
-fn print_rejection(g: &Kernel, declaration: Span, rejection: &Rejection) {
-    let name = g
-        .env
-        .defs()
-        .iter()
-        .rev()
-        .find(|def| def.span() == declaration)
-        .map_or_else(
+/// name, the code, the message and the span (file id and byte range), and
+/// the type of a definition refused as it was `declared`.
+fn print_rejection(
+    g: &Kernel,
+    declaration: Span,
+    declared: Option<(&Name, &Term)>,
+    rejection: &Rejection,
+) {
+    let held = || (g.env.defs().iter().rev()).find(|def| def.span() == declaration);
+    let name = match declared {
+        Some((path, _)) => path.to_string(),
+        None => held().map_or_else(
             || "(not yet declared)".to_string(),
             |def| def.path().to_string(),
-        );
+        ),
+    };
     let (kind, span) = match rejection.location {
         RejectionLocation::Span(span) => ("span", span),
         RejectionLocation::Declaration(span) => ("declaration span", span),
@@ -103,6 +126,9 @@ fn print_rejection(g: &Kernel, declaration: Span, rejection: &Rejection) {
         "kernel refused {name}: {}: {} ({kind} file {:?} {}..{})",
         rejection.code, rejection.message, span.file, span.start, span.end
     );
+    if let Some((_, ty)) = declared {
+        eprintln!("  its type: {}", pretty::term(&g.ev(), &[], ty));
+    }
 }
 
 thread_local! {
@@ -325,7 +351,7 @@ pub fn declare_def(
     span: Span,
 ) -> Result<DefId> {
     let path = unit.path(name);
-    timed(g, span, |g| {
+    timed_declaring(g, span, (&path, ty), |g| {
         k::declare_def(g, name, &path, ty, theorem, export, span)
     })
     .map_err(|d| crate::goals::unfinished_dependency(&g.ev(), tables, [ty], &[], d))
@@ -342,7 +368,7 @@ pub fn declare_def_at(
     ty: &Term,
     span: Span,
 ) -> Result<DefId> {
-    timed(g, span, |g| {
+    timed_declaring(g, span, (path, ty), |g| {
         k::declare_def(g, name, path, ty, false, false, span)
     })
     .map_err(|d| crate::goals::unfinished_dependency(&g.ev(), tables, [ty], &[], d))
