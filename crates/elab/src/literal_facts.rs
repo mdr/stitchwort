@@ -27,7 +27,7 @@ use stitchwort_core::ProofMark;
 
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::term::{Branch, NumArm};
-use stitchwort_core::value::{apart_of, conv, force};
+use stitchwort_core::value::{apart_of, conv, force, force_ref};
 use stitchwort_core::{DataId, Icit, Sort, Term, Value};
 
 use crate::check::{Ctx, Result, builtin_ctor, builtin_data};
@@ -94,6 +94,22 @@ pub(crate) fn refute(cx: &mut Ctx, level: usize, goal: &Value) -> Result<Option<
     let differ = Term::Ann(Rc::new(differ), Rc::new(refuted));
     let h = Term::Var(cx.level() - 1 - level);
     crate::cases::absurd(cx, Term::app(differ, h), goal).map(Some)
+}
+
+/// Whether the type of the variable at `level` equates two different literals,
+/// small enough for [`refute`], as it computes.
+pub(crate) fn equates_different(cx: &Ctx, level: usize) -> Result<bool> {
+    let g = cx.g();
+    let equation = force_ref(&g, &cx.types[level])?;
+    let Value::Eq(_, left, right) = &*equation else {
+        return Ok(false);
+    };
+    let left = force_ref(&g, left)?;
+    if !small_literal(&left) {
+        return Ok(false);
+    }
+    let right = force_ref(&g, right)?;
+    Ok(small_literal(&right) && differs(cx, &left, &right)? == Some(true))
 }
 
 /// Whether the type of the variable at `level` equates two different literals

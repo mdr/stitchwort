@@ -1317,6 +1317,11 @@ import { isAbsolute, join } from "node:path";
 import { isatty } from "node:tty";
 import { spawnSync } from "node:child_process";
 
+// A device or inode number of a `bigint` stat as `stitchwort` writes it: Node
+// gives one from 2^63 up as a negative number, and macOS makes a pipe's of all
+// 64 bits.
+const unsigned = (number) => String(BigInt.asUintN(64, number));
+
 // The error file, then the program's arguments. Before them, what
 // `stitchwort` says of itself, which a run by hand leaves out.
 const programArgs = process.argv.slice(2);
@@ -1430,7 +1435,7 @@ const removeFolderIfOrphaned = () => {
   try {
     const found = lstatSync(folder, { bigint: true });
     if (!isAbsolute(folder) || !found.isDirectory()) return;
-    if (`${found.dev}:${found.ino}` !== identity) return;
+    if (`${unsigned(found.dev)}:${unsigned(found.ino)}` !== identity) return;
     for (const name of @FILE_NAMES@) {
       try {
         unlinkSync(join(folder, name));
@@ -1472,7 +1477,7 @@ if (parentPipe !== null) {
   const [fd, inode] = parentPipe.split(":");
   try {
     const found = fstatSync(Number(fd), { bigint: true });
-    if (found.isFIFO() && String(found.ino) === inode) {
+    if (found.isFIFO() && unsigned(found.ino) === inode) {
       const pipe = new Socket({ fd: Number(fd), readable: true, writable: false });
       pipe.on("error", () => {});
       pipe.on("end", () => {

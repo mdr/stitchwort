@@ -6023,28 +6023,11 @@ pub fn quote_unfolded_shown(g: &Ev, level: usize, value: &Value) -> Result<Term>
     Ok(quote_as(g, level, value, Readback::UnfoldedShown, None, None)?.expect("no cap"))
 }
 
-/// [`quote_unfolded_shown`], or `None` if reading it back visits more than
-/// `cap` nodes: for a message that cuts the text short anyway, so it needn't
-/// unfold a value up to the budget's size limit (SW-2569).
-#[track_caller]
-pub fn quote_unfolded_shown_at_most(
-    g: &Ev,
-    level: usize,
-    value: &Value,
-    cap: u64,
-) -> Result<Option<Term>> {
-    let _entry = crate::open_counts::entry(
-        "quote_unfolded_shown_at_most",
-        std::panic::Location::caller(),
-    );
-    quote_as(g, level, value, Readback::UnfoldedShown, Some(cap), None)
-}
-
-/// [`quote_unfolded_shown_at_most`], but a part more than `max_depth` levels
+/// [`quote_unfolded_shown`], but a part more than `max_depth` levels
 /// below the root is not read back: it is [`ELIDED`], which prints as `…`.
 /// A message shows only the top of a value, so this never unfolds the rest
-/// (SW-2598). Still `None` past `cap` nodes, for a value that is wide
-/// rather than deep.
+/// (SW-2598). `None` past `cap` nodes, for a value that is wide rather than
+/// deep.
 #[track_caller]
 pub fn quote_unfolded_shown_to_depth(
     g: &Ev,
@@ -6189,6 +6172,50 @@ pub fn normal_form_meets(
             Quoted::Term(None) => None,
         },
     )
+}
+
+/// Tells `each` the definitions that the normal form of `value` mentions, as
+/// [`quote_unfolded_shown`] reads it back, without building it. A part that the
+/// value shares is read once, so a value that is a large tree but small in
+/// memory takes the steps of what it holds. On an error, `each` has been told
+/// of those met before.
+pub(crate) fn normal_form_definitions(
+    g: &Ev,
+    level: usize,
+    value: &Value,
+    each: &mut dyn FnMut(DefId),
+) -> Result<()> {
+    let _phase = g.machine.budget.phase(crate::budget::Phase::Readback);
+    // The shared parts met, by address, and by the call's definition where
+    // they are its arguments; each held, so that its address stays its own.
+    let mut met: HashMap<(usize, usize), Value> = HashMap::default();
+    let mut tasks = vec![QuoteTask::Visit(level, value.clone(), 0)];
+    let mut leaves: Vec<Term> = Vec::new();
+    while let Some(task) = tasks.pop() {
+        match task {
+            QuoteTask::Visit(level, value, depth) => {
+                g.machine.budget.step()?;
+                let shared = match &value {
+                    Value::Ctor(_, _, args) if !args.is_empty() => {
+                        Some((usize::MAX, args.as_ptr() as usize))
+                    }
+                    Value::Call(id, spine, _) if spine.addr() != 0 => Some((id.0, spine.addr())),
+                    _ => None,
+                };
+                if let Some(key) = shared
+                    && met.insert(key, value.clone()).is_some()
+                {
+                    continue;
+                }
+                let mode = Readback::UnfoldedShown;
+                visit(g, level, value, depth, mode, &mut tasks, &mut leaves)?;
+                leaves.clear();
+            }
+            QuoteTask::Spine(SpineHead::Term(Term::Def(id)), _) => each(id),
+            _ => {}
+        }
+    }
+    Ok(())
 }
 
 /// [`quote_as`], stopping at an unknown `stop` accepts where it meets one

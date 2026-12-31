@@ -669,6 +669,31 @@ fn nothing_that_depends_on_a_failed_definition_has_a_hash() {
     );
 }
 
+/// Which parts of a failed definition are proofs has no answer, also where it
+/// was asked before the failure: a hash that goes by it is the same either way
+/// (SW-9243).
+#[test]
+fn a_failed_definition_has_no_proof_positions() {
+    let mut p = Prelude::new();
+    let (nat, one) = (p.nat_ty(), p.num(1));
+    let f = define(&mut p.g, "f", nat, one).unwrap();
+    assert!(stitchwort_core::erase::proof_positions(&p.g.ev(), f).is_some());
+    check::fail_admitted(&mut p.g, f);
+    assert!(stitchwort_core::erase::proof_positions(&p.g.ev(), f).is_none());
+}
+
+/// The hash recorded for a stated theorem isn't made of what is here, so
+/// failing one would leave it (SW-9243).
+#[test]
+#[should_panic(expected = "a stated theorem was failed")]
+fn a_stated_theorem_is_not_failed() {
+    let mut p = Prelude::new();
+    let (nat, one) = (p.nat_ty(), p.num(1));
+    let (name, says) = ("stated".into(), eq(Some(nat), one.clone(), one));
+    let stated = check::admit_trusted_stated(&mut p.g, &name, &name, &says, span()).unwrap();
+    check::fail_admitted(&mut p.g, stated);
+}
+
 /// Failing an admitted definition forgets the hashes made of it before, and
 /// those of all that may mention it: what comes after it, whatever its
 /// kind, and the older members of its group. The others stay.

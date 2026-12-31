@@ -888,6 +888,8 @@ impl Elaborator {
 
     /// [`Self::holds_nothing`], or the same of a function: an `Array Nat`
     /// holds none.
+    // Depth: two frames. Only `Held::Given` calls `holds_nothing`, which asks
+    // for `Held::Array`.
     fn holds_no(&self, held: Held, ty: &Term, args: &[(&Rc<Term>, stitchwort_core::Icit)]) -> bool {
         /// Where a type is read: `id`'s result type, under its parameters; a
         /// type passed for one, in the caller's context, where a variable is

@@ -1343,6 +1343,68 @@ fn a_killed_js_run_leaves_a_folder_that_is_not_its_own() {
     }
 }
 
+/// Node knows the pipe whose end is `stitchwort`'s by any inode. One from 2^63
+/// up, as macOS gives half of its pipes, it took for another's: the pipe wasn't
+/// watched, and Node ran on (SW-9252).
+#[cfg(unix)]
+#[test]
+fn node_ends_with_a_pipe_of_a_large_inode() {
+    use std::os::fd::{AsRawFd, OwnedFd};
+    use std::os::unix::fs::MetadataExt;
+    use std::os::unix::process::CommandExt;
+    const LARGE: u64 = 1 << 63;
+    let temporary = common::Temporary::new("run-js-large-inode");
+    // The launcher of any program, then a program that never ends.
+    let path = source_file("quick.sw", "import Std (IO)\n\ndef main(): {IO} () := ()\n");
+    let made = common::cli_with("run", &["--js"])
+        .args(["--cache-dir", CACHE])
+        .arg(&path)
+        .env("STITCHWORT_RUN_JS_DIR", &temporary.0)
+        .stdin(Stdio::null())
+        .output()
+        .expect("run stitchwort");
+    assert!(made.status.success(), "{made:?}");
+    std::fs::write(
+        temporary.0.join("program.mjs"),
+        "import { writeSync } from \"node:fs\";\nwriteSync(2, \"started\\n\");\nfor (;;);\n",
+    )
+    .unwrap();
+    // Those with other inodes stay open, or the next would have the same.
+    let mut others = Vec::new();
+    let (read, inode, write) = loop {
+        let (read, write) = std::io::pipe().expect("a pipe");
+        let read = std::fs::File::from(OwnedFd::from(read));
+        let inode = read.metadata().unwrap().ino();
+        if inode >= LARGE || others.len() == 64 {
+            break (read, inode, write);
+        }
+        others.push((read, write));
+    };
+    assert!(inode >= LARGE || !cfg!(target_os = "macos"), "{inode}");
+    rustix::io::fcntl_setfd(&read, rustix::io::FdFlags::empty()).unwrap();
+    let option = stitchwort_js::run::PARENT_PIPE;
+    let mut run = Group(spawn(
+        Command::new("node")
+            .arg(temporary.0.join("run.mjs"))
+            .arg(format!("{option}{}:{inode}", read.as_raw_fd()))
+            .arg(temporary.0.join("error.txt"))
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .process_group(0),
+    ));
+    run.wait_until_started();
+    drop(write);
+    let deadline = std::time::Instant::now() + Duration::from_secs(60);
+    while run.0.try_wait().unwrap().is_none() {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "Node still runs a minute after the pipe ended"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
 /// The names in `folder`, in order.
 #[cfg(unix)]
 fn names(folder: &Path) -> Vec<String> {

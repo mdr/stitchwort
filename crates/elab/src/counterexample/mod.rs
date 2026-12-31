@@ -241,6 +241,16 @@ struct Taken<'e> {
     by_clock: Cell<bool>,
 }
 
+/// Which of the types that an interface has instances for a statement is read
+/// at, where there are several to choose from.
+#[derive(Default)]
+struct Choice {
+    /// The place in [`Elaborator::types_with_an_instance`]'s order.
+    nth: usize,
+    /// How many there are: 0 where nothing was to be chosen.
+    of: usize,
+}
+
 impl<'e> Taken<'e> {
     fn new(e: &'e Elaborator, budget: Budget) -> Self {
         Taken {
@@ -257,6 +267,18 @@ impl<'e> Taken<'e> {
         let reference = self.e.kernel.machine.budget.steps_so_far();
         (reference.saturating_sub(self.before))
             .saturating_add(self.fast.get().saturating_mul(FAST_STEP))
+    }
+
+    /// What is left of the budget for another search, if anything.
+    fn left(&self) -> Option<Budget> {
+        let steps = self.budget.steps.saturating_sub(self.steps());
+        let micros = clock::elapsed_micros(self.started).unwrap_or(0);
+        let millis = (self.budget.millis).saturating_sub(micros / 1000);
+        (steps > 0 && millis > 0).then_some(Budget {
+            steps,
+            millis,
+            ..self.budget
+        })
     }
 
     /// Whether more than this many fifths of the budget are used up.
@@ -876,7 +898,8 @@ impl Elaborator {
         };
         let saved = self.kernel.machine.budget.start(limits);
         let datas = (self.kernel.env.def_count(), self.kernel.env.data_count());
-        let built = self.build_checker(def, about, instance);
+        let mut choice = Choice::default();
+        let built = self.build_checker(def, about.clone(), instance, &mut choice);
         let ran_out = self.kernel.machine.budget.exhausted();
         self.clear_metas();
         self.decl.reset();
@@ -911,10 +934,61 @@ impl Elaborator {
             return (log, None);
         }
         // From here, not from before the build, which has its own step limit.
-        let spent = Taken::new(self, budget);
+        let mut spent = Taken::new(self, budget);
+        let mut note = self.search_with(&mut checker, &spent, &mut log);
+        let mut by_clock = spent.by_clock.get();
+        // It may be false only at another of the types that have the instance.
+        while note.is_none()
+            && log.found.is_none()
+            && !log.disagreed
+            && !instance.chooses()
+            && choice.nth + 1 < choice.of
+            && let Some(left) = spent.left()
+        {
+            choice.nth += 1;
+            // From here, so that reading the statement again counts.
+            let began = clock::now();
+            let before = self.kernel.machine.budget.steps_so_far();
+            let saved = self.kernel.machine.budget.start(limits);
+            let built = self.build_checker(def, about.clone(), instance, &mut choice);
+            self.clear_metas();
+            self.decl.reset();
+            self.kernel.machine.budget.restore(saved);
+            spent = Taken {
+                started: began,
+                before,
+                ..Taken::new(self, left)
+            };
+            let Ok(mut checker) = built else {
+                continue;
+            };
+            let mut further = SearchLog {
+                theorem: log.theorem.clone(),
+                ..SearchLog::default()
+            };
+            note = self.search_with(&mut checker, &spent, &mut further);
+            by_clock |= spent.by_clock.get();
+            let held = |log: &SearchLog| log.tried > log.discarded;
+            if note.is_some() || further.found.is_some() || held(&further) && !held(&log) {
+                log = further;
+            }
+        }
+        log.by_clock = by_clock;
+        log.micros = clock::elapsed_micros(started);
+        (log, note)
+    }
+
+    /// Runs `checker` within the budget of `spent`: the note, if it found a
+    /// counterexample.
+    fn search_with(
+        &self,
+        checker: &mut Checker,
+        spent: &Taken,
+        log: &mut SearchLog,
+    ) -> Option<String> {
         // A panic in the runtime says nothing of what it was searching.
         let searched = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let note = self.run_search(&checker, &spent, &mut log);
+            let note = self.run_search(checker, spent, log);
             if note.is_some() || !checker.takes_by_choice() || log.out_of_steps == 0 {
                 return note;
             }
@@ -922,13 +996,13 @@ impl Elaborator {
             // reference evaluator: the search is made as if it gave none,
             // with every input run on the fast runtime.
             checker.make_all();
-            log = SearchLog {
+            *log = SearchLog {
                 theorem: std::mem::take(&mut log.theorem),
                 ..SearchLog::default()
             };
-            self.run_search(&checker, &spent, &mut log)
+            self.run_search(checker, spent, log)
         }));
-        let note = match searched {
+        match searched {
             Ok(note) => note,
             Err(payload) => {
                 let why = (payload.downcast_ref::<String>().map(String::as_str))
@@ -939,10 +1013,7 @@ impl Elaborator {
                     log.theorem
                 )
             }
-        };
-        log.by_clock = spent.by_clock.get();
-        log.micros = clock::elapsed_micros(started);
-        (log, note)
+        }
     }
 
     /// For hypothesis `index` of theorem `def`, as the search counts them:
@@ -1029,7 +1100,8 @@ impl Elaborator {
     /// metavariables and the declaration's state cleared.
     pub fn counterexample_scope(&mut self, def: DefId) -> Result<(), String> {
         let saved = self.kernel.machine.budget.start(self.options.limits);
-        let built = self.build_checker(def, None, &mut Instance::default());
+        let instance = &mut Instance::default();
+        let built = self.build_checker(def, None, instance, &mut Choice::default());
         let built = built.and_then(|checker| {
             let g = &self.ev();
             let _op = g.machine.budget.operation(self.options.limits);
@@ -1049,14 +1121,18 @@ impl Elaborator {
 
     /// The checker of theorem `def`'s statement, or why there's none; with
     /// `about`, of its hypotheses alone ([`Checker::result_of`]). Its
-    /// parameters that aren't data are those of `instance`.
+    /// parameters that aren't data are those of `instance`. Where several types
+    /// have the first instance that `Nat` hasn't, it is read at the one that
+    /// `choice` says, and at the best for any other.
     fn build_checker(
         &self,
         def: DefId,
         about: Option<(Computation, Sought)>,
         instance: &mut Instance,
+        choice: &mut Choice,
     ) -> Result<Checker, String> {
         let met = instance.met();
+        let mut chosen = false;
         let mut types = Vec::new();
         // Each round gives at least one more of them a type other than `Nat`.
         loop {
@@ -1069,12 +1145,23 @@ impl Elaborator {
                     tried,
                     why,
                 }) => {
-                    let found = (self.types_beside(def, &tried, at))
-                        .or_else(|| self.types_with_an_instance(def, &tried, at, interface));
-                    let Some(found) = found else {
-                        return Err(why);
+                    types = match self.types_beside(def, &tried, at) {
+                        Some(found) => found,
+                        None => {
+                            let mut all = self.types_with_an_instance(def, &tried, at, interface);
+                            let nth = match std::mem::replace(&mut chosen, true) {
+                                true => 0,
+                                false => {
+                                    choice.of = all.len();
+                                    choice.nth
+                                }
+                            };
+                            if nth >= all.len() {
+                                return Err(why);
+                            }
+                            all.swap_remove(nth)
+                        }
                     };
-                    types = found;
                     instance.forget_since(met);
                     self.clear_metas();
                 }
@@ -1109,18 +1196,20 @@ impl Elaborator {
     /// `Nat` ([`Elaborator::types_beside`]): one is that of an instance of
     /// `interface`, each parameter of it `Nat`, and those beside it as that
     /// instance has them. `Coloured a`, with an instance for `Shade` alone, has
-    /// `a := Shade`. Only types that inputs are made of. Of several, the first
-    /// by name of those with which the most of the statement's other parameters
-    /// have their instances.
+    /// `a := Shade`. Only types that inputs are made of. Those with which the
+    /// most of the statement's other parameters have their instances come first,
+    /// and of these the first by name.
     fn types_with_an_instance(
         &self,
         def: DefId,
         types: &[Term],
         at: usize,
         interface: DataId,
-    ) -> Option<Vec<Term>> {
+    ) -> Vec<Vec<Term>> {
         let g = &self.ev();
-        let nat = g.env.registry().data(Builtin::Nat)?;
+        let Some(nat) = g.env.registry().data(Builtin::Nat) else {
+            return Vec::new();
+        };
         let is_nat = |t: &Term| matches!(t, Term::Data(d, _) if *d == nat);
         let mut heads: Vec<DataId> = (self.tables.instances.iter())
             .filter(|((i, _), info)| {
@@ -1129,7 +1218,7 @@ impl Elaborator {
             .map(|((_, head), _)| *head)
             .collect();
         heads.sort_by_cached_key(|d| g.data(*d).name().to_string());
-        let mut best: Option<(usize, Vec<Term>)> = None;
+        let mut found: Vec<(usize, Vec<Term>)> = Vec::new();
         for head in heads {
             let params = g.data(head).params();
             if !(params.iter()).all(|(_, ty)| matches!(ty.strip_loc(), Term::Sort(Sort::Type(0)))) {
@@ -1153,13 +1242,11 @@ impl Elaborator {
                     continue;
                 }
                 self.clear_metas();
-                let reached = self.instances_found(def, &with);
-                if best.as_ref().is_none_or(|(most, _)| reached > *most) {
-                    best = Some((reached, with));
-                }
+                found.push((self.instances_found(def, &with), with));
             }
         }
-        best.map(|(_, types)| types)
+        found.sort_by_key(|(reached, _)| std::cmp::Reverse(*reached));
+        found.into_iter().map(|(_, types)| types).collect()
     }
 
     /// `types` with those that are `open` as the instance for the parameter at
