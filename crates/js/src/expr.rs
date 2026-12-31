@@ -359,59 +359,25 @@ impl<'g> Gen<'g> {
     }
 
     /// The comparison of `instance`, an `Ord` instance, if it's a definition
-    /// whose own body says which: a record of the fields
+    /// whose own body says which ([`Gen::stored_field`]): a record of the fields
     /// (`{ compare = Nat.compare, … }`) or `Ord.fromCompare c …`, with the
-    /// comparison a definition. So `Ord.compare Text.instOrd x y` (a derived
-    /// `Ord` on a record over `Text` is this) is `Text.compare x y`, a direct
-    /// call, rather than a read of the dictionary's field and a call of the
-    /// closure there one argument at a time.
+    /// comparison a definition; or one that is such an instance at run time
+    /// ([`Gen::rebuilt`]: the order of a record over `Text`). So
+    /// `Ord.compare Text.instOrd x y` is `Text.compare x y`, a direct call,
+    /// rather than a read of the dictionary's field and a call of the closure
+    /// there one argument at a time.
     pub(crate) fn known_compare(&self, instance: &Term) -> Option<Rc<Term>> {
         let Term::Def(id) = instance.strip_loc() else {
             return None;
         };
-        let def = self.g.def(*id);
-        if def.arity() != 0 {
-            return None;
+        let mut id = *id;
+        // A record over a record over `Text`, and so on.
+        for _ in 0..8 {
+            let Some(same) = self.rebuilt(id) else { break };
+            id = same;
         }
-        let body = def.run_body()?.strip_loc();
-        // The field `compare` of a record built by `Ord`'s constructor.
-        let field = |term: &Term| -> Option<Rc<Term>> {
-            let Term::Ctor(d, 0, fields) = term.strip_loc() else {
-                return None;
-            };
-            let data = self.g.data(*d);
-            let k = data.ctors()[0]
-                .fields
-                .iter()
-                .position(|(name, _)| &**name == "compare")?;
-            Some(fields[k].clone())
-        };
-        let compare = if let Some(compare) = field(body) {
-            compare
-        } else {
-            let (head, args) = body.spine();
-            let Term::Def(from) = head.strip_loc() else {
-                return None;
-            };
-            if Some(*from) != self.ord_from_compare {
-                return None;
-            }
-            // `Ord.fromCompare`'s record names its parameter `compare`: the
-            // argument in that place.
-            let from = self.g.def(*from);
-            let mut inner = from.run_body()?.strip_loc();
-            for _ in 0..from.arity() {
-                let Term::Lam(_, _, b, _) = inner else {
-                    return None;
-                };
-                inner = b.strip_loc();
-            }
-            let Term::Var(ix) = field(inner)?.strip_loc().clone() else {
-                return None;
-            };
-            let param = from.arity().checked_sub(ix + 1)?;
-            Rc::new((*args.get(param)?).clone())
-        };
+        let (d, k) = self.projects(self.ord_compare?)?;
+        let compare = self.stored_field(id, d, k)?;
         matches!(compare.strip_loc(), Term::Def(_)).then_some(compare)
     }
 
@@ -2069,6 +2035,16 @@ pub(crate) fn forwards_to(rhs: &str) -> Option<&str> {
     let args: Vec<&str> = args.strip_suffix(')')?.split(", ").collect();
     let passed: Option<Vec<&str>> = args.iter().map(|a| names.get(a).copied()).collect();
     (is_js_identifier(head) && !names.contains_key(head) && passed? == params).then_some(head)
+}
+
+/// How many lambdas `t` begins with, and what is under them.
+pub(crate) fn under_lambdas(t: &Term) -> (usize, &Term) {
+    let (mut n, mut t) = (0, t.strip_loc());
+    while let Term::Lam(_, _, body, _) = t {
+        n += 1;
+        t = body.strip_loc();
+    }
+    (n, t)
 }
 
 pub(crate) fn runtime_params(mask: &[bool]) -> usize {

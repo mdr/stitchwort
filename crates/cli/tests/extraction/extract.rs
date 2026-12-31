@@ -2110,8 +2110,9 @@ console.log("ok");
 /// dictionary. The results are the field's.
 ///
 /// Since those only pass their arguments on, they *are* the field's (SW-603):
-/// `const CardId.decEq = Text.decEq;`, and so the derived instances are the
-/// field's instances, the same JS objects, and code that takes the
+/// `const CardId.decEq = Text.decEq;`, and the derived instances are the
+/// field's instances, the same JS objects (the order, `Ord.byKey CardId.value`,
+/// since `CardId.value` is nothing at run time, SW-5311), and code that takes the
 /// dictionary (`Map`, `List.unique`) is passed `Text.instOrd` itself. Its
 /// calls through the dictionary then see one instance for `Text` and every
 /// microtype over it, and stay monomorphic for the engine.
@@ -2123,15 +2124,12 @@ fn microtype_comparisons_are_their_fields() {
         .expect("extraction succeeds");
     for (name, field) in [
         ("CardId$d$gdecide", "Text$ddecEq"),
-        ("CardId$d$gcompare", "Text$dcompare"),
         ("CardId$d$ginstDecEq", "Text$dinstDecEq"),
         ("CardId$d$ginstOrd", "Text$dinstOrd"),
         // `Nat.decEq` is `Nat.equal` at run time (a decision is its test).
         ("Count$d$gdecide", "Nat$dequal"),
-        ("Count$d$gcompare", "Nat$dcompare"),
         ("Count$d$ginstDecEq", "Nat$dinstDecEq"),
         ("Email$d$gdecide", "Text$ddecEq"),
-        ("Email$d$gcompare", "Text$dcompare"),
         ("Email$d$ginstDecEq", "Text$dinstDecEq"),
         ("Email$d$ginstOrd", "Text$dinstOrd"),
     ] {
@@ -2143,7 +2141,9 @@ fn microtype_comparisons_are_their_fields() {
     for line in [
         "const $Main$dorder = $Std$dText$dcompare;",
         "const $Main$dsame = $Std$dText$ddecEq;",
-        "const $Main$ddistinctIds = (v0) => $Std$dList$dunique($Std$dText$dinstOrd, v0);",
+        "const $Main$ddistinctIds = (v0) => $Std$dList$dunique($Std$dText$dinstOrd(), v0);",
+        "const $Main$dorderCount = $Std$dNat$dcompare;",
+        "const $Main$dorderEmail = $Std$dText$dcompare;",
     ] {
         assert!(output.js.contains(line), "no `{line}` in:\n{}", output.js);
     }
