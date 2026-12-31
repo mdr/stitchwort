@@ -4,8 +4,13 @@
 //! An expression is made for a type and a scope, so it checks. A function
 //! recurses only on a part of its first argument, calls itself at most twice
 //! in an arm, and calls earlier functions only a few times; a number that
-//! counts the calls is under 5. Products are reduced and texts, lists and
-//! shapes are cut to a size, so no value grows without end.
+//! counts the calls is under 5. Products are reduced. A text, list, array or
+//! shape is cut to a size wherever it is given a name, handed to a function
+//! or kept in the state, if what makes it can double it ([`Maker::sized`]):
+//! so what a step starts from is small, however many went before.
+//!
+//! A guard may not perform, so an effectful function doesn't call itself in
+//! one.
 //!
 //! A program is kept as a tree of typed pieces of text ([`Node`]), which is
 //! all [`shrinks`] needs.
@@ -193,6 +198,27 @@ impl Node {
         })
     }
 
+    /// Whether its value can be more than a few parts larger than those of the
+    /// variables in it: it puts two of them together, or repeats one, or
+    /// calls a function that may.
+    fn grows(&self) -> bool {
+        const GROWING: [&str; 8] = [
+            "++",
+            ".append",
+            "Both",
+            ".flatMap",
+            ".repeat",
+            ".replace",
+            "showShape",
+            "(p",
+        ];
+        self.parts.iter().any(|part| match part {
+            Part::Text(text) => GROWING.iter().any(|word| text.contains(word)),
+            Part::Line(_) => false,
+            Part::Child(_, child) => child.grows(),
+        })
+    }
+
     /// Every node below this one that has its type.
     fn alike<'n>(&'n self, ty: Ty, found: &mut Vec<&'n Node>) {
         for child in self.children() {
@@ -260,6 +286,26 @@ impl Program {
         bodies.chain(self.lines.iter().map(Node::size)).sum()
     }
 
+    /// An argument of a call that can double what it is made from and isn't
+    /// cut, which none may.
+    pub fn grown_argument(&self) -> Option<String> {
+        fn within(node: &Node) -> Option<String> {
+            let called = matches!(&node.parts[0], Part::Text(text) if text.starts_with("(p"));
+            node.children().find_map(|child| {
+                let whole = matches!(&child.parts[..], [Part::Text(before), Part::Child(..), _]
+                    if cut(child.ty).is_some_and(|(cut, _)| before[1..] == *cut));
+                if called && cut(child.ty).is_some() && child.grows() && !whole {
+                    let mut shown = String::new();
+                    child.write(0, &mut shown);
+                    return Some(shown);
+                }
+                within(child)
+            })
+        }
+        let bodies = self.definitions.iter().map(|definition| &definition.body);
+        bodies.chain(&self.lines).find_map(within)
+    }
+
     /// Programs a step smaller, which may not check.
     pub fn shrinks(&self) -> Vec<Program> {
         let mut out = Vec::new();
@@ -314,6 +360,8 @@ struct Function {
     params: Vec<Ty>,
     /// Whether the first parameter counts the calls left, so must be small.
     counts: bool,
+    /// Whether it performs, so can't be called in a guard.
+    performs: bool,
     result: Ty,
 }
 
@@ -389,6 +437,28 @@ const LIMITS: [&str; 4] = [
     "18446744073709551616",
     "340282366920938463463374607431768211507",
 ];
+
+/// What is written before and after a `ty` to cut it to a size, for a type
+/// whose values have one. A record's parts are cut as it is made.
+fn cut(ty: Ty) -> Option<(&'static str, &'static str)> {
+    match ty {
+        Text => Some(("(", ").take 30")),
+        Nats | Arr => Some(("(", ").take 8")),
+        Shape => Some(("cut 4 (", ")")),
+        _ => None,
+    }
+}
+
+/// `node`, cut to a size if its value can grow. Any other is left as it is:
+/// a variable handed on whole is how an array is given up or shared.
+fn cut_to_size(node: Node) -> Node {
+    match cut(node.ty) {
+        Some((before, after)) if node.grows() => {
+            Node::of(node.ty, &format!("({before}#{after})"), vec![node])
+        }
+        _ => node,
+    }
+}
 
 /// `text` with the variable `from` called `to`.
 fn renamed(text: &str, from: &str, to: &str) -> String {
@@ -500,7 +570,7 @@ impl Maker {
                 let _ = write!(template, " {first}");
                 continue;
             }
-            let argument = self.expr(scope, ty, depth);
+            let argument = self.sized(scope, ty, depth);
             template.push_str(if i == 0 && function.counts {
                 " (# % 5)"
             } else {
@@ -521,6 +591,13 @@ impl Maker {
         // Not a `Fun` unless its result is a `Nat`.
         let whole = if ty == Nat { Fun } else { Unit };
         Node::of(whole, &format!("({name} => #)"), vec![body])
+    }
+
+    /// [`Maker::expr`], cut to a size if its value can grow: for one that is
+    /// used again, by name or by the next call.
+    fn sized(&mut self, scope: &Scope, ty: Ty, depth: usize) -> Node {
+        let node = self.expr(scope, ty, depth);
+        cut_to_size(node)
     }
 
     fn expr(&mut self, scope: &Scope, ty: Ty, depth: usize) -> Node {
@@ -558,7 +635,7 @@ impl Maker {
         if self.percent(8) {
             let name = self.fresh();
             let of = self.rng.pick(&VALUES);
-            let value = self.expr(scope, of, d);
+            let value = self.sized(scope, of, d);
             let mut inside = scope.clone();
             inside.vars.push((name.clone(), of));
             let body = self.expr(&inside, ty, d);
@@ -724,7 +801,7 @@ impl Maker {
                         ("cells", Arr),
                         ("shape", Shape),
                     ]);
-                    let value = self.expr(scope, of, d);
+                    let value = self.sized(scope, of, d);
                     return Node::of(Rec, &format!("{{ {name} | {field} = # }}"), vec![value]);
                 }
                 _ => (
@@ -760,13 +837,14 @@ impl Maker {
             .chars()
             .filter(|c| matches!(c, '#' | '~'))
             .collect();
+        // These multiply the sizes of their parts, and a record keeps its.
+        let multiplies =
+            ty == Rec || template.contains(".flatMap") || template.contains(".replace");
         let children = (holes.iter().zip(types))
-            .map(|(hole, &of)| {
-                if *hole == '~' {
-                    self.lambda(scope, of, d)
-                } else {
-                    self.expr(scope, of, d)
-                }
+            .map(|(hole, &of)| match hole {
+                '~' => self.lambda(scope, of, d),
+                _ if multiplies => self.sized(scope, of, d),
+                _ => self.expr(scope, of, d),
             })
             .collect();
         Node::of(ty, &template.replace('~', "#"), children)
@@ -912,7 +990,7 @@ impl Maker {
                 .pick(&[Nat, Int, Bool, Text, Nats, Opt, Shape, Rec]);
             types.push(of);
             parts.push(Part::Text("match ".into()));
-            parts.push(Part::Child(0, self.expr(scope, of, 2)));
+            parts.push(Part::Child(0, self.sized(scope, of, 2)));
         }
         parts.push(Part::Text(" with".into()));
         let arms = 1 + self.below(4);
@@ -932,8 +1010,10 @@ impl Maker {
             parts.push(Part::Line(2));
             parts.push(Part::Text(format!("| {}", patterns.join(", "))));
             if i < arms && self.percent(20) {
+                let mut guard = inside.clone();
+                guard.own = guard.own.filter(|(own, _)| !own.performs);
                 parts.push(Part::Text(" if ".into()));
-                parts.push(Part::Child(0, self.expr(&inside, Bool, 2)));
+                parts.push(Part::Child(0, self.expr(&guard, Bool, 2)));
             }
             parts.push(Part::Text(" =>".into()));
             parts.push(Part::Line(4));
@@ -959,7 +1039,7 @@ impl Maker {
         for _ in 0..self.below(3) {
             let name = self.fresh();
             let of = self.rng.pick(&VALUES);
-            let value = self.expr(&inside, of, 2);
+            let value = self.sized(&inside, of, 2);
             parts.push(Part::Text(format!("let {name}: {} := ", of.text())));
             parts.push(Part::Child(4, value));
             parts.push(Part::Line(0));
@@ -980,12 +1060,8 @@ impl Maker {
     /// Cuts `body`, the result of a function that calls itself, to a size.
     fn limited(&mut self, body: Node) -> Node {
         let ty = body.ty;
-        let (before, after) = match ty {
-            Text => ("(", ").take 30"),
-            Nats => ("(", ").take 8"),
-            Arr => ("(", ").take 8"),
-            Shape => ("cut 4 (", ")"),
-            _ => return body,
+        let Some((before, after)) = cut(ty) else {
+            return body;
         };
         Node {
             ty,
@@ -1016,6 +1092,7 @@ impl Maker {
             name: name.clone(),
             params: params.clone(),
             counts: on == Some(Nat),
+            performs: false,
             result: self.rng.pick(&VALUES),
         };
         let mut scope = Scope::default();
@@ -1123,7 +1200,7 @@ impl Maker {
             {
                 0 | 1 => ("State.get ()".into(), vec![], Some(row.state)),
                 2 => {
-                    let value = self.expr(&inside, row.state, 2);
+                    let value = self.sized(&inside, row.state, 2);
                     ("State.put (#)".into(), vec![Part::Child(4, value)], None)
                 }
                 3 | 4 => {
@@ -1131,7 +1208,7 @@ impl Maker {
                     let mut within = inside.clone();
                     within.vars.push((old.clone(), row.state));
                     within.own = None;
-                    let value = self.expr(&within, row.state, 2);
+                    let value = self.sized(&within, row.state, 2);
                     (
                         format!("State.modify ({old} => #)"),
                         vec![Part::Child(4, value)],
@@ -1148,14 +1225,14 @@ impl Maker {
                 6 => {
                     let children = vec![
                         Part::Child(4, self.expr(&inside, Bool, 2)),
-                        Part::Child(4, self.expr(&inside, row.error, 1)),
+                        Part::Child(4, self.sized(&inside, row.error, 1)),
                     ];
                     ("if # then Throw.throw # else ()".into(), children, None)
                 }
                 7 if depth > 0 => {
                     let of = self.rng.pick(&VALUES);
                     let children = vec![
-                        Part::Child(4, self.expr(&inside, of, 1)),
+                        Part::Child(4, self.sized(&inside, of, 1)),
                         Part::Child(4, self.effects(&inside, row, of, depth - 1)),
                     ];
                     ("Fail.orElse (#) (() =>\n#)".into(), children, Some(of))
@@ -1166,7 +1243,7 @@ impl Maker {
                     let mut within = inside.clone();
                     within.vars.push((error.clone(), row.error));
                     let children = vec![
-                        Part::Child(4, self.expr(&within, of, 1)),
+                        Part::Child(4, self.sized(&within, of, 1)),
                         Part::Child(4, self.effects(&inside, row, of, depth - 1)),
                     ];
                     let template = format!(
@@ -1184,7 +1261,7 @@ impl Maker {
                         row.state
                     };
                     let children = vec![
-                        Part::Child(4, self.expr(&inside, row.state, 1)),
+                        Part::Child(4, self.sized(&inside, row.state, 1)),
                         Part::Child(4, self.effects(&inside, row, of, depth - 1)),
                     ];
                     let template = format!("{handler} (#) (() =>\n#)");
@@ -1196,7 +1273,7 @@ impl Maker {
                     within.vars.push((item.clone(), Nat));
                     within.own = None;
                     let children = vec![
-                        Part::Child(4, self.expr(&inside, Nats, 1)),
+                        Part::Child(4, self.sized(&inside, Nats, 1)),
                         Part::Child(4, self.effects(&within, row, Nat, depth - 1)),
                     ];
                     (format!("(#).map ({item} =>\n#)"), children, Some(Nats))
@@ -1210,7 +1287,7 @@ impl Maker {
                         ("#".into(), vec![Part::Child(4, call)], Some(own.result))
                     } else {
                         let of = self.rng.pick(&VALUES);
-                        let value = self.expr(&inside, of, 2);
+                        let value = self.sized(&inside, of, 2);
                         ("#".into(), vec![Part::Child(4, value)], Some(of))
                     }
                 }
@@ -1246,7 +1323,7 @@ impl Maker {
                 maker.effects(scope, row, ty, depth - 1)
             })
         } else {
-            self.expr(&inside, ty, 2)
+            self.sized(&inside, ty, 2)
         };
         parts.push(Part::Child(0, last));
         Node { ty, parts }
@@ -1266,6 +1343,7 @@ impl Maker {
             name: name.clone(),
             params: vec![Nat, extra],
             counts: true,
+            performs: true,
             result: ty,
         };
         let mut scope = Scope::default();

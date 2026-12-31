@@ -4014,6 +4014,10 @@ fn clash_number(
         let (_, n) = apart.iter().find(|(l, m)| *l == level && **m == n)?;
         return Some(Differs::Number(g.env.builtins().nat?, n.clone()));
     }
+    // A number has no variable in it, and may be too large to look into.
+    if number_of(g, a).is_some() {
+        return None;
+    }
     let (d, ca, fa) = ctor_of(g, a)?;
     let (d2, cb, fb) = ctor_of(g, b)?;
     if d != d2 || ca != cb || fa.len() != fb.len() {
@@ -4038,12 +4042,17 @@ const COUNTED: u32 = 32;
 /// on the way there (each a type, `a`'s constructor and the field taken),
 /// and the type and `a`'s constructor there. Two numbers that are both over
 /// [`COUNTED`] differ as numbers instead.
+///
+/// Depth: one frame for each constructor inside another in a pattern, and
+/// at most [`COUNTED`] for a number: equal ones aren't looked into.
 fn clash(g: &Ev, a: &Term, b: &Term, path: &mut Vec<(DataId, usize, usize)>) -> Option<Differs> {
-    if let (Some(m), Some(n)) = (number_of(g, a), number_of(g, b))
-        && m != n
-        && m.clone().min(n.clone()) > BigUint::from(COUNTED)
-    {
-        return Some(Differs::Number(g.env.builtins().nat?, Rc::new(n)));
+    if let (Some(m), Some(n)) = (number_of(g, a), number_of(g, b)) {
+        if m == n {
+            return None;
+        }
+        if m.clone().min(n.clone()) > BigUint::from(COUNTED) {
+            return Some(Differs::Number(g.env.builtins().nat?, Rc::new(n)));
+        }
     }
     let (d, ca, fa) = ctor_of(g, a)?;
     let (d2, cb, fb) = ctor_of(g, b)?;

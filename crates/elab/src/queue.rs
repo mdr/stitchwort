@@ -512,7 +512,7 @@ impl Queue {
         }
     }
 
-    fn any_waiting(&self) -> bool {
+    pub(crate) fn any_waiting(&self) -> bool {
         (self.states.borrow().iter()).any(|s| matches!(s, State::Waiting(..)))
     }
 
@@ -2236,7 +2236,9 @@ impl Elaborator {
     /// (every caller of `lift` and `lift_signature`), so nothing else in the
     /// part is elaborated after this: it is the part's own quiescence, and a
     /// `match` whose type only a default says needs it before its helper is
-    /// made. What still waits is reported at W4.
+    /// made. It is run again once helpers are lifted, for what waited for one
+    /// of them ([`Elaborator::lift_seeing`]). What still waits is reported at
+    /// W4.
     pub(crate) fn resume_before_lifting(&self) -> Result<()> {
         if !self.attempt.queue.any_waiting() {
             return Ok(());

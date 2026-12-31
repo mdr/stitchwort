@@ -124,3 +124,70 @@ theorem followsDoubleHere: Parse.Follows SameNat SameNat (() => doubleHere()) ((
       (d dTwin dFacts => Parse.followsDone arithmetic)
       (followsDouble hereValue hereValue byComputing)))
   (d dTwin dFacts => dFacts)
+
+-- It ends in a value that the code after it is only given: the expansion
+-- says what each bind's first premise is about (SW-4532).
+def climb (fuel first: Nat): {Parse Nat} Nat := match fuel with
+  | 0 => first
+  | Succ n => climb n (first + 1)
+
+@[walk]
+theorem givesClimb ∀ (fuel first: Nat): Parse.Gives Parse.Invariant.any (() => climb fuel first) (n => n = n) :=
+  match fuel with
+    | 0 => Parse.givesDone byComputing
+    | Succ n => givesClimb n (first + 1)
+
+def climbFromMark (first: Nat): {Parse Nat} Nat := climb Parse.mark().left first
+
+theorem givesClimbFromMark ∀ (first: Nat): Parse.Gives Parse.Invariant.any (() => climbFromMark first) (n => n = n) :=
+  Parse.givesThen
+    [p := () =>
+      let value := Parse.mark()
+      value.left]
+    [j := value => climb value first]
+    [first := x => Parse.Gives Parse.Invariant.any (() => climb x first) (x1 => x1 = x1)]
+    (Parse.givesThen Parse.givesMark (markValue markValueFacts =>
+      Parse.givesDone (givesClimb markValue.left first)))
+    (value valueFacts => valueFacts)
+
+def sizeAfterClimb (first: Nat): {Parse Nat} Nat := size (Some (climb (Parse.mark().left + 1) first))
+
+theorem givesSizeAfterClimb ∀ (first: Nat): Parse.Gives Parse.Invariant.any (() => sizeAfterClimb first) (n => n = n) :=
+  Parse.givesThen
+    [p := () =>
+      let value := Parse.mark()
+      let value1 := value.left
+      let value2 := Succ value1
+      let value3 := climb value2 first
+      Some value3]
+    [j := value => size value]
+    [first := x => Parse.Gives Parse.Invariant.any (() => size x) (x1 => x1 = x1)]
+    (Parse.givesThen
+      [p := () =>
+        let value := Parse.mark()
+        let value1 := value.left
+        let value2 := Succ value1
+        climb value2 first]
+      [j := value => Some value]
+      [first := x => Parse.Gives Parse.Invariant.any (() => Some x) (x1 => Parse.Gives Parse.Invariant.any (() => size x1) (x2 => x2 = x2))]
+      (Parse.givesThen
+        [p := () =>
+          let value := Parse.mark()
+          let value1 := value.left
+          Succ value1]
+        [j := value => climb value first]
+        [first := x => Parse.Gives Parse.Invariant.any (() => climb x first) (x1 => Parse.Gives Parse.Invariant.any (() => Some x1) (x2 => Parse.Gives Parse.Invariant.any (() => size x2) (x3 => x3 = x3)))]
+        (Parse.givesThen
+          [p := () =>
+            let value := Parse.mark()
+            value.left]
+          [j := value => Succ value]
+          [first := x => Parse.Gives Parse.Invariant.any (() => Succ x) (x1 => Parse.Gives Parse.Invariant.any (() => climb x1 first) (x2 => Parse.Gives Parse.Invariant.any (() => Some x2) (x3 => Parse.Gives Parse.Invariant.any (() => size x3) (x4 => x4 = x4))))]
+          (Parse.givesThen Parse.givesMark (markValue markValueFacts =>
+            Parse.givesDone (Parse.givesDone (Parse.givesWeaken
+                  (givesClimb (Succ markValue.left) first)
+                  (climbValue climbValueFacts => Parse.givesDone (givesSize (Some climbValue)))))))
+          (value valueFacts => valueFacts))
+        (value valueFacts => valueFacts))
+      (value valueFacts => valueFacts))
+    (value valueFacts => valueFacts)

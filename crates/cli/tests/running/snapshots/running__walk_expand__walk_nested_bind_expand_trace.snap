@@ -35,3 +35,15 @@ walk-nested-bind.sw:74: walk
   in `doubleHere`: `here ()` and `here ()`: followsHere (registered `@[walk]`), then `Parse.followsThen`
   in `doubleHere`: `hereValue` and `hereValueTwin` are equal, by `hereValueFacts`
   in `doubleHere`: `double hereValue` and `double hereValue`: followsDouble (registered `@[walk]`)
+walk-nested-bind.sw:91: walk
+  in `climbFromMark`: `let y := Parse.mark (); y.left` walked as the code it runs, then `Parse.givesThen`
+  in `climbFromMark`: `Parse.mark ()`: Parse.givesMark (registered `@[walk]`), then `Parse.givesThen`
+  in `climbFromMark`: `climb markValue.left first`: givesClimb (registered `@[walk]`)
+walk-nested-bind.sw:96: walk
+  in `sizeAfterClimb`: `let y := Parse.mark (); Some (climb (y.left + 1) first)` walked as the code it runs, then `Parse.givesThen`
+  in `sizeAfterClimb`: `let y := Parse.mark (); climb y.left (first + 1)` walked as the code it runs, then `Parse.givesThen`
+  in `sizeAfterClimb`: `let y := Parse.mark (); Succ y.left` walked as the code it runs, then `Parse.givesThen`
+  in `sizeAfterClimb`: `let y := Parse.mark (); y.left` walked as the code it runs, then `Parse.givesThen`
+  in `sizeAfterClimb`: `Parse.mark ()`: Parse.givesMark (registered `@[walk]`), then `Parse.givesThen`
+  in `sizeAfterClimb`: `climb markValue.left (first + 1)`: givesClimb (registered `@[walk]`)
+  in `sizeAfterClimb`: `climbValue`: givesSize (registered `@[walk]`)

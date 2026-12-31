@@ -376,6 +376,21 @@ fn tests_that_may_fail_lower_and_agree() {
     assert!(tests.ran >= 2 && tests.skipped == 0, "{tests:?}");
 }
 
+/// A body checked more than once leaves one copy of each of its local
+/// definitions, so everything in it lowers, not only what `main` reaches
+/// (SW-9279).
+#[test]
+fn a_local_definition_beside_a_hole_is_lowered_once() {
+    let paths = ["local-def-beside-hole", "local-def-once-late-match"]
+        .map(|name| root().join(format!("examples/accept/{name}.sw")));
+    let ran: usize = par_map(STACK, &paths, |p| {
+        lower_example(&mut Session::for_stack(STACK), p).1.ran
+    })
+    .iter()
+    .sum();
+    assert_eq!(ran, 4);
+}
+
 /// Examples whose tests handle abilities, keep state, fail, and run partial
 /// code, also through function values and the library's own (`Map`, `Parse`).
 const THROUGH_DELAY: &[&str] = &[

@@ -72,3 +72,25 @@ def doubleHere(): {Parse Nat} Nat :=
   d + 1
 
 theorem followsDoubleHere: Parse.Follows SameNat SameNat (() => doubleHere()) (() => doubleHere()) := byWalking []
+
+-- It ends in a value that the code after it is only given: the expansion
+-- says what each bind's first premise is about (SW-4532).
+def climb (fuel first: Nat): {Parse Nat} Nat := match fuel with
+  | 0 => first
+  | Succ n => climb n (first + 1)
+
+@[walk]
+theorem givesClimb ∀ (fuel first: Nat): Parse.Gives Parse.Invariant.any (() => climb fuel first) (n => n = n) :=
+  match fuel with
+    | 0 => Parse.givesDone byComputing
+    | Succ n => givesClimb n (first + 1)
+
+def climbFromMark (first: Nat): {Parse Nat} Nat := climb Parse.mark().left first
+
+theorem givesClimbFromMark ∀ (first: Nat): Parse.Gives Parse.Invariant.any (() => climbFromMark first) (n => n = n) :=
+  byWalking []
+
+def sizeAfterClimb (first: Nat): {Parse Nat} Nat := size (Some (climb (Parse.mark().left + 1) first))
+
+theorem givesSizeAfterClimb ∀ (first: Nat): Parse.Gives Parse.Invariant.any (() => sizeAfterClimb first) (n => n = n) :=
+  byWalking []

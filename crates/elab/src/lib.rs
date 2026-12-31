@@ -61,6 +61,7 @@ pub mod consume;
 mod container_recursion;
 mod cost;
 mod last_check;
+mod leaf_types;
 pub use congruence::std_congruence_failures;
 pub use derive_index::made_with_a_type;
 mod arms_after_stop;
@@ -4802,7 +4803,9 @@ impl Elaborator {
         build::start_attempt(self);
         self.decl.known_arms.clear();
         self.decl.locals_waiting.clear();
-        self.decl.preadmitted.borrow().deferred.set(false);
+        let preadmitted = self.decl.preadmitted.borrow();
+        preadmitted.deferred.set(false);
+        preadmitted.lifted_again.set(false);
     }
 
     /// Runs `attempt`, the elaboration of a body, which
@@ -5238,6 +5241,14 @@ impl Elaborator {
                 Err(d) => d,
             };
             previous = retries::enabled().then(|| d.clone());
+            // The next may admit a `match` that this one lifted late.
+            if d.kind != Kind::OpenGoal {
+                let mut preadmitted = self.decl.preadmitted.borrow_mut();
+                if preadmitted.lifted_again.get() {
+                    preadmitted.lifts_once = true;
+                    continue;
+                }
+            }
             let again = {
                 let mut errors = self.attempt.branch_errors.borrow_mut();
                 build::again(self, d, &mut errors[others..])
@@ -9561,6 +9572,15 @@ fn leaf_checked(
     else {
         unreachable!("a leaf with a right-hand side")
     };
+    // A `match` has its own arms' done.
+    let result = match rhs {
+        Expr::Match { .. } => result,
+        _ => result.map(|term| leaf_types::write_types(cx, term, open.began.metas())),
+    };
+    #[cfg(feature = "test-bypass")]
+    if let Ok(term) = &result {
+        work_counts::arguments_left(leaf_types::arguments_left(cx, term));
+    }
     let result = note_leaf(cx, tree, goal, open_type, split, result);
     if let Err(error) = &result
         && !split

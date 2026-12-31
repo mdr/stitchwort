@@ -40,6 +40,8 @@ test "names, keywords and symbols" :=
       LParen, RParen, Comma, Pipe, Plus, Num, Minus, Star, Slash, Percent, NotEq, Lt, Le, Gt, Ge, Bang, KwIf, KwThen,
       KwElse]
 
+test "the arrow of a `let` that binds is a token of its own" := kinds "let x ← f" == [KwLet, Lower, LeftArrow, Lower]
+
 test "numbers, ranges and spreads" :=
   kinds "1.5 1e3 42 0..<n [..xs] xs.0.1 x.exists"
     == [Float, Float, Num, Num, DotDotLt, Lower, LBracket, DotDot, Lower, RBracket, Lower, Dot, Num, Dot, Num, Lower,
