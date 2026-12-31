@@ -19497,7 +19497,9 @@
       "body": "Triage (D3799, 2026-11-29): check --counterexamples none found yet note printed one Size M. Evidence: SW-3825 findings 4,5\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `check --counterexamples --counterexample-budget 2s --full-goals repro/probes/SW-3841.sw` Saw: ✗ obviousFalse counterexample: n = 1; ✗ withHyp counterexample: n = 1000001; 2 false, 0 with none found; full values, no `…` Expected: counterexamples should not be missed while an open-goal note prints one, nor cut with … even with --full-goals Note: Reconstructed simple false statements found counterexamples and printed them in full; did not hit the SW-3825 reporting/cutting shape.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `check --counterexamples --counterexample-budget 8s --full-goals probes/SW-3841.sw` Saw: 5 theorems: lists up to 13 elements and nested lists printed in full, no '…'; list>60 and text>300 hypotheses: 'gave up (hypotheses true in no case)' (a search limit, not an inconsistent report) Expected: no 'none found' while note prints a counterexample; no … cut Note: Neither symptom seen; SW-3825's exact statement unknown\n\nThe first half no longer happens: 7 of 7 false statements gave the same answer both ways. The second is mended (316d578110).",
       "created": "2026-11-17",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "316d578110"
+      ]
     },
     {
       "id": 3842,
@@ -29449,7 +29451,9 @@
       "body": "SW-5126 finding (29 Nov 2026): crates/host/src/stack.rs on_fault writes the message and _exits. Also: the Linux path of the handler isn't compiled or run anywhere; a Linux CI build should cover it.",
       "created": "2026-11-29",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "6f5de83dc0"
+      ]
     },
     {
       "id": 5130,
@@ -36351,7 +36355,9 @@
       "body": "From the AoC 2018 session's review of 2018 days 1-6 and 2026 days 1-2 (pushed through ab1791f75), relayed for Matt, 2 Dec 2026. Repros not re-verified: reproduce first. Sonnet.\n\nThe cases of the ticket was byFacts' own contradiction step, and that expansion checks; the real fault was a rewrite inside another printed without brackets (5f53073398).",
       "created": "2026-12-02",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "5f53073398"
+      ]
     },
     {
       "id": 5496,
@@ -101389,7 +101395,9 @@
       "body": "From SW-9267's lane, 31 Dec 2026. import Std (Date); theorem made ∀ (y: Int) (m d: Nat) (real: Date.isDay y m d = True): (Date.of y m d).firstOfMonth.day = 1 := rewrite Date.civilFirstOfMonth. Accepted after 5.2 billion steps: they go on the search over the computed goal, before it falls back to the goal as shown. With (date: Date) for Date.of y m d: 11.4 s.\n\nLane lane/SW-9273 (on lane/SW-9267) with SW-5495, SW-3841, SW-5129, SW-5437 and SW-5529, Opus, started 08:24 on 31 Dec 2026, est. 90 min.\n\n358 s to 4.9 s (74ed32a7cf): the same call was compared with the rule's left side at 38 places, twice over. All 31,635 library hashes unchanged. Model result (six tickets): Opus, worked, 46 min (est. 90).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "74ed32a7cf"
+      ]
     },
     {
       "id": 9274,
