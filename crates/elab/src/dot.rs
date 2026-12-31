@@ -593,7 +593,7 @@ fn dot_or_block_knowing(
     let (rterm, rty) = insert(cx, rterm, rty)?;
     let done = match dot_on(cx, recv, field, args, rterm.clone(), rty.clone()) {
         Err(e) if !crate::undo::fatal(&e) => {
-            let in_every_way = of_signed_data(cx, recv, &rty)?;
+            let in_every_way = of_signed_data(cx, recv, field, &rty)?;
             if (receiver.is_some() || in_every_way) && lacks_member(cx, recv, field, &rterm, &rty)?
             {
                 if in_every_way {
@@ -628,13 +628,76 @@ fn dot_or_block_knowing(
 /// Not where the type is only worked out: `x => x.stock` may be wrong in one
 /// way and right in the next, which has `x` of another type.
 ///
+/// A receiver that may perform what a function given to it does, `xs.map f`, is
+/// a computation in another way, whose type has functions of its own and is
+/// that of a parameter some take. So it counts only if nothing in scope is
+/// called `field`, whatever its type (SW-9297).
+///
 /// [`Signed`]: crate::signature_types::Signed
-fn of_signed_data(cx: &Ctx, recv: &Expr, rty: &Value) -> Result<bool> {
+fn of_signed_data(cx: &Ctx, recv: &Expr, field: &AstName, rty: &Value) -> Result<bool> {
     let Value::Data(found, _) = force(&cx.g(), rty.clone())? else {
         return Ok(false);
     };
-    let signed = crate::signature_types::Signed::of(cx, recv)?;
-    Ok(signed.and_then(|signed| signed.data(cx)) == Some(found))
+    let signed = signed_receiver(cx, recv)?;
+    Ok(match signed.and_then(|signed| signed.data_or_result(cx)) {
+        Some((d, performing)) => d == found && !(performing && named_anywhere(cx, &field.text)),
+        None => false,
+    })
+}
+
+/// Whether any function, field or local method in scope is called `field`.
+fn named_anywhere(cx: &Ctx, field: &str) -> bool {
+    // Only a failing declaration asks.
+    let global = crate::reads::for_diagnostic(|| {
+        (cx.e.scope.keys()).any(|key| key.rsplit('.').next() == Some(field))
+    });
+    global || cx.has_local_method(field)
+}
+
+/// What a signature says of `expr`'s type, where `expr` may be a dot call too,
+/// `p.one` or `xs.map f`: one on a receiver of a data type by signature, of a
+/// function in that type's own namespace that takes it first. The type's own
+/// functions are looked at before all others, so it is that function in every
+/// way of checking the declaration.
+fn signed_receiver(cx: &Ctx, expr: &Expr) -> Result<Option<crate::signature_types::Signed>> {
+    use crate::signature_types::{Signed, call};
+    let mut calls = Vec::new();
+    let mut expr = expr;
+    let mut signed = loop {
+        if let Some(signed) = Signed::of(cx, expr)? {
+            break signed;
+        }
+        let (Expr::Field(recv, field, _), Some(arguments)) = call(expr) else {
+            return Ok(None);
+        };
+        calls.push((recv, field, arguments));
+        expr = recv;
+    };
+    for (recv, field, arguments) in calls.into_iter().rev() {
+        let Some(d) = signed.data(cx) else {
+            return Ok(None);
+        };
+        let ns = namespace(cx, TyHead::Data(d));
+        let key = format!("{ns}.{}", field.text);
+        if generator_method(&field.text).is_some()
+            || crate::arrow_bind::is_bind(field)
+            || field.text == "read"
+            || helper(cx, recv, field).is_some()
+            || cx.local_method(&ns, &field.text)?.is_some()
+            || cx.e.tables.interfaces.contains_key(&d)
+            || cx.e.tables.helper_keys.contains_key(&key)
+        {
+            return Ok(None);
+        }
+        let Some((Global::Def(id), _)) = cx.e.scope.get(&key) else {
+            return Ok(None);
+        };
+        if receiver_place(cx, &params(&cx.g(), id), TyHead::Data(d))?.is_none() {
+            return Ok(None);
+        }
+        signed = Signed::call_of(id, arguments + 1);
+    }
+    Ok(Some(signed))
 }
 
 /// Whether `recv.field`, whose receiver is `rterm` of type `rty`, fails

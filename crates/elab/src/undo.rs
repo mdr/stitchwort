@@ -250,6 +250,7 @@ pub(crate) struct LeftForRetries {
     outer_rows: crate::effects::OuterRows,
     moved_open: Option<Vec<crate::effects::RowSeed>>,
     lambda_waits: crate::state::LambdaWaits,
+    proof_waits: crate::state::LambdaWaits,
     holes_rescued: u64,
     rewrites: crate::rewrite::SecondTries,
     hole_log: Option<usize>,
@@ -272,6 +273,7 @@ impl LeftForRetries {
             outer_rows: decl.outer_rows.get(),
             moved_open: decl.moved_open.borrow().clone(),
             lambda_waits: decl.lambda_waits.get(),
+            proof_waits: decl.proof_waits.get(),
             holes_rescued: decl.holes_rescued.get(),
             rewrites: decl.rewrite_places.borrow().second_tries(),
             hole_log: decl.hole_log.borrow().as_ref().map(Vec::len),
@@ -295,6 +297,7 @@ impl LeftForRetries {
         decl.outer_rows.set(self.outer_rows);
         decl.moved_open.replace(self.moved_open);
         decl.lambda_waits.set(self.lambda_waits);
+        decl.proof_waits.set(self.proof_waits);
         decl.holes_rescued.set(self.holes_rescued);
         (decl.rewrite_places.borrow_mut()).put_back_second_tries(self.rewrites);
         if let (Some(log), Some(before)) = (decl.hole_log.borrow_mut().as_mut(), self.hole_log) {
@@ -1442,8 +1445,10 @@ mod tests {
         let cx = Ctx::new(&e, span());
         let decl = &e.decl;
         decl.lambda_waits.set(LambdaWaits::Allowed);
+        decl.proof_waits.set(LambdaWaits::Allowed);
         let left = LeftForRetries::note(&cx);
-        assert!(LambdaWaits::put_off(&cx));
+        assert!(LambdaWaits::put_off(&decl.lambda_waits));
+        assert!(LambdaWaits::put_off(&decl.proof_waits));
         decl.holes_rescued.set(1);
         let kept = crate::unfold_path::kept();
         crate::unfold_path::note_kept();
@@ -1453,11 +1458,12 @@ mod tests {
         left.put_back(&cx);
         assert!(!decl.row_joins.borrow().again_wanted());
         assert_eq!(decl.lambda_waits.get(), LambdaWaits::Allowed);
+        assert_eq!(decl.proof_waits.get(), LambdaWaits::Allowed);
         assert_eq!(decl.holes_rescued.get(), 0);
         assert_eq!(crate::unfold_path::kept(), kept);
         assert_eq!(crate::unfold_path::kept_late(), kept_late);
         // What the program put off itself stays.
-        assert!(LambdaWaits::put_off(&cx));
+        assert!(LambdaWaits::put_off(&decl.lambda_waits));
         LeftForRetries::note(&cx).put_back(&cx);
         assert_eq!(decl.lambda_waits.get(), LambdaWaits::Used);
     }

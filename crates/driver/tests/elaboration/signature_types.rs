@@ -52,10 +52,21 @@ fn growth(session: &mut Session, program: impl Fn(&str, usize) -> String, codes:
 /// for its one wrong line: the lines below that are looked at once more, to tell
 /// of their mistakes. Checked in every way, it grows more than twice as fast.
 fn ends_at_once(wrong: impl Fn(&str, usize) -> String, codes: &[&str]) {
+    let line = "let same: house.stock = house.stock := byComputing";
+    ends_at_once_beside("(house: House)", line, wrong, codes);
+}
+
+/// [`ends_at_once`], where the theorem that `wrong` is but for its one line has
+/// the parameter `parameter` and the line `line`.
+fn ends_at_once_beside(
+    parameter: &str,
+    line: &str,
+    wrong: impl Fn(&str, usize) -> String,
+    codes: &[&str],
+) {
     let mut session = Session::new();
     assert!(session.load("names.sw", NAMES).is_ok());
-    let line = "let same: house.stock = house.stock := byComputing";
-    let right = |name: &str, depth| nested(depth, &format!("right{name}"), "(house: House)", line);
+    let right = |name: &str, depth| nested(depth, &format!("right{name}"), parameter, line);
     let right = growth(&mut session, right, &[]);
     let wrong = growth(&mut session, wrong, codes);
     assert!(
@@ -85,4 +96,19 @@ fn a_missing_field_of_a_written_type_ends_the_search() {
     let line = "let same: house.onHand = 0 := byComputing";
     let wrong = |name: &str, depth| nested(depth, &format!("misses{name}"), "(house: House)", line);
     ends_at_once(wrong, &["E-UNKNOWN-FIELD"]);
+}
+
+/// So is one of a dot call, where signatures say the type of what the call is on
+/// and what its function gives (SW-9297).
+#[test]
+fn a_missing_field_of_a_dot_call_ends_the_search() {
+    for (parameter, on) in [
+        ("(house: House)", "house.stock"),
+        ("(xs: List Nat)", "(xs.map (+ 1))"),
+    ] {
+        let right = format!("let same: {on} = {on} := byComputing");
+        let line = format!("let same: {on}.onHand = 0 := byComputing");
+        let wrong = |name: &str, depth| nested(depth, &format!("misses{name}"), parameter, &line);
+        ends_at_once_beside(parameter, &right, wrong, &["E-UNKNOWN-FIELD"]);
+    }
 }
