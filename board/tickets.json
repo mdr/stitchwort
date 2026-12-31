@@ -16271,7 +16271,9 @@
       "body": "Triage (D3799, 2026-11-29): Hole-body guarded arm equations lack guard hypothesis; check Size S. Evidence: SW-3288 finding; goals/text-patterns-prefix.sw\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. a holed arm's equations can't be inspected while the goal is open\n\nThe equation carries the condition, which is right; two examples guard it (c0fa0c8080).",
       "created": "2026-11-15",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "c0fa0c8080"
+      ]
     },
     {
       "id": 3379,
@@ -100256,7 +100258,9 @@
       "body": "Found by SW-8890's lane, 30 Dec 2026. No search is involved.\n\nMended (2f8b504716) by one more attempt once every other has failed, kept only if it checks; no change to how rows settle. Refused bodies with such a clash cost up to three times as many steps where small. Model result (three tickets): Opus, worked, 66 min (est. 90).",
       "created": "2026-12-30",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "2f8b504716"
+      ]
     },
     {
       "id": 9209,
@@ -101472,7 +101476,9 @@
       "body": "From SW-5372's lane, 31 Dec 2026: the checker keeps outlines for program files only.\n\nRead from the file's own text (33fad6d3da), 4 to 21 ms, kept until the text changes.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "33fad6d3da"
+      ]
     },
     {
       "id": 9277,
@@ -101488,7 +101494,9 @@
       "body": "From SW-5372's lane, 31 Dec 2026: library_text.rs follows positions for the requests, not for published diagnostics.\n\nNotes follow the file's lines, then the declaration's name (bac0214274).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "bac0214274"
+      ]
     },
     {
       "id": 9278,
@@ -101554,7 +101562,9 @@
       "body": "From SW-9274's lane, 31 Dec 2026: no-induct-number-pattern.sw in scratchpad keep-9274. The manual mentions only literals over 64.\n\nLane lane/SW-9281 (on batch-155) with SW-9276, SW-9277 and SW-5457's first two parts, Opus, started 11:36 on 31 Dec 2026, est. 80 min.\n\nMade once more with the calls naming the variable where the kernel refuses the plain proof (104d3c3191, induct/by_name.rs); also characters and numbers inside constructors. No kernel change. Model result (four tickets): Opus, worked, 54 min (est. 80).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "104d3c3191"
+      ]
     },
     {
       "id": 9282,
