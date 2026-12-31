@@ -1,5 +1,5 @@
 {
-  "next": 9246,
+  "next": 9249,
   "tickets": [
     {
       "id": 47,
@@ -100706,7 +100706,7 @@
     {
       "id": 9239,
       "title": "A function bound by let that reads a field of the old state makes a copy that is neither charged nor warned of",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100716,13 +100716,13 @@
       "epic": "diagnostics",
       "body": "From SW-9179, measured 30 Dec 2026: after let old := State.get () and let plus := (i: Nat) => i + old.turn, State.modify (g => { g | cells = g.cells.set 1 (plus 2) }) makes 1 copy silently. The analysis must follow what a let-bound function captures (operation_kept in crates/elab/src/consume.rs).\n\nLane lane/SW-9239 with SW-9240, SW-9241 and SW-9242, Opus, started 23:35 on 30 Dec 2026, est. 100 min.",
       "created": "2026-12-30",
-      "updated": "2026-12-30",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
       "id": 9240,
       "title": "Several State.modify calls in a row each warn of a copy (W-ARRAY-COPY) and are charged for one, though only the first makes one",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100732,13 +100732,13 @@
       "epic": "diagnostics",
       "body": "From SW-9179, measured 30 Dec 2026: three State.modify in a row with old.turn read in the last warn three times for 1 copy. It must know that the first change already separated the state.",
       "created": "2026-12-30",
-      "updated": "2026-12-30",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
       "id": 9241,
       "title": "A field matched out of a record and then read again through the record is charged a copy that isn't made",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100748,13 +100748,13 @@
       "epic": "diagnostics",
       "body": "From SW-9179, 30 Dec 2026: a safe overcharge.",
       "created": "2026-12-30",
-      "updated": "2026-12-30",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
       "id": 9242,
       "title": "extract::microtype_comparisons_are_their_fields fails: it expects CardId's order to be Text's own, and the code and its snapshot use Ord.byKey",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100764,7 +100764,7 @@
       "epic": "effects-native",
       "body": "Found by SW-9237's lane, 30 Dec 2026; fails at d0c4918695 too. Suspect 54e34f6c23 (SW-5311: a record with one data field has that field's order by computing), which re-recorded the snapshot. Decide whether the generated code got worse (a closure where there was the field's own function) or the test is out of date. Its last expected line also needs $Std$dText$dinstOrd() since SW-9237.",
       "created": "2026-12-30",
-      "updated": "2026-12-30",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -100786,7 +100786,7 @@
     {
       "id": 9244,
       "title": "run_js::every_std_tailrec_definition_loops_in_javascript fails: Std.Http.Client.receive is marked @[tailrec] and the JavaScript backend can't make a loop of it (E-INTERNAL)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -100802,7 +100802,7 @@
     {
       "id": 9245,
       "title": "The splits of code already written (SW-1499) check the whole file at each try; check only the declaration, as SW-3656's do, and keep the project loaded between picks",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -100811,6 +100811,54 @@
       ],
       "epic": "editor-playground",
       "body": "From SW-3656's lane, 30 Dec 2026: Session::check_declaration_at_text and _at_project leave out the theorems a declaration doesn't use. Most of the 1.4 s left is loading the project.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9246,
+      "title": "A State.modify inside a match arm after State.get still copies with no warning",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-9239, measured 31 Dec 2026: 1 copy, no warning (it is charged inside the analysis, and a definition that performs State has no .time). The fuzzer (fuzz_copies, state.rs) does not write this shape yet.\n\n    let old := State.get ()\n    match x with\n      | Some n => State.modify (g => { g | cells = g.cells.set 1 (old.turn + n) })\n      | None => ()\n\nAlso not followed: a named function given to State.modify, and a helper that performs State and is passed the old state.\n\nLane lane/SW-9246 (on lane/SW-9239) with SW-9244, SW-9247, SW-9248 and SW-9245, Opus, started 00:44 on 31 Dec 2026, est. 110 min.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9247,
+      "title": "Array copies in a State: 1,512 of 4,000 random programs are warned of more copies than they make, mostly changes in branches or after the array was replaced",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-9239's fuzzer (FUZZ_STATES), 31 Dec 2026.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9248,
+      "title": "The copy_model tests share one work folder between processes, so two runs at once fail with can't read probe.sw",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-9239's lane, 31 Dec 2026: a run whose wrapper was stopped went on, and the next shared its folder. A folder per process in work_dir.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
