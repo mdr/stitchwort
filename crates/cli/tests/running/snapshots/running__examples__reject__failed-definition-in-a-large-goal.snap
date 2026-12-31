@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/failed-definition-in-a-large-goal.sw:6:17 ]
+   │
+ 6 │ def bad: Nat := "text"
+   │                 ───┬──  
+   │                    ╰──── expected `Nat`, but this has type `Text`
+───╯

@@ -7175,10 +7175,10 @@ fn mentions_failed(g: &Ev, term: &Term, waits: &mut bool) -> Option<DefId> {
 }
 
 /// The open goals' assumptions `term`, under `level` variables, computed to
-/// its normal form, mentions. None if that is too large to read back or
-/// can't be computed: the message is then taken at its word.
+/// its normal form, mentions. A part the normal form shares is looked at once.
+/// Those met so far if it takes too many steps to look at the whole or can't
+/// be computed: with none, the message is then taken at its word.
 fn stuck_on_goal(g: &Ev, level: usize, term: &Term) -> Vec<DefId> {
-    const CAP: u64 = 10_000;
     // A part a depth-limited readback left out (`ELIDED`) is no
     // metavariable the session has, so can't be computed.
     let in_scope = term.subterms().all(|(t, binders)| match t {
@@ -7189,32 +7189,24 @@ fn stuck_on_goal(g: &Ev, level: usize, term: &Term) -> Vec<DefId> {
     if !in_scope {
         return Vec::new();
     }
-    // On the side, within a small budget of its own: a message mustn't
-    // compute deeply (`countDown 100000 []`), nor change how the check it
-    // reports on ran out.
+    // On the side, within a budget of its own, some tens of milliseconds: a
+    // message mustn't compute deeply (`countDown 100000 []`), nor change how
+    // the check it reports on ran out.
     let limits = crate::budget::Limits {
-        work: 100_000,
-        size: CAP,
+        work: 1_000_000,
         frames: 10_000,
         ..crate::budget::Limits::default()
     };
     g.machine.budget.aside(limits, || {
         let env: Vec<Value> = (0..level).map(Value::var).collect();
-        let Ok(value) = crate::value::eval(g, &env, term) else {
-            return Vec::new();
-        };
-        let Ok(Some(normal)) = crate::value::quote_unfolded_shown_at_most(g, level, &value, CAP)
-        else {
-            return Vec::new();
-        };
         let mut found: Vec<DefId> = Vec::new();
-        for (t, _) in normal.subterms() {
-            if let Term::Def(d) = t
-                && g.def(*d).assumption().is_some()
-                && !found.contains(d)
-            {
-                found.push(*d);
-            }
+        if let Ok(value) = crate::value::eval(g, &env, term) {
+            // Out of steps: what was found stands.
+            let _ = crate::value::normal_form_definitions(g, level, &value, &mut |d| {
+                if g.def(d).assumption().is_some() && !found.contains(&d) {
+                    found.push(d);
+                }
+            });
         }
         found
     })
