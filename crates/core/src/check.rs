@@ -5260,13 +5260,19 @@ fn recompute_field_sorts(g: &Ev, group: &[DataId], members: &[(DataId, Vec<Ctor>
 /// Marks a declaration the elaborator admitted but then found it must
 /// refuse (a companion it generates for it was rejected) as failed, with no
 /// body, as if admission had failed: what uses it then fails too, rather
-/// than running a definition whose checking didn't finish. Does nothing to
-/// a declaration that isn't final.
+/// than running a definition whose checking didn't finish. The hashes made of
+/// it, and of what may mention it, are forgotten. Does nothing to a
+/// declaration that isn't final.
 pub fn fail_admitted(g: &mut Kernel, id: DefId) {
     let def = &mut g.env.defs_mut()[id.0];
     if def.state == State::Final {
         def.state = State::Failed;
         def.body = None;
+        // Only its group's definitions can mention it and be older.
+        let group = def.group.iter().flat_map(|members| members.iter());
+        let first = group.fold(id, |first, m| if m.0 < first.0 { *m } else { first });
+        let stated = |id: DefId| g.env.def(id).stated();
+        g.caches.forget_hashes_from(first, stated);
     }
 }
 

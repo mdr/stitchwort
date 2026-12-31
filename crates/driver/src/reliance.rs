@@ -18,7 +18,7 @@ use serde::Serialize;
 use stitchwort_core::DefId;
 use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_elab::HeldBack;
-use stitchwort_syntax::{Diagnostic, FileId, Severity, Span};
+use stitchwort_syntax::{Diagnostic, FileId, Kind, Severity, Span};
 
 use crate::audit::Generated;
 use crate::driver::Session;
@@ -528,6 +528,19 @@ impl Session {
         places
     }
 
+    /// `error`, why an expression typed in isn't evaluated, with the open
+    /// goals named that it waits for, if that is why.
+    pub fn naming_goals(&self, error: Diagnostic) -> Diagnostic {
+        if error.kind != Kind::OpenGoal {
+            return error;
+        }
+        let goals = self.goal_places(&self.elab.goals_awaited());
+        if goals.is_empty() {
+            return error;
+        }
+        error.with_note(format!("it waits until {}", until(&goals)))
+    }
+
     /// Whether `id` is a declaration written in source, as opposed to one
     /// the compiler made (an equation lemma, a lifted `match`).
     fn written(&self, generated: &Generated, id: DefId) -> bool {
@@ -588,10 +601,12 @@ impl Session {
         };
         let (relying, generated) = (named(relying), named(generated));
         let mut blocked = named(blocked);
-        // A declaration whose signature waited has no definition.
+        // A declaration whose signature waited has no definition (nor has
+        // what the compiler makes of it, such as an ability's `%elim`).
         blocked.extend(
             (self.elab.waiting_without_definition().into_iter())
-                .map(|(name, goals)| (name, goals.into_iter().collect())),
+                .filter(|(name, _)| !name.contains('%'))
+                .map(|(name, waits)| (name, waits.goals.iter().copied().collect())),
         );
         blocked.sort_by(|a, b| a.0.cmp(&b.0));
         Dependents {

@@ -112,10 +112,10 @@ pub struct Session {
         stitchwort_core::collections::HashMap<stitchwort_core::DefId, Rc<[stitchwort_core::DefId]>>,
     >,
     /// The same for a declaration whose signature waited, so it has no
-    /// definition: its open goals' assumptions, by key. A namespace's names
-    /// are rewritten here whenever it is checked (`fail_unchecked_names`),
-    /// so a rewind needn't cut it.
-    pub(crate) waiting_names: RefCell<BTreeMap<String, Rc<[stitchwort_core::DefId]>>>,
+    /// definition: its open goals' assumptions, and whether it is a
+    /// theorem, by key. A namespace's names are rewritten here whenever it
+    /// is checked (`fail_unchecked_names`), so a rewind needn't cut it.
+    pub(crate) waiting_names: RefCell<BTreeMap<String, crate::assume::Waits>>,
     /// For each declaration of a project namespace that has an error, or
     /// can't be checked because something it uses has one, by key: the
     /// declaration the error is in (its name, for messages) and where it
@@ -292,7 +292,7 @@ pub(crate) struct FreshMark {
     cache_stats: cache::Stats,
     assumed: Option<crate::assume::Floor>,
     blocked: HashMap<stitchwort_core::DefId, Rc<[stitchwort_core::DefId]>>,
-    waiting_names: BTreeMap<String, Rc<[stitchwort_core::DefId]>>,
+    waiting_names: BTreeMap<String, crate::assume::Waits>,
     failed_sources: BTreeMap<String, (String, Option<stitchwort_syntax::Span>)>,
     broken_tests: Vec<crate::BrokenTest>,
     failed_decls: Vec<crate::FailedDecl>,

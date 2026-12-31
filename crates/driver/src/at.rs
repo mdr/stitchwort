@@ -12,6 +12,7 @@
 use std::time::Duration;
 
 use serde::Serialize;
+use stitchwort_elab::project::{PlanNamespace, plan_known_theorems};
 use stitchwort_syntax::{DEFAULT_STACK, Severity, SourceMap, parse_module_recovering};
 
 use crate::completion::{self, Parameter};
@@ -1319,7 +1320,7 @@ impl Session {
         line: u32,
         character: u32,
     ) -> Option<Context> {
-        let (text, ..) = self.probe_project(project, files, path, cache, |e, file, text| {
+        let (text, ..) = self.probe_project(project, files, path, cache, |e, file, text, _| {
             e.probe_context(file, offset_at(text, line, character) as u32);
         })?;
         self.probed(&text)
@@ -1359,11 +1360,52 @@ impl Session {
         at: Option<(u32, u32)>,
     ) -> Option<FileCheck> {
         let (text, _, file, found) =
-            self.probe_project(project, files, path, cache, |e, file, text| match at {
+            self.probe_project(project, files, path, cache, |e, file, text, _| match at {
                 Some((line, character)) => {
                     e.probe_context(file, offset_at(text, line, character) as u32)
                 }
                 None => e.check_afresh(file),
+            })?;
+        Some(self.file_check(file, &text, &found))
+    }
+
+    /// What [`Session::check_file_at_text`] finds in the declaration on line
+    /// `line` of `text`: the theorems that it doesn't use, and nor do the
+    /// file's programs, aren't checked, so nothing is told of them.
+    pub fn check_declaration_at_text(&mut self, name: &str, text: &str, line: u32) -> FileCheck {
+        self.ensure_navigation();
+        let file = stitchwort_syntax::SourceMap::new().add(name, text);
+        let (module, _) =
+            stitchwort_syntax::parse_module_recovering(file, text, self.elab.options.limits.stack);
+        let namespace = (module.namespace.as_ref()).map_or("", |n| n.path.text.as_str());
+        self.elab.options.skip_theorems = others_left_out(
+            PlanNamespace {
+                name: namespace,
+                modules: vec![&module],
+                pruned: true,
+            },
+            file,
+            text,
+            line,
+        );
+        let found = self.check_file_at_text(name, text, None);
+        self.elab.options.skip_theorems.clear();
+        found
+    }
+
+    /// [`Session::check_declaration_at_text`] for a file of a project.
+    /// `None` if the project doesn't load that far.
+    pub fn check_declaration_at_project(
+        &mut self,
+        project: &str,
+        files: &dyn Files,
+        path: &str,
+        cache: Option<&std::path::Path>,
+        line: u32,
+    ) -> Option<FileCheck> {
+        let (text, _, file, found) =
+            self.probe_project(project, files, path, cache, |e, file, text, namespace| {
+                e.options.skip_theorems = others_left_out(namespace, file, text, line);
             })?;
         Some(self.file_check(file, &text, &found))
     }
@@ -1425,7 +1467,7 @@ impl Session {
         dot: usize,
     ) -> Option<Vec<ScopeName>> {
         let (text, namespaces, ..) =
-            self.probe_project(project, files, path, cache, |e, file, _| {
+            self.probe_project(project, files, path, cache, |e, file, _, _| {
                 e.probe_members(file, (dot + 1) as u32);
             })?;
         let mut found = self.elab.take_probed_members()?;
@@ -1502,14 +1544,20 @@ impl Session {
 
     /// Loads what the namespace of the project's file `path` uses, and that
     /// namespace with the probe `probe` sets (given the file's id and
-    /// text), if it got that far.
+    /// text, and the namespace's syntax), if it got that far. Theorems that
+    /// `probe` leaves out are left out of this check only.
     fn probe_project(
         &mut self,
         project: &str,
         files: &dyn Files,
         path: &str,
         cache: Option<&std::path::Path>,
-        probe: impl FnOnce(&stitchwort_elab::Elaborator, stitchwort_syntax::FileId, &str),
+        probe: impl FnOnce(
+            &mut stitchwort_elab::Elaborator,
+            stitchwort_syntax::FileId,
+            &str,
+            PlanNamespace,
+        ),
     ) -> Option<ProbedFile> {
         if let Some(dir) = cache {
             self.use_check_cache(dir);
@@ -1531,13 +1579,19 @@ impl Session {
             .find(|f| f.path == path)
             .map(|f| (f.id, f.text.clone()))?;
         let analysis = crate::project::analyse_parsed(&mut self.elab, project, parsed);
-        let ns = (analysis.namespaces.iter())
-            .find(|n| n.files.contains(&file_id))
-            .map(|n| n.name.clone())?;
+        let namespace = (analysis.namespaces.iter()).find(|n| n.files.contains(&file_id))?;
+        let ns = namespace.name.clone();
         // The probe goes in just before the file's namespace is checked,
         // which the file id keys.
-        probe(&self.elab, file_id, &text);
-        let loaded = self.load_for_probe(project, &analysis, &ns).ok()?;
+        let syntax = PlanNamespace {
+            name: &ns,
+            modules: namespace.modules(),
+            pruned: true,
+        };
+        probe(&mut self.elab, file_id, &text, syntax);
+        let loaded = self.load_for_probe(project, &analysis, &ns);
+        self.elab.options.skip_theorems.clear();
+        let loaded = loaded.ok()?;
         Some((
             text,
             analysis.namespaces.iter().map(|n| n.name.clone()).collect(),
@@ -1577,7 +1631,7 @@ impl Session {
         at: usize,
     ) -> Option<Result<(std::ops::Range<usize>, String), String>> {
         self.elab.record_expansions();
-        let loaded = self.probe_project(project, files, path, cache, |e, file, _| {
+        let loaded = self.probe_project(project, files, path, cache, |e, file, _, _| {
             e.check_afresh(file)
         });
         let found = self.elab.take_expansions();
@@ -1607,6 +1661,36 @@ impl Session {
     pub fn splittable(&self, context: &Context) -> Vec<(String, Vec<String>)> {
         splittable_locals(&context.locals)
     }
+}
+
+/// The theorems of `namespace` that a check of the declaration on line `line`
+/// of `file`, whose text is `text`, can do without
+/// ([`stitchwort_elab::Options::skip_theorems`]).
+fn others_left_out(
+    namespace: PlanNamespace,
+    file: stitchwort_syntax::FileId,
+    text: &str,
+    line: u32,
+) -> std::collections::BTreeMap<String, std::collections::BTreeSet<String>> {
+    use stitchwort_syntax::ast::Decl;
+    let start = offset_at(text, line, 0);
+    let end = text[start..].find('\n').map_or(text.len(), |n| start + n);
+    let wanted = (namespace.modules.iter())
+        .flat_map(|m| &m.decls)
+        .find(|d| {
+            let span = d.span();
+            span.file == file && (span.start as usize) < end && start < span.end as usize
+        })
+        .and_then(|d| match d {
+            Decl::Signature { name, .. } | Decl::Equation { name, .. } => Some(&name.text),
+            _ => None,
+        });
+    let only = match (wanted, namespace.name) {
+        (Some(written), "") => vec![written.clone()],
+        (Some(written), ns) => vec![format!("{ns}.{written}")],
+        (None, _) => Vec::new(),
+    };
+    plan_known_theorems(&[namespace], &only).skip
 }
 
 /// [`Session::splittable`] from the locals alone: a published goal's

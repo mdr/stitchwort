@@ -57,9 +57,10 @@
 //! first).
 //!
 //! A declaration that isn't final has no hash, and nothing that depends on
-//! it has one. A final declaration can: `check::fail_admitted` fails one
-//! whose companions (`f.unfold`) were admitted before the refusal, and they
-//! still mention it.
+//! it has one. A final declaration can depend on one that isn't:
+//! `check::fail_admitted` fails one whose companions (`f.unfold`) were
+//! admitted before the refusal, and they still mention it. It forgets the
+//! hashes made of them before.
 
 use std::cell::{Cell, RefCell};
 
@@ -530,6 +531,12 @@ fn walk_def(g: &Ev, id: DefId, refs: &Refs<'_>) -> Result<Option<ContentHash>> {
     let (State::Final, Some(_)) = (def.state, def.body.as_ref()) else {
         return Ok(None);
     };
+    // A group is hashed as a whole, so without a member that was failed
+    // (`check::fail_admitted`) it has no hash.
+    let failed = |m: &DefId| g.def(*m).state == State::Failed;
+    if def.group.iter().flat_map(|m| m.iter()).any(failed) {
+        return Ok(None);
+    }
     // Without proofs, a group is its members that compute: one whose result
     // is a proof is its statement alone, and the others never mention it
     // (a call of it is a proof, the marker), so it stands apart. A lifted
@@ -700,7 +707,9 @@ pub fn type_hash(g: &Ev, id: DefId) -> Result<Option<ContentHash>> {
 /// contract; another is for the test that a bump changes the hashes.
 pub fn float_primitive_hash(g: &Ev, id: DefId, contract: u32) -> Result<Option<ContentHash>> {
     settled(g, Mode::Content, |refs| {
-        walk_float_primitive(g, id, contract, refs)
+        refs.read_none.set(false);
+        let hash = walk_float_primitive(g, id, contract, refs)?;
+        Ok(hash.filter(|_| !refs.read_none.get()))
     })
 }
 

@@ -1,5 +1,5 @@
 {
-  "next": 9239,
+  "next": 9254,
   "tickets": [
     {
       "id": 47,
@@ -13263,7 +13263,7 @@
     {
       "id": 2859,
       "title": "Waiting on goals, follow-ups (SW-2855): audit gives no entry to a declaration whose signature waits (no kernel definition; record whether it's a theorem in ItemInfo or waiting_names); the per-use goals list is thread-local (USED_UNFINISHED), so an undone attempt's entries can name an extra goal: thread an accumulator through kernel::define_group's callers; stale waiting_names entries when a namespace disappears in an editor session; effects.rs/reify.rs lookups still say 'has errors' for a waiting name; repl/eval of an unfinished name should name the goal like run's main_call (SW-2858)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -13273,8 +13273,10 @@
       "epic": "proof-automation",
       "body": "\n\nAudit note (22 Nov): Audit 22 Nov: USED_UNFINISHED is still a thread-local (goals.rs:1226); no commit mentions SW-2859.\n\nTriage (D3799, 2026-11-29): Waiting-on-goals follow-ups Size M. Evidence: goals.rs:1226 USED_UNFINISHED thread-local",
       "created": "2026-11-11",
-      "updated": "2026-12-30",
-      "commits": []
+      "updated": "2026-12-31",
+      "commits": [
+        "7cbdd0733f"
+      ]
     },
     {
       "id": 2861,
@@ -18088,7 +18090,7 @@
     {
       "id": 3656,
       "title": "[Sonnet] Split code action: also leave out arms ruled out by other hypotheses (h: f x = C, Bool facts) beyond the direct x = C that SW-3645 handles; and the web-guide warning pin test takes >600 s in a debug build: make it cheaper (check the pages once, cached, or in release only)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -18096,10 +18098,12 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Split omits arms ruled out by hypotheses; make web-guide pin test cheaper. Size M. Evidence: audit 22 Nov: still open\n\nLane lane/SW-3656 with SW-2859 and SW-9238, Opus, started 22:34 on 30 Dec 2026, est. 100 min.",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Split omits arms ruled out by hypotheses; make web-guide pin test cheaper. Size M. Evidence: audit 22 Nov: still open\n\nLane lane/SW-3656 with SW-2859 and SW-9238, Opus, started 22:34 on 30 Dec 2026, est. 100 min.\n\nA split at a ? is worked out when it is picked where something else in scope mentions the variable: 1.4 to 1.8 s in a file of 1,372 lines in aoc/, instant otherwise. Model result (three tickets): Opus, worked, 76 min (est. 100).",
       "created": "2026-11-16",
-      "updated": "2026-12-30",
-      "commits": []
+      "updated": "2026-12-31",
+      "commits": [
+        "d9b5e49b48"
+      ]
     },
     {
       "id": 3661,
@@ -79865,7 +79869,7 @@
     {
       "id": 8095,
       "title": "A try that is undone and then succeeds another way leaves its message's marks on the declaration (stuck_on_goal, failed_mentioned)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -79875,7 +79879,7 @@
       "epic": "elaborator-kernel",
       "body": "Found by SW-8061: every undo::attempt that renders a message (prove_in, tactic_or_wait, the closers). The error passed on must be told from the error dropped first.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -80025,7 +80029,7 @@
     {
       "id": 8104,
       "title": "The plain way of checking a literal misses an expression the run then finds, so each later attempt wastes a pass",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -80035,7 +80039,7 @@
       "epic": "elaborator-kernel",
       "body": "SW-8035. Inferred, not confirmed: early-admitted helpers are inferred from the run's context, one extra variable, and drafted afresh in the plain way. Confirm first.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -80202,7 +80206,7 @@
     {
       "id": 8114,
       "title": "Large goals stuck on a failed declaration (a rewrite, a type mismatch) still report fallout: the printer's stand-in check gives up past 10,000 nodes",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -80212,7 +80216,7 @@
       "epic": "diagnostics",
       "body": "From SW-8079, which covers automatic proofs only: stuck_on_goal in crates/core/src/pretty.rs.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -81336,7 +81340,7 @@
     {
       "id": 8178,
       "title": "cases closes an equation of two constants while a hypothesis about a computation is in scope",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -81346,7 +81350,7 @@
       "epic": "proof-automation",
       "body": "Ok \"it was finished before…\" = Ok \"finished\", with a hypothesis about a Sql.Write in scope: cases split the write instead of comparing the constants. Restated with a match in sql-keeps-failures.sw. From SW-8142.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -81562,7 +81566,7 @@
     {
       "id": 8191,
       "title": "The note 'this statement is false; a counterexample' can be missing on a busy machine: examples/goals/subset.sw lacked it once",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -81572,7 +81576,7 @@
       "epic": "diagnostics",
       "body": "One run of several, same compiler; it looks like the search giving up by time and not by steps, which would make the output and its snapshot depend on load. Found by Overmind's sweep for SW-8038.\n\nAlso examples/reject/counterexample-service-shows-anothers-parcel.sw: another counterexample, not shrunk, in one run of several.\n\nRead by Overmind, nothing run: yes, a limit by time. A failing proof's search has 500 ms of wall time (TIME_LIMIT_MS, elab/src/counterexample/mod.rs); past it the note is silently left out. Tests started by cargo aren't affected (STITCHWORT_UNTIMED_COUNTEREXAMPLES=1 in .cargo/config.toml); check and goal by hand are, so a user's note comes and goes with load. To choose: a limit by steps with time as a far backstop, as audit has (ON_AUDIT), or a note that says time ran out.",
       "created": "2026-12-24",
-      "updated": "2026-12-25",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -81648,7 +81652,7 @@
     {
       "id": 8196,
       "title": "audit's counterexample search tries an instance that doesn't exist for a two-parameter interface (Sql.Extremal Nat Nat)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -81658,8 +81662,10 @@
       "epic": "diagnostics",
       "body": "It says so and moves on, so Sql.Expr.leastSound and greatestSound are proved but not searched. From SW-8148.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-31",
+      "commits": [
+        "920999d785"
+      ]
     },
     {
       "id": 8197,
@@ -81770,7 +81776,7 @@
     {
       "id": 8203,
       "title": "test:examples:mentioning without UPDATE=1 lets an exported INSTA_UPDATE=always record; other env: variables in the Taskfile (STITCHWORT_TIER, STITCHWORT_GUIDE_UPDATE, NAME, EXAMPLES) lose to exported ones too",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -81780,8 +81786,10 @@
       "epic": "test-infra",
       "body": "From SW-8110.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-31",
+      "commits": [
+        "cf49c95602"
+      ]
     },
     {
       "id": 8204,
@@ -82030,7 +82038,7 @@
     {
       "id": 8218,
       "title": "The cases trace says 'not closed' for cases closed by a decision procedure or an applied implication",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -82040,8 +82048,10 @@
       "epic": "proof-automation",
       "body": "From SW-8091.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-31",
+      "commits": [
+        "06132ac098"
+      ]
     },
     {
       "id": 8219,
@@ -82064,7 +82074,7 @@
     {
       "id": 8220,
       "title": "A failed arithmetic says xs.sum and xs.foldLeft 1 Add.add 'differ only in 0 and 1' though the 0 is no longer shown; search with ++ between unknowns doesn't try Bytes",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -82074,8 +82084,11 @@
       "epic": "diagnostics",
       "body": "From SW-7947.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-31",
+      "commits": [
+        "fb838d05fe",
+        "ebdbb341d8"
+      ]
     },
     {
       "id": 8221,
@@ -84980,7 +84993,7 @@
     {
       "id": 8385,
       "title": "Work done aside for a message still counts in the steps --timings reports",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -84990,7 +85003,7 @@
       "epic": "diagnostics",
       "body": "From SW-8372: Budget::aside protects a proof's budget, but its steps are in --timings' figures, so a message computed on the way to a passing proof inflates them.\n\nSW-8425: 39 of 2,475 declarations of List/SortLemmas and what it uses show higher counts for the new notes; compilers can't be compared by --timings without small false differences.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -85518,7 +85531,7 @@
     {
       "id": 8416,
       "title": "Other messages' searches set aside inside a caught error still move known_arms::steps, which sets the allowance of rewrite's second try and of further.rs",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -85526,9 +85539,9 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8363, by reading, not shown in a program. SW-8363 leaves out its own steps with known_arms::uncounted; the other messages that compute with Budget::aside could go through the same.",
+      "body": "From SW-8363, by reading, not shown in a program. SW-8363 leaves out its own steps with known_arms::uncounted; the other messages that compute with Budget::aside could go through the same.\n\nShown by a program, 31 Dec 2026 (scratchpad keep-9203/second-try-by-message.sw): of two theorems with the same steps the one with the easier goal is refused, since wording the first try's error raised the second try's allowance. Orchestrator's call: leave message steps out, and raise SECOND_TRY_STEPS from 100,000 to about 1.1 million, so that nothing accepted in the repo is refused; look at further.rs first.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -95456,7 +95469,7 @@
     {
       "id": 8945,
       "title": "dev/quiet_test.py: test_a_command_that_cannot_run_closes_the_window failed once in a batch's check (exit 75, busy, instead of 127), three runs alone pass",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95466,7 +95479,7 @@
       "epic": "test-infra",
       "body": "28 Dec, 08:47, load about 35. Either the test's window can be taken for another's when the machine is slow, or run gives up a window of its own.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -99644,7 +99657,7 @@
     {
       "id": 9179,
       "title": "W-ARRAY-COPY and the time charge: let next := game.cells.getOr 1 0 + 1; { game | cells = game.cells.set 1 next } is warned of and charged with 0 copies",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -99652,10 +99665,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-9058's lane, 30 Dec 2026. Mending the charge moves hashes. Also: a function bound by let that reads game.turn copies without a warning; and several changes in a row after one State.get each warn though only the first copies.",
+      "body": "Found by SW-9058's lane, 30 Dec 2026. Mending the charge moves hashes. Also: a function bound by let that reads game.turn copies without a warning; and several changes in a row after one State.get each warn though only the first copies.\n\nThe first case is mended; the two others are tickets of their own.",
       "created": "2026-12-30",
-      "updated": "2026-12-30",
-      "commits": []
+      "updated": "2026-12-31",
+      "commits": [
+        "5cba2da579"
+      ]
     },
     {
       "id": 9180,
@@ -100062,7 +100077,7 @@
     {
       "id": 9203,
       "title": "auto and byDecision on [past 40 3 n].toSet = [4].toSet run over 40 s: the decision computes the huge call with no limit",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100070,10 +100085,12 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "Found by SW-9196's lane, 30 Dec 2026; batch 104's compiler ran past 30 s too. So does byComputing on the closed [squares 40 3].toBag = [4].toBag.",
+      "body": "Found by SW-9196's lane, 30 Dec 2026; batch 104's compiler ran past 30 s too. So does byComputing on the closed [squares 40 3].toBag = [4].toBag.\n\nLane lane/SW-9203 (on lane/SW-3656) with SW-8196, SW-8218, SW-8220 and SW-8203, Opus, started 23:56 on 30 Dec 2026, est. 100 min.\n\nClosed huge numbers still run on: SW-9249, waits for D4264. Model result (five tickets): Opus, worked, 70 min (est. 100).",
       "created": "2026-12-30",
-      "updated": "2026-12-30",
-      "commits": []
+      "updated": "2026-12-31",
+      "commits": [
+        "da2e7e83e5"
+      ]
     },
     {
       "id": 9204,
@@ -100610,7 +100627,7 @@
     {
       "id": 9234,
       "title": "stack:wasm can't attribute frames that wasm-opt inlined (82 of 138 KiB unnamed), and --build-only fills the library cache for minutes without a word",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100620,13 +100637,15 @@
       "epic": "dev-loop-speed",
       "body": "From SW-9231's lane, 30 Dec 2026: a switch for wasm-opt's -ocimfs 0, and a line of progress. Also: LibraryIndex::build sets a floor of 97 KiB, it seems by a list pattern 92 deep in the library.",
       "created": "2026-12-30",
-      "updated": "2026-12-30",
-      "commits": []
+      "updated": "2026-12-31",
+      "commits": [
+        "111c122c7a"
+      ]
     },
     {
       "id": 9235,
       "title": "In the browser lambdas passed to a method, (step a).map (match …) nested 40 deep, take 702 KiB of stack in the elaborator, over WebKit's guard of 192",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100634,15 +100653,17 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-9233's lane, 30 Dec 2026 (778 before it). Large frames: comp_app_at 2400 bytes, comp_check_in_unhinted (two of 1696), comp_call 1152.\n\nLane lane/SW-9235 (on lane/SW-9233) with SW-9236, SW-9234, SW-9237 and SW-9179, Opus, started 22:06 on 30 Dec 2026, est. 120 min.",
+      "body": "From SW-9233's lane, 30 Dec 2026 (778 before it). Large frames: comp_app_at 2400 bytes, comp_check_in_unhinted (two of 1696), comp_call 1152.\n\nLane lane/SW-9235 (on lane/SW-9233) with SW-9236, SW-9234, SW-9237 and SW-9179, Opus, started 22:06 on 30 Dec 2026, est. 120 min.\n\nAbout 24 levels of (step a).map (match …) fit under WebKit's guard, about 10 before; 40 take 301 KiB. What is left is many frames of 100 to 400 bytes. Model result (five tickets): Opus, worked, 86 min (est. 120).",
       "created": "2026-12-30",
-      "updated": "2026-12-30",
-      "commits": []
+      "updated": "2026-12-31",
+      "commits": [
+        "98de3dd157"
+      ]
     },
     {
       "id": 9236,
       "title": "nesting::nested_calls_of_one_definition_unify_under_the_playground_guard needs 326 KiB of 320 when the driver is built alone, and passes when it is built with the other packages",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100652,13 +100673,15 @@
       "epic": "elaborator-kernel",
       "body": "Seen by SW-9233's lane, 30 Dec 2026: -p stitchwort-driver fails, before and after its change; the short check's build (-p driver, cli, elab, core, syntax, fmt) passes at fb42da6d99. When SW-3172 measured it, 100 levels passed and 88 are tested, so the comparison's frames have grown by about a sixth.",
       "created": "2026-12-30",
-      "updated": "2026-12-30",
-      "commits": []
+      "updated": "2026-12-31",
+      "commits": [
+        "77bf925174"
+      ]
     },
     {
       "id": 9237,
       "title": "Generated JavaScript computes the constants its code mentions as the module loads; compute each when it is first read, as the machine and native code do",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100668,12 +100691,104 @@
       "epic": "effects-native",
       "body": "From SW-7527, 30 Dec 2026: the rule is in docs/syntax.md, with JavaScript as an exception. Orchestrator's call: make it follow the rule. --reference stays as it is.",
       "created": "2026-12-30",
-      "updated": "2026-12-30",
-      "commits": []
+      "updated": "2026-12-31",
+      "commits": [
+        "943cd06210"
+      ]
     },
     {
       "id": 9238,
       "title": "check::fail_admitted forgets no hashes: a definition's hash, and those of what mentions it, made before it is failed stay in the caches",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From the Fable review of SW-9230, 30 Dec 2026, reproduced with a core test: def_hash of f and of user := f are still Some after fail_admitted(f), and a later user of user gets one too. Nothing in the elaborator hashes in that window today (decreasing.rs, from the wrapper's admission to the Err arm), and such hashes are of the real content, so this is latent. Mend: fail_admitted drops hashes, proofless and interfaces for ids from f on, with that test. In the same go: float_primitive_hash should heed read_none; the module doc's 'A final declaration can:' says what it can do (depend on one that isn't); a test with a group, a data type and an opaque definition after the failed one. crates/core: needs a review.\n\nFable's review, 30 Dec 2026: merge as is. Two gaps at the kernel's own interface that the elaborator can't reach: a ticket of its own.",
+      "created": "2026-12-30",
+      "updated": "2026-12-31",
+      "commits": [
+        "4972cb9221"
+      ]
+    },
+    {
+      "id": 9239,
+      "title": "A function bound by let that reads a field of the old state makes a copy that is neither charged nor warned of",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-9179, measured 30 Dec 2026: after let old := State.get () and let plus := (i: Nat) => i + old.turn, State.modify (g => { g | cells = g.cells.set 1 (plus 2) }) makes 1 copy silently. The analysis must follow what a let-bound function captures (operation_kept in crates/elab/src/consume.rs).\n\nLane lane/SW-9239 with SW-9240, SW-9241 and SW-9242, Opus, started 23:35 on 30 Dec 2026, est. 100 min.\n\nThe change was charged as a copy already; only the warning was missing. Model result (four tickets): Opus, worked, 69 min (est. 100).",
+      "created": "2026-12-30",
+      "updated": "2026-12-31",
+      "commits": [
+        "6fdb1722e5"
+      ]
+    },
+    {
+      "id": 9240,
+      "title": "Several State.modify calls in a row each warn of a copy (W-ARRAY-COPY) and are charged for one, though only the first makes one",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-9179, measured 30 Dec 2026: three State.modify in a row with old.turn read in the last warn three times for 1 copy. It must know that the first change already separated the state.",
+      "created": "2026-12-30",
+      "updated": "2026-12-31",
+      "commits": [
+        "95d68b8089"
+      ]
+    },
+    {
+      "id": 9241,
+      "title": "A field matched out of a record and then read again through the record is charged a copy that isn't made",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-9179, 30 Dec 2026: a safe overcharge.",
+      "created": "2026-12-30",
+      "updated": "2026-12-31",
+      "commits": [
+        "68fcff9e55"
+      ]
+    },
+    {
+      "id": 9242,
+      "title": "extract::microtype_comparisons_are_their_fields fails: it expects CardId's order to be Text's own, and the code and its snapshot use Ord.byKey",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "effects-native",
+      "body": "Found by SW-9237's lane, 30 Dec 2026; fails at d0c4918695 too. Suspect 54e34f6c23 (SW-5311: a record with one data field has that field's order by computing), which re-recorded the snapshot. Decide whether the generated code got worse (a closure where there was the field's own function) or the test is out of date. Its last expected line also needs $Std$dText$dinstOrd() since SW-9237.",
+      "created": "2026-12-30",
+      "updated": "2026-12-31",
+      "commits": [
+        "fb570170cb"
+      ]
+    },
+    {
+      "id": 9243,
+      "title": "fail_admitted, two gaps nothing reaches: an older definition that was pending when the failed one was admitted keeps its hash, and a stated theorem that is failed keeps its own",
       "status": "doing",
       "agent": "",
       "where": "",
@@ -100682,9 +100797,170 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From the Fable review of SW-9230, 30 Dec 2026, reproduced with a core test: def_hash of f and of user := f are still Some after fail_admitted(f), and a later user of user gets one too. Nothing in the elaborator hashes in that window today (decreasing.rs, from the wrapper's admission to the Err arm), and such hashes are of the real content, so this is latent. Mend: fail_admitted drops hashes, proofless and interfaces for ids from f on, with that test. In the same go: float_primitive_hash should heed read_none; the module doc's 'A final declaration can:' says what it can do (depend on one that isn't); a test with a group, a data type and an opaque definition after the failed one. crates/core: needs a review.",
+      "body": "From the Fable review of SW-9238, 30 Dec 2026, both reproduced with a core test. (1) declare early; define f := 1; define_def(early, f); hash early; fail_admitted(f): def_hash(early) is still Some. check.rs's comment 'Only its group's definitions can mention it and be older' is the caller's promise, not the kernel's: say so, or forget those too. (2) admit_trusted_stated, seed its hash, fail_admitted: all three hashes are still Some (caches.rs, recorded; hash.rs, the stated branch before the state check): assert it isn't stated. Reasoned only: caches.proof_positions keeps f's entry, so the proofless hash of what calls a failed theorem depends on whether positions were asked before. crates/core: needs a review.",
       "created": "2026-12-30",
-      "updated": "2026-12-30",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9244,
+      "title": "run_js::every_std_tailrec_definition_loops_in_javascript fails: Std.Http.Client.receive is marked @[tailrec] and the JavaScript backend can't make a loop of it (E-INTERNAL)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "effects-native",
+      "body": "Seen in the short check of 31 Dec 2026, and the same with a compiler without that set (4972cb9221), so older: the HTTP client's loop is of 26 Dec (13c14327f3, SW-8625; 63d1a1ef53, SW-8643). stitchwort dev js-tailrec shows it. A program for JavaScript can't use Net today, if that is so the test should leave out what no JavaScript program can call; else mend the loop. See whether arrived and sendAndReceive have it too, as the command stops at the first.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9245,
+      "title": "The splits of code already written (SW-1499) check the whole file at each try; check only the declaration, as SW-3656's do, and keep the project loaded between picks",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
+      "body": "From SW-3656's lane, 30 Dec 2026: Session::check_declaration_at_text and _at_project leave out the theorems a declaration doesn't use. Most of the 1.4 s left is loading the project.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9246,
+      "title": "A State.modify inside a match arm after State.get still copies with no warning",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-9239, measured 31 Dec 2026: 1 copy, no warning (it is charged inside the analysis, and a definition that performs State has no .time). The fuzzer (fuzz_copies, state.rs) does not write this shape yet.\n\n    let old := State.get ()\n    match x with\n      | Some n => State.modify (g => { g | cells = g.cells.set 1 (old.turn + n) })\n      | None => ()\n\nAlso not followed: a named function given to State.modify, and a helper that performs State and is passed the old state.\n\nLane lane/SW-9246 (on lane/SW-9239) with SW-9244, SW-9247, SW-9248 and SW-9245, Opus, started 00:44 on 31 Dec 2026, est. 110 min.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9247,
+      "title": "Array copies in a State: 1,512 of 4,000 random programs are warned of more copies than they make, mostly changes in branches or after the array was replaced",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-9239's fuzzer (FUZZ_STATES), 31 Dec 2026.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9248,
+      "title": "The copy_model tests share one work folder between processes, so two runs at once fail with can't read probe.sw",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-9239's lane, 31 Dec 2026: a run whose wrapper was stopped went on, and the next shared its folder. A folder per process in work_dir.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9249,
+      "title": "auto, byDecision and byComputing run on with no end on a closed huge number (squares 40 3 = 4): a limit on work with huge numbers",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low",
+        "state:needs-decision"
+      ],
+      "epic": "proof-automation",
+      "body": "Split from SW-9203; waits for D4264, since the limit refuses squares 28 3 % 2 = 1 := auto, accepted today after 163 s (27 passes in about 55 s). With it squares 40 3 stops after about 24 s. The patch, older than SW-9203's final form: scratchpad keep-9203/closed-limit.patch.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9250,
+      "title": "A false statement over an interface with one type and no Nat instance gets no counterexample",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8196's lane, 31 Dec 2026: only interfaces of several types get the type an instance has. Program: theorem single in scratchpad keep-9203/two-false.sw, where only Shade has an instance.\n\nLane lane/SW-9250 (on lane/SW-9203) with SW-8191, SW-8385, SW-8416, SW-8095, SW-9251 and SW-8945, Opus, started 01:06 on 31 Dec 2026, est. 100 min.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9251,
+      "title": "STITCHWORT_TRACE says nothing of what decide tries, so which attempt is slow takes a debug build to see",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "From SW-9203's lane, 31 Dec 2026.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9252,
+      "title": "run::node_ends_when_a_js_run_is_killed fails now and then: Node still runs a minute after stitchwort was killed",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "effects-native",
+      "body": "31 Dec 2026: failed in a short check at a load of about 20 and in the first of three runs alone after it; the next two passed in 0.9 s. The generated program is the same with and without the set checked, so older (the pipe is of 28 Dec: 3e14514463, SW-9001). Node ends when the pipe that stitchwort alone holds closes (parentPipe, crates/js/src/run.rs). Not looked into; one guess: another process inherited the pipe's writing end (macOS has no pipe2, so a child started between pipe and close-on-exec gets it).\n\nLane lane/SW-9252 (on lane/SW-9250) with SW-8416, SW-9253, SW-8178, SW-8114, SW-9243 and SW-8104, Opus, started 02:00 on 31 Dec 2026, est. 100 min.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9253,
+      "title": "A counterexample is looked for at one type only where an interface has instances for several and none for Nat",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-9250, 31 Dec 2026: first in scratchpad keep-9203/types.sw is true at Azure, false at Shade, and gets no note. Try the next type when the first gives none, within the same step limit.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
       "commits": []
     }
   ]

@@ -293,7 +293,7 @@ fn alternatives(
                     return Err(cx.e.unchecked(op, item));
                 }
                 if let Some((Global::Failed, _)) = found {
-                    return Err(crate::module::failed_name(op));
+                    return Err(cx.e.failed_global(op));
                 }
                 if let Some((Global::Pending(file, _), _)) = found {
                     return Err(cx.e.unloaded(op, file));
