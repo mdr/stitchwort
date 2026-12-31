@@ -102017,7 +102017,7 @@
         "impact:medium"
       ],
       "epic": "audit-fuzzing",
-      "body": "Overmind, 31 Dec 2026, on b3b2d941c0: fuzz_elab, 2,000 cases, seed 1798731676: 15 over the watchdog, no other find among the 10 whose reason is logged. Give the library its time before the clock starts (warm it, or count a case's own time), and log every case's reason, not the first 10. Case 1970: accept/cases-beside-too-large.sw with line 14 mistyped, 195 and 221 s against 32 s for the example: see what is still checked after the parse error, and why it is dearer. Two others are slow as their examples are: SW-9191 (reject/sql-only-reads-writes.sw, now 192 s on Overmind) and accept/law-for-a-moved-loop.sw (76 s).",
+      "body": "Overmind, 31 Dec 2026, on b3b2d941c0: fuzz_elab, 2,000 cases, seed 1798731676: 15 over the watchdog, no other find among the 10 whose reason is logged. Give the library its time before the clock starts (warm it, or count a case's own time), and log every case's reason, not the first 10. Case 1970: accept/cases-beside-too-large.sw with line 14 mistyped, 195 and 221 s against 32 s for the example: see what is still checked after the parse error, and why it is dearer. Two others are slow as their examples are: SW-9191 (reject/sql-only-reads-writes.sw, now 192 s on Overmind) and accept/law-for-a-moved-loop.sw (76 s).\n\nThe program: accept/cases-beside-too-large.sw with line 14 as def Owners.table= Sql.table .owners (key := .id); scratchpad keep-9308/case1970.sw (without the case's extra blank line). Overmind times both alone.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
