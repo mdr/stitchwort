@@ -70,6 +70,7 @@ mod arms;
 pub mod complete;
 mod costly;
 mod held;
+mod interrupt;
 mod lens;
 mod lint_fix;
 mod rename;
@@ -77,6 +78,7 @@ mod source;
 mod split;
 mod type_search;
 use costly::Costly;
+use interrupt::Interrupt;
 use source::sources_hold;
 pub use source::{Disk, Memory, MemoryProject, ProjectFiles, Source};
 
@@ -900,7 +902,7 @@ pub fn serve_from(
     }
 
     let nav = Arc::new(RwLock::new(Nav::default()));
-    let cancel = Arc::new(AtomicBool::new(false));
+    let cancel = Arc::new(Interrupt::default());
     let (to_checker, edits) = crossbeam_channel::unbounded();
     let notices = Arc::new(Notices::new(
         connection.sender.clone(),
@@ -963,7 +965,7 @@ pub fn serve_from(
     };
     let result = main.run();
     // Stops the check in progress; the checker then sees the channel closed.
-    main.cancel.store(true, Ordering::Relaxed);
+    main.cancel.for_good();
     options.stop.store(true, Ordering::Relaxed);
     // Searches running or queued stop, so the workers joined below aren't
     // waited for until a search's time limit, or a cold library load, ends.
@@ -1129,6 +1131,15 @@ enum Edit {
 }
 
 impl Edit {
+    /// Whether the main thread stops the checker's work for it
+    /// ([`Main::edit`]).
+    fn interrupts(&self) -> bool {
+        !matches!(
+            self,
+            Edit::Saved { .. } | Edit::Rename(_) | Edit::Library(_)
+        )
+    }
+
     /// The file the edit is about.
     fn path(&self) -> Option<&Path> {
         match self {
@@ -2019,7 +2030,8 @@ struct Main {
     connection: Connection,
     source: Arc<dyn Source>,
     nav: Arc<RwLock<Nav>>,
-    cancel: Arc<AtomicBool>,
+    /// Stops the checker's work for each edit sent.
+    cancel: Arc<Interrupt>,
     to_checker: Sender<Edit>,
     /// The text of each open document, to trim a selection against.
     texts: std::cell::RefCell<HashMap<Url, String>>,
@@ -3012,9 +3024,11 @@ impl Main {
     }
 
     fn edit(&self, edit: Edit) {
-        let _ = self.to_checker.send(edit);
+        debug_assert!(edit.interrupts());
         // Stops the check running, if any: it's for older text.
-        self.cancel.store(true, Ordering::Relaxed);
+        self.cancel.with_edit(|| {
+            let _ = self.to_checker.send(edit);
+        });
     }
 
     fn notified(&self, n: Notification) {
@@ -4741,7 +4755,7 @@ struct Checker {
     source: Arc<dyn Source>,
     sender: Sender<Message>,
     nav: Arc<RwLock<Nav>>,
-    cancel: Arc<AtomicBool>,
+    cancel: Arc<Interrupt>,
     /// By project folder, or a file's path.
     work: BTreeMap<PathBuf, Work>,
     /// The version of each open document's text.
@@ -4868,7 +4882,7 @@ fn keep_checker(
     source: Arc<dyn Source>,
     sender: Sender<Message>,
     nav: Arc<RwLock<Nav>>,
-    cancel: Arc<AtomicBool>,
+    cancel: Arc<Interrupt>,
     edits: Receiver<Edit>,
     notices: Arc<Notices>,
 ) {
@@ -5009,7 +5023,7 @@ impl Checker {
         source: Arc<dyn Source>,
         sender: Sender<Message>,
         nav: Arc<RwLock<Nav>>,
-        cancel: Arc<AtomicBool>,
+        cancel: Arc<Interrupt>,
     ) -> Self {
         Checker {
             options,
@@ -5052,7 +5066,7 @@ impl Checker {
         source: Arc<dyn Source>,
         sender: Sender<Message>,
         nav: Arc<RwLock<Nav>>,
-        cancel: Arc<AtomicBool>,
+        cancel: Arc<Interrupt>,
         keeper: Keeper,
         notices: Arc<Notices>,
     ) -> Self {
@@ -5378,7 +5392,7 @@ impl Checker {
                 }
                 if let Err(RecvTimeoutError::Timeout) = waiting {
                     // Cleared before the last look, as for a step below.
-                    self.cancel.store(false, Ordering::Relaxed);
+                    self.cancel.clear();
                     waiting = edits.recv_timeout(Duration::ZERO);
                 }
                 match waiting {
@@ -5459,11 +5473,10 @@ impl Checker {
                     }
                     continue;
                 }
-                // The server sets the flag after it sends each edit, so it
-                // is cleared here, as the edits are taken in, and not as the
+                // Cleared here, as the edits are taken in, and not as the
                 // step begins: then an edit sent from now on stops the step
                 // even while it plans, before it elaborates anything.
-                self.cancel.store(false, Ordering::Relaxed);
+                self.cancel.clear();
                 match edits.try_recv() {
                     Ok(edit) => {
                         self.apply_caught(edit)?;
@@ -5624,11 +5637,11 @@ impl Checker {
         if self.waiting.is_none() {
             self.waiting = Some(edits.clone());
         }
-        // Cleared as the edits are taken in, as `run` does.
-        self.cancel.store(false, Ordering::Relaxed);
         while let Ok(edit) = edits.try_recv() {
             self.apply(edit);
         }
+        // Cleared once the edits are taken in, as `run` does.
+        self.cancel.clear();
         self.publish_deferred();
         self.caches.restore_pending(&self.options);
         self.complete_libraries();
@@ -6077,6 +6090,9 @@ impl Checker {
     }
 
     fn apply_edit(&mut self, mut edit: Edit) {
+        if edit.interrupts() {
+            self.cancel.taken();
+        }
         // Its project's searches wait until this returns, or unwinds.
         let _opening = match &mut edit {
             Edit::Open { opening, .. } => opening.take(),
@@ -6406,7 +6422,7 @@ impl Checker {
                 return;
             }
         };
-        session.share_cancel_flag(self.cancel.clone());
+        session.share_cancel_flag(self.cancel.flag());
         if let Some(bundle) = self.options.library.get() {
             session
                 .elab
@@ -6449,7 +6465,7 @@ impl Checker {
         // A broken standard library fails the same way for the file's own
         // session, which tells the user (`open_workspace`).
         let mut session = try_session_for(&self.options).ok()?;
-        session.share_cancel_flag(self.cancel.clone());
+        session.share_cancel_flag(self.cancel.flag());
         session.elab.set_stop_flag(self.options.stop.clone());
         let writable = Rc::new(Cell::new(true));
         let mut skip = BTreeSet::new();
@@ -6574,7 +6590,7 @@ impl Inline {
         stitchwort_elab::load_std_text()?;
         let (server, client) = Connection::memory();
         let nav = Arc::new(RwLock::new(Nav::default()));
-        let cancel = Arc::new(AtomicBool::new(false));
+        let cancel = Arc::new(Interrupt::default());
         let (to_checker, edits) = crossbeam_channel::unbounded();
         let (to_searches, jobs) = crossbeam_channel::unbounded::<SearchJob>();
         let checker = Checker::new(

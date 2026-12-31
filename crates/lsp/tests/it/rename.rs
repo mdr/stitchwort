@@ -611,6 +611,80 @@ fn a_lint_fix_command_applies_the_edit_only_if_its_trial_passes() {
     });
 }
 
+/// SW-5600: an edit sent just after a rename or a lint's fix, before the
+/// checker begins the job, stops it: the edits it would answer are for a
+/// text the client has moved on from. Asked again, it is done. The file on
+/// its own is checked in a session made for the fix, which an edit stops
+/// too.
+#[test]
+fn an_edit_sent_before_a_job_begins_stops_it() {
+    const MODIFIED: i64 = -32801;
+    const LONE: &str = "file:///memory/alone/Lone.sw";
+    const LONE_TEXT: &str = "def limit: Nat := 100\n\ndef cap (n: Nat): Nat := n + limit\n";
+    big_stack(|| {
+        let fix = |uri: &str, text: &str| {
+            let start = at(text, "n + limit", 0);
+            let end = json!({"line": start["line"], "character": start["character"].as_u64().unwrap() + 9});
+            let range = [
+                &start["line"],
+                &start["character"],
+                &end["line"],
+                &end["character"],
+            ];
+            json!({"command": "stitchwort.lintFix", "arguments": [{
+                "uri": uri,
+                "code": "L-MATCH-LAMBDA",
+                "edits": [{"range": range, "newText": "n + (limit)"}],
+            }]})
+        };
+        let rename = json!({"textDocument": {"uri": SHOP_URI},
+            "position": at(SHOP, "cap", 0), "newName": "limited"});
+        for (uri, text, method, params, code) in [
+            (SHOP_URI, SHOP, "textDocument/rename", rename, MODIFIED),
+            (
+                SHOP_URI,
+                SHOP,
+                "workspace/executeCommand",
+                fix(SHOP_URI, SHOP),
+                -32803,
+            ),
+            (
+                LONE,
+                LONE_TEXT,
+                "workspace/executeCommand",
+                fix(LONE, LONE_TEXT),
+                -32803,
+            ),
+        ] {
+            let mut c = Client::start(json!({}));
+            if uri == LONE {
+                c.notify(
+                    "textDocument/didOpen",
+                    json!({"textDocument": {"uri": LONE, "languageId": "stitchwort", "version": 1, "text": text}}),
+                );
+                c.settle();
+            }
+            let request = json!({"jsonrpc": "2.0", "id": 100, "method": method, "params": params});
+            let edited = format!("{text}\n-- edited\n");
+            // Both are waiting when the checker next looks.
+            let out = c.server.receive(&request.to_string());
+            c.take(out);
+            c.notify(
+                "textDocument/didChange",
+                json!({"textDocument": {"uri": uri, "version": 2},
+                       "contentChanges": [{"text": edited}]}),
+            );
+            c.settle();
+            let reply = (c.seen.iter())
+                .find(|m| m["id"] == 100)
+                .unwrap_or_else(|| panic!("no answer to {method}"));
+            assert_eq!(reply["error"]["code"], code, "{uri}: {reply}");
+            let again = c.call(method, params);
+            assert!(again["result"]["changes"].is_object(), "{uri}: {again}");
+        }
+    });
+}
+
 #[test]
 fn a_function_takes_an_uppercase_name_and_a_local_one_only_anyway() {
     big_stack(|| {

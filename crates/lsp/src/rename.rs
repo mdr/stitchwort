@@ -141,6 +141,8 @@ impl Checker {
             | RenameJob::Reply { id, .. }
             | RenameJob::LintFix { id, .. } => id.clone(),
         };
+        // The edits before it are taken in, and one since stops it.
+        self.cancel.clear();
         let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.rename_run(job)));
         match ran {
             Ok(Some(result)) => {
