@@ -1841,3 +1841,32 @@ fn algebra_reads_short_sums_of_copies() {
         theorem d ∀ (v w: Nat): w + (w + v) = 2 * w + v := algebra\n";
     assert_eq!(first_error(&mut session, "x.sw", program), None);
 }
+
+/// Whether a call may drop an array it is given is asked at every call, and
+/// answered from the whole body of what is called. For a function that calls
+/// itself that is worked out once for each parameter, not at every one of its
+/// calls: a `match` of some hundred cases on records took 100 s (SW-9269).
+#[test]
+fn a_bodys_parameters_are_followed_once_however_often_it_calls_itself() {
+    let walks = |calls: usize| {
+        let sum = vec!["f left r + f right r"; calls].join(" + ");
+        let program = format!(
+            "import Std (Array)
+
+type Tree = | Leaf | Node (left: Tree) (right: Tree)
+
+type Rec = {{ a: Nat, b: Nat, cells: Array Nat }}
+
+def f (t: Tree) (r: Rec): Nat := match t, r with
+  | Node left right, ({{ a = 1, b = 0, .. }} | {{ a = 2, b = 1, .. }}) => {sum}
+  | _, _ => 0\n"
+        );
+        let mut session = Session::new();
+        stitchwort_elab::work_counts::reset();
+        assert_eq!(first_error(&mut session, "x.sw", &program), None);
+        stitchwort_elab::work_counts::counts().handed_on_walks
+    };
+    let few = walks(2);
+    assert!(few > 0, "nothing was followed");
+    assert_eq!(walks(16), few);
+}

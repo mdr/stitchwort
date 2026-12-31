@@ -55,6 +55,7 @@ pub(crate) fn looked_at<'e>(
         || !retries::said_beside(&stop)
         // Nobody reads the error.
         || cx.e.only_tested()
+        || cx.e.decl.recomputing_leaves.get()
         || cx.e.decl.known_arms.failure_undone()
     {
         return stop;

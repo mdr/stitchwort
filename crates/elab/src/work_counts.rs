@@ -14,6 +14,7 @@ thread_local! {
     static REFOLD_COMPARED: Cell<usize> = const { Cell::new(0) };
     static REFOLD_PASSES: Cell<usize> = const { Cell::new(0) };
     static SOLUTIONS_READ: Cell<usize> = const { Cell::new(0) };
+    static HANDED_ON_WALKS: Cell<usize> = const { Cell::new(0) };
 }
 
 /// What was counted since the last [`reset`].
@@ -45,6 +46,9 @@ pub struct Counts {
     /// their arguments and read back (`unify::zonk_solved`), each work in
     /// proportion to the variables in scope.
     pub solutions_read: usize,
+    /// The walks over a definition's whole body for where it hands on a
+    /// parameter (`consume.rs`, `handed_on_by`).
+    pub handed_on_walks: usize,
 }
 
 /// Starts counting from zero.
@@ -57,6 +61,7 @@ pub fn reset() {
     REFOLD_COMPARED.set(0);
     REFOLD_PASSES.set(0);
     SOLUTIONS_READ.set(0);
+    HANDED_ON_WALKS.set(0);
 }
 
 /// The counts since the last [`reset`].
@@ -70,7 +75,12 @@ pub fn counts() -> Counts {
         refold_compared: REFOLD_COMPARED.get(),
         refold_passes: REFOLD_PASSES.get(),
         solutions_read: SOLUTIONS_READ.get(),
+        handed_on_walks: HANDED_ON_WALKS.get(),
     }
+}
+
+pub(crate) fn handed_on_walk() {
+    HANDED_ON_WALKS.set(HANDED_ON_WALKS.get().saturating_add(1));
 }
 
 pub(crate) fn solution_read() {
