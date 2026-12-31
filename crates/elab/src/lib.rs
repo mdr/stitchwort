@@ -4802,7 +4802,9 @@ impl Elaborator {
         build::start_attempt(self);
         self.decl.known_arms.clear();
         self.decl.locals_waiting.clear();
-        self.decl.preadmitted.borrow().deferred.set(false);
+        let preadmitted = self.decl.preadmitted.borrow();
+        preadmitted.deferred.set(false);
+        preadmitted.lifted_again.set(false);
     }
 
     /// Runs `attempt`, the elaboration of a body, which
@@ -5238,6 +5240,14 @@ impl Elaborator {
                 Err(d) => d,
             };
             previous = retries::enabled().then(|| d.clone());
+            // The next may admit a `match` that this one lifted late.
+            if d.kind != Kind::OpenGoal {
+                let mut preadmitted = self.decl.preadmitted.borrow_mut();
+                if preadmitted.lifted_again.get() {
+                    preadmitted.lifts_once = true;
+                    continue;
+                }
+            }
             let again = {
                 let mut errors = self.attempt.branch_errors.borrow_mut();
                 build::again(self, d, &mut errors[others..])

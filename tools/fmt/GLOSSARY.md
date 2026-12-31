@@ -79,12 +79,12 @@ to prove. Comments cite its rows ("the stock take's row 10", "U6") as the origin
 
 **Leaf.** A token with its comments: the lexer's output unit. **Defined:** `Leaf = { token, trivia }`
 (Syntax/Tree.sw:18). A **token** is a kind, its text, its column and whether it starts its line
-(Syntax/Token.sw:300). A file lexes to a **`Lexed`**: its leaves plus the comments after the last token
-(Syntax/Token.sw:304). "Leaves" in a theorem usually means this list, or `Decl.leaves`, the leaves of a
+(Syntax/Token.sw:303). A file lexes to a **`Lexed`**: its leaves plus the comments after the last token
+(Syntax/Token.sw:307). "Leaves" in a theorem usually means this list, or `Decl.leaves`, the leaves of a
 declaration's own printed text.
 
 **Trivia.** What surrounds a token besides spaces: own-line comments before it, blank lines before its line, and
-a comment after it on its line. **Defined:** `Trivia` (Syntax/Token.sw:292).
+a comment after it on its line. **Defined:** `Trivia` (Syntax/Token.sw:295).
 
 **Word.** The tree's token: its text and its `Comments`. The tree keeps nothing of columns, line starts or
 blank-line counts beyond a flag. **Defined:** `Word` (Syntax/Expr.sw:33), `Comments = { above, after,

@@ -232,12 +232,13 @@ def aliasPlain (char: Char): Bool := match Tok.unicodeAlias char with
   | None => True
 
 theorem aliasFacts ∀ (char: Char): aliasPlain char = True := match char with
-  | '∈' | '∉' | '→' | '↔' | '∧' | '∨' | '¬' | '≤' | '≥' | '≠' | '∘' | '∃' | '∀' => byComputing
+  | '∈' | '∉' | '→' | '←' | '↔' | '∧' | '∨' | '¬' | '≤' | '≥' | '≠' | '∘' | '∃' | '∀' => byComputing
   | _ => byComputing
 
 --| An ASCII character has no Unicode alias.
 theorem aliasAscii ∀ (char: Char) (ascii: (char.toNat < 128) = True): Tok.unicodeAlias char = None := match char with
-  | '∈' | '∉' | '→' | '↔' | '∧' | '∨' | '¬' | '≤' | '≥' | '≠' | '∘' | '∃' | '∀' => (Bool.falseNotTrue ascii).impossible
+  | '∈' | '∉' | '→' | '←' | '↔' | '∧' | '∨' | '¬' | '≤' | '≥' | '≠' | '∘' | '∃' | '∀' =>
+    (Bool.falseNotTrue ascii).impossible
   | _ => byComputing
 
 --| `symbol` reads nothing that starts with a name's or a number's character.

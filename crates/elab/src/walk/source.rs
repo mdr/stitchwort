@@ -75,13 +75,15 @@ pub(super) fn code_lines(
         if !first.is_empty() && !performs(cx, c) {
             return None;
         }
-        // The names the lines before bind are in scope in the rest.
+        // The names the lines before bind are in scope in the rest, which
+        // doesn't mention them.
         let mut scoped = names.clone();
         for line in &first {
             let name = line.strip_prefix("let ")?.split(" := ").next()?;
             scoped.push(name.into());
         }
-        let rest = then_lines(cx, &mut scoped, last, k)?;
+        let k = k.shift(&g, first.len(), 0).ok()?;
+        let rest = then_lines(cx, &mut scoped, last, &k)?;
         first.extend(rest);
         return Some(first);
     }
@@ -178,6 +180,25 @@ pub(super) fn thunk(
     })
 }
 
+/// The code after a bind, `v => …`, laid out as a [`thunk`].
+pub(super) fn continuation(
+    cx: &Ctx,
+    names: &mut Vec<stitchwort_core::Name>,
+    k: &Term,
+) -> Option<String> {
+    let Term::Lam(name, _, body, _) = bare(k) else {
+        return None;
+    };
+    let name = unclashing(names, if generated(name) { "value" } else { name });
+    names.push(name.clone());
+    let lines = code_lines(cx, names, body);
+    names.pop();
+    Some(match &lines?[..] {
+        [one] => format!("{name} => {one}"),
+        lines => format!("{name} =>\n{MORE}{}", lines.join(&format!("\n{MORE}"))),
+    })
+}
+
 /// The goal a statement is written for: its relation's arguments, in the
 /// scope of the first `base` names.
 pub(super) struct Outer {
@@ -217,7 +238,7 @@ pub(super) fn statement_source(
         if icits.get(i) != Some(&Icit::Explicit) {
             continue;
         }
-        let text = if matches!(bare(a), Term::Meta(_)) {
+        let text = if matches!(bare(a.spine().0), Term::Meta(_)) {
             let known = (outer.args.get(i)).and_then(|a| plain(cx, &names[..outer.base], a));
             match known {
                 Some(text) if expand::atomic(&[Piece::Text(text.clone())]) => text,

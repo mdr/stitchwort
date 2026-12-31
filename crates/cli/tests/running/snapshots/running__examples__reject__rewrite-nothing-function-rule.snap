@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REWRITE-NOTHING] Error: `rewrite` found no `x y => _f x y` in the goal
+   ╭─[ reject/rewrite-nothing-function-rule.sw:8:54 ]
+   │
+ 8 │ theorem nothing ∀ (n: Nat): n * 2 = 2 * n := rewrite etaTwo _
+   │                                                      ────┬───  
+   │                                                          ╰───── looking for `x y => _f x y`
+   │ 
+   │ Note 1: goal: `n * 2 = 2 * n`
+   │ 
+   │ Note 2: occurrences are looked for by their outer function and compared by computing; one that uses a variable bound inside a function argument is rewritten through the congruence lemma of the call the function is passed to
+   │ 
+   │ Note 3: to replace the right side by the left, write `rewrite <- …`
+───╯

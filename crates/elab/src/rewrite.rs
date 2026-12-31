@@ -5544,8 +5544,9 @@ fn round_trip_awaiting_helpers(
     crate::lift::await_helpers(cx, &back, goal, crate::lift::Failure::Mismatch)
 }
 
-/// A term for a message. An unknown the rule left open is shown as `?3`,
-/// not applied to every variable in scope as it is made.
+/// A term for a message. An unknown the rule left open is shown by its
+/// parameter's name (`_f`), not applied to every variable in scope as it is
+/// made, but to those the rule's own functions bind (`x y => _f x y`).
 fn written(cx: &Ctx, term: &Term) -> String {
     written_under(cx, term, &[])
 }
@@ -5572,20 +5573,27 @@ fn shortened(cx: &Ctx, term: &Term) -> bool {
 }
 
 /// `term`, under `under` binders of its own beyond `cx`'s context, with
-/// each unknown the rule left open bare, as [`written`] shows it.
+/// each unknown the rule left open as [`written`] shows it.
 fn tidy(cx: &Ctx, term: &Term, under: usize) -> Term {
     let level = cx.level() + under;
+    let names = rule_names(cx, term);
     let bare = |t: &Term, _: usize| {
         let (head, args) = t.spine();
-        match head {
-            Term::Meta(m)
-                if !args.is_empty()
-                    && args.iter().all(|a| matches!(a.strip_loc(), Term::Var(_))) =>
-            {
-                Some(Term::Meta(*m))
-            }
-            _ => None,
+        let Term::Meta(m) = head else { return None };
+        if args.is_empty() || !(args.iter()).all(|a| matches!(a.strip_loc(), Term::Var(_))) {
+            return None;
         }
+        let shown = (names.iter().find(|(of, _)| of == m)).map_or(*m, |(_, shown)| *shown);
+        let scope = cx.metas().meta_context(*m).unwrap_or(args.len());
+        if args.len() <= scope {
+            return Some(Term::Meta(shown));
+        }
+        // The printer leaves out the context it was made in.
+        let mut call = Term::Meta(shown);
+        for arg in args {
+            call = Term::app(call, arg.clone());
+        }
+        Some(call)
     };
     replace_with(
         &cx.g(),
@@ -5595,6 +5603,67 @@ fn tidy(cx: &Ctx, term: &Term, under: usize) -> Term {
         &bare,
     )
     .unwrap_or_else(|_| term.clone())
+}
+
+/// For each open unknown of `term` that stands for a parameter of the rule,
+/// that parameter's own: turning the equation round solves `etaTwo _`'s `_f`
+/// with the unknown `y` of the lemma that does it (`_x = _y`), and a reader
+/// knows only `f`. Not where two would then be shown alike.
+fn rule_names(cx: &Ctx, term: &Term) -> Vec<(usize, usize)> {
+    let metas = cx.metas();
+    let mut open: Vec<usize> = Vec::new();
+    for (t, _) in term.subterms() {
+        if let Term::Meta(m) = t
+            && !open.contains(m)
+        {
+            open.push(*m);
+        }
+    }
+    let label = |m: usize| metas.meta_param_label(m);
+    let mut shown: Vec<(usize, usize)> = Vec::new();
+    for &m in &open {
+        let Some(own) = (0..m).find(|&o| label(o).is_some() && stands_for(cx, o, m)) else {
+            continue;
+        };
+        let taken = (open.iter().filter(|&&o| o != m))
+            .chain(shown.iter().map(|(_, shown)| shown))
+            .any(|&o| label(o) == label(own));
+        if !taken {
+            shown.push((m, own));
+        }
+    }
+    shown
+}
+
+/// Whether unknown `solved` was solved with unknown `open`, both applied to
+/// the variables they were made in and what those are followed by.
+fn stands_for(cx: &Ctx, solved: usize, open: usize) -> bool {
+    let metas = cx.metas();
+    let Some(mut value) = metas.meta_solution(solved) else {
+        return false;
+    };
+    if metas.meta_context(solved) != metas.meta_context(open) {
+        return false;
+    }
+    let g = cx.g();
+    let mut level = 0;
+    loop {
+        match force(&g, value) {
+            Ok(lambda @ Value::Lam(..)) => match apply(&g, lambda, Value::var_unmarked(level)) {
+                Ok(body) => value = body,
+                Err(_) => return false,
+            },
+            Ok(Value::Neutral(Head::Meta(m), spine)) => {
+                return m == open
+                    && spine.len() == level
+                    && (spine.iter().enumerate()).all(|(l, elim)| {
+                        matches!(elim, Elim::App(arg, _) if crate::lift::is_var(arg, l))
+                    });
+            }
+            _ => return false,
+        }
+        level += 1;
+    }
 }
 
 /// A value for a message, as [`written`], with calls as calls (`n / 1`),

@@ -75,6 +75,7 @@ mod registry;
 mod source;
 mod two;
 
+use std::cell::Cell;
 use std::rc::Rc;
 use stitchwort_core::ProofMark;
 
@@ -209,6 +210,10 @@ struct Nest {
 struct Cont {
     ks: Vec<Value>,
     parent: Option<Rc<Cont>>,
+    /// Whether the bound computation, or one inside it, ended in a value:
+    /// the done-lemma's premise is then the goal of the code after it, which
+    /// says nothing of the value when it is read again (`?holds ?x`).
+    after_value: Cell<bool>,
 }
 
 /// The goal a split's branch has, read back folded: the generalised goal a
@@ -1455,6 +1460,31 @@ fn value_binders(rest: &Term) -> Vec<usize> {
     out
 }
 
+/// Which of the lemma's binders are the continuations in the last premise's
+/// conclusion (`() => j v`), one per run: `rest` is the premise at
+/// `rest_at`.
+fn continuation_binders(rest: &Term, rest_at: usize) -> Vec<usize> {
+    let mut t = rest.strip_loc();
+    let mut k = 0;
+    while let Term::Pi(_, _, _, cod, _) = t {
+        t = cod.strip_loc();
+        k += 1;
+    }
+    (t.spine().1.iter())
+        .filter_map(|a| {
+            let Term::Lam(_, _, body, _) = a.strip_loc() else {
+                return None;
+            };
+            let (head, args) = body.spine();
+            match head.strip_loc() {
+                // Past the thunk's own binder and the premise's.
+                Term::Var(ix) if args.len() == 1 && *ix > k => rest_at.checked_sub(ix - k),
+                _ => None,
+            }
+        })
+        .collect()
+}
+
 /// The names of a bind's values: the program's own for the first run (or
 /// one after the call, for a binder the compiler made), and that with
 /// `Twin` for the second.
@@ -1819,14 +1849,12 @@ fn nested_bind(
     else {
         return Ok(None);
     };
-    let written = if info.nest.is_some() {
-        let root = info.nest.as_ref().map_or(expected, |n| &n.root);
-        // Text only: a read-back that fails leaves the implicits to be found.
-        nest_implicits(cx, &shape, (first_at, post_binder), family, cs, &post, root)
-            .unwrap_or_default()
-    } else {
-        String::new()
-    };
+    let root = info.nest.as_ref().map_or(expected, |n| &n.root).clone();
+    let cont = Rc::new(Cont {
+        ks: ks.to_vec(),
+        parent: info.cont.clone(),
+        after_value: Cell::new(false),
+    });
     let inner = place(cx, info, Kind::Step(family.relation), &info.place);
     {
         let mut walks = cx.e.session.walks.borrow_mut();
@@ -1834,13 +1862,10 @@ fn nested_bind(
         n.nest = Some(Rc::new(Nest {
             codes: cs.to_vec(),
             post_at,
-            post,
-            root: info.nest.as_ref().map_or(expected, |n| &n.root).clone(),
+            post: post.clone(),
+            root: root.clone(),
         }));
-        n.cont = Some(Rc::new(Cont {
-            ks: ks.to_vec(),
-            parent: info.cont.clone(),
-        }));
+        n.cont = Some(cont.clone());
     }
     let then_name = written_name(cx, then);
     let facts = names.last().cloned().unwrap_or_default();
@@ -1858,31 +1883,45 @@ fn nested_bind(
             short_name(&then_name)
         ))],
     );
-    set_text(
-        cx,
-        node,
+    let text = |implicits: &str| {
         vec![
-            Piece::Text(format!("{}{written}\n{MORE}(", short_name(&then_name))),
+            Piece::Text(format!("{}{implicits}\n{MORE}(", short_name(&then_name))),
             Piece::Child(inner),
             Piece::Text(format!(")\n{MORE}({} {facts})", binding(&names))),
-        ],
-    );
-    check_written(cx, info, &e, expected, "the step").map(Some)
+        ]
+    };
+    set_text(cx, node, text(""));
+    let term = check_written(cx, info, &e, expected, "the step")?;
+    if info.nest.is_some() || cont.after_value.get() {
+        // Text only: a read-back that fails leaves the implicits to be found.
+        let implicits = nest_implicits(
+            cx,
+            &shape,
+            (first_at, rest_at, post_binder),
+            family,
+            (cs, ks),
+            &post,
+            &root,
+        )
+        .unwrap_or_default();
+        set_text(cx, node, text(&implicits));
+    }
+    Ok(Some(term))
 }
 
-/// The then-lemma's implicits a [`nested_bind`] inside another one fixes,
-/// as text for its expansion: its thunks, the bound computations, and the
-/// post of its first premise. Read again, nothing else fixes them: the
-/// code it is about is only the outer one's bound computation, which
-/// unification can't take apart (`?j (?p ())` against it), and its value
-/// there may be no variable (`Parse.mark().left`). Empty where one can't
-/// be written as source.
+/// The then-lemma's implicits a [`nested_bind`] fixes, as text for its
+/// expansion where it is inside another one or ends in a value: its thunks,
+/// the bound computations, its continuations, the code after them, and the
+/// post of its first premise. Read again, nothing else fixes them:
+/// unification can't take the code apart (`?j (?p ())` against it), a call
+/// in it may have computed, and its value there may be no variable
+/// (`Parse.mark().left`). Empty where one can't be written as source.
 fn nest_implicits(
     cx: &Ctx,
     shape: &Shape,
-    (first_at, post_binder): (usize, usize),
+    (first_at, rest_at, post_binder): (usize, usize, usize),
     family: &Family,
-    codes: &[Value],
+    (codes, ks): (&[Value], &[Value]),
     post: &Term,
     root: &Value,
 ) -> Result<String> {
@@ -1901,6 +1940,15 @@ fn nest_implicits(
             return Ok(String::new());
         };
         out.push_str(&format!("\n{MORE}[{} := {text}]", shape.binders[b].2));
+    }
+    let continuations = continuation_binders(&shape.binders[rest_at].1, rest_at);
+    if continuations.len() == ks.len() {
+        for (&b, k) in continuations.iter().zip(ks) {
+            let k = quote_code(cx, k)?;
+            if let Some(text) = source::continuation(cx, &mut names, &k) {
+                out.push_str(&format!("\n{MORE}[{} := {text}]", shape.binders[b].2));
+            }
+        }
     }
     let goal = cx.quote_folded(root)?;
     let goal = cx.e.zonk_keeping(&goal, cx.level(), &|_| true)?;
@@ -2103,6 +2151,11 @@ fn done_step(
         // A premise is a proposition about the value; the others (the
         // value itself, a mark) unification finds.
         if is_premise_term(dom) {
+            let mut around = info.cont.as_ref();
+            while let Some(cont) = around {
+                cont.after_value.set(true);
+                around = cont.parent.as_ref();
+            }
             let leaf = premise_place(cx, info, family);
             e = app(e, resume(leaf, span));
             text.extend([
