@@ -101918,7 +101918,7 @@
     {
       "id": 9302,
       "title": "Types printed in a form that can't be written back: (xs != []) = True, Sql.column (.id) without its type, List (Host {Fail})",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -102098,7 +102098,7 @@
     {
       "id": 9313,
       "title": "Seven random programs are refused in ways the runner fuzzer doesn't know: a scrutinee that is part of another, or matched twice (4); a guard said to perform (2); a State.put in a lambda called in place said to perform Fail (1)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -102114,7 +102114,7 @@
     {
       "id": 9314,
       "title": "Renaming a variable that two alternatives of an arm share (| eq2IfTrue x xs h ih | eq2IfFalse x xs h ih =>) changes one of them, so the rename is refused",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
