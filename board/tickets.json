@@ -522,7 +522,8 @@
         "aa87ad72cd",
         "a3c16d0a49",
         "14de0edb1f",
-        "c59640f918"
+        "c59640f918",
+        "9182500b44"
       ]
     },
     {
@@ -101430,10 +101431,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-9269's lane, 31 Dec 2026, found by the runner fuzzer (batch 72 of seed 0x9272). Program: scratchpad keep-9271/check-memory.sw.\n\nLane lane/SW-9274 (on lane/SW-9269) with SW-9275 and more random programs (SW-688), Opus, started 09:20 on 31 Dec 2026, est. 90 min.\n\nA product (outer cases x inner cases x unknowns x variables in scope), not a doubling: 2 GB+ to 1.15 GB, the last arm alone 908 to 484 MB (5cb20b3187, leaf_types.rs). In an Opus review before it merges. Model result (three tickets): Opus, worked, 135 min (est. 90).",
+      "body": "From SW-9269's lane, 31 Dec 2026, found by the runner fuzzer (batch 72 of seed 0x9272). Program: scratchpad keep-9271/check-memory.sw.\n\nLane lane/SW-9274 (on lane/SW-9269) with SW-9275 and more random programs (SW-688), Opus, started 09:20 on 31 Dec 2026, est. 90 min.\n\nA product (outer cases x inner cases x unknowns x variables in scope), not a doubling: 2 GB+ to 1.15 GB, the last arm alone 908 to 484 MB (5cb20b3187, leaf_types.rs). In an Opus review before it merges. Model result (three tickets): Opus, worked, 135 min (est. 90).\n\nOpus review, 31 Dec 2026: merge as it is; about 250 programs give the same terms, errors and goals. One guard widened at the merge (a placeholder the queue filled stays).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "5cb20b3187"
+      ]
     },
     {
       "id": 9275,
@@ -101449,7 +101452,9 @@
       "body": "From SW-9269's lane, 31 Dec 2026: run-memory.sw and guard-performs.sw in scratchpad keep-9271. task fuzz:runners has a cap of 16 GB (STITCHWORT_MEM_CAP_GB); one run reached it on Speedwell.\n\nGenerated data is cut to a size, guards don't perform, the running cases are named in target/tmp/fuzz-runners-running.txt, the cap is 4 GB (692bb0d754).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "692bb0d754"
+      ]
     },
     {
       "id": 9276,
