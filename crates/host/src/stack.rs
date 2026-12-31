@@ -27,7 +27,10 @@
 //! So below the guard is an alternate signal stack, and a handler installed
 //! for `SIGSEGV` and `SIGBUS` prints [`OUT_OF_STACK_MESSAGE`] and exits with
 //! [`OUT_OF_STACK`] for a fault in a guard area mapped here, and leaves any
-//! other fault to the handler before it. The mapping, from low addresses:
+//! other fault to the handler before it. Either way the process ends, so it
+//! first leaves keys mode if a program is in it, or the shell after it would
+//! get a terminal that shows nothing typed (SW-5129). The mapping, from low
+//! addresses:
 //!
 //! ```text
 //! [ page, inaccessible ][ SIGNAL_STACK ][ GUARD, inaccessible ][ stack ]
@@ -78,7 +81,8 @@ static INSTALL: Once = Once::new();
 /// It is async-signal-safe: it reads atomics (lock-free loads), a
 /// `OnceLock` set before the handler was installed and never changed (an
 /// acquire load, then plain reads), and a static string, and calls only
-/// `write`, `_exit` and `sigaction`, which POSIX lists as safe in a handler.
+/// `write`, `tcsetattr`, `_exit` and `sigaction`, which POSIX lists as safe in
+/// a handler ([`crate::terminal::undo_in_fault`]).
 /// It allocates nothing, takes no lock, formats nothing and can't panic.
 extern "C" fn on_fault(signal: libc::c_int, info: *mut libc::siginfo_t, _context: *mut c_void) {
     // SAFETY: the kernel passes a valid `siginfo_t` to an `SA_SIGINFO`
@@ -90,6 +94,8 @@ extern "C" fn on_fault(signal: libc::c_int, info: *mut libc::siginfo_t, _context
         let start = slot.load(Ordering::Relaxed);
         start != 0 && address.wrapping_sub(start) < len
     });
+    // Before the message, so that it stays on the screen the user is left with.
+    crate::terminal::undo_in_fault();
     #[allow(unsafe_code)]
     if in_guard {
         let message = OUT_OF_STACK_MESSAGE.as_bytes();

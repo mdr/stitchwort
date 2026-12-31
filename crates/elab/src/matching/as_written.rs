@@ -103,6 +103,7 @@ use crate::lift::replace_with;
 use crate::rewrite::{Key, kernel_context, key, mentions_bound, search_budget};
 use crate::trace::case_phase;
 use crate::undo::{Snapshot, fatal, recoverable, recovered};
+use crate::unfold_path::Answers;
 
 /// What the usual occurrence test made of the `match`, in its context.
 pub(super) struct Today<'a> {
@@ -803,6 +804,7 @@ fn search<'e>(
         let kcx = RefCell::new(None);
         let oracle =
             |cx: &mut Ctx<'e>, t: &Term, under: usize| is_needle(cx, &kcx, &needles, t, under);
+        let answers = Answers::default();
         let mut opened = false;
         let mut nearest = false;
         // Nearest first only in a very large goal, or where the usual test has
@@ -817,10 +819,11 @@ fn search<'e>(
                 &keys,
                 &relevant,
                 &oracle,
+                &answers,
                 today.is_some(),
             ),
             false => Ok(
-                crate::unfold_path::opened(cx, t, &keys, &relevant, &oracle)?
+                crate::unfold_path::opened(cx, t, &keys, &relevant, &oracle, &answers)?
                     .map(|found| (found, false)),
             ),
         };
@@ -1251,7 +1254,9 @@ fn transport_search<'e>(
         let oracle =
             |cx: &mut Ctx<'e>, t: &Term, under: usize| is_needle(cx, &kcx, &needles, t, under);
         let keys = [needles[0].key.clone()];
-        match crate::unfold_path::opened(cx, &source_written, &keys, &relevant, &oracle)? {
+        let answers = Answers::default();
+        let opened = crate::unfold_path::opened;
+        match opened(cx, &source_written, &keys, &relevant, &oracle, &answers)? {
             Some(t) => source_written = t,
             None => return Ok(Err(Outcome::Nothing)),
         }

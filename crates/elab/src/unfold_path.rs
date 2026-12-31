@@ -65,6 +65,7 @@ use stitchwort_syntax::Diagnostic;
 use crate::check::{Ctx, Result, quote_folded};
 use crate::known_arms::{Fate, undone_if_failed};
 use crate::lift::{replace_with, replace_with_under};
+use crate::matching::same_shifted;
 use crate::rewrite::{Key, key, mentions_bound};
 
 thread_local! {
@@ -333,6 +334,70 @@ fn again_without<T>(
 /// builds from the context between calls (a kernel context).
 pub(crate) type Oracle<'o, 'e> = dyn Fn(&mut Ctx<'e>, &Term, usize) -> Result<bool> + 'o;
 
+/// What an [`Oracle`] has answered, each by its candidate. The calls opened
+/// on the way hold the same call many times over: each of the parts that
+/// `Date.firstOfMonth` computes to holds the `date.civil` it began with, and
+/// telling that from a rule's left side computes both (SW-9273). An oracle
+/// leaves the context as it found it, so asked again it would say the same.
+///
+/// To be shared only between walks with one oracle, begun with the same
+/// unknowns solved.
+#[derive(Default)]
+pub(crate) struct Answers(RefCell<Vec<Answer>>);
+
+struct Answer {
+    /// The candidate, which mentions none of the `under` binders it is under.
+    candidate: Term,
+    under: usize,
+    found: bool,
+    /// The steps it took.
+    took: u64,
+}
+
+/// The fewest steps an answer takes to be kept: finding it again costs a
+/// comparison with those kept.
+const WORTH_KEEPING: u64 = 1_000;
+
+/// The most answers kept.
+const MOST_KEPT: usize = 64;
+
+impl Answers {
+    /// What `oracle` says of `t`, under `under` binders. An answer it gave
+    /// before counts the steps it took then again, for the limits set by them
+    /// ([`crate::known_arms::steps`]).
+    fn ask<'e>(
+        &self,
+        cx: &mut Ctx<'e>,
+        oracle: &Oracle<'_, 'e>,
+        t: &Term,
+        under: usize,
+    ) -> Result<bool> {
+        let known = (self.0.borrow().iter())
+            .find(|kept| match under.checked_sub(kept.under) {
+                Some(more) => same_shifted(&kept.candidate, t, more, 0),
+                None => same_shifted(t, &kept.candidate, kept.under - under, 0),
+            })
+            .map(|kept| (kept.found, kept.took));
+        if let Some((found, took)) = known {
+            crate::known_arms::count_saved(cx.e, took);
+            return Ok(found);
+        }
+        let before = crate::known_arms::steps(cx.e);
+        let found = oracle(cx, t, under)?;
+        let took = crate::known_arms::steps(cx.e).saturating_sub(before);
+        let mut kept = self.0.borrow_mut();
+        if took >= WORTH_KEEPING && kept.len() < MOST_KEPT {
+            kept.push(Answer {
+                candidate: t.clone(),
+                under,
+                found,
+                took,
+            });
+        }
+        Ok(found)
+    }
+}
+
 /// The calls one walk may unfold, whether or not they turn out to be on the
 /// path: each costs an unfolding, a read-back and a walk of it.
 pub(crate) const MAX_TRIES: usize = 64;
@@ -355,8 +420,9 @@ pub(crate) fn opened<'e>(
     keys: &[Key],
     relevant: &[usize],
     oracle: &Oracle<'_, 'e>,
+    answers: &Answers,
 ) -> Result<Option<Term>> {
-    Ok(opened_or_stopped(cx, target, keys, relevant, oracle)?.0)
+    Ok(opened_within(cx, target, keys, relevant, oracle, answers, usize::MAX)?.0)
 }
 
 /// [`opened`], and whether it stopped at [`MAX_TRIES`] calls, so that there may
@@ -368,7 +434,8 @@ pub(crate) fn opened_or_stopped<'e>(
     relevant: &[usize],
     oracle: &Oracle<'_, 'e>,
 ) -> Result<(Option<Term>, bool)> {
-    opened_within(cx, target, keys, relevant, oracle, usize::MAX)
+    let answers = Answers::default();
+    opened_within(cx, target, keys, relevant, oracle, &answers, usize::MAX)
 }
 
 /// [`opened`] with calls opened at most one inside another, then two, up to
@@ -383,16 +450,18 @@ pub(crate) fn opened_nearest<'e>(
     keys: &[Key],
     relevant: &[usize],
     oracle: &Oracle<'_, 'e>,
+    answers: &Answers,
     checked: bool,
 ) -> Result<Option<(Term, bool)>> {
     if checked {
-        let (found, ran_out) = opened_within(cx, target, keys, relevant, oracle, usize::MAX)?;
+        let (found, ran_out) =
+            opened_within(cx, target, keys, relevant, oracle, answers, usize::MAX)?;
         if found.is_some() || !ran_out {
             return Ok(found.map(|t| (t, false)));
         }
     }
     for deepest in (1..=NEAREST).chain([usize::MAX]) {
-        let (found, ran_out) = opened_within(cx, target, keys, relevant, oracle, deepest)?;
+        let (found, ran_out) = opened_within(cx, target, keys, relevant, oracle, answers, deepest)?;
         // Deeper would run out too, before it came to more.
         if found.is_some() || ran_out {
             return Ok(found.map(|t| (t, true)));
@@ -409,6 +478,7 @@ fn opened_within<'e>(
     keys: &[Key],
     relevant: &[usize],
     oracle: &Oracle<'_, 'e>,
+    answers: &Answers,
     deepest: usize,
 ) -> Result<(Option<Term>, bool)> {
     let level = cx.level();
@@ -436,6 +506,7 @@ fn opened_within<'e>(
         reaches: RefCell::new(Default::default()),
         relevant: is_relevant,
         oracle,
+        answers,
         level,
         deepest,
         opening: RefCell::new(Vec::new()),
@@ -475,6 +546,7 @@ struct Walk<'c, 'e, 'k, 'o> {
     /// By level, below `level`.
     relevant: Vec<bool>,
     oracle: &'o Oracle<'o, 'e>,
+    answers: &'o Answers,
     level: usize,
     /// How many calls may be open one inside another.
     deepest: usize,
@@ -523,7 +595,7 @@ impl Walk<'_, '_, '_, '_> {
                 && !mentions_bound(t, under)
             {
                 let mut cx = self.cx.borrow_mut();
-                if (self.oracle)(&mut cx, t, under)? {
+                if self.answers.ask(&mut cx, self.oracle, t, under)? {
                     return Ok(Some(mark(t)));
                 }
             }

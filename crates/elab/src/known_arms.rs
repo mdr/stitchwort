@@ -246,7 +246,12 @@ pub(crate) fn saved(e: &crate::Elaborator) -> u64 {
 /// Counts what was done since [`steps`] was `since` once more: a second
 /// attempt that would have been the same, and isn't made.
 pub(crate) fn count_again(e: &crate::Elaborator, since: u64) {
-    let took = steps(e).saturating_sub(since).min(MOST_STEPS);
+    count_saved(e, steps(e).saturating_sub(since).min(MOST_STEPS));
+}
+
+/// Counts `took` steps in [`steps`] that weren't taken, since what they came
+/// to is known.
+pub(crate) fn count_saved(e: &crate::Elaborator, took: u64) {
     let saved = &e.decl.known_arms.saved;
     saved.set(saved.get().saturating_add(took));
 }
