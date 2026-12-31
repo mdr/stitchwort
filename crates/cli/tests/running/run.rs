@@ -1299,7 +1299,7 @@ impl Drop for Group {
 #[cfg(unix)]
 #[test]
 fn node_ends_when_a_js_run_is_killed() {
-    let temporary = Temporary::new("killed");
+    let temporary = common::Temporary::new("run-js-killed");
     kill_a_js_run(&temporary.0, || {
         assert_eq!(names(&temporary.0).len(), 1, "the run's folder");
     });
@@ -1312,7 +1312,11 @@ fn node_ends_when_a_js_run_is_killed() {
 #[test]
 fn a_killed_js_run_leaves_a_folder_that_is_not_its_own() {
     for link in [false, true] {
-        let temporary = Temporary::new(if link { "killed-link" } else { "killed-folder" });
+        let temporary = common::Temporary::new(if link {
+            "run-js-killed-link"
+        } else {
+            "run-js-killed-folder"
+        });
         let other = temporary.0.join("other");
         kill_a_js_run(&temporary.0, || {
             let made = temporary.0.join(&names(&temporary.0)[0]);
@@ -1336,29 +1340,6 @@ fn a_killed_js_run_leaves_a_folder_that_is_not_its_own() {
             "a link: {link}"
         );
         assert_eq!(names(&temporary.0).len(), 3, "a link: {link}");
-    }
-}
-
-/// A fresh folder for the temporary files of one test's run, removed when
-/// this is dropped.
-#[cfg(unix)]
-struct Temporary(PathBuf);
-
-#[cfg(unix)]
-impl Temporary {
-    fn new(name: &str) -> Temporary {
-        let name = format!("run-js-{name}-{}", std::process::id());
-        let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).expect("make the test's folder");
-        Temporary(dir)
-    }
-}
-
-#[cfg(unix)]
-impl Drop for Temporary {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
     }
 }
 
