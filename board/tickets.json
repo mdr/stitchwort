@@ -1,5 +1,5 @@
 {
-  "next": 9254,
+  "next": 9257,
   "tickets": [
     {
       "id": 47,
@@ -76427,7 +76427,7 @@
     {
       "id": 7896,
       "title": "Formatter bug on a text block with several ${…} holes glued to a name: 'the output doesn't parse: expected ${'",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -76436,7 +76436,7 @@
       ],
       "body": "From SW-7889's extra seeds: FUZZ_SEED=2 FUZZ_CASE=30296; batches 16 and 19 have it too. Reduced: theorem … := rewrite lcg.unfold, lcg.unfol\"\"\" … \"\"\"d then …",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -77133,7 +77133,7 @@
     {
       "id": 7938,
       "title": "Small display faults from the audit of 23 Dec: a function passed by name shown as x => c x; Json.Number.plain of 0e5 is 000000 and -0e2 is written back as 0e2",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -77142,7 +77142,7 @@
       ],
       "body": "docs/reviews/night-of-23-dec-audit.md, findings 4 and 5.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -77489,7 +77489,7 @@
     {
       "id": 7959,
       "title": "The machine stops a deep handled recursion at 2 million frames that every other runner finishes; the paper says 16 million",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -77498,7 +77498,7 @@
       ],
       "body": "docs/reviews/handler-runtime-audit.md finding 1 (SW-7940); docs/proposals/handler-removal.md Q1.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -94878,7 +94878,7 @@
     {
       "id": 8912,
       "title": "Trial 14: a wrong test in one proof of Gym/Rules.sw (≥ lesson.places + 1 at line 208, ≤ now + 1 at line 205) passes 200 s in a shadow build: time it with the real compiler",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -94888,7 +94888,7 @@
       "epic": "diagnostics",
       "body": "From SW-8883, 27 Dec. Project in the scratch folder keep-trials-89/t14.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -99297,7 +99297,7 @@
     {
       "id": 9158,
       "title": "E-AUTO-STUCK on Vec still shows a decision's insides, (if h: y.toList = y.toList then …).holds: the decision isn't a call, so the rewording needs the kernel crate's printer",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -99307,7 +99307,7 @@
       "epic": "diagnostics",
       "body": "Left by SW-8948, 29 Dec 2026.",
       "created": "2026-12-29",
-      "updated": "2026-12-29",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -99382,7 +99382,7 @@
     {
       "id": 9163,
       "title": "run --reference gives E-RESOURCE on = of two lists of a million",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -99392,7 +99392,7 @@
       "epic": "elaborator-kernel",
       "body": "Found by SW-7625's lane, 29 Dec 2026: if List.replicate 1000000 7 = List.replicate 1000000 7 then …, in main and in a function. The other ways of running it work.\n\nLeft by SW-9018's lane, 30 Dec 2026: List.decEq isn't tail recursive, so 1,000,000 elements meet the reference machine's limit of 2,000,000 frames, about 1 KB each; run --help documents the limit. A fix is a tail-recursive decEq or smaller frames.",
       "created": "2026-12-29",
-      "updated": "2026-12-30",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -100813,7 +100813,7 @@
     {
       "id": 9244,
       "title": "run_js::every_std_tailrec_definition_loops_in_javascript fails: Std.Http.Client.receive is marked @[tailrec] and the JavaScript backend can't make a loop of it (E-INTERNAL)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100829,7 +100829,7 @@
     {
       "id": 9245,
       "title": "The splits of code already written (SW-1499) check the whole file at each try; check only the declaration, as SW-3656's do, and keep the project loaded between picks",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100845,7 +100845,7 @@
     {
       "id": 9246,
       "title": "A State.modify inside a match arm after State.get still copies with no warning",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100861,7 +100861,7 @@
     {
       "id": 9247,
       "title": "Array copies in a State: 1,512 of 4,000 random programs are warned of more copies than they make, mostly changes in branches or after the array was replaced",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100877,7 +100877,7 @@
     {
       "id": 9248,
       "title": "The copy_model tests share one work folder between processes, so two runs at once fail with can't read probe.sw",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100971,6 +100971,54 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-9250, 31 Dec 2026: first in scratchpad keep-9203/types.sw is true at Azure, false at Shade, and gets no note. Try the next type when the first gives none, within the same step limit.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9254,
+      "title": "What a match arm that isn't taken contains can make the arm that is taken copy an array: the runtime seems to hold a value too long",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "effects-native",
+      "body": "From SW-9246's fuzzer, 31 Dec 2026 (seed 0x9246, 1 of 4,000 state programs, a copy with no warning). Programs: scratchpad keep-9246/held-by-other-arm-1.sw and -2.sw; the first does it with the compiler of 30 Dec too. Not traced.\n\nLane lane/SW-9254 (on lane/SW-9246) with SW-9255, SW-7959, SW-7896, SW-7938, SW-9158, SW-8912 and SW-9163, Opus, started 02:55 on 31 Dec 2026, est. 110 min.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9255,
+      "title": "A closed State computation hangs run --machine: slow-constant.sw doesn't end in 50 s, the same with fuel that depends on an argument takes 0.17 s",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "effects-native",
+      "body": "From SW-9246's lane, 31 Dec 2026. Programs: scratchpad keep-9246/slow-constant.sw and slow-constant-not.sw.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9256,
+      "title": "Array copies two calls deep, or of a state that a helper reads and hands back, aren't warned of; a line run for its effects has no place of its own",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Left by SW-9246, 31 Dec 2026; docs/codes/W-ARRAY-COPY.md says so (scratchpad keep-9246/two-calls-deep.sw). A place for such a line in the elaborated term would let these warnings mark the whole call; walk and other passes read those places.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
