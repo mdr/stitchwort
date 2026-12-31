@@ -405,6 +405,9 @@ struct Case {
 /// The phase of a step in none of the named ones.
 const NO_PHASE: &str = "elsewhere";
 
+/// The outcome of a case that nothing closed.
+const NOT_CLOSED: &str = "not closed";
+
 thread_local! {
     static CASE: std::cell::RefCell<Case> = const {
         std::cell::RefCell::new(Case {
@@ -455,7 +458,10 @@ impl Case {
         use stitchwort_core::budget::with_commas;
         self.count(now);
         let mut phases = std::mem::take(&mut self.phases);
-        let outcome = self.outcome.take();
+        let mut outcome = self.outcome.take();
+        if outcome.is_none() && self.phase != NO_PHASE {
+            outcome = Some(format!("went on as the next case ({})", self.phase));
+        }
         let size = self.size.take();
         if self.number == 0 {
             return;
@@ -466,7 +472,7 @@ impl Case {
             self.path,
             with_commas(now - self.began),
             with_commas(self.began - self.attempt),
-            outcome.as_deref().unwrap_or("not closed"),
+            outcome.as_deref().unwrap_or(NOT_CLOSED),
         );
         if let Some((goal, all)) = size {
             eprintln!(
@@ -629,13 +635,18 @@ pub(crate) fn case_stays_before(cx: &Ctx, call: impl FnOnce() -> String, error: 
     }
 }
 
-/// The current case is closed, by the phase entered last, unless it was
-/// split: a split closes once its last arm has, which said so itself.
-pub(crate) fn case_closes() {
+/// A case ends, `closed` or not: the current one, by the phase entered last,
+/// unless it says already what became of it. One that was split, or went on in
+/// a case below it, ends once the last of those has, which said so itself.
+#[inline]
+pub(crate) fn case_ends(closed: bool) {
     if cases_on() {
         CASE.with_borrow_mut(|case| {
             let by = case.last;
-            case.outcome.get_or_insert_with(|| format!("closed ({by})"));
+            case.outcome.get_or_insert_with(|| match closed {
+                true => format!("closed ({by})"),
+                false => NOT_CLOSED.to_string(),
+            });
         });
     }
 }

@@ -153,6 +153,39 @@ theorem wrong ∀ (n: Nat): [past 40 3 n].toSet = [4].toSet := byComputing\n"
     });
 }
 
+/// A decision of an equation of containers built from the call is found with
+/// the call left as it is, and is stuck on `n`, so the search ends with its
+/// ordinary error (SW-9203). Each decision tried first computes the call, up
+/// to one read's allowance, and the error reads it back, so it takes more than
+/// the others here.
+#[track_caller]
+fn finds_no_decision(proof: &'static str) {
+    with_session(STACK, Session::for_stack, move |session| {
+        let text = format!(
+            "import Std (List, Set, {proof})
+{PAST}theorem wrong ∀ (n: Nat): [past 40 3 n].toSet = [4].toSet := {proof}\n"
+        );
+        let loaded = counted_within(session, 4 * WORDS, |s| {
+            s.load("wrong.sw", &text).map(|_| ())
+        });
+        let errors = loaded.expect_err("it is wrong");
+        assert!(
+            errors.iter().any(|d| d.code == "E-AUTO-STUCK"),
+            "{errors:?}"
+        );
+    });
+}
+
+#[test]
+fn auto_on_a_container_of_a_huge_call() {
+    finds_no_decision("auto");
+}
+
+#[test]
+fn by_decision_on_a_container_of_a_huge_call() {
+    finds_no_decision("byDecision");
+}
+
 /// A proof `search --at` tries is given up rather than computing the call:
 /// `algebra` reads both sides unfolded.
 #[test]

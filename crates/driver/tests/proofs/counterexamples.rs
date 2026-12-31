@@ -130,6 +130,25 @@ fn a_polymorphic_statement_is_tried_at_nat() {
     assert!(notes[0].contains("(with a := Nat)"), "{notes:?}");
 }
 
+/// The types beside the first argument of an interface are those of the
+/// instance found for it, not `Nat` (SW-8196).
+#[test]
+fn a_statement_about_an_interface_of_two_types_is_tried_where_it_has_an_instance() {
+    let source = "\
+import Std (Eq, Int, Nat)
+
+interface Measured (a: Type) (b: Type) = { measure: a → b }
+
+instance Measured.nat: Measured Nat Int := { measure = n => n.toInt }
+
+theorem wrong ∀ [auto measured: Measured a b] [auto DecEq b] (x: a) (y: b):
+    measured.measure x = y := byComputing
+";
+    let (notes, log) = search_source("two-types.sw", source.to_string(), true);
+    assert_eq!(found(&log[0]), ["x = 0", "y = 1"], "{log:?}");
+    assert!(notes[0].contains("(with a := Nat, b := Int)"), "{notes:?}");
+}
+
 #[test]
 fn a_hypothesis_never_true_gives_up_silently() {
     let (notes, log) = search("reject/counterexample-gave-up.sw", true);

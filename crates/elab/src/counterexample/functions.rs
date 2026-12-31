@@ -56,6 +56,16 @@ impl Instance {
     pub(super) fn chooses(&self) -> bool {
         !self.met.is_empty()
     }
+
+    /// How many it has met so far.
+    pub(super) fn met(&self) -> usize {
+        self.met.len()
+    }
+
+    /// Forgets those met after the first `met`: the statement is read again.
+    pub(super) fn forget_since(&mut self, met: usize) {
+        self.met.truncate(met);
+    }
 }
 
 /// A value made for a parameter.
