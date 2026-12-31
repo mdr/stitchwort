@@ -141,7 +141,6 @@ const ALLOWED: &[&str] = &[
     "crates/elab/src/equations/induct.rs:big_literal",
     "crates/elab/src/equations/induct.rs:bind",
     "crates/elab/src/equations/induct.rs:build",
-    "crates/elab/src/equations/induct.rs:clash",
     "crates/elab/src/equations/induct.rs:find_places",
     "crates/elab/src/equations/induct.rs:helper_calls",
     "crates/elab/src/equations/induct.rs:induct_split",
