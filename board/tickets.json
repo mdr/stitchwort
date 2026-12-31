@@ -101319,7 +101319,9 @@
       "body": "From SW-9263's lane, 31 Dec 2026, found by the runner fuzzer (batches 24 and 160 of seed 0x9263). Program: scratchpad keep-9263/find/slow-match.sw.\n\nLane lane/SW-9269 (on lane/SW-9263) with SW-9270 and SW-9271, Opus, started 07:57 on 31 Dec 2026, est. 100 min.\n\n100 s to 6 s (dd3f54c465): not the or-patterns but the analysis of array copies, which walked a function's whole body again at every call of it. Equation lemmas still grow with about the square of arms times alternatives (1.4 s here). Model result (four tickets): Opus, worked, 83 min (est. 100).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "dd3f54c465"
+      ]
     },
     {
       "id": 9270,
@@ -101335,7 +101337,9 @@
       "body": "From SW-9263's lane, 31 Dec 2026: found by task fuzz:runners as case 449 of seed 0x9263, which will report it until it is mended. The unifier seems to compare ?r x with ?r n argument by argument, where ?r may ignore its argument. Program: scratchpad keep-9263/find/e1.sw.\n\nMended by one more check of a body that has failed every other way (8fe5686479), so no accepted program is read otherwise; it costs a failing declaration of this shape one more check (orchestrator's call).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "8fe5686479"
+      ]
     },
     {
       "id": 9271,
@@ -101351,7 +101355,9 @@
       "body": "From SW-9263's lane, 31 Dec 2026: 20 minutes lost to finding the slow program.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "1dd427d2be"
+      ]
     },
     {
       "id": 9272,
