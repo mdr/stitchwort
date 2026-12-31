@@ -13263,7 +13263,7 @@
     {
       "id": 2859,
       "title": "Waiting on goals, follow-ups (SW-2855): audit gives no entry to a declaration whose signature waits (no kernel definition; record whether it's a theorem in ItemInfo or waiting_names); the per-use goals list is thread-local (USED_UNFINISHED), so an undone attempt's entries can name an extra goal: thread an accumulator through kernel::define_group's callers; stale waiting_names entries when a namespace disappears in an editor session; effects.rs/reify.rs lookups still say 'has errors' for a waiting name; repl/eval of an unfinished name should name the goal like run's main_call (SW-2858)",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -18090,7 +18090,7 @@
     {
       "id": 3656,
       "title": "[Sonnet] Split code action: also leave out arms ruled out by other hypotheses (h: f x = C, Bool facts) beyond the direct x = C that SW-3645 handles; and the web-guide warning pin test takes >600 s in a debug build: make it cheaper (check the pages once, cached, or in release only)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100688,7 +100688,7 @@
     {
       "id": 9238,
       "title": "check::fail_admitted forgets no hashes: a definition's hash, and those of what mentions it, made before it is failed stay in the caches",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
