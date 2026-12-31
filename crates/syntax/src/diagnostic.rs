@@ -540,7 +540,8 @@ pub struct MissingCases {
     /// The same cases, for the editor's "add the missing arms": a field of
     /// a constructor that no arm looked at is `‹name›` (its declared
     /// name) where `patterns` has `_`, so the arm can bind a variable of
-    /// that name. Parallel to `patterns`.
+    /// that name. Then [`Self::ARITHMETIC`], if that is known to prove the
+    /// case. Parallel to `patterns`.
     pub fills: Vec<String>,
     /// Where each of `patterns` is in the case tree: the constructor taken
     /// at each split, so that the cases from several branches sort in the
@@ -555,6 +556,10 @@ impl MissingCases {
     /// The most cases the first line of the message names, and the most arms
     /// a `try:` line writes out: more are listed below the source.
     pub const NAMED: usize = 3;
+
+    /// What follows the pattern in [`Self::fills`] for a case that
+    /// `arithmetic` proves: the arm's right-hand side.
+    pub const ARITHMETIC: &str = " => arithmetic";
 
     /// The ones listed: the first [`MissingCases::CAP`].
     pub fn shown(&self) -> &[String] {

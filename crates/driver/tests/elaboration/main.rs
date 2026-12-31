@@ -15,6 +15,7 @@ mod bool_props;
 mod bound_performers;
 mod chars;
 mod checked_further;
+mod closed_arms;
 mod ctor_fields;
 mod division;
 mod dot_prefix;

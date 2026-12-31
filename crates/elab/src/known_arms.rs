@@ -1511,6 +1511,7 @@ pub(crate) fn modes(cx: &Ctx) -> Option<Modes> {
         // Only a message reads it.
         said_where: _,
         both_branches: _,
+        closed_arms: _,
         case_lines: _,
         failed_instance: _,
         type_names: _,
