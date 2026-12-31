@@ -35812,9 +35812,9 @@
         "sev:minor"
       ],
       "epic": "parser-proofs",
-      "body": "From SW-5431 stage 3's report, 1 Dec 2026.",
+      "body": "From SW-5431 stage 3's report, 1 Dec 2026.\n\nAnswered by Overmind, 31 Dec 2026 on b3b2d941c0 (task fmt:twin STAGE=text INPUTS=goldens): lexed wrongly, not refused like the others: the two let-arrow goldens stop with E-PARSE, unexpected character ←, exit 2, where 112 other files say 'outside slice 6a', exit 3. The mend: give the self-hosted lexer the token, so that the file is refused as out of its slices.",
       "created": "2026-12-01",
-      "updated": "2026-12-01",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -53756,7 +53756,7 @@
     {
       "id": 6579,
       "title": "search_at_bench::stage_two_closes_std_goals_with_their_lemma (library, search_at_bench.rs:267, 728 s): 'the lemma was among the closers for too few goals': check whether it is load (Overmind memguard near cap) or a search regression since the last pass",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -53764,9 +53764,9 @@
         "impact:medium"
       ],
       "epic": "proof-search",
-      "body": "From the D4039 remainder run on Overmind at 7ab1d2c3f (11 Dec 2026, 18:29-20:29).",
+      "body": "From the D4039 remainder run on Overmind at 7ab1d2c3f (11 Dec 2026, 18:29-20:29).\n\nClosed: the test passes on Overmind at b3b2d941c0 (31 Dec 2026), the lemma among the closers for 23 of 27 goals (the floor is 21).",
       "created": "2026-12-11",
-      "updated": "2026-12-11",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
