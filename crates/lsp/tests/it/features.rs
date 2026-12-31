@@ -346,6 +346,40 @@ fn a_theorem_that_starts_with_forall_gets_a_quick_fix_that_moves_its_variables()
     });
 }
 
+/// SW-3623: a nest of `trans` is offered as the `calc` it was found to be, and
+/// one that can't be written so isn't.
+#[test]
+fn a_nest_of_trans_gets_a_quick_fix_that_writes_a_calc() {
+    big_stack(|| {
+        let start = "namespace Demo\n\nimport Std (Eq)\n\ntheorem t ∀ (a b c d: Nat) (ab: a = b) (bc: b = c) (cd: c = d):";
+        for (rest, calc) in [
+            (
+                " a = d := ab.trans (bc.trans cd)\n",
+                Some(" calc a\n  _ = b := ab\n  _ = c := bc\n  _ = d := cd"),
+            ),
+            (
+                " a = a := Eq.trans byComputing (Eq.trans byComputing byComputing)\n",
+                None,
+            ),
+        ] {
+            let mut s = Session::open(&format!("{start}{rest}"));
+            let d = (s.diagnostics.iter())
+                .find(|d| d["code"] == "L-PROOF-CHAIN")
+                .unwrap_or_else(|| panic!("{:?}", s.diagnostics))
+                .clone();
+            let actions = s.request(
+                "textDocument/codeAction",
+                json!({"textDocument": {"uri": URI}, "range": d["range"],
+                       "context": {"diagnostics": [d]}}),
+            );
+            let fix = (actions.as_array().into_iter().flatten())
+                .find(|a| a["title"] == "Write the chain as a `calc`");
+            let written = fix.map(|f| &f["edit"]["documentChanges"][0]["edits"][0]["newText"]);
+            assert_eq!(written, calc.map(Value::from).as_ref(), "{actions}");
+        }
+    });
+}
+
 #[test]
 fn a_statement_written_with_an_arrow_gets_a_quick_fix_that_writes_forall() {
     big_stack(|| {

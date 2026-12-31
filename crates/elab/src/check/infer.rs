@@ -292,6 +292,7 @@ pub fn infer(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
 fn located(cx: &mut Ctx, expr: &Expr, span: Span, (term, ty): (Term, Value)) -> (Term, Value) {
     cx.e.note_expr(cx, span, &ty, false);
     note_map_call(cx, expr, &ty);
+    crate::proof_chain::note_calc(cx, expr, &ty);
     (Term::Loc(span, Rc::new(term)), ty)
 }
 

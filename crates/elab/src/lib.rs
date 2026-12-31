@@ -5514,6 +5514,9 @@ impl Elaborator {
         members: &[(usize, &Decl, &[Decl])],
         recursive: bool,
     ) -> Vec<(usize, Diagnostic)> {
+        for (_, _, equations) in members {
+            self.look_for_nests(equations);
+        }
         let mut found = self.group_checked(members, recursive);
         self.end_proof_time(members, &mut found);
         // Lints only for a declaration that checked: the errors come first.
@@ -5603,10 +5606,17 @@ impl Elaborator {
                 );
             }
         }
+        let chains: Vec<Vec<Diagnostic>> = (members.iter())
+            .map(|(_, _, equations)| {
+                (crate::proof_chain::nests(equations).into_iter())
+                    .map(|nest| crate::proof_chain::hint(nest, self.take_lint_calc(nest.span())))
+                    .collect()
+            })
+            .collect();
         self.forget_lint_facts();
-        for (index, _, equations) in members.iter().filter(|_| !replayed) {
+        for ((index, _, equations), chains) in (members.iter().zip(chains)).filter(|_| !replayed) {
             found.extend(
-                crate::proof_chain::warnings(equations)
+                chains
                     .into_iter()
                     .chain(crate::rewrite_then::warnings(equations))
                     .map(|d| (*index, d)),

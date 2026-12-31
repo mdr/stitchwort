@@ -906,7 +906,7 @@ A lint is a style suggestion the checker makes about a declaration once it check
 | `rewrite-then-computing` | `L-REWRITE-THEN-COMPUTING` | warning | `rewrite … then byComputing` where the rewrite already closes the goal | `then byComputing` dropped; same term |
 | `rewrite-join` | `L-REWRITE-JOIN` | warning | `rewrite a then rewrite b` | `rewrite a, b`; same term |
 | `rewrite-unneeded` | `L-REWRITE-UNNEEDED` | warning, faded | a `rewrite` step the refined guard makes unnecessary | the step dropped; same statement |
-| `proof-chain` | `L-PROOF-CHAIN` | hint | an equality or `↔` chained by nesting `trans` (`Eq.trans`, `Iff.trans`) | none (write a `calc`) |
+| `proof-chain` | `L-PROOF-CHAIN` | hint | an equality or `↔` chained by nesting `trans` (`Eq.trans`, `Iff.trans`) | the `calc`, with the terms the checker found between the steps; same statement. None where no proof says one of them (two `byComputing` in a row), or where a comment stands between the proofs |
 | `receiver-first` | `L-RECEIVER-FIRST` | warning (error in the library) | a function meant to be called with `.` whose main value isn't first | none |
 | `import-shadow` | `L-IMPORT-SHADOW` | warning | a declaration of the module with a name an `import N (..)` of the same file also brings: the module's own comes first, so the imported one needs its full name (or, where a type named like the project hides that, an import under another name, `import N (x as y)`). Not for the library's `import Std… (..)`, nor a name imported by listing (`import N (x)`: `E-IMPORT-CLASH`) | none |
 | `import-twice` | `L-IMPORT-TWICE` | warning, faded | a name imported twice | none |
@@ -4087,7 +4087,7 @@ The steps line up, one column further right than the line `calc` is on, and each
 | `<`, `<` | `<` | `Nat.lessTrans a b c p q` |
 | `↔`, `↔` | `↔` | `Iff.trans p q` |
 
-(`p` proves `a R1 b` and `q` proves `b R2 c`.) A chain written as `trans` nested two deep, `Eq.trans a (Eq.trans b c)`, `Iff.trans h (Iff.trans k l)` or `(a.trans b).trans c`, gets the warning `L-PROOF-CHAIN`, which suggests a `calc` (with `_ ↔ q` lines for `Iff.trans`) (a `calc`'s own terms and a `rewrite`'s never warn; `examples/accept/proof-chain-warning.sw`, `examples/accept/proof-chain-calc.sw`). Examples: `examples/accept/calc.sw`, `examples/accept/calc-iff.sw`, `examples/reject/calc-*.sw` (`calc-iff-mixed.sw` for `↔` with an order). Design: [calc-rewrite.md](proposals/calc-rewrite.md) section 5.
+(`p` proves `a R1 b` and `q` proves `b R2 c`.) A chain written as `trans` nested two deep, `Eq.trans a (Eq.trans b c)`, `Iff.trans h (Iff.trans k l)` or `(a.trans b).trans c`, gets the warning `L-PROOF-CHAIN`, which suggests a `calc` (with `_ ↔ q` lines for `Iff.trans`), and the editor's quick fix or `lint --fix=proof-chain` writes it (a `calc`'s own terms and a `rewrite`'s never warn; `examples/accept/proof-chain-warning.sw`, `examples/accept/proof-chain-calc.sw`). Examples: `examples/accept/calc.sw`, `examples/accept/calc-iff.sw`, `examples/reject/calc-*.sw` (`calc-iff-mixed.sw` for `↔` with an order). Design: [calc-rewrite.md](proposals/calc-rewrite.md) section 5.
 
 ### `rewrite`
 
