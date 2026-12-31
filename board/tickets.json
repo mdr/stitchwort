@@ -1,5 +1,5 @@
 {
-  "next": 9299,
+  "next": 9300,
   "tickets": [
     {
       "id": 47,
@@ -101848,6 +101848,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Left by SW-9289, 31 Dec 2026: scratchpad keep-9288/hole-in-rewrite.sw.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9299,
+      "title": "The benchmark's baseline is two weeks old: the examples can't be compared (2,629 files then, 3,847 now), two benchmarks in it no longer exist, and std's check went from 436 M to 1,904 M steps while the library grew from 202 to 359 files",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "Overmind, 31 Dec 2026, on b3b2d941c0, counts only, nothing recorded; the baseline was last recorded between 13 and 18 Dec. Up over 10 %: std (+337 % steps, peak heap 390 MB to 1,304 MB; the library's growth explains part, the rest not separated) and check-closed-dot (1.72 M to 7.66 M: cost.toText loads more library files than Nat.toText cost, Std.Int among them). Down by 5 to 57 %: 17 others. Runtime between -14.6 % and +5.6 %. Gone: check-list-rfl, check-closed-rfl. Waits for the next performance round (closed 23 Dec); record a fresh baseline then.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
