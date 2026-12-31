@@ -81652,7 +81652,7 @@
     {
       "id": 8196,
       "title": "audit's counterexample search tries an instance that doesn't exist for a two-parameter interface (Sql.Extremal Nat Nat)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -81776,7 +81776,7 @@
     {
       "id": 8203,
       "title": "test:examples:mentioning without UPDATE=1 lets an exported INSTA_UPDATE=always record; other env: variables in the Taskfile (STITCHWORT_TIER, STITCHWORT_GUIDE_UPDATE, NAME, EXAMPLES) lose to exported ones too",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -82038,7 +82038,7 @@
     {
       "id": 8218,
       "title": "The cases trace says 'not closed' for cases closed by a decision procedure or an applied implication",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -82074,7 +82074,7 @@
     {
       "id": 8220,
       "title": "A failed arithmetic says xs.sum and xs.foldLeft 1 Add.add 'differ only in 0 and 1' though the 0 is no longer shown; search with ++ between unknowns doesn't try Bytes",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100077,7 +100077,7 @@
     {
       "id": 9203,
       "title": "auto and byDecision on [past 40 3 n].toSet = [4].toSet run over 40 s: the decision computes the huge call with no limit",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
