@@ -1,5 +1,5 @@
 {
-  "next": 9286,
+  "next": 9287,
   "tickets": [
     {
       "id": 47,
@@ -101616,6 +101616,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-9280, 31 Dec 2026. The rule stays Matt's D3534: an arm may be left out only where computing gives an equation of different constructors, not by a search. Tried only once the error is certain; measure what an error costs more.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9286,
+      "title": "cost_audit::a_time_that_charges_no_copy_makes_none_on_the_machine expects a copy for recHandedFresh, which the machine no longer makes: say what is charged and what is made, and check the cases after it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Overmind, 31 Dec 2026, on b3b2d941c0. Probably since SW-9254 (8fdcee8d99); by reading, not confirmed by a run of the commit before. The harmless direction if the time still charges the copy (as recIgnoredFresh, SW-7897). The test prints every case's count before it compares any.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
