@@ -77,7 +77,11 @@
 //! (`State.modify f`) is called by the handler, on a value it holds, which
 //! isn't seen here: a copy, charged and quiet, unless this definition read a
 //! value from the same ability and still holds it ([`An::operation_kept`]),
-//! itself or by a function that captured it, wherever that has gone.
+//! itself or by a function that captured it, wherever that has gone. What one
+//! such change leaves with the handler is new, so the next change of the same
+//! part isn't a copy on account of a value read before the first
+//! ([`An::state_steps`]). It is still charged as one: who calls the function
+//! isn't known.
 //! A call that runs such a computation, `State.exec cells (() => …)`, is told
 //! of the copy if `cells` is used again ([`An::tell_of_start`]), charged
 //! nothing more.
@@ -1781,6 +1785,8 @@ struct Leaf {
     /// The variables of `lets` that a run doesn't make, since nothing it does
     /// make uses them.
     unmade: std::cell::OnceCell<HashSet<Key>>,
+    /// The `case` arms each lambda is inside.
+    lambda_arms: HashMap<usize, Vec<(usize, usize)>>,
 }
 
 impl Leaf {
@@ -1910,8 +1916,37 @@ struct OperationValue {
     closures: usize,
     /// The ability's data type of operations.
     ability: DataId,
+    ty: Rc<Term>,
     /// Where the operation is.
     at: Option<Span>,
+    /// The closure it is bound in, by its node ([`Occ::closure`]).
+    closure: Option<usize>,
+    /// The operations since then, in that closure too, that gave the handler a
+    /// new value for the one it held.
+    replaced: Vec<Replaced>,
+}
+
+/// A value an operation replaced: `State.modify (g => { g | cells =
+/// g.cells.set 0 1 })` leaves new `cells` in the state, which nothing that was
+/// read from it before holds.
+struct Replaced {
+    /// The `case` arms the operation is inside.
+    arms: Vec<(usize, usize)>,
+    /// The fields that are new, or with `None` the value as a whole.
+    new: Option<Vec<Step>>,
+}
+
+impl Replaced {
+    /// Whether the value is new, or its part at `step`, wherever the arms
+    /// `arms` have been taken.
+    fn is_new(&self, step: Option<Step>, arms: &[(usize, usize)]) -> bool {
+        self.arms.iter().all(|arm| arms.contains(arm))
+            && match (&self.new, step) {
+                (None, _) => true,
+                (Some(new), Some(step)) => new.contains(&step),
+                (Some(_), None) => false,
+            }
+    }
 }
 
 fn ptr(t: &Term) -> usize {
@@ -2745,6 +2780,7 @@ impl An<'_> {
                     lf.closure = Some(ptr(t));
                 }
                 if !lf.flows.is_empty() {
+                    lf.lambda_arms.insert(ptr(t), lf.arms.clone());
                     lf.closure_of.insert(ptr(t), lf.closure);
                 }
                 lf.closures_in.insert(ptr(t), lf.closures);
@@ -2979,7 +3015,8 @@ impl An<'_> {
         match t {
             Term::Loc(s, x) => return self.visit(x, env, lam, Some(*s), tail, lf),
             Term::Ann(x, _) => return self.visit(x, env, lam, span, tail, lf),
-            Term::Let(_, _, v, b, _, mark) => {
+            Term::Let(_, ty, v, b, _, mark) => {
+                let v = (v, Some(ty));
                 self.visit_bound(v, (ptr(t), 0), b, *mark, env, lam, (span, span), tail, lf);
                 return;
             }
@@ -3035,7 +3072,7 @@ impl An<'_> {
                         continue;
                     }
                     if self.ability(*d) && self.is_function(a) {
-                        self.visit_operand(a, *d, env, lam, span, lf);
+                        self.visit_operand(a, (*d, *c), None, env, lam, span, lf);
                     } else if fields && matches!(peel(a), Term::Lam(..)) {
                         self.visit_lambda(a, Reason::FieldFunction, env, lam, span, lf);
                     } else {
@@ -3222,7 +3259,7 @@ impl An<'_> {
     #[allow(clippy::too_many_arguments)]
     fn visit_bound(
         &mut self,
-        v: &Rc<Term>,
+        (v, ty): (&Rc<Term>, Option<&Rc<Term>>),
         key: Key,
         b: &Term,
         mark: ProofMark,
@@ -3236,7 +3273,9 @@ impl An<'_> {
             Own::No(Reason::NotOwned)
         } else {
             match self.operand_of(v, b) {
-                Some(ability) => self.visit_operand(v, ability, env, lam, spans.0, lf),
+                Some(operation) => {
+                    self.visit_operand(v, operation, ty, env, lam, spans.0, lf);
+                }
                 None => self.visit(v, env, lam, spans.0, false, lf),
             }
             match self.projection_of_var(v, env) {
@@ -3290,39 +3329,42 @@ impl An<'_> {
         }
     }
 
-    /// The ability whose operation the function `v`, bound to a variable in `b`,
-    /// is given to, if that is all it is used for: `State.modify f` is
-    /// `(arg => … State.modify arg …) f`.
-    fn operand_of(&self, v: &Term, b: &Term) -> Option<DataId> {
+    /// The operation (its ability's data type, and the constructor) that the
+    /// function `v`, bound to a variable in `b`, is given to, if that is all it
+    /// is used for: `State.modify f` is `(arg => … State.modify arg …) f`.
+    fn operand_of(&self, v: &Term, b: &Term) -> Option<(DataId, usize)> {
         if !self.is_function(v) {
             return None;
         }
-        let (mut uses, mut given, mut ability) = (0, 0, None);
+        let (mut uses, mut given, mut operation) = (0, 0, None);
         for (t, binders) in b.subterms() {
             match t {
                 Term::Var(ix) if *ix == binders => uses += 1,
-                Term::Ctor(d, _, args) if self.ability(*d) => {
+                Term::Ctor(d, c, args) if self.ability(*d) => {
                     let here = (args.iter())
                         .filter(|a| matches!(peel(a), Term::Var(ix) if *ix == binders))
                         .count();
                     if here > 0 {
                         given += here;
-                        ability = Some(*d);
+                        operation = Some((*d, *c));
                     }
                 }
                 _ => {}
             }
         }
-        ability.filter(|_| uses == given)
+        operation.filter(|_| uses == given)
     }
 
-    /// The function `t` given to an operation of `ability`: the handler calls it
-    /// on a value of its own, so what it changes is charged a copy, and
-    /// warned of only where this definition holds a value the ability gave it.
+    /// The function `t` given to the operation `op` of `ability`, `t`'s type
+    /// `ty` where it is known: the handler calls it on a value of its own, so
+    /// what it changes is charged a copy, and warned of only where this
+    /// definition holds a value the ability gave it.
+    #[allow(clippy::too_many_arguments)]
     fn visit_operand(
         &mut self,
         t: &Term,
-        ability: DataId,
+        (ability, op): (DataId, usize),
+        ty: Option<&Rc<Term>>,
         env: &mut Vec<Slot>,
         lam: usize,
         span: Option<Span>,
@@ -3335,9 +3377,14 @@ impl An<'_> {
             return;
         };
         let node = ptr(lambda_node(t));
-        let own = self.operand_own(ability, node, lf);
+        let own = self.operand_own(ability, node, ty.filter(|_| n == 1), lf);
         bind(env, lam + 1, (node, 0), vec![own; n]);
         self.visit(body, env, lam + 1, innermost_span(t, span), false, lf);
+        if n == 1
+            && let Some(ty) = ty
+        {
+            self.note_replaced((ability, op), node, body, ty, env, lf);
+        }
         env.truncate(env.len() - n);
         self.note_changes(ability, before);
     }
@@ -3473,7 +3520,10 @@ impl An<'_> {
                 key: (ptr(next), 0),
                 closures,
                 ability,
+                ty: ty.clone(),
                 at: innermost_span(comp, None),
+                closure: lf.closure_of.get(&ptr(next)).copied().flatten(),
+                replaced: Vec::new(),
             });
         }
     }
@@ -3481,15 +3531,134 @@ impl An<'_> {
     /// What the parameter of the function at `node`, given to an operation of
     /// `ability`, relies on: it is the handler's, so nothing here says that it
     /// is unshared. Where a value that the ability gave this definition is still
-    /// held, it is shared for that reason.
-    fn operand_own(&self, ability: DataId, node: usize, lf: &Leaf) -> Own {
+    /// held, it is shared for that reason, but for the parts of it that an
+    /// operation in between has replaced ([`Replaced`]): three
+    /// `State.modify (cells => cells.set …)` in a row make one copy.
+    fn operand_own(&self, ability: DataId, node: usize, ty: Option<&Rc<Term>>, lf: &Leaf) -> Own {
+        let unknown = (Reason::FieldFunction, None);
         let start = lf.starts.get(&node).copied().unwrap_or(0);
-        (self.operation_values.iter())
+        let kept: Vec<_> = (self.operation_values.iter())
             .filter(|v| v.ability == ability)
-            .find_map(|v| self.operation_kept(v, start, lf))
-            .map_or(Own::No(Reason::FieldFunction), |(reason, at)| {
-                Own::Fails(reason, at)
-            })
+            .filter_map(|v| Some((v, self.operation_kept(v, start, lf)?)))
+            .collect();
+        let Some((_, first)) = kept.first() else {
+            return Own::No(unknown.0);
+        };
+        let whole = Own::Fails(first.0, first.1);
+        // A value read before that may have been given back to the handler since
+        // is the one it holds.
+        let given_back = (self.operation_values.iter())
+            .filter(|v| v.ability == ability)
+            .any(|v| {
+                (lf.occs.iter())
+                    .any(|o| o.key == v.key && o.idx < start && !only_read(o, v.closures, lf))
+            });
+        if given_back || kept.iter().all(|(v, _)| v.replaced.is_empty()) {
+            return whole;
+        }
+        let arms = lf.lambda_arms.get(&node).map_or(&[][..], |arms| arms);
+        let judged = |step: Option<Step>| {
+            (kept.iter())
+                .find(|(v, _)| !v.replaced.iter().any(|r| r.is_new(step, arms)))
+                .map_or(unknown, |(_, why)| *why)
+        };
+        let whole_is = judged(None);
+        if whole_is == unknown {
+            return Own::No(unknown.0);
+        }
+        let Some(steps) = ty.and_then(|ty| self.state_steps(ty)) else {
+            return whole;
+        };
+        let mut parts: Vec<(Step, Judged)> = (steps.into_iter())
+            .map(|step| (step, Err(judged(Some(step)))))
+            .collect();
+        // The first that fails gives the reason for the whole.
+        parts.sort_by_key(|(_, judged)| *judged == Err(unknown));
+        Own::Split(parts)
+    }
+
+    /// The fields of the record that a function of type `ty` changes, one from
+    /// `s` to `s`.
+    fn state_steps(&self, ty: &Term) -> Option<Vec<Step>> {
+        let g = self.kernel();
+        let Term::Pi(_, _, state, _, _) = ty.strip_loc() else {
+            return None;
+        };
+        let Term::Data(d, _) = state.strip_loc() else {
+            return None;
+        };
+        (record(g, *d) && !g.env.registry().is_data(Builtin::Array, *d)).then(|| {
+            let fields = g.env.data(*d).ctors()[0].fields.len();
+            (0..fields).map(Step::Field).collect()
+        })
+    }
+
+    /// Notes what the function at `node`, with the body `body` and type `ty`,
+    /// makes new of the value that the operation gives it ([`Replaced`]), for
+    /// the values read before from the same handler.
+    ///
+    /// Only for an operation shaped as `State.modify` is: it takes a function
+    /// from the ability's parameter to itself and answers `()`, so there is
+    /// nothing it could do with the result but keep it. A handler that throws it
+    /// away all the same makes the next change copy without a warning, never
+    /// without a charge.
+    fn note_replaced(
+        &mut self,
+        (ability, op): (DataId, usize),
+        node: usize,
+        body: &Term,
+        ty: &Term,
+        env: &[Slot],
+        lf: &Leaf,
+    ) {
+        let Term::Pi(_, _, state, _, _) = ty.strip_loc() else {
+            return;
+        };
+        let closure = lf.closure_flows.get(&node).and_then(|(outer, _)| *outer);
+        let of_this = |v: &OperationValue| {
+            v.ability == ability
+                && v.closure == closure
+                && stitchwort_core::value::same_term(&v.ty, state)
+        };
+        if !self.operation_values.iter().any(of_this) || !self.keeps_result(ability, op) {
+            return;
+        }
+        let end = self.end(body, lf);
+        let is_new = |path: &[Step]| {
+            (self.judge(body, path, end, env, lf)).is_ok_and(|relies_on| relies_on.is_empty())
+        };
+        let new = if is_new(&[]) {
+            None
+        } else {
+            let steps = self.state_steps(ty).unwrap_or_default();
+            Some(steps.into_iter().filter(|s| is_new(&[*s])).collect())
+        };
+        let arms = lf.lambda_arms.get(&node).cloned().unwrap_or_default();
+        for value in self.operation_values.iter_mut().filter(|v| of_this(v)) {
+            value.replaced.push(Replaced {
+                arms: arms.clone(),
+                new: new.clone(),
+            });
+        }
+    }
+
+    /// Whether the operation `op` of `ability` takes a function from a type
+    /// parameter of the ability to itself, and answers `()`.
+    fn keeps_result(&self, ability: DataId, op: usize) -> bool {
+        let g = self.kernel();
+        let data = g.env.data(ability);
+        let changes = matches!(&data.ctors()[op].fields[..], [(_, field)]
+            if matches!(field.strip_loc(), Term::Pi(_, _, from, to, _)
+                if matches!((from.strip_loc(), to.strip_loc()),
+                    (Term::Var(a), Term::Var(b)) if *b == a + 1)));
+        let params = data.params().len();
+        let info = (self.e.tables.abilities.iter()).find(|a| a.op_data == ability);
+        changes
+            && info
+                .and_then(|a| (self.e.operation_answers(a.res, ability, params, op)).ok()?)
+                .is_some_and(
+                    |answer| matches!(g.env.data(answer).ctors(), [only] if only.fields.is_empty()),
+                )
     }
 
     /// Whether `value`, which an operation answered, is still held when a
@@ -3738,8 +3907,9 @@ impl An<'_> {
             _ if applied(t).is_some() => {
                 let run = applied(t).expect("checked");
                 let spans = (span, innermost_span(applied_function(t), span));
+                let value = (run.value, run.ty);
                 self.visit_bound(
-                    run.value, run.key, run.body, run.mark, env, lam, spans, false, lf,
+                    value, run.key, run.body, run.mark, env, lam, spans, false, lf,
                 );
             }
             // A lambda applied in place to several arguments, or something

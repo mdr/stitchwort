@@ -376,3 +376,45 @@ fn no_copy_of_a_state_goes_unwarned() {
     assert!(finds.is_empty(), "{}", texts.join("\n"));
     assert_eq!(unchecked, 0, "programs that don't check or run");
 }
+
+const SET: &str = "State.modify (g => { g | cells = g.cells.set 1 2 })";
+const SET_OLD_TURN: &str = "State.modify (g => { g | cells = g.cells.set 1 old.turn })";
+
+/// The first change that copies is the one warned of: what it leaves in the
+/// state is new, so the next change of the same array is in place, unless the
+/// old state was put back or the first may not have run (SW-9240).
+#[test]
+fn of_changes_in_a_row_the_first_is_warned_of() {
+    let set_more = "State.modify (g => { g | more = g.more.set 1 2 })";
+    let maybe = "if old.turn == 1 then State.modify (g => { g | cells = g.cells.set 1 2 })";
+    let rows: [(&[&str], u64, usize); 5] = [
+        (&[SET, SET, SET_OLD_TURN], 1, 1),
+        (&[SET, set_more, SET, SET_OLD_TURN], 2, 2),
+        (
+            &["State.modify (g => { g | turn = 1 })", SET_OLD_TURN],
+            1,
+            1,
+        ),
+        (&[SET, "State.put old", SET_OLD_TURN], 2, 2),
+        (&[maybe, SET_OLD_TURN], 1, 2),
+    ];
+    check_rows(&rows);
+}
+
+/// Runs each row's statements after `let old := State.get ()`, and compares the
+/// copies made and the changes warned of with the row's.
+fn check_rows(rows: &[(&[&str], u64, usize)]) {
+    let programs: Vec<Steps> = (rows.iter())
+        .map(|(lines, ..)| Steps {
+            lines: (["let old := State.get ()"].iter().chain(*lines))
+                .map(|line| line.to_string())
+                .collect(),
+            answer: "0".into(),
+        })
+        .collect();
+    let seen = with_stack(STACK, || measure(&programs));
+    for ((lines, copies, warned), seen) in rows.iter().zip(seen) {
+        let seen = seen.expect("a program that checks and runs");
+        assert_eq!((seen.copies, seen.warned), (*copies, *warned), "{lines:#?}");
+    }
+}
