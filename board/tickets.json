@@ -80208,7 +80208,7 @@
     {
       "id": 8114,
       "title": "Large goals stuck on a failed declaration (a rewrite, a type mismatch) still report fallout: the printer's stand-in check gives up past 10,000 nodes",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -81344,7 +81344,7 @@
     {
       "id": 8178,
       "title": "cases closes an equation of two constants while a hypothesis about a computation is in scope",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -85541,7 +85541,7 @@
     {
       "id": 8416,
       "title": "Other messages' searches set aside inside a caught error still move known_arms::steps, which sets the allowance of rewrite's second try and of further.rs",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100803,7 +100803,7 @@
     {
       "id": 9243,
       "title": "fail_admitted, two gaps nothing reaches: an older definition that was pending when the failed one was admitted keeps its hash, and a stated theorem that is failed keeps its own",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100964,7 +100964,7 @@
     {
       "id": 9252,
       "title": "run::node_ends_when_a_js_run_is_killed fails now and then: Node still runs a minute after stitchwort was killed",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100982,7 +100982,7 @@
     {
       "id": 9253,
       "title": "A counterexample is looked for at one type only where an interface has instances for several and none for Nat",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
