@@ -14,6 +14,11 @@ theorem inAStep ∀ (x: Nat) (rest: List Nat): weigh [x, ..rest] = [x, ..rest].s
     _ = ([x, ..rest].filter (> 3)).sumBy (+ 1) := byComputing
     _ = [x, ..rest].sumBy (n => if n > 3 then n + 1 else 0) := List.sumByFilter _ (+ 1) (> 3)
 
+-- A rule's `_` is, from the call that `weigh [x, ..rest]` is defined as (SW-9298).
+theorem byRewriting ∀ (x: Nat) (rest: List Nat):
+    weigh [x, ..rest] = [x, ..rest].sumBy (n => if n > 3 then n + 1 else 0) :=
+  rewrite List.sumByFilter _ (+ 1) (> 3)
+
 -- The `match` finds its expressions in the goal, which says what the two `_`s
 -- are though `xs.drop 1` isn't a variable.
 theorem countDrop ∀ (xs: List Nat) (n: Nat):

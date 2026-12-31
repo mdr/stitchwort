@@ -383,6 +383,36 @@ theorem sum ∀ (x: Nat) (rest: List Nat):
     }
 }
 
+/// A `_` of a rule that only a call of the goal says, once opened, is solved from
+/// it where the `rewrite` found nothing else (SW-9298), and proves nothing wrong.
+#[test]
+fn a_rules_hole_is_solved_from_a_call_of_the_goal() {
+    let program = |added: usize| {
+        load_collecting(
+            Limits::default().work,
+            &format!(
+                "import Std (List, Nat)
+
+def weigh (xs: List Nat): Nat := (xs.filter (> 3)).sumBy (+ 1)
+
+def twice (xs: List Nat): Nat := weigh xs + weigh xs
+
+theorem once ∀ (x: Nat) (rest: List Nat):
+    weigh [x, ..rest] = [x, ..rest].sumBy (n => if n > 3 then n + {added} else 0) :=
+  rewrite List.sumByFilter _ (+ 1) (> 3) then byComputing
+
+theorem deeper ∀ (x: Nat) (rest: List Nat):
+    twice [x, ..rest] = 2 * [x, ..rest].sumBy (n => if n > 3 then n + {added} else 0) :=
+  rewrite List.sumByFilter _ (+ 1) (> 3) then arithmetic\n"
+            ),
+        )
+    };
+    let (errors, _) = program(1);
+    assert_eq!(errors, [""; 0]);
+    let (errors, _) = program(2);
+    assert_eq!(errors.len(), 2, "{errors:?}");
+}
+
 /// Each lambda gives `Nat → ?r n` where `(x: Nat) → ?r x` is expected, and the
 /// ability's row says only later that `?r` is `_ => Nat`. The two are compared
 /// then, in a check made only once all others have failed (SW-9270).
