@@ -15,8 +15,10 @@
 //!   hypothesis and the conclusion is decided by the decision search `if`
 //!   uses (`bind::decide`), each hypothesis's proof in scope for the rest.
 //!   Type parameters are `Nat` (D1157); instance parameters are found at
-//!   `Nat`. A statement nothing decides, or with a parameter there are no
-//!   inputs for, is out of scope: nothing is said.
+//!   `Nat`, or where an interface of several types has none there, at a type
+//!   that it has one for beside `Nat` ([`Elaborator::types_beside`]). A
+//!   statement nothing decides, or with a parameter there are no inputs for,
+//!   is out of scope: nothing is said.
 //! - Of a statement `Effect.Always P comp`, a parameter that is a function, a
 //!   property or a computation is one of a few made for it, in one instance of
 //!   the statement after another ([`functions`]).
@@ -279,8 +281,8 @@ pub struct SearchLog {
     /// The counterexample's bindings as shown, if one was found; the phase
     /// that found it; and how many times it was shrunk.
     pub found: Option<Vec<String>>,
-    /// With `found`: the type parameters, each tried at `Nat`.
-    pub found_types: Vec<String>,
+    /// With `found`: the type parameters, each with the type it was tried at.
+    pub found_types: Vec<(String, String)>,
     pub found_by: Option<Phase>,
     /// With `found`: whether the note shows a side that is a list of texts
     /// one to a line ([`shown::texts_listed`]).
@@ -430,8 +432,8 @@ struct Checker {
     hypotheses: usize,
     /// The hypotheses as shown, `b <= a`.
     shown_hypotheses: Vec<String>,
-    /// The type parameters taken as `Nat`.
-    type_params: Vec<Name>,
+    /// The type parameters, each with the type taken for it as shown.
+    type_params: Vec<(Name, String)>,
     /// The conclusion as shown.
     shown_conclusion: String,
     /// If the conclusion is written as an equation: its sides, inside the
@@ -455,6 +457,30 @@ struct Checker {
     /// how many times it gave a result.
     spent: Cell<u64>,
     results: Cell<usize>,
+}
+
+/// Why a statement has no [`Checker`].
+enum Unbuilt {
+    Because(String),
+    /// Its parameter at the position `at` is of an interface that has no
+    /// instance at the types `tried` for the type parameters before it.
+    NoInstance {
+        at: usize,
+        tried: Vec<Term>,
+        why: String,
+    },
+}
+
+impl From<String> for Unbuilt {
+    fn from(why: String) -> Unbuilt {
+        Unbuilt::Because(why)
+    }
+}
+
+impl From<&str> for Unbuilt {
+    fn from(why: &str) -> Unbuilt {
+        Unbuilt::Because(why.to_string())
+    }
 }
 
 /// The computation that a statement `Effect.Always P comp` is about. Its
@@ -965,12 +991,110 @@ impl Elaborator {
         about: Option<(Computation, Sought)>,
         instance: &mut Instance,
     ) -> Result<Checker, String> {
+        let met = instance.met();
+        let mut types = Vec::new();
+        // Each round gives at least one more of them a type other than `Nat`.
+        loop {
+            match self.build_checker_at(def, about.clone(), instance, &types) {
+                Ok(checker) => return Ok(checker),
+                Err(Unbuilt::Because(why)) => return Err(why),
+                Err(Unbuilt::NoInstance { at, tried, why }) => {
+                    let Some(beside) = self.types_beside(def, &tried, at) else {
+                        return Err(why);
+                    };
+                    types = beside;
+                    instance.forget_since(met);
+                    self.clear_metas();
+                }
+            }
+        }
+    }
+
+    /// The types to try for the type parameters of theorem `def`'s statement
+    /// before its parameter at the position `at`, for which there is no
+    /// instance at `types`: some of those taken as `Nat` have another there. An
+    /// interface's first argument determines the others, so with an instance of
+    /// `Extremal Nat Int`, `Extremal a b` has `b := Int`. `None` if no instance
+    /// says so.
+    fn types_beside(&self, def: DefId, types: &[Term], at: usize) -> Option<Vec<Term>> {
+        let nat = self.kernel.env.registry().data(Builtin::Nat)?;
+        let is_nat = |t: &Term| matches!(t, Term::Data(d, _) if *d == nat);
+        // Which of them the first argument has in it: each in turn.
+        for kept in (0..types.len()).filter(|&i| is_nat(&types[i])) {
+            self.clear_metas();
+            let open = |i: usize| i != kept && is_nat(&types[i]);
+            // An error is that there is no instance for that either.
+            if let Ok(beside) = self.types_of_an_instance(def, types, open, at)
+                && (beside.iter().zip(types)).any(|(t, was)| is_nat(was) && !is_nat(t))
+            {
+                return Some(beside);
+            }
+        }
+        None
+    }
+
+    /// `types` with those that are `open` as the instance for the parameter at
+    /// `at` has them, where it says ([`Elaborator::types_beside`]).
+    fn types_of_an_instance(
+        &self,
+        def: DefId,
+        types: &[Term],
+        open: impl Fn(usize) -> bool,
+        at: usize,
+    ) -> Result<Vec<Term>, stitchwort_syntax::Diagnostic> {
+        let g = &self.ev();
+        let mut cx = Ctx::new(self, g.def(def).span());
+        let mut ty = force(g, g.def(def).ty_value().clone())?;
+        let mut taken: Vec<Term> = Vec::new();
+        for position in 0..=at {
+            let Value::Pi(x, icit, dom, cod, _) = ty else {
+                break;
+            };
+            let dom = force(g, (*dom).clone())?;
+            let value = if matches!(dom, Value::Sort(Sort::Type(0))) {
+                let term = match open(taken.len()) {
+                    true => cx.fresh_meta_of(&dom),
+                    false => types[taken.len()].clone(),
+                };
+                taken.push(term.clone());
+                cx.eval(&term)?
+            } else if icit == Icit::Auto && crate::interfaces::interface_goal(self, &dom)?.is_some()
+            {
+                let instance = crate::check::implicit_arg(&mut cx, Icit::Auto, &dom);
+                self.solve_tree(&instance, position == at)?;
+                cx.eval(&instance)?
+            } else {
+                let var = cx.fresh_var(&dom);
+                cx.bind(&x, dom);
+                var
+            };
+            ty = force(g, cod.apply(g, value)?)?;
+        }
+        let level = cx.level();
+        (taken.iter().zip(types))
+            .map(|(term, was)| {
+                let found = self.zonk_keeping(term, level, &|_| true)?;
+                let closed = !(0..level).any(|ix| found.mentions(ix))
+                    && !(found.subterms()).any(|(t, _)| matches!(t, Term::Meta(_)));
+                Ok(if closed { found } else { was.clone() })
+            })
+            .collect()
+    }
+
+    /// [`Elaborator::build_checker`] with `types` for the first type
+    /// parameters, and `Nat` for the others.
+    fn build_checker_at(
+        &self,
+        def: DefId,
+        about: Option<(Computation, Sought)>,
+        instance: &mut Instance,
+        types: &[Term],
+    ) -> Result<Checker, Unbuilt> {
         let g = &self.ev();
         let span = g.def(def).span();
         let mut cx = Ctx::new(self, span);
         let failed = |e: stitchwort_syntax::Diagnostic| e.into_data().message;
         let nat = builtin_data(&cx, Builtin::Nat).map_err(failed)?;
-        let nat_ty = Value::Data(nat, Vec::new().into());
         let erased = stitchwort_core::check::telescope(g, g.def(def).ty_value(), span)
             .map_err(failed)?
             .params
@@ -992,6 +1116,7 @@ impl Elaborator {
         let mut derived: Vec<Derived> = Vec::new();
         let mut mentioned: Vec<Vec<usize>> = Vec::new();
         let mut type_params = Vec::new();
+        let mut tried: Vec<Term> = Vec::new();
         let mut shown_hypotheses = Vec::new();
         // The statement as written, for showing its parts: its binders'
         // names and types, and its conclusion.
@@ -1025,11 +1150,17 @@ impl Elaborator {
                     .map_err(|e| e.to_string())?
             {
                 if matches!(dom, Value::Sort(Sort::Type(0))) {
-                    // A type parameter: at `Nat` (D1157).
-                    type_params.push(x.clone());
-                    slots.push(Slot::Fixed(Term::Data(nat, Vec::new())));
-                    values.push(nat_ty.clone());
-                    cod.apply(g, nat_ty.clone())
+                    // A type parameter: at `Nat` (D1157), if nothing says
+                    // otherwise.
+                    let term = (types.get(tried.len()).cloned())
+                        .unwrap_or_else(|| Term::Data(nat, Vec::new()));
+                    let value = eval(g, &[], &term).map_err(|e| e.to_string())?;
+                    let shown = stitchwort_core::pretty::term_in(g, self, &[], &term);
+                    type_params.push((x.clone(), shown));
+                    tried.push(term.clone());
+                    slots.push(Slot::Fixed(term));
+                    values.push(value.clone());
+                    cod.apply(g, value)
                 } else if let Some(property) = self.made_for(&cx, &dom, instance)? {
                     let value = eval(g, &[], &property.term).map_err(|e| e.to_string())?;
                     made.push((params.len(), x.clone(), property.shown));
@@ -1037,7 +1168,7 @@ impl Elaborator {
                     values.push(value.clone());
                     cod.apply(g, value)
                 } else {
-                    return Err(format!("`{x}` isn't a type of data"));
+                    return Err(format!("`{x}` isn't a type of data").into());
                 }
             } else if is_erased {
                 // A hypothesis: decided, and assumed from here on.
@@ -1072,7 +1203,7 @@ impl Elaborator {
                             .and_then(|d| d.term(&cx))
                             .err()
                             .map_or_else(String::new, |e| e.into_data().message);
-                        return Err(format!("nothing decides `{}`: {why}", cx.show(&dom)));
+                        return Err(format!("nothing decides `{}`: {why}", cx.show(&dom)).into());
                     }
                 };
                 shown_hypotheses.push(
@@ -1097,7 +1228,15 @@ impl Elaborator {
             {
                 // An instance: found, at the types chosen.
                 let meta = crate::check::implicit_arg(&mut cx, Icit::Auto, &dom);
-                self.solve_tree(&meta, true).map_err(failed)?;
+                if let Err(e) = self.solve_tree(&meta, true) {
+                    let at = position - 1;
+                    let fatal = crate::undo::fatal(&e);
+                    let why = failed(e);
+                    return Err(match fatal {
+                        true => Unbuilt::Because(why),
+                        false => Unbuilt::NoInstance { at, tried, why },
+                    });
+                }
                 let found = self.zonk(&meta, cx.level()).map_err(failed)?;
                 let value = cx.eval(&found).map_err(failed)?;
                 slots.push(Slot::Fixed(found));
@@ -1112,13 +1251,13 @@ impl Elaborator {
                 values.push(value.clone());
                 cod.apply(g, value)
             } else if matches!(dom, Value::Pi(..)) {
-                return Err(format!("`{x}` is a function"));
+                return Err(format!("`{x}` is a function").into());
             } else {
                 // A data parameter: an input. Its type mustn't depend on the
                 // ones before (stage 1).
                 let ty_term = statement_part(&cx, &dom)?;
                 if (0..cx.level()).any(|ix| ty_term.mentions(ix)) {
-                    return Err(format!("the type of `{x}` depends on another parameter"));
+                    return Err(format!("the type of `{x}` depends on another parameter").into());
                 }
                 slots.push(Slot::Input(params.len()));
                 binders.push(Binder::Data(params.len()));
@@ -1449,7 +1588,9 @@ impl Elaborator {
             return None;
         }
         log.found = Some(bindings.clone());
-        log.found_types = checker.type_params.iter().map(|a| a.to_string()).collect();
+        log.found_types = (checker.type_params.iter())
+            .map(|(a, ty)| (a.to_string(), ty.clone()))
+            .collect();
         let (text, listed_side) = self.counterexample_text(checker, &input, &bindings);
         log.listed_side = listed_side;
         Some(text)
@@ -2070,7 +2211,7 @@ impl Elaborator {
             let at: Vec<String> = checker
                 .type_params
                 .iter()
-                .map(|a| format!("{a} := Nat"))
+                .map(|(a, ty)| format!("{a} := {ty}"))
                 .collect();
             text.push_str(&format!(" (with {})", at.join(", ")));
         }

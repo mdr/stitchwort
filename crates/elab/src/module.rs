@@ -1433,9 +1433,7 @@ impl Elaborator {
         let data = log.found.as_ref().map(|found| {
             Box::new(stitchwort_syntax::Counterexample {
                 verdict: "false",
-                types: (log.found_types.iter())
-                    .map(|a| (a.clone(), "Nat".to_string()))
-                    .collect(),
+                types: log.found_types.clone(),
                 bindings: (found.iter())
                     .filter_map(|b| b.split_once(" = "))
                     .map(|(name, value)| (name.to_string(), value.to_string()))
