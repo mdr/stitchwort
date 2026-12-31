@@ -25,3 +25,9 @@ theorem otherTypeFirst ∀ (p: Nat → Nat → Bool) (q: Bool → Bool → Nat):
 
 theorem holeAtFirst ∀ (p: Nat → Nat → Bool) (q: Bool → Bool → Nat): (x y => q x y) = q ∧ (x y => p x y) = p :=
   rewrite etaTwo _ then (byComputing, byComputing)
+
+-- A lambda passed to a definition that computes it away is found as written.
+def applied (g: Nat → Nat → Nat): Nat := g 1 2
+
+theorem computedAway ∀ (p: Nat → Nat → Nat) (n: Nat): applied (x y => p x y) + n = n + applied p :=
+  rewrite etaTwo _ then Nat.addComm _ _
