@@ -44,6 +44,14 @@
 //! such name as that lambda ([`as_lambda`]). If that doesn't check either, the
 //! first error is the answer.
 //!
+//! An item may be a call that is refused for a row inside it: in `[f, after
+//! f g]` the first `f` gives the list the row of `after`, and `g` clashes
+//! with it. Or the item's own row may still be open, as a call's is whose
+//! arguments are lambdas. Either could be a clash that has nothing to do with
+//! the literal, so it is only acted on ([`Joins::loose`], SW-9208) in a check
+//! of its own, after the others have failed. If that fails too, the error is
+//! what it was.
+//!
 //! Two functions are joined where their parameters' types and their
 //! results are equal and no unknown is left in either. A row inside a
 //! parameter's or the result's type isn't: `coerce` can't convert there.
@@ -67,6 +75,11 @@ pub(crate) struct Joins {
     pub(crate) on: bool,
     /// Whether a literal met a clash whose types a wider one joins.
     pub(crate) wanted: bool,
+    /// Whether the body is being checked again for a clash that a literal
+    /// may only have to do with ([`Clash::loosened`]).
+    loose: bool,
+    /// Whether a literal met one.
+    loosely_wanted: bool,
     clash: Option<Clash>,
     /// What was found for the unknowns of the literal at a place (`None`
     /// for one with nothing found), with the number of variables in scope
@@ -114,6 +127,16 @@ impl Joins {
         }
     }
 
+    /// For the check of a body that `self`, noted in its first check, didn't
+    /// help, if there is one more to make; `tried` is what the last one noted.
+    pub(crate) fn again_loosely(&self, tried: &Joins) -> Option<Joins> {
+        (self.loosely_wanted || tried.loosely_wanted).then(|| Joins {
+            on: true,
+            loose: true,
+            ..self.again()
+        })
+    }
+
     /// Notes that a row was refused, which a named function before it may have
     /// made too narrow.
     fn row_refused(&mut self) {
@@ -125,6 +148,8 @@ impl Joins {
     pub(crate) fn is_unused(&self) -> bool {
         !self.on
             && !self.wanted
+            && !self.loose
+            && !self.loosely_wanted
             && !self.converting
             && self.names == Names::None
             && self.clash.is_none()
@@ -142,8 +167,32 @@ struct Clash {
     span: Span,
     types: Option<Types>,
     rows: Option<Rows>,
+    /// The joined type and the rows with what is still open in the row found
+    /// taken as nothing, if that leaves something to join.
+    closed: Option<(Term, Option<Rows>)>,
     /// Whether a literal's note already says why it couldn't take this.
     told: bool,
+}
+
+impl Clash {
+    /// Other readings of the clash, tried where the literal can't take it as
+    /// it is: with the row found closed, and as a row refused somewhere in an
+    /// item, whatever the types there.
+    fn loosened(&self) -> impl Iterator<Item = Clash> {
+        let closed = self.closed.as_ref().map(|(joined, rows)| Clash {
+            types: self.types.as_ref().map(|types| Types {
+                expected: types.expected.clone(),
+                joined: Some(joined.clone()),
+            }),
+            rows: rows.clone(),
+            ..self.clone()
+        });
+        let inside = Clash {
+            types: None,
+            ..closed.as_ref().unwrap_or(self).clone()
+        };
+        closed.into_iter().chain([inside])
+    }
 }
 
 /// Two function types, met where one of them was expected, with the type
@@ -238,11 +287,22 @@ pub(crate) fn note(cx: &Ctx, expected: &Value, found: &Value) -> Result<()> {
 fn note_items(cx: &Ctx, expected: &Value, found: &Value, as_found: bool) -> Result<()> {
     // With counters of its own: running out here leaves the declaration's
     // budget, and so its errors, as they were.
-    let joined =
-        (cx.g().machine.budget).aside(crate::assume::side_limits(), || join(cx, expected, found));
-    let Ok(Some((joined, rows))) = joined else {
+    let joined = (cx.g().machine.budget).aside(crate::assume::side_limits(), || {
+        let joined = join(cx, expected, found, Tail::Kept)?;
+        let closed = match &joined {
+            Some((Some(joined), _)) if !as_found && mentions_unknown(joined) => {
+                join(cx, expected, found, Tail::Closed)?
+            }
+            _ => None,
+        };
+        Result::Ok((joined, closed))
+    });
+    let Ok((Some((joined, rows)), closed)) = joined else {
         return Ok(());
     };
+    let closed = closed.and_then(|(joined, rows)| {
+        Some((joined.filter(|joined| !mentions_unknown(joined))?, rows))
+    });
     if rows.is_some() {
         cx.e.decl.row_joins.borrow_mut().row_refused();
     }
@@ -255,6 +315,7 @@ fn note_items(cx: &Ctx, expected: &Value, found: &Value, as_found: bool) -> Resu
         cx,
         Some(Types { expected, joined }),
         rows.filter(|_| !as_found),
+        closed,
     )
 }
 
@@ -277,7 +338,7 @@ pub(crate) fn note_row(cx: &Ctx, from: &Row, to: &Row) -> Result<()> {
         rows(cx, cx.level(), to, from)
     });
     match rows {
-        Ok(Some(rows)) => set_clash(cx, None, Some(rows)),
+        Ok(Some(rows)) => set_clash(cx, None, Some(rows), None),
         _ => Ok(()),
     }
 }
@@ -332,12 +393,18 @@ pub(crate) fn converting<T>(cx: &mut Ctx, convert: impl FnOnce(&mut Ctx) -> T) -
     result
 }
 
-fn set_clash(cx: &Ctx, types: Option<Types>, rows: Option<Rows>) -> Result<()> {
+fn set_clash(
+    cx: &Ctx,
+    types: Option<Types>,
+    rows: Option<Rows>,
+    closed: Option<(Term, Option<Rows>)>,
+) -> Result<()> {
     let clash = Clash {
         level: cx.level(),
         span: cx.span,
         types,
         rows,
+        closed,
         told: false,
     };
     let wanted = wanted_around(cx, &clash)?;
@@ -360,9 +427,17 @@ fn wanted_around(cx: &Ctx, clash: &Clash) -> Result<bool> {
     if !cx.e.decl.row_joins.borrow().on {
         return Ok(false);
     }
-    let open = cx.e.decl.row_joins.borrow().open.clone();
+    let (open, loose) = {
+        let joins = cx.e.decl.row_joins.borrow();
+        (joins.open.clone(), joins.loose)
+    };
     for (level, open) in open.iter().rev() {
-        if matches!(take(cx, *level, open, clash)?, Some(Taken::Wider(..))) {
+        let taken = if loose {
+            take_loosely(cx, *level, open, clash)?
+        } else {
+            take(cx, *level, open, clash)?
+        };
+        if matches!(taken, Some(Taken::Wider(..))) {
             return Ok(true);
         }
     }
@@ -379,6 +454,22 @@ fn take(cx: &Ctx, level: usize, open: &Open, clash: &Clash) -> Result<Option<Tak
         Open::Items(ty) => take_item(cx, level, ty, clash, inner),
         Open::Fields(fields) => take_field(cx, level, fields, clash, inner),
     }
+}
+
+/// [`take`], or what the literal makes of the clash [loosened](Clash::loosened)
+/// where that is a wider type and `take`'s answer isn't.
+fn take_loosely(cx: &Ctx, level: usize, open: &Open, clash: &Clash) -> Result<Option<Taken>> {
+    let taken = take(cx, level, open, clash)?;
+    if matches!(taken, Some(Taken::Wider(..))) {
+        return Ok(taken);
+    }
+    for loosened in clash.loosened() {
+        let wider = take(cx, level, open, &loosened)?;
+        if matches!(wider, Some(Taken::Wider(..))) {
+            return Ok(wider);
+        }
+    }
+    Ok(taken)
 }
 
 /// `term`, from under `inner` variables more than the literal has, in the
@@ -671,10 +762,23 @@ fn function(cx: &Ctx, level: usize, binders: Binders, row: &Row, result: Value) 
     Ok(ty)
 }
 
+/// What [`join`] makes of an unknown that ends the second row.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Tail {
+    Kept,
+    /// It stands for nothing.
+    Closed,
+}
+
 /// `None` unless `a` and `b` are functions; then, if they have the same
 /// parameters and the same result, the type with the abilities of both, if
 /// there is one and it is wider than `a`, and their rows.
-fn join(cx: &Ctx, a: &Value, b: &Value) -> Result<Option<(Option<Term>, Option<Rows>)>> {
+fn join(
+    cx: &Ctx,
+    a: &Value,
+    b: &Value,
+    tail: Tail,
+) -> Result<Option<(Option<Term>, Option<Rows>)>> {
     let g = cx.g();
     let mut level = cx.level();
     let (mut a, mut b) = (force(&g, a.clone())?, force(&g, b.clone())?);
@@ -706,7 +810,13 @@ fn join(cx: &Ctx, a: &Value, b: &Value) -> Result<Option<(Option<Term>, Option<R
         return Ok(Some((None, None)));
     }
     let (row_a, result) = row_a.unwrap_or_else(|| (Row::empty(), a));
-    let (row_b, result_b) = row_b.unwrap_or_else(|| (Row::empty(), b));
+    let (mut row_b, result_b) = row_b.unwrap_or_else(|| (Row::empty(), b));
+    if tail == Tail::Closed
+        && let Some(open) = &row_b.tail
+        && is_open(cx, open)?
+    {
+        row_b.tail = None;
+    }
     if !conv(&g, level, &result, &result_b)? {
         return Ok(Some((None, None)));
     }
@@ -912,10 +1022,22 @@ fn check_open<T>(
         cx.reset(mark);
         // The clash stays for a literal around this one, if it isn't its.
         let clash = cx.e.decl.row_joins.borrow().clash.clone();
+        let loose = cx.e.decl.row_joins.borrow().loose;
         let taken = match &clash {
+            Some(clash) if loose => take_loosely(cx, level, open, clash)?,
             Some(clash) => take(cx, level, open, clash)?,
             None => None,
         };
+        if !loose
+            && !matches!(taken, Some(Taken::Wider(..)))
+            && let Some(clash) = &clash
+            && matches!(
+                take_loosely(cx, level, open, clash)?,
+                Some(Taken::Wider(..))
+            )
+        {
+            cx.e.decl.row_joins.borrow_mut().loosely_wanted = true;
+        }
         let (at, wider) = match taken {
             None => return Err(error),
             Some(Taken::Refused) => return Err(tell(cx, error, open, refused)),

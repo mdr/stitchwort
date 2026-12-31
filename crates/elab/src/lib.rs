@@ -5146,7 +5146,9 @@ impl Elaborator {
     /// the row is, with a lambda in the name's place (SW-8721).
     /// Outside the body's other retries, so a body one of them saves is as
     /// it was, and once for the whole body, however the literals nest. The
-    /// second attempt is the answer, its terms or its error.
+    /// second attempt is the answer, its terms or its error. A clash that a
+    /// literal may only have to do with gets an attempt of its own after that,
+    /// which is the answer only if it checks (SW-9208).
     fn rows_joined<T>(&mut self, mut attempt: impl FnMut(&mut Self) -> Result<T>) -> Result<T> {
         let outer = std::mem::take(&mut *self.decl.row_joins.borrow_mut());
         let warnings = self.unit.warnings.len();
@@ -5157,10 +5159,16 @@ impl Elaborator {
             self.decl.stuck_on_goal.borrow().clone(),
         );
         let first = attempt(self);
-        let noted = self.decl.row_joins.borrow().again();
-        let wanted = self.decl.row_joins.borrow().again_wanted();
+        let noted = self.decl.row_joins.borrow().clone();
+        let wanted = noted.again_wanted();
         let first_error = match first {
-            Err(e) if wanted && !undo::fatal(&e) && e.kind != Kind::OpenGoal => e,
+            Err(e)
+                if (wanted || noted.again_loosely(&noted).is_some())
+                    && !undo::fatal(&e)
+                    && e.kind != Kind::OpenGoal =>
+            {
+                e
+            }
             first => {
                 *self.decl.row_joins.borrow_mut() = outer;
                 return first;
@@ -5181,17 +5189,51 @@ impl Elaborator {
             attempt(e)
         };
         let telling = progress::retrying(self, &first_error);
-        let fired = retries::fire(retries::Site::RowsJoined, None, &first_error);
-        let literals = noted.on;
-        let second = again(self, noted);
-        let mut second = fired.finish(second);
+        let mut second = if wanted {
+            let fired = retries::fire(retries::Site::RowsJoined, None, &first_error);
+            let second = again(self, noted.again());
+            fired.finish(second)
+        } else {
+            Err(first_error.clone())
+        };
+        let refused = |e: &Diagnostic| {
+            e.kind == Kind::ItemsJoin || !undo::fatal(e) && e.kind != Kind::OpenGoal
+        };
         // An item's clash that its literal didn't take, or a named function
         // that a lambda in its place doesn't help: the error is the first
         // attempt's.
-        if matches!(&second, Err(e) if e.kind == Kind::ItemsJoin
-            || !literals && !undo::fatal(e) && e.kind != Kind::OpenGoal)
-        {
-            second = again(self, row_joins::Joins::default());
+        let mut answer = match &second {
+            Err(e) if e.kind == Kind::ItemsJoin || wanted && !noted.wanted && refused(e) => {
+                Some(row_joins::Joins::default())
+            }
+            _ => None,
+        };
+        let loosely = match &second {
+            Err(e) if refused(e) => noted.again_loosely(&self.decl.row_joins.borrow()),
+            _ => None,
+        };
+        if let Some(loosely) = loosely {
+            let fired = retries::fire(retries::Site::RowsJoined, None, &first_error);
+            let third = again(self, loosely);
+            fired.outcome(&third);
+            match third {
+                Err(e) if e.kind != Kind::OpenGoal => {
+                    // What the answer's attempt left is gone.
+                    let before = if wanted && noted.wanted {
+                        noted.again()
+                    } else {
+                        row_joins::Joins::default()
+                    };
+                    answer.get_or_insert(before);
+                }
+                third => {
+                    second = third;
+                    answer = None;
+                }
+            }
+        }
+        if let Some(joins) = answer {
+            second = again(self, joins);
         }
         drop(telling);
         *self.decl.row_joins.borrow_mut() = outer;
