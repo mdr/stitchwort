@@ -76,8 +76,8 @@ fn examples() -> Vec<(String, String)> {
     found
 }
 
-/// Library files with a proof that only ends in reasonable memory because of a
-/// shortcut, left out of [`library_checks_without`].
+/// Library files with a proof that only ends in reasonable memory or steps
+/// because of a shortcut, left out of [`library_checks_without`].
 ///
 /// `Nat/Bits.sw`: `Nat.bitLengthEqSlow` compares two calls of
 /// `Nat.bitLengthSquaring 64 n 1 2 []`. They are identical, so the shortcut
@@ -85,10 +85,15 @@ fn examples() -> Vec<(String, String)> {
 /// square `power` at each of 64 levels, to 2^(2^37) after 37 of them: 17 GB for
 /// that one number (SW-8522).
 ///
+/// `Date/Laws.sw`: `Date.sameFirstOfMonth` compares calls that work out a
+/// date from its days. Without the shortcut they are unfolded instead of
+/// compared by their arguments, and the proof runs out of evaluation steps
+/// (SW-9287).
+///
 /// To find the next one, when this test takes gigabytes: run it alone with
 /// `STITCHWORT_TEST_THREADS=1` and an `EXAMPLES` under `task cap`; the last
 /// library file printed as begun is the one.
-const LIBRARY_NEEDS_THE_SHORTCUT: &[&str] = &["Nat/Bits.sw"];
+const LIBRARY_NEEDS_THE_SHORTCUT: &[&str] = &["Date/Laws.sw", "Nat/Bits.sw"];
 
 /// The outcome of checking `text` with the shortcut on: every diagnostic, in
 /// full; and the library files it loaded, from the test std cache.

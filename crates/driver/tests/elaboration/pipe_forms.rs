@@ -94,3 +94,67 @@ def main(): {IO, Fail} () :=
     session.run_main(&main, &mut &b""[..], &mut output).unwrap();
     assert_eq!(String::from_utf8(output).unwrap(), "6 6\n");
 }
+
+/// `x |> f y` is accepted wherever `f x y` is, with its term, also where only
+/// the whole call says what type `x` or `y` is to have (SW-9300).
+#[test]
+fn a_pipe_is_accepted_where_its_call_is() {
+    let text = r#"
+import Std (Clock, Fail, List, NonEmptyList, Text)
+import Std.Effect (Effects)
+
+def larger (f: Nat → {Fail, Clock} Nat) (n: Nat): {Fail, Clock} Nat := f n
+def through (f: Nat → {Fail | e} Nat) (n: Nat): {Fail | e} Nat := f n
+def halved (n: Nat): {Fail} Nat := if n == 0 then Fail.fail "zero" else n / 2
+def count (ns: NonEmptyList Nat): Nat := ns.toList.length
+def flag (small: Bool): Nat := if small then 1 else 0
+
+def rowPrefix (n: Nat): {Fail, Clock} Nat := larger halved n
+def rowPipe (n: Nat): {Fail, Clock} Nat := halved |> larger n
+
+def rowVariablePrefix (n: Nat): {Fail} Nat := through halved n
+def rowVariablePipe (n: Nat): {Fail} Nat := halved |> through n
+
+def literalPrefix (n: Nat): Nat := count [n, 2] + 1
+def literalPipe (n: Nat): Nat := ([n, 2] |> count) + 1
+
+def conditionPrefix (n: Nat): Nat := flag (n < 3)
+def conditionPipe (n: Nat): Nat := (n < 3) |> flag
+
+type Route (h: Type) = { name: Text, answer: h }
+
+def serving [e: Effects] (name: Text) (answer: Nat → {e} Nat): Route (Nat → {e} Nat) :=
+  { name, answer }
+
+def givenPrefix (name: Text): Route (Nat → {Fail, Clock} Nat) := serving name (n => halved n)
+def givenPipe (name: Text): Route (Nat → {Fail, Clock} Nat) := name |> serving (n => halved n)
+
+def Joined: Type := Quot Bool (x y => True = True)
+
+def classPrefix (b: Bool): Joined := Quot.mk b
+def classPipe (b: Bool): Joined := b |> Quot.mk
+
+theorem relatedPrefix (h: True = True): (Quot.mk False: Joined) = Quot.mk True := Quot.sound h
+theorem relatedPipe (h: True = True): (Quot.mk False: Joined) = Quot.mk True := h |> Quot.sound
+
+def listedPrefix (name: Text): List (Route (Nat → {Fail, Clock} Nat)) := [serving name halved]
+def listedPipe (name: Text): List (Route (Nat → {Fail, Clock} Nat)) := [name |> serving halved]
+"#;
+    let by_name = hashes_by_name(text);
+    for stem in [
+        "row",
+        "rowVariable",
+        "literal",
+        "condition",
+        "given",
+        "class",
+        "related",
+        "listed",
+    ] {
+        assert_eq!(
+            by_name[&format!("{stem}Prefix")],
+            by_name[&format!("{stem}Pipe")],
+            "{stem}"
+        );
+    }
+}

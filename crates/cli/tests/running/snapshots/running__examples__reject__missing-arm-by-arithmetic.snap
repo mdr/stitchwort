@@ -1,0 +1,61 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-NONEXHAUSTIVE] Error: missing case: no arm of this `match` matches `True`
+   ╭─[ reject/missing-arm-by-arithmetic.sw:9:73 ]
+   │
+ 9 │ theorem proved ∀ (edge at: Nat) (right: edge ≤ at): side edge at = 2 := match at < edge with | False => byComputing
+   │                                                                         ─────────────────────┬─────────────────────  
+   │                                                                                              ╰─────────────────────── an arm is missing here
+   │ 
+   │ Note: `arithmetic` proves this case from what is in scope, but the arm has to be written: one may be left out only where computing alone rules it out
+───╯
+try: add `| True => arithmetic`
+[E-NONEXHAUSTIVE] Error: missing case: no arm of this `match` matches `True`
+    ╭─[ reject/missing-arm-by-arithmetic.sw:12:79 ]
+    │
+ 12 │ ╭─▶ theorem notProved ∀ (edge at: Nat) (near: edge ≤ at + 1): side edge at = 2 := match at < edge with
+ 13 │ ├─▶   | False => byComputing
+    │ │                              
+    │ ╰────────────────────────────── an arm is missing here
+    │     
+    │     Note: this statement is false; a counterexample:
+    │             edge = 1
+    │             at = 0
+    │           `edge ≤ at + 1` holds
+    │           `side edge at = 2` is false at those values:
+    │             left:  1
+    │             right: 2
+────╯
+try: add `| True => ?`
+[E-NONEXHAUSTIVE] Error: missing case: no arm of this `match` matches `True`
+    ╭─[ reject/missing-arm-by-arithmetic.sw:15:55 ]
+    │
+ 15 │ def program (edge at: Nat) (right: edge ≤ at): Nat := match at < edge with | False => at - edge
+    │                                                       ────────────────────┬────────────────────  
+    │                                                                           ╰────────────────────── an arm is missing here
+    │ 
+    │ Note: `arithmetic` proves this case from what is in scope, but the arm has to be written: one may be left out only where computing alone rules it out
+────╯
+try: add `| True => arithmetic`
+[E-NONEXHAUSTIVE] Error: missing cases: no arm of this `match` matches `False, True` or `True, _`
+    ╭─[ reject/missing-arm-by-arithmetic.sw:18:61 ]
+    │
+ 18 │ def quarter (edge at other: Nat) (right: edge ≤ at): Nat := match at < edge, other < edge with | False, False => 4
+    │                                                             ───────────────────────────┬──────────────────────────  
+    │                                                                                        ╰──────────────────────────── arms are missing here
+    │ 
+    │ Note: `arithmetic` proves the case `True, _` from what is in scope, but the arm has to be written: one may be left out only where computing alone rules it out
+────╯
+try: add `| False, True => ?`, `| True, x => arithmetic`
+[E-NONEXHAUSTIVE] Error: missing case: no arm of this `match` matches `Some _`
+    ╭─[ reject/missing-arm-by-arithmetic.sw:21:77 ]
+    │
+ 21 │ def least (item: Option Nat) (n: Nat) (small: n < 3) (large: 5 < n): Nat := match item with | None => 1
+    │                                                                             ─────────────┬─────────────  
+    │                                                                                          ╰─────────────── an arm is missing here
+    │ 
+    │ Note: `arithmetic` proves this case from what is in scope, but the arm has to be written: one may be left out only where computing alone rules it out
+────╯
+try: add `| Some value => arithmetic`

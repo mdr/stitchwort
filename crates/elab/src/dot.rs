@@ -4150,8 +4150,11 @@ fn call_result(cx: &Ctx, expr: &Expr, depth: usize, shadow: &[String]) -> Result
     if depth == 0 {
         return Ok(None);
     }
-    let mut explicit = 0;
-    let mut head = expr;
+    // `x |> f y` is the call `f x y`.
+    let (mut head, mut explicit) = match expr {
+        Expr::Pipe(_, f) => (&**f, 1),
+        _ => (expr, 0),
+    };
     while let Expr::App(f, a) = head {
         if !matches!(**a, Expr::NamedArg(.., Bracket::Square)) {
             explicit += 1;

@@ -25,7 +25,7 @@ use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::force;
 use stitchwort_core::{DefId, Icit, Sort, Term, Value};
 use stitchwort_syntax::Diagnostic;
-use stitchwort_syntax::ast::{BinOp, Expr, MatchKind};
+use stitchwort_syntax::ast::{self, BinOp, Expr, MatchKind};
 
 use crate::check::{Result, builtin_ctor, builtin_data, builtin_def, check, check_type};
 use crate::silent::Place;
@@ -38,7 +38,24 @@ pub(crate) enum Logic<'a> {
     And(&'a Expr, &'a Expr),
     Or(&'a Expr, &'a Expr),
     /// `not a`, with the library's `Bool.not`.
-    Not(&'a Expr, DefId),
+    Not(&'a Expr, Negation<'a>),
+}
+
+/// The `not` of [`Logic::Not`]: its name as written, and the definition.
+#[derive(Clone, Copy)]
+pub(crate) struct Negation<'a> {
+    name: &'a ast::Name,
+    id: DefId,
+}
+
+impl Negation<'_> {
+    /// Notes the name for navigation, where the negation is elaborated: no
+    /// call of it is. Not for `!a`, where no name is written.
+    fn note(self, cx: &Ctx) {
+        if !ast::OPERATOR_HEADS.contains(&self.name.text.as_str()) {
+            cx.e.note_name(self.name);
+        }
+    }
 }
 
 impl Logic<'_> {
@@ -69,7 +86,7 @@ pub(crate) fn classify<'a>(cx: &Ctx, expr: &'a Expr) -> Option<Logic<'a>> {
                 Some((Global::Def(id), _))
                     if cx.g().env.registry().is_def(Builtin::BoolNot, *id) =>
                 {
-                    Some(Logic::Not(a, *id))
+                    Some(Logic::Not(a, Negation { name, id: *id }))
                 }
                 _ => None,
             }
@@ -478,8 +495,9 @@ fn as_bool(cx: &mut Ctx, logic: Logic) -> Result<Term> {
     let what = logic.symbol();
     let (a, b) = match logic {
         Logic::Not(a, not) => {
+            not.note(cx);
             let a = bool_operand(cx, a, what)?;
-            return Ok(Term::app(Term::Def(not), a));
+            return Ok(Term::app(Term::Def(not.id), a));
         }
         Logic::And(a, b) | Logic::Or(a, b) => (a, b),
     };
@@ -768,7 +786,8 @@ fn needs_proofs(cx: &Ctx, before: usize) -> Result<bool> {
 #[inline(never)]
 pub(crate) fn as_prop(cx: &mut Ctx, logic: Logic) -> Result<Term> {
     let (left, right, and) = match logic {
-        Logic::Not(a, _) => {
+        Logic::Not(a, not) => {
+            not.note(cx);
             let a = operand(cx, logic, a)?;
             return Ok(Term::app(Term::Def(builtin_def(cx, Builtin::Not)?), a));
         }

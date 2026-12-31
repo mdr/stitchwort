@@ -213,13 +213,13 @@ pub(crate) fn spine(expr: &Expr) -> (&Expr, Vec<Arg<'_>>) {
 }
 
 /// A call to finish, and the arguments after it ([`finished_call`]).
-type FinishedCall<'a> = (&'a Expr, Vec<Arg<'a>>);
+pub(crate) type FinishedCall<'a> = (&'a Expr, Vec<Arg<'a>>);
 
 /// `(f a) b`, where `f` has parameter defaults: the bracketed call, to be
 /// finished (its defaults filled) before it's applied to the arguments
 /// after it (docs/proposals/signature-defaults.md §6.3). For a method called
 /// by a dot, `(x.f a) b`, only where [`crate::dot::finishes`] says so.
-pub(super) fn finished_call<'a>(cx: &Ctx, expr: &'a Expr) -> Result<Option<Box<FinishedCall<'a>>>> {
+pub(crate) fn finished_call<'a>(cx: &Ctx, expr: &'a Expr) -> Result<Option<Box<FinishedCall<'a>>>> {
     let mut args = Vec::new();
     let mut head = expr;
     while let Expr::App(f, a) = head {

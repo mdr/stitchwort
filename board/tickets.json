@@ -1,5 +1,5 @@
 {
-  "next": 9287,
+  "next": 9313,
   "tickets": [
     {
       "id": 47,
@@ -491,7 +491,7 @@
     {
       "id": 686,
       "title": "Elaborator fuzzing stage 2: meaning-preserving rewrites over every accepted example (prefix/dot/pipe, positional/named, local renames, reformat, unused definitions, declaration order); oracle: still accepted with the same hashes. Generalises pipe_forms, named_arguments and fmt_hashes (27 Oct discussion)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -499,10 +499,13 @@
         "impact:medium"
       ],
       "epic": "audit-fuzzing",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no meaning-preserving-rewrite fuzzer exists; only the separate sweeps (named_arguments, pipe_forms in crates/driver/tests/elaboration) it would generalise.\n\nTriage (D3799, 2026-11-29): Elaborator fuzz stage 2; not built Size L. Evidence: no meaning-preserving-rewrite fuzzer in crates/driver/tests (only fuzz_elab, soundness_fuzz, named_arguments/pipe_forms sweeps)\n\nLane lane/SW-686 (on lane/SW-9280), after SW-9285, Opus, started 13:16 on 31 Dec 2026, est. 110 min.",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no meaning-preserving-rewrite fuzzer exists; only the separate sweeps (named_arguments, pipe_forms in crates/driver/tests/elaboration) it would generalise.\n\nTriage (D3799, 2026-11-29): Elaborator fuzz stage 2; not built Size L. Evidence: no meaning-preserving-rewrite fuzzer in crates/driver/tests (only fuzz_elab, soundness_fuzz, named_arguments/pipe_forms sweeps)\n\nLane lane/SW-686 (on lane/SW-9280), after SW-9285, Opus, started 13:16 on 31 Dec 2026, est. 110 min.\n\nBuilt: task fuzz:rewrites, 12 rewrites, 36 cases as a test in 15 s (243d931c94). About 4,400 cases over seeds 1 to 7: one fault mended (77d53337fb, a parameter hides a definition in a decreasing measure), five tickets of others (SW-9300 to SW-9304). A new seed still gives about one difference in 80 cases to sort; SEED=7 has three known.",
       "created": "2026-10-27",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "77d53337fb",
+        "243d931c94"
+      ]
     },
     {
       "id": 688,
@@ -16258,7 +16261,7 @@
     {
       "id": 3375,
       "title": "[Sonnet] Equations for a guarded arm with a hole body (size.eq1 in goals/text-patterns-prefix.sw) carry no guard hypothesis; check whether they should; and a small test for SW-3288's Walk::guard variable-count fix on a non-prefix guarded arm (SW-3288 findings)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -16271,7 +16274,9 @@
       "body": "Triage (D3799, 2026-11-29): Hole-body guarded arm equations lack guard hypothesis; check Size S. Evidence: SW-3288 finding; goals/text-patterns-prefix.sw\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. a holed arm's equations can't be inspected while the goal is open\n\nThe equation carries the condition, which is right; two examples guard it (c0fa0c8080).",
       "created": "2026-11-15",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "c0fa0c8080"
+      ]
     },
     {
       "id": 3379,
@@ -100245,7 +100250,7 @@
     {
       "id": 9208,
       "title": "A list isn't widened where the clash is in another argument's type: [onlyZed, after ambText onlyZed] is refused",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100256,7 +100261,9 @@
       "body": "Found by SW-8890's lane, 30 Dec 2026. No search is involved.\n\nMended (2f8b504716) by one more attempt once every other has failed, kept only if it checks; no change to how rows settle. Refused bodies with such a clash cost up to three times as many steps where small. Model result (three tickets): Opus, worked, 66 min (est. 90).",
       "created": "2026-12-30",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "2f8b504716"
+      ]
     },
     {
       "id": 9209,
@@ -101461,7 +101468,7 @@
     {
       "id": 9276,
       "title": "A library file has no outline in the editor, even unchanged, and some declaration names in it go uncoloured (List.maximumNat in List/Toolkit.sw)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101472,12 +101479,14 @@
       "body": "From SW-5372's lane, 31 Dec 2026: the checker keeps outlines for program files only.\n\nRead from the file's own text (33fad6d3da), 4 to 21 ms, kept until the text changes.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "33fad6d3da"
+      ]
     },
     {
       "id": 9277,
       "title": "An error that points into a library file changed since the server started still uses the old positions (relatedInformation)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101488,7 +101497,9 @@
       "body": "From SW-5372's lane, 31 Dec 2026: library_text.rs follows positions for the requests, not for published diagnostics.\n\nNotes follow the file's lines, then the declaration's name (bac0214274).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "bac0214274"
+      ]
     },
     {
       "id": 9278,
@@ -101543,7 +101554,7 @@
     {
       "id": 9281,
       "title": "f.induct is refused for a definition that calls itself on a variable matched to a number literal, even 7: the kernel can't see that it terminates",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101554,7 +101565,9 @@
       "body": "From SW-9274's lane, 31 Dec 2026: no-induct-number-pattern.sw in scratchpad keep-9274. The manual mentions only literals over 64.\n\nLane lane/SW-9281 (on batch-155) with SW-9276, SW-9277 and SW-5457's first two parts, Opus, started 11:36 on 31 Dec 2026, est. 80 min.\n\nMade once more with the calls naming the variable where the kernel refuses the plain proof (104d3c3191, induct/by_name.rs); also characters and numbers inside constructors. No kernel change. Model result (four tickets): Opus, worked, 54 min (est. 80).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "104d3c3191"
+      ]
     },
     {
       "id": 9282,
@@ -101575,7 +101588,7 @@
     {
       "id": 9283,
       "title": "Trial 19: a command-line ledger tool (files in, reports out) by a newcomer from the guide alone, its rules proved, run natively and as JavaScript",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101583,10 +101596,12 @@
         "impact:medium"
       ],
       "epic": "docs-tutorials",
-      "body": "The first eighteen trials were web services. This one is an ordinary program: arguments, files, a parser with good messages, exact money, reports, and proofs about them.\n\nLane lane/SW-9283 (on batch-156), Opus, started 12:31 on 31 Dec 2026, est. 90 min.",
+      "body": "The first eighteen trials were web services. This one is an ordinary program: arguments, files, a parser with good messages, exact money, reports, and proofs about them.\n\nLane lane/SW-9283 (on batch-156), Opus, started 12:31 on 31 Dec 2026, est. 90 min.\n\nYes, usable: program and tests in 14 min, five theorems, 50,000 entries in 2 to 7 s. Model result: Opus, worked, 115 min (est. 90), 30 of them waiting for the compiler.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "7e95b50e90"
+      ]
     },
     {
       "id": 9284,
@@ -101607,7 +101622,7 @@
     {
       "id": 9285,
       "title": "The error for a missing case that a fact about an order rules out says to write | True => arithmetic, where arithmetic closes the case",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101615,15 +101630,17 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-9280, 31 Dec 2026. The rule stays Matt's D3534: an arm may be left out only where computing gives an equation of different constructors, not by a search. Tried only once the error is certain; measure what an error costs more.",
+      "body": "From SW-9280, 31 Dec 2026. The rule stays Matt's D3534: an arm may be left out only where computing gives an equation of different constructors, not by a search. Tried only once the error is certain; measure what an error costs more.\n\nThe error and the editor's fix write | True => arithmetic where that proves the case (450f9a929d), in a file that has arithmetic's library: loading it only for the message would slow every such error (orchestrator's call). Model result (two tickets): Opus, worked, 137 min (est. 110), 13 of them asleep.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "450f9a929d"
+      ]
     },
     {
       "id": 9286,
       "title": "cost_audit::a_time_that_charges_no_copy_makes_none_on_the_machine expects a copy for recHandedFresh, which the machine no longer makes: say what is charged and what is made, and check the cases after it",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101632,6 +101649,441 @@
       ],
       "epic": "test-infra",
       "body": "Overmind, 31 Dec 2026, on b3b2d941c0. Probably since SW-9254 (8fdcee8d99); by reading, not confirmed by a run of the commit before. The harmless direction if the time still charges the copy (as recIgnoredFresh, SW-7897). The test prints every case's count before it compares any.\n\nAll 158 counts read from Overmind's log: only recHandedFresh and recTwiceFresh differ, both 0 copies where one was expected; no uncharged copy anywhere. By hand: the same shape gives right answers with run and run --js, and copies where the array is used afterwards (/private/tmp/claude-550/s/318779087158/scratchpad/x9286/twice.sw). To do in the set after batch-156: both expectations to false, with the comment above them saying the time still charges a copy there.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": [
+        "fb895c5fe3"
+      ]
+    },
+    {
+      "id": 9287,
+      "title": "conv_shortcut: std's Date/Laws.sw runs out of steps with the comparison shortcuts off (Date.sameFirstOfMonth)",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Overmind, 31 Dec 2026, on b3b2d941c0: the only one of 178 library files. Seen since SW-1252 turned the last shortcut off in this test; by reading, not bisected. Nothing outside the tests turns them off. Listed in LIBRARY_NEEDS_THE_SHORTCUT.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": [
+        "518c917440"
+      ]
+    },
+    {
+      "id": 9288,
+      "title": "An unknown name in nested calls gets 5 to 6 times slower to refuse a level: 0.4, 2.4 and 12.5 s at one to three calls, 93 s in the ledger, within the step limit",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Trial 19 (SW-9283), 31 Dec 2026: docs/reviews/SW-9283-probes/unknown-name-nested.sw. (List.nosuch _).left as an argument; needs the namespace, the argument and the field after it. Other shapes: SW-8704, SW-8725 (done), SW-8816.\n\nLane lane/SW-9288 (on batch-157) with SW-9289, SW-9290 and SW-9291, Opus, started 14:27 on 31 Dec 2026, est. 100 min.\n\nReported at once (086c9b516c): three levels 54,069 steps to 769, 1,302 repeated tries to none, 12.5 s to none measurable. Model result (four tickets): Opus, worked, 48 min (est. 100).",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": [
+        "086c9b516c"
+      ]
+    },
+    {
+      "id": 9289,
+      "title": "A right proof is refused because _ is taken to be the tail of the list: List.sumByFilter _ (+ 1) (> 3) for a goal about [x, ..rest].filter",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Trial 19 (SW-9283): docs/reviews/SW-9283-probes/hole-solved-as-tail.sw. Accepted with the list written out.\n\nOne more check of a proof that has failed at a comparison with a written _, in which the calls' own arguments say what it is (c1cf253083). What is accepted without keeps its term; a proof that still fails costs 1.6 to 2.8 times the steps.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": [
+        "c1cf253083"
+      ]
+    },
+    {
+      "id": 9290,
+      "title": "_ isn't found where a fact's list is a range: List.allMember _ _ small with small: (0 ..< 5).all (< 9)",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Trial 19 (SW-9283): docs/reviews/SW-9283-probes/hole-in-a-range.sw. The message says expected _xs.all _p, found (0 ..< 5).all (<= 8), which fit.\n\nThe same mend as SW-9289 (c1cf253083).",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": [
+        "c1cf253083"
+      ]
+    },
+    {
+      "id": 9291,
+      "title": "A mismatch prints the same text for both sides without saying where they differ: (a ++ b) ++ c against a ++ (b ++ c) behind a date's text",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Trial 19 (SW-9283): docs/reviews/SW-9283-probes/same-sides.sw. Without the date it does say. Earlier shapes: SW-8045, SW-8545, SW-8770.\n\nThe two sides are walked layer by layer where they are too large to read back whole (d70694c9c7).",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": [
+        "d70694c9c7"
+      ]
+    },
+    {
+      "id": 9292,
+      "title": "A right proof about a parser costs 7 to 20 times more for each pair of steps: Parse.runsOnThen over one, two, three pairs takes 0.15, 3.3 and 21.6 M steps; a rewrite on a date took 78 s in the same program",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Trial 19 (SW-9283): docs/reviews/SW-9283-probes/parser-steps.sw; the date one is dateIsWord in the trial's Proofs/Books.sw, split in two since.\n\nLane lane/SW-9292 (on lane/SW-9288) with SW-9297 and SW-9298, Opus, started 15:16 on 31 Dec 2026, est. 90 min.\n\nA law's proof about what only the law's goal says waits for that goal (d749e0d532): three pairs 21.6 M steps to 0.10 M, eight pairs 0.52 M. No library hash moves. A wrong chain may still cost more for each step: only the outermost call tries the old order. Model result (three tickets): Opus, worked, 59 min (est. 90).",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": [
+        "d749e0d532"
+      ]
+    },
+    {
+      "id": 9293,
+      "title": "The counterexample search finds nothing once a type holds a proof about its text: the ledger's wrong sign lost its example when Currency came in",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Trial 19 (SW-9283), finding 7: the cause is a guess (it can't make a Currency). Confirm first. See SW-1063 (custom generators, undecided).",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9294,
+      "title": "Small messages from trial 19: .impossible's advice means cases without a name; (_ == path) as a function; a condition ∀ (x ∈ xs) => … doesn't mention xs.all; cases [keep key] suggests a match with brackets; search prints parameters that don't parse; W-REWRITE-UNCONFIRMED's advice is missing from the error",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "docs/reviews/SW-9283-trial-19-ledger.md, findings 6 and 9; docs/reviews/SW-9283-probes/impossible.sw.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9295,
+      "title": "Std from trial 19: Parse.RunsOn lemmas for mark, peek and takeWhile; splitting what was joined gives the parts back; Nat.toText is all digits; the lines of joined lines",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "docs/reviews/SW-9283-trial-19-ledger.md, finding 8; the trial's own proofs are in docs/reviews/SW-9283-ledger/src/Ledger/Proofs/Texts.sw and Books.sw. Subcommands in Args are a feature of their own, not part of this.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9296,
+      "title": "stitchwort search can fall back to comparing every declaration and take minutes: four searches in one command passed 170 s, similar ones later took 4 s",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "proof-search",
+      "body": "Trial 19 (SW-9283), friction; no cause known. Reproduce first; a limit on the fallback, said in the output, may be enough.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9297,
+      "title": "A missing member on a value under nested calls is still tried again and again: p.one.nosuch 62 times and (xs.map (+ 1)).nosuch n 91 times at three levels, 2.3 and 3.8 s",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Left by SW-9288, 31 Dec 2026: scratchpad keep-9288/field3b.sw, field3c.sw. A name's missing member is reported at once since 086c9b516c; a value's type may still be unknown, so it needs more care.\n\nOne try under three calls (1c259021c6): 9,341 steps to 512, 70,916 to 1,386.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": [
+        "1c259021c6"
+      ]
+    },
+    {
+      "id": 9298,
+      "title": "rewrite with a _ that only the goal's written call says finds nothing: rewrite List.sumByFilter _ (+ 1) (> 3), where the list written out works",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Left by SW-9289, 31 Dec 2026: scratchpad keep-9288/hole-in-rewrite.sw.\n\nThe goal's calls are opened a step at a time once all else has failed (96b863fd05).",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": [
+        "96b863fd05"
+      ]
+    },
+    {
+      "id": 9299,
+      "title": "The benchmark's baseline is two weeks old: the examples can't be compared (2,629 files then, 3,847 now), two benchmarks in it no longer exist, and std's check went from 436 M to 1,904 M steps while the library grew from 202 to 359 files",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "Overmind, 31 Dec 2026, on b3b2d941c0, counts only, nothing recorded; the baseline was last recorded between 13 and 18 Dec. Up over 10 %: std (+337 % steps, peak heap 390 MB to 1,304 MB; the library's growth explains part, the rest not separated) and check-closed-dot (1.72 M to 7.66 M: cost.toText loads more library files than Nat.toText cost, Std.Int among them). Down by 5 to 57 %: 17 others. Runtime between -14.6 % and +5.6 %. Gone: check-list-rfl, check-closed-rfl. Waits for the next performance round (closed 23 Dec); record a fresh baseline then.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9300,
+      "title": "x |> f is refused in places where f x is accepted: a function piped into a larger or a named row, a performing lambda after the pipe, a list literal piped to a NonEmptyList inside an operand, .f after a call that gives a named computation, Quot.mk, a bare type",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "syntax-language",
+      "body": "Found by the fuzzer of rewrites (SW-686), 31 Dec 2026; programs in scratchpad keep-686. The fuzzer avoids it for now: the mend removes that narrowing too. pipe-into-a-larger-row.sw, pipe-into-a-row-parameter.sw, pipe-with-a-performing-lambda.sw, list-literal-piped.sw, pipe-runs-a-named-computation.sw, quot-mk-piped.sw, type-constructor-piped.sw.\n\nLane lane/SW-9300 (on lane/SW-686) with SW-9301 and SW-9303, Opus, started 15:47 on 31 Dec 2026, est. 100 min.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9301,
+      "title": "Renaming misses some variables: a row variable e is known at one place only (the rename says so and writes nothing), the variable in cases c isn't in the index, and the prelude's not in a header is taken for a local",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
+      "body": "Found by the fuzzer of rewrites (SW-686), 31 Dec 2026; programs in scratchpad keep-686. The fuzzer avoids it for now: the mend removes that narrowing too. rename-a-row-variable.sw, cases-names-a-variable.sw, prelude-name-in-a-header.sw.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9302,
+      "title": "Types printed in a form that can't be written back: (xs != []) = True, Sql.column (.id) without its type, List (Host {Fail})",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by the fuzzer of rewrites (SW-686), 31 Dec 2026; programs in scratchpad keep-686. The fuzzer avoids it for now: the mend removes that narrowing too. printed-type-reads-back-otherwise.sw, printed-type-is-no-syntax.sw; the second in examples/accept/sql-read-again-unique.sw.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9303,
+      "title": "A local function with its type written is refused in a Partial function that it calls, though it is accepted without the type; hover shows a let that performs as {Fail} Nat, not Nat",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by the fuzzer of rewrites (SW-686), 31 Dec 2026; programs in scratchpad keep-686. The fuzzer avoids it for now: the mend removes that narrowing too. typed-helper-in-a-partial.sw, hover-type-of-a-performed-let.sw.\n\nThe hover was right and the program wrong: let n := (box.checked 3) 4, with a default left out, runs the call at each use of n, not once at the let, and as a line of a block not at all, against docs/syntax.md (Blocks). A plain bug: being mended here though terms of such programs move (orchestrator's call, D4261).\n\nWider than reported (SW-9305's table): 15 ways, 431 cells, also a default given by name, methods, pipes, local functions and type synonyms. The lane has the list.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9304,
+      "title": "Terms that depend on how a call is written though the programs mean the same: a callback's row after a pipe, a pipe into an interface call, a pipe before a let lambda; and an @[reading] used above its declaration isn't found if its statement has a pipe",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by the fuzzer of rewrites (SW-686), 31 Dec 2026; programs in scratchpad keep-686. The fuzzer avoids it for now: the mend removes that narrowing too. callback-row-follows-a-pipe.sw, pipe-into-an-interface-call.sw, pipe-before-a-let-lambda.sw; none kept for the last. Only the terms differ, not what they do.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9305,
+      "title": "Whether a call runs where it is written is judged from its shape before its type is known: a table of every shape in every place, checked by what it prints and when, and a design note on judging it by the type",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Matt, 31 Dec 2026: when we find bugs, consider the root cause, similar faults undiscovered, and how to prevent them. SW-9303 is at least the ninth of its kind since 24 Dec: SW-8056, SW-8531, SW-8815, SW-7909, SW-8151, SW-8121, SW-9143, SW-9166. may_perform and computed_head (crates/elab/src/effects.rs) judge a call before it is elaborated. First: a test that writes each way to call (by name, by dot, a pipe, brackets, a default left out or given, a field, an if, a match, a section, a lambda in place) in each place (a let with and without a type, a line, an argument, the end of a branch, a callback, an operand) and compares what is printed, how often and in what order, with the plain call whose let has a type. Then the note: can it be judged from the type after checking? See D4240 (warn of a call that isn't run).\n\nD4265 yes (Matt, 31 Dec 2026): the rule for every bug (root cause, similar faults, prevention) is in CLAUDE.md.\n\nLane lane/SW-9305 (on lane/SW-9292): the table first, Opus, started 16:19 on 31 Dec 2026, est. 75 min. The design note follows from what it finds.\n\nThe table is built (0acbabd76d on lane/SW-9305): 233 ways in 82 places, 19,082 cells, 2,053 faults (467 silent, 1,586 refusals of what the plain call is accepted for) in twelve groups: SW-9303, SW-9309 to SW-9312. Quick tier 12 s, broad 55-90 s. Model result: Opus, worked, 25 min (est. 75). The design note comes next, on Fable.\n\nDesign note: docs/proposals/calls-run-by-type.md (Fable, 11 min, est. 60; its programs were run again by the orchestrator). A call runs once where it is written, decided from its type, with an internal check first. Waits for D4240 (now asks run or warn), D4214, D4266 and D4267.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": [
+        "0acbabd76d"
+      ]
+    },
+    {
+      "id": 9306,
+      "title": "A rewrite that finds nothing is searched again in full by each retry around it: the ledger's date proof spends its whole budget 8 times",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-9292, 31 Dec 2026: scratchpad keep-9292/date-word-not-found.sw, 144 M steps and 15 s; 78 s in the trial. Each try walks about 1.1 M parts of the computed date text, then spends 1,000,000 steps on one comparison. Remembering that a rule found nothing in the same goal would do.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9307,
+      "title": "An array copy after State.get that isn't warned of, where the old state is put back in a match arm and read by a local function: the fourth such miss this week",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Overmind, 31 Dec 2026, on b3b2d941c0: task fuzz:copies STATES=4000 SEED=0x6b36779c, case 2774 (3 copies, 2 warned), 1 program of 4,000; scratchpad keep-9307/case2774.sw.txt. Earlier: SW-9240, SW-9246, SW-9256. Before mending: why does the analysis (crates/elab/src/consume.rs) keep missing a second holder of the old state; is there one rule that covers them (what State.get gave is held by whatever mentions it, a local function too, until its last use)? A missing warning only: the program's answer is right.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9308,
+      "title": "The elaborator's fuzzer calls 12 programs hangs that take 1 to 8 s: its 60 s limit covers checking up to 145 library files from cold; and a declaration mistyped as def Owners.table= … is refused with E-PARSE only after 3 min",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "audit-fuzzing",
+      "body": "Overmind, 31 Dec 2026, on b3b2d941c0: fuzz_elab, 2,000 cases, seed 1798731676: 15 over the watchdog, no other find among the 10 whose reason is logged. Give the library its time before the clock starts (warm it, or count a case's own time), and log every case's reason, not the first 10. Case 1970: accept/cases-beside-too-large.sw with line 14 mistyped, 195 and 221 s against 32 s for the example: see what is still checked after the parse error, and why it is dearer. Two others are slow as their examples are: SW-9191 (reject/sql-only-reads-writes.sw, now 192 s on Overmind) and accept/law-for-a-moved-loop.sw (76 s).\n\nThe program: accept/cases-beside-too-large.sw with line 14 as def Owners.table= Sql.table .owners (key := .id); scratchpad keep-9308/case1970.sw (without the case's extra blank line). Overmind times both alone.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9309,
+      "title": "A test passes without running a call in it: let n := (if c then f else g) 4 in a test's body whose value isn't used, or as a dropped line, though the call fails",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-9305's table, 31 Dec 2026: 189 cells, 50 ways, the 6 test places; confirmed by hand on a55f382b93 (scratchpad keep-9305/13-test-passes.sw). Elaborator::test in crates/elab/src/lib.rs checks the body as a pure Bool and tries again as one that may Fail only after an E-ABILITY; a dropped computation raises nothing, a let of a written type raises another error, and tests have no second or last check.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9310,
+      "title": "A call on a receiver whose type comes from its arguments, or on a record literal, isn't seen to perform: (same box).now, { note = 1 }.now run at each use of a let, or not at all as a line, or are refused",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "SW-9305's table: 371 + 237 cells, and 44 of a field of a record given no type. dot::receiver_type can't read the type from the shape, dot_performs then counts the call as pure, and computed_head leaves bare fields out. scratchpad keep-9305/02, 03, 04, 05. Waits for the design note of SW-9305.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9311,
+      "title": "A let of a section that performs, a composed generic function and a lambda called in place are taken for pure calls: refused, or dropped without a warning",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "SW-9305's table: 316 cells (let f := .whole 3 4; f box), 79 ((same ∘ whole 3) 4), 26 (a lambda or section called in place, value dropped; judged only in the last check, which runs only after a failure: SW-9128, SW-9143). scratchpad keep-9305/06, 07, 08. Waits for the design note of SW-9305.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9312,
+      "title": "A performing call in an arm is refused where the match waits for its type, even the plain call by name: [1].map (x => match Some 3 with | Some k => whole k 4 | None => 2)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "SW-9305's table: 330 cells, all 233 ways in 19 places. WaitingMatch::resume (matching.rs) goes on as a plain check against a value type, so the enclosing row is lost. scratchpad keep-9305/09. Smaller refusals of the table, causes not confirmed: a guarded list item (26 cells, 10), a performing condition of an if matched with patterns (3, 12), a section with a performing argument last in a thunk (1, 11).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []

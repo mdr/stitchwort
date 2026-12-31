@@ -3,7 +3,7 @@
 //! docs/proposals/error-retry-cost.md).
 //!
 //! A retry is elaborating something again, after it failed or, for the
-//! last, came out in a form to improve. Forty sites do:
+//! last, came out in a form to improve. Forty-three sites do:
 //!
 //! | [`Site`] | The second attempt |
 //! |---|---|
@@ -46,7 +46,10 @@
 //! | `tactic_afresh` | a tactic on its goal computed again, after it failed on one made before an unknown in it was solved (`queue::again_afresh`, SW-1844) |
 //! | `said_where` | the body as far as a `match` that the error is in an arm of, once it has failed for good, to say what the goal asks there; it always "fails" (`said_where.rs`, SW-8872) |
 //! | `both_branches` | the body, once it has failed for good in a branch or the condition of an `if`, or in a line with others below it, for the mistakes in what it didn't come to (`both_branches.rs`, SW-8899, SW-8920, SW-8932), or in an argument whose first arm gave it its type, for those against the parameter's (SW-8929) |
+//! | `closed_arms` | the body as far as a `match` that leaves cases out, once it has failed for good, to say which of them `arithmetic` proves; it always "fails" (`closed_arms.rs`, SW-9285) |
 //! | `dot_notation` | a method call by dot notation, after its prefix form failed (`dot.rs`, `as_dot_notation`); a call that then waits for an unknown has no outcome |
+//! | `pipe_as_call` | `x \|> f y` as the call `f x y`, after it failed with `x` elaborated before anything said what `f` takes (`pipe::again_as_call`, SW-9300) |
+//! | `own_calls_in_rows` | a `let` that writes a `{Partial}` type, in a partial recursive definition, with the definition's own calls allowed in that row (`effects::with_own_calls`, SW-9303) |
 //!
 //! For each, a count of fires (the first attempt failed, the second ran),
 //! rescues (the second succeeded) and fails-again (it failed too); for
@@ -82,7 +85,9 @@
 //!    was any. Never both;
 //! 5. for what a goal asks, for the message (`SaidWhere`): a quarter too;
 //! 6. for the other branches of `if`s, for the message (`BothBranches`): as
-//!    many as it took.
+//!    many as it took;
+//! 7. for the cases a `match` leaves out, for the message (`ClosedArms`): as
+//!    many too.
 //!
 //! Any other body has one check in place of 1 to 3. The retries inside a body
 //! are inside each of these.
@@ -92,7 +97,7 @@ use std::sync::{Mutex, OnceLock};
 
 use stitchwort_syntax::{Diagnostic, Kind, Limit, Span};
 
-use crate::check::Result;
+use crate::check::{Ctx, Result};
 use crate::metrics;
 
 const VAR: &str = "STITCHWORT_RETRY_METRICS";
@@ -138,10 +143,13 @@ pub(crate) enum Site {
     TacticAfresh,
     SaidWhere,
     BothBranches,
+    ClosedArms,
     DotNotation,
+    PipeAsCall,
+    OwnCallsInRows,
 }
 
-const N: usize = 40;
+const N: usize = 43;
 
 const NAMES: [&str; N] = [
     "pure_first",
@@ -183,7 +191,10 @@ const NAMES: [&str; N] = [
     "tactic_afresh",
     "said_where",
     "both_branches",
+    "closed_arms",
     "dot_notation",
+    "pipe_as_call",
+    "own_calls_in_rows",
 ];
 
 #[derive(Clone, Copy, Default)]
@@ -291,7 +302,10 @@ impl Site {
             | Site::LoopMoved
             | Site::TacticAfresh
             | Site::SaidWhere
-            | Site::BothBranches => true,
+            | Site::BothBranches
+            | Site::ClosedArms
+            | Site::PipeAsCall
+            | Site::OwnCallsInRows => true,
         }
     }
 }
@@ -493,6 +507,33 @@ pub(crate) fn report_first(d: &mut Diagnostic, checking: &str, advice: usize) {
 
 /// How the note begins that says which declaration ran out.
 pub(crate) const WHERE: &str = "it happened while checking ";
+
+/// What failed with `failed` since `before`, once more by `again`, with
+/// `switch` on meanwhile, which says how: where it is on already, the caller
+/// goes that way at once, so that attempts inside each other add up and don't
+/// multiply. If `again` fails too the error is `failed`, about the program as
+/// the first attempt reads it.
+pub(crate) fn once_more<'e, T>(
+    cx: &mut Ctx<'e>,
+    (site, at): (Site, Span),
+    switch: impl Fn(&crate::state::Decl) -> &Cell<bool>,
+    (before, failed): (Box<crate::undo::Snapshot>, Diagnostic),
+    again: impl FnOnce(&mut Ctx<'e>) -> Result<T>,
+) -> Result<T> {
+    let said = before.restore_saying(cx);
+    let before = crate::undo::Snapshot::boxed(cx);
+    let fired = fire(site, Some(at), &failed);
+    let outer = switch(&cx.e.decl).replace(true);
+    let again = again(cx);
+    switch(&cx.e.decl).set(outer);
+    match fired.finish(again) {
+        Err(e) if !crate::undo::fatal(&e) => {
+            let second = before.restore_saying(cx).with(e);
+            Err(said.again_after(cx, failed, &second))
+        }
+        result => result,
+    }
+}
 
 /// Counts a retry of `site` as fired. `at` is the expression retried (the
 /// error's position where the site has no expression of its own), `first`

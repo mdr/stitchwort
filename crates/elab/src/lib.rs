@@ -54,6 +54,7 @@ mod carry;
 mod cases_followed;
 mod chain;
 mod check;
+mod closed_arms;
 pub mod closing;
 mod congruence;
 pub mod construct_needs;
@@ -5981,6 +5982,11 @@ impl Elaborator {
             });
             let checked = checked.map_err(|first| {
                 self.both_branches(first, &before, start.clone(), |e| {
+                    e.in_body_of(*id, &ids, |e| e.lifted_body(*id, def_name, equations))
+                })
+            });
+            let checked = checked.map_err(|first| {
+                self.closed_arms(first, &before, start.clone(), |e| {
                     e.in_body_of(*id, &ids, |e| e.lifted_body(*id, def_name, equations))
                 })
             });
