@@ -5980,6 +5980,39 @@ fn explicit_param_types<'a>(ty: &'a Expr, equations: &[Decl]) -> Vec<Option<&'a 
     types
 }
 
+/// Every parameter that the signature `ty` names, implicit or explicit, as
+/// walk steps: those of [`explicit_param_types`] with their types.
+fn parameters<'a>(ty: &'a Expr, equations: &[Decl]) -> Vec<Work<'a>> {
+    let mut types = explicit_param_types(ty, equations).into_iter();
+    let mut out = Vec::new();
+    let mut ty = ty;
+    loop {
+        ty = match ty {
+            Expr::Pi {
+                name,
+                implicit,
+                cod,
+                ..
+            } => {
+                let written = match implicit {
+                    true => None,
+                    false => types.next().flatten(),
+                };
+                out.push(match written {
+                    Some(ty) => Work::BindTyped(&name.text, ty),
+                    None => Work::Bind(&name.text),
+                });
+                cod
+            }
+            Expr::Arrow(_, cod) => {
+                types.next();
+                cod
+            }
+            _ => return out,
+        };
+    }
+}
+
 /// An equation's patterns as walk steps: a variable in the place of a
 /// parameter whose type is written is bound with that type.
 fn equation_patterns<'a>(patterns: &'a [Pattern], types: &[Option<&'a Expr>]) -> Vec<Work<'a>> {
@@ -6105,7 +6138,7 @@ pub(crate) fn decl_refs<'a>(decl: &'a Decl, equations: &'a [Decl]) -> Vec<(Ref<'
             // The measure is checked with the header's parameters in scope,
             // before the body.
             if let Some(measure) = decreasing {
-                let mut work: Vec<Work> = binders.iter().map(|x| Work::Bind(x)).collect();
+                let mut work = parameters(ty, equations);
                 work.push(Work::Expr(measure));
                 add(free_names(work), false);
             }
