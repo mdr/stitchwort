@@ -131,6 +131,7 @@ pub fn start(cap: i64, deadline: Option<Instant>) -> i64 {
 }
 
 /// The most heap the check held at once, from the value [`start`] returned.
+#[allow(dead_code)] // `fuzz_rewrites` only stops at the cap
 pub fn peak_since(before: i64) -> i64 {
     PEAK.with(Cell::get) - before
 }
