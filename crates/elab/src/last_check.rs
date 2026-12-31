@@ -98,6 +98,21 @@
 //! `further.rs`'s second: `g n`, `g` a lambda's parameter, is a call that can't
 //! be judged, which that check is made for already.
 //!
+//! **An unknown solved by what two calls compute to** (SW-9289, SW-9290).
+//! `(?xs.filter p).sumBy f` against `weigh [x, ..rest]` is compared as computed,
+//! where `?xs` is met by `rest` in a fold that has already taken `x`, and the
+//! rest of the comparison waits and then fails; and `?xs.all ?p` against `(0 ..<
+//! 5).all (< 9)`, which computes to `True`, says nothing of either unknown. As
+//! written, the arguments of the two calls say what the unknowns are. That is
+//! one solution of several, and in an earlier check it would be found before
+//! what is found now. So a comparison that fails, or that waits, with an argument
+//! written `_` in it is noted, and if that is what the error is about, there is one
+//! more check, after all others, in which such a comparison is made by the calls'
+//! arguments before it waits or fails ([`LastCheck::by_arguments`]); and where
+//! a call has an argument written `_`, its conclusion is compared with the goal
+//! before the others are checked, with an unknown for each of them. The steps are
+//! those of a check made for lambdas.
+//!
 //! **What it costs.** A whole check, with all its steps but where it is made for
 //! lambdas, for a declaration that fails with something noted. It isn't made
 //! beside the check for a `cases` that ran out ([`crate::cases_followed`]), so a
@@ -152,6 +167,11 @@ pub(crate) struct LastCheck {
     shared: Cell<bool>,
     /// Whether this is the check made for such types, after the last.
     for_shared: Cell<bool>,
+    /// Where a comparison with an argument written `_` in it failed, or waits
+    /// for more.
+    compared: RefCell<HashSet<Span>>,
+    /// Whether this is the check made for such a one, after the others.
+    for_compared: Cell<bool>,
     /// Whether this is the last check.
     on: Cell<bool>,
 }
@@ -194,6 +214,8 @@ impl LastCheck {
             && !self.asking.get()
             && !self.shared.get()
             && !self.for_shared.get()
+            && self.compared.borrow().is_empty()
+            && !self.for_compared.get()
             && !self.on.get()
     }
 
@@ -209,6 +231,7 @@ impl LastCheck {
         self.given.borrow_mut().clear();
         self.waited.set(false);
         self.shared.set(false);
+        self.compared.borrow_mut().clear();
         self.end();
         if fields {
             self.fields.set(false);
@@ -230,6 +253,7 @@ impl LastCheck {
         self.on.set(false);
         self.for_waiting.set(false);
         self.for_shared.set(false);
+        self.for_compared.set(false);
         self.asking.set(false);
     }
 
@@ -349,6 +373,7 @@ impl LastCheck {
             && !self.fields.get()
             && !self.for_waiting.get()
             && !self.for_shared.get()
+            && !self.for_compared.get()
     }
 
     /// Whether a `match` that still waits, with nothing left to say what for,
@@ -367,6 +392,26 @@ impl LastCheck {
             self.shared.set(true);
         }
         self.for_shared.get()
+    }
+
+    /// Whether a comparison that would fail, or wait, is made by the arguments of
+    /// the two calls as they are written.
+    pub(crate) fn by_arguments(&self) -> bool {
+        self.for_compared.get()
+    }
+
+    /// Notes that the comparison at `at`, with an argument written `_` in it,
+    /// failed or waits.
+    pub(crate) fn note_compared(&self, at: Span) {
+        if !self.on.get() {
+            self.compared.borrow_mut().insert(at);
+        }
+    }
+
+    /// Whether `error` is that such a comparison failed.
+    fn explains_compared(&self, error: &Diagnostic) -> bool {
+        let compared = self.compared.borrow();
+        (error.primary_span()).is_some_and(|at| compared.contains(&at))
     }
 
     /// `ask`, which asks a `match`'s alternatives.
@@ -429,7 +474,7 @@ impl Elaborator {
     /// more ([the module](self)).
     pub(crate) fn has_last_check(&self, first: &Diagnostic) -> bool {
         let noted = &self.decl.last_check;
-        (noted.notes_for_last(first) || noted.shared.get())
+        (noted.notes_for_last(first) || noted.shared.get() || noted.explains_compared(first))
             && !undo::fatal(first)
             && !first.is_certain()
             // [`Elaborator::cases_followed`]'s.
@@ -446,15 +491,38 @@ impl Elaborator {
         start: KernelMark,
         attempt: impl Fn(&mut Self) -> Result<T>,
     ) -> Result<T> {
-        let first = match self.decl.last_check.notes_for_last(&first) {
-            true => match self.checked_as_noted(first, at_start, start.clone(), &attempt) {
-                Err(e) if self.decl.last_check.shared.get() && !undo::fatal(&e) => e,
+        // The check before may have ended somewhere else.
+        let compared = self.decl.last_check.explains_compared(&first);
+        let mut first = first;
+        if self.decl.last_check.notes_for_last(&first) {
+            match self.checked_as_noted(first, at_start, start.clone(), &attempt) {
+                Err(e) if !undo::fatal(&e) => first = e,
                 checked => return checked,
-            },
-            false => first,
-        };
+            }
+        }
+        if self.decl.last_check.shared.get() {
+            self.decl.last_check.for_shared.set(true);
+            match self.checked_for(first, at_start, start.clone(), &attempt) {
+                Err(e) if !undo::fatal(&e) => first = e,
+                checked => return checked,
+            }
+        }
+        if compared {
+            self.decl.last_check.for_compared.set(true);
+            return self.checked_for(first, at_start, start, attempt);
+        }
+        Err(first)
+    }
+
+    /// A check after the last, for the one thing whose flag has been set.
+    fn checked_for<T>(
+        &mut self,
+        first: Diagnostic,
+        at_start: &BodyBefore,
+        start: KernelMark,
+        attempt: impl FnOnce(&mut Self) -> Result<T>,
+    ) -> Result<T> {
         self.decl.last_check.on.set(true);
-        self.decl.last_check.for_shared.set(true);
         let limits = self.last_check_limits(at_start);
         let site = retries::Site::LastCheck;
         let again = self.check_again(first, at_start, start, limits, site, attempt);
@@ -472,7 +540,8 @@ impl Elaborator {
         limits
     }
 
-    /// The last check, with all but what [`LastCheck::waits_for_shared`] notes.
+    /// The last check, with all but what [`LastCheck::waits_for_shared`] and
+    /// [`LastCheck::note_compared`] note.
     fn checked_as_noted<T>(
         &mut self,
         first: Diagnostic,

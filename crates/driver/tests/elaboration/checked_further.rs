@@ -345,6 +345,44 @@ fn a_member_that_does_not_exist_is_not_tried_again() {
     }
 }
 
+/// An unknown is solved from the arguments of the calls as written only in a
+/// check made once the others have failed (SW-9289, SW-9290), and accepts nothing
+/// that is wrong.
+#[test]
+fn a_hole_is_solved_from_the_goals_call_last() {
+    let program = |under: usize, below: usize, added: usize| {
+        load_collecting(
+            Limits::default().work,
+            &format!(
+                "import Std (List, Nat)
+
+def weigh (xs: List Nat): Nat := (xs.filter (> 3)).sumBy (+ 1)
+
+theorem small: (0 ..< 5).all (< 9) := byComputing
+
+theorem low ∀ (n: Nat) (inside: n ∈ 0 ..< {under}): n < {below} :=
+  (List.allMember _ _ small n inside).read
+
+theorem sum ∀ (x: Nat) (rest: List Nat):
+    weigh [x, ..rest] = [x, ..rest].sumBy (n => if n > 3 then n + {added} else 0) :=
+  List.sumByFilter _ (+ 1) (> 3)\n"
+            ),
+        )
+    };
+    let rescued = |lines: &[String]| {
+        let last = lines.iter().filter(|l| *l == "retry last_check: rescued");
+        last.count()
+    };
+    let (errors, lines) = program(5, 9, 1);
+    assert_eq!(errors, [""; 0]);
+    assert_eq!(rescued(&lines), 2);
+    for (under, below, added) in [(6, 9, 2), (5, 8, 2)] {
+        let (errors, lines) = program(under, below, added);
+        assert_eq!(errors, ["E-TYPE-MISMATCH"; 2]);
+        assert_eq!(rescued(&lines), 0);
+    }
+}
+
 /// Each lambda gives `Nat → ?r n` where `(x: Nat) → ?r x` is expected, and the
 /// ability's row says only later that `?r` is `_ => Nat`. The two are compared
 /// then, in a check made only once all others have failed (SW-9270).

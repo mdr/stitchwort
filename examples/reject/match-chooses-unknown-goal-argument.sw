@@ -6,11 +6,14 @@
 -- the lambda's goal is `?p1 x = ?p2 x`. The `match` finds nothing in it, and
 -- its first arm's `byComputing` makes `?p1 x` be `?p2 x`: the call proves
 -- that a count equals itself, and the error lands on the call. The warning
--- points at the `match` and says what the arm chose.
+-- points at the `match` and says what the arm chose. Checked once more with
+-- the goal's predicates (SW-9289), the proof fails all the same: the
+-- statement is wrong at 10. A right one is accepted then
+-- (`examples/accept/hole-solved-from-the-goals-call.sw`).
 import Std (Bool, List, Nat)
 
 theorem countDrop ∀ (xs: List Nat) (n: Nat):
-    (xs.drop 1).count (x => n ≤ x && x < 10) = (xs.drop 1).count (x => x < 10 && n ≤ x) :=
+    (xs.drop 1).count (x => n ≤ x && x < 10) = (xs.drop 1).count (x => x < 11 && n ≤ x) :=
   List.countCongMem (xs.drop 1) _ _ (x _ =>
     match n ≤ x, x < 10 with
       | True, True => byComputing

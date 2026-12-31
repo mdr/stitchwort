@@ -2,22 +2,29 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-TYPE-MISMATCH] Error: `n <= x` here, but `x <= 9` is expected
-    ╭─[ reject/match-chooses-unknown-goal-argument.sw:14:3 ]
+[E-TYPE-MISMATCH] Error: `n <= x` here, but `x <= 10` is expected
+    ╭─[ reject/match-chooses-unknown-goal-argument.sw:17:3 ]
     │
- 14 │ ╭─▶   List.countCongMem (xs.drop 1) _ _ (x _ =>
+ 17 │ ╭─▶   List.countCongMem (xs.drop 1) _ _ (x _ =>
     ┆ ┆   
- 19 │ ├─▶       | False, False => byComputing)
+ 22 │ ├─▶       | False, False => byComputing)
     │ │                                          
     │ ╰────────────────────────────────────────── this has the `found` type below
     │     
-    │     Note: expected: … = (xs.drop 1).count (x => x <= 9 && n <= x)
-    │              found: … = (xs.drop 1).count (x => n <= x && x <= 9)
+    │     Note 1: this statement is false; a counterexample:
+    │               xs = [0, 10]
+    │               n = 0
+    │             `(xs.drop 1).count (x => n <= x && x <= 9) = (xs.drop 1).count (x => x <= 10 && n <= x)` is false at those values:
+    │               left:  0
+    │               right: 1
+    │     
+    │     Note 2: expected: … = (xs.drop 1).count (x => x <= 10 && n <= x)
+    │                found: … = (xs.drop 1).count (x => n <= x && x <= 9)
 ────╯
 [W-MATCH-NOT-FOUND] Warning: this `match`'s goal wasn't known yet when it was checked, so an arm chose it
-    ╭─[ reject/match-chooses-unknown-goal-argument.sw:15:11 ]
+    ╭─[ reject/match-chooses-unknown-goal-argument.sw:18:11 ]
     │
- 15 │     match n ≤ x, x < 10 with
+ 18 │     match n ≤ x, x < 10 with
     │           ──┬──  
     │             ╰──── looked for `n <= x`
     │ 
