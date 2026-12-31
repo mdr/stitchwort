@@ -1,5 +1,5 @@
 {
-  "next": 9297,
+  "next": 9299,
   "tickets": [
     {
       "id": 47,
@@ -101671,7 +101671,7 @@
     {
       "id": 9288,
       "title": "An unknown name in nested calls gets 5 to 6 times slower to refuse a level: 0.4, 2.4 and 12.5 s at one to three calls, 93 s in the ledger, within the step limit",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101679,15 +101679,17 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Trial 19 (SW-9283), 31 Dec 2026: docs/reviews/SW-9283-probes/unknown-name-nested.sw. (List.nosuch _).left as an argument; needs the namespace, the argument and the field after it. Other shapes: SW-8704, SW-8725 (done), SW-8816.\n\nLane lane/SW-9288 (on batch-157) with SW-9289, SW-9290 and SW-9291, Opus, started 14:27 on 31 Dec 2026, est. 100 min.",
+      "body": "Trial 19 (SW-9283), 31 Dec 2026: docs/reviews/SW-9283-probes/unknown-name-nested.sw. (List.nosuch _).left as an argument; needs the namespace, the argument and the field after it. Other shapes: SW-8704, SW-8725 (done), SW-8816.\n\nLane lane/SW-9288 (on batch-157) with SW-9289, SW-9290 and SW-9291, Opus, started 14:27 on 31 Dec 2026, est. 100 min.\n\nReported at once (086c9b516c): three levels 54,069 steps to 769, 1,302 repeated tries to none, 12.5 s to none measurable. Model result (four tickets): Opus, worked, 48 min (est. 100).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "086c9b516c"
+      ]
     },
     {
       "id": 9289,
       "title": "A right proof is refused because _ is taken to be the tail of the list: List.sumByFilter _ (+ 1) (> 3) for a goal about [x, ..rest].filter",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101695,15 +101697,17 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Trial 19 (SW-9283): docs/reviews/SW-9283-probes/hole-solved-as-tail.sw. Accepted with the list written out.",
+      "body": "Trial 19 (SW-9283): docs/reviews/SW-9283-probes/hole-solved-as-tail.sw. Accepted with the list written out.\n\nOne more check of a proof that has failed at a comparison with a written _, in which the calls' own arguments say what it is (c1cf253083). What is accepted without keeps its term; a proof that still fails costs 1.6 to 2.8 times the steps.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "c1cf253083"
+      ]
     },
     {
       "id": 9290,
       "title": "_ isn't found where a fact's list is a range: List.allMember _ _ small with small: (0 ..< 5).all (< 9)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101711,15 +101715,17 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Trial 19 (SW-9283): docs/reviews/SW-9283-probes/hole-in-a-range.sw. The message says expected _xs.all _p, found (0 ..< 5).all (<= 8), which fit.",
+      "body": "Trial 19 (SW-9283): docs/reviews/SW-9283-probes/hole-in-a-range.sw. The message says expected _xs.all _p, found (0 ..< 5).all (<= 8), which fit.\n\nThe same mend as SW-9289 (c1cf253083).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "c1cf253083"
+      ]
     },
     {
       "id": 9291,
       "title": "A mismatch prints the same text for both sides without saying where they differ: (a ++ b) ++ c against a ++ (b ++ c) behind a date's text",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101727,15 +101733,17 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Trial 19 (SW-9283): docs/reviews/SW-9283-probes/same-sides.sw. Without the date it does say. Earlier shapes: SW-8045, SW-8545, SW-8770.",
+      "body": "Trial 19 (SW-9283): docs/reviews/SW-9283-probes/same-sides.sw. Without the date it does say. Earlier shapes: SW-8045, SW-8545, SW-8770.\n\nThe two sides are walked layer by layer where they are too large to read back whole (d70694c9c7).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "d70694c9c7"
+      ]
     },
     {
       "id": 9292,
       "title": "A right proof about a parser costs 7 to 20 times more for each pair of steps: Parse.runsOnThen over one, two, three pairs takes 0.15, 3.3 and 21.6 M steps; a rewrite on a date took 78 s in the same program",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -101743,7 +101751,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Trial 19 (SW-9283): docs/reviews/SW-9283-probes/parser-steps.sw; the date one is dateIsWord in the trial's Proofs/Books.sw, split in two since.",
+      "body": "Trial 19 (SW-9283): docs/reviews/SW-9283-probes/parser-steps.sw; the date one is dateIsWord in the trial's Proofs/Books.sw, split in two since.\n\nLane lane/SW-9292 (on lane/SW-9288) with SW-9297 and SW-9298, Opus, started 15:16 on 31 Dec 2026, est. 90 min.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
@@ -101808,6 +101816,38 @@
       ],
       "epic": "proof-search",
       "body": "Trial 19 (SW-9283), friction; no cause known. Reproduce first; a limit on the fallback, said in the output, may be enough.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9297,
+      "title": "A missing member on a value under nested calls is still tried again and again: p.one.nosuch 62 times and (xs.map (+ 1)).nosuch n 91 times at three levels, 2.3 and 3.8 s",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Left by SW-9288, 31 Dec 2026: scratchpad keep-9288/field3b.sw, field3c.sw. A name's missing member is reported at once since 086c9b516c; a value's type may still be unknown, so it needs more care.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9298,
+      "title": "rewrite with a _ that only the goal's written call says finds nothing: rewrite List.sumByFilter _ (+ 1) (> 3), where the list written out works",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Left by SW-9289, 31 Dec 2026: scratchpad keep-9288/hole-in-rewrite.sw.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
