@@ -5,5 +5,6 @@ mod temp_folder;
 
 mod effect_differential;
 mod extract;
+mod programs;
 
 use stitchwort_test_alloc as _;

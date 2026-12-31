@@ -64,7 +64,7 @@ use stitchwort_cli::driver::{Session, par_map};
 use stitchwort_cli::run::RunError;
 
 /// The reference evaluator recurses on the Rust stack.
-const STACK: usize = 256 * 1024 * 1024;
+pub const STACK: usize = 256 * 1024 * 1024;
 /// Programs per module: one check of the module and one run per backend
 /// covers them all.
 const PER_BATCH: usize = 8;
@@ -106,7 +106,7 @@ const M: &str = "1000003";
 // ---------------------------------------------------------------------------
 // Random numbers: SplitMix64, so a seed means the same program everywhere.
 
-struct Rng(u64);
+pub struct Rng(pub u64);
 
 impl Rng {
     fn next(&mut self) -> u64 {
@@ -116,13 +116,13 @@ impl Rng {
         z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
         z ^ (z >> 31)
     }
-    fn below(&mut self, n: u64) -> u64 {
+    pub fn below(&mut self, n: u64) -> u64 {
         self.next() % n
     }
-    fn chance(&mut self, num: u64, den: u64) -> bool {
+    pub fn chance(&mut self, num: u64, den: u64) -> bool {
         self.below(den) < num
     }
-    fn pick<T: Copy>(&mut self, xs: &[T]) -> T {
+    pub fn pick<T: Copy>(&mut self, xs: &[T]) -> T {
         xs[self.below(xs.len() as u64) as usize]
     }
 }
@@ -1261,13 +1261,13 @@ fn module(programs: &[(usize, &Program)]) -> String {
 // Running a module on the three backends.
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct Run {
+pub struct Run {
     stdout: String,
     /// `ok`, `failed: msg`, `resource` or an error.
     end: String,
 }
 
-enum Ran {
+pub enum Ran {
     /// One run per backend, in [`backends`]' order.
     Runs(Vec<Run>),
     /// It didn't check: the diagnostics.
@@ -1297,7 +1297,7 @@ fn backends() -> Vec<&'static str> {
 thread_local! {
     /// Whether the batch this thread is on also runs as built executables:
     /// the same for the batch and for shrinking a program of it.
-    static BUILT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    pub static BUILT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// One batch in this many is also built into executables, which costs a
@@ -1305,7 +1305,7 @@ thread_local! {
 const BUILT_EVERY: u64 = 16;
 
 /// Whether there is a C compiler to link an executable with.
-fn have_cc() -> bool {
+pub fn have_cc() -> bool {
     static FOUND: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *FOUND.get_or_init(|| {
         let cc = std::env::var_os("CC")
@@ -1574,7 +1574,7 @@ fn run_js(program: &stitchwort_js::run::Program, input: &str) -> Run {
     }
 }
 
-fn run_all(source: &str) -> Ran {
+pub fn run_all(source: &str) -> Ran {
     let mut session = Session::for_stack(STACK);
     let deadline = |session: &Session| {
         (session.elab.kernel.machine.budget).set_deadline(Some(Instant::now() + DEADLINE));
@@ -1656,11 +1656,11 @@ fn run_all(source: &str) -> Ran {
     Ran::Runs(runs)
 }
 
-fn inconclusive(runs: &[Run]) -> bool {
+pub fn inconclusive(runs: &[Run]) -> bool {
     runs.iter().any(|r| r.end == "resource")
 }
 
-fn agree(runs: &[Run]) -> bool {
+pub fn agree(runs: &[Run]) -> bool {
     runs.iter().all(|run| *run == runs[0])
 }
 
@@ -1670,7 +1670,7 @@ fn lines_of(stdout: &str, k: usize) -> Vec<&str> {
     stdout.lines().filter(|l| l.starts_with(&tag)).collect()
 }
 
-fn show_runs(runs: &[Run]) -> String {
+pub fn show_runs(runs: &[Run]) -> String {
     let mut out = String::new();
     for (name, run) in backends().iter().zip(runs) {
         writeln!(out, "--- {name}: {} ---\n{}", run.end, run.stdout).unwrap();
@@ -2082,7 +2082,7 @@ fn batch_inner(seed: u64) -> BatchResult {
     }
 }
 
-fn env_u64(name: &str) -> Option<u64> {
+pub fn env_u64(name: &str) -> Option<u64> {
     std::env::var(name).ok().and_then(|v| v.trim().parse().ok())
 }
 

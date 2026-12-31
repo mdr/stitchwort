@@ -960,6 +960,25 @@ tasks:
         if [ -n '{{.KNOWN}}' ]; then export FUZZ_KNOWN='{{.KNOWN}}'; fi
         {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release -p stitchwort-driver --test fuzz_copies --no-capture {{.CLI_ARGS}}
 
+  fuzz:runners:
+    desc: 'Random programs that every runner must accept and print alike, release (task fuzz:runners CASES=600 SEED=2)'
+    summary: |
+      Runs crates/cli/tests/extraction/programs/ (SW-688), whose module doc
+      says what the programs are made of: each is checked, then run by the
+      reference evaluator, the machine, native code and Node, and one batch
+      of eight in 16 as a built executable. SEED is decimal or 0x...,
+      ONLY=n runs case n alone, and DUMP=DIR (a full path) writes each
+      program there before it runs. A program that is refused, or prints two
+      things, is made smaller (up to 40 s) and printed as a file to run.
+      Builds only this test.
+    cmds:
+      - |
+        if [ -n '{{.CASES}}' ]; then export FUZZ_CASES='{{.CASES}}'; fi
+        if [ -n '{{.SEED}}' ]; then export FUZZ_SEED='{{.SEED}}'; fi
+        if [ -n '{{.ONLY}}' ]; then export FUZZ_ONLY='{{.ONLY}}'; fi
+        if [ -n '{{.DUMP}}' ]; then export FUZZ_DUMP='{{.DUMP}}'; fi
+        {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release -p stitchwort-cli --test extraction --no-capture {{.CLI_ARGS}} programs::
+
   fuzz:soundness:
     desc: 'Soundness fuzzer, release, a few minutes (task fuzz:soundness MUTANTS=600 VOID=400 SEED=0x2 CORPUS=aoc,rogue)'
     summary: Runs crates/driver/tests/soundness_fuzz.rs (SW-687) on every corpus (examples, std, aoc, rogue; CORPUS narrows it). MUTANTS statement and proof mutants, VOID mutated soundness examples besides every generated Void attempt. A finding saves its program to target/soundness-fuzz/.
