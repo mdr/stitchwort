@@ -1,5 +1,5 @@
 {
-  "next": 9287,
+  "next": 9288,
   "tickets": [
     {
       "id": 47,
@@ -101645,6 +101645,24 @@
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
+    },
+    {
+      "id": 9287,
+      "title": "conv_shortcut: std's Date/Laws.sw runs out of steps with the comparison shortcuts off (Date.sameFirstOfMonth)",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Overmind, 31 Dec 2026, on b3b2d941c0: the only one of 178 library files. Seen since SW-1252 turned the last shortcut off in this test; by reading, not bisected. Nothing outside the tests turns them off. Listed in LIBRARY_NEEDS_THE_SHORTCUT.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": [
+        "518c917440"
+      ]
     }
   ]
 }
