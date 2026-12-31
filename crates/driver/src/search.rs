@@ -246,7 +246,7 @@ pub fn parse(text: &str) -> Result<Query, String> {
 
 /// At most this many readings of a pattern's overloaded operators are tried
 /// (SW-927).
-const MAX_RESOLUTIONS: usize = 16;
+const MAX_RESOLUTIONS: usize = 32;
 
 /// The warning for results found only with an equation premise substituted.
 const SUBSTITUTED_WARNING: &str = "some results come after the pattern's equation premise was \
@@ -318,7 +318,7 @@ fn append_chain<'e>(expr: &'e Expr, leaves: &mut Vec<&'e Expr>) {
 }
 
 /// The overloaded operators of a pattern whose operands are all holes or
-/// literals, left to right: `++` (lists or texts) and arithmetic and
+/// literals, left to right: `++` (lists, texts or bytes) and arithmetic and
 /// comparisons (which default to `Nat`, and are tried at `Int` too).
 fn ambiguities(expr: &Expr, out: &mut Vec<Ambiguity>) {
     let group = |leaves: &[&Expr], choices, out: &mut Vec<Ambiguity>| {
@@ -336,7 +336,7 @@ fn ambiguities(expr: &Expr, out: &mut Vec<Ambiguity>) {
         Expr::Binary(BinOp::Append, ..) => {
             let mut leaves = Vec::new();
             append_chain(expr, &mut leaves);
-            group(&leaves, &["List _", "Text"], out);
+            group(&leaves, &["List _", "Text", "Std.Bytes"], out);
             for leaf in leaves {
                 ambiguities(leaf, out);
             }
