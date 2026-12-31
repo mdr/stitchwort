@@ -100706,7 +100706,7 @@
     {
       "id": 9239,
       "title": "A function bound by let that reads a field of the old state makes a copy that is neither charged nor warned of",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100724,7 +100724,7 @@
     {
       "id": 9240,
       "title": "Several State.modify calls in a row each warn of a copy (W-ARRAY-COPY) and are charged for one, though only the first makes one",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100742,7 +100742,7 @@
     {
       "id": 9241,
       "title": "A field matched out of a record and then read again through the record is charged a copy that isn't made",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100760,7 +100760,7 @@
     {
       "id": 9242,
       "title": "extract::microtype_comparisons_are_their_fields fails: it expects CardId's order to be Text's own, and the code and its snapshot use Ord.byKey",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
