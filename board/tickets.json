@@ -88503,7 +88503,9 @@
       "body": "From SW-8553; both had easy ways round. Reproduce first.\n\nBoth reproduce (30 Dec 2026), with short ways round: (date.sameFirstOfMonth other).backward (Both year month); and a match by hand on (of.get r).firstOfMonth == first with byComputing in both arms. Unconfirmed: the second goal lies between cases' limit of 1 million parts and the 2 million that a match may read; the limit stays, because of memory (SW-2576).\n\nThe first half checks now, in 0.7 s (likely since SW-9266); examples/accept/rewrite-date-month.sw keeps it so. The second half is a limit that stays.",
       "created": "2026-12-26",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "014b6c621f"
+      ]
     },
     {
       "id": 8575,
@@ -96442,7 +96444,9 @@
       "body": "Left by SW-8989, 28 Dec. It is in the generated prelude, so changing it moves many extraction snapshots.",
       "created": "2026-12-28",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "0f6b83f385"
+      ]
     },
     {
       "id": 8998,
@@ -101277,7 +101281,9 @@
       "body": "From SW-8912's lane, 31 Dec 2026: check_in_order in crates/driver/src/project.rs gives up at the first error after a namespace was skipped, and checks the namespaces again. STITCHWORT_SKIP_UNNEEDED=0 avoids it. Program: scratchpad keep-8912/t14m. Beside it: SW-8806 (a worker's failure is checked again by the main thread).\n\nLane lane/SW-9267 (on lane/SW-9266) with SW-9268, SW-8806 (measured first), SW-8997 and SW-8574, Opus, started 07:49 on 31 Dec 2026, est. 100 min.\n\nA failing namespace is checked once (03a6ab18d7): 29 s to 12 s with a proof that takes 12 s to fail. The two messages that depended on what was loaded read the project's index now; 326 programs compared. Model result (five tickets): Opus, worked, 34 min (est. 100).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "03a6ab18d7"
+      ]
     },
     {
       "id": 9268,
@@ -101293,7 +101299,9 @@
       "body": "From SW-9266's lane, 31 Dec 2026: the compiler before it does the same on their programs. Likely SW-5311, since which a one-field record's order computes, so the programs no longer need the second check. Find out, then give the tests programs that do.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "1a43167084"
+      ]
     },
     {
       "id": 9269,
