@@ -320,3 +320,45 @@ fn a_name_that_means_nothing_is_not_tried_again() {
     let tried: Vec<&String> = lines.iter().filter(|l| l.contains(": fired")).collect();
     assert_eq!(tried, [""; 0]);
 }
+
+/// Each lambda gives `Nat → ?r n` where `(x: Nat) → ?r x` is expected, and the
+/// ability's row says only later that `?r` is `_ => Nat`. The two are compared
+/// then, in a check made only once all others have failed (SW-9270).
+#[test]
+fn a_type_waits_for_an_unknown_applied_on_both_sides() {
+    let (errors, lines) = load_collecting(
+        Limits::default().work,
+        "import Std (Fail, State)
+
+def one (n: Nat): {State (Nat → Nat), Fail} Nat :=
+  Fail.orElse 1 (() =>
+    State.modify (g => ((x: Nat) => g n))
+    2)
+
+def two (n: Nat): {State (Nat → Nat → Nat), Fail} Nat :=
+  Fail.orElse 1 (() =>
+    State.modify (g => ((x: Nat) => (y: Nat) => g y n))
+    2)\n",
+    );
+    assert_eq!(errors, [""; 0]);
+    let last: Vec<&str> = (lines.iter())
+        .filter_map(|l| l.strip_prefix("retry last_check: "))
+        .collect();
+    assert_eq!(last.iter().filter(|l| **l == "rescued").count(), 2);
+}
+
+/// Waiting accepts nothing that is wrong: the error is the one there was.
+#[test]
+fn a_type_that_waited_and_differs_is_a_mismatch() {
+    for lambda in ["(x: Text) => g n", "(x: Nat) => (y: Nat) => g n"] {
+        let (errors, _) = load(&format!(
+            "import Std (Fail, State, Text)
+
+def wrong (n: Nat): {{State (Nat → Nat), Fail}} Nat :=
+  Fail.orElse 1 (() =>
+    State.modify (g => ({lambda}))
+    2)\n"
+        ));
+        assert_eq!(errors, ["E-TYPE-MISMATCH"], "{lambda}");
+    }
+}

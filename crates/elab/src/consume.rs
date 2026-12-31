@@ -684,7 +684,15 @@ pub(crate) struct Table {
     /// What was found by looking inside a function called, for each set of
     /// values it was asked with ([`An::look_inside`]).
     looked: HashMap<DefId, Vec<(Vec<OperationValue>, Looked)>>,
+    /// [`An::only_handed_on`], by definition and parameter: the walk of a
+    /// whole body, asked for at every call of it, and so once for each of a
+    /// recursive function's own calls. Kept only while some group is `busy`,
+    /// when no definition can change.
+    handed_on: HashMap<(DefId, usize), HandedOn>,
 }
+
+/// The parameters a parameter is only handed on to, or `None` if it's read.
+type HandedOn = Option<Rc<[(DefId, usize)]>>;
 
 /// What a call does to what an operation's handler holds, of the values it was
 /// asked with.
@@ -725,15 +733,18 @@ struct Unfinished<'a> {
 
 impl Drop for Unfinished<'_> {
     fn drop(&mut self) {
-        if self.finished {
-            return;
-        }
         // Borrowed only if a panic unwinds through a borrow.
-        if let Ok(mut table) = self.table.try_borrow_mut() {
+        let Ok(mut table) = self.table.try_borrow_mut() else {
+            return;
+        };
+        if !self.finished {
             for id in &self.ids {
                 table.busy.remove(id);
                 table.summaries.remove(id);
             }
+        }
+        if table.busy.is_empty() {
+            table.handed_on = HashMap::default();
         }
     }
 }
@@ -2483,7 +2494,7 @@ impl An<'_> {
             let Some(handed) = self.only_handed_on(id, k) else {
                 return false;
             };
-            work.extend(handed.into_iter().filter(|p| seen.insert(*p)));
+            work.extend(handed.iter().copied().filter(|p| seen.insert(*p)));
         }
         true
     }
@@ -2491,7 +2502,28 @@ impl An<'_> {
     /// The parameters `id`'s run body hands its parameter `k` on to, bare,
     /// if it does nothing else with it; `None` if it reads it, or has an
     /// occurrence this can't place.
-    fn only_handed_on(&self, id: DefId, k: usize) -> Option<Vec<(DefId, usize)>> {
+    fn only_handed_on(&self, id: DefId, k: usize) -> HandedOn {
+        let table = &self.e.caches.consume;
+        if let Some(known) = table.borrow().handed_on.get(&(id, k)) {
+            return known.clone();
+        }
+        let found = self.handed_on_by(id, k).map(|mut handed| {
+            handed.sort_unstable_by_key(|(d, at)| (d.0, *at));
+            handed.dedup();
+            Rc::from(handed)
+        });
+        let mut table = table.borrow_mut();
+        if !table.busy.is_empty() {
+            table.handed_on.insert((id, k), found.clone());
+        }
+        found
+    }
+
+    /// [`Self::only_handed_on`], worked out from the whole body, with each
+    /// place it hands the parameter on.
+    fn handed_on_by(&self, id: DefId, k: usize) -> Option<Vec<(DefId, usize)>> {
+        #[cfg(feature = "test-bypass")]
+        crate::work_counts::handed_on_walk();
         let def = self.kernel().def(id);
         let n = def.arity();
         // The runtime never drops a native's argument.

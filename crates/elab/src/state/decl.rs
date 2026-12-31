@@ -564,6 +564,10 @@ pub(crate) struct Decl {
     /// alternatives, a lifted `match`'s branch equations), which the read
     /// recorder notes as reads of their own.
     pub(crate) only_tested: Cell<usize>,
+    /// Whether a definition's arms are compiled again for its equations: if
+    /// that runs out they aren't made, and the arms after aren't looked at
+    /// for errors to tell (`arms_after_stop`).
+    pub(crate) recomputing_leaves: Cell<bool>,
     /// The scrutinees (by span) of unnamed generalised `match`es whose
     /// arms met a comparison that the `match`'s equation would have
     /// carried a proof across: such a `match` checks its arms again with a
@@ -899,6 +903,7 @@ impl Decl {
             errors_only,
             coverage_only,
             only_tested,
+            recomputing_leaves,
             equation_wanted,
             auto_equation,
             auto_equation_failed,
@@ -1027,6 +1032,7 @@ impl Decl {
             ("errors_only", errors_only.get() == 0),
             ("coverage_only", coverage_only.get() == 0),
             ("only_tested", only_tested.get() == 0),
+            ("recomputing_leaves", !recomputing_leaves.get()),
             ("equation_wanted", equation_wanted.borrow().is_empty()),
             ("auto_equation", auto_equation.borrow().is_empty()),
             (

@@ -1105,12 +1105,21 @@ pub(crate) fn nothing_open(cx: &Ctx) -> bool {
             .all(|m| cx.g().meta_solution(m).is_some() || store.frozen_metas.borrow().contains(&m))
 }
 
-/// The unknowns of the automatic arguments still to be proved, in order.
+/// The unknowns of the automatic arguments still to be proved, in order, but
+/// no more than the first [`MOST_WAITING`] and one: an arm isn't kept with as
+/// many outside it, and one of many cases may be checked while hundreds wait.
 fn autos(cx: &Ctx) -> Vec<usize> {
     (cx.e.attempt.obligations.borrow().iter())
-        .map(|ob| match ob.meta.spine().0 {
-            Term::Meta(m) => *m,
-            _ => usize::MAX,
+        .take(MOST_WAITING + 1)
+        .map(|ob| {
+            let mut head = ob.meta.strip_loc();
+            while let Term::App(f, ..) = head {
+                head = f.strip_loc();
+            }
+            match head {
+                Term::Meta(m) => *m,
+                _ => usize::MAX,
+            }
         })
         .collect()
 }
@@ -1515,6 +1524,9 @@ pub(crate) fn modes(cx: &Ctx) -> Option<Modes> {
         failed_arms: _,
         made_up_types: _,
         guard_nodes: _,
+        // Whether the other arms are looked at after one that ran out, which
+        // isn't kept.
+        recomputing_leaves: _,
         arounds: _,
         read_backs: _,
         // Set and taken by one `match`, as it fails or is made again.

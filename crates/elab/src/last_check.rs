@@ -87,6 +87,17 @@
 //! made for lambdas, it has no more steps than the check before took, or
 //! [`LEAST`].
 //!
+//! **An unknown applied on both sides** (SW-9270). `Nat → ?r n` and `(x: Nat) →
+//! ?r x` differ in what `?r` is applied to, which is a mismatch until something
+//! says that `?r` ignores it (`_ => Nat`). For a lambda in `State.modify`'s that
+//! is the row of the place the call is in, which comes after. Where all else has
+//! failed, the last check too, such a comparison waits in one more check
+//! ([`LastCheck::waits_for_shared`]), whose other ways are those of the checks
+//! before the last: so nothing accepted without is compared another way. The
+//! steps are those of one made for lambdas. It is a check of its own, not
+//! `further.rs`'s second: `g n`, `g` a lambda's parameter, is a call that can't
+//! be judged, which that check is made for already.
+//!
 //! **What it costs.** A whole check, with all its steps but where it is made for
 //! lambdas, for a declaration that fails with something noted. It isn't made
 //! beside the check for a `cases` that ran out ([`crate::cases_followed`]), so a
@@ -137,6 +148,10 @@ pub(crate) struct LastCheck {
     for_waiting: Cell<bool>,
     /// Whether a `match`'s alternatives are being asked.
     asking: Cell<bool>,
+    /// Whether two types differed only in what an unknown is applied to.
+    shared: Cell<bool>,
+    /// Whether this is the check made for such types, after the last.
+    for_shared: Cell<bool>,
     /// Whether this is the last check.
     on: Cell<bool>,
 }
@@ -177,6 +192,8 @@ impl LastCheck {
             && !self.waited.get()
             && !self.for_waiting.get()
             && !self.asking.get()
+            && !self.shared.get()
+            && !self.for_shared.get()
             && !self.on.get()
     }
 
@@ -191,6 +208,7 @@ impl LastCheck {
         self.inferred.borrow_mut().clear();
         self.given.borrow_mut().clear();
         self.waited.set(false);
+        self.shared.set(false);
         self.end();
         if fields {
             self.fields.set(false);
@@ -211,6 +229,7 @@ impl LastCheck {
     fn end(&self) {
         self.on.set(false);
         self.for_waiting.set(false);
+        self.for_shared.set(false);
         self.asking.set(false);
     }
 
@@ -313,9 +332,23 @@ impl LastCheck {
             })
     }
 
+    /// Whether something was noted for the last check of a body that failed
+    /// with `first`, not only for the one after it.
+    fn notes_for_last(&self, first: &Diagnostic) -> bool {
+        self.refused.get()
+            || self.fields.get()
+            || !self.lambdas.borrow().is_empty()
+            || (self.inferred.borrow().iter()).any(|noted| noted.explains(first))
+            || self.waited.get()
+    }
+
     /// Whether this is the last check, made only for lambdas.
     fn for_lambdas(&self) -> bool {
-        self.on.get() && !self.refused.get() && !self.fields.get() && !self.for_waiting.get()
+        self.on.get()
+            && !self.refused.get()
+            && !self.fields.get()
+            && !self.for_waiting.get()
+            && !self.for_shared.get()
     }
 
     /// Whether a `match` that still waits, with nothing left to say what for,
@@ -325,6 +358,15 @@ impl LastCheck {
             self.waited.set(true);
         }
         self.for_waiting.get()
+    }
+
+    /// Whether two types that differ only in what an unknown is applied to are
+    /// compared once it is known; else that is noted.
+    pub(crate) fn waits_for_shared(&self) -> bool {
+        if !self.for_shared.get() {
+            self.shared.set(true);
+        }
+        self.for_shared.get()
     }
 
     /// `ask`, which asks a `match`'s alternatives.
@@ -387,11 +429,7 @@ impl Elaborator {
     /// more ([the module](self)).
     pub(crate) fn has_last_check(&self, first: &Diagnostic) -> bool {
         let noted = &self.decl.last_check;
-        (noted.refused.get()
-            || noted.fields.get()
-            || !noted.lambdas.borrow().is_empty()
-            || (noted.inferred.borrow().iter()).any(|noted| noted.explains(first))
-            || noted.waited.get())
+        (noted.notes_for_last(first) || noted.shared.get())
             && !undo::fatal(first)
             && !first.is_certain()
             // [`Elaborator::cases_followed`]'s.
@@ -406,15 +444,48 @@ impl Elaborator {
         first: Diagnostic,
         at_start: &BodyBefore,
         start: KernelMark,
+        attempt: impl Fn(&mut Self) -> Result<T>,
+    ) -> Result<T> {
+        let first = match self.decl.last_check.notes_for_last(&first) {
+            true => match self.checked_as_noted(first, at_start, start.clone(), &attempt) {
+                Err(e) if self.decl.last_check.shared.get() && !undo::fatal(&e) => e,
+                checked => return checked,
+            },
+            false => first,
+        };
+        self.decl.last_check.on.set(true);
+        self.decl.last_check.for_shared.set(true);
+        let limits = self.last_check_limits(at_start);
+        let site = retries::Site::LastCheck;
+        let again = self.check_again(first, at_start, start, limits, site, attempt);
+        self.decl.last_check.end();
+        again
+    }
+
+    /// The limits of a last check that has no more steps than the check before
+    /// took, or [`LEAST`].
+    fn last_check_limits(&self, at_start: &BodyBefore) -> stitchwort_core::Limits {
+        let budget = &self.kernel.machine.budget;
+        let mut limits = budget.limits();
+        let took = budget.total_work().saturating_sub(at_start.work);
+        limits.work = limits.work.min(took.max(LEAST));
+        limits
+    }
+
+    /// The last check, with all but what [`LastCheck::waits_for_shared`] notes.
+    fn checked_as_noted<T>(
+        &mut self,
+        first: Diagnostic,
+        at_start: &BodyBefore,
+        start: KernelMark,
         attempt: impl FnOnce(&mut Self) -> Result<T>,
     ) -> Result<T> {
         self.decl.last_check.start(&first);
-        let budget = &self.kernel.machine.budget;
-        let mut limits = budget.limits();
-        if self.decl.last_check.for_lambdas() || self.decl.last_check.for_waiting.get() {
-            let took = budget.total_work().saturating_sub(at_start.work);
-            limits.work = limits.work.min(took.max(LEAST));
-        }
+        let limited = self.decl.last_check.for_lambdas() || self.decl.last_check.for_waiting.get();
+        let limits = match limited {
+            true => self.last_check_limits(at_start),
+            false => self.kernel.machine.budget.limits(),
+        };
         let site = retries::Site::LastCheck;
         let mut second = None;
         let again = self.check_again(first, at_start, start, limits, site, |e| {
