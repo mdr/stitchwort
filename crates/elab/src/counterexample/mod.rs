@@ -15,8 +15,8 @@
 //!   hypothesis and the conclusion is decided by the decision search `if`
 //!   uses (`bind::decide`), each hypothesis's proof in scope for the rest.
 //!   Type parameters are `Nat` (D1157); instance parameters are found at
-//!   `Nat`, or where an interface of several types has none there, at a type
-//!   that it has one for beside `Nat` ([`Elaborator::types_beside`]). A
+//!   `Nat`, or where an interface has none there, at types that it has one for
+//!   ([`Elaborator::types_beside`], [`Elaborator::types_with_an_instance`]). A
 //!   statement nothing decides, or with a parameter there are no inputs for,
 //!   is out of scope: nothing is said.
 //! - Of a statement `Effect.Always P comp`, a parameter that is a function, a
@@ -49,7 +49,9 @@ use stitchwort_core::ProofMark;
 use crate::check::quote_internal;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{apply, eval, expand_step, force, quote_at_most};
-use stitchwort_core::{BigUint, DefId, Icit, Limits, Name, ResourceError, Sort, Term, Value};
+use stitchwort_core::{
+    BigUint, DataId, DefId, Icit, Limits, Name, ResourceError, Sort, Term, Value,
+};
 
 use crate::check::{Ctx, builtin_data, builtin_def};
 use crate::{Elaborator, shown};
@@ -528,10 +530,11 @@ struct Checker {
 /// Why a statement has no [`Checker`].
 enum Unbuilt {
     Because(String),
-    /// Its parameter at the position `at` is of an interface that has no
+    /// Its parameter at the position `at` is of an `interface` that has no
     /// instance at the types `tried` for the type parameters before it.
     NoInstance {
         at: usize,
+        interface: DataId,
         tried: Vec<Term>,
         why: String,
     },
@@ -1060,11 +1063,18 @@ impl Elaborator {
             match self.build_checker_at(def, about.clone(), instance, &types) {
                 Ok(checker) => return Ok(checker),
                 Err(Unbuilt::Because(why)) => return Err(why),
-                Err(Unbuilt::NoInstance { at, tried, why }) => {
-                    let Some(beside) = self.types_beside(def, &tried, at) else {
+                Err(Unbuilt::NoInstance {
+                    at,
+                    interface,
+                    tried,
+                    why,
+                }) => {
+                    let found = (self.types_beside(def, &tried, at))
+                        .or_else(|| self.types_with_an_instance(def, &tried, at, interface));
+                    let Some(found) = found else {
                         return Err(why);
                     };
-                    types = beside;
+                    types = found;
                     instance.forget_since(met);
                     self.clear_metas();
                 }
@@ -1095,6 +1105,63 @@ impl Elaborator {
         None
     }
 
+    /// The types to try where there is no instance with any of them left as
+    /// `Nat` ([`Elaborator::types_beside`]): one is that of an instance of
+    /// `interface`, each parameter of it `Nat`, and those beside it as that
+    /// instance has them. `Coloured a`, with an instance for `Shade` alone, has
+    /// `a := Shade`. Only types that inputs are made of. Of several, the first
+    /// by name of those with which the most of the statement's other parameters
+    /// have their instances.
+    fn types_with_an_instance(
+        &self,
+        def: DefId,
+        types: &[Term],
+        at: usize,
+        interface: DataId,
+    ) -> Option<Vec<Term>> {
+        let g = &self.ev();
+        let nat = g.env.registry().data(Builtin::Nat)?;
+        let is_nat = |t: &Term| matches!(t, Term::Data(d, _) if *d == nat);
+        let mut heads: Vec<DataId> = (self.tables.instances.iter())
+            .filter(|((i, _), info)| {
+                *i == interface && info.valid && crate::auto::visible(self, info.def)
+            })
+            .map(|((_, head), _)| *head)
+            .collect();
+        heads.sort_by_cached_key(|d| g.data(*d).name().to_string());
+        let mut best: Option<(usize, Vec<Term>)> = None;
+        for head in heads {
+            let params = g.data(head).params();
+            if !(params.iter()).all(|(_, ty)| matches!(ty.strip_loc(), Term::Sort(Sort::Type(0)))) {
+                continue;
+            }
+            let of_nat = Rc::new(Term::Data(nat, Vec::new()));
+            let nats = vec![of_nat; params.len()];
+            let of_head = Term::Data(head, nats);
+            for kept in (0..types.len()).filter(|&i| is_nat(&types[i])) {
+                let mut with = types.to_vec();
+                with[kept] = of_head.clone();
+                self.clear_metas();
+                let open = |i: usize| i != kept && is_nat(&types[i]);
+                let Ok(with) = self.types_of_an_instance(def, &with, open, at) else {
+                    continue;
+                };
+                let has_values = |ty: &Term| {
+                    eval(g, &[], ty).is_ok_and(|ty| self.all_have_values(&[ty], STATEMENT_STEPS))
+                };
+                if !(with.iter().filter(|t| !is_nat(t))).all(has_values) {
+                    continue;
+                }
+                self.clear_metas();
+                let reached = self.instances_found(def, &with);
+                if best.as_ref().is_none_or(|(most, _)| reached > *most) {
+                    best = Some((reached, with));
+                }
+            }
+        }
+        best.map(|(_, types)| types)
+    }
+
     /// `types` with those that are `open` as the instance for the parameter at
     /// `at` has them, where it says ([`Elaborator::types_beside`]).
     fn types_of_an_instance(
@@ -1104,34 +1171,24 @@ impl Elaborator {
         open: impl Fn(usize) -> bool,
         at: usize,
     ) -> Result<Vec<Term>, stitchwort_syntax::Diagnostic> {
-        let g = &self.ev();
-        let mut cx = Ctx::new(self, g.def(def).span());
-        let mut ty = force(g, g.def(def).ty_value().clone())?;
+        let mut cx = Ctx::new(self, self.kernel.def(def).span());
         let mut taken: Vec<Term> = Vec::new();
-        for position in 0..=at {
-            let Value::Pi(x, icit, dom, cod, _) = ty else {
-                break;
-            };
-            let dom = force(g, (*dom).clone())?;
-            let value = if matches!(dom, Value::Sort(Sort::Type(0))) {
+        self.pass_parameters(&mut cx, def, |cx, position, dom| {
+            if position > at {
+                return Ok(None);
+            }
+            if let Value::Sort(Sort::Type(0)) = dom {
                 let term = match open(taken.len()) {
-                    true => cx.fresh_meta_of(&dom),
+                    true => cx.fresh_meta_of(dom),
                     false => types[taken.len()].clone(),
                 };
                 taken.push(term.clone());
-                cx.eval(&term)?
-            } else if icit == Icit::Auto && crate::interfaces::interface_goal(self, &dom)?.is_some()
-            {
-                let instance = crate::check::implicit_arg(&mut cx, Icit::Auto, &dom);
-                self.solve_tree(&instance, position == at)?;
-                cx.eval(&instance)?
-            } else {
-                let var = cx.fresh_var(&dom);
-                cx.bind(&x, dom);
-                var
-            };
-            ty = force(g, cod.apply(g, value)?)?;
-        }
+                return Ok(Some(term));
+            }
+            let instance = crate::check::implicit_arg(cx, Icit::Auto, dom);
+            self.solve_tree(&instance, position == at)?;
+            Ok(Some(instance))
+        })?;
         let level = cx.level();
         (taken.iter().zip(types))
             .map(|(term, was)| {
@@ -1141,6 +1198,68 @@ impl Elaborator {
                 Ok(if closed { found } else { was.clone() })
             })
             .collect()
+    }
+
+    /// The position of the first of theorem `def`'s parameters that has no
+    /// instance with `types` for the first type parameters and `Nat` for the
+    /// others, or past them all.
+    fn instances_found(&self, def: DefId, types: &[Term]) -> usize {
+        let Some(nat) = self.kernel.env.registry().data(Builtin::Nat) else {
+            return 0;
+        };
+        let mut cx = Ctx::new(self, self.kernel.def(def).span());
+        let mut taken = types.iter();
+        let mut reached = 0;
+        let passed = self.pass_parameters(&mut cx, def, |cx, position, dom| {
+            reached = position;
+            if let Value::Sort(Sort::Type(0)) = dom {
+                let nat = || Term::Data(nat, Vec::new());
+                return Ok(Some(taken.next().cloned().unwrap_or_else(nat)));
+            }
+            let instance = crate::check::implicit_arg(cx, Icit::Auto, dom);
+            self.solve_tree(&instance, true)?;
+            Ok(Some(instance))
+        });
+        match passed {
+            Ok(()) => usize::MAX,
+            Err(_) => reached,
+        }
+    }
+
+    /// Goes through the parameters of theorem `def`'s statement, with what
+    /// `given` says, by its position and type, for each that is a type or an
+    /// instance, and a variable in `cx` for the others; until it says nothing.
+    fn pass_parameters(
+        &self,
+        cx: &mut Ctx,
+        def: DefId,
+        mut given: impl FnMut(
+            &mut Ctx,
+            usize,
+            &Value,
+        ) -> Result<Option<Term>, stitchwort_syntax::Diagnostic>,
+    ) -> Result<(), stitchwort_syntax::Diagnostic> {
+        let g = &self.ev();
+        let mut ty = force(g, g.def(def).ty_value().clone())?;
+        let mut position = 0;
+        while let Value::Pi(x, icit, dom, cod, _) = ty {
+            let dom = force(g, (*dom).clone())?;
+            let value = if matches!(dom, Value::Sort(Sort::Type(0)))
+                || (icit == Icit::Auto && crate::interfaces::interface_goal(self, &dom)?.is_some())
+            {
+                let Some(term) = given(cx, position, &dom)? else {
+                    break;
+                };
+                cx.eval(&term)?
+            } else {
+                let var = cx.fresh_var(&dom);
+                cx.bind(&x, dom);
+                var
+            };
+            ty = force(g, cod.apply(g, value)?)?;
+            position += 1;
+        }
+        Ok(())
     }
 
     /// [`Elaborator::build_checker`] with `types` for the first type
@@ -1284,9 +1403,8 @@ impl Elaborator {
                 values.push(cx.env[level].clone());
                 cod.apply(g, cx.env[level].clone())
             } else if icit == Icit::Auto
-                && crate::interfaces::interface_goal(self, &dom)
-                    .map_err(failed)?
-                    .is_some()
+                && let Some((interface, _)) =
+                    crate::interfaces::interface_goal(self, &dom).map_err(failed)?
             {
                 // An instance: found, at the types chosen.
                 let meta = crate::check::implicit_arg(&mut cx, Icit::Auto, &dom);
@@ -1296,7 +1414,12 @@ impl Elaborator {
                     let why = failed(e);
                     return Err(match fatal {
                         true => Unbuilt::Because(why),
-                        false => Unbuilt::NoInstance { at, tried, why },
+                        false => Unbuilt::NoInstance {
+                            at,
+                            interface,
+                            tried,
+                            why,
+                        },
                     });
                 }
                 let found = self.zonk(&meta, cx.level()).map_err(failed)?;

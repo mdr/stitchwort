@@ -151,6 +151,42 @@ theorem wrong ∀ [auto measured: Measured a b] [auto DecEq b] (x: a) (y: b):
     assert!(notes[0].contains("(with a := Nat, b := Int)"), "{notes:?}");
 }
 
+/// One type that has an instance is taken where `Nat` has none (SW-9250): of
+/// several, the first by name of those that have the statement's other
+/// instances too, whatever order they are declared in. A type with no values
+/// is none to try.
+#[test]
+fn a_statement_about_an_interface_without_nat_is_tried_at_a_type_that_has_it() {
+    let source = "\
+import Std (Nat, Void)
+
+type Shade = | Light | Dark
+type Azure = | Pale | Deep
+
+interface Coloured (a: Type) = { colour: a → Nat }
+interface Sized (a: Type) = { size: a → Nat }
+interface Hollow (a: Type) = { hollow: a → Nat }
+
+instance Shade.coloured: Coloured Shade := { colour = _ => 1 }
+instance Azure.coloured: Coloured Azure := { colour = _ => 3 }
+instance Shade.sized: Sized Shade := { size = _ => 5 }
+instance Void.hollow: Hollow Void := { hollow = _ => 7 }
+
+theorem one ∀ [auto coloured: Coloured a] (x: a): coloured.colour x = 4 := byComputing
+
+theorem both ∀ [auto coloured: Coloured a] [auto sized: Sized a] (x: a):
+    coloured.colour x = sized.size x := byComputing
+
+theorem empty ∀ [auto hollow: Hollow a] (x: a): hollow.hollow x = 0 := byComputing
+";
+    let (notes, log) = search_source("no-nat.sw", source.to_string(), true);
+    assert_eq!(found(&log[0]), ["x = Pale"], "{log:?}");
+    assert!(notes[0].contains("(with a := Azure)"), "{notes:?}");
+    assert_eq!(found(&log[1]), ["x = Light"], "{log:?}");
+    assert!(notes[1].contains("(with a := Shade)"), "{notes:?}");
+    assert!(log[2].out_of_scope.is_some(), "{log:?}");
+}
+
 #[test]
 fn a_hypothesis_never_true_gives_up_silently() {
     let (notes, log) = search("reject/counterexample-gave-up.sw", true);
