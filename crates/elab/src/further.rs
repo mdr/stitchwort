@@ -18,7 +18,9 @@
 //! without it: that proof may have settled an unknown another way, which what
 //! comes after depends on.
 //!
-//! Not after an error that no second check could avoid, or that ends the
+//! Not where all there is to say is that the definition uses one that has an
+//! error (`Elaborator::only_waits`). And not after an error that no second check
+//! could avoid, or that ends the
 //! declaration (`undo::fatal`): its steps, its time or the thread's stack ran
 //! out, it was cancelled, or the error is certain (a proof written `_` that
 //! nothing in the call's own type can settle, whatever is around it). The
@@ -618,6 +620,7 @@ impl Elaborator {
                 if left
                     && e.kind != Kind::OpenGoal
                     && !self.failed_part_undecided()
+                    && !self.only_waits(&e)
                     && (!undo::fatal(&e) || self.first_checks_limit(&e)) =>
             {
                 e

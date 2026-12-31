@@ -1715,6 +1715,32 @@ impl Elaborator {
         }
     }
 
+    /// Whether `error`, of the body being checked, is only to say that the body
+    /// uses a declaration of this module that has an error
+    /// ([`Self::blame_failed_dependency`]): a message showed a term with that
+    /// one in it, which is stuck. The body isn't checked in another way then:
+    /// that would take as long as a search for a proof takes to give up, and
+    /// say the same (SW-9308). It may be checked again where a stand-in has the
+    /// declaration's place ([`Self::stand_in_for_failed`]), since what uses that
+    /// can check.
+    pub(crate) fn only_waits(&self, error: &Diagnostic) -> bool {
+        let module = &self.unit.module;
+        let stands_in = |item: usize| {
+            let named = (module.item_keys.get(&item)).and_then(|key| self.scope.stored(key));
+            matches!(named, Some((Global::Def(id), _)) if self.is_error_stand_in(*id))
+        };
+        let used = module.item.and_then(|item| module.items.get(item));
+        self.decl.failed_mentioned.get()
+            && may_be_fallout(error)
+            && used.is_some_and(|item| {
+                (item.deps.iter()).any(|d| {
+                    d.speculative.is_none()
+                        && module.items[d.item].status.failed()
+                        && !stands_in(d.item)
+                })
+            })
+    }
+
     /// The declaration of this module, outside `component`, that wasn't
     /// checked and that a term in one of the component's messages uses.
     fn mentioned_failure(&self, component: &[usize]) -> Option<usize> {

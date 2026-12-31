@@ -286,6 +286,7 @@ impl Elaborator {
         let ran_out = |e: &Diagnostic| e.kind == Kind::CasesBudget;
         if undo::fatal(&first)
             || !ran_out(&first)
+            || self.only_waits(&first)
             || !self.attempt.branch_errors.borrow().iter().all(ran_out)
             || self.decl.cases_followed.ran_out.borrow().is_empty()
             || !self.goals.borrow().pending.is_empty()
@@ -329,6 +330,7 @@ impl Elaborator {
         // An error no other way avoids, and the goal of a `?`, which is one.
         if !self.decl.cases_followed.may_start_over()
             || first.is_certain()
+            || self.only_waits(first)
             || !self.goals.borrow().pending.is_empty()
             || !self.kernel.machine.budget.start_over(at_start.work)
         {
