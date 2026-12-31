@@ -476,6 +476,14 @@ impl ProjectNames {
         found(&self.tables, &question)
     }
 
+    /// Whether what project namespace `ns` declares as `name` is a type (an
+    /// interface is one), for a name that [`Self::declaring`] gave.
+    pub(crate) fn declares_type(&self, ns: &str, name: &str) -> bool {
+        let kind =
+            (self.tables.declared.get(ns)).and_then(|keys| keys.get(&format!("{ns}.{name}")));
+        matches!(kind, Some(KeyKind::Type | KeyKind::Interface))
+    }
+
     /// Whether what project namespace `ns` declares as `name` is an ability,
     /// for a name that [`Self::declaring`] gave (which records the question).
     pub(crate) fn declares_ability(&self, ns: &str, name: &str) -> bool {

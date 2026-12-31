@@ -424,45 +424,27 @@ impl Session {
         } else {
             BTreeMap::new()
         };
-        if skipped.is_empty() {
-            self.check_in_order(analysis, order, &skipped)
-                .expect("nothing is left out")
-        } else {
-            let mark = self.mark();
-            match self.check_in_order(analysis, order, &skipped) {
-                Some(found) => {
-                    self.release(mark);
-                    for name in order.iter().filter(|n| skipped.contains_key(*n)) {
-                        self.elab.count_skipped_namespace(name);
-                    }
-                    found
-                }
-                None => {
-                    self.rewind(&mark);
-                    self.release(mark);
-                    self.elab.note_skipping_undone();
-                    self.check_in_order(analysis, order, &BTreeMap::new())
-                        .expect("nothing is left out")
-                }
-            }
+        let found = self.check_in_order(analysis, order, &skipped);
+        for name in order.iter().filter(|n| skipped.contains_key(*n)) {
+            self.elab.count_skipped_namespace(name);
         }
+        found
     }
 
     /// Checks the namespaces of `order` in that order, but reports those in
     /// `skipped` from their entries (the warnings given) without loading
-    /// them; their diagnostics, in order. `None`, having stopped, if a
-    /// namespace after one left out has an error or a goal: what those
-    /// report can depend on every namespace loaded before (`E-UNKNOWN-FIELD`
-    /// names the namespace that would add a missing function), so the
-    /// caller checks them all again, loading everything.
+    /// them; their diagnostics, in order. What the others report is the
+    /// same as with everything loaded: a message names only what the
+    /// namespace sees or what the project's index lists
+    /// ([`stitchwort_elab::Elaborator::set_project_declared`] and its
+    /// neighbours), never what else happens to be loaded.
     fn check_in_order(
         &mut self,
         analysis: &Analysis,
         order: &[String],
         skipped: &BTreeMap<String, Vec<Diagnostic>>,
-    ) -> Option<Vec<Diagnostic>> {
+    ) -> Vec<Diagnostic> {
         let mut diagnostics: Vec<Diagnostic> = Vec::new();
-        let mut left_out = false;
         // A namespace with a syntax error is checked without the
         // declarations it lost, so what the namespaces using it report is
         // mostly their consequence (SW-3475).
@@ -481,7 +463,6 @@ impl Session {
         let mut hidden: Vec<(&str, usize)> = Vec::new();
         for name in order {
             if let Some(warnings) = skipped.get(name) {
-                left_out = true;
                 // The entry holds the elaborator's own warnings, which the
                 // files' text then filters and adds to, as for a namespace
                 // that is loaded (SW-3637).
@@ -494,25 +475,14 @@ impl Session {
                 continue;
             }
             let ns = analysis.namespace(name).expect("a namespace");
-            // After one left out, the errors are found again with everything
-            // loaded.
             let in_report = if shadowed.contains(name) {
-                // Counted from nothing where the namespaces are checked again.
-                stitchwort_elab::progress::note_hidden(name, 0);
                 InReport::Hidden(name.as_str().into())
-            } else if left_out {
-                InReport::No
             } else {
                 InReport::Yes
             };
             let (mut found, _) = stitchwort_elab::progress::reported(in_report, || {
                 self.check_project_namespace(analysis, ns)
             });
-            if left_out
-                && (found.iter()).any(|d| matches!(d.severity, Severity::Error | Severity::Goal))
-            {
-                return None;
-            }
             if shadowed.contains(name) {
                 // `E-USES-FAILED` names the broken declaration or the syntax
                 // error that lost it: the one dependent diagnostic that
@@ -541,7 +511,7 @@ impl Session {
         if let Some(summary) = hidden_summary(&broken, &hidden) {
             diagnostics.push(summary);
         }
-        Some(diagnostics)
+        diagnostics
     }
 
     /// The namespaces of `order` (canonical, closed under dependencies) a

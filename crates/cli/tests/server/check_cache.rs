@@ -985,9 +985,7 @@ fn plain_check_skipping_unneeded_namespaces_is_the_same_after_edits() {
         "src/Other/Other.sw",
         &format!("{other}\ndef bad: Nat := thing\n"),
     );
-    // `Leaf` comes before `Other`, whose error's notes may name any
-    // namespace checked before it, so everything is loaded.
-    assert_eq!(check("an error"), names(&[]));
+    assert_eq!(check("an error"), names(&["Base", "Leaf", "Mid"]));
     write("src/Other/Other.sw", &other);
     write(
         "src/Mid/Mid.sw",
@@ -996,9 +994,7 @@ fn plain_check_skipping_unneeded_namespaces_is_the_same_after_edits() {
     assert_eq!(check("a goal"), names(&["Other", "Other.Tests"]));
     write("src/Mid/Mid.sw", mid);
     write("src/Other/Other.sw", &format!("{other}\ndef := \n"));
-    // `Leaf`'s entry is for the `Mid` with a goal: the cache keeps one
-    // entry per namespace.
-    assert_eq!(check("a syntax error"), names(&[]));
+    assert_eq!(check("a syntax error"), names(&["Base", "Leaf", "Mid"]));
     write("src/Other/Other.sw", &other);
     // `Mid`'s links resolve, so it is reported from its entry too.
     assert_eq!(
@@ -1016,6 +1012,65 @@ fn plain_check_skipping_unneeded_namespaces_is_the_same_after_edits() {
         check("warm again"),
         names(&["Base", "Leaf", "Mid", "Other"])
     );
+}
+
+/// A namespace that fails after others were left out is checked once
+/// (SW-9267), and its errors are those of a check that loads everything, also
+/// where they name what a namespace left out declares: an interface `Eq`, a
+/// type `Ghost`, a function added to `Mark`.
+#[test]
+fn a_namespace_that_fails_after_one_left_out_is_checked_once() {
+    let project = temp_dir("fail-once-project");
+    let write = |path: &str, text: &str| {
+        std::fs::create_dir_all(project.join("src")).unwrap();
+        std::fs::write(project.join(path), text).unwrap();
+    };
+    write("stitchwort.yaml", "sources: [src]\n");
+    write(
+        "src/Far.sw",
+        "namespace Far\nimport Near (Mark)\n\ntype Eq = | EqOne\n\ntype Ghost = | GhostOne\n\n\
+         def Mark.size (_mark: Mark): Nat := 1\n",
+    );
+    write(
+        "src/Near.sw",
+        "namespace Near\n\ntype Mark = | Cross | Tick\n\ndef one: Nat := 1\n",
+    );
+    let cases = [
+        ("a wrong proof", "theorem no: one = 2 := byComputing\n"),
+        ("an open goal", "theorem later: one = 1 := ?\n"),
+        (
+            "a type left out",
+            "def same (a: Type) [auto e: Eq a] (x: a): a := x\n",
+        ),
+        (
+            "a function left out",
+            "def size (mark: Mark): Nat := mark.size\n",
+        ),
+    ];
+    let skipping = temp_dir("fail-once-on");
+    let loading = temp_dir("fail-once-off");
+    for (what, body) in cases {
+        for (import, whats) in [
+            ("one, Mark", ""),
+            ("one, Mark, Ghost.go", ", a wrong import"),
+        ] {
+            let what = format!("{what}{whats}");
+            write(
+                "src/Zed.sw",
+                &format!("namespace Zed\nimport Near ({import})\n\n{body}"),
+            );
+            // Once, so that `Far` and `Near` have entries.
+            plain_check(&project, &skipping, true, false);
+            let left_out = assert_skipping_unchanged(&project, &skipping, &loading, &what);
+            assert_eq!(left_out, ["Far"], "{what}");
+            let again = plain_check(&project, &skipping, true, true);
+            let elaborated = String::from_utf8_lossy(&again.stderr)
+                .lines()
+                .filter(|l| *l == "check cache: Zed: elaborated")
+                .count();
+            assert_eq!(elaborated, 1, "{what}: {}", shown(&again));
+        }
+    }
 }
 
 /// Doc links are worked out without loading the namespace when each one

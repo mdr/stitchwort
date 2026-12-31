@@ -1038,6 +1038,10 @@ struct DotCall {
     kept: Option<(Term, Value)>,
     /// The call's type, as the placeholder has it.
     result: Value,
+    /// Where it waits for the abilities of its receiver, a computation
+    /// `{?e} List Nat` whose row nothing has said yet: that unknown, and
+    /// the error of looking the field up on the computation itself.
+    row: Option<(usize, Diagnostic)>,
 }
 
 /// An unknown, to wait on.
@@ -1071,6 +1075,7 @@ fn queue_call(
         route,
         kept,
         result: result.clone(),
+        row: None,
     };
     let needs = on(blocked.blocker);
     let term = crate::queue::queue(cx, Rc::new(call), needs, result.clone(), blocked.error)?;
@@ -1094,6 +1099,52 @@ fn keep_receiver(
     }
 }
 
+impl DotCall {
+    /// How the call goes on after `error`, that of its field looked up on a
+    /// kept receiver. If that is a computation left as written, which has no
+    /// such field itself, and nothing has said yet what it performs, the call
+    /// waits for its row: `(v.map f).reverse`, whose `v` got its type only
+    /// now. The place that would have settled the row has been left, so it is
+    /// decided with the other rows, at the end if nothing asks for more
+    /// before (SW-9264).
+    ///
+    /// Only in a declaration's second check: the first's error is what has it
+    /// checked again. Until the row is known, a try of the code as plain calls
+    /// is still told that the computation won't do
+    /// (`effects::computation_refused_later`), so what runs is as before.
+    ///
+    /// `before` is from before the field was looked up: a call that waits
+    /// leaves nothing of the try.
+    fn wait_for_row(
+        &self,
+        cx: &mut Ctx,
+        before: crate::undo::Snapshot,
+        error: Diagnostic,
+    ) -> Result<crate::queue::Resumed> {
+        if !error.is_unrun() || cx.e.decl.further.check() != crate::further::Check::Second {
+            return Err(error);
+        }
+        let Some((_, ty)) = &self.kept else {
+            return Err(error);
+        };
+        let Some(row) = crate::effects::unknown_row(cx, ty)? else {
+            return Err(error);
+        };
+        before.restore(cx);
+        let call = DotCall {
+            recv: self.recv.clone(),
+            field: self.field.clone(),
+            id: NodeId::fresh(),
+            args: self.args.clone(),
+            route: self.route,
+            kept: self.kept.clone(),
+            result: self.result.clone(),
+            row: Some((row, error)),
+        };
+        Ok(crate::queue::Resumed::WaitingAs(on(row), Rc::new(call)))
+    }
+}
+
 impl crate::queue::Check for DotCall {
     /// A waiting dot call's type is its method's result, which resuming it
     /// fixes: a comparison meeting that unknown meanwhile waits for it, as
@@ -1105,6 +1156,27 @@ impl crate::queue::Check for DotCall {
 
     fn looks_up(&self) -> bool {
         true
+    }
+
+    fn waits_for_row(&self) -> bool {
+        self.row.is_some()
+    }
+
+    fn default_priority(&self) -> Option<crate::queue::Priority> {
+        (self.row.is_some()).then_some(crate::queue::Priority::EmptyRow)
+    }
+
+    /// The receiver's row has the default it would get at the end of the
+    /// declaration, as a `match`'s scrutinee has (`matching.rs`).
+    fn apply_default(&self, cx: &mut Ctx) -> Result<bool> {
+        match &self.row {
+            Some((m, _)) => crate::rows::default_row(cx, *m),
+            None => Ok(false),
+        }
+    }
+
+    fn stuck_error(&self, _e: &crate::Elaborator, _blocker: Option<usize>) -> Option<Diagnostic> {
+        self.row.as_ref().map(|(_, error)| error.clone())
     }
 
     fn display(&self, _cx: &Ctx) -> Option<String> {
@@ -1138,10 +1210,17 @@ impl crate::queue::Check for DotCall {
             },
             Some((rterm, rty)) => {
                 let before = crate::undo::Snapshot::take(cx);
-                let (rterm, rty) = insert(cx, rterm.clone(), rty.clone())?;
-                match dot_on(cx, recv, field, &args, rterm.clone(), rty.clone())? {
-                    Ok((term, ty)) => Dotted::Done(term, ty),
-                    Err((blocker, error)) => Dotted::Blocked(Box::new(Blocked {
+                // A type read while its row was unknown stays a computation's
+                // until it is computed again.
+                let rty = match &self.row {
+                    Some(_) => cx.eval(&cx.quote_folded(rty)?)?,
+                    None => rty.clone(),
+                };
+                let (rterm, rty) = insert(cx, rterm.clone(), rty)?;
+                match dot_on(cx, recv, field, &args, rterm.clone(), rty.clone()) {
+                    Err(e) => return self.wait_for_row(cx, before, e),
+                    Ok(Ok((term, ty))) => Dotted::Done(term, ty),
+                    Ok(Err((blocker, error))) => Dotted::Blocked(Box::new(Blocked {
                         before,
                         blocker,
                         receiver: (rterm, rty),
@@ -1170,6 +1249,7 @@ impl crate::queue::Check for DotCall {
                                 route: self.route,
                                 kept: Some(kept),
                                 result: self.result.clone(),
+                                row: None,
                             };
                             crate::queue::Resumed::WaitingAs(needs, Rc::new(call))
                         }

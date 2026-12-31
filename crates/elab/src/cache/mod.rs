@@ -1526,12 +1526,6 @@ impl Elaborator {
         self.session.cache_stats.namespace_skipped += 1;
     }
 
-    /// Says, under `STITCHWORT_CACHE_DEBUG`, that a plain `check` that
-    /// left namespaces out is checking everything again, loading them.
-    pub fn note_skipping_undone(&self) {
-        debug("a namespace after one left out has an error or a goal: loading everything");
-    }
-
     /// Whether this elaborator keeps results in a check cache.
     pub fn uses_check_cache(&self) -> bool {
         self.cache_usable()

@@ -81,7 +81,7 @@ use stitchwort_syntax::{Severity, SourceMap};
 use crate::check_cache::{ClaimStore, Claims};
 use crate::driver::Session;
 use crate::project::{
-    Analysis, CONFIG, Files, Load, Scan, Target, analyse_scan, dependencies, project_sources,
+    Analysis, CONFIG, Files, Scan, Target, analyse_scan, dependencies, project_sources,
 };
 use crate::rewind::Mark;
 
@@ -309,23 +309,6 @@ pub struct Fill {
     /// job's speed, so only this count shows it (worker 0's panic is
     /// raised instead). Never expected.
     pub panics: usize,
-}
-
-impl Fill {
-    /// How the check after the fill should load what a command asked to
-    /// `load`: with nothing left out unloaded if the fill left a
-    /// namespace. A left namespace may fail, and one that fails after a
-    /// namespace left out unloaded makes the check start again with
-    /// everything loaded, which would check it a third time (once in the
-    /// fill, twice after); loading everything from the start checks it once
-    /// after the fill. What is reported is the same either way.
-    pub fn load_after(&self, load: Load) -> Load {
-        if self.left > 0 {
-            Load::Everything
-        } else {
-            load
-        }
-    }
 }
 
 /// What a check of a project reads that decides its namespaces' entries:

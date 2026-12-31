@@ -488,6 +488,24 @@ fn a_lent_value_lent_and_handed_over_in_one_call() {
     assert_eq!(count(&call, |i| matches!(i, Instr::Own { .. })), 0);
 }
 
+/// `h x = g x x x`, `x` lent, `g` borrowing its first parameter and owning the
+/// others, where only the last operand is moved: each owned position gets a
+/// copy of its own, and the loan goes on at the first (SW-688).
+#[test]
+fn a_lent_value_lent_and_handed_over_twice_in_one_tail_call() {
+    let g: &[bool] = &[true, false, false];
+    let code = B::default().tail(0, &[0, 0, MOVE]).code(1, 1);
+    let code = rewritten(code, &[true], &[g]);
+    let Some(Instr::TailCall { args, .. }) = code.instrs.last() else {
+        panic!("{:?}", code.instrs)
+    };
+    let a = ops(&code, *args).to_vec();
+    assert_eq!(a[0], MOVE, "{:?}", code.instrs);
+    assert!(a[1..].iter().all(|r| r & MOVE != 0 && *r != MOVE), "{a:?}");
+    assert_ne!(a[1], a[2]);
+    assert_eq!(count(&code, |i| matches!(i, Instr::Own { .. })), 2);
+}
+
 /// `f p = g p.0` with the result in the field's register, `p` lent and `g`
 /// borrowing: the field's loan is passed on moved, so the call may write
 /// over its register (SW-6180: the check refused this as a write over a

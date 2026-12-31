@@ -1684,7 +1684,10 @@ pub(crate) fn array_native_js(op: ArrayNative) -> &'static str {
         ArrayNative::Push => "(a) => (v) => arrayPush(a, v)",
         ArrayNative::Pop => "arrayPop",
         ArrayNative::Replicate => {
-            "(count) => (x) => arrayOfItems(new Array(Number(count)).fill(x))"
+            r#"(count) => (x) => {
+  if (count > 4294967295n) throw tooLong("an array", count, "elements");
+  return arrayOfItems(new Array(Number(count)).fill(x));
+}"#
         }
         ArrayNative::Inside => "(a) => (i) => i < BigInt(arrayItems(a).length)",
         ArrayNative::Copy => "(a) => arrayOfItems(arrayItems(a).slice())",
@@ -1793,8 +1796,21 @@ pub(crate) fn text_native_js(op: TextNative) -> &'static str {
 }"#
         }
         // The text `n` times over. Repeating whole strings keeps the pairs
-        // of a well-formed string together.
-        TextNative::TextRepeat => r#"(t) => (n) => t === "" ? "" : t.repeat(Number(n))"#,
+        // of a well-formed string together. How long a string may be is the
+        // engine's to say, so only a refusal counts the characters.
+        TextNative::TextRepeat => {
+            r#"(t) => (n) => {
+  if (t === "") return "";
+  try {
+    return t.repeat(Number(n));
+  } catch (e) {
+    if (e.message.startsWith("Maximum call stack size exceeded")) throw e;
+    let characters = 0n;
+    for (const _ of t) characters++;
+    throw tooLong("a text", characters * n, "characters");
+  }
+}"#
+        }
         // The first `n` scalar values, or the whole text: a text has at most
         // as many scalar values as code units, so a count that reaches its
         // `length` takes it all without counting, and any other count is a

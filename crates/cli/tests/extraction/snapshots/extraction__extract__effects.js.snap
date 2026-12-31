@@ -21,13 +21,28 @@ export class StitchwortResourceError extends Error {
   }
 }
 
+// The error for `one` (a text, an array) of `count` things, too long to make.
+const tooLong = (one, count, things) =>
+  new RangeError(
+    count < 18446744073709551616n
+      ? `it needed ${one} of ${count.toLocaleString("en-US")} ${things}, more than ${one} can hold`
+      : `it needed ${one} of more ${things} than ${one} can hold`,
+  );
+
+// What ran out, in the words of the other ways to run a program where the
+// engine's are known. Only `tooLong` knows a length.
+const ranOut = (e) =>
+  e.message === "Invalid string length" ? "it needed a text of more characters than a text can hold"
+  : e.message.startsWith("Maximum call stack size exceeded") ? "it recursed more deeply than allowed"
+  : e.message;
+
 // V8 and JavaScriptCore throw a `RangeError` when the stack overflows, and
 // SpiderMonkey an `InternalError`. Nothing else in generated code throws
 // either, but a too-large `BigInt` or string is a `RangeError` too.
 const outOfResources = (name, e) =>
   e instanceof RangeError || (e instanceof Error && e.name === "InternalError")
     ? new StitchwortResourceError(
-        `${name}: ran out of resources (${e.message}); the input may be too large`,
+        `${name}: ran out of resources: ${ranOut(e)}; the input may be too large`,
         { cause: e },
       )
     : e;
