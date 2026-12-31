@@ -50,6 +50,14 @@ impl EvalCaches {
         self.interfaces.borrow_mut().retain(|id, _| id.0 < first.0);
     }
 
+    /// Forgets which parts of definition `id` are proofs: one that isn't final
+    /// has no answer, whether or not it was asked before.
+    pub(crate) fn forget_proof_positions(&self, id: DefId) {
+        if let Some(known) = self.proof_positions.borrow_mut().get_mut(id.0) {
+            *known = None;
+        }
+    }
+
     /// Forgets what was derived for the definitions from `defs` on and the
     /// data types from `datas` on, when they are removed again.
     pub fn forget_from(&self, defs: usize, datas: usize) {
