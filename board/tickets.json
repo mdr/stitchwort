@@ -31611,7 +31611,9 @@
       "body": "2018 Day 3 (mulSplit), AoC 2018 session, 30 Nov 2026. Reproduce first.\n\nLane lane/SW-5244 (on lane/SW-5372) with SW-5246, SW-5250, then SW-5468 and SW-5109 if time, Opus, started 09:59 on 31 Dec 2026, est. 80 min.\n\nMended in algebra, not rewrite (c7acf38e5e): where the sides differ, a Nat a - b with a = c + b as polynomials is c, by the new Std.Ring.subNat. Left: subtractions inside Int or ring goals, constants over 64, a - (a + b). Model result (five tickets): Opus, worked, 50 min (est. 80).",
       "created": "2026-11-30",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "c7acf38e5e"
+      ]
     },
     {
       "id": 5245,
@@ -31645,7 +31647,9 @@
       "body": "/Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/Quadtree.sw (AoC 2018 session, 30 Nov 2026). Reproduce first.\n\nNo longer happens for a field of a literal; examples/accept/impossible-case-record-literal.sw guards it (d6b4e59d60). The file's own arm needs an order fact, a ticket of its own.",
       "created": "2026-11-30",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "d6b4e59d60"
+      ]
     },
     {
       "id": 5247,
@@ -31728,7 +31732,9 @@
       "body": "docs/reviews/SW-5213-helper-reuse-review.md finding 10. Reproduce first.\n\nA match written like a helper of cases keeps its equations (0bc3731c72); the reverse lost nothing.",
       "created": "2026-11-30",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "0bc3731c72"
+      ]
     },
     {
       "id": 5251,
