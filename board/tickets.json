@@ -1,5 +1,5 @@
 {
-  "next": 9249,
+  "next": 9252,
   "tickets": [
     {
       "id": 47,
@@ -79869,7 +79869,7 @@
     {
       "id": 8095,
       "title": "A try that is undone and then succeeds another way leaves its message's marks on the declaration (stuck_on_goal, failed_mentioned)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -79879,7 +79879,7 @@
       "epic": "elaborator-kernel",
       "body": "Found by SW-8061: every undo::attempt that renders a message (prove_in, tactic_or_wait, the closers). The error passed on must be told from the error dropped first.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -81566,7 +81566,7 @@
     {
       "id": 8191,
       "title": "The note 'this statement is false; a counterexample' can be missing on a busy machine: examples/goals/subset.sw lacked it once",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -81576,7 +81576,7 @@
       "epic": "diagnostics",
       "body": "One run of several, same compiler; it looks like the search giving up by time and not by steps, which would make the output and its snapshot depend on load. Found by Overmind's sweep for SW-8038.\n\nAlso examples/reject/counterexample-service-shows-anothers-parcel.sw: another counterexample, not shrunk, in one run of several.\n\nRead by Overmind, nothing run: yes, a limit by time. A failing proof's search has 500 ms of wall time (TIME_LIMIT_MS, elab/src/counterexample/mod.rs); past it the note is silently left out. Tests started by cargo aren't affected (STITCHWORT_UNTIMED_COUNTEREXAMPLES=1 in .cargo/config.toml); check and goal by hand are, so a user's note comes and goes with load. To choose: a limit by steps with time as a far backstop, as audit has (ON_AUDIT), or a note that says time ran out.",
       "created": "2026-12-24",
-      "updated": "2026-12-25",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -81652,7 +81652,7 @@
     {
       "id": 8196,
       "title": "audit's counterexample search tries an instance that doesn't exist for a two-parameter interface (Sql.Extremal Nat Nat)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -81662,7 +81662,7 @@
       "epic": "diagnostics",
       "body": "It says so and moves on, so Sql.Expr.leastSound and greatestSound are proved but not searched. From SW-8148.",
       "created": "2026-12-24",
-      "updated": "2026-12-30",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -81774,7 +81774,7 @@
     {
       "id": 8203,
       "title": "test:examples:mentioning without UPDATE=1 lets an exported INSTA_UPDATE=always record; other env: variables in the Taskfile (STITCHWORT_TIER, STITCHWORT_GUIDE_UPDATE, NAME, EXAMPLES) lose to exported ones too",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -81784,7 +81784,7 @@
       "epic": "test-infra",
       "body": "From SW-8110.",
       "created": "2026-12-24",
-      "updated": "2026-12-30",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -82034,7 +82034,7 @@
     {
       "id": 8218,
       "title": "The cases trace says 'not closed' for cases closed by a decision procedure or an applied implication",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -82044,7 +82044,7 @@
       "epic": "proof-automation",
       "body": "From SW-8091.",
       "created": "2026-12-24",
-      "updated": "2026-12-30",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -82068,7 +82068,7 @@
     {
       "id": 8220,
       "title": "A failed arithmetic says xs.sum and xs.foldLeft 1 Add.add 'differ only in 0 and 1' though the 0 is no longer shown; search with ++ between unknowns doesn't try Bytes",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -82078,7 +82078,7 @@
       "epic": "diagnostics",
       "body": "From SW-7947.",
       "created": "2026-12-24",
-      "updated": "2026-12-30",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -84984,7 +84984,7 @@
     {
       "id": 8385,
       "title": "Work done aside for a message still counts in the steps --timings reports",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -84994,7 +84994,7 @@
       "epic": "diagnostics",
       "body": "From SW-8372: Budget::aside protects a proof's budget, but its steps are in --timings' figures, so a message computed on the way to a passing proof inflates them.\n\nSW-8425: 39 of 2,475 declarations of List/SortLemmas and what it uses show higher counts for the new notes; compilers can't be compared by --timings without small false differences.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -85522,7 +85522,7 @@
     {
       "id": 8416,
       "title": "Other messages' searches set aside inside a caught error still move known_arms::steps, which sets the allowance of rewrite's second try and of further.rs",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -85532,7 +85532,7 @@
       "epic": "elaborator-kernel",
       "body": "From SW-8363, by reading, not shown in a program. SW-8363 leaves out its own steps with known_arms::uncounted; the other messages that compute with Budget::aside could go through the same.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -95460,7 +95460,7 @@
     {
       "id": 8945,
       "title": "dev/quiet_test.py: test_a_command_that_cannot_run_closes_the_window failed once in a batch's check (exit 75, busy, instead of 127), three runs alone pass",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -95470,7 +95470,7 @@
       "epic": "test-infra",
       "body": "28 Dec, 08:47, load about 35. Either the test's window can be taken for another's when the machine is slow, or run gives up a window of its own.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -100068,7 +100068,7 @@
     {
       "id": 9203,
       "title": "auto and byDecision on [past 40 3 n].toSet = [4].toSet run over 40 s: the decision computes the huge call with no limit",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100078,7 +100078,7 @@
       "epic": "proof-automation",
       "body": "Found by SW-9196's lane, 30 Dec 2026; batch 104's compiler ran past 30 s too. So does byComputing on the closed [squares 40 3].toBag = [4].toBag.\n\nLane lane/SW-9203 (on lane/SW-3656) with SW-8196, SW-8218, SW-8220 and SW-8203, Opus, started 23:56 on 30 Dec 2026, est. 100 min.",
       "created": "2026-12-30",
-      "updated": "2026-12-30",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -100867,6 +100867,55 @@
       ],
       "epic": "test-infra",
       "body": "From SW-9239's lane, 31 Dec 2026: a run whose wrapper was stopped went on, and the next shared its folder. A folder per process in work_dir.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9249,
+      "title": "auto, byDecision and byComputing run on with no end on a closed huge number (squares 40 3 = 4): a limit on work with huge numbers",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low",
+        "state:needs-decision"
+      ],
+      "epic": "proof-automation",
+      "body": "Split from SW-9203; waits for D4264, since the limit refuses squares 28 3 % 2 = 1 := auto, accepted today after 163 s (27 passes in about 55 s). With it squares 40 3 stops after about 24 s. The patch, older than SW-9203's final form: scratchpad keep-9203/closed-limit.patch.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9250,
+      "title": "A false statement over an interface with one type and no Nat instance gets no counterexample",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8196's lane, 31 Dec 2026: only interfaces of several types get the type an instance has. Program: theorem single in scratchpad keep-9203/two-false.sw, where only Shade has an instance.\n\nLane lane/SW-9250 (on lane/SW-9203) with SW-8191, SW-8385, SW-8416, SW-8095, SW-9251 and SW-8945, Opus, started 01:06 on 31 Dec 2026, est. 100 min.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9251,
+      "title": "STITCHWORT_TRACE says nothing of what decide tries, so which attempt is slow takes a debug build to see",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "From SW-9203's lane, 31 Dec 2026.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
