@@ -235,7 +235,12 @@ pub(crate) fn uncounted_note<T>(e: &crate::Elaborator, f: impl FnOnce() -> T) ->
 /// or what checks with every arm checked would run out where some are known to
 /// fail.
 pub(crate) fn steps(e: &crate::Elaborator) -> u64 {
-    taken(e).saturating_add(e.decl.known_arms.saved.get())
+    taken(e).saturating_add(saved(e))
+}
+
+/// The part of [`steps`] that wasn't taken: that of the arms not checked again.
+pub(crate) fn saved(e: &crate::Elaborator) -> u64 {
+    e.decl.known_arms.saved.get()
 }
 
 /// Counts what was done since [`steps`] was `since` once more: a second
