@@ -109,11 +109,6 @@ pub struct Program<'a> {
     pub nav: &'a NavIndex,
 }
 
-/// Functions of the prelude whose names the editor's index takes for variables
-/// where a statement begins with `∀ [x: T] =>`: `not` in
-/// `theorem t: ∀ [b: Bool] => not (not b) = b`.
-const TAKEN_FOR_VARIABLES: [&str; 1] = ["not"];
-
 /// The nodes of the file, each with its parent, in the order of the source.
 struct Placed<'f> {
     node: Node<'f>,
@@ -226,14 +221,6 @@ impl Program<'_> {
                 said.extend(self.names(&self.range(p.node)));
             }
         }
-        // The index doesn't have the variables that `cases` is given.
-        for (at, word) in self.text.match_indices("cases ") {
-            let given = self.text[at + word.len()..].split_whitespace();
-            said.extend(given.map_while(|name| {
-                let name = name.trim_end_matches([',', ')']);
-                (name != "then" && name.chars().all(char::is_alphanumeric)).then_some(name)
-            }));
-        }
         let own: Vec<&str> = (self.nav.symbols.iter())
             .filter(|s| s.span.file == self.file)
             .map(|s| &self.text[s.span.range()])
@@ -285,7 +272,6 @@ impl Program<'_> {
                 || unsure.contains(&start)
                 || said.contains(name.as_str())
                 || !name.starts_with(|c: char| c.is_lowercase())
-                || TAKEN_FOR_VARIABLES.contains(&name.as_str())
             {
                 continue;
             }
@@ -310,10 +296,15 @@ impl Program<'_> {
                 .map(|p| p.node.kind());
             let used = matches!(
                 around,
-                Some(NodeKind::App | NodeKind::Binary | NodeKind::Chain | NodeKind::Arrow)
+                Some(
+                    NodeKind::App
+                        | NodeKind::Binary
+                        | NodeKind::Chain
+                        | NodeKind::Arrow
+                        | NodeKind::Row
+                )
             );
-            // The index has a row's variable in one of its places only.
-            if around == Some(NodeKind::Row) || shadow && used {
+            if shadow && used {
                 continue;
             }
             let fresh = if shadow {
@@ -431,12 +422,10 @@ impl Program<'_> {
         self.text[line..at.start].contains("match induct")
     }
 
-    /// Whether `node` is a constructor, or one of `Quot`'s functions, which are
-    /// written with their arguments as one is.
+    /// Whether `node` is a constructor.
     fn constructs(&self, node: &Element<'_>) -> bool {
         let name = &self.text[self.element(node)];
-        name.starts_with("Quot.")
-            || (name.rsplit('.').next()).is_some_and(|last| last.starts_with(char::is_uppercase))
+        (name.rsplit('.').next()).is_some_and(|last| last.starts_with(char::is_uppercase))
     }
 
     /// The last parts of the names of functions with a parameter that has a
@@ -476,6 +465,8 @@ impl Program<'_> {
             if self.piped_into(p)
                 || self.inducted(&self.range(p.node))
                 || self.constructs(&parts[0])
+                // `Quot`'s functions are written with their arguments.
+                || self.text[self.element(&parts[0])].starts_with("Quot.")
             {
                 continue;
             }
@@ -574,45 +565,9 @@ impl Program<'_> {
                 {
                     continue;
                 }
-                // What is piped in is read before the function, so with no
-                // type known for it: these need one.
-                if matches!(
-                    parts[1],
-                    Element::Node(n) if self.needs_type(n)
-                ) {
-                    continue;
-                }
                 let first = self.element(&parts[1]);
                 let given = &self.text[first.clone()];
-                // A type without its arguments is no expression by itself.
-                let data = (self.nav.refs.iter())
-                    .filter(|r| r.span.file == self.file && r.span.range() == first)
-                    .any(|r| {
-                        matches!(r.target, NavTarget::Symbol(i)
-                            if self.nav.symbols[i].kind == "data")
-                    });
-                if data || given.starts_with("by") || given.starts_with("arithmetic") {
-                    continue;
-                }
-                // What a function given after it may perform, and the nickname
-                // of the result's type that a `.f` after the call looks in,
-                // aren't found through a pipe.
-                let function = (parts[2..].iter()).any(|e| {
-                    functions.contains_key(&self.element(e).end)
-                        || matches!(e, Element::Node(n) if self.needs_type(*n))
-                });
-                let looked_in = (p.parent.and_then(|at| nodes[at].parent))
-                    .is_some_and(|at| nodes[at].node.kind() == NodeKind::FieldAccess);
-                if function && performing.contains(&p.decl) || looked_in {
-                    continue;
-                }
-                // A function given as an argument may perform less than the
-                // parameter's type says; one piped in may not.
-                let performs = (self.nav.refs.iter())
-                    .filter(|r| r.span.file == self.file && r.span.range() == first)
-                    .filter_map(|r| r.ty.as_ref())
-                    .any(|ty| ty.contains('→') && ty.contains('{'));
-                if performs {
+                if given.starts_with("by") || given.starts_with("arithmetic") {
                     continue;
                 }
                 (first.clone(), first.end..whole.end, name)
@@ -625,8 +580,10 @@ impl Program<'_> {
                 self.at(whole.start)
             );
             // The term of a constructor's value keeps the type found for it if
-            // its place says none yet: `(Some 3: Option Nat)`.
-            let typed = !dots && constructing;
+            // its place says none yet: `(Some 3: Option Nat)`. So does that of
+            // a list, a lambda or a section.
+            let typed = !dots
+                && (constructing || matches!(parts[1], Element::Node(n) if self.needs_type(n)));
             let mut site = Site::within(whole.clone(), vec![(whole, new)], what);
             site.same_terms = !performing.contains(&p.decl) && !typed;
             out.push(site);
@@ -792,18 +749,14 @@ impl Program<'_> {
             let ty = (self.nav.refs.iter())
                 .filter(|r| r.span.file == self.file && r.span.range() == at)
                 .find_map(|r| r.ty.as_ref());
-            // What the compiler can't write is no type to write. The type of
-            // something performed isn't the variable's; `!=` in a type is the
-            // proposition; a lambda or section may have lost the type its
-            // parameter was given; a helper that performs `Partial` may call
-            // its definition only without a type; and a function's type
-            // doesn't name its parameters, which a call by name needs.
+            // What the compiler can't write is no type to write. `!=` in a type
+            // is the proposition; a lambda or section may have lost the type
+            // its parameter was given; and a function's type doesn't name its
+            // parameters, which a call by name needs.
             let Some(ty) = ty.filter(|ty| {
                 !ty.contains(['_', '…', '%', '\n', '?'])
                     && !ty.contains("(.")
                     && !ty.contains("=>")
-                    && !ty.contains("Partial")
-                    && !ty.starts_with('{')
                     && !ty.contains("!=")
                     && !(named && ty.contains('→'))
             }) else {

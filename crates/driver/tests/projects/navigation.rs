@@ -591,6 +591,55 @@ fn a_declared_lowercase_name_in_a_signature_is_not_a_variable() {
     );
 }
 
+/// The names a rename has to change with the variable, or to leave alone
+/// (SW-9301): a row variable at the end of each row, a variable that `cases`
+/// is given, and the library's `not`, which is no variable of the statement.
+#[test]
+fn rows_and_cases_use_their_variables() {
+    let source = "import Std (Fail)\n\n\
+                  def apply (f: Nat → {Fail | row} Nat) (n: Nat): {Fail | row} Nat := f n\n\n\
+                  def alone (f: Nat → {row} Nat) (n: Nat): {row} Nat := f n\n\n\
+                  type Colour = | Red | Green\n\n\
+                  def bonus (c: Colour) (n: Nat): Nat := match c with | Red => n + 1 | Green => n + 2\n\n\
+                  theorem bonusGrows ∀ (colour: Colour) (n: Nat): n < bonus colour n := cases colour then arithmetic\n\n\
+                  theorem twice ∀ [b: Bool]: not (not b) = b := cases\n";
+    let mut session = Session::navigable();
+    session.load("one.sw", source).expect("checks");
+    let index = index_of(&session);
+    let all = lines(&session, &index, "one.sw");
+    let at = |offset: usize| -> Vec<_> {
+        (index.refs.iter())
+            .filter(|r| {
+                r.span.file.index() == session.elab.std_file_count()
+                    && r.span.start as usize == offset
+            })
+            .collect()
+    };
+    let is_variable = |offset: usize, binder: usize| {
+        assert!(
+            matches!(at(offset).as_slice(), [r] if r.ty.is_some()
+                && matches!(&r.target, NavTarget::Binder { span, .. } if span.start as usize == binder)),
+            "{offset} isn't the variable at {binder} in\n{all}"
+        );
+    };
+    let rows: Vec<usize> = source.match_indices("row}").map(|(i, _)| i).collect();
+    for pair in rows.chunks(2) {
+        is_variable(pair[1], pair[0]);
+    }
+    let colours: Vec<usize> = source.match_indices("colour").map(|(i, _)| i).collect();
+    assert_eq!(colours.len(), 3);
+    is_variable(colours[2], colours[0]);
+    let nots: Vec<usize> = source.match_indices("not ").map(|(i, _)| i).collect();
+    assert_eq!(nots.len(), 2);
+    for not in nots {
+        assert!(
+            matches!(at(not).as_slice(), [r] if matches!(&r.target,
+                NavTarget::Symbol(i) if index.symbols[*i].name == "Std.Bool.not")),
+            "`not` at {not} isn't the library's in\n{all}"
+        );
+    }
+}
+
 /// Every name in a rewrite list refers to its own declaration, whatever its
 /// position, direction or `in` target (SW-2586): a term the rewrite
 /// generates (the closing `byComputing`) must not take a written name's place.
