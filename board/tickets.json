@@ -22824,7 +22824,9 @@
       "body": "Triage (D3799, 2026-11-29): castTo n 5 = 5 never computes for variable n Size M. Evidence: No commit named it\n\ncastTo n 5 = 5 has checked since rule K (SW-4673, 23 Nov 2026); docs/proposals/open-casts.md says what still sticks (n + m against m + n) and the one-lemma answer. Closed with no kernel change.",
       "created": "2026-11-22",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "aaf777dac8"
+      ]
     },
     {
       "id": 4660,
@@ -94914,7 +94916,9 @@
       "body": "From SW-8883, 27 Dec. Project in the scratch folder keep-trials-89/t14.\n\nTraced by SW-9254's lane, 31 Dec 2026: the project checks in 38 s when nothing is wrong. The mutation at line 205 fails properly now, in 40 s; that at line 208 isn't finished at 300 s, though its error is found after about 15 s. The retry unfold_path checks the whole nest of matches again with the partial-unfold step off, and match_named retries at most levels in it; most time is in along_match_equation and lift::Replace, which walks unchanged subterms without sharing them. A limit on the retry could refuse a program accepted today. Ideas: carry what is known to fail into the retry; share in Replace.\n\n5.34 to 2.41 billion steps for the wrong proof (124b51e26a); the rest of the wait is SW-9267: an ordinary check does it twice. A second mistake in a declaration that takes over 100 M steps to fail may be told only once the first is mended (orchestrator's call).",
       "created": "2026-12-28",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "124b51e26a"
+      ]
     },
     {
       "id": 8913,
@@ -101181,7 +101185,9 @@
       "body": "From the Fable review of SW-9148, 31 Dec 2026, by reading only. crates/driver/src/audit.rs concludes_empty; crates/core/src/budget.rs run_out/restore (a message could name the wrong definition); crates/core/src/pretty.rs elide (one caller, an error message). Optional lines for docs/core.md: a force with no operation running is guarded too; shortcuts off also turns off the folded-by-name comparison.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "b5f062d03a"
+      ]
     },
     {
       "id": 9263,
@@ -101245,7 +101251,9 @@
       "body": "From SW-8659, 31 Dec 2026: why the read-back proofs with a time as text depend on the order of their rules. Programs: scratchpad keep-8659 (v-*.sw, w-*.sw); docs/proposals/json-read-back.md.\n\nLane lane/SW-9266 (on lane/SW-9259) with SW-8912, SW-9262 and SW-4658 (diagnosis), Opus, started 06:47 on 31 Dec 2026, est. 110 min.\n\nEvery order of the rules with created before dated passes now; the three left have dated first, and there the rule isn't in the goal yet. Model result (four tickets): Opus, worked, 60 min (est. 110).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "3acb1ce480"
+      ]
     },
     {
       "id": 9267,
