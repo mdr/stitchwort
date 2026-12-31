@@ -223,20 +223,21 @@ fn an_arm_known_to_fail_is_searched_further_in_the_second_check() {
     assert_eq!(count("retry checked_further: rescued"), 1);
 }
 
-const METRES: &str = "type Metres = { count: Nat }\n\n";
+/// A library type of one number, whose order is on what `Date.compare` gives
+/// (a program's own such record has the order of its field, which the first
+/// check reads, SW-5311).
+const DATE: &str = "import Std (Date)\n\n";
 
 /// `n ≤ 6` follows once `h` is read as a fact about the two numbers.
-const SIZES: &str = "(n: Nat) (a b: Metres) (h: a ≤ b) (low: a.count = n) (high: b.count = 6)";
+const SIZES: &str = "(n: Nat) (a b: Date) (h: a ≤ b) (low: a.days = n.toInt) (high: b.days = 6)";
 
 #[test]
 fn arithmetic_reads_a_type_of_one_number_in_the_second_check_only() {
     let arms = ARMS.replace("byFacts", "arithmetic");
-    let (errors, further) = load(&format!(
-        "{METRES}{OUT}def noted {SIZES}: Out n := {arms}\n"
-    ));
+    let (errors, further) = load(&format!("{DATE}{OUT}def noted {SIZES}: Out n := {arms}\n"));
     assert_eq!((errors, further), (vec![], vec![]));
     let (errors, further) = load(&format!(
-        "{METRES}theorem body ∀ {SIZES}: n ≤ 6 := arithmetic\n\n\
+        "{DATE}theorem body ∀ {SIZES}: n ≤ 6 := arithmetic\n\n\
          theorem not ∀ {SIZES}: n ≤ 5 := arithmetic\n"
     ));
     assert_eq!(errors, ["E-ARITHMETIC"]);
@@ -246,9 +247,9 @@ fn arithmetic_reads_a_type_of_one_number_in_the_second_check_only() {
 #[test]
 fn arithmetic_in_a_field_s_type_reads_one_in_the_second_check() {
     let (errors, further) = load(&format!(
-        "{METRES}def at (n: Nat) (ok: n ≤ 6): Nat := n\n\n\
-         type Kept = {{ n: Nat, a: Metres, b: Metres, h: a ≤ b, low: a.count = n, \
-         high: b.count = 6, same: at n (arithmetic) = n }}\n"
+        "{DATE}def at (n: Nat) (ok: n ≤ 6): Nat := n\n\n\
+         type Kept = {{ n: Nat, a: Date, b: Date, h: a ≤ b, low: a.days = n.toInt, \
+         high: b.days = 6, same: at n (arithmetic) = n }}\n"
     ));
     assert_eq!(errors, [""; 0]);
     assert_eq!(further, ["fired", "rescued"]);
@@ -264,7 +265,7 @@ fn arithmetic_bounds_a_quotient_only_where_nothing_else_was_left() {
     assert_eq!(errors, [""; 0]);
     assert_eq!(further, ["fired", "rescued"]);
     let (errors, further) = load(&format!(
-        "{METRES}theorem both ∀ {SIZES} (m p: Nat): n ≤ 6 :=\n  \
+        "{DATE}theorem both ∀ {SIZES} (m p: Nat): n ≤ 6 :=\n  \
          let quotient: m / p * p ≤ m := arithmetic\n  \
          arithmetic\n"
     ));
