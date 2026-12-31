@@ -1,5 +1,5 @@
 {
-  "next": 9283,
+  "next": 9285,
   "tickets": [
     {
       "id": 47,
@@ -35619,7 +35619,7 @@
     {
       "id": 5457,
       "title": "Playground scope follow-ups (SW-5433): a checker restarted by Keeper after a panic forgets 'check whole project' (restarts scoped, button state lost); Inline::receive(Initialize) copies only some init options (debounceMs, sweepQuietMs never reach the Inline checker); web/build.sh rebuilds the AoC and std caches once per stack guard (~12 min after a Rust change)",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -35628,10 +35628,12 @@
         "sev:minor"
       ],
       "epic": "editor-playground",
-      "body": "From SW-5433's report, 1 Dec 2026.",
+      "body": "From SW-5433's report, 1 Dec 2026.\n\nIts first two parts are mended (9f1f075f71). Left: web/build.sh rebuilds the AoC and std caches once per stack guard.",
       "created": "2026-12-01",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "9f1f075f71"
+      ]
     },
     {
       "id": 5458,
@@ -101459,7 +101461,7 @@
     {
       "id": 9276,
       "title": "A library file has no outline in the editor, even unchanged, and some declaration names in it go uncoloured (List.maximumNat in List/Toolkit.sw)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101467,7 +101469,7 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-5372's lane, 31 Dec 2026: the checker keeps outlines for program files only.",
+      "body": "From SW-5372's lane, 31 Dec 2026: the checker keeps outlines for program files only.\n\nRead from the file's own text (33fad6d3da), 4 to 21 ms, kept until the text changes.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
@@ -101475,7 +101477,7 @@
     {
       "id": 9277,
       "title": "An error that points into a library file changed since the server started still uses the old positions (relatedInformation)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101483,7 +101485,7 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-5372's lane, 31 Dec 2026: library_text.rs follows positions for the requests, not for published diagnostics.",
+      "body": "From SW-5372's lane, 31 Dec 2026: library_text.rs follows positions for the requests, not for published diagnostics.\n\nNotes follow the file's lines, then the declaration's name (bac0214274).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
@@ -101541,7 +101543,7 @@
     {
       "id": 9281,
       "title": "f.induct is refused for a definition that calls itself on a variable matched to a number literal, even 7: the kernel can't see that it terminates",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101549,7 +101551,7 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From SW-9274's lane, 31 Dec 2026: no-induct-number-pattern.sw in scratchpad keep-9274. The manual mentions only literals over 64.\n\nLane lane/SW-9281 (on batch-155) with SW-9276, SW-9277 and SW-5457's first two parts, Opus, started 11:36 on 31 Dec 2026, est. 80 min.",
+      "body": "From SW-9274's lane, 31 Dec 2026: no-induct-number-pattern.sw in scratchpad keep-9274. The manual mentions only literals over 64.\n\nLane lane/SW-9281 (on batch-155) with SW-9276, SW-9277 and SW-5457's first two parts, Opus, started 11:36 on 31 Dec 2026, est. 80 min.\n\nMade once more with the calls naming the variable where the kernel refuses the plain proof (104d3c3191, induct/by_name.rs); also characters and numbers inside constructors. No kernel change. Model result (four tickets): Opus, worked, 54 min (est. 80).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
@@ -101566,6 +101568,38 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-9274's lane, 31 Dec 2026: q_onlyend.sw in scratchpad keep-9274.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9283,
+      "title": "Trial 19: a command-line ledger tool (files in, reports out) by a newcomer from the guide alone, its rules proved, run natively and as JavaScript",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "docs-tutorials",
+      "body": "The first eighteen trials were web services. This one is an ordinary program: arguments, files, a parser with good messages, exact money, reports, and proofs about them.\n\nLane lane/SW-9283 (on batch-156), Opus, started 12:31 on 31 Dec 2026, est. 90 min.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9284,
+      "title": "A note already shown in the editor that points into a library file moves only when its error is published again, not when only the library file is edited",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
+      "body": "Left by SW-9277, 31 Dec 2026.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
