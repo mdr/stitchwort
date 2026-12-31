@@ -69,8 +69,11 @@ pub(crate) struct WatchedHole {
     pub(crate) compared: bool,
 }
 
-/// Whether a lambda that fails where it is, inside another tried so, waits
-/// for that one to be checked again (`check::waiting_for_the_outermost`).
+/// Whether something may wait that would otherwise be checked where it is, with
+/// one more try around it that has it checked there: a lambda that fails inside
+/// another tried so, for that one to be checked again
+/// (`check::waiting_for_the_outermost`), or a proof whose goal its own call
+/// doesn't say yet (`check::fallback_holding_lambdas`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum LambdaWaits {
     /// In no application that would be elaborated again without it.
@@ -85,9 +88,8 @@ pub(crate) enum LambdaWaits {
 }
 
 impl LambdaWaits {
-    /// Whether the lambda that just failed waits, noting it if so.
-    pub(crate) fn put_off(cx: &crate::Ctx) -> bool {
-        let waits = &cx.e.decl.lambda_waits;
+    /// Whether it waits, noting it if so.
+    pub(crate) fn put_off(waits: &Cell<LambdaWaits>) -> bool {
         let may = matches!(waits.get(), LambdaWaits::Allowed | LambdaWaits::Used);
         if may {
             waits.set(LambdaWaits::Used);
@@ -272,6 +274,9 @@ pub(crate) struct Decl {
     /// Whether a nested lambda that fails in place waits for the one around it
     /// ([`LambdaWaits`]).
     pub(crate) lambda_waits: Cell<LambdaWaits>,
+    /// Whether a proof given to a law whose lambdas are held waits with them
+    /// for the law's goal (`check::fallback_holding_lambdas`).
+    pub(crate) proof_waits: Cell<LambdaWaits>,
     /// Above zero while the proof of a lifted proof is elaborated
     /// (`lift::inside_proof`): the proofs `auto` finds and the tactics
     /// inside it stay in it, not theorems of their own.
@@ -836,6 +841,7 @@ impl Decl {
             checked_again,
             in_place_trial,
             lambda_waits,
+            proof_waits,
             proof_depth,
             bare_rows_pure,
             unjudged_pure,
@@ -965,6 +971,7 @@ impl Decl {
             ("checked_again", !checked_again.get()),
             ("in_place_trial", in_place_trial.get() == 0),
             ("lambda_waits", lambda_waits.get() == LambdaWaits::Unasked),
+            ("proof_waits", proof_waits.get() == LambdaWaits::Unasked),
             ("proof_depth", proof_depth.get() == 0),
             ("bare_rows_pure", !bare_rows_pure.get()),
             ("unjudged_pure", !unjudged_pure.get()),

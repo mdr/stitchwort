@@ -936,7 +936,9 @@ fn lambda_tried<'a>(
         // Inside a lambda tried in place itself, that one is checked again
         // with more known: held here too, each is checked twice at every
         // level (`waiting_for_the_outermost`).
-        Err(e) if cx.e.decl.holds_put_off.get() && LambdaWaits::put_off(cx) => {
+        Err(e)
+            if cx.e.decl.holds_put_off.get() && LambdaWaits::put_off(&cx.e.decl.lambda_waits) =>
+        {
             cx.e.decl.holes_retry_skipped.set(true);
             Err(e)
         }
@@ -1199,6 +1201,11 @@ pub(super) fn explicit_arg_ready<'a>(
         held.after_expected.push((value, dom, placeholder, id));
         return Ok(Ready::Held((term, ty)));
     }
+    if goal_awaited(cx, value, (&dom, &cod), held)? {
+        let (placeholder, id) = hold_argument(cx, &mut term, &mut ty, &dom, &cod)?;
+        held.after_expected.push((value, dom, placeholder, id));
+        return Ok(Ready::Held((term, ty)));
+    }
     // When retrying, a list of numbers whose element type isn't
     // known is checked last: in `List.map [1, 2] (x => x): List
     // Int` the list comes first (D303), and only the lambda ties
@@ -1282,6 +1289,57 @@ pub(super) fn explicit_arg_ready<'a>(
         as_lambda,
         snapshot,
     })))
+}
+
+/// Whether `value`, a call given to a law whose lambdas are held for its goal
+/// ([`infer_expecting`]), waits for that goal too, without a try in place: its
+/// own goal `dom` is about an unknown of the law applied to something, which the
+/// law's goal says and nothing before it does. `next` in
+///
+/// ```text
+/// Parse.runsOnThen (first: RunsOn ?p …) (next: RunsOn (() => ?j ?v) …): RunsOn (() => ?j (?p ())) …
+/// ```
+///
+/// is about `?j`, what the parser does after `?p`. In place, `next` can only
+/// guess it from its own statement (that `[text, text]` doesn't come of the
+/// first word read), and where `next` is such a call too, each is tried in every
+/// way inside every way of the one around it: seven to twenty times the steps
+/// for each two of them (SW-9292).
+///
+/// Not where `value` calls a hypothesis, `after x`: its type is written, so in
+/// place it says at once what the unknown is.
+#[inline(never)]
+fn goal_awaited(
+    cx: &Ctx,
+    value: &Expr,
+    (dom, cod): (&Value, &Closure),
+    held: &Held<'_>,
+) -> Result<bool> {
+    if !held.hold_lambdas || !only_lambdas_depend_on_it(&cod.body, &[]) {
+        return Ok(false);
+    }
+    let (Expr::Var(law), Some(1..)) = crate::signature_types::call(value) else {
+        return Ok(false);
+    };
+    if !matches!(
+        crate::signature_types::plain_name(cx, &law.text)?,
+        Some(Global::Def(_))
+    ) {
+        return Ok(false);
+    }
+    let goal = cx.quote_folded(dom)?;
+    let metas = cx.metas().metas.borrow();
+    let applied = goal.subterms().any(|(part, _)| {
+        let (Term::Meta(m), args) = part.spine() else {
+            return false;
+        };
+        // Every unknown is applied to the variables in scope where it was made.
+        *m >= held.metas_from
+            && metas[*m].solution.is_none()
+            && (metas[*m].ty.as_ref()).is_some_and(|(_, scope)| args.len() > *scope)
+    });
+    drop(metas);
+    Ok(applied && LambdaWaits::put_off(&cx.e.decl.proof_waits))
 }
 
 /// Whether `value`, a name or a call, is a pure function that fits `dom`, a

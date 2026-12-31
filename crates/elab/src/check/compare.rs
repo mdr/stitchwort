@@ -1971,6 +1971,11 @@ pub(super) fn propagate(
 /// ordinary way's when the held way's is about the whole call: a first
 /// lemma about another parser is then blamed, as it was, rather than the
 /// `j` its mistake left unknown.
+///
+/// A proof whose own goal is about an unknown that the call's goal says waits
+/// for it with the lambdas (`check::goal_awaited`, SW-9292). If the outermost
+/// such call fails so both ways, it is checked once more with those proofs in
+/// their places ([`proofs_in_place`]).
 #[inline(never)]
 pub(super) fn fallback_holding_lambdas(
     cx: &mut Ctx,
@@ -1979,10 +1984,16 @@ pub(super) fn fallback_holding_lambdas(
     named: &Value,
 ) -> Result<Term> {
     let snapshot = crate::undo::Snapshot::take(cx);
+    let outermost = cx.e.decl.proof_waits.get() == LambdaWaits::Unasked;
+    if outermost {
+        cx.e.decl.proof_waits.set(LambdaWaits::Allowed);
+    }
     let held = checked_again(cx, true, |cx| {
         let (term, found) = infer_expecting(cx, expr, expected, named, true)?;
         inferred_against(cx, expr, (term, found), expected, named)
     });
+    let waited =
+        outermost && cx.e.decl.proof_waits.replace(LambdaWaits::Unasked) == LambdaWaits::Used;
     let held_error = match held {
         Ok(term) => return Ok(term),
         Err(e) if crate::undo::fatal(&e) => return Err(e),
@@ -1995,6 +2006,7 @@ pub(super) fn fallback_holding_lambdas(
         crate::retries::Site::HeldWhole
     };
     let fired = crate::retries::fire(site, Some(expr.span()), &held_error);
+    let before = waited.then(|| Box::new(crate::undo::Snapshot::take(cx)));
     let noted = cx.e.attempt.branch_errors.borrow().len();
     let off = &cx.e.decl.no_holding;
     off.set(off.get() + 1);
@@ -2005,11 +2017,57 @@ pub(super) fn fallback_holding_lambdas(
     };
     let off = &cx.e.decl.no_holding;
     off.set(off.get() - 1);
-    match fired.finish(ordinary) {
-        Err(e) if !crate::undo::fatal(&e) && !about_whole(expr, &held_error) => {
+    match (fired.finish(ordinary), before) {
+        (Err(e), Some(before)) if !crate::undo::fatal(&e) => {
+            let e = before.restore_with(cx, e);
+            proofs_in_place(cx, expr, expected, named, e)
+        }
+        (Err(e), _) if !crate::undo::fatal(&e) && !about_whole(expr, &held_error) => {
             Err(crate::undo::wrong_too_noted(cx, held_error, &e, noted))
         }
-        ordinary => ordinary,
+        (ordinary, _) => ordinary,
+    }
+}
+
+/// The last way of [`fallback_holding_lambdas`], after the ordinary one failed
+/// with `ordinary` too and was undone: the lambdas held, and each proof checked
+/// where it is, which can say what the call's goal doesn't. The error to report
+/// is chosen as there.
+///
+/// Such proofs inside each other are each tried in about three ways, so a chain
+/// of `n` costs 3ⁿ or more this way: it is the last one tried, and only by the
+/// outermost call.
+#[cold]
+#[inline(never)]
+fn proofs_in_place(
+    cx: &mut Ctx,
+    expr: &Expr,
+    expected: &Value,
+    named: &Value,
+    ordinary: Diagnostic,
+) -> Result<Term> {
+    let fired = crate::retries::fire(
+        crate::retries::Site::ProofsInPlace,
+        Some(expr.span()),
+        &ordinary,
+    );
+    let snapshot = crate::undo::Snapshot::take(cx);
+    cx.e.decl.proof_waits.set(LambdaWaits::Never);
+    let held = checked_again(cx, true, |cx| {
+        let (term, found) = infer_expecting(cx, expr, expected, named, true)?;
+        inferred_against(cx, expr, (term, found), expected, named)
+    });
+    cx.e.decl.proof_waits.set(LambdaWaits::Unasked);
+    match fired.finish(held) {
+        Err(e) if !crate::undo::fatal(&e) => {
+            let held_error = snapshot.restore_with(cx, e);
+            Err(if about_whole(expr, &held_error) {
+                ordinary
+            } else {
+                crate::undo::wrong_too(held_error, &ordinary)
+            })
+        }
+        held => held,
     }
 }
 

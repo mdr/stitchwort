@@ -3,7 +3,7 @@
 //! docs/proposals/error-retry-cost.md).
 //!
 //! A retry is elaborating something again, after it failed or, for the
-//! last, came out in a form to improve. Thirty-eight sites do:
+//! last, came out in a form to improve. Thirty-nine sites do:
 //!
 //! | [`Site`] | The second attempt |
 //! |---|---|
@@ -20,6 +20,7 @@
 //! | `cost_times` | the whole body again, once the time functions a `M.cost` waited for are made (`make_wanted_cost_times`, in a definition group's member loop) |
 //! | `retype_total` | the whole body again, with the computation of a bare row `{e}` typed total, after a rigid divergence (`retype_total`, same loop) |
 //! | `held_whole`, `held_first`, `held_lambda` | a call whose lambdas were held for its goal (`fallback_holding_lambdas`), elaborated the ordinary way after the held order failed; split by where the held error was: about the whole call, anywhere else outside a lambda (the first lemma), inside a lambda argument (docs/proposals/retry-cost.md §4 (5), SW-7225) |
+//! | `proofs_in_place` | the outermost such call, after both ways failed, with each proof that waited for a goal checked where it is (`proofs_in_place`, SW-9292) |
 //! | `propagate_failed` | an application elaborated without the propagation that failed (`propagate_failed`) |
 //! | `after_arguments` | an application inferred and then compared, after propagation matched its type only by the arguments of two calls (`after_arguments_failed`) |
 //! | `by_variables` | an application propagated again with variable propagation off (`propagate`'s `by_variables` arm) |
@@ -112,6 +113,7 @@ pub(crate) enum Site {
     HeldWhole,
     HeldFirst,
     HeldLambda,
+    ProofsInPlace,
     PropagateFailed,
     AfterArguments,
     ByVariables,
@@ -137,7 +139,7 @@ pub(crate) enum Site {
     DotNotation,
 }
 
-const N: usize = 38;
+const N: usize = 39;
 
 const NAMES: [&str; N] = [
     "pure_first",
@@ -155,6 +157,7 @@ const NAMES: [&str; N] = [
     "held_whole",
     "held_first",
     "held_lambda",
+    "proofs_in_place",
     "propagate_failed",
     "after_arguments",
     "by_variables",
@@ -265,6 +268,7 @@ impl Site {
             | Site::HeldWhole
             | Site::HeldFirst
             | Site::HeldLambda
+            | Site::ProofsInPlace
             | Site::PropagateFailed
             | Site::AfterArguments
             | Site::ByVariables
