@@ -113,10 +113,20 @@ pub(super) fn solve(
     if read {
         g.attempt.read_an_argument.set(true);
     }
-    for icit in icits.into_iter().rev() {
-        solution = Term::Lam("x".into(), icit, Rc::new(solution), ProofMark::Unknown);
-    }
-    let value = eval(g, &[], &solution)?;
+    let explicit = icits.iter().all(|icit| *icit == Icit::Explicit);
+    let shared =
+        (explicit && crate::leaf_types::plain_and_closed(&solution)).then(|| solution.clone());
+    let make = || {
+        let x: stitchwort_core::Name = "x".into();
+        for icit in icits.into_iter().rev() {
+            solution = Term::Lam(x.clone(), icit, Rc::new(solution), ProofMark::Unknown);
+        }
+        eval(g, &[], &solution)
+    };
+    let value = match shared {
+        Some(ty) => g.store.shared_solution(dom, &ty, make)?,
+        None => make()?,
+    };
     if crate::trace::unify_on() {
         crate::trace::solved(g, level, m, &value);
     }

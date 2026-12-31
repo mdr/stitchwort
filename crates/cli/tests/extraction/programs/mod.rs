@@ -14,7 +14,9 @@
 //! CASES=600 SEED=2`), or only case `FUZZ_ONLY`. One that is refused,
 //! crashes the compiler or prints two things is made smaller while that
 //! stays so, and printed as a file to run by itself. `FUZZ_DUMP=DIR` writes
-//! each program there before it runs.
+//! each program there before it runs. The cases being run are always named in
+//! `target/tmp/fuzz-runners-running.txt`, which a run that is killed leaves
+//! behind.
 //!
 //! In a run that is asked for, a program whose check takes over a minute, or
 //! `FUZZ_LIMIT` seconds, is named, set aside and listed apart at the end: it
@@ -22,10 +24,10 @@
 
 mod generate;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
-use std::sync::mpsc;
+use std::sync::{Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 use stitchwort_cli::driver::{par_map, with_stack};
@@ -225,10 +227,59 @@ struct Batch {
     failures: Vec<(Fault, String)>,
 }
 
-fn batch(seed: u64, cases: &[u64], built: bool, limit: Option<Duration>) -> Batch {
+/// Which cases are being run, kept in a file: a run that is killed, for the
+/// memory it takes, says nothing else of them.
+struct Running {
+    file: PathBuf,
+    now: Mutex<BTreeSet<String>>,
+}
+
+/// One of the lines of [`Running`], until it is dropped.
+struct Named<'r>(&'r Running, String);
+
+impl Running {
+    /// `file` is a name in the build folder's `tmp`.
+    fn new(file: &str) -> Running {
+        Running {
+            file: PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(file),
+            now: Mutex::default(),
+        }
+    }
+
+    fn start(&self, seed: u64, cases: &[u64]) -> Named<'_> {
+        let what = match cases {
+            [case] => format!("case {case} of seed {seed}"),
+            _ => format!("cases {cases:?} of seed {seed}, as one program"),
+        };
+        self.write(|now| now.insert(what.clone()));
+        Named(self, what)
+    }
+
+    fn write(&self, change: impl FnOnce(&mut BTreeSet<String>) -> bool) {
+        let mut now = self.now.lock().unwrap_or_else(|e| e.into_inner());
+        change(&mut now);
+        let lines: String = now.iter().map(|line| format!("{line}\n")).collect();
+        let _ = std::fs::write(&self.file, lines);
+    }
+}
+
+impl Drop for Named<'_> {
+    fn drop(&mut self) {
+        self.0.write(|now| now.remove(&self.1));
+    }
+}
+
+fn batch(
+    seed: u64,
+    cases: &[u64],
+    built: bool,
+    limit: Option<Duration>,
+    running: &Running,
+) -> Batch {
     BUILT.set(built && have_cc());
     let mut result = Batch::default();
     if cases.len() > 1 {
+        let _named = running.start(seed, cases);
         let numbered: Vec<Program> = (cases.iter().enumerate())
             .map(|(i, &case)| generate::program(case_rng(seed, case), i))
             .collect();
@@ -242,6 +293,7 @@ fn batch(seed: u64, cases: &[u64], built: bool, limit: Option<Duration>) -> Batc
         }
     }
     for &case in cases {
+        let _named = running.start(seed, &[case]);
         let program = generate::program(case_rng(seed, case), 0);
         let source = generate::module(&[&program]);
         dump(case, &source);
@@ -283,9 +335,16 @@ fn random_programs_agree_on_every_runner() {
     let limit = limit.map(Duration::from_secs);
     let start = Instant::now();
     let batches: Vec<(usize, &[u64])> = cases.chunks(PER_BATCH as usize).enumerate().collect();
+    let running = Running::new("fuzz-runners-running.txt");
+    if asked.is_some() {
+        eprintln!(
+            "the cases being run are named in {}",
+            running.file.display()
+        );
+    }
     let results = par_map(STACK, &batches, |&(n, cases)| {
         let built = asked.is_some() && (n as u64).is_multiple_of(BUILT_EVERY);
-        batch(seed, cases, built, limit)
+        batch(seed, cases, built, limit, &running)
     });
     let agreed: u64 = results.iter().map(|r| r.agreed).sum();
     let known: u64 = results.iter().map(|r| r.known).sum();
@@ -321,7 +380,8 @@ fn random_programs_agree_on_every_runner() {
 #[test]
 fn a_slow_check_is_counted_apart() {
     let result = with_stack(STACK, || {
-        batch(DEFAULT_SEED, &[0, 1], false, Some(Duration::ZERO))
+        let running = Running::new("fuzz-runners-slow.txt");
+        batch(DEFAULT_SEED, &[0, 1], false, Some(Duration::ZERO), &running)
     });
     assert_eq!((result.agreed, result.slow), (0, vec![0, 1]));
     assert!(result.failures.is_empty() && result.stopped.is_empty());
@@ -340,6 +400,52 @@ fn a_check_that_never_ends_is_left() {
         1
     };
     assert_eq!(unless_stuck(short, slow_run), Some(1));
+}
+
+/// The cases being run are named, with their seed, for as long as they run.
+#[test]
+fn the_cases_being_run_are_named() {
+    let running = Running::new("fuzz-runners-named.txt");
+    let named = || std::fs::read_to_string(&running.file).expect("it is written");
+    let first = running.start(7, &[8, 9]);
+    let second = running.start(7, &[3]);
+    let both = "case 3 of seed 7\ncases [8, 9] of seed 7, as one program\n";
+    assert_eq!(named(), both);
+    drop(first);
+    assert_eq!(named(), "case 3 of seed 7\n");
+    drop(second);
+    assert_eq!(named(), "");
+}
+
+/// A guard may not perform, so none has a call of an effectful function.
+#[test]
+fn no_guard_performs() {
+    for case in 0..4000 {
+        let program = generate::program(case_rng(DEFAULT_SEED, case), 0);
+        let source = generate::module(&[&program]);
+        let guards = source.lines().filter_map(|line| {
+            let (_, guard) = line.trim_start().strip_prefix("| ")?.split_once(" if ")?;
+            guard.strip_suffix(" =>")
+        });
+        for guard in guards {
+            assert!(
+                !guard.contains("(p0e "),
+                "case {case}: a guard performs: {guard}"
+            );
+        }
+    }
+}
+
+/// A call is given nothing that can double at each step: a list twice as long
+/// at each of a function's calls of itself took all the memory there was.
+#[test]
+fn what_a_call_is_given_is_cut_to_a_size() {
+    for case in 0..400 {
+        let program = generate::program(case_rng(DEFAULT_SEED, case), 0);
+        if let Some(argument) = program.grown_argument() {
+            panic!("case {case}: a call is given what may grow: {argument}");
+        }
+    }
 }
 
 /// The same seed makes the same program, so a report can be run again.
