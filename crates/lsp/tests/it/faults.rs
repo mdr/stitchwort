@@ -20,6 +20,16 @@ const TEXT: &str = "namespace Demo\n\ntheorem f (o: Option (Option Nat)): o = o 
 /// The column of its `?`.
 const HOLE: u32 = 45;
 
+/// The first project, with these files.
+fn project(files: &[(&str, &str)]) -> MemoryProject {
+    let files = files.iter().map(|(p, t)| (p.to_string(), t.to_string()));
+    MemoryProject {
+        root: "/memory/proj".into(),
+        sources: vec!["src".into()],
+        files: Arc::new(files.collect()),
+    }
+}
+
 /// A server on its own threads, with `TEXT` open and checked.
 struct Server {
     client: Connection,
@@ -48,11 +58,12 @@ impl Server {
 
     fn bare_with(capabilities: Value, options: Options) -> Server {
         let memory = common::cached_memory(STACK);
-        memory.add(MemoryProject {
-            root: "/memory/proj".into(),
-            sources: vec!["src".into()],
-            files: Arc::new([("src/Demo.sw".to_string(), TEXT.to_string())].into()),
-        });
+        memory.add(project(&[("src/Demo.sw", TEXT)]));
+        Server::bare_in(memory, json!({ "capabilities": capabilities }), options)
+    }
+
+    /// With `memory` holding the first project, initialized with `params`.
+    fn bare_in(memory: Arc<Memory>, params: Value, options: Options) -> Server {
         memory.add(MemoryProject {
             root: "/memory/other".into(),
             sources: vec!["src".into()],
@@ -69,7 +80,7 @@ impl Server {
             next_id: 1,
             seen: Default::default(),
         };
-        s.request("initialize", json!({"capabilities": capabilities}));
+        s.request("initialize", params);
         s.notify("initialized", json!({}));
         s
     }
@@ -296,6 +307,45 @@ fn the_checker_recovers_after_a_panic() {
     let pop_ups = s.pop_ups();
     assert_eq!(pop_ups.len(), 1, "{pop_ups:?}");
     assert!(pop_ups[0].contains("recovered"), "{pop_ups:?}");
+    s.stop();
+}
+
+/// SW-5457: with `openScope`, a client that asked for the whole project has
+/// it checked still after a panic in the checker: a file that nobody opened,
+/// and that no open file has to do with, gets the error of its new text.
+#[test]
+fn the_whole_project_stays_asked_for_after_a_panic() {
+    let apart = "file:///memory/proj/src/Apart.sw";
+    let one = "namespace Apart\n\ndef one: Nat := \"oops\"\n";
+    let two = format!("{one}\ndef two: Nat := \"oops\"\n");
+    let errors = |p: &Value| p["diagnostics"].as_array().map_or(0, Vec::len);
+    let options = Options::new(STACK);
+    let faults = options.faults.clone();
+    let memory = common::cached_memory(STACK);
+    memory.add(project(&[("src/Demo.sw", TEXT), ("src/Apart.sw", one)]));
+    let s = Server::bare_in(
+        memory.clone(),
+        json!({"capabilities": {}, "initializationOptions": {"openScope": true}}),
+        options,
+    );
+    s.open(URI, TEXT);
+    s.diagnostics(URI, |p| p["version"] == 1);
+    s.notify("stitchwort/checkProject", json!({}));
+    s.diagnostics(apart, |p| errors(p) == 1);
+    *faults.checker_panic.lock().unwrap() = Some(("/memory/proj/src/Demo.sw".into(), 1));
+    s.change(URI, 2, &format!("{TEXT}-- edited\n"));
+    s.wait_for(|m| m["method"] == "stitchwort/checked" && m["params"]["versions"][URI] == 2);
+    memory.add(project(&[("src/Demo.sw", TEXT), ("src/Apart.sw", &two)]));
+    s.notify(
+        "workspace/didChangeWatchedFiles",
+        json!({"changes": [{"uri": apart, "type": 2}]}),
+    );
+    s.diagnostics(apart, |p| errors(p) == 2);
+    let pop_ups = s.pop_ups();
+    assert!(
+        pop_ups.iter().any(|p| p.contains("recovered")),
+        "{pop_ups:?}"
+    );
     s.stop();
 }
 

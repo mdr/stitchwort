@@ -6,14 +6,25 @@
 //! since. Whether it has is decided here ([`changed`]), and so is what is
 //! still said about such a file ([`of_open_text`]). A position is followed
 //! from one text to the other through the lines they share, and a
-//! declaration's name also through its lines being edited ([`Moves`]).
+//! declaration's name also through its lines being edited ([`Moves`]). A
+//! note of a published error that points into such a file is followed the same
+//! way, by the texts as they are when it is published. The outline of a
+//! library file, changed or not, is read from its text ([`outline`]).
+
+use std::cell::OnceCell;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Mutex;
 
 use lsp_types::Position;
+use stitchwort_core::collections::HashMap;
 use stitchwort_driver::live::{
-    FileAnswers, LiveRef, Loc, OutlineItem, Place, outline_of_library_text,
+    FileAnswers, LiveDiagnostic, LiveRef, Loc, OutlineItem, Place, shown_outline_of_library_text,
 };
 
-use super::OUTLINE_STACK;
+use super::source::Source;
+#[cfg(target_family = "wasm")]
+use super::wasm::FileUrl as _;
+use super::{OUTLINE_STACK, library_uri, lock};
 
 /// A range in no text.
 const NOWHERE: [u32; 4] = [u32::MAX; 4];
@@ -119,7 +130,8 @@ pub(super) fn of_open_text(std: &str, known: &FileAnswers, now: &str) -> FileAns
         .filter_map(|r| placed(r).or_else(|| by_name(r)))
         .collect();
     refs.sort_by_key(|r| r.range);
-    // No outline: the checker keeps none for a library file.
+    // No outline: the checker keeps none for a library file, whose outline is
+    // its text's ([`outline`]).
     FileAnswers {
         refs,
         operators: known.operators.iter().filter_map(placed).collect(),
@@ -151,8 +163,60 @@ pub(super) fn position_before(std: &str, now: &str, at: Position) -> Option<Posi
 /// of it.
 pub(super) struct Moves {
     shared: Shared,
-    before: Vec<OutlineItem>,
-    now: Vec<OutlineItem>,
+    before: Outline,
+    now: Outline,
+}
+
+/// The outline of a text, read when first asked for: a place on a line the
+/// texts share needs none.
+struct Outline {
+    text: String,
+    items: OnceCell<Vec<OutlineItem>>,
+}
+
+impl Outline {
+    fn of(text: &str) -> Outline {
+        Outline {
+            text: text.to_string(),
+            items: OnceCell::new(),
+        }
+    }
+
+    fn items(&self) -> &[OutlineItem] {
+        self.items.get_or_init(|| outline(&self.text))
+    }
+}
+
+/// The texts of the library files open in the editor, by path under `std/`.
+pub(super) type OpenTexts = Mutex<HashMap<String, String>>;
+
+/// For each library file that a note of `diagnostics` points into and whose
+/// text, open or on disk, isn't the server's: how the texts differ.
+pub(super) fn noted<'d>(
+    open: &OpenTexts,
+    source: &dyn Source,
+    diagnostics: impl Iterator<Item = &'d LiveDiagnostic>,
+) -> BTreeMap<String, Moves> {
+    let files: BTreeSet<&str> = diagnostics
+        .flat_map(|d| d.labels.iter().skip(1))
+        .filter_map(|(at, _)| match &at.place {
+            Place::Library(std) => Some(std.as_str()),
+            Place::Program(_) => None,
+        })
+        .collect();
+    (files.into_iter())
+        .filter_map(|std| {
+            let open = lock(open).get(std).cloned();
+            let on_disk = || source.read(&library_uri(std)?.to_file_path().ok()?);
+            let moves = Moves::of(std, &open.or_else(on_disk)?)?;
+            Some((std.to_string(), moves))
+        })
+        .collect()
+}
+
+/// The outline of the text of a library file.
+pub(super) fn outline(text: &str) -> Vec<OutlineItem> {
+    shown_outline_of_library_text(text, OUTLINE_STACK)
 }
 
 impl Moves {
@@ -161,8 +225,22 @@ impl Moves {
         let before = built(std).filter(|built| *built != now)?;
         Some(Moves {
             shared: Shared::between(before, now),
-            before: outline_of_library_text(before, OUTLINE_STACK),
-            now: outline_of_library_text(now, OUTLINE_STACK),
+            before: Outline::of(before),
+            now: Outline::of(now),
+        })
+    }
+
+    /// Where a note about `range` of the server's text points now: there
+    /// ([`Moves::range`]), or where its line has changed, at the name of the
+    /// declaration it is in, if that is still there.
+    pub(super) fn note(&self, range: [u32; 4]) -> Option<[u32; 4]> {
+        self.range(range).or_else(|| {
+            let [line, column, ..] = range;
+            let holds = |item: &&OutlineItem| {
+                let [l1, c1, l2, c2] = item.full_range;
+                item.parent.is_none() && (l1, c1) <= (line, column) && (line, column) < (l2, c2)
+            };
+            self.declaration_at(self.before.items().iter().find(holds)?.range)
         })
     }
 
@@ -173,16 +251,23 @@ impl Moves {
     }
 
     fn declaration_at(&self, range: [u32; 4]) -> Option<[u32; 4]> {
-        let item = self.before.iter().find(|item| item.range == range)?;
+        let (before, now) = (self.before.items(), self.now.items());
+        let item = before.iter().find(|item| item.range == range)?;
         // Of several alike (instances, say), the one as far down the list.
         let alike = |other: &&OutlineItem| other.name == item.name && other.kind == item.kind;
-        let nth = (self.before.iter().filter(alike)).position(|other| other.range == range)?;
-        Some(self.now.iter().filter(alike).nth(nth)?.range)
+        let nth = (before.iter().filter(alike)).position(|other| other.range == range)?;
+        Some(now.iter().filter(alike).nth(nth)?.range)
     }
 
     /// Where the declaration with the full name `name` is now.
     pub(super) fn named(&self, name: &str) -> Option<[u32; 4]> {
-        Some(self.now.iter().find(|item| item.name == name)?.range)
+        Some(
+            self.now
+                .items()
+                .iter()
+                .find(|item| item.name == name)?
+                .range,
+        )
     }
 }
 

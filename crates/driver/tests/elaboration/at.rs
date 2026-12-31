@@ -866,7 +866,7 @@ def agree (left right: List Nat): Nat :=
     }
     let declared = |needle: &str, shift: usize| {
         let (line, start) = at_text(REPEATS, needle, shift);
-        semantic_marks(&file, &place, REPEATS)
+        semantic_marks(&file, &file.outline, &place, REPEATS)
             .into_iter()
             .find(|m| (m.line, m.start) == (line, start))
             .map(|m| (TOKEN_TYPES[m.token_type as usize], m.modifiers != 0))

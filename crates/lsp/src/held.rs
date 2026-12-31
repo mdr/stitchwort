@@ -31,9 +31,10 @@ use stitchwort_driver::live::{Place, held_diagnostic};
 use stitchwort_elab::progress::{self, Held};
 use stitchwort_syntax::{Diagnostic, RecordedSources};
 
+use super::source::Source;
 #[cfg(target_family = "wasm")]
 use super::wasm::FileUrl as _;
-use super::{Checker, Edit, WorkspaceNav, diagnostic};
+use super::{Checker, Edit, WorkspaceNav, diagnostic, library_text};
 
 /// The diagnostics published for each file, with the version of its text.
 type Published = HashMap<Url, (Option<i32>, Vec<lsp_types::Diagnostic>)>;
@@ -48,6 +49,9 @@ struct Step {
     cancel: Arc<AtomicBool>,
     waiting: Option<Receiver<Edit>>,
     open: BTreeMap<PathBuf, (i32, String)>,
+    /// For a note that points into the library ([`library_text::noted`]).
+    open_library: Arc<library_text::OpenTexts>,
+    source: Arc<dyn Source>,
     published: Published,
     /// The errors shown, each with the declaration it is in.
     shown: Vec<(String, Url, lsp_types::Diagnostic)>,
@@ -133,7 +137,8 @@ impl Step {
             return;
         }
         let version = open.map(|(version, _)| *version);
-        let mut shown = diagnostic(&ws, &self.key, &live);
+        let moves = library_text::noted(&self.open_library, &*self.source, std::iter::once(&live));
+        let mut shown = diagnostic(&ws, &self.key, &live, &moves);
         // Checked again with the same text, after another file's edit: the
         // error is there already, and stays until the answers come.
         let there = (of_version(&self.published, &uri, version).iter())
@@ -191,6 +196,8 @@ impl Checker {
             cancel: self.cancel.flag(),
             waiting: self.waiting.clone(),
             open: self.open.clone(),
+            open_library: self.options.open_library.clone(),
+            source: self.source.clone(),
             published: self.published.clone(),
             shown: Vec::new(),
             touched: BTreeMap::new(),

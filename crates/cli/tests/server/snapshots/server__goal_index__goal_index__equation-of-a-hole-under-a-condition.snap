@@ -1,0 +1,88 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: json
+---
+[
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "facts": [
+        "_: 1 < n"
+      ],
+      "hypotheses": [
+        {
+          "name": "n",
+          "type": "Nat"
+        }
+      ],
+      "lemma": "def sizeGoal1 (n: Nat) (h: 1 < n): Nat := ?",
+      "target": "Nat"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "n: Nat\n_: 1 < n\n⊢ Nat",
+        "range": [
+          4,
+          18,
+          4,
+          19
+        ]
+      }
+    ],
+    "message": "in `size`",
+    "notes": [],
+    "range": [
+      4,
+      18,
+      4,
+      19
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "n",
+          "type": "Nat"
+        },
+        {
+          "name": "whereItHolds",
+          "type": "∀ (n: Nat) (guard: 2 ≤ n) => size n = ?"
+        },
+        {
+          "name": "whereItFails",
+          "type": "∀ (x1: Nat) => (2 ≤ x1) = False → size x1 = 0"
+        }
+      ],
+      "target": "n = n"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "n: Nat\nwhereItHolds: ∀ (n: Nat) (guard: 2 ≤ n) => size n = ?\nwhereItFails: ∀ (x1: Nat) => (2 ≤ x1) = False → size x1 = 0\n⊢ n = n",
+        "range": [
+          10,
+          2,
+          10,
+          3
+        ]
+      }
+    ],
+    "message": "in `equations`",
+    "notes": [],
+    "range": [
+      10,
+      2,
+      10,
+      3
+    ],
+    "severity": "goal"
+  }
+]

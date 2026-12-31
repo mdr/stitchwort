@@ -1413,8 +1413,7 @@ fn type_into_project(
         sources: vec!["src".into()],
         files: Arc::new(files.iter().cloned().collect()),
     });
-    let mut options = Options::new(STACK);
-    options.sweep_quiet = sweep_quiet;
+    let options = Options::new(STACK);
     let checks = options.checks.clone();
     let mut server = Inline::new(options, memory).unwrap();
     let mut last = std::collections::BTreeMap::new();
@@ -1434,9 +1433,13 @@ fn type_into_project(
         out.iter()
             .for_each(|m| drop(serde_json::from_str::<Value>(m).unwrap()));
     };
+    // As a client sets it, for the checker to be told of (SW-5457).
+    let quiet = sweep_quiet.as_millis() as u64;
     send(
         &mut server,
-        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}}}),
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+            "capabilities": {}, "initializationOptions": {"sweepQuietMs": quiet},
+        }}),
     );
     send(
         &mut server,

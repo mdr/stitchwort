@@ -509,6 +509,74 @@ def generic (d: a): List (Option a) → a
     });
 }
 
+/// A call on a variable that an arm has matched to a number literal, or to a
+/// value with one in it (SW-9281): the hypothesis is about the literal, which
+/// the termination check relates to nothing, and the proof says the variable.
+#[test]
+fn a_call_on_a_variable_matched_to_a_number() {
+    let source = r#"
+import Std (Char, Eq, List, Nat, Option)
+
+def tail (n: Nat) (again: Bool): Nat := match n with
+  | 0 => 0
+  | Succ m =>
+    match m with
+      | 7 => tail m again
+      | _ => 1
+
+-- Only the definition's own choice of variable is seen to end: the two
+-- parameters swap.
+def swapped (a: Nat) (b: Nat): Nat := match a, b with
+  | Succ x, Succ y =>
+    match x, y with
+      | 7, 7 => swapped y x
+      | _, _ => 1
+  | _, _ => 0
+
+def quoted (xs: List Char): Nat := match xs with
+  | [] => 0
+  | [_, ..ys] =>
+    match ys with
+      | ['a', 'b'] => quoted ys
+      | ['\\', '"', ..more] => 1 + quoted ys
+      | _ => 1
+
+-- Not the last step: the variable is the literal by a premise.
+def under (n: Nat): Nat := match n with
+  | 0 => 0
+  | Succ m =>
+    1
+      + (match m with
+        | 7 => under m
+        | _ => 1)
+
+-- Beside a premise that binds a part.
+def beside (n: Nat) (xs: List Nat): Nat := match n with
+  | 0 => 0
+  | Succ m =>
+    1
+      + (match m with
+        | 7 =>
+          match xs with
+            | [_, ..rest] => beside m xs
+            | _ => 1
+        | _ => 1)
+"#;
+    with_source(source.to_string(), |session| {
+        let tail = generated(session, "tail.induct");
+        assert!(tail.contains("motive 7 again (tail 7 again)"), "{tail}");
+        let swapped = generated(session, "swapped.induct");
+        assert!(swapped.contains("motive 7 7 (swapped 7 7)"), "{swapped}");
+        generated(session, "quoted.induct");
+        let under = generated(session, "under.induct");
+        assert!(
+            under.contains("(m = 7 → motive 7 (under 7)) → motive (Succ m)"),
+            "{under}"
+        );
+        generated(session, "beside.induct");
+    });
+}
+
 /// A recursive call in a lifted `match`'s scrutinee or an `if`'s condition
 /// is made before the branch is chosen, so every case below it has its
 /// hypothesis, before the right side's, and no case lists one statement

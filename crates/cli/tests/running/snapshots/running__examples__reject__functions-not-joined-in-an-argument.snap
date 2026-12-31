@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/functions-not-joined-in-an-argument.sw:19:37 ]
+    │
+ 19 │ def both (): Nat := [onlyZed, takes ambText].length
+    │                                     ───┬───  
+    │                                        ╰───── expected `Text → {Zed} Text`, but this has type `Text → {Amb} Text`
+    │ 
+    │ Note: this function may perform `Amb`, and one used here may perform only `Zed`, whatever the enclosing function may: perform `Amb` before or after, or handle that inside the function
+────╯
