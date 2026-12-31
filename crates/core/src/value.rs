@@ -2414,8 +2414,11 @@ fn run(g: &Ev, control: Control) -> Result<Value> {
 #[cold]
 #[inline(never)]
 fn run_between_operations(g: &Ev, control: Control, stack: Stack) -> Result<Value> {
-    let _operation = g.machine.budget.if_idle();
-    run_on(g, control, stack)
+    let budget = &g.machine.budget;
+    budget.keeping_notes(|| {
+        let _operation = budget.if_idle();
+        run_on(g, control, stack)
+    })
 }
 
 /// [`run`], with `stack`'s frames waiting for the result.
