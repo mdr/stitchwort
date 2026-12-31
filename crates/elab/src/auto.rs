@@ -322,8 +322,9 @@ pub(crate) fn own_unknown(ob: &Obligation) -> Option<usize> {
 /// What rendering error messages has marked the declaration with
 /// (`Decl::failed_mentioned`, `Decl::stuck_on_goal`). A snapshot doesn't
 /// hold them: an error that is passed on after its attempt is undone keeps
-/// its marks. So a search whose error is set aside takes them off with it,
-/// and sets them where that error is reported.
+/// its marks. One that is dropped takes them with it ([`crate::undo::attempt`]),
+/// and a search whose error is set aside takes them off, and sets them where
+/// that error is reported.
 #[derive(Clone, Default)]
 pub(crate) struct Marks {
     failed_mentioned: bool,

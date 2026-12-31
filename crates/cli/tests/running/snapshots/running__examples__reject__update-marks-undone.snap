@@ -1,0 +1,32 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[GOAL] Goal: in `hole`
+    ╭─[ reject/update-marks-undone.sw:12:18 ]
+    │
+ 12 │ def hole: Nat := ?
+    │                  ┬  
+    │                  ╰── ⊢ Nat
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/update-marks-undone.sw:14:20 ]
+    │
+ 14 │ def broken: Nat := "text"
+    │                    ───┬──  
+    │                       ╰──── expected `Nat`, but this has type `Text`
+────╯
+[E-AUTO-FALSE] Error: `7 ≤ 3` is false, so `UpdateMarks.small` can't be called
+    ╭─[ reject/update-marks-undone.sw:20:9 ]
+    │
+ 20 │   small 7 + other.count
+    │         ┬  
+    │         ╰── the condition that is false is about this
+────╯
+[E-AUTO-FALSE] Error: `7 ≤ 3` is false, so `UpdateMarks.small` can't be called
+    ╭─[ reject/update-marks-undone.sw:24:9 ]
+    │
+ 24 │   small 7 + other.count
+    │         ┬  
+    │         ╰── the condition that is false is about this
+────╯
