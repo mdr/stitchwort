@@ -342,6 +342,13 @@ pub(crate) struct Preadmitted {
     /// at the end of the body ([`Elaborator::motives_with_proofs`]). Only
     /// once the body is refused without (SW-8961).
     pub stand: bool,
+    /// Whether the current attempt lifted helpers more than once
+    /// ([`Elaborator::lift_seeing`]).
+    pub lifted_again: std::cell::Cell<bool>,
+    /// Whether attempts lift helpers only once: set where one that lifted
+    /// again failed, so that lifting again never refuses what is accepted
+    /// without.
+    pub lifts_once: bool,
     /// What the declaration's attempts learnt about helpers that need a
     /// catch-all arm's marks ([`MarkRetries`]).
     pub marks: MarkRetries,
@@ -443,6 +450,8 @@ impl Preadmitted {
             && self.sealed_left.is_none()
             && !self.sealed_alone
             && !self.stand
+            && !self.lifted_again.get()
+            && !self.lifts_once
             && self.marks.is_clear()
             && self.kept.is_none()
     }
@@ -460,6 +469,8 @@ impl Preadmitted {
         self.sealed_left = None;
         self.sealed_alone = false;
         self.stand = false;
+        self.lifted_again.set(false);
+        self.lifts_once = false;
         self.marks = MarkRetries::default();
         self.kept = None;
     }
@@ -1951,6 +1962,32 @@ fn keys(
     out
 }
 
+/// Where each of `drafts` is, for [`numbered_as`]: its prefix (`None` for a
+/// local definition), its span and whether it is a lifted proof.
+fn drafts_places(owner: &str, drafts: &[Draft]) -> Vec<(Option<String>, Span, bool)> {
+    (match_prefixes(owner, drafts).into_iter().zip(drafts))
+        .map(|(prefix, d)| (prefix, d.span, d.proof))
+        .collect()
+}
+
+/// The `match`es and lifted proofs of a batch, at `places`
+/// ([`drafts_places`]), with the numbers their keys were given, for the next
+/// batch's [`keys`].
+fn numbered_as(
+    places: Vec<(Option<String>, Span, bool)>,
+    resolved: &[Option<Resolved>],
+) -> Vec<Numbered> {
+    (places.into_iter().zip(resolved))
+        .filter_map(|((prefix, span, proof), resolved)| {
+            let what = if proof { "%proof" } else { "%match" };
+            let number = (resolved.as_ref())
+                .and_then(|r| r.key.rsplit_once(what))
+                .and_then(|(_, n)| n.parse().ok());
+            Some((prefix?, span, number, proof))
+        })
+        .collect()
+}
+
 impl Elaborator {
     /// Resolves the drafts made while elaborating `owner` (a declaration
     /// key). Each is declared, and admitted at once unless it refers to
@@ -1963,6 +2000,13 @@ impl Elaborator {
 
     /// [`Self::lift`], with the helpers its `match`es may be
     /// ([`Self::reuse_helper`]).
+    ///
+    /// A check may have waited for what a local definition computes, and hold
+    /// a `match` (`match after _ (v (upBy 0)) k with`, whose `_` is read from
+    /// the type of `v (upBy 0)`). It goes on once that definition is lifted,
+    /// and the `match` is then lifted too, before the end of the body needs
+    /// it. Left to the next attempt, the definitions lifted already would be
+    /// kept for it, and declared a second time (SW-9279).
     pub(crate) fn lift_seeing(
         &mut self,
         owner: &str,
@@ -1995,8 +2039,30 @@ impl Elaborator {
         // the assumption, which lifts like any other term.
         self.check_motives_and_assume_goals()?;
         let drafts = std::mem::take(&mut *self.attempt.drafts.borrow_mut());
-        let early = self.decl.preadmitted.borrow().numbered();
-        Ok(self.resolve_batch(owner, drafts, join, &early, reach)?.0)
+        let mut others = self.decl.preadmitted.borrow().numbered();
+        let mut lifted = drafts_places(owner, &drafts);
+        let (mut joined, mut resolved) = self.resolve_batch(owner, drafts, join, &others, reach)?;
+        while !self.decl.preadmitted.borrow().lifts_once && self.attempt.queue.any_waiting() {
+            // As `finish` begins.
+            self.compare_awaiting_helpers()?;
+            self.resume_before_lifting()?;
+            if self.attempt.drafts.borrow().is_empty() {
+                break;
+            }
+            self.decl.preadmitted.borrow().lifted_again.set(true);
+            self.solve_obligations()?;
+            if self.default_local_rests(false)? {
+                self.solve_obligations()?;
+            }
+            self.check_motives_and_assume_goals()?;
+            let drafts = std::mem::take(&mut *self.attempt.drafts.borrow_mut());
+            others.extend(numbered_as(lifted, &resolved));
+            lifted = drafts_places(owner, &drafts);
+            let batch = self.resolve_batch(owner, drafts, join, &others, reach)?;
+            joined.extend(batch.0);
+            resolved = batch.1;
+        }
+        Ok(joined)
     }
 
     /// The motive checks left for lifting ([`Draft::motive_later`]), now
@@ -4731,6 +4797,12 @@ mod tests {
         assert!(!p.is_clear());
         p.clear();
         p.sealed_alone = true;
+        assert!(!p.is_clear());
+        p.clear();
+        p.lifted_again.set(true);
+        assert!(!p.is_clear());
+        p.clear();
+        p.lifts_once = true;
         assert!(!p.is_clear());
         p.clear();
         p.marks.taken.insert("f.go".into());
