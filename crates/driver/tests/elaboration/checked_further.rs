@@ -321,6 +321,30 @@ fn a_name_that_means_nothing_is_not_tried_again() {
     assert_eq!(tried, [""; 0]);
 }
 
+/// So does a member that its type or namespace doesn't have (SW-9288): under
+/// nested calls each level tried it about five times more often.
+#[test]
+fn a_member_that_does_not_exist_is_not_tried_again() {
+    for nested in [
+        "use _ (use _ (List.nosuch _).left)",
+        "use _ (use _ (use _ (use _ (use _ (List.nosuch _).left))))",
+        "use _ (use _ ((m => (List.nosuch m).left) n))",
+        "use _ (use _ (Option.nosuch n).left)",
+    ] {
+        let (errors, lines) = load_collecting(
+            Limits::default().work,
+            &format!(
+                "import Std (List, Nat, Option)\n\n\
+                 theorem use ∀ (n: Nat) (p: n = n): n = n := p\n\n\
+                 theorem wrong ∀ (n: Nat): n = n := {nested}\n"
+            ),
+        );
+        assert_eq!(errors, ["E-UNKNOWN-FIELD"], "{nested}");
+        let tried: Vec<&String> = lines.iter().filter(|l| l.contains(": fired")).collect();
+        assert_eq!(tried, [""; 0], "{nested}");
+    }
+}
+
 /// Each lambda gives `Nat → ?r n` where `(x: Nat) → ?r x` is expected, and the
 /// ability's row says only later that `?r` is `_ => Nat`. The two are compared
 /// then, in a check made only once all others have failed (SW-9270).

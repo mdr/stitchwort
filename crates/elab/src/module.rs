@@ -3139,6 +3139,7 @@ impl Elaborator {
                     Ref::Name(n)
                         if n.span.start < n.span.end
                             && !bound.contains(&n.text.as_str())
+                            && !bound.contains(&head_variable(&n.text))
                             && !(*in_header && n.text.starts_with(char::is_lowercase)) =>
                     {
                         Some(n.span)
