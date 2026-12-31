@@ -80219,7 +80219,9 @@
       "body": "From SW-8079, which covers automatic proofs only: stuck_on_goal in crates/core/src/pretty.rs.",
       "created": "2026-12-24",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "014d22aa01"
+      ]
     },
     {
       "id": 8115,
@@ -81353,7 +81355,9 @@
       "body": "Ok \"it was finished before…\" = Ok \"finished\", with a hypothesis about a Sql.Write in scope: cases split the write instead of comparing the constants. Restated with a match in sql-keeps-failures.sw. From SW-8142.",
       "created": "2026-12-24",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "ad3fbb837a"
+      ]
     },
     {
       "id": 8179,
@@ -85548,7 +85552,9 @@
       "body": "From SW-8363, by reading, not shown in a program. SW-8363 leaves out its own steps with known_arms::uncounted; the other messages that compute with Budget::aside could go through the same.\n\nShown by a program, 31 Dec 2026 (scratchpad keep-9203/second-try-by-message.sw): of two theorems with the same steps the one with the easier goal is refused, since wording the first try's error raised the second try's allowance. Orchestrator's call: leave message steps out, and raise SECOND_TRY_STEPS from 100,000 to about 1.1 million, so that nothing accepted in the repo is refused; look at further.rs first.",
       "created": "2026-12-25",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "a241330010"
+      ]
     },
     {
       "id": 8417,
@@ -100808,7 +100814,9 @@
       "body": "From the Fable review of SW-9238, 30 Dec 2026, both reproduced with a core test. (1) declare early; define f := 1; define_def(early, f); hash early; fail_admitted(f): def_hash(early) is still Some. check.rs's comment 'Only its group's definitions can mention it and be older' is the caller's promise, not the kernel's: say so, or forget those too. (2) admit_trusted_stated, seed its hash, fail_admitted: all three hashes are still Some (caches.rs, recorded; hash.rs, the stated branch before the state check): assert it isn't stated. Reasoned only: caches.proof_positions keeps f's entry, so the proofless hash of what calls a failed theorem depends on whether positions were asked before. crates/core: needs a review.\n\nFable's review of 1919f49524 and 014d22aa01, 31 Dec 2026: merge both as they are; no change in what is accepted, and the assertion can't fire from a program.",
       "created": "2026-12-30",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "1919f49524"
+      ]
     },
     {
       "id": 9244,
@@ -100964,10 +100972,12 @@
         "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "31 Dec 2026: failed in a short check at a load of about 20 and in the first of three runs alone after it; the next two passed in 0.9 s. The generated program is the same with and without the set checked, so older (the pipe is of 28 Dec: 3e14514463, SW-9001). Node ends when the pipe that stitchwort alone holds closes (parentPipe, crates/js/src/run.rs). Not looked into; one guess: another process inherited the pipe's writing end (macOS has no pipe2, so a child started between pipe and close-on-exec gets it).\n\nLane lane/SW-9252 (on lane/SW-9250) with SW-8416, SW-9253, SW-8178, SW-8114, SW-9243 and SW-8104, Opus, started 02:00 on 31 Dec 2026, est. 100 min.",
+      "body": "31 Dec 2026: failed in a short check at a load of about 20 and in the first of three runs alone after it; the next two passed in 0.9 s. The generated program is the same with and without the set checked, so older (the pipe is of 28 Dec: 3e14514463, SW-9001). Node ends when the pipe that stitchwort alone holds closes (parentPipe, crates/js/src/run.rs). Not looked into; one guess: another process inherited the pipe's writing end (macOS has no pipe2, so a child started between pipe and close-on-exec gets it).\n\nLane lane/SW-9252 (on lane/SW-9250) with SW-8416, SW-9253, SW-8178, SW-8114, SW-9243 and SW-8104, Opus, started 02:00 on 31 Dec 2026, est. 100 min.\n\nThe cause: macOS pipes with an inode from 2^63 up, which Node reads as negative. Model result (seven tickets, one left): Opus, worked, 67 min (est. 100).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "23b0fc138e"
+      ]
     },
     {
       "id": 9253,
@@ -100983,7 +100993,9 @@
       "body": "From SW-9250, 31 Dec 2026: first in scratchpad keep-9203/types.sw is true at Azure, false at Shade, and gets no note. Try the next type when the first gives none, within the same step limit.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "989d047ba9"
+      ]
     },
     {
       "id": 9254,
