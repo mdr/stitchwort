@@ -79869,7 +79869,7 @@
     {
       "id": 8095,
       "title": "A try that is undone and then succeeds another way leaves its message's marks on the declaration (stuck_on_goal, failed_mentioned)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -81568,7 +81568,7 @@
     {
       "id": 8191,
       "title": "The note 'this statement is false; a counterexample' can be missing on a busy machine: examples/goals/subset.sw lacked it once",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -84997,7 +84997,7 @@
     {
       "id": 8385,
       "title": "Work done aside for a message still counts in the steps --timings reports",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95475,7 +95475,7 @@
     {
       "id": 8945,
       "title": "dev/quiet_test.py: test_a_command_that_cannot_run_closes_the_window failed once in a batch's check (exit 75, busy, instead of 127), three runs alone pass",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100910,7 +100910,7 @@
     {
       "id": 9250,
       "title": "A false statement over an interface with one type and no Nat instance gets no counterexample",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100928,7 +100928,7 @@
     {
       "id": 9251,
       "title": "STITCHWORT_TRACE says nothing of what decide tries, so which attempt is slow takes a debug build to see",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
