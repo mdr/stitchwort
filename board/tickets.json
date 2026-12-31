@@ -77133,7 +77133,7 @@
     {
       "id": 7938,
       "title": "Small display faults from the audit of 23 Dec: a function passed by name shown as x => c x; Json.Number.plain of 0e5 is 000000 and -0e2 is written back as 0e2",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -77491,7 +77491,7 @@
     {
       "id": 7959,
       "title": "The machine stops a deep handled recursion at 2 million frames that every other runner finishes; the paper says 16 million",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -99307,7 +99307,7 @@
     {
       "id": 9158,
       "title": "E-AUTO-STUCK on Vec still shows a decision's insides, (if h: y.toList = y.toList then …).holds: the decision isn't a call, so the rewording needs the kernel crate's printer",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101006,7 +101006,7 @@
     {
       "id": 9254,
       "title": "What a match arm that isn't taken contains can make the arm that is taken copy an array: the runtime seems to hold a value too long",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101024,7 +101024,7 @@
     {
       "id": 9255,
       "title": "A closed State computation hangs run --machine: slow-constant.sw doesn't end in 50 s, the same with fuel that depends on an argument takes 0.17 s",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
