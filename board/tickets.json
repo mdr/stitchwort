@@ -1,5 +1,5 @@
 {
-  "next": 9314,
+  "next": 9316,
   "tickets": [
     {
       "id": 47,
@@ -101882,7 +101882,7 @@
     {
       "id": 9300,
       "title": "x |> f is refused in places where f x is accepted: a function piped into a larger or a named row, a performing lambda after the pipe, a list literal piped to a NonEmptyList inside an operand, .f after a call that gives a named computation, Quot.mk, a bare type",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101890,15 +101890,17 @@
         "impact:high"
       ],
       "epic": "syntax-language",
-      "body": "Found by the fuzzer of rewrites (SW-686), 31 Dec 2026; programs in scratchpad keep-686. The fuzzer avoids it for now: the mend removes that narrowing too. pipe-into-a-larger-row.sw, pipe-into-a-row-parameter.sw, pipe-with-a-performing-lambda.sw, list-literal-piped.sw, pipe-runs-a-named-computation.sw, quot-mk-piped.sw, type-constructor-piped.sw.\n\nLane lane/SW-9300 (on lane/SW-686) with SW-9301 and SW-9303, Opus, started 15:47 on 31 Dec 2026, est. 100 min.",
+      "body": "Found by the fuzzer of rewrites (SW-686), 31 Dec 2026; programs in scratchpad keep-686. The fuzzer avoids it for now: the mend removes that narrowing too. pipe-into-a-larger-row.sw, pipe-into-a-row-parameter.sw, pipe-with-a-performing-lambda.sw, list-literal-piped.sw, pipe-runs-a-named-computation.sw, quot-mk-piped.sw, type-constructor-piped.sw.\n\nLane lane/SW-9300 (on lane/SW-686) with SW-9301 and SW-9303, Opus, started 15:47 on 31 Dec 2026, est. 100 min.\n\nA pipe that fails is checked once more as the plain call; pipes inside it are calls then, so tries add up (nested 10 deep in arguments with a mistake: 539 steps to 12,554). Errors of 94 refused examples unchanged. Model result (three tickets): Opus, worked, 93 min (est. 100, 15 added).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "b7288cc212"
+      ]
     },
     {
       "id": 9301,
       "title": "Renaming misses some variables: a row variable e is known at one place only (the rename says so and writes nothing), the variable in cases c isn't in the index, and the prelude's not in a header is taken for a local",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101909,7 +101911,9 @@
       "body": "Found by the fuzzer of rewrites (SW-686), 31 Dec 2026; programs in scratchpad keep-686. The fuzzer avoids it for now: the mend removes that narrowing too. rename-a-row-variable.sw, cases-names-a-variable.sw, prelude-name-in-a-header.sw.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "100f90ee04"
+      ]
     },
     {
       "id": 9302,
@@ -101922,7 +101926,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Found by the fuzzer of rewrites (SW-686), 31 Dec 2026; programs in scratchpad keep-686. The fuzzer avoids it for now: the mend removes that narrowing too. printed-type-reads-back-otherwise.sw, printed-type-is-no-syntax.sw; the second in examples/accept/sql-read-again-unique.sw.",
+      "body": "Found by the fuzzer of rewrites (SW-686), 31 Dec 2026; programs in scratchpad keep-686. The fuzzer avoids it for now: the mend removes that narrowing too. printed-type-reads-back-otherwise.sw, printed-type-is-no-syntax.sw; the second in examples/accept/sql-read-again-unique.sw.\n\nAnother: hover prints (helper 1 of Packet.size) rest; scratchpad keep-9300/printed-type-helper-of.sw.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
@@ -101930,17 +101934,20 @@
     {
       "id": 9303,
       "title": "A local function with its type written is refused in a Partial function that it calls, though it is accepted without the type; hover shows a let that performs as {Fail} Nat, not Nat",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by the fuzzer of rewrites (SW-686), 31 Dec 2026; programs in scratchpad keep-686. The fuzzer avoids it for now: the mend removes that narrowing too. typed-helper-in-a-partial.sw, hover-type-of-a-performed-let.sw.\n\nThe hover was right and the program wrong: let n := (box.checked 3) 4, with a default left out, runs the call at each use of n, not once at the let, and as a line of a block not at all, against docs/syntax.md (Blocks). A plain bug: being mended here though terms of such programs move (orchestrator's call, D4261).\n\nWider than reported (SW-9305's table): 15 ways, 431 cells, also a default given by name, methods, pipes, local functions and type synonyms. The lane has the list.",
+      "body": "Found by the fuzzer of rewrites (SW-686), 31 Dec 2026; programs in scratchpad keep-686. The fuzzer avoids it for now: the mend removes that narrowing too. typed-helper-in-a-partial.sw, hover-type-of-a-performed-let.sw.\n\nThe hover was right and the program wrong: let n := (box.checked 3) 4, with a default left out, runs the call at each use of n, not once at the let, and as a line of a block not at all, against docs/syntax.md (Blocks). A plain bug: being mended here though terms of such programs move (orchestrator's call, D4261).\n\nWider than reported (SW-9305's table): 15 ways, 431 cells, also a default given by name, methods, pipes, local functions and type synonyms. The lane has the list.\n\nA call finished in brackets, a default left out, runs once where it is written (all 15 ways of SW-9305's table); a let in a Partial definition may write its type.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "3d32336881",
+        "409a4af5bf"
+      ]
     },
     {
       "id": 9304,
@@ -101961,7 +101968,7 @@
     {
       "id": 9305,
       "title": "Whether a call runs where it is written is judged from its shape before its type is known: a table of every shape in every place, checked by what it prints and when, and a design note on judging it by the type",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102067,7 +102074,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "SW-9305's table: 316 cells (let f := .whole 3 4; f box), 79 ((same ∘ whole 3) 4), 26 (a lambda or section called in place, value dropped; judged only in the last check, which runs only after a failure: SW-9128, SW-9143). scratchpad keep-9305/06, 07, 08. Waits for the design note of SW-9305.",
+      "body": "SW-9305's table: 316 cells (let f := .whole 3 4; f box), 79 ((same ∘ whole 3) 4), 26 (a lambda or section called in place, value dropped; judged only in the last check, which runs only after a failure: SW-9128, SW-9143). scratchpad keep-9305/06, 07, 08. Waits for the design note of SW-9305.\n\nOne more of the kind, silent, from SW-9300: ((if quiet then once else twice) () |> both 5).length never runs the call piped in; scratchpad keep-9300/computed-call-piped-in-never-runs.sw (fuzz:rewrites, kind pipe, seed 9).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
@@ -102083,7 +102090,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "SW-9305's table: 330 cells, all 233 ways in 19 places. WaitingMatch::resume (matching.rs) goes on as a plain check against a value type, so the enclosing row is lost. scratchpad keep-9305/09. Smaller refusals of the table, causes not confirmed: a guarded list item (26 cells, 10), a performing condition of an if matched with patterns (3, 12), a section with a performing argument last in a thunk (1, 11).",
+      "body": "SW-9305's table: 330 cells, all 233 ways in 19 places. WaitingMatch::resume (matching.rs) goes on as a plain check against a value type, so the enclosing row is lost. scratchpad keep-9305/09. Smaller refusals of the table, causes not confirmed: a guarded list item (26 cells, 10), a performing condition of an if matched with patterns (3, 12), a section with a performing argument last in a thunk (1, 11).\n\nAnother of the kind: a let over match Some 3 with … whose arm calls a function worked out by an if is refused; with (Some 3: Option Nat) it is accepted. scratchpad keep-9300/match-on-a-literal-runs-no-computed-call.sw.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
@@ -102100,6 +102107,38 @@
       ],
       "epic": "audit-fuzzing",
       "body": "Overmind, 31 Dec 2026, on b3b2d941c0: task fuzz:runners CASES=1000 SEED=1798731676; 953 agree, 38 known, 2 out of steps (228, 286), no two runners differ. Alone: ONLY=n. Log with the shrunk programs: Overmind, /home/matt/overmind-notes-2026-12-29/catch-finds/fuzz-runners-seed-1798731676.log. E-MATCH-MOTIVE: 180, 585 (part of another), 250, 255 (matched twice): is each a limit the message states honestly, or could the match be read? If a limit, it goes in KNOWN. E-ABILITY in a guard: 357, 722: does the guard's call perform by its type, or is it judged by its shape (then SW-9305's design covers it; earlier SW-8933)? If it performs, the generator is wrong. 572: State.put (((v111: Nat) => (p0e v104 …))) said to perform Fail: likely SW-9311's kind.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9314,
+      "title": "Renaming a variable that two alternatives of an arm share (| eq2IfTrue x xs h ih | eq2IfFalse x xs h ih =>) changes one of them, so the rename is refused",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
+      "body": "From SW-9301, 31 Dec 2026: scratchpad keep-9300/rename-in-induct-or-pattern.sw; also the one difference of fuzz:rewrites ONLY kind local, seed 8. Every alternative binds the same names, so all are the one variable.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9315,
+      "title": "In a Partial definition, a local def next (m: Nat): {Partial} Nat that calls it is refused, and so is a lambda with its type in brackets, where a let with that type is accepted",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Left by SW-9303, 31 Dec 2026: scratchpad keep-9300/typed-helper-local-def-and-ascription.sw, localDef and bracketed.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
