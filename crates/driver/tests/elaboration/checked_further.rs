@@ -321,6 +321,68 @@ fn a_name_that_means_nothing_is_not_tried_again() {
     assert_eq!(tried, [""; 0]);
 }
 
+/// So does a member that its type or namespace doesn't have (SW-9288): under
+/// nested calls each level tried it about five times more often.
+#[test]
+fn a_member_that_does_not_exist_is_not_tried_again() {
+    for nested in [
+        "use _ (use _ (List.nosuch _).left)",
+        "use _ (use _ (use _ (use _ (use _ (List.nosuch _).left))))",
+        "use _ (use _ ((m => (List.nosuch m).left) n))",
+        "use _ (use _ (Option.nosuch n).left)",
+    ] {
+        let (errors, lines) = load_collecting(
+            Limits::default().work,
+            &format!(
+                "import Std (List, Nat, Option)\n\n\
+                 theorem use ∀ (n: Nat) (p: n = n): n = n := p\n\n\
+                 theorem wrong ∀ (n: Nat): n = n := {nested}\n"
+            ),
+        );
+        assert_eq!(errors, ["E-UNKNOWN-FIELD"], "{nested}");
+        let tried: Vec<&String> = lines.iter().filter(|l| l.contains(": fired")).collect();
+        assert_eq!(tried, [""; 0], "{nested}");
+    }
+}
+
+/// An unknown is solved from the arguments of the calls as written only in a
+/// check made once the others have failed (SW-9289, SW-9290), and accepts nothing
+/// that is wrong.
+#[test]
+fn a_hole_is_solved_from_the_goals_call_last() {
+    let program = |under: usize, below: usize, added: usize| {
+        load_collecting(
+            Limits::default().work,
+            &format!(
+                "import Std (List, Nat)
+
+def weigh (xs: List Nat): Nat := (xs.filter (> 3)).sumBy (+ 1)
+
+theorem small: (0 ..< 5).all (< 9) := byComputing
+
+theorem low ∀ (n: Nat) (inside: n ∈ 0 ..< {under}): n < {below} :=
+  (List.allMember _ _ small n inside).read
+
+theorem sum ∀ (x: Nat) (rest: List Nat):
+    weigh [x, ..rest] = [x, ..rest].sumBy (n => if n > 3 then n + {added} else 0) :=
+  List.sumByFilter _ (+ 1) (> 3)\n"
+            ),
+        )
+    };
+    let rescued = |lines: &[String]| {
+        let last = lines.iter().filter(|l| *l == "retry last_check: rescued");
+        last.count()
+    };
+    let (errors, lines) = program(5, 9, 1);
+    assert_eq!(errors, [""; 0]);
+    assert_eq!(rescued(&lines), 2);
+    for (under, below, added) in [(6, 9, 2), (5, 8, 2)] {
+        let (errors, lines) = program(under, below, added);
+        assert_eq!(errors, ["E-TYPE-MISMATCH"; 2]);
+        assert_eq!(rescued(&lines), 0);
+    }
+}
+
 /// Each lambda gives `Nat → ?r n` where `(x: Nat) → ?r x` is expected, and the
 /// ability's row says only later that `?r` is `_ => Nat`. The two are compared
 /// then, in a check made only once all others have failed (SW-9270).
