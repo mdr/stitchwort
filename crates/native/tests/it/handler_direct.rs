@@ -1704,7 +1704,7 @@ def drain (limit: Nat): (fuel: Nat) → {State Nat} Nat
           drain limit fuel
 
 def main(): {IO} () :=
-  let (after, n) := State.run 1 (() => drain 1000 8)
+  let (after, n) := State.run 0 (() => drain 8 8)
   IO.print "${after} ${n}"
 "#
     .to_string();
@@ -1712,8 +1712,8 @@ def main(): {IO} () :=
         let mut session = session(&source);
         let mut site = |allowance: usize| {
             let (program, limits) = with_allowance(allowance, || lowered(&mut session, true, true));
-            assert_eq!(machine(&program, limits), "10 0\n", "machine, {allowance}");
-            assert_eq!(native(&program, limits), "10 0\n", "native, {allowance}");
+            assert_eq!(machine(&program, limits), "9 0\n", "machine, {allowance}");
+            assert_eq!(native(&program, limits), "9 0\n", "native, {allowance}");
             let written = |e: &Expr| format!("{e:?}").len();
             let bodies = program.globals.iter().filter_map(|g| match &g.kind {
                 GlobalKind::Function { body, .. } | GlobalKind::Constant { body } => {
