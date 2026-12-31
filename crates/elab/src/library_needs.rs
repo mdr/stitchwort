@@ -213,6 +213,7 @@ const FOR_PROOFS: &[&str] = &[
     "Std.Ring.scaleIn",
     "Std.Ring.scaleInt",
     "Std.Ring.scaleNat",
+    "Std.Ring.subNat",
     "Std.Sub.add",
 ];
 

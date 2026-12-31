@@ -45,6 +45,11 @@
 //! `Mod.ofNat`, …) are read where they are calls, before anything unfolds:
 //! `Mod.add x y` unfolds to a record.
 //!
+//! **Truncated subtraction** is an atom. Where the sides differ, a `Nat` `a - b`
+//! with `a = c + b` as polynomials is replaced by `c`: the equation
+//! `a - b = c` (`Std.Ring.subNat`) is added as a hypothesis, with the
+//! coefficient that makes up the difference (`subtractions`).
+//!
 //! **Checking** happens here first, with the same normal form computed in
 //! Rust, so a failure can show both normal forms and their difference over
 //! the atoms by name (`E-ALGEBRA`). On success the term is checked here the way
@@ -373,21 +378,33 @@ fn read_and_prove(
     } else {
         1
     };
-    let Some(flips) = (0..tries).find(|&flips| {
+    let direct = (0..tries).find(|&flips| {
         let (left, right) = checked(flips);
         left == right
-    }) else {
-        let (left, right) = checked(0);
-        return Err(different(
-            cx,
-            &reader,
-            sort,
-            expected,
-            &left,
-            &right,
-            !hyps.is_empty(),
-            span,
-        ));
+    });
+    let (flips, subtractions) = match direct {
+        Some(flips) => (flips, Vec::new()),
+        None => {
+            let (left, right) = checked(0);
+            let error = different(
+                cx,
+                &reader,
+                sort,
+                expected,
+                &left,
+                &right,
+                !hyps.is_empty(),
+                span,
+            );
+            let over = (0..tries).map(|flips| {
+                let (left, right) = checked(flips);
+                left.add(&right.neg())
+            });
+            match subtractions(cx, lib, sort, &mut reader, over, span)? {
+                Some(found) => found,
+                None => return Err(error),
+            }
+        }
     };
     let mut flipped_hyps = Vec::with_capacity(hyps.len());
     for (i, (h, side)) in hyps.into_iter().zip(sides.iter_mut()).enumerate() {
@@ -398,10 +415,190 @@ fn read_and_prove(
             flipped_hyps.push(h);
         }
     }
-    let hyps = flipped_hyps;
+    let mut hyps = flipped_hyps;
+    for h in subtractions {
+        let (Ok(l), Ok(r)) = (
+            reader.read(cx, lib, sort, &h.l)?,
+            reader.read(cx, lib, sort, &h.r)?,
+        ) else {
+            unreachable!("a subtraction's sides are of terms already read")
+        };
+        sides.push((l, r));
+        hyps.push(h);
+    }
     emit(
         cx, lib, sort, expected, &reader, &a, &b, &sides, &hyps, span,
     )
+}
+
+/// The largest polynomial [`subtractions`] multiplies out, in monomials, and
+/// the largest number it puts in front of an equation, whose copies the
+/// checker writes out.
+const MAX_SUBTRACTION: usize = 256;
+const MAX_SUBTRACTION_COPIES: u32 = 64;
+
+/// A `Nat` subtraction `x` that is an atom, whose left side is its right side
+/// plus `rest` as polynomials: so `x = rest`.
+struct Subtraction {
+    a: Value,
+    b: Value,
+    x: Value,
+    var: usize,
+    rest: Poly,
+}
+
+/// Where the sides differ by one of the polynomials `over` (one for each way
+/// round of the hypotheses, in order) only since a `Nat` subtraction is an
+/// atom, `(h + k) - h` for `k`: the first such way, and the equations that
+/// make up the difference, each `x = rest` with its coefficient. A `rewrite`
+/// makes these: with `let k := q - h` and `e: q = h + k`, `rewrite e` reaches
+/// the `q` in `k`'s value too.
+///
+/// Nothing is proved unless the polynomials say that it can be.
+fn subtractions(
+    cx: &mut Ctx,
+    lib: &Lib,
+    sort: Sort,
+    reader: &mut Reader,
+    over: impl Iterator<Item = Poly>,
+    span: Span,
+) -> Result<Option<(u32, Vec<Hyp>)>> {
+    if sort != Sort::Nat {
+        return Ok(None);
+    }
+    let mut known = Vec::new();
+    let mut next = 0;
+    // Reading a subtraction's sides adds the atoms inside it, which are
+    // looked at in turn.
+    while let Some(atom) = reader.atoms.get(next) {
+        let var = 2 * reader.index[next];
+        next += 1;
+        if atom.sort != Sort::Nat || atom.unsupported != Some(SUBTRACTION) {
+            continue;
+        }
+        let x = atom.value.clone();
+        let Some((_, args)) = def_args(&force(&cx.g(), x.clone())?) else {
+            continue;
+        };
+        let [a, b] = args.as_slice() else { continue };
+        let (Ok(left), Ok(right)) = (
+            reader.read(cx, lib, sort, a)?,
+            reader.read(cx, lib, sort, b)?,
+        ) else {
+            continue;
+        };
+        if left.size().saturating_add(right.size()) > MAX_SUBTRACTION {
+            continue;
+        }
+        let rest = left.poly().add(&right.poly().neg());
+        if rest.0.values().all(|c| c.sign() != Sign::Minus) {
+            known.push(Subtraction {
+                a: a.clone(),
+                b: b.clone(),
+                x,
+                var,
+                rest,
+            });
+        }
+    }
+    if known.is_empty() {
+        return Ok(None);
+    }
+    for (flips, difference) in (0..).zip(over) {
+        let Some(uses) = made_up(difference, &known) else {
+            continue;
+        };
+        let mut hyps = Vec::new();
+        for (s, coefficient) in uses {
+            let h = subtraction_fact(cx, lib, reader, s, span)?;
+            for (negative, part) in coefficient.by_sign() {
+                if part.0.is_empty() {
+                    continue;
+                }
+                let mut h = h.clone();
+                if part != Poly::constant(BigInt::from(1)) {
+                    let c = part.as_term(cx, lib, reader)?;
+                    h = scaled_by(cx, lib, sort, reader, vec![c], h)?;
+                }
+                if negative {
+                    h = flipped(cx, lib, sort, reader, h)?;
+                }
+                hyps.push(h);
+            }
+        }
+        return Ok(Some((flips, hyps)));
+    }
+    Ok(None)
+}
+
+/// `difference` as a sum of `coefficient * (x - rest)` over `known`, if it is
+/// one.
+fn made_up(mut difference: Poly, known: &[Subtraction]) -> Option<Vec<(&Subtraction, Poly)>> {
+    let mut uses = Vec::new();
+    // What replaces an atom holds only atoms inside it, so each is replaced
+    // for good once those that hold it are; the bound is for the others.
+    for _ in 0..=2 * known.len() {
+        if difference.0.is_empty() {
+            return Some(uses);
+        }
+        let s = known.iter().find(|s| difference.mentions(s.var))?;
+        let (coefficient, left) = difference.divided(s.var, &s.rest)?;
+        let copies = coefficient.0.get(&Vec::new());
+        if copies.is_some_and(|c| c.magnitude() > &BigUint::from(MAX_SUBTRACTION_COPIES)) {
+            return None;
+        }
+        uses.push((s, coefficient));
+        difference = left;
+    }
+    None
+}
+
+/// `x = rest` for a [`Subtraction`], by `Std.Ring.subNat`.
+fn subtraction_fact(
+    cx: &mut Ctx,
+    lib: &Lib,
+    reader: &Reader,
+    s: &Subtraction,
+    span: Span,
+) -> Result<Hyp> {
+    let nat = Rc::new(Value::Data(lib.nat, Vec::new().into()));
+    let equation = |l: &Value, r: &Value| {
+        Value::Eq(
+            nat.clone().into(),
+            Rc::new(l.clone()).into(),
+            Rc::new(r.clone()).into(),
+        )
+    };
+    let rest = s.rest.as_term(cx, lib, reader)?;
+    let (a, b) = (cx.quote_unfolded(&s.a)?, cx.quote_unfolded(&s.b)?);
+    let sum = cx.eval(&apps(Term::Def(lib.add), vec![rest.clone(), b.clone()]))?;
+    let mut sides = Reader::default();
+    let (Ok(left), Ok(right)) = (
+        sides.read(cx, lib, Sort::Nat, &s.a)?,
+        sides.read(cx, lib, Sort::Nat, &sum)?,
+    ) else {
+        unreachable!("a subtraction's sides were read before")
+    };
+    let splits = emit(
+        cx,
+        lib,
+        Sort::Nat,
+        &equation(&s.a, &sum),
+        &sides,
+        &left,
+        &right,
+        &[],
+        &[],
+        span,
+    )?;
+    let r = cx.eval(&rest)?;
+    Ok(Hyp {
+        proof: apps(Term::Def(lib.sub_nat), vec![a, b, rest, splits]),
+        ty: equation(&s.x, &r),
+        l: s.x.clone(),
+        r,
+        span,
+    })
 }
 
 /// One term of an entry of `algebra [..]`: `-c1 * c2 * h` is `h` with the
@@ -518,6 +715,21 @@ fn scaled(
     for e in coefficients {
         terms.push(check(cx, e, &t)?);
     }
+    scaled_by(cx, lib, sort, reader, terms, h)
+}
+
+/// [`scaled`], with the coefficients elaborated.
+fn scaled_by(
+    cx: &mut Ctx,
+    lib: &Lib,
+    sort: Sort,
+    reader: &Reader,
+    terms: Vec<Term>,
+    h: Hyp,
+) -> Result<Hyp> {
+    let Value::Eq(t, _, _) = force(&cx.g(), h.ty.clone())? else {
+        unreachable!("a hypothesis is an equation")
+    };
     if let Some(ring) = &reader.ring {
         return ring.scaled(cx, lib.generic(), terms, h);
     }
@@ -598,6 +810,7 @@ struct Lib {
     flip_nat: DefId,
     flip_int: DefId,
     scale_nat: DefId,
+    sub_nat: DefId,
     scale_int: DefId,
     npoly: DefId,
     zpoly: DefId,
@@ -986,6 +1199,7 @@ impl Lib {
             flip_nat: def("Std.Ring.flipNat")?,
             flip_int: def("Std.Ring.flipInt")?,
             scale_nat: def("Std.Ring.scaleNat")?,
+            sub_nat: def("Std.Ring.subNat")?,
             scale_int: def("Std.Ring.scaleInt")?,
             npoly: def("Std.Ring.NExpr.poly")?,
             zpoly: def("Std.Ring.ZExpr.poly")?,
@@ -1241,6 +1455,30 @@ impl Side {
         done.pop().expect("a side is one expression")
     }
 
+    /// At most how many monomials [`Side::poly`] has.
+    fn size(&self) -> usize {
+        let mut done: Vec<usize> = Vec::new();
+        for op in &self.0 {
+            let size = match op {
+                Part::Atom(..) | Part::Num(_) | Part::One => 1,
+                Part::Zero => 0,
+                Part::OfNat(_) | Part::Neg(_) => continue,
+                Part::Add(_) | Part::Sub(_) | Part::Mul(_) => {
+                    let b = done.pop().unwrap_or(0);
+                    let a = done.pop().unwrap_or(0);
+                    match op {
+                        Part::Mul(_) => a.saturating_mul(b),
+                        _ => a.saturating_add(b),
+                    }
+                }
+                Part::Succ | Part::NegSucc => done.pop().unwrap_or(0).saturating_add(1),
+                Part::Pow(_) => usize::MAX,
+            };
+            done.push(size);
+        }
+        done.pop().unwrap_or(0)
+    }
+
     fn term(&self, lib: &Lib) -> Term {
         let mut done: Vec<Term> = Vec::new();
         for op in &self.0 {
@@ -1330,6 +1568,71 @@ impl Poly {
 
     fn neg(&self) -> Poly {
         Poly(self.0.iter().map(|(v, c)| (v.clone(), -c)).collect())
+    }
+
+    fn mentions(&self, var: usize) -> bool {
+        self.0.keys().any(|vars| vars.contains(&var))
+    }
+
+    /// `(q, r)` with `self = q * (var - rest) + r`, where `r` is `self` with
+    /// `rest` for `var`; `None` if they are large.
+    fn divided(&self, var: usize, rest: &Poly) -> Option<(Poly, Poly)> {
+        let (mut q, mut r) = (Poly::default(), Poly::default());
+        for (vars, c) in &self.0 {
+            let others: Vec<usize> = vars.iter().copied().filter(|v| *v != var).collect();
+            let term = Poly(BTreeMap::from([(others.clone(), c.clone())]));
+            // `x^k - rest^k = (x - rest) * (x^(k-1) + x^(k-2) * rest + …)`.
+            let mut quotient = Poly::default();
+            let mut power = Poly::constant(BigInt::from(1));
+            for _ in others.len()..vars.len() {
+                quotient = quotient.mul(&Poly::var(var)).add(&power);
+                power = power.mul(rest);
+                if quotient.0.len() + power.0.len() > MAX_SUBTRACTION {
+                    return None;
+                }
+            }
+            q = q.add(&term.mul(&quotient));
+            r = r.add(&term.mul(&power));
+            if q.0.len() + r.0.len() > MAX_SUBTRACTION {
+                return None;
+            }
+        }
+        Some((q, r))
+    }
+
+    /// The monomials with positive coefficients, then those with negative
+    /// ones, negated (`true`).
+    fn by_sign(&self) -> [(bool, Poly); 2] {
+        [false, true].map(|negative| {
+            let part = (self.0.iter())
+                .filter(|(_, c)| (c.sign() == Sign::Minus) == negative)
+                .map(|(v, c)| (v.clone(), if negative { -c } else { c.clone() }))
+                .collect();
+            (negative, Poly(part))
+        })
+    }
+
+    /// `self`, a polynomial in `Nat` atoms with no negative coefficient, as a
+    /// term. A number comes second in a product, where it isn't unfolded into
+    /// that many copies.
+    fn as_term(&self, cx: &Ctx, lib: &Lib, reader: &Reader) -> Result<Term> {
+        let mut monos = Vec::new();
+        for (vars, c) in self.0.iter().rev() {
+            let mut factors = Vec::new();
+            for &v in vars {
+                factors.push(cx.quote_unfolded(&reader.at_var(v).value)?);
+            }
+            if vars.is_empty() || *c != BigInt::from(1) {
+                factors.push(nat_term(c.magnitude().clone()));
+            }
+            let product = (factors.into_iter())
+                .reduce(|a, b| apps(Term::Def(lib.mul), vec![a, b]))
+                .expect("a monomial has a factor");
+            monos.push(product);
+        }
+        Ok((monos.into_iter())
+            .reduce(|a, b| apps(Term::Def(lib.add), vec![a, b]))
+            .unwrap_or_else(|| nat_term(0u32)))
     }
 }
 

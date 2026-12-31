@@ -3,11 +3,11 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-ALGEBRA] Error: `algebra` can't prove `a - b + b = a`
-   ╭─[ reject/ring-subtraction.sw:5:54 ]
+   ╭─[ reject/ring-subtraction.sw:6:49 ]
    │
- 5 │ theorem subAdd (a: Nat) (b: Nat): (a - b) + b = a := algebra
-   │                                                      ───┬───  
-   │                                                         ╰───── the two sides are different polynomials
+ 6 │ theorem subAdd ∀ (a b: Nat): (a - b) + b = a := algebra
+   │                                                 ───┬───  
+   │                                                    ╰───── the two sides are different polynomials
    │ 
    │ Note 1: this statement is false; a counterexample:
    │           a = 0
