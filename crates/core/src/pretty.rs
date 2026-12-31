@@ -1400,29 +1400,45 @@ impl<'g> OneForm<'g> {
 /// binders and equations are kept and their parts compared in turn, and a
 /// part the same on both sides becomes `…` unless it is small enough to
 /// read at a glance (a name, a number, a short call), which keeps the
-/// context of the difference. Parts that differ are kept whole.
-pub fn elide_agreeing(a: &Term, b: &Term) -> (Term, Term) {
+/// context of the difference. Parts that differ are kept whole, and so are
+/// parts nested deeper than the stack lets this walk go.
+pub fn elide_agreeing(g: &Ev, a: &Term, b: &Term) -> (Term, Term) {
     // The most nodes an agreeing part may have and still be printed: `x`,
     // `slot.field`, `Parse.digit` stay; `(read values => …)` doesn't.
     const KEPT_NODES: usize = 5;
     // Nodes as printed: arguments the compiler fills in aren't shown.
-    fn size(t: &Term) -> usize {
-        match bare(t) {
-            Term::App(f, _, icit) if *icit != Icit::Explicit => size(f),
-            Term::App(f, a, _) | Term::Pi(_, _, f, a, _) | Term::Eq(_, f, a) => {
-                size(f) + size(a) + 1
+    fn small(t: &Term) -> bool {
+        let mut nodes = 0;
+        let mut pending = vec![t];
+        while let Some(t) = pending.pop() {
+            match bare(t) {
+                Term::App(f, _, icit) if *icit != Icit::Explicit => {
+                    pending.push(f);
+                    continue;
+                }
+                Term::App(f, a, _) | Term::Pi(_, _, f, a, _) | Term::Eq(_, f, a) => {
+                    pending.extend([&**f, &**a]);
+                }
+                Term::Lam(_, _, b, _) | Term::Proj(_, _, b) => pending.push(b),
+                Term::Data(_, xs) | Term::Ctor(_, _, xs) => {
+                    pending.extend(xs.iter().map(|x| &**x));
+                }
+                _ => {}
             }
-            Term::Lam(_, _, b, _) | Term::Proj(_, _, b) => size(b) + 1,
-            Term::Data(_, xs) | Term::Ctor(_, _, xs) => {
-                xs.iter().map(|x| size(x)).sum::<usize>() + 1
+            nodes += 1;
+            if nodes > KEPT_NODES {
+                return false;
             }
-            _ => 1,
         }
+        true
     }
-    fn go(a: &Term, b: &Term, top: bool) -> (Term, Term) {
+    fn elide(g: &Ev, a: &Term, b: &Term, top: bool) -> (Term, Term) {
         let (x, y) = (bare(a), bare(b));
+        if g.machine.budget.stack_exhausted() {
+            return (x.clone(), y.clone());
+        }
         if same_term(x, y) {
-            return if top || size(x) <= KEPT_NODES {
+            return if top || small(x) {
                 (x.clone(), y.clone())
             } else {
                 (
@@ -1432,12 +1448,12 @@ pub fn elide_agreeing(a: &Term, b: &Term) -> (Term, Term) {
             };
         }
         let pair = |l: &Rc<Term>, r: &Rc<Term>| {
-            let (l, r) = go(l, r, false);
+            let (l, r) = elide(g, l, r, false);
             (Rc::new(l), Rc::new(r))
         };
         match (x, y) {
             (Term::App(..), Term::App(..)) => {
-                let ((f, xs), (g, ys)) = (full_spine(x), full_spine(y));
+                let ((f, xs), (h, ys)) = (full_spine(x), full_spine(y));
                 // Arguments are matched from the last, so that two calls of
                 // different functions (`Parse.Reads p s` and `Parse.ReadsIn
                 // inv p s`) still line up on the arguments they share.
@@ -1450,7 +1466,7 @@ pub fn elide_agreeing(a: &Term, b: &Term) -> (Term, Term) {
                 // A call of a lambda or a `match` prints in a form of its
                 // own, which a `…` among its arguments would break.
                 let named = |t: &Term| matches!(t, Term::Def(_) | Term::Var(_));
-                if paired == 0 || !named(f) || !named(g) {
+                if paired == 0 || !named(f) || !named(h) {
                     return (x.clone(), y.clone());
                 }
                 let rebuild = |f: &Term, args: Vec<(Term, Icit)>| {
@@ -1469,17 +1485,17 @@ pub fn elide_agreeing(a: &Term, b: &Term) -> (Term, Term) {
                         .map(|(t, i)| ((*t).clone(), *i))
                         .collect(),
                 );
-                let (f, g) = if keep_x == 0 && keep_y == 0 {
-                    go(f, g, true)
+                let (f, h) = if keep_x == 0 && keep_y == 0 {
+                    elide(g, f, h, true)
                 } else {
-                    (f.clone(), g.clone())
+                    (f.clone(), h.clone())
                 };
                 for ((p, icit), (q, _)) in xs[keep_x..].iter().zip(&ys[keep_y..]) {
-                    let (p, q) = go(p, q, false);
+                    let (p, q) = elide(g, p, q, false);
                     l.push((p, *icit));
                     r.push((q, *icit));
                 }
-                (rebuild(&f, l), rebuild(&g, r))
+                (rebuild(&f, l), rebuild(&h, r))
             }
             (Term::Pi(n, i, d, c, _), Term::Pi(m, j, e, k, _)) if i == j => {
                 let ((d, e), (c, k)) = (pair(d, e), pair(c, k));
@@ -1516,7 +1532,7 @@ pub fn elide_agreeing(a: &Term, b: &Term) -> (Term, Term) {
             _ => (x.clone(), y.clone()),
         }
     }
-    go(a, b, true)
+    with_operation(g, || elide(g, a, b, true))
 }
 
 /// [`value_for_message`], for a term.
@@ -7036,6 +7052,9 @@ fn list_pieces<'t>(g: &Ev, term: &'t Term, started: bool) -> Option<Vec<ListPiec
     let mut pieces = Vec::new();
     let mut term = term.strip_loc();
     let mut seen = started;
+    // The right sides of the `append`s that `term` is on the left of, the
+    // next last: a program can nest them deeper than the stack.
+    let mut rest: Vec<&Term> = Vec::new();
     loop {
         match term {
             Term::Ctor(d, 1, args) if is(g, Builtin::List, *d) && args.len() == 2 => {
@@ -7044,17 +7063,26 @@ fn list_pieces<'t>(g: &Ev, term: &'t Term, started: bool) -> Option<Vec<ListPiec
                 term = args[1].strip_loc();
             }
             Term::Ctor(d, 0, _) if is(g, Builtin::List, *d) => {
-                return seen.then_some(pieces);
+                if !seen {
+                    return None;
+                }
+                let Some(next) = rest.pop() else {
+                    return Some(pieces);
+                };
+                term = next;
             }
             _ if let Some((lhs, rhs)) = list_append(g, term)
                 && seen =>
             {
-                pieces.extend(list_pieces(g, lhs, true)?);
-                term = rhs.strip_loc();
+                rest.push(rhs.strip_loc());
+                term = lhs.strip_loc();
             }
             _ if seen => {
                 pieces.push(ListPiece::Spread(term));
-                return Some(pieces);
+                let Some(next) = rest.pop() else {
+                    return Some(pieces);
+                };
+                term = next;
             }
             _ => return None,
         }

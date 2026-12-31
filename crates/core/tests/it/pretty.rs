@@ -568,7 +568,7 @@ fn elides_the_parts_two_terms_agree_on() {
     let (x, y) = (v(1), v(0));
     let big = p.plus(p.plus(x.clone(), y.clone()), p.plus(y.clone(), x.clone()));
     let shown = |a: &Term, b: &Term| {
-        let (a, b) = pretty::elide_agreeing(a, b);
+        let (a, b) = pretty::elide_agreeing(&p.g.ev(), a, b);
         (show(&p, &["x", "y"], &a), show(&p, &["x", "y"], &b))
     };
     // A large agreeing argument is `…`; a small one is kept for context.
@@ -583,6 +583,69 @@ fn elides_the_parts_two_terms_agree_on() {
     assert_eq!(shown(&c, &b), ("x …".into(), "f y …".into()));
     // Equal terms are shown whole.
     assert_eq!(shown(&big, &big).0, "x + y + (y + x)");
+}
+
+/// Two terms nested deeper than the stack are walked without overflowing it
+/// (SW-9140): parts deeper than the walk goes are kept whole.
+#[test]
+fn eliding_two_deep_terms_stays_within_the_stack() {
+    let ran = std::thread::Builder::new()
+        .stack_size(2 * 1024 * 1024)
+        .spawn(|| {
+            let p = Prelude::new();
+            let nested = |n: usize| {
+                (0..20_000).fold(p.num(n), |inner, _| {
+                    Term::ctor(p.list, 1, vec![p.num(n), inner])
+                })
+            };
+            let (a, b) = (nested(1), nested(2));
+            let (l, r) = pretty::elide_agreeing(&p.g.ev(), &a, &b);
+            let same = stitchwort_core::value::same_term;
+            assert!(same(&l, &a) && same(&r, &b), "they agree nowhere");
+            // One agreeing part, which isn't small, is measured in a loop.
+            let whole = |n: usize| Term::ctor(p.list, 1, vec![p.num(n), a.clone()]);
+            let (l, _) = pretty::elide_agreeing(&p.g.ev(), &whole(1), &whole(2));
+            assert_eq!(show(&p, &[], &l), "[1, …]");
+            std::mem::forget((a, b, l, r));
+        })
+        .unwrap()
+        .join();
+    assert!(ran.is_ok());
+}
+
+/// Lists appended deep on the left, `((… ++ ys) ++ ys) ++ ys` inside a
+/// list's brackets, are read without a level of the stack per `++` (SW-9140).
+#[test]
+fn a_list_appended_deep_on_the_left_is_printed() {
+    let ran = std::thread::Builder::new()
+        .stack_size(2 * 1024 * 1024)
+        .spawn(|| {
+            let mut p = Prelude::new();
+            let nat = p.nat_ty();
+            let append = define(
+                &mut p.g,
+                "List.append",
+                arrow(nat.clone(), arrow(nat.clone(), nat)),
+                lam("x", lam("y", v(1))),
+            )
+            .expect("List.append");
+            registry::bind_def(&mut p.g, append);
+            let deep = |depth: usize| {
+                let appended = (0..depth).fold(v(1), |lhs, _| app(Term::Def(append), [lhs, v(0)]));
+                Term::ctor(p.list, 1, vec![p.num(0), appended])
+            };
+            assert_eq!(
+                show(&p, &["xs", "ys"], &deep(3)),
+                "[0, ..xs, ..ys, ..ys, ..ys]"
+            );
+            let long = deep(100_000);
+            let text = pretty::term_for_message(&p.g.ev(), &["xs".into(), "ys".into()], &long);
+            assert!(text.starts_with("[0, ..xs, ..ys, ..ys"), "{text}");
+            std::mem::forget(long);
+        })
+        .unwrap()
+        .join();
+    assert!(ran.is_ok());
 }
 
 #[test]
