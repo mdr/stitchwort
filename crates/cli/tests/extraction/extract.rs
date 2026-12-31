@@ -2740,6 +2740,58 @@ console.log("ok");
     );
 }
 
+/// What ran out is said as `stitchwort run` says it: with the length of a
+/// text or an array too long to make, where the operation knows it, and
+/// otherwise without; the engine's own error is the `cause` (SW-8997).
+#[test]
+fn a_resource_error_says_what_ran_out_and_how_long_it_would_be() {
+    use stitchwort_core::ResourceError;
+    let source = "\
+import Std (Array, Text)
+
+export def repeated (text: Text) (count: Nat): Text := Text.repeat text count
+export def joined (a: Text) (b: Text): Text := a ++ b
+export def filled (count: Nat): Nat := (Array.replicate count 0).size
+
+export def countDown: Nat → Nat
+  | Zero => 0
+  | Succ n => (countDown n) * 2 + 1
+";
+    let mut session = new_session();
+    session
+        .load("too-long.sw", source)
+        .unwrap_or_else(|e| panic!("{e:?}"));
+    let script = r#"
+import * as m from "./too-long.mjs";
+import assert from "node:assert/strict";
+
+const exhausted = (f, message) =>
+  assert.throws(f, (e) => {
+    assert.ok(e instanceof m.StitchwortResourceError && e.cause instanceof RangeError);
+    assert.equal(e.message, message + "; the input may be too large");
+    return true;
+  });
+exhausted(() => m.repeated("a\u{1F600}", 1000000000000n), "repeated: ran out of resources: @KNOWN@");
+exhausted(() => m.repeated("ab", 10n ** 400n), "repeated: ran out of resources: @UNKNOWN@");
+const half = "a".repeat(400000000);
+exhausted(() => m.joined(half, half), "joined: ran out of resources: @UNKNOWN@");
+exhausted(() => m.filled(5000000000n),
+  "filled: ran out of resources: it needed an array of 5,000,000,000 elements, more than an array can hold");
+exhausted(() => m.countDown(1000000n), "countDown: ran out of resources: @DEPTH@");
+assert.equal(m.repeated("a\u{1F600}", 2n), "a\u{1F600}a\u{1F600}");
+assert.equal(m.repeated("", 10n ** 400n), "");
+assert.equal(m.filled(3n), 3n);
+assert.equal(m.countDown(3n), 7n);
+console.log("ok");
+"#;
+    let known = ResourceError::TextTooLong(Some(2_000_000_000_000)).to_string();
+    let script = script
+        .replace("@KNOWN@", &known)
+        .replace("@UNKNOWN@", &ResourceError::TextTooLong(None).to_string())
+        .replace("@DEPTH@", &ResourceError::Depth.to_string());
+    run_script("too-long", &[("too-long.mjs", &session)], &script);
+}
+
 /// SW-346: `==` on lists, and the `==` derived for a record that holds a
 /// list, is a loop in the generated JS (`List.decEq` recurses through
 /// `List.decConsThen`, which is inlined, so the recursive call is a tail call),

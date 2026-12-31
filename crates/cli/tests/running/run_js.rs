@@ -352,6 +352,32 @@ def main () : {IO} () :=
     assert!(stderr.contains("while running this program"), "{stderr}");
 }
 
+/// A repeat too long for the engine says how long the text would be, as the
+/// other ways to run a program do (SW-8997).
+#[test]
+fn a_repeat_too_long_for_node_says_how_long() {
+    let path = source_file(
+        "repeat-too-long.sw",
+        r#"
+import Std (IO, Nat, Text)
+
+def main (): {IO} () :=
+  let n := (IO.readAll ()).trim.toNat.getOr 0
+  IO.print "${(Text.repeat "a😀" n).length}"
+"#,
+    );
+    let js = run(&path, true, b"1000000000000");
+    assert_eq!(js.status.code(), Some(2), "{}", text(&js.stderr));
+    assert!(
+        text(&js.stderr).starts_with(
+            "[E-RESOURCE] Error: ran out of resources: it needed a text of 2,000,000,000,000 \
+             characters, more than a text can hold (in Node.js)"
+        ),
+        "{}",
+        text(&js.stderr)
+    );
+}
+
 /// `Text.concat` of a thousand texts of five million characters says that
 /// the text is too long, as native code does, rather than run out of memory
 /// building it (SW-8990); of small ones, it's the same text both ways.
