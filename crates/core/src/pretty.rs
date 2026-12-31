@@ -3255,6 +3255,10 @@ impl<'g> Printer<'g> {
             // An operator section or a bare operator is shown as written:
             // `(== id)`, `(k +)`, `(&&)`.
             Term::Lam(..) if let Some(section) = self.section(names, term) => (section, Prec::Atom),
+            // A function passed by name to one that expects another row.
+            Term::Lam(..) if let Some(function) = self.moved_function(term) => {
+                self.go(names, &function)
+            }
             // Nested lambdas are one run: `x y => body`. A lambda is a whole
             // expression only; everywhere else it gets brackets, since it
             // prints at the loosest precedence (docs/proposals/lambda-syntax.md §8.3).
@@ -4776,6 +4780,13 @@ impl<'g> Printer<'g> {
         if !scope.reported() {
             return None;
         }
+        if let Some((prop, inner)) = self.decision_passed_on(decision) {
+            let Term::Eq(Some(ty), a, b) = prop.strip_loc() else {
+                return None;
+            };
+            let f = scope.eq_decision(ty)?;
+            return (self.decides(level, f, a, b, inner)).then_some((&**a, &**b));
+        }
         let (head, args) = full_spine(decision);
         let (Term::Def(id), [.., (a, Icit::Explicit), (b, Icit::Explicit)]) = (head, &args[..])
         else {
@@ -4803,6 +4814,44 @@ impl<'g> Printer<'g> {
         let ty = crate::value::quote_at_most(self.g, level, &ty, SIDE_TYPE_NODES).ok()??;
         let f = scope.eq_decision(&ty)?;
         self.decides(level, f, a, b, decision).then_some((*a, *b))
+    }
+
+    /// `p` and its decision `d`, where `decision` is `if h: p then yes … else
+    /// no …`: a decision of something else by `p`, whose test is `d`'s.
+    /// Vectors are decided by their lists so.
+    fn decision_passed_on<'t>(&self, decision: &'t Term) -> Option<(&'t Term, &'t Term)> {
+        let (Term::Def(id), args) = full_spine(decision) else {
+            return None;
+        };
+        if !self.is_whole_elim(*id, args.len()) {
+            return None;
+        }
+        let answers = |arm: &Term, is: Builtin| {
+            let Term::Lam(_, _, answer, _) = arm.strip_loc() else {
+                return false;
+            };
+            match answer.strip_loc() {
+                Term::Ctor(d, 0, fields) => {
+                    self.g.env.registry().data(Builtin::Decidable) == Some(*d)
+                        && fields.first().is_some_and(|test| self.is_ctor(test, is))
+                }
+                _ => false,
+            }
+        };
+        (answers(args[3].0, Builtin::True) && answers(args[4].0, Builtin::False))
+            .then_some((args[0].0, args[2].0))
+    }
+
+    /// Whether a call of `id` with `args` arguments is a whole
+    /// `Decidable.elim`, or one of the helper it computes to.
+    fn is_whole_elim(&self, id: DefId, args: usize) -> bool {
+        self.g
+            .env
+            .registry()
+            .def(Builtin::ElimDec)
+            .is_some_and(|elim| {
+                (id == elim && args == 5) || (args == 7 && Some(id) == elim_helper(self.g, elim))
+            })
     }
 
     /// Whether `decision` is `f a b`, or something that computes to.
@@ -5383,6 +5432,35 @@ impl<'g> Printer<'g> {
         }
     }
 
+    /// `f`, where `term` is `x => f x` with the result of the call moved
+    /// between rows: what the compiler makes of a function `f` given where a
+    /// wider row is expected. The move isn't shown, so without this `ran c`
+    /// was shown as `ran (x => c x)`.
+    fn moved_function(&self, term: &Term) -> Option<Term> {
+        if self.show_hidden.get() || self.show_moves.get() {
+            return None;
+        }
+        let Term::Lam(_, Icit::Explicit, body, _) = term.strip_loc() else {
+            return None;
+        };
+        let mut body = &**body;
+        let mut moved = false;
+        while let (Term::Def(id), args) = explicit_spine(body)
+            && let Some(inner) = self.moved_between_rows(*id, &args)
+        {
+            body = inner;
+            moved = true;
+        }
+        match body.strip_loc() {
+            Term::App(f, x, Icit::Explicit)
+                if moved && matches!(x.strip_loc(), Term::Var(0)) && !f.mentions(0) =>
+            {
+                f.unshift(self.g).ok()
+            }
+            _ => None,
+        }
+    }
+
     /// The row a `translate` or `translateD` call, `term`, moves its
     /// computation to, as `{A, B}`: the two moves that stay round a
     /// computation that can't run yet, where a call moved to another order
@@ -5740,12 +5818,8 @@ impl<'g> Printer<'g> {
     /// the call of its helper it computes to (`Decidable.elim.%match1 p r d
     /// (h => a) (h => b) t e`), whose test the decision `d` holds.
     fn decided_if(&self, names: &mut Vec<Name>, term: &Term, id: DefId) -> Option<(String, Prec)> {
-        let reg = self.g.env.registry();
-        let elim = reg.def(Builtin::ElimDec)?;
         let (_, args) = full_spine(term);
-        let whole = (id == elim && args.len() == 5)
-            || (args.len() == 7 && Some(id) == elim_helper(self.g, elim));
-        if !whole {
+        if !self.is_whole_elim(id, args.len()) {
             return None;
         }
         let (prop, then, otherwise) = (args[0].0, args[3].0, args[4].0);

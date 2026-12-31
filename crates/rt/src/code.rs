@@ -1312,9 +1312,27 @@ impl<'a> Compiler<'a> {
                 // reuses it there), and with the slot counted live its
                 // last read would copy rather than move (SW-5935).
                 l.remove(*slot);
-                self.later.push(Later::Expr(body));
-                self.expr(value, *slot, false, &l);
-                self.later.pop();
+                // A slot that nothing reads would hold its value until the
+                // frame ends, and an array in it would be copied by a change
+                // of it from another variable (SW-9254).
+                let read = live.contains(*slot) || self.uses_of(body).contains(*slot);
+                match &**value {
+                    Expr::Local(s) if !read => {
+                        if !l.contains(*s) {
+                            self.emit(Instr::Drop { reg: *s });
+                        }
+                    }
+                    Expr::Lit(_) | Expr::Erased | Expr::DoneK if !read => {}
+                    Expr::Ctor(_, _, fields) if !read && fields.is_empty() => {}
+                    value => {
+                        self.later.push(Later::Expr(body));
+                        self.expr(value, *slot, false, &l);
+                        self.later.pop();
+                        if !read {
+                            self.emit(Instr::Drop { reg: *slot });
+                        }
+                    }
+                }
                 self.bound.insert(*slot);
                 self.expr(body, dst, tail, live);
                 self.bound.remove(*slot);
@@ -1841,6 +1859,37 @@ mod tests {
         assert_eq!(count(|i| matches!(i, Instr::Test { .. })), 1);
         assert_eq!(count(|i| matches!(i, Instr::JumpIfFalse { .. })), 0);
         assert_eq!(count(|i| matches!(i, Instr::Drop { reg: 1 })), 2);
+    }
+
+    /// `let a = x; let b = y + 1; let c = x; y`, none of the three read: `x`
+    /// is let go of where it was last named, and the sum once it is made.
+    #[test]
+    fn a_let_that_nothing_reads_holds_nothing() {
+        use Expr::Local;
+        use stitchwort_core::native::Native;
+        let one = Expr::Lit(Lit::Nat(1u32.into()));
+        let sum = Expr::Prim(PrimOp::Nat(Native::Add), vec![Local(1), one]);
+        let bind = |slot, value, body| Expr::Let(slot, Box::new(value), Box::new(body));
+        let body = bind(2, Local(0), bind(3, sum, bind(4, Local(0), Local(1))));
+        let program = program(vec![]);
+        let mut pool = Pool::default();
+        let mut c = Compiler::new(&program, &mut pool, Copies::Made, 2, 5);
+        c.compile(&body, None);
+        let shown: Vec<String> = (c.code.instrs.iter())
+            .filter(|i| !matches!(i, Instr::Const { .. }))
+            .map(|i| format!("{i:?}"))
+            .collect();
+        let expected = [
+            "Prim { dst: 3",
+            "Drop { reg: 3 }",
+            "Drop { reg: 0 }",
+            "Return { src: 1 }",
+        ];
+        assert_eq!(shown.len(), expected.len(), "{shown:?}");
+        assert!(
+            (shown.iter().zip(expected)).all(|(is, starts)| is.starts_with(starts)),
+            "{shown:?}"
+        );
     }
 
     /// A loop over a list that carries a pair as its fields and builds it

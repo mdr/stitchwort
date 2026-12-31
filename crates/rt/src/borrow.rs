@@ -17,7 +17,10 @@
 //!   the caller would otherwise drop after the call: the callee might have
 //!   freed it, or reused it, as it went. A value known to have another
 //!   reference (a copy, or a field read from a value that stays live:
-//!   [`St::Shared`]) doesn't count. The note's O1 (stored in a constructor,
+//!   [`St::Shared`]) doesn't count, unless the same call gives that away too
+//!   (`f x x`, `f x.cells x`: [`given_beside`]): the callee may then be left
+//!   with the only references, and an array in the value would be copied to be
+//!   changed because the caller held it until the call returned. The note's O1 (stored in a constructor,
 //!   closure, partial application, function-value call, effect native or
 //!   consuming native), O2 (returned) and O3 (passed to an owned parameter)
 //!   are not rules by themselves: they only name the reason when the
@@ -219,6 +222,11 @@ enum St {
     /// Owned, with another reference known to be held: a field read from
     /// a value that stays live, or a copy.
     Shared,
+    /// Shared, and known to be the value that register `of` had, or a part of
+    /// it: as long as another register `of` the same lives, so does this.
+    Part {
+        of: Reg,
+    },
     /// Lent: borrowed parameter `root` itself (`direct`), or a value read
     /// from it.
     Lent {
@@ -335,7 +343,15 @@ pub(crate) fn successors(code: &Code, instr: &Instr, out: &mut Vec<u32>) -> bool
 
 /// Holding an owned value that holds a reference (or may).
 fn owned(s: St) -> bool {
-    matches!(s, St::Own | St::Fresh | St::Shared)
+    matches!(s, St::Own | St::Fresh | St::Shared | St::Part { .. })
+}
+
+/// The register that the value in `reg` is known as ([`St::Part`]).
+fn whole_of(s: &[St], reg: Reg) -> Reg {
+    match s[reg as usize] {
+        St::Part { of } => of,
+        _ => reg,
+    }
 }
 
 /// Two paths' states of a register meeting at a jump target. `Err` if one
@@ -345,6 +361,7 @@ fn join(a: St, b: St) -> Result<St, [Option<u32>; 2]> {
         _ if a == b => Ok(a),
         (St::Empty, x) | (x, St::Empty) => Ok(x),
         (St::Plain, x) | (x, St::Plain) if owned(x) => Ok(x),
+        (St::Shared | St::Part { .. }, St::Shared | St::Part { .. }) => Ok(St::Shared),
         (x, y) if owned(x) && owned(y) => Ok(St::Own),
         (
             St::Lent {
@@ -390,13 +407,19 @@ fn transfer(code: &Code, instr: &Instr, s: &mut [St], plain: &[bool]) {
         Instr::Move { dst, src } => {
             // Two references now.
             if owned(s[src as usize]) {
-                s[src as usize] = St::Shared;
+                let of = whole_of(s, src);
+                s[src as usize] = St::Part { of };
             }
             s[dst as usize] = s[src as usize];
         }
         Instr::Take { dst, src } => {
             let v = s[src as usize];
             s[src as usize] = St::Empty;
+            if matches!(v, St::Own | St::Fresh) {
+                for part in s.iter_mut().filter(|part| **part == St::Part { of: src }) {
+                    *part = St::Part { of: dst };
+                }
+            }
             s[dst as usize] = v;
         }
         Instr::Drop { reg } | Instr::Forget { reg } => s[reg as usize] = St::Empty,
@@ -445,7 +468,9 @@ fn transfer(code: &Code, instr: &Instr, s: &mut [St], plain: &[bool]) {
                     direct: false,
                 },
                 // The value it was read from still holds it.
-                _ => St::Shared,
+                _ => St::Part {
+                    of: whole_of(s, src),
+                },
             };
         }
         Instr::Lend { dst, src } => s[dst as usize] = s[src as usize],
@@ -454,7 +479,7 @@ fn transfer(code: &Code, instr: &Instr, s: &mut [St], plain: &[bool]) {
             s[src as usize] = St::Empty;
             // A shared cell is left whole and its fields copied: shared too.
             let field = match from {
-                St::Shared => St::Shared,
+                St::Shared | St::Part { .. } => from,
                 other => lent_from(other),
             };
             for p in ops(code, fields).as_chunks::<2>().0 {
@@ -585,6 +610,23 @@ fn hands_over(
     })
 }
 
+/// Whether a call that ends the caller's use of the value in `reg` hands it, or
+/// the value that it is a part of, to a parameter that the callee owns, too.
+/// The callee, done with that one, may hold the only references there are: lent
+/// this one, it would find an array in it shared for as long as it ran, and
+/// copy it to change it. (`St::Part` may name a register that has since been
+/// given another value: the parameter is then owned with no need.)
+fn given_beside(args: &[Reg], reg: Reg, s: &[St], callee: &[bool]) -> bool {
+    let ends = |r: Reg| args.contains(&(r | MOVE));
+    let whole = whole_of(s, reg);
+    ends(reg)
+        && owned(s[reg as usize])
+        && args.iter().enumerate().any(|(j, a)| {
+            let a = a & !MOVE;
+            callee.get(j) != Some(&true) && whole_of(s, a) == whole && ends(a)
+        })
+}
+
 /// The rules an instruction applies, given the registers' states before
 /// it.
 #[allow(clippy::too_many_arguments)]
@@ -623,7 +665,10 @@ fn rules<'l>(
                     let st = s[(r & !MOVE) as usize];
                     if !tail && r & MOVE != 0 && st == St::Fresh {
                         marks.push(Mark::Callee(g as usize, j, Reason::Fresh));
-                    } else if !tail && r & MOVE != 0 && st == St::Own {
+                    } else if !tail
+                        && (r & MOVE != 0 && st == St::Own
+                            || given_beside(ops(code, args), r & !MOVE, s, callee))
+                    {
                         marks.push(Mark::Fed(g as usize, j));
                     }
                     if tail && owned(st) {

@@ -2112,6 +2112,89 @@ fn state_modify_keeps_the_state_in_place_under_fail() {
     assert!(out.contains("\narray copies: none\n"), "{out}");
 }
 
+/// SW-9254: what was read of the state is given to the match's function
+/// beside the state itself. That function only reads it, in one arm, and its
+/// caller used to hold it until the function returned, so the array was
+/// copied by every arm that changes it: also by one that doesn't mention what
+/// was read (`Succ`), and by one done with it (`Zero`). The same for a part of
+/// the state (`readPart`), and for a function called with a value twice.
+#[test]
+fn a_change_after_the_last_use_of_what_was_read_copies_nothing() {
+    let source = |arguments: usize| {
+        format!(
+            "namespace Held\n\nimport Std (Array, IO, Nat, State)\n\n{HIDE}\
+            type Game = {{ cells: Array Nat, turn: Nat }}\n\n\
+            def write (n: Nat): {{State Game}} () :=\n  \
+            State.modify (g => {{ g | cells = g.cells.set 1 (g.turn + n) }})\n\n\
+            def readWhole (k: Nat): {{State Game}} () :=\n  \
+            let old := State.get ()\n  \
+            match k with\n    \
+            | Zero =>\n      \
+            write (old.cells.getOr 1 0 + old.turn)\n      \
+            write 2\n    \
+            | Succ _ => write 6\n\n\
+            def readPart (k: Nat): {{State Game}} () :=\n  \
+            let old := (State.get ()).cells\n  \
+            match k with\n    \
+            | Zero =>\n      \
+            write (old.getOr 1 0)\n      \
+            write 7\n    \
+            | Succ _ => write 6\n\n\
+            def pick (old: Game) (now: Game): (k: Nat) → Game\n  \
+            | Zero =>\n    \
+            let first := old.cells.getOr 1 0\n    \
+            {{ now | cells = now.cells.set 1 (first + 1) }}\n  \
+            | Succ k => pick old now k\n\n\
+            def main(): {{IO}} () :=\n  \
+            let k := hide {arguments}\n  \
+            let start: Game := {{ cells = Array.replicate (100 + k) 0, turn = 3 }}\n  \
+            let (a, _) := State.run start (() => readWhole k)\n  \
+            let (b, _) := State.run a (() => readPart k)\n  \
+            let c := pick b b k\n  \
+            IO.print \"last ${{c.cells.getOr 1 0}}\"\n"
+        )
+    };
+    for (k, last) in [(0, 11), (1, 10)] {
+        let out = profile_copies(&format!("held-{k}.sw"), &source(k));
+        assert!(out.contains(&format!("last {last}\n")), "{out}");
+        assert!(out.contains("\narray copies: none\n"), "{out}");
+    }
+}
+
+/// SW-9255: `drain`, its matches and the continuations between them are each
+/// small and none calls itself, so a call with a literal was inlined, and the
+/// next one in it, once for each number down to 0: a program 6,000 turns long
+/// that handler removal then took hours over.
+#[test]
+fn a_loop_counting_a_literal_down_is_not_unrolled() {
+    let source = "namespace Drain\n\nimport Std (IO, Nat, Option, State)\n\n\
+        @[tailrec]\n\
+        def drain (limit: Nat): (fuel: Nat) → {State Nat} Nat\n  \
+        | Zero => 0\n  \
+        | Succ fuel =>\n    \
+        let now := State.get ()\n    \
+        if limit ≤ now then limit\n    \
+        else\n      \
+        match (if now == 7 then None else Some now) with\n        \
+        | Some n =>\n          \
+        State.put (n + 1)\n          \
+        drain limit fuel\n        \
+        | None =>\n          \
+        State.put 8\n          \
+        drain limit fuel\n\n\
+        def main(): {IO} () :=\n  \
+        let (after, n) := State.run 0 (() => drain 1000000 2000)\n  \
+        IO.print \"${after} ${n}\"\n";
+    let out = profile_copies("drain-literal.sw", source);
+    assert!(out.contains("2000 0\n"), "{out}");
+    let line = (out.lines())
+        .find_map(|line| line.strip_prefix("handler removal: "))
+        .unwrap_or_else(|| panic!("no line on handler removal: {out}"));
+    let twins: usize =
+        (line.split(' ').next().unwrap().parse()).unwrap_or_else(|_| panic!("{line}"));
+    assert!((1..20).contains(&twins), "{line}");
+}
+
 /// SW-7314: at `main`'s `{IO}` row the runner moves the continuation out
 /// of a unique `Call` node, so a local array kept across an operation is
 /// pushed to in place (1,999 copies in 2,000 turns before).

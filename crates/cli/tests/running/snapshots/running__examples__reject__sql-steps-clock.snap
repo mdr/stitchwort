@@ -27,7 +27,7 @@ expression: output
     │                   ──┬──  
     │                     ╰──── this has the `found` type below
     │ 
-    │ Note 1: expected: Std.Effect.Always (it => it) (Sql.Stepping.steps False _rule (x => _service x))
+    │ Note 1: expected: Std.Effect.Always (it => it) (Sql.Stepping.steps False _rule _service)
     │            found: Sql.Steps rule (_ => counted)
     │ 
     │ Note 2: `_rule` is `Sql.Steps.keeps`'s implicit `rule`, not worked out; give it with `[rule := …]`
@@ -36,5 +36,5 @@ expression: output
     │ 
     │ Note 4: `Sql.Steps` is for a program that uses the database, `Fail` and `Throw`, and its laws fit no other: for one that reads the clock as well, state the theorem with `Sql.StepsWithClock rule (() => …)`, which is proved the same way, and for one that calls another service with `Sql.StepsCalling rule (() => …)`
     │ 
-    │ Note 5: the call's own type `Sql.keeps rule shop _way (_ => Fail.toResult (_ => Throw.toResult (x => _service x)))` also does not match the expected type `Sql.keeps rule shop way (Sql.outcomeAt now (_ => counted))`
+    │ Note 5: the call's own type `Sql.keeps rule shop _way (_ => Fail.toResult (_ => Throw.toResult _service))` also does not match the expected type `Sql.keeps rule shop way (Sql.outcomeAt now (_ => counted))`
 ────╯

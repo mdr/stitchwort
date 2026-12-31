@@ -702,3 +702,47 @@ fn a_value_handed_over_at_another_operand_isnt_lent() {
     // The copy owns what the function owns at the parameter it isn't for.
     assert_eq!(i.borrowed[1], [true, false]);
 }
+
+/// `f x x` and `f x.0 x`, where `f` only reads its first parameter and reuses
+/// the cell of its second: the first is owned too, so nothing is left holding
+/// `x` while `f` changes what was in it (SW-9254). A caller that goes on
+/// holding `x` lends, as before.
+#[test]
+fn a_value_given_beside_its_holder_is_owned() {
+    let read_first = || {
+        let read = Instr::Field {
+            dst: 3,
+            src: 0,
+            i: 0,
+        };
+        B::default()
+            .push(read)
+            .push(Instr::Drop { reg: 3 })
+            .unpack(1, &[(0, 4)], 5)
+            .push(Instr::Return { src: 4 })
+            .code(2, 6)
+    };
+    let field = |src| Instr::Field { dst: 1, src, i: 0 };
+    let whole = B::default().call(2, 0, &[0, MOVE]);
+    let part = B::default().push(field(0)).call(2, 0, &[1 | MOVE, MOVE]);
+    // `let a = x; let b = x; f a b`, and `let a = x.0; let b = x; f a b`.
+    let copy = |first: Instr| {
+        (B::default().push(first))
+            .push(Instr::Take { dst: 3, src: 0 })
+            .call(2, 0, &[1 | MOVE, 3 | MOVE])
+    };
+    let copied = copy(Instr::Move { dst: 1, src: 0 });
+    let renamed = copy(field(0));
+    let kept = B::default().push(field(0)).call(2, 0, &[1 | MOVE, 0]);
+    for (caller, borrowed) in [
+        (whole, false),
+        (part, false),
+        (copied, false),
+        (renamed, false),
+        (kept, true),
+    ] {
+        let caller = caller.push(Instr::Return { src: 2 }).code(1, 4);
+        let i = run(&[read_first(), caller], &[false, true]);
+        assert_eq!(i.borrowed[0], [borrowed, false], "{:?}", i.reason[0]);
+    }
+}

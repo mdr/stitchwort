@@ -116,7 +116,8 @@ const EARLY_DEPTH: u32 = 8;
 const SHAPE_DEPTH: u32 = 3;
 /// The most constructors of one type a known argument may chain for a
 /// copy unrolled over it ([`Simp::spine`]): a literal list of seven
-/// alternatives and its end.
+/// alternatives and its end. Also the largest `Nat` literal that a loop is
+/// inlined over ([`Simp::counts`]).
 const UNROLL_CELLS: usize = 8;
 /// The largest value a call with every argument known is folded to
 /// ([`Simp::folded_call`]), in nodes with the constants it reads
@@ -749,6 +750,61 @@ impl Cx {
             });
             if found {
                 return true;
+            }
+        }
+        false
+    }
+
+    /// Whether inlining a call of global `i` could go on for ever: through the
+    /// functions that are inlined and the closures in its body, a function or
+    /// lambda is reached again from itself. Each function of such a ring may
+    /// be small and not call itself, as a loop's lifted matches and the
+    /// continuations between them are (SW-9255); once they are inlined into
+    /// one another only the continuations are left. Following at most 64
+    /// functions and lambdas; past that, taken as yes.
+    fn in_a_ring(&self, i: usize) -> bool {
+        #[derive(Clone, Copy, PartialEq, Eq, Hash)]
+        enum Node {
+            Function(usize),
+            Lambda(LambdaId),
+        }
+        let next = |node: Node| {
+            let body = match node {
+                Node::Function(g) => match (&self.inline[g], &self.context[g]) {
+                    (Some(inline), _) => &inline.1,
+                    (None, Some(context)) => &context.body,
+                    (None, None) => return Vec::new(),
+                },
+                Node::Lambda(l) => &self.lambdas[l.0 as usize].body.expr,
+            };
+            let mut out = Vec::new();
+            crate::trmc::each(body, &mut |e| match e {
+                Expr::Call(g, _) | Expr::PartialApp(g, _) | Expr::Global(g) => {
+                    out.push(Node::Function(g.0 as usize));
+                }
+                Expr::Closure(l, _) => out.push(Node::Lambda(*l)),
+                _ => {}
+            });
+            out
+        };
+        let start = Node::Function(i);
+        // The nodes met, and the path to the one looked at, each with those
+        // after it still to follow.
+        let mut seen: HashSet<Node> = HashSet::from_iter([start]);
+        let mut path = vec![(start, next(start))];
+        while let Some((_, rest)) = path.last_mut() {
+            let Some(node) = rest.pop() else {
+                path.pop();
+                continue;
+            };
+            if path.iter().any(|(on, _)| *on == node) {
+                return true;
+            }
+            if seen.insert(node) {
+                if seen.len() > 64 {
+                    return true;
+                }
+                path.push((node, next(node)));
             }
         }
         false
@@ -2586,7 +2642,11 @@ impl Simp<'_> {
     /// A call of global `g` with all its arguments (simplified already).
     fn call(&mut self, g: GlobalId, args: Vec<Expr>) -> Expr {
         let i = g.0 as usize;
+        // Inlining a turn of a loop that a number counts down would inline
+        // the next too, as often as the number says.
+        let turn = args.iter().any(Self::counts) && self.cx.in_a_ring(i);
         if Some(i) != self.global
+            && !turn
             && let Some(inline) = self.cx.inline[i].clone()
             && args.iter().any(|a| matches!(a, Expr::Closure(..)))
         {
@@ -2598,6 +2658,7 @@ impl Simp<'_> {
             }
         }
         if Some(i) != self.global
+            && !turn
             && self.fuel > 0
             && self.depth < DEPTH
             && let Some(inline) = self.cx.inline[i].clone()
@@ -2608,6 +2669,7 @@ impl Simp<'_> {
             return self.instantiate(body, args, None, &[]);
         }
         if Some(i) != self.global
+            && !turn
             && self.fuel > 0
             && self.depth < DEPTH
             && let Some(context) = self.cx.context[i].clone()
@@ -2680,6 +2742,12 @@ impl Simp<'_> {
                 Expr::Call(g, args)
             }
         }
+    }
+
+    /// Whether `e` is a `Nat` literal that would unroll a loop counting it
+    /// down more than [`UNROLL_CELLS`] times.
+    fn counts(e: &Expr) -> bool {
+        matches!(e, Expr::Lit(Lit::Nat(n)) if *n > BigUint::from(UNROLL_CELLS))
     }
 
     /// The parameters of a function of body `body` that it applies in one

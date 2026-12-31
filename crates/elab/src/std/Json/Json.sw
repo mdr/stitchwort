@@ -106,7 +106,8 @@ def Json.Number.toText (number: Json.Number): Text :=
   else "${number.digits}e${number.exponent}"
 
 --| The number as a person would write it, for error messages: `1200.5`
---| as [`Json.Number.toText`] writes it, and `1200` where that writes `12e2`.
+--| as [`Json.Number.toText`] writes it, and `1200` where that writes `12e2`
+--| (`0` where it writes `0e2`).
 --| A number with an exponent beyond ±20 keeps its exponent (`1e400`).
 def Json.Number.plain (number: Json.Number): Text :=
   let places := number.exponent.natAbs
@@ -114,7 +115,7 @@ def Json.Number.plain (number: Json.Number): Text :=
   else
     let sign := if number.digits < 0 then "-" else ""
     let digits := number.digits.natAbs.toText
-    if number.exponent > 0 then sign ++ digits ++ "0".repeat places
+    if number.exponent > 0 then if number.digits == 0 then "0" else sign ++ digits ++ "0".repeat places
     else
       let padded := digits.padLeft (places + 1) '0'
       let whole := padded.length - places
@@ -373,9 +374,9 @@ test "Json: a number with decimals is written with a point, up to 18 of them" :=
     == ["1.250", "1.25", "0.005", "-1.250", "-0.5", "0.00", "0.000000000000000001", "1e-19", "-1e-1000000000", "12e2"]
 
 test "Json: a number in a message is written plainly" :=
-  [(12005, -1), (12, 2), (-5, -3), (5, 0), (0, -2), (1, 400), (1, -21)].map ((digits, exponent) =>
+  [(12005, -1), (12, 2), (-5, -3), (5, 0), (0, -2), (1, 400), (1, -21), (0, 5)].map ((digits, exponent) =>
     (JNumber { digits, exponent }).brief)
-    == ["1200.5", "1200", "-0.005", "5", "0.00", "1e400", "1e-21"]
+    == ["1200.5", "1200", "-0.005", "5", "0.00", "1e400", "1e-21", "0"]
 
 test "Json: a string's quote, backslash and control characters are escaped, and nothing else" :=
   Json.quote "a\"b\\c\n\t\u{8}\u{c}\r\u{1}\u{1f}/é\u{1F600}\u{7f}"

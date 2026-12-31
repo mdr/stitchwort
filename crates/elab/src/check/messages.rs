@@ -543,6 +543,20 @@ impl<'e> Ctx<'e> {
                 (expected_shown, found_shown) = (expected_index, found_index);
             }
         }
+        // `ran c`, not `ran (x => c x)`, if that is how a side was written.
+        if !self.e.only_tested() {
+            let named = |side: &Value, shown: &str| {
+                let written = || self.show_as_written(side);
+                (shown.contains(" => "))
+                    .then(written)
+                    .filter(|w| crate::goals::only_spells_out(shown, w))
+                    .unwrap_or_else(|| shown.to_string())
+            };
+            let sides = (named(expected, &expected_shown), named(found, &found_shown));
+            if sides.0 != sides.1 {
+                (expected_shown, found_shown) = sides;
+            }
+        }
         // `e = True` and its short form `e` are the same proposition, but a
         // mismatch compares them: when both sides are `Bool` facts `e = True`
         // and exactly one is written as the bare test `e` while the other is
