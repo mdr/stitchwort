@@ -1,5 +1,5 @@
 {
-  "next": 9257,
+  "next": 9258,
   "tickets": [
     {
       "id": 47,
@@ -100805,7 +100805,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From the Fable review of SW-9238, 30 Dec 2026, both reproduced with a core test. (1) declare early; define f := 1; define_def(early, f); hash early; fail_admitted(f): def_hash(early) is still Some. check.rs's comment 'Only its group's definitions can mention it and be older' is the caller's promise, not the kernel's: say so, or forget those too. (2) admit_trusted_stated, seed its hash, fail_admitted: all three hashes are still Some (caches.rs, recorded; hash.rs, the stated branch before the state check): assert it isn't stated. Reasoned only: caches.proof_positions keeps f's entry, so the proofless hash of what calls a failed theorem depends on whether positions were asked before. crates/core: needs a review.",
+      "body": "From the Fable review of SW-9238, 30 Dec 2026, both reproduced with a core test. (1) declare early; define f := 1; define_def(early, f); hash early; fail_admitted(f): def_hash(early) is still Some. check.rs's comment 'Only its group's definitions can mention it and be older' is the caller's promise, not the kernel's: say so, or forget those too. (2) admit_trusted_stated, seed its hash, fail_admitted: all three hashes are still Some (caches.rs, recorded; hash.rs, the stated branch before the state check): assert it isn't stated. Reasoned only: caches.proof_positions keeps f's entry, so the proofless hash of what calls a failed theorem depends on whether positions were asked before. crates/core: needs a review.\n\nFable's review of 1919f49524 and 014d22aa01, 31 Dec 2026: merge both as they are; no change in what is accepted, and the assertion can't fire from a program.",
       "created": "2026-12-30",
       "updated": "2026-12-31",
       "commits": []
@@ -101029,6 +101029,22 @@
       ],
       "epic": "diagnostics",
       "body": "Left by SW-9246, 31 Dec 2026; docs/codes/W-ARRAY-COPY.md says so (scratchpad keep-9246/two-calls-deep.sw). A place for such a line in the elaborated term would let these warnings mark the whole call; walk and other passes read those places.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9257,
+      "title": "fail_admitted leaves the failed definition's entry in erasure_defs (erase.rs, of_def): an answer that depends on whether it was asked before; harmless",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From the Fable review of SW-9243, 31 Dec 2026, by reading: hash.rs doesn't call it and the type doesn't change, so nothing accepted or hashed depends on it. Clear it beside forget_proof_positions. Also there: stuck_on_goal may now take 1,000,000 steps for each term shown, ten times as many; not measured on a file with many failing declarations.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
