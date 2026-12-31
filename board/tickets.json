@@ -1,5 +1,5 @@
 {
-  "next": 9266,
+  "next": 9267,
   "tickets": [
     {
       "id": 47,
@@ -17856,7 +17856,7 @@
     {
       "id": 3623,
       "title": "[Sonnet] A code action / tool turning an Eq.trans nest into a calc (start from scratchpad sw3611/conv.py, which reads intermediate terms from the checker's messages); also the fix for W-PROOF-CHAIN in check --index",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -17864,7 +17864,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "Triage (D3799, 2026-11-29): Tool/code action turning Eq.trans nest into calc Size M. Evidence: SW-3611 filed, no W-PROOF-CHAIN code action seen",
+      "body": "Triage (D3799, 2026-11-29): Tool/code action turning Eq.trans nest into calc Size M. Evidence: SW-3611 filed, no W-PROOF-CHAIN code action seen\n\nDone as a quick fix of L-PROOF-CHAIN in the editor and lint --fix=proof-chain (0890f66aff). The two pinned digests of the check cache had been stale since 30 Dec 2026, when SW-9221 raised the format's number; recorded again.",
       "created": "2026-11-16",
       "updated": "2026-12-31",
       "commits": []
@@ -22811,7 +22811,7 @@
     {
       "id": 4658,
       "title": "[Opus] Open casts never compute: castTo n 5 = 5 fails for a variable n (sealed-theorems.md finding); user-visible gap independent of sealing: diagnose and propose",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -22821,7 +22821,7 @@
       "epic": "elaborator-kernel",
       "body": "Triage (D3799, 2026-11-29): castTo n 5 = 5 never computes for variable n Size M. Evidence: No commit named it",
       "created": "2026-11-22",
-      "updated": "2026-11-29",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -78461,7 +78461,7 @@
     {
       "id": 8013,
       "title": "A decreasing function with default parameters that needs a total row: untested, and it has no retype path",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90115,7 +90115,7 @@
     {
       "id": 8659,
       "title": "rewrite with Instant's text law: E-RESOURCE for some orders of the rules in a record's read-back proof, and in a union when given moment.back itself",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90123,7 +90123,7 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "docs/proposals/json-read-back.md, 'The proofs with a time as text are touchy', has the workaround. Also there: .read gives a half-unfolded and for a Bool function whose arm is word not in a list (List.notMemOfNotIn works).",
+      "body": "docs/proposals/json-read-back.md, 'The proofs with a time as text are touchy', has the workaround. Also there: .read gives a half-unfolded and for a Bool function whose arm is word not in a list (List.notMemOfNotIn works).\n\nDiagnosed 31 Dec 2026 (c85f98f684, docs/proposals/json-read-back.md): the goal shows Reason.%json%from (Reason.%json%to payment.reason), the rule says Json.valueOf (Json.dataOf payment.reason); rewrite doesn't find the rule in what is shown and computes the whole goal, too large while the time's text is in it. The mend is SW-9266. The union with moment.back wasn't looked at. Programs: scratchpad keep-8659.",
       "created": "2026-12-26",
       "updated": "2026-12-31",
       "commits": []
@@ -94898,7 +94898,7 @@
     {
       "id": 8912,
       "title": "Trial 14: a wrong test in one proof of Gym/Rules.sw (≥ lesson.places + 1 at line 208, ≤ now + 1 at line 205) passes 200 s in a shadow build: time it with the real compiler",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -101075,7 +101075,7 @@
     {
       "id": 9257,
       "title": "fail_admitted leaves the failed definition's entry in erasure_defs (erase.rs, of_def): an answer that depends on whether it was asked before; harmless",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101109,7 +101109,7 @@
     {
       "id": 9259,
       "title": "cases refuses a goal with a large value that it accepts one size larger: (pick (n == 1) (grow 18 Leaf), …) is E-CASES, grow 19 passes; from h: n = 1 alone it isn't closed even with a small tree",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101117,7 +101117,7 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8568's lane, 31 Dec 2026; both older than it. examples/accept/cases-same-large-value.sw is the program with grow 20.\n\nLane lane/SW-9259 (on lane/SW-9148) with SW-8013's second half, SW-9257, SW-9260, SW-9261, SW-3623 and SW-8659, Opus, started 05:14 on 31 Dec 2026, est. 110 min.",
+      "body": "From SW-8568's lane, 31 Dec 2026; both older than it. examples/accept/cases-same-large-value.sw is the program with grow 20.\n\nLane lane/SW-9259 (on lane/SW-9148) with SW-8013's second half, SW-9257, SW-9260, SW-9261, SW-3623 and SW-8659, Opus, started 05:14 on 31 Dec 2026, est. 110 min.\n\n31 Dec 2026: h: n = 1 alone closes the goal now (1bc1a67c48). grow 18 stays refused: its 1,048,593 nodes are just under the limit for writing a value out, so it is written out about 11 times and runs out of steps, while from 19 on the calls stay folded. A mend moves a threshold or changes how the goal is built: left (orchestrator's call).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
@@ -101125,7 +101125,7 @@
     {
       "id": 9260,
       "title": "nesting::nested_calls_of_one_definition_unify_under_the_playground_guard needs 312 to 316 KiB of its 320: an unrelated change of a frame can fail it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101141,7 +101141,7 @@
     {
       "id": 9261,
       "title": "dev/stack-peak ends with a TypeError where two functions of unknown size tie in its sort; task fmt:twin passes its 1,500 MB while building the formatter (1,900 is enough)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101157,7 +101157,7 @@
     {
       "id": 9262,
       "title": "Small leftovers of the stack guard's review: audit's concludes_empty reads an error as 'not empty'; a note of what ran out outlives an operation started between others; elide counts no steps on two terms that differ only at the leaves of a shared part",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -101214,6 +101214,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Found by the random programs of SW-688, 31 Dec 2026: scratchpad lane-9263/programs/resource.sw.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9266,
+      "title": "rewrite doesn't find a rule stated with an interface's method (Json.valueOf (Json.dataOf x)) where the goal shows the instance's own functions (Reason.%json%from (Reason.%json%to x)), and computes the whole goal instead",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-8659, 31 Dec 2026: why the read-back proofs with a time as text depend on the order of their rules. Programs: scratchpad keep-8659 (v-*.sw, w-*.sw); docs/proposals/json-read-back.md.\n\nLane lane/SW-9266 (on lane/SW-9259) with SW-8912, SW-9262 and SW-4658 (diagnosis), Opus, started 06:47 on 31 Dec 2026, est. 110 min.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
