@@ -3518,7 +3518,7 @@ fn text_columns(line: &str, byte: usize) -> usize {
 /// The edit that adds one arm per entry of `fills` (the patterns of
 /// `MissingCases::fills`) to the `match` or equations that `range` covers
 /// in `text`: after the last arm, in the column the arms start at, each
-/// with `?` as its body. `None` if no arm is found there.
+/// with the body [`arm_of`] gives it. `None` if no arm is found there.
 ///
 /// `fills` write `_` where a variable goes, and `‹name›` for a field with
 /// a declared name; each becomes a variable that isn't a name used in the
@@ -3530,12 +3530,20 @@ pub fn add_arms(text: &str, range: Range, fills: &[String]) -> Option<Edit> {
             let mut used = reserved.to_vec();
             new_text.push('\n');
             new_text.push_str(&" ".repeat(column));
-            new_text.push_str("| ");
-            new_text.push_str(&bind(fill, &mut used));
-            new_text.push_str(" => ?");
+            new_text.push_str(&arm_of(fill, &mut used));
         }
         new_text
     })
+}
+
+/// The arm for `fill`, its holes made variables that `used` doesn't have:
+/// with `arithmetic` as its body where `fill` says that this proves the case,
+/// else with `?`.
+fn arm_of(fill: &str, used: &mut Vec<String>) -> String {
+    match fill.strip_suffix(MissingCases::ARITHMETIC) {
+        Some(pattern) => format!("| {}{}", bind(pattern, used), MissingCases::ARITHMETIC),
+        None => format!("| {} => ?", bind(fill, used)),
+    }
 }
 
 /// Whether `fills` can be written as the alternatives of one or-pattern
@@ -3543,7 +3551,8 @@ pub fn add_arms(text: &str, range: Range, fills: &[String]) -> Option<Edit> {
 /// `‹name›`, which [`bind`] turns into variables). Such arms would each
 /// have a bare `?` body, and a binding or-pattern's body must make sense
 /// under every alternative's names, which a fresh `?` can't promise;
-/// multi-column fills (`A, B`) are out because `|` binds tighter than `,`.
+/// multi-column fills (`A, B`) are out because `|` binds tighter than `,`,
+/// and one with a body of its own ([`MissingCases::ARITHMETIC`]) isn't for `?`.
 /// The goals of the arms aren't known here (the diagnostic carries only
 /// the patterns), so "would share a body" is this syntactic rule.
 fn shares_a_body(fills: &[String]) -> bool {
@@ -3551,6 +3560,7 @@ fn shares_a_body(fills: &[String]) -> bool {
         && fills
             .iter()
             .all(|f| !f.contains(['_', '‹', ',', '|']) && f.trim() == f)
+        && !fills.iter().any(|f| f.ends_with(MissingCases::ARITHMETIC))
 }
 
 /// The edit that adds one arm whose pattern is all of `fills` as
@@ -3583,7 +3593,7 @@ fn add_arms_on_one_line(text: &str, at: Range, fills: &[String]) -> Option<Vec<E
     let lines: Vec<&str> = text.lines().collect();
     let reserved = names_in_declaration(&lines, at[0] as usize);
     let arms: String = (fills.iter())
-        .map(|fill| format!(" | {} => ?", bind(fill, &mut reserved.clone())))
+        .map(|fill| format!(" {}", arm_of(fill, &mut reserved.clone())))
         .collect();
     let insertions = crate::nested_arm::add_checked(text, (from, to), (to, arms), fills.len())?;
     Some(laid_out(text, at[0] as usize, &insertions).unwrap_or_else(|| insert(text, insertions)))

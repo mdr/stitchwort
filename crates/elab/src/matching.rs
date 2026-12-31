@@ -31,6 +31,7 @@ use stitchwort_syntax::ast::{self, Alt, Expr, MatchKind, Pattern, Scrutinee};
 use stitchwort_syntax::{Diagnostic, DidNotApply, Kind};
 
 use crate::check::{Ctx, Result, infer, insert};
+use crate::closed_arms::Way;
 use crate::lift::{self, Draft};
 use crate::signature_types::Signed;
 use crate::trace::case_phase;
@@ -39,7 +40,7 @@ use crate::{Row, check_tree_here};
 mod as_written;
 mod fields;
 mod laws_first;
-mod near;
+pub(crate) mod near;
 mod one_by_one;
 mod untouched;
 pub(crate) use as_written::{
@@ -545,6 +546,9 @@ fn tree(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Option<Result<Term>> {
         }
         columns.push(level);
     }
+    if let Err(stop) = crate::closed_arms::looked_at(cx, expr, goal, Way::InTree) {
+        return Some(Err(stop));
+    }
     Some(
         compile(cx, alts, &[], &columns, span, kind).and_then(|compiled| {
             in_alternatives(cx, kind, alts, &columns, |cx| {
@@ -685,6 +689,7 @@ pub(crate) fn proves(cx: &Ctx, goal: &Value) -> bool {
 pub(crate) fn check_match(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term> {
     crate::both_branches::known_scrutinees(cx, expr)?;
     near::looked_at(cx, expr, goal)?;
+    crate::closed_arms::looked_at(cx, expr, goal, Way::Lifted)?;
     let mark = cx.mark();
     let apart = |cx: &mut Ctx| check_match_apart(cx, expr, goal);
     crate::effects::with_arms_of(cx, expr, goal, apart)

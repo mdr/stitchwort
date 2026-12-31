@@ -979,6 +979,32 @@ tasks:
         env -u STITCHWORT_MEM_CAP_GB {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release -p stitchwort-cli --test extraction --no-run || exit $?
         {{.GUARD}} --cap-gb 4 -- cargo nextest run --release -p stitchwort-cli --test extraction --no-capture {{.CLI_ARGS}} programs::
 
+  fuzz:rewrites:
+    desc: 'Accepted examples written another way that means the same, release (task fuzz:rewrites CASES=600 SEED=2)'
+    summary: |
+      Runs crates/driver/tests/fuzz_rewrites/ (SW-686), whose module doc
+      lists the rewrites and what each must leave equal: names of variables,
+      brackets, `(f x) y`, pipes, the order of declarations and arms, an
+      unused definition, split imports, an argument bound first, a type
+      written out. SEED is decimal or 0x..., ONLY=n runs case n alone,
+      KIND=name makes one rewrite only, and FILES=text takes the examples
+      whose name contains it (or a folder of .sw files). Each case is named
+      before it is checked; one that takes over LIMIT seconds (20) or 512 MB is
+      stopped and counted apart. A difference is made smaller, to one place
+      if that shows it, and its program saved to
+      target/fuzz-rewrites/<seed>-<case>.sw. Builds only this test.
+    vars:
+      MEM: '{{.MEM | default "4"}}'
+    cmds:
+      - |
+        if [ -n '{{.CASES}}' ]; then export FUZZ_CASES='{{.CASES}}'; fi
+        if [ -n '{{.SEED}}' ]; then export FUZZ_SEED='{{.SEED}}'; fi
+        if [ -n '{{.ONLY}}' ]; then export FUZZ_ONLY='{{.ONLY}}'; fi
+        if [ -n '{{.KIND}}' ]; then export FUZZ_KIND='{{.KIND}}'; fi
+        if [ -n '{{.FILES}}' ]; then export FUZZ_FILES='{{.FILES}}'; fi
+        if [ -n '{{.LIMIT}}' ]; then export FUZZ_LIMIT='{{.LIMIT}}'; fi
+        {{.NO_RECORD}} {{.GUARD}} --cap-gb {{.MEM}} -- cargo nextest run --release -p stitchwort-driver --test fuzz_rewrites --no-capture {{.CLI_ARGS}}
+
   fuzz:soundness:
     desc: 'Soundness fuzzer, release, a few minutes (task fuzz:soundness MUTANTS=600 VOID=400 SEED=0x2 CORPUS=aoc,rogue)'
     summary: Runs crates/driver/tests/soundness_fuzz.rs (SW-687) on every corpus (examples, std, aoc, rogue; CORPUS narrows it). MUTANTS statement and proof mutants, VOID mutated soundness examples besides every generated Void attempt. A finding saves its program to target/soundness-fuzz/.
