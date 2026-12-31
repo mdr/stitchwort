@@ -1,0 +1,3182 @@
+task: [fuzz:runners] if [ -n '1000' ]; then export FUZZ_CASES='1000'; fi
+if [ -n '1798731676' ]; then export FUZZ_SEED='1798731676'; fi
+if [ -n '' ]; then export FUZZ_ONLY=''; fi
+if [ -n '' ]; then export FUZZ_DUMP=''; fi
+/home/matt/repos/mdr/stitchwort/.claude/worktrees/SW-7803/dev/memguard --cap-gb 16 -- cargo nextest run --release -p stitchwort-cli --test extraction --no-capture  programs::
+
+memguard: cap 16 GB lowered to 11.6 GB, 75% of this machine's 15.5 GB (STITCHWORT_MEM_CAP_GB overrides)
+info: experimental features enabled: setup-scripts
+warning: ignoring --test-threads because --no-capture is specified
+    Finished `release` profile [optimized] target(s) in 0.18s
+────────────
+ Nextest run ID 0a174c19-9161-4317-824b-9be10c1e930c with nextest profile: default
+    Starting 2 tests across 1 binary (77 tests skipped)
+       START [         ] (1/2) stitchwort-cli::extraction programs::a_case_is_the_same_each_time
+
+running 1 test
+test programs::a_case_is_the_same_each_time ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 78 filtered out; finished in 0.00s
+
+        PASS [   0.009s] (1/2) stitchwort-cli::extraction programs::a_case_is_the_same_each_time
+       START [         ] (2/2) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+
+running 1 test
+        SLOW [> 60.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+test programs::random_programs_agree_on_every_runner has been running for over 60 seconds
+        SLOW [>120.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>180.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>240.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>300.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>360.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>420.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>480.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>540.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+case 180 of seed 1798731676: Refused("E-MATCH-MOTIVE")
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:63:7 ]
+    │
+ 63 │     | v11 =>
+    │       ─┬─  
+    │        ╰─── `v11` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[W-REDUNDANT] Warning: this alternative can never be chosen: earlier arms or alternatives match everything it matches
+    ╭─[ generated.sw:74:61 ]
+    │
+ 74 │         | ({ count = 0, .. } | { count = ((Succ (Succ _)) | (Succ 2147483647)), shape = _, .. }) =>
+    │                                                             ────────┬────────  
+    │                                                                     ╰────────── never chosen
+    │ 
+    │ Note: the earlier arms and alternatives together cover it
+────╯
+
+[L-RANGE] Hint: write `List.range 0 ((v23).toNat % 6)` as the range `0 ..< (v23).toNat % 6`
+    ╭─[ generated.sw:76:33 ]
+    │
+ 76 │           let v27: List Nat := (List.range 0 ((v23).toNat % 6))
+    │                                 ──────────────┬──────────────  
+    │                                               ╰──────────────── write `0 ..< (v23).toNat % 6`
+    │ 
+    │ Note: `a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, "Ranges"); the quick fix "Write a range" does it
+────╯
+try: write a range
+
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+    ╭─[ generated.sw:78:11 ]
+    │
+ 78 │         | { name = v28, offset = (0), count = (9007199254740993 | 255), .. } if (not ((Some 10) == v17)) =>
+    │           ─────────────────────────────────┬────────────────────────────────  
+    │                                            ╰────────────────────────────────── never chosen
+    │ 
+    │ Note: the earlier arms together cover it
+────╯
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:78:20 ]
+    │
+ 78 │         | { name = v28, offset = (0), count = (9007199254740993 | 255), .. } if (not ((Some 10) == v17)) =>
+    │                    ─┬─  
+    │                     ╰─── `v28` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+    ╭─[ generated.sw:81:11 ]
+    │
+ 81 │         | { name = ("37" ++ v31), offset = v32, count = (2 | (Succ (Succ (Succ (Succ (Succ (Succ 10))))))), .. } if True =>
+    │           ───────────────────────────────────────────────────┬──────────────────────────────────────────────────  
+    │                                                              ╰──────────────────────────────────────────────────── never chosen
+    │ 
+    │ Note: the earlier arms together cover it
+────╯
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:81:29 ]
+    │
+ 81 │         | { name = ("37" ++ v31), offset = v32, count = (2 | (Succ (Succ (Succ (Succ (Succ (Succ 10))))))), .. } if True =>
+    │                             ─┬─  
+    │                              ╰─── `v31` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:81:44 ]
+    │
+ 81 │         | { name = ("37" ++ v31), offset = v32, count = (2 | (Succ (Succ (Succ (Succ (Succ (Succ 10))))))), .. } if True =>
+    │                                            ─┬─  
+    │                                             ╰─── `v32` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:84:11 ]
+    │
+ 84 │         | v47 =>
+    │           ─┬─  
+    │            ╰─── `v47` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[E-MATCH-MOTIVE] Error: one scrutinee of this `match` is part of another, which this version can't generalise
+     ╭─[ generated.sw:122:7 ]
+     │
+ 122 │ ╭─▶       match v72, v71, v82 with
+     ┆ ┆   
+ 129 │ ├─▶           (if (not (if v71 then v82 else v82)) then (((([18446744073709551616, 0]: List Nat)).getOr 2147483647 3) / (((x: Nat) => x + 3) 10)) else (Succ ((1 * 0) % 1000003)))
+     │ │                                                                                                                                                                                    
+     │ ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── this `match`
+     │
+     ├─[ generated.sw:122:7 ]
+     │
+ 122 │       match v72, v71, v82 with
+     │                  ─┬─  ─┬─  
+     │                   ╰──────── this is part of
+     │                        │   
+     │                        ╰─── this
+     │ 
+     │ Note 1: a top-level helper with a written signature can always do what this `match` would: define one and call it
+     │ 
+     │ Note 2: this arm is checked in 2 cases, and this error is in the case where `v82` is `False`
+─────╯
+
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+     ╭─[ generated.sw:130:7 ]
+     │
+ 121 │     | v82 =>
+     │       ─┬─  
+     │        ╰─── this arm matches everything it does
+     │ 
+ 130 │     | True if (if (let v89: List Nat := ([]: List Nat); v71) then (v75 == v75) else ((-2147483647: Int) == (-4: Int))) =>
+     │       ──┬─  
+     │         ╰─── never chosen
+─────╯
+
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+     ╭─[ generated.sw:138:7 ]
+     │
+ 121 │     | v82 =>
+     │       ─┬─  
+     │        ╰─── this arm matches everything it does
+     │ 
+ 138 │     | v97 =>
+     │       ─┬─  
+     │        ╰─── never chosen
+─────╯
+
+--- the program ---
+import Std (Array, Fail, Int, List, Nat, Option, Result, State, Text, Throw)
+
+type Shape =
+  | Dot
+  | Line (size: Nat) (turn: Int)
+  | Label (name: Text) (inner: Shape)
+  | Both (left: Shape) (right: Shape)
+
+type Rec = { count: Nat, offset: Int, name: Text, cells: Array Nat, shape: Shape }
+
+def blank: Rec := { count = 0, offset = 0, name = "", cells = Array.replicate 0 0, shape = Dot }
+
+def cut: Nat → Shape → Shape
+  | 0, _ => Dot
+  | Succ n, Label t s => Label t (cut n s)
+  | Succ n, Both a b => Both (cut n a) (cut n b)
+  | _, s => s
+
+def showNat (n: Nat): Text := "${n}"
+def showInt (i: Int): Text := "${i}"
+def showBool (b: Bool): Text := "${b}"
+def showText (t: Text): Text := "'${t}'"
+def showNats (xs: List Nat): Text := "${xs}"
+def showArr (a: Array Nat): Text := "@${a.toList}"
+def showOpt (o: Option Nat): Text := "${o}"
+def showFun (f: Nat → Nat): Text := "fun ${f 0} ${f 3} ${f 18446744073709551615}"
+def showUnit (u: ()): Text := "()"
+
+def showShape: Shape → Text
+  | Dot => "."
+  | Line n i => "L${n},${i}"
+  | Label t s => "[${t}:${showShape s}]"
+  | Both a b => "(${showShape a} ${showShape b})"
+
+def showRec (r: Rec): Text :=
+  "<${r.count} ${r.offset} ${r.name} ${r.cells.toList} ${showShape r.shape}>"
+
+def showPair (f: a → Text) (g: b → Text) (p: Pair a b): Text := "(${f p.fst}, ${g p.snd})"
+
+def showResult (f: a → Text) (g: b → Text) (r: Result a b): Text := match r with
+  | Ok x => "Ok ${f x}"
+  | Err y => "Err ${g y}"
+
+def p0f0 (v1: Int): Int :=
+  let v2: Rec := ({ count = (Nat.min 4294967295 10), offset = (Int.abs v1), name = ("aé" ++ " x y "), cells = ((([]: List Nat).toArray).push 1), shape = (cut (0 % 4) (Line 4 (4))) }: Rec)
+  match (Int.neg (Int.fmod (-4: Int) v1)) with
+    | ((-10) | (-9223372036854775808)) =>
+      let v3: Shape := (v2).shape
+      let v4: Rec := { v2 | count = 2 }
+      match 3 with
+        | _ if ((((Some 18446744073709551616)).filter (v5 => False))).isSome =>
+          let v6: Text := "${((v1 * v1) % 4294967296)},${showBool (([7, 7]: List Nat).toArray).isEmpty}"
+          (((((Int.tdiv v1 (-4294967295: Int)) * (Nat.toInt 0)) % 340282366920938463463374607431768211507) * (Int.tmod (Int.neg v1) (v1 + v1))) % 4294967296)
+        | (0 | 3) =>
+          let v7: Nat → Nat := ((v8: Nat) => (if True then v8 else 4))
+          (Int.sign (Int.tdiv (v1 + v1) (Int.neg v1)))
+        | 4294967296 =>
+          let v9: Text := ((if True then "aé" else " x y ") ++ (({ count = 0, offset = 255, name = "abc", cells = [1, 2].toArray, shape = Dot }: Rec)).name)
+          (if True then (Int.sign (v1 - v1)) else ((v1 + v1) + (if True then (-10: Int) else v1)))
+        | _ =>
+          let v10: Option Nat := (None: Option Nat)
+          (Nat.toInt (((([]: List Nat) ++ ([4]: List Nat))).getOr (([2]: List Nat)).sum (v1).toNat))
+    | v11 =>
+      let v12: Array Nat := ((((([18446744073709551615, 7, 2]: List Nat).toArray).append ([]: List Nat).toArray)).set 340282366920938463463374607431768211456 (10 % 4))
+      let v13: Int := v1
+      (NegSucc (Nat.max (Nat.log2 3) (v13).toNat))
+
+def p0f1 (v14: Shape) (v15: Int) (v16: Int) (v17: Option Nat): Nat :=
+  match v14 with
+    | Dot =>
+      let v22: Option Nat := (Some 2)
+      let v23: Int := (Int.tmod (Nat.toInt 2) (("aé").toInt.getOr v15))
+      match ({ count = (1 % 2147483647), offset = (p0f0 (v16)), name = ("a").reverse, cells = (Array.replicate (2 % 6) 9007199254740991), shape = (cut (10 % 4) (Line 10 (-4))) }: Rec) with
+        | ({ count = 0, .. } | { count = ((Succ (Succ _)) | (Succ 2147483647)), shape = _, .. }) =>
+          let v25: Bool := ((let v26: Array Nat := ([2, 4]: List Nat).toArray; v15) == ((v16 * v23) % 18446744073709551616))
+          let v27: List Nat := (List.range 0 ((v23).toNat % 6))
+          ((Nat.shiftLeft (Int.natAbs v16) ((v23).toNat % 70)) - (((v27).reverse).getOr ((([0, 7]: List Nat)).getOr 1 340282366920938463463374607431768211455) (Nat.gcd 1 1)))
+        | { name = v28, offset = (0), count = (9007199254740993 | 255), .. } if (not ((Some 10) == v17)) =>
+          let v29: Nat := (((v30: Nat) => v30) (if False then 0 else 0))
+          (Nat.pow ((((v29 * 0) % 1000003) % ((([2147483647]: List Nat).toArray).getOr v29 v29)) % 9) ((Succ ((([]: List Nat).toArray).getOr 4 1)) % 40))
+        | { name = ("37" ++ v31), offset = v32, count = (2 | (Succ (Succ (Succ (Succ (Succ (Succ 10))))))), .. } if True =>
+          let v44: Array Nat := ((((([340282366920938463463374607431768211456, 18446744073709551616, 1]: List Nat).toArray).modify 4 (v45 => 0))).set ((([3, 7, 18446744073709551616]: List Nat)).foldRight 18446744073709551629 (item => (v46 => v46))) (Succ 18446744073709551616))
+          ((Nat.max (([10, 7, 2]: List Nat).toArray).size ((v44).getOr 7 4)) / (if True then (if True then 3 else 7) else (((None: Option Nat)).getOr 10)))
+        | v47 =>
+          let v48: Text := (" x y " ++ ((" x y ").drop 10))
+          18446744073709551615
+    | Line v18 v19 =>
+      let v49: Array Nat := (((Array.replicate (9007199254740991 % 6) v18)).append ((([10]: List Nat).toArray).append ([4, 9223372036854775807]: List Nat).toArray))
+      let v50: Bool := ((Int.fmod v16 v15) == (p0f0 (v16)))
+      match v18, v19 with
+        | (340282366920938463463374607431768211455 | (Succ (Succ (Succ 2)))), (-7) =>
+          ((Nat.pow ((((x: Nat) => x + 2) v18) % 9) ((v18 % v18) % 40)) + (if v50 then ((v18 * v18) % 340282366920938463463374607431768211507) else v18))
+        | v51, _ =>
+          let v52: Option Nat := (("a").toAsciiUpper).toNat
+          let v53: List Nat := (((([0, 0]: List Nat)).sort).take (([]: List Nat)).length)
+          (Nat.log2 (Nat.pow ((v51 % v51) % 9) ((let v54: Shape := v14; 1) % 40)))
+    | Label v20 v18 =>
+      let v55: Shape := (let v56: Rec := ({ count = 3, offset = v15, name = v20, cells = ([18446744073709551629]: List Nat).toArray, shape = v18 }: Rec); (Line 7 v15))
+      (Nat.shiftRight (Nat.xor (Nat.max 4294967295 2) (if True then 7 else 7)) ((Nat.pow (18446744073709551615 % 9) ((p0f1 v18 (v16) (v16) (v17)) % 40)) % 70))
+    | Both v19 v21 =>
+      let v57: Array Nat := ((([9007199254740991, 18446744073709551615, 2]: List Nat)).toArray).reverse
+      match [((v17).getOr 10), (2 / 3)] with
+        | ([3, ((Succ (Succ 3)) | 340282366920938463463374607431768211456)] | [_, 2, _]) =>
+          let v62: Int := (let v63: Nat → Nat := ((v64: Nat) => v64); ((v16 * v15) % 1000003))
+          let v65: Shape := (Both (if False then v19 else v19) (Line 4294967296 v16))
+          10
+        | ([1, (Succ _), 4, ..v66] | [3, 10, ..v66]) =>
+          ((p0f1 v21 ((4: Int)) ((Nat.toInt 10)) (v17)) + (Nat.shiftRight (p0f1 v21 ((1: Int)) ((-4294967296: Int)) (v17)) ((((x: Nat) => x + 0) 4) % 70)))
+        | _ =>
+          let v68: Shape := (({ count = 1, offset = v15, name = "", cells = v57, shape = (Line 9223372036854775807 (-18446744073709551615)) }: Rec)).shape
+          ((([2, 1]).getOr (if False then 7 else 1) ((9223372036854775808 * 0) % 18446744073709551616)) + (((([]: List Nat)).take 1)).length)
+
+def p0f2 (v71: Bool) (v72: Option Nat) (v73: Array Nat): Nat :=
+  let v74: Array Nat := (if (v71 || v71) then ((v73).set 2 340282366920938463463374607431768211455) else (Array.replicate (4 % 6) 0))
+  let v75: Text := ("${(-3: Int)},${showBool v71}").reverse
+  match v71 with
+    | False if ((v75).startsWith (v75).trim) =>
+      let v76: Nat → Nat := ((v77: Nat) => (if v71 then v77 else v77))
+      let v78: Array Nat := ((((v74).swap 0 3)).map (v79 => 10))
+      (if ((340282366920938463463374607431768211456 < 4294967295) || v71) then (([2, 2]).foldLeft 4294967295 (acc => (v80 => (p0f1 ((Line 3 (-4))) ((4294967295: Int)) ((-3: Int)) (v72))))) else (p0f1 ((cut (0 % 4) (Label "37" (Line 3 (-1))))) (((2147483647: Int) % (7: Int))) ((4611686018427387904: Int)) ((let v81: Nat → Nat := ((x: Nat) => x + 3); v72))))
+    | v82 =>
+      match v72, v71, v82 with
+        | (Some 3), _, (True | False) if (((-10: Int) < (4611686018427387904: Int)) || (let v83: Nat → Nat := ((x: Nat) => x + 4); True)) =>
+          let v84: List Nat := (let v85: Shape := (({ count = 18446744073709551615, offset = -18446744073709551615, name = "é", cells = [1, 2].toArray, shape = Dot }: Rec)).shape; ([0, 18446744073709551616, 2147483648]: List Nat))
+          let v86: List Nat := (((v74).set 7 18446744073709551629)).toList
+          (let v87: Shape := (cut ((9007199254740993 % 7) % 4) (Line 2 (0: Int))); ((Nat.xor 4 9223372036854775807) + (Nat.shiftRight 10 (9223372036854775808 % 70))))
+        | _, _, _ =>
+          let v88: Option Nat := (Some (3 + 2))
+          (if (not (if v71 then v82 else v82)) then (((([18446744073709551616, 0]: List Nat)).getOr 2147483647 3) / (((x: Nat) => x + 3) 10)) else (Succ ((1 * 0) % 1000003)))
+    | True if (if (let v89: List Nat := ([]: List Nat); v71) then (v75 == v75) else ((-2147483647: Int) == (-4: Int))) =>
+      let v90: Int := (Int.tmod (if v71 then (3: Int) else (0: Int)) (-4: Int))
+      match v71, v72 with
+        | True, (Some 18446744073709551615) if (((([9223372036854775807]: List Nat) ++ ([4, 3, 18446744073709551629]: List Nat))).any (v91 => ((([1]: List Nat)).all (v92 => False)))) =>
+          (if (Text.less ((v75).drop 4294967295) "ab") then (Nat.min (let v93: Nat → Nat := ((x: Nat) => x + 9007199254740991); 0) (let v94: Nat := 2147483648; v94)) else (if (9007199254740993 == 1) then 9007199254740993 else ((([3, 9223372036854775807]: List Nat)).foldRight 0 (item => (v95 => v95)))))
+        | _, _ =>
+          let v96: Array Nat := ((List.range 0 (2147483647 % 6))).toArray
+          (((({ count = 3, offset = 2, name = "37", cells = [1, 2].toArray, shape = Dot }: Rec)).offset).toNat + 4611686018427387904)
+    | v97 =>
+      let v98: Text := (((v75).toAsciiUpper).take 10)
+      match v72, v97, v71 with
+        | _, True, True =>
+          let v99: Option Nat := (((v98).take 0)).toNat
+          let v100: Option Nat := (let v101: Array Nat := ((v74).push 7); (([7]: List Nat)).last)
+          (Nat.shiftRight (Nat.xor (Nat.or 1 2) (3 % 7)) (((((([]: List Nat).toArray).set 4 3)).getOr 0 (9007199254740993 - 10)) % 70))
+        | (Some (Succ (Succ _))), (True | False), (True | False) =>
+          let v102: Text := ((((v75).repeat (0 % 4))).padLeft (((([10]: List Nat)).foldLeft 2 (acc => (v103 => v103))) % 6) '*')
+          (((0 + 340282366920938463463374607431768211455) % 10) - (Nat.shiftLeft (Nat.min 7 0) ((if v97 then 340282366920938463463374607431768211456 else 4) % 70)))
+        | ((Some 9007199254740991) | (Some (Succ (Succ (Succ _))))), (True | False), True =>
+          let v104: Nat → Nat := ((v105: Nat) => (4294967296 + v105))
+          let v106: Int := (Int.fdiv (Nat.toInt 9007199254740993) (Int.fdiv (340282366920938463463374607431768211455: Int) (-7: Int)))
+          (Int.natAbs (((({ count = 7, offset = -2, name = "-12", cells = [1, 2].toArray, shape = Dot }: Rec)).offset * (NegSucc 4611686018427387904)) % 18446744073709551616))
+        | (Some 1), (False | True), False if (if v71 then (if v97 then v71 else v71) else (v75 == v75)) =>
+          let v107: Bool := ((((([]: List Nat)).take 0)).all (v108 => (2 <= v108)))
+          let v109: Int := (Int.sign (Nat.toInt 340282366920938463463374607431768211455))
+          (((v73).toList).reverse).sum
+        | _, v110, v111 =>
+          let v112: Int := (NegSucc ((9223372036854775808 * 2) % 340282366920938463463374607431768211507))
+          let v113: Option Nat := ((if True then ([9007199254740993, 4294967295, 2]: List Nat) else ([4, 9223372036854775807, 9223372036854775807]: List Nat))).last
+          (Nat.pow (((v75 ++ v98)).length % 9) ((if (v75 == "37") then (if False then 10 else 7) else (if False then 10 else 1)) % 40))
+
+def main(): {IO} () :=
+  IO.print (showInt (p0f0 (((4: Int) % (-18446744073709551615: Int)))))
+
+        SLOW [>600.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>660.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>720.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+case 250 of seed 1798731676: Refused("E-MATCH-MOTIVE")
+[E-MATCH-MOTIVE] Error: `v4` is matched twice in this `match`
+    ╭─[ generated.sw:48:7 ]
+    │
+ 48 │ ╭─▶       match v2, v1, v4 with
+    ┆ ┆   
+ 62 │ ├─▶           (({ count = ((([2, 1]: List Nat).toArray).getOr 9007199254740991 2147483647), offset = (if False then (7: Int) else (-2: Int)), name = (v50 ++ v50), cells = (if False then ([]: List Nat).toArray else ([]: List Nat).toArray), shape = (Label " x y " Dot) }: Rec)).shape
+    │ │                                                                                                                                                                                                                                                                                           
+    │ ╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── this `match`
+    │     
+    │     Note: a top-level helper with a written signature can always do what this `match` would: define one and call it
+────╯
+
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+    ╭─[ generated.sw:63:7 ]
+    │
+ 47 │     | v4 =>
+    │       ─┬  
+    │        ╰── this arm matches everything it does
+    │ 
+ 63 │     | v51 =>
+    │       ─┬─  
+    │        ╰─── never chosen
+────╯
+
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+    ╭─[ generated.sw:65:7 ]
+    │
+ 47 │     | v4 =>
+    │       ─┬  
+    │        ╰── this arm matches everything it does
+    │ 
+ 65 │     | None =>
+    │       ──┬─  
+    │         ╰─── never chosen
+────╯
+
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+    ╭─[ generated.sw:79:7 ]
+    │
+ 47 │     | v4 =>
+    │       ─┬  
+    │        ╰── this arm matches everything it does
+    │ 
+ 79 │     | v69 =>
+    │       ─┬─  
+    │        ╰─── never chosen
+────╯
+
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+    ╭─[ generated.sw:82:7 ]
+    │
+ 47 │     | v4 =>
+    │       ─┬  
+    │        ╰── this arm matches everything it does
+    │ 
+ 82 │     | v71 =>
+    │       ─┬─  
+    │        ╰─── never chosen
+────╯
+
+--- the program ---
+import Std (Array, Fail, Int, List, Nat, Option, Result, State, Text, Throw)
+
+type Shape =
+  | Dot
+  | Line (size: Nat) (turn: Int)
+  | Label (name: Text) (inner: Shape)
+  | Both (left: Shape) (right: Shape)
+
+type Rec = { count: Nat, offset: Int, name: Text, cells: Array Nat, shape: Shape }
+
+def blank: Rec := { count = 0, offset = 0, name = "", cells = Array.replicate 0 0, shape = Dot }
+
+def cut: Nat → Shape → Shape
+  | 0, _ => Dot
+  | Succ n, Label t s => Label t (cut n s)
+  | Succ n, Both a b => Both (cut n a) (cut n b)
+  | _, s => s
+
+def showNat (n: Nat): Text := "${n}"
+def showInt (i: Int): Text := "${i}"
+def showBool (b: Bool): Text := "${b}"
+def showText (t: Text): Text := "'${t}'"
+def showNats (xs: List Nat): Text := "${xs}"
+def showArr (a: Array Nat): Text := "@${a.toList}"
+def showOpt (o: Option Nat): Text := "${o}"
+def showFun (f: Nat → Nat): Text := "fun ${f 0} ${f 3} ${f 18446744073709551615}"
+def showUnit (u: ()): Text := "()"
+
+def showShape: Shape → Text
+  | Dot => "."
+  | Line n i => "L${n},${i}"
+  | Label t s => "[${t}:${showShape s}]"
+  | Both a b => "(${showShape a} ${showShape b})"
+
+def showRec (r: Rec): Text :=
+  "<${r.count} ${r.offset} ${r.name} ${r.cells.toList} ${showShape r.shape}>"
+
+def showPair (f: a → Text) (g: b → Text) (p: Pair a b): Text := "(${f p.fst}, ${g p.snd})"
+
+def showResult (f: a → Text) (g: b → Text) (r: Result a b): Text := match r with
+  | Ok x => "Ok ${f x}"
+  | Err y => "Err ${g y}"
+
+def p0f0 (v1: Option Nat) (v2: Shape): Shape :=
+  let v3: Shape := (Label "-12" (Line 3 (-1)))
+  match v1 with
+    | v4 =>
+      match v2, v1, v4 with
+        | _, v5, (Some _) =>
+          (Label "aé" (if (v4 == v4) then (Line 7 (-1: Int)) else (Label "ab" (Line 1 (7)))))
+        | v6, (Some v7), (Some 10) =>
+          let v8: Rec := ({ count = 4, offset = -4, name = "aé", cells = [1, 2].toArray, shape = Dot }: Rec)
+          (Line ((Nat.pow (v7 % 9) (v7 % 40)) / v7) (Int.tmod (-4: Int) (-9223372036854775807: Int)))
+        | (Line (Succ (Succ v9)) (NegSucc v10)), ((Some (Succ (Succ (Succ (Succ (Succ (Succ _))))))) | None), v18 =>
+          let v19: Bool := ((4: Int) < (Int.fdiv (-3: Int) (-3: Int)))
+          (({ count = (let v20: Bool := v19; v9), offset = (Int.tdiv (-2147483647: Int) (-3: Int)), name = ((" x y ").repeat (v10 % 4)), cells = ((([9007199254740993, 3]: List Nat).toArray).push v10), shape = (({ count = 7, offset = 1, name = "ab", cells = [1, 2].toArray, shape = Dot }: Rec)).shape }: Rec)).shape
+        | (Dot | (Line (2 | 4611686018427387904) (-4))), ((Some 7) | (Some (4 | 1))), (Some _) =>
+          let v47: Nat → Nat := ((v48: Nat) => ((([7]: List Nat)).getOr v48 v48))
+          (Both (Line 2147483647 (1: Int)) (Label ("ab").toAsciiUpper (Label "-12" (Line 18446744073709551629 (0)))))
+        | _, _, v49 =>
+          let v50: Text := "${(4: Int)},${showBool (v1).isSome}"
+          (({ count = ((([2, 1]: List Nat).toArray).getOr 9007199254740991 2147483647), offset = (if False then (7: Int) else (-2: Int)), name = (v50 ++ v50), cells = (if False then ([]: List Nat).toArray else ([]: List Nat).toArray), shape = (Label " x y " Dot) }: Rec)).shape
+    | v51 =>
+      (let v52: Int := (Int.tdiv (if False then (3: Int) else (-1: Int)) (Int.tmod (7: Int) (10: Int))); (cut ((2 - 1) % 4) (Label "aé" v2)))
+    | None =>
+      let v53: Nat := (((List.range 0 (10 % 6))).foldRight (Succ 10) (item => (v54 => (((x: Nat) => x + 7) v54))))
+      let v55: Nat → Nat := (if (let v56: Nat := v53; True) then ((x: Nat) => x + 7) else ((v57: Nat) => v57))
+      match v1, v2 with
+        | (Some (Succ _)), (Both v58 (Both v59 _)) if (("a").contains "${(-2: Int)},${showBool True}") =>
+          let v60: Rec := ({ count = (if True then 2 else v53), offset = (Nat.toInt v53), name = (("é").padLeft (v53 % 6) '*'), cells = ((([4611686018427387904, 340282366920938463463374607431768211456]: List Nat).toArray).set v53 3), shape = (if True then v3 else (Label "-12" (Line 3 (-1)))) }: Rec)
+          (Both v59 (if (not True) then (v60).shape else (if False then (Line 2147483647 (-7)) else (Line 9007199254740991 (7)))))
+        | (Some v61), Dot =>
+          (Label (("-12").toAsciiUpper ++ (("37").replace "37" "é")) (if (if True then True else True) then (Both v2 v3) else (cut (v61 % 4) v3)))
+        | ((Some (Succ (Succ v62))) | (Some v62)), (Label (" x y " | "abc") v64) =>
+          let v65: Bool := (if (v53 != 7) then ((-1: Int) <= (4: Int)) else False)
+          (if (((v1).map (v66 => v53)) == ((v1).orElse v1)) then (Label ("").trim (({ count = 1, offset = -10, name = "a", cells = [1, 2].toArray, shape = Dot }: Rec)).shape) else (({ count = v53, offset = (0: Int), name = "37", cells = ([2147483648, 3]: List Nat).toArray, shape = v64 }: Rec)).shape)
+        | _, v67 =>
+          (Label (((if True then "-12" else "abc")).repeat ((if True then v53 else 340282366920938463463374607431768211455) % 4)) (if (v1 == v1) then (let v68: Rec := ({ count = 7, offset = 7, name = "a", cells = [1, 2].toArray, shape = Dot }: Rec); v3) else (if True then v3 else (Label "" (Line 3 (-1))))))
+    | v69 =>
+      let v70: Int := (("${(-4: Int)},${showBool False}").toInt.getOr (Int.fdiv (0: Int) (-9223372036854775808: Int)))
+      (Both (if (([7, 340282366920938463463374607431768211455, 4]: List Nat) == ([7, 10, 10]: List Nat)) then (Label "abc" v2) else (Both v2 v2)) v3)
+    | v71 =>
+      let v72: Nat → Nat := ((v73: Nat) => v73)
+      (Both (cut ((v72 3) % 4) v3) (if (Text.less "ab" "é") then (Both v3 v2) else (Line 0 (3: Int))))
+
+def main(): {IO} () :=
+  IO.print (showShape (p0f0 ((Some 3)) ((Both (Line 2147483647 (-10)) Dot))))
+
+        SLOW [>780.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>840.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+case 255 of seed 1798731676: Refused("E-MATCH-MOTIVE")
+[E-MATCH-MOTIVE] Error: `v2` is matched twice in this `match`
+    ╭─[ generated.sw:59:7 ]
+    │
+ 59 │ ╭─▶       match v14, v2 with
+    ┆ ┆   
+ 76 │ ├─▶           (cut ((((({ count = 9223372036854775807, offset = -2, name = "37", cells = [1, 2].toArray, shape = Dot }: Rec)).cells).getOr ((v2).foldRight 4 (item => (v37 => v37))) (v1 18446744073709551616)) % 4) (Line (if True then 0 else 18446744073709551629) (Nat.toInt 0)))
+    │ │                                                                                                                                                                                                                                                                                       
+    │ ╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── this `match`
+    │     
+    │     Note: a top-level helper with a written signature can always do what this `match` would: define one and call it
+────╯
+
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+    ╭─[ generated.sw:77:7 ]
+    │
+ 57 │     | v14 =>
+    │       ─┬─  
+    │        ╰─── this arm matches everything it does
+    │ 
+ 77 │     | _ =>
+    │       ┬  
+    │       ╰── never chosen
+────╯
+
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+    ╭─[ generated.sw:79:8 ]
+    │
+ 57 │     | v14 =>
+    │       ─┬─  
+    │        ╰─── this arm matches everything it does
+    │ 
+ 79 │     | ([] | [2, 0, (10 | (Succ 2))]) =>
+    │        ──────────────┬─────────────  
+    │                      ╰─────────────── never chosen
+────╯
+
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+     ╭─[ generated.sw:100:7 ]
+     │
+  57 │     | v14 =>
+     │       ─┬─  
+     │        ╰─── this arm matches everything it does
+     │ 
+ 100 │     | _ =>
+     │       ┬  
+     │       ╰── never chosen
+─────╯
+
+--- the program ---
+import Std (Array, Fail, Int, List, Nat, Option, Result, State, Text, Throw)
+
+type Shape =
+  | Dot
+  | Line (size: Nat) (turn: Int)
+  | Label (name: Text) (inner: Shape)
+  | Both (left: Shape) (right: Shape)
+
+type Rec = { count: Nat, offset: Int, name: Text, cells: Array Nat, shape: Shape }
+
+def blank: Rec := { count = 0, offset = 0, name = "", cells = Array.replicate 0 0, shape = Dot }
+
+def cut: Nat → Shape → Shape
+  | 0, _ => Dot
+  | Succ n, Label t s => Label t (cut n s)
+  | Succ n, Both a b => Both (cut n a) (cut n b)
+  | _, s => s
+
+def showNat (n: Nat): Text := "${n}"
+def showInt (i: Int): Text := "${i}"
+def showBool (b: Bool): Text := "${b}"
+def showText (t: Text): Text := "'${t}'"
+def showNats (xs: List Nat): Text := "${xs}"
+def showArr (a: Array Nat): Text := "@${a.toList}"
+def showOpt (o: Option Nat): Text := "${o}"
+def showFun (f: Nat → Nat): Text := "fun ${f 0} ${f 3} ${f 18446744073709551615}"
+def showUnit (u: ()): Text := "()"
+
+def showShape: Shape → Text
+  | Dot => "."
+  | Line n i => "L${n},${i}"
+  | Label t s => "[${t}:${showShape s}]"
+  | Both a b => "(${showShape a} ${showShape b})"
+
+def showRec (r: Rec): Text :=
+  "<${r.count} ${r.offset} ${r.name} ${r.cells.toList} ${showShape r.shape}>"
+
+def showPair (f: a → Text) (g: b → Text) (p: Pair a b): Text := "(${f p.fst}, ${g p.snd})"
+
+def showResult (f: a → Text) (g: b → Text) (r: Result a b): Text := match r with
+  | Ok x => "Ok ${f x}"
+  | Err y => "Err ${g y}"
+
+def p0f0 (v1: Nat → Nat) (v2: List Nat) (v3: Array Nat): Shape :=
+  let v4: Option Nat := (((if True then v2 else v2)).find (v5 => True))
+  match v2 with
+    | _ if ((let v6: Rec := ({ count = 1, offset = -3, name = " x y ", cells = [1, 2].toArray, shape = Dot }: Rec); 3) == 10) =>
+      let v7: Rec := ({ count = (v1 2147483648), offset = (if True then (1: Int) else (0: Int)), name = "${(0: Int)},${showBool False}", cells = ((v3).set 2 9007199254740991), shape = (({ count = 10, offset = -4, name = "a", cells = [1, 2].toArray, shape = Dot }: Rec)).shape }: Rec)
+      match ((([4, 2, 10]: List Nat)).last == ((v4).orElse v4)) with
+        | True =>
+          let v8: Option Nat := ((((v3).get 2147483648)).map (v9 => (v9 % 18446744073709551629)))
+          let v10: Rec := { v7 | shape = (v7).shape }
+          (Line ((Succ 1) - (0 + 7)) (Int.fmod (((4611686018427387904: Int) * (7: Int)) % 4294967296) (Int.fmod (2: Int) (7: Int))))
+        | _ =>
+          let v11: Rec := { v7 | shape = (Both (Label "ab" (Line 3 (-1))) (Label "é" (Line 3 (-1)))) }
+          (let v12: Nat → Nat := ((v13: Nat) => ((v13 * v13) % 4294967296)); (Line (2147483647 - 0) (Int.tmod (-9007199254740991: Int) (-7: Int))))
+    | v14 =>
+      let v15: Option Nat := (((([0, 4611686018427387904, 0]: List Nat)).last).orElse (if False then v4 else v4))
+      match v14, v2 with
+        | [(Succ (Succ 340282366920938463463374607431768211455)), (Succ (Succ (Succ v16))), ..v17], ([18446744073709551616, (9223372036854775808 | 1), ..v18] | [3, 340282366920938463463374607431768211456, ..v18]) =>
+          let v22: Shape := (if ((0: Int) == (-3: Int)) then (Label "aé" (Line 3 (-1))) else (Both (Label "é" (Line 3 (-1))) Dot))
+          let v23: Text := (("${v16}|${"-12"}").take 18446744073709551615)
+          (Label "${(let v24: Text := v23; v16)}|${(v23 ++ v23)}" (Both (Both v22 v22) (Both v22 (Line 4 (-4)))))
+        | [(3 | 7), (Succ (Succ v26)), ..v27], v28 =>
+          (Label "é" (Line 3 (-1)))
+        | [], _ if (((v3).map (v29 => v29))).isEmpty =>
+          let v30: List Nat := v14
+          (Line 1 (-10))
+        | v31, [] =>
+          let v32: Bool := ((if False then v15 else v15)).isSome
+          let v33: Rec := ({ count = 7, offset = -340282366920938463463374607431768211455, name = "ab", cells = [1, 2].toArray, shape = Dot }: Rec)
+          (let v34: Option Nat := v15; (cut (2147483647 % 4) (Line 1 (-7: Int))))
+        | _, _ =>
+          let v35: Option Nat := (([1]: List Nat)).last
+          let v36: Bool := ((-4: Int) <= ((0: Int) % (-10: Int)))
+          (cut ((((({ count = 9223372036854775807, offset = -2, name = "37", cells = [1, 2].toArray, shape = Dot }: Rec)).cells).getOr ((v2).foldRight 4 (item => (v37 => v37))) (v1 18446744073709551616)) % 4) (Line (if True then 0 else 18446744073709551629) (Nat.toInt 0)))
+    | _ =>
+      (Both (Both (({ count = 18446744073709551616, offset = -7, name = "abc", cells = [1, 2].toArray, shape = Dot }: Rec)).shape (Label " x y " (Line 10 (-2)))) (if (4 <= 4) then (Both (Line 0 (-1)) (Line 1 (-18446744073709551616))) else (Both (Line 7 (7)) Dot)))
+    | ([] | [2, 0, (10 | (Succ 2))]) =>
+      match (((v2).reverse).flatMap (v43 => ((v2).drop v43))) with
+        | [] if (("ab").reverse == "ab") =>
+          let v44: Array Nat := (Array.replicate (4611686018427387904 % 6) (v1 10))
+          let v45: Bool := (if ((Some 10) == v4) then (Text.less "ab" "aé") else False)
+          (Label (((if v45 then "ab" else "a")).drop 4611686018427387904) (({ count = 4294967296, offset = (-7: Int), name = "é", cells = v3, shape = Dot }: Rec)).shape)
+        | v46 =>
+          let v47: Rec := ({ count = (v3).size, offset = ((-10: Int) % (-4: Int)), name = "${(-4294967296: Int)},${showBool True}", cells = (({ count = 1, offset = -7, name = "abc", cells = [1, 2].toArray, shape = Dot }: Rec)).cells, shape = (Both (Label "ab" (Line 3 (-1))) (Line 10 (2))) }: Rec)
+          let v48: Nat → Nat := (let v49: Text := (" x y ").reverse; ((v50: Nat) => v50))
+          (Line 4294967295 ((4: Int) - ((2147483647: Int) / (2147483647: Int))))
+        | v51 =>
+          let v52: Bool := (True && (0 == 0))
+          let v53: Text := (("aé" ++ "ab")).trim
+          (if (let v54: Nat → Nat := v1; (Text.less v53 v53)) then (Label "37" (Line 3 (-1))) else (Line (v51).sum ((340282366920938463463374607431768211455: Int) % (1: Int))))
+        | [(Succ (Succ (Succ 9223372036854775808))), ..v55] =>
+          let v56: Option Nat := v4
+          let v57: Text := (("37").toAsciiUpper).toAsciiUpper
+          (let v58: Shape := (({ count = 0, offset = 18446744073709551629, name = "", cells = [1, 2].toArray, shape = Dot }: Rec)).shape; (if ((-4294967295: Int) <= (10: Int)) then (({ count = 4, offset = -7, name = "ab", cells = [1, 2].toArray, shape = Dot }: Rec)).shape else v58))
+        | _ =>
+          let v59: Option Nat := ((v4).map (v60 => v60))
+          (({ count = 7, offset = 0, name = "37", cells = [1, 2].toArray, shape = Dot }: Rec)).shape
+    | _ =>
+      let v61: Nat := ((Nat.gcd 2 10) - (18446744073709551616 - 2))
+      (Both (Both (Line 2 (2147483647)) (Both (Label "abc" (Line 3 (-1))) (Line 9007199254740991 (3)))) (Both (cut (v61 % 4) (Line 2 (-18446744073709551616))) (Both (Line 0 (10)) (Line 3 (10)))))
+
+def main(): {IO} () :=
+  IO.print (showShape (p0f0 (((v62: Nat) => 10)) (((([]: List Nat)).drop 2)) ((if False then ([4294967296]: List Nat).toArray else ([0, 3, 9007199254740993]: List Nat).toArray))))
+
+        SLOW [>900.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>960.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>1020.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>1080.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>1140.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>1200.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>1260.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>1320.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>1380.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>1440.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>1500.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>1560.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+case 357 of seed 1798731676: Refused("E-ABILITY")
+[E-ABILITY] Error: a condition after a pattern can't perform operations
+    ╭─[ generated.sw:64:47 ]
+    │
+ 64 │         | [(Succ (Succ _)), v20, (3 | 10)], 0 if (if (Text.less v17 v17) then (p0e v10 (v9)) else ((2: Int) <= (2: Int))) =>
+    │                                               ────────────────────────────────────┬────────────────────────────────────  
+    │                                                                                   ╰────────────────────────────────────── a condition after a pattern can't perform operations
+    │ 
+    │ Note: run it before the `match` with `let`, or test it inside the arm
+────╯
+
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+    ╭─[ generated.sw:73:11 ]
+    │
+ 68 │         | v24, _ =>
+    │           ───┬──  
+    │              ╰──── this arm matches everything it does
+    │ 
+ 73 │         | [], ((Succ v29) | (Succ (Succ (Succ (Succ v29))))) =>
+    │           ────────────────────────┬────────────────────────  
+    │                                   ╰────────────────────────── never chosen
+────╯
+
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+    ╭─[ generated.sw:76:11 ]
+    │
+ 68 │         | v24, _ =>
+    │           ───┬──  
+    │              ╰──── this arm matches everything it does
+    │ 
+ 76 │         | _, v33 =>
+    │           ───┬──  
+    │              ╰──── never chosen
+────╯
+
+[E-ABILITY] Error: a condition after a pattern can't perform operations
+    ╭─[ generated.sw:85:19 ]
+    │
+ 85 │         | [], v39 if (p0e v11 ((if False then ([]: List Nat) else ([4]: List Nat)))) =>
+    │                   ───────────────────────────────┬───────────────────────────────  
+    │                                                  ╰───────────────────────────────── a condition after a pattern can't perform operations
+    │ 
+    │ Note: run it before the `match` with `let`, or test it inside the arm
+────╯
+
+--- the program ---
+import Std (Array, Fail, Int, List, Nat, Option, Result, State, Text, Throw)
+
+type Shape =
+  | Dot
+  | Line (size: Nat) (turn: Int)
+  | Label (name: Text) (inner: Shape)
+  | Both (left: Shape) (right: Shape)
+
+type Rec = { count: Nat, offset: Int, name: Text, cells: Array Nat, shape: Shape }
+
+def blank: Rec := { count = 0, offset = 0, name = "", cells = Array.replicate 0 0, shape = Dot }
+
+def cut: Nat → Shape → Shape
+  | 0, _ => Dot
+  | Succ n, Label t s => Label t (cut n s)
+  | Succ n, Both a b => Both (cut n a) (cut n b)
+  | _, s => s
+
+def showNat (n: Nat): Text := "${n}"
+def showInt (i: Int): Text := "${i}"
+def showBool (b: Bool): Text := "${b}"
+def showText (t: Text): Text := "'${t}'"
+def showNats (xs: List Nat): Text := "${xs}"
+def showArr (a: Array Nat): Text := "@${a.toList}"
+def showOpt (o: Option Nat): Text := "${o}"
+def showFun (f: Nat → Nat): Text := "fun ${f 0} ${f 3} ${f 18446744073709551615}"
+def showUnit (u: ()): Text := "()"
+
+def showShape: Shape → Text
+  | Dot => "."
+  | Line n i => "L${n},${i}"
+  | Label t s => "[${t}:${showShape s}]"
+  | Both a b => "(${showShape a} ${showShape b})"
+
+def showRec (r: Rec): Text :=
+  "<${r.count} ${r.offset} ${r.name} ${r.cells.toList} ${showShape r.shape}>"
+
+def showPair (f: a → Text) (g: b → Text) (p: Pair a b): Text := "(${f p.fst}, ${g p.snd})"
+
+def showResult (f: a → Text) (g: b → Text) (r: Result a b): Text := match r with
+  | Ok x => "Ok ${f x}"
+  | Err y => "Err ${g y}"
+
+def p0f0 (v1: Text): Int :=
+  let v2: Nat → Nat := ((v3: Nat) => (((x: Nat) => x + 9007199254740993) 1))
+  let v4: Text := ((if True then v1 else v1)).reverse
+  (Nat.toInt (((v5: Nat) => v5) 3))
+
+def p0e (v8: Nat) (v9: List Nat): {State (Text), Fail, Throw (Text)} Bool :=
+  match v8 with
+    | 0 =>
+      let v15: Bool := Fail.orElse ((("-12").contains "-12")) (() =>
+          if ((((None: Option Nat)).filter (v14 => True))).isSome then Fail.fail (("aé").drop v8) else ()
+          (not ((None: Option Nat) == (None: Option Nat))))
+      let v16: Text := State.get ()
+      State.put ("${((([4, 2, 9007199254740991]: List Nat).toArray).getOr v8 v8)}|${("ab" ++ " x y ")}")
+      (((([18446744073709551615, 10, 4]: List Nat).toArray).get v8) == (((Some 9007199254740993)).orElse (None: Option Nat)))
+    | Succ (Succ v10) =>
+      let v17: Text := State.get ()
+      let v18: Text := State.get ()
+      State.put ((if False then ("-12").toAsciiUpper else (v17).toAsciiUpper))
+      let v19: Bool := (p0e v10 ([v10, ..v9]))
+      match v9, v10 with
+        | [(Succ (Succ _)), v20, (3 | 10)], 0 if (if (Text.less v17 v17) then (p0e v10 (v9)) else ((2: Int) <= (2: Int))) =>
+          let v22: Int := (((Int.sign (-18446744073709551616: Int)) * (-1: Int)) % 18446744073709551616)
+          State.put ("${v20}|${((v17).repeat (7 % 4))}")
+          ((let v23: List Nat := v9; v20) == (Nat.pow (4 % 9) (v8 % 40)))
+        | v24, _ =>
+          let v25: Text := State.get ()
+          let v26: Text := State.get ()
+          State.modify (v27 => (showShape (let v28: Text := v17; (Line 10 (3)))))
+          v19
+        | [], ((Succ v29) | (Succ (Succ (Succ (Succ v29))))) =>
+          State.modify (v31 => (((v17).padLeft (4 % 6) '*')).reverse)
+          (((([]: List Nat).toArray).modify 4611686018427387904 (v32 => v32))).isEmpty
+        | _, v33 =>
+          State.put ((((if v19 then v18 else v17)).padLeft ((Nat.min 2 v33) % 6) '*'))
+          (v10 != (v17).length)
+    | Succ v11 =>
+      State.modify (v34 => (if (if False then False else True) then (v34).trim else ((v34).repeat (3 % 4))))
+      match v9, v11 with
+        | [(Succ v35), 9007199254740991], (3 | 4) =>
+          let v36: Bool := (p0e v11 (((v9).take v35)))
+          (let v37: Nat → Nat := ((v38: Nat) => 10); (v8 <= v11))
+        | [], v39 if (p0e v11 ((if False then ([]: List Nat) else ([4]: List Nat)))) =>
+          let v41: Nat := (if (let v40: Array Nat := ([7, 2, 9223372036854775807]: List Nat).toArray; True) then ((255: Int)).toNat else ("37").length)
+          let v42: Int := (p0f0 (" x y "))
+          State.put ((({ count = 7, offset = v42, name = "aé", cells = ([4611686018427387904, 9007199254740991, 9223372036854775808]: List Nat).toArray, shape = (Line 340282366920938463463374607431768211456 (0)) }: Rec)).name)
+          ((let v43: Text := "-12"; False) || (4294967295 == 2147483647))
+        | ([(3 | 1), 18446744073709551616, 3] | [(Succ (Succ _))]), (Succ ((Succ (Succ 9007199254740991)) | (Succ _))) =>
+          let v44: Nat → Nat := ((x: Nat) => x + 2)
+          (((({ count = 4, offset = 0, name = "ab", cells = [1, 2].toArray, shape = Dot }: Rec)).name).contains ("-12").reverse)
+        | _, v45 =>
+          let v46: Nat := (if (Text.less "é" "37") then (Nat.log2 4) else (Nat.shiftRight 340282366920938463463374607431768211455 (v11 % 70)))
+          let v48: Nat → Nat := ((v47: Nat) => ((([4]: List Nat).toArray).getOr v47 v47))
+          ((([2, 4, 3]: List Nat).toArray).isEmpty && True)
+
+def main(): {IO} () :=
+  IO.print (showInt (p0f0 ((("").replace "abc" "abc"))))
+
+        SLOW [>1620.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>1680.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>1740.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>1800.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>1860.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>1920.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+case 572 of seed 1798731676: Refused("E-ABILITY")
+[L-BOOL-COMPARE] Warning: `if True then False else True` gives the two `Bool` literals: write `!True`
+    ╭─[ generated.sw:48:28 ]
+    │
+ 48 │       let v10: Int := (if (if True then False else True) then (7: Int) else ((7: Int) + (-4611686018427387904: Int)))
+    │                            ──────────────┬─────────────  
+    │                                          ╰─────────────── write `!True`
+    │ 
+    │ Note: proved equal by `Bool.ifFalseElseTrue` (std); the quick fix "Drop the comparison with a `Bool` literal" does it, and the result is worth checking
+────╯
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:60:15 ]
+    │
+ 60 │     | Line v3 v4 =>
+    │               ─┬  
+    │                ╰── `v4` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:64:13 ]
+    │
+ 64 │     | Label v5 v3 =>
+    │             ─┬  
+    │              ╰── `v5` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:66:12 ]
+    │
+ 66 │     | Both v4 v6 =>
+    │            ─┬  
+    │             ╰── `v4` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:66:15 ]
+    │
+ 66 │     | Both v4 v6 =>
+    │               ─┬  
+    │                ╰── `v6` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:75:36 ]
+    │
+ 75 │         | (Succ (Succ (Succ 0))), [v44, v45, ..v46] =>
+    │                                    ─┬─  
+    │                                     ╰─── `v44` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:75:48 ]
+    │
+ 75 │         | (Succ (Succ (Succ 0))), [v44, v45, ..v46] =>
+    │                                                ─┬─  
+    │                                                 ╰─── `v46` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:79:35 ]
+    │
+ 79 │         | (10 | (Succ (Succ 3))), v51 if True =>
+    │                                   ─┬─  
+    │                                    ╰─── `v51` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[W-ARRAY-COPY] Warning: this `push` copies its array: it is used again afterwards
+    ╭─[ generated.sw:91:31 ]
+    │
+ 91 │       let v66: List Nat := (((v34).push v35)).toList
+    │                               ──────┬──────  
+    │                                     ╰──────── copies the whole array, O(size)
+    │ 
+ 94 │           (((((([]: List Nat)).take v39) ++ (v34).toList)).all (v68 => ((((-3: Int) * (-1: Int)) % 18446744073709551616) <= ((-9007199254740993: Int) % v65))))
+    │                                              ─┬─  
+    │                                               ╰─── used again here
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:93:11 ]
+    │
+ 93 │         | v67 =>
+    │           ─┬─  
+    │            ╰─── `v67` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+    ╭─[ generated.sw:95:11 ]
+    │
+ 93 │         | v67 =>
+    │           ─┬─  
+    │            ╰─── this arm matches everything it does
+    │ 
+ 95 │         | _ =>
+    │           ┬  
+    │           ╰── never chosen
+────╯
+
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+    ╭─[ generated.sw:97:11 ]
+    │
+ 93 │         | v67 =>
+    │           ─┬─  
+    │            ╰─── this arm matches everything it does
+    │ 
+ 97 │         | v72 =>
+    │           ─┬─  
+    │            ╰─── never chosen
+────╯
+
+[W-ARRAY-COPY] Warning: this `set` copies its array: this definition doesn't own it: it may be shared elsewhere
+     ╭─[ generated.sw:103:15 ]
+     │
+ 103 │           ((((let v77: Nat := 1; v33)).set v35 (Nat.max v35 v35))).isEmpty
+     │               ────────────────────────┬────────────────────────  
+     │                                       ╰────────────────────────── copies the whole array, O(size)
+     │ 
+     │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+─────╯
+
+[E-ABILITY] Error: this may perform `Fail`, which isn't allowed here
+     ╭─[ generated.sw:124:39 ]
+     │
+ 124 │           State.put (((v111: Nat) => (p0e v104 ((9223372036854775807: Int)))))
+     │                                       ──────────────────┬─────────────────  
+     │                                                         ╰─────────────────── `Fail` isn't in the abilities of the enclosing function or handler
+     │ 
+     │ Note: add `Fail` to the function's type (`-> {Fail …} …`), or handle it
+─────╯
+
+--- the program ---
+import Std (Array, Fail, Int, List, Nat, Option, Result, State, Text, Throw)
+
+type Shape =
+  | Dot
+  | Line (size: Nat) (turn: Int)
+  | Label (name: Text) (inner: Shape)
+  | Both (left: Shape) (right: Shape)
+
+type Rec = { count: Nat, offset: Int, name: Text, cells: Array Nat, shape: Shape }
+
+def blank: Rec := { count = 0, offset = 0, name = "", cells = Array.replicate 0 0, shape = Dot }
+
+def cut: Nat → Shape → Shape
+  | 0, _ => Dot
+  | Succ n, Label t s => Label t (cut n s)
+  | Succ n, Both a b => Both (cut n a) (cut n b)
+  | _, s => s
+
+def showNat (n: Nat): Text := "${n}"
+def showInt (i: Int): Text := "${i}"
+def showBool (b: Bool): Text := "${b}"
+def showText (t: Text): Text := "'${t}'"
+def showNats (xs: List Nat): Text := "${xs}"
+def showArr (a: Array Nat): Text := "@${a.toList}"
+def showOpt (o: Option Nat): Text := "${o}"
+def showFun (f: Nat → Nat): Text := "fun ${f 0} ${f 3} ${f 18446744073709551615}"
+def showUnit (u: ()): Text := "()"
+
+def showShape: Shape → Text
+  | Dot => "."
+  | Line n i => "L${n},${i}"
+  | Label t s => "[${t}:${showShape s}]"
+  | Both a b => "(${showShape a} ${showShape b})"
+
+def showRec (r: Rec): Text :=
+  "<${r.count} ${r.offset} ${r.name} ${r.cells.toList} ${showShape r.shape}>"
+
+def showPair (f: a → Text) (g: b → Text) (p: Pair a b): Text := "(${f p.fst}, ${g p.snd})"
+
+def showResult (f: a → Text) (g: b → Text) (r: Result a b): Text := match r with
+  | Ok x => "Ok ${f x}"
+  | Err y => "Err ${g y}"
+
+def p0f0 (v1: Shape) (v2: Shape): Nat :=
+  match v1 with
+    | Dot =>
+      let v7: List Nat := (let v8: Bool := (0 <= 10); ((([7, 7, 340282366920938463463374607431768211455]: List Nat)).map (v9 => v9)))
+      let v10: Int := (if (if True then False else True) then (7: Int) else ((7: Int) + (-4611686018427387904: Int)))
+      match (Nat.log2 (Nat.xor 9007199254740993 4)) with
+        | (Succ (Succ v11)) if ((Nat.min 4 0) == (Nat.or v11 3)) =>
+          let v12: Shape := ((if True then ({ count = 2, offset = 2, name = "a", cells = [1, 2].toArray, shape = Dot }: Rec) else ({ count = 4, offset = 2147483647, name = "", cells = [1, 2].toArray, shape = Dot }: Rec))).shape
+          let v13: Option Nat := (" x y ").toNat
+          (({ count = (v11 / v11), offset = (let v14: Nat → Nat := ((x: Nat) => x + 0); v10), name = (("").take 9007199254740993), cells = ((([18446744073709551615, 0]: List Nat).toArray).set v11 v11), shape = (Line v11 v10) }: Rec)).count
+        | (0 | 7) =>
+          let v15: Rec := ({ count = (Nat.pow (2 % 9) (18446744073709551629 % 40)), offset = (let v16: Bool := True; v10), name = (let v17: Option Nat := (Some 3); " x y "), cells = (([]: List Nat).toArray).reverse, shape = (({ count = 4, offset = 18446744073709551629, name = " x y ", cells = [1, 2].toArray, shape = Dot }: Rec)).shape }: Rec)
+          (Nat.gcd (Nat.xor ((([]: List Nat).toArray).getOr 340282366920938463463374607431768211455 3) (Nat.or 4294967296 3)) (Nat.shiftRight (7 + 10) (((([]: List Nat).toArray).getOr 18446744073709551615 7) % 70)))
+        | v18 =>
+          let v19: Nat → Nat := ((v20: Nat) => (Nat.shiftRight v20 (v18 % 70)))
+          ((let v21: Text := (let v22: Array Nat := ([10, 3]: List Nat).toArray; "aé"); ([4]: List Nat).toArray)).size
+    | Line v3 v4 =>
+      let v23: Int := (let v24: Nat := (if True then v3 else v3); (let v25: List Nat := ([3]: List Nat); (-3: Int)))
+      let v26: Option Nat := (((let v27: Shape := v1; ([0]: List Nat))).find (v28 => (([10, 7]: List Nat).toArray).isEmpty))
+      (if (if (False || False) then (v26).isSome else ((" x y ").contains "é")) then (let v29: Option Nat := v26; (v3 + v3)) else (if True then ((([3]: List Nat)).foldLeft v3 (acc => (v30 => 7))) else (Nat.min v3 v3)))
+    | Label v5 v3 =>
+      (Nat.xor ((p0f0 v3 (v1)) % 2147483647) ((Nat.or 2 3) - ((2: Int)).toNat))
+    | Both v4 v6 =>
+      1
+
+def p0f1 (v32: List Nat) (v33: Array Nat) (v34: Array Nat) (v35: Nat): Bool :=
+  match v32 with
+    | [v36, v37, ..v38] =>
+      match v35, v38 with
+        | 2, [9007199254740991, (4294967295 | 7)] =>
+          (((let v40: List Nat := (if False then v38 else v32); [v36, ..([0, 4294967296]: List Nat)])).any (v41 => (p0f1 v38 (((([]: List Nat).toArray).map (v42 => v36))) (((v34).map (v43 => 9223372036854775808))) ((v36 - v37)))))
+        | (Succ (Succ (Succ 0))), [v44, v45, ..v46] =>
+          let v47: Shape := (({ count = 4294967295, offset = (340282366920938463463374607431768211455: Int), name = "é", cells = v34, shape = Dot }: Rec)).shape
+          let v48: Nat → Nat := (let v49: Text := (" x y " ++ " x y "); ((v50: Nat) => v45))
+          ((p0f0 ((({ count = 340282366920938463463374607431768211455, offset = -3, name = "-12", cells = [1, 2].toArray, shape = Dot }: Rec)).shape) ((Line v37 (-2147483648: Int)))) != (if (False || False) then ((v34).getOr 1 v35) else ((4 * v45) % 1000003)))
+        | (10 | (Succ (Succ 3))), v51 if True =>
+          (((v33).size - (v32).sum) < (let v52: Rec := ({ count = 9007199254740993, offset = (0: Int), name = "37", cells = v33, shape = Dot }: Rec); (((Some 7)).getOr v36)))
+        | (10 | (Succ (3 | 4294967296))), ([2, 2, (Succ v53)] | [(Succ (Succ v53)), 4]) if ((((x: Nat) => x + 9223372036854775807) 340282366920938463463374607431768211456) == (v38).length) =>
+          let v57: Option Nat := (Some 0)
+          let v58: List Nat := v38
+          (((if True then v38 else v58)).last == ((((v57).orElse v57)).map (v59 => (v35 + v35))))
+        | _, _ =>
+          let v60: Nat → Nat := (if ((v38).any (v61 => False)) then ((v62: Nat) => 18446744073709551629) else ((v63: Nat) => v37))
+          let v64: Array Nat := v33
+          ((1: Int) == (Nat.toInt v35))
+    | [v39, ..v38] =>
+      let v65: Int := (Int.sign (NegSucc v39))
+      let v66: List Nat := (((v34).push v35)).toList
+      match (({ count = v35, offset = v65, name = "ab", cells = v33, shape = (Line 10 (255)) }: Rec)).shape with
+        | v67 =>
+          (((((([]: List Nat)).take v39) ++ (v34).toList)).all (v68 => ((((-3: Int) * (-1: Int)) % 18446744073709551616) <= ((-9007199254740993: Int) % v65))))
+        | _ =>
+          (let v69: Shape := (let v70: Int := (({ count = 1, offset = -2, name = "a", cells = [1, 2].toArray, shape = Dot }: Rec)).offset; (let v71: Option Nat := (Some 7); (Label "" (Line 3 (-1))))); ((Nat.shiftRight v35 (v35 % 70)) < (if True then v35 else 1)))
+        | v72 =>
+          (p0f1 v38 (((if True then ([4, 10, 4294967296]: List Nat) else ([4, 10]: List Nat))).toArray) (((((v33).modify v39 (v73 => v39))).swap 2 (if True then v39 else v39))) ((p0f0 ((if True then v72 else (Line 340282366920938463463374607431768211455 (10)))) ((Both v72 v72)))))
+    | [] =>
+      match ("${(4294967296: Int)},${showBool False}" ++ "é") with
+        | "abc" =>
+          let v74: Option Nat := ((((v34).get 2)).map (v75 => (let v76: Nat → Nat := ((x: Nat) => x + 18446744073709551616); 4)))
+          ((((let v77: Nat := 1; v33)).set v35 (Nat.max v35 v35))).isEmpty
+        | "a" =>
+          let v78: Bool := False
+          let v79: Text := (("abc" ++ "aé") ++ (if v78 then "abc" else "aé"))
+          (let v80: Int := (((3: Int) - (0: Int)) + (((18446744073709551616: Int) * (255: Int)) % 18446744073709551616)); (let v81: Shape := (let v82: Nat → Nat := ((x: Nat) => x + 18446744073709551629); (Line 7 (-1))); (let v83: List Nat := v32; False)))
+        | "37" =>
+          let v84: Bool := (Text.less ("abc" ++ "é") (" x y ").reverse)
+          let v85: Array Nat := ([3, 4]: List Nat).toArray
+          (let v86: Text := (showShape (Line 18446744073709551616 (-340282366920938463463374607431768211455))); ((Int.tdiv (3: Int) (-9223372036854775807: Int)) <= ((3: Int) / (-3: Int))))
+        | _ =>
+          ((Int.sign (((-1: Int) * (-10: Int)) % 18446744073709551616)) <= (((-10: Int) / (-4: Int)) % (if True then (10: Int) else (-10: Int))))
+
+def p0e (v101: Nat) (v102: Int): {State (Nat → Nat), Fail, Throw (Int)} Nat :=
+  match v101 with
+    | 0 =>
+      let v107: Nat → Nat := State.get ()
+      let v108: Nat → Nat := State.get ()
+      ("").length
+    | Succ v104 =>
+      let v114: Nat → Nat := State.exec (((x: Nat) => x + 3)) (() =>
+          State.modify (v109 => ((v110: Nat) => (p0f0 (Dot) ((Line 2 (-1))))))
+          State.put (((v111: Nat) => (p0e v104 ((9223372036854775807: Int)))))
+          let v112: Nat := (p0e v104 ((if False then (1: Int) else v102)))
+          ((((([]: List Nat)).drop v104)).find (v113 => (("37").startsWith "ab"))))
+      let v121: Bool := Throw.recover ((v115: Int) => (([2, 2, 9223372036854775807]: List Nat).toArray).isEmpty) (() =>
+          State.put (((x: Nat) => x + 0))
+          let v116: Nat → Nat := v114
+          State.modify (v117 => (if (let v118: Array Nat := ([4, 1]: List Nat).toArray; True) then ((v119: Nat) => v104) else ((v120: Nat) => 3)))
+          ((Text.less "-12" "-12") || ((Some 1) == (None: Option Nat))))
+      (Int.natAbs (Int.fdiv v102 v102))
+
+def main(): {IO} () :=
+  IO.print (showNat (p0f0 ((let v31: Shape := (Label "ab" (Line 3 (-1))); v31)) ((Line 7 (0)))))
+
+case 585 of seed 1798731676: Refused("E-MATCH-MOTIVE")
+[E-MATCH-MOTIVE] Error: one scrutinee of this `match` is part of another, which this version can't generalise
+    ╭─[ generated.sw:62:7 ]
+    │
+ 62 │ ╭─▶       match v64, v65 with
+    ┆ ┆   
+ 73 │ ├─▶           (({ count = (v65 - v66), offset = (3: Int), name = ("abc").trim, cells = ((([255, 3, 340282366920938463463374607431768211455]: List Nat).toArray).set 3 v66), shape = (Both Dot (Label "-12" (Line 3 (-1)))) }: Rec)).shape
+    │ │                                                                                                                                                                                                                                           
+    │ ╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── this `match`
+    │
+    ├─[ generated.sw:62:7 ]
+    │
+ 62 │       match v64, v65 with
+    │             ─┬─  ─┬─  
+    │              ╰──────── this
+    │                   │   
+    │                   ╰─── this is part of
+    │ 
+    │ Note 1: a top-level helper with a written signature can always do what this `match` would: define one and call it
+    │ 
+    │ Note 2: this arm is checked in 23 cases, and this error is in the case where `v64` is `[0, ..v55✝]` and `v65` is `0`
+────╯
+
+[W-REDUNDANT] Warning: this alternative can never be chosen: earlier arms or alternatives match everything it matches
+    ╭─[ generated.sw:66:47 ]
+    │
+ 66 │         | [], ((Succ (Succ (4 | (Succ _)))) | 10) =>
+    │                                               ─┬  
+    │                                                ╰── never chosen
+    │ 
+    │ Note: the earlier arms and alternatives together cover it
+────╯
+
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+    ╭─[ generated.sw:98:11 ]
+    │
+ 95 │         | Dot =>
+    │           ─┬─  
+    │            ╰─── this arm matches everything it does
+    │ 
+ 98 │         | Dot =>
+    │           ─┬─  
+    │            ╰─── never chosen
+────╯
+
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+     ╭─[ generated.sw:102:11 ]
+     │
+  95 │         | Dot =>
+     │           ─┬─  
+     │            ╰─── this arm matches everything it does
+     │ 
+ 102 │         | Dot =>
+     │           ─┬─  
+     │            ╰─── never chosen
+─────╯
+
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+     ╭─[ generated.sw:119:11 ]
+     │
+ 116 │         | v128 =>
+     │           ──┬─  
+     │             ╰─── this arm matches everything it does
+     │ 
+ 119 │         | _ =>
+     │           ┬  
+     │           ╰── never chosen
+─────╯
+
+--- the program ---
+import Std (Array, Fail, Int, List, Nat, Option, Result, State, Text, Throw)
+
+type Shape =
+  | Dot
+  | Line (size: Nat) (turn: Int)
+  | Label (name: Text) (inner: Shape)
+  | Both (left: Shape) (right: Shape)
+
+type Rec = { count: Nat, offset: Int, name: Text, cells: Array Nat, shape: Shape }
+
+def blank: Rec := { count = 0, offset = 0, name = "", cells = Array.replicate 0 0, shape = Dot }
+
+def cut: Nat → Shape → Shape
+  | 0, _ => Dot
+  | Succ n, Label t s => Label t (cut n s)
+  | Succ n, Both a b => Both (cut n a) (cut n b)
+  | _, s => s
+
+def showNat (n: Nat): Text := "${n}"
+def showInt (i: Int): Text := "${i}"
+def showBool (b: Bool): Text := "${b}"
+def showText (t: Text): Text := "'${t}'"
+def showNats (xs: List Nat): Text := "${xs}"
+def showArr (a: Array Nat): Text := "@${a.toList}"
+def showOpt (o: Option Nat): Text := "${o}"
+def showFun (f: Nat → Nat): Text := "fun ${f 0} ${f 3} ${f 18446744073709551615}"
+def showUnit (u: ()): Text := "()"
+
+def showShape: Shape → Text
+  | Dot => "."
+  | Line n i => "L${n},${i}"
+  | Label t s => "[${t}:${showShape s}]"
+  | Both a b => "(${showShape a} ${showShape b})"
+
+def showRec (r: Rec): Text :=
+  "<${r.count} ${r.offset} ${r.name} ${r.cells.toList} ${showShape r.shape}>"
+
+def showPair (f: a → Text) (g: b → Text) (p: Pair a b): Text := "(${f p.fst}, ${g p.snd})"
+
+def showResult (f: a → Text) (g: b → Text) (r: Result a b): Text := match r with
+  | Ok x => "Ok ${f x}"
+  | Err y => "Err ${g y}"
+
+def p0f0 (v1: Text) (v2: Text): List Nat :=
+  let v3: Nat → Nat := ((x: Nat) => x + 18446744073709551615)
+  let v4: Option Nat := (None: Option Nat)
+  (((((([]: List Nat)).map (v5 => 10)) ++ ((([]: List Nat)).drop 340282366920938463463374607431768211456))).take (Int.natAbs (Int.sign (-18446744073709551615: Int))))
+
+def p0f2 (v50: Option Nat) (v51: List Nat): Shape :=
+  let v52: Bool := ((Int.natAbs (3: Int)) == (Nat.log2 4))
+  match v51, v50 with
+    | ([(2 | (Succ (Succ 4611686018427387904))), v54, _, ..v55] | [v54, ..v55]), (Some 2) if ((((([]: List Nat)).take v54)).any (v58 => ((-2: Int) <= (0: Int)))) =>
+      match (1: Int) with
+        | (OfNat (Succ (Succ _))) =>
+          let v59: Text := ((" x y ").take (2147483647 + v54))
+          (cut ((((v60: Nat) => v54) (if v52 then v54 else 7)) % 4) (let v61: Text := (v59 ++ "ab"); (Both (Line 18446744073709551616 (18446744073709551629)) (Label "37" (Line 3 (-1))))))
+        | _ =>
+          let v62: Int := (Int.sign (if v52 then (1: Int) else (-2: Int)))
+          (Label (("").drop (((x: Nat) => x + 3) v54)) (if v52 then (let v63: Shape := (Line 4 (3)); v63) else (Label "ab" (Line 1 (-18446744073709551616)))))
+    | v64, (Some (Succ (Succ v65))) =>
+      let v66: Nat := (((if v52 then v65 else v65) * 10) % 18446744073709551616)
+      match v64, v65 with
+        | [(Succ v67)], v68 =>
+          let v69: Bool := True
+          Dot
+        | [], ((Succ (Succ (4 | (Succ _)))) | 10) =>
+          let v71: Text := ""
+          (({ count = (if v52 then v66 else v66), offset = (-7: Int), name = (if False then v71 else v71), cells = (({ count = 2, offset = 3, name = "abc", cells = [1, 2].toArray, shape = Dot }: Rec)).cells, shape = (cut (7 % 4) (Line 4611686018427387904 (340282366920938463463374607431768211456))) }: Rec)).shape
+        | _, 9007199254740991 =>
+          (({ count = ((v65 * 255) % 340282366920938463463374607431768211507), offset = ((3: Int) % (-10: Int)), name = (("aé").replace "-12" "a"), cells = ([]: List Nat).toArray, shape = (({ count = 7, offset = 0, name = "37", cells = [1, 2].toArray, shape = Dot }: Rec)).shape }: Rec)).shape
+        | _, v72 =>
+          let v73: Nat → Nat := ((v74: Nat) => (v64).sum)
+          (({ count = (v65 - v66), offset = (3: Int), name = ("abc").trim, cells = ((([255, 3, 340282366920938463463374607431768211455]: List Nat).toArray).set 3 v66), shape = (Both Dot (Label "-12" (Line 3 (-1)))) }: Rec)).shape
+    | [_, 7, (Succ v75)], v76 =>
+      let v77: Nat → Nat := ((x: Nat) => x + 2)
+      let v78: Nat := v75
+      match (([]: List Nat)).sort with
+        | [(Succ (Succ 7)), 7, v79] =>
+          (Both (Both (Both (Line 9007199254740991 (-7)) (Line 9223372036854775808 (0))) (cut (v75 % 4) Dot)) (Both (Label "é" Dot) (({ count = 2, offset = 7, name = "37", cells = [1, 2].toArray, shape = Dot }: Rec)).shape))
+        | [_, v80, v81] =>
+          (Line 4 (-255))
+        | [] =>
+          let v89: Bool := ((if v52 then v52 else v52) && ((-2: Int) < (4: Int)))
+          (Both (({ count = v75, offset = (7: Int), name = "abc", cells = ([]: List Nat).toArray, shape = (Line 2 (2)) }: Rec)).shape (Both (Both (Line 0 (-2)) (Line 10 (18446744073709551629))) (Both (Line 2 (-7)) (Line 4294967295 (-2)))))
+        | _ =>
+          let v90: List Nat := [(v75 / v75), ..((([]: List Nat)).map (v91 => 340282366920938463463374607431768211456))]
+          (Label "abc" (({ count = v75, offset = (-7: Int), name = "é", cells = ([9223372036854775808]: List Nat).toArray, shape = Dot }: Rec)).shape)
+    | ([(7 | (Succ _))] | [9007199254740993, 1]), None =>
+      let v95: Nat → Nat := ((v96: Nat) => (Nat.shiftLeft 1 (v96 % 70)))
+      match (Line 4 (NegSucc 7)) with
+        | (Line _ (OfNat v97)) =>
+          let v98: Text := "${(({ count = 2, offset = 4294967295, name = "a", cells = [1, 2].toArray, shape = Dot }: Rec)).count}|${("-12").reverse}"
+          let v99: Shape := (Line 255 (255))
+          (cut (((let v100: List Nat := v51; ({ count = 1, offset = 4, name = "ab", cells = [1, 2].toArray, shape = Dot }: Rec))).count % 4) (let v101: Rec := ({ count = v97, offset = (0: Int), name = v98, cells = ([3]: List Nat).toArray, shape = v99 }: Rec); (v101).shape))
+        | Dot =>
+          let v105: Int := (Int.fdiv (1: Int) (1: Int))
+          (Both (cut ((([1, 9223372036854775807]: List Nat).toArray).size % 4) (let v106: Nat → Nat := v95; Dot)) (Line (9007199254740993 - 340282366920938463463374607431768211455) (v105 - v105)))
+        | Dot =>
+          let v107: Array Nat := (p0f1 (2 % 5) ((p0f1 (10 % 5) (([]: List Nat).toArray))))
+          let v108: Option Nat := ([4, ..v51]).last
+          (({ count = (if v52 then 7 else 9223372036854775807), offset = (((-7: Int) * (-3: Int)) % 4294967296), name = (("a").repeat (4 % 4)), cells = ([]: List Nat).toArray, shape = (Both (Line 1 (4)) (Line 340282366920938463463374607431768211456 (0))) }: Rec)).shape
+        | Dot =>
+          let v121: Bool := (("aé").toAsciiUpper == ("aé").toAsciiUpper)
+          let v122: Bool := (((Some 1)).isSome || ("-12" == "aé"))
+          (Label (((("abc").replace "aé" "")).replace (if v52 then "" else "ab") (({ count = 9007199254740991, offset = 7, name = "37", cells = [1, 2].toArray, shape = Dot }: Rec)).name) (Line ((v50).getOr 3) (Nat.toInt 9007199254740993)))
+        | v123 =>
+          (Both (Both (Both (Line 7 (7)) v123) (if v52 then v123 else v123)) (({ count = 7, offset = (-3: Int), name = "-12", cells = ([2, 3, 3]: List Nat).toArray, shape = v123 }: Rec)).shape)
+    | _, _ =>
+      match (if (if v52 then v52 else v52) then ("37" ++ "é") else "") with
+        | "aé" =>
+          let v124: Shape := (let v125: Nat → Nat := ((x: Nat) => x + 255); (cut (4 % 4) (Label "" (Line 3 (-1)))))
+          let v126: Int := ((("aé").trim).toInt.getOr (-10: Int))
+          (({ count = 0, offset = (Int.fdiv (255: Int) v126), name = ("ab").reverse, cells = ((([1, 4, 1]: List Nat).toArray).append ([1]: List Nat).toArray), shape = (Both v124 v124) }: Rec)).shape
+        | "é" =>
+          (Both (Line (Nat.max 18446744073709551629 4611686018427387904) (-4611686018427387904: Int)) (let v127: Rec := ({ count = 2, offset = (340282366920938463463374607431768211456: Int), name = "ab", cells = ([2, 2, 9223372036854775807]: List Nat).toArray, shape = (Line 4294967296 (4611686018427387904)) }: Rec); (cut (3 % 4) Dot)))
+        | v128 =>
+          let v129: Shape := (cut ((Nat.shiftRight 2 (9223372036854775807 % 70)) % 4) (Label v128 (Label "ab" (Line 3 (-1)))))
+          (Both (Both (Line 1 (-4294967295: Int)) (cut (0 % 4) v129)) (Label (let v130: Shape := v129; "37") (Line 4 (-4611686018427387904: Int))))
+        | _ =>
+          (Label "abc" (Line 3 (-1)))
+
+def main(): {IO} () :=
+  IO.print (showNats (p0f0 ((("ab").take 4)) ("ab")))
+
+        SLOW [>1980.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>2040.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>2100.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>2160.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>2220.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>2280.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+case 722 of seed 1798731676: Refused("E-ABILITY")
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+    ╭─[ generated.sw:62:11 ]
+    │
+ 58 │         | v15 =>
+    │           ─┬─  
+    │            ╰─── this arm matches everything it does
+    │ 
+ 62 │         | v18 =>
+    │           ─┬─  
+    │            ╰─── never chosen
+────╯
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:62:11 ]
+    │
+ 62 │         | v18 =>
+    │           ─┬─  
+    │            ╰─── `v18` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:65:13 ]
+    │
+ 65 │     | Label v5 v3 =>
+    │             ─┬  
+    │              ╰── `v5` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:65:16 ]
+    │
+ 65 │     | Label v5 v3 =>
+    │                ─┬  
+    │                 ╰── `v3` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:80:55 ]
+    │
+ 80 │         | (Label "" v35), { count = v36, .. }, (Label v37 (Label (" x y " ++ v38) v39)) =>
+    │                                                       ─┬─  
+    │                                                        ╰─── `v37` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:80:78 ]
+    │
+ 80 │         | (Label "" v35), { count = v36, .. }, (Label v37 (Label (" x y " ++ v38) v39)) =>
+    │                                                                              ─┬─  
+    │                                                                               ╰─── `v38` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:80:83 ]
+    │
+ 80 │         | (Label "" v35), { count = v36, .. }, (Label v37 (Label (" x y " ++ v38) v39)) =>
+    │                                                                                   ─┬─  
+    │                                                                                    ╰─── `v39` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:84:67 ]
+    │
+ 84 │         | (Line (Succ (Succ v46)) ((OfNat v47) | (NegSucc v47))), v49, Dot =>
+    │                                                                   ─┬─  
+    │                                                                    ╰─── `v49` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:88:17 ]
+    │
+ 88 │         | _, _, v52 =>
+    │                 ─┬─  
+    │                  ╰─── `v52` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:94:13 ]
+    │
+ 94 │     | [v60, v61, ..v62] =>
+    │             ─┬─  
+    │              ╰─── `v61` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:97:15 ]
+    │
+ 97 │     | [v63, ..v62] =>
+    │               ─┬─  
+    │                ╰─── `v62` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[W-REDUNDANT] Warning: this alternative can never be chosen: earlier arms or alternatives match everything it matches
+     ╭─[ generated.sw:115:36 ]
+     │
+ 115 │         | (Some ((Succ (Succ _)) | 255)) =>
+     │                                    ─┬─  
+     │                                     ╰─── never chosen
+     │ 
+     │ Note: the earlier arms and alternatives together cover it
+─────╯
+
+[E-ABILITY] Error: a condition after a pattern can't perform operations
+     ╭─[ generated.sw:130:75 ]
+     │
+ 130 │         | { name = "ab", offset = (-9223372036854775808), count = 4, .. } if (((-1: Int) + (-18446744073709551616: Int)) < (p0e v111 (v109))) =>
+     │                                                                           ────────────────────────────────┬───────────────────────────────  
+     │                                                                                                           ╰───────────────────────────────── a condition after a pattern can't perform operations
+     │ 
+     │ Note: run it before the `match` with `let`, or test it inside the arm
+─────╯
+
+[E-UNKNOWN-NAME] Error: unknown name `p0f2`
+     ╭─[ generated.sw:136:36 ]
+     │
+ 136 │           let v139: List Nat := (((p0f2 (v136 % 5) (((x: Nat) => x + 7)))).flatMap (v137 => (let v138: Option Nat := (Some 7); ([0, 0, 255]: List Nat))))
+     │                                    ──┬─  
+     │                                      ╰─── not in scope
+     │ 
+     │ Note: did you mean `p0f0`?
+─────╯
+
+--- the program ---
+import Std (Array, Fail, Int, List, Nat, Option, Result, State, Text, Throw)
+
+type Shape =
+  | Dot
+  | Line (size: Nat) (turn: Int)
+  | Label (name: Text) (inner: Shape)
+  | Both (left: Shape) (right: Shape)
+
+type Rec = { count: Nat, offset: Int, name: Text, cells: Array Nat, shape: Shape }
+
+def blank: Rec := { count = 0, offset = 0, name = "", cells = Array.replicate 0 0, shape = Dot }
+
+def cut: Nat → Shape → Shape
+  | 0, _ => Dot
+  | Succ n, Label t s => Label t (cut n s)
+  | Succ n, Both a b => Both (cut n a) (cut n b)
+  | _, s => s
+
+def showNat (n: Nat): Text := "${n}"
+def showInt (i: Int): Text := "${i}"
+def showBool (b: Bool): Text := "${b}"
+def showText (t: Text): Text := "'${t}'"
+def showNats (xs: List Nat): Text := "${xs}"
+def showArr (a: Array Nat): Text := "@${a.toList}"
+def showOpt (o: Option Nat): Text := "${o}"
+def showFun (f: Nat → Nat): Text := "fun ${f 0} ${f 3} ${f 18446744073709551615}"
+def showUnit (u: ()): Text := "()"
+
+def showShape: Shape → Text
+  | Dot => "."
+  | Line n i => "L${n},${i}"
+  | Label t s => "[${t}:${showShape s}]"
+  | Both a b => "(${showShape a} ${showShape b})"
+
+def showRec (r: Rec): Text :=
+  "<${r.count} ${r.offset} ${r.name} ${r.cells.toList} ${showShape r.shape}>"
+
+def showPair (f: a → Text) (g: b → Text) (p: Pair a b): Text := "(${f p.fst}, ${g p.snd})"
+
+def showResult (f: a → Text) (g: b → Text) (r: Result a b): Text := match r with
+  | Ok x => "Ok ${f x}"
+  | Err y => "Err ${g y}"
+
+def p0f0 (v1: Shape) (v2: Rec): Rec :=
+  match v1 with
+    | Dot =>
+      { v2 | name = ((("-12" ++ "37")).take (340282366920938463463374607431768211456 - 2147483647)) }
+    | Line v3 v4 =>
+      match { v2 | count = (Nat.gcd v3 18446744073709551629) } with
+        | v7 if False =>
+          let v8: Text := (((("ab").take 2)).drop (Nat.pow (v3 % 9) (v3 % 40)))
+          let v9: List Nat := (((if False then ([4611686018427387904, 4, 3]: List Nat) else ([7]: List Nat))).map (v10 => (v3 + v10)))
+          (let v11: Array Nat := ((v7).cells).reverse; ({ count = v3, offset = (Int.abs v4), name = v8, cells = ((v11).push 4294967295), shape = (cut (v3 % 4) v1) }: Rec))
+        | { count = 10, shape = Dot, .. } =>
+          let v12: Text := ({ v2 | shape = v1 }).name
+          let v13: Int := (Int.tdiv v4 (Nat.toInt v3))
+          (let v14: Array Nat := (v2).cells; { v2 | count = (([0]: List Nat)).length })
+        | v15 =>
+          let v16: Nat → Nat := ((x: Nat) => x + 7)
+          let v17: Rec := { v15 | name = (v15).name }
+          { v2 | count = v3 }
+        | v18 =>
+          let v19: Option Nat := (((((None: Option Nat)).filter (v20 => True))).filter (v21 => (let v22: List Nat := ([]: List Nat); False)))
+          ({ count = v3, offset = v4, name = "a", cells = ((((([7, 3, 18446744073709551629]: List Nat).toArray).map (v23 => v23))).modify ((v3 * v3) % 1000003) (v24 => (Nat.and v3 v24))), shape = (Both (cut (v3 % 4) (Label "é" (Line 3 (-1)))) (v2).shape) }: Rec)
+    | Label v5 v3 =>
+      let v25: Int := ((NegSucc 3) / ((3: Int) + (1: Int)))
+      match (v25).toNat with
+        | 340282366920938463463374607431768211455 =>
+          let v26: Int := (((Int.sign v25) * (v25 / (-4611686018427387904: Int))) % 4294967296)
+          let v27: Option Nat := (((([]: List Nat)).flatMap (v28 => ([]: List Nat)))).last
+          { v2 | shape = ((if True then v2 else ({ count = 0, offset = -2, name = "", cells = [1, 2].toArray, shape = Dot }: Rec))).shape }
+        | _ =>
+          let v29: Nat → Nat := ((v30: Nat) => (v30 - 2))
+          let v31: Shape := (Both (let v32: Array Nat := ([10]: List Nat).toArray; v1) (v2).shape)
+          { v2 | offset = (NegSucc (2147483648 + 2147483647)) }
+    | Both v4 v6 =>
+      let v33: Shape := (Line 10 (1))
+      let v34: Array Nat := ([2, 2]: List Nat).toArray
+      match v6, v2, v4 with
+        | (Label "" v35), { count = v36, .. }, (Label v37 (Label (" x y " ++ v38) v39)) =>
+          let v40: Nat → Nat := ((v41: Nat) => (if True then 7 else v41))
+          let v42: Int := ((Int.fdiv (10: Int) (9007199254740991: Int)) - (Nat.toInt 4))
+          ({ count = ((v36 + v36) + (Nat.min v36 v36)), offset = (Nat.toInt (let v43: Option Nat := (Some 2); v36)), name = (((("ab").repeat (v36 % 4))).drop (Nat.log2 v36)), cells = (let v44: Array Nat := (([]: List Nat)).toArray; (let v45: Option Nat := (Some 2); ([4]: List Nat).toArray)), shape = (Label "${v42},${showBool False}" (Both v33 v35)) }: Rec)
+        | (Line (Succ (Succ v46)) ((OfNat v47) | (NegSucc v47))), v49, Dot =>
+          let v50: Text := "${(if False then (10: Int) else (3: Int))},${showBool (([]: List Nat) == ([7, 4]: List Nat))}"
+          let v51: Array Nat := ((((([9007199254740991, 7, 3]: List Nat).toArray).push 4)).push (if True then v46 else v47))
+          (p0f0 v6 ({ v2 | shape = (cut (v46 % 4) v33) }))
+        | _, _, v52 =>
+          let v53: Int := (Nat.toInt (if False then 4 else 9223372036854775807))
+          (let v54: Array Nat := v34; { v2 | cells = v34 })
+
+def p0f1 (v56: List Nat) (v57: Nat) (v58: Rec) (v59: Rec): Text :=
+  match v56 with
+    | [v60, v61, ..v62] =>
+      (
+        (if ((Int.fdiv (2: Int) (3: Int)) <= (if False then (10: Int) else (-4294967296: Int))) then ((let v64: List Nat := ([]: List Nat); "ab")).trim else ((p0f1 v62 (v60) (({ count = 3, offset = 9007199254740991, name = "abc", cells = [1, 2].toArray, shape = Dot }: Rec)) (v58)) ++ (if False then "" else "ab")))).take 30
+    | [v63, ..v62] =>
+      (
+        "${(-2: Int)},${showBool (v63 < ((v56).foldRight v63 (item => (v65 => v65))))}").take 30
+    | [] =>
+      (
+        let v66: Rec := ({ count = (if True then v57 else 7), offset = (Nat.toInt v57), name = "${(-4: Int)},${showBool False}", cells = ([1, 7]: List Nat).toArray, shape = (Line v57 (-7: Int)) }: Rec)
+        let v67: Rec := (let v68: Shape := (let v69: Shape := (Line 9223372036854775808 (0)); v69); { v59 | shape = v68 })
+        ("${((([9223372036854775808, 2]: List Nat)).getOr 1 v57)}|${(" x y " ++ "a")}").trim).take 30
+
+def p0e (v108: Nat) (v109: Text): {State (Nat), Fail, Throw (Nat)} Int :=
+  match v108 with
+    | 0 =>
+      let v121: Nat := Fail.orElse ((let v114: Nat → Nat := ((x: Nat) => x + 10); v108)) (() =>
+          let v115: Array Nat := ((if False then ({ count = 0, offset = -2, name = "37", cells = [1, 2].toArray, shape = Dot }: Rec) else ({ count = 0, offset = -18446744073709551629, name = "ab", cells = [1, 2].toArray, shape = Dot }: Rec))).cells
+          if (if ((([1, 10]: List Nat)).any (v116 => True)) then ((([2, 4, 10]: List Nat)).any (v117 => False)) else ((([0]: List Nat)).any (v118 => False))) then Fail.fail v109 else ()
+          let v120: Array Nat := ((((v115).set v108 v108)).set (let v119: Nat := v108; v108) (Nat.min v108 v108))
+          ((if True then v108 else v108) + 9223372036854775808))
+      match (if False then (([1, 3, 0]: List Nat)).last else (v109).toNat) with
+        | (Some ((Succ (Succ _)) | 255)) =>
+          if ((let v122: Int := (4: Int); (Some 7))).isSome then Throw.throw (((x: Nat) => x + 4294967295) v108) else ()
+          State.modify (v123 => (let v124: Nat → Nat := ((x: Nat) => x + 9223372036854775807); 4294967296))
+          (if ((-10: Int) < (-9223372036854775808: Int)) then (Int.sign (-340282366920938463463374607431768211455: Int)) else (((-7: Int) * (-9007199254740993: Int)) % 4294967296))
+        | (Some v125) if ([v125, ..([]: List Nat)] == ((([10, 4294967296, 10]: List Nat)).map (v126 => v121))) =>
+          if False then Fail.fail (let v127: Int := (4: Int); "aé") else ()
+          (Int.fdiv (Int.sign (7: Int)) (-4: Int))
+        | v128 =>
+          let v129: Nat := State.get ()
+          let v130: Rec := ({ count = ((v121 * v108) % 18446744073709551616), offset = (({ count = 7, offset = 1, name = "-12", cells = [1, 2].toArray, shape = Dot }: Rec)).offset, name = (("").repeat (v121 % 4)), cells = ((([18446744073709551615, 2, 4294967295]: List Nat).toArray).swap v108 v108), shape = (cut (v108 % 4) (Line 4 (0))) }: Rec)
+          let v131: Rec := (p0f0 ((if True then (Line 4 (-4)) else (Label "abc" (Line 3 (-1))))) ({ v130 | count = 10 }))
+          (((0: Int) % (18446744073709551616: Int)) / (let v132: Text := "37"; (18446744073709551629: Int)))
+    | Succ v111 =>
+      if (v108 != 18446744073709551629) then Fail.fail ((v109).padLeft (v111 % 6) '*') else ()
+      match ({ count = v111, offset = ((-1: Int) / (10: Int)), name = (if False then v109 else "37"), cells = ((([4, 9007199254740993, 3]: List Nat).toArray).map (v133 => 7)), shape = (if True then Dot else (Label "37" (Line 3 (-1)))) }: Rec) with
+        | { name = "ab", offset = (-9223372036854775808), count = 4, .. } if (((-1: Int) + (-18446744073709551616: Int)) < (p0e v111 (v109))) =>
+          let v134: Int := (p0e v111 ((("").repeat (v108 % 4))))
+          State.put ((if (v108 != v108) then (Nat.min v111 1) else (Nat.xor v108 v111)))
+          (((v134 - (7: Int)) * (Int.tmod (1: Int) v134)) % 1000003)
+        | v135 =>
+          let v136: Nat := State.get ()
+          let v139: List Nat := (((p0f2 (v136 % 5) (((x: Nat) => x + 7)))).flatMap (v137 => (let v138: Option Nat := (Some 7); ([0, 0, 255]: List Nat))))
+          (if ((-1: Int) <= (9223372036854775807: Int)) then (1: Int) else (((4294967295: Int) * (0: Int)) % 18446744073709551616))
+
+def main(): {IO} () :=
+  IO.print (showRec (p0f0 ((Label "ab" (Line 9223372036854775808 (-18446744073709551615)))) (({ count = 3, offset = (7: Int), name = "ab", cells = ([]: List Nat).toArray, shape = (Line 1 (-4611686018427387904)) }: Rec))))
+
+        SLOW [>2340.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>2400.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>2460.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>2520.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>2580.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>2640.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>2700.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>2760.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>2820.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+        SLOW [>2880.000s] (───) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+953 of 1000 programs of seed 1798731676 agreed in 2919.1 s; refused as KNOWN has it: 38; ran out of steps: [228, 286]; wrong: {"Refused(\"E-ABILITY\")": 3, "Refused(\"E-MATCH-MOTIVE\")": 4}
+
+thread 'programs::random_programs_agree_on_every_runner' (96111) panicked at crates/cli/tests/extraction/programs/mod.rs:249:5:
+case 180 of seed 1798731676: Refused("E-MATCH-MOTIVE")
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:63:7 ]
+    │
+ 63 │     | v11 =>
+    │       ─┬─  
+    │        ╰─── `v11` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[W-REDUNDANT] Warning: this alternative can never be chosen: earlier arms or alternatives match everything it matches
+    ╭─[ generated.sw:74:61 ]
+    │
+ 74 │         | ({ count = 0, .. } | { count = ((Succ (Succ _)) | (Succ 2147483647)), shape = _, .. }) =>
+    │                                                             ────────┬────────  
+    │                                                                     ╰────────── never chosen
+    │ 
+    │ Note: the earlier arms and alternatives together cover it
+────╯
+
+[L-RANGE] Hint: write `List.range 0 ((v23).toNat % 6)` as the range `0 ..< (v23).toNat % 6`
+    ╭─[ generated.sw:76:33 ]
+    │
+ 76 │           let v27: List Nat := (List.range 0 ((v23).toNat % 6))
+    │                                 ──────────────┬──────────────  
+    │                                               ╰──────────────── write `0 ..< (v23).toNat % 6`
+    │ 
+    │ Note: `a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, "Ranges"); the quick fix "Write a range" does it
+────╯
+try: write a range
+
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+    ╭─[ generated.sw:78:11 ]
+    │
+ 78 │         | { name = v28, offset = (0), count = (9007199254740993 | 255), .. } if (not ((Some 10) == v17)) =>
+    │           ─────────────────────────────────┬────────────────────────────────  
+    │                                            ╰────────────────────────────────── never chosen
+    │ 
+    │ Note: the earlier arms together cover it
+────╯
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:78:20 ]
+    │
+ 78 │         | { name = v28, offset = (0), count = (9007199254740993 | 255), .. } if (not ((Some 10) == v17)) =>
+    │                    ─┬─  
+    │                     ╰─── `v28` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+    ╭─[ generated.sw:81:11 ]
+    │
+ 81 │         | { name = ("37" ++ v31), offset = v32, count = (2 | (Succ (Succ (Succ (Succ (Succ (Succ 10))))))), .. } if True =>
+    │           ───────────────────────────────────────────────────┬──────────────────────────────────────────────────  
+    │                                                              ╰──────────────────────────────────────────────────── never chosen
+    │ 
+    │ Note: the earlier arms together cover it
+────╯
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:81:29 ]
+    │
+ 81 │         | { name = ("37" ++ v31), offset = v32, count = (2 | (Succ (Succ (Succ (Succ (Succ (Succ 10))))))), .. } if True =>
+    │                             ─┬─  
+    │                              ╰─── `v31` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:81:44 ]
+    │
+ 81 │         | { name = ("37" ++ v31), offset = v32, count = (2 | (Succ (Succ (Succ (Succ (Succ (Succ 10))))))), .. } if True =>
+    │                                            ─┬─  
+    │                                             ╰─── `v32` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:84:11 ]
+    │
+ 84 │         | v47 =>
+    │           ─┬─  
+    │            ╰─── `v47` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[E-MATCH-MOTIVE] Error: one scrutinee of this `match` is part of another, which this version can't generalise
+     ╭─[ generated.sw:122:7 ]
+     │
+ 122 │ ╭─▶       match v72, v71, v82 with
+     ┆ ┆   
+ 129 │ ├─▶           (if (not (if v71 then v82 else v82)) then (((([18446744073709551616, 0]: List Nat)).getOr 2147483647 3) / (((x: Nat) => x + 3) 10)) else (Succ ((1 * 0) % 1000003)))
+     │ │                                                                                                                                                                                    
+     │ ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── this `match`
+     │
+     ├─[ generated.sw:122:7 ]
+     │
+ 122 │       match v72, v71, v82 with
+     │                  ─┬─  ─┬─  
+     │                   ╰──────── this is part of
+     │                        │   
+     │                        ╰─── this
+     │ 
+     │ Note 1: a top-level helper with a written signature can always do what this `match` would: define one and call it
+     │ 
+     │ Note 2: this arm is checked in 2 cases, and this error is in the case where `v82` is `False`
+─────╯
+
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+     ╭─[ generated.sw:130:7 ]
+     │
+ 121 │     | v82 =>
+     │       ─┬─  
+     │        ╰─── this arm matches everything it does
+     │ 
+ 130 │     | True if (if (let v89: List Nat := ([]: List Nat); v71) then (v75 == v75) else ((-2147483647: Int) == (-4: Int))) =>
+     │       ──┬─  
+     │         ╰─── never chosen
+─────╯
+
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+     ╭─[ generated.sw:138:7 ]
+     │
+ 121 │     | v82 =>
+     │       ─┬─  
+     │        ╰─── this arm matches everything it does
+     │ 
+ 138 │     | v97 =>
+     │       ─┬─  
+     │        ╰─── never chosen
+─────╯
+
+--- the program ---
+import Std (Array, Fail, Int, List, Nat, Option, Result, State, Text, Throw)
+
+type Shape =
+  | Dot
+  | Line (size: Nat) (turn: Int)
+  | Label (name: Text) (inner: Shape)
+  | Both (left: Shape) (right: Shape)
+
+type Rec = { count: Nat, offset: Int, name: Text, cells: Array Nat, shape: Shape }
+
+def blank: Rec := { count = 0, offset = 0, name = "", cells = Array.replicate 0 0, shape = Dot }
+
+def cut: Nat → Shape → Shape
+  | 0, _ => Dot
+  | Succ n, Label t s => Label t (cut n s)
+  | Succ n, Both a b => Both (cut n a) (cut n b)
+  | _, s => s
+
+def showNat (n: Nat): Text := "${n}"
+def showInt (i: Int): Text := "${i}"
+def showBool (b: Bool): Text := "${b}"
+def showText (t: Text): Text := "'${t}'"
+def showNats (xs: List Nat): Text := "${xs}"
+def showArr (a: Array Nat): Text := "@${a.toList}"
+def showOpt (o: Option Nat): Text := "${o}"
+def showFun (f: Nat → Nat): Text := "fun ${f 0} ${f 3} ${f 18446744073709551615}"
+def showUnit (u: ()): Text := "()"
+
+def showShape: Shape → Text
+  | Dot => "."
+  | Line n i => "L${n},${i}"
+  | Label t s => "[${t}:${showShape s}]"
+  | Both a b => "(${showShape a} ${showShape b})"
+
+def showRec (r: Rec): Text :=
+  "<${r.count} ${r.offset} ${r.name} ${r.cells.toList} ${showShape r.shape}>"
+
+def showPair (f: a → Text) (g: b → Text) (p: Pair a b): Text := "(${f p.fst}, ${g p.snd})"
+
+def showResult (f: a → Text) (g: b → Text) (r: Result a b): Text := match r with
+  | Ok x => "Ok ${f x}"
+  | Err y => "Err ${g y}"
+
+def p0f0 (v1: Int): Int :=
+  let v2: Rec := ({ count = (Nat.min 4294967295 10), offset = (Int.abs v1), name = ("aé" ++ " x y "), cells = ((([]: List Nat).toArray).push 1), shape = (cut (0 % 4) (Line 4 (4))) }: Rec)
+  match (Int.neg (Int.fmod (-4: Int) v1)) with
+    | ((-10) | (-9223372036854775808)) =>
+      let v3: Shape := (v2).shape
+      let v4: Rec := { v2 | count = 2 }
+      match 3 with
+        | _ if ((((Some 18446744073709551616)).filter (v5 => False))).isSome =>
+          let v6: Text := "${((v1 * v1) % 4294967296)},${showBool (([7, 7]: List Nat).toArray).isEmpty}"
+          (((((Int.tdiv v1 (-4294967295: Int)) * (Nat.toInt 0)) % 340282366920938463463374607431768211507) * (Int.tmod (Int.neg v1) (v1 + v1))) % 4294967296)
+        | (0 | 3) =>
+          let v7: Nat → Nat := ((v8: Nat) => (if True then v8 else 4))
+          (Int.sign (Int.tdiv (v1 + v1) (Int.neg v1)))
+        | 4294967296 =>
+          let v9: Text := ((if True then "aé" else " x y ") ++ (({ count = 0, offset = 255, name = "abc", cells = [1, 2].toArray, shape = Dot }: Rec)).name)
+          (if True then (Int.sign (v1 - v1)) else ((v1 + v1) + (if True then (-10: Int) else v1)))
+        | _ =>
+          let v10: Option Nat := (None: Option Nat)
+          (Nat.toInt (((([]: List Nat) ++ ([4]: List Nat))).getOr (([2]: List Nat)).sum (v1).toNat))
+    | v11 =>
+      let v12: Array Nat := ((((([18446744073709551615, 7, 2]: List Nat).toArray).append ([]: List Nat).toArray)).set 340282366920938463463374607431768211456 (10 % 4))
+      let v13: Int := v1
+      (NegSucc (Nat.max (Nat.log2 3) (v13).toNat))
+
+def p0f1 (v14: Shape) (v15: Int) (v16: Int) (v17: Option Nat): Nat :=
+  match v14 with
+    | Dot =>
+      let v22: Option Nat := (Some 2)
+      let v23: Int := (Int.tmod (Nat.toInt 2) (("aé").toInt.getOr v15))
+      match ({ count = (1 % 2147483647), offset = (p0f0 (v16)), name = ("a").reverse, cells = (Array.replicate (2 % 6) 9007199254740991), shape = (cut (10 % 4) (Line 10 (-4))) }: Rec) with
+        | ({ count = 0, .. } | { count = ((Succ (Succ _)) | (Succ 2147483647)), shape = _, .. }) =>
+          let v25: Bool := ((let v26: Array Nat := ([2, 4]: List Nat).toArray; v15) == ((v16 * v23) % 18446744073709551616))
+          let v27: List Nat := (List.range 0 ((v23).toNat % 6))
+          ((Nat.shiftLeft (Int.natAbs v16) ((v23).toNat % 70)) - (((v27).reverse).getOr ((([0, 7]: List Nat)).getOr 1 340282366920938463463374607431768211455) (Nat.gcd 1 1)))
+        | { name = v28, offset = (0), count = (9007199254740993 | 255), .. } if (not ((Some 10) == v17)) =>
+          let v29: Nat := (((v30: Nat) => v30) (if False then 0 else 0))
+          (Nat.pow ((((v29 * 0) % 1000003) % ((([2147483647]: List Nat).toArray).getOr v29 v29)) % 9) ((Succ ((([]: List Nat).toArray).getOr 4 1)) % 40))
+        | { name = ("37" ++ v31), offset = v32, count = (2 | (Succ (Succ (Succ (Succ (Succ (Succ 10))))))), .. } if True =>
+          let v44: Array Nat := ((((([340282366920938463463374607431768211456, 18446744073709551616, 1]: List Nat).toArray).modify 4 (v45 => 0))).set ((([3, 7, 18446744073709551616]: List Nat)).foldRight 18446744073709551629 (item => (v46 => v46))) (Succ 18446744073709551616))
+          ((Nat.max (([10, 7, 2]: List Nat).toArray).size ((v44).getOr 7 4)) / (if True then (if True then 3 else 7) else (((None: Option Nat)).getOr 10)))
+        | v47 =>
+          let v48: Text := (" x y " ++ ((" x y ").drop 10))
+          18446744073709551615
+    | Line v18 v19 =>
+      let v49: Array Nat := (((Array.replicate (9007199254740991 % 6) v18)).append ((([10]: List Nat).toArray).append ([4, 9223372036854775807]: List Nat).toArray))
+      let v50: Bool := ((Int.fmod v16 v15) == (p0f0 (v16)))
+      match v18, v19 with
+        | (340282366920938463463374607431768211455 | (Succ (Succ (Succ 2)))), (-7) =>
+          ((Nat.pow ((((x: Nat) => x + 2) v18) % 9) ((v18 % v18) % 40)) + (if v50 then ((v18 * v18) % 340282366920938463463374607431768211507) else v18))
+        | v51, _ =>
+          let v52: Option Nat := (("a").toAsciiUpper).toNat
+          let v53: List Nat := (((([0, 0]: List Nat)).sort).take (([]: List Nat)).length)
+          (Nat.log2 (Nat.pow ((v51 % v51) % 9) ((let v54: Shape := v14; 1) % 40)))
+    | Label v20 v18 =>
+      let v55: Shape := (let v56: Rec := ({ count = 3, offset = v15, name = v20, cells = ([18446744073709551629]: List Nat).toArray, shape = v18 }: Rec); (Line 7 v15))
+      (Nat.shiftRight (Nat.xor (Nat.max 4294967295 2) (if True then 7 else 7)) ((Nat.pow (18446744073709551615 % 9) ((p0f1 v18 (v16) (v16) (v17)) % 40)) % 70))
+    | Both v19 v21 =>
+      let v57: Array Nat := ((([9007199254740991, 18446744073709551615, 2]: List Nat)).toArray).reverse
+      match [((v17).getOr 10), (2 / 3)] with
+        | ([3, ((Succ (Succ 3)) | 340282366920938463463374607431768211456)] | [_, 2, _]) =>
+          let v62: Int := (let v63: Nat → Nat := ((v64: Nat) => v64); ((v16 * v15) % 1000003))
+          let v65: Shape := (Both (if False then v19 else v19) (Line 4294967296 v16))
+          10
+        | ([1, (Succ _), 4, ..v66] | [3, 10, ..v66]) =>
+          ((p0f1 v21 ((4: Int)) ((Nat.toInt 10)) (v17)) + (Nat.shiftRight (p0f1 v21 ((1: Int)) ((-4294967296: Int)) (v17)) ((((x: Nat) => x + 0) 4) % 70)))
+        | _ =>
+          let v68: Shape := (({ count = 1, offset = v15, name = "", cells = v57, shape = (Line 9223372036854775807 (-18446744073709551615)) }: Rec)).shape
+          ((([2, 1]).getOr (if False then 7 else 1) ((9223372036854775808 * 0) % 18446744073709551616)) + (((([]: List Nat)).take 1)).length)
+
+def p0f2 (v71: Bool) (v72: Option Nat) (v73: Array Nat): Nat :=
+  let v74: Array Nat := (if (v71 || v71) then ((v73).set 2 340282366920938463463374607431768211455) else (Array.replicate (4 % 6) 0))
+  let v75: Text := ("${(-3: Int)},${showBool v71}").reverse
+  match v71 with
+    | False if ((v75).startsWith (v75).trim) =>
+      let v76: Nat → Nat := ((v77: Nat) => (if v71 then v77 else v77))
+      let v78: Array Nat := ((((v74).swap 0 3)).map (v79 => 10))
+      (if ((340282366920938463463374607431768211456 < 4294967295) || v71) then (([2, 2]).foldLeft 4294967295 (acc => (v80 => (p0f1 ((Line 3 (-4))) ((4294967295: Int)) ((-3: Int)) (v72))))) else (p0f1 ((cut (0 % 4) (Label "37" (Line 3 (-1))))) (((2147483647: Int) % (7: Int))) ((4611686018427387904: Int)) ((let v81: Nat → Nat := ((x: Nat) => x + 3); v72))))
+    | v82 =>
+      match v72, v71, v82 with
+        | (Some 3), _, (True | False) if (((-10: Int) < (4611686018427387904: Int)) || (let v83: Nat → Nat := ((x: Nat) => x + 4); True)) =>
+          let v84: List Nat := (let v85: Shape := (({ count = 18446744073709551615, offset = -18446744073709551615, name = "é", cells = [1, 2].toArray, shape = Dot }: Rec)).shape; ([0, 18446744073709551616, 2147483648]: List Nat))
+          let v86: List Nat := (((v74).set 7 18446744073709551629)).toList
+          (let v87: Shape := (cut ((9007199254740993 % 7) % 4) (Line 2 (0: Int))); ((Nat.xor 4 9223372036854775807) + (Nat.shiftRight 10 (9223372036854775808 % 70))))
+        | _, _, _ =>
+          let v88: Option Nat := (Some (3 + 2))
+          (if (not (if v71 then v82 else v82)) then (((([18446744073709551616, 0]: List Nat)).getOr 2147483647 3) / (((x: Nat) => x + 3) 10)) else (Succ ((1 * 0) % 1000003)))
+    | True if (if (let v89: List Nat := ([]: List Nat); v71) then (v75 == v75) else ((-2147483647: Int) == (-4: Int))) =>
+      let v90: Int := (Int.tmod (if v71 then (3: Int) else (0: Int)) (-4: Int))
+      match v71, v72 with
+        | True, (Some 18446744073709551615) if (((([9223372036854775807]: List Nat) ++ ([4, 3, 18446744073709551629]: List Nat))).any (v91 => ((([1]: List Nat)).all (v92 => False)))) =>
+          (if (Text.less ((v75).drop 4294967295) "ab") then (Nat.min (let v93: Nat → Nat := ((x: Nat) => x + 9007199254740991); 0) (let v94: Nat := 2147483648; v94)) else (if (9007199254740993 == 1) then 9007199254740993 else ((([3, 9223372036854775807]: List Nat)).foldRight 0 (item => (v95 => v95)))))
+        | _, _ =>
+          let v96: Array Nat := ((List.range 0 (2147483647 % 6))).toArray
+          (((({ count = 3, offset = 2, name = "37", cells = [1, 2].toArray, shape = Dot }: Rec)).offset).toNat + 4611686018427387904)
+    | v97 =>
+      let v98: Text := (((v75).toAsciiUpper).take 10)
+      match v72, v97, v71 with
+        | _, True, True =>
+          let v99: Option Nat := (((v98).take 0)).toNat
+          let v100: Option Nat := (let v101: Array Nat := ((v74).push 7); (([7]: List Nat)).last)
+          (Nat.shiftRight (Nat.xor (Nat.or 1 2) (3 % 7)) (((((([]: List Nat).toArray).set 4 3)).getOr 0 (9007199254740993 - 10)) % 70))
+        | (Some (Succ (Succ _))), (True | False), (True | False) =>
+          let v102: Text := ((((v75).repeat (0 % 4))).padLeft (((([10]: List Nat)).foldLeft 2 (acc => (v103 => v103))) % 6) '*')
+          (((0 + 340282366920938463463374607431768211455) % 10) - (Nat.shiftLeft (Nat.min 7 0) ((if v97 then 340282366920938463463374607431768211456 else 4) % 70)))
+        | ((Some 9007199254740991) | (Some (Succ (Succ (Succ _))))), (True | False), True =>
+          let v104: Nat → Nat := ((v105: Nat) => (4294967296 + v105))
+          let v106: Int := (Int.fdiv (Nat.toInt 9007199254740993) (Int.fdiv (340282366920938463463374607431768211455: Int) (-7: Int)))
+          (Int.natAbs (((({ count = 7, offset = -2, name = "-12", cells = [1, 2].toArray, shape = Dot }: Rec)).offset * (NegSucc 4611686018427387904)) % 18446744073709551616))
+        | (Some 1), (False | True), False if (if v71 then (if v97 then v71 else v71) else (v75 == v75)) =>
+          let v107: Bool := ((((([]: List Nat)).take 0)).all (v108 => (2 <= v108)))
+          let v109: Int := (Int.sign (Nat.toInt 340282366920938463463374607431768211455))
+          (((v73).toList).reverse).sum
+        | _, v110, v111 =>
+          let v112: Int := (NegSucc ((9223372036854775808 * 2) % 340282366920938463463374607431768211507))
+          let v113: Option Nat := ((if True then ([9007199254740993, 4294967295, 2]: List Nat) else ([4, 9223372036854775807, 9223372036854775807]: List Nat))).last
+          (Nat.pow (((v75 ++ v98)).length % 9) ((if (v75 == "37") then (if False then 10 else 7) else (if False then 10 else 1)) % 40))
+
+def main(): {IO} () :=
+  IO.print (showInt (p0f0 (((4: Int) % (-18446744073709551615: Int)))))
+
+
+case 250 of seed 1798731676: Refused("E-MATCH-MOTIVE")
+[E-MATCH-MOTIVE] Error: `v4` is matched twice in this `match`
+    ╭─[ generated.sw:48:7 ]
+    │
+ 48 │ ╭─▶       match v2, v1, v4 with
+    ┆ ┆   
+ 62 │ ├─▶           (({ count = ((([2, 1]: List Nat).toArray).getOr 9007199254740991 2147483647), offset = (if False then (7: Int) else (-2: Int)), name = (v50 ++ v50), cells = (if False then ([]: List Nat).toArray else ([]: List Nat).toArray), shape = (Label " x y " Dot) }: Rec)).shape
+    │ │                                                                                                                                                                                                                                                                                           
+    │ ╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── this `match`
+    │     
+    │     Note: a top-level helper with a written signature can always do what this `match` would: define one and call it
+────╯
+
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+    ╭─[ generated.sw:63:7 ]
+    │
+ 47 │     | v4 =>
+    │       ─┬  
+    │        ╰── this arm matches everything it does
+    │ 
+ 63 │     | v51 =>
+    │       ─┬─  
+    │        ╰─── never chosen
+────╯
+
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+    ╭─[ generated.sw:65:7 ]
+    │
+ 47 │     | v4 =>
+    │       ─┬  
+    │        ╰── this arm matches everything it does
+    │ 
+ 65 │     | None =>
+    │       ──┬─  
+    │         ╰─── never chosen
+────╯
+
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+    ╭─[ generated.sw:79:7 ]
+    │
+ 47 │     | v4 =>
+    │       ─┬  
+    │        ╰── this arm matches everything it does
+    │ 
+ 79 │     | v69 =>
+    │       ─┬─  
+    │        ╰─── never chosen
+────╯
+
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+    ╭─[ generated.sw:82:7 ]
+    │
+ 47 │     | v4 =>
+    │       ─┬  
+    │        ╰── this arm matches everything it does
+    │ 
+ 82 │     | v71 =>
+    │       ─┬─  
+    │        ╰─── never chosen
+────╯
+
+--- the program ---
+import Std (Array, Fail, Int, List, Nat, Option, Result, State, Text, Throw)
+
+type Shape =
+  | Dot
+  | Line (size: Nat) (turn: Int)
+  | Label (name: Text) (inner: Shape)
+  | Both (left: Shape) (right: Shape)
+
+type Rec = { count: Nat, offset: Int, name: Text, cells: Array Nat, shape: Shape }
+
+def blank: Rec := { count = 0, offset = 0, name = "", cells = Array.replicate 0 0, shape = Dot }
+
+def cut: Nat → Shape → Shape
+  | 0, _ => Dot
+  | Succ n, Label t s => Label t (cut n s)
+  | Succ n, Both a b => Both (cut n a) (cut n b)
+  | _, s => s
+
+def showNat (n: Nat): Text := "${n}"
+def showInt (i: Int): Text := "${i}"
+def showBool (b: Bool): Text := "${b}"
+def showText (t: Text): Text := "'${t}'"
+def showNats (xs: List Nat): Text := "${xs}"
+def showArr (a: Array Nat): Text := "@${a.toList}"
+def showOpt (o: Option Nat): Text := "${o}"
+def showFun (f: Nat → Nat): Text := "fun ${f 0} ${f 3} ${f 18446744073709551615}"
+def showUnit (u: ()): Text := "()"
+
+def showShape: Shape → Text
+  | Dot => "."
+  | Line n i => "L${n},${i}"
+  | Label t s => "[${t}:${showShape s}]"
+  | Both a b => "(${showShape a} ${showShape b})"
+
+def showRec (r: Rec): Text :=
+  "<${r.count} ${r.offset} ${r.name} ${r.cells.toList} ${showShape r.shape}>"
+
+def showPair (f: a → Text) (g: b → Text) (p: Pair a b): Text := "(${f p.fst}, ${g p.snd})"
+
+def showResult (f: a → Text) (g: b → Text) (r: Result a b): Text := match r with
+  | Ok x => "Ok ${f x}"
+  | Err y => "Err ${g y}"
+
+def p0f0 (v1: Option Nat) (v2: Shape): Shape :=
+  let v3: Shape := (Label "-12" (Line 3 (-1)))
+  match v1 with
+    | v4 =>
+      match v2, v1, v4 with
+        | _, v5, (Some _) =>
+          (Label "aé" (if (v4 == v4) then (Line 7 (-1: Int)) else (Label "ab" (Line 1 (7)))))
+        | v6, (Some v7), (Some 10) =>
+          let v8: Rec := ({ count = 4, offset = -4, name = "aé", cells = [1, 2].toArray, shape = Dot }: Rec)
+          (Line ((Nat.pow (v7 % 9) (v7 % 40)) / v7) (Int.tmod (-4: Int) (-9223372036854775807: Int)))
+        | (Line (Succ (Succ v9)) (NegSucc v10)), ((Some (Succ (Succ (Succ (Succ (Succ (Succ _))))))) | None), v18 =>
+          let v19: Bool := ((4: Int) < (Int.fdiv (-3: Int) (-3: Int)))
+          (({ count = (let v20: Bool := v19; v9), offset = (Int.tdiv (-2147483647: Int) (-3: Int)), name = ((" x y ").repeat (v10 % 4)), cells = ((([9007199254740993, 3]: List Nat).toArray).push v10), shape = (({ count = 7, offset = 1, name = "ab", cells = [1, 2].toArray, shape = Dot }: Rec)).shape }: Rec)).shape
+        | (Dot | (Line (2 | 4611686018427387904) (-4))), ((Some 7) | (Some (4 | 1))), (Some _) =>
+          let v47: Nat → Nat := ((v48: Nat) => ((([7]: List Nat)).getOr v48 v48))
+          (Both (Line 2147483647 (1: Int)) (Label ("ab").toAsciiUpper (Label "-12" (Line 18446744073709551629 (0)))))
+        | _, _, v49 =>
+          let v50: Text := "${(4: Int)},${showBool (v1).isSome}"
+          (({ count = ((([2, 1]: List Nat).toArray).getOr 9007199254740991 2147483647), offset = (if False then (7: Int) else (-2: Int)), name = (v50 ++ v50), cells = (if False then ([]: List Nat).toArray else ([]: List Nat).toArray), shape = (Label " x y " Dot) }: Rec)).shape
+    | v51 =>
+      (let v52: Int := (Int.tdiv (if False then (3: Int) else (-1: Int)) (Int.tmod (7: Int) (10: Int))); (cut ((2 - 1) % 4) (Label "aé" v2)))
+    | None =>
+      let v53: Nat := (((List.range 0 (10 % 6))).foldRight (Succ 10) (item => (v54 => (((x: Nat) => x + 7) v54))))
+      let v55: Nat → Nat := (if (let v56: Nat := v53; True) then ((x: Nat) => x + 7) else ((v57: Nat) => v57))
+      match v1, v2 with
+        | (Some (Succ _)), (Both v58 (Both v59 _)) if (("a").contains "${(-2: Int)},${showBool True}") =>
+          let v60: Rec := ({ count = (if True then 2 else v53), offset = (Nat.toInt v53), name = (("é").padLeft (v53 % 6) '*'), cells = ((([4611686018427387904, 340282366920938463463374607431768211456]: List Nat).toArray).set v53 3), shape = (if True then v3 else (Label "-12" (Line 3 (-1)))) }: Rec)
+          (Both v59 (if (not True) then (v60).shape else (if False then (Line 2147483647 (-7)) else (Line 9007199254740991 (7)))))
+        | (Some v61), Dot =>
+          (Label (("-12").toAsciiUpper ++ (("37").replace "37" "é")) (if (if True then True else True) then (Both v2 v3) else (cut (v61 % 4) v3)))
+        | ((Some (Succ (Succ v62))) | (Some v62)), (Label (" x y " | "abc") v64) =>
+          let v65: Bool := (if (v53 != 7) then ((-1: Int) <= (4: Int)) else False)
+          (if (((v1).map (v66 => v53)) == ((v1).orElse v1)) then (Label ("").trim (({ count = 1, offset = -10, name = "a", cells = [1, 2].toArray, shape = Dot }: Rec)).shape) else (({ count = v53, offset = (0: Int), name = "37", cells = ([2147483648, 3]: List Nat).toArray, shape = v64 }: Rec)).shape)
+        | _, v67 =>
+          (Label (((if True then "-12" else "abc")).repeat ((if True then v53 else 340282366920938463463374607431768211455) % 4)) (if (v1 == v1) then (let v68: Rec := ({ count = 7, offset = 7, name = "a", cells = [1, 2].toArray, shape = Dot }: Rec); v3) else (if True then v3 else (Label "" (Line 3 (-1))))))
+    | v69 =>
+      let v70: Int := (("${(-4: Int)},${showBool False}").toInt.getOr (Int.fdiv (0: Int) (-9223372036854775808: Int)))
+      (Both (if (([7, 340282366920938463463374607431768211455, 4]: List Nat) == ([7, 10, 10]: List Nat)) then (Label "abc" v2) else (Both v2 v2)) v3)
+    | v71 =>
+      let v72: Nat → Nat := ((v73: Nat) => v73)
+      (Both (cut ((v72 3) % 4) v3) (if (Text.less "ab" "é") then (Both v3 v2) else (Line 0 (3: Int))))
+
+def main(): {IO} () :=
+  IO.print (showShape (p0f0 ((Some 3)) ((Both (Line 2147483647 (-10)) Dot))))
+
+
+case 255 of seed 1798731676: Refused("E-MATCH-MOTIVE")
+[E-MATCH-MOTIVE] Error: `v2` is matched twice in this `match`
+    ╭─[ generated.sw:59:7 ]
+    │
+ 59 │ ╭─▶       match v14, v2 with
+    ┆ ┆   
+ 76 │ ├─▶           (cut ((((({ count = 9223372036854775807, offset = -2, name = "37", cells = [1, 2].toArray, shape = Dot }: Rec)).cells).getOr ((v2).foldRight 4 (item => (v37 => v37))) (v1 18446744073709551616)) % 4) (Line (if True then 0 else 18446744073709551629) (Nat.toInt 0)))
+    │ │                                                                                                                                                                                                                                                                                       
+    │ ╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── this `match`
+    │     
+    │     Note: a top-level helper with a written signature can always do what this `match` would: define one and call it
+────╯
+
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+    ╭─[ generated.sw:77:7 ]
+    │
+ 57 │     | v14 =>
+    │       ─┬─  
+    │        ╰─── this arm matches everything it does
+    │ 
+ 77 │     | _ =>
+    │       ┬  
+    │       ╰── never chosen
+────╯
+
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+    ╭─[ generated.sw:79:8 ]
+    │
+ 57 │     | v14 =>
+    │       ─┬─  
+    │        ╰─── this arm matches everything it does
+    │ 
+ 79 │     | ([] | [2, 0, (10 | (Succ 2))]) =>
+    │        ──────────────┬─────────────  
+    │                      ╰─────────────── never chosen
+────╯
+
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+     ╭─[ generated.sw:100:7 ]
+     │
+  57 │     | v14 =>
+     │       ─┬─  
+     │        ╰─── this arm matches everything it does
+     │ 
+ 100 │     | _ =>
+     │       ┬  
+     │       ╰── never chosen
+─────╯
+
+--- the program ---
+import Std (Array, Fail, Int, List, Nat, Option, Result, State, Text, Throw)
+
+type Shape =
+  | Dot
+  | Line (size: Nat) (turn: Int)
+  | Label (name: Text) (inner: Shape)
+  | Both (left: Shape) (right: Shape)
+
+type Rec = { count: Nat, offset: Int, name: Text, cells: Array Nat, shape: Shape }
+
+def blank: Rec := { count = 0, offset = 0, name = "", cells = Array.replicate 0 0, shape = Dot }
+
+def cut: Nat → Shape → Shape
+  | 0, _ => Dot
+  | Succ n, Label t s => Label t (cut n s)
+  | Succ n, Both a b => Both (cut n a) (cut n b)
+  | _, s => s
+
+def showNat (n: Nat): Text := "${n}"
+def showInt (i: Int): Text := "${i}"
+def showBool (b: Bool): Text := "${b}"
+def showText (t: Text): Text := "'${t}'"
+def showNats (xs: List Nat): Text := "${xs}"
+def showArr (a: Array Nat): Text := "@${a.toList}"
+def showOpt (o: Option Nat): Text := "${o}"
+def showFun (f: Nat → Nat): Text := "fun ${f 0} ${f 3} ${f 18446744073709551615}"
+def showUnit (u: ()): Text := "()"
+
+def showShape: Shape → Text
+  | Dot => "."
+  | Line n i => "L${n},${i}"
+  | Label t s => "[${t}:${showShape s}]"
+  | Both a b => "(${showShape a} ${showShape b})"
+
+def showRec (r: Rec): Text :=
+  "<${r.count} ${r.offset} ${r.name} ${r.cells.toList} ${showShape r.shape}>"
+
+def showPair (f: a → Text) (g: b → Text) (p: Pair a b): Text := "(${f p.fst}, ${g p.snd})"
+
+def showResult (f: a → Text) (g: b → Text) (r: Result a b): Text := match r with
+  | Ok x => "Ok ${f x}"
+  | Err y => "Err ${g y}"
+
+def p0f0 (v1: Nat → Nat) (v2: List Nat) (v3: Array Nat): Shape :=
+  let v4: Option Nat := (((if True then v2 else v2)).find (v5 => True))
+  match v2 with
+    | _ if ((let v6: Rec := ({ count = 1, offset = -3, name = " x y ", cells = [1, 2].toArray, shape = Dot }: Rec); 3) == 10) =>
+      let v7: Rec := ({ count = (v1 2147483648), offset = (if True then (1: Int) else (0: Int)), name = "${(0: Int)},${showBool False}", cells = ((v3).set 2 9007199254740991), shape = (({ count = 10, offset = -4, name = "a", cells = [1, 2].toArray, shape = Dot }: Rec)).shape }: Rec)
+      match ((([4, 2, 10]: List Nat)).last == ((v4).orElse v4)) with
+        | True =>
+          let v8: Option Nat := ((((v3).get 2147483648)).map (v9 => (v9 % 18446744073709551629)))
+          let v10: Rec := { v7 | shape = (v7).shape }
+          (Line ((Succ 1) - (0 + 7)) (Int.fmod (((4611686018427387904: Int) * (7: Int)) % 4294967296) (Int.fmod (2: Int) (7: Int))))
+        | _ =>
+          let v11: Rec := { v7 | shape = (Both (Label "ab" (Line 3 (-1))) (Label "é" (Line 3 (-1)))) }
+          (let v12: Nat → Nat := ((v13: Nat) => ((v13 * v13) % 4294967296)); (Line (2147483647 - 0) (Int.tmod (-9007199254740991: Int) (-7: Int))))
+    | v14 =>
+      let v15: Option Nat := (((([0, 4611686018427387904, 0]: List Nat)).last).orElse (if False then v4 else v4))
+      match v14, v2 with
+        | [(Succ (Succ 340282366920938463463374607431768211455)), (Succ (Succ (Succ v16))), ..v17], ([18446744073709551616, (9223372036854775808 | 1), ..v18] | [3, 340282366920938463463374607431768211456, ..v18]) =>
+          let v22: Shape := (if ((0: Int) == (-3: Int)) then (Label "aé" (Line 3 (-1))) else (Both (Label "é" (Line 3 (-1))) Dot))
+          let v23: Text := (("${v16}|${"-12"}").take 18446744073709551615)
+          (Label "${(let v24: Text := v23; v16)}|${(v23 ++ v23)}" (Both (Both v22 v22) (Both v22 (Line 4 (-4)))))
+        | [(3 | 7), (Succ (Succ v26)), ..v27], v28 =>
+          (Label "é" (Line 3 (-1)))
+        | [], _ if (((v3).map (v29 => v29))).isEmpty =>
+          let v30: List Nat := v14
+          (Line 1 (-10))
+        | v31, [] =>
+          let v32: Bool := ((if False then v15 else v15)).isSome
+          let v33: Rec := ({ count = 7, offset = -340282366920938463463374607431768211455, name = "ab", cells = [1, 2].toArray, shape = Dot }: Rec)
+          (let v34: Option Nat := v15; (cut (2147483647 % 4) (Line 1 (-7: Int))))
+        | _, _ =>
+          let v35: Option Nat := (([1]: List Nat)).last
+          let v36: Bool := ((-4: Int) <= ((0: Int) % (-10: Int)))
+          (cut ((((({ count = 9223372036854775807, offset = -2, name = "37", cells = [1, 2].toArray, shape = Dot }: Rec)).cells).getOr ((v2).foldRight 4 (item => (v37 => v37))) (v1 18446744073709551616)) % 4) (Line (if True then 0 else 18446744073709551629) (Nat.toInt 0)))
+    | _ =>
+      (Both (Both (({ count = 18446744073709551616, offset = -7, name = "abc", cells = [1, 2].toArray, shape = Dot }: Rec)).shape (Label " x y " (Line 10 (-2)))) (if (4 <= 4) then (Both (Line 0 (-1)) (Line 1 (-18446744073709551616))) else (Both (Line 7 (7)) Dot)))
+    | ([] | [2, 0, (10 | (Succ 2))]) =>
+      match (((v2).reverse).flatMap (v43 => ((v2).drop v43))) with
+        | [] if (("ab").reverse == "ab") =>
+          let v44: Array Nat := (Array.replicate (4611686018427387904 % 6) (v1 10))
+          let v45: Bool := (if ((Some 10) == v4) then (Text.less "ab" "aé") else False)
+          (Label (((if v45 then "ab" else "a")).drop 4611686018427387904) (({ count = 4294967296, offset = (-7: Int), name = "é", cells = v3, shape = Dot }: Rec)).shape)
+        | v46 =>
+          let v47: Rec := ({ count = (v3).size, offset = ((-10: Int) % (-4: Int)), name = "${(-4294967296: Int)},${showBool True}", cells = (({ count = 1, offset = -7, name = "abc", cells = [1, 2].toArray, shape = Dot }: Rec)).cells, shape = (Both (Label "ab" (Line 3 (-1))) (Line 10 (2))) }: Rec)
+          let v48: Nat → Nat := (let v49: Text := (" x y ").reverse; ((v50: Nat) => v50))
+          (Line 4294967295 ((4: Int) - ((2147483647: Int) / (2147483647: Int))))
+        | v51 =>
+          let v52: Bool := (True && (0 == 0))
+          let v53: Text := (("aé" ++ "ab")).trim
+          (if (let v54: Nat → Nat := v1; (Text.less v53 v53)) then (Label "37" (Line 3 (-1))) else (Line (v51).sum ((340282366920938463463374607431768211455: Int) % (1: Int))))
+        | [(Succ (Succ (Succ 9223372036854775808))), ..v55] =>
+          let v56: Option Nat := v4
+          let v57: Text := (("37").toAsciiUpper).toAsciiUpper
+          (let v58: Shape := (({ count = 0, offset = 18446744073709551629, name = "", cells = [1, 2].toArray, shape = Dot }: Rec)).shape; (if ((-4294967295: Int) <= (10: Int)) then (({ count = 4, offset = -7, name = "ab", cells = [1, 2].toArray, shape = Dot }: Rec)).shape else v58))
+        | _ =>
+          let v59: Option Nat := ((v4).map (v60 => v60))
+          (({ count = 7, offset = 0, name = "37", cells = [1, 2].toArray, shape = Dot }: Rec)).shape
+    | _ =>
+      let v61: Nat := ((Nat.gcd 2 10) - (18446744073709551616 - 2))
+      (Both (Both (Line 2 (2147483647)) (Both (Label "abc" (Line 3 (-1))) (Line 9007199254740991 (3)))) (Both (cut (v61 % 4) (Line 2 (-18446744073709551616))) (Both (Line 0 (10)) (Line 3 (10)))))
+
+def main(): {IO} () :=
+  IO.print (showShape (p0f0 (((v62: Nat) => 10)) (((([]: List Nat)).drop 2)) ((if False then ([4294967296]: List Nat).toArray else ([0, 3, 9007199254740993]: List Nat).toArray))))
+
+
+case 357 of seed 1798731676: Refused("E-ABILITY")
+[E-ABILITY] Error: a condition after a pattern can't perform operations
+    ╭─[ generated.sw:64:47 ]
+    │
+ 64 │         | [(Succ (Succ _)), v20, (3 | 10)], 0 if (if (Text.less v17 v17) then (p0e v10 (v9)) else ((2: Int) <= (2: Int))) =>
+    │                                               ────────────────────────────────────┬────────────────────────────────────  
+    │                                                                                   ╰────────────────────────────────────── a condition after a pattern can't perform operations
+    │ 
+    │ Note: run it before the `match` with `let`, or test it inside the arm
+────╯
+
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+    ╭─[ generated.sw:73:11 ]
+    │
+ 68 │         | v24, _ =>
+    │           ───┬──  
+    │              ╰──── this arm matches everything it does
+    │ 
+ 73 │         | [], ((Succ v29) | (Succ (Succ (Succ (Succ v29))))) =>
+    │           ────────────────────────┬────────────────────────  
+    │                                   ╰────────────────────────── never chosen
+────╯
+
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+    ╭─[ generated.sw:76:11 ]
+    │
+ 68 │         | v24, _ =>
+    │           ───┬──  
+    │              ╰──── this arm matches everything it does
+    │ 
+ 76 │         | _, v33 =>
+    │           ───┬──  
+    │              ╰──── never chosen
+────╯
+
+[E-ABILITY] Error: a condition after a pattern can't perform operations
+    ╭─[ generated.sw:85:19 ]
+    │
+ 85 │         | [], v39 if (p0e v11 ((if False then ([]: List Nat) else ([4]: List Nat)))) =>
+    │                   ───────────────────────────────┬───────────────────────────────  
+    │                                                  ╰───────────────────────────────── a condition after a pattern can't perform operations
+    │ 
+    │ Note: run it before the `match` with `let`, or test it inside the arm
+────╯
+
+--- the program ---
+import Std (Array, Fail, Int, List, Nat, Option, Result, State, Text, Throw)
+
+type Shape =
+  | Dot
+  | Line (size: Nat) (turn: Int)
+  | Label (name: Text) (inner: Shape)
+  | Both (left: Shape) (right: Shape)
+
+type Rec = { count: Nat, offset: Int, name: Text, cells: Array Nat, shape: Shape }
+
+def blank: Rec := { count = 0, offset = 0, name = "", cells = Array.replicate 0 0, shape = Dot }
+
+def cut: Nat → Shape → Shape
+  | 0, _ => Dot
+  | Succ n, Label t s => Label t (cut n s)
+  | Succ n, Both a b => Both (cut n a) (cut n b)
+  | _, s => s
+
+def showNat (n: Nat): Text := "${n}"
+def showInt (i: Int): Text := "${i}"
+def showBool (b: Bool): Text := "${b}"
+def showText (t: Text): Text := "'${t}'"
+def showNats (xs: List Nat): Text := "${xs}"
+def showArr (a: Array Nat): Text := "@${a.toList}"
+def showOpt (o: Option Nat): Text := "${o}"
+def showFun (f: Nat → Nat): Text := "fun ${f 0} ${f 3} ${f 18446744073709551615}"
+def showUnit (u: ()): Text := "()"
+
+def showShape: Shape → Text
+  | Dot => "."
+  | Line n i => "L${n},${i}"
+  | Label t s => "[${t}:${showShape s}]"
+  | Both a b => "(${showShape a} ${showShape b})"
+
+def showRec (r: Rec): Text :=
+  "<${r.count} ${r.offset} ${r.name} ${r.cells.toList} ${showShape r.shape}>"
+
+def showPair (f: a → Text) (g: b → Text) (p: Pair a b): Text := "(${f p.fst}, ${g p.snd})"
+
+def showResult (f: a → Text) (g: b → Text) (r: Result a b): Text := match r with
+  | Ok x => "Ok ${f x}"
+  | Err y => "Err ${g y}"
+
+def p0f0 (v1: Text): Int :=
+  let v2: Nat → Nat := ((v3: Nat) => (((x: Nat) => x + 9007199254740993) 1))
+  let v4: Text := ((if True then v1 else v1)).reverse
+  (Nat.toInt (((v5: Nat) => v5) 3))
+
+def p0e (v8: Nat) (v9: List Nat): {State (Text), Fail, Throw (Text)} Bool :=
+  match v8 with
+    | 0 =>
+      let v15: Bool := Fail.orElse ((("-12").contains "-12")) (() =>
+          if ((((None: Option Nat)).filter (v14 => True))).isSome then Fail.fail (("aé").drop v8) else ()
+          (not ((None: Option Nat) == (None: Option Nat))))
+      let v16: Text := State.get ()
+      State.put ("${((([4, 2, 9007199254740991]: List Nat).toArray).getOr v8 v8)}|${("ab" ++ " x y ")}")
+      (((([18446744073709551615, 10, 4]: List Nat).toArray).get v8) == (((Some 9007199254740993)).orElse (None: Option Nat)))
+    | Succ (Succ v10) =>
+      let v17: Text := State.get ()
+      let v18: Text := State.get ()
+      State.put ((if False then ("-12").toAsciiUpper else (v17).toAsciiUpper))
+      let v19: Bool := (p0e v10 ([v10, ..v9]))
+      match v9, v10 with
+        | [(Succ (Succ _)), v20, (3 | 10)], 0 if (if (Text.less v17 v17) then (p0e v10 (v9)) else ((2: Int) <= (2: Int))) =>
+          let v22: Int := (((Int.sign (-18446744073709551616: Int)) * (-1: Int)) % 18446744073709551616)
+          State.put ("${v20}|${((v17).repeat (7 % 4))}")
+          ((let v23: List Nat := v9; v20) == (Nat.pow (4 % 9) (v8 % 40)))
+        | v24, _ =>
+          let v25: Text := State.get ()
+          let v26: Text := State.get ()
+          State.modify (v27 => (showShape (let v28: Text := v17; (Line 10 (3)))))
+          v19
+        | [], ((Succ v29) | (Succ (Succ (Succ (Succ v29))))) =>
+          State.modify (v31 => (((v17).padLeft (4 % 6) '*')).reverse)
+          (((([]: List Nat).toArray).modify 4611686018427387904 (v32 => v32))).isEmpty
+        | _, v33 =>
+          State.put ((((if v19 then v18 else v17)).padLeft ((Nat.min 2 v33) % 6) '*'))
+          (v10 != (v17).length)
+    | Succ v11 =>
+      State.modify (v34 => (if (if False then False else True) then (v34).trim else ((v34).repeat (3 % 4))))
+      match v9, v11 with
+        | [(Succ v35), 9007199254740991], (3 | 4) =>
+          let v36: Bool := (p0e v11 (((v9).take v35)))
+          (let v37: Nat → Nat := ((v38: Nat) => 10); (v8 <= v11))
+        | [], v39 if (p0e v11 ((if False then ([]: List Nat) else ([4]: List Nat)))) =>
+          let v41: Nat := (if (let v40: Array Nat := ([7, 2, 9223372036854775807]: List Nat).toArray; True) then ((255: Int)).toNat else ("37").length)
+          let v42: Int := (p0f0 (" x y "))
+          State.put ((({ count = 7, offset = v42, name = "aé", cells = ([4611686018427387904, 9007199254740991, 9223372036854775808]: List Nat).toArray, shape = (Line 340282366920938463463374607431768211456 (0)) }: Rec)).name)
+          ((let v43: Text := "-12"; False) || (4294967295 == 2147483647))
+        | ([(3 | 1), 18446744073709551616, 3] | [(Succ (Succ _))]), (Succ ((Succ (Succ 9007199254740991)) | (Succ _))) =>
+          let v44: Nat → Nat := ((x: Nat) => x + 2)
+          (((({ count = 4, offset = 0, name = "ab", cells = [1, 2].toArray, shape = Dot }: Rec)).name).contains ("-12").reverse)
+        | _, v45 =>
+          let v46: Nat := (if (Text.less "é" "37") then (Nat.log2 4) else (Nat.shiftRight 340282366920938463463374607431768211455 (v11 % 70)))
+          let v48: Nat → Nat := ((v47: Nat) => ((([4]: List Nat).toArray).getOr v47 v47))
+          ((([2, 4, 3]: List Nat).toArray).isEmpty && True)
+
+def main(): {IO} () :=
+  IO.print (showInt (p0f0 ((("").replace "abc" "abc"))))
+
+
+case 572 of seed 1798731676: Refused("E-ABILITY")
+[L-BOOL-COMPARE] Warning: `if True then False else True` gives the two `Bool` literals: write `!True`
+    ╭─[ generated.sw:48:28 ]
+    │
+ 48 │       let v10: Int := (if (if True then False else True) then (7: Int) else ((7: Int) + (-4611686018427387904: Int)))
+    │                            ──────────────┬─────────────  
+    │                                          ╰─────────────── write `!True`
+    │ 
+    │ Note: proved equal by `Bool.ifFalseElseTrue` (std); the quick fix "Drop the comparison with a `Bool` literal" does it, and the result is worth checking
+────╯
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:60:15 ]
+    │
+ 60 │     | Line v3 v4 =>
+    │               ─┬  
+    │                ╰── `v4` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:64:13 ]
+    │
+ 64 │     | Label v5 v3 =>
+    │             ─┬  
+    │              ╰── `v5` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:66:12 ]
+    │
+ 66 │     | Both v4 v6 =>
+    │            ─┬  
+    │             ╰── `v4` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:66:15 ]
+    │
+ 66 │     | Both v4 v6 =>
+    │               ─┬  
+    │                ╰── `v6` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:75:36 ]
+    │
+ 75 │         | (Succ (Succ (Succ 0))), [v44, v45, ..v46] =>
+    │                                    ─┬─  
+    │                                     ╰─── `v44` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:75:48 ]
+    │
+ 75 │         | (Succ (Succ (Succ 0))), [v44, v45, ..v46] =>
+    │                                                ─┬─  
+    │                                                 ╰─── `v46` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:79:35 ]
+    │
+ 79 │         | (10 | (Succ (Succ 3))), v51 if True =>
+    │                                   ─┬─  
+    │                                    ╰─── `v51` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[W-ARRAY-COPY] Warning: this `push` copies its array: it is used again afterwards
+    ╭─[ generated.sw:91:31 ]
+    │
+ 91 │       let v66: List Nat := (((v34).push v35)).toList
+    │                               ──────┬──────  
+    │                                     ╰──────── copies the whole array, O(size)
+    │ 
+ 94 │           (((((([]: List Nat)).take v39) ++ (v34).toList)).all (v68 => ((((-3: Int) * (-1: Int)) % 18446744073709551616) <= ((-9007199254740993: Int) % v65))))
+    │                                              ─┬─  
+    │                                               ╰─── used again here
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:93:11 ]
+    │
+ 93 │         | v67 =>
+    │           ─┬─  
+    │            ╰─── `v67` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+    ╭─[ generated.sw:95:11 ]
+    │
+ 93 │         | v67 =>
+    │           ─┬─  
+    │            ╰─── this arm matches everything it does
+    │ 
+ 95 │         | _ =>
+    │           ┬  
+    │           ╰── never chosen
+────╯
+
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+    ╭─[ generated.sw:97:11 ]
+    │
+ 93 │         | v67 =>
+    │           ─┬─  
+    │            ╰─── this arm matches everything it does
+    │ 
+ 97 │         | v72 =>
+    │           ─┬─  
+    │            ╰─── never chosen
+────╯
+
+[W-ARRAY-COPY] Warning: this `set` copies its array: this definition doesn't own it: it may be shared elsewhere
+     ╭─[ generated.sw:103:15 ]
+     │
+ 103 │           ((((let v77: Nat := 1; v33)).set v35 (Nat.max v35 v35))).isEmpty
+     │               ────────────────────────┬────────────────────────  
+     │                                       ╰────────────────────────── copies the whole array, O(size)
+     │ 
+     │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+─────╯
+
+[E-ABILITY] Error: this may perform `Fail`, which isn't allowed here
+     ╭─[ generated.sw:124:39 ]
+     │
+ 124 │           State.put (((v111: Nat) => (p0e v104 ((9223372036854775807: Int)))))
+     │                                       ──────────────────┬─────────────────  
+     │                                                         ╰─────────────────── `Fail` isn't in the abilities of the enclosing function or handler
+     │ 
+     │ Note: add `Fail` to the function's type (`-> {Fail …} …`), or handle it
+─────╯
+
+--- the program ---
+import Std (Array, Fail, Int, List, Nat, Option, Result, State, Text, Throw)
+
+type Shape =
+  | Dot
+  | Line (size: Nat) (turn: Int)
+  | Label (name: Text) (inner: Shape)
+  | Both (left: Shape) (right: Shape)
+
+type Rec = { count: Nat, offset: Int, name: Text, cells: Array Nat, shape: Shape }
+
+def blank: Rec := { count = 0, offset = 0, name = "", cells = Array.replicate 0 0, shape = Dot }
+
+def cut: Nat → Shape → Shape
+  | 0, _ => Dot
+  | Succ n, Label t s => Label t (cut n s)
+  | Succ n, Both a b => Both (cut n a) (cut n b)
+  | _, s => s
+
+def showNat (n: Nat): Text := "${n}"
+def showInt (i: Int): Text := "${i}"
+def showBool (b: Bool): Text := "${b}"
+def showText (t: Text): Text := "'${t}'"
+def showNats (xs: List Nat): Text := "${xs}"
+def showArr (a: Array Nat): Text := "@${a.toList}"
+def showOpt (o: Option Nat): Text := "${o}"
+def showFun (f: Nat → Nat): Text := "fun ${f 0} ${f 3} ${f 18446744073709551615}"
+def showUnit (u: ()): Text := "()"
+
+def showShape: Shape → Text
+  | Dot => "."
+  | Line n i => "L${n},${i}"
+  | Label t s => "[${t}:${showShape s}]"
+  | Both a b => "(${showShape a} ${showShape b})"
+
+def showRec (r: Rec): Text :=
+  "<${r.count} ${r.offset} ${r.name} ${r.cells.toList} ${showShape r.shape}>"
+
+def showPair (f: a → Text) (g: b → Text) (p: Pair a b): Text := "(${f p.fst}, ${g p.snd})"
+
+def showResult (f: a → Text) (g: b → Text) (r: Result a b): Text := match r with
+  | Ok x => "Ok ${f x}"
+  | Err y => "Err ${g y}"
+
+def p0f0 (v1: Shape) (v2: Shape): Nat :=
+  match v1 with
+    | Dot =>
+      let v7: List Nat := (let v8: Bool := (0 <= 10); ((([7, 7, 340282366920938463463374607431768211455]: List Nat)).map (v9 => v9)))
+      let v10: Int := (if (if True then False else True) then (7: Int) else ((7: Int) + (-4611686018427387904: Int)))
+      match (Nat.log2 (Nat.xor 9007199254740993 4)) with
+        | (Succ (Succ v11)) if ((Nat.min 4 0) == (Nat.or v11 3)) =>
+          let v12: Shape := ((if True then ({ count = 2, offset = 2, name = "a", cells = [1, 2].toArray, shape = Dot }: Rec) else ({ count = 4, offset = 2147483647, name = "", cells = [1, 2].toArray, shape = Dot }: Rec))).shape
+          let v13: Option Nat := (" x y ").toNat
+          (({ count = (v11 / v11), offset = (let v14: Nat → Nat := ((x: Nat) => x + 0); v10), name = (("").take 9007199254740993), cells = ((([18446744073709551615, 0]: List Nat).toArray).set v11 v11), shape = (Line v11 v10) }: Rec)).count
+        | (0 | 7) =>
+          let v15: Rec := ({ count = (Nat.pow (2 % 9) (18446744073709551629 % 40)), offset = (let v16: Bool := True; v10), name = (let v17: Option Nat := (Some 3); " x y "), cells = (([]: List Nat).toArray).reverse, shape = (({ count = 4, offset = 18446744073709551629, name = " x y ", cells = [1, 2].toArray, shape = Dot }: Rec)).shape }: Rec)
+          (Nat.gcd (Nat.xor ((([]: List Nat).toArray).getOr 340282366920938463463374607431768211455 3) (Nat.or 4294967296 3)) (Nat.shiftRight (7 + 10) (((([]: List Nat).toArray).getOr 18446744073709551615 7) % 70)))
+        | v18 =>
+          let v19: Nat → Nat := ((v20: Nat) => (Nat.shiftRight v20 (v18 % 70)))
+          ((let v21: Text := (let v22: Array Nat := ([10, 3]: List Nat).toArray; "aé"); ([4]: List Nat).toArray)).size
+    | Line v3 v4 =>
+      let v23: Int := (let v24: Nat := (if True then v3 else v3); (let v25: List Nat := ([3]: List Nat); (-3: Int)))
+      let v26: Option Nat := (((let v27: Shape := v1; ([0]: List Nat))).find (v28 => (([10, 7]: List Nat).toArray).isEmpty))
+      (if (if (False || False) then (v26).isSome else ((" x y ").contains "é")) then (let v29: Option Nat := v26; (v3 + v3)) else (if True then ((([3]: List Nat)).foldLeft v3 (acc => (v30 => 7))) else (Nat.min v3 v3)))
+    | Label v5 v3 =>
+      (Nat.xor ((p0f0 v3 (v1)) % 2147483647) ((Nat.or 2 3) - ((2: Int)).toNat))
+    | Both v4 v6 =>
+      1
+
+def p0f1 (v32: List Nat) (v33: Array Nat) (v34: Array Nat) (v35: Nat): Bool :=
+  match v32 with
+    | [v36, v37, ..v38] =>
+      match v35, v38 with
+        | 2, [9007199254740991, (4294967295 | 7)] =>
+          (((let v40: List Nat := (if False then v38 else v32); [v36, ..([0, 4294967296]: List Nat)])).any (v41 => (p0f1 v38 (((([]: List Nat).toArray).map (v42 => v36))) (((v34).map (v43 => 9223372036854775808))) ((v36 - v37)))))
+        | (Succ (Succ (Succ 0))), [v44, v45, ..v46] =>
+          let v47: Shape := (({ count = 4294967295, offset = (340282366920938463463374607431768211455: Int), name = "é", cells = v34, shape = Dot }: Rec)).shape
+          let v48: Nat → Nat := (let v49: Text := (" x y " ++ " x y "); ((v50: Nat) => v45))
+          ((p0f0 ((({ count = 340282366920938463463374607431768211455, offset = -3, name = "-12", cells = [1, 2].toArray, shape = Dot }: Rec)).shape) ((Line v37 (-2147483648: Int)))) != (if (False || False) then ((v34).getOr 1 v35) else ((4 * v45) % 1000003)))
+        | (10 | (Succ (Succ 3))), v51 if True =>
+          (((v33).size - (v32).sum) < (let v52: Rec := ({ count = 9007199254740993, offset = (0: Int), name = "37", cells = v33, shape = Dot }: Rec); (((Some 7)).getOr v36)))
+        | (10 | (Succ (3 | 4294967296))), ([2, 2, (Succ v53)] | [(Succ (Succ v53)), 4]) if ((((x: Nat) => x + 9223372036854775807) 340282366920938463463374607431768211456) == (v38).length) =>
+          let v57: Option Nat := (Some 0)
+          let v58: List Nat := v38
+          (((if True then v38 else v58)).last == ((((v57).orElse v57)).map (v59 => (v35 + v35))))
+        | _, _ =>
+          let v60: Nat → Nat := (if ((v38).any (v61 => False)) then ((v62: Nat) => 18446744073709551629) else ((v63: Nat) => v37))
+          let v64: Array Nat := v33
+          ((1: Int) == (Nat.toInt v35))
+    | [v39, ..v38] =>
+      let v65: Int := (Int.sign (NegSucc v39))
+      let v66: List Nat := (((v34).push v35)).toList
+      match (({ count = v35, offset = v65, name = "ab", cells = v33, shape = (Line 10 (255)) }: Rec)).shape with
+        | v67 =>
+          (((((([]: List Nat)).take v39) ++ (v34).toList)).all (v68 => ((((-3: Int) * (-1: Int)) % 18446744073709551616) <= ((-9007199254740993: Int) % v65))))
+        | _ =>
+          (let v69: Shape := (let v70: Int := (({ count = 1, offset = -2, name = "a", cells = [1, 2].toArray, shape = Dot }: Rec)).offset; (let v71: Option Nat := (Some 7); (Label "" (Line 3 (-1))))); ((Nat.shiftRight v35 (v35 % 70)) < (if True then v35 else 1)))
+        | v72 =>
+          (p0f1 v38 (((if True then ([4, 10, 4294967296]: List Nat) else ([4, 10]: List Nat))).toArray) (((((v33).modify v39 (v73 => v39))).swap 2 (if True then v39 else v39))) ((p0f0 ((if True then v72 else (Line 340282366920938463463374607431768211455 (10)))) ((Both v72 v72)))))
+    | [] =>
+      match ("${(4294967296: Int)},${showBool False}" ++ "é") with
+        | "abc" =>
+          let v74: Option Nat := ((((v34).get 2)).map (v75 => (let v76: Nat → Nat := ((x: Nat) => x + 18446744073709551616); 4)))
+          ((((let v77: Nat := 1; v33)).set v35 (Nat.max v35 v35))).isEmpty
+        | "a" =>
+          let v78: Bool := False
+          let v79: Text := (("abc" ++ "aé") ++ (if v78 then "abc" else "aé"))
+          (let v80: Int := (((3: Int) - (0: Int)) + (((18446744073709551616: Int) * (255: Int)) % 18446744073709551616)); (let v81: Shape := (let v82: Nat → Nat := ((x: Nat) => x + 18446744073709551629); (Line 7 (-1))); (let v83: List Nat := v32; False)))
+        | "37" =>
+          let v84: Bool := (Text.less ("abc" ++ "é") (" x y ").reverse)
+          let v85: Array Nat := ([3, 4]: List Nat).toArray
+          (let v86: Text := (showShape (Line 18446744073709551616 (-340282366920938463463374607431768211455))); ((Int.tdiv (3: Int) (-9223372036854775807: Int)) <= ((3: Int) / (-3: Int))))
+        | _ =>
+          ((Int.sign (((-1: Int) * (-10: Int)) % 18446744073709551616)) <= (((-10: Int) / (-4: Int)) % (if True then (10: Int) else (-10: Int))))
+
+def p0e (v101: Nat) (v102: Int): {State (Nat → Nat), Fail, Throw (Int)} Nat :=
+  match v101 with
+    | 0 =>
+      let v107: Nat → Nat := State.get ()
+      let v108: Nat → Nat := State.get ()
+      ("").length
+    | Succ v104 =>
+      let v114: Nat → Nat := State.exec (((x: Nat) => x + 3)) (() =>
+          State.modify (v109 => ((v110: Nat) => (p0f0 (Dot) ((Line 2 (-1))))))
+          State.put (((v111: Nat) => (p0e v104 ((9223372036854775807: Int)))))
+          let v112: Nat := (p0e v104 ((if False then (1: Int) else v102)))
+          ((((([]: List Nat)).drop v104)).find (v113 => (("37").startsWith "ab"))))
+      let v121: Bool := Throw.recover ((v115: Int) => (([2, 2, 9223372036854775807]: List Nat).toArray).isEmpty) (() =>
+          State.put (((x: Nat) => x + 0))
+          let v116: Nat → Nat := v114
+          State.modify (v117 => (if (let v118: Array Nat := ([4, 1]: List Nat).toArray; True) then ((v119: Nat) => v104) else ((v120: Nat) => 3)))
+          ((Text.less "-12" "-12") || ((Some 1) == (None: Option Nat))))
+      (Int.natAbs (Int.fdiv v102 v102))
+
+def main(): {IO} () :=
+  IO.print (showNat (p0f0 ((let v31: Shape := (Label "ab" (Line 3 (-1))); v31)) ((Line 7 (0)))))
+
+
+case 585 of seed 1798731676: Refused("E-MATCH-MOTIVE")
+[E-MATCH-MOTIVE] Error: one scrutinee of this `match` is part of another, which this version can't generalise
+    ╭─[ generated.sw:62:7 ]
+    │
+ 62 │ ╭─▶       match v64, v65 with
+    ┆ ┆   
+ 73 │ ├─▶           (({ count = (v65 - v66), offset = (3: Int), name = ("abc").trim, cells = ((([255, 3, 340282366920938463463374607431768211455]: List Nat).toArray).set 3 v66), shape = (Both Dot (Label "-12" (Line 3 (-1)))) }: Rec)).shape
+    │ │                                                                                                                                                                                                                                           
+    │ ╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── this `match`
+    │
+    ├─[ generated.sw:62:7 ]
+    │
+ 62 │       match v64, v65 with
+    │             ─┬─  ─┬─  
+    │              ╰──────── this
+    │                   │   
+    │                   ╰─── this is part of
+    │ 
+    │ Note 1: a top-level helper with a written signature can always do what this `match` would: define one and call it
+    │ 
+    │ Note 2: this arm is checked in 23 cases, and this error is in the case where `v64` is `[0, ..v55✝]` and `v65` is `0`
+────╯
+
+[W-REDUNDANT] Warning: this alternative can never be chosen: earlier arms or alternatives match everything it matches
+    ╭─[ generated.sw:66:47 ]
+    │
+ 66 │         | [], ((Succ (Succ (4 | (Succ _)))) | 10) =>
+    │                                               ─┬  
+    │                                                ╰── never chosen
+    │ 
+    │ Note: the earlier arms and alternatives together cover it
+────╯
+
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+    ╭─[ generated.sw:98:11 ]
+    │
+ 95 │         | Dot =>
+    │           ─┬─  
+    │            ╰─── this arm matches everything it does
+    │ 
+ 98 │         | Dot =>
+    │           ─┬─  
+    │            ╰─── never chosen
+────╯
+
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+     ╭─[ generated.sw:102:11 ]
+     │
+  95 │         | Dot =>
+     │           ─┬─  
+     │            ╰─── this arm matches everything it does
+     │ 
+ 102 │         | Dot =>
+     │           ─┬─  
+     │            ╰─── never chosen
+─────╯
+
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+     ╭─[ generated.sw:119:11 ]
+     │
+ 116 │         | v128 =>
+     │           ──┬─  
+     │             ╰─── this arm matches everything it does
+     │ 
+ 119 │         | _ =>
+     │           ┬  
+     │           ╰── never chosen
+─────╯
+
+--- the program ---
+import Std (Array, Fail, Int, List, Nat, Option, Result, State, Text, Throw)
+
+type Shape =
+  | Dot
+  | Line (size: Nat) (turn: Int)
+  | Label (name: Text) (inner: Shape)
+  | Both (left: Shape) (right: Shape)
+
+type Rec = { count: Nat, offset: Int, name: Text, cells: Array Nat, shape: Shape }
+
+def blank: Rec := { count = 0, offset = 0, name = "", cells = Array.replicate 0 0, shape = Dot }
+
+def cut: Nat → Shape → Shape
+  | 0, _ => Dot
+  | Succ n, Label t s => Label t (cut n s)
+  | Succ n, Both a b => Both (cut n a) (cut n b)
+  | _, s => s
+
+def showNat (n: Nat): Text := "${n}"
+def showInt (i: Int): Text := "${i}"
+def showBool (b: Bool): Text := "${b}"
+def showText (t: Text): Text := "'${t}'"
+def showNats (xs: List Nat): Text := "${xs}"
+def showArr (a: Array Nat): Text := "@${a.toList}"
+def showOpt (o: Option Nat): Text := "${o}"
+def showFun (f: Nat → Nat): Text := "fun ${f 0} ${f 3} ${f 18446744073709551615}"
+def showUnit (u: ()): Text := "()"
+
+def showShape: Shape → Text
+  | Dot => "."
+  | Line n i => "L${n},${i}"
+  | Label t s => "[${t}:${showShape s}]"
+  | Both a b => "(${showShape a} ${showShape b})"
+
+def showRec (r: Rec): Text :=
+  "<${r.count} ${r.offset} ${r.name} ${r.cells.toList} ${showShape r.shape}>"
+
+def showPair (f: a → Text) (g: b → Text) (p: Pair a b): Text := "(${f p.fst}, ${g p.snd})"
+
+def showResult (f: a → Text) (g: b → Text) (r: Result a b): Text := match r with
+  | Ok x => "Ok ${f x}"
+  | Err y => "Err ${g y}"
+
+def p0f0 (v1: Text) (v2: Text): List Nat :=
+  let v3: Nat → Nat := ((x: Nat) => x + 18446744073709551615)
+  let v4: Option Nat := (None: Option Nat)
+  (((((([]: List Nat)).map (v5 => 10)) ++ ((([]: List Nat)).drop 340282366920938463463374607431768211456))).take (Int.natAbs (Int.sign (-18446744073709551615: Int))))
+
+def p0f2 (v50: Option Nat) (v51: List Nat): Shape :=
+  let v52: Bool := ((Int.natAbs (3: Int)) == (Nat.log2 4))
+  match v51, v50 with
+    | ([(2 | (Succ (Succ 4611686018427387904))), v54, _, ..v55] | [v54, ..v55]), (Some 2) if ((((([]: List Nat)).take v54)).any (v58 => ((-2: Int) <= (0: Int)))) =>
+      match (1: Int) with
+        | (OfNat (Succ (Succ _))) =>
+          let v59: Text := ((" x y ").take (2147483647 + v54))
+          (cut ((((v60: Nat) => v54) (if v52 then v54 else 7)) % 4) (let v61: Text := (v59 ++ "ab"); (Both (Line 18446744073709551616 (18446744073709551629)) (Label "37" (Line 3 (-1))))))
+        | _ =>
+          let v62: Int := (Int.sign (if v52 then (1: Int) else (-2: Int)))
+          (Label (("").drop (((x: Nat) => x + 3) v54)) (if v52 then (let v63: Shape := (Line 4 (3)); v63) else (Label "ab" (Line 1 (-18446744073709551616)))))
+    | v64, (Some (Succ (Succ v65))) =>
+      let v66: Nat := (((if v52 then v65 else v65) * 10) % 18446744073709551616)
+      match v64, v65 with
+        | [(Succ v67)], v68 =>
+          let v69: Bool := True
+          Dot
+        | [], ((Succ (Succ (4 | (Succ _)))) | 10) =>
+          let v71: Text := ""
+          (({ count = (if v52 then v66 else v66), offset = (-7: Int), name = (if False then v71 else v71), cells = (({ count = 2, offset = 3, name = "abc", cells = [1, 2].toArray, shape = Dot }: Rec)).cells, shape = (cut (7 % 4) (Line 4611686018427387904 (340282366920938463463374607431768211456))) }: Rec)).shape
+        | _, 9007199254740991 =>
+          (({ count = ((v65 * 255) % 340282366920938463463374607431768211507), offset = ((3: Int) % (-10: Int)), name = (("aé").replace "-12" "a"), cells = ([]: List Nat).toArray, shape = (({ count = 7, offset = 0, name = "37", cells = [1, 2].toArray, shape = Dot }: Rec)).shape }: Rec)).shape
+        | _, v72 =>
+          let v73: Nat → Nat := ((v74: Nat) => (v64).sum)
+          (({ count = (v65 - v66), offset = (3: Int), name = ("abc").trim, cells = ((([255, 3, 340282366920938463463374607431768211455]: List Nat).toArray).set 3 v66), shape = (Both Dot (Label "-12" (Line 3 (-1)))) }: Rec)).shape
+    | [_, 7, (Succ v75)], v76 =>
+      let v77: Nat → Nat := ((x: Nat) => x + 2)
+      let v78: Nat := v75
+      match (([]: List Nat)).sort with
+        | [(Succ (Succ 7)), 7, v79] =>
+          (Both (Both (Both (Line 9007199254740991 (-7)) (Line 9223372036854775808 (0))) (cut (v75 % 4) Dot)) (Both (Label "é" Dot) (({ count = 2, offset = 7, name = "37", cells = [1, 2].toArray, shape = Dot }: Rec)).shape))
+        | [_, v80, v81] =>
+          (Line 4 (-255))
+        | [] =>
+          let v89: Bool := ((if v52 then v52 else v52) && ((-2: Int) < (4: Int)))
+          (Both (({ count = v75, offset = (7: Int), name = "abc", cells = ([]: List Nat).toArray, shape = (Line 2 (2)) }: Rec)).shape (Both (Both (Line 0 (-2)) (Line 10 (18446744073709551629))) (Both (Line 2 (-7)) (Line 4294967295 (-2)))))
+        | _ =>
+          let v90: List Nat := [(v75 / v75), ..((([]: List Nat)).map (v91 => 340282366920938463463374607431768211456))]
+          (Label "abc" (({ count = v75, offset = (-7: Int), name = "é", cells = ([9223372036854775808]: List Nat).toArray, shape = Dot }: Rec)).shape)
+    | ([(7 | (Succ _))] | [9007199254740993, 1]), None =>
+      let v95: Nat → Nat := ((v96: Nat) => (Nat.shiftLeft 1 (v96 % 70)))
+      match (Line 4 (NegSucc 7)) with
+        | (Line _ (OfNat v97)) =>
+          let v98: Text := "${(({ count = 2, offset = 4294967295, name = "a", cells = [1, 2].toArray, shape = Dot }: Rec)).count}|${("-12").reverse}"
+          let v99: Shape := (Line 255 (255))
+          (cut (((let v100: List Nat := v51; ({ count = 1, offset = 4, name = "ab", cells = [1, 2].toArray, shape = Dot }: Rec))).count % 4) (let v101: Rec := ({ count = v97, offset = (0: Int), name = v98, cells = ([3]: List Nat).toArray, shape = v99 }: Rec); (v101).shape))
+        | Dot =>
+          let v105: Int := (Int.fdiv (1: Int) (1: Int))
+          (Both (cut ((([1, 9223372036854775807]: List Nat).toArray).size % 4) (let v106: Nat → Nat := v95; Dot)) (Line (9007199254740993 - 340282366920938463463374607431768211455) (v105 - v105)))
+        | Dot =>
+          let v107: Array Nat := (p0f1 (2 % 5) ((p0f1 (10 % 5) (([]: List Nat).toArray))))
+          let v108: Option Nat := ([4, ..v51]).last
+          (({ count = (if v52 then 7 else 9223372036854775807), offset = (((-7: Int) * (-3: Int)) % 4294967296), name = (("a").repeat (4 % 4)), cells = ([]: List Nat).toArray, shape = (Both (Line 1 (4)) (Line 340282366920938463463374607431768211456 (0))) }: Rec)).shape
+        | Dot =>
+          let v121: Bool := (("aé").toAsciiUpper == ("aé").toAsciiUpper)
+          let v122: Bool := (((Some 1)).isSome || ("-12" == "aé"))
+          (Label (((("abc").replace "aé" "")).replace (if v52 then "" else "ab") (({ count = 9007199254740991, offset = 7, name = "37", cells = [1, 2].toArray, shape = Dot }: Rec)).name) (Line ((v50).getOr 3) (Nat.toInt 9007199254740993)))
+        | v123 =>
+          (Both (Both (Both (Line 7 (7)) v123) (if v52 then v123 else v123)) (({ count = 7, offset = (-3: Int), name = "-12", cells = ([2, 3, 3]: List Nat).toArray, shape = v123 }: Rec)).shape)
+    | _, _ =>
+      match (if (if v52 then v52 else v52) then ("37" ++ "é") else "") with
+        | "aé" =>
+          let v124: Shape := (let v125: Nat → Nat := ((x: Nat) => x + 255); (cut (4 % 4) (Label "" (Line 3 (-1)))))
+          let v126: Int := ((("aé").trim).toInt.getOr (-10: Int))
+          (({ count = 0, offset = (Int.fdiv (255: Int) v126), name = ("ab").reverse, cells = ((([1, 4, 1]: List Nat).toArray).append ([1]: List Nat).toArray), shape = (Both v124 v124) }: Rec)).shape
+        | "é" =>
+          (Both (Line (Nat.max 18446744073709551629 4611686018427387904) (-4611686018427387904: Int)) (let v127: Rec := ({ count = 2, offset = (340282366920938463463374607431768211456: Int), name = "ab", cells = ([2, 2, 9223372036854775807]: List Nat).toArray, shape = (Line 4294967296 (4611686018427387904)) }: Rec); (cut (3 % 4) Dot)))
+        | v128 =>
+          let v129: Shape := (cut ((Nat.shiftRight 2 (9223372036854775807 % 70)) % 4) (Label v128 (Label "ab" (Line 3 (-1)))))
+          (Both (Both (Line 1 (-4294967295: Int)) (cut (0 % 4) v129)) (Label (let v130: Shape := v129; "37") (Line 4 (-4611686018427387904: Int))))
+        | _ =>
+          (Label "abc" (Line 3 (-1)))
+
+def main(): {IO} () :=
+  IO.print (showNats (p0f0 ((("ab").take 4)) ("ab")))
+
+
+case 722 of seed 1798731676: Refused("E-ABILITY")
+[W-REDUNDANT] Warning: this arm can never be chosen: earlier arms match everything it matches
+    ╭─[ generated.sw:62:11 ]
+    │
+ 58 │         | v15 =>
+    │           ─┬─  
+    │            ╰─── this arm matches everything it does
+    │ 
+ 62 │         | v18 =>
+    │           ─┬─  
+    │            ╰─── never chosen
+────╯
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:62:11 ]
+    │
+ 62 │         | v18 =>
+    │           ─┬─  
+    │            ╰─── `v18` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:65:13 ]
+    │
+ 65 │     | Label v5 v3 =>
+    │             ─┬  
+    │              ╰── `v5` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:65:16 ]
+    │
+ 65 │     | Label v5 v3 =>
+    │                ─┬  
+    │                 ╰── `v3` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:80:55 ]
+    │
+ 80 │         | (Label "" v35), { count = v36, .. }, (Label v37 (Label (" x y " ++ v38) v39)) =>
+    │                                                       ─┬─  
+    │                                                        ╰─── `v37` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:80:78 ]
+    │
+ 80 │         | (Label "" v35), { count = v36, .. }, (Label v37 (Label (" x y " ++ v38) v39)) =>
+    │                                                                              ─┬─  
+    │                                                                               ╰─── `v38` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:80:83 ]
+    │
+ 80 │         | (Label "" v35), { count = v36, .. }, (Label v37 (Label (" x y " ++ v38) v39)) =>
+    │                                                                                   ─┬─  
+    │                                                                                    ╰─── `v39` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:84:67 ]
+    │
+ 84 │         | (Line (Succ (Succ v46)) ((OfNat v47) | (NegSucc v47))), v49, Dot =>
+    │                                                                   ─┬─  
+    │                                                                    ╰─── `v49` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:88:17 ]
+    │
+ 88 │         | _, _, v52 =>
+    │                 ─┬─  
+    │                  ╰─── `v52` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:94:13 ]
+    │
+ 94 │     | [v60, v61, ..v62] =>
+    │             ─┬─  
+    │              ╰─── `v61` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ generated.sw:97:15 ]
+    │
+ 97 │     | [v63, ..v62] =>
+    │               ─┬─  
+    │                ╰─── `v62` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+
+[W-REDUNDANT] Warning: this alternative can never be chosen: earlier arms or alternatives match everything it matches
+     ╭─[ generated.sw:115:36 ]
+     │
+ 115 │         | (Some ((Succ (Succ _)) | 255)) =>
+     │                                    ─┬─  
+     │                                     ╰─── never chosen
+     │ 
+     │ Note: the earlier arms and alternatives together cover it
+─────╯
+
+[E-ABILITY] Error: a condition after a pattern can't perform operations
+     ╭─[ generated.sw:130:75 ]
+     │
+ 130 │         | { name = "ab", offset = (-9223372036854775808), count = 4, .. } if (((-1: Int) + (-18446744073709551616: Int)) < (p0e v111 (v109))) =>
+     │                                                                           ────────────────────────────────┬───────────────────────────────  
+     │                                                                                                           ╰───────────────────────────────── a condition after a pattern can't perform operations
+     │ 
+     │ Note: run it before the `match` with `let`, or test it inside the arm
+─────╯
+
+[E-UNKNOWN-NAME] Error: unknown name `p0f2`
+     ╭─[ generated.sw:136:36 ]
+     │
+ 136 │           let v139: List Nat := (((p0f2 (v136 % 5) (((x: Nat) => x + 7)))).flatMap (v137 => (let v138: Option Nat := (Some 7); ([0, 0, 255]: List Nat))))
+     │                                    ──┬─  
+     │                                      ╰─── not in scope
+     │ 
+     │ Note: did you mean `p0f0`?
+─────╯
+
+--- the program ---
+import Std (Array, Fail, Int, List, Nat, Option, Result, State, Text, Throw)
+
+type Shape =
+  | Dot
+  | Line (size: Nat) (turn: Int)
+  | Label (name: Text) (inner: Shape)
+  | Both (left: Shape) (right: Shape)
+
+type Rec = { count: Nat, offset: Int, name: Text, cells: Array Nat, shape: Shape }
+
+def blank: Rec := { count = 0, offset = 0, name = "", cells = Array.replicate 0 0, shape = Dot }
+
+def cut: Nat → Shape → Shape
+  | 0, _ => Dot
+  | Succ n, Label t s => Label t (cut n s)
+  | Succ n, Both a b => Both (cut n a) (cut n b)
+  | _, s => s
+
+def showNat (n: Nat): Text := "${n}"
+def showInt (i: Int): Text := "${i}"
+def showBool (b: Bool): Text := "${b}"
+def showText (t: Text): Text := "'${t}'"
+def showNats (xs: List Nat): Text := "${xs}"
+def showArr (a: Array Nat): Text := "@${a.toList}"
+def showOpt (o: Option Nat): Text := "${o}"
+def showFun (f: Nat → Nat): Text := "fun ${f 0} ${f 3} ${f 18446744073709551615}"
+def showUnit (u: ()): Text := "()"
+
+def showShape: Shape → Text
+  | Dot => "."
+  | Line n i => "L${n},${i}"
+  | Label t s => "[${t}:${showShape s}]"
+  | Both a b => "(${showShape a} ${showShape b})"
+
+def showRec (r: Rec): Text :=
+  "<${r.count} ${r.offset} ${r.name} ${r.cells.toList} ${showShape r.shape}>"
+
+def showPair (f: a → Text) (g: b → Text) (p: Pair a b): Text := "(${f p.fst}, ${g p.snd})"
+
+def showResult (f: a → Text) (g: b → Text) (r: Result a b): Text := match r with
+  | Ok x => "Ok ${f x}"
+  | Err y => "Err ${g y}"
+
+def p0f0 (v1: Shape) (v2: Rec): Rec :=
+  match v1 with
+    | Dot =>
+      { v2 | name = ((("-12" ++ "37")).take (340282366920938463463374607431768211456 - 2147483647)) }
+    | Line v3 v4 =>
+      match { v2 | count = (Nat.gcd v3 18446744073709551629) } with
+        | v7 if False =>
+          let v8: Text := (((("ab").take 2)).drop (Nat.pow (v3 % 9) (v3 % 40)))
+          let v9: List Nat := (((if False then ([4611686018427387904, 4, 3]: List Nat) else ([7]: List Nat))).map (v10 => (v3 + v10)))
+          (let v11: Array Nat := ((v7).cells).reverse; ({ count = v3, offset = (Int.abs v4), name = v8, cells = ((v11).push 4294967295), shape = (cut (v3 % 4) v1) }: Rec))
+        | { count = 10, shape = Dot, .. } =>
+          let v12: Text := ({ v2 | shape = v1 }).name
+          let v13: Int := (Int.tdiv v4 (Nat.toInt v3))
+          (let v14: Array Nat := (v2).cells; { v2 | count = (([0]: List Nat)).length })
+        | v15 =>
+          let v16: Nat → Nat := ((x: Nat) => x + 7)
+          let v17: Rec := { v15 | name = (v15).name }
+          { v2 | count = v3 }
+        | v18 =>
+          let v19: Option Nat := (((((None: Option Nat)).filter (v20 => True))).filter (v21 => (let v22: List Nat := ([]: List Nat); False)))
+          ({ count = v3, offset = v4, name = "a", cells = ((((([7, 3, 18446744073709551629]: List Nat).toArray).map (v23 => v23))).modify ((v3 * v3) % 1000003) (v24 => (Nat.and v3 v24))), shape = (Both (cut (v3 % 4) (Label "é" (Line 3 (-1)))) (v2).shape) }: Rec)
+    | Label v5 v3 =>
+      let v25: Int := ((NegSucc 3) / ((3: Int) + (1: Int)))
+      match (v25).toNat with
+        | 340282366920938463463374607431768211455 =>
+          let v26: Int := (((Int.sign v25) * (v25 / (-4611686018427387904: Int))) % 4294967296)
+          let v27: Option Nat := (((([]: List Nat)).flatMap (v28 => ([]: List Nat)))).last
+          { v2 | shape = ((if True then v2 else ({ count = 0, offset = -2, name = "", cells = [1, 2].toArray, shape = Dot }: Rec))).shape }
+        | _ =>
+          let v29: Nat → Nat := ((v30: Nat) => (v30 - 2))
+          let v31: Shape := (Both (let v32: Array Nat := ([10]: List Nat).toArray; v1) (v2).shape)
+          { v2 | offset = (NegSucc (2147483648 + 2147483647)) }
+    | Both v4 v6 =>
+      let v33: Shape := (Line 10 (1))
+      let v34: Array Nat := ([2, 2]: List Nat).toArray
+      match v6, v2, v4 with
+        | (Label "" v35), { count = v36, .. }, (Label v37 (Label (" x y " ++ v38) v39)) =>
+          let v40: Nat → Nat := ((v41: Nat) => (if True then 7 else v41))
+          let v42: Int := ((Int.fdiv (10: Int) (9007199254740991: Int)) - (Nat.toInt 4))
+          ({ count = ((v36 + v36) + (Nat.min v36 v36)), offset = (Nat.toInt (let v43: Option Nat := (Some 2); v36)), name = (((("ab").repeat (v36 % 4))).drop (Nat.log2 v36)), cells = (let v44: Array Nat := (([]: List Nat)).toArray; (let v45: Option Nat := (Some 2); ([4]: List Nat).toArray)), shape = (Label "${v42},${showBool False}" (Both v33 v35)) }: Rec)
+        | (Line (Succ (Succ v46)) ((OfNat v47) | (NegSucc v47))), v49, Dot =>
+          let v50: Text := "${(if False then (10: Int) else (3: Int))},${showBool (([]: List Nat) == ([7, 4]: List Nat))}"
+          let v51: Array Nat := ((((([9007199254740991, 7, 3]: List Nat).toArray).push 4)).push (if True then v46 else v47))
+          (p0f0 v6 ({ v2 | shape = (cut (v46 % 4) v33) }))
+        | _, _, v52 =>
+          let v53: Int := (Nat.toInt (if False then 4 else 9223372036854775807))
+          (let v54: Array Nat := v34; { v2 | cells = v34 })
+
+def p0f1 (v56: List Nat) (v57: Nat) (v58: Rec) (v59: Rec): Text :=
+  match v56 with
+    | [v60, v61, ..v62] =>
+      (
+        (if ((Int.fdiv (2: Int) (3: Int)) <= (if False then (10: Int) else (-4294967296: Int))) then ((let v64: List Nat := ([]: List Nat); "ab")).trim else ((p0f1 v62 (v60) (({ count = 3, offset = 9007199254740991, name = "abc", cells = [1, 2].toArray, shape = Dot }: Rec)) (v58)) ++ (if False then "" else "ab")))).take 30
+    | [v63, ..v62] =>
+      (
+        "${(-2: Int)},${showBool (v63 < ((v56).foldRight v63 (item => (v65 => v65))))}").take 30
+    | [] =>
+      (
+        let v66: Rec := ({ count = (if True then v57 else 7), offset = (Nat.toInt v57), name = "${(-4: Int)},${showBool False}", cells = ([1, 7]: List Nat).toArray, shape = (Line v57 (-7: Int)) }: Rec)
+        let v67: Rec := (let v68: Shape := (let v69: Shape := (Line 9223372036854775808 (0)); v69); { v59 | shape = v68 })
+        ("${((([9223372036854775808, 2]: List Nat)).getOr 1 v57)}|${(" x y " ++ "a")}").trim).take 30
+
+def p0e (v108: Nat) (v109: Text): {State (Nat), Fail, Throw (Nat)} Int :=
+  match v108 with
+    | 0 =>
+      let v121: Nat := Fail.orElse ((let v114: Nat → Nat := ((x: Nat) => x + 10); v108)) (() =>
+          let v115: Array Nat := ((if False then ({ count = 0, offset = -2, name = "37", cells = [1, 2].toArray, shape = Dot }: Rec) else ({ count = 0, offset = -18446744073709551629, name = "ab", cells = [1, 2].toArray, shape = Dot }: Rec))).cells
+          if (if ((([1, 10]: List Nat)).any (v116 => True)) then ((([2, 4, 10]: List Nat)).any (v117 => False)) else ((([0]: List Nat)).any (v118 => False))) then Fail.fail v109 else ()
+          let v120: Array Nat := ((((v115).set v108 v108)).set (let v119: Nat := v108; v108) (Nat.min v108 v108))
+          ((if True then v108 else v108) + 9223372036854775808))
+      match (if False then (([1, 3, 0]: List Nat)).last else (v109).toNat) with
+        | (Some ((Succ (Succ _)) | 255)) =>
+          if ((let v122: Int := (4: Int); (Some 7))).isSome then Throw.throw (((x: Nat) => x + 4294967295) v108) else ()
+          State.modify (v123 => (let v124: Nat → Nat := ((x: Nat) => x + 9223372036854775807); 4294967296))
+          (if ((-10: Int) < (-9223372036854775808: Int)) then (Int.sign (-340282366920938463463374607431768211455: Int)) else (((-7: Int) * (-9007199254740993: Int)) % 4294967296))
+        | (Some v125) if ([v125, ..([]: List Nat)] == ((([10, 4294967296, 10]: List Nat)).map (v126 => v121))) =>
+          if False then Fail.fail (let v127: Int := (4: Int); "aé") else ()
+          (Int.fdiv (Int.sign (7: Int)) (-4: Int))
+        | v128 =>
+          let v129: Nat := State.get ()
+          let v130: Rec := ({ count = ((v121 * v108) % 18446744073709551616), offset = (({ count = 7, offset = 1, name = "-12", cells = [1, 2].toArray, shape = Dot }: Rec)).offset, name = (("").repeat (v121 % 4)), cells = ((([18446744073709551615, 2, 4294967295]: List Nat).toArray).swap v108 v108), shape = (cut (v108 % 4) (Line 4 (0))) }: Rec)
+          let v131: Rec := (p0f0 ((if True then (Line 4 (-4)) else (Label "abc" (Line 3 (-1))))) ({ v130 | count = 10 }))
+          (((0: Int) % (18446744073709551616: Int)) / (let v132: Text := "37"; (18446744073709551629: Int)))
+    | Succ v111 =>
+      if (v108 != 18446744073709551629) then Fail.fail ((v109).padLeft (v111 % 6) '*') else ()
+      match ({ count = v111, offset = ((-1: Int) / (10: Int)), name = (if False then v109 else "37"), cells = ((([4, 9007199254740993, 3]: List Nat).toArray).map (v133 => 7)), shape = (if True then Dot else (Label "37" (Line 3 (-1)))) }: Rec) with
+        | { name = "ab", offset = (-9223372036854775808), count = 4, .. } if (((-1: Int) + (-18446744073709551616: Int)) < (p0e v111 (v109))) =>
+          let v134: Int := (p0e v111 ((("").repeat (v108 % 4))))
+          State.put ((if (v108 != v108) then (Nat.min v111 1) else (Nat.xor v108 v111)))
+          (((v134 - (7: Int)) * (Int.tmod (1: Int) v134)) % 1000003)
+        | v135 =>
+          let v136: Nat := State.get ()
+          let v139: List Nat := (((p0f2 (v136 % 5) (((x: Nat) => x + 7)))).flatMap (v137 => (let v138: Option Nat := (Some 7); ([0, 0, 255]: List Nat))))
+          (if ((-1: Int) <= (9223372036854775807: Int)) then (1: Int) else (((4294967295: Int) * (0: Int)) % 18446744073709551616))
+
+def main(): {IO} () :=
+  IO.print (showRec (p0f0 ((Label "ab" (Line 9223372036854775808 (-18446744073709551615)))) (({ count = 3, offset = (7: Int), name = "ab", cells = ([]: List Nat).toArray, shape = (Line 1 (-4611686018427387904)) }: Rec))))
+
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test programs::random_programs_agree_on_every_runner ... FAILED
+
+failures:
+
+failures:
+    programs::random_programs_agree_on_every_runner
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 78 filtered out; finished in 2919.09s
+
+        FAIL [2919.337s] (2/2) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+────────────
+     Summary [2919.351s] 2 tests run: 1 passed, 1 failed, 77 skipped
+        FAIL [2919.337s] (2/2) stitchwort-cli::extraction programs::random_programs_agree_on_every_runner
+error: test run failed
+task: Failed to run task "fuzz:runners": exit status 100
