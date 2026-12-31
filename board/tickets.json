@@ -1,5 +1,5 @@
 {
-  "next": 9300,
+  "next": 9305,
   "tickets": [
     {
       "id": 47,
@@ -491,7 +491,7 @@
     {
       "id": 686,
       "title": "Elaborator fuzzing stage 2: meaning-preserving rewrites over every accepted example (prefix/dot/pipe, positional/named, local renames, reformat, unused definitions, declaration order); oracle: still accepted with the same hashes. Generalises pipe_forms, named_arguments and fmt_hashes (27 Oct discussion)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -499,10 +499,13 @@
         "impact:medium"
       ],
       "epic": "audit-fuzzing",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no meaning-preserving-rewrite fuzzer exists; only the separate sweeps (named_arguments, pipe_forms in crates/driver/tests/elaboration) it would generalise.\n\nTriage (D3799, 2026-11-29): Elaborator fuzz stage 2; not built Size L. Evidence: no meaning-preserving-rewrite fuzzer in crates/driver/tests (only fuzz_elab, soundness_fuzz, named_arguments/pipe_forms sweeps)\n\nLane lane/SW-686 (on lane/SW-9280), after SW-9285, Opus, started 13:16 on 31 Dec 2026, est. 110 min.",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no meaning-preserving-rewrite fuzzer exists; only the separate sweeps (named_arguments, pipe_forms in crates/driver/tests/elaboration) it would generalise.\n\nTriage (D3799, 2026-11-29): Elaborator fuzz stage 2; not built Size L. Evidence: no meaning-preserving-rewrite fuzzer in crates/driver/tests (only fuzz_elab, soundness_fuzz, named_arguments/pipe_forms sweeps)\n\nLane lane/SW-686 (on lane/SW-9280), after SW-9285, Opus, started 13:16 on 31 Dec 2026, est. 110 min.\n\nBuilt: task fuzz:rewrites, 12 rewrites, 36 cases as a test in 15 s (243d931c94). About 4,400 cases over seeds 1 to 7: one fault mended (77d53337fb, a parameter hides a definition in a decreasing measure), five tickets of others (SW-9300 to SW-9304). A new seed still gives about one difference in 80 cases to sort; SEED=7 has three known.",
       "created": "2026-10-27",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "77d53337fb",
+        "243d931c94"
+      ]
     },
     {
       "id": 688,
@@ -101619,7 +101622,7 @@
     {
       "id": 9285,
       "title": "The error for a missing case that a fact about an order rules out says to write | True => arithmetic, where arithmetic closes the case",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101627,10 +101630,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-9280, 31 Dec 2026. The rule stays Matt's D3534: an arm may be left out only where computing gives an equation of different constructors, not by a search. Tried only once the error is certain; measure what an error costs more.",
+      "body": "From SW-9280, 31 Dec 2026. The rule stays Matt's D3534: an arm may be left out only where computing gives an equation of different constructors, not by a search. Tried only once the error is certain; measure what an error costs more.\n\nThe error and the editor's fix write | True => arithmetic where that proves the case (450f9a929d), in a file that has arithmetic's library: loading it only for the message would slow every such error (orchestrator's call). Model result (two tickets): Opus, worked, 137 min (est. 110), 13 of them asleep.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "450f9a929d"
+      ]
     },
     {
       "id": 9286,
@@ -101864,6 +101869,86 @@
       ],
       "epic": "performance",
       "body": "Overmind, 31 Dec 2026, on b3b2d941c0, counts only, nothing recorded; the baseline was last recorded between 13 and 18 Dec. Up over 10 %: std (+337 % steps, peak heap 390 MB to 1,304 MB; the library's growth explains part, the rest not separated) and check-closed-dot (1.72 M to 7.66 M: cost.toText loads more library files than Nat.toText cost, Std.Int among them). Down by 5 to 57 %: 17 others. Runtime between -14.6 % and +5.6 %. Gone: check-list-rfl, check-closed-rfl. Waits for the next performance round (closed 23 Dec); record a fresh baseline then.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9300,
+      "title": "x |> f is refused in places where f x is accepted: a function piped into a larger or a named row, a performing lambda after the pipe, a list literal piped to a NonEmptyList inside an operand, .f after a call that gives a named computation, Quot.mk, a bare type",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "syntax-language",
+      "body": "Found by the fuzzer of rewrites (SW-686), 31 Dec 2026; programs in scratchpad keep-686. The fuzzer avoids it for now: the mend removes that narrowing too. pipe-into-a-larger-row.sw, pipe-into-a-row-parameter.sw, pipe-with-a-performing-lambda.sw, list-literal-piped.sw, pipe-runs-a-named-computation.sw, quot-mk-piped.sw, type-constructor-piped.sw.\n\nLane lane/SW-9300 (on lane/SW-686) with SW-9301 and SW-9303, Opus, started 15:47 on 31 Dec 2026, est. 100 min.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9301,
+      "title": "Renaming misses some variables: a row variable e is known at one place only (the rename says so and writes nothing), the variable in cases c isn't in the index, and the prelude's not in a header is taken for a local",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
+      "body": "Found by the fuzzer of rewrites (SW-686), 31 Dec 2026; programs in scratchpad keep-686. The fuzzer avoids it for now: the mend removes that narrowing too. rename-a-row-variable.sw, cases-names-a-variable.sw, prelude-name-in-a-header.sw.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9302,
+      "title": "Types printed in a form that can't be written back: (xs != []) = True, Sql.column (.id) without its type, List (Host {Fail})",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by the fuzzer of rewrites (SW-686), 31 Dec 2026; programs in scratchpad keep-686. The fuzzer avoids it for now: the mend removes that narrowing too. printed-type-reads-back-otherwise.sw, printed-type-is-no-syntax.sw; the second in examples/accept/sql-read-again-unique.sw.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9303,
+      "title": "A local function with its type written is refused in a Partial function that it calls, though it is accepted without the type; hover shows a let that performs as {Fail} Nat, not Nat",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by the fuzzer of rewrites (SW-686), 31 Dec 2026; programs in scratchpad keep-686. The fuzzer avoids it for now: the mend removes that narrowing too. typed-helper-in-a-partial.sw, hover-type-of-a-performed-let.sw.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9304,
+      "title": "Terms that depend on how a call is written though the programs mean the same: a callback's row after a pipe, a pipe into an interface call, a pipe before a let lambda; and an @[reading] used above its declaration isn't found if its statement has a pipe",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by the fuzzer of rewrites (SW-686), 31 Dec 2026; programs in scratchpad keep-686. The fuzzer avoids it for now: the mend removes that narrowing too. callback-row-follows-a-pipe.sw, pipe-into-an-interface-call.sw, pipe-before-a-let-lambda.sw; none kept for the last. Only the terms differ, not what they do.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
