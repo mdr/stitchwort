@@ -1,5 +1,5 @@
 {
-  "next": 9281,
+  "next": 9283,
   "tickets": [
     {
       "id": 47,
@@ -515,7 +515,7 @@
         "impact:medium"
       ],
       "epic": "audit-fuzzing",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no type-directed program generator exists (fuzz_elab mutates existing examples); no commit or ticket covers it.\n\nTriage (D3799, 2026-11-29): Differential run-time fuzzing across runners; not built Size L. Evidence: crates/driver/tests/fuzz_elab.rs mutates examples; no type-directed generator",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no type-directed program generator exists (fuzz_elab mutates existing examples); no commit or ticket covers it.\n\nTriage (D3799, 2026-11-29): Differential run-time fuzzing across runners; not built Size L. Evidence: crates/driver/tests/fuzz_elab.rs mutates examples; no type-directed generator\n\n31 Dec 2026: seed 0x9275 found a stack overflow of the compiler (a guarded arm for a number such as 3,000,000,000 in a function that calls itself), mended in 9182500b44; 120 of 120 agree after. 0x688 to case 128 and 0x1231 to case 48 found nothing.",
       "created": "2026-10-27",
       "updated": "2026-12-31",
       "commits": [
@@ -35614,7 +35614,7 @@
     {
       "id": 5457,
       "title": "Playground scope follow-ups (SW-5433): a checker restarted by Keeper after a panic forgets 'check whole project' (restarts scoped, button state lost); Inline::receive(Initialize) copies only some init options (debounceMs, sweepQuietMs never reach the Inline checker); web/build.sh rebuilds the AoC and std caches once per stack guard (~12 min after a Rust change)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -35625,7 +35625,7 @@
       "epic": "editor-playground",
       "body": "From SW-5433's report, 1 Dec 2026.",
       "created": "2026-12-01",
-      "updated": "2026-12-01",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -101416,7 +101416,7 @@
     {
       "id": 9274,
       "title": "Checking one 40-line definition takes over 2 GB: each half of its match checks fine alone",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101424,7 +101424,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-9269's lane, 31 Dec 2026, found by the runner fuzzer (batch 72 of seed 0x9272). Program: scratchpad keep-9271/check-memory.sw.\n\nLane lane/SW-9274 (on lane/SW-9269) with SW-9275 and more random programs (SW-688), Opus, started 09:20 on 31 Dec 2026, est. 90 min.",
+      "body": "From SW-9269's lane, 31 Dec 2026, found by the runner fuzzer (batch 72 of seed 0x9272). Program: scratchpad keep-9271/check-memory.sw.\n\nLane lane/SW-9274 (on lane/SW-9269) with SW-9275 and more random programs (SW-688), Opus, started 09:20 on 31 Dec 2026, est. 90 min.\n\nA product (outer cases x inner cases x unknowns x variables in scope), not a doubling: 2 GB+ to 1.15 GB, the last arm alone 908 to 484 MB (5cb20b3187, leaf_types.rs). In an Opus review before it merges. Model result (three tickets): Opus, worked, 135 min (est. 90).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
@@ -101432,7 +101432,7 @@
     {
       "id": 9275,
       "title": "The runner fuzzer writes programs that use memory without bound (a list to its fourth power at each recursive call), doesn't name the case when a run is killed for memory, and puts a call that performs in a guard",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101440,7 +101440,7 @@
         "impact:low"
       ],
       "epic": "audit-fuzzing",
-      "body": "From SW-9269's lane, 31 Dec 2026: run-memory.sw and guard-performs.sw in scratchpad keep-9271. task fuzz:runners has a cap of 16 GB (STITCHWORT_MEM_CAP_GB); one run reached it on Speedwell.",
+      "body": "From SW-9269's lane, 31 Dec 2026: run-memory.sw and guard-performs.sw in scratchpad keep-9271. task fuzz:runners has a cap of 16 GB (STITCHWORT_MEM_CAP_GB); one run reached it on Speedwell.\n\nGenerated data is cut to a size, guards don't perform, the running cases are named in target/tmp/fuzz-runners-running.txt, the cap is 4 GB (692bb0d754).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
@@ -101448,7 +101448,7 @@
     {
       "id": 9276,
       "title": "A library file has no outline in the editor, even unchanged, and some declaration names in it go uncoloured (List.maximumNat in List/Toolkit.sw)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -101464,7 +101464,7 @@
     {
       "id": 9277,
       "title": "An error that points into a library file changed since the server started still uses the old positions (relatedInformation)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -101521,6 +101521,38 @@
       ],
       "epic": "proof-automation",
       "body": "From SW-5246's lane, 31 Dec 2026: this is what that ticket's file hits (programs arm3.sw and arm2.sw in scratchpad keep-5244). A mend adds an order check to every case not covered, so measure its cost first.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9281,
+      "title": "f.induct is refused for a definition that calls itself on a variable matched to a number literal, even 7: the kernel can't see that it terminates",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-9274's lane, 31 Dec 2026: no-induct-number-pattern.sw in scratchpad keep-9274. The manual mentions only literals over 64.\n\nLane lane/SW-9281 (on batch-155) with SW-9276, SW-9277 and SW-5457's first two parts, Opus, started 11:36 on 31 Dec 2026, est. 80 min.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9282,
+      "title": "Identical helpers are elaborated once per outer case: 25 equal ones in q_onlyend.sw, most of the memory and time left after SW-9274",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-9274's lane, 31 Dec 2026: q_onlyend.sw in scratchpad keep-9274.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
