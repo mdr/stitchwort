@@ -518,7 +518,10 @@
       "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no type-directed program generator exists (fuzz_elab mutates existing examples); no commit or ticket covers it.\n\nTriage (D3799, 2026-11-29): Differential run-time fuzzing across runners; not built Size L. Evidence: crates/driver/tests/fuzz_elab.rs mutates examples; no type-directed generator",
       "created": "2026-10-27",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "aa87ad72cd",
+        "a3c16d0a49"
+      ]
     },
     {
       "id": 689,
@@ -101065,7 +101068,9 @@
       "body": "Left by SW-9246, 31 Dec 2026; docs/codes/W-ARRAY-COPY.md says so (scratchpad keep-9246/two-calls-deep.sw). A place for such a line in the elaborated term would let these warnings mark the whole call; walk and other passes read those places.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "409466482d"
+      ]
     },
     {
       "id": 9257,
@@ -101094,10 +101099,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-9254's lane, 31 Dec 2026: scratchpad keep-9246/pure.sw, and the first set in held-by-other-arm-1.sw. A parameter given beside the value that holds it is owned now, and a let that nothing reads holds nothing; crates/elab/src/consume.rs doesn't know either.\n\nLane lane/SW-9258 (on lane/SW-9254) with SW-9256 and SW-688, Opus, started 04:33 on 31 Dec 2026, est. 110 min.",
+      "body": "From SW-9254's lane, 31 Dec 2026: scratchpad keep-9246/pure.sw, and the first set in held-by-other-arm-1.sw. A parameter given beside the value that holds it is owned now, and a let that nothing reads holds nothing; crates/elab/src/consume.rs doesn't know either.\n\nLane lane/SW-9258 (on lane/SW-9254) with SW-9256 and SW-688, Opus, started 04:33 on 31 Dec 2026, est. 110 min.\n\nModel result (three tickets): Opus, worked, 94 min (est. 110).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "409466482d"
+      ]
     },
     {
       "id": 9259,
