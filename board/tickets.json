@@ -79880,7 +79880,9 @@
       "body": "Found by SW-8061: every undo::attempt that renders a message (prove_in, tactic_or_wait, the closers). The error passed on must be told from the error dropped first.",
       "created": "2026-12-24",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "8f2f80eb1e"
+      ]
     },
     {
       "id": 8096,
@@ -81577,7 +81579,9 @@
       "body": "One run of several, same compiler; it looks like the search giving up by time and not by steps, which would make the output and its snapshot depend on load. Found by Overmind's sweep for SW-8038.\n\nAlso examples/reject/counterexample-service-shows-anothers-parcel.sw: another counterexample, not shrunk, in one run of several.\n\nRead by Overmind, nothing run: yes, a limit by time. A failing proof's search has 500 ms of wall time (TIME_LIMIT_MS, elab/src/counterexample/mod.rs); past it the note is silently left out. Tests started by cargo aren't affected (STITCHWORT_UNTIMED_COUNTEREXAMPLES=1 in .cargo/config.toml); check and goal by hand are, so a user's note comes and goes with load. To choose: a limit by steps with time as a far backstop, as audit has (ON_AUDIT), or a note that says time ran out.",
       "created": "2026-12-24",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "92f7f087d4"
+      ]
     },
     {
       "id": 8192,
@@ -85004,7 +85008,9 @@
       "body": "From SW-8372: Budget::aside protects a proof's budget, but its steps are in --timings' figures, so a message computed on the way to a passing proof inflates them.\n\nSW-8425: 39 of 2,475 declarations of List/SortLemmas and what it uses show higher counts for the new notes; compilers can't be compared by --timings without small false differences.",
       "created": "2026-12-25",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "31e7dc1bbe"
+      ]
     },
     {
       "id": 8386,
@@ -95480,7 +95486,9 @@
       "body": "28 Dec, 08:47, load about 35. Either the test's window can be taken for another's when the machine is slow, or run gives up a window of its own.",
       "created": "2026-12-28",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "1f87e8d399"
+      ]
     },
     {
       "id": 8946,
@@ -100910,10 +100918,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8196's lane, 31 Dec 2026: only interfaces of several types get the type an instance has. Program: theorem single in scratchpad keep-9203/two-false.sw, where only Shade has an instance.\n\nLane lane/SW-9250 (on lane/SW-9203) with SW-8191, SW-8385, SW-8416, SW-8095, SW-9251 and SW-8945, Opus, started 01:06 on 31 Dec 2026, est. 100 min.",
+      "body": "From SW-8196's lane, 31 Dec 2026: only interfaces of several types get the type an instance has. Program: theorem single in scratchpad keep-9203/two-false.sw, where only Shade has an instance.\n\nLane lane/SW-9250 (on lane/SW-9203) with SW-8191, SW-8385, SW-8416, SW-8095, SW-9251 and SW-8945, Opus, started 01:06 on 31 Dec 2026, est. 100 min.\n\nModel result (seven tickets, one of them left with a finding): Opus, worked, 52 min (est. 100).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "052693155d"
+      ]
     },
     {
       "id": 9251,
@@ -100929,7 +100939,9 @@
       "body": "From SW-9203's lane, 31 Dec 2026.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "7f31c9d21f"
+      ]
     },
     {
       "id": 9252,
