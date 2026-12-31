@@ -2928,6 +2928,13 @@ impl Ctx<'_> {
         self.decreasing_rec(None)
     }
 
+    /// The definition with `decreasing` that the variable at `level` stands
+    /// for, if that is its `%rec`.
+    pub(crate) fn decreasing_target(&self, level: usize) -> Option<DefId> {
+        let target = self.e.decl.decreasing.borrow().as_ref()?.target;
+        (self.lookup(REC)? == level).then_some(target)
+    }
+
     /// `%rec`, if definition `id` (or with `None`, the one whose body is
     /// being elaborated) is the definition with `decreasing` it stands for.
     pub(crate) fn decreasing_rec(&self, id: Option<DefId>) -> Option<(Term, Value)> {

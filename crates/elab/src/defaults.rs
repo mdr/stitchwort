@@ -847,22 +847,32 @@ pub(crate) fn of_head(cx: &Ctx, head: &Term) -> Option<HeadDefaults> {
     let (h, args) = head.spine();
     match h {
         Term::Def(id) if args.is_empty() && cx.e.tables.param_defaults.contains_key(id) => {
-            let table = cx.e.tables.param_defaults.get(id)?;
-            Some(HeadDefaults {
-                of: DefaultsOf::Def(*id),
-                prefix: 0,
-                header: table.header,
-                defaulted: table.params.iter().map(Option::is_some).collect(),
-                name: (cx.e.decl.recursion.as_ref())
-                    .and_then(|rec| rec.member(*id))
-                    .unwrap_or_else(|| crate::scope::display(cx.g().def(*id).name()))
-                    .to_string(),
-            })
+            of_definition(cx, *id)
+        }
+        // A `decreasing` definition's own call: its stand-in takes the same
+        // parameters in the same places, and the decrease's proof after them.
+        Term::Var(ix) if args.is_empty() => {
+            of_definition(cx, cx.decreasing_target(cx.level().checked_sub(ix + 1)?)?)
         }
         Term::Meta(m) => local_of(cx, LocalHead::Meta(*m), args.len()),
         Term::Def(id) => local_of(cx, LocalHead::Def(*id), args.len()),
         _ => None,
     }
+}
+
+/// The defaults of definition `id`, applied to nothing yet.
+fn of_definition(cx: &Ctx, id: DefId) -> Option<HeadDefaults> {
+    let table = cx.e.tables.param_defaults.get(&id)?;
+    Some(HeadDefaults {
+        of: DefaultsOf::Def(id),
+        prefix: 0,
+        header: table.header,
+        defaulted: table.params.iter().map(Option::is_some).collect(),
+        name: (cx.e.decl.recursion.as_ref())
+            .and_then(|rec| rec.member(id))
+            .unwrap_or_else(|| crate::scope::display(cx.g().def(id).name()))
+            .to_string(),
+    })
 }
 
 fn local_of(cx: &Ctx, head: LocalHead, prefix: usize) -> Option<HeadDefaults> {

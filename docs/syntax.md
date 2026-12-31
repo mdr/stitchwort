@@ -1580,7 +1580,9 @@ says why it ends: `decreasing e` after the result type, before `:=` or the
 arms, where `e` is a `Nat` of the parameters named in the header
 (docs/proposals/well-founded-recursion.md, stage 1). Every recursive call
 needs a proof that `e` is smaller there: `auto` finds one in scope, or the
-call gives it as `[decreasing := proof]`.
+call gives it as `[decreasing := proof]`. Otherwise it is written as any other
+call: a [default](#parameter-defaults) may be left out, and is given by its
+name (`examples/accept/decreasing-defaults.sw`).
 
 ```
 def digitsOnto (n: Nat) (acc: List Nat): List Nat
