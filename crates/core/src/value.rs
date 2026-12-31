@@ -2411,6 +2411,8 @@ fn run(g: &Ev, control: Control) -> Result<Value> {
 /// argument in a machine of its own, so forcing recurses on the Rust stack
 /// wherever it is called from. Out of line, since every such level stands on
 /// [`run_on`]'s frame, which the operation's state would enlarge.
+// Depth: one frame. The operation it starts runs until it returns, and
+// `run_on` calls it only where none is running.
 #[cold]
 #[inline(never)]
 fn run_between_operations(g: &Ev, control: Control, stack: Stack) -> Result<Value> {
