@@ -1061,7 +1061,8 @@ fn report(tally: &Tally, cases: usize, seed: u64, seconds: f64) -> String {
     out
 }
 
-/// Each row of [`FAULTS`] copies an array, and its time charges for it.
+/// The time of each row of [`FAULTS`] charges for a copy of an array, whether
+/// the machine still makes one or not.
 #[test]
 fn the_faults_found_are_mended() {
     let mut wrong = String::new();
@@ -1076,7 +1077,7 @@ fn the_faults_found_are_mended() {
         eprintln!("{cause:?}: {outcome:?}");
         // No time at all is a mend too, as `cause` has it.
         let mended = match outcome {
-            Outcome::Ran(ran) => ran.copies > 0 && !ran.undercharged(),
+            Outcome::Ran(ran) => ran.time > SIZE && !ran.undercharged(),
             Outcome::Untimed(_) => true,
             Outcome::Unchecked(_) | Outcome::Stopped(_) | Outcome::Panicked(_) => {
                 let _ = writeln!(wrong, "{cause:?} doesn't run: {outcome:?}");

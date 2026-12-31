@@ -1,6 +1,5 @@
--- expect-warning: W-ARRAY-COPY
--- A state that is read and never used is held all the same: nothing lets go of
--- it, so the next change copies the array (SW-9239).
+-- A state that is read and never used isn't held, so the next change is in
+-- place: no W-ARRAY-COPY (SW-9258).
 import Std (Array, IO, Nat, State)
 
 def mark (i: Nat): {State (Array Nat)} () :=
