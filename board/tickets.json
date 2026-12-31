@@ -101528,7 +101528,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Overmind, 31 Dec 2026, on b3b2d941c0: lower::every_example_lowers_part_1_of_32. Since 347bad8ca7 (SW-8384, 29 Dec): lift.rs drops the earlier copy from local_helpers only. No effect on users found: run, run --js and build --native answer rightly, as main reaches one copy. Look for a program that reaches both (native code declares a symbol per name). The mend belongs in the elaborator: the copy of an attempt that is given up shouldn't stay, or should be unreachable and marked so; not a rename in the lowering.\n\nLane lane/SW-9279 (on lane/SW-5244) with SW-4517, SW-5467, then SW-4532 if time, Opus, started 10:50 on 31 Dec 2026, est. 90 min.\n\nBoth copies could be reachable after all: run --js failed with 'Identifier has already been declared' on such programs, and one shape was refused with E-MATCH-MOTIVE (examples/accept/local-def-once-late-match.sw). Helpers are lifted again within the attempt as long as that lets something waiting go on (74a363c11a); a failing attempt that did so is made once more the old way. Model result (four tickets): Opus, worked, 79 min (est. 90).",
+      "body": "Overmind, 31 Dec 2026, on b3b2d941c0: lower::every_example_lowers_part_1_of_32. Since 347bad8ca7 (SW-8384, 29 Dec): lift.rs drops the earlier copy from local_helpers only. No effect on users found: run, run --js and build --native answer rightly, as main reaches one copy. Look for a program that reaches both (native code declares a symbol per name). The mend belongs in the elaborator: the copy of an attempt that is given up shouldn't stay, or should be unreachable and marked so; not a rename in the lowering.\n\nLane lane/SW-9279 (on lane/SW-5244) with SW-4517, SW-5467, then SW-4532 if time, Opus, started 10:50 on 31 Dec 2026, est. 90 min.\n\nBoth copies could be reachable after all: run --js failed with 'Identifier has already been declared' on such programs, and one shape was refused with E-MATCH-MOTIVE (examples/accept/local-def-once-late-match.sw). Helpers are lifted again within the attempt as long as that lets something waiting go on (74a363c11a); a failing attempt that did so is made once more the old way. Model result (four tickets): Opus, worked, 79 min (est. 90).\n\nlower::every_example_lowers_part_1_of_32 passes on be281ed23d (Overmind, 117 s).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": [
@@ -101666,7 +101666,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "Overmind, 31 Dec 2026, on b3b2d941c0: the only one of 178 library files. Seen since SW-1252 turned the last shortcut off in this test; by reading, not bisected. Nothing outside the tests turns them off. Listed in LIBRARY_NEEDS_THE_SHORTCUT.",
+      "body": "Overmind, 31 Dec 2026, on b3b2d941c0: the only one of 178 library files. Seen since SW-1252 turned the last shortcut off in this test; by reading, not bisected. Nothing outside the tests turns them off. Listed in LIBRARY_NEEDS_THE_SHORTCUT.\n\nNot run yet: Overmind was powered off on 31 Dec 2026 before conv_shortcut:: whole. It is the first job when it is back.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": [
