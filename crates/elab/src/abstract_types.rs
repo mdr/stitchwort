@@ -18,13 +18,13 @@ use stitchwort_core::budget::ResourceError;
 use stitchwort_core::collections::HashSet;
 use stitchwort_core::globals::State;
 use stitchwort_core::registry::Builtin;
-use stitchwort_core::value::{conv, eval, force, quote_as_written, quote_at_most};
+use stitchwort_core::value::{conv, eval, force, quote_at_most};
 use stitchwort_core::{DataId, DefId, Ev, Icit, QuotForm, Sort, Term, Value};
 use stitchwort_syntax::ast::Decl;
 use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::Elaborator;
-use crate::check::{Ctx, Result};
+use crate::check::{Ctx, Result, closed_as_written};
 use crate::reads::{self, Ask};
 use crate::scope::display;
 
@@ -971,8 +971,8 @@ pub(crate) fn closed_sealed_decided(
 /// equation as written, or a call of a sealed definition that computes to
 /// one, as `fine "2026-12-23"` does for `def fine (text: Text): Prop :=
 /// problem text = None`. `None` if it has a variable or an unknown in it,
-/// reaches no definition sealed here, or doesn't compute to an equation
-/// of first-order data.
+/// reaches no definition sealed here, is too large to write out, or doesn't
+/// compute to an equation of first-order data.
 pub(crate) fn closed_sealed_goal(cx: &mut Ctx, goal: &Value) -> Result<Option<ClosedSealed>> {
     if cx.e.tables.abstract_homes_all().is_empty() {
         return Ok(None);
@@ -990,19 +990,9 @@ fn closed_sealed(
     goal: Option<&Value>,
 ) -> Result<Option<ClosedSealed>> {
     let g = cx.g();
-    let closed = |cx: &Ctx, v: &Value| -> Result<Option<Term>> {
-        let term = quote_as_written(&cx.g(), cx.level(), v)?;
-        let term = cx.e.zonk_keeping(&term, cx.level(), &|_| true)?;
-        let open = term.subterms().any(|(t, binders)| match t {
-            Term::Meta(_) => true,
-            Term::Var(i) | Term::Case(i, ..) | Term::NumCase(i, ..) => *i >= binders,
-            _ => false,
-        });
-        Ok((!open).then_some(term))
-    };
     let mut terms = Vec::new();
     for root in roots {
-        let Some(term) = closed(cx, root)? else {
+        let Some(term) = closed_as_written(cx, root)? else {
             return Ok(None);
         };
         terms.push(term);
