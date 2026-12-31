@@ -335,6 +335,31 @@ fn a_call_is_not_elaborated_again_for_what_a_lambda_cannot_say() {
     assert!(steps < 6_500_000, "{steps} steps");
 }
 
+/// `spin 30000 1` is computed wherever `done`'s proof is checked, and the goal
+/// holds that proof as an argument. The `match` is on nothing the goal has.
+const SPUN_IN_THE_GOAL: &str = "import Std (Nat)
+
+def spin: (rounds: Nat) → (n: Nat) → Nat
+  | Zero, n => n
+  | Succ rounds, n => spin rounds ((n * 31 + 7) % 65536)
+
+theorem apart ∀ (n: Nat) (rule: ∀ (least: Nat) => spin 30000 1 ≥ least → Prop) (h: rule 0 byComputing):
+    rule 0 byComputing :=
+  match n + 1 == 3 with
+    | True => h
+    | False => h
+";
+
+/// SW-8912: a `match` whose expression isn't in the goal asks whether that is a
+/// proposition, for its warning. Of `rule 0 proof` that is read off the type of
+/// `rule`, without checking `proof` again: 18.5 M steps, and 20.2 M with it.
+#[test]
+fn whether_a_goal_is_a_proposition_is_read_off_its_head() {
+    let (codes, steps) = codes_and_steps(SPUN_IN_THE_GOAL);
+    assert_eq!(codes, Vec::<&str>::new());
+    assert!(steps < 19_500_000, "{steps} steps");
+}
+
 /// The errors of `text`, and the evaluation steps it takes in a session that
 /// has loaded the library, and all but its last theorem in another namespace.
 fn codes_and_steps(text: &str) -> (Vec<&'static str>, u64) {

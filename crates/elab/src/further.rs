@@ -89,8 +89,10 @@
 //! (`omega/multiples.rs`, SW-9135) and leaves out a fact with a number too large
 //! for its search (`omega/linear.rs`, SW-3831); and `rewrite` puts a rule off until after
 //! a later one (`shown_only_retried`, SW-8955), proves a premise from the arms
-//! above a last one (`premise_from_arms`, SW-8253) and looks under other
-//! binders for a rule headed by a parameter (`rewrite_once`, SW-8354). So do a
+//! above a last one (`premise_from_arms`, SW-8253), looks under other
+//! binders for a rule headed by a parameter (`rewrite_once`, SW-8354) and, in a
+//! goal too large to compute, for a rule's left side opened one step
+//! (`opened_a_step`, SW-9266). So do a
 //! plain `if` with a record update in a branch that waits for its type, which is
 //! given the test's fact (`check/checking.rs`, `waiting_wants_fact`, SW-7984), a
 //! `let` of a computation's type, which is given a call unrun

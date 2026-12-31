@@ -208,7 +208,8 @@ entirely) **[run]**:
 
 One more **[run]**: with theorems transparent as today, `castTo n 5 = 5` for a *variable* `n`
 fails (`J` is stuck on `Eq.flipped n.addZero`, whose proof is by induction), though it holds
-for every `n`. Unfolding only ever helped on closed instances.
+for every `n`. Unfolding only ever helped on closed instances. (It checks since rule K, SW-4673:
+[open-casts.md](open-casts.md).)
 
 ### 3.2 The count, site by site
 

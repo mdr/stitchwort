@@ -585,6 +585,23 @@ fn elides_the_parts_two_terms_agree_on() {
     assert_eq!(shown(&big, &big).0, "x + y + (y + x)");
 }
 
+/// Two terms that share their parts and differ only at the leaves are walked
+/// once a part, not once a way to it (SW-9262): each has 60 parts, and 2^60
+/// ways to its leaf.
+#[test]
+fn eliding_two_terms_that_share_their_parts_takes_a_step_a_part() {
+    let p = Prelude::new();
+    let shared = |n: usize| {
+        (0..60).fold(std::rc::Rc::new(p.num(n)), |t, _| {
+            std::rc::Rc::new(Term::Ctor(p.list, 1, vec![t.clone(), t]))
+        })
+    };
+    let (a, b) = (shared(1), shared(2));
+    let (l, r) = pretty::elide_agreeing(&p.g.ev(), &a, &b);
+    let same = stitchwort_core::value::same_term;
+    assert!(same(&l, &a) && same(&r, &b), "they agree nowhere");
+}
+
 /// Two terms nested deeper than the stack are walked without overflowing it
 /// (SW-9140): parts deeper than the walk goes are kept whole.
 #[test]

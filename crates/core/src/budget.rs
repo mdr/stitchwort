@@ -977,6 +977,20 @@ impl Budget {
         Some(self.operation(Limits::stack_only(left.min(most))))
     }
 
+    /// Runs `f`, leaving what is noted of running out (where, what was too
+    /// large, what was deepest) as it was: for an operation started between
+    /// others, whose notes a later one's message would take for its own.
+    pub(crate) fn keeping_notes<T>(&self, f: impl FnOnce() -> T) -> T {
+        let ran_out_in = self.ran_out_in.get();
+        let too_large = self.too_large.get();
+        let deepest = self.take_deepest();
+        let result = f();
+        self.ran_out_in.set(ran_out_in);
+        self.too_large.set(too_large);
+        self.set_deepest(deepest);
+        result
+    }
+
     /// Starts an operation with fresh counters, measuring stack use from here.
     /// It ends when the guard is dropped.
     pub fn operation(&self, limits: Limits) -> Operation<'_> {

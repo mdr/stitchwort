@@ -86,16 +86,14 @@ doesn't suit a type that a program fills with moments it can't check.
   used only the one that the handler gave. `Http.Endpoint.callServedOne` asks
   for that one, so an endpoint can answer a time
   ([endpoint-answers-a-time.sw](../../examples/accept/endpoint-answers-a-time.sw)).
-- **The proofs with a time as text are touchy.** `rewrite` runs out of
-  resources for some orders of its rules, and in a union when the rule is
-  `moment.back` itself. A `let` with the type `Instant.read at.text = Some at`
-  and the time early in the list works. The reason (SW-8659): the goal shows a
-  field with a type of its own as its instance's functions
-  (`Reason.%json%from (Reason.%json%to payment.reason)`), where the rule says
-  `Json.valueOf (Json.dataOf payment.reason)`. The search over what the goal
-  shows doesn't find the rule there, so the goal is computed; and that is too
-  large as long as the time's text is in it. The rules for the time (`created`,
-  `payment.dated`) go before such a rule.
+- **The proofs with a time as text ask for one order.** The rule that the time
+  is in range (`payment.dated`) goes after the one that its text reads back
+  (`created`): until then the goal asks it of whatever is read, and `rewrite`
+  runs out of resources looking for it. The other rules can go anywhere: the
+  one for a field with a type of its own (`Json.valueOf (Json.dataOf
+  payment.reason)`) is found also where the goal shows its instance's functions
+  (SW-9266). In a union, `rewrite` ran out too when the rule was `moment.back`
+  itself; a `let` with the type `Instant.read at.text = Some at` works.
 - **When to look again:** the first program that stores nested values holding
   a time it can't restrict, and wants a theorem about them. `law.sw` is the
   library's part, to be named and documented.

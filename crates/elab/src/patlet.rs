@@ -295,10 +295,14 @@ pub(crate) fn stuck(cx: &Ctx, ty: &Value) -> Result<bool> {
 }
 
 /// Whether `ty`, of which [`proposition`] can't tell ([`stuck`]), is one, by
-/// the sort the kernel gives it. One that the kernel can't type here isn't
-/// known to be.
+/// the sort its head's type gives it, else the one the kernel does, which
+/// checks every argument. One that the kernel can't type here isn't known to
+/// be.
 pub(crate) fn stuck_proposition(cx: &Ctx, ty: &Value) -> Result<bool> {
     let term = cx.quote_folded(ty)?;
+    if let Some(sort) = crate::rewrite::read_off_type(cx, &term)? {
+        return Ok(matches!(force(&cx.g(), sort)?, Value::Sort(Sort::Prop)));
+    }
     let mut kernel = crate::rewrite::kernel_context(cx)?;
     match crate::kernel::infer(&mut kernel, &term) {
         Ok((_, sort)) => Ok(matches!(force(&cx.g(), sort)?, Value::Sort(Sort::Prop))),

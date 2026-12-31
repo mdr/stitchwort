@@ -320,11 +320,14 @@ fn a_deep_value_forced_outside_an_operation_stops_at_the_guard() {
             // large the thread's stack is.
             g.machine.budget.reset();
             assert!(!g.machine.budget.is_running());
+            // What an operation before it left for its own message stays.
+            g.machine.budget.set_ran_out_in(Some(7));
             assert_eq!(
                 force(&ev, last).err(),
                 Some(stitchwort_core::ResourceError::Depth)
             );
             assert!(!g.machine.budget.is_running());
+            assert_eq!(g.machine.budget.take_ran_out_in(), Some(7));
             let shallow = eval(&g.ev(), &[], &Term::Meta(20)).unwrap();
             let shallow = force(&ev, shallow).unwrap();
             let n = stitchwort_core::native::as_nat(&ev, &shallow).unwrap();
