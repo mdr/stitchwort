@@ -1885,7 +1885,7 @@
     {
       "id": 1252,
       "title": "Kernel: set_shortcuts_disabled (crates/core/src/value.rs:3248) doesn't turn off the folded-by-name shortcut, so shortcuts-off differential tests only half-cover the shortcuts",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87649,7 +87649,7 @@
     {
       "id": 8530,
       "title": "reject/refl-false-on-huge-let-chain.sw runs out of resources instead of giving its error when certain library files are loaded",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88363,7 +88363,7 @@
     {
       "id": 8568,
       "title": "A value whose only variables are the hash's own arguments can't be split beside that hash; and a too-large goal with an or hypothesis may end the declaration in the first try (read, not tried)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -98999,7 +98999,7 @@
     {
       "id": 9140,
       "title": "Deep walks with no cap in the kernel crate: size, go and list_pieces in pretty.rs (printing), prop_mark in check.rs (needs a kernel review)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -99141,7 +99141,7 @@
     {
       "id": 9148,
       "title": "The stack guard is off while a value is forced with no operation started, the likely cause of SW-3132's old overflow in a 2 MiB test thread",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
