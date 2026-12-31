@@ -89,7 +89,13 @@ doesn't suit a type that a program fills with moments it can't check.
 - **The proofs with a time as text are touchy.** `rewrite` runs out of
   resources for some orders of its rules, and in a union when the rule is
   `moment.back` itself. A `let` with the type `Instant.read at.text = Some at`
-  and the time early in the list works.
+  and the time early in the list works. The reason (SW-8659): the goal shows a
+  field with a type of its own as its instance's functions
+  (`Reason.%json%from (Reason.%json%to payment.reason)`), where the rule says
+  `Json.valueOf (Json.dataOf payment.reason)`. The search over what the goal
+  shows doesn't find the rule there, so the goal is computed; and that is too
+  large as long as the time's text is in it. The rules for the time (`created`,
+  `payment.dated`) go before such a rule.
 - **When to look again:** the first program that stores nested values holding
   a time it can't restrict, and wants a theorem about them. `law.sw` is the
   library's part, to be named and documented.
