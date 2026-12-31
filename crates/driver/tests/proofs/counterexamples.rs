@@ -187,6 +187,34 @@ theorem empty ∀ [auto hollow: Hollow a] (x: a): hollow.hollow x = 0 := byCompu
     assert!(log[2].out_of_scope.is_some(), "{log:?}");
 }
 
+/// A statement that is true at the first type with an instance is tried at the
+/// next (SW-9253), and gets no note where it is true at each.
+#[test]
+fn a_statement_true_at_one_type_with_an_instance_is_tried_at_the_next() {
+    let source = "\
+import Std (Nat)
+
+type Azure = | Pale | Deep
+type Russet = | Fox | Brick
+type Shade = | Light | Dark
+
+interface Coloured (a: Type) = { colour: a → Nat }
+
+instance Shade.coloured: Coloured Shade := { colour = match | Light => 3 | Dark => 2 }
+instance Russet.coloured: Coloured Russet := { colour = _ => 3 }
+instance Azure.coloured: Coloured Azure := { colour = _ => 3 }
+
+theorem third ∀ [auto coloured: Coloured a] (x: a): coloured.colour x = 3 := byComputing
+
+theorem small ∀ [auto coloured: Coloured a] (x: a): coloured.colour x <= 3 := byComputing
+";
+    let (notes, log) = search_source("next-type.sw", source.to_string(), true);
+    assert_eq!(found(&log[0]), ["x = Dark"], "{log:?}");
+    assert!(notes[0].contains("(with a := Shade)"), "{notes:?}");
+    assert_eq!(notes.len(), 1, "{notes:?}");
+    assert!(log[1].found.is_none() && log[1].tried > 0, "{log:?}");
+}
+
 #[test]
 fn a_hypothesis_never_true_gives_up_silently() {
     let (notes, log) = search("reject/counterexample-gave-up.sw", true);

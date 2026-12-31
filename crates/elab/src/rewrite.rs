@@ -1018,8 +1018,9 @@ impl Places {
 }
 
 /// The steps a second try gets beyond what the first took: enough to find
-/// the other place where the first failed early.
-const SECOND_TRY_STEPS: u64 = UNCONFIRMED_BUDGET;
+/// the other place where the first failed early, and for a proof after `then`
+/// that the first try didn't come to.
+const SECOND_TRY_STEPS: u64 = 1_100_000;
 
 /// The second tries one `rewrite` and those in the proof after its `then`
 /// get between them. With none made inside another, a failing chain of
@@ -1085,7 +1086,8 @@ fn as_written_first(
         }
     };
     let before = Snapshot::take(cx);
-    let work = crate::known_arms::steps(cx.e);
+    let budget = &cx.e.kernel.machine.budget;
+    let (left, saved) = (budget.work_left(), crate::known_arms::saved(cx.e));
     let first = run(cx);
     let mut error = match first {
         Err(error) if !fatal(&error) => error,
@@ -1140,10 +1142,26 @@ fn as_written_first(
         places.tries += 1;
         places.trying = true;
     }
-    let spent = crate::known_arms::steps(cx.e).saturating_sub(work);
-    let mut steps = spent.saturating_add(SECOND_TRY_STEPS);
+    // What the first took of the steps that `limited` counts, and those of the
+    // arms it didn't check again. Not what was done aside, as a message's
+    // comparisons are: how an error is worded would then decide whether the
+    // second try succeeds.
     let g = cx.g();
+    let arms = crate::known_arms::saved(cx.e).saturating_sub(saved);
+    let spent = left.saturating_sub(g.machine.budget.work_left());
+    let mut steps = (spent.saturating_add(arms)).saturating_add(SECOND_TRY_STEPS);
+    let allowed = steps;
     let second = g.machine.budget.limited(&mut steps, || run(cx));
+    crate::metrics::emit(
+        "STITCHWORT_REWRITE_METRICS",
+        "rewrite-as-written-first: took",
+        format_args!(
+            "{}..{} steps={} of={allowed} first={spent}",
+            expr.span().start,
+            expr.span().end,
+            allowed - steps
+        ),
+    );
     cx.e.decl.rewrite_places.borrow_mut().trying = false;
     forget(cx, true);
     match second {

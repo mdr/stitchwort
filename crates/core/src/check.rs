@@ -5263,16 +5263,22 @@ fn recompute_field_sorts(g: &Ev, group: &[DataId], members: &[(DataId, Vec<Ctor>
 /// than running a definition whose checking didn't finish. The hashes made of
 /// it, and of what may mention it, are forgotten. Does nothing to a
 /// declaration that isn't final.
+///
+/// The caller promises that no definition declared before `id`, outside its
+/// group, was given a body that mentions it: the hash of one would stay. `id`
+/// isn't a stated theorem, whose hash is recorded and not made of it.
 pub fn fail_admitted(g: &mut Kernel, id: DefId) {
     let def = &mut g.env.defs_mut()[id.0];
+    assert!(!def.stated, "a stated theorem was failed");
     if def.state == State::Final {
         def.state = State::Failed;
         def.body = None;
-        // Only its group's definitions can mention it and be older.
+        // Of the older definitions only its group's mention it, as promised.
         let group = def.group.iter().flat_map(|members| members.iter());
         let first = group.fold(id, |first, m| if m.0 < first.0 { *m } else { first });
         let stated = |id: DefId| g.env.def(id).stated();
         g.caches.forget_hashes_from(first, stated);
+        g.caches.forget_proof_positions(id);
     }
 }
 
