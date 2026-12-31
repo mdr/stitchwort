@@ -1,5 +1,5 @@
 {
-  "next": 9258,
+  "next": 9259,
   "tickets": [
     {
       "id": 47,
@@ -507,7 +507,7 @@
     {
       "id": 688,
       "title": "Generated well-typed programs: a type-directed generator of random programs (data, functions, matches, effects) that must be accepted, run differentially on reference, rt, JS and native (run_reference/run_js harnesses) (27 Oct discussion)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -517,7 +517,7 @@
       "epic": "audit-fuzzing",
       "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no type-directed program generator exists (fuzz_elab mutates existing examples); no commit or ticket covers it.\n\nTriage (D3799, 2026-11-29): Differential run-time fuzzing across runners; not built Size L. Evidence: crates/driver/tests/fuzz_elab.rs mutates examples; no type-directed generator",
       "created": "2026-10-27",
-      "updated": "2026-11-29",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -76427,14 +76427,14 @@
     {
       "id": 7896,
       "title": "Formatter bug on a text block with several ${…} holes glued to a name: 'the output doesn't parse: expected ${'",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
-      "body": "From SW-7889's extra seeds: FUZZ_SEED=2 FUZZ_CASE=30296; batches 16 and 19 have it too. Reduced: theorem … := rewrite lcg.unfold, lcg.unfol\"\"\" … \"\"\"d then …",
+      "body": "From SW-7889's extra seeds: FUZZ_SEED=2 FUZZ_CASE=30296; batches 16 and 19 have it too. Reduced: theorem … := rewrite lcg.unfold, lcg.unfol\"\"\" … \"\"\"d then …\n\nClosed 31 Dec 2026, not reproduced: seeds 1 to 8 of the formatter fuzzer (50,000 cases each) and 4,000 generated text blocks with holes glued to a name pass. The fuzzer's corpus may have changed since.",
       "created": "2026-12-24",
       "updated": "2026-12-31",
       "commits": []
@@ -77133,14 +77133,14 @@
     {
       "id": 7938,
       "title": "Small display faults from the audit of 23 Dec: a function passed by name shown as x => c x; Json.Number.plain of 0e5 is 000000 and -0e2 is written back as 0e2",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
-      "body": "docs/reviews/night-of-23-dec-audit.md, findings 4 and 5.",
+      "body": "docs/reviews/night-of-23-dec-audit.md, findings 4 and 5.\n\nTwo of three mended (b615798ec0). -0e2 stays 0e2: the digits are an Int, and the library documents -0 as 0 (orchestrator's call, 31 Dec 2026).",
       "created": "2026-12-24",
       "updated": "2026-12-31",
       "commits": []
@@ -77489,7 +77489,7 @@
     {
       "id": 7959,
       "title": "The machine stops a deep handled recursion at 2 million frames that every other runner finishes; the paper says 16 million",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94884,7 +94884,7 @@
     {
       "id": 8912,
       "title": "Trial 14: a wrong test in one proof of Gym/Rules.sw (≥ lesson.places + 1 at line 208, ≤ now + 1 at line 205) passes 200 s in a shadow build: time it with the real compiler",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -94892,7 +94892,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8883, 27 Dec. Project in the scratch folder keep-trials-89/t14.",
+      "body": "From SW-8883, 27 Dec. Project in the scratch folder keep-trials-89/t14.\n\nTraced by SW-9254's lane, 31 Dec 2026: the project checks in 38 s when nothing is wrong. The mutation at line 205 fails properly now, in 40 s; that at line 208 isn't finished at 300 s, though its error is found after about 15 s. The retry unfold_path checks the whole nest of matches again with the partial-unfold step off, and match_named retries at most levels in it; most time is in along_match_equation and lift::Replace, which walks unchanged subterms without sharing them. A limit on the retry could refuse a program accepted today. Ideas: carry what is known to fail into the retry; share in Replace.",
       "created": "2026-12-28",
       "updated": "2026-12-31",
       "commits": []
@@ -99303,7 +99303,7 @@
     {
       "id": 9158,
       "title": "E-AUTO-STUCK on Vec still shows a decision's insides, (if h: y.toList = y.toList then …).holds: the decision isn't a call, so the rewording needs the kernel crate's printer",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101000,7 +101000,7 @@
     {
       "id": 9254,
       "title": "What a match arm that isn't taken contains can make the arm that is taken copy an array: the runtime seems to hold a value too long",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101016,7 +101016,7 @@
     {
       "id": 9255,
       "title": "A closed State computation hangs run --machine: slow-constant.sw doesn't end in 50 s, the same with fuel that depends on an argument takes 0.17 s",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101032,7 +101032,7 @@
     {
       "id": 9256,
       "title": "Array copies two calls deep, or of a state that a helper reads and hands back, aren't warned of; a line run for its effects has no place of its own",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -101057,6 +101057,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From the Fable review of SW-9243, 31 Dec 2026, by reading: hash.rs doesn't call it and the type doesn't change, so nothing accepted or hashed depends on it. Clear it beside forget_proof_positions. Also there: stuck_on_goal may now take 1,000,000 steps for each term shown, ten times as many; not measured on a file with many failing declarations.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9258,
+      "title": "W-ARRAY-COPY warns of a copy that no longer happens since SW-9254: a value read and then handed over beside its holder",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-9254's lane, 31 Dec 2026: scratchpad keep-9246/pure.sw, and the first set in held-by-other-arm-1.sw. A parameter given beside the value that holds it is owned now, and a let that nothing reads holds nothing; crates/elab/src/consume.rs doesn't know either.\n\nLane lane/SW-9258 (on lane/SW-9254) with SW-9256 and SW-688, Opus, started 04:33 on 31 Dec 2026, est. 110 min.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
