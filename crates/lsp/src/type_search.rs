@@ -89,6 +89,7 @@ pub(crate) fn answer(
         }),
         Ok(Ok(report)) => {
             let place = Place {
+                source: Some(source),
                 uri,
                 project: project
                     .as_ref()
@@ -102,8 +103,27 @@ pub(crate) fn answer(
 /// Where a search ran from: the document, and in a project's file the
 /// project's folder and the name its files are shown under.
 pub(crate) struct Place<'a> {
+    /// What reads a library file as it is on disk, which may not be the
+    /// text searched.
+    pub source: Option<&'a dyn Source>,
     pub uri: &'a Url,
     pub project: Option<(&'a Path, &'a str)>,
+}
+
+impl Place<'_> {
+    /// The line the declaration `name` is on in the document `uri`, which the
+    /// search says is `line`: another if `uri` is a library file that isn't
+    /// on disk as this server read it, and the first if it is gone.
+    fn line_now(&self, uri: &Url, name: &str, line: u32) -> u32 {
+        let moves = crate::std_path(uri).and_then(|std| {
+            let now = self.source?.read(&uri.to_file_path().ok()?)?;
+            crate::library_text::Moves::of(&std, &now)
+        });
+        match moves {
+            Some(moves) => moves.named(name).map_or(0, |range| range[0]),
+            None => line,
+        }
+    }
 }
 
 /// `report` as JSON, each result with what [`answer`] adds, for the
@@ -124,6 +144,7 @@ pub(crate) fn with_editing(report: &Report, text: &str, place: &Place) -> serde_
             let file = result["file"].as_str().unwrap_or_default();
             let line = result["line"].as_u64().unwrap_or(1).saturating_sub(1) as u32;
             if let Some(uri) = file_uri(file, place) {
+                let line = place.line_now(&uri, &name, line);
                 result["location"] = serde_json::json!({
                     "uri": uri.as_str(),
                     "range": range([line, 0, line, 0]),
@@ -223,6 +244,41 @@ mod tests {
         assert_eq!(found.import.len(), 1);
         assert_eq!(found.import[0].new_text, ", List");
         assert_eq!(found.import[0].range.start, lsp_types::Position::new(1, 15));
+    }
+
+    /// SW-5372: a library file on disk that isn't the text searched has the
+    /// result's declaration on another line.
+    #[test]
+    fn a_library_result_is_where_the_file_on_disk_has_it() {
+        stitchwort_elab::load_std_text().unwrap();
+        let library = stitchwort_elab::std_text();
+        let path = "List/Toolkit.sw";
+        let (_, read) = (library.library.iter())
+            .find(|(p, _)| *p == path)
+            .expect("the file");
+        let line = |text: &str| {
+            let at = text.lines().position(|l| l.starts_with("def List.zip:"));
+            at.expect("`List.zip`") as u32
+        };
+        let uri = library_uri(path).unwrap();
+        let shown = |text: String| {
+            let memory = crate::Memory::default();
+            memory.add(crate::MemoryProject {
+                root: library.dir.clone().expect("a folder"),
+                sources: Vec::new(),
+                files: Arc::new([(path.to_string(), text)].into()),
+            });
+            let place = Place {
+                source: Some(&memory),
+                uri: &uri,
+                project: None,
+            };
+            place.line_now(&uri, "Std.List.zip", line(read))
+        };
+        assert_eq!(shown(read.to_string()), line(read));
+        let now = format!("-- One line,\n-- and another.\n{read}");
+        assert_eq!(shown(now.clone()), line(&now));
+        assert_eq!(shown("-- Nothing left.\n".to_string()), 0);
     }
 
     #[test]
