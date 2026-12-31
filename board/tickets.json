@@ -1,5 +1,5 @@
 {
-  "next": 9313,
+  "next": 9314,
   "tickets": [
     {
       "id": 47,
@@ -101969,7 +101969,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Matt, 31 Dec 2026: when we find bugs, consider the root cause, similar faults undiscovered, and how to prevent them. SW-9303 is at least the ninth of its kind since 24 Dec: SW-8056, SW-8531, SW-8815, SW-7909, SW-8151, SW-8121, SW-9143, SW-9166. may_perform and computed_head (crates/elab/src/effects.rs) judge a call before it is elaborated. First: a test that writes each way to call (by name, by dot, a pipe, brackets, a default left out or given, a field, an if, a match, a section, a lambda in place) in each place (a let with and without a type, a line, an argument, the end of a branch, a callback, an operand) and compares what is printed, how often and in what order, with the plain call whose let has a type. Then the note: can it be judged from the type after checking? See D4240 (warn of a call that isn't run).\n\nD4265 yes (Matt, 31 Dec 2026): the rule for every bug (root cause, similar faults, prevention) is in CLAUDE.md.\n\nLane lane/SW-9305 (on lane/SW-9292): the table first, Opus, started 16:19 on 31 Dec 2026, est. 75 min. The design note follows from what it finds.\n\nThe table is built (0acbabd76d on lane/SW-9305): 233 ways in 82 places, 19,082 cells, 2,053 faults (467 silent, 1,586 refusals of what the plain call is accepted for) in twelve groups: SW-9303, SW-9309 to SW-9312. Quick tier 12 s, broad 55-90 s. Model result: Opus, worked, 25 min (est. 75). The design note comes next, on Fable.\n\nDesign note: docs/proposals/calls-run-by-type.md (Fable, 11 min, est. 60; its programs were run again by the orchestrator). A call runs once where it is written, decided from its type, with an internal check first. Waits for D4240 (now asks run or warn), D4214, D4266 and D4267.",
+      "body": "Matt, 31 Dec 2026: when we find bugs, consider the root cause, similar faults undiscovered, and how to prevent them. SW-9303 is at least the ninth of its kind since 24 Dec: SW-8056, SW-8531, SW-8815, SW-7909, SW-8151, SW-8121, SW-9143, SW-9166. may_perform and computed_head (crates/elab/src/effects.rs) judge a call before it is elaborated. First: a test that writes each way to call (by name, by dot, a pipe, brackets, a default left out or given, a field, an if, a match, a section, a lambda in place) in each place (a let with and without a type, a line, an argument, the end of a branch, a callback, an operand) and compares what is printed, how often and in what order, with the plain call whose let has a type. Then the note: can it be judged from the type after checking? See D4240 (warn of a call that isn't run).\n\nD4265 yes (Matt, 31 Dec 2026): the rule for every bug (root cause, similar faults, prevention) is in CLAUDE.md.\n\nLane lane/SW-9305 (on lane/SW-9292): the table first, Opus, started 16:19 on 31 Dec 2026, est. 75 min. The design note follows from what it finds.\n\nThe table is built (0acbabd76d on lane/SW-9305): 233 ways in 82 places, 19,082 cells, 2,053 faults (467 silent, 1,586 refusals of what the plain call is accepted for) in twelve groups: SW-9303, SW-9309 to SW-9312. Quick tier 12 s, broad 55-90 s. Model result: Opus, worked, 25 min (est. 75). The design note comes next, on Fable.\n\nDesign note: docs/proposals/calls-run-by-type.md (Fable, 11 min, est. 60; its programs were run again by the orchestrator). A call runs once where it is written, decided from its type, with an internal check first. Waits for D4240 (now asks run or warn), D4214, D4266 and D4267.\n\nSW-9309's new ticket for the fuzzer's refusals may add cases: a guard and a lambda in place said to perform.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": [
@@ -102084,6 +102084,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "SW-9305's table: 330 cells, all 233 ways in 19 places. WaitingMatch::resume (matching.rs) goes on as a plain check against a value type, so the enclosing row is lost. scratchpad keep-9305/09. Smaller refusals of the table, causes not confirmed: a guarded list item (26 cells, 10), a performing condition of an if matched with patterns (3, 12), a section with a performing argument last in a thunk (1, 11).",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9313,
+      "title": "Seven random programs are refused in ways the runner fuzzer doesn't know: a scrutinee that is part of another, or matched twice (4); a guard said to perform (2); a State.put in a lambda called in place said to perform Fail (1)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "audit-fuzzing",
+      "body": "Overmind, 31 Dec 2026, on b3b2d941c0: task fuzz:runners CASES=1000 SEED=1798731676; 953 agree, 38 known, 2 out of steps (228, 286), no two runners differ. Alone: ONLY=n. Log with the shrunk programs: Overmind, /home/matt/overmind-notes-2026-12-29/catch-finds/fuzz-runners-seed-1798731676.log. E-MATCH-MOTIVE: 180, 585 (part of another), 250, 255 (matched twice): is each a limit the message states honestly, or could the match be read? If a limit, it goes in KNOWN. E-ABILITY in a guard: 357, 722: does the guard's call perform by its type, or is it judged by its shape (then SW-9305's design covers it; earlier SW-8933)? If it performs, the generator is wrong. 572: State.put (((v111: Nat) => (p0e v104 …))) said to perform Fail: likely SW-9311's kind.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
