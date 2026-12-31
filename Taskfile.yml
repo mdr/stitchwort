@@ -970,12 +970,15 @@ tasks:
       ONLY=n runs case n alone, and DUMP=DIR (a full path) writes each
       program there before it runs. A program that is refused, or prints two
       things, is made smaller (up to 40 s) and printed as a file to run.
-      Builds only this test.
+      One whose check takes over LIMIT seconds (60) is named, set aside and
+      listed on a line of its own at the end: it is no failure, and isn't
+      counted as agreeing. Builds only this test.
     cmds:
       - |
         if [ -n '{{.CASES}}' ]; then export FUZZ_CASES='{{.CASES}}'; fi
         if [ -n '{{.SEED}}' ]; then export FUZZ_SEED='{{.SEED}}'; fi
         if [ -n '{{.ONLY}}' ]; then export FUZZ_ONLY='{{.ONLY}}'; fi
+        if [ -n '{{.LIMIT}}' ]; then export FUZZ_LIMIT='{{.LIMIT}}'; fi
         if [ -n '{{.DUMP}}' ]; then export FUZZ_DUMP='{{.DUMP}}'; fi
         {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release -p stitchwort-cli --test extraction --no-capture {{.CLI_ARGS}} programs::
 

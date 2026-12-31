@@ -1575,12 +1575,19 @@ fn run_js(program: &stitchwort_js::run::Program, input: &str) -> Run {
 }
 
 pub fn run_all(source: &str) -> Ran {
+    run_all_within(source, DEADLINE, || ())
+}
+
+/// [`run_all`], the check stopped after `limit` (where it takes steps then: a
+/// deadline is looked at by those), with `checked` called once it is over and
+/// the program is accepted.
+pub fn run_all_within(source: &str, limit: Duration, checked: impl FnOnce()) -> Ran {
     let mut session = Session::for_stack(STACK);
-    let deadline = |session: &Session| {
-        (session.elab.kernel.machine.budget).set_deadline(Some(Instant::now() + DEADLINE));
+    let deadline = |session: &Session, limit: Duration| {
+        (session.elab.kernel.machine.budget).set_deadline(Some(Instant::now() + limit));
     };
     session.elab.options.limits.work = CHECK_WORK_OVERRIDE.with(|w| w.get()).unwrap_or(CHECK_WORK);
-    deadline(&session);
+    deadline(&session, limit);
     phase("check");
     if let Err(diagnostics) = session.load("generated.sw", source) {
         let shown: Vec<String> = diagnostics
@@ -1601,8 +1608,9 @@ pub fn run_all(source: &str) -> Ran {
             return Ran::Rejected(stitchwort_cli::render::render(&session.sources, &d, false));
         }
     };
+    checked();
     session.elab.options.limits.work = WORK;
-    deadline(&session);
+    deadline(&session, DEADLINE);
     phase("reference");
     let mut reference = Vec::new();
     let reference_end = end_of(session.run_main(&main, &mut &b""[..], &mut reference));

@@ -14,19 +14,24 @@
 //! CASES=600 SEED=2`), or only case `FUZZ_ONLY`. One that is refused,
 //! crashes the compiler or prints two things is made smaller while that
 //! stays so, and printed as a file to run by itself. `FUZZ_DUMP=DIR` writes
-//! each program there before it runs, for one that never ends.
+//! each program there before it runs.
+//!
+//! In a run that is asked for, a program whose check takes over a minute, or
+//! `FUZZ_LIMIT` seconds, is named, set aside and listed apart at the end: it
+//! has neither agreed nor failed (SW-9271).
 
 mod generate;
 
 use std::collections::BTreeMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use stitchwort_cli::driver::par_map;
+use stitchwort_cli::driver::{par_map, with_stack};
 
 use crate::effect_differential::{
-    BUILT, Ran, Rng, STACK, agree, have_cc, inconclusive, run_all, show_runs,
+    BUILT, Ran, Rng, STACK, agree, have_cc, inconclusive, run_all, run_all_within, show_runs,
 };
 use generate::Program;
 
@@ -40,6 +45,11 @@ const DEFAULT_SEED: u64 = 3;
 const BUILT_EVERY: u64 = 16;
 /// How long one failure may be made smaller.
 const SHRINKING: Duration = Duration::from_secs(40);
+/// How long a program's check may take in a run that is asked for.
+const DEFAULT_LIMIT: u64 = 60;
+/// How much longer a check that doesn't stop at its limit is waited for: one
+/// that takes no steps then doesn't look at the time.
+const GRACE: Duration = Duration::from_secs(5);
 
 /// How a program went wrong. Shrinking keeps the kind, so a refused program
 /// isn't turned into another that is refused for being ill typed.
@@ -60,6 +70,8 @@ enum Outcome {
     Agreed,
     /// It ran out of steps or time somewhere.
     Stopped,
+    /// Its check took longer than the limit.
+    Slow,
     /// It is refused, for one of [`KNOWN`].
     Known,
     Wrong(Fault, String),
@@ -90,8 +102,56 @@ fn errors(diagnostics: &str) -> Vec<(&str, &str)> {
         .collect()
 }
 
-fn outcome(source: &str) -> Outcome {
-    match catch_unwind(AssertUnwindSafe(|| run_all(source))) {
+/// What `work` gives, run on a thread of its own, or `None` if it hasn't
+/// called what it is given within `patience`. That thread is then left to
+/// itself: nothing stops it before the process ends.
+fn unless_stuck<T: Send + 'static>(
+    patience: Duration,
+    work: impl FnOnce(&dyn Fn()) -> T + Send + 'static,
+) -> Option<T> {
+    let (tell, told) = mpsc::channel();
+    std::thread::Builder::new()
+        .stack_size(STACK)
+        .spawn(move || {
+            let done = work(&|| {
+                let _ = tell.send(None);
+            });
+            let _ = tell.send(Some(done));
+        })
+        .expect("can't start a thread");
+    match told.recv_timeout(patience) {
+        Ok(Some(done)) => Some(done),
+        Ok(None) => told.recv().ok().flatten(),
+        Err(_) => None,
+    }
+}
+
+/// What came of `source`, whose check may take `limit`, if it has one.
+fn outcome(source: &str, limit: Option<Duration>) -> Outcome {
+    let Some(limit) = limit else {
+        return outcome_of(|| run_all(source));
+    };
+    let (source, built) = (source.to_string(), BUILT.get());
+    unless_stuck(limit + GRACE, move |checked| {
+        BUILT.set(built);
+        let start = Instant::now();
+        let accepted = std::cell::Cell::new(false);
+        let outcome = outcome_of(|| {
+            run_all_within(&source, limit, || {
+                accepted.set(true);
+                checked();
+            })
+        });
+        match outcome {
+            Outcome::Stopped if !accepted.get() && start.elapsed() >= limit => Outcome::Slow,
+            outcome => outcome,
+        }
+    })
+    .unwrap_or(Outcome::Slow)
+}
+
+fn outcome_of(run: impl FnOnce() -> Ran) -> Outcome {
+    match catch_unwind(AssertUnwindSafe(run)) {
         Err(panic) => {
             let said = (panic.downcast_ref::<String>().cloned())
                 .or_else(|| panic.downcast_ref::<&str>().map(|s| s.to_string()));
@@ -113,7 +173,12 @@ fn outcome(source: &str) -> Outcome {
 }
 
 /// The smallest program found with the same fault, and what it did.
-fn shrink(mut program: Program, fault: &Fault, mut shown: String) -> (Program, String) {
+fn shrink(
+    mut program: Program,
+    fault: &Fault,
+    mut shown: String,
+    limit: Option<Duration>,
+) -> (Program, String) {
     let start = Instant::now();
     // The next cut to try goes on from the last that worked, since those
     // before it mostly fail again; at the end, all are tried once more if any
@@ -125,7 +190,7 @@ fn shrink(mut program: Program, fault: &Fault, mut shown: String) -> (Program, S
             if candidate.size() == program.size() || start.elapsed() > SHRINKING {
                 return None;
             }
-            match outcome(&generate::module(&[&candidate])) {
+            match outcome(&generate::module(&[&candidate]), limit) {
                 Outcome::Wrong(found, now) if found == *fault => Some((i, candidate, now)),
                 _ => None,
             }
@@ -155,11 +220,12 @@ fn dump(name: impl std::fmt::Display, source: &str) {
 struct Batch {
     agreed: u64,
     stopped: Vec<u64>,
+    slow: Vec<u64>,
     known: u64,
     failures: Vec<(Fault, String)>,
 }
 
-fn batch(seed: u64, cases: &[u64], built: bool) -> Batch {
+fn batch(seed: u64, cases: &[u64], built: bool, limit: Option<Duration>) -> Batch {
     BUILT.set(built && have_cc());
     let mut result = Batch::default();
     if cases.len() > 1 {
@@ -168,7 +234,9 @@ fn batch(seed: u64, cases: &[u64], built: bool) -> Batch {
             .collect();
         let source = generate::module(&numbered.iter().collect::<Vec<_>>());
         dump(format!("batch{}", cases[0]), &source);
-        if let Outcome::Agreed = outcome(&source) {
+        // Longer than one may take, but not so long that one that never ends
+        // holds up the others.
+        if let Outcome::Agreed = outcome(&source, limit.map(|limit| limit * 2)) {
             result.agreed = cases.len() as u64;
             return result;
         }
@@ -177,12 +245,17 @@ fn batch(seed: u64, cases: &[u64], built: bool) -> Batch {
         let program = generate::program(case_rng(seed, case), 0);
         let source = generate::module(&[&program]);
         dump(case, &source);
-        match outcome(&source) {
+        match outcome(&source, limit) {
             Outcome::Agreed => result.agreed += 1,
             Outcome::Stopped => result.stopped.push(case),
+            Outcome::Slow => {
+                let secs = limit.unwrap_or_default().as_secs_f64();
+                eprintln!("slow: case {case} of seed {seed} takes over {secs} s to check");
+                result.slow.push(case);
+            }
             Outcome::Known => result.known += 1,
             Outcome::Wrong(fault, shown) => {
-                let (program, shown) = shrink(program, &fault, shown);
+                let (program, shown) = shrink(program, &fault, shown, limit);
                 let source = generate::module(&[&program]);
                 let report = format!(
                     "case {case} of seed {seed}: {fault:?}\n{shown}\n--- the program ---\n{source}"
@@ -205,15 +278,19 @@ fn random_programs_agree_on_every_runner() {
         Some(case) => vec![case],
         None => (0..asked.unwrap_or(DEFAULT_CASES)).collect(),
     };
+    // Not in the default run, which may share the machine with any others.
+    let limit = setting("LIMIT").or(asked.map(|_| DEFAULT_LIMIT));
+    let limit = limit.map(Duration::from_secs);
     let start = Instant::now();
     let batches: Vec<(usize, &[u64])> = cases.chunks(PER_BATCH as usize).enumerate().collect();
     let results = par_map(STACK, &batches, |&(n, cases)| {
         let built = asked.is_some() && (n as u64).is_multiple_of(BUILT_EVERY);
-        batch(seed, cases, built)
+        batch(seed, cases, built, limit)
     });
     let agreed: u64 = results.iter().map(|r| r.agreed).sum();
     let known: u64 = results.iter().map(|r| r.known).sum();
     let stopped: Vec<u64> = results.iter().flat_map(|r| r.stopped.clone()).collect();
+    let slow: Vec<u64> = results.iter().flat_map(|r| r.slow.clone()).collect();
     let failures: Vec<(Fault, String)> = results.into_iter().flat_map(|r| r.failures).collect();
     let mut kinds: BTreeMap<String, usize> = BTreeMap::new();
     for (fault, _) in &failures {
@@ -225,11 +302,44 @@ fn random_programs_agree_on_every_runner() {
         cases.len(),
         start.elapsed().as_secs_f64()
     );
+    if let Some(limit) = limit {
+        eprintln!(
+            "{} took over {} s to check, neither agreed nor wrong: {slow:?}",
+            slow.len(),
+            limit.as_secs()
+        );
+    }
     let shown: Vec<&str> = failures.iter().map(|(_, report)| report.as_str()).collect();
     assert!(failures.is_empty(), "{}", shown.join("\n\n"));
     if asked.is_none() {
         assert!(stopped.is_empty(), "programs ran out of steps: {stopped:?}");
     }
+}
+
+/// A program whose check takes longer than it may has neither agreed nor
+/// failed, and those after it still run.
+#[test]
+fn a_slow_check_is_counted_apart() {
+    let result = with_stack(STACK, || {
+        batch(DEFAULT_SEED, &[0, 1], false, Some(Duration::ZERO))
+    });
+    assert_eq!((result.agreed, result.slow), (0, vec![0, 1]));
+    assert!(result.failures.is_empty() && result.stopped.is_empty());
+}
+
+/// Also one that never looks at the time, while a slow run after a quick
+/// check is waited for.
+#[test]
+fn a_check_that_never_ends_is_left() {
+    let short = Duration::from_millis(200);
+    let long = Duration::from_millis(600);
+    assert_eq!(unless_stuck(short, |_| std::thread::park()), None);
+    let slow_run = move |checked: &dyn Fn()| {
+        checked();
+        std::thread::sleep(long);
+        1
+    };
+    assert_eq!(unless_stuck(short, slow_run), Some(1));
 }
 
 /// The same seed makes the same program, so a report can be run again.
