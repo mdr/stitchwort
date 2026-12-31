@@ -88492,7 +88492,7 @@
     {
       "id": 8574,
       "title": "rewrite with Date.civil facts runs out of resources, and cases on a goal with firstOfMonth runs out of its budget",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -96435,7 +96435,7 @@
     {
       "id": 8997,
       "title": "StitchwortResourceError in exported JavaScript carries the engine's own text, where the interpreter and native code name the length",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101200,7 +101200,7 @@
     {
       "id": 9263,
       "title": "E-TERMINATION for a call on a smaller part, in a match below a let, after an arm that overlaps (| Succ (Succ m) => … | Succ m => …)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101218,7 +101218,7 @@
     {
       "id": 9264,
       "title": "(v.map (x => x + 1)).reverse in a function given to State.modify is refused inside another function, and in State.gets: E-UNKNOWN-FIELD, a computation that hasn't been run",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101236,7 +101236,7 @@
     {
       "id": 9265,
       "title": "0 == 18446744073709551629 * n in an if under | Succ _ ends in E-RESOURCE; n * 1000003 == 0 is accepted",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101272,7 +101272,7 @@
     {
       "id": 9267,
       "title": "An ordinary check checks a failing namespace twice: once after another namespace was left out as unchanged, then again with everything loaded, so a wrong proof that takes 2 minutes to refuse takes 4",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101290,7 +101290,7 @@
     {
       "id": 9268,
       "title": "Three checked_further tests fail on main: arithmetic_bounds_a_quotient_only_where_nothing_else_was_left, arithmetic_in_a_field_s_type_reads_one_in_the_second_check, arithmetic_reads_a_type_of_one_number_in_the_second_check_only",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
