@@ -1,5 +1,5 @@
 {
-  "next": 9262,
+  "next": 9263,
   "tickets": [
     {
       "id": 47,
@@ -99140,7 +99140,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From reading, by SW-9141's lane (SW-3143), 29 Dec 2026. In crates/core: a kernel review.\n\nLane lane/SW-9148 (on lane/SW-9252) with SW-9140, SW-1252, SW-8530, SW-8013, SW-8568 and SW-8966, Opus, started 03:10 on 31 Dec 2026, est. 110 min. crates/core: a review after it.",
+      "body": "From reading, by SW-9141's lane (SW-3143), 29 Dec 2026. In crates/core: a kernel review.\n\nLane lane/SW-9148 (on lane/SW-9252) with SW-9140, SW-1252, SW-8530, SW-8013, SW-8568 and SW-8966, Opus, started 03:10 on 31 Dec 2026, est. 110 min. crates/core: a review after it.\n\nFable's review of the lane's crates/core commits, 31 Dec 2026: merge as they are; nothing more is accepted, and what is refused more lies between operations only, in the last quarter of the stack. Not traced: every place in crates/elab that forces a value outside an operation and drops the error.",
       "created": "2026-12-29",
       "updated": "2026-12-31",
       "commits": []
@@ -101132,6 +101132,22 @@
       ],
       "epic": "dev-loop-speed",
       "body": "From SW-9148's lane, 31 Dec 2026.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9262,
+      "title": "Small leftovers of the stack guard's review: audit's concludes_empty reads an error as 'not empty'; a note of what ran out outlives an operation started between others; elide counts no steps on two terms that differ only at the leaves of a shared part",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From the Fable review of SW-9148, 31 Dec 2026, by reading only. crates/driver/src/audit.rs concludes_empty; crates/core/src/budget.rs run_out/restore (a message could name the wrong definition); crates/core/src/pretty.rs elide (one caller, an error message). Optional lines for docs/core.md: a force with no operation running is guarded too; shortcuts off also turns off the folded-by-name comparison.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
