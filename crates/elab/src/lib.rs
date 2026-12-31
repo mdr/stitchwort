@@ -9503,8 +9503,10 @@ fn check_leaf_in(
         return leave_leaf(cx, tree, open, Err(error));
     }
     let open_type = type_open(cx, goal)?;
+    // A `case` can't be inside a `let`, such as the one that binds the rest
+    // of a text (`"--" ++ rest`), so a `match` there has its own definition.
     let in_tree = match rhs {
-        Expr::Match { .. } if !guarded => {
+        Expr::Match { .. } if !guarded && open.text_lets.is_empty() => {
             cx.statement_arms = open.statement_arms;
             let in_tree = matching::in_tree(cx, rhs, goal);
             cx.statement_arms = false;

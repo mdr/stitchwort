@@ -73,6 +73,11 @@
 //! more. So it is with a callback handed such an array (`List.map`,
 //! [`Summary::gives`]).
 //!
+//! **A value given twice.** `f x x`, where `f` changes an array of its second
+//! parameter once it has done with the first, is charged a copy, but a run makes
+//! none if `x` is the caller's to give away: it hands both over. The verdict is
+//! quiet there too, and a caller that shares `x` is told ([`An::beside`]).
+//!
 //! **Operations.** A function given to an ability's operation
 //! (`State.modify f`) is called by the handler, on a value it holds, which
 //! isn't seen here: a copy, charged and quiet, unless this definition read a
@@ -85,7 +90,9 @@
 //! isn't known.
 //! A `match` lifted out of the definition, or a function it calls, is analysed
 //! again with the values read here that are still held ([`An::look_inside`]):
-//! a change in an arm is told of where it is, one in a function at the call.
+//! a change in an arm is told of where it is, one in a function, or in one that
+//! it calls in turn, at the call. A function that reads the value and hands it
+//! back counts as the operation does ([`Summary::hands_back`]).
 //! A call that runs such a computation, `State.exec cells (() => …)`, is told
 //! of the copy if `cells` is used again ([`An::tell_of_start`]), charged
 //! nothing more.
@@ -153,9 +160,6 @@ pub enum Reason {
     Captured,
     /// A copy: a field of a record that is still used afterwards (`at`).
     LiveRecord,
-    /// A copy: the variable was read from an ability's operation and nothing uses
-    /// it, so nothing lets go of it (`at`, the operation).
-    Unread,
     /// A copy: a top-level constant, computed once and shared by every use.
     Constant,
     /// A copy: a callback's parameter, where the function calling it isn't
@@ -554,6 +558,11 @@ pub(crate) struct Summary {
     /// entries of both. A caller may pass a record holding the array,
     /// by name or as a literal, as one of these.
     drops: Vec<(usize, Vec<usize>)>,
+    /// As `drops`, but for a parameter that is only read before the change too
+    /// (`now.set i (old.getOr i 0)`, [`An::released`]). A run lets go of it
+    /// there where the call hands it over ([`An::beside`]). As `parts`, it
+    /// decides only warnings.
+    releases: Vec<(usize, Vec<usize>)>,
     result: Res,
     /// For function parameter `k` and its argument `j`: handed over at its
     /// last use, relying on these sources, or not (`None`).
@@ -574,6 +583,10 @@ pub(crate) struct Summary {
     /// a caller that uses that again is told ([`An::tell_of_start`]). As
     /// `parts`, it decides only warnings.
     changes_by: Vec<DataId>,
+    /// The abilities it is given of which its result may hold what an operation
+    /// answered: `State.get ()`, or a call of another such function. As `parts`,
+    /// it decides only warnings.
+    hands_back: Vec<DataId>,
 }
 
 /// [`Summary::hands`], keyed by (function parameter, its argument).
@@ -597,11 +610,13 @@ impl Summary {
         Summary {
             consumes: Vec::new(),
             drops: Vec::new(),
+            releases: Vec::new(),
             result: Res::Unknown,
             hands: Vec::new(),
             parts: Vec::new(),
             gives: Vec::new(),
             changes_by: Vec::new(),
+            hands_back: Vec::new(),
         }
     }
 
@@ -637,6 +652,12 @@ impl Summary {
         (self.drops.iter()).any(|(c, dropped)| *c == k && dropped.contains(&j))
     }
 
+    /// Whether a run lets go of parameter `j` before every change relying on
+    /// parameter `k`, if it is handed over ([`Summary::releases`]).
+    fn releases(&self, k: usize, j: usize) -> bool {
+        (self.releases.iter()).any(|(c, released)| *c == k && released.contains(&j))
+    }
+
     fn hands(&self, k: usize, j: usize) -> Option<&Sources> {
         (self.hands.iter())
             .find(|(at, _)| *at == (k, j))
@@ -660,6 +681,36 @@ pub(crate) struct Table {
     told: HashMap<DefId, Vec<Verdict>>,
     /// [`Elaborator::copies_inside`], by definition.
     inside: HashMap<DefId, Vec<Verdict>>,
+    /// What was found by looking inside a function called, for each set of
+    /// values it was asked with ([`An::look_inside`]).
+    looked: HashMap<DefId, Vec<(Vec<OperationValue>, Looked)>>,
+}
+
+/// What a call does to what an operation's handler holds, of the values it was
+/// asked with.
+#[derive(Clone)]
+struct Looked {
+    /// Whether a change copies because of one of them.
+    copies: bool,
+    /// [`Analysis::left`].
+    left: Option<Vec<Vec<Replaced>>>,
+}
+
+/// The most functions looked into for one call written in a definition, and how
+/// deep in one another. Past either, a call that changes what a value read
+/// before may hold is told of.
+const LOOKS: usize = 64;
+const LOOKS_DEEP: usize = 8;
+
+/// The functions being looked into for one call ([`An::look_inside`]).
+#[derive(Default)]
+struct Looks {
+    begun: std::cell::Cell<usize>,
+    /// Those not finished yet, innermost last, with what each was asked with.
+    open: std::cell::RefCell<Vec<(DefId, Vec<OperationValue>)>>,
+    /// Whether an answer since the outermost began rests on one that isn't
+    /// finished, or on a limit: such an answer isn't kept.
+    assumed: std::cell::Cell<bool>,
 }
 
 /// A group being analysed. Dropped before it is `finished` (the budget ran
@@ -1201,6 +1252,7 @@ impl Elaborator {
                 let mut s = (**table.summaries.get(m).expect("inserted above")).clone();
                 s.parts.clear();
                 s.gives.clear();
+                s.releases.clear();
                 table.summaries.insert(*m, Rc::new(s));
             }
         }
@@ -1281,11 +1333,13 @@ impl Elaborator {
         Summary {
             consumes: Vec::new(),
             drops: Vec::new(),
+            releases: Vec::new(),
             result: Res::Fresh,
             hands,
             parts: Vec::new(),
             gives,
             changes_by: Vec::new(),
+            hands_back: Vec::new(),
         }
     }
 
@@ -1448,6 +1502,7 @@ impl Elaborator {
             tell,
             consumes: Vec::new(),
             drops: Vec::new(),
+            releases: Vec::new(),
             judging: std::cell::Cell::new(None),
             results: std::cell::RefCell::new(Vec::new()),
             let_values: HashMap::default(),
@@ -1457,10 +1512,12 @@ impl Elaborator {
             gives: start.gives,
             operation_values: context.values,
             changes_by: Vec::new(),
+            hands_back: Vec::new(),
+            operand: None,
             verdicts: Vec::new(),
             told: Vec::new(),
             inside: Vec::new(),
-            in_callee: context.in_callee,
+            looks: context.looks,
             placed: 0,
             left: None,
         };
@@ -1481,6 +1538,8 @@ impl Elaborator {
         consumes.dedup();
         let mut drops = a.drops;
         drops.sort();
+        let mut releases = a.releases;
+        releases.sort();
         let mut parts = a.parts;
         parts.sort_unstable();
         parts.dedup();
@@ -1491,19 +1550,23 @@ impl Elaborator {
                 _ => None,
             })
             .collect();
-        let mut changes_by = a.changes_by;
-        changes_by.retain(|d| named.contains(d));
-        changes_by.sort_unstable_by_key(|d| d.0);
-        changes_by.dedup();
+        let callers = |mut abilities: Vec<DataId>| {
+            abilities.retain(|d| named.contains(d));
+            abilities.sort_unstable_by_key(|d| d.0);
+            abilities.dedup();
+            abilities
+        };
         Analysis {
             summary: Summary {
                 consumes,
                 drops,
+                releases,
                 result: a.result,
                 hands: a.hands,
                 parts,
                 gives: a.gives,
-                changes_by,
+                changes_by: callers(a.changes_by),
+                hands_back: callers(a.hands_back),
             },
             verdicts: a.verdicts,
             told: a.told,
@@ -1830,6 +1893,9 @@ struct Leaf {
     flows: Vec<Flow>,
     /// The one of the term being ordered.
     flow: usize,
+    /// Where what an ability's operation answers goes, and what a function that
+    /// hands such an answer back does ([`Summary::hands_back`]).
+    answers: Vec<(usize, DataId)>,
     /// The innermost closure around the term being ordered, by its node.
     closure: Option<usize>,
     /// The closure around each closure, and where that one's value goes.
@@ -1934,6 +2000,8 @@ struct An<'a> {
     consumes: Vec<(usize, Vec<Step>)>,
     /// [`Summary::drops`]: the intersection over the changes seen so far.
     drops: Vec<(usize, Vec<usize>)>,
+    /// [`Summary::releases`], in the same way.
+    releases: Vec<(usize, Vec<usize>)>,
     /// The call (its node) and the parameter `k` of it whose argument is
     /// being judged against the callee's summary ([`Summary::drops`]).
     judging: std::cell::Cell<Option<(usize, usize)>>,
@@ -1962,13 +2030,18 @@ struct An<'a> {
     operation_values: Vec<OperationValue>,
     /// [`Summary::changes_by`], in the order met, handled here or not.
     changes_by: Vec<DataId>,
+    /// [`Summary::hands_back`], in the order met.
+    hands_back: Vec<DataId>,
+    /// A function (its node) that a computation answers with, and that a bind
+    /// then gives to this operation, with its type ([`An::note_operand`]).
+    operand: Option<(usize, (DataId, usize), Rc<Term>)>,
     verdicts: Vec<Verdict>,
     told: Vec<Verdict>,
     /// The changes given to operations that copy because of what a caller read
     /// ([`OperationValue::caller`]), and the calls in which one does.
     inside: Vec<Verdict>,
-    /// [`Context::in_callee`].
-    in_callee: bool,
+    /// [`Context::looks`].
+    looks: Option<Rc<Looks>>,
     /// The term last visited that has a place of its own, not that of a term
     /// around it.
     placed: usize,
@@ -1992,8 +2065,6 @@ struct OperationValue {
     ability: DataId,
     /// Its type, unless that names the variables of a caller.
     ty: Option<Rc<Term>>,
-    /// Where the operation is.
-    at: Option<Span>,
     /// The closure it is bound in, by its node ([`Occ::closure`]).
     closure: Option<usize>,
     /// The operations since then, in that closure too, that gave the handler a
@@ -2001,6 +2072,30 @@ struct OperationValue {
     replaced: Vec<Replaced>,
     /// Of one that a caller read.
     caller: Option<FromCaller>,
+}
+
+impl OperationValue {
+    /// Whether a body analysed with `a`, a caller's values, does the same with
+    /// `b`: all but where they come from.
+    fn asks_same(a: &[OperationValue], b: &[OperationValue]) -> bool {
+        a.len() == b.len()
+            && a.iter().zip(b).all(|(a, b)| {
+                let caller = |v: &OperationValue| {
+                    (v.caller.as_ref()).map(|c| (c.kept.is_some(), c.given_back))
+                };
+                let held = |v: &OperationValue| -> Vec<(Key, Held)> {
+                    v.holders.iter().map(|h| (h.key, h.held)).collect()
+                };
+                a.ability == b.ability
+                    && caller(a) == caller(b)
+                    && held(a) == held(b)
+                    && a.replaced == b.replaced
+                    && match (&a.ty, &b.ty) {
+                        (Some(a), Some(b)) => stitchwort_core::value::same_term(a, b),
+                        (a, b) => a.is_none() && b.is_none(),
+                    }
+            })
+    }
 }
 
 /// A variable that holds an operation's answer, or, as [`Held::Function`], a
@@ -2046,9 +2141,10 @@ struct FromCaller {
 #[derive(Default)]
 struct Context {
     values: Vec<OperationValue>,
-    /// Whether the body is that of a function called, or part of it, and not a
-    /// `match` lifted out of the definition asked about.
-    in_callee: bool,
+    /// Where the body is that of a function called, or part of it, and not a
+    /// `match` lifted out of the definition asked about: what is being looked
+    /// into.
+    looks: Option<Rc<Looks>>,
 }
 
 /// What [`Elaborator::analyse_body`] finds.
@@ -2065,7 +2161,7 @@ struct Analysis {
 /// A value an operation replaced: `State.modify (g => { g | cells =
 /// g.cells.set 0 1 })` leaves new `cells` in the state, which nothing that was
 /// read from it before holds.
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 struct Replaced {
     /// The `case` arms the operation is inside.
     arms: Vec<(usize, usize)>,
@@ -2093,6 +2189,25 @@ impl Replaced {
                 all.extend(new?);
                 Some(all)
             })
+    }
+
+    /// What all of `of` have made new together, as one outside any arm.
+    fn all<'r>(of: impl Iterator<Item = &'r Replaced>) -> Vec<Replaced> {
+        let mut of: Vec<Replaced> = of.cloned().collect();
+        if of.is_empty() {
+            return of;
+        }
+        let new = Replaced::parts(&of).map(|mut steps| {
+            steps.sort_unstable();
+            steps.dedup();
+            steps
+        });
+        of.clear();
+        of.push(Replaced {
+            arms: Vec::new(),
+            new,
+        });
+        of
     }
 
     /// Leaves out the fields that are no longer new after a call that has left
@@ -2683,8 +2798,11 @@ impl An<'_> {
             leaf => {
                 let mut lf = Leaf::default();
                 if !self.operation_values.is_empty()
-                    || (leaf.subterms())
-                        .any(|(t, _)| matches!(t, Term::Ctor(d, ..) if self.ability(*d)))
+                    // In the type of a bind, where it is a function called that
+                    // performs one.
+                    || (leaf.subterms()).any(
+                        |(t, _)| matches!(t, Term::Ctor(d, ..) | Term::Data(d, _) if self.ability(*d)),
+                    )
                 {
                     lf.flows.push(Flow {
                         outer: 0,
@@ -2698,6 +2816,11 @@ impl An<'_> {
                 lf.last += 1;
                 let values = self.operation_values.clone();
                 self.visit(leaf, env, 0, span, true, &lf);
+                let handed_back: Vec<DataId> = (lf.answers.iter())
+                    .filter(|(flow, _)| self.reaches_result(*flow, &lf))
+                    .map(|(_, ability)| *ability)
+                    .collect();
+                self.hands_back.extend(handed_back);
                 self.leave(values.len(), &lf);
                 self.operation_values = values;
             }
@@ -2870,6 +2993,10 @@ impl An<'_> {
                                 lf.goes(ptr(t), holds, To::Outer);
                                 lf.closure_of.insert(ptr(t), lf.closure);
                                 lf.arms_of.insert(ptr(t), lf.arms.clone());
+                                if full && holds.array && self.e.analysable(*id) {
+                                    let of = &self.e.summary_so_far(*id).hands_back;
+                                    lf.answers.extend(of.iter().map(|d| (lf.flow, *d)));
+                                }
                             }
                             for (k, (a, _)) in args.iter().enumerate() {
                                 // A variable, or a field of one, for a
@@ -3017,6 +3144,9 @@ impl An<'_> {
                 let erased = &g.env.data(*d).ctors()[*c].field_erased;
                 let holder = lf.pending_holder.take();
                 let call = lf.literal_call.take();
+                if self.ability(*d) && !lf.flows.is_empty() {
+                    lf.answers.push((lf.flow, *d));
+                }
                 for (k, a) in args.iter().enumerate() {
                     if !erased.get(k).copied().unwrap_or(false) {
                         if matches!(peel(a), Term::Var(_)) {
@@ -3288,6 +3418,7 @@ impl An<'_> {
                     }
                     None => {
                         self.note_operation(t, lf);
+                        self.note_operand(t);
                         self.visit_app(t, env, lam, span, lf);
                     }
                 },
@@ -3301,7 +3432,11 @@ impl An<'_> {
                     if erased.get(k).copied().unwrap_or(false) {
                         continue;
                     }
-                    if self.ability(*d) && self.is_function(a) {
+                    if let Some((_, operation, ty)) =
+                        (self.operand.clone()).filter(|(node, ..)| *node == ptr(peel(a)))
+                    {
+                        self.visit_operand(a, operation, Some(&ty), env, lam, span, lf);
+                    } else if self.ability(*d) && self.is_function(a) {
                         self.visit_operand(a, (*d, *c), None, env, lam, span, lf);
                     } else if fields && matches!(peel(a), Term::Lam(..)) {
                         self.visit_lambda(a, Reason::FieldFunction, env, lam, span, lf);
@@ -3563,9 +3698,12 @@ impl An<'_> {
     /// function `v`, bound to a variable in `b`, is given to, if that is all it
     /// is used for: `State.modify f` is `(arg => … State.modify arg …) f`.
     fn operand_of(&self, v: &Term, b: &Term) -> Option<(DataId, usize)> {
-        if !self.is_function(v) {
-            return None;
-        }
+        (self.is_function(v)).then(|| self.given_to(b)).flatten()
+    }
+
+    /// The operation that the variable bound around `b` is given to, if that is
+    /// all it is used for.
+    fn given_to(&self, b: &Term) -> Option<(DataId, usize)> {
         let (mut uses, mut given, mut operation) = (0, 0, None);
         for (t, binders) in b.subterms() {
             match t {
@@ -3583,6 +3721,40 @@ impl An<'_> {
             }
         }
         operation.filter(|_| uses == given)
+    }
+
+    /// Where `t` is a bind of a computation that answers with a function for an
+    /// operation, notes that function ([`Self::operand`]). `State.modify (setTo
+    /// (list.map f).length)` is one: a call among the function's arguments could
+    /// perform something, so they are worked out first.
+    fn note_operand(&mut self, t: &Term) {
+        let Some((comp, next, ty)) = self.bind_parts(t) else {
+            return;
+        };
+        let Term::Lam(_, _, rest, _) = next else {
+            return;
+        };
+        let mut answer = comp;
+        loop {
+            answer = match peel(answer) {
+                Term::Let(_, _, _, body, _, _) => body,
+                // The computation that is done. One that performs an operation
+                // has the rest as a second argument.
+                Term::Ctor(d, _, args) if args.len() == 1 && !self.ability(*d) => {
+                    if self.is_function(&args[0])
+                        && let Some(operation) = self.given_to(rest)
+                    {
+                        self.operand = Some((ptr(peel(&args[0])), operation, ty.clone()));
+                    }
+                    return;
+                }
+                answer => match (applied(answer), self.bind_parts(answer)) {
+                    (Some(run), _) => run.body,
+                    (None, Some((_, Term::Lam(_, _, rest, _), _))) => rest,
+                    _ => return,
+                },
+            };
+        }
     }
 
     /// The function `t` given to the operation `op` of `ability`, `t`'s type
@@ -3794,14 +3966,30 @@ impl An<'_> {
         let Some((comp, next, ty)) = self.bind_parts(t) else {
             return;
         };
-        let ability = comp.subterms().find_map(|(t, _)| match t {
+        let Some(&closures) = lf.closures_in.get(&ptr(next)) else {
+            return;
+        };
+        if lf.flows.is_empty() || self.e.holds_nothing(ty, &[]) {
+            return;
+        }
+        let performed = comp.subterms().find_map(|(t, _)| match t {
             Term::Ctor(d, ..) if self.ability(*d) => Some(*d),
             _ => None,
         });
-        if let (Some(ability), Some(&closures)) = (ability, lf.closures_in.get(&ptr(next)))
-            && !lf.flows.is_empty()
-            && !self.e.holds_nothing(ty, &[])
-        {
+        // Or a function called reads the value and hands it back.
+        let mut abilities: Vec<DataId> = performed.into_iter().collect();
+        for (t, _) in comp.subterms() {
+            if let Term::Def(id) = t
+                && self.e.analysable(*id)
+            {
+                for d in &self.e.summary_so_far(*id).hands_back {
+                    if !abilities.contains(d) {
+                        abilities.push(*d);
+                    }
+                }
+            }
+        }
+        for ability in abilities {
             self.operation_values.push(OperationValue {
                 holders: vec![Holder {
                     key: (ptr(next), 0),
@@ -3811,7 +3999,6 @@ impl An<'_> {
                 closures,
                 ability,
                 ty: Some(ty.clone()),
-                at: innermost_span(comp, None),
                 closure: lf.closure_of.get(&ptr(next)).copied().flatten(),
                 replaced: Vec::new(),
                 caller: None,
@@ -4080,8 +4267,7 @@ impl An<'_> {
     /// it was put in, or a call that hasn't returned. One given to an operation
     /// (`State.put old`) is held from then on, by the handler.
     ///
-    /// A value that nothing uses is held too: a run lets go of a variable at its
-    /// last use, and what a handler answers with has none.
+    /// A value that nothing uses isn't held: a run lets go of it at once.
     fn operation_kept(&self, value: &OperationValue, start: usize, lf: &Leaf) -> Option<Why> {
         self.kept(value, start, None, lf).0
     }
@@ -4097,18 +4283,13 @@ impl An<'_> {
         lf: &Leaf,
     ) -> (Option<Why>, Vec<Reached>) {
         let mut reached = Vec::new();
-        match value.caller {
-            Some(FromCaller {
-                kept: Some(why), ..
-            }) => return (Some(why), reached),
-            Some(_) => {}
-            None => {
-                if value.holders.iter().all(|h| lf.unread(h.key)) {
-                    return (Some((Reason::Unread, value.at)), reached);
-                }
-            }
+        if let Some(FromCaller {
+            kept: Some(why), ..
+        }) = value.caller
+        {
+            return (Some(why), reached);
         }
-        for holder in &value.holders {
+        for holder in value.holders.iter().filter(|h| !lf.unread(h.key)) {
             for o in lf.occs.iter().filter(|o| o.key == holder.key) {
                 let why = holder.why.unwrap_or_else(|| {
                     let reason = if o.closures > value.closures {
@@ -4184,6 +4365,39 @@ impl An<'_> {
         false
     }
 
+    /// Whether the leaf's result may hold an array of a value that goes into
+    /// the flow `from`.
+    fn reaches_result(&self, from: usize, lf: &Leaf) -> bool {
+        let holds_none = |ty: &Term| self.e.holds_nothing(ty, &[]);
+        if self.result_type().is_some_and(holds_none) {
+            return false;
+        }
+        let mut seen: HashSet<(usize, Held)> = HashSet::default();
+        let mut work = vec![(from, Held::Array)];
+        while let Some((at, held)) = work.pop() {
+            if !seen.insert((at, held)) {
+                continue;
+            }
+            if at == 0 {
+                return true;
+            }
+            let flow = &lf.flows[at];
+            match flow.to {
+                _ if !flow.may_hold(held) => {}
+                To::Outer => work.push((flow.outer, held)),
+                To::Handler => {}
+                To::Variable(key) => {
+                    let Some(closures) = lf.bound_inside(key) else {
+                        return true;
+                    };
+                    let uses = lf.occs.iter().filter(|o| o.key == key);
+                    work.extend(uses.filter_map(|o| goes_on(o, closures, held, lf)));
+                }
+            }
+        }
+        false
+    }
+
     /// Finds the changes that the call `t` of `callee` makes of what an
     /// operation's handler holds, by operations of its own, and that copy
     /// because of a value read before `t`: this definition holds it throughout
@@ -4193,7 +4407,7 @@ impl An<'_> {
     ///
     /// In a `match` lifted out of this definition each change is told of where
     /// it is written. Of a function called, only that it makes one is, at the
-    /// call, and the functions it calls in turn aren't looked into.
+    /// call, itself or in a function that it calls in turn.
     fn look_inside(
         &mut self,
         t: &Term,
@@ -4212,8 +4426,7 @@ impl An<'_> {
             (def.ty().subterms()).any(|(t, _)| matches!(t, Term::Data(d, _) if d == a))
         });
         let lifted = def.name().contains(".%match");
-        let Some(changes_by) = changes_by.filter(|_| self.tell && (lifted || !self.in_callee))
-        else {
+        let Some(changes_by) = changes_by.filter(|_| self.tell) else {
             for ability in moves {
                 self.keep_new(ability, |_| false);
             }
@@ -4251,15 +4464,10 @@ impl An<'_> {
                 closures: 0,
                 ability: value.ability,
                 ty: closed.cloned(),
-                at: value.at,
                 closure: None,
-                replaced: (value.replaced.iter())
-                    .filter(|r| r.arms.iter().all(|arm| arms.contains(arm)))
-                    .map(|r| Replaced {
-                        arms: Vec::new(),
-                        new: r.new.clone(),
-                    })
-                    .collect(),
+                replaced: Replaced::all(
+                    (value.replaced.iter()).filter(|r| r.arms.iter().all(|arm| arms.contains(arm))),
+                ),
                 caller: Some(FromCaller {
                     kept,
                     given_back: self.given_back(value.ability, cut, &reached, lf),
@@ -4269,13 +4477,20 @@ impl An<'_> {
         let (Some((reason, at)), Some(body)) = (first, self.e.analysed_body(callee)) else {
             return;
         };
-        let context = Context {
-            values,
-            in_callee: self.in_callee || !lifted,
+        let (left, copies) = if lifted {
+            let context = Context {
+                values,
+                looks: self.looks.clone(),
+            };
+            let found = (self.e).analyse_body(callee, body, self.owning, self.ctors, true, context);
+            self.inside.extend(found.inside);
+            (found.left, false)
+        } else {
+            let found = self.look(callee, body, values, changes_by);
+            (found.left, found.copies)
         };
-        let found = (self.e).analyse_body(callee, body, self.owning, self.ctors, true, context);
         let closure = lf.closure_of.get(&ptr(t)).copied().flatten();
-        for (i, left) in asked.into_iter().zip(found.left.into_iter().flatten()) {
+        for (i, left) in asked.into_iter().zip(left.into_iter().flatten()) {
             let value = &mut self.operation_values[i];
             for r in &mut value.replaced {
                 r.narrow(&left);
@@ -4287,9 +4502,7 @@ impl An<'_> {
                 }));
             }
         }
-        if lifted {
-            self.inside.extend(found.inside);
-        } else if !found.inside.is_empty() {
+        if copies {
             self.inside.push(Verdict {
                 owner: self.id,
                 site,
@@ -4301,6 +4514,62 @@ impl An<'_> {
                 quiet: false,
             });
         }
+    }
+
+    /// What `callee`, whose body is `body`, does by operations of its own to what
+    /// their handler holds while its caller holds `values`: its body analysed
+    /// again with them, once for each set of values that it is asked with.
+    ///
+    /// A function met again inside itself with the same values copies nothing
+    /// that the first of the two doesn't. Past [`LOOKS`] or [`LOOKS_DEEP`] one
+    /// that changes an array of theirs (`changes_by`) counts as copying it.
+    fn look(
+        &self,
+        callee: DefId,
+        body: &Term,
+        values: Vec<OperationValue>,
+        changes_by: &[DataId],
+    ) -> Looked {
+        let looks = self.looks.clone().unwrap_or_default();
+        let known = |of: &[(Vec<OperationValue>, Looked)]| {
+            (of.iter())
+                .find(|(asked, _)| OperationValue::asks_same(asked, &values))
+                .map(|(_, looked)| looked.clone())
+        };
+        let table = &self.e.caches.consume;
+        if let Some(looked) = (table.borrow().looked.get(&callee)).and_then(|of| known(of)) {
+            return looked;
+        }
+        let nothing_new = Some(vec![Vec::new(); values.len()]);
+        let again = (looks.open.borrow().iter())
+            .any(|(d, asked)| *d == callee && OperationValue::asks_same(asked, &values));
+        let deep = looks.open.borrow().len() >= LOOKS_DEEP;
+        if again || deep || looks.begun.get() >= LOOKS {
+            looks.assumed.set(true);
+            return Looked {
+                copies: !again && values.iter().any(|v| changes_by.contains(&v.ability)),
+                left: nothing_new,
+            };
+        }
+        looks.begun.set(looks.begun.get() + 1);
+        looks.open.borrow_mut().push((callee, values.clone()));
+        let context = Context {
+            values: values.clone(),
+            looks: Some(looks.clone()),
+        };
+        let found = (self.e).analyse_body(callee, body, self.owning, self.ctors, true, context);
+        looks.open.borrow_mut().pop();
+        let looked = Looked {
+            copies: !found.inside.is_empty(),
+            left: found.left,
+        };
+        let outermost = looks.open.borrow().is_empty();
+        let mut table = table.borrow_mut();
+        if (outermost || !looks.assumed.get()) && !table.busy.contains(&callee) {
+            let of = table.looked.entry(callee).or_default();
+            of.push((values, looked.clone()));
+        }
+        looked
     }
 
     fn visit_app(
@@ -4379,7 +4648,11 @@ impl An<'_> {
                                 if let Some(j2) = j.checked_sub(given.len()) {
                                     let judged = self.handed(s, k, j2, &path, &args, cut, env, lf);
                                     let of = self.given(s, k, j2, &args, cut, env, lf);
-                                    self.record(site, *g, j, path, a, judged, Vec::new(), of);
+                                    let around = Around {
+                                        of,
+                                        ..Around::default()
+                                    };
+                                    self.record(site, *g, j, path, a, judged, around);
                                 } else {
                                     self.unknown_caller(site, *g, j, path);
                                 }
@@ -4429,9 +4702,13 @@ impl An<'_> {
                 if let Some(k) = self.e.consuming_native(id) {
                     if let Some((a, _)) = args.get(k) {
                         let judged = self.judge(a, &[], cut, env, lf);
-                        let dropped = self.dropped(a, env, lf);
-                        let of = self.given_variable(a, env);
-                        self.record(site, id, k, Vec::new(), a, judged, dropped, of);
+                        let around = Around {
+                            dropped: self.dropped(a, env, lf),
+                            released: self.released(a, |_| false, cut, env, lf),
+                            of: self.given_variable(a, env),
+                            beside: None,
+                        };
+                        self.record(site, id, k, Vec::new(), a, judged, around);
                     }
                 } else if let Some(s) = &summary {
                     for (k, path) in s.consumes.clone() {
@@ -4441,9 +4718,21 @@ impl An<'_> {
                             self.judging.set(Some((ptr(t), k)));
                             let judged = self.judge(a, &path, cut, env, lf);
                             self.judging.set(None);
-                            let dropped = self.dropped(a, env, lf);
-                            let of = self.given_variable(a, env);
-                            self.record(site, id, k, path, a, judged, dropped, of);
+                            let lets_go = |o: &Occ| {
+                                self.argument_of(t, &args, o)
+                                    .is_some_and(|j| s.releases(k, j))
+                            };
+                            let shared =
+                                matches!(judged, Err((Reason::UsedLater | Reason::LiveRecord, _)));
+                            let around = Around {
+                                dropped: self.dropped(a, env, lf),
+                                released: self.released(a, lets_go, cut, env, lf),
+                                of: self.given_variable(a, env),
+                                beside: shared
+                                    .then(|| self.beside(a, &path, lets_go, cut, env, lf))
+                                    .flatten(),
+                            };
+                            self.record(site, id, k, path, a, judged, around);
                         } else {
                             self.unknown_caller(site, id, k, path);
                         }
@@ -4677,10 +4966,7 @@ impl An<'_> {
         });
     }
 
-    /// Records a verdict, and what an in-place one relies on. `dropped`:
-    /// the parameters the runtime has dropped before the change
-    /// ([`Self::dropped`]). `of`: what the changed value relies on if it is a
-    /// callback's parameter handed over from a part ([`Self::given`]).
+    /// Records a verdict, and what an in-place one relies on.
     #[allow(clippy::too_many_arguments)]
     fn record(
         &mut self,
@@ -4690,8 +4976,7 @@ impl An<'_> {
         path: Vec<Step>,
         arg: &Term,
         judged: Judged,
-        dropped: Vec<usize>,
-        of: Option<Vec<usize>>,
+        around: Around,
     ) {
         // A change of an array doesn't rely on its items. It holds no other
         // part placed below it; one that seems to (a value the analysis
@@ -4721,8 +5006,9 @@ impl An<'_> {
                         .collect(),
                 )
             }
-            Err((Reason::UnknownCallback, _)) => of,
-            _ => None,
+            Err((Reason::UnknownCallback, _)) => around.of,
+            Err(_) => around.beside,
+            Ok(_) => None,
         };
         let callers: Option<Vec<usize>> = callers.filter(|_| self.tell);
         let quiet = callers.is_some();
@@ -4759,15 +5045,19 @@ impl An<'_> {
                         _ => None,
                     })
                     .collect();
-                let dropped: Vec<usize> = dropped
-                    .into_iter()
-                    .filter(|j| !relied.contains(j))
-                    .collect();
+                let others = |of: Vec<usize>| -> Vec<usize> {
+                    of.into_iter().filter(|j| !relied.contains(j)).collect()
+                };
+                let (dropped, released) = (others(around.dropped), others(around.released));
                 for root in roots {
                     if let Root::Param(i, p) = root {
-                        match self.drops.iter_mut().find(|(c, _)| *c == i) {
-                            Some((_, d)) => d.retain(|j| dropped.contains(j)),
-                            None => self.drops.push((i, dropped.clone())),
+                        for (of, here) in
+                            [(&mut self.drops, &dropped), (&mut self.releases, &released)]
+                        {
+                            match of.iter_mut().find(|(c, _)| *c == i) {
+                                Some((_, d)) => d.retain(|j| here.contains(j)),
+                                None => of.push((i, here.clone())),
+                            }
                         }
                         self.consumes.push((i, p));
                     }
@@ -5970,6 +6260,18 @@ impl An<'_> {
         if change.lam != 0 {
             return Vec::new();
         }
+        self.let_go(change, |u| self.callee_drops(change, u), env, lf)
+    }
+
+    /// The parameters that a run lets go of before the change `change`, where
+    /// `gone` says so of each use of one but those in other arms.
+    fn let_go(
+        &self,
+        change: &Occ,
+        gone: impl Fn(&Occ) -> bool,
+        env: &[Slot],
+        lf: &Leaf,
+    ) -> Vec<usize> {
         let n = self.kernel().def(self.id).arity();
         let from = |own: &Own, key: Key| match own {
             Own::Field(src, ..) | Own::Proj { src, .. } => *src == key,
@@ -5986,13 +6288,185 @@ impl An<'_> {
                 env.get(j).is_some_and(|s| s.key == key)
                     && !lf.held.iter().any(|(k, _)| *k == key)
                     && !env.iter().skip(n).any(|s| from(&s.own, key))
-                    && (lf.occs.iter().filter(|u| u.key == key)).all(|u| {
-                        u.lam == 0
-                            && (other_arm(&change.arms, &u.arms) || self.callee_drops(change, u))
-                    })
+                    && (lf.occs.iter().filter(|u| u.key == key))
+                        .all(|u| u.lam == 0 && (other_arm(&change.arms, &u.arms) || gone(u)))
                     && self.surely_read(self.id, j)
             })
             .collect()
+    }
+
+    /// The parameters that a run has let go of before the change of argument
+    /// `a`, which ends at `cut`, if it was handed them ([`Summary::releases`]):
+    /// those of [`Self::dropped`], and those it has only read by then. A field
+    /// that holds no array counts as read. `lets_go`: whether the call that
+    /// makes the change lets go of a use first.
+    fn released(
+        &self,
+        a: &Term,
+        lets_go: impl Fn(&Occ) -> bool,
+        cut: usize,
+        env: &[Slot],
+        lf: &Leaf,
+    ) -> Vec<usize> {
+        let change =
+            (self.variable_path(a)).and_then(|(var, _)| lf.occs.iter().find(|o| o.ptr == ptr(var)));
+        let Some(change) = change.filter(|o| o.lam == 0) else {
+            return Vec::new();
+        };
+        let gone = |u: &Occ| {
+            lets_go(u) || read_by(u, cut, lf) || u.idx < cut && self.reads_no_array(u.key.1, u)
+        };
+        self.let_go(change, gone, env, lf)
+    }
+
+    /// Whether the use `u` of parameter `j` reads a field that holds no array.
+    fn reads_no_array(&self, j: usize, u: &Occ) -> bool {
+        let g = self.kernel();
+        let mut ty = g.def(self.id).ty().strip_loc();
+        for _ in 0..j {
+            let Term::Pi(_, _, _, cod, _) = ty else {
+                return false;
+            };
+            ty = cod.strip_loc();
+        }
+        let Term::Pi(_, _, dom, _, _) = ty else {
+            return false;
+        };
+        let mut ty = dom.strip_loc();
+        for field in &u.fields {
+            ty = match ty {
+                // One with parameters has fields of types that name them.
+                Term::Data(d, of) if of.is_empty() && *field != UNNAMED && record(g, *d) => {
+                    let Some((_, ty)) = g.env.data(*d).ctors()[0].fields.get(*field) else {
+                        return false;
+                    };
+                    ty.strip_loc()
+                }
+                _ => return false,
+            };
+        }
+        !u.fields.is_empty() && self.e.holds_nothing(ty, &[])
+    }
+
+    /// The variable that `a` is, or is a record's field of, and the fields read,
+    /// outermost first.
+    fn variable_path<'t>(&self, a: &'t Term) -> Option<(&'t Term, Vec<usize>)> {
+        let g = self.kernel();
+        let mut fields = Vec::new();
+        let mut a = peel(a);
+        loop {
+            a = match a {
+                Term::Var(_) => {
+                    fields.reverse();
+                    return Some((a, fields));
+                }
+                Term::Proj(d, j, x) if record(g, *d) => {
+                    fields.push(*j);
+                    peel(x)
+                }
+                Term::App(..) => {
+                    let (head, args) = crate::time::spine(a);
+                    let Term::Def(id) = head else { return None };
+                    fields.push(self.projection_field(*id)?);
+                    if args.len() != g.def(*id).arity() {
+                        return None;
+                    }
+                    peel(args.last()?.0)
+                }
+                _ => return None,
+            }
+        }
+    }
+
+    /// Which of the arguments `args` of the call `t` the use `o` is: a variable,
+    /// a field of one, or a field of a literal written there.
+    fn argument_of(
+        &self,
+        t: &Term,
+        args: &[(&Rc<Term>, stitchwort_core::Icit)],
+        o: &Occ,
+    ) -> Option<usize> {
+        if let Some((_, _, j)) = o.call.filter(|(node, ..)| *node == ptr(t)) {
+            return Some(j);
+        }
+        (args.iter()).position(|(a, _)| {
+            self.variable_path(a)
+                .is_some_and(|(var, _)| ptr(var) == o.ptr)
+        })
+    }
+
+    /// The parameters that a change of `path` in the argument `a` relies on
+    /// being unshared, where the same call is given the value, or a part of it,
+    /// again (`f x x`, `f x.cells x`), and lets go of each of the others before
+    /// it makes the change (`lets_go`), as [`Summary::releases`] has it. This
+    /// must be the last the caller does with the value: a run then hands the
+    /// callee all of them (`given_beside` in `crates/rt/src/borrow.rs`), and the
+    /// change is in place. It is charged a copy all the same.
+    ///
+    /// `None` where it may copy.
+    fn beside(
+        &self,
+        a: &Term,
+        path: &[Step],
+        lets_go: impl Fn(&Occ) -> bool,
+        cut: usize,
+        env: &[Slot],
+        lf: &Leaf,
+    ) -> Option<Vec<usize>> {
+        let (var, fields) = self.variable_path(a)?;
+        let Term::Var(ix) = var else { return None };
+        let level = env.len().checked_sub(ix + 1)?;
+        let slot = &env[level];
+        let whole: Vec<Step> = (fields.into_iter().map(Step::Field))
+            .chain(path.iter().copied())
+            .collect();
+        let change = lf.occs.iter().find(|o| o.ptr == ptr(var))?;
+        if lf.held.iter().any(|(key, _)| *key == slot.key) {
+            return None;
+        }
+        let mut uses = lf.occs.iter().filter(|o| o.key == slot.key);
+        let all_gone = uses.all(|o| {
+            o.lam == slot.lam
+                && (o.ptr == change.ptr
+                    || other_arm(&change.arms, &o.arms)
+                    || lets_go(o)
+                    || read_by(o, cut, lf)
+                    || o.idx < cut && disjoint(&o.fields, &whole))
+        });
+        if !all_gone {
+            return None;
+        }
+        let owned = self.owned_at(level, whole.first(), cut, env, lf).ok()?;
+        (follow(owned, &whole, true).ok()?.iter())
+            .filter(|p| p.at.first() != Some(&Step::Items))
+            .map(|p| match p.root {
+                Root::Param(i, _) | Root::Part(i) => Some(i),
+                Root::Result(_) | Root::Shared => None,
+            })
+            .collect()
+    }
+}
+
+/// What [`An::record`] is told of a change, beside its judgement.
+#[derive(Default)]
+struct Around {
+    /// The parameters the runtime has dropped before it ([`An::dropped`]), and
+    /// those it has let go of if it was handed them ([`An::released`]).
+    dropped: Vec<usize>,
+    released: Vec<usize>,
+    /// What the changed value relies on if it is a callback's parameter handed
+    /// over from a part ([`An::given`]).
+    of: Option<Vec<usize>>,
+    /// And if the same call is given it again ([`An::beside`]).
+    beside: Option<Vec<usize>>,
+}
+
+/// Whether the use `o` of a variable only reads it, and is over by `cut`.
+fn read_by(o: &Occ, cut: usize, lf: &Leaf) -> bool {
+    match o.read_as.unwrap_or(o.kind) {
+        Kind::Borrow(_) => o.idx < cut,
+        Kind::Read(call) => lf.end.get(&call).is_some_and(|end| *end < cut),
+        _ => false,
     }
 }
 

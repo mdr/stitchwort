@@ -45,6 +45,30 @@ def markBy (f: Nat → Nat) (n: Nat): {State Game} () := match n with
   | Succ k => State.modify (g => { g | cells = g.cells.set 1 (f k) })
 def Game.swap (game: Game): Game := { game | cells = game.more, more = game.cells }
 def swap (): {State Game} () := State.modify Game.swap
+def now (): {State Game} Game := State.get ()
+def cellsNow (): {State Game} Array Nat := (now ()).cells
+def markDeep (n: Nat): {State Game} () := mark n
+def markDeeper (n: Nat): {State Game} () := match n with
+  | Zero => markDeep 1
+  | Succ k => markDeeper k
+def swapDeep (): {State Game} () := swap ()
+def swapAndMark (n: Nat): {State Game} () :=
+  swapDeep ()
+  markDeep n
+def pick (k: Nat) (old: Game) (new: Game): Game := match k with
+  | Zero =>
+    let first := old.cells.getOr 1 0
+    { new | cells = new.cells.set 1 (first + old.turn) }
+  | Succ m => pick m old new
+def pickLate (k: Nat) (old: Game) (new: Game): Game := match k with
+  | Zero =>
+    let next := { new | cells = new.cells.set 1 4 }
+    { next | turn = old.cells.getOr 1 0 }
+  | Succ m => pickLate m old new
+def pickArray (k: Nat) (old: Array Nat) (new: Array Nat): Array Nat := match k with
+  | Zero => new.set 1 (old.getOr 1 0)
+  | Succ m => pickArray m old new
+def pickSame (k: Nat) (game: Game): Game := pick k game game
 def start (n: Nat): Game := { cells = Array.replicate n 0, more = Array.replicate n 1, turn = 3 }
 ";
 
@@ -100,6 +124,8 @@ struct Names {
     functions: Vec<String>,
     tools: Vec<String>,
     numbers: Vec<String>,
+    /// Games made here, that no state has held.
+    fresh: Vec<String>,
     made: usize,
 }
 
@@ -120,6 +146,8 @@ struct Maker {
     /// the state.
     arms: bool,
     calls: bool,
+    /// Whether it may change games that no state holds ([`Self::pure_change`]).
+    pure: bool,
 }
 
 impl Maker {
@@ -170,7 +198,11 @@ impl Maker {
         if self.calls && self.rng.chance(25) {
             let games = self.names.games.clone();
             let functions = self.names.functions.clone();
-            let call = match self.rng.below(7) {
+            let call = match self.rng.below(11) {
+                7 => Some(format!("markDeep {n}")),
+                8 => Some(format!("markDeeper {n}")),
+                9 => Some("swapDeep ()".to_string()),
+                10 => Some(format!("swapAndMark {n}")),
                 0 => (self.one_of(&games)).map(|g| format!("markFrom {g} {n}")),
                 1 => (self.one_of(&functions)).map(|f| format!("markBy {f} {n}")),
                 2 => (self.one_of(&games)).map(|g| format!("State.modify (setFrom {g})")),
@@ -235,6 +267,38 @@ impl Maker {
         indented(lines.iter(), by)
     }
 
+    /// A new game, or a call that is given one twice, or parts of it, and
+    /// changes an array of it: a copy where something still holds it.
+    fn pure_change(&mut self) -> String {
+        let made = self.names.fresh.clone();
+        let Some(m) = self.one_of(&made).filter(|_| self.rng.chance(75)) else {
+            let name = self.fresh("made");
+            self.names.fresh.push(name.clone());
+            return format!("let {name} := start (k + {SIZE})");
+        };
+        let n = self.rng.below(3);
+        let call = match self.rng.below(9) {
+            0..=2 => format!("(pick {n} {m} {m})"),
+            3 => format!("(pickLate {n} {m} {m})"),
+            4 => format!("(pick {n} {{ {m} | turn = {n} }} {m})"),
+            5 => format!("(setFrom {m} {m})"),
+            6 => format!("(pickSame {n} {m})"),
+            7 => format!("{{ {m} | cells = pickArray {n} {m}.cells {m}.cells }}"),
+            _ => format!("{{ {m} | cells = pickArray {n} {m}.more {m}.cells }}"),
+        };
+        if self.rng.chance(50) {
+            let name = self.fresh("made");
+            self.names.fresh.push(name.clone());
+            return format!("let {name} := {call}");
+        }
+        let name = self.fresh("n");
+        self.names.numbers.push(name.clone());
+        let read = self
+            .rng
+            .pick(&[".turn", ".cells.getOr 1 0", ".more.getOr 1 0"]);
+        format!("let {name}: Nat := {call}{read}")
+    }
+
     /// A number that the optimiser can't work out: a `match` on a constant
     /// leaves one of its arms, and what the others use is then never used.
     fn unknown(&mut self) -> String {
@@ -277,11 +341,24 @@ impl Maker {
                 _ => self.matching(depth - 1, None),
             };
         }
+        if self.pure && self.rng.chance(30) {
+            return self.pure_change();
+        }
         match self.rng.below(20) {
+            0 if self.calls && self.rng.chance(30) => {
+                let name = self.fresh("cells");
+                self.names.arrays.push(name.clone());
+                format!("let {name} := cellsNow ()")
+            }
             0..=1 => {
                 let name = self.fresh("old");
                 self.names.games.push(name.clone());
-                format!("let {name} := State.get ()")
+                let read = if self.calls && self.rng.chance(50) {
+                    "now ()"
+                } else {
+                    "State.get ()"
+                };
+                format!("let {name} := {read}")
             }
             2..=5 => {
                 let function = self.function();
@@ -331,6 +408,7 @@ fn steps(seed: u64, case: usize) -> Steps {
     let loops = rng.chance(20);
     let whole = rng.chance(40);
     let (arms, calls) = (rng.chance(50), rng.chance(40));
+    let pure = rng.chance(30);
     let count = 2 + rng.below(6);
     let mut maker = Maker {
         rng,
@@ -339,6 +417,7 @@ fn steps(seed: u64, case: usize) -> Steps {
         whole,
         arms,
         calls,
+        pure,
     };
     maker.names.games.push("old".into());
     let mut lines = vec!["let old := State.get ()".to_string()];
@@ -539,7 +618,7 @@ fn changes_in_arms_and_by_calls_are_warned_of() {
     );
     let bound = "let m: Nat := match some old.turn with\n  | Some n =>\n    State.modify (g => { g | cells = g.cells.set 1 (old.turn + n) })\n    n\n  | None => 1";
     let taken = "match old with\n  | { cells, more, turn } => State.modify (g => { g | cells = g.cells.set 1 (cells.getOr 0 turn) })";
-    let rows: [(&[&str], u64, usize); 16] = [
+    let rows: [(&[&str], u64, usize); 17] = [
         (&[&reads], 1, 1),
         (&[&nested], 1, 1),
         (&[bound], 1, 1),
@@ -551,15 +630,18 @@ fn changes_in_arms_and_by_calls_are_warned_of() {
         (&["markFrom old 1"], 1, 1),
         (&["markBy (addTurn old) 1"], 1, 1),
         (&["State.modify (setTo 1)", "mark 1", SET_OLD_TURN], 1, 1),
-        // A state read and never used, and changed by a call only.
-        (
-            &["State.put old", "let more := State.get ()", "mark 1"],
-            1,
-            1,
-        ),
+        // A state read and never used isn't held (SW-9258), but one put back
+        // is taken to be, though only the state holds it then.
+        (&["let more := State.get ()", "mark 1"], 0, 0),
+        (&["State.put old", "mark 1"], 0, 1),
         // Two calls in one body are two places.
         (
-            &["mark 1", "let more := State.get ()", "mark 2", SET_OLD_TURN],
+            &[
+                "mark 1",
+                "let more := State.get ()",
+                "mark 2",
+                "State.modify (g => { g | cells = g.cells.set 1 (old.turn + more.turn) })",
+            ],
             2,
             2,
         ),
@@ -567,6 +649,63 @@ fn changes_in_arms_and_by_calls_are_warned_of() {
         (&[SET, SWAP, SET_OLD_TURN], 2, 2),
         (&[SET, "swap ()", SET_OLD_TURN], 2, 2),
         (&[SET, "State.modify Game.swap", SET_OLD_TURN], 2, 2),
+    ];
+    check_rows(&rows);
+}
+
+/// A change several calls away, one of a state that a function called read and
+/// handed back, and one by a function that is worked out first (SW-9256).
+#[test]
+fn changes_and_reads_several_calls_away_are_warned_of() {
+    let rows: [(&[&str], u64, usize); 7] = [
+        (&["markDeep 1", SET_OLD_TURN], 1, 1),
+        // What a function that calls itself leaves in the state isn't
+        // worked out, so the second change is warned of as well.
+        (&["markDeeper 2", SET_OLD_TURN], 1, 2),
+        // What `old` holds as `cells` has moved, and is changed after.
+        (&[SET, "swapDeep ()", SET_OLD_TURN], 2, 2),
+        (&[SET, "swapAndMark 1", SET_OLD_TURN], 2, 2),
+        (&["let more := now ()", "mark more.turn"], 0, 0),
+        (&["let more := now ()", "mark 1", "mark more.turn"], 1, 1),
+        (
+            &[
+                "State.modify (setTo ([1, 2].map (i => i + 1)).length)",
+                "mark old.turn",
+            ],
+            1,
+            1,
+        ),
+    ];
+    check_rows(&rows);
+}
+
+/// A value given twice to a function is copied where the function reads one
+/// after it changes the other, or the caller uses it again (SW-9258).
+#[test]
+fn a_value_given_twice_is_warned_of_where_it_is_copied() {
+    let made = "let made := start (k + 1000)";
+    let rows: [(&[&str], u64, usize); 5] = [
+        (&[made, "mark (pick 2 made made).turn"], 0, 0),
+        (&[made, "mark (pickSame 2 made).turn"], 0, 0),
+        (&[made, "mark (pickLate 2 made made).turn"], 1, 1),
+        (
+            &[
+                made,
+                "let n := (pickSame 2 made).turn",
+                "mark (n + made.cells.size)",
+            ],
+            1,
+            1,
+        ),
+        (
+            &[
+                made,
+                "let n := (pick 2 made made).turn",
+                "mark (n + made.cells.size)",
+            ],
+            1,
+            1,
+        ),
     ];
     check_rows(&rows);
 }
