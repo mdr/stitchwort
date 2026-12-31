@@ -1,5 +1,5 @@
 {
-  "next": 9244,
+  "next": 9246,
   "tickets": [
     {
       "id": 47,
@@ -13273,8 +13273,10 @@
       "epic": "proof-automation",
       "body": "\n\nAudit note (22 Nov): Audit 22 Nov: USED_UNFINISHED is still a thread-local (goals.rs:1226); no commit mentions SW-2859.\n\nTriage (D3799, 2026-11-29): Waiting-on-goals follow-ups Size M. Evidence: goals.rs:1226 USED_UNFINISHED thread-local",
       "created": "2026-11-11",
-      "updated": "2026-12-30",
-      "commits": []
+      "updated": "2026-12-31",
+      "commits": [
+        "7cbdd0733f"
+      ]
     },
     {
       "id": 2861,
@@ -18096,10 +18098,12 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Split omits arms ruled out by hypotheses; make web-guide pin test cheaper. Size M. Evidence: audit 22 Nov: still open\n\nLane lane/SW-3656 with SW-2859 and SW-9238, Opus, started 22:34 on 30 Dec 2026, est. 100 min.",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Split omits arms ruled out by hypotheses; make web-guide pin test cheaper. Size M. Evidence: audit 22 Nov: still open\n\nLane lane/SW-3656 with SW-2859 and SW-9238, Opus, started 22:34 on 30 Dec 2026, est. 100 min.\n\nA split at a ? is worked out when it is picked where something else in scope mentions the variable: 1.4 to 1.8 s in a file of 1,372 lines in aoc/, instant otherwise. Model result (three tickets): Opus, worked, 76 min (est. 100).",
       "created": "2026-11-16",
-      "updated": "2026-12-30",
-      "commits": []
+      "updated": "2026-12-31",
+      "commits": [
+        "d9b5e49b48"
+      ]
     },
     {
       "id": 3661,
@@ -100694,8 +100698,10 @@
       "epic": "elaborator-kernel",
       "body": "From the Fable review of SW-9230, 30 Dec 2026, reproduced with a core test: def_hash of f and of user := f are still Some after fail_admitted(f), and a later user of user gets one too. Nothing in the elaborator hashes in that window today (decreasing.rs, from the wrapper's admission to the Err arm), and such hashes are of the real content, so this is latent. Mend: fail_admitted drops hashes, proofless and interfaces for ids from f on, with that test. In the same go: float_primitive_hash should heed read_none; the module doc's 'A final declaration can:' says what it can do (depend on one that isn't); a test with a group, a data type and an opaque definition after the failed one. crates/core: needs a review.\n\nFable's review, 30 Dec 2026: merge as is. Two gaps at the kernel's own interface that the elaborator can't reach: a ticket of its own.",
       "created": "2026-12-30",
-      "updated": "2026-12-30",
-      "commits": []
+      "updated": "2026-12-31",
+      "commits": [
+        "4972cb9221"
+      ]
     },
     {
       "id": 9239,
@@ -100775,6 +100781,38 @@
       "body": "From the Fable review of SW-9238, 30 Dec 2026, both reproduced with a core test. (1) declare early; define f := 1; define_def(early, f); hash early; fail_admitted(f): def_hash(early) is still Some. check.rs's comment 'Only its group's definitions can mention it and be older' is the caller's promise, not the kernel's: say so, or forget those too. (2) admit_trusted_stated, seed its hash, fail_admitted: all three hashes are still Some (caches.rs, recorded; hash.rs, the stated branch before the state check): assert it isn't stated. Reasoned only: caches.proof_positions keeps f's entry, so the proofless hash of what calls a failed theorem depends on whether positions were asked before. crates/core: needs a review.",
       "created": "2026-12-30",
       "updated": "2026-12-30",
+      "commits": []
+    },
+    {
+      "id": 9244,
+      "title": "run_js::every_std_tailrec_definition_loops_in_javascript fails: Std.Http.Client.receive is marked @[tailrec] and the JavaScript backend can't make a loop of it (E-INTERNAL)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "effects-native",
+      "body": "Seen in the short check of 31 Dec 2026, and the same with a compiler without that set (4972cb9221), so older: the HTTP client's loop is of 26 Dec (13c14327f3, SW-8625; 63d1a1ef53, SW-8643). stitchwort dev js-tailrec shows it. A program for JavaScript can't use Net today, if that is so the test should leave out what no JavaScript program can call; else mend the loop. See whether arrived and sendAndReceive have it too, as the command stops at the first.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9245,
+      "title": "The splits of code already written (SW-1499) check the whole file at each try; check only the declaration, as SW-3656's do, and keep the project loaded between picks",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
+      "body": "From SW-3656's lane, 30 Dec 2026: Session::check_declaration_at_text and _at_project leave out the theorems a declaration doesn't use. Most of the 1.4 s left is loading the project.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
       "commits": []
     }
   ]
