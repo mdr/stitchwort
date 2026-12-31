@@ -1010,12 +1010,13 @@ namespace whose entry fits unless something it checks again needs it
 - **Format 23.** The warnings moved from the end of an entry's body to the
   part replay reads first, so a namespace left out costs one file read and a
   head parse.
-- **The fallback.** An error's or goal's notes can name any namespace loaded
-  before it (`E-UNKNOWN-FIELD` says which namespace adds the missing
-  function), so if a namespace checked after one left out has an error or a
-  goal, the session is rewound and everything is loaded as before. A
-  namespace that wasn't checked because one it uses failed
-  (`E-NAMESPACE-FAILED`) doesn't count.
+- **No fallback for errors** (SW-9267). An error's or goal's notes may name a
+  namespace that the failing one doesn't use (`E-UNKNOWN-FIELD` says which
+  namespace adds the missing function), but such notes are made from the
+  project's index (`crates/elab/src/state/project_names.rs`), never from what
+  happens to be loaded, so they are the same with namespaces left out. Until
+  December 2026 some came from what was loaded, and a failing namespace was
+  checked again with everything loaded.
 - **Not needed for exports:** a namespace with an exported definition is never
   cached (`encode`), so it is always a miss.
 - `STITCHWORT_SKIP_UNNEEDED=0` loads everything, for comparison;

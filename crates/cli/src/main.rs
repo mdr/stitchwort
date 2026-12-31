@@ -4689,7 +4689,6 @@ fn check(
     // Each folder and file is read once, by whichever of the passes below
     // comes first, and all of them see the same text.
     let files = stitchwort_driver::project::ReadOnce::new(&project.files);
-    let mut filled = None;
     // Quietly one job, so a default of more can't break these.
     let one = [
         (recheck, "--recheck re-checks every entry it loads"),
@@ -4732,7 +4731,7 @@ fn check(
             ),
             None => {
                 let navigation = index.is_some();
-                let fill = fill_in_parallel(
+                fill_in_parallel(
                     &mut session,
                     &project,
                     &files,
@@ -4741,7 +4740,6 @@ fn check(
                     navigation,
                     cache,
                 );
-                filled = Some(fill);
             }
         }
     }
@@ -4753,7 +4751,6 @@ fn check(
     } else {
         Load::Everything
     };
-    let load = filled.map_or(load, |fill| fill.load_after(load));
     // For measuring a load without proofs (parallel-checking.md §10.6,
     // `measure_load.sh`) before a plain check does it itself: what it
     // reports over a namespace with an error may differ in a note's text.
@@ -5218,7 +5215,7 @@ fn fill_in_parallel(
     jobs: usize,
     navigation: bool,
     cache: &CacheArgs,
-) -> stitchwort_driver::parallel::Fill {
+) {
     use stitchwort_driver::check_cache::{CheckCache, MemoryStore};
     use stitchwort_elab::cache::Store;
     let memory = cache.no_cache.then(MemoryStore::default);
@@ -5297,7 +5294,6 @@ fn fill_in_parallel(
             .elab
             .set_check_cache(std::rc::Rc::new(memory.clone()));
     }
-    fill
 }
 
 /// A session for a live project's checks (`rename`, the trial commands),

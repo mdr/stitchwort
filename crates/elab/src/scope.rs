@@ -2130,7 +2130,13 @@ impl Elaborator {
     /// not where a namespace of the project declares an `Eq` to import.
     pub(crate) fn comparing_interface(&self, word: &str) -> Option<String> {
         let own = |key: &str| short(key) == word && !key.starts_with("Std.");
-        (matches!(word, "Eq" | "Std.Eq") && !self.scope.keys().any(|key| own(key))).then(|| {
+        // From the project's index too: whether another namespace is loaded
+        // depends on the run.
+        let declared = || {
+            self.scope.keys().any(|key| own(key))
+                || !self.session.project.declaring(word).is_empty()
+        };
+        (matches!(word, "Eq" | "Std.Eq") && !declared()).then(|| {
             "the interface of the types whose values `==` compares is `DecEq`, and a function \
              asks for it with a parameter, `[auto decEq: DecEq a]`; an equation is written `x = y`"
                 .to_string()
@@ -5385,7 +5391,11 @@ impl Elaborator {
         // `def T.f` in `N`, where `N` has neither a type nor a namespace `T`,
         // is a name of `N`'s own, whatever types are called `T` elsewhere.
         let own = format!("{namespace}.{ty}");
-        let elsewhere = (self.scope.keys()).any(|k| short(k) == ty && self.is_data_key(k));
+        // From the project's index too: whether a namespace that this one
+        // doesn't use is loaded depends on the run.
+        let elsewhere = (self.scope.keys()).any(|k| short(k) == ty && self.is_data_key(k))
+            || (self.session.project.declaring(ty).iter())
+                .any(|(ns, declared)| declared == ty && self.session.project.declares_type(ns, ty));
         let known = elsewhere
             && (self
                 .scope
