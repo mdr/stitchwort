@@ -100813,7 +100813,7 @@
     {
       "id": 9244,
       "title": "run_js::every_std_tailrec_definition_loops_in_javascript fails: Std.Http.Client.receive is marked @[tailrec] and the JavaScript backend can't make a loop of it (E-INTERNAL)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100831,7 +100831,7 @@
     {
       "id": 9245,
       "title": "The splits of code already written (SW-1499) check the whole file at each try; check only the declaration, as SW-3656's do, and keep the project loaded between picks",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100849,7 +100849,7 @@
     {
       "id": 9246,
       "title": "A State.modify inside a match arm after State.get still copies with no warning",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100867,7 +100867,7 @@
     {
       "id": 9247,
       "title": "Array copies in a State: 1,512 of 4,000 random programs are warned of more copies than they make, mostly changes in branches or after the array was replaced",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100885,7 +100885,7 @@
     {
       "id": 9248,
       "title": "The copy_model tests share one work folder between processes, so two runs at once fail with can't read probe.sw",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
