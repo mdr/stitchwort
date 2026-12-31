@@ -2890,9 +2890,12 @@ impl Walk<'_> {
                 Expr::Omega { facts, .. } | Expr::Ring { facts, .. } => {
                     then(&mut stack, facts.iter().map(Work::Expr).collect())
                 }
-                Expr::Cases { body, .. } => {
-                    then(&mut stack, body.iter().map(|b| Work::Expr(b)).collect())
-                }
+                Expr::Cases { targets, body, .. } => then(
+                    &mut stack,
+                    (targets.iter().map(Work::Use))
+                        .chain(body.iter().map(|b| Work::Expr(b)))
+                        .collect(),
+                ),
                 Expr::Walk(w) => then(
                     &mut stack,
                     w.items.iter().chain(&w.body).map(Work::Expr).collect(),
@@ -2922,6 +2925,9 @@ impl Walk<'_> {
                 }
                 Expr::Effect(row, ty) => {
                     let mut steps: Vec<Work> = row.abilities.iter().map(Work::Expr).collect();
+                    if !row.open_tail() {
+                        steps.extend(row.tail.iter().map(Work::Use));
+                    }
                     steps.push(Work::Expr(ty));
                     then(&mut stack, steps);
                 }

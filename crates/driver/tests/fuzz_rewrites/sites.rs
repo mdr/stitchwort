@@ -109,11 +109,6 @@ pub struct Program<'a> {
     pub nav: &'a NavIndex,
 }
 
-/// Functions of the prelude whose names the editor's index takes for variables
-/// where a statement begins with `∀ [x: T] =>`: `not` in
-/// `theorem t: ∀ [b: Bool] => not (not b) = b`.
-const TAKEN_FOR_VARIABLES: [&str; 1] = ["not"];
-
 /// The nodes of the file, each with its parent, in the order of the source.
 struct Placed<'f> {
     node: Node<'f>,
@@ -226,14 +221,6 @@ impl Program<'_> {
                 said.extend(self.names(&self.range(p.node)));
             }
         }
-        // The index doesn't have the variables that `cases` is given.
-        for (at, word) in self.text.match_indices("cases ") {
-            let given = self.text[at + word.len()..].split_whitespace();
-            said.extend(given.map_while(|name| {
-                let name = name.trim_end_matches([',', ')']);
-                (name != "then" && name.chars().all(char::is_alphanumeric)).then_some(name)
-            }));
-        }
         let own: Vec<&str> = (self.nav.symbols.iter())
             .filter(|s| s.span.file == self.file)
             .map(|s| &self.text[s.span.range()])
@@ -285,7 +272,6 @@ impl Program<'_> {
                 || unsure.contains(&start)
                 || said.contains(name.as_str())
                 || !name.starts_with(|c: char| c.is_lowercase())
-                || TAKEN_FOR_VARIABLES.contains(&name.as_str())
             {
                 continue;
             }
@@ -310,10 +296,15 @@ impl Program<'_> {
                 .map(|p| p.node.kind());
             let used = matches!(
                 around,
-                Some(NodeKind::App | NodeKind::Binary | NodeKind::Chain | NodeKind::Arrow)
+                Some(
+                    NodeKind::App
+                        | NodeKind::Binary
+                        | NodeKind::Chain
+                        | NodeKind::Arrow
+                        | NodeKind::Row
+                )
             );
-            // The index has a row's variable in one of its places only.
-            if around == Some(NodeKind::Row) || shadow && used {
+            if shadow && used {
                 continue;
             }
             let fresh = if shadow {

@@ -1757,6 +1757,9 @@ fn usual_tries(
     if !targets.is_empty() {
         for target in targets {
             named_kind(cx, target, targets)?;
+            if let Some(level) = cx.lookup(&target.text) {
+                cx.e.note_local(cx, target, &cx.types[level]);
+            }
         }
         let unused = Cell::new(false);
         return attempt(

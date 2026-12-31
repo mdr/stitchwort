@@ -7,7 +7,7 @@
 //!
 //! | Name | What it does | Not where |
 //! |---|---|---|
-//! | `local` | gives a variable, a parameter or a pattern's variable a name used nowhere | a call names an argument so, or `cases` is given it; the function performs `Partial`; it is a local function; or it is a variable in a row |
+//! | `local` | gives a variable, a parameter or a pattern's variable a name used nowhere | a call names an argument so; the function performs `Partial`; or it is a local function |
 //! | `shadow` | gives it the name of a definition of the file | the same; the declaration mentions that; or the variable is a type, or is one the header generalises over, which it doesn't over a definition's name |
 //! | `brackets` | puts brackets round an argument, an operand or a body | |
 //! | `curry` | writes `f x y` as `(f x) y` | an argument is given by name or by a pipe; `f` is a constructor or one of `Quot`'s; or a `match induct` is on it |
